@@ -497,6 +497,20 @@ TEST_F(ProcessSingletonPosixTest, IgnoreSocketSymlinkWithTooLongTarget) {
       ProcessSingleton::ORPHANED_LOCK_FILE, 1u);
 }
 
+TEST_F(ProcessSingletonPosixTest, IsChromeExecutablePath) {
+  const base::FilePath chrome_path =
+      base::FilePath("/opt/google/chrome")
+          .Append(chrome::kBrowserProcessExecutableName);
+  EXPECT_TRUE(ProcessSingleton::IsChromeExecutablePathForTesting(chrome_path));
+  EXPECT_FALSE(ProcessSingleton::IsChromeExecutablePathForTesting(
+      base::FilePath("/usr/bin/other")));
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  // /proc/<pid>/exe of a Chrome that was upgraded while running.
+  EXPECT_TRUE(ProcessSingleton::IsChromeExecutablePathForTesting(
+      base::FilePath(chrome_path.value() + " (deleted)")));
+#endif
+}
+
 #if BUILDFLAG(IS_MAC)
 // Test that if there is an existing lock file, and we could not flock()
 // it, then exit.

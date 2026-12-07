@@ -139,6 +139,7 @@ class ProcessSingleton {
   static void DisablePromptForTesting();
   static void SkipIsChromeProcessCheckForTesting(bool skip);
   static void SetUserOptedUnlockInUseProfileForTesting(bool set_unlock);
+  static bool IsChromeExecutablePathForTesting(const base::FilePath& exe_path);
 #endif
 #if BUILDFLAG(IS_WIN)
   // Called to query whether to kill a hung browser process that has visible

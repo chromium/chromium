@@ -55,6 +55,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include "base/base_paths.h"
@@ -381,14 +382,26 @@ bool DisplayProfileInUseError(const base::FilePath& lock_path,
 #endif
 }
 
+bool IsChromeExecutablePath(const base::FilePath& exe_path) {
+  const base::FilePath base_path = exe_path.BaseName();
+  std::string_view base_name = base_path.value();
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  // If the binary was replaced (e.g. by a package upgrade while Chrome is
+  // running), Linux appends " (deleted)" to the /proc/<pid>/exe target.
+  constexpr std::string_view kDeletedSuffix = " (deleted)";
+  if (base_name.ends_with(kDeletedSuffix)) {
+    base_name.remove_suffix(kDeletedSuffix.size());
+  }
+#endif
+  return !exe_path.empty() &&
+         base_name == chrome::kBrowserProcessExecutableName;
+}
+
 bool IsChromeProcess(pid_t pid) {
   if (g_skip_is_chrome_process_check)
     return true;
 
-  base::FilePath other_chrome_path(base::GetProcessExecutablePath(pid));
-  return (!other_chrome_path.empty() &&
-          other_chrome_path.BaseName() ==
-              base::FilePath(chrome::kBrowserProcessExecutableName));
+  return IsChromeExecutablePath(base::GetProcessExecutablePath(pid));
 }
 
 // A helper class to hold onto a socket.
@@ -1010,6 +1023,12 @@ void ProcessSingleton::SkipIsChromeProcessCheckForTesting(bool skip) {
 void ProcessSingleton::SetUserOptedUnlockInUseProfileForTesting(
     bool set_unlock) {
   g_user_opted_unlock_in_use_profile = set_unlock;
+}
+
+// static
+bool ProcessSingleton::IsChromeExecutablePathForTesting(
+    const base::FilePath& exe_path) {
+  return IsChromeExecutablePath(exe_path);
 }
 
 bool ProcessSingleton::Create() {
