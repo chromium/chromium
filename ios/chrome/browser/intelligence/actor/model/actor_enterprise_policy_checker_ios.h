@@ -52,25 +52,19 @@ class ActorEnterprisePolicyCheckerIOS {
   // according to the enterprise policies.
   EnterprisePolicyUrlBlockReason Evaluate(const GURL& url) const;
 
-  // Registers `callback` to be notified whenever `CanActOnWeb()` changes due to
-  // a dynamic policy update.
+  // Registers `callback` to be notified with `CanActOnWeb()` whenever a dynamic
+  // policy update may have changed it.
   base::CallbackListSubscription AddCanActOnWebChangedCallback(
       CanActOnWebChangedCallback callback);
 
  private:
-  // Recomputes `CanActOnWeb()` and notifies subscribers if the value changed.
+  // Notifies subscribers with the current value of `CanActOnWeb()`.
   void OnPolicyUpdated();
-
-  // Returns the current effective value of `CanActOnWeb()` from
-  // `pref_service_`.
-  bool ComputeCanActOnWeb() const;
 
   raw_ptr<PrefService> pref_service_ = nullptr;
   PrefChangeRegistrar pref_change_registrar_;
   policy::URLBlocklistManager url_blocklist_manager_;
   base::CallbackListSubscription url_blocklist_subscription_;
-
-  bool cached_can_act_on_web_ = true;
   base::RepeatingCallbackList<void(bool)> can_act_on_web_callbacks_;
 
   base::WeakPtrFactory<ActorEnterprisePolicyCheckerIOS> weak_ptr_factory_{this};

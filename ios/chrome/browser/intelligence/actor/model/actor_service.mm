@@ -187,7 +187,7 @@ ActorTaskId ActorService::CreateTask(const std::string& title,
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(IsActorEnabled());
   CHECK(!IsShutDown());
-  if (policy_checker_ && !policy_checker_->CanActOnWeb()) {
+  if (!CanActOnWeb()) {
     journal_->Log(GURL(), ActorTaskId(), "ActorService::CreateTask",
                   JournalDetailsBuilder()
                       .AddError("Blocked by enterprise policy")
@@ -376,6 +376,11 @@ ActorService::GetWeakTaskBackgroundWorkers() {
   return workers;
 }
 
+bool ActorService::CanActOnWeb() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return policy_checker_ && policy_checker_->CanActOnWeb();
+}
+
 #pragma mark - Private
 
 ActorTask* ActorService::FindActiveTask(ActorTaskId task_id) {
@@ -402,7 +407,7 @@ void ActorService::DoPerformActions(
     return;
   }
 
-  if (policy_checker_ && !policy_checker_->CanActOnWeb()) {
+  if (!CanActOnWeb()) {
     constexpr mojom::ActionResultCode kRejectionCode =
         mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy;
     LogActRejection(*journal_, task_id, "ActorService::PerformActions",

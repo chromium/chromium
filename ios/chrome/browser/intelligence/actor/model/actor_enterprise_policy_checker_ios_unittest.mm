@@ -65,7 +65,7 @@ TEST_F(ActorEnterprisePolicyCheckerIOSTest,
   pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyDisabled);
   pref_service_.SetList(prefs::kGeminiActOnWebAllowedForURLs,
                         base::ListValue().Append("allowed.example.com"));
-  EXPECT_TRUE(base::test::RunUntil([&]() { return checker_->CanActOnWeb(); }));
+  EXPECT_TRUE(checker_->CanActOnWeb());
 }
 
 // Tests that subscribers to `AddCanActOnWebChangedCallback()` are notified
@@ -80,6 +80,19 @@ TEST_F(ActorEnterprisePolicyCheckerIOSTest,
   EXPECT_FALSE(future.Take());
 
   pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyEnabled);
+  EXPECT_TRUE(future.Take());
+}
+
+// Tests that subscribers to `AddCanActOnWebChangedCallback()` are also notified
+// of policy updates that leave `CanActOnWeb()` unchanged.
+TEST_F(ActorEnterprisePolicyCheckerIOSTest,
+       CanActOnWebChangedCallbackNotifiesOnUpdateWithoutChange) {
+  base::test::TestFuture<bool> future;
+  base::CallbackListSubscription subscription =
+      checker_->AddCanActOnWebChangedCallback(future.GetRepeatingCallback());
+
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyEnabled));
   EXPECT_TRUE(future.Take());
 }
 

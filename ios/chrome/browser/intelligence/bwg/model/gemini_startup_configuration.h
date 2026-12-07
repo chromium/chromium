@@ -29,6 +29,10 @@ class AuthenticationService;
 // because it has additional eligibility checks.
 @property(nonatomic, assign) BOOL geminiLiveEnabled;
 
+// Whether browser actuation is enabled. This is not equivalent to a feature
+// flag because enterprise policy must also allow it.
+@property(nonatomic, assign) BOOL actuationModeEnabled;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_MODEL_GEMINI_STARTUP_CONFIGURATION_H_

@@ -28,8 +28,16 @@
 
 namespace ios::provider {
 
+static GeminiStartupConfiguration* g_last_startup_configuration = nil;
+
 void ConfigureWithStartupConfiguration(
-    GeminiStartupConfiguration* startup_configuration) {}
+    GeminiStartupConfiguration* startup_configuration) {
+  g_last_startup_configuration = startup_configuration;
+}
+
+GeminiStartupConfiguration* GetLastStartupConfiguration() {
+  return g_last_startup_configuration;
+}
 
 static GeminiConfiguration* g_last_start_gemini_overlay_configuration = nil;
 static GeminiConfiguration* g_last_floaty_view_controller_configuration = nil;
@@ -107,6 +115,7 @@ static bool g_show_account_snackbar_called = false;
 static UIView* g_mock_live_voice_captions_view = nil;
 
 void ResetGemini() {
+  g_last_startup_configuration = nil;
   g_current_mode = GeminiViewMode::kUnknown;
   g_current_view_state = GeminiViewState::kUnknown;
   g_current_attachment_state = GeminiPageContextAttachmentState::kUnknown;

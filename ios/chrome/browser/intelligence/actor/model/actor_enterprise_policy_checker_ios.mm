@@ -27,7 +27,6 @@ ActorEnterprisePolicyCheckerIOS::ActorEnterprisePolicyCheckerIOS(
                              prefs::kGeminiActOnWebBlockedForURLs,
                              prefs::kGeminiActOnWebAllowedForURLs) {
   CHECK(pref_service_);
-  cached_can_act_on_web_ = ComputeCanActOnWeb();
 
   pref_change_registrar_.Init(pref_service_);
   pref_change_registrar_.Add(
@@ -43,7 +42,13 @@ ActorEnterprisePolicyCheckerIOS::ActorEnterprisePolicyCheckerIOS(
 ActorEnterprisePolicyCheckerIOS::~ActorEnterprisePolicyCheckerIOS() = default;
 
 bool ActorEnterprisePolicyCheckerIOS::CanActOnWeb() const {
-  return cached_can_act_on_web_;
+  if (pref_service_->GetInteger(prefs::kGeminiActOnWebSettings) ==
+      kGeminiActOnWebSettingsEnabled) {
+    return true;
+  }
+  // When disabled by default, actuation is still permitted on allowlisted URLs
+  // if the allowlist is non-empty.
+  return !pref_service_->GetList(prefs::kGeminiActOnWebAllowedForURLs).empty();
 }
 
 EnterprisePolicyUrlBlockReason ActorEnterprisePolicyCheckerIOS::Evaluate(
@@ -76,22 +81,7 @@ ActorEnterprisePolicyCheckerIOS::AddCanActOnWebChangedCallback(
 #pragma mark - Private
 
 void ActorEnterprisePolicyCheckerIOS::OnPolicyUpdated() {
-  const bool can_act = ComputeCanActOnWeb();
-  if (can_act == cached_can_act_on_web_) {
-    return;
-  }
-  cached_can_act_on_web_ = can_act;
-  can_act_on_web_callbacks_.Notify(cached_can_act_on_web_);
-}
-
-bool ActorEnterprisePolicyCheckerIOS::ComputeCanActOnWeb() const {
-  if (pref_service_->GetInteger(prefs::kGeminiActOnWebSettings) ==
-      kGeminiActOnWebSettingsEnabled) {
-    return true;
-  }
-  // When disabled by default, actuation is still permitted on allowlisted URLs
-  // if the allowlist is non-empty.
-  return !pref_service_->GetList(prefs::kGeminiActOnWebAllowedForURLs).empty();
+  can_act_on_web_callbacks_.Notify(CanActOnWeb());
 }
 
 }  // namespace actor

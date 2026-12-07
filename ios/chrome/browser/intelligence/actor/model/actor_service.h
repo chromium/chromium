@@ -219,6 +219,10 @@ class ActorService : public KeyedService {
   std::vector<base::WeakPtr<ActorTaskBackgroundWorker>>
   GetWeakTaskBackgroundWorkers();
 
+  // Returns whether enterprise policy allows acting on the web for this
+  // profile, on at least some URLs. Returns false after `Shutdown()`.
+  bool CanActOnWeb() const;
+
   // Returns a weak pointer to this service instance, which is null after
   // `Shutdown()`.
   base::WeakPtr<ActorService> GetWeakPtr() {

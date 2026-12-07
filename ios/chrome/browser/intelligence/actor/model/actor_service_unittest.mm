@@ -2695,6 +2695,24 @@ TEST_F(ActorServiceTest, Create_BlockedByEnterprisePolicy) {
   EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
 }
 
+// Tests that `CanActOnWeb()` follows the enterprise policy and returns false
+// after `Shutdown()`.
+TEST_F(ActorServiceTest, CanActOnWebFollowsEnterprisePolicy) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  EXPECT_TRUE(service->CanActOnWeb());
+
+  profile_->GetPrefs()->SetInteger(prefs::kGeminiActOnWebSettings,
+                                   kPolicyDisabled);
+  EXPECT_FALSE(service->CanActOnWeb());
+
+  profile_->GetPrefs()->ClearPref(prefs::kGeminiActOnWebSettings);
+  EXPECT_TRUE(service->CanActOnWeb());
+
+  service->Shutdown();
+  EXPECT_FALSE(service->CanActOnWeb());
+}
+
 // Test that disabling web actuation via enterprise policy stops all active
 // tasks.
 TEST_F(ActorServiceTest, CanActOnWebChanged_StopsActiveTasksWhenDisabled) {

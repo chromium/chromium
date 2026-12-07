@@ -30,6 +30,7 @@ TEST_F(GeminiStartupConfigurationTest, TestDefaultState) {
   EXPECT_EQ(config_.linkOpeningHandler, nil);
   EXPECT_FALSE(config_.imageRemixEnabled);
   EXPECT_FALSE(config_.geminiLiveEnabled);
+  EXPECT_FALSE(config_.actuationModeEnabled);
 }
 
 // Tests that the properties of `GeminiStartupConfiguration` can be correctly
@@ -44,11 +45,13 @@ TEST_F(GeminiStartupConfigurationTest, TestProperties) {
   config_.authService = dummy_auth_service;
   config_.imageRemixEnabled = YES;
   config_.geminiLiveEnabled = YES;
+  config_.actuationModeEnabled = YES;
 
   EXPECT_EQ(config_.linkOpeningHandler, mock_link_opening_handler);
   EXPECT_EQ(config_.authService, dummy_auth_service);
   EXPECT_TRUE(config_.imageRemixEnabled);
   EXPECT_TRUE(config_.geminiLiveEnabled);
+  EXPECT_TRUE(config_.actuationModeEnabled);
 }
 
 // Tests that the weak reference to the `linkOpeningHandler` property is zeroed
