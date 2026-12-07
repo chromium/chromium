@@ -141,6 +141,13 @@ void TestingSpellCheckProvider::RequestTextChecking(
   base::RunLoop().RunUntilIdle();
 }
 
+void TestingSpellCheckProvider::RemoveSpellingMarkersIf(
+    base::FunctionRef<bool(const std::u16string& marker_text)> matches) {
+  std::erase_if(marker_texts_, [matches](const std::u16string& marker_text) {
+    return matches(marker_text);
+  });
+}
+
 void TestingSpellCheckProvider::NotifyChecked(const std::u16string& word,
                                               bool misspelled) {}
 

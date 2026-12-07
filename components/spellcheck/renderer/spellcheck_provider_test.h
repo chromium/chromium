@@ -141,7 +141,18 @@ class TestingSpellCheckProvider : public SpellCheckProvider,
 
   base::WeakPtr<SpellCheckProvider> GetWeakPtr();
 
+  // Fake spelling markers, one per string: the text each marker covers. The
+  // unit tests have no frame, so RemoveSpellingMarkersIf() below erases the
+  // strings the provider's predicate matches, leaving the markers that would
+  // still be shown.
+  std::vector<std::u16string> marker_texts_;
+
  private:
+  // SpellCheckProvider:
+  void RemoveSpellingMarkersIf(
+      base::FunctionRef<bool(const std::u16string& marker_text)> matches)
+      override;
+
   // spellcheck::mojom::SpellCheckHost:
   void NotifyChecked(const std::u16string& word, bool misspelled) override;
 

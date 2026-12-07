@@ -4,11 +4,18 @@
 
 #include "components/spellcheck/renderer/document_custom_dictionary.h"
 
+#include <unicode/uchar.h>
+#include <unicode/unorm2.h>
+#include <unicode/utf16.h>
+
 #include <string>
 #include <tuple>
 #include <vector>
 
+#include "base/i18n/icubridge/icu_bridge.h"
+#include "base/i18n/icubridge/normalizer.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/utf_string_conversions.h"
 #include "components/spellcheck/common/spellcheck_common.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -17,6 +24,7 @@ namespace {
 
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
+using ::testing::UnorderedElementsAre;
 
 TEST(DocumentCustomDictionaryTest, StartsEmpty) {
   DocumentCustomDictionary dictionary;
@@ -29,7 +37,7 @@ TEST(DocumentCustomDictionaryTest, StartsEmpty) {
 TEST(DocumentCustomDictionaryTest, AddAndRemove) {
   DocumentCustomDictionary dictionary;
   EXPECT_THAT(dictionary.Update({"Pikachu", "destruynn"}, {}),
-              ElementsAre("Pikachu", "destruynn"));
+              UnorderedElementsAre(u"Pikachu", u"destruynn"));
   EXPECT_EQ(2u, dictionary.size());
   EXPECT_TRUE(dictionary.Contains(u"Pikachu"));
   EXPECT_TRUE(dictionary.Contains(u"destruynn"));
@@ -40,7 +48,7 @@ TEST(DocumentCustomDictionaryTest, AddAndRemove) {
   EXPECT_FALSE(dictionary.Contains(u"destruynn"));
 }
 
-TEST(DocumentCustomDictionaryTest, MatchesExactly) {
+TEST(DocumentCustomDictionaryTest, IsCaseSensitive) {
   DocumentCustomDictionary dictionary;
   std::ignore = dictionary.Update({"Pikachu"}, {});
   EXPECT_FALSE(dictionary.Contains(u"pikachu"));
@@ -62,7 +70,7 @@ TEST(DocumentCustomDictionaryTest, ReturnsOnlyNewWords) {
   DocumentCustomDictionary dictionary;
   std::ignore = dictionary.Update({"alpha"}, {});
   EXPECT_THAT(dictionary.Update({"alpha", "beta", "beta"}, {}),
-              ElementsAre("beta"));
+              ElementsAre(u"beta"));
   EXPECT_EQ(2u, dictionary.size());
 }
 
@@ -71,7 +79,7 @@ TEST(DocumentCustomDictionaryTest, AppliesRemovalsBeforeAdditions) {
   std::ignore = dictionary.Update({"alpha"}, {});
   // A word both removed and added in one update ends up in the dictionary,
   // and is reported as added.
-  EXPECT_THAT(dictionary.Update({"alpha"}, {"alpha"}), ElementsAre("alpha"));
+  EXPECT_THAT(dictionary.Update({"alpha"}, {"alpha"}), ElementsAre(u"alpha"));
   EXPECT_TRUE(dictionary.Contains(u"alpha"));
 }
 
@@ -82,7 +90,7 @@ TEST(DocumentCustomDictionaryTest, SkipsOverlongWords) {
   const std::string overlong(
       spellcheck::kMaxDocumentCustomDictionaryWordBytes + 1, 'b');
   EXPECT_THAT(dictionary.Update({overlong, longest, "valid"}, {}),
-              ElementsAre(longest, "valid"));
+              UnorderedElementsAre(base::UTF8ToUTF16(longest), u"valid"));
   EXPECT_EQ(2u, dictionary.size());
 }
 
@@ -102,7 +110,7 @@ TEST(DocumentCustomDictionaryTest, EnforcesWordCountCap) {
       base::NumberToString16(spellcheck::kMaxDocumentCustomDictionaryWords)));
 
   // The cap bounds the words held at once, so removing a word makes room.
-  EXPECT_THAT(dictionary.Update({"extra"}, {"word0"}), ElementsAre("extra"));
+  EXPECT_THAT(dictionary.Update({"extra"}, {"word0"}), ElementsAre(u"extra"));
   EXPECT_EQ(spellcheck::kMaxDocumentCustomDictionaryWords, dictionary.size());
 }
 
@@ -119,6 +127,121 @@ TEST(DocumentCustomDictionaryTest, Clear) {
   dictionary.Clear();
   EXPECT_TRUE(dictionary.empty());
   EXPECT_FALSE(dictionary.Contains(u"alpha"));
+}
+
+// Verifies that Normalize() leaves text in NFC unchanged and normalizes
+// anything else to NFC.
+TEST(DocumentCustomDictionaryNormalizeTest, NormalizesToNfc) {
+  // ASCII and Latin-1 (U+00FA) are already in NFC.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"Pikachu"), u"Pikachu");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"Pikach\u00fa"),
+            u"Pikach\u00fa");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u""), u"");
+
+  // U+0300 composes with the preceding base letter.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"a\u0300"), u"\u00e0");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"Pikachu\u0301"),
+            u"Pikach\u00fa");
+  // A mark that follows a precomposed letter with no further composition is
+  // kept, marks are reordered by combining class before composing, and marks
+  // compose in sequence (U+1EBF is e with circumflex and acute).
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\u00e0\u0301"),
+            u"\u00e0\u0301");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"a\u0301\u0323"),
+            u"\u1ea1\u0301");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"e\u0302\u0301"), u"\u1ebf");
+  // Hangul conjoining jamo compose into a syllable.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\u1112\u1161\u11ab"),
+            u"\ud55c");
+}
+
+// Verifies WordsContain() never matches against an empty set, whatever the
+// word, so its early return for documents that never used the
+// SpellCheckCustomDictionary API can't change a lookup result.
+TEST(DocumentCustomDictionaryWordsContainTest, EmptySetMatchesNothing) {
+  const DocumentCustomDictionary::Words empty_words;
+  EXPECT_FALSE(DocumentCustomDictionary::WordsContain(empty_words, u""));
+  // A word in NFC and a decomposed word.
+  EXPECT_FALSE(DocumentCustomDictionary::WordsContain(empty_words, u"Pikachu"));
+  EXPECT_FALSE(
+      DocumentCustomDictionary::WordsContain(empty_words, u"Pikachu\u0301"));
+}
+
+// Counterpart of EmptySetMatchesNothing for a non-empty set: a word matches in
+// any normalization form, and other words and the empty word don't.
+TEST(DocumentCustomDictionaryWordsContainTest, NonEmptySetMatchesAcrossForms) {
+  const DocumentCustomDictionary::Words words = {u"Pikach\u00fa"};
+  EXPECT_TRUE(DocumentCustomDictionary::WordsContain(words, u"Pikach\u00fa"));
+  EXPECT_TRUE(DocumentCustomDictionary::WordsContain(words, u"Pikachu\u0301"));
+  EXPECT_FALSE(DocumentCustomDictionary::WordsContain(words, u"Pikachu"));
+  EXPECT_FALSE(DocumentCustomDictionary::WordsContain(words, u""));
+}
+
+// Verifies the path in WordsContain() that looks a word up as it is, without
+// normalizing it: it may only be taken for a word that normalization leaves
+// unchanged. With the set holding just the word itself, the lookup matches
+// exactly when normalizing leaves the word unchanged, whichever path it takes;
+// taking the as-is path for any other word would match wrongly. Every code
+// point that NFC could change, alone or after "a", is checked both ways, and a
+// few sequences cover the canonical order of combining marks.
+TEST(DocumentCustomDictionaryWordsContainTest, LooksUpAsIsOnlyWhenNormalized) {
+  const base::i18n::IcuBridge::Normalizer& normalizer =
+      base::i18n::IcuBridge::GetInstance().normalizer();
+  auto is_normalized = [&normalizer](const std::u16string& word) {
+    return normalizer.Normalize(
+               base::i18n::IcuBridge::Normalizer::NormalizationForm::NFC,
+               word) == word;
+  };
+  auto check = [&is_normalized](const std::u16string& word) {
+    EXPECT_EQ(DocumentCustomDictionary::WordsContain({word}, word),
+              is_normalized(word))
+        << base::UTF16ToUTF8(word);
+  };
+
+  for (UChar32 c = 0; c <= 0x10FFFF; ++c) {
+    if (U_IS_SURROGATE(c)) {
+      continue;
+    }
+    // Skip, to keep the test fast, the code points that can't make it fail:
+    // one that is in NFC on its own and never composes with a preceding
+    // character (NFC_Quick_Check=Yes) and is never reordered (combining class
+    // 0) is unchanged by NFC alone and after "a". That covers most assigned
+    // code points, and all unassigned and private-use ones. The skip trusts
+    // ICU's Unicode data for those code points.
+    if (u_getIntPropertyValue(c, UCHAR_NFC_QUICK_CHECK) == UNORM_YES &&
+        u_getCombiningClass(c) == 0) {
+      continue;
+    }
+    std::u16string code_point;
+    if (U_IS_BMP(c)) {
+      code_point.push_back(static_cast<char16_t>(c));
+    } else {
+      code_point.push_back(U16_LEAD(c));
+      code_point.push_back(U16_TRAIL(c));
+    }
+    check(code_point);
+    check(u"a" + code_point);
+  }
+  // Combining marks that don't compose: hiriq (combining class 14) and patah
+  // (17) are normalized in that order only.
+  check(u"\u05d1\u05b4\u05b7");
+  check(u"\u05d1\u05b7\u05b4");
+  // Marks that compose, in either order.
+  check(u"a\u0316\u0301");
+  check(u"a\u0301\u0316");
+}
+
+// Verifies that a text word with an unpaired surrogate matches nothing, not
+// even a word with U+FFFD in its place.
+TEST(DocumentCustomDictionaryWordsContainTest, IllFormedWordMatchesNothing) {
+  const DocumentCustomDictionary::Words words = {u"Wolvic", u"Wolvic\ufffd"};
+  const char16_t kLoneLead[] = {u'W', u'o', u'l', u'v', u'i', u'c', 0xD800, 0};
+  const char16_t kLoneTrail[] = {0xDC00, u'W', u'o', u'l', u'v', u'i', u'c', 0};
+  EXPECT_FALSE(DocumentCustomDictionary::WordsContain(words, kLoneLead));
+  EXPECT_FALSE(DocumentCustomDictionary::WordsContain(words, kLoneTrail));
+  // A well-formed surrogate pair is fine.
+  EXPECT_TRUE(DocumentCustomDictionary::WordsContain({u"Wolvic\U0001F600"},
+                                                     u"Wolvic\U0001F600"));
 }
 
 }  // namespace

@@ -115,11 +115,15 @@ SpellCheckProvider::SpellCheckProvider(content::RenderFrame* render_frame,
 SpellCheckProvider::~SpellCheckProvider() {
 }
 
+void SpellCheckProvider::ClearResultCache() {
+  last_request_.clear();
+  last_results_.clear();
+}
+
 void SpellCheckProvider::OnDictionaryUpdated(
     const std::vector<WebString>& words_added) {
   // Clear only cache. Current pending requests should continue as they are.
-  last_request_.clear();
-  last_results_.clear();
+  ClearResultCache();
 
   // render_frame() is nullptr in unit tests.
   if (auto* frame = render_frame()) {
@@ -153,8 +157,7 @@ void SpellCheckProvider::RequestTextChecking(
 
   // Send this text to a browser. A browser checks the user profile and send
   // this text to the Spelling service only if a user enables this feature.
-  last_request_.clear();
-  last_results_.clear();
+  ClearResultCache();
   last_identifier_ = text_check_completions_.Add(std::move(completion));
 
 #if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
@@ -399,15 +402,45 @@ std::vector<WebString> SpellCheckProvider::GetSpellCheckCustomDictionaryWords()
 void SpellCheckProvider::SpellCheckCustomDictionaryChanged(
     const std::vector<std::string>& words_added,
     const std::vector<std::string>& words_removed) {
-  // The dictionary enforces the per-document word-count cap and per-word
-  // length limit, and returns only the words that were actually added.
-  std::vector<std::string> effective_added =
+  // The dictionary normalizes the words, enforces the per-document word-count
+  // cap and per-word length limit, and returns only the normalized words that
+  // were actually added.
+  DocumentCustomDictionary::Words effective_added =
       document_custom_dictionary_.Update(words_added, words_removed);
 
-  // The word set belongs to this frame's document, so update only this frame.
-  // Notifying through |spellcheck_| would reach every frame in the renderer
-  // process.
-  OnDictionaryUpdated(base::ToVector(effective_added, &WebString::FromUtf8));
+  // The dictionary belongs to this frame's document, so update only this
+  // frame. Notifying through |spellcheck_| would reach every frame in the
+  // renderer process.
+  OnDocumentCustomDictionaryChanged(effective_added);
+}
+
+void SpellCheckProvider::OnDocumentCustomDictionaryChanged(
+    const DocumentCustomDictionary::Words& words_added) {
+  // Clear only cache. Current pending requests should continue as they are.
+  ClearResultCache();
+
+  if (words_added.empty()) {
+    return;
+  }
+  // `words_added` is normalized, but existing markers sit on the text as typed,
+  // so normalize the marker text the same way before comparing.
+  RemoveSpellingMarkersIf([&words_added](const std::u16string& marker_text) {
+    return DocumentCustomDictionary::WordsContain(words_added, marker_text);
+  });
+}
+
+void SpellCheckProvider::RemoveSpellingMarkersIf(
+    base::FunctionRef<bool(const std::u16string& marker_text)> matches) {
+  // render_frame() is nullptr in unit tests.
+  auto* frame = render_frame();
+  if (!frame) {
+    return;
+  }
+  DCHECK(frame->GetWebFrame());
+  frame->GetWebFrame()->RemoveSpellingMarkersIf(
+      [matches](const WebString& marker_text) {
+        return matches(marker_text.Utf16());
+      });
 }
 
 #if BUILDFLAG(USE_RENDERER_SPELLCHECKER)

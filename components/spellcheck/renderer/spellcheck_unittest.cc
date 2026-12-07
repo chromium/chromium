@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -27,6 +29,7 @@
 #include "components/spellcheck/common/spellcheck_common.h"
 #include "components/spellcheck/common/spellcheck_features.h"
 #include "components/spellcheck/common/spellcheck_result.h"
+#include "components/spellcheck/renderer/document_custom_dictionary.h"
 #include "components/spellcheck/renderer/empty_local_interface_provider.h"
 #include "components/spellcheck/renderer/hunspell_engine.h"
 #include "components/spellcheck/renderer/spellcheck_language.h"
@@ -1386,6 +1389,35 @@ TEST_P(SpellCheckTest, CreateTextCheckingResultsAddsGrammarMarkers) {
             textcheck_results[0].decoration);
   EXPECT_EQ(spellcheck_results[0].location, textcheck_results[0].location);
   EXPECT_EQ(spellcheck_results[0].length, textcheck_results[0].length);
+}
+
+// Verify that CreateTextCheckingResults() drops a misspelling whose word is in
+// the per-document custom dictionary under a different normalization form, and
+// keeps the others.
+TEST_P(SpellCheckTest,
+       CreateTextCheckingResultsSkipsDocumentCustomWordAcrossForms) {
+  // "zz", then "Pikachú" spelled with a decomposed U+0301 (8 code units).
+  std::u16string text = u"zz Pikachu\u0301";
+  std::vector<SpellCheckResult> spellcheck_results;
+  spellcheck_results.emplace_back(spellcheck::Decoration::SPELLING, 0, 2,
+                                  std::u16string());
+  spellcheck_results.emplace_back(spellcheck::Decoration::SPELLING, 3, 8,
+                                  std::u16string());
+  // "Pikachú" with the precomposed U+00FA, in UTF-8.
+  DocumentCustomDictionary document_custom_dictionary;
+  std::ignore = document_custom_dictionary.Update({"Pikach\xC3\xBA"}, {});
+
+  std::vector<blink::WebTextCheckingResult> textcheck_results;
+  spell_check()->CreateTextCheckingResults(
+      SpellCheck::USE_HUNSPELL_FOR_GRAMMAR, provider_.GetSpellCheckHost(), 0,
+      text, spellcheck_results, &textcheck_results,
+      &document_custom_dictionary);
+
+  ASSERT_EQ(textcheck_results.size(), 1u);
+  EXPECT_EQ(blink::kWebTextDecorationTypeSpelling,
+            textcheck_results[0].decoration);
+  EXPECT_EQ(0, textcheck_results[0].location);
+  EXPECT_EQ(2, textcheck_results[0].length);
 }
 
 // Verify that the SpellCheck preserves the original apostrophe type in the

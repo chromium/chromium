@@ -92,9 +92,10 @@ void SpellCheckCustomDictionary::removeWords(const Vector<String>& words) {
   custom_words.reserve(words.size());
   for (const auto& word : words) {
     // Unlike addWords(), there's no need to skip empty or whitespace-padded
-    // words here: addWords() never stores them, so a removal request for one
-    // matches nothing and is a harmless no-op. Their UTF-8 conversion is
-    // identity, so they can't collide with a stored entry either.
+    // words here: the embedder never stores them, so a removal request for one
+    // matches nothing and is a harmless no-op. The embedder may normalize a
+    // removed word before matching, but it never stores a word that is empty
+    // or padded once normalized, so such a word can't match either.
     //
     // Ill-formed UTF-16 is different and must be rejected:
     // kStrictReplacingErrors rewrites an unpaired surrogate to U+FFFD, a valid

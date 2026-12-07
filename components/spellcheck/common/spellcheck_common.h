@@ -40,8 +40,24 @@ static const size_t kMaxCustomDictionaryWordBytes = 99;
 static const size_t kMaxDocumentCustomDictionaryWords = 20000;
 
 // Maximum number of bytes in a word that can be added to a per-document custom
-// dictionary via the SpellCheckCustomDictionary web API.
+// dictionary via the SpellCheckCustomDictionary web API, measured in UTF-8
+// after normalizing the word (see DocumentCustomDictionary::Normalize()).
 static const size_t kMaxDocumentCustomDictionaryWordBytes = 128;
+
+// Maximum number of bytes, in UTF-8 as supplied, of a word passed to the
+// SpellCheckCustomDictionary web API's addWords() or removeWords(). Longer
+// inputs are skipped before normalizing, which bounds the work a page can
+// cause. It leaves room for decomposed forms that normalization composes.
+//
+// The factor is how many times longer, in UTF-8, an input may be than the
+// normalized word it becomes. The largest known NFC composition shrinkage
+// is 3.5x (e.g. U+1FBE U+0308 U+0301, 7 bytes, composes to U+0390, 2 bytes),
+// so a factor of 8 leaves a wide margin and this cap shouldn't skip an input
+// whose normalized form would fit; it bounds work, not correctness.
+inline constexpr size_t kDocumentCustomDictionaryInputExpansionFactor = 8;
+inline constexpr size_t kMaxDocumentCustomDictionaryInputWordBytes =
+    kDocumentCustomDictionaryInputExpansionFactor *
+    kMaxDocumentCustomDictionaryWordBytes;
 
 base::FilePath GetVersionedFileName(std::string_view input_language,
                                     const base::FilePath& dict_dir);

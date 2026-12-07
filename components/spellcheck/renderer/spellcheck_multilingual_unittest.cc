@@ -132,10 +132,8 @@ class MultilingualSpellCheckTest : public testing::TestWithParam<bool> {
   void ExpectSpellCheckParagraphResults(
       const std::u16string& input,
       const std::vector<SpellCheckResult>& expected) {
-    std::vector<blink::WebTextCheckingResult> results;
-    spellcheck_->SpellCheckParagraph(input, provider_->GetSpellCheckHost(),
-                                     &results,
-                                     &provider_->document_custom_dictionary());
+    const std::vector<blink::WebTextCheckingResult> results =
+        SpellCheckParagraphResults(input);
 
     EXPECT_EQ(expected.size(), results.size());
     size_t size = std::min(results.size(), expected.size());
@@ -144,6 +142,17 @@ class MultilingualSpellCheckTest : public testing::TestWithParam<bool> {
       EXPECT_EQ(expected[i].location, results[i].location);
       EXPECT_EQ(expected[i].length, results[i].length);
     }
+  }
+
+  // Returns the paragraph results for `input`, filtered by the provider's
+  // per-document custom words.
+  std::vector<blink::WebTextCheckingResult> SpellCheckParagraphResults(
+      const std::u16string& input) {
+    std::vector<blink::WebTextCheckingResult> results;
+    spellcheck_->SpellCheckParagraph(input, provider_->GetSpellCheckHost(),
+                                     &results,
+                                     &provider_->document_custom_dictionary());
+    return results;
   }
 
  private:
@@ -334,6 +343,38 @@ TEST_P(MultilingualSpellCheckTest,
   CheckSpellCheckWordResults("en-US,ru-RU", kFlagged);
 }
 
+// A word added in one Unicode normalization form matches text that spells it
+// in another, for the synchronous CheckSpelling() path.
+TEST_P(MultilingualSpellCheckTest,
+       CustomDictionarySpellCheckWordMatchesAcrossNormalizationForms) {
+  // "Pikachú" precomposed (U+00FA) and decomposed (u + U+0301).
+  const wchar_t kComposed[] = L"Pikach\x00FA";
+  const wchar_t kDecomposed[] = L"Pikachu\x0301";
+
+  const SpellcheckTestCase kFlagged[] = {{kComposed, 0, 7},
+                                         {kDecomposed, 0, 8}};
+  // ReinitializeSpellCheck.
+  ExpectSpellCheckWordResults("en-US,es-ES", kFlagged);
+
+  const SpellcheckTestCase kAccepted[] = {{kComposed, 0, 0},
+                                          {kDecomposed, 0, 0}};
+
+  // Add the composed form; both spellings are accepted.
+  static_cast<blink::WebTextCheckClient*>(provider())
+      ->SpellCheckCustomDictionaryChanged({base::WideToUTF8(kComposed)}, {});
+  CheckSpellCheckWordResults("en-US,es-ES", kAccepted);
+
+  // Removing the decomposed form removes the composed entry.
+  static_cast<blink::WebTextCheckClient*>(provider())
+      ->SpellCheckCustomDictionaryChanged({}, {base::WideToUTF8(kDecomposed)});
+  CheckSpellCheckWordResults("en-US,es-ES", kFlagged);
+
+  // Add the decomposed form; both spellings are accepted.
+  static_cast<blink::WebTextCheckClient*>(provider())
+      ->SpellCheckCustomDictionaryChanged({base::WideToUTF8(kDecomposed)}, {});
+  CheckSpellCheckWordResults("en-US,es-ES", kAccepted);
+}
+
 // If there are no spellcheck languages, no text should be marked as misspelled.
 TEST_P(MultilingualSpellCheckTest, MultilingualSpellCheckParagraphBlank) {
   ReinitializeSpellCheck(std::string());
@@ -401,6 +442,24 @@ TEST_P(MultilingualSpellCheckTest,
       // English, German, and Spanish words, all spelled correctly.
       u"rocket Schwarzkommando destruyan pcnyhon",
       std::vector<SpellCheckResult>());
+}
+
+// Paragraph counterpart of
+// CustomDictionarySpellCheckWordMatchesAcrossNormalizationForms.
+TEST_P(MultilingualSpellCheckTest,
+       CustomDictionarySpellCheckParagraphMatchesAcrossNormalizationForms) {
+  ReinitializeSpellCheck("en-US,es-ES");
+  // "rocket Pikachu Pikachu", each with an acute accent on the final "u":
+  // precomposed (U+00FA), then decomposed (u + U+0301).
+  const std::u16string kText = u"rocket Pikach\u00fa Pikachu\u0301";
+  std::vector<SpellCheckResult> expected;
+  expected.emplace_back(spellcheck::Decoration::SPELLING, 7, 7);
+  expected.emplace_back(spellcheck::Decoration::SPELLING, 15, 8);
+  ExpectSpellCheckParagraphResults(kText, expected);
+
+  static_cast<blink::WebTextCheckClient*>(provider())
+      ->SpellCheckCustomDictionaryChanged({"Pikachu\xCC\x81"}, {});
+  ExpectSpellCheckParagraphResults(kText, std::vector<SpellCheckResult>());
 }
 
 // Ensure that suggestions are handled properly for multiple languages.

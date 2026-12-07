@@ -46,8 +46,10 @@ class WebTextCheckClient {
       const std::vector<std::string>& words_removed) {}
 
   // Returns the words the document added through the SpellCheckCustomDictionary
-  // web API, sorted. The API has no way for page script to read the words back;
-  // this is for DevTools.
+  // web API, sorted, in the form the embedder stores them. That can differ from
+  // the strings the page supplied, e.g. when the embedder normalizes words, and
+  // spellings that store the same way appear once. The API has no way for page
+  // script to read the words back; this is for DevTools.
   virtual std::vector<WebString> GetSpellCheckCustomDictionaryWords() const {
     return {};
   }
