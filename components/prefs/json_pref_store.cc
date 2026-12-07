@@ -31,7 +31,21 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/default_clock.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/prefs/pref_filter.h"
+
+#if !BUILDFLAG(IS_WIN)
+namespace prefs {
+
+// Skips scanning the parent directory for leftover `ImportantFileWriter` temp
+// files when reading a missing JSON pref file. On POSIX platforms, rename(2)
+// is atomic and cannot unlink an existing target file on failure, so scanning
+// the directory for recovery candidates on missing pref files adds unnecessary
+// blocking I/O during startup.
+BASE_FEATURE(kSkipRestoreMissingPrefFile, base::FEATURE_DISABLED_BY_DEFAULT);
+
+}  // namespace prefs
+#endif
 
 // Result returned from internal read tasks.
 struct JsonPrefStore::ReadResult {
@@ -112,10 +126,26 @@ const char* GetHistogramSuffix(const base::FilePath& path) {
   return it != kAllowList.end() ? *it : "";
 }
 
+bool ShouldRestoreMissingFile() {
+#if BUILDFLAG(IS_WIN)
+  return true;
+#else
+  // Local State is loaded before `FeatureList` is initialized. Avoid early
+  // `FeatureList` access during bootstrap.
+  if (!base::FeatureList::GetInstance()) {
+    return true;
+  }
+  return !base::FeatureList::IsEnabled(prefs::kSkipRestoreMissingPrefFile);
+#endif
+}
+
 std::unique_ptr<JsonPrefStore::ReadResult> ReadPrefsFromDisk(
-    const base::FilePath& path) {
-  base::ImportantFileWriter::RestoreMissingFileIfNeeded(
-      path, GetHistogramSuffix(path));
+    const base::FilePath& path,
+    bool restore_missing_file) {
+  if (restore_missing_file) {
+    base::ImportantFileWriter::RestoreMissingFileIfNeeded(
+        path, GetHistogramSuffix(path));
+  }
 
   int error_code;
   std::string error_msg;
@@ -278,7 +308,7 @@ PersistentPrefStore::PrefReadError JsonPrefStore::GetReadError() const {
 PersistentPrefStore::PrefReadError JsonPrefStore::ReadPrefs() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  OnFileRead(ReadPrefsFromDisk(path_));
+  OnFileRead(ReadPrefsFromDisk(path_, ShouldRestoreMissingFile()));
   return filtering_in_progress_ ? PREF_READ_ERROR_ASYNCHRONOUS_TASK_INCOMPLETE
                                 : read_error_;
 }
@@ -291,7 +321,8 @@ void JsonPrefStore::ReadPrefsAsync(ReadErrorDelegate* error_delegate) {
 
   // Weakly binds the read task so that it doesn't kick in during shutdown.
   file_task_runner_->PostTaskAndReplyWithResult(
-      FROM_HERE, base::BindOnce(&ReadPrefsFromDisk, path_),
+      FROM_HERE,
+      base::BindOnce(&ReadPrefsFromDisk, path_, ShouldRestoreMissingFile()),
       base::BindOnce(&JsonPrefStore::OnFileRead,
                      weak_ptr_factory_.GetWeakPtr()));
 }

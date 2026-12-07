@@ -13,6 +13,7 @@
 #include <string_view>
 
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/important_file_writer.h"
 #include "base/functional/callback_forward.h"
@@ -21,6 +22,7 @@
 #include "base/sequence_checker.h"
 #include "base/task/thread_pool.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/prefs/persistent_pref_store.h"
 #include "components/prefs/pref_filter.h"
 #include "components/prefs/prefs_export.h"
@@ -34,6 +36,14 @@ class JsonPrefStoreLossyWriteTest;
 class SequencedTaskRunner;
 class WriteCallbacksObserver;
 }  // namespace base
+
+#if !BUILDFLAG(IS_WIN)
+namespace prefs {
+
+COMPONENTS_PREFS_EXPORT BASE_DECLARE_FEATURE(kSkipRestoreMissingPrefFile);
+
+}  // namespace prefs
+#endif
 
 // A writable PrefStore implementation that is used for user preferences.
 class COMPONENTS_PREFS_EXPORT JsonPrefStore final

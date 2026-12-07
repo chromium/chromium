@@ -7,9 +7,13 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -30,6 +34,7 @@
 #include "base/test/task_environment.h"
 #include "base/threading/thread.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/prefs/persistent_pref_store_unittest.h"
 #include "components/prefs/pref_filter.h"
 #include "components/prefs/testing_pref_service.h"
@@ -1168,4 +1173,200 @@ TEST_F(JsonPrefStoreApiTest, SetPrefServiceOnFilter) {
   // Verify that the filter now holds the correct PrefService pointer.
   EXPECT_EQ(&pref_service, raw_filter->get_pref_service_for_testing());
 }
+
+namespace {
+
+// Creates a leftover `ImportantFileWriter` temporary file next to `pref_file`
+// populated with `content`, simulating a recovery candidate left behind after a
+// failed atomic file replacement when `pref_file` itself is missing.
+base::FilePath CreateTempCandidate(const base::FilePath& pref_file,
+                                   std::string_view content) {
+  base::FilePath candidate;
+  CHECK(CreateAndOpenTemporaryFileInDir(pref_file.DirName(), &candidate,
+                                        /*additional_flags=*/0,
+                                        pref_file.BaseName().value())
+            .IsValid());
+  CHECK(WriteFile(candidate, content));
+  return candidate;
+}
+
+#if !BUILDFLAG(IS_WIN)
+class JsonPrefStoreSkipRestoreTest : public testing::Test {
+ protected:
+  explicit JsonPrefStoreSkipRestoreTest(bool enable_skip_restore) {
+    // Initialize `feature_list_` before `task_environment_` starts `ThreadPool`
+    // workers (and destroy it after shutdown) to avoid TSan data races.
+    feature_list_.InitWithFeatureState(prefs::kSkipRestoreMissingPrefFile,
+                                       enable_skip_restore);
+    task_environment_.emplace();
+  }
+
+  void SetUp() override { ASSERT_TRUE(temp_dir_.CreateUniqueTempDir()); }
+
+  base::FilePath GetTestFile() const {
+    return temp_dir_.GetPath().AppendASCII("write.json");
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  std::optional<base::test::TaskEnvironment> task_environment_;
+  base::ScopedTempDir temp_dir_;
+};
+
+class JsonPrefStoreSkipRestoreDisabledTest
+    : public JsonPrefStoreSkipRestoreTest {
+ protected:
+  JsonPrefStoreSkipRestoreDisabledTest()
+      : JsonPrefStoreSkipRestoreTest(/*enable_skip_restore=*/false) {}
+};
+
+class JsonPrefStoreSkipRestoreEnabledTest
+    : public JsonPrefStoreSkipRestoreTest {
+ protected:
+  JsonPrefStoreSkipRestoreEnabledTest()
+      : JsonPrefStoreSkipRestoreTest(/*enable_skip_restore=*/true) {}
+};
+#endif  // !BUILDFLAG(IS_WIN)
+
+}  // namespace
+
+#if BUILDFLAG(IS_WIN)
+// Verifies that on Windows, `JsonPrefStore::ReadPrefs()` restores a missing
+// pref file from a leftover `ImportantFileWriter` temporary file candidate and
+// records the restoration metric.
+TEST_F(JsonPrefStoreApiTest, RestoresMissingFileFromTempCandidate) {
+  base::HistogramTester histogram_tester;
+
+  const base::FilePath pref_file = GetTestFile();
+  const base::FilePath candidate = CreateTempCandidate(pref_file, kReadJson);
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(pref_file);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE, pref_store->ReadPrefs());
+
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(pref_store->GetValue(kHomePage, &value));
+  EXPECT_EQ("http://www.cnn.com", value->GetString());
+  EXPECT_TRUE(PathExists(pref_file));
+  EXPECT_FALSE(PathExists(candidate));
+  // 2 corresponds to `MissingFileRestoreResult::kRestored`.
+  histogram_tester.ExpectUniqueSample(
+      "ImportantFile.MissingFileRestoreResult.All", 2, 1);
+}
+#else
+// Verifies that with `kSkipRestoreMissingPrefFile` disabled, a synchronous read
+// of a missing pref file restores it from a leftover `ImportantFileWriter`
+// temporary file candidate and records the restoration metric.
+TEST_F(JsonPrefStoreSkipRestoreDisabledTest,
+       RestoresMissingFileFromTempCandidate) {
+  base::HistogramTester histogram_tester;
+
+  const base::FilePath pref_file = GetTestFile();
+  const base::FilePath candidate = CreateTempCandidate(pref_file, kReadJson);
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(pref_file);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE, pref_store->ReadPrefs());
+
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(pref_store->GetValue(kHomePage, &value));
+  EXPECT_EQ("http://www.cnn.com", value->GetString());
+  EXPECT_TRUE(PathExists(pref_file));
+  EXPECT_FALSE(PathExists(candidate));
+  // 2 corresponds to `MissingFileRestoreResult::kRestored`.
+  histogram_tester.ExpectUniqueSample(
+      "ImportantFile.MissingFileRestoreResult.All", 2, 1);
+}
+
+// Verifies that with `kSkipRestoreMissingPrefFile` enabled, a synchronous read
+// of a missing pref file skips the recovery scan, leaves any temporary file
+// candidate untouched, and reports `PREF_READ_ERROR_NO_FILE`.
+TEST_F(JsonPrefStoreSkipRestoreEnabledTest, SkipsMissingFileRestoreOnSyncRead) {
+  base::HistogramTester histogram_tester;
+
+  const base::FilePath pref_file = GetTestFile();
+  const base::FilePath candidate = CreateTempCandidate(pref_file, kReadJson);
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(pref_file);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NO_FILE,
+            pref_store->ReadPrefs());
+
+  EXPECT_FALSE(PathExists(pref_file));
+  EXPECT_TRUE(PathExists(candidate));
+  histogram_tester.ExpectTotalCount(
+      "ImportantFile.MissingFileRestoreResult.All", 0);
+}
+
+// Verifies that with `kSkipRestoreMissingPrefFile` enabled, an asynchronous
+// read of a missing pref file skips the recovery scan on the file sequence,
+// leaves any temporary file candidate untouched, and reports
+// `PREF_READ_ERROR_NO_FILE`.
+TEST_F(JsonPrefStoreSkipRestoreEnabledTest,
+       SkipsMissingFileRestoreOnAsyncRead) {
+  base::HistogramTester histogram_tester;
+
+  const base::FilePath pref_file = GetTestFile();
+  const base::FilePath candidate = CreateTempCandidate(pref_file, kReadJson);
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(pref_file);
+  MockPrefStoreObserver observer;
+  base::RunLoop run_loop;
+  EXPECT_CALL(observer, OnInitializationCompleted(true)).WillOnce([&](bool) {
+    run_loop.Quit();
+  });
+  pref_store->AddObserver(&observer);
+  pref_store->ReadPrefsAsync(nullptr);
+  run_loop.Run();
+  pref_store->RemoveObserver(&observer);
+
+  EXPECT_TRUE(pref_store->IsInitializationComplete());
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NO_FILE,
+            pref_store->GetReadError());
+  EXPECT_FALSE(PathExists(pref_file));
+  EXPECT_TRUE(PathExists(candidate));
+  histogram_tester.ExpectTotalCount(
+      "ImportantFile.MissingFileRestoreResult.All", 0);
+}
+
+// Verifies that with `kSkipRestoreMissingPrefFile` enabled, reading an existing
+// pref file still loads its contents normally without recording restore
+// metrics.
+TEST_F(JsonPrefStoreSkipRestoreEnabledTest,
+       ReadsExistingFileWithoutRestoreScan) {
+  base::HistogramTester histogram_tester;
+
+  const base::FilePath pref_file = GetTestFile();
+  ASSERT_TRUE(WriteFile(pref_file, kReadJson));
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(pref_file);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE, pref_store->ReadPrefs());
+
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(pref_store->GetValue(kHomePage, &value));
+  EXPECT_EQ("http://www.cnn.com", value->GetString());
+  histogram_tester.ExpectTotalCount(
+      "ImportantFile.MissingFileRestoreResult.All", 0);
+}
+
+// Verifies that reading a missing pref file before `FeatureList` initialization
+// (such as Local State during early bootstrap) still restores from a temporary
+// file candidate without triggering early `FeatureList` access.
+TEST(JsonPrefStoreBootstrapTest, RestoresMissingFileWithoutFeatureList) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  const base::FilePath pref_file =
+      temp_dir.GetPath().AppendASCII("Local State");
+  const base::FilePath candidate = CreateTempCandidate(pref_file, kReadJson);
+
+  // Clear `FeatureList` to simulate Local State bootstrap before `FeatureList`
+  // initialization, keeping the test single-threaded while cleared.
+  base::test::ScopedFeatureList null_feature_list;
+  null_feature_list.InitWithNullFeatureAndFieldTrialLists();
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(
+      pref_file, nullptr, base::SingleThreadTaskRunner::GetCurrentDefault());
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE, pref_store->ReadPrefs());
+  EXPECT_EQ(nullptr, base::FeatureList::GetEarlyAccessedFeatureForTesting());
+  EXPECT_TRUE(PathExists(pref_file));
+  EXPECT_FALSE(PathExists(candidate));
+}
+#endif  // BUILDFLAG(IS_WIN)
 }  // namespace base
