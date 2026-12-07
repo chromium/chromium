@@ -245,31 +245,24 @@ TEST_F(PassKitTabHelperTest, EmptyFile) {
       1);
 }
 
-// Tests downloading 2 empty pkpass files.
-TEST_F(PassKitTabHelperTest, MultipleEmptyFiles) {
-  auto task =
-      std::make_unique<web::FakeDownloadTask>(GURL(kUrl), kPkPassMimeType);
-  web::FakeDownloadTask* task_ptr = task.get();
-  tab_helper()->Download(std::move(task));
+// Tests that starting a second PassKit download cancels and replaces the first
+// in-progress download.
+TEST_F(PassKitTabHelperTest, NewDownloadCancelsPreviousInFlightDownload) {
+  web::FakeDownloadTask* task_ptr = StartInFlightPassKitDownload();
+  base::WeakPtr<web::DownloadTask> weak_task = task_ptr->GetWeakPtr();
+  DownloadCancellationObserver cancellation_observer(task_ptr);
+  ASSERT_TRUE(weak_task);
 
-  auto task2 =
-      std::make_unique<web::FakeDownloadTask>(GURL(kUrl), kPkPassMimeType);
-  web::FakeDownloadTask* task_ptr2 = task2.get();
-  tab_helper()->Download(std::move(task2));
+  web::FakeDownloadTask* task_ptr2 = StartInFlightPassKitDownload();
+  EXPECT_TRUE(cancellation_observer.cancelled());
+  EXPECT_FALSE(weak_task);
 
-  task_ptr->SetDone(true);
+  task_ptr2->SetDone(true);
   EXPECT_EQ(1U, handler_.passes.count);
   EXPECT_TRUE([handler_.passes.firstObject isKindOfClass:[NSNull class]]);
 
-  task_ptr2->SetDone(true);
-  EXPECT_EQ(2U, handler_.passes.count);
-  EXPECT_TRUE([handler_.passes.lastObject isKindOfClass:[NSNull class]]);
-
   histogram_tester_.ExpectUniqueSample(
-      kUmaDownloadPassKitResult,
-      static_cast<base::HistogramBase::Sample32>(
-          DownloadPassKitResult::kParsingFailure),
-      2);
+      kUmaDownloadPassKitResult, DownloadPassKitResult::kParsingFailure, 1);
 }
 
 // Tests downloading a valid pkpass file.

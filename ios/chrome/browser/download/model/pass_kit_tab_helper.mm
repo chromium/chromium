@@ -9,11 +9,11 @@
 #import <string>
 #import <utility>
 
+#import "base/check_op.h"
 #import "base/files/file_path.h"
 #import "base/memory/ptr_util.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
-#import "ios/chrome/browser/download/model/download_task_util.h"
 #import "ios/chrome/browser/download/model/pass_kit_tab_helper_delegate.h"
 #import "ios/chrome/browser/shared/model/utils/mime_type_util.h"
 #import "ios/chrome/browser/shared/public/commands/web_content_commands.h"
@@ -68,12 +68,11 @@ void PassKitTabHelper::Download(std::unique_ptr<web::DownloadTask> task) {
   if (!web_state_->IsVisible()) {
     return;
   }
-  web::DownloadTask* task_ptr = task.get();
-  // Start may call OnDownloadUpdated immediately, so add the task to the set of
-  // unfinished tasks.
-  tasks_.insert(std::move(task));
-  task_ptr->AddObserver(this);
-  task_ptr->Start(base::FilePath());
+  CancelPendingDownloads();
+  // Start may call OnDownloadUpdated immediately, so store `task_` first.
+  task_ = std::move(task);
+  task_->AddObserver(this);
+  task_->Start(base::FilePath());
 }
 
 void PassKitTabHelper::SetWebContentsHandler(id<WebContentCommands> handler) {
@@ -112,29 +111,22 @@ void PassKitTabHelper::DidFinishNavigation(
 #pragma mark - DownloadTaskObserver
 
 void PassKitTabHelper::OnDownloadUpdated(web::DownloadTask* updated_task) {
-  auto iterator = tasks_.find(updated_task);
-  DCHECK(iterator != tasks_.end());
+  CHECK_EQ(task_.get(), updated_task);
   if (!updated_task->IsDone()) {
     return;
   }
 
-  // Extract the std::unique_ptr<> from the std::set<>.
-  auto node = tasks_.extract(iterator);
-  auto task = std::move(node.value());
-  DCHECK_EQ(task.get(), updated_task);
-
-  // Stop observing the task as its ownership is transfered to the callback
-  // that will destroy when it is invoked or cancelled.
-  updated_task->RemoveObserver(this);
+  std::unique_ptr<web::DownloadTask> task = std::move(task_);
+  task->RemoveObserver(this);
 
   DownloadPassKitResult uma_result = GetUmaHttpResult(task.get());
 
   if (task->GetMimeType() == kPkBundledPassMimeType) {
-    updated_task->GetResponseData(
+    task->GetResponseData(
         base::BindOnce(&PassKitTabHelper::OnDownloadBundledPassesDataRead,
                        weak_factory_.GetWeakPtr(), uma_result));
   } else {
-    updated_task->GetResponseData(
+    task->GetResponseData(
         base::BindOnce(&PassKitTabHelper::OnDownloadPassDataRead,
                        weak_factory_.GetWeakPtr(), uma_result));
   }
@@ -144,7 +136,12 @@ void PassKitTabHelper::OnDownloadUpdated(web::DownloadTask* updated_task) {
 
 void PassKitTabHelper::CancelPendingDownloads() {
   weak_factory_.InvalidateWeakPtrs();
-  CancelAndClearDownloadTasks(&tasks_, this);
+  if (std::unique_ptr<web::DownloadTask> task = std::move(task_)) {
+    task->RemoveObserver(this);
+    if (!task->IsDone()) {
+      task->Cancel();
+    }
+  }
 }
 
 void PassKitTabHelper::OnDownloadBundledPassesDataRead(

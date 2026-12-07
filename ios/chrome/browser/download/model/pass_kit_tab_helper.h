@@ -8,9 +8,7 @@
 #import <Foundation/Foundation.h>
 
 #import <memory>
-#import <set>
 
-#import "base/containers/unique_ptr_adapters.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/scoped_observation.h"
@@ -67,8 +65,9 @@ class PassKitTabHelper : public web::WebStateUserData<PassKitTabHelper>,
   ~PassKitTabHelper() override;
 
   // Asynchronously downloads pkpass file using the given `task` when the
-  // WebState is visible; downloads triggered while hidden are dropped. Asks
-  // delegate to present "Add pkpass" dialog when the download is complete.
+  // WebState is visible; downloads triggered while hidden are dropped, and any
+  // prior in-progress download is cancelled. Asks delegate to present "Add
+  // pkpass" dialog when the download is complete.
   virtual void Download(std::unique_ptr<web::DownloadTask> task);
 
   // Set the web content handler, used to display the passkit UI.
@@ -91,8 +90,8 @@ class PassKitTabHelper : public web::WebStateUserData<PassKitTabHelper>,
   // web::DownloadTaskObserver overrides:
   void OnDownloadUpdated(web::DownloadTask* task) override;
 
-  // Cancels and clears all in-flight download tasks and invalidates pending
-  // asynchronous callbacks.
+  // Cancels the active download task and invalidates pending asynchronous
+  // callbacks.
   void CancelPendingDownloads();
 
   // Called when the downloaded data of bundled passkits is available.
@@ -113,9 +112,8 @@ class PassKitTabHelper : public web::WebStateUserData<PassKitTabHelper>,
 
   raw_ptr<web::WebState> web_state_;
   __weak id<WebContentCommands> handler_ = nil;
-  // Set of unfinished download tasks.
-  std::set<std::unique_ptr<web::DownloadTask>, base::UniquePtrComparator>
-      tasks_;
+  // Currently active download task, if any.
+  std::unique_ptr<web::DownloadTask> task_;
 
   // Util used for unzipping through Rust.
   RustUnzipper* unzipper_;
