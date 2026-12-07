@@ -61,6 +61,7 @@ public class FuseboxPlusButtonIphControllerUnitTest {
     private final SettableNonNullObservableSupplier<@StatusIconType Integer>
             mStatusIconTypeSupplier = ObservableSuppliers.createNonNull(StatusIconType.NONE);
     private boolean mIsFuseboxGuidedTourModeActive;
+    private boolean mIsOffTheRecord;
 
     private View mStatusView;
     private FuseboxPlusButtonIphController mController;
@@ -74,19 +75,22 @@ public class FuseboxPlusButtonIphControllerUnitTest {
                 createController(
                         mFuseboxStateSupplier,
                         mStatusIconTypeSupplier,
-                        () -> mIsFuseboxGuidedTourModeActive);
+                        () -> mIsFuseboxGuidedTourModeActive,
+                        () -> mIsOffTheRecord);
     }
 
     private FuseboxPlusButtonIphController createController(
             SettableNonNullObservableSupplier<@FuseboxState Integer> fuseboxStateSupplier,
             SettableNonNullObservableSupplier<@StatusIconType Integer> statusIconTypeSupplier,
-            BooleanSupplier isFuseboxGuidedTourModeActiveSupplier) {
+            BooleanSupplier isFuseboxGuidedTourModeActiveSupplier,
+            BooleanSupplier isOffTheRecordSupplier) {
         return new FuseboxPlusButtonIphController(
                 mUserEducationHelper,
                 mStatusView,
                 fuseboxStateSupplier,
                 statusIconTypeSupplier,
-                isFuseboxGuidedTourModeActiveSupplier);
+                isFuseboxGuidedTourModeActiveSupplier,
+                isOffTheRecordSupplier);
     }
 
     private void setIphShowingState() {
@@ -222,7 +226,8 @@ public class FuseboxPlusButtonIphControllerUnitTest {
         var statusIconTypeSupplier = ObservableSuppliers.createNonNull(StatusIconType.NONE);
 
         var controller =
-                createController(fuseboxStateSupplier, statusIconTypeSupplier, () -> false);
+                createController(
+                        fuseboxStateSupplier, statusIconTypeSupplier, () -> false, () -> false);
 
         assertFalse(fuseboxStateSupplier.hasObservers());
         assertFalse(statusIconTypeSupplier.hasObservers());
@@ -243,6 +248,16 @@ public class FuseboxPlusButtonIphControllerUnitTest {
         mIphCommandCaptor.getValue().onBlockedCallback.run();
 
         verifyNoInteractions(mMetrics);
+    }
+
+    @Test
+    public void updateVisibility_offTheRecord_doesNotShowIph() {
+        mIsOffTheRecord = true;
+
+        setIphShowingState();
+
+        assertFalse(mController.isShowingForTesting());
+        verifyNoInteractions(mUserEducationHelper);
     }
 
     @Test

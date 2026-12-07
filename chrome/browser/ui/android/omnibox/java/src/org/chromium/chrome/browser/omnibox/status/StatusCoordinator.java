@@ -145,7 +145,8 @@ public class StatusCoordinator implements LocationBarDataProvider.Observer {
                         mStatusView,
                         fuseboxStateSupplier,
                         mMediator.getStatusIconTypeSupplier(),
-                        isFuseboxGuidedTourModeActiveSupplier);
+                        isFuseboxGuidedTourModeActiveSupplier,
+                        locationBarDataProvider::isOffTheRecord);
 
         Resources res = mStatusView.getResources();
         int statusIconWidth = resourceProvider.getStatusIconSize();

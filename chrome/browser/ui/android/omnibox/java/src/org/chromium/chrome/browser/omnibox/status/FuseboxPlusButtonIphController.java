@@ -36,6 +36,7 @@ class FuseboxPlusButtonIphController {
     private final NonNullObservableSupplier<@FuseboxState Integer> mFuseboxStateSupplier;
     private final NonNullObservableSupplier<@StatusIconType Integer> mStatusIconTypeSupplier;
     private final BooleanSupplier mIsFuseboxGuidedTourModeActiveSupplier;
+    private final BooleanSupplier mIsOffTheRecordSupplier;
     private final Callback<@FuseboxState Integer> mFuseboxStateObserver = _ -> updateVisibility();
     private final Callback<@StatusIconType Integer> mStatusIconTypeObserver =
             _ -> updateVisibility();
@@ -49,18 +50,21 @@ class FuseboxPlusButtonIphController {
      * @param statusIconTypeSupplier Supplies the currently resolved {@link StatusIconType}.
      * @param isFuseboxGuidedTourModeActiveSupplier Supplies whether fusebox guided tour mode is
      *     active.
+     * @param isOffTheRecordSupplier Supplies whether the active profile is off-the-record.
      */
     FuseboxPlusButtonIphController(
             UserEducationHelper userEducationHelper,
             View statusView,
             NonNullObservableSupplier<@FuseboxState Integer> fuseboxStateSupplier,
             NonNullObservableSupplier<@StatusIconType Integer> statusIconTypeSupplier,
-            BooleanSupplier isFuseboxGuidedTourModeActiveSupplier) {
+            BooleanSupplier isFuseboxGuidedTourModeActiveSupplier,
+            BooleanSupplier isOffTheRecordSupplier) {
         mUserEducationHelper = userEducationHelper;
         mStatusView = statusView;
         mFuseboxStateSupplier = fuseboxStateSupplier;
         mStatusIconTypeSupplier = statusIconTypeSupplier;
         mIsFuseboxGuidedTourModeActiveSupplier = isFuseboxGuidedTourModeActiveSupplier;
+        mIsOffTheRecordSupplier = isOffTheRecordSupplier;
 
         // Suppress on desktop by not adding observers.
         if (OmniboxCapabilities.isDesktopPlatform()) return;
@@ -91,7 +95,8 @@ class FuseboxPlusButtonIphController {
                 mFuseboxStateSupplier.get() == FuseboxState.COMPACT
                         && mStatusIconTypeSupplier.get() == StatusIconType.FUSEBOX_PLUS_BUTTON
                         && mStatusView.isShown()
-                        && !isLandscapePhone();
+                        && !isLandscapePhone()
+                        && !mIsOffTheRecordSupplier.getAsBoolean();
         if (shouldShow) {
             show();
         } else {
