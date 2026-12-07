@@ -6811,6 +6811,13 @@ https://chromeenterprise.google/policies/url-patterns/ 페이지를 참고하세
 
 이 정책을 사용 중지하면 QR 코드 생성기 기능이 사용 중지됩니다.</translation>
 <translation id="5170018694841697392">Google 검색에서 세이프서치 사용 안함</translation>
+<translation id="5171392554778260359">이 정책을 통해 관리자는 <ph name="PRODUCT_NAME" />의 테마 색상을 구성할 수 있습니다. 입력 문자열은 '#RRGGBB' 형식의 유효한 16진수 색상이어야 합니다.
+
+      이 정책을 유효한 16진수 색상으로 설정하면 해당 색상을 기준으로 하는 테마가 자동으로 생성되어 브라우저에 적용됩니다. 이 정책에 의해 설정된 테마는 사용자가 변경할 수 없습니다.
+
+      정책을 설정하지 않으면 사용자가 원하는 대로 브라우저의 테마를 변경할 수 있습니다.
+
+      참고: Android에서는 재시작 후에만 정책이 브라우저에 적용됩니다.</translation>
 <translation id="5172109919208094208">이 정책은 사용자가 주소 표시줄에서 단축어를 사용하여 빠르게 검색할 수 있는 사이트 목록을 제공합니다. 사용자는 주소 표시줄에 단축어 또는 @shortcut(예: @work)을 입력한 다음 스페이스바 또는 Tab 키를 눌러 검색을 시작할 수 있습니다.
 
 각 사이트에는 <ph name="NAME_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="SHORTCUT_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="URL_SITE_SEARCH_SETTINGS_FIELD" /> 입력란이 필요합니다.

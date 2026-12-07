@@ -723,6 +723,7 @@
 <translation id="1798726622311813209">Kredi ve banka kartları</translation>
 <translation id="1802687198411089702">Sayfa yanıt vermiyor. Sayfanın yanıt vermesini bekleyebilir veya sayfadan çıkabilirsiniz.</translation>
 <translation id="1803287124763873748">Telefonda oturum açılsın mı?</translation>
+<translation id="1803357771926359311">Sohbet geçmişiniz veya ayarlarınız etkilenebilir.</translation>
 <translation id="1803531841600994172">Çeviri hedef dili</translation>
 <translation id="1803703903842028149">Kredi ve banka kartları ile IBAN'lar</translation>
 <translation id="180441032496361123"><ph name="SEARCH_ENGINE_NAME" /> ağını etkinleştirmek için tıklayın</translation>
@@ -1701,6 +1702,7 @@
 <translation id="2871029453856004998">Bu uygulama tehlikeli olabilir ve Google tarafından engellenmiştir</translation>
 <translation id="2871733351037274014">Sayfaları önceden yükle</translation>
 <translation id="2871813825302180988">Bu hesap bu cihazda zaten kullanılıyor.</translation>
+<translation id="2872736500963950098">Kuruluşunuz, Chrome'da Gemini Enterprise ile ilgili politikalarını güncelledi</translation>
 <translation id="2874939134665556319">Önceki parça</translation>
 <translation id="2875698561019555027">(Chrome hata sayfaları)</translation>
 <translation id="2876369937070532032">Güvenliğiniz risk altında olduğunda ziyaret ettiğiniz bazı sayfaların URL'lerini Google'a gönderir</translation>
@@ -3321,6 +3323,7 @@
 <translation id="4593021220803146968"><ph name="URL" /> adresine &amp;git</translation>
 <translation id="4593962599442730215">Tercihlerinizi değiştirin</translation>
 <translation id="4595560905247879544">Uygulamalar ve uzantılar sadece yönetici (<ph name="CUSTODIAN_NAME" />) tarafından değiştirilebilir.</translation>
+<translation id="4595827772758283031">Sohbet geçmişiniz veya ayarlarınız etkilenebilir</translation>
 <translation id="4598345735110653698">Geçiş anahtarlarını yönet</translation>
 <translation id="4600978165652322776">Bir ağ hatası oluştu. İnternet bağlantınızı ve ağ ayarlarınızı kontrol edin.</translation>
 <translation id="4601095002996233687">Şüpheli indirme işlemleri için ayrıntılı taramalar.</translation>
@@ -3439,6 +3442,7 @@
 <translation id="4715631922189108923">Kullanıcı adını düzenle</translation>
 <translation id="47158868804223727">Genişletmek veya daraltmak için grup adını tıklayın</translation>
 <translation id="471759229191973607">Temayı değiştir</translation>
+<translation id="4721436080211542611">Kuruluşunuz, Chrome'daki Gemini Enterprise politikalarını güncelledi. Devam etmek için tarayıcınızı yeniden başlatmanız gerekiyor.</translation>
 <translation id="4722332387043141878">Sanal gerçeklik veya fitness takibi gibi özelliklerin kullanılması için siteler genellikle cihazınızın hareket ve ışık sensörlerini kullanır</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Grubu sil}other{Grupları sil}}</translation>
 <translation id="4722735765955348426"><ph name="USERNAME" /> için şifre</translation>
@@ -4559,6 +4563,7 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="5990386583461751448">Çevrildi</translation>
 <translation id="5991039386730545918">Seçtiğiniz sayfa rengi teması yalnızca sistem yüksek kontrastı açıkken kullanılır</translation>
 <translation id="5992652489368666106">Kenarlık yok</translation>
+<translation id="599463189994396731">Açtığınız veya sizinle paylaşılan dosyalar burada görünür</translation>
 <translation id="5996490984199062729">Profiliniz ayarlanmadı</translation>
 <translation id="5997337190805127100">Site Erişimi Hakkında Daha Fazla Bilgi</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" /> ayrıntılarını göster</translation>
@@ -6461,6 +6466,7 @@ Anahtar dosyanızı güvenli bir yerde saklayın. Uzantınızın yeni sürümler
 <translation id="8053390638574070785">Bu Sayfayı Tekrar Yükle</translation>
 <translation id="8054517699425078995">Bu türden dosyalar cihazınıza zarar verebilir. Yine de <ph name="FILE_NAME" /> adlı dosyayı saklamak istiyor musunuz?</translation>
 <translation id="8054883179223321715">Belirli video sitelerinde kullanılabilir</translation>
+<translation id="8056380829138945153">Google Lens ve AI Modu'nu göster</translation>
 <translation id="8058655154417507695">Son kullanım tarihinin yılı</translation>
 <translation id="8058859727260002063"><ph name="USER_EMAIL" /> olarak değiştirildi</translation>
 <translation id="8058986560951482265">Titriyor</translation>
@@ -7403,6 +7409,7 @@ Yüklü yazılımlar, dosyalar, tarayıcınız, cihazın işletim sistemi ve IP 
 <translation id="9084064520949870008">Pencere Olarak Aç</translation>
 <translation id="9084383457260170045">Yalıtılmış web uygulamaları, akıllı kart okuyucularını kontrol etmek için izin isteyebilir.</translation>
 <translation id="9085256200913095638">Seçili Sekmeyi Kopyala</translation>
+<translation id="9087278630667466898">Henüz dosya yok</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> eklentisi kurumsal politika tarafından engellendi</translation>
 <translation id="90885733430013283">Kablosuz ağ SSID'si</translation>
 <translation id="9088578317174654338">Gemini alt sayfası kapatıldı.</translation>

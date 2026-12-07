@@ -723,6 +723,7 @@
 <translation id="1798726622311813209">بطاقات الائتمان والسحب الآلي</translation>
 <translation id="1802687198411089702">الصفحة لا تستجيب. يمكنك الانتظار أو الخروج منها.</translation>
 <translation id="1803287124763873748">تسجيل الدخول على الهاتف؟</translation>
+<translation id="1803357771926359311">قد يتأثر سجلّ المحادثات أو الإعدادات.</translation>
 <translation id="1803531841600994172">اللغة التي تريد الترجمة إليها</translation>
 <translation id="1803703903842028149">‏بطاقات الائتمان والسحب الآلي، وأرقام الحساب بصيغة IBAN</translation>
 <translation id="180441032496361123">انقر لتفعيل محرك البحث <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1701,6 +1702,7 @@
 <translation id="2871029453856004998">‏من المحتمل أن يكون هذا التطبيق خطيرًا وقد حظرته Google</translation>
 <translation id="2871733351037274014">تحميل الصفحات مُسبقًا</translation>
 <translation id="2871813825302180988">يتم الآن استخدام هذا الحساب فعلاً على هذا الجهاز.</translation>
+<translation id="2872736500963950098">‏عدّلت مؤسستك سياساتها المتعلّقة بـ Gemini Enterprise في Chrome</translation>
 <translation id="2874939134665556319">المقطع الصوتي السابق</translation>
 <translation id="2875698561019555027">‏(صفحات الخطأ في Chrome)</translation>
 <translation id="2876369937070532032">‏يتم إرسال عناوين URL لبعض الصفحات التي تزورها إلى Google، عندما يكون أمانك في خطر</translation>
@@ -3321,6 +3323,7 @@
 <translation id="4593021220803146968">&amp;انتقال إلى <ph name="URL" /></translation>
 <translation id="4593962599442730215">تغيير الإعدادات المفضّلة</translation>
 <translation id="4595560905247879544">لا يمكن تعديل التطبيقات والإضافات إلا من قِبل المدير (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">قد يتأثر سجلّ المحادثات أو الإعدادات</translation>
 <translation id="4598345735110653698">إدارة مفاتيح المرور</translation>
 <translation id="4600978165652322776">حدث خطأ في الشبكة. يُرجى التحقّق من اتصالك بالإنترنت وإعدادات الشبكة.</translation>
 <translation id="4601095002996233687">يفحص هذا الوضع عمليات التنزيل المريبة بشكل مفصَّل.</translation>
@@ -3439,6 +3442,7 @@
 <translation id="4715631922189108923">تعديل اسم المستخدم</translation>
 <translation id="47158868804223727">انقر على اسم المجموعة لتوسيعها أو تصغيرها.</translation>
 <translation id="471759229191973607">تغيير المظهر</translation>
+<translation id="4721436080211542611">‏عدّلت مؤسستك سياساتها المتعلّقة بـ Gemini Enterprise في Chrome، ويتطلب ذلك منك إعادة تشغيل المتصفّح للمتابعة.</translation>
 <translation id="4722332387043141878">تستخدِم المواقع الإلكترونية عادةً أدوات استشعار الإضاءة والحركة في جهازك لتتيح ميزات مثل الواقع الافتراضي أو تتبُّع مستوى اللياقة البدنية</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{حذف المجموعة}zero{حذف المجموعات}two{حذف المجموعتَين}few{حذف المجموعات}many{حذف المجموعات}other{حذف المجموعات}}</translation>
 <translation id="4722735765955348426">كلمة مرور <ph name="USERNAME" /></translation>
@@ -4559,6 +4563,7 @@
 <translation id="5990386583461751448">مترجَمة</translation>
 <translation id="5991039386730545918">لا يتم استخدام نسق ألوان الصفحة الذي اخترته إلا عند تفعيل وضع "التباين العالي" في النظام</translation>
 <translation id="5992652489368666106">بلا حدود</translation>
+<translation id="599463189994396731">ستظهر هنا الملفات التي فتحتها أو التي تتم مشاركتها معك</translation>
 <translation id="5996490984199062729">لم يتم إعداد ملفك الشخصي</translation>
 <translation id="5997337190805127100">مزيد من المعلومات عن إمكانية الوصول إلى الموقع الإلكتروني</translation>
 <translation id="5997562608469198702">عرض تفاصيل "<ph name="MODEL_CATEGORY" />"</translation>
@@ -6470,6 +6475,7 @@
 <translation id="8053390638574070785">إعادة تحميل هذه الصفحة</translation>
 <translation id="8054517699425078995">قد يُلحق هذا النوع من الملفات الضرر بجهازك. هل تريد الاحتفاظ بـ <ph name="FILE_NAME" /> على أيّ حال؟</translation>
 <translation id="8054883179223321715">متاح لمشاهدة الفيديو عبر مواقع إلكترونية محدَّدة</translation>
+<translation id="8056380829138945153">‏عرض "عدسة Google" و"وضع AI"</translation>
 <translation id="8058655154417507695">سنة انتهاء الصلاحية</translation>
 <translation id="8058859727260002063">تم تغيير الاسم إلى <ph name="USER_EMAIL" />.</translation>
 <translation id="8058986560951482265">يتقطّع</translation>
@@ -7413,6 +7419,7 @@
 <translation id="9084064520949870008">فتح كنافذة</translation>
 <translation id="9084383457260170045">السماح لـ "تطبيقات الويب المعزولة" بالتحكّم في أجهزة قراءة البطاقات الذكية</translation>
 <translation id="9085256200913095638">تكرار علامة التبويب المحددة</translation>
+<translation id="9087278630667466898">ما مِن ملفات حتى الآن</translation>
 <translation id="9088234649737575428">تم حظر <ph name="PLUGIN_NAME" /> بموجب سياسة المؤسسة</translation>
 <translation id="90885733430013283">Wi-Fi SSID</translation>
 <translation id="9088578317174654338">‏تم إغلاق بطاقة Gemini السفلية.</translation>
