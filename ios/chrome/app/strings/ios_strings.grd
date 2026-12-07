@@ -350,6 +350,18 @@
       <message name="IDS_IOS_ACTOR_BACKGROUND_TASK_STOPPED" desc="Title of the system-provided Live Activity shown for an actor task running in the background, displayed when the task is paused. [iOS only]">
         Task stopped
       </message>
+      <message name="IDS_IOS_ACTOR_CLOSE_TAB_ALERT_END_TASK_BUTTON" desc="Primary button label of the alert shown when the user closes a tab on which an AI actor is performing a task. Tapping it closes the tab and ends the task. [iOS only]">
+        End this task
+      </message>
+      <message name="IDS_IOS_ACTOR_CLOSE_TAB_ALERT_KEEP_TASK_BUTTON" desc="Secondary button label of the alert shown when the user closes a tab on which an AI actor is performing a task. Tapping it dismisses the alert, keeping the tab open and the task going. [iOS only]">
+        No thanks
+      </message>
+      <message name="IDS_IOS_ACTOR_CLOSE_TAB_ALERT_MESSAGE" desc="Message of the alert shown when the user closes a tab on which an AI actor is performing a task, explaining that closing the tab ends the task. [iOS only]">
+        If you close this tab your task will end. To keep this task going while you visit other sites, open a new tab.
+      </message>
+      <message name="IDS_IOS_ACTOR_CLOSE_TAB_ALERT_TITLE" desc="Title of the alert shown when the user closes a tab on which an AI actor is performing a task, asking whether to close the tab and end the task. [iOS only]">
+        Close tab and end task?
+      </message>
       <message name="IDS_IOS_ACTOR_HEADER_INPUT_NEEDED" desc="Title of the minimized actuation header when the actor is waiting for input or confirmation from the user. The task title is displayed below it. [iOS only]">
         Input needed
       </message>

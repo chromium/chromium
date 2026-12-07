@@ -72,9 +72,23 @@ source_set("ui") {
   ]
 }
 
+source_set("close_tab_confirmation_alert") {
+  sources = [
+    "actor_close_tab_confirmation_alert.h",
+    "actor_close_tab_confirmation_alert.mm",
+  ]
+  deps = [
+    "//ios/chrome/app/strings",
+    "//ui/base",
+  ]
+  public_deps = [ "//base" ]
+  frameworks = [ "UIKit.framework" ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "actor_close_tab_confirmation_alert_unittest.mm",
     "actor_input_plate_view_unittest.mm",
     "actor_overlay_scrim_view_unittest.mm",
     "actor_overlay_view_controller_unittest.mm",
@@ -86,6 +100,7 @@ source_set("unit_tests") {
     "actuation_worklog_view_unittest.mm",
   ]
   deps = [
+    ":close_tab_confirmation_alert",
     ":ui",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/app_bar/ui:constants",
