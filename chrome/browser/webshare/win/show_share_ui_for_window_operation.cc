@@ -101,8 +101,9 @@ void ShowShareUIForWindowOperation::Run(
       ITypedEventHandler<DataTransferManager*, DataRequestedEventArgs*>>(
       [weak_ptr](IDataTransferManager* data_transfer_manager,
                  IDataRequestedEventArgs* event_args) -> HRESULT {
-        CHECK_CURRENTLY_ON(content::BrowserThread::UI,
-                           base::NotFatalUntil::M162);
+        // TODO(crbug.com/587809131): CHECK-exclusion: Convert to a CHECK once
+        // we are confident it won't be triggered.
+        DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
         if (weak_ptr)
           weak_ptr.get()->OnDataRequested(data_transfer_manager, event_args);
 
