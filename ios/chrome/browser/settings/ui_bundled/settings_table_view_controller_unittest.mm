@@ -4,9 +4,12 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller.h"
 
+#import <UIKit/UIKit.h>
+
 #import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
@@ -34,6 +37,7 @@
 #import "ios/chrome/browser/photos/model/photos_service_factory.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
+#import "ios/chrome/browser/settings/ui_bundled/settings_controller_protocol.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_navigation_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller_constants.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -48,11 +52,13 @@
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/list_model/list_model.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_detail_icon_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_image_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_info_button_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_switch_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
+#import "ios/chrome/browser/shared/ui/table_view/table_view_model.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -67,7 +73,9 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_variations_service.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -939,6 +947,142 @@ TEST_F(SettingsTableViewControllerTest, TestPrivacyItemSilentModeNoErrorBadge) {
   // Simulate extension load error while in silent mode.
   fake_service->SetHasGPCLoadError(true);
   EXPECT_TRUE(privacy_item.badgeType == BadgeType::kNone);
+}
+
+// Tests that presenting the sign-in IPH bubble on `-viewDidAppear:` and then
+// calling `-settingsWillBeDismissed` invokes `Dismissed()` once (even if
+// `-viewDidAppear:` is called again while the bubble is active).
+TEST_F(SettingsTableViewControllerTest,
+       SigninIPHDismissedWhenSettingsDismissed) {
+  auto* mock_tracker = static_cast<feature_engagement::test::MockTracker*>(
+      feature_engagement::TrackerFactory::GetForProfile(profile_.get()));
+
+  CreateController();
+  CheckController();
+
+  SettingsTableViewController* settings_controller =
+      base::apple::ObjCCastStrict<SettingsTableViewController>(controller());
+  NSIndexPath* account_index_path = [settings_controller.tableViewModel
+      indexPathForItemType:SettingsItemTypeAccount
+         sectionIdentifier:SettingsSectionIdentifierAccount];
+  ASSERT_NE(nil, account_index_path);
+
+  EXPECT_CALL(
+      *mock_tracker,
+      ShouldTriggerHelpUI(testing::Ref(
+          feature_engagement::kIPHiOSReplaceSyncPromosWithSignInPromos)))
+      .WillOnce(testing::Return(true));
+
+  // Show settings in a key window until the account row is visible.
+  navigation_controller_.navigationBarHidden = YES;
+  ScopedKeyWindow scoped_window;
+  UIViewController* host_view_controller = [[UIViewController alloc] init];
+  scoped_window.Get().rootViewController = host_view_controller;
+  [host_view_controller addChildViewController:navigation_controller_];
+  UIView* navigation_view = navigation_controller_.view;
+  navigation_view.autoresizingMask = UIViewAutoresizingNone;
+  navigation_view.frame = CGRectMake(0.0, 0.0, 430.0, 800.0);
+  [host_view_controller.view addSubview:navigation_view];
+  [navigation_controller_ didMoveToParentViewController:host_view_controller];
+  UITableView* table_view = settings_controller.tableView;
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        [navigation_view layoutIfNeeded];
+        [table_view layoutIfNeeded];
+        return [table_view.indexPathsForVisibleRows
+            containsObject:account_index_path];
+      }));
+
+  // Simulate settings appearing, which presents the sign-in IPH.
+  [settings_controller viewDidAppear:NO];
+  // A subsequent `-viewDidAppear:` while the bubble is active should neither
+  // re-query `ShouldTriggerHelpUI()` nor lose the active bubble presenter.
+  [settings_controller viewDidAppear:NO];
+
+  EXPECT_CALL(
+      *mock_tracker,
+      Dismissed(testing::Ref(
+          feature_engagement::kIPHiOSReplaceSyncPromosWithSignInPromos)))
+      .Times(1);
+
+  // Simulate settings being dismissed.
+  [settings_controller settingsWillBeDismissed];
+  scoped_window.Get().rootViewController = nil;
+}
+
+// Tests that when `shouldShowLevelUpPaymentMethodsWalkthroughIPH` is `YES`
+// alongside an eligible sign-in IPH, the walkthrough bubble takes priority,
+// sign-in IPH is not triggered, and a repeated `-viewDidAppear:` keeps the
+// active walkthrough bubble without re-presenting it.
+TEST_F(SettingsTableViewControllerTest,
+       LevelUpWalkthroughIPHTakesPriorityOverSigninIPH) {
+  auto* mock_tracker = static_cast<feature_engagement::test::MockTracker*>(
+      feature_engagement::TrackerFactory::GetForProfile(profile_.get()));
+
+  CreateController();
+  CheckController();
+
+  SettingsTableViewController* settings_controller =
+      base::apple::ObjCCastStrict<SettingsTableViewController>(controller());
+  settings_controller.shouldShowLevelUpPaymentMethodsWalkthroughIPH = YES;
+
+  NSIndexPath* account_index_path = [settings_controller.tableViewModel
+      indexPathForItemType:SettingsItemTypeAccount
+         sectionIdentifier:SettingsSectionIdentifierAccount];
+  ASSERT_NE(nil, account_index_path);
+  NSIndexPath* autofill_index_path = [settings_controller.tableViewModel
+      indexPathForItemType:SettingsItemTypeAutofillAndPasswords
+         sectionIdentifier:SettingsSectionIdentifierBasics];
+  ASSERT_NE(nil, autofill_index_path);
+
+  EXPECT_CALL(
+      *mock_tracker,
+      ShouldTriggerHelpUI(testing::Ref(
+          feature_engagement::kIPHiOSReplaceSyncPromosWithSignInPromos)))
+      .Times(0);
+  EXPECT_CALL(
+      *mock_tracker,
+      Dismissed(testing::Ref(
+          feature_engagement::kIPHiOSReplaceSyncPromosWithSignInPromos)))
+      .Times(0);
+
+  // Show settings in a key window until the account row is visible.
+  navigation_controller_.navigationBarHidden = YES;
+  ScopedKeyWindow scoped_window;
+  UIViewController* host_view_controller = [[UIViewController alloc] init];
+  scoped_window.Get().rootViewController = host_view_controller;
+  [host_view_controller addChildViewController:navigation_controller_];
+  UIView* navigation_view = navigation_controller_.view;
+  navigation_view.autoresizingMask = UIViewAutoresizingNone;
+  navigation_view.frame = CGRectMake(0.0, 0.0, 430.0, 800.0);
+  [host_view_controller.view addSubview:navigation_view];
+  [navigation_controller_ didMoveToParentViewController:host_view_controller];
+  UITableView* table_view = settings_controller.tableView;
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        [navigation_view layoutIfNeeded];
+        [table_view layoutIfNeeded];
+        return [table_view.indexPathsForVisibleRows
+            containsObject:account_index_path];
+      }));
+
+  // Simulate settings appearing, which presents the walkthrough bubble instead
+  // of the sign-in IPH.
+  [settings_controller viewDidAppear:NO];
+  ASSERT_EQ(1u, settings_controller.childViewControllers.count);
+  UIViewController* walkthrough_bubble =
+      settings_controller.childViewControllers.firstObject;
+
+  // A subsequent `-viewDidAppear:` while the walkthrough bubble is active
+  // should keep the same bubble without dismissing and re-presenting it.
+  [settings_controller viewDidAppear:NO];
+  EXPECT_EQ(1u, settings_controller.childViewControllers.count);
+  EXPECT_EQ(walkthrough_bubble,
+            settings_controller.childViewControllers.firstObject);
+
+  // Simulate settings being dismissed.
+  [settings_controller settingsWillBeDismissed];
+  scoped_window.Get().rootViewController = nil;
 }
 
 // Tests that updating observed boolean preferences before the table view model
