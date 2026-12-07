@@ -32,7 +32,10 @@ class VoiceSearchTableViewControllerTest
  protected:
   VoiceSearchTableViewControllerTest()
       : task_environment_(base::test::TaskEnvironment::MainThreadType::UI) {
-    feature_list_.InitAndDisableFeature(kVoiceSearchEvolutionPhase1);
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{kVoiceSearchEvolutionPhase1,
+                               kVoiceSearchRemoveTextToSpeech});
   }
 
   void SetUp() override {
@@ -243,6 +246,82 @@ TEST_F(VoiceSearchTableViewControllerTest, AutoSubmitPrefToggled) {
   autoSubmitEnabled.SetValue(true);
   EXPECT_TRUE(switchItem.isOn);
   EXPECT_TRUE(switchItem.isEnabled);
+}
+
+// Tests that the TTS section is hidden when `kVoiceSearchRemoveTextToSpeech` is
+// enabled, leaving only the languages section.
+TEST_F(VoiceSearchTableViewControllerTest, TTSRemoved) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kVoiceSearchRemoveTextToSpeech);
+
+  CreateController();
+  CheckController();
+
+  EXPECT_EQ(1, NumberOfSections());
+  const std::vector<voice::SpeechInputLocale>& locales =
+      voice::SpeechInputLocaleConfig::GetInstance()->GetAvailableLocales();
+  // Add one to the available locale list size to account for the default locale
+  // preference.
+  EXPECT_EQ(locales.size() + 1,
+            static_cast<unsigned int>(NumberOfItemsInSection(0)));
+}
+
+// Tests that changing the language does not crash when the TTS section is
+// removed, since language changes used to refresh the TTS switch.
+TEST_F(VoiceSearchTableViewControllerTest, TTSRemovedLanguageChanged) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kVoiceSearchRemoveTextToSpeech);
+  StringPrefMember selectedLanguage;
+  selectedLanguage.Init(prefs::kVoiceSearchLocale, pref_service_.get());
+  selectedLanguage.SetValue("");
+
+  CreateController();
+  TableViewDetailTextItem* defaultLanguageItem = GetTableViewItem(0, 0);
+  EXPECT_EQ(defaultLanguageItem.accessoryType,
+            UITableViewCellAccessoryCheckmark);
+
+  // Selects the last language via the pref, then the default via a tap.
+  const std::vector<voice::SpeechInputLocale>& locales =
+      voice::SpeechInputLocaleConfig::GetInstance()->GetAvailableLocales();
+  TableViewDetailTextItem* lastLanguageItem =
+      GetTableViewItem(0, locales.size());
+  selectedLanguage.SetValue(locales.back().code);
+  EXPECT_EQ(defaultLanguageItem.accessoryType, UITableViewCellAccessoryNone);
+  EXPECT_EQ(lastLanguageItem.accessoryType, UITableViewCellAccessoryCheckmark);
+
+  [controller() tableView:[controller() tableView]
+      didSelectRowAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  EXPECT_EQ(defaultLanguageItem.accessoryType,
+            UITableViewCellAccessoryCheckmark);
+  EXPECT_EQ(lastLanguageItem.accessoryType, UITableViewCellAccessoryNone);
+}
+
+// Tests that with `kVoiceSearchEvolutionPhase1` enabled and TTS removed, only
+// the auto-submit and languages sections are shown.
+TEST_F(VoiceSearchTableViewControllerTest, TTSRemovedWithPhase1) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kVoiceSearchEvolutionPhase1,
+                            kVoiceSearchRemoveTextToSpeech},
+      /*disabled_features=*/{});
+
+  CreateController();
+  EXPECT_EQ(2, NumberOfSections());
+  CheckSwitchCellStateAndTextWithId(
+      YES, IDS_IOS_VOICE_SEARCH_SETTING_AUTO_SUBMIT, 0, 0);
+
+  const std::vector<voice::SpeechInputLocale>& locales =
+      voice::SpeechInputLocaleConfig::GetInstance()->GetAvailableLocales();
+  EXPECT_EQ(locales.size() + 1,
+            static_cast<unsigned int>(NumberOfItemsInSection(1)));
+
+  // Selecting a language must not touch the removed TTS switch.
+  [controller() tableView:[controller() tableView]
+      didSelectRowAtIndexPath:[NSIndexPath indexPathForItem:locales.size()
+                                                  inSection:1]];
+  TableViewDetailTextItem* lastLanguageItem =
+      GetTableViewItem(1, locales.size());
+  EXPECT_EQ(lastLanguageItem.accessoryType, UITableViewCellAccessoryCheckmark);
 }
 
 }  // namespace

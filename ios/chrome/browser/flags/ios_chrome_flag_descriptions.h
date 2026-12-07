@@ -2099,6 +2099,12 @@ inline constexpr char kVoiceSearchEvolutionPhase1Description[] =
     "Enables the redesigned Voice Search plate with modern waveform visualizer "
     "and manual endpointing controls.";
 
+inline constexpr char kVoiceSearchRemoveTextToSpeechName[] =
+    "Voice Search Remove Text-To-Speech";
+inline constexpr char kVoiceSearchRemoveTextToSpeechDescription[] =
+    "When enabled, removes the voice search spoken answers (Text-To-Speech) "
+    "setting and playback.";
+
 inline constexpr char kWaitThresholdMillisecondsForCapabilitiesApiName[] =
     "Maximum wait time (in seconds) for a response from the Account "
     "Capabilities API";

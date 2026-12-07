@@ -9972,6 +9972,11 @@
     "expiry_milestone": 164
   },
   {
+    "name": "voice-search-remove-text-to-speech",
+    "owners": [ "hiramahmood@google.com", "scottyoder@google.com", "bling-pandamonium@google.com" ],
+    "expiry_milestone": 164
+  },
+  {
     "name": "vulkan-from-angle",
     "owners": [ "syoussefi@chromium.org" ],
     "expiry_milestone": 160

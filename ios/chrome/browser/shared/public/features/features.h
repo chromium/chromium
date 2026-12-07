@@ -940,6 +940,13 @@ BASE_DECLARE_FEATURE(kVoiceSearchEvolutionPhase1);
 // Returns true if the `kVoiceSearchEvolutionPhase1` feature is enabled.
 bool IsVoiceSearchEvolutionPhase1Enabled();
 
+// Removes the voice search Text-To-Speech (spoken answers) setting and
+// playback.
+BASE_DECLARE_FEATURE(kVoiceSearchRemoveTextToSpeech);
+
+// Returns true if the `kVoiceSearchRemoveTextToSpeech` feature is enabled.
+bool IsVoiceSearchTextToSpeechRemoved();
+
 // Enables the FiveButtonAppBarLayout feature.
 BASE_DECLARE_FEATURE(kFiveButtonAppBarLayout);
 

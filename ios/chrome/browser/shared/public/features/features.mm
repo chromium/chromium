@@ -1154,6 +1154,12 @@ bool IsVoiceSearchEvolutionPhase1Enabled() {
   return base::FeatureList::IsEnabled(kVoiceSearchEvolutionPhase1);
 }
 
+BASE_FEATURE(kVoiceSearchRemoveTextToSpeech, base::FEATURE_ENABLED_BY_DEFAULT);
+
+bool IsVoiceSearchTextToSpeechRemoved() {
+  return base::FeatureList::IsEnabled(kVoiceSearchRemoveTextToSpeech);
+}
+
 BASE_FEATURE(kFiveButtonAppBarLayout, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsFiveButtonAppBarLayoutEnabled() {

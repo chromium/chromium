@@ -75,12 +75,13 @@ typedef NS_ENUM(NSInteger, ItemType) {
     _prefChangeRegistrar.Init(prefs);
 
     _selectedLanguage.Init(prefs::kVoiceSearchLocale, _prefs);
-    _ttsEnabled.Init(prefs::kVoiceSearchTTS, _prefs);
-
     _prefObserverBridge->ObserveChangesForPreference(prefs::kVoiceSearchLocale,
                                                      &_prefChangeRegistrar);
-    _prefObserverBridge->ObserveChangesForPreference(prefs::kVoiceSearchTTS,
-                                                     &_prefChangeRegistrar);
+    if (!IsVoiceSearchTextToSpeechRemoved()) {
+      _ttsEnabled.Init(prefs::kVoiceSearchTTS, _prefs);
+      _prefObserverBridge->ObserveChangesForPreference(prefs::kVoiceSearchTTS,
+                                                       &_prefChangeRegistrar);
+    }
     if (IsVoiceSearchEvolutionPhase1Enabled()) {
       _autoSubmitEnabled.Init(prefs::kVoiceSearchAutoSubmit, _prefs);
       _prefObserverBridge->ObserveChangesForPreference(
@@ -127,17 +128,20 @@ typedef NS_ENUM(NSInteger, ItemType) {
         forSectionWithIdentifier:SectionIdentifierAutoSubmit];
   }
 
-  // TTS section.
-  [model addSectionWithIdentifier:SectionIdentifierTTS];
-  TableViewSwitchItem* tts =
-      [[TableViewSwitchItem alloc] initWithType:ItemTypeTTSEnabled];
-  tts.text = l10n_util::GetNSString(IDS_IOS_VOICE_SEARCH_SETTING_TTS);
-  BOOL enabled = [self currentLanguageSupportsTTS];
-  tts.on = enabled && _ttsEnabled.GetValue();
-  tts.target = self;
-  tts.selector = @selector(TTSSwitchToggled:);
-  tts.enabled = enabled;
-  [model addItem:tts toSectionWithIdentifier:SectionIdentifierTTS];
+  // TTS section. Hidden when TTS is removed because the server no longer
+  // returns spoken answers, so the toggle would have no effect.
+  if (!IsVoiceSearchTextToSpeechRemoved()) {
+    [model addSectionWithIdentifier:SectionIdentifierTTS];
+    TableViewSwitchItem* tts =
+        [[TableViewSwitchItem alloc] initWithType:ItemTypeTTSEnabled];
+    tts.text = l10n_util::GetNSString(IDS_IOS_VOICE_SEARCH_SETTING_TTS);
+    BOOL enabled = [self currentLanguageSupportsTTS];
+    tts.on = enabled && _ttsEnabled.GetValue();
+    tts.target = self;
+    tts.selector = @selector(TTSSwitchToggled:);
+    tts.enabled = enabled;
+    [model addItem:tts toSectionWithIdentifier:SectionIdentifierTTS];
+  }
 
   // Variables used to populate the languages section.
   voice::SpeechInputLocaleConfig* localeConfig =
@@ -343,6 +347,10 @@ typedef NS_ENUM(NSInteger, ItemType) {
 // Updates the TTS switch when the underlying preference changes or when the
 // current language changes.
 - (void)updateTTSSwitchState {
+  if (IsVoiceSearchTextToSpeechRemoved()) {
+    return;
+  }
+
   NSIndexPath* switchPath =
       [self.tableViewModel indexPathForItemType:ItemTypeTTSEnabled
                               sectionIdentifier:SectionIdentifierTTS];
