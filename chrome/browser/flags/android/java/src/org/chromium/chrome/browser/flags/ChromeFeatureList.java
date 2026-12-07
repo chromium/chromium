@@ -286,6 +286,7 @@ public abstract class ChromeFeatureList {
     public static final String ACTOR_LIVE_NOTIFICATION = "ActorLiveNotification";
     public static final String ACTOR_LOGIN_PERMISSIONS_UI = "ActorLoginPermissionsUi";
     public static final String ACTOR_NOTIFICATION_INTENT_ROUTING = "ActorNotificationIntentRouting";
+    public static final String ACTOR_NOTIFICATION_OPT_IN_MESSAGE = "ActorNotificationOptInMessage";
     public static final String ACTOR_SILENCE_NOTIFICATIONS_AFTER_FIRST_WORKING =
             "ActorSilenceNotificationsAfterFirstWorking";
     public static final String ACTOR_STEP_PROGRESS_NOTIFICATION = "ActorStepProgressNotification";
@@ -1772,6 +1773,8 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(ACTOR_LIVE_NOTIFICATION, true);
     public static final MutableFlagWithSafeDefault sActorNotificationIntentRouting =
             newMutableFlagWithSafeDefault(ACTOR_NOTIFICATION_INTENT_ROUTING, true);
+    public static final MutableFlagWithSafeDefault sActorNotificationOptInMessage =
+            newMutableFlagWithSafeDefault(ACTOR_NOTIFICATION_OPT_IN_MESSAGE, false);
     public static final MutableFlagWithSafeDefault sActorSilenceNotificationsAfterFirstWorking =
             newMutableFlagWithSafeDefault(ACTOR_SILENCE_NOTIFICATIONS_AFTER_FIRST_WORKING, false);
     public static final MutableFlagWithSafeDefault sActorStepProgressNotification =
