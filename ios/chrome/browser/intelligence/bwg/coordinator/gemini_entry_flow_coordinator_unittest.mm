@@ -7,6 +7,7 @@
 #import <memory>
 
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/feature_engagement/test/mock_tracker.h"
@@ -52,6 +53,7 @@
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 namespace {
 
@@ -352,7 +354,9 @@ TEST_F(GeminiEntryFlowCoordinatorTest, FirstRunStartedWhenNoConsent) {
 
   [coordinator_ stop];
   coordinator_ = nil;
-  EXPECT_FALSE(flow_completed_);
+  // Stopping the flow while the First Run is presented reports a cancellation.
+  EXPECT_TRUE(flow_completed_);
+  EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result_);
 }
 
 // Tests that an account ineligible due to enterprise policy completes with
@@ -411,6 +415,147 @@ TEST_F(GeminiEntryFlowCoordinatorTest, ColdStartAccountIneligibleNormal) {
 
   EXPECT_TRUE(flow_completed_);
   EXPECT_EQ(kGeminiEntryFlowResultUnknown, flow_result_);
+}
+
+// Tests that stopping the flow while the policy check is pending reports a
+// cancellation once, and that the later policy check result is not routed.
+TEST_F(GeminiEntryFlowCoordinatorTest, StopWhilePolicyCheckPending) {
+  SignIn([FakeSystemIdentity fakeIdentity1]);
+  fake_gemini_service_->SetIsEligible(true);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(true);
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::ExternalAppStoreEvent];
+
+  __block int completion_count = 0;
+  coordinator_ = [[GeminiEntryFlowCoordinator alloc]
+      initWithBaseViewController:root_view_controller_
+                         browser:browser_.get()
+                    startupState:startup_state
+        showSnackbarOnCompletion:YES
+                      completion:^(GeminiEntryFlowResult result) {
+                        flow_result_ = result;
+                        ++completion_count;
+                      }];
+
+  [coordinator_ start];
+  EXPECT_EQ(0, completion_count);
+
+  [coordinator_ stop];
+  EXPECT_EQ(1, completion_count);
+  EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result_);
+
+  // An ineligible result would show a snackbar if it were still routed.
+  OCMReject([mock_snackbar_handler_ showSnackbarMessage:[OCMArg any]]);
+  gemini::IneligibilityReasons reasons;
+  reasons.account_capability = true;
+  fake_gemini_service_->SetIneligibilityReasons(reasons);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(false);
+
+  EXPECT_EQ(1, completion_count);
+  EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result_);
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
+}
+
+// Tests that stopping a flow that already reported a result does not report
+// again.
+TEST_F(GeminiEntryFlowCoordinatorTest, StopAfterCompletionDoesNotReport) {
+  SignIn([FakeSystemIdentity fakeIdentity1]);
+  fake_gemini_service_->SetIsEligible(true);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(false);
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::ExternalAppStoreEvent];
+
+  __block int completion_count = 0;
+  coordinator_ = [[GeminiEntryFlowCoordinator alloc]
+      initWithBaseViewController:root_view_controller_
+                         browser:browser_.get()
+                    startupState:startup_state
+        showSnackbarOnCompletion:YES
+                      completion:^(GeminiEntryFlowResult result) {
+                        flow_result_ = result;
+                        ++completion_count;
+                      }];
+
+  [coordinator_ start];
+  EXPECT_EQ(1, completion_count);
+  EXPECT_EQ(kGeminiEntryFlowResultSuccess, flow_result_);
+
+  [coordinator_ stop];
+  EXPECT_EQ(1, completion_count);
+  EXPECT_EQ(kGeminiEntryFlowResultSuccess, flow_result_);
+}
+
+// Tests that `-stopWithCompletion:` runs its completion when no first run UI
+// is presented, and reports a cancellation.
+TEST_F(GeminiEntryFlowCoordinatorTest, StopWithCompletionRunsCompletion) {
+  SignIn([FakeSystemIdentity fakeIdentity1]);
+  fake_gemini_service_->SetIsEligible(true);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(true);
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::ExternalAppStoreEvent];
+
+  coordinator_ = [[GeminiEntryFlowCoordinator alloc]
+      initWithBaseViewController:root_view_controller_
+                         browser:browser_.get()
+                    startupState:startup_state
+        showSnackbarOnCompletion:YES
+                      completion:^(GeminiEntryFlowResult result) {
+                        flow_result_ = result;
+                        flow_completed_ = true;
+                      }];
+
+  [coordinator_ start];
+  EXPECT_FALSE(flow_completed_);
+
+  __block bool stop_completion_called = false;
+  [coordinator_ stopWithCompletion:^{
+    stop_completion_called = true;
+  }];
+  EXPECT_TRUE(stop_completion_called);
+  EXPECT_TRUE(flow_completed_);
+  EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result_);
+}
+
+// Tests that `-stopWithCompletion:` reports a cancellation right away while the
+// First Run is presented, and runs its completion once the First Run is
+// dismissed.
+TEST_F(GeminiEntryFlowCoordinatorTest, StopWithCompletionWaitsForFirstRun) {
+  SignIn([FakeSystemIdentity fakeIdentity1]);
+  gemini::UpdateUserConsentPrefs(false, profile_->GetPrefs());
+  fake_gemini_service_->SetIsEligible(true);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(false);
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::ExternalAppStoreEvent];
+
+  coordinator_ = [[GeminiEntryFlowCoordinator alloc]
+      initWithBaseViewController:root_view_controller_
+                         browser:browser_.get()
+                    startupState:startup_state
+        showSnackbarOnCompletion:YES
+                      completion:^(GeminiEntryFlowResult result) {
+                        flow_result_ = result;
+                        flow_completed_ = true;
+                      }];
+
+  [coordinator_ start];
+  ASSERT_NE(nil, root_view_controller_.presentedViewController);
+
+  __block bool stop_completion_called = false;
+  [coordinator_ stopWithCompletion:^{
+    stop_completion_called = true;
+  }];
+  EXPECT_TRUE(flow_completed_);
+  EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result_);
+
+  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        return stop_completion_called;
+      }));
+  EXPECT_EQ(nil, root_view_controller_.presentedViewController);
 }
 
 }  // namespace

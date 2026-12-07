@@ -5,6 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_INTELLIGENCE_BWG_COORDINATOR_GEMINI_ENTRY_FLOW_COORDINATOR_H_
 #define IOS_CHROME_BROWSER_INTELLIGENCE_BWG_COORDINATOR_GEMINI_ENTRY_FLOW_COORDINATOR_H_
 
+#import "base/ios/block_types.h"
 #import "ios/chrome/browser/authentication/account_menu/coordinator/account_menu_coordinator_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_entry_flow_result.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
@@ -37,6 +38,10 @@
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser NS_UNAVAILABLE;
+
+// Stops the flow and runs `completion` once its UI is dismissed. If the flow
+// hasn't finished, it reports `kGeminiEntryFlowResultCancelled`.
+- (void)stopWithCompletion:(ProceduralBlock)completion;
 
 @end
 

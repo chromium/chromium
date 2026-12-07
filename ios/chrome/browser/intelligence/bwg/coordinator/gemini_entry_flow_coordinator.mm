@@ -165,11 +165,26 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
 }
 
 - (void)stop {
+  [self stopWithCompletion:nil];
+}
+
+#pragma mark - Public
+
+- (void)stopWithCompletion:(ProceduralBlock)completion {
   _geminiServiceObserverBridge.reset();
   [_signinCoordinator stop];
   _signinCoordinator = nil;
   [self stopAccountMenu];
-  [self stopFirstRunWithCompletion:nil];
+  const BOOL firstRunPresented = _firstRunCoordinator != nil;
+  if (firstRunPresented) {
+    [self stopFirstRunWithCompletion:completion];
+  }
+  // The children are stopped first, so the flow can't show anything once the
+  // caller is told it ended.
+  [self finishWithResult:kGeminiEntryFlowResultCancelled];
+  if (!firstRunPresented && completion) {
+    completion();
+  }
   [super stop];
 }
 

@@ -9,6 +9,7 @@
 #import <utility>
 
 #import "base/cancelable_callback.h"
+#import "base/check.h"
 #import "base/functional/callback_helpers.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
@@ -428,8 +429,7 @@ void DisplaySafariDataImportAfterClosingViews(
   _geminiContainerCoordinator = nil;
   [_geminiLiveFirstRunCoordinator stopWithCompletion:nil];
   _geminiLiveFirstRunCoordinator = nil;
-  [_geminiEntryFlowCoordinator stop];
-  _geminiEntryFlowCoordinator = nil;
+  [self stopGeminiEntryFlowCoordinatorWithCompletion:nil];
   [_geminiWebModalCoordinator stop];
   _geminiWebModalCoordinator = nil;
   [self hideGeminiContextualCueSettingsModal];
@@ -2603,7 +2603,7 @@ void DisplaySafariDataImportAfterClosingViews(
 
   // If the Gemini entry flow or Live FRE is active, stop it so its modal sheet
   // is cleaned up before presented-state teardown or completion runs.
-  [self stopGeminiEntryFlowCoordinator];
+  [self stopGeminiEntryFlowCoordinatorWithCompletion:nil];
   [self stopGeminiLiveFirstRunCoordinator];
 
   __weak __typeof(self) weakSelf = self;
@@ -2665,12 +2665,24 @@ void DisplaySafariDataImportAfterClosingViews(
                 showSnackbarOnCompletion:(BOOL)showSnackbar
                               completion:(GeminiEntryFlowCompletion)completion {
   if (!IsGeneralizedGeminiEntryFlowEnabled()) {
+    // Nothing is shown, but the caller still expects a result.
+    if (completion) {
+      completion(kGeminiEntryFlowResultCancelled);
+    }
     return;
   }
 
-  // Clean up any previous entry flow.
-  [_geminiEntryFlowCoordinator stop];
-  _geminiEntryFlowCoordinator = nil;
+  // Cancels the previous flow, if any.
+  [self stopGeminiEntryFlowCoordinatorWithCompletion:nil];
+  // A completion must not start a new flow. If one did, keep it and cancel this
+  // request.
+  CHECK(!_geminiEntryFlowCoordinator, base::NotFatalUntil::M164);
+  if (_geminiEntryFlowCoordinator) {
+    if (completion) {
+      completion(kGeminiEntryFlowResultCancelled);
+    }
+    return;
+  }
 
   UIViewController* presenter = baseViewController;
   if (!presenter) {
@@ -2695,8 +2707,7 @@ void DisplaySafariDataImportAfterClosingViews(
 
 - (void)dismissGeminiFlowWithCompletion:(ProceduralBlock)completion {
   if (_geminiEntryFlowCoordinator) {
-    [_geminiEntryFlowCoordinator stop];
-    _geminiEntryFlowCoordinator = nil;
+    [self stopGeminiEntryFlowCoordinatorWithCompletion:completion];
     return;
   }
 
@@ -2897,8 +2908,7 @@ void DisplaySafariDataImportAfterClosingViews(
                                     (GeminiEntryFlowCompletion)completion {
   GeminiStartupState* startupState = _geminiEntryFlowCoordinator.startupState;
 
-  [_geminiEntryFlowCoordinator stop];
-  _geminiEntryFlowCoordinator = nil;
+  [self stopGeminiEntryFlowCoordinatorWithCompletion:nil];
 
   // Notify the caller first so they can handle their own UI.
   if (completion) {
@@ -2939,11 +2949,20 @@ void DisplaySafariDataImportAfterClosingViews(
   geminiBrowserAgent->StartGeminiFlow(baseViewController, startupState);
 }
 
-// Stops `_geminiEntryFlowCoordinator`.
-- (void)stopGeminiEntryFlowCoordinator {
+// Stops `_geminiEntryFlowCoordinator` and runs `completion` once its UI is
+// dismissed.
+- (void)stopGeminiEntryFlowCoordinatorWithCompletion:
+    (ProceduralBlock)completion {
+  if (!_geminiEntryFlowCoordinator) {
+    if (completion) {
+      completion();
+    }
+    return;
+  }
   GeminiEntryFlowCoordinator* coordinator = _geminiEntryFlowCoordinator;
+  // Cleared first, as stopping the flow can call back into this class.
   _geminiEntryFlowCoordinator = nil;
-  [coordinator stop];
+  [coordinator stopWithCompletion:completion];
 }
 
 // Stops `_geminiLiveFirstRunCoordinator`.

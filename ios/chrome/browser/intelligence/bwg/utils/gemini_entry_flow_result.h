@@ -14,7 +14,7 @@ typedef NS_ENUM(NSInteger, GeminiEntryFlowResult) {
   kGeminiEntryFlowResultUnknown = 0,
   // Gemini session started successfully.
   kGeminiEntryFlowResultSuccess,
-  // User cancelled sign-in or dismissed the flow.
+  // User cancelled sign-in, or the flow was dismissed or could not run.
   kGeminiEntryFlowResultCancelled,
   // Account is ineligible due to enterprise policy.
   kGeminiEntryFlowResultAccountIneligibleByEnterprise,
