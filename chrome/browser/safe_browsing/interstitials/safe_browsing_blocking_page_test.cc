@@ -30,6 +30,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_clock.h"
@@ -71,6 +72,9 @@
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view_base.h"
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
+#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
+#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
@@ -117,6 +121,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "components/unified_consent/pref_names.h"
+#include "components/webapps/common/web_app_id.h"
 #include "components/webui/chrome_urls/pref_names.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -149,6 +154,8 @@
 #include "ui/events/test/test_event.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/styled_label.h"
+#include "ui/views/widget/any_widget_observer.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_switches.h"
@@ -4799,6 +4806,98 @@ IN_PROC_BROWSER_TEST_P(SafeBrowsingBlockingPageBrowserTest,
 
   // Interstitial should still display in the background tab.
   EXPECT_TRUE(IsShowingInterstitial(interstitial_tab));
+}
+
+class SafeBrowsingBlockingPageWebAppBrowserTest : public InProcessBrowserTest {
+ public:
+  SafeBrowsingBlockingPageWebAppBrowserTest() = default;
+  SafeBrowsingBlockingPageWebAppBrowserTest(
+      const SafeBrowsingBlockingPageWebAppBrowserTest&) = delete;
+  SafeBrowsingBlockingPageWebAppBrowserTest& operator=(
+      const SafeBrowsingBlockingPageWebAppBrowserTest&) = delete;
+
+  void SetUpOnMainThread() override {
+    ASSERT_TRUE(embedded_test_server()->Start());
+  }
+
+  void CreatedBrowserMainParts(
+      content::BrowserMainParts* browser_main_parts) override {
+    InProcessBrowserTest::CreatedBrowserMainParts(browser_main_parts);
+    // Test UI manager and test database manager should be set before
+    // the browser is started but after threads are created.
+    factory_.SetTestUIManager(new FakeSafeBrowsingUIManager(
+        std::make_unique<TestSafeBrowsingBlockingPageFactory>()));
+    db_manager_ = base::MakeRefCounted<FakeSafeBrowsingDatabaseManager>(
+        content::GetUIThreadTaskRunner({}));
+    factory_.SetTestDatabaseManager(db_manager_);
+    SafeBrowsingService::RegisterFactory(&factory_);
+  }
+
+  void TearDown() override {
+    InProcessBrowserTest::TearDown();
+    SafeBrowsingService::RegisterFactory(nullptr);
+  }
+
+ protected:
+  FakeSafeBrowsingDatabaseManager* db_manager() { return db_manager_.get(); }
+
+ private:
+  TestSafeBrowsingServiceFactory factory_;
+  scoped_refptr<FakeSafeBrowsingDatabaseManager> db_manager_;
+  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
+};
+
+IN_PROC_BROWSER_TEST_F(SafeBrowsingBlockingPageWebAppBrowserTest,
+                       ProceedInWebAppTargetWindowClosedOnShow) {
+  Profile* profile = browser()->GetProfile();
+  // Keep an OTR window open so closing the other windows doesn't exit Chrome.
+  BrowserWindowInterface* keep_alive_browser = CreateIncognitoBrowser(profile);
+  ASSERT_TRUE(keep_alive_browser);
+
+  // Open the web app and close the initial tabbed browser so `OpenInChrome()`
+  // creates and shows a new one.
+  const GURL start_url = embedded_test_server()->GetURL("/title1.html");
+  webapps::AppId app_id =
+      web_app::test::InstallDummyWebApp(profile, "Sample App", start_url);
+  BrowserWindowInterface* app_browser =
+      web_app::LaunchWebAppBrowserAndWait(profile, app_id);
+  ASSERT_TRUE(app_browser);
+  CloseBrowserSynchronously(browser());
+
+  // Navigate to a flagged URL in the app window to trigger the interstitial.
+  const GURL unsafe_url = embedded_test_server()->GetURL("/empty.html");
+  db_manager()->AddDangerousUrl(unsafe_url,
+                                SBThreatType::SB_THREAT_TYPE_URL_MALWARE);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(app_browser, unsafe_url));
+  ASSERT_TRUE(WaitForReady(app_browser));
+
+  WebContents* app_tab =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+
+  // Set up an observer to synchronously close the target browser on show.
+  bool closed_target_widget = false;
+  views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  observer.set_shown_callback(base::BindLambdaForTesting(
+      [profile, &closed_target_widget](views::Widget* widget) {
+        BrowserView* browser_view = BrowserView::GetBrowserViewForNativeWindow(
+            widget->GetNativeWindow());
+        if (browser_view && browser_view->browser()->GetProfile() == profile &&
+            browser_view->browser()->GetType() ==
+                BrowserWindowInterface::TYPE_NORMAL) {
+          closed_target_widget = true;
+          widget->CloseNow();
+        }
+      }));
+
+  // Proceed via the JS controller shared by all security interstitials, using
+  // `ExecuteScriptAsync()` since the tab closes synchronously during proceed.
+  content::WebContentsDestroyedWatcher destroyed_watcher(app_tab);
+  content::ExecuteScriptAsync(
+      app_tab, "window.certificateErrorPageController.proceed();");
+  destroyed_watcher.Wait();
+
+  // Verify the target window closed.
+  EXPECT_TRUE(closed_target_widget);
 }
 
 }  // namespace safe_browsing
