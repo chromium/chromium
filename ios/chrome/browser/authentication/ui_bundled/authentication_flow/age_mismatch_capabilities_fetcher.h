@@ -31,22 +31,22 @@ enum class CanSignInToChromeCapabilityResult {
 
 - (instancetype)init NS_UNAVAILABLE;
 
-- (instancetype)initWithIdentityManager:
-    (signin::IdentityManager*)identityManager NS_DESIGNATED_INITIALIZER;
+// Initializes a single-use fetcher for the `can_sign_in_to_chrome` capability
+// of `accountId` backed by `identityManager`. Once started, invokes `callback`
+// asynchronously with the result unless shut down first.
+- (instancetype)
+    initWithIdentityManager:(signin::IdentityManager*)identityManager
+                    account:(CoreAccountId)accountId
+                   callback:(signin::CapabilityFetchCompletionCallback)callback
+    NS_DESIGNATED_INITIALIZER;
 
 // Stops processing callbacks and stops the async AccountInfo capability
 // fetcher.
 - (void)shutdown;
 
 // Starts fetching capability to determine if the user can sign in to Chrome.
-- (void)startFetchingCanSignInToChromeCapabilityWithCallback:
-            (signin::CapabilityFetchCompletionCallback)callback
-                                                  forAccount:
-                                                      (CoreAccountId)accountId;
-
-// Returns the CanSignInToChrome capability value for the given account.
-- (signin::Tribool)canSignInToChromeCapabilityForAccount:
-    (const CoreAccountId&)accountId;
+// Must be called at most once.
+- (void)startFetchingCanSignInToChromeCapability;
 
 @end
 
