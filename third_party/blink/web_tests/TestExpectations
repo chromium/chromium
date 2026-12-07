@@ -213,6 +213,12 @@ crbug.com/508672616 virtual/unbounded-element-with-treesinviz/wpt_internal/html/
 
 # ====== END Unbounded Element tests ======
 
+# ====== START Skia roll test suppressions (Do not remove even if empty)
+
+crbug.com/540014634 virtual/scalefactor200/css3/filters/effect-reference-hw.html [ Failure Pass ]
+
+# ====== END Skia roll test suppresions
+
 crbug.com/436805487 inspector-protocol/css/css-get-navigation-queries.js [ Failure ]
 crbug.com/436805487 wpt_internal/route/link-to-004.html [ Failure ]
 
