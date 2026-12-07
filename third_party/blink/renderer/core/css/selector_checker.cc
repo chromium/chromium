@@ -889,8 +889,12 @@ SelectorChecker::MatchStatus SelectorChecker::MatchSelector(
     return kSelectorFailsLocally;
   }
 
-  // Doing it manually here instead of destructor as result is later used in
-  // MatchForSubSelector below.
+  // When CheckOne() succeeds on a pseudo-element simple selector,
+  // CheckPseudoElement() has advanced `sub_result.pseudo_ancestor_index`.
+  // Commit that progress back to `result` here so MatchForSubSelector() and the
+  // end-of-compound check below see the updated index. Failed sub-matches
+  // return above without committing, so a failed pseudo-element probe cannot
+  // advance the outer match state.
   sub_result.PropagatePseudoAncestorIndex();
   if (sub_result.dynamic_pseudo != kPseudoIdNone || context.pseudo_element) {
     result.dynamic_pseudo = sub_result.dynamic_pseudo;
@@ -931,7 +935,8 @@ SelectorChecker::MatchStatus SelectorChecker::MatchSelector(
     // the pseudo-element ::column::scroll-marker (with the vector
     // {::column, ::scroll-marker}), we'd get index 0, which isn't
     // a match.
-    if (context.pseudo_element &&
+    if (!RuntimeEnabledFeatures::CSSLogicalCombinationPseudoEnabled() &&
+        context.pseudo_element &&
         (result.pseudo_ancestor_index == kNotFound ||
          result.pseudo_ancestor_index <
              context.pseudo_element_ancestors.size() - 1)) {
@@ -1067,10 +1072,13 @@ SelectorChecker::MatchStatus SelectorChecker::MatchForScopeActivation(
     next_context.style_scope = nullptr;
     next_context.scope = activation.root;
     CHECK(!NeedsScopeActivation(next_context));  // Keeps recursing otherwise.
-    if (MatchSelector(next_context, result) == kSelectorMatches) {
-      result.proximity = activation.proximity;
+    MatchResult sub_result = result;
+    if (MatchSelector(next_context, sub_result) == kSelectorMatches) {
+      sub_result.proximity = activation.proximity;
+      result = sub_result;
       return kSelectorMatches;
     }
+    result.flags |= sub_result.flags;
   }
   return kSelectorFailsLocally;
 }
@@ -3335,6 +3343,14 @@ bool SelectorChecker::MatchAllHighlightRules(
 
 bool SelectorChecker::CheckPseudoElement(const SelectorCheckingContext& context,
                                          MatchResult& result) const {
+  if (!RuntimeEnabledFeatures::CSSLogicalCombinationPseudoEnabled() &&
+      context.in_nested_complex_selector) {
+    // This would normally be rejected parse-time, but can happen
+    // with the & selector, so reject it match-time.
+    // See https://github.com/w3c/csswg-drafts/issues/7912.
+    return false;
+  }
+
   const CSSSelector& selector = *context.selector;
   PseudoId pseudo_id = selector.GetPseudoId(selector.GetPseudoType());
   // Only descend down the ancestors chain if matching a (real) PseudoElement.
@@ -3343,14 +3359,6 @@ bool SelectorChecker::CheckPseudoElement(const SelectorCheckingContext& context,
   }
 
   Element& element = GetCandidateElement(context, result);
-
-  if (!RuntimeEnabledFeatures::CSSLogicalCombinationPseudoEnabled() &&
-      context.in_nested_complex_selector) {
-    // This would normally be rejected parse-time, but can happen
-    // with the & selector, so reject it match-time.
-    // See https://github.com/w3c/csswg-drafts/issues/7912.
-    return false;
-  }
 
   switch (selector.GetPseudoType()) {
     case CSSSelector::kPseudoCue: {
