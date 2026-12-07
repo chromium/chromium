@@ -383,14 +383,17 @@ void ActorKeyedServiceAdapter::StopTask(TaskId task_id,
 void ActorKeyedServiceAdapter::PauseTask(TaskId task_id,
                                          const proto::PauseTaskRequest& request,
                                          PauseTaskCallback callback) {
+  proto::PauseTaskResponse response;
   ActorTask* task = actor_service_->GetTask(task_id);
   if (!task || task->IsCompleted() || task->IsUnderUserControl()) {
-    std::move(callback).Run(false);
+    response.set_status(proto::PauseTaskResponse::STATUS_FAILED);
+    std::move(callback).Run(std::move(response));
     return;
   }
 
   task->Pause(IsPausedFromActor(request.reason()));
-  std::move(callback).Run(true);
+  response.set_status(proto::PauseTaskResponse::STATUS_OK);
+  std::move(callback).Run(std::move(response));
 }
 
 void ActorKeyedServiceAdapter::ResumeTask(

@@ -12,6 +12,7 @@ namespace actor {
 
 namespace proto {
 class PauseTaskRequest;
+class PauseTaskResponse;
 class PerformActionsRequest;
 class PerformActionsResponse;
 class ResolveYieldRequest;
@@ -44,7 +45,7 @@ class ActuationDelegate {
                         const proto::StopTaskRequest& request,
                         StopTaskCallback callback) = 0;
 
-  using PauseTaskCallback = base::OnceCallback<void(bool /*success*/)>;
+  using PauseTaskCallback = base::OnceCallback<void(proto::PauseTaskResponse)>;
   virtual void PauseTask(TaskId task_id,
                          const proto::PauseTaskRequest& request,
                          PauseTaskCallback callback) = 0;

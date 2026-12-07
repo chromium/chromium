@@ -68,7 +68,7 @@ class ActuationTransportHandler : public stream_transport::TransportHandler {
                        const proto::PauseTaskRequest& request);
   void OnPauseTaskComplete(const std::string& request_id,
                            const std::string& task_id_str,
-                           bool success);
+                           proto::PauseTaskResponse response);
 
   void HandleResumeTask(const std::string& request_id,
                         const std::string& task_id_str,

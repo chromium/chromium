@@ -698,9 +698,9 @@ TEST_F(ActorKeyedServiceAdapterTest, PauseTaskMapsReasonsToPausedStates) {
 
     proto::PauseTaskRequest pause_request;
     pause_request.set_reason(test_case.proto_reason);
-    base::test::TestFuture<bool> pause_future;
+    base::test::TestFuture<proto::PauseTaskResponse> pause_future;
     adapter_.PauseTask(task_id, pause_request, pause_future.GetCallback());
-    EXPECT_TRUE(pause_future.Get());
+    EXPECT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
 
     ActorTask* task = actor_service_->GetTask(task_id);
     ASSERT_TRUE(task);
@@ -710,10 +710,11 @@ TEST_F(ActorKeyedServiceAdapterTest, PauseTaskMapsReasonsToPausedStates) {
 
 TEST_F(ActorKeyedServiceAdapterTest,
        PauseTaskReturnsFalseForUnknownOrAlreadyPausedTask) {
-  base::test::TestFuture<bool> unknown_future;
+  base::test::TestFuture<proto::PauseTaskResponse> unknown_future;
   adapter_.PauseTask(TaskId(9999), proto::PauseTaskRequest(),
                      unknown_future.GetCallback());
-  EXPECT_FALSE(unknown_future.Get());
+  EXPECT_EQ(unknown_future.Get().status(),
+            proto::PauseTaskResponse::STATUS_FAILED);
 
   base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
   adapter_.StartTask(proto::StartTaskRequest(), start_future.GetCallback());
@@ -721,17 +722,19 @@ TEST_F(ActorKeyedServiceAdapterTest,
 
   proto::PauseTaskRequest user_pause_request;
   user_pause_request.set_reason(proto::PauseTaskRequest::USER_REQUESTED);
-  base::test::TestFuture<bool> first_pause_future;
+  base::test::TestFuture<proto::PauseTaskResponse> first_pause_future;
   adapter_.PauseTask(task_id, user_pause_request,
                      first_pause_future.GetCallback());
-  EXPECT_TRUE(first_pause_future.Get());
+  EXPECT_EQ(first_pause_future.Get().status(),
+            proto::PauseTaskResponse::STATUS_OK);
 
   proto::PauseTaskRequest actor_pause_request;
   actor_pause_request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
-  base::test::TestFuture<bool> second_pause_future;
+  base::test::TestFuture<proto::PauseTaskResponse> second_pause_future;
   adapter_.PauseTask(task_id, actor_pause_request,
                      second_pause_future.GetCallback());
-  EXPECT_FALSE(second_pause_future.Get());
+  EXPECT_EQ(second_pause_future.Get().status(),
+            proto::PauseTaskResponse::STATUS_FAILED);
   EXPECT_EQ(actor_service_->GetTask(task_id)->GetState(),
             ActorTask::State::kPausedByUser);
 }
@@ -753,9 +756,9 @@ TEST_F(ActorKeyedServiceAdapterTest,
 
   proto::PauseTaskRequest pause_request;
   pause_request.set_reason(proto::PauseTaskRequest::USER_REQUESTED);
-  base::test::TestFuture<bool> pause_future;
+  base::test::TestFuture<proto::PauseTaskResponse> pause_future;
   adapter_.PauseTask(task_id, pause_request, pause_future.GetCallback());
-  ASSERT_TRUE(pause_future.Get());
+  ASSERT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
 
   ActorTask* task = actor_service_->GetTask(task_id);
   ASSERT_TRUE(task);

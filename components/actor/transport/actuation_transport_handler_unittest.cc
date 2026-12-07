@@ -26,6 +26,13 @@
 namespace actor {
 namespace {
 
+proto::PauseTaskResponse MakePauseTaskResponse(
+    proto::PauseTaskResponse::Status status) {
+  proto::PauseTaskResponse response;
+  response.set_status(status);
+  return response;
+}
+
 class FakeTransportSession : public stream_transport::TransportSession {
  public:
   explicit FakeTransportSession(std::string_view session_id)
@@ -906,7 +913,8 @@ TEST_F(ActuationTransportHandlerTest,
   EXPECT_EQ(delegate_->last_pause_request()->reason(),
             proto::PauseTaskRequest::YIELD_TO_USER);
 
-  delegate_->TakePauseCallback().Run(true);
+  delegate_->TakePauseCallback().Run(
+      MakePauseTaskResponse(proto::PauseTaskResponse::STATUS_OK));
 
   ASSERT_EQ(session_.sent_messages().size(), 2u);
   const auto& upstream = session_.sent_messages()[1];
@@ -915,11 +923,13 @@ TEST_F(ActuationTransportHandlerTest,
   ASSERT_TRUE(upstream.has_pause_task());
   EXPECT_EQ(upstream.pause_task().status(),
             proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_FALSE(upstream.pause_task().has_yield_screenshot());
 
   downstream.set_request_id("req_pause_2");
   handler_->OnMessage(stream_transport::PayloadType::kActuation,
                       downstream.SerializeAsString());
-  delegate_->TakePauseCallback().Run(false);
+  delegate_->TakePauseCallback().Run(
+      MakePauseTaskResponse(proto::PauseTaskResponse::STATUS_FAILED));
 
   ASSERT_EQ(session_.sent_messages().size(), 3u);
   EXPECT_EQ(session_.sent_messages()[2].task_id(), "server-task-7");
@@ -927,6 +937,60 @@ TEST_F(ActuationTransportHandlerTest,
   ASSERT_TRUE(session_.sent_messages()[2].has_pause_task());
   EXPECT_EQ(session_.sent_messages()[2].pause_task().status(),
             proto::PauseTaskResponse::STATUS_FAILED);
+}
+
+TEST_F(ActuationTransportHandlerTest, PauseTaskForwardsYieldScreenshot) {
+  StartSessionTask(7, "server-task-7");
+
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("server-task-7");
+  downstream.set_request_id("req_pause_screenshot");
+  downstream.mutable_pause_task()->set_reason(
+      proto::PauseTaskRequest::YIELD_TO_USER);
+
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  ASSERT_TRUE(delegate_->last_pause_request().has_value());
+  EXPECT_EQ(delegate_->last_pause_request()->reason(),
+            proto::PauseTaskRequest::YIELD_TO_USER);
+
+  proto::PauseTaskResponse response =
+      MakePauseTaskResponse(proto::PauseTaskResponse::STATUS_OK);
+  proto::YieldScreenshot* screenshot = response.mutable_yield_screenshot();
+  screenshot->set_status(proto::YieldScreenshot::STATUS_OK);
+  screenshot->set_format(proto::YieldScreenshot::IMAGE_FORMAT_WEBP);
+  screenshot->set_width_px(1280);
+  screenshot->set_height_px(720);
+  proto::TabContextItemRef* item = screenshot->mutable_tab_context_item();
+  item->set_encryption_scheme(
+      proto::TabContextItemRef::ENCRYPTION_SCHEME_TAB_CONTEXT);
+  item->set_container_id("container");
+  item->set_item_id("item");
+  delegate_->TakePauseCallback().Run(std::move(response));
+
+  ASSERT_EQ(session_.sent_messages().size(), 2u);
+  const auto& upstream = session_.sent_messages()[1];
+  EXPECT_EQ(upstream.task_id(), "server-task-7");
+  EXPECT_EQ(upstream.request_id(), "req_pause_screenshot");
+  ASSERT_TRUE(upstream.has_pause_task());
+  EXPECT_EQ(upstream.pause_task().status(),
+            proto::PauseTaskResponse::STATUS_OK);
+  ASSERT_TRUE(upstream.pause_task().has_yield_screenshot());
+  const proto::YieldScreenshot& forwarded_screenshot =
+      upstream.pause_task().yield_screenshot();
+  EXPECT_EQ(forwarded_screenshot.status(), proto::YieldScreenshot::STATUS_OK);
+  EXPECT_EQ(forwarded_screenshot.format(),
+            proto::YieldScreenshot::IMAGE_FORMAT_WEBP);
+  EXPECT_EQ(forwarded_screenshot.width_px(), 1280);
+  EXPECT_EQ(forwarded_screenshot.height_px(), 720);
+  ASSERT_TRUE(forwarded_screenshot.has_tab_context_item());
+  const proto::TabContextItemRef& forwarded_item =
+      forwarded_screenshot.tab_context_item();
+  EXPECT_EQ(forwarded_item.encryption_scheme(),
+            proto::TabContextItemRef::ENCRYPTION_SCHEME_TAB_CONTEXT);
+  EXPECT_EQ(forwarded_item.container_id(), "container");
+  EXPECT_EQ(forwarded_item.item_id(), "item");
 }
 
 TEST_F(ActuationTransportHandlerTest,

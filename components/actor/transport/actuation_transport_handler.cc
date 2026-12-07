@@ -231,7 +231,9 @@ void ActuationTransportHandler::HandlePauseTask(
     const proto::PauseTaskRequest& request) {
   auto it = active_tasks_.find(task_id_str);
   if (it == active_tasks_.end()) {
-    OnPauseTaskComplete(request_id, task_id_str, false);
+    proto::PauseTaskResponse response;
+    response.set_status(proto::PauseTaskResponse::STATUS_FAILED);
+    OnPauseTaskComplete(request_id, task_id_str, std::move(response));
     return;
   }
   delegate_->PauseTask(
@@ -243,13 +245,11 @@ void ActuationTransportHandler::HandlePauseTask(
 void ActuationTransportHandler::OnPauseTaskComplete(
     const std::string& request_id,
     const std::string& task_id_str,
-    bool success) {
+    proto::PauseTaskResponse response) {
   proto::BrowserToServerPayload upstream;
   upstream.set_task_id(task_id_str);
   upstream.set_request_id(request_id);
-  upstream.mutable_pause_task()->set_status(
-      success ? proto::PauseTaskResponse::STATUS_OK
-              : proto::PauseTaskResponse::STATUS_FAILED);
+  *upstream.mutable_pause_task() = std::move(response);
   std::ignore =
       SendUpstreamMessage(stream_transport::PayloadType::kActuation, upstream);
 }
