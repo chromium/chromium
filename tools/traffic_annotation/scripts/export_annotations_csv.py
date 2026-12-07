@@ -3,8 +3,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-r"""Exports Chromium Network Traffic Annotations across Linux, Windows, and
-Android to a CSV file based on canonical annotations.xml.
+r"""Exports Chromium Network Traffic Annotations across Linux, Windows,
+Android, and macOS to a CSV file based on canonical annotations.xml.
 
 Prerequisites (from inside chromium/src, with depot_tools on PATH):
   Only a single default host-OS out/ directory is needed to cover annotations
@@ -27,7 +27,7 @@ Prerequisites (from inside chromium/src, with depot_tools on PATH):
     autoninja -C out/Default chrome/browser/privacy:traffic_annotation_proto
 
     # 4. Run the exporter (auto-discovers newest out/{Default,linux,android,
-    #    win,Debug,Release}, or pass --build-path explicitly):
+    #    win,mac,Debug,Release}, or pass --build-path explicitly):
     vpython3 tools/traffic_annotation/scripts/export_annotations_csv.py \
       --build-path=out/Default \
       -o network_traffic_annotations_all_platforms.csv
@@ -41,9 +41,9 @@ Prerequisites (from inside chromium/src, with depot_tools on PATH):
   test bindings may lag behind newly added proto fields or policies).
 
   Note: annotations.xml tracks linux, windows, android, chromeos, and mac,
-  while this script defaults target_platforms to {"linux", "windows", "android"}
-  regardless of out/. Updating annotations.xml hashes via auditor.py still
-  requires per-OS out/ directories with compile_commands.json.
+  while this script defaults target_platforms to {"linux", "windows",
+  "android", "mac"} regardless of out/. Updating annotations.xml hashes via
+  auditor.py still requires per-OS out/ directories with compile_commands.json.
 """
 
 import argparse
@@ -91,6 +91,7 @@ def import_traffic_annotation_proto(
         base_dir / "out/linux/pyproto/chrome/browser/privacy",
         base_dir / "out/android/pyproto/chrome/browser/privacy",
         base_dir / "out/win/pyproto/chrome/browser/privacy",
+        base_dir / "out/mac/pyproto/chrome/browser/privacy",
         base_dir / "out/Debug/pyproto/chrome/browser/privacy",
         base_dir / "out/Release/pyproto/chrome/browser/privacy",
       ]
@@ -307,7 +308,7 @@ def export_traffic_annotations_to_csv(
   target_platforms: Optional[set] = None,
 ) -> int:
   if target_platforms is None:
-    target_platforms = {"linux", "windows", "android"}
+    target_platforms = {"linux", "windows", "android", "mac"}
 
   traffic_annotation_pb2 = import_traffic_annotation_proto(src_dir, build_path)
   tree = ET.parse(annotations_xml_path)
@@ -465,7 +466,7 @@ def main():
   parser = argparse.ArgumentParser(
     description=(
       "Export Chromium Traffic Annotations across Linux, Windows, "
-      "and Android to CSV."
+      "Android, and macOS to CSV."
     )
   )
   parser.add_argument(

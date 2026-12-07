@@ -308,6 +308,21 @@ class ExportAnnotationsCsvTest(unittest.TestCase):
               policy_exception_justification: "Test policy justification"
             }
           )");
+          net::DefineNetworkTrafficAnnotation("test_mac_only", R"(
+            semantics {
+              sender: "Mac Only Sender"
+              description: "macOS-specific request"
+              trigger: "On demand"
+              data: "None"
+              destination: OTHER
+              destination_other: "System proxy"
+            }
+            policy {
+              cookies_allowed: NO
+              setting: "Cannot be disabled"
+              policy_exception_justification: "Test policy justification"
+            }
+          )");
           """,
         encoding="utf-8",
       )
@@ -328,6 +343,9 @@ class ExportAnnotationsCsvTest(unittest.TestCase):
         f' file_path="{source_rel}"/>\n'
         f'  <item id="test_static_content" added_in_milestone="155"'
         f' hash_code="42345" content_hash_code="67893" os_list="android"'
+        f' file_path="{source_rel}"/>\n'
+        f'  <item id="test_mac_only" added_in_milestone="161"'
+        f' hash_code="52345" content_hash_code="67894" os_list="mac"'
         f' file_path="{source_rel}"/>\n'
         '  <item id="test_reserved" added_in_milestone="100" reserved="1"'
         ' os_list="linux"/>\n'
@@ -377,8 +395,8 @@ class ExportAnnotationsCsvTest(unittest.TestCase):
         fieldnames,
       )
 
-      # ChromeOS-only item should be filtered out; the 5 target items included.
-      self.assertEqual(5, len(rows))
+      # ChromeOS-only item should be filtered out; the 6 target items included.
+      self.assertEqual(6, len(rows))
 
       row = rows["test_feature"]
       self.assertEqual("linux,windows", row["OS List"])
@@ -416,6 +434,13 @@ class ExportAnnotationsCsvTest(unittest.TestCase):
       self.assertEqual("", rows["test_static_content"]["Service Name"])
       self.assertEqual("", rows["test_static_content"]["Legacy API URL"])
       self.assertEqual("true", rows["test_static_content"]["Static Content"])
+
+      self.assertEqual("mac", rows["test_mac_only"]["OS List"])
+      self.assertEqual("Mac Only Sender", rows["test_mac_only"]["Sender"])
+      self.assertEqual(
+        "Other: System proxy", rows["test_mac_only"]["Destination"]
+      )
+      self.assertEqual("false", rows["test_mac_only"]["API Identifier"])
 
       # Reserved/unextracted entries keep extracted columns blank.
       self.assertEqual("", rows["test_reserved"]["API Identifier"])
