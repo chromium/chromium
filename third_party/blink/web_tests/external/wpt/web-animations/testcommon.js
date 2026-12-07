@@ -357,3 +357,46 @@ async function takeScreenshotOnAnimationsReady() {
   await waitForAllAnimations(document.getAnimations());
   requestAnimationFrame(() => requestAnimationFrame(takeScreenshot));
 }
+
+/**
+ * Waits for |animation.ready| to settle, or rejects if it has not settled
+ * within |framesAfterSentinel| animation frames after a companion time-based
+ * animation becomes ready. Useful when testing animations on timelines that
+ * may remain inactive, so failures report promptly rather than hitting the
+ * test harness timeout.
+ */
+async function waitForAnimationReadyOrTimeout(animation,
+                                              framesAfterSentinel = 3) {
+  const sentinel = document.body.animate({}, 1);
+  try {
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      animation.ready.then(
+          () => {
+            if (!settled) {
+              settled = true;
+              resolve();
+            }
+          },
+          err => {
+            if (!settled) {
+              settled = true;
+              reject(err);
+            }
+          });
+      sentinel.ready.then(async () => {
+        if (settled) {
+          return;
+        }
+        await waitForAnimationFrames(framesAfterSentinel);
+        if (!settled) {
+          settled = true;
+          reject(new Error('Timed out waiting for animation.ready ' +
+                           '(timeline may be inactive)'));
+        }
+      });
+    });
+  } finally {
+    sentinel.finish();
+  }
+}

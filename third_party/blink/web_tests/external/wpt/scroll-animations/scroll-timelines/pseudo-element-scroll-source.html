@@ -54,14 +54,15 @@ async function scrollPseudoElementToEnd(target, pseudo) {
 for (const timeline of ['self', 'named']) {
   for (const pseudo of ['before', 'after']) {
     promise_test(async t => {
+      await waitForCompositorReady();
+
       const target = document.getElementById(`${timeline}-${pseudo}`);
       // Both pseudo-elements are animated, but only the one under test uses a scroll timeline.
       const animation = target.getAnimations({ subtree: true })
           .find(animation => animation.effect.pseudoElement === `::${pseudo}`);
       assert_true(!!animation, `The ::${pseudo} animation exists`);
 
-      // An inactive timeline leaves the animation pending, so do not await ready.
-      await waitForNextFrame();
+      await waitForAnimationReadyOrTimeout(animation);
       assert_not_equals(animation.timeline.currentTime, null,
         'The timeline is active');
       assert_percents_equal(animation.timeline.currentTime, 0);
