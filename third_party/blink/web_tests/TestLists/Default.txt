@@ -723,7 +723,6 @@ virtual/text-antialias/vertical-spacing-crash.html
 virtual/text-antialias/whitespace/whitespace-and-margin-wrap-after-list-marker-crash.html
 fast/tokenizer/entities-04.html
 fast/tokenizer/external-script-document-open.html
-fast/url/invalid-urls-utf8.html
 fast/url/mailto.html
 fast/webgl/canvas-getContext-crash.html
 fast/workers/worker-sharedarraybuffer-transfer.html
