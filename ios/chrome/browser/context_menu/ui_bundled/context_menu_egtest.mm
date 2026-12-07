@@ -127,6 +127,20 @@ const char kMagnetPageHtml[] =
     "href='magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a' "
     "id='link'>link</a></body></html>";
 
+// URL of a page containing an image whose source is a `view-source:javascript:`
+// URL.
+const char kViewSourceJavaScriptImagePageUrl[] = "/viewSourceJavaScriptImage";
+// The DOM element ID of the `view-source:javascript:` image.
+const char kViewSourceJavaScriptImageId[] = "vsjs_image";
+// HTML content of the image page. The image has an explicit size and a
+// background so it can be long-pressed even though its source never loads.
+const char kViewSourceJavaScriptImagePageHtml[] =
+    "<html><head><meta name='viewport' content='width=device-width, "
+    "initial-scale=1.0, maximum-scale=1.0, user-scalable=no' /></head>"
+    "<body style='margin:0'><img id='vsjs_image' width='300' height='200' "
+    "style='background:gray' src='view-source:javascript:void(0)'>"
+    "</body></html>";
+
 // Template HTML, URLs, and link and title values for title truncation tests.
 // (Use NSString for easier format printing and matching).
 // Template params:
@@ -284,6 +298,8 @@ std::unique_ptr<net::test_server::HttpResponse> StandardResponse(
     http_response->set_content(kJavaScriptPageHtml);
   } else if (request.relative_url == kMagnetPageUrl) {
     http_response->set_content(kMagnetPageHtml);
+  } else if (request.relative_url == kViewSourceJavaScriptImagePageUrl) {
+    http_response->set_content(kViewSourceJavaScriptImagePageHtml);
   } else if (request.relative_url == kLinkImagePageUrl) {
     NSString* content =
         [NSString stringWithFormat:kLinkImageHtml, kShortLinkHref,
@@ -732,6 +748,27 @@ TAG_SMOKE_TEST(ContextMenuTestCase, testCopyLink);
   // Verify url.
   const GURL imageURL = self.testServer->GetURL(kLogoPageImageSourcePath);
   [ChromeEarlGrey waitForWebStateVisibleURL:imageURL];
+}
+
+// Tests that long-pressing an image whose `src` is a `view-source:javascript:`
+// URL does not offer image-opening actions.
+- (void)testViewSourceJavaScriptImageDoesNotOfferOpenImage {
+  const GURL pageURL =
+      self.testServer->GetURL(kViewSourceJavaScriptImagePageUrl);
+  [ChromeEarlGrey loadURL:pageURL];
+  ElementSelector* imageSelector =
+      [ElementSelector selectorWithElementID:kViewSourceJavaScriptImageId];
+  [ChromeEarlGrey waitForWebStateContainingElement:imageSelector];
+  [ChromeEarlGrey waitForWebStateZoomScale:1.0];
+
+  [ChromeEarlGreyUI longPressElementOnWebView:imageSelector];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:CopyImageButton()];
+  [[EarlGrey selectElementWithMatcher:OpenImageButton()]
+      assertWithMatcher:grey_nil()];
+  [[EarlGrey selectElementWithMatcher:OpenImageInNewTabButton()]
+      assertWithMatcher:grey_nil()];
+  ClearContextMenu();
 }
 
 // Tests that selecting "Open Image in New Tab" from the context menu properly

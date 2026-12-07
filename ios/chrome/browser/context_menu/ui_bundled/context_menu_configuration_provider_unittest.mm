@@ -1167,3 +1167,87 @@ TEST_F(ContextMenuConfigurationProviderTest,
       GetContextMenuForParams(GetContextMenuParamsWithImageUrl(kImageUrl));
   EXPECT_NE(nil, FindActionWithTitle(image_menu, open_image_title));
 }
+
+// Tests that `URLToLoad` is only populated for valid link URLs with web
+// schemes (`http:`, `https:`, `data:`).
+TEST_F(ContextMenuConfigurationProviderTest, LinkURLToLoadRequiresWebScheme) {
+  web::WebState* web_state = GetActiveWebState();
+
+  const GURL allowed_urls[] = {
+      GURL("http://example.com/"),
+      GURL("https://example.com/"),
+      GURL("data:text/plain,hello"),
+  };
+  for (const GURL& url : allowed_urls) {
+    web::ContextMenuParams params;
+    params.location = CGPointZero;
+    params.link_url = url;
+    [configuration_provider_
+        contextMenuForWebState:web_state
+                        params:params
+                      scenario:kMenuScenarioHistogramContextMenuLink];
+    EXPECT_EQ(url, configuration_provider_.URLToLoad) << url.spec();
+  }
+
+  const GURL disallowed_urls[] = {
+      GURL("view-source:javascript:alert(1)"), GURL("javascript:alert(1)"),
+      GURL("blob:https://example.com/1234"),   GURL("chrome://settings/"),
+      GURL("mailto:someone@example.com"),      GURL("tel:+15555550100"),
+  };
+  for (const GURL& url : disallowed_urls) {
+    web::ContextMenuParams params;
+    params.location = CGPointZero;
+    params.link_url = url;
+    [configuration_provider_
+        contextMenuForWebState:web_state
+                        params:params
+                      scenario:kMenuScenarioHistogramContextMenuLink];
+    EXPECT_FALSE(configuration_provider_.URLToLoad.is_valid()) << url.spec();
+  }
+}
+
+// Tests that image-opening context menu actions are only offered for image URLs
+// with web schemes (`http:`, `https:`, `data:`) or the `blob:` scheme.
+TEST_F(ContextMenuConfigurationProviderTest,
+       ImageOpeningActionsRequireWebOrBlobScheme) {
+  web::WebState* web_state = GetActiveWebState();
+  NSString* open_image_title =
+      l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_OPENIMAGE);
+  NSString* open_image_in_new_tab_title =
+      l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_OPENIMAGENEWTAB);
+
+  const char* allowed_urls[] = {
+      "http://example.com/image.png",
+      "https://example.com/image.png",
+      "data:image/png;base64,iVBORw0KGgo=",
+      "blob:https://example.com/1234",
+  };
+  for (const char* raw_url : allowed_urls) {
+    web::ContextMenuParams params = GetContextMenuParamsWithImageUrl(raw_url);
+    UIMenu* menu = [configuration_provider_
+        contextMenuForWebState:web_state
+                        params:params
+                      scenario:kMenuScenarioHistogramContextMenuImage];
+    ASSERT_TRUE(menu) << raw_url;
+    EXPECT_NE(nil, FindActionWithTitle(menu, open_image_title)) << raw_url;
+    EXPECT_NE(nil, FindActionWithTitle(menu, open_image_in_new_tab_title))
+        << raw_url;
+  }
+
+  const char* disallowed_urls[] = {
+      "view-source:javascript:alert(1)",
+      "javascript:alert(1)",
+      "chrome://settings/",
+  };
+  for (const char* raw_url : disallowed_urls) {
+    web::ContextMenuParams params = GetContextMenuParamsWithImageUrl(raw_url);
+    UIMenu* menu = [configuration_provider_
+        contextMenuForWebState:web_state
+                        params:params
+                      scenario:kMenuScenarioHistogramContextMenuImage];
+    ASSERT_TRUE(menu) << raw_url;
+    EXPECT_EQ(nil, FindActionWithTitle(menu, open_image_title)) << raw_url;
+    EXPECT_EQ(nil, FindActionWithTitle(menu, open_image_in_new_tab_title))
+        << raw_url;
+  }
+}

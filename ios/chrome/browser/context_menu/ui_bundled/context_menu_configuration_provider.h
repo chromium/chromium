@@ -45,7 +45,10 @@ class GURL;
                                  params:(web::ContextMenuParams)params;
 
 // Returns a menu for a context menu, based on its associated `webState` and
-// `params`.
+// `params`. Updates `URLToLoad` to the link URL when it is valid and passes
+// `web::UrlHasWebScheme()`, or clears it otherwise. Image-opening actions are
+// only included when the image URL is valid and either passes
+// `web::UrlHasWebScheme()` or has the `blob:` scheme.
 - (UIMenu*)contextMenuForWebState:(web::WebState*)webState
                            params:(web::ContextMenuParams)params
                          scenario:(MenuScenarioHistogram)scenario;
@@ -56,8 +59,8 @@ class GURL;
 // Stops the provider.
 - (void)stop;
 
-// The URL to be loaded when the user taps on the preview. Empty URL if there is
-// nothing to load.
+// The URL to be loaded when the user taps on the preview. Only populated for
+// valid link URLs passing `web::UrlHasWebScheme()`; empty URL otherwise.
 @property(nonatomic, assign, readonly) GURL URLToLoad;
 
 // Delegate for events in this class.

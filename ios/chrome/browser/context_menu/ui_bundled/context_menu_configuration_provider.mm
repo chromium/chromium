@@ -410,12 +410,10 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
   NSMutableArray<UIMenuElement*>* linkOpeningElements =
       [[NSMutableArray alloc] init];
 
-  if (!IsChromeBrowserCrashURL(linkURL)) {
-    _URLToLoad = linkURL;
-  }
   base::RecordAction(
       base::UserMetricsAction("MobileWebContextMenuLinkImpression"));
-  if (web::UrlHasWebScheme(linkURL)) {
+  if (linkURL.is_valid() && web::UrlHasWebScheme(linkURL)) {
+    _URLToLoad = linkURL;
     // Open in New Tab.
     UrlLoadParams loadParams = UrlLoadParams::InNewTab(linkURL);
     loadParams.SetInBackground(YES);
@@ -765,6 +763,15 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
                  isOffTheRecord:(BOOL)isOffTheRecord
                          isLink:(BOOL)isLink
                          params:(web::ContextMenuParams)params {
+  // `blob:` images are allowed in addition to web schemes: a `blob:` document
+  // loads in the origin that created it, so opening one grants no access the
+  // page didn't already have.
+  const bool canOpenImage =
+      imageURL.is_valid() &&
+      (web::UrlHasWebScheme(imageURL) || imageURL.SchemeIsBlob());
+  if (!canOpenImage) {
+    return @[];
+  }
   BrowserActionFactory* actionFactory =
       [[BrowserActionFactory alloc] initWithBrowser:_browser scenario:scenario];
 
