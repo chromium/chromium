@@ -113,9 +113,14 @@ void CustomizeButtonsHandler::SetCustomizeChromeSidePanelVisible(
       customize_chrome_side_panel_controller =
           SetCustomizeChromeEntryChangedCallback();
   CHECK(customize_chrome_side_panel_controller);
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
 
   if (!visible) {
     customize_chrome_side_panel_controller->CloseSidePanel();
+    // Closing the side panel might synchronously destroy `this`.
+    if (!weak_this) {
+      return;
+    }
     NotifyCustomizeChromeSidePanelVisibilityChanged(false);
     return;
   }
@@ -132,6 +137,11 @@ void CustomizeButtonsHandler::SetCustomizeChromeSidePanelVisible(
 
   NotifyCustomizeChromeSidePanelVisibilityChanged(true);
   customize_chrome_side_panel_controller->OpenSidePanel(trigger_enum, section);
+
+  // Opening the side panel might synchronously destroy `this`.
+  if (!weak_this) {
+    return;
+  }
 
   // Record usage for customize chrome promo.
 #if !BUILDFLAG(IS_ANDROID)
