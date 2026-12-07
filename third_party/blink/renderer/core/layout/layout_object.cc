@@ -5829,14 +5829,6 @@ void LayoutObject::SetNeedsPrePaintSubtreeWalk(
   DCHECK(!GetDocument().InvalidationDisallowed());
   CHECK(!reasons.empty());
   pre_paint_subtree_walk_reasons_ |= reasons.ToEnumBitmask();
-  // If we're locked, mark our descendants as needing pre-paint subtree walk.
-  // This is used a signal to ensure we mark the element as needing pre-paint
-  // subtree walk when the element becomes unlocked.
-  if (ChildPrePaintBlockedByDisplayLock()) {
-    descendant_pre_paint_subtree_walk_reasons_ |= reasons.ToEnumBitmask();
-    return;
-  }
-
   if (Parent()) {
     Parent()->SetDescendantNeedsPrePaintSubtreeWalk(reasons);
   }

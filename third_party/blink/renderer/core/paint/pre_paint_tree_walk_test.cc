@@ -785,6 +785,34 @@ TEST_P(PrePaintTreeWalkTest, DisplayLockUnionsPrePaintSubtreeWalkReasons) {
   EXPECT_TRUE(child->InsideBlockingWheelEventHandler());
 }
 
+TEST_P(PrePaintTreeWalkTest, PrePaintSubtreeWalkOnLockedElementItself) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #lock { contain: strict; width: 100px; height: 100px; }
+      #child { width: 50px; height: 50px; }
+    </style>
+    <div id="lock"><div id="child"></div></div>
+  )HTML");
+
+  auto* lock = GetElementById("lock");
+  auto* child = GetLayoutObjectByElementId("child");
+  lock->setAttribute(html_names::kStyleAttr,
+                     AtomicString("content-visibility: hidden"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(lock->GetLayoutObject()->InsideBlockingWheelEventHandler());
+  EXPECT_FALSE(child->InsideBlockingWheelEventHandler());
+
+  auto* listener = MakeGarbageCollected<PrePaintTreeWalkMockEventListener>();
+  lock->addEventListener(event_type_names::kWheel, listener);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(lock->GetLayoutObject()->InsideBlockingWheelEventHandler());
+  EXPECT_FALSE(child->InsideBlockingWheelEventHandler());
+
+  lock->removeAttribute(html_names::kStyleAttr);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(child->InsideBlockingWheelEventHandler());
+}
+
 class SoftNavigationPrePaintTreeWalkTest : public RenderingTest {
  public:
   SoftNavigationPrePaintTreeWalkTest() = default;
