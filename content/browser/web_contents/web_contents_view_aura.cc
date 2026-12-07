@@ -939,7 +939,7 @@ void WebContentsViewAura::InstallOverscrollControllerDelegate(
 
   if (!gesture_nav_simple_)
     gesture_nav_simple_ = std::make_unique<GestureNavSimple>(web_contents_);
-  if (view) {
+  if (view && view->overscroll_controller()) {
     view->overscroll_controller()->set_delegate(
         gesture_nav_simple_->GetWeakPtr());
   }

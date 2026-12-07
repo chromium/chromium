@@ -1248,6 +1248,7 @@ void RenderWidgetHostViewAura::DestroyImpl() {
 
 void RenderWidgetHostViewAura::OnDestroyOrDefer() {
   weak_ptr_factory_.InvalidateWeakPtrs();
+  overscroll_controller_.reset();
   if (text_input_manager_) {
     text_input_manager_->RemoveObserver(this);
   }
@@ -1513,10 +1514,12 @@ gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreenWithoutTransform() {
 void RenderWidgetHostViewAura::WheelEventAck(
     const blink::WebMouseWheelEvent& event,
     blink::mojom::InputEventResultState ack_result) {
-  if (overscroll_controller_) {
-    overscroll_controller_->ReceivedEventACK(
-        event, (blink::mojom::InputEventResultState::kConsumed == ack_result));
+  if (destroy_pending() || !overscroll_controller_) {
+    return;
   }
+  ScopedInputDispatchPin pin(this);
+  overscroll_controller_->ReceivedEventACK(
+      event, (blink::mojom::InputEventResultState::kConsumed == ack_result));
 }
 
 void RenderWidgetHostViewAura::DidOverscroll(
@@ -1531,18 +1534,28 @@ void RenderWidgetHostViewAura::GestureEventAck(
     blink::mojom::InputEventResultState ack_result) {
   TRACE_EVENT1("input", "RenderWidgetHostViewAura::GestureEventAck", "type",
                blink::WebInputEvent::GetName(event.GetType()));
+  if (destroy_pending()) {
+    return;
+  }
+  ScopedInputDispatchPin pin(this);
   const blink::WebInputEvent::Type event_type = event.GetType();
   if (event_type == blink::WebGestureEvent::Type::kGestureScrollBegin ||
       event_type == blink::WebGestureEvent::Type::kGestureScrollEnd) {
     if (host()->delegate()) {
       host()->delegate()->SetTopControlsGestureScrollInProgress(
           event_type == blink::WebGestureEvent::Type::kGestureScrollBegin);
+      if (destroy_pending()) {
+        return;
+      }
     }
   }
 
   if (overscroll_controller_) {
     overscroll_controller_->ReceivedEventACK(
         event, (blink::mojom::InputEventResultState::kConsumed == ack_result));
+    if (destroy_pending()) {
+      return;
+    }
     // Terminate an active fling when the ACK for a GSU generated from the fling
     // progress (GSU with inertial state) is consumed and the overscrolling mode
     // is not |OVERSCROLL_NONE|. The early fling termination generates a GSE
@@ -1553,16 +1566,26 @@ void RenderWidgetHostViewAura::GestureEventAck(
     if (event_type == blink::WebInputEvent::Type::kGestureScrollUpdate &&
         event.data.scroll_update.inertial_phase ==
             blink::WebGestureEvent::InertialPhaseState::kMomentum &&
+        overscroll_controller_ &&
         overscroll_controller_->overscroll_mode() != OVERSCROLL_NONE) {
       StopFling();
+      if (destroy_pending()) {
+        return;
+      }
     }
   }
 
   // Stop flinging if a GSU event with momentum phase is sent to the renderer
   // but not consumed.
   StopFlingingIfNecessary(event, ack_result);
+  if (destroy_pending()) {
+    return;
+  }
 
   event_handler_->GestureEventAck(event, ack_result);
+  if (destroy_pending()) {
+    return;
+  }
 
   ForwardTouchpadZoomEventIfNecessary(event, ack_result);
 }
@@ -1646,6 +1669,10 @@ RenderWidgetHostViewAura::CreateSyntheticGestureTarget() {
 
 blink::mojom::InputEventResultState RenderWidgetHostViewAura::FilterInputEvent(
     const blink::WebInputEvent& input_event) {
+  if (destroy_pending()) {
+    return blink::mojom::InputEventResultState::kNotConsumed;
+  }
+  ScopedInputDispatchPin pin(this);
   bool consumed = false;
   if (input_event.GetType() == WebInputEvent::Type::kGestureFlingStart) {
     const WebGestureEvent& gesture_event =
@@ -1659,8 +1686,14 @@ blink::mojom::InputEventResultState RenderWidgetHostViewAura::FilterInputEvent(
     }
   }
 
-  if (overscroll_controller_)
+  if (overscroll_controller_) {
     consumed |= overscroll_controller_->WillHandleEvent(input_event);
+    // `WillHandleEvent()` can notify the overscroll delegate, which may start
+    // tearing down this view. Match the early return above in that case.
+    if (destroy_pending()) {
+      return blink::mojom::InputEventResultState::kNotConsumed;
+    }
+  }
 
   // Touch events should always propagate to the renderer.
   if (WebTouchEvent::IsTouchEventType(input_event.GetType()))
@@ -3637,10 +3670,11 @@ void RenderWidgetHostViewAura::NotifyRendererOfCursorVisibilityState(
 }
 
 void RenderWidgetHostViewAura::SetOverscrollControllerEnabled(bool enabled) {
-  if (!enabled)
+  if (!enabled) {
     overscroll_controller_.reset();
-  else if (!overscroll_controller_)
+  } else if (!overscroll_controller_ && !destroy_pending()) {
     overscroll_controller_ = std::make_unique<OverscrollController>();
+  }
 }
 
 void RenderWidgetHostViewAura::SetSelectionControllerClientForTest(

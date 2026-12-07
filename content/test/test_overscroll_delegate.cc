@@ -49,6 +49,9 @@ void TestOverscrollDelegate::OnOverscrollModeChange(
   current_mode_ = new_mode;
   historical_modes_.push_back(new_mode);
   delta_x_ = 0.f;
+  if (on_mode_change_callback_) {
+    std::move(on_mode_change_callback_).Run();
+  }
 }
 
 std::optional<float> TestOverscrollDelegate::GetMaxOverscrollDelta() const {

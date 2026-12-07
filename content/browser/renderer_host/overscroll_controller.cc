@@ -165,9 +165,14 @@ bool OverscrollController::WillHandleEvent(const blink::WebInputEvent& event) {
   }
 
   if (overscroll_mode_ != OVERSCROLL_NONE) {
+    base::WeakPtr<OverscrollController> weak_this = weak_factory_.GetWeakPtr();
     // Consume the event only if it updates the overscroll state.
     if (ProcessEventForOverscroll(event)) {
       return true;
+    }
+    // Delegate callbacks during overscroll processing may destroy `this`.
+    if (!weak_this) {
+      return false;
     }
   } else if (reset_scroll_state) {
     overscroll_delta_x_ = overscroll_delta_y_ = 0.f;
@@ -238,7 +243,14 @@ void OverscrollController::Reset() {
 }
 
 void OverscrollController::Cancel() {
-  SetOverscrollMode(OVERSCROLL_NONE, OverscrollSource::NONE);
+  if (overscroll_mode_ != OVERSCROLL_NONE) {
+    base::WeakPtr<OverscrollController> weak_this = weak_factory_.GetWeakPtr();
+    SetOverscrollMode(OVERSCROLL_NONE, OverscrollSource::NONE);
+    // Delegate callbacks during mode changes may destroy `this`.
+    if (!weak_this) {
+      return;
+    }
+  }
   overscroll_delta_x_ = overscroll_delta_y_ = 0.f;
   ResetScrollState();
 }
@@ -392,11 +404,17 @@ bool OverscrollController::ProcessEventForOverscroll(
           static_cast<const blink::WebGestureEvent&>(event);
       bool is_gesture_scroll_update_inertial_event =
           IsGestureScrollUpdateInertialEvent(event);
+      base::WeakPtr<OverscrollController> weak_this =
+          weak_factory_.GetWeakPtr();
       event_processed = ProcessOverscroll(
           gesture.data.scroll_update.delta_x,
           gesture.data.scroll_update.delta_y,
           gesture.SourceDevice() == blink::WebGestureDevice::kTouchpad,
           is_gesture_scroll_update_inertial_event);
+      // Delegate callbacks during overscroll processing may destroy `this`.
+      if (!weak_this) {
+        return event_processed;
+      }
       if (is_gesture_scroll_update_inertial_event) {
         // Record the timestamp of first inertial event.
         if (!first_inertial_event_time_) {
@@ -501,11 +519,18 @@ bool OverscrollController::ProcessOverscroll(float delta_x,
     new_mode = OVERSCROLL_NONE;
   }
 
-  if (overscroll_mode_ == OVERSCROLL_NONE) {
-    SetOverscrollMode(new_mode, is_touchpad ? OverscrollSource::TOUCHPAD
-                                            : OverscrollSource::TOUCHSCREEN);
-  } else if (new_mode != overscroll_mode_) {
-    SetOverscrollMode(OVERSCROLL_NONE, OverscrollSource::NONE);
+  if (overscroll_mode_ != new_mode) {
+    base::WeakPtr<OverscrollController> weak_this = weak_factory_.GetWeakPtr();
+    if (overscroll_mode_ == OVERSCROLL_NONE) {
+      SetOverscrollMode(new_mode, is_touchpad ? OverscrollSource::TOUCHPAD
+                                              : OverscrollSource::TOUCHSCREEN);
+    } else {
+      SetOverscrollMode(OVERSCROLL_NONE, OverscrollSource::NONE);
+    }
+    // Delegate callbacks during mode changes may destroy `this`.
+    if (!weak_this) {
+      return false;
+    }
   }
 
   if (overscroll_mode_ == OVERSCROLL_NONE) {

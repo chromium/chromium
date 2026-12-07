@@ -36,14 +36,14 @@ enum class OverscrollSource {
 // to the renderer, and the ACKs of events, and updates the overscroll gesture
 // status accordingly.
 // Exported for testing.
-class CONTENT_EXPORT OverscrollController {
+class CONTENT_EXPORT OverscrollController final {
  public:
   OverscrollController();
 
   OverscrollController(const OverscrollController&) = delete;
   OverscrollController& operator=(const OverscrollController&) = delete;
 
-  virtual ~OverscrollController();
+  ~OverscrollController();
 
   // This must be called when dispatching any event from the
   // RenderWidgetHostView so that the state of the overscroll gesture can be

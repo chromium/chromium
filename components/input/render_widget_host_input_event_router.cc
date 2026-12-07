@@ -1766,6 +1766,7 @@ void RenderWidgetHostInputEventRouter::DispatchTouchscreenGestureEvent(
     if (!pinch_zoom_target) {
       embedded_touchscreen_pinch_in_progress_ = false;
       embedded_touchscreen_pinch_needs_wrapping_scroll_sequence_ = false;
+      ScopedInputDispatchPin pin(root_view);
       root_view->GestureEventAck(
           gesture_event, blink::mojom::InputEventResultSource::kBrowser,
           blink::mojom::InputEventResultState::kNoConsumerExists);
@@ -1892,6 +1893,7 @@ void RenderWidgetHostInputEventRouter::DispatchTouchscreenGestureEvent(
   }
 
   if (!touchscreen_gesture_target_) {
+    ScopedInputDispatchPin pin(root_view);
     root_view->GestureEventAck(
         gesture_event, blink::mojom::InputEventResultSource::kBrowser,
         blink::mojom::InputEventResultState::kNoConsumerExists);
@@ -2013,6 +2015,7 @@ void RenderWidgetHostInputEventRouter::DispatchTouchpadGestureEvent(
       wheel_target_->ProcessGestureEvent(gesture_fling, latency);
       last_fling_start_target_ = wheel_target_;
     } else {
+      ScopedInputDispatchPin pin(root_view);
       root_view->GestureEventAck(
           touchpad_gesture_event,
           blink::mojom::InputEventResultSource::kBrowser,
@@ -2031,6 +2034,7 @@ void RenderWidgetHostInputEventRouter::DispatchTouchpadGestureEvent(
       ScopedInputDispatchPin pin(target);
       target->ProcessGestureEvent(touchpad_gesture_event, latency);
     } else {
+      ScopedInputDispatchPin pin(root_view);
       root_view->GestureEventAck(
           touchpad_gesture_event,
           blink::mojom::InputEventResultSource::kBrowser,
@@ -2047,6 +2051,7 @@ void RenderWidgetHostInputEventRouter::DispatchTouchpadGestureEvent(
   }
 
   if (!touchpad_gesture_target_) {
+    ScopedInputDispatchPin pin(root_view);
     root_view->GestureEventAck(
         touchpad_gesture_event, blink::mojom::InputEventResultSource::kBrowser,
         blink::mojom::InputEventResultState::kNoConsumerExists);

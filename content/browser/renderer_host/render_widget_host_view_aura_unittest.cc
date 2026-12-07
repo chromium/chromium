@@ -6810,6 +6810,151 @@ TEST_F(RenderWidgetHostViewAuraOverscrollTest, ScrollDeltasResetOnEnd) {
   }
 }
 
+// Verifies that `GestureEventAck()` pins the view while invoking the
+// overscroll controller so a synchronous `DestroyOrDefer()` during
+// `OnOverscrollModeChange()` defers teardown until `GestureEventAck()` unwinds
+// and suppresses trailing `OnOverscrollUpdate()` notifications.
+TEST_F(RenderWidgetHostViewAuraOverscrollTest,
+       GestureEventAckDefersViewDestructionDuringOverscrollModeChange) {
+  SetUpOverscrollEnvironment();
+
+  aura::Window* window = view_->GetNativeView();
+  aura::WindowTracker tracker({window});
+  bool callback_ran = false;
+  bool window_survived_callback = false;
+  bool destroy_pending_in_callback = false;
+
+  blink::WebGestureEvent gsb = blink::SyntheticWebGestureEventBuilder::Build(
+      WebInputEvent::Type::kGestureScrollBegin,
+      blink::WebGestureDevice::kTouchscreen);
+  view_->GestureEventAck(
+      gsb, blink::mojom::InputEventResultSource::kBrowser,
+      blink::mojom::InputEventResultState::kNoConsumerExists);
+
+  FakeRenderWidgetHostViewAura* raw_view = view_.ExtractAsDangling();
+  overscroll_delegate()->set_on_mode_change_callback(
+      base::BindLambdaForTesting([&]() {
+        callback_ran = true;
+        raw_view->DestroyOrDefer();
+        window_survived_callback = tracker.Contains(window);
+        if (window_survived_callback) {
+          destroy_pending_in_callback = raw_view->destroy_pending();
+        }
+      }));
+
+  blink::WebGestureEvent gsu =
+      blink::SyntheticWebGestureEventBuilder::BuildScrollUpdate(
+          300.0f, 0.0f, 0, blink::WebGestureDevice::kTouchscreen);
+  raw_view->GestureEventAck(
+      gsu, blink::mojom::InputEventResultSource::kBrowser,
+      blink::mojom::InputEventResultState::kNoConsumerExists);
+
+  EXPECT_TRUE(callback_ran);
+  EXPECT_TRUE(window_survived_callback);
+  EXPECT_TRUE(destroy_pending_in_callback);
+  EXPECT_EQ(0.0f, overscroll_delegate()->delta_x());
+  EXPECT_FALSE(tracker.Contains(window));
+  EXPECT_EQ(nullptr, widget_host_->GetView());
+}
+
+// Verifies that disabling the overscroll controller synchronously inside
+// `OnOverscrollModeChange()` during a momentum `GestureEventAck()` does not
+// dereference a null `overscroll_controller_`.
+TEST_F(RenderWidgetHostViewAuraOverscrollTest,
+       GestureEventAckSurvivesOverscrollControllerDisable) {
+  SetUpOverscrollEnvironment();
+
+  blink::WebGestureEvent gsb = blink::SyntheticWebGestureEventBuilder::Build(
+      WebInputEvent::Type::kGestureScrollBegin,
+      blink::WebGestureDevice::kTouchscreen);
+  view_->GestureEventAck(
+      gsb, blink::mojom::InputEventResultSource::kBrowser,
+      blink::mojom::InputEventResultState::kNoConsumerExists);
+
+  blink::WebGestureEvent gsu =
+      blink::SyntheticWebGestureEventBuilder::BuildScrollUpdate(
+          100.0f, 0.0f, 0, blink::WebGestureDevice::kTouchscreen);
+  view_->GestureEventAck(
+      gsu, blink::mojom::InputEventResultSource::kBrowser,
+      blink::mojom::InputEventResultState::kNoConsumerExists);
+  ASSERT_EQ(OVERSCROLL_EAST, overscroll_mode());
+
+  bool disabled_in_callback = false;
+  overscroll_delegate()->set_on_mode_change_callback(
+      base::BindLambdaForTesting([&]() {
+        disabled_in_callback = true;
+        view_->SetOverscrollControllerEnabled(false);
+      }));
+
+  blink::WebGestureEvent momentum_gsu =
+      blink::SyntheticWebGestureEventBuilder::BuildScrollUpdate(
+          -200.0f, 0.0f, 0, blink::WebGestureDevice::kTouchscreen);
+  momentum_gsu.data.scroll_update.inertial_phase =
+      blink::WebGestureEvent::InertialPhaseState::kMomentum;
+  view_->GestureEventAck(
+      momentum_gsu, blink::mojom::InputEventResultSource::kBrowser,
+      blink::mojom::InputEventResultState::kNoConsumerExists);
+
+  EXPECT_TRUE(disabled_in_callback);
+  EXPECT_EQ(nullptr, view_->overscroll_controller());
+}
+
+// Verifies that `FilterInputEvent()` defers view destruction triggered
+// synchronously during an overscroll mode change, and returns
+// `kNotConsumed` once the view is pending destruction.
+TEST_F(RenderWidgetHostViewAuraOverscrollTest,
+       FilterInputEventDefersViewDestructionDuringOverscrollModeChange) {
+  SetUpOverscrollEnvironment();
+
+  aura::Window* window = view_->GetNativeView();
+  aura::WindowTracker tracker({window});
+
+  blink::WebGestureEvent scroll_begin =
+      blink::SyntheticWebGestureEventBuilder::Build(
+          WebInputEvent::Type::kGestureScrollBegin,
+          blink::WebGestureDevice::kTouchpad);
+  view_->GestureEventAck(scroll_begin,
+                         blink::mojom::InputEventResultSource::kBrowser,
+                         blink::mojom::InputEventResultState::kNotConsumed);
+
+  blink::WebGestureEvent scroll_update =
+      blink::SyntheticWebGestureEventBuilder::BuildScrollUpdate(
+          100.0f, 0.0f, 0, blink::WebGestureDevice::kTouchpad);
+  view_->GestureEventAck(scroll_update,
+                         blink::mojom::InputEventResultSource::kBrowser,
+                         blink::mojom::InputEventResultState::kNotConsumed);
+  ASSERT_EQ(OVERSCROLL_EAST, overscroll_mode());
+
+  FakeRenderWidgetHostViewAura* raw_view = view_.ExtractAsDangling();
+  bool callback_ran = false;
+  bool window_survived_callback = false;
+  bool destroy_pending_in_callback = false;
+  overscroll_delegate()->set_on_mode_change_callback(
+      base::BindLambdaForTesting([&]() {
+        callback_ran = true;
+        raw_view->DestroyOrDefer();
+        window_survived_callback = tracker.Contains(window);
+        if (window_survived_callback) {
+          destroy_pending_in_callback = raw_view->destroy_pending();
+        }
+      }));
+
+  blink::WebGestureEvent reverse_gsu =
+      blink::SyntheticWebGestureEventBuilder::BuildScrollUpdate(
+          -80.0f, 0.0f, 0, blink::WebGestureDevice::kTouchpad);
+  // This sub-threshold reverse scroll ends the overscroll and
+  // `WillHandleEvent()` consumes it, so only the `destroy_pending()` check in
+  // `FilterInputEvent()` makes the result `kNotConsumed`.
+  EXPECT_EQ(blink::mojom::InputEventResultState::kNotConsumed,
+            raw_view->FilterInputEvent(reverse_gsu));
+
+  EXPECT_TRUE(callback_ran);
+  EXPECT_TRUE(window_survived_callback);
+  EXPECT_TRUE(destroy_pending_in_callback);
+  EXPECT_FALSE(tracker.Contains(window));
+  EXPECT_EQ(nullptr, widget_host_->GetView());
+}
+
 TEST_F(RenderWidgetHostViewAuraTest, ForwardMouseEvent) {
   aura::Window* root = parent_view_->GetNativeView()->GetRootWindow();
 

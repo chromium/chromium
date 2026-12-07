@@ -7,10 +7,12 @@
 #include <memory>
 
 #include "base/containers/queue.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "content/browser/renderer_host/overscroll_controller_delegate.h"
 #include "content/common/features.h"
 #include "content/public/browser/overscroll_configuration.h"
@@ -429,6 +431,120 @@ TEST_F(OverscrollControllerTest, DelegateDeletesControllerOnComplete) {
   // The callback should have been run, deleting the controller.
   EXPECT_TRUE(controller_reset_);
   EXPECT_EQ(nullptr, controller());
+}
+
+// Regression test for crbug.com/591244123: verifies that if the delegate
+// synchronously destroys the `OverscrollController` inside
+// `OnOverscrollModeChange()`, `ProcessOverscroll()` does not use-after-free
+// `this`.
+TEST_F(OverscrollControllerTest, DelegateDeletesControllerOnModeChange) {
+  base::TimeTicks timestamp =
+      blink::WebInputEvent::GetStaticTimeStampForTests();
+
+  EXPECT_FALSE(
+      SimulateGestureEvent(blink::WebInputEvent::Type::kGestureScrollBegin,
+                           blink::WebGestureDevice::kTouchscreen, timestamp));
+  SimulateAck(false);
+
+  delegate()->set_on_mode_change_callback(
+      base::BindOnce(&OverscrollControllerTest::ResetController,
+                     weak_factory_.GetWeakPtr(), base::OnceClosure()));
+
+  EXPECT_FALSE(SimulateGestureScrollUpdate(
+      1000, 0, blink::WebGestureDevice::kTouchscreen, timestamp, false));
+  SimulateAck(false);
+
+  EXPECT_TRUE(controller_reset_);
+  EXPECT_EQ(nullptr, controller());
+  EXPECT_EQ(OVERSCROLL_EAST, delegate()->current_mode());
+  EXPECT_EQ(0.0f, delegate()->delta_x());
+}
+
+// Verifies that `ProcessEventForOverscroll()` exits cleanly when the
+// delegate destroys the controller synchronously during an inertial
+// `kGestureScrollUpdate`.
+TEST_F(OverscrollControllerTest,
+       DelegateDeletesControllerOnInertialScrollUpdate) {
+  base::TimeTicks timestamp =
+      blink::WebInputEvent::GetStaticTimeStampForTests();
+
+  EXPECT_FALSE(
+      SimulateGestureEvent(blink::WebInputEvent::Type::kGestureScrollBegin,
+                           blink::WebGestureDevice::kTouchpad, timestamp));
+  SimulateAck(false);
+
+  EXPECT_FALSE(SimulateGestureScrollUpdate(
+      100, 0, blink::WebGestureDevice::kTouchpad, timestamp, false));
+  SimulateAck(false);
+  ASSERT_EQ(OVERSCROLL_EAST, controller_mode());
+
+  delegate()->set_on_mode_change_callback(
+      base::BindOnce(&OverscrollControllerTest::ResetController,
+                     weak_factory_.GetWeakPtr(), base::OnceClosure()));
+
+  timestamp += base::Milliseconds(16);
+  // A reverse inertial scroll update flips the mode back to `OVERSCROLL_NONE`
+  // inside `ProcessOverscroll()` while returning through
+  // `ProcessEventForOverscroll()` and `WillHandleEvent()`.
+  EXPECT_FALSE(SimulateGestureScrollUpdate(
+      -200, 0, blink::WebGestureDevice::kTouchpad, timestamp, true));
+  EXPECT_TRUE(controller_reset_);
+  EXPECT_EQ(nullptr, controller());
+  EXPECT_EQ(OVERSCROLL_NONE, delegate()->current_mode());
+}
+
+// Verifies that `WillHandleEvent()` exits cleanly without accessing
+// destroyed state when `ProcessEventForOverscroll()` destroys the controller.
+TEST_F(OverscrollControllerTest, DelegateDeletesControllerOnWillHandleEvent) {
+  base::TimeTicks timestamp =
+      blink::WebInputEvent::GetStaticTimeStampForTests();
+
+  EXPECT_FALSE(
+      SimulateGestureEvent(blink::WebInputEvent::Type::kGestureScrollBegin,
+                           blink::WebGestureDevice::kTouchscreen, timestamp));
+  SimulateAck(false);
+
+  EXPECT_FALSE(SimulateGestureScrollUpdate(
+      100, 0, blink::WebGestureDevice::kTouchscreen, timestamp, false));
+  SimulateAck(false);
+  ASSERT_EQ(OVERSCROLL_EAST, controller_mode());
+
+  delegate()->set_on_mode_change_callback(
+      base::BindOnce(&OverscrollControllerTest::ResetController,
+                     weak_factory_.GetWeakPtr(), base::OnceClosure()));
+
+  EXPECT_FALSE(SimulateGestureScrollUpdate(
+      -200, 0, blink::WebGestureDevice::kTouchscreen, timestamp, false));
+  EXPECT_TRUE(controller_reset_);
+  EXPECT_EQ(nullptr, controller());
+  EXPECT_EQ(OVERSCROLL_NONE, delegate()->current_mode());
+}
+
+// Verifies that `Cancel()` exits cleanly if the delegate destroys the
+// controller synchronously during `OnOverscrollModeChange()`.
+TEST_F(OverscrollControllerTest, DelegateDeletesControllerOnCancel) {
+  base::TimeTicks timestamp =
+      blink::WebInputEvent::GetStaticTimeStampForTests();
+
+  EXPECT_FALSE(
+      SimulateGestureEvent(blink::WebInputEvent::Type::kGestureScrollBegin,
+                           blink::WebGestureDevice::kTouchscreen, timestamp));
+  SimulateAck(false);
+
+  EXPECT_FALSE(SimulateGestureScrollUpdate(
+      100, 0, blink::WebGestureDevice::kTouchscreen, timestamp, false));
+  SimulateAck(false);
+  ASSERT_EQ(OVERSCROLL_EAST, controller_mode());
+
+  delegate()->set_on_mode_change_callback(
+      base::BindOnce(&OverscrollControllerTest::ResetController,
+                     weak_factory_.GetWeakPtr(), base::OnceClosure()));
+
+  controller()->Cancel();
+
+  EXPECT_TRUE(controller_reset_);
+  EXPECT_EQ(nullptr, controller());
+  EXPECT_EQ(OVERSCROLL_NONE, delegate()->current_mode());
 }
 
 }  // namespace content

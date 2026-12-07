@@ -6,6 +6,7 @@
 #define CONTENT_TEST_TEST_OVERSCROLL_DELEGATE_H_
 
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -32,6 +33,10 @@ class TestOverscrollDelegate : public OverscrollControllerDelegate {
 
   void set_on_complete_callback(base::OnceClosure callback) {
     on_complete_callback_ = std::move(callback);
+  }
+
+  void set_on_mode_change_callback(base::OnceClosure callback) {
+    on_mode_change_callback_ = std::move(callback);
   }
 
   OverscrollMode current_mode() const { return current_mode_; }
@@ -65,6 +70,7 @@ class TestOverscrollDelegate : public OverscrollControllerDelegate {
 
   bool delete_controller_on_complete_ = false;
   base::OnceClosure on_complete_callback_;
+  base::OnceClosure on_mode_change_callback_;
 };
 
 }  // namespace content
