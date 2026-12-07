@@ -9,14 +9,24 @@
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
+#include "base/strings/strcat.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
-#include "chrome/browser/shell_integration.h"
+#include "build/build_config.h"
+#include "chrome/browser/default_browser/default_browser_controller.h"
+#include "chrome/browser/default_browser/default_browser_features.h"
+#include "chrome/browser/default_browser/test_support/scoped_fake_default_browser_manager.h"
 #include "chrome/browser/ui/webui/intro/welcome.mojom.h"
 #include "content/public/test/browser_task_environment.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_WIN)
+#include "base/test/scoped_os_info_override_win.h"
+#endif
 
 namespace {
 
@@ -26,10 +36,6 @@ class WelcomeHandlerTest : public testing::Test {
  public:
   WelcomeHandlerTest() = default;
   ~WelcomeHandlerTest() override = default;
-
-  void SetUp() override {
-    shell_integration::DefaultBrowserWorker::DisableSetAsDefaultForTesting();
-  }
 
   void CreateHandler() {
     remote_.reset();
@@ -51,6 +57,7 @@ class WelcomeHandlerTest : public testing::Test {
 
  private:
   content::BrowserTaskEnvironment task_environment_;
+  default_browser::ScopedFakeDefaultBrowserManager default_browser_manager_;
   NiceMock<base::MockCallback<base::OnceClosure>> mock_continue_callback_;
   NiceMock<base::MockCallback<base::OnceCallback<void(bool)>>>
       mock_metrics_callback_;
@@ -61,6 +68,10 @@ class WelcomeHandlerTest : public testing::Test {
 };
 
 TEST_F(WelcomeHandlerTest, ContinueWithDefaultBrowserTrue) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      default_browser::kDefaultBrowserSetterSelection);
+  base::HistogramTester histogram_tester;
   CreateHandler();
 
   base::test::TestFuture<void> future;
@@ -71,6 +82,46 @@ TEST_F(WelcomeHandlerTest, ContinueWithDefaultBrowserTrue) {
                      /*is_default_browser=*/true);
   remote().FlushForTesting();
   EXPECT_TRUE(future.Wait());
+
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.FirstRunWelcome.ShellIntegration.Interaction",
+      default_browser::DefaultBrowserInteractionType::kAccepted, 1);
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.FirstRunWelcome.ShellIntegration.OutcomeV2", true, 1);
+}
+
+TEST_F(WelcomeHandlerTest, ContinueWithDefaultBrowserTrueUsesConfiguredSetter) {
+#if BUILDFLAG(IS_WIN)
+  base::test::ScopedOSInfoOverride win11_os(
+      base::test::ScopedOSInfoOverride::Type::kWin11Pro);
+  constexpr char kExpectedSetterName[] = "AnnotatedShellIntegration";
+#else
+  constexpr char kExpectedSetterName[] = "ShellIntegration";
+#endif
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      default_browser::kDefaultBrowserSetterSelection,
+      {{"setter_option", "annotated_shell_integration"}});
+  base::HistogramTester histogram_tester;
+  CreateHandler();
+
+  base::test::TestFuture<void> future;
+  EXPECT_CALL(mock_set_as_default_callback(), Run())
+      .WillOnce(base::test::InvokeFuture(future));
+
+  remote()->Continue(/*is_uma_opt_in=*/std::nullopt,
+                     /*is_default_browser=*/true);
+  remote().FlushForTesting();
+  EXPECT_TRUE(future.Wait());
+
+  histogram_tester.ExpectUniqueSample(
+      base::StrCat({"DefaultBrowser.FirstRunWelcome.", kExpectedSetterName,
+                    ".Interaction"}),
+      default_browser::DefaultBrowserInteractionType::kAccepted, 1);
+  histogram_tester.ExpectUniqueSample(
+      base::StrCat({"DefaultBrowser.FirstRunWelcome.", kExpectedSetterName,
+                    ".OutcomeV2"}),
+      true, 1);
 }
 
 TEST_F(WelcomeHandlerTest, ContinueWithDefaultBrowserFalse) {

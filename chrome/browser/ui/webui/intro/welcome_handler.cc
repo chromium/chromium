@@ -8,10 +8,14 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_is_test.h"
-#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/default_browser/default_browser_controller.h"
+#include "chrome/browser/default_browser/default_browser_manager.h"
+#include "chrome/browser/default_browser/default_browser_setter.h"
 #include "chrome/browser/metrics/metrics_reporting_state.h"
-#include "chrome/browser/shell_integration.h"
 
 WelcomeHandler::WelcomeHandler(
     base::OnceClosure callback,
@@ -54,16 +58,18 @@ void WelcomeHandler::Continue(std::optional<bool> is_uma_opt_in,
   }
 
   if (is_default_browser.has_value() && *is_default_browser) {
-    base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
-        ->StartSetAsDefault(base::BindOnce(
-            [](base::OnceClosure on_completed_callback,
-               shell_integration::DefaultWebClientState state) {
-              if (on_completed_callback) {
-                std::move(on_completed_callback).Run();
-              }
-            },
-            std::move(on_set_as_default_completed_callback_for_testing_)));
-    // TODO(crbug.com/542895787): Record metrics
+    default_browser::DefaultBrowserControllerCompletionCallback
+        completion_callback =
+            on_set_as_default_completed_callback_for_testing_
+                ? base::IgnoreArgs<default_browser::DefaultBrowserState>(
+                      std::move(
+                          on_set_as_default_completed_callback_for_testing_))
+                : base::DoNothing();
+
+    CHECK_DEREF(default_browser::DefaultBrowserManager::From(g_browser_process))
+        .CreateControllerFor(
+            default_browser::DefaultBrowserEntrypointType::kFirstRunWelcome)
+        ->OnAccepted(std::move(completion_callback));
   }
 
   std::move(callback_).Run();

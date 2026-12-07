@@ -45,7 +45,9 @@ enum class DefaultBrowserEntrypointType {
   kFirstRunDefaultBrowser = 9,
   // First-run feature showcase default browser step.
   kFirstRunFeatureShowcase = 10,
-  kMaxValue = kFirstRunFeatureShowcase,
+  // First-run welcome screen.
+  kFirstRunWelcome = 11,
+  kMaxValue = kFirstRunWelcome,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/histograms.xml:DefaultBrowserEntrypointType)
 

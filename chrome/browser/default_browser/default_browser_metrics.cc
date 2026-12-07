@@ -63,6 +63,8 @@ std::string UiEntrypointTypeToString(
       return "FirstRunDefaultBrowser";
     case DefaultBrowserEntrypointType::kFirstRunFeatureShowcase:
       return "FirstRunFeatureShowcase";
+    case DefaultBrowserEntrypointType::kFirstRunWelcome:
+      return "FirstRunWelcome";
   }
   NOTREACHED();
 }
