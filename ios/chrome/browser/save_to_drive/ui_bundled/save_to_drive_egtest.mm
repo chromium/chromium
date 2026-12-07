@@ -2,11 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "base/notreached.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
+#import "components/enterprise/connectors/core/cloud_content_scanning/upload_request_test_server.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/policy/policy_constants.h"
+#import "components/safe_browsing/core/common/safebrowsing_switches.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_confirmation/account_picker_confirmation_screen_constants.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_screen/account_picker_screen_constants.h"
@@ -20,6 +23,7 @@
 #import "ios/chrome/browser/drive/model/drive_metrics.h"
 #import "ios/chrome/browser/drive/model/drive_policy.h"
 #import "ios/chrome/browser/drive/model/test_constants.h"
+#import "ios/chrome/browser/enterprise/connectors/analysis/test/analysis_connectors_app_interface.h"
 #import "ios/chrome/browser/google_one/test/constants.h"
 #import "ios/chrome/browser/google_one/test/google_one_app_interface.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
@@ -183,9 +187,22 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
 @interface SaveToDriveTestCase : ChromeTestCase
 @end
 
-@implementation SaveToDriveTestCase
+@implementation SaveToDriveTestCase {
+  std::unique_ptr<enterprise_connectors::test::UploadRequestTestServer>
+      _uploadServer;
+}
 
 - (void)setUp {
+  if ([self isEnterpriseDownloadTest]) {
+    _uploadServer = std::make_unique<
+        enterprise_connectors::test::UploadRequestTestServer>();
+    // Start must be called before `[super setUp]` as the server URL is passed
+    // in `appConfigurationForTestCase`.
+    if (!_uploadServer->Start()) {
+      NOTREACHED();
+    }
+  }
+
   [super setUp];
 
   self.testServer->RegisterRequestHandler(
@@ -203,6 +220,10 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
 }
 
 - (void)tearDownHelper {
+  if ([self isEnterpriseDownloadTest]) {
+    [AnalysisConnectorsAppInterface clearBrowserDMToken];
+    [AnalysisConnectorsAppInterface clearDownloadProtectionRules];
+  }
   [GoogleOneAppInterface restoreGoogleOneController];
   [super tearDownHelper];
 }
@@ -226,7 +247,42 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
     configuration.additional_args.push_back(base::StringPrintf(
         "--%s=%s", commandLineSwitch.c_str(), commandLineValue.c_str()));
   }
+  if ([self isEnterpriseDownloadTest]) {
+    configuration.additional_args.push_back(base::StringPrintf(
+        "--%s=%s", safe_browsing::switches::kCloudBinaryUploadServiceUrlFlag,
+        _uploadServer->GetServiceURL().spec().c_str()));
+    if ([self isRunningTest:@selector(testSaveToDriveHiddenTabWarningClosed)]) {
+      _uploadServer->SetScanResultWarn();
+    } else {
+      _uploadServer->SetScanResultSuccess();
+    }
+  }
   return configuration;
+}
+
+- (BOOL)isEnterpriseDownloadTest {
+  return [self isRunningTest:@selector(testSaveToDriveNonBlockingDLPScan)] ||
+         [self isRunningTest:@selector(testSaveToDriveHiddenTabWarningClosed)];
+}
+
+// Signs in, loads the download page at `relativePath`, opens the Save to Drive
+// picker, selects Drive, and starts the download.
+- (void)startSaveToDriveDownloadAtPath:(const std::string&)relativePath {
+  [SigninEarlGrey signinWithFakeIdentity:[FakeSystemIdentity fakeIdentity1]];
+  [ChromeEarlGrey loadURL:self.testServer->GetURL(relativePath)];
+  [ChromeEarlGrey waitForWebStateContainingText:"Download"];
+  [ChromeEarlGrey tapWebStateElementWithID:@"download"];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:SaveEllipsisButton()];
+  [[EarlGrey selectElementWithMatcher:SaveEllipsisButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:AccountPicker()];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:FileDestinationDriveButton()];
+  [[EarlGrey selectElementWithMatcher:FileDestinationDriveButton()]
+      performAction:grey_tap()];
+  [[EarlGrey selectElementWithMatcher:AccountPickerPrimaryButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:AccountPicker()];
 }
 
 // Tests that when the user is signed-in, they can choose "Files" as destination
@@ -935,6 +991,63 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
       waitForUIElementToAppearWithMatcher:DownloadManagerGetTheAppButton()
                                   timeout:base::test::ios::
                                               kWaitForDownloadTimeout];
+}
+
+// Tests that Save to Drive proceeds with uploading to Drive while a
+// non-blocking DLP scan runs asynchronously in the background.
+- (void)testSaveToDriveNonBlockingDLPScan {
+  [AnalysisConnectorsAppInterface setNonBlockingDownloadProtectionRules];
+  [AnalysisConnectorsAppInterface setBrowserDMToken];
+
+  [self startSaveToDriveDownloadAtPath:"/?size=5000"];
+
+  // Upload to Drive proceeds after the non-blocking file clone completes.
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:DownloadManagerGetTheAppButton()
+                                  timeout:base::test::ios::
+                                              kWaitForDownloadTimeout];
+
+  // Background DLP scan request also completes.
+  enterprise_connectors::test::UploadRequestTestServer* uploadServer =
+      _uploadServer.get();
+  GREYAssert(base::test::ios::WaitUntilConditionOrTimeout(
+                 base::test::ios::kWaitForDownloadTimeout,
+                 ^{
+                   return uploadServer->GetRequestCount() == 1;
+                 }),
+             @"Expected 1 scan request but received %d request(s)",
+             _uploadServer->GetRequestCount());
+}
+
+// Tests that closing a hidden tab with a deferred Save to Drive DLP warning
+// cleans up safely without crashing.
+- (void)testSaveToDriveHiddenTabWarningClosed {
+  [AnalysisConnectorsAppInterface setDownloadProtectionRules];
+  [AnalysisConnectorsAppInterface setBrowserDMToken];
+
+  // Use a 30 KB download (~3s) so switching to a new tab hides the download tab
+  // before the download and blocking DLP scan finish.
+  [self startSaveToDriveDownloadAtPath:"/?size=30000"];
+  [ChromeEarlGrey openNewTab];
+
+  // Wait for the blocking DLP scan request from the hidden tab.
+  enterprise_connectors::test::UploadRequestTestServer* uploadServer =
+      _uploadServer.get();
+  GREYAssert(base::test::ios::WaitUntilConditionOrTimeout(
+                 base::test::ios::kWaitForDownloadTimeout,
+                 ^{
+                   return uploadServer->GetRequestCount() == 1;
+                 }),
+             @"Expected 1 scan request but received %d request(s)",
+             _uploadServer->GetRequestCount());
+
+  // Close the hidden tab carrying the deferred warning callback.
+  [ChromeEarlGrey closeTabAtIndex:0];
+  [ChromeEarlGrey waitForMainTabCount:1];
+  [[EarlGrey selectElementWithMatcher:
+                 chrome_test_util::AlertItemWithAccessibilityLabelId(
+                     IDS_IOS_ENTERPRISE_FILE_DOWNLOAD_WARN_CONTINUE_BUTTON)]
+      assertWithMatcher:grey_nil()];
 }
 
 @end

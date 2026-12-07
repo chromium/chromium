@@ -143,8 +143,11 @@ source_set("eg2_tests") {
   sources = [ "save_to_drive_egtest.mm" ]
   deps = [
     ":file_destination_picker_constants",
+    "//base",
+    "//components/enterprise/connectors/core:cloud_content_scanning_test_support",
     "//components/policy:policy_code_generate",
     "//components/policy/core/common",
+    "//components/safe_browsing/core/common",
     "//components/strings:components_strings_grit",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/account_picker/ui_bundled/account_picker_confirmation:constants",
@@ -156,6 +159,7 @@ source_set("eg2_tests") {
     "//ios/chrome/browser/drive/model:metrics",
     "//ios/chrome/browser/drive/model:policy",
     "//ios/chrome/browser/drive/model:test_constants",
+    "//ios/chrome/browser/enterprise/connectors/analysis/test:eg_test_support+eg2",
     "//ios/chrome/browser/google_one/test:constants",
     "//ios/chrome/browser/google_one/test:eg_test_support+eg2",
     "//ios/chrome/browser/metrics/model:eg_test_support+eg2",
