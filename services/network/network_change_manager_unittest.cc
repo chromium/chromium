@@ -10,10 +10,16 @@
 
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/network_change_notifier.h"
 #include "services/network/public/mojom/network_change_manager.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+#include "net/base/network_change_notifier_passive.h"
+#include "net/test/test_connection_cost_observer.h"
+#endif
 
 namespace network {
 
@@ -188,5 +194,58 @@ TEST_F(NetworkChangeManagerTest, NewClientReceivesCurrentType) {
   EXPECT_EQ(net::NetworkChangeNotifier::ConnectionType::CONNECTION_BLUETOOTH,
             network_change_manager_client2.connection_type());
 }
+
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+TEST(NetworkChangeManagerConnectionCostTest, ForwardsConnectionCostOverMojo) {
+  base::test::TaskEnvironment task_environment;
+  net::NetworkChangeNotifier::DisableForTest disable_for_test;
+  NetworkChangeManager network_change_manager(
+      std::make_unique<net::NetworkChangeNotifierPassive>(
+          net::NetworkChangeNotifier::CONNECTION_WIFI,
+          net::NetworkChangeNotifier::SUBTYPE_UNKNOWN));
+
+  net::TestConnectionCostObserver cost_observer;
+  net::NetworkChangeNotifier::AddConnectionCostObserver(&cost_observer);
+
+  mojo::Remote<mojom::NetworkChangeManager> manager_remote;
+  network_change_manager.AddReceiver(
+      manager_remote.BindNewPipeAndPassReceiver());
+
+  manager_remote->OnConnectionCostChanged(
+      net::NetworkChangeNotifier::CONNECTION_COST_METERED);
+  cost_observer.WaitForConnectionCostChanged();
+  EXPECT_EQ(net::NetworkChangeNotifier::CONNECTION_COST_METERED,
+            net::NetworkChangeNotifier::GetConnectionCost());
+  EXPECT_EQ(net::NetworkChangeNotifier::CONNECTION_COST_METERED,
+            cost_observer.last_cost_changed_input());
+
+  // CONNECTION_COST_UNKNOWN clears the explicit override and falls back to
+  // the CONNECTION_WIFI heuristic (UNMETERED).
+  manager_remote->OnConnectionCostChanged(
+      net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
+  cost_observer.WaitForConnectionCostChanged();
+  EXPECT_EQ(net::NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            net::NetworkChangeNotifier::GetConnectionCost());
+  EXPECT_EQ(net::NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            cost_observer.last_cost_changed_input());
+  EXPECT_EQ(2u, cost_observer.cost_changed_calls());
+
+  manager_remote->OnConnectionCostChanged(
+      net::NetworkChangeNotifier::CONNECTION_COST_METERED);
+  cost_observer.WaitForConnectionCostChanged();
+  EXPECT_EQ(net::NetworkChangeNotifier::CONNECTION_COST_METERED,
+            net::NetworkChangeNotifier::GetConnectionCost());
+  EXPECT_EQ(3u, cost_observer.cost_changed_calls());
+
+  manager_remote->OnConnectionCostChanged(
+      net::NetworkChangeNotifier::CONNECTION_COST_UNMETERED);
+  cost_observer.WaitForConnectionCostChanged();
+  EXPECT_EQ(net::NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            net::NetworkChangeNotifier::GetConnectionCost());
+  EXPECT_EQ(4u, cost_observer.cost_changed_calls());
+
+  net::NetworkChangeNotifier::RemoveConnectionCostObserver(&cost_observer);
+}
+#endif
 
 }  // namespace network

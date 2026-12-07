@@ -912,6 +912,10 @@ mojom("url_loader_base") {
           mojom = "network.mojom.ConnectionType"
           cpp = "::net::NetworkChangeNotifier::ConnectionType"
         },
+        {
+          mojom = "network.mojom.ConnectionCost"
+          cpp = "::net::NetworkChangeNotifier::ConnectionCost"
+        },
       ]
       traits_headers =
           [ "//services/network/public/cpp/network_interface_mojom_traits.h" ]

@@ -63,6 +63,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkChangeManager
       net::NetworkChangeNotifier::ConnectionType new_connection_type,
       bool connection_subtype_changed,
       mojom::ConnectionSubtype new_connection_subtype) override;
+  void OnConnectionCostChanged(
+      net::NetworkChangeNotifier::ConnectionCost new_connection_cost) override;
 #endif
 
 #if BUILDFLAG(IS_LINUX)

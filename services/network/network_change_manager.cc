@@ -81,6 +81,18 @@ void NetworkChangeManager::OnNetworkChanged(
         net::NetworkChangeNotifier::ConnectionSubtype(new_connection_subtype));
   }
 }
+
+void NetworkChangeManager::OnConnectionCostChanged(
+    net::NetworkChangeNotifier::ConnectionCost new_connection_cost) {
+  // network_change_notifier_ can be null in unit tests.
+  if (!network_change_notifier_) {
+    return;
+  }
+
+  static_cast<net::NetworkChangeNotifierPassive*>(
+      network_change_notifier_.get())
+      ->OnConnectionCostChanged(new_connection_cost);
+}
 #endif
 
 #if BUILDFLAG(IS_LINUX)

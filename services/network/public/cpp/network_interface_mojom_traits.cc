@@ -99,4 +99,39 @@ EnumTraits<network::mojom::ConnectionType,
   NOTREACHED();
 }
 
+network::mojom::ConnectionCost
+EnumTraits<network::mojom::ConnectionCost,
+           net::NetworkChangeNotifier::ConnectionCost>::
+    ToMojom(net::NetworkChangeNotifier::ConnectionCost input) {
+  switch (input) {
+    case net::NetworkChangeNotifier::ConnectionCost::CONNECTION_COST_UNKNOWN:
+      return network::mojom::ConnectionCost::kUnknown;
+    case net::NetworkChangeNotifier::ConnectionCost::CONNECTION_COST_UNMETERED:
+      return network::mojom::ConnectionCost::kUnmetered;
+    case net::NetworkChangeNotifier::ConnectionCost::CONNECTION_COST_METERED:
+      return network::mojom::ConnectionCost::kMetered;
+    case net::NetworkChangeNotifier::ConnectionCost::CONNECTION_COST_LAST:
+      NOTREACHED();
+  }
+  NOTREACHED();
+}
+
+net::NetworkChangeNotifier::ConnectionCost
+EnumTraits<network::mojom::ConnectionCost,
+           net::NetworkChangeNotifier::ConnectionCost>::
+    FromMojom(network::mojom::ConnectionCost input) {
+  switch (input) {
+    case network::mojom::ConnectionCost::kUnknown:
+      return net::NetworkChangeNotifier::ConnectionCost::
+          CONNECTION_COST_UNKNOWN;
+    case network::mojom::ConnectionCost::kUnmetered:
+      return net::NetworkChangeNotifier::ConnectionCost::
+          CONNECTION_COST_UNMETERED;
+    case network::mojom::ConnectionCost::kMetered:
+      return net::NetworkChangeNotifier::ConnectionCost::
+          CONNECTION_COST_METERED;
+  }
+  NOTREACHED();
+}
+
 }  // namespace mojo

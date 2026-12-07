@@ -141,6 +141,7 @@ NetworkServiceClient::~NetworkServiceClient() {
     net::NetworkChangeNotifier::RemoveConnectionTypeObserver(this);
     net::NetworkChangeNotifier::RemoveMaxBandwidthObserver(this);
     net::NetworkChangeNotifier::RemoveIPAddressObserver(this);
+    net::NetworkChangeNotifier::RemoveConnectionCostObserver(this);
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
   }
 }
@@ -174,6 +175,13 @@ void NetworkServiceClient::OnConnectionTypeChanged(
       false /* connection_subtype_changed */,
       network::mojom::ConnectionSubtype(
           net::NetworkChangeNotifier::GetConnectionSubtype()));
+  // Re-sync the browser's effective connection cost on type changes so
+  // platforms whose GetConnectionCost() falls back to the connection-type
+  // heuristic (e.g., Linux when no portal is active or after the portal
+  // disconnects) do not leave a stale cost pinned in
+  // NetworkChangeNotifierPassive.
+  network_change_manager_->OnConnectionCostChanged(
+      net::NetworkChangeNotifier::GetConnectionCost());
 }
 
 void NetworkServiceClient::OnMaxBandwidthChanged(
@@ -199,6 +207,11 @@ void NetworkServiceClient::OnIPAddressChanged(
       false /* connection_subtype_changed */,
       network::mojom::ConnectionSubtype(
           net::NetworkChangeNotifier::GetConnectionSubtype()));
+}
+
+void NetworkServiceClient::OnConnectionCostChanged(
+    net::NetworkChangeNotifier::ConnectionCost cost) {
+  network_change_manager_->OnConnectionCostChanged(cost);
 }
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 
@@ -249,6 +262,12 @@ void NetworkServiceClient::OnNetworkServiceInitialized(
     net::NetworkChangeNotifier::AddConnectionTypeObserver(this);
     net::NetworkChangeNotifier::AddMaxBandwidthObserver(this);
     net::NetworkChangeNotifier::AddIPAddressObserver(this);
+    net::NetworkChangeNotifier::AddConnectionCostObserver(this);
+    // Sync the browser's current connection cost on startup and after a
+    // network service restart, since AddConnectionCostObserver() only delivers
+    // subsequent changes.
+    network_change_manager_->OnConnectionCostChanged(
+        net::NetworkChangeNotifier::GetConnectionCost());
   }
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 }

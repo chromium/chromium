@@ -35,6 +35,7 @@ class NetworkServiceClient
       public net::NetworkChangeNotifier::ConnectionTypeObserver,
       public net::NetworkChangeNotifier::MaxBandwidthObserver,
       public net::NetworkChangeNotifier::IPAddressObserver,
+      public net::NetworkChangeNotifier::ConnectionCostObserver,
 #endif
       public net::CertDatabase::Observer {
  public:
@@ -76,6 +77,10 @@ class NetworkServiceClient
   // net::NetworkChangeNotifier::IPAddressObserver implementation:
   void OnIPAddressChanged(
       net::NetworkChangeNotifier::IPAddressChangeType change_type) override;
+
+  // net::NetworkChangeNotifier::ConnectionCostObserver implementation:
+  void OnConnectionCostChanged(
+      net::NetworkChangeNotifier::ConnectionCost cost) override;
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_WIN)

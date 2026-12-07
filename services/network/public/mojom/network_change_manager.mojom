@@ -73,6 +73,18 @@ enum IPAddressChangeType {
   IP_ADDRESS_CHANGE_LAST = IP_ADDRESS_CHANGE_IPV6_TEMPADDR
 };
 
+// Represents the cost attribute of the default network connection.
+// Mirrors net::NetworkChangeNotifier::ConnectionCost.
+enum ConnectionCost {
+  // The connection cost is unknown (falls back to connection-type heuristics).
+  kUnknown = 0,
+  // The connection is unmetered.
+  kUnmetered = 1,
+  // The connection is metered (e.g. cellular, mobile hotspot, or marked
+  // metered by the OS or user).
+  kMetered = 2,
+};
+
 // A client interface that subscribes to network change events from
 // NetworkChangeManager.
 interface NetworkChangeManagerClient {
@@ -119,6 +131,13 @@ interface NetworkChangeManager {
       ConnectionType new_connection_type,
       bool connection_subtype_changed,
       ConnectionSubtype new_connection_subtype);
+
+  // Notifies the network service that the default network's connection cost
+  // has changed. Used on platforms where network change monitoring runs in
+  // the browser process (Android, Linux; TODO(crbug.com/584519065): ChromeOS)
+  // so the network service's NetworkChangeNotifierPassive stays in sync.
+  [EnableIf=network_change_notifier_in_browser]
+  OnConnectionCostChanged(ConnectionCost new_connection_cost);
 
   // Informs the network service to bind a NetworkInterfaceChangeListener, which
   // will be informed of changes to the set of network interfaces.

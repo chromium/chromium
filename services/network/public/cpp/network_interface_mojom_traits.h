@@ -10,6 +10,7 @@
 #include "mojo/public/cpp/bindings/struct_traits.h"
 #include "net/base/network_change_notifier.h"
 #include "net/base/network_interfaces.h"
+#include "services/network/public/mojom/network_change_manager.mojom-shared.h"
 #include "services/network/public/mojom/network_interface.mojom-shared.h"
 
 namespace mojo {
@@ -59,6 +60,16 @@ struct COMPONENT_EXPORT(NETWORK_CPP_BASE)
       net::NetworkChangeNotifier::ConnectionType input);
   static net::NetworkChangeNotifier::ConnectionType FromMojom(
       network::mojom::ConnectionType input);
+};
+
+template <>
+struct COMPONENT_EXPORT(NETWORK_CPP_BASE)
+    EnumTraits<network::mojom::ConnectionCost,
+               net::NetworkChangeNotifier::ConnectionCost> {
+  static network::mojom::ConnectionCost ToMojom(
+      net::NetworkChangeNotifier::ConnectionCost input);
+  static net::NetworkChangeNotifier::ConnectionCost FromMojom(
+      network::mojom::ConnectionCost input);
 };
 
 }  // namespace mojo
