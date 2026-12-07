@@ -8,7 +8,6 @@
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/create_or_edit_tab_group_coordinator_delegate.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
 
 class Browser;
 @protocol DisabledGridViewControllerDelegate;
@@ -23,7 +22,6 @@ class Browser;
 
 @interface BaseGridCoordinator
     : ChromeCoordinator <CreateOrEditTabGroupCoordinatorDelegate,
-                         TabGroupActionCommands,
                          TabGroupsCommands>
 
 // Grid view controller container.

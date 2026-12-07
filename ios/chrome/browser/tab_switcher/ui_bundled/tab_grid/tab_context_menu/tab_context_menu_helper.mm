@@ -36,6 +36,8 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_context_menu/tab_cell.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_context_menu/tab_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_metrics.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_switcher_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_utils.h"
@@ -392,11 +394,13 @@ using tab_groups::SharingState;
                }]];
 
   if (sharingState == SharingState::kNotShared) {
-    [editActions addObject:[actionFactory actionToUngroupTabGroupWithBlock:^{
-                   [weakSelf.contextMenuDelegate ungroupTabGroup:weakGroup
-                                                       incognito:incognito
-                                                      sourceView:cell];
-                 }]];
+    [editActions
+        addObject:[actionFactory actionToUngroupTabGroupWithBlock:^{
+          [weakSelf.tabGroupActionHandler
+              requestTabGroupAction:TabGroupActionType::kUngroupTabGroup
+                              group:weakGroup
+                         sourceView:cell];
+        }]];
   }
   [menuElements addObject:[UIMenu menuWithTitle:@""
                                           image:nil
@@ -415,24 +419,31 @@ using tab_groups::SharingState;
       case SharingState::kNotShared: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteTabGroupWithBlock:^{
-              [weakSelf.contextMenuDelegate deleteTabGroup:weakGroup
-                                                sourceView:cell];
+              [weakSelf.tabGroupActionHandler
+                  requestTabGroupAction:TabGroupActionType::kDeleteTabGroup
+                                  group:weakGroup
+                             sourceView:cell];
             }]];
         break;
       }
       case SharingState::kShared: {
         [destructiveActions
             addObject:[actionFactory actionToLeaveSharedTabGroupWithBlock:^{
-              [weakSelf.contextMenuDelegate leaveSharedTabGroup:weakGroup
-                                                     sourceView:cell];
+              [weakSelf.tabGroupActionHandler
+                  requestTabGroupAction:TabGroupActionType::kLeaveSharedTabGroup
+                                  group:weakGroup
+                             sourceView:cell];
             }]];
         break;
       }
       case SharingState::kSharedAndOwned: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteSharedTabGroupWithBlock:^{
-              [weakSelf.contextMenuDelegate deleteSharedTabGroup:weakGroup
-                                                      sourceView:cell];
+              [weakSelf.tabGroupActionHandler
+                  requestTabGroupAction:TabGroupActionType::
+                                            kDeleteSharedTabGroup
+                                  group:weakGroup
+                             sourceView:cell];
             }]];
         break;
       }

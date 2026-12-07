@@ -4,26 +4,109 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_context_menu/tab_context_menu_helper.h"
 
+#import <optional>
+
+#import "base/apple/foundation_util.h"
+#import "base/functional/bind.h"
+#import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
+#import "components/collaboration/test_support/mock_collaboration_service.h"
+#import "components/data_sharing/public/group_data.h"
+#import "components/keyed_service/core/keyed_service.h"
+#import "components/saved_tab_groups/public/saved_tab_group.h"
+#import "components/saved_tab_groups/test_support/mock_tab_group_sync_service.h"
 #import "components/send_tab_to_self/entry_point_display_reason.h"
 #import "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
+#import "components/sync/base/collaboration_id.h"
+#import "components/tab_groups/tab_group_color.h"
+#import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
+#import "ios/chrome/browser/menu/public/menu_histograms.h"
+#import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/model/web_state_list/test/web_state_list_builder_from_description.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/sync/model/send_tab_to_self_sync_service_factory.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_item_identifier.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_context_menu/tab_cell.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_context_menu/tab_item.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 @interface TabContextMenuHelper (Testing)
 - (BOOL)canCloseOtherTabsForTabWithID:(web::WebStateID)tabID;
 - (BOOL)canSendToYourDeviceForItem:(TabItem*)item;
 @end
 
+// Fake `TabGroupActionCommands` handler recording the tab group action
+// requests.
+@interface FakeContextMenuTabGroupActionHandler
+    : NSObject <TabGroupActionCommands>
+
+// Number of times a tab group action has been requested.
+@property(nonatomic, readonly) int actionRequestCount;
+
+// Action type of the last request, if any.
+@property(nonatomic, readonly) std::optional<TabGroupActionType> lastActionType;
+
+// Source view of the last request.
+@property(nonatomic, readonly) UIView* lastSourceView;
+
+// Group passed to the last request, or nullptr if it is no longer valid.
+@property(nonatomic, readonly) const TabGroup* lastGroup;
+
+@end
+
+@implementation FakeContextMenuTabGroupActionHandler {
+  base::WeakPtr<const TabGroup> _lastGroup;
+}
+
+- (const TabGroup*)lastGroup {
+  return _lastGroup.get();
+}
+
+#pragma mark - TabGroupActionCommands
+
+- (void)requestTabGroupAction:(TabGroupActionType)actionType
+                        group:(base::WeakPtr<const TabGroup>)group
+                   sourceView:(UIView*)sourceView {
+  _actionRequestCount++;
+  _lastActionType = actionType;
+  _lastGroup = group;
+  _lastSourceView = sourceView;
+}
+
+@end
+
 namespace {
+
+// Returns the action titled `title` in `elements` or in their submenus, or nil.
+UIAction* FindActionWithTitle(NSArray<UIMenuElement*>* elements,
+                              NSString* title) {
+  for (UIMenuElement* element in elements) {
+    if (UIAction* action = base::apple::ObjCCast<UIAction>(element)) {
+      if ([action.title isEqualToString:title]) {
+        return action;
+      }
+    } else if (UIMenu* menu = base::apple::ObjCCast<UIMenu>(element)) {
+      if (UIAction* submenu_action =
+              FindActionWithTitle(menu.children, title)) {
+        return submenu_action;
+      }
+    }
+  }
+  return nil;
+}
 
 // Test fixture for TabContextMenuHelper.
 class TabContextMenuHelperTest : public PlatformTest {
@@ -199,6 +282,168 @@ TEST_F(TabContextMenuHelperTest, CanSendToYourDevice_Incognito) {
   TabItem* item = [[TabItem alloc] initWithTitle:@"Google"
                                              URL:GURL("https://google.com")];
   EXPECT_FALSE([otr_helper canSendToYourDeviceForItem:item]);
+}
+
+// Test fixture for the context menu of the group cells of
+// `TabContextMenuHelper`.
+class TabContextMenuHelperGroupCellTest : public PlatformTest {
+ protected:
+  // Creates the profile, a browser with a group, its cell and the helper. If
+  // `role` is set, the group is shared and the user has `role` in it. If
+  // `incognito` is true, the group and the helper use the off-the-record
+  // profile.
+  void SetUpWithSharedGroupRole(std::optional<data_sharing::MemberRole> role,
+                                bool incognito = false) {
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        tab_groups::TabGroupSyncServiceFactory::GetInstance(),
+        base::BindOnce(
+            [](bool shared) -> std::unique_ptr<KeyedService> {
+              auto service = std::make_unique<
+                  testing::NiceMock<tab_groups::MockTabGroupSyncService>>();
+              if (!shared) {
+                return service;
+              }
+              tab_groups::SavedTabGroup saved_group(
+                  u"Group", tab_groups::TabGroupColorId::kGrey, /*urls=*/{},
+                  /*position=*/std::nullopt);
+              saved_group.SetCollaborationId(
+                  syncer::CollaborationId("collaboration"));
+              ON_CALL(*service,
+                      GetGroup(testing::An<const tab_groups::EitherGroupID&>()))
+                  .WillByDefault(testing::Return(saved_group));
+              ON_CALL(
+                  *service,
+                  GetGroup(testing::An<const tab_groups::LocalTabGroupID&>()))
+                  .WillByDefault(testing::Return(saved_group));
+              return service;
+            },
+            role.has_value()));
+    builder.AddTestingFactory(
+        collaboration::CollaborationServiceFactory::GetInstance(),
+        base::BindOnce(
+            [](data_sharing::MemberRole member_role)
+                -> std::unique_ptr<KeyedService> {
+              auto service = std::make_unique<
+                  testing::NiceMock<collaboration::MockCollaborationService>>();
+              ON_CALL(*service, GetCurrentUserRoleForGroup(testing::_))
+                  .WillByDefault(testing::Return(member_role));
+              return service;
+            },
+            role.value_or(data_sharing::MemberRole::kUnknown)));
+    profile_ = std::move(builder).Build();
+    ProfileIOS* profile =
+        incognito ? profile_->GetOffTheRecordProfile() : profile_.get();
+    browser_ = std::make_unique<TestBrowser>(profile);
+
+    WebStateListBuilderFromDescription list_builder(
+        browser_->GetWebStateList());
+    ASSERT_TRUE(list_builder.BuildWebStateListFromDescription("| a* [ 0 b c ]",
+                                                              profile));
+    group_ = list_builder.GetTabGroupForIdentifier('0');
+    cell_ = [[TabCell alloc] init];
+    cell_.itemIdentifier = [GridItemIdentifier groupIdentifier:group_];
+
+    helper_ = [[TabContextMenuHelper alloc] initWithProfile:profile
+                                     tabContextMenuDelegate:nil];
+    group_action_handler_ = [[FakeContextMenuTabGroupActionHandler alloc] init];
+    helper_.tabGroupActionHandler = group_action_handler_;
+  }
+
+  // Returns the action with the title of `message_id` in the context menu of
+  // the group cell.
+  UIAction* GroupMenuAction(int message_id) {
+    UIContextMenuConfiguration* configuration = [helper_
+        contextMenuConfigurationForTabGroupCell:cell_
+                                   menuScenario:
+                                       kMenuScenarioHistogramTabGridEntry];
+    UIContextMenuActionProvider action_provider =
+        [configuration valueForKey:@"actionProvider"];
+    UIMenu* menu = action_provider(@[]);
+    return FindActionWithTitle(menu.children,
+                               l10n_util::GetNSString(message_id));
+  }
+
+  // Checks that triggering the action titled `message_id` requests
+  // `action_type` on the group, from the group cell.
+  void ExpectActionRequestsGroupAction(int message_id,
+                                       TabGroupActionType action_type) {
+    UIAction* action = GroupMenuAction(message_id);
+    ASSERT_TRUE(action);
+    [action performWithSender:nil target:nil];
+    EXPECT_EQ(1, group_action_handler_.actionRequestCount);
+    EXPECT_EQ(action_type, group_action_handler_.lastActionType);
+    EXPECT_EQ(group_, group_action_handler_.lastGroup);
+    EXPECT_EQ(cell_, group_action_handler_.lastSourceView);
+  }
+
+  web::WebTaskEnvironment task_environment_;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
+  std::unique_ptr<TestProfileIOS> profile_;
+  std::unique_ptr<TestBrowser> browser_;
+  raw_ptr<const TabGroup> group_ = nullptr;
+  TabCell* cell_;
+  FakeContextMenuTabGroupActionHandler* group_action_handler_;
+  TabContextMenuHelper* helper_;
+};
+
+// Tests that the ungroup action of a non-shared group requests the ungroup
+// group action.
+TEST_F(TabContextMenuHelperGroupCellTest, UngroupRequestsGroupAction) {
+  SetUpWithSharedGroupRole(/*role=*/std::nullopt);
+  ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_UNGROUP,
+                                  TabGroupActionType::kUngroupTabGroup);
+}
+
+// Tests that the delete action of a non-shared group requests the delete group
+// action.
+TEST_F(TabContextMenuHelperGroupCellTest, DeleteRequestsGroupAction) {
+  SetUpWithSharedGroupRole(/*role=*/std::nullopt);
+  EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP));
+  ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_DELETEGROUP,
+                                  TabGroupActionType::kDeleteTabGroup);
+}
+
+// Tests that the leave action of a shared group, for a member, requests the
+// leave shared group action.
+TEST_F(TabContextMenuHelperGroupCellTest, LeaveSharedRequestsGroupAction) {
+  SetUpWithSharedGroupRole(data_sharing::MemberRole::kMember);
+  EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_UNGROUP));
+  EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_DELETESHAREDGROUP));
+  ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP,
+                                  TabGroupActionType::kLeaveSharedTabGroup);
+}
+
+// Tests that the delete action of a shared group, for its owner, requests the
+// delete shared group action.
+TEST_F(TabContextMenuHelperGroupCellTest, DeleteSharedRequestsGroupAction) {
+  SetUpWithSharedGroupRole(data_sharing::MemberRole::kOwner);
+  EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_UNGROUP));
+  EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP));
+  ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_DELETESHAREDGROUP,
+                                  TabGroupActionType::kDeleteSharedTabGroup);
+}
+
+// Tests that, in incognito, ungroup is the only group action offered among the
+// ones requiring a confirmation.
+TEST_F(TabContextMenuHelperGroupCellTest, IncognitoOnlyOffersUngroup) {
+  SetUpWithSharedGroupRole(/*role=*/std::nullopt, /*incognito=*/true);
+  EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_DELETEGROUP));
+  EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP));
+  EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_DELETESHAREDGROUP));
+  ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_UNGROUP,
+                                  TabGroupActionType::kUngroupTabGroup);
+}
+
+// Tests that triggering a group action without `tabGroupActionHandler`, as for
+// the helpers which never show group cells, does nothing.
+TEST_F(TabContextMenuHelperGroupCellTest, NoHandlerDoesNothing) {
+  SetUpWithSharedGroupRole(/*role=*/std::nullopt);
+  helper_.tabGroupActionHandler = nil;
+  UIAction* action = GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_DELETEGROUP);
+  ASSERT_TRUE(action);
+  [action performWithSender:nil target:nil];
+  EXPECT_EQ(0, group_action_handler_.actionRequestCount);
 }
 
 }  // namespace

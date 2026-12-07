@@ -125,6 +125,7 @@ constexpr CGFloat kFacePileAvatarSize = 16;
   _contextMenuProvider = [[TabContextMenuHelper alloc]
              initWithProfile:profile
       tabContextMenuDelegate:self.tabContextMenuDelegate];
+  _contextMenuProvider.tabGroupActionHandler = self;
 
   GridContainerViewController* container =
       [[GridContainerViewController alloc] init];
