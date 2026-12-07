@@ -41,10 +41,10 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.omnibox.LocationBarCoordinator;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.content_settings.ContentSetting;
@@ -510,10 +510,10 @@ public class PermissionClapperQuietTest {
         waitForQuietIcon();
 
         // Enter Tab Switcher via UI.
-        TabUiTestHelper.enterTabSwitcher(mActivityTestRule.getActivity());
+        RegularTabSwitcherStation tabSwitcher = mPage.openRegularTabSwitcher();
         onTabSwitchCallback.waitForCallback(0);
 
-        TabUiTestHelper.leaveTabSwitcher(mActivityTestRule.getActivity());
+        mPage = tabSwitcher.leaveHubToPreviousTabViaBack(WebPageStation.newBuilder());
 
         // The icon should reappear when switching back.
         waitForQuietIcon();

@@ -86,7 +86,6 @@ import org.chromium.chrome.browser.share.send_tab_to_self.EntryPointDisplayReaso
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridgeJni;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.browser.toolbar.top.TopToolbarCoordinator;
 import org.chromium.chrome.browser.toolbar.top.tab_strip.TabStripTransitionCoordinator;
 import org.chromium.chrome.browser.toolbar.top.tab_strip.TabStripTransitionCoordinator.TabStripTransitionObserver;
@@ -459,32 +458,36 @@ public class TabbedRootUiCoordinatorTest {
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
 
-        final ChromeTabbedActivity activity = mActivityTestRule.getActivity();
+        final ChromeTabbedActivity activity = mPage.getActivity();
         EmbeddedTestServer testServer = mActivityTestRule.getTestServer();
 
-        Tab tab1 =
-                mActivityTestRule.loadUrlInNewTab(testServer.getURL(NavigatePageStations.PATH_ONE));
-        CriteriaHelper.pollUiThread(() -> tab1.getTitle().equals("One"));
+        mPage =
+                mPage.openUrlInNewTab(
+                        testServer.getURL(NavigatePageStations.PATH_ONE),
+                        WebPageStation.newBuilder().withExpectedTitle("One"));
         assertTrue(
                 "Activity title should contain tab title.",
                 activity.getTitle().toString().contains("One"));
 
-        Tab tab2 =
-                mActivityTestRule.loadUrlInNewTab(testServer.getURL(NavigatePageStations.PATH_TWO));
-        CriteriaHelper.pollUiThread(() -> tab2.getTitle().equals("Two"));
+        mPage =
+                mPage.openUrlInNewTab(
+                        testServer.getURL(NavigatePageStations.PATH_TWO),
+                        WebPageStation.newBuilder().withExpectedTitle("Two"));
         assertTrue(
                 "Activity title should contain tab title.",
                 activity.getTitle().toString().contains("Two"));
 
-        mActivityTestRule.loadUrl(testServer.getURL(NavigatePageStations.PATH_THREE));
-        CriteriaHelper.pollUiThread(() -> tab2.getTitle().equals("Three"));
+        mPage =
+                mPage.loadPageProgrammatically(
+                        testServer.getURL(NavigatePageStations.PATH_THREE),
+                        WebPageStation.newBuilder().withExpectedTitle("Three"));
         assertTrue(
                 "Activity title should contain tab title.",
                 activity.getTitle().toString().contains("Three"));
 
         String tabSwitcherLabel =
                 activity.getResources().getString(R.string.accessibility_tab_switcher_title);
-        TabUiTestHelper.enterTabSwitcher(activity);
+        mPage.openRegularTabSwitcher();
         assertTrue(
                 "Activity title should contain GTS label.",
                 activity.getTitle().toString().contains(tabSwitcherLabel));

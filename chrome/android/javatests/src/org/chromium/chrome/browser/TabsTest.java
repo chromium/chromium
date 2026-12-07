@@ -64,11 +64,11 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorImpl;
 import org.chromium.chrome.browser.tabpersistence.TabStateDirectory;
 import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
+import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
@@ -499,27 +499,23 @@ public class TabsTest {
             getUrl("/chrome/test/data/android/navigate/three.html")
         };
 
+        WebPageStation page = mActivityTestRule.startOnBlankPage();
         for (String url : urls) {
-            mActivityTestRule.loadUrlInNewTab(url, false);
+            page = page.openWebPageInNewTab(url);
         }
 
         final int lastUrlIndex = urls.length - 1;
-        ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-
-        View button = mActivityTestRule.getActivity().findViewById(R.id.tab_switcher_button);
-        assertNotNull("Could not find 'tab_switcher_button'", button);
-
         for (int i = 0; i < 15; i++) {
             // Wait for UI to show so the back press will apply to the switcher not the tab.
-            TabUiTestHelper.enterTabSwitcher(cta);
+            RegularTabSwitcherStation tabSwitcher = page.openRegularTabSwitcher();
 
             // Switch back to the tab view from the tab-switcher mode.
-            TabUiTestHelper.leaveTabSwitcher(cta);
+            page = tabSwitcher.leaveHubToPreviousTabViaBack(WebPageStation.newBuilder());
 
             assertEquals(
                     "URL mismatch after switching back to the tab from tab-switch mode",
                     urls[lastUrlIndex],
-                    ChromeTabUtils.getUrlStringOnUiThread(mActivityTestRule.getActivityTab()));
+                    ChromeTabUtils.getUrlStringOnUiThread(page.getTab()));
         }
     }
 
