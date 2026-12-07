@@ -58,6 +58,26 @@ source_set("mach_server") {
   ]
 }
 
+source_set("test_support") {
+  testonly = true
+
+  sources = [
+    "mach_test_client.cc",
+    "mach_test_client.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//components/browser_actuator/local_actuation/proto",
+  ]
+
+  deps = [
+    ":peer_verifier",
+    "//base/test:test_support",
+    "//testing/gtest",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
 
@@ -72,6 +92,7 @@ source_set("unit_tests") {
     ":mach_server",
     ":peer_verifier",
     ":service_name",
+    ":test_support",
     "//base",
     "//base/test:test_support",
     "//build:branding_buildflags",
