@@ -98,15 +98,6 @@ public class TabStripTest {
                 mActivityTestRule.startOnBlankPage(), blankUrls(numTabs));
     }
 
-    /** Like {@link #openBlankTabs(int)}, but in one Trip that only waits for the last tab. */
-    private WebPageStation openBlankTabsFast(int numTabs) {
-        return Journeys.createTabsFast(
-                mActivityTestRule.startOnBlankPage(),
-                blankUrls(numTabs),
-                /* isIncognito= */ false,
-                WebPageStation::newBuilder);
-    }
-
     /**
      * Opens enough regular blank tabs in one fast Trip so the regular tab strip overflows by at
      * least {@code requiredOverflowDp} regardless of tablet or desktop display width.
@@ -739,7 +730,6 @@ public class TabStripTest {
     @LargeTest
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     @Feature({"TabStrip"})
-    @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/511287597
     public void testScrollingStripStackersWithLastTabSelected() throws Exception {
         testScrollingStripStackersWithLastTabSelected(/* isRtl= */ false);
     }
@@ -748,7 +738,6 @@ public class TabStripTest {
     @LargeTest
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     @Feature({"TabStrip", "RTL"})
-    @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/511287597
     public void testScrollingStripStackersWithLastTabSelectedRtl() throws Exception {
         testScrollingStripStackersWithLastTabSelected(/* isRtl= */ true);
     }
@@ -760,14 +749,24 @@ public class TabStripTest {
      */
     private void testScrollingStripStackersWithLastTabSelected(boolean isRtl)
             throws ExecutionException {
+        WebPageStation startPage = mActivityTestRule.startOnBlankPage();
+        Tab firstModelTab = startPage.getTab();
         ThreadUtils.runOnUiThreadBlocking(() -> LocalizationUtils.setRtlForTesting(isRtl));
         resetTabStripsOnUiThread();
 
-        // Open enough regular tabs to cause the strip to scroll
-        WebPageStation page = openBlankTabsFast(20);
+        // Open enough regular tabs to cause the strip to scroll.
+        WebPageStation page = openBlankTabsToHideEdgeTab(startPage.expectTabStrip());
 
-        // Check scrolling tab strip
-        checkTabStrips(page.expectTabStrip());
+        // Check scrolling tab strip and verify tab 0 scrolled off screen.
+        var stripFacility = page.expectTabStrip();
+        checkTabStrips(stripFacility);
+        StripLayoutTab firstStripTab =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                stripFacility
+                                        .getStripLayoutHelper()
+                                        .findTabById(firstModelTab.getId()));
+        assertTabVisibility(false, firstStripTab);
     }
 
     /** Verifies that the strip scrolls correctly and the correct index is selected. */
