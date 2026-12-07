@@ -122,6 +122,8 @@ found in the LICENSE file.
     <dimen name="account_menu_row_min_height">48dp</dimen>
     <dimen name="account_menu_containment_corner_radius">12dp</dimen>
     <dimen name="account_menu_avatar_size">56dp</dimen>
+    <!-- Space between the AI tier ring and the AI tier pill below it. -->
+    <dimen name="account_menu_ai_tier_pill_margin_top">6dp</dimen>
     <dimen name="account_menu_card_margin_horizontal">16dp</dimen>
     <dimen name="account_menu_card_margin_top">4dp</dimen>
     <dimen name="account_menu_card_margin_bottom">8dp</dimen>

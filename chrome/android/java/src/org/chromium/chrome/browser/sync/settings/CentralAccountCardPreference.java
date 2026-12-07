@@ -37,7 +37,7 @@ public class CentralAccountCardPreference extends Preference
         super(context, attrs);
 
         // TODO(crbug.com/576944682): Keep only the ring layout after flag cleanup.
-        mAiTierRingEnabled = SigninFeatureMap.getInstance().isAiTierRingInSettingsEnabled();
+        mAiTierRingEnabled = SigninFeatureMap.getInstance().isAiTierRingFollowupEnabled();
         setLayoutResource(
                 mAiTierRingEnabled
                         ? R.layout.central_account_card_view
