@@ -36,10 +36,10 @@ _ply_path = os.path.join(
 sys.path.insert(0, _idl_generators_path)
 sys.path.insert(0, _ply_path)
 try:
-  import idl_parser
+  from ppapi.generators import idl_parser
 finally:
-  sys.path.pop(0)
-  sys.path.pop(0)
+  sys.path.remove(_ply_path)
+  sys.path.remove(_idl_generators_path)
 
 
 def ProcessComment(comment):

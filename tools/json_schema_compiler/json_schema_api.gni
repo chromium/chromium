@@ -2,7 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//third_party/ply/ply.gni")
+import("//build/config/python.gni")
 
 # This file contains templates for generating static libraries based on the
 # corresponding output of the schema compiler tools. The output can be either
@@ -37,58 +37,6 @@ import("//third_party/ply/ply.gni")
 # - visibility [optional]
 #     A specific visibility to apply for the generated static library. If
 #     omitted, visibility will be inherited from the invoker.
-
-# NOTE: Common variables here for when multiple templates use them.
-compiler_root = "//tools/json_schema_compiler"
-compiler_script = "$compiler_root/compiler.py"
-compiler_sources = [
-                     "$compiler_root/cc_generator.py",
-                     "$compiler_root/code_util.py",
-                     "$compiler_root/compiler.py",
-                     "$compiler_root/cpp_bundle_generator.py",
-                     "$compiler_root/cpp_generator.py",
-                     "$compiler_root/cpp_namespace_environment.py",
-                     "$compiler_root/cpp_type_generator.py",
-                     "$compiler_root/cpp_util.py",
-                     "$compiler_root/h_generator.py",
-                     "$compiler_root/idl_schema.py",
-                     "$compiler_root/js_externs_generator.py",
-                     "$compiler_root/js_interface_generator.py",
-                     "$compiler_root/js_util.py",
-                     "$compiler_root/json_parse.py",
-                     "$compiler_root/json_schema.py",
-                     "$compiler_root/memoize.py",
-                     "$compiler_root/model.py",
-                     "$compiler_root/namespace_resolver.py",
-                     "$compiler_root/schema_loader.py",
-                     "$compiler_root/schema_util.py",
-                     "$compiler_root/ts_definition_generator.py",
-                     "$compiler_root/util_cc_helper.py",
-                     "$compiler_root/web_idl_schema.py",
-
-                     # json_comment_eater dependency
-                     "//tools/json_comment_eater/json_comment_eater.py",
-
-                     # idl_parser dependency
-                     "//tools/idl_parser/__init__.py",
-                     "//tools/idl_parser/idl_lexer.py",
-                     "//tools/idl_parser/idl_node.py",
-                     "//tools/idl_parser/idl_parser.py",
-
-                     # ppapi/generators dependency
-                     "$compiler_root/ppapi/generators/idl_ast.py",
-                     "$compiler_root/ppapi/generators/idl_lexer.py",
-                     "$compiler_root/ppapi/generators/idl_lint.py",
-                     "$compiler_root/ppapi/generators/idl_log.py",
-                     "$compiler_root/ppapi/generators/idl_namespace.py",
-                     "$compiler_root/ppapi/generators/idl_node.py",
-                     "$compiler_root/ppapi/generators/idl_option.py",
-                     "$compiler_root/ppapi/generators/idl_outfile.py",
-                     "$compiler_root/ppapi/generators/idl_parser.py",
-                     "$compiler_root/ppapi/generators/idl_propertynode.py",
-                     "$compiler_root/ppapi/generators/idl_release.py",
-                     "$compiler_root/ppapi/generators/idl_visitor.py",
-                   ] + ply_sources
 
 # Outputs the bundle of generated JSON strings for each API.
 #
@@ -148,10 +96,10 @@ template("generated_json_strings") {
 
   bundle_generator_schema_name = target_name + "_bundle_generator_schema"
 
-  action(bundle_generator_schema_name) {
+  python_action(bundle_generator_schema_name) {
     visibility = [ ":$root_target_name" ]
-    script = compiler_script
-    inputs = compiler_sources + invoker.sources
+    python_binary = "//tools/json_schema_compiler:compiler"
+    inputs = invoker.sources
     if (defined(invoker.inputs)) {
       inputs += invoker.inputs
     }
@@ -276,10 +224,10 @@ template("function_registration") {
   bundle_generator_registration_name =
       target_name + "_bundle_generator_registration"
 
-  action(bundle_generator_registration_name) {
+  python_action(bundle_generator_registration_name) {
     visibility = [ ":$root_target_name" ]
-    script = compiler_script
-    inputs = compiler_sources + invoker.sources
+    python_binary = "//tools/json_schema_compiler:compiler"
+    inputs = invoker.sources
     if (defined(invoker.inputs)) {
       inputs += invoker.inputs
     }
@@ -395,11 +343,11 @@ template("generated_types") {
 
   schema_generator_name = target_name + "_schema_generator"
 
-  action_foreach(schema_generator_name) {
+  python_action_foreach(schema_generator_name) {
     visibility = [ ":$root_target_name" ]
-    script = compiler_script
+    python_binary = "//tools/json_schema_compiler:compiler"
     sources = invoker.sources
-    inputs = compiler_sources + invoker.sources
+    inputs = invoker.sources
     if (defined(invoker.inputs)) {
       inputs += invoker.inputs
     }

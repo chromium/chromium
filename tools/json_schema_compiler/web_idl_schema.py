@@ -3,7 +3,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import importlib
 import itertools
 import json
 import linecache
@@ -31,12 +30,9 @@ _idl_generators_path = os.path.join(
 )
 sys.path.insert(0, _idl_generators_path)
 try:
-  import idl_parser
-
-  importlib.reload(idl_parser)
   from idl_parser import idl_parser, idl_lexer, idl_node
 finally:
-  sys.path.pop(0)
+  sys.path.remove(_idl_generators_path)
 
 IDLNode = idl_node.IDLNode  # Used for type hints.
 
