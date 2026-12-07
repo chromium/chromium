@@ -68,8 +68,8 @@ LoadPolicy DocumentSubresourceFilter::GetLoadPolicy(
         static bool first_run = true;
         statistics_.evaluation_total_wall_duration += delta;
         // Here we use custom histograms to maintain subresource filter
-        // metrics, which used UMA_HISTOGRAM_MICRO_TIMES prior to introducing
-        // support for fingerprinting protection filter counterpart.
+        // metrics, which used UMA_HISTOGRAM_MICRO_TIMES prior to the
+        // introduction of `uma_tag_`.
         UmaHistogramCustomMicrosecondsTimes(
             base::StrCat(
                 {uma_tag_, ".SubresourceLoad.Evaluation.WallDuration"}),
