@@ -22,9 +22,9 @@ bool IsExtensionTelemetryEnabledInIsolatedMode() {
       kEnterpriseIsolatedModeExtensionTelemetry);
 }
 
-// For now marking reporting event uploads with the profile type is controlled
-// by the same flag as Milestone 2.
-bool IsExtensionTelemetryProfileTypeReportingEnabled() {
+// For now marking the reporting event uploads of Isolated Mode profiles with
+// their profile type is controlled by the same flag as Milestone 2.
+bool IsProfileTypeReportingEnabledInIsolatedMode() {
   return base::FeatureList::IsEnabled(kEnterpriseIsolatedModeMilestone2);
 }
 
