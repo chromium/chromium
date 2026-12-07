@@ -299,11 +299,23 @@ void IndigoPageActionController::ContinueInvoke(
   }
 
   if (!eligibility.CanGenerateImage()) {
-    // TODO(b/505743640): Show a toast or something if we can't generate an
-    // image and aren't ready to onboard.
+    RecordTransformationResultCannotGenerateImage(eligibility);
+    // The account isn't supported, which in practice means Web & App Activity
+    // is off.
+    if (eligibility.local_eligibility == LocalEligibility::kEligible &&
+        eligibility.remote_eligibility.has_value() &&
+        !eligibility.remote_eligibility->is_service_supported_for_account) {
+      if (ToastController* toast_controller =
+              ToastController::MaybeGetForTabInterface(&tab())) {
+        toast_controller->MaybeShowToast(
+            ToastParams(ToastId::kIndigoWebAndAppActivityOff));
+      }
+      return;
+    }
+    // TODO(b/505743640): Show a toast for the other reasons we can't generate
+    // an image.
     LOG(WARNING)
         << "Indigo not eligible for generation and not ready to onboard";
-    RecordTransformationResultCannotGenerateImage(eligibility);
     return;
   }
 
