@@ -7301,6 +7301,135 @@ suite('NewTabPageAppTest', () => {
           assertFalse(toggle.focusMode);
           assertNotStyle(modules, 'display', 'none');
         });
+
+    function parseTranslateY(value: unknown): number {
+      assertEquals('string', typeof value);
+      const parts = (value as string).trim().split(/\s+/);
+      return parseFloat(parts[1] ?? parts[0]!);
+    }
+
+    function getTranslateTransition(el: HTMLElement): CSSTransition|undefined {
+      return el.getAnimations().find(
+          (anim): anim is CSSTransition => anim instanceof CSSTransition &&
+              anim.transitionProperty === 'translate');
+    }
+
+    async function setupScrolledWidgetPlatformApp() {
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+        modulesEnabled: true,
+        shortcutsEnabled: true,
+      });
+      await recreateApp();
+
+      const modules = app.shadowRoot.querySelector<HTMLElement>('#modules');
+      assertTrue(!!modules);
+      modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 1}));
+      await microtasksFinished();
+
+      modules.style.minHeight = '2000px';
+      app.$.rhsContent.scrollTop = 200;
+      assertEquals(200, app.$.rhsContent.scrollTop);
+    }
+
+    test(
+        'animates NTP contents when enabling focus mode while scrolled down',
+        async () => {
+          document.documentElement.style.setProperty(
+              '--cr-animations-disabled', '0');
+          try {
+            await setupScrolledWidgetPlatformApp();
+
+            const toggle = app.shadowRoot.querySelector<FocusModeToggleElement>(
+                'ntp-focus-mode-toggle');
+            assertTrue(!!toggle);
+            toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                                 '#focusButton')!.click();
+            await microtasksFinished();
+
+            assertEquals(0, app.$.rhsContent.scrollTop);
+
+            const searchboxContainer =
+                app.shadowRoot.querySelector<HTMLElement>(
+                    '#searchboxContainer');
+            assertTrue(!!searchboxContainer);
+            const animatedElements: HTMLElement[] =
+                [app.$.logo, searchboxContainer];
+            const mostVisited =
+                app.shadowRoot.querySelector<HTMLElement>('#mostVisited');
+            if (mostVisited && !mostVisited.hidden &&
+                getComputedStyle(mostVisited).display !== 'none') {
+              animatedElements.push(mostVisited);
+            }
+
+            for (const el of animatedElements) {
+              assertEquals('', el.style.transition);
+              assertEquals('', el.style.translate);
+              const transition = getTranslateTransition(el);
+              assertTrue(!!transition);
+              const effect = transition.effect as KeyframeEffect;
+              assertEquals(500, effect.getTiming().duration);
+              const keyframes = effect.getKeyframes();
+              assertNear(-200, parseTranslateY(keyframes[0]!['translate']), 1);
+              assertEquals(
+                  '0px -12px', keyframes[keyframes.length - 1]!['translate']);
+            }
+          } finally {
+            document.documentElement.style.removeProperty(
+                '--cr-animations-disabled');
+          }
+        });
+
+    test(
+        'skips scroll FLIP transition when reduced motion is enabled',
+        async () => {
+          document.documentElement.style.setProperty(
+              '--cr-animations-disabled', '1');
+          try {
+            await setupScrolledWidgetPlatformApp();
+
+            const toggle = app.shadowRoot.querySelector<FocusModeToggleElement>(
+                'ntp-focus-mode-toggle');
+            assertTrue(!!toggle);
+            toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                                 '#focusButton')!.click();
+            await microtasksFinished();
+
+            assertEquals(0, app.$.rhsContent.scrollTop);
+            assertFalse(!!getTranslateTransition(app.$.logo));
+            assertEquals('0px -12px', getComputedStyle(app.$.logo).translate);
+          } finally {
+            document.documentElement.style.removeProperty(
+                '--cr-animations-disabled');
+          }
+        });
+
+    test(
+        'skips scroll FLIP transition on external focus mode sync while ' +
+            'scrolled down',
+        async () => {
+          document.documentElement.style.setProperty(
+              '--cr-animations-disabled', '0');
+          try {
+            await setupScrolledWidgetPlatformApp();
+
+            widgetPlatformCallbackRouterRemote.setFocusModeEnabled(true);
+            await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+            await microtasksFinished();
+
+            const transition = getTranslateTransition(app.$.logo);
+            if (transition) {
+              const keyframes =
+                  (transition.effect as KeyframeEffect).getKeyframes();
+              assertNotEquals(
+                  -200,
+                  Math.round(parseTranslateY(keyframes[0]!['translate'])));
+            }
+          } finally {
+            document.documentElement.style.removeProperty(
+                '--cr-animations-disabled');
+          }
+        });
   });
 });
 

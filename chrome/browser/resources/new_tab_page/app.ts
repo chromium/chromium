@@ -129,6 +129,9 @@ const COMPOSEBOX_INERT_ALLOWLIST = [
   '#searchboxContainer',
   '#voiceSearchDialog',
 ];
+// NTP contents that share the focus-mode translate transition in app.css.
+const FOCUS_MODE_CONTENT_SELECTOR =
+    '#logo, #searchboxContainer, ntp-action-chips, #mostVisited';
 
 export const CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID =
     'CustomizeButtonsHandler::kCustomizeChromeButtonElementId';
@@ -2029,9 +2032,42 @@ export class AppElement extends AppElementBase {
     this.widgetPlatformHandler_?.setActiveWidgetPreset(e.detail.presetId);
   }
 
-  protected onFocusModeChanged_(e: CustomEvent<{focusMode: boolean}>) {
+  protected async onFocusModeChanged_(e: CustomEvent<{focusMode: boolean}>) {
+    const scrollOffset = e.detail.focusMode && !this.focusModeEnabled_ ?
+        this.$.rhsContent.scrollTop :
+        0;
     this.focusModeEnabled_ = e.detail.focusMode;
     this.widgetPlatformHandler_?.setFocusModeEnabled(e.detail.focusMode);
+    if (scrollOffset <= 0) {
+      return;
+    }
+
+    await this.updateComplete;
+    if (!this.focusModeEnabled_ || !this.isConnected) {
+      return;
+    }
+    this.$.rhsContent.scrollTop = 0;
+
+    const elements =
+        Array
+            .from(this.shadowRoot.querySelectorAll<HTMLElement>(
+                FOCUS_MODE_CONTENT_SELECTOR))
+            .filter(
+                el => !el.hidden &&
+                    getComputedStyle(el).transitionProperty !== 'none');
+    for (const el of elements) {
+      el.style.transition = 'none';
+      el.style.translate = `0 -${scrollOffset}px`;
+    }
+    for (const el of elements) {
+      // Force style recalc so Blink commits the starting translate before
+      // re-enabling transitions.
+      el.getBoundingClientRect();
+    }
+    for (const el of elements) {
+      el.style.transition = '';
+      el.style.translate = '';
+    }
   }
 
   private hasRealboxOverride(action?: FuseboxAction): boolean {
