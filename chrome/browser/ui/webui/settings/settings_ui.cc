@@ -140,6 +140,7 @@
 #include "components/safe_browsing/core/common/features.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_switches.h"
 #include "components/search_engines/search_engines_switches.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/strings/grit/components_strings.h"
@@ -337,6 +338,13 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
   html_source->AddBoolean("signinAllowed", !profile->IsGuestSession() &&
                                                profile->GetPrefs()->GetBoolean(
                                                    prefs::kSigninAllowed));
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  html_source->AddBoolean("replaceManageProfileWithDialog",
+                          switches::IsManageProfileDialogEnabled());
+#else
+  html_source->AddBoolean("replaceManageProfileWithDialog", false);
+#endif
 
   html_source->AddBoolean("shouldUseMetricsConsentRestructure",
                           metrics::MetricsReportingChoiceService::

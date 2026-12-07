@@ -35,6 +35,10 @@ export function getHtml(this: SettingsPeoplePageElement) {
           <div class="flex cr-row-gap cr-padded-text text-elide">
             <span id="profile-name">${this.profileName_}</span>
           </div>
+          <!-- The subpage arrow and role description are intentionally kept
+               even when replaceManageProfileWithDialog opens a dialog, as
+               this page is being replaced by Settings Home
+               (kSettingsRefresh2026). -->
           <cr-icon-button class="subpage-arrow" aria-label="$i18n{editPerson}"
               aria-describedby="profile-name"
               aria-roledescription="$i18n{subpageArrowRoleDescription}">

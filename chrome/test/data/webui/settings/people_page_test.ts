@@ -26,7 +26,7 @@ import {AccountManagerBrowserProxyImpl} from 'chrome://settings/settings.js';
 // <if expr="not is_chromeos">
 import {listenOnce} from 'chrome://resources/js/util.js';
 import type {CrCheckboxElement} from 'chrome://settings/lazy_load.js';
-import {assertLT} from 'chrome://webui-test/chai_assert.js';
+import {assertLT, assertNotEquals} from 'chrome://webui-test/chai_assert.js';
 import type {StoredAccount} from 'chrome://settings/settings.js';
 
 import {simulateStoredAccounts} from './sync_test_util.js';
@@ -71,11 +71,26 @@ let syncBrowserProxy: TestSyncBrowserProxy;
 function reset() {
   peoplePage.remove();
   loadTimeData.overrideValues({
+    replaceManageProfileWithDialog: false,
     signinAllowed: true,
   });
   resetRouterForTesting();
   Router.getInstance().navigateTo(routes.BASIC);
 }
+
+// <if expr="not is_chromeos">
+async function assertRowOpensEditProfile(selector: string) {
+  loadTimeData.overrideValues({replaceManageProfileWithDialog: true});
+  peoplePage.shadowRoot.querySelector<HTMLElement>(selector)!.click();
+  await profileInfoBrowserProxy.whenCalled('openEditProfile');
+  assertNotEquals(
+      routes.MANAGE_PROFILE, Router.getInstance().getCurrentRoute());
+
+  loadTimeData.overrideValues({replaceManageProfileWithDialog: false});
+  peoplePage.shadowRoot.querySelector<HTMLElement>(selector)!.click();
+  assertEquals(routes.MANAGE_PROFILE, Router.getInstance().getCurrentRoute());
+}
+// </if>
 
 suite('ProfileInfoTests', function() {
   suiteSetup(function() {
@@ -230,6 +245,13 @@ suite('SigninDisallowedTests', function() {
     // Control element doesn't exist when policy forbids signin.
     assertFalse(
         !!peoplePage.shadowRoot.querySelector('settings-sync-account-control'));
+  });
+
+  test('ProfileRowOpensEditProfile', async function() {
+    await syncBrowserProxy.whenCalled('getSyncStatus');
+    await microtasksFinished();
+
+    await assertRowOpensEditProfile('#profile-row');
   });
 });
 
@@ -740,6 +762,13 @@ suite('PeoplePageAccountSettings', function() {
         SignedInState.SIGNED_IN_PAUSED, [{email: 'foo@foo.com'}]);
     assertEquals(
         2, syncBrowserProxy.getCallCount('recordSigninPendingOffered'));
+  });
+
+  test('EditProfileRowOpensEditProfile', async function() {
+    await simulateSignedInState(
+        SignedInState.SIGNED_IN, [{email: 'foo@foo.com'}]);
+
+    await assertRowOpensEditProfile('#edit-profile');
   });
   // </if>
 });

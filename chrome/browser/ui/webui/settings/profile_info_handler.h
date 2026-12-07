@@ -15,6 +15,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/ui/webui/settings/settings_page_ui_handler.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "components/signin/public/base/signin_buildflags.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "components/user_manager/user_manager.h"
@@ -71,6 +72,12 @@ class ProfileInfoHandler : public SettingsPageUIHandler,
   // Returns the sum of the counts of individual profile states. Returns 0 if
   // there exists a stat that was not successfully retrieved.
   void PushProfileStatsCount(profiles::ProfileCategoryStats stats);
+#endif
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  // Callback for the "openEditProfile" message. Shows the UI to edit the
+  // profile on top of the page, see `chrome::ShowEditProfile()`.
+  void HandleOpenEditProfile(const base::ListValue& args);
 #endif
 
   base::DictValue GetAccountNameAndIcon();

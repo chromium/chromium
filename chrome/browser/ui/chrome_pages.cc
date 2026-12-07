@@ -66,6 +66,7 @@
 #include "components/search_engines/search_engines_switches.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/version_info/version_info.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/extension_prefs.h"
@@ -719,6 +720,17 @@ void ShowEditProfileForProfile(Profile* profile) {
     return;
   }
   ShowSettingsSubPageForProfile(profile, kManageProfileSubPage);
+}
+
+void ShowEditProfileForWebContents(content::WebContents& web_contents) {
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(&web_contents);
+  BrowserWindowInterface* browser =
+      tab ? tab->GetBrowserWindowInterface() : nullptr;
+  if (!browser) {
+    return;
+  }
+  ShowEditProfile(browser);
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 

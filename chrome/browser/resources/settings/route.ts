@@ -200,7 +200,9 @@ function addSharedPeopleRoutes(r: Partial<SettingsRoutes>, parent: Route) {
   r.SIGN_OUT.isNavigableDialog = true;
   r.IMPORT_DATA = parent.createChild('/importData');
   r.IMPORT_DATA.isNavigableDialog = true;
-  r.MANAGE_PROFILE = parent.createChild('/manageProfile');
+  if (!loadTimeData.getBoolean('replaceManageProfileWithDialog')) {
+    r.MANAGE_PROFILE = parent.createChild('/manageProfile');
+  }
   // </if>
 
   r.SYNC = parent.createChild('/syncSetup');

@@ -235,4 +235,24 @@ suite('PeoplePageIndex', function() {
     await whenEntered;
     assertActiveView(viewId);
   });
+
+  // <if expr="not is_chromeos">
+  test('ManageProfileHiddenWhenReplacedWithDialog', async function() {
+    loadTimeData.overrideValues({
+      replaceManageProfileWithDialog: true,
+    });
+    resetRouterForTesting();
+    await createPeoplePageIndex();
+
+    try {
+      assertFalse(!!index.$.viewManager.querySelector('#manageProfile'));
+      assertFalse(!!routes.MANAGE_PROFILE);
+    } finally {
+      loadTimeData.overrideValues({
+        replaceManageProfileWithDialog: false,
+      });
+      resetRouterForTesting();
+    }
+  });
+  // </if>
 });

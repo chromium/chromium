@@ -25,6 +25,14 @@ export interface ProfileInfoBrowserProxy {
    * 'profile-stats-count-ready' WebUI listener event.
    */
   getProfileStatsCount(): void;
+
+  // <if expr="not is_chromeos">
+  /**
+   * Opens the UI to edit the profile on top of the page (the edit profile
+   * dialog if enabled, or the legacy chrome://settings/manageProfile subpage).
+   */
+  openEditProfile(): void;
+  // </if>
 }
 
 export class ProfileInfoBrowserProxyImpl implements ProfileInfoBrowserProxy {
@@ -35,6 +43,12 @@ export class ProfileInfoBrowserProxyImpl implements ProfileInfoBrowserProxy {
   getProfileStatsCount() {
     chrome.send('getProfileStatsCount');
   }
+
+  // <if expr="not is_chromeos">
+  openEditProfile() {
+    chrome.send('openEditProfile');
+  }
+  // </if>
 
   static getInstance(): ProfileInfoBrowserProxy {
     return instance || (instance = new ProfileInfoBrowserProxyImpl());

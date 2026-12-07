@@ -51,6 +51,10 @@ export class SettingsPeoplePageIndexElement extends
   protected accessor routes_: SettingsRoutes = routes;
   protected readonly enableDeviceTabVisibilitySettings_: boolean =
       loadTimeData.getBoolean('enableDeviceTabVisibilitySettings');
+  // <if expr="not is_chromeos">
+  protected readonly replaceManageProfileWithDialog_: boolean =
+      loadTimeData.getBoolean('replaceManageProfileWithDialog');
+  // </if>
 
   override currentRouteChanged(newRoute: Route, oldRoute?: Route) {
     super.currentRouteChanged(newRoute, oldRoute);
@@ -98,6 +102,7 @@ export class SettingsPeoplePageIndexElement extends
               'parent', 'no-animation', 'no-animation');
           break;
         case routes.MANAGE_PROFILE:
+          assert(!this.replaceManageProfileWithDialog_);
           this.$.viewManager.switchView(
               'manageProfile', 'no-animation', 'no-animation');
           break;

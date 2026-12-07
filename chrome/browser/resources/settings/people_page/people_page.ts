@@ -303,6 +303,10 @@ export class SettingsPeoplePageElement extends SettingsPeoplePageElementBase {
     }
     // </if>
     // <if expr="not is_chromeos">
+    if (loadTimeData.getBoolean('replaceManageProfileWithDialog')) {
+      ProfileInfoBrowserProxyImpl.getInstance().openEditProfile();
+      return;
+    }
     Router.getInstance().navigateTo(routes.MANAGE_PROFILE);
     // </if>
   }

@@ -13,6 +13,7 @@ export class TestProfileInfoBrowserProxy extends TestBrowserProxy implements
     super([
       'getProfileInfo',
       'getProfileStatsCount',
+      'openEditProfile',
     ]);
 
     this.fakeProfileInfo = {
@@ -29,5 +30,9 @@ export class TestProfileInfoBrowserProxy extends TestBrowserProxy implements
 
   getProfileStatsCount() {
     this.methodCalled('getProfileStatsCount');
+  }
+
+  openEditProfile() {
+    this.methodCalled('openEditProfile');
   }
 }

@@ -854,8 +854,8 @@ BASE_DECLARE_FEATURE(kRecordChromeLastSigninTime);
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 // Replaces the chrome://settings/manageProfile page with the profile
-// customization dialog in the entry points outside of Settings. Do not check
-// this feature directly, use `IsManageProfileDialogEnabled()`.
+// customization dialog. Do not check this feature directly, use
+// `IsManageProfileDialogEnabled()`.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kReplaceManageProfileWithDialog);
 // Returns whether the profile customization dialog replaces the

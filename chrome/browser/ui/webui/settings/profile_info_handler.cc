@@ -25,6 +25,11 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #endif
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/ui/chrome_pages.h"
+#include "content/public/browser/web_ui.h"
+#endif
+
 namespace settings {
 
 // static
@@ -47,6 +52,12 @@ void ProfileInfoHandler::RegisterMessages() {
   web_ui()->RegisterMessageCallback(
       "getProfileStatsCount",
       base::BindRepeating(&ProfileInfoHandler::HandleGetProfileStats,
+                          base::Unretained(this)));
+#endif
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  web_ui()->RegisterMessageCallback(
+      "openEditProfile",
+      base::BindRepeating(&ProfileInfoHandler::HandleOpenEditProfile,
                           base::Unretained(this)));
 #endif
 }
@@ -122,6 +133,12 @@ void ProfileInfoHandler::PushProfileStatsCount(
   // available. Therefore, webUIListenerCallback mechanism is used instead of
   // the Promise callback approach.
   FireWebUIListener(kProfileStatsCountReadyEventName, base::Value(count));
+}
+#endif
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+void ProfileInfoHandler::HandleOpenEditProfile(const base::ListValue& args) {
+  chrome::ShowEditProfileForWebContents(*web_ui()->GetWebContents());
 }
 #endif
 
