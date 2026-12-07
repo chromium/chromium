@@ -8,3 +8,4 @@ buganizer_public {
 monorail {
   component: "OS>Accessibility"
 }
+agentic_review {}

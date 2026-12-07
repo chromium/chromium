@@ -8,3 +8,4 @@ buganizer {
 buganizer_public {
   component_id: 1272759
 }
+agentic_review {}
