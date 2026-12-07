@@ -438,6 +438,7 @@
 <translation id="5762954990778294910">透過工具列嘅 [搜尋面板] 掣，重新打開搜尋面板，就可以喺瀏覽嘅時候問問題</translation>
 <translation id="5768371961535086509">Chromium 會從閒置分頁釋出記憶體，為使用中的分頁和其他應用程式提供更多電腦資源，同時保持 Chromium 的運作速度。閒置分頁會在你使用時自動恢復為「使用中」狀態。<ph name="BEGIN_LINK" />進一步瞭解記憶體節省模式<ph name="END_LINK" /></translation>
 <translation id="5775198138441669627">如果忘記密碼短語或想變更此設定，請<ph name="SETTINGS_LINK" />帳戶中的 Chromium 資料</translation>
+<translation id="577871377961692501">顯示 Chromium 網站捷徑</translation>
 <translation id="5802618941556161431">將 Chromium 設定為預設瀏覽器，在所有裝置上同步更新密碼、書籤和記錄。</translation>
 <translation id="5809516625706423866">無法連線至互聯網。發生 HTTP 401 未授權錯誤，請檢查 Proxy 設定。</translation>
 <translation id="5817952762723416573">使用 Chromium 的 V8 引擎加快網站速度，但 Chromium 防攻擊的能力會略為下降。此設定已關閉。</translation>
@@ -704,6 +705,7 @@ Chromium 無法復原您的設定。</translation>
 <translation id="8164014945047474187">Chromium 附加服務條款</translation>
 <translation id="8172503648109091906">{COUNT,plural, =1{管理員要求你重新啟動 Chromium 以套用更新。目前開啟了無痕或隔離視窗。重新啟動後，視窗不會重開。}other{管理員要求你重新啟動 Chromium 以套用更新。各設定檔目前開啟了 # 個無痕和隔離視窗。重新啟動後，視窗不會重開。}}</translation>
 <translation id="81770708095080097">此檔案不安全，因此 Chromium 已封鎖此檔案。</translation>
+<translation id="8177354974561647890">如要配合此設定檔「使用 Chromium 搜尋」，請開啟 Chromium 並登入</translation>
 <translation id="8177472873527554730">在頁面上找不到內容</translation>
 <translation id="8200109504272824693">輸入用於在帳戶 <ph name="USER_EMAIL" /> 中使用及儲存 Chromium 資料的密碼短語</translation>
 <translation id="820759916613250543">使用「圖片搜尋」搜尋此圖片</translation>

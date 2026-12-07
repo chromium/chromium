@@ -731,6 +731,7 @@
 <translation id="1798726622311813209">信用卡和扣帳卡</translation>
 <translation id="1802687198411089702">網頁沒有回應，您可以繼續等待或離開。</translation>
 <translation id="1803287124763873748">要在手機上登入嗎？</translation>
+<translation id="1803357771926359311">你的對話記錄或設定可能會受影響。</translation>
 <translation id="1803531841600994172">翻譯目標語言</translation>
 <translation id="1803703903842028149">信用卡、扣帳卡和 IBAN</translation>
 <translation id="180441032496361123">㩒一下就可以啟用 <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1713,6 +1714,7 @@
 <translation id="2871029453856004998">此應用程式可能不安全，因此已被 Google 封鎖</translation>
 <translation id="2871733351037274014">預先載入網頁</translation>
 <translation id="2871813825302180988">已有人在這部裝置上使用這個帳戶。</translation>
+<translation id="2872736500963950098">你的機構已更新「Chrome 版 Gemini Enterprise」的政策</translation>
 <translation id="2874939134665556319">上一首曲目</translation>
 <translation id="2875698561019555027">(Chrome 錯誤頁面)</translation>
 <translation id="2876369937070532032">當網站面臨安全風險時，Chrome 會將您瀏覽的部分網頁網址傳送給 Google</translation>
@@ -3333,6 +3335,7 @@
 <translation id="4593021220803146968">前往 <ph name="URL" /> (&amp;G)</translation>
 <translation id="4593962599442730215">變更偏好設定</translation>
 <translation id="4595560905247879544">只有管理員 (<ph name="CUSTODIAN_NAME" />) 才能修改應用程式和擴充程式。</translation>
+<translation id="4595827772758283031">你的對話記錄或設定可能會受影響</translation>
 <translation id="4598345735110653698">管理密鑰</translation>
 <translation id="4600978165652322776">發生網絡錯誤。請檢查互聯網連線和網絡設定。</translation>
 <translation id="4601095002996233687">提供深入掃瞄功能，檢查是否有可疑的下載內容。</translation>
@@ -3451,6 +3454,7 @@
 <translation id="4715631922189108923">編輯使用者名稱</translation>
 <translation id="47158868804223727">按一下以展開或收合群組名稱</translation>
 <translation id="471759229191973607">變更主題</translation>
+<translation id="4721436080211542611">你的機構已更新「Chrome 版 Gemini Enterprise」的政策，需要你重新啟動瀏覽器才能繼續。</translation>
 <translation id="4722332387043141878">網站通常會使用裝置的動作和光線感應器，以提供虛擬實境或追蹤健身狀況等功能</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{刪除群組}other{刪除群組}}</translation>
 <translation id="4722735765955348426"><ph name="USERNAME" />的密碼</translation>
@@ -4566,6 +4570,7 @@
 <translation id="5990386583461751448">已翻譯</translation>
 <translation id="5991039386730545918">所選網頁顏色主題只會在開啟了系統高對比度時使用</translation>
 <translation id="5992652489368666106">無邊框</translation>
+<translation id="599463189994396731">你開啟或與你共用的檔案會在這裡顯示</translation>
 <translation id="5996490984199062729">你的工作設定檔尚未完成設定</translation>
 <translation id="5997337190805127100">瞭解詳情網站存取權</translation>
 <translation id="5997562608469198702">顯示「<ph name="MODEL_CATEGORY" />」嘅詳細資料</translation>
@@ -6466,6 +6471,7 @@
 <translation id="8053390638574070785">重新載入這個網頁</translation>
 <translation id="8054517699425078995">這種類型的檔案可能會損害您的裝置，您仍要保留 <ph name="FILE_NAME" /> 嗎？</translation>
 <translation id="8054883179223321715">適用於特定影片網站</translation>
+<translation id="8056380829138945153">顯示「Google 智能鏡頭」和「AI 模式」</translation>
 <translation id="8058655154417507695">到期年份</translation>
 <translation id="8058859727260002063">已變更為 <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">畫面不穩定</translation>
@@ -7406,6 +7412,7 @@
 <translation id="9084064520949870008">在視窗中開啟</translation>
 <translation id="9084383457260170045">隔離的網絡應用程式可要求控制智能讀卡器</translation>
 <translation id="9085256200913095638">複製已選取的分頁</translation>
+<translation id="9087278630667466898">尚未有任何檔案</translation>
 <translation id="9088234649737575428">已根據公司政策封鎖 <ph name="PLUGIN_NAME" /></translation>
 <translation id="90885733430013283">Wi-Fi SSID</translation>
 <translation id="9088578317174654338">Gemini 頁底面板閂咗。</translation>
