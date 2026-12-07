@@ -1,0 +1,10 @@
+Tests which session receives each Network event of a fetch() from a dedicated worker: the worker session receives the lifecycle events, and the session of the page that made the worker receives the ExtraInfo events.
+[
+    [0] : page: Network.requestWillBeSentExtraInfo
+    [1] : page: Network.responseReceivedExtraInfo
+    [2] : worker: Network.dataReceived
+    [3] : worker: Network.loadingFinished
+    [4] : worker: Network.requestWillBeSent
+    [5] : worker: Network.responseReceived
+]
+
