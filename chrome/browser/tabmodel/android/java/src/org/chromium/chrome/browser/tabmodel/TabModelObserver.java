@@ -289,9 +289,14 @@ public interface TabModelObserver {
     /**
      * Called when a Split View is removed from the {@link TabModel}.
      *
+     * <p>When removal is triggered by closing or removing one or more of the Split View's tabs,
+     * this is invoked before {@link #didRemoveTabForClosure(Tab)} or {@link #tabRemoved(Tab)},
+     * after the removed tab(s) have already been detached from the {@link TabModel} (though they
+     * have not yet been destroyed).
+     *
      * @param splitId The {@link SplitTabId} of the removed Split View.
      * @param tabs The {@link Tab}s that belonged to the Split View, ordered by their pane position
-     *     prior to removal (matching their contiguous index order in the {@link TabModel}).
+     *     prior to removal (matching their prior contiguous index order in the {@link TabModel}).
      */
     default void onSplitTabRemoved(SplitTabId splitId, List<Tab> tabs) {}
 

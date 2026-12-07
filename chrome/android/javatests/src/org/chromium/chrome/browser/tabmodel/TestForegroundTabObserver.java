@@ -31,14 +31,26 @@ final class TestForegroundTabObserver implements Callback<List<Tab>> {
      */
     private final List<@Nullable Tab> mObservedCurrentTabs = new ArrayList<>();
 
+    /** Optional callback invoked during {@link #onResult(List)} to let tests assert live state. */
+    private final @Nullable Runnable mOnForegroundTabsChangedCallback;
+
     TestForegroundTabObserver(TabModel tabModel) {
+        this(tabModel, /* onForegroundTabsChangedCallback= */ null);
+    }
+
+    TestForegroundTabObserver(
+            TabModel tabModel, @Nullable Runnable onForegroundTabsChangedCallback) {
         mTabModel = tabModel;
+        mOnForegroundTabsChangedCallback = onForegroundTabsChangedCallback;
     }
 
     @Override
     public void onResult(List<Tab> foregroundTabs) {
         mObservedForegroundTabs.add(foregroundTabs);
         mObservedCurrentTabs.add(mTabModel.getCurrentTabSupplier().get());
+        if (mOnForegroundTabsChangedCallback != null) {
+            mOnForegroundTabsChangedCallback.run();
+        }
     }
 
     /**

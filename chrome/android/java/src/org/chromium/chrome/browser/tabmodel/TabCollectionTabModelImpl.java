@@ -1786,7 +1786,19 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         if (mNativeTabCollectionTabModelImplPtr == null) return;
 
         try (ScopedStorageBatch ignored = mBatchFactory.get()) {
-            unsplitInternal(splitTabId);
+            // Unsplitting moves the child tabs into the parent collection in place without adding,
+            // removing, or reordering tabs in the flat tab list. So we don't need
+            // commitPendingClosures(), invalidateCache(), or mPendingTabClosureManager.resetState()
+            // here.
+            SplitTabData removedSplitTabData =
+                    TabCollectionTabModelImplJni.get()
+                            .unsplit(mNativeTabCollectionTabModelImplPtr, splitTabId);
+            if (removedSplitTabData == null) return;
+
+            // Update foreground tabs before notifying TabModelObservers and TabObservers so
+            // observers see the updated foreground tabs state.
+            mForegroundTabs.updateNow(mForegroundTabs.getActiveTab());
+            notifySplitTabRemoved(removedSplitTabData);
         }
     }
 
@@ -2421,6 +2433,23 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         return mMultiSelectedTabs.remove(tab.getId());
     }
 
+    /**
+     * Detaches {@code tabsToRemove} from this model, updates foreground tab(s), pending tab closure
+     * and media-capture state, and notifies observers.
+     *
+     * <p>Affected Split Views are unsplit in the underlying {@code TabCollection} before detaching
+     * tabs, while foreground-tab updates and Split View removal notifications are deferred so
+     * observers see finalized states. Notification order for tab removal is:
+     *
+     * <ol>
+     *   <li>Tab count update
+     *   <li>Foreground tab(s) update
+     *   <li>Selection / new active-tab notifications ({@code didSelectTab} / {@code
+     *       onTabsSelectionChanged})
+     *   <li>Split View removal ({@code onSplitTabRemoved} then {@code Tab#onSplitTabIdChanged})
+     *   <li>Tab removal ({@code didRemoveTabForClosure} / {@code tabRemoved})
+     * </ol>
+     */
     private void removeTabsAndSelectNext(
             List<Tab> tabsToRemove,
             @Nullable Tab recommendedNextTab,
@@ -2452,24 +2481,10 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
         if (updatePendingTabClosureManager) commitPendingClosures(/* notifyIfEmpty= */ false);
 
-        // Unsplit any Split Views containing tabs being removed before mutating
-        // TabStripCollection, mTabIdToTabs, or mForegroundTabs so observers see a consistent
-        // TabModel state. If both tabs in a Split View are being removed, the Split View's first
-        // tab in "tabsToRemove" will cause the Split View to be unsplit.
-        //
-        // TODO(crbug.com/585321923): Currently unsplitInternal() immediately updates foreground
-        // tabs and notifies Split View observers, before the closing tabs are detached and nextTab
-        // is selected. This notifies foreground-tabs observers while a closing tab is still in the
-        // model, and can briefly emit the closing active tab alone before switching to nextTab.
-        // Defer those notifications until after detaching tabs and updating selection.
-        for (Tab tab : tabsToRemove) {
-            assert mTabIdToTabs.indexOfKey(tab.getId()) >= 0 : "Tab not found in tab model.";
-
-            SplitTabId splitTabId = tab.getSplitTabId();
-            if (splitTabId != null) {
-                unsplitInternal(splitTabId);
-            }
-        }
+        // Unsplit any Split Views containing tabs being removed in the underlying TabCollection
+        // before detaching tabs; foreground-tab updates and Split View observer notifications are
+        // deferred until all tab state updates are complete.
+        List<SplitTabData> removedSplitTabData = unsplitInTabCollection(tabsToRemove);
 
         Tab nearbyTab = null;
         boolean nextIsIncognito =
@@ -2525,12 +2540,27 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                             || activeTabInModel != mForegroundTabs.getActiveTab())) {
                 notifyTabsSelectionChanged();
             }
-        } else if (removedFromMultiSelection) {
-            notifyTabsSelectionChanged();
+        } else {
+            if (!removedSplitTabData.isEmpty()) {
+                @ForegroundTabs.UpdateResult
+                int updateResult = mForegroundTabs.updateNow(activeTabInModel);
+                if (updateResult == ForegroundTabs.UpdateResult.MULTI_SELECTION_CLEARED) {
+                    removedFromMultiSelection = true;
+                }
+            }
+            if (removedFromMultiSelection) {
+                notifyTabsSelectionChanged();
+            }
         }
 
         if (updatePendingTabClosureManager && supportsPendingClosures()) {
             mPendingTabClosureManager.resetState();
+        }
+
+        // Notify Split View observers here after mPendingTabClosureManager.resetState() so
+        // observers see finalized states.
+        for (SplitTabData splitTabData : removedSplitTabData) {
+            notifySplitTabRemoved(splitTabData);
         }
 
         if (pauseMedia) {
@@ -2948,27 +2978,57 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         }
     }
 
-    private void unsplitInternal(SplitTabId splitTabId) {
-        // Unsplitting moves the child tabs into the parent collection in place without adding,
-        // removing, or reordering tabs in the flat tab list. Because mTabsList only caches the flat
-        // ordered List<Tab> (and PendingTabClosureManager only tracks that flat list),
-        // commitPendingClosures(), invalidateCache(), and mPendingTabClosureManager.resetState()
-        // are intentionally omitted here.
-        List<Tab> unsplitTabs =
-                TabCollectionTabModelImplJni.get()
-                        .unsplit(assertNonNull(mNativeTabCollectionTabModelImplPtr), splitTabId);
-        if (unsplitTabs.isEmpty()) return;
+    /**
+     * Unsplits all Split Views containing any tab in {@code tabs} in the underlying native {@code
+     * TabCollection} only, without updating foreground tabs or notifying any observers.
+     *
+     * <p>Note that unsplitting moves the child tabs into the parent collection in place without
+     * adding, removing, or reordering tabs in the flat tab list. So we don't need {@link
+     * #commitPendingClosures(boolean)}, {@link #invalidateCache()}, or {@link
+     * PendingTabClosureManager#resetState()} in this method.
+     *
+     * @param tabs The {@link Tab}s whose Split Views (if any) should be unsplit.
+     * @return The {@link SplitTabData} of each unsplit Split View, in encounter order.
+     */
+    private List<SplitTabData> unsplitInTabCollection(List<Tab> tabs) {
+        Set<SplitTabId> splitTabIds = null;
+        for (Tab tab : tabs) {
+            assert mTabIdToTabs.indexOfKey(tab.getId()) >= 0 : "Tab not found in tab model.";
 
-        // Update foreground tabs before notifying TabModelObservers and TabObservers so observers
-        // see the updated foreground tabs state.
-        mForegroundTabs.updateNow(mForegroundTabs.getActiveTab());
-
-        // Notify TabModelObserver before TabObserver to match Windows/Mac/Linux behavior.
-        List<Tab> removedTabs = List.copyOf(unsplitTabs);
-        for (TabModelObserver obs : mTabModelObservers) {
-            obs.onSplitTabRemoved(splitTabId, removedTabs);
+            var splitTabId = tab.getSplitTabId();
+            if (splitTabId != null) {
+                if (splitTabIds == null) splitTabIds = new LinkedHashSet<>();
+                splitTabIds.add(splitTabId);
+            }
         }
-        for (Tab tab : removedTabs) {
+
+        if (splitTabIds == null) return Collections.emptyList();
+
+        List<SplitTabData> removedSplitTabData = new ArrayList<>(splitTabIds.size());
+        for (SplitTabId splitTabId : splitTabIds) {
+            var splitTabData =
+                    TabCollectionTabModelImplJni.get()
+                            .unsplit(
+                                    assertNonNull(mNativeTabCollectionTabModelImplPtr), splitTabId);
+            if (splitTabData != null) {
+                removedSplitTabData.add(splitTabData);
+            }
+        }
+        return removedSplitTabData;
+    }
+
+    /**
+     * Notifies {@link TabModelObserver}s and {@link TabObserver}s that {@code splitTabData} was
+     * removed. {@link TabModelObserver#onSplitTabRemoved} is dispatched before {@link
+     * Tab#onSplitTabIdChanged} to match Windows/Mac/Linux behavior.
+     *
+     * @param splitTabData The {@link SplitTabData} of the removed Split View.
+     */
+    private void notifySplitTabRemoved(SplitTabData splitTabData) {
+        for (TabModelObserver obs : mTabModelObservers) {
+            obs.onSplitTabRemoved(splitTabData.splitId, splitTabData.tabs);
+        }
+        for (Tab tab : splitTabData.tabs) {
             tab.onSplitTabIdChanged(/* splitTabId= */ null);
         }
     }
@@ -3278,8 +3338,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 @JniType("std::vector<tabs::TabInterface*>") List<Tab> tabs,
                 @JniType("split_tabs::SplitTabVisualData") SplitTabVisualData visualData);
 
-        @JniType("std::vector<TabAndroid*>")
-        List<Tab> unsplit(
+        @Nullable SplitTabData unsplit(
                 JniPtr<NativeTabCollectionTabModelImpl> self,
                 @JniType("split_tabs::SplitTabId") SplitTabId splitTabId);
 

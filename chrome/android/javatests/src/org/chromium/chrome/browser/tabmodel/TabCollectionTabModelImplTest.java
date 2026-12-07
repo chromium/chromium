@@ -568,8 +568,8 @@ public class TabCollectionTabModelImplTest {
 
     @Test
     @MediumTest
-    public void testCloseTabs_PrecedingTabAndSplitView_ModelConsistentInOnSplitTabRemoved() {
-        // Arrange:
+    public void testCloseTabs_PrecedingTabAndSplitView_OnSplitTabRemovedSeesFinalizedTabStates() {
+        // Arrange: (tab0, [tab1 | tab2], tab3); make tab1 the active tab.
         Tab tab0 = getTabAt(/* index= */ 0);
         Tab tab1 = createTab();
         Tab tab2 = createTab();
@@ -580,22 +580,38 @@ public class TabCollectionTabModelImplTest {
                         SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
         SplitTabId splitTabId =
                 ThreadUtils.runOnUiThreadBlocking(
-                        () -> mRegularModel.createSplit(List.of(tab1, tab2), visualData));
+                        () -> {
+                            SplitTabId id =
+                                    mRegularModel.createSplit(List.of(tab1, tab2), visualData);
+                            mRegularModel.setIndex(
+                                    mRegularModel.indexOf(tab1), TabSelectionType.FROM_USER);
+                            return id;
+                        });
         assertNotNull(splitTabId);
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab1, tab2), mRegularModel.getForegroundTabsSupplier().get());
 
+        // Arrange: TabModelObserver to assert live states after closing tab0 and [tab1 | tab2].
+        var tabsToRemove = List.of(tab0, tab1, tab2);
         var modelObserver =
                 new TestTabModelObserver(
                         /* onSplitTabRemovedCallback= */ () -> {
-                            List<Tab> expectedTabs = List.of(tab0, tab1, tab2, tab3);
-                            assertEquals(expectedTabs.size(), mRegularModel.getCount());
+                            assertEquals(1, mRegularModel.getCount());
                             assertEquals(
-                                    Integer.valueOf(expectedTabs.size()),
-                                    mRegularModel.getTabCountSupplier().get());
-                            for (int i = 0; i < expectedTabs.size(); i++) {
-                                Tab tab = expectedTabs.get(i);
-                                assertEquals(tab, mRegularModel.getTabById(tab.getId()));
-                                assertEquals(i, mRegularModel.indexOf(tab));
+                                    Integer.valueOf(1), mRegularModel.getTabCountSupplier().get());
+
+                            // Check both getTabById() (backed by mTabIdToTabs) and indexOf()
+                            // (backed by cached mTabsList) to ensure both internal structures
+                            // reflect the detached tabs before onSplitTabRemoved() fires.
+                            for (Tab removedTab : tabsToRemove) {
+                                assertNull(mRegularModel.getTabById(removedTab.getId()));
+                                assertEquals(
+                                        TabList.INVALID_TAB_INDEX,
+                                        mRegularModel.indexOf(removedTab));
                             }
+                            assertEquals(tab3, mRegularModel.getCurrentTabSupplier().get());
+                            assertEquals(
+                                    List.of(tab3), mRegularModel.getForegroundTabsSupplier().get());
                             assertNull(tab1.getSplitTabId());
                             assertNull(tab2.getSplitTabId());
                             assertTrue(mRegularModel.listSplits().isEmpty());
@@ -604,13 +620,13 @@ public class TabCollectionTabModelImplTest {
         ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.addObserver(modelObserver));
         assertTrue(modelObserver.mEvents.isEmpty());
 
-        // Act:
+        // Act: close tab0 and [tab1 | tab2].
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         mRegularModel
                                 .getTabRemover()
                                 .closeTabs(
-                                        TabClosureParams.closeTabs(List.of(tab0, tab1, tab2))
+                                        TabClosureParams.closeTabs(tabsToRemove)
                                                 .allowUndo(false)
                                                 .build(),
                                         /* allowDialog= */ false));
@@ -5699,39 +5715,35 @@ public class TabCollectionTabModelImplTest {
 
     @Test
     @MediumTest
-    public void testForegroundTabsSupplier_CloseSplitTabs() {
-        // Arrange:
+    public void
+            testForegroundTabsSupplier_CloseInactiveTabInSplitView_OnlyNotifyFinalForegroundTabState() {
+        // Arrange: [tab0 | tab1]; make tab0 the active tab.
+        Tab tab0 = getTabAt(/* index= */ 0);
         Tab tab1 = createTab();
-        Tab tab2 = createTab();
-        Tab tab3 = createTab();
         var visualData =
                 new SplitTabVisualData(
                         SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    assertNotNull(mRegularModel.createSplit(List.of(tab1, tab2), visualData));
-                    mRegularModel.setIndex(mRegularModel.indexOf(tab1), TabSelectionType.FROM_USER);
+                    assertNotNull(mRegularModel.createSplit(List.of(tab0, tab1), visualData));
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab0), TabSelectionType.FROM_USER);
                 });
+        assertEquals(tab0, getCurrentTab());
+        assertEquals(List.of(tab0, tab1), mRegularModel.getForegroundTabsSupplier().get());
 
-        // Act & Assert: closing the inactive split partner keeps the active tab in the foreground.
+        // Arrange: TestForegroundTabObserver to assert live states after closing tab1.
+        var observer =
+                new TestForegroundTabObserver(
+                        mRegularModel,
+                        /* onForegroundTabsChangedCallback= */ () -> {
+                            assertEquals(1, mRegularModel.getCount());
+                            assertNull(mRegularModel.getTabById(tab1.getId()));
+                        });
         ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        mRegularModel
-                                .getTabRemover()
-                                .closeTabs(
-                                        TabClosureParams.closeTab(tab2).allowUndo(false).build(),
-                                        /* allowDialog= */ false));
-        assertEquals(tab1, getCurrentTab());
-        assertEquals(List.of(tab1), mRegularModel.getForegroundTabsSupplier().get());
+                () -> mRegularModel.getForegroundTabsSupplier().addSyncObserver(observer));
+        assertTrue(observer.getObservedForegroundTabs().isEmpty());
 
-        // Arrange: pair the active tab again with tab3.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    assertNotNull(mRegularModel.createSplit(List.of(tab1, tab3), visualData));
-                    mRegularModel.setIndex(mRegularModel.indexOf(tab1), TabSelectionType.FROM_USER);
-                });
-
-        // Act & Assert: closing the active split pane updates foreground tabs to the next tab.
+        // Act: close tab1.
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         mRegularModel
@@ -5739,10 +5751,110 @@ public class TabCollectionTabModelImplTest {
                                 .closeTabs(
                                         TabClosureParams.closeTab(tab1).allowUndo(false).build(),
                                         /* allowDialog= */ false));
-        Tab nextTab = getCurrentTab();
-        assertNotNull(nextTab);
-        assertNotEquals(tab1, nextTab);
-        assertEquals(List.of(nextTab), mRegularModel.getForegroundTabsSupplier().get());
+
+        // Assert:
+        assertEquals(tab0, getCurrentTab());
+        assertEquals(List.of(tab0), mRegularModel.getForegroundTabsSupplier().get());
+        assertEquals(List.of(List.of(tab0)), observer.getObservedForegroundTabs());
+        assertEquals(List.of(tab0), observer.getObservedCurrentTabs());
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.getForegroundTabsSupplier().removeObserver(observer));
+    }
+
+    @Test
+    @MediumTest
+    public void
+            testForegroundTabsSupplier_CloseActiveTabInSplitView_OnlyNotifyFinalForegroundTabState() {
+        // Arrange: [tab0 | tab1]; make tab0 the active tab.
+        Tab tab0 = getTabAt(/* index= */ 0);
+        Tab tab1 = createTab();
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNotNull(mRegularModel.createSplit(List.of(tab0, tab1), visualData));
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab0), TabSelectionType.FROM_USER);
+                });
+        assertEquals(tab0, getCurrentTab());
+        assertEquals(List.of(tab0, tab1), mRegularModel.getForegroundTabsSupplier().get());
+
+        // Arrange: TestForegroundTabObserver to assert live states after closing tab0.
+        var observer =
+                new TestForegroundTabObserver(
+                        mRegularModel,
+                        /* onForegroundTabsChangedCallback= */ () -> {
+                            assertEquals(1, mRegularModel.getCount());
+                            assertNull(mRegularModel.getTabById(tab0.getId()));
+                        });
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.getForegroundTabsSupplier().addSyncObserver(observer));
+        assertTrue(observer.getObservedForegroundTabs().isEmpty());
+
+        // Act: close tab0.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel
+                                .getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(tab0).allowUndo(false).build(),
+                                        /* allowDialog= */ false));
+
+        // Assert: foreground tabs transition directly from [tab0, tab1] to [tab1] without
+        // emitting the closing tab [tab0] alone.
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab1), mRegularModel.getForegroundTabsSupplier().get());
+        assertEquals(List.of(List.of(tab1)), observer.getObservedForegroundTabs());
+        assertEquals(List.of(tab1), observer.getObservedCurrentTabs());
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.getForegroundTabsSupplier().removeObserver(observer));
+    }
+
+    @Test
+    @MediumTest
+    public void testForegroundTabsSupplier_CloseTabInInactiveSplitView_DoNotNotify() {
+        // Arrange: (tab0, [tab1 | tab2]); make tab0 the active tab.
+        Tab tab0 = getTabAt(/* index= */ 0);
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNotNull(mRegularModel.createSplit(List.of(tab1, tab2), visualData));
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab0), TabSelectionType.FROM_USER);
+                });
+        assertEquals(tab0, getCurrentTab());
+        assertEquals(List.of(tab0), mRegularModel.getForegroundTabsSupplier().get());
+
+        // Arrange: TestForegroundTabObserver to verify no notification after closing tab1.
+        var observer = new TestForegroundTabObserver(mRegularModel);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.getForegroundTabsSupplier().addSyncObserver(observer));
+        assertTrue(observer.getObservedForegroundTabs().isEmpty());
+
+        // Act: close tab1.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel
+                                .getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(tab1).allowUndo(false).build(),
+                                        /* allowDialog= */ false));
+
+        // Assert:
+        assertEquals(tab0, getCurrentTab());
+        assertEquals(List.of(tab0), mRegularModel.getForegroundTabsSupplier().get());
+        assertTrue(observer.getObservedForegroundTabs().isEmpty());
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.getForegroundTabsSupplier().removeObserver(observer));
     }
 
     @Test

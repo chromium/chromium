@@ -103,11 +103,15 @@ class TabListInterfaceObserver : public base::CheckedObserver {
 
   // Called when a Split View is removed.
   //
+  // When removal is triggered by closing or detaching one or more of the Split
+  // View's tabs, this is invoked before `OnTabRemoved()`, and the removed
+  // tab(s) may already be absent from `tab_list` (though still alive).
+  //
   // `tab_list`: The tab list from which the Split View was removed.
   // `split_id`: Identifies the removed Split View.
   // `tabs`: The tabs that belonged to the Split View, ordered by their pane
-  //     position prior to removal (matching their contiguous index order in
-  //     `tab_list`).
+  //     position prior to removal (matching their prior contiguous index order
+  //     in `tab_list`).
   virtual void OnSplitTabRemoved(TabListInterface& tab_list,
                                  split_tabs::SplitTabId split_id,
                                  const std::vector<tabs::TabInterface*>& tabs) {

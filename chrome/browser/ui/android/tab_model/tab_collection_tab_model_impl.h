@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_TAB_MODEL_TAB_COLLECTION_TAB_MODEL_IMPL_H_
 #define CHROME_BROWSER_UI_ANDROID_TAB_MODEL_TAB_COLLECTION_TAB_MODEL_IMPL_H_
 
-#include <jni.h>
-
 #include <memory>
 #include <optional>
 #include <set>
@@ -148,12 +146,10 @@ class TabCollectionTabModelImpl {
 
   // Separates the Split View with `split_id`, keeping its tabs in place.
   //
-  // Returns the tabs that belonged to the Split View, ordered by their pane
-  // position prior to unsplitting (matching their contiguous index order in
-  // this TabModel).
-  //
-  // Returns an empty vector if `split_id` does not exist in this TabModel.
-  std::vector<TabAndroid*> Unsplit(split_tabs::SplitTabId split_id);
+  // Returns the Java SplitTabData for the Split View prior to unsplitting,
+  // or nullptr if `split_id` does not exist in this TabModel.
+  jni_zero::ScopedJavaLocalRef<JSplitTabData> Unsplit(
+      const split_tabs::SplitTabId& split_id);
 
   // Updates the SplitTabVisualData for the Split View with `split_id`.
   //
@@ -169,7 +165,6 @@ class TabCollectionTabModelImpl {
 
   // Returns the Java SplitTabData for `split_id`, or nullptr if not found.
   jni_zero::ScopedJavaLocalRef<JSplitTabData> GetSplitTabData(
-      JNIEnv* env,
       const split_tabs::SplitTabId& split_id) const;
 
   // Returns the set of SplitTabIds in this TabModel.
