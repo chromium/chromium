@@ -219,7 +219,7 @@ ci.builder(
             "android_desktop",
             "android_builder",
             "android_with_static_analysis",
-            "release_builder",
+            "release_builder_with_dchecks",
             "remoteexec",
             "minimal_symbols",
             "x64",
