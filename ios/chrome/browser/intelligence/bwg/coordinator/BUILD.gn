@@ -108,6 +108,8 @@ source_set("confirmation_card_view_provider") {
   sources = [
     "gemini_confirmation_card_view_provider.h",
     "gemini_confirmation_card_view_provider.mm",
+    "gemini_markdown_formatter.h",
+    "gemini_markdown_formatter.mm",
   ]
   public_deps = [ "//ios/chrome/browser/intelligence/bwg/model:custom_ui" ]
   deps = [
@@ -115,9 +117,11 @@ source_set("confirmation_card_view_provider") {
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/intelligence/actor/ui",
     "//ios/chrome/browser/intelligence/bwg/utils:constants",
+    "//ios/chrome/common/ui/colors",
     "//ios/public/provider/chrome/browser/bwg:gemini_api",
     "//ui/base",
   ]
+  frameworks = [ "UIKit.framework" ]
 }
 
 source_set("actor_task_store") {
@@ -234,6 +238,7 @@ source_set("unit_tests") {
     "gemini_container_ui_state_manager_unittest.mm",
     "gemini_entry_flow_coordinator_unittest.mm",
     "gemini_inline_worklog_view_provider_unittest.mm",
+    "gemini_markdown_formatter_unittest.mm",
     "gemini_web_modal_coordinator_unittest.mm",
   ]
 
@@ -330,6 +335,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/url_loading/model",
     "//ios/chrome/browser/url_loading/model:test_support",
     "//ios/chrome/browser/web/model/web_view_proxy",
+    "//ios/chrome/common/ui/colors",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/app:test_support",
     "//ios/public/provider/chrome/browser/bwg:gemini_api",

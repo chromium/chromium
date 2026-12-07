@@ -6,9 +6,11 @@
 
 #import "base/apple/foundation_util.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_task_card_view.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_markdown_formatter.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_actuation_confirmation_card.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ui/base/l10n/l10n_util_mac.h"
@@ -59,7 +61,10 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
         kGeminiConfirmationCardAccessibilityIdentifier;
   }
   cardView.delegate = self;
-  cardView.subtitle = CardForBlock(block).task ?: @"";
+  cardView.attributedSubtitle = AttributedStringFromMarkdown(
+      CardForBlock(block).task ?: @"",
+      [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline],
+      [UIColor colorNamed:kTextPrimaryColor]);
   cardView.enabled = context.responseState == GeminiResponseState::kDone &&
                      context.latestResponse;
   return cardView;

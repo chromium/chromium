@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
@@ -114,6 +115,23 @@ TEST_F(GeminiConfirmationCardViewProviderTest,
   EXPECT_FALSE(card_view.collapsed);
   EXPECT_TRUE(card_view.enabled);
   EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
+}
+
+// Tests that a Markdown task is shown as formatted text, without its syntax, in
+// the subheadline font and primary text color.
+TEST_F(GeminiConfirmationCardViewProviderTest, ShowsMarkdownTaskAsText) {
+  block_.browserActuationConfirmationCard.task = @"Go to **cvs.com**.";
+
+  NSAttributedString* subtitle = RequestCardView(nil).attributedSubtitle;
+  EXPECT_NSEQ(@"Go to cvs.com.", subtitle.string);
+  EXPECT_NSEQ([UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline],
+              [subtitle attribute:NSFontAttributeName
+                          atIndex:0
+                   effectiveRange:nullptr]);
+  EXPECT_NSEQ([UIColor colorNamed:kTextPrimaryColor],
+              [subtitle attribute:NSForegroundColorAttributeName
+                          atIndex:0
+                   effectiveRange:nullptr]);
 }
 
 // Tests that the reusable view is updated in place across streaming,
