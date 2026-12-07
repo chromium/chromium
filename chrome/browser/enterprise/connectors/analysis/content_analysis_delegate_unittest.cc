@@ -755,6 +755,44 @@ TEST_F(ContentAnalysisDelegateAuditOnlyTest, StringDataAndReportSuccess_Actor) {
   EXPECT_TRUE(called);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(ContentAnalysisDelegateAuditOnlyTest, StringDataAndReportSuccess_Copy) {
+  base::HistogramTester histogram_tester;
+
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), DATA_COPIED, kBlockingScansForDlp);
+
+  GURL url(kTestUrl);
+  ContentAnalysisDelegate::Data data;
+  ASSERT_TRUE(
+      ContentAnalysisDelegate::IsEnabled(profile(), url, &data, DATA_COPIED));
+
+  data.text.emplace_back(ui::ClipboardFormatType::PlainTextType(),
+                         large_text());
+
+  bool called = false;
+  ScanUpload(contents(), std::move(data),
+             base::BindOnce(
+                 [](bool* called, const ContentAnalysisDelegate::Data& data,
+                    ContentAnalysisDelegate::Result& result) {
+                   ASSERT_EQ(1u, result.text_results.size());
+                   EXPECT_TRUE(result.text_results[0]);
+                   *called = true;
+                 },
+                 &called),
+             DeepScanAccessPoint::COPY);
+  RunUntilDone();
+  EXPECT_EQ(1,
+            test::FakeContentAnalysisDelegate::GetTotalAnalysisRequestsCount());
+
+  histogram_tester.ExpectTotalCount("Enterprise.DataCopied.DataSize", 1);
+  histogram_tester.ExpectTotalCount("Enterprise.OnBulkDataEntry.DataSize", 0);
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.ContentAnalysis.Copy.Success.Duration", 1);
+  EXPECT_TRUE(called);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 TEST_F(ContentAnalysisDelegateAuditOnlyTest, StringData2) {
   GURL url(kTestUrl);
   ContentAnalysisDelegate::Data data;

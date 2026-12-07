@@ -422,7 +422,7 @@ enum class DeepScanAccessPoint {
   // A deep scan was initiated from an actor/agent action.
   ACTOR,
 
-  // A deep scan was initiated from copying text.
+  // A deep scan was initiated from copying text or an image.
   COPY,
 
   // A deep scan was initiated from a network request.

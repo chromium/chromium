@@ -91,6 +91,7 @@ chromium-metrics-reviews@google.com.
 
 <variants name="DeepScanAccessPoint">
   <variant name="Actor" summary="Initiated from an actor/agent action"/>
+  <variant name="Copy" summary="Initiated from copying text or an image"/>
   <variant name="Download" summary="Initiated from downloading 1+ file(s)"/>
   <variant name="DragAndDrop"
       summary="Initiated from drag-and-dropping text or 1+ file(s)"/>
