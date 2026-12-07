@@ -13,6 +13,13 @@
 #include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkBlendMode.h"
+#include "third_party/skia/include/core/SkCanvas.h"
+#include "third_party/skia/include/core/SkImage.h"
+#include "third_party/skia/include/core/SkPaint.h"
+#include "third_party/skia/include/core/SkPixmap.h"
+#include "third_party/skia/include/core/SkSamplingOptions.h"
 
 namespace blink {
 
@@ -108,15 +115,34 @@ scoped_refptr<StaticBitmapImage> ExportedCanvasResource::Bitmap() {
     return image;
   } else {
     if (!accelerated_raster_) {
-      // Construct an SkImage that references the shared memory buffer.
+      // Copy pixels out of the shared memory buffer into a top-left SkImage so
+      // CPU consumers (e.g. toDataURL, toBlob, captureStream) see the same
+      // top-left pixel contract as the accelerated path.
       auto mapping = shared_image_->Map();
       if (!mapping) {
         LOG(ERROR) << "MapSharedImage Failed.";
         return nullptr;
       }
 
-      auto sk_image =
-          SkImages::RasterFromPixmapCopy(mapping->GetSkPixmapForPlane(0));
+      sk_sp<SkImage> sk_image;
+      const SkPixmap src_pixmap = mapping->GetSkPixmapForPlane(0);
+      if (shared_image_->surface_origin() == kBottomLeft_GrSurfaceOrigin) {
+        SkBitmap flipped_bitmap;
+        if (auto src_image =
+                SkImages::RasterFromPixmap(src_pixmap, nullptr, nullptr);
+            src_image && flipped_bitmap.tryAllocPixels(src_pixmap.info())) {
+          SkCanvas canvas(flipped_bitmap);
+          canvas.translate(0, flipped_bitmap.height());
+          canvas.scale(1, -1);
+          SkPaint paint;
+          paint.setBlendMode(SkBlendMode::kSrc);
+          canvas.drawImage(src_image, 0, 0, SkSamplingOptions(), &paint);
+          flipped_bitmap.setImmutable();
+          sk_image = flipped_bitmap.asImage();
+        }
+      } else {
+        sk_image = SkImages::RasterFromPixmapCopy(src_pixmap);
+      }
 
       // Unmap the underlying buffer.
       mapping.reset();
@@ -124,12 +150,9 @@ scoped_refptr<StaticBitmapImage> ExportedCanvasResource::Bitmap() {
         return nullptr;
       }
 
-      auto orientation =
-          shared_image_->surface_origin() == kTopLeft_GrSurfaceOrigin
-              ? ImageOrientationEnum::kOriginTopLeft
-              : ImageOrientationEnum::kOriginBottomLeft;
-      auto image = UnacceleratedStaticBitmapImage::Create(sk_image, orientation,
-                                                          hdr_metadata_);
+      auto image = UnacceleratedStaticBitmapImage::Create(
+          std::move(sk_image), ImageOrientationEnum::kOriginTopLeft,
+          hdr_metadata_);
       image->SetOriginClean(OriginClean());
       return image;
     }

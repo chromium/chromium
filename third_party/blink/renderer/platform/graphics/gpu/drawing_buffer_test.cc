@@ -1405,11 +1405,12 @@ TEST_F(DrawingBufferTest, SoftwareCompositorExportCanvasResource) {
   EXPECT_EQ(1u, sw_sii->shared_image_count());
   EXPECT_EQ(0, drawing_buffer_->RecycledSoftwareResourceCount());
 
-  // Software DrawingBuffer SharedImages have bottom-left origin; Bitmap() must
-  // preserve that orientation.
+  // Software DrawingBuffer SharedImages have bottom-left origin; Bitmap()
+  // vertically flips rows during its CPU copy to expose top-left orientation,
+  // matching the accelerated path.
   scoped_refptr<StaticBitmapImage> bitmap = exported1->Bitmap();
   ASSERT_NE(bitmap, nullptr);
-  EXPECT_EQ(ImageOrientationEnum::kOriginBottomLeft,
+  EXPECT_EQ(ImageOrientationEnum::kOriginTopLeft,
             bitmap->Orientation().Orientation());
   bitmap.reset();
 

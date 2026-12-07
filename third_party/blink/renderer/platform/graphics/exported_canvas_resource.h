@@ -46,6 +46,10 @@ class PLATFORM_EXPORT ExportedCanvasResource
   gfx::Size Size() const;
   bool OriginClean() const;
   void SetOriginClean(bool clean);
+  // Returns a StaticBitmapImage representing this resource in top-left
+  // orientation (`kOriginTopLeft`). For unaccelerated bottom-left resources,
+  // pixel rows are vertically flipped during the CPU copy to match the
+  // accelerated path's contract.
   scoped_refptr<StaticBitmapImage> Bitmap();
   void EndDisplayCompositorAccess(gpu::SharedImageExportResult export_result,
                                   bool is_lost);
