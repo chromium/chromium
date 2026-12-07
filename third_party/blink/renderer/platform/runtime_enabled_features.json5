@@ -5932,14 +5932,6 @@
       // enabled to make the whole feature work.
     },
     {
-      // Kill switch for https://crbug.com/376516545.
-      // Releases paint holding (deferred compositor commits) early for pages
-      // that finish parsing and produce a first paint but never reach First
-      // Contentful Paint (e.g. background-color only pages).
-      name: "ReleasePaintHoldingWithoutContentfulPaint",
-      status: "stable",
-    },
-    {
       name: "RelOpenerBcgDependencyHint",
       status: "experimental",
     },

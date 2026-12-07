@@ -1756,9 +1756,7 @@ class PaintHoldingSimTest : public SimTest {
  public:
   PaintHoldingSimTest() {
     feature_list_.InitWithFeatures(
-        /*enabled_features=*/{blink::features::kPaintHolding,
-                              blink::features::
-                                  kReleasePaintHoldingWithoutContentfulPaint},
+        /*enabled_features=*/{blink::features::kPaintHolding},
         /*disabled_features=*/{
             ::features::kStopDeferringCommitsInCompositeForTest});
   }
