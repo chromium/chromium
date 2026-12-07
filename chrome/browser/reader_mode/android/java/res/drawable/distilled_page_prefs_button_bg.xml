@@ -9,7 +9,7 @@ found in the LICENSE file.
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_checked="true">
         <shape android:shape="rectangle">
-          <solid android:color="@color/distilled_page_prefs_selected"/>
+          <solid android:color="#999999"/>
           <corners android:radius="16dp"/>
         </shape>
     </item>

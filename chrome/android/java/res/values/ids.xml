@@ -290,8 +290,6 @@ found in the LICENSE file.
     <item type="id" name="quick_delete_divider_line_id" />
     <item type="id" name="quick_delete_menu_id" />
     <item type="id" name="readaloud_menu_id" />
-    <item type="id" name="reader_mode_menu_id" />
-    <item type="id" name="reader_mode_prefs_id" />
     <item type="id" name="reading_list_parent_menu_id" />
     <item type="id" name="recent_entry_foreign_tab_menu_item" />
     <item type="id" name="recent_entry_group_menu_item" />
