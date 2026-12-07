@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_DOM_DOM_NODE_IDS_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_DOM_DOM_NODE_IDS_H_
 
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
@@ -28,6 +29,7 @@ class CORE_EXPORT DOMNodeIds {
 
   // Return a node for the DOMNodeID or null if one hasn't been assigned.
   static Node* NodeForId(DOMNodeId);
+  static Node* NodeForId(DOMNodeIdType id) { return NodeForId(id.value()); }
 
   static void SetLastIdForTesting(DOMNodeId);
 };

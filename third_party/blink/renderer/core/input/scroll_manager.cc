@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -118,7 +119,7 @@ ScrollManager::ScrollChainResult ScrollManager::RecomputeScrollChain(
                       : ScrollbarOrientation::kHorizontalScrollbar;
 
       if (CanScroll(*node, orientation)) {
-        result.chain.push_front(node->GetDomNodeId());
+        result.chain.push_front(DOMNodeIdType(node->GetDomNodeId()));
         // If `node` is scrollable, respect its overscroll-behavior to
         // determine whether the scroll should bubble to parent elements.
         if (RuntimeEnabledFeatures::
