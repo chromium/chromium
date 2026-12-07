@@ -11,14 +11,31 @@
 #include "content/public/browser/web_contents.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include <utility>
+
+#include "base/android/application_status_listener.h"
+#include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/actor/android/background_tabs/offscreen_rendering_manager_android.h"
+#include "content/public/browser/visibility.h"
 #endif
 
 namespace glic {
 
 GlicOffscreenRenderingController::GlicOffscreenRenderingController(
     Delegate& delegate)
-    : delegate_(delegate) {}
+    : delegate_(delegate) {
+#if BUILDFLAG(IS_ANDROID)
+  if (base::FeatureList::IsEnabled(features::kGlicAndroidOffscreenRendering)) {
+    is_app_in_background_ =
+        !base::android::ApplicationStatusListener::HasVisibleActivities();
+    app_status_listener_ =
+        base::android::ApplicationStatusListener::New(base::BindRepeating(
+            &GlicOffscreenRenderingController::OnApplicationStateChanged,
+            base::Unretained(this)));
+  }
+#endif
+}
 
 GlicOffscreenRenderingController::~GlicOffscreenRenderingController() = default;
 
@@ -38,7 +55,7 @@ void GlicOffscreenRenderingController::UpdateState() {
   }
 
   const bool should_render_offscreen =
-      !delegate_->HasActiveEmbedder() &&
+      is_app_in_background_ && !delegate_->HasActiveEmbedder() &&
       (is_hidden_initializing_ || delegate_->IsActuating() ||
        delegate_->HasActiveExperimentalTriggeringSession());
   if (!should_render_offscreen) {
@@ -48,6 +65,13 @@ void GlicOffscreenRenderingController::UpdateState() {
 
   content::WebContents* contents = delegate_->GetOffscreenRenderingContents();
   if (contents == attached_contents_.get()) {
+    // `Host::UpdateVisibility()` can hide an already-attached offscreen
+    // `WebContents` (e.g., when hidden init clears its visibility override
+    // while actuation continues in the background). Re-apply `VISIBLE` so
+    // offscreen rendering keeps producing frames.
+    if (contents && contents->GetVisibility() != content::Visibility::VISIBLE) {
+      contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+    }
     return;
   }
 
@@ -62,11 +86,26 @@ void GlicOffscreenRenderingController::UpdateState() {
 
 void GlicOffscreenRenderingController::Stop() {
 #if BUILDFLAG(IS_ANDROID)
-  if (content::WebContents* contents = attached_contents_.get()) {
-    actor::StopOffscreenRenderingForWebContents(contents);
+  if (base::WeakPtr<content::WebContents> contents =
+          std::exchange(attached_contents_, nullptr)) {
+    actor::StopOffscreenRenderingForWebContents(contents.get());
+    contents->UpdateWebContentsVisibility(delegate_->GetExpectedVisibility());
   }
-  attached_contents_.reset();
 #endif  // BUILDFLAG(IS_ANDROID)
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void GlicOffscreenRenderingController::OnApplicationStateChanged(
+    base::android::ApplicationState state) {
+  const bool in_background =
+      state != base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES &&
+      state != base::android::APPLICATION_STATE_HAS_PAUSED_ACTIVITIES;
+  if (is_app_in_background_ == in_background) {
+    return;
+  }
+  is_app_in_background_ = in_background;
+  UpdateState();
+}
+#endif
 
 }  // namespace glic

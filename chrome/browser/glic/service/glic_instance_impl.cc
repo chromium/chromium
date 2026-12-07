@@ -1282,6 +1282,10 @@ content::WebContents* GlicInstanceImpl::GetOffscreenRenderingContents() const {
   return host_.web_client_contents();
 }
 
+content::Visibility GlicInstanceImpl::GetExpectedVisibility() const {
+  return host_.web_contents_visibility();
+}
+
 void GlicInstanceImpl::FetchZeroStateSuggestions(
     bool is_first_run,
     std::optional<std::vector<std::string>> supported_tools,

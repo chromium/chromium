@@ -44,6 +44,7 @@
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/visibility.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -548,7 +549,9 @@ class GlicInstanceImpl : public GlicInstance,
 
   void OnActuatingChanged(bool actuating);
   void OnExperimentalTriggeringSessionChanged(bool active);
+  // GlicOffscreenRenderingController::Delegate:
   content::WebContents* GetOffscreenRenderingContents() const override;
+  content::Visibility GetExpectedVisibility() const override;
 
   using ConversationInfoChangedCallbackList =
       base::RepeatingCallbackList<void(const mojom::ConversationInfo&)>;

@@ -92,8 +92,12 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/android/application_status_listener.h"
 #include "base/feature_list.h"
+#include "base/location.h"
 #include "base/metrics/field_trial.h"
+#include "base/task/sequenced_task_runner.h"
+#include "content/public/browser/visibility.h"
 #else
 #include <memory>
 
@@ -678,9 +682,16 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, InvokeWithAutoSubmitHidden) {
 #if BUILDFLAG(IS_ANDROID)
 namespace {
 
+void NotifyAndFlushApplicationState(base::android::ApplicationState state) {
+  base::android::ApplicationStatusListener::NotifyApplicationStateChange(state);
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+}
+
 // Invokes Glic with auto-submit on `tab` without showing the panel, and returns
-// the instance. The client stays in hidden initialization, so offscreen
-// rendering is active.
+// the instance. The client stays in hidden initialization.
 GlicInstanceImpl* InvokeHidden(GlicInstanceCoordinatorImpl& coordinator,
                                tabs::TabInterface& tab,
                                InvokeWithAutoSubmitPasskey passkey) {
@@ -753,6 +764,12 @@ class GlicInvokeOffscreenRenderingDisabledBrowserTest
         features::kGlicAndroidOffscreenRendering);
   }
 
+  void TearDownOnMainThread() override {
+    NotifyAndFlushApplicationState(
+        base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES);
+    GlicInvokeBrowserTest::TearDownOnMainThread();
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -777,6 +794,8 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingDisabledBrowserTest,
 
   GlicInstanceImpl* instance = coordinator().GetInstanceImplForTab(tab);
   ASSERT_TRUE(instance);
+  NotifyAndFlushApplicationState(
+      base::android::APPLICATION_STATE_HAS_STOPPED_ACTIVITIES);
   EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
   content::WebContents* contents = instance->host().web_client_contents();
   ASSERT_TRUE(contents);
@@ -790,13 +809,19 @@ class GlicInvokeOffscreenRenderingBrowserTest : public GlicInvokeBrowserTest {
         features::kGlicAndroidOffscreenRendering);
   }
 
+  void TearDownOnMainThread() override {
+    NotifyAndFlushApplicationState(
+        base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES);
+    GlicInvokeBrowserTest::TearDownOnMainThread();
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-// The hidden invoke forces the contents visible while the client initializes,
-// so the displayed contents may be the loading overlay. Offscreen rendering
-// must target the guest WebContents that hosts the web client instead.
+// Offscreen rendering attaches to the guest WebContents only while Chrome is in
+// the background, and detaches (restoring the host's expected visibility) when
+// Chrome returns to the foreground or the panel is shown.
 IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
                        InvokeWithAutoSubmitHiddenAttachesToGuestContents) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
@@ -817,14 +842,71 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
 
   GlicInstanceImpl* instance = coordinator().GetInstanceImplForTab(tab);
   ASSERT_TRUE(instance);
-  EXPECT_TRUE(instance->is_offscreen_rendering_active_for_testing());
 
-  // The guest WebContents hosting the web client, rather than the displayed
-  // loading overlay, must be attached to the offscreen window.
+  // While Chrome is in the foreground, offscreen rendering must not attach.
+  EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
   content::WebContents* guest = instance->host().web_client_contents();
   ASSERT_TRUE(guest);
+  EXPECT_FALSE(guest->GetTopLevelNativeWindow());
+
+  // Moving Chrome to the background attaches the guest WebContents to the
+  // offscreen window.
+  base::android::ApplicationStatusListener::NotifyApplicationStateChange(
+      base::android::APPLICATION_STATE_HAS_STOPPED_ACTIVITIES);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return instance->is_offscreen_rendering_active_for_testing(); },
+      true));
   EXPECT_TRUE(guest->GetTopLevelNativeWindow());
 
+  // Returning Chrome to the foreground stops offscreen rendering and keeps
+  // visibility synchronized with `Host`'s expected visibility (still `VISIBLE`
+  // while hidden init override is active).
+  base::android::ApplicationStatusListener::NotifyApplicationStateChange(
+      base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return instance->is_offscreen_rendering_active_for_testing(); },
+      false));
+  EXPECT_FALSE(guest->GetTopLevelNativeWindow());
+  EXPECT_EQ(guest->GetVisibility(), content::Visibility::VISIBLE);
+
+  // Clear `Host`'s visibility override in the foreground (as happens after
+  // hidden init completes while actuating), then enter background and return to
+  // foreground: offscreen rendering marks `guest` `VISIBLE` in the background
+  // and `Stop()` must restore `HIDDEN` visibility.
+  instance->host().SetWebContentsVisibilityOverride(std::nullopt);
+  EXPECT_EQ(instance->host().web_contents_visibility(),
+            content::Visibility::HIDDEN);
+  EXPECT_EQ(guest->GetVisibility(), content::Visibility::HIDDEN);
+  base::android::ApplicationStatusListener::NotifyApplicationStateChange(
+      base::android::APPLICATION_STATE_HAS_STOPPED_ACTIVITIES);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return instance->is_offscreen_rendering_active_for_testing(); },
+      true));
+  EXPECT_EQ(guest->GetVisibility(), content::Visibility::VISIBLE);
+  base::android::ApplicationStatusListener::NotifyApplicationStateChange(
+      base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return instance->is_offscreen_rendering_active_for_testing(); },
+      false));
+  EXPECT_EQ(guest->GetVisibility(), content::Visibility::HIDDEN);
+
+  // Re-enter background while `Host`'s override is active, then clear the
+  // override while already attached: `UpdateState()` (triggered via
+  // `ContentsCreated()`) must re-apply `VISIBLE` on the attached `guest`.
+  instance->host().SetWebContentsVisibilityOverride(
+      content::Visibility::VISIBLE);
+  base::android::ApplicationStatusListener::NotifyApplicationStateChange(
+      base::android::APPLICATION_STATE_HAS_STOPPED_ACTIVITIES);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return instance->is_offscreen_rendering_active_for_testing(); },
+      true));
+  instance->host().SetWebContentsVisibilityOverride(std::nullopt);
+  EXPECT_EQ(guest->GetVisibility(), content::Visibility::HIDDEN);
+  instance->ContentsCreated();
+  EXPECT_TRUE(instance->is_offscreen_rendering_active_for_testing());
+  EXPECT_EQ(guest->GetVisibility(), content::Visibility::VISIBLE);
+
+  // Showing the panel stops offscreen rendering.
   instance->Show(ShowOptions::ForSidePanel(*tab));
   EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
   EXPECT_TRUE(instance->IsShowing());
@@ -835,6 +917,11 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   GlicInstanceImpl* instance = InvokeHidden(coordinator(), *tab, GetPassKey());
   ASSERT_TRUE(instance);
+  base::android::ApplicationStatusListener::NotifyApplicationStateChange(
+      base::android::APPLICATION_STATE_HAS_STOPPED_ACTIVITIES);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return instance->is_offscreen_rendering_active_for_testing(); },
+      true));
   ExpectReloadMovesOffscreenRenderingToNewContents(*instance, *tab);
 }
 
@@ -843,6 +930,11 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   GlicInstanceImpl* instance = InvokeHidden(coordinator(), *tab, GetPassKey());
   ASSERT_TRUE(instance);
+  base::android::ApplicationStatusListener::NotifyApplicationStateChange(
+      base::android::APPLICATION_STATE_HAS_STOPPED_ACTIVITIES);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return instance->is_offscreen_rendering_active_for_testing(); },
+      true));
   ExpectHibernateThenShowStopsOffscreenRendering(*instance, *tab);
 }
 #endif
