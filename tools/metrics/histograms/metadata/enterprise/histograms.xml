@@ -1110,7 +1110,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.ClientCertificate.{Level}.IOS.ClientIdentityError"
-    enum="ClientIdentityIOSError" expires_after="2027-01-02">
+    enum="ClientIdentityIOSError" expires_after="2027-12-04">
   <owner>antoli@google.com</owner>
   <owner>cbe-device-trust-eng@google.com</owner>
   <summary>
