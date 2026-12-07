@@ -198,7 +198,9 @@ bool CanOpenProfileOnStartup(StartupProfileInfo profile_info) {
   Profile* profile = profile_info.profile;
 
   // System profiles are not available.
-  CHECK(!profile->IsSystemProfile(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/588594401): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!profile->IsSystemProfile());
 
   // Profiles that require signin are not available.
   ProfileAttributesEntry* entry =
