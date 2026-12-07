@@ -118,11 +118,6 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
   std::pair<std::string, std::string> GetInstanceIDData(
       const std::string& app_id) const override;
 
-  // TODO(b/545115204): Remove temporary accessors once all registration and
-  // Instance ID methods and tests are migrated from `GCMClientImpl`.
-  const RegistrationInfoMap& registrations() const { return registrations_; }
-  RegistrationInfoMap& mutable_registrations() { return registrations_; }
-
  private:
   using InstanceIDDataMap =
       std::map<std::string, std::pair<std::string, std::string>>;

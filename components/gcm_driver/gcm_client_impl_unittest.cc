@@ -8,7 +8,9 @@
 
 #include <initializer_list>
 #include <memory>
+#include <utility>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -20,12 +22,14 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/clock.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/fcm/engine/chrome_build_info.h"
 #include "components/fcm/engine/fcm_internals_builder.h"
-#include "components/gcm_driver/gcm_registration_manager_impl.h"
+#include "components/gcm_driver/gcm_registration_manager.h"
+#include "components/gcm_driver/registration_info.h"
 #include "google_apis/gcm/base/fake_encryptor.h"
 #include "google_apis/gcm/base/gcm_features.h"
 #include "google_apis/gcm/base/mcs_message.h"
@@ -33,6 +37,7 @@
 #include "google_apis/gcm/engine/checkin_request.h"
 #include "google_apis/gcm/engine/fake_connection_factory.h"
 #include "google_apis/gcm/engine/fake_connection_handler.h"
+#include "google_apis/gcm/engine/gcm_store.h"
 #include "google_apis/gcm/engine/gservices_settings.h"
 #include "google_apis/gcm/monitoring/gcm_stats_recorder.h"
 #include "google_apis/gcm/protocol/android_checkin.pb.h"
@@ -54,7 +59,9 @@ namespace gcm {
 namespace {
 
 using ::testing::_;
+using ::testing::Contains;
 using ::testing::NiceMock;
+using ::testing::Not;
 
 class MockObserver : public GCMClient::Observer {
  public:
@@ -85,8 +92,6 @@ class MockObserver : public GCMClient::Observer {
 enum LastEvent {
   NONE,
   LOADING_COMPLETED,
-  REGISTRATION_COMPLETED,
-  UNREGISTRATION_COMPLETED,
   MESSAGE_SEND_ERROR,
   MESSAGE_RECEIVED,
   MESSAGES_DELETED,
@@ -100,26 +105,12 @@ const uint64_t kDeviceSecurityToken2 = 2222;
 const int64_t kSettingsCheckinInterval = 16 * 60 * 60;
 const char kProductCategoryForSubtypes[] = "com.chrome.macosx";
 const char kExtensionAppId[] = "abcdefghijklmnopabcdefghijklmnop";
-const char kRegistrationId[] = "reg_id";
+constexpr char kDeprecatedAppId[] = "com.google.android.gms";
 const char kSubtypeAppId[] = "app_id";
 const char kSender[] = "project_id";
 const char kSender2[] = "project_id2";
-const char kRegistrationResponsePrefix[] = "token=";
-const char kUnregistrationResponsePrefix[] = "deleted=";
 const char kRawData[] = "example raw data";
-
-constexpr base::TimeDelta kTokenInvalidationPeriod = base::Days(7);
 const char kMessageId[] = "0:12345%5678";
-
-const char kRegisterUrl[] = "https://android.clients.google.com/c2dm/register3";
-
-bool ExistsGCMRegistrationInMap(const RegistrationInfoMap& map,
-                                const std::string& app_id) {
-  scoped_refptr<RegistrationInfo> gcm_registration =
-      base::MakeRefCounted<GCMRegistrationInfo>();
-  gcm_registration->app_id = app_id;
-  return map.find(gcm_registration) != map.end();
-}
 
 // Helper for building arbitrary data messages.
 MCSMessage BuildDownstreamMessage(
@@ -311,9 +302,9 @@ class GCMClientImplTest : public testing::Test, public GCMClient::Observer {
   void BuildGCMClient(base::TimeDelta clock_step);
   void InitializeGCMClient();
   void StartGCMClient();
-  void Register(const std::string& app_id,
-                const std::vector<std::string>& senders);
-  void Unregister(const std::string& app_id);
+  // Writes a registration directly to `gcm_store_` without updating the
+  // in-memory registration cache until the client reloads.
+  void AddRegistrationToStore(const std::string& app_id);
   void ReceiveMessageFromMCS(const MCSMessage& message);
   void ReceiveOnMessageSentToMCS(const std::string& app_id,
                                  const std::string& message_id,
@@ -328,21 +319,6 @@ class GCMClientImplTest : public testing::Test, public GCMClient::Observer {
                            const std::string& digest,
                            const std::map<std::string, std::string>& settings,
                            net::HttpStatusCode response_code);
-  void CompleteRegistration(const std::string& registration_id);
-  void CompleteUnregistration(const std::string& app_id);
-
-  bool ExistsRegistration(const std::string& app_id) const;
-  void AddRegistration(const std::string& app_id,
-                       const std::vector<std::string>& sender_ids,
-                       const std::string& registration_id);
-
-  void OnRegisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      const std::string& registration_id,
-      GCMClient::Result result);
-  void OnUnregisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      GCMClient::Result result);
 
   // GCMClient::Observer overrides (for verification).
   void OnSendFinished(const std::string& app_id,
@@ -378,18 +354,10 @@ class GCMClientImplTest : public testing::Test, public GCMClient::Observer {
   void reset_last_event() {
     last_event_ = NONE;
     last_app_id_.clear();
-    last_registration_id_.clear();
-    last_message_id_.clear();
-    last_result_ = GCMClient::UNKNOWN_ERROR;
   }
 
   LastEvent last_event() const { return last_event_; }
   const std::string& last_app_id() const { return last_app_id_; }
-  const std::string& last_registration_id() const {
-    return last_registration_id_;
-  }
-  const std::string& last_message_id() const { return last_message_id_; }
-  GCMClient::Result last_result() const { return last_result_; }
   const IncomingMessage& last_message() const { return last_message_; }
   const GCMClient::SendErrorDetails& last_error_details() const {
     return last_error_details_;
@@ -435,11 +403,8 @@ class GCMClientImplTest : public testing::Test, public GCMClient::Observer {
   base::ScopedTempDir temp_directory_;
 
   // Variables used for verification.
-  LastEvent last_event_;
+  LastEvent last_event_ = NONE;
   std::string last_app_id_;
-  std::string last_registration_id_;
-  std::string last_message_id_;
-  GCMClient::Result last_result_;
   IncomingMessage last_message_;
   GCMClient::SendErrorDetails last_error_details_;
 
@@ -449,8 +414,7 @@ class GCMClientImplTest : public testing::Test, public GCMClient::Observer {
   network::TestURLLoaderFactory test_url_loader_factory_;
 };
 
-GCMClientImplTest::GCMClientImplTest()
-    : last_event_(NONE), last_result_(GCMClient::UNKNOWN_ERROR) {}
+GCMClientImplTest::GCMClientImplTest() = default;
 
 GCMClientImplTest::~GCMClientImplTest() = default;
 
@@ -538,47 +502,6 @@ void GCMClientImplTest::CompleteCheckinImpl(
   PumpLoopUntilIdle();
 }
 
-void GCMClientImplTest::CompleteRegistration(
-    const std::string& registration_id) {
-  std::string response(kRegistrationResponsePrefix);
-  response.append(registration_id);
-
-  EXPECT_TRUE(url_loader_factory()->SimulateResponseForPendingRequest(
-      GURL(kRegisterUrl), network::URLLoaderCompletionStatus(net::OK),
-      network::CreateURLResponseHead(net::HTTP_OK), response));
-
-  // Give a chance for GCMStoreImpl::Backend to finish persisting data.
-  PumpLoopUntilIdle();
-}
-
-void GCMClientImplTest::CompleteUnregistration(const std::string& app_id) {
-  std::string response(kUnregistrationResponsePrefix);
-  response.append(app_id);
-
-  EXPECT_TRUE(url_loader_factory()->SimulateResponseForPendingRequest(
-      GURL(kRegisterUrl), network::URLLoaderCompletionStatus(net::OK),
-      network::CreateURLResponseHead(net::HTTP_OK), response));
-
-  // Give a chance for GCMStoreImpl::Backend to finish persisting data.
-  PumpLoopUntilIdle();
-}
-
-bool GCMClientImplTest::ExistsRegistration(const std::string& app_id) const {
-  return ExistsGCMRegistrationInMap(
-      gcm_client_->registration_manager_->registrations(), app_id);
-}
-
-void GCMClientImplTest::AddRegistration(
-    const std::string& app_id,
-    const std::vector<std::string>& sender_ids,
-    const std::string& registration_id) {
-  auto registration = base::MakeRefCounted<GCMRegistrationInfo>();
-  registration->app_id = app_id;
-  registration->sender_ids = sender_ids;
-  gcm_client_->registration_manager_->mutable_registrations().emplace(
-      std::move(registration), registration_id);
-}
-
 void GCMClientImplTest::InitializeGCMClient() {
   clock()->Advance(base::Milliseconds(1));
 
@@ -604,22 +527,15 @@ void GCMClientImplTest::StartGCMClient() {
   PumpLoopUntilIdle();
 }
 
-void GCMClientImplTest::Register(const std::string& app_id,
-                                 const std::vector<std::string>& senders) {
-  auto gcm_info = base::MakeRefCounted<GCMRegistrationInfo>();
-  gcm_info->app_id = app_id;
-  gcm_info->sender_ids = senders;
-  gcm_client()->GetRegistrationManager()->Register(
-      gcm_info, base::BindOnce(&GCMClientImplTest::OnRegisterFinished,
-                               base::Unretained(this), gcm_info));
-}
-
-void GCMClientImplTest::Unregister(const std::string& app_id) {
-  auto gcm_info = base::MakeRefCounted<GCMRegistrationInfo>();
-  gcm_info->app_id = app_id;
-  gcm_client()->GetRegistrationManager()->Unregister(
-      gcm_info, base::BindOnce(&GCMClientImplTest::OnUnregisterFinished,
-                               base::Unretained(this), gcm_info));
+void GCMClientImplTest::AddRegistrationToStore(const std::string& app_id) {
+  auto registration = base::MakeRefCounted<GCMRegistrationInfo>();
+  registration->app_id = app_id;
+  registration->sender_ids = {kSender};
+  base::test::TestFuture<bool> future;
+  gcm_client_->gcm_store_->AddRegistration(
+      registration->GetSerializedKey(),
+      registration->GetSerializedValue("reg_id"), future.GetCallback());
+  CHECK(future.Get());
 }
 
 void GCMClientImplTest::ReceiveMessageFromMCS(const MCSMessage& message) {
@@ -644,24 +560,6 @@ void GCMClientImplTest::OnMessageReceived(const std::string& registration_id,
   last_event_ = MESSAGE_RECEIVED;
   last_app_id_ = registration_id;
   last_message_ = message;
-}
-
-void GCMClientImplTest::OnRegisterFinished(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-    const std::string& registration_id,
-    GCMClient::Result result) {
-  last_event_ = REGISTRATION_COMPLETED;
-  last_app_id_ = gcm_registration_info->app_id;
-  last_registration_id_ = registration_id;
-  last_result_ = result;
-}
-
-void GCMClientImplTest::OnUnregisterFinished(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-    GCMClient::Result result) {
-  last_event_ = UNREGISTRATION_COMPLETED;
-  last_app_id_ = gcm_registration_info->app_id;
-  last_result_ = result;
 }
 
 void GCMClientImplTest::OnMessagesDeleted(const std::string& app_id) {
@@ -820,238 +718,25 @@ TEST_F(GCMClientImplTest, DestroyStoreWhenNotNeededCancelledOnStop) {
   EXPECT_EQ(GCMClientImpl::INITIALIZED, gcm_client_state());
 }
 
-TEST_F(GCMClientImplTest, SerializeAndDeserialize) {
-  std::vector<std::string> senders{"sender"};
-  auto gcm_info = base::MakeRefCounted<GCMRegistrationInfo>();
-  gcm_info->app_id = kExtensionAppId;
-  gcm_info->sender_ids = senders;
-  gcm_info->last_validated = clock()->Now();
-
-  auto gcm_info_deserialized = base::MakeRefCounted<GCMRegistrationInfo>();
-  std::string gcm_registration_id_deserialized;
-  {
-    std::string serialized_key = gcm_info->GetSerializedKey();
-    std::string serialized_value =
-        gcm_info->GetSerializedValue(kRegistrationId);
-
-    ASSERT_TRUE(gcm_info_deserialized->Deserialize(
-        serialized_key, serialized_value, &gcm_registration_id_deserialized));
-  }
-
-  EXPECT_EQ(gcm_info->app_id, gcm_info_deserialized->app_id);
-  EXPECT_EQ(gcm_info->sender_ids, gcm_info_deserialized->sender_ids);
-  EXPECT_EQ(gcm_info->last_validated, gcm_info_deserialized->last_validated);
-  EXPECT_EQ(kRegistrationId, gcm_registration_id_deserialized);
-
-  auto instance_id_info = base::MakeRefCounted<InstanceIDTokenInfo>();
-  instance_id_info->app_id = kExtensionAppId;
-  instance_id_info->last_validated = clock()->Now();
-  instance_id_info->authorized_entity = "different_sender";
-  instance_id_info->scope = "scope";
-
-  auto instance_id_info_deserialized =
-      base::MakeRefCounted<InstanceIDTokenInfo>();
-  std::string instance_id_registration_id_deserialized;
-  {
-    std::string serialized_key = instance_id_info->GetSerializedKey();
-    std::string serialized_value =
-        instance_id_info->GetSerializedValue(kRegistrationId);
-
-    ASSERT_TRUE(instance_id_info_deserialized->Deserialize(
-        serialized_key, serialized_value,
-        &instance_id_registration_id_deserialized));
-  }
-
-  EXPECT_EQ(instance_id_info->app_id, instance_id_info_deserialized->app_id);
-  EXPECT_EQ(instance_id_info->last_validated,
-            instance_id_info_deserialized->last_validated);
-  EXPECT_EQ(instance_id_info->authorized_entity,
-            instance_id_info_deserialized->authorized_entity);
-  EXPECT_EQ(instance_id_info->scope, instance_id_info_deserialized->scope);
-  EXPECT_EQ(kRegistrationId, instance_id_registration_id_deserialized);
-}
-
-TEST_F(GCMClientImplTest, RegisterApp) {
-  EXPECT_FALSE(ExistsRegistration(kExtensionAppId));
-
-  std::vector<std::string> senders;
-  senders.push_back("sender");
-  Register(kExtensionAppId, senders);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-
-  EXPECT_EQ(REGISTRATION_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("reg_id", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-}
-
-TEST_F(GCMClientImplTest, RegisterAppFromCache) {
-  EXPECT_FALSE(ExistsRegistration(kExtensionAppId));
-
-  std::vector<std::string> senders;
-  senders.push_back("sender");
-  Register(kExtensionAppId, senders);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("reg_id", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_EQ(REGISTRATION_COMPLETED, last_event());
-
-  // Recreate GCMClient in order to load from the persistent store.
-  BuildGCMClient(base::TimeDelta());
-  InitializeGCMClient();
-  StartGCMClient();
-
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-}
-
-TEST_F(GCMClientImplTest, RegisterPreviousSenderAgain) {
-  EXPECT_FALSE(ExistsRegistration(kExtensionAppId));
-
-  // Register a sender.
-  std::vector<std::string> senders;
-  senders.push_back("sender");
-  Register(kExtensionAppId, senders);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-
-  EXPECT_EQ(REGISTRATION_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("reg_id", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-
-  reset_last_event();
-
-  // Register a different sender. Different registration ID from previous one
-  // should be returned.
-  std::vector<std::string> senders2;
-  senders2.push_back("sender2");
-  Register(kExtensionAppId, senders2);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id2"));
-
-  EXPECT_EQ(REGISTRATION_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("reg_id2", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-
-  reset_last_event();
-
-  // Register the 1st sender again. Different registration ID from previous one
-  // should be returned.
-  std::vector<std::string> senders3;
-  senders3.push_back("sender");
-  Register(kExtensionAppId, senders3);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-
-  EXPECT_EQ(REGISTRATION_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("reg_id", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-}
-
-TEST_F(GCMClientImplTest, RegisterAgainWhenTokenIsFresh) {
-  // Register a sender.
-  std::vector<std::string> senders;
-  senders.push_back("sender");
-  Register(kExtensionAppId, senders);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-  EXPECT_EQ(REGISTRATION_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("reg_id", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-
-  reset_last_event();
-
-  // Advance time by (kTokenInvalidationPeriod)/2
-  clock()->Advance(kTokenInvalidationPeriod / 2);
-
-  // Register the same sender again. The same registration ID as the
-  // previous one should be returned, and we should *not* send a
-  // registration request to the GCM server.
-  Register(kExtensionAppId, senders);
-  PumpLoopUntilIdle();
-
-  EXPECT_EQ(REGISTRATION_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("reg_id", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-}
-
-TEST_F(GCMClientImplTest, RegisterAgainWhenTokenIsStale) {
-  // Register a sender.
-  std::vector<std::string> senders;
-  senders.push_back("sender");
-  Register(kExtensionAppId, senders);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-
-  EXPECT_EQ(REGISTRATION_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("reg_id", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-
-  reset_last_event();
-
-  // Advance time by kTokenInvalidationPeriod
-  clock()->Advance(kTokenInvalidationPeriod);
-
-  // Register the same sender again. Different registration ID from the
-  // previous one should be returned.
-  Register(kExtensionAppId, senders);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id2"));
-
-  EXPECT_EQ(REGISTRATION_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ("reg_id2", last_registration_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-}
-
-TEST_F(GCMClientImplTest, UnregisterApp) {
-  EXPECT_FALSE(ExistsRegistration(kExtensionAppId));
-
-  std::vector<std::string> senders;
-  senders.push_back("sender");
-  Register(kExtensionAppId, senders);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-  EXPECT_TRUE(ExistsRegistration(kExtensionAppId));
-
-  Unregister(kExtensionAppId);
-  ASSERT_NO_FATAL_FAILURE(CompleteUnregistration(kExtensionAppId));
-
-  EXPECT_EQ(UNREGISTRATION_COMPLETED, last_event());
-  EXPECT_EQ(kExtensionAppId, last_app_id());
-  EXPECT_EQ(GCMClient::SUCCESS, last_result());
-  EXPECT_FALSE(ExistsRegistration(kExtensionAppId));
-}
-
 // Tests that stopping the GCMClient also deletes pending registration requests.
 // This is tested by checking that url fetcher contained in the request was
 // deleted.
 TEST_F(GCMClientImplTest, DeletePendingRequestsWhenStopping) {
-  std::vector<std::string> senders;
-  senders.push_back("sender");
-  Register(kExtensionAppId, senders);
+  auto gcm_info = base::MakeRefCounted<GCMRegistrationInfo>();
+  gcm_info->app_id = kExtensionAppId;
+  gcm_info->sender_ids = {kSender};
+  base::test::TestFuture<const std::string&, GCMClient::Result> future;
+  gcm_client()->GetRegistrationManager()->Register(std::move(gcm_info),
+                                                   future.GetCallback());
+  ASSERT_EQ(1, url_loader_factory()->NumPending());
 
   gcm_client()->Stop();
   PumpLoopUntilIdle();
   EXPECT_EQ(0, url_loader_factory()->NumPending());
+  EXPECT_FALSE(future.IsReady());
 }
 
 TEST_F(GCMClientImplTest, DispatchDownstreamMessage) {
-  // Register to receive messages from kSender and kSender2 only.
-  std::vector<std::string> senders;
-  senders.push_back(kSender);
-  senders.push_back(kSender2);
-  AddRegistration(kExtensionAppId, senders, "reg_id");
-
   std::map<std::string, std::string> expected_data;
   expected_data["message_type"] = "gcm";
   expected_data["key"] = "value";
@@ -1088,9 +773,6 @@ TEST_F(GCMClientImplTest, DispatchDownstreamMessage) {
 }
 
 TEST_F(GCMClientImplTest, DispatchDownstreamMessageRawData) {
-  std::vector<std::string> senders(1, kSender);
-  AddRegistration(kExtensionAppId, senders, "reg_id");
-
   std::map<std::string, std::string> expected_data;
 
   MCSMessage message(BuildDownstreamMessage(kSender, kExtensionAppId,
@@ -1139,8 +821,6 @@ TEST_F(GCMClientImplTest, DispatchDownstreamMessgaesDeleted) {
 }
 
 TEST_F(GCMClientImplTest, DispatchDownstreamMessageWithSubtype) {
-  AddRegistration(kSubtypeAppId, {kSender}, "reg_id");
-
   std::map<std::string, std::string> expected_data;
 
   MCSMessage message(BuildDownstreamMessage(
@@ -1156,12 +836,6 @@ TEST_F(GCMClientImplTest, DispatchDownstreamMessageWithSubtype) {
 }
 
 TEST_F(GCMClientImplTest, DispatchDownstreamMessageWithFakeSubtype) {
-  // Victim non-extension registration.
-  AddRegistration(kSubtypeAppId, {kSender}, "reg_id_1");
-
-  // Malicious extension registration.
-  AddRegistration(kExtensionAppId, {kSender}, "reg_id_2");
-
   std::map<std::string, std::string> expected_data;
 
   // Message for `kExtensionAppId` should be delivered to the extension rather
@@ -1209,8 +883,6 @@ TEST_F(GCMClientImplTest, SendMessageSentIgnored) {
 }
 
 TEST_F(GCMClientImplTest, MultipleObservers) {
-  AddRegistration(kExtensionAppId, {kSender}, "reg_id");
-
   NiceMock<MockObserver> second_observer;
   gcm_client()->AddObserver(&second_observer);
 
@@ -1550,12 +1222,8 @@ TEST_F(GCMClientImplStartAndStopTest, DelayedStart) {
   ASSERT_NO_FATAL_FAILURE(DefaultCompleteCheckin());
   EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
 
-  // Registration.
-  std::vector<std::string> senders;
-  senders.push_back("sender");
-  Register(kExtensionAppId, senders);
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-  EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
+  // Persist a registration in the store.
+  AddRegistrationToStore(kExtensionAppId);
 
   // Stop the GCM.
   gcm_client()->Stop();
@@ -1569,6 +1237,8 @@ TEST_F(GCMClientImplStartAndStopTest, DelayedStart) {
   gcm_client()->Start(GCMClient::DELAYED_START);
   PumpLoopUntilIdle();
   EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
+  EXPECT_THAT(gcm_client()->GetRegistrationManager()->GetRegisteredAppIds(),
+              Contains(kExtensionAppId));
 }
 
 TEST_F(GCMClientImplStartAndStopTest,
@@ -1581,9 +1251,7 @@ TEST_F(GCMClientImplStartAndStopTest,
   EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
 
   // Persist a registration under the deprecated GCMAccountMapper app ID.
-  Register("com.google.android.gms", {"sender"});
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-  EXPECT_TRUE(ExistsRegistration("com.google.android.gms"));
+  AddRegistrationToStore(kDeprecatedAppId);
 
   // Stop the GCM.
   gcm_client()->Stop();
@@ -1597,7 +1265,8 @@ TEST_F(GCMClientImplStartAndStopTest,
   gcm_client()->Start(GCMClient::DELAYED_START);
   PumpLoopUntilIdle();
   EXPECT_EQ(GCMClientImpl::LOADED, gcm_client_state());
-  EXPECT_FALSE(ExistsRegistration("com.google.android.gms"));
+  EXPECT_THAT(gcm_client()->GetRegistrationManager()->GetRegisteredAppIds(),
+              Not(Contains(kDeprecatedAppId)));
 }
 
 TEST_F(GCMClientImplStartAndStopTest,
@@ -1613,9 +1282,7 @@ TEST_F(GCMClientImplStartAndStopTest,
   EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
 
   // Persist a registration under the deprecated GCMAccountMapper app ID.
-  Register("com.google.android.gms", {"sender"});
-  ASSERT_NO_FATAL_FAILURE(CompleteRegistration("reg_id"));
-  EXPECT_TRUE(ExistsRegistration("com.google.android.gms"));
+  AddRegistrationToStore(kDeprecatedAppId);
 
   // Stop the GCM.
   gcm_client()->Stop();
@@ -1629,7 +1296,8 @@ TEST_F(GCMClientImplStartAndStopTest,
   gcm_client()->Start(GCMClient::DELAYED_START);
   PumpLoopUntilIdle();
   EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
-  EXPECT_TRUE(ExistsRegistration("com.google.android.gms"));
+  EXPECT_THAT(gcm_client()->GetRegistrationManager()->GetRegisteredAppIds(),
+              Contains(kDeprecatedAppId));
 }
 
 }  // namespace gcm
