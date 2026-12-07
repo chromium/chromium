@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
@@ -86,6 +87,7 @@ namespace autofill {
 class LogManager;
 class LogRouter;
 class RoutingLogManager;
+struct Suggestion;
 
 namespace password_generation {
 struct PasswordGenerationUIData;
@@ -484,6 +486,12 @@ class ChromePasswordManagerClient
                               autofill::FormGlobalId form_id,
                               FieldTypeSource source,
                               bool small_forms_were_parsed) override;
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+  void OnSuggestionsShown(
+      autofill::AutofillManager& manager,
+      base::span<const autofill::Suggestion> suggestions) override;
+#endif
 
   password_manager::ContentPasswordManagerDriverFactory* GetDriverFactory()
       const;

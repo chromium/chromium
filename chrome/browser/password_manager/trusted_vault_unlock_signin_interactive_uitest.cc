@@ -55,10 +55,12 @@
 #include "components/password_manager/core/browser/password_form_cache.h"
 #include "components/password_manager/core/browser/password_form_manager.h"
 #include "components/password_manager/core/browser/password_manager_interface.h"
+#include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_store/actionable_error.h"
 #include "components/password_manager/core/browser/password_store/stored_credential.h"
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
 #include "components/password_manager/core/browser/password_string.h"
+#include "components/password_manager/core/browser/password_suggestion_generator.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -473,9 +475,12 @@ class TrustedVaultUnlockSigninInteractiveUiTest
     EXPECT_EQ(new_tab->GetVisibleURL().host(), expected_retrieval_url.host());
     EXPECT_EQ(new_tab->GetVisibleURL().path(), expected_retrieval_url.path());
 
-    // TODO(crbug.com/570520925): Use `kPasswordAutofillDropdown` once added.
+    // Verify UMA metrics.
+    histogram_tester.ExpectUniqueSample(
+        "PasswordManager.PasswordDropdownItemSelected",
+        metrics_util::PasswordDropdownSelectedOption::kUnlockTrustedVault, 1);
     constexpr auto kExpectedTrigger = trusted_vault::
-        TrustedVaultUserActionTriggerForUMA::kPasswordManagerSettings;
+        TrustedVaultUserActionTriggerForUMA::kPasswordAutofillDropdown;
     histogram_tester.ExpectUniqueSample("Sync.TrustedVaultKeyRetrievalTrigger",
                                         kExpectedTrigger, 1);
 
@@ -572,6 +577,8 @@ IN_PROC_BROWSER_TEST_P(TrustedVaultUnlockSigninInteractiveUiTest,
             l10n_util::GetStringUTF16(
                 IDS_PASSWORD_MANAGER_UNLOCK_TRUSTED_VAULT_PROMO));
   EXPECT_EQ(unlock_suggestion->icon, Suggestion::Icon::kGooglePasswordManager);
+  histogram_tester.ExpectUniqueSample(kTrustedVaultPromoHistogramName,
+                                      FillingReauthPromoShown::kShownAlone, 1);
 
   ASSERT_TRUE(AcceptUnlockSuggestion());
   ASSERT_NO_FATAL_FAILURE(VerifyKeyRetrievalTabOpened(histogram_tester));
@@ -590,6 +597,10 @@ IN_PROC_BROWSER_TEST_P(TrustedVaultUnlockSigninInteractiveUiTest,
                   Field(&Suggestion::main_text,
                         Field(&Suggestion::Text::value, u"unlocked_alice")))));
   EXPECT_FALSE(FindUnlockSuggestion().has_value());
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kTrustedVaultPromoHistogramName),
+      base::BucketsAre(base::Bucket(FillingReauthPromoShown::kShownAlone, 1),
+                       base::Bucket(FillingReauthPromoShown::kNotShown, 1)));
 }
 
 // Verifies that resolving the trusted vault error with no saved credentials
@@ -632,6 +643,8 @@ IN_PROC_BROWSER_TEST_P(TrustedVaultUnlockSigninInteractiveUiTest,
             l10n_util::GetStringUTF16(
                 IDS_PASSWORD_MANAGER_UNLOCK_TRUSTED_VAULT_PROMO));
   EXPECT_EQ(unlock_suggestion->icon, Suggestion::Icon::kGooglePasswordManager);
+  histogram_tester.ExpectUniqueSample(kTrustedVaultPromoHistogramName,
+                                      FillingReauthPromoShown::kShownAlone, 1);
 
   ASSERT_TRUE(AcceptUnlockSuggestion());
   ASSERT_NO_FATAL_FAILURE(VerifyKeyRetrievalTabOpened(histogram_tester));

@@ -1873,32 +1873,43 @@ class PasswordSuggestionGeneratorTrustedVaultTest
 // Tests that the unlock option is shown alone when no credentials exist.
 TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
        GeneratesUnlockPromoWhenLocked_Alone) {
+  base::HistogramTester histogram_tester;
   EXPECT_THAT(GetSuggestions(),
               ElementsAre(EqualsUnlockTrustedVaultSuggestion()));
+  histogram_tester.ExpectUniqueSample(kTrustedVaultPromoHistogramName,
+                                      FillingReauthPromoShown::kShownAlone, 1);
 }
 
 // Tests that the unlock option is appended between local credentials and
 // footer.
 TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
        GeneratesUnlockPromoWhenLocked_WithLocalCredentials) {
+  base::HistogramTester histogram_tester;
   EXPECT_THAT(GetSuggestions(password_form_fill_data()),
               ElementsAre(EqualsDefaultPasswordSuggestion(),
                           EqualsSuggestion(SuggestionType::kSeparator),
                           EqualsUnlockTrustedVaultSuggestion(),
                           EqualsSuggestion(SuggestionType::kSeparator),
                           EqualsManagePasswordsSuggestion()));
+  histogram_tester.ExpectUniqueSample(
+      kTrustedVaultPromoHistogramName,
+      FillingReauthPromoShown::kShownWithOtherSuggestions, 1);
 }
 
 // Tests that the unlock option stays visible when filtering out credentials.
 TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
        GeneratesUnlockOptionWhenLocked_NonMatchingUsernameFilter) {
+  base::HistogramTester histogram_tester;
   EXPECT_THAT(GetSuggestions(password_form_fill_data(), u"nonmatching"),
               ElementsAre(EqualsUnlockTrustedVaultSuggestion()));
+  histogram_tester.ExpectUniqueSample(kTrustedVaultPromoHistogramName,
+                                      FillingReauthPromoShown::kShownAlone, 1);
 }
 
 // Tests that generation is suppressed while locked, including on signup forms.
 TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
        DoesNotOfferPasswordGenerationWhenLocked) {
+  base::HistogramTester histogram_tester;
   EXPECT_THAT(
       GetSuggestions(password_form_fill_data(), u"", OffersGeneration(true)),
       ElementsAre(EqualsDefaultPasswordSuggestion(),
@@ -1906,11 +1917,16 @@ TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
                   EqualsUnlockTrustedVaultSuggestion(),
                   EqualsSuggestion(SuggestionType::kSeparator),
                   EqualsManagePasswordsSuggestion()));
+  histogram_tester.ExpectUniqueSample(
+      kTrustedVaultPromoHistogramName,
+      FillingReauthPromoShown::kShownWithOtherSuggestions, 1);
 
   // On a registration form with 0 saved credentials (`!fill_data.has_value()`),
-  // both password generation and the sign-in unlock option are suppressed.
+  // both password generation and the sign-in unlock option are suppressed, and
+  // no sample is recorded since no popup is shown.
   EXPECT_THAT(GetSuggestions(std::nullopt, u"", OffersGeneration(true)),
               IsEmpty());
+  histogram_tester.ExpectTotalCount(kTrustedVaultPromoHistogramName, 1);
 }
 
 // Tests that the unlock option is hidden and generation stays on when disabled.
@@ -1919,6 +1935,7 @@ TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
   feature_list_.Reset();
   feature_list_.InitAndDisableFeature(
       password_manager::features::kPasswordSignInInContextErrorResolution);
+  base::HistogramTester histogram_tester;
 
   EXPECT_THAT(
       GetSuggestions(password_form_fill_data(), u"", OffersGeneration(true)),
@@ -1926,24 +1943,40 @@ TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
                   EqualsGeneratePasswordSuggestion(),
                   EqualsSuggestion(SuggestionType::kSeparator),
                   EqualsManagePasswordsSuggestion()));
+  histogram_tester.ExpectTotalCount(kTrustedVaultPromoHistogramName, 0);
 }
 
 // Tests that the unlock option is suppressed on Google and settings origins.
 TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
        SuppressedOnGaiaOrSettingsURL) {
-  ON_CALL(client(), GetLastCommittedURL()).WillByDefault(ReturnRef(kGaiaURL));
-  EXPECT_THAT(GetSuggestions(password_form_fill_data()),
-              ElementsAre(EqualsDefaultPasswordSuggestion(),
-                          EqualsSuggestion(SuggestionType::kSeparator),
-                          EqualsManagePasswordsSuggestion()));
-  EXPECT_THAT(GetSuggestions(), IsEmpty());
+  {
+    base::HistogramTester histogram_tester;
+    ON_CALL(client(), GetLastCommittedURL()).WillByDefault(ReturnRef(kGaiaURL));
+    EXPECT_THAT(GetSuggestions(password_form_fill_data()),
+                ElementsAre(EqualsDefaultPasswordSuggestion(),
+                            EqualsSuggestion(SuggestionType::kSeparator),
+                            EqualsManagePasswordsSuggestion()));
+    histogram_tester.ExpectUniqueSample(kTrustedVaultPromoHistogramName,
+                                        FillingReauthPromoShown::kNotShown, 1);
+  }
 
-  ON_CALL(client(), GetLastCommittedURL())
-      .WillByDefault(ReturnRef(kPasswordsManagerURL));
-  EXPECT_THAT(GetSuggestions(password_form_fill_data()),
-              ElementsAre(EqualsDefaultPasswordSuggestion(),
-                          EqualsSuggestion(SuggestionType::kSeparator),
-                          EqualsManagePasswordsSuggestion()));
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_THAT(GetSuggestions(), IsEmpty());
+    histogram_tester.ExpectTotalCount(kTrustedVaultPromoHistogramName, 0);
+  }
+
+  {
+    base::HistogramTester histogram_tester;
+    ON_CALL(client(), GetLastCommittedURL())
+        .WillByDefault(ReturnRef(kPasswordsManagerURL));
+    EXPECT_THAT(GetSuggestions(password_form_fill_data()),
+                ElementsAre(EqualsDefaultPasswordSuggestion(),
+                            EqualsSuggestion(SuggestionType::kSeparator),
+                            EqualsManagePasswordsSuggestion()));
+    histogram_tester.ExpectUniqueSample(kTrustedVaultPromoHistogramName,
+                                        FillingReauthPromoShown::kNotShown, 1);
+  }
 
   // Embedded Google subframe on an external main-frame URL is also suppressed.
   ON_CALL(client(), GetLastCommittedURL())
@@ -1971,6 +2004,7 @@ TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
 // Tests that the signin-pending option takes precedence over the unlock option.
 TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
        PendingStateSigninTakesPrecedenceOverTrustedVaultError) {
+  base::HistogramTester histogram_tester;
   AccountInfo account = signin::MakePrimaryAccountAvailable(
       identity_test_env()->identity_manager(), "example@google.com",
       signin::ConsentLevel::kSignin);
@@ -1980,12 +2014,17 @@ TEST_F(PasswordSuggestionGeneratorTrustedVaultTest,
   EXPECT_THAT(
       GetSuggestions(),
       ElementsAre(EqualsSuggestion(SuggestionType::kPendingStateSignin)));
+  histogram_tester.ExpectUniqueSample(kTrustedVaultPromoHistogramName,
+                                      FillingReauthPromoShown::kNotShown, 1);
+
   EXPECT_THAT(GetSuggestions(password_form_fill_data()),
               ElementsAre(EqualsDefaultPasswordSuggestion(),
                           EqualsSuggestion(SuggestionType::kSeparator),
                           EqualsSuggestion(SuggestionType::kPendingStateSignin),
                           EqualsSuggestion(SuggestionType::kSeparator),
                           EqualsManagePasswordsSuggestion()));
+  histogram_tester.ExpectUniqueSample(kTrustedVaultPromoHistogramName,
+                                      FillingReauthPromoShown::kNotShown, 2);
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||

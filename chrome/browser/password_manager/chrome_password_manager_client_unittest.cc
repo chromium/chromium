@@ -51,6 +51,8 @@
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/logging/log_receiver.h"
 #include "components/autofill/core/browser/logging/log_router.h"
+#include "components/autofill/core/browser/suggestions/suggestion.h"
+#include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_test_util.h"
@@ -78,6 +80,7 @@
 #include "components/password_manager/core/browser/password_store/mock_password_store_interface.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_consumer.h"
+#include "components/password_manager/core/browser/password_suggestion_generator.h"
 #include "components/password_manager/core/common/browser_assisted_login_type.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -1924,7 +1927,7 @@ TEST_F(ChromePasswordManagerClientTest,
   base::HistogramTester histogram_tester;
   GetClient()->StartTrustedVaultKeyRetrieval(
       trusted_vault::TrustedVaultUserActionTriggerForUMA::
-          kPasswordManagerSettings);
+          kPasswordAutofillDropdown);
   histogram_tester.ExpectTotalCount("Sync.TrustedVaultKeyRetrievalTrigger", 0);
 }
 
@@ -1945,7 +1948,7 @@ TEST_F(ChromePasswordManagerClientTest,
   base::HistogramTester histogram_tester;
   client->StartTrustedVaultKeyRetrieval(
       trusted_vault::TrustedVaultUserActionTriggerForUMA::
-          kPasswordManagerSettings);
+          kPasswordAutofillDropdown);
   histogram_tester.ExpectTotalCount("Sync.TrustedVaultKeyRetrievalTrigger", 0);
 }
 
@@ -1954,6 +1957,93 @@ TEST_F(ChromePasswordManagerClientTest,
   GetClient()->StartSyncPassphraseDecryption();
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+// Tests that `OnSuggestionsShown()` logs `kShownAlone` for an unlock-only
+// popup.
+TEST_F(ChromePasswordManagerClientTest,
+       OnSuggestionsShown_TrustedVaultPromoShownAlone) {
+  NavigateAndCommit(GURL("https://www.foo.com/login.html"));
+  ContentAutofillDriver* autofill_driver =
+      ContentAutofillDriver::GetForRenderFrameHost(main_rfh());
+  ASSERT_TRUE(autofill_driver);
+
+  base::HistogramTester histogram_tester;
+  autofill_driver->GetAutofillManager().NotifyObservers(
+      &autofill::AutofillManager::Observer::OnSuggestionsShown,
+      std::vector<autofill::Suggestion>{autofill::Suggestion(
+          autofill::SuggestionType::kPendingStateTrustedVaultError)});
+  histogram_tester.ExpectUniqueSample(
+      password_manager::kTrustedVaultPromoHistogramName,
+      password_manager::FillingReauthPromoShown::kShownAlone, 1);
+}
+
+// Tests that `OnSuggestionsShown()` ignores structural and footer items when
+// logging `TrustedVaultPromo`.
+TEST_F(ChromePasswordManagerClientTest,
+       OnSuggestionsShown_TrustedVaultPromoIgnoresNonBodyItems) {
+  NavigateAndCommit(GURL("https://www.foo.com/login.html"));
+  ContentAutofillDriver* autofill_driver =
+      ContentAutofillDriver::GetForRenderFrameHost(main_rfh());
+  ASSERT_TRUE(autofill_driver);
+
+  base::HistogramTester histogram_tester;
+  autofill_driver->GetAutofillManager().NotifyObservers(
+      &autofill::AutofillManager::Observer::OnSuggestionsShown,
+      std::vector<autofill::Suggestion>{
+          autofill::Suggestion(autofill::SuggestionType::kTitle),
+          autofill::Suggestion(autofill::SuggestionType::kSeparator),
+          autofill::Suggestion(
+              autofill::SuggestionType::kPendingStateTrustedVaultError),
+          autofill::Suggestion(autofill::SuggestionType::kManageAddress)});
+  histogram_tester.ExpectUniqueSample(
+      password_manager::kTrustedVaultPromoHistogramName,
+      password_manager::FillingReauthPromoShown::kShownAlone, 1);
+}
+
+// Tests that `OnSuggestionsShown()` logs `kShownWithOtherSuggestions` when
+// paired with a body suggestion.
+TEST_F(ChromePasswordManagerClientTest,
+       OnSuggestionsShown_TrustedVaultPromoShownWithOtherSuggestions) {
+  NavigateAndCommit(GURL("https://www.foo.com/login.html"));
+  ContentAutofillDriver* autofill_driver =
+      ContentAutofillDriver::GetForRenderFrameHost(main_rfh());
+  ASSERT_TRUE(autofill_driver);
+
+  base::HistogramTester histogram_tester;
+  autofill_driver->GetAutofillManager().NotifyObservers(
+      &autofill::AutofillManager::Observer::OnSuggestionsShown,
+      std::vector<autofill::Suggestion>{
+          autofill::Suggestion(autofill::SuggestionType::kAddressEntry),
+          autofill::Suggestion(autofill::SuggestionType::kSeparator),
+          autofill::Suggestion(
+              autofill::SuggestionType::kPendingStateTrustedVaultError),
+          autofill::Suggestion(autofill::SuggestionType::kManageAddress)});
+  histogram_tester.ExpectUniqueSample(
+      password_manager::kTrustedVaultPromoHistogramName,
+      password_manager::FillingReauthPromoShown::kShownWithOtherSuggestions, 1);
+}
+
+// Tests that `OnSuggestionsShown()` does not log `TrustedVaultPromo` when the
+// unlock suggestion is absent.
+TEST_F(ChromePasswordManagerClientTest,
+       OnSuggestionsShown_TrustedVaultPromoNotRecordedWithoutUnlockItem) {
+  NavigateAndCommit(GURL("https://www.foo.com/login.html"));
+  ContentAutofillDriver* autofill_driver =
+      ContentAutofillDriver::GetForRenderFrameHost(main_rfh());
+  ASSERT_TRUE(autofill_driver);
+
+  base::HistogramTester histogram_tester;
+  autofill_driver->GetAutofillManager().NotifyObservers(
+      &autofill::AutofillManager::Observer::OnSuggestionsShown,
+      std::vector<autofill::Suggestion>{
+          autofill::Suggestion(autofill::SuggestionType::kAddressEntry)});
+  histogram_tester.ExpectTotalCount(
+      password_manager::kTrustedVaultPromoHistogramName, 0);
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 TEST_F(ChromePasswordManagerClientTest, IsPageEligibleForInlineQrCodeSignin) {

@@ -3081,9 +3081,10 @@ TEST_F(PasswordAutofillManagerTest, DidAcceptSuggestion_UnlockTrustedVault) {
   NiceMock<MockAutofillClient> autofill_client;
   InitializePasswordAutofillManager(&client, &autofill_client);
 
+  base::HistogramTester histograms;
   EXPECT_CALL(client, StartTrustedVaultKeyRetrieval(
                           trusted_vault::TrustedVaultUserActionTriggerForUMA::
-                              kPasswordManagerSettings));
+                              kPasswordAutofillDropdown));
   EXPECT_CALL(
       autofill_client,
       HideSuggestions(autofill::SuggestionHidingReason::kAcceptSuggestion,
@@ -3094,6 +3095,10 @@ TEST_F(PasswordAutofillManagerTest, DidAcceptSuggestion_UnlockTrustedVault) {
   suggestion.main_text.value = u"Unlock Google Password Manager";
   password_autofill_manager_->DidAcceptSuggestion(
       suggestion, SuggestionPosition{.multi_index = {0}});
+
+  histograms.ExpectUniqueSample(
+      kDropdownSelectedHistogram,
+      metrics_util::PasswordDropdownSelectedOption::kUnlockTrustedVault, 1);
 }
 
 TEST_F(PasswordAutofillManagerTest,
@@ -3125,7 +3130,7 @@ class PasswordAutofillManagerTrustedVaultTest
         .WillByDefault(Return(&password_manager_));
     client_.test_sync_service()->GetUserSettings()->SetTrustedVaultKeyRequired(
         true);
-    InitializePasswordAutofillManager(&client_, nullptr);
+    InitializePasswordAutofillManager(&client_, &autofill_client_);
   }
 
   autofill::TestAutofillDriver& autofill_driver() {
@@ -3226,6 +3231,22 @@ TEST_F(PasswordAutofillManagerTrustedVaultTest,
   EXPECT_CHECK_DEATH(
       password_autofill_manager_->GetTrustedVaultUnlockSuggestion(
           {autofill::test::MakeLocalFrameToken(), username_renderer_id_}));
+}
+
+// Tests that `OnAddPasswordFillData()` does not record `TrustedVaultPromo`
+// when another popup is open.
+TEST_F(PasswordAutofillManagerTrustedVaultTest,
+       OnAddPasswordFillData_DoesNotRecordPromoForOtherPopup) {
+  autofill_client_.TestAutofillClient::ShowAutofillSuggestions(
+      AutofillClient::PopupOpenArgs(), /*delegate=*/nullptr);
+  autofill_client_.set_autofill_suggestions(
+      {Suggestion(autofill::SuggestionType::kPendingStateTrustedVaultError)});
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(autofill_client_, UpdateAutofillSuggestions).Times(0);
+  password_autofill_manager_->OnAddPasswordFillData(CreateTestFormFillData());
+
+  histogram_tester.ExpectTotalCount(kTrustedVaultPromoHistogramName, 0);
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)

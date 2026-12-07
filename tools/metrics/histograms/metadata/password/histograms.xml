@@ -2940,7 +2940,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordManager.PasswordDropdownItemSelected"
-    enum="PasswordDropdownSelectedOption" expires_after="2026-12-27">
+    enum="PasswordDropdownSelectedOption" expires_after="2027-09-30">
   <owner>kazinova@google.com</owner>
   <owner>chrome-password-manager-metrics-alerts@google.com</owner>
   <summary>
@@ -3054,6 +3054,22 @@ useful for Chirp alerts (go/crca-alerts). -->
   <summary>
     Logs whether the reauth promo is shown as part of password filling
     suggestions. Recorded when some suggestions are shown.
+  </summary>
+</histogram>
+
+<histogram name="PasswordManager.PasswordFilling.TrustedVaultPromo"
+    enum="PasswordFillingReauthPromoShown" expires_after="2027-09-30">
+  <owner>izuzic@google.com</owner>
+  <owner>chrome-password-manager-metrics-alerts@google.com</owner>
+  <summary>
+    Records whether the Trusted Vault unlock suggestion was shown alone,
+    alongside other suggestions, or not shown on desktop when
+    PasswordSignInInContextErrorResolution is enabled. Recorded when non-empty
+    password filling suggestions are generated, and when an Autofill dropdown
+    containing a merged Trusted Vault unlock suggestion is shown on a sign-in
+    username field. Note that &quot;Not shown&quot; is only recorded on the
+    password-filling path, not for Autofill dropdowns without the unlock
+    suggestion.
   </summary>
 </histogram>
 

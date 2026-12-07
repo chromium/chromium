@@ -447,10 +447,12 @@ void PasswordAutofillManager::DidAcceptSuggestion(
           signin_metrics::AccessPoint::kAutofillDropdown);
       break;
     case autofill::SuggestionType::kPendingStateTrustedVaultError:
-      // TODO(crbug.com/570520925): Use kPasswordAutofillDropdown once added.
+      metrics_util::LogPasswordSuggestionSelected(
+          PasswordDropdownSelectedOption::kUnlockTrustedVault,
+          password_client_->IsOffTheRecord());
       password_client_->StartTrustedVaultKeyRetrieval(
           trusted_vault::TrustedVaultUserActionTriggerForUMA::
-              kPasswordManagerSettings);
+              kPasswordAutofillDropdown);
       break;
     case autofill::SuggestionType::kIdentityCredential: {
       if (const autofill::IdentityCredentialDelegate*
@@ -626,7 +628,10 @@ void PasswordAutofillManager::OnAddPasswordFillData(
         fill_data.preferred_login);
   }
 
-  if (!autofill_client_ || autofill_client_->GetAutofillSuggestions().empty()) {
+  if (!autofill_client_ || autofill_client_->GetAutofillSuggestions().empty() ||
+      !password_manager_driver_->CanShowAutofillUi() || !last_session_id_ ||
+      last_session_id_ !=
+          autofill_client_->GetSessionIdForCurrentAutofillSuggestions()) {
     return;
   }
   UpdatePopup(GetSuggestions(

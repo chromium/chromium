@@ -16,6 +16,7 @@
 #include "base/containers/extend.h"
 #include "base/feature_list.h"
 #include "base/i18n/case_conversion.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
@@ -395,6 +396,18 @@ void RecordPendingStatePromoHistogram(FillingReauthPromoShown sample) {
 
 #endif
 
+void RecordTrustedVaultPromoHistogram(
+    [[maybe_unused]] FillingReauthPromoShown sample) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+  if (base::FeatureList::IsEnabled(
+          password_manager::features::
+              kPasswordSignInInContextErrorResolution)) {
+    base::UmaHistogramEnumeration(kTrustedVaultPromoHistogramName, sample);
+  }
+#endif
+}
+
 Suggestion CreateTrustedVaultUnlockEntry() {
   Suggestion suggestion(SuggestionType::kPendingStateTrustedVaultError);
   suggestion.main_text =
@@ -565,10 +578,10 @@ std::vector<Suggestion> PasswordSuggestionGenerator::GetSuggestionsForDomain(
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
     if (CanShowPendingStatePromo(*password_client_)) {
       RecordPendingStatePromoHistogram(FillingReauthPromoShown::kShownAlone);
+      RecordTrustedVaultPromoHistogram(FillingReauthPromoShown::kNotShown);
       CreateEntryForPendingStateSignin(suggestions);
     }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
-
     return suggestions;
   }
 
@@ -597,7 +610,13 @@ std::vector<Suggestion> PasswordSuggestionGenerator::GetSuggestionsForDomain(
 #endif
 
   if (show_trusted_vault_error) {
+    RecordTrustedVaultPromoHistogram(
+        suggestions.empty()
+            ? FillingReauthPromoShown::kShownAlone
+            : FillingReauthPromoShown::kShownWithOtherSuggestions);
     CreateEntryForTrustedVaultUnlock(suggestions);
+  } else if (!suggestions.empty()) {
+    RecordTrustedVaultPromoHistogram(FillingReauthPromoShown::kNotShown);
   }
   // Add "Manage all passwords" link to settings.
   AppendOptionalFooterSection(&suggestions);

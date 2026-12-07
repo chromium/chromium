@@ -396,6 +396,7 @@ enum class PasswordDropdownState {
 // Type of the item the user selects in the password drop-down.
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
+// LINT.IfChange(PasswordDropdownSelectedOption)
 enum class PasswordDropdownSelectedOption {
   // User selected a credential to fill.
   kPassword = 0,
@@ -420,8 +421,11 @@ enum class PasswordDropdownSelectedOption {
   kTroubleSigningIn = 9,
   // User selected the WebAuthn passkey QR code suggestion.
   kWebAuthnPasskeyQrCode = 10,
-  kMaxValue = kWebAuthnPasskeyQrCode
+  // User selected to unlock trusted vault.
+  kUnlockTrustedVault = 11,
+  kMaxValue = kUnlockTrustedVault
 };
+// LINT.ThenChange(/tools/metrics/histograms/metadata/password/enums.xml:PasswordDropdownSelectedOption)
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.

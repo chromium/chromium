@@ -4,6 +4,7 @@
 
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -204,6 +205,14 @@
 #include "components/policy/core/common/features.h"
 #include "components/trusted_vault/trusted_vault_client.h"
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ui/autofill/autofill_suggestion_controller_utils.h"
+#include "components/autofill/core/browser/suggestions/suggestion.h"
+#include "components/autofill/core/browser/suggestions/suggestion_type.h"
+#include "components/password_manager/core/browser/password_suggestion_generator.h"
+#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/common/constants.h"
@@ -2181,6 +2190,33 @@ void ChromePasswordManagerClient::OnFieldTypesDetermined(
     bool small_forms_were_parsed) {
   PropagatePredictionsToPasswordManager(manager, form_id, source);
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+void ChromePasswordManagerClient::OnSuggestionsShown(
+    autofill::AutofillManager& manager,
+    base::span<const autofill::Suggestion> suggestions) {
+  if (!std::ranges::contains(
+          suggestions, autofill::SuggestionType::kPendingStateTrustedVaultError,
+          &autofill::Suggestion::type)) {
+    return;
+  }
+  // Autofill-owned popups can merge the Trusted Vault unlock item on username
+  // fields; PWM-owned popups record directly in
+  // `PasswordSuggestionGenerator::GetSuggestionsForDomain()`.
+  const bool shown_alone = std::ranges::none_of(
+      suggestions, [](const autofill::Suggestion& suggestion) {
+        return autofill::GetSuggestionSection(suggestion.type) ==
+               autofill::SuggestionSection::kBody;
+      });
+  base::UmaHistogramEnumeration(
+      password_manager::kTrustedVaultPromoHistogramName,
+      shown_alone ? password_manager::FillingReauthPromoShown::kShownAlone
+                  : password_manager::FillingReauthPromoShown::
+                        kShownWithOtherSuggestions);
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
 
 void ChromePasswordManagerClient::PropagatePredictionsToPasswordManager(
     autofill::AutofillManager& manager,

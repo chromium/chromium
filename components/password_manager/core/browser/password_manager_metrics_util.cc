@@ -366,6 +366,7 @@ void LogPasswordSuggestionSelected(PasswordDropdownSelectedOption type,
     case PasswordDropdownSelectedOption::kGenerate:
     case PasswordDropdownSelectedOption::kBackupPassword:
     case PasswordDropdownSelectedOption::kTroubleSigningIn:
+    case PasswordDropdownSelectedOption::kUnlockTrustedVault:
       base::RecordAction(base::UserMetricsAction(
           "PasswordManager.PasswordDropdownSelected.Others"));
       break;

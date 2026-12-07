@@ -6,6 +6,7 @@
 
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/metrics/profile_metrics_service.h"
@@ -622,6 +623,25 @@ TEST(PasswordManagerMetricsUtil, LogSaveWithCustomPassphraseErrorOutcome) {
       "PasswordManager.SaveWithTrustedVaultError.Outcome", 0);
 }
 
+// Tests that `kUnlockTrustedVault` logs the dropdown, OTR, and action metrics.
+TEST(PasswordManagerMetricsUtil,
+     LogPasswordSuggestionSelected_UnlockTrustedVault) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  LogPasswordSuggestionSelected(
+      PasswordDropdownSelectedOption::kUnlockTrustedVault,
+      /*off_the_record=*/false);
+
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.PasswordDropdownItemSelected",
+      PasswordDropdownSelectedOption::kUnlockTrustedVault, 1);
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ItemSelected.OffTheRecord", false, 1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "PasswordManager.PasswordDropdownSelected.Others"),
+            1);
+}
 }  // namespace
 
 }  // namespace password_manager::metrics_util
