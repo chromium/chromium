@@ -176,6 +176,7 @@ source_set("unit_tests") {
     "//chrome/browser/signin:test_support",
     "//chrome/browser/skills",
     "//chrome/browser/ui/side_panel:test_support",
+    "//chrome/browser/ui/toasts:test_support",
     "//chrome/browser/ui/views/page_action:test_support",
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",

@@ -61,6 +61,8 @@ found in the LICENSE file.
         summary="enhanced protection user migrated"/>
     <variant name="Glic" summary="Glic toast"/>
     <variant name="ImageCopied" summary="image copied"/>
+    <variant name="IndigoWebAndAppActivityOff"
+        summary="Indigo Web &amp; App Activity off"/>
     <variant name="LensOverlay" summary="lens overlay"/>
     <variant name="LinkCopied" summary="link copied"/>
     <variant name="LinkToHighlightCopied" summary="link to highlight"/>

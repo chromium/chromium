@@ -87,7 +87,8 @@ enum class ToastId {
   kEnterpriseCopyFailClosed = 64,
   kTtcInactivityTimeout = 65,
   kGlic = 66,
-  kMaxValue = kGlic,
+  kIndigoWebAndAppActivityOff = 73,
+  kMaxValue = kIndigoWebAndAppActivityOff,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/toasts/enums.xml:ToastId)
 

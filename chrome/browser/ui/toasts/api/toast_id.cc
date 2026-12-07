@@ -139,6 +139,8 @@ std::string_view GetToastName(ToastId toast_id) {
       return "TtcInactivityTimeout";
     case ToastId::kGlic:
       return "Glic";
+    case ToastId::kIndigoWebAndAppActivityOff:
+      return "IndigoWebAndAppActivityOff";
   }
 
   NOTREACHED();

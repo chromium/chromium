@@ -33,7 +33,10 @@ constexpr auto kDeprecatedToastIds =
     std::to_array<std::underlying_type_t<ToastId>>(
         {/*kLensOverlay=*/4, /*kAddedToComparisonTable=*/6,
          /*kPlusAddressOverride=*/8, /*kMultistepFilterSuggestion=*/31,
-         /*kMultistepFilterSuggestionRecent=*/32});
+         /*kMultistepFilterSuggestionRecent=*/32,
+         // IDs 67-72 are only defined on newer milestones; this merge added
+         // kIndigoWebAndAppActivityOff = 73 to keep its ID.
+         67, 68, 69, 70, 71, 72});
 
 ToastIdEnumSet GetActiveToastIds() {
   auto result = ToastIdEnumSet::All();
