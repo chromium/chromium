@@ -422,6 +422,35 @@ std::vector<blink::Manifest::ImageResource> CreateRandomHomeTabIcons(
   return icons;
 }
 
+std::vector<liburlpattern::Part> CreateRandomUrlPatternParts(
+    RandomHelper& random) {
+  std::vector<liburlpattern::Part> parts;
+  for (int j = random.next_uint(4) + 1; j >= 0; --j) {
+    liburlpattern::Part part;
+
+    std::vector<liburlpattern::PartType> part_types = {
+        liburlpattern::PartType::kFixed, liburlpattern::PartType::kFullWildcard,
+        liburlpattern::PartType::kSegmentWildcard};
+    std::vector<liburlpattern::Modifier> modifiers = {
+        liburlpattern::Modifier::kZeroOrMore,
+        liburlpattern::Modifier::kOptional, liburlpattern::Modifier::kOneOrMore,
+        liburlpattern::Modifier::kNone};
+    part.type = part_types[random.next_uint(part_types.size())];
+    part.value = "value" + base::NumberToString(j);
+    if (part.type == liburlpattern::PartType::kFullWildcard ||
+        part.type == liburlpattern::PartType::kSegmentWildcard) {
+      part.prefix = "prefix" + base::NumberToString(j);
+      part.name = "name" + base::NumberToString(j);
+      part.suffix = "suffix" + base::NumberToString(j);
+    }
+
+    part.modifier = modifiers[random.next_uint(modifiers.size())];
+
+    parts.push_back(std::move(part));
+  }
+  return parts;
+}
+
 std::vector<blink::SafeUrlPattern> CreateRandomUrlPatterns(
     RandomHelper& random) {
   std::vector<blink::SafeUrlPattern> url_patterns;
@@ -429,30 +458,31 @@ std::vector<blink::SafeUrlPattern> CreateRandomUrlPatterns(
   for (int i = random.next_uint(4) + 1; i >= 0; --i) {
     blink::SafeUrlPattern url_pattern;
 
-    for (int j = random.next_uint(4) + 1; j >= 0; --j) {
-      liburlpattern::Part part;
-
-      std::vector<liburlpattern::PartType> part_types = {
-          liburlpattern::PartType::kFixed,
-          liburlpattern::PartType::kFullWildcard,
-          liburlpattern::PartType::kSegmentWildcard};
-      std::vector<liburlpattern::Modifier> modifiers = {
-          liburlpattern::Modifier::kZeroOrMore,
-          liburlpattern::Modifier::kOptional,
-          liburlpattern::Modifier::kOneOrMore, liburlpattern::Modifier::kNone};
-      part.type = part_types[random.next_uint(part_types.size())];
-      part.value = "value" + base::NumberToString(j);
-      if (part.type == liburlpattern::PartType::kFullWildcard ||
-          part.type == liburlpattern::PartType::kSegmentWildcard) {
-        part.prefix = "prefix" + base::NumberToString(j);
-        part.name = "name" + base::NumberToString(j);
-        part.suffix = "suffix" + base::NumberToString(j);
-      }
-
-      part.modifier = modifiers[random.next_uint(modifiers.size())];
-
-      url_pattern.pathname.push_back(std::move(part));
+    if (random.next_bool()) {
+      url_pattern.protocol = CreateRandomUrlPatternParts(random);
     }
+    if (random.next_bool()) {
+      url_pattern.username = CreateRandomUrlPatternParts(random);
+    }
+    if (random.next_bool()) {
+      url_pattern.password = CreateRandomUrlPatternParts(random);
+    }
+    if (random.next_bool()) {
+      url_pattern.hostname = CreateRandomUrlPatternParts(random);
+    }
+    if (random.next_bool()) {
+      url_pattern.port = CreateRandomUrlPatternParts(random);
+    }
+    if (random.next_bool()) {
+      url_pattern.pathname = CreateRandomUrlPatternParts(random);
+    }
+    if (random.next_bool()) {
+      url_pattern.search = CreateRandomUrlPatternParts(random);
+    }
+    if (random.next_bool()) {
+      url_pattern.hash = CreateRandomUrlPatternParts(random);
+    }
+    url_pattern.options.ignore_case = random.next_bool();
 
     url_patterns.push_back(std::move(url_pattern));
   }
