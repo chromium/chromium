@@ -39,7 +39,9 @@ class CORE_EXPORT LayoutViewTransitionRoot : public LayoutBlockFlow {
     return true;
   }
 
-  void UpdateSnapshotStyle(const ViewTransitionStyleTracker& style_tracker);
+  // Updates the anonymous style for the snapshot containing block. Returns true
+  // if the style changed.
+  bool UpdateSnapshotStyle(const ViewTransitionStyleTracker& style_tracker);
 };
 
 template <>

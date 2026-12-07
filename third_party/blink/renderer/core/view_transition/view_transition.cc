@@ -855,7 +855,8 @@ void ViewTransition::ProcessCurrentState() {
         if (IsTerminalState(state_)) {
           break;
         }
-        if (!style_tracker_->RunPostPrePaintSteps()) {
+        if (style_tracker_->RunPostPrePaintSteps() ==
+            ViewTransitionStyleTracker::PostPrePaintResult::kFailed) {
           SkipTransition(PromiseResponse::kRejectInvalidState,
                          ViewTransitionSkipReason::kPostPrePaintFailed);
           break;
@@ -1255,26 +1256,38 @@ const ClipPaintPropertyNode* ViewTransition::GetCaptureClip(
   return style_tracker_->GetCaptureClip(*To<Element>(object.GetNode()));
 }
 
-void ViewTransition::RunViewTransitionStepsOutsideMainFrame() {
+bool ViewTransition::RunViewTransitionStepsOutsideMainFrame() {
   DCHECK(document_->Lifecycle().GetState() >=
          DocumentLifecycle::kPrePaintClean);
   DCHECK(!in_main_lifecycle_update_);
 
   if (blocked_on_) {
     // Waiting on a skipped transition to start running its DOM callback.
-    return;
+    return false;
   }
 
   if (pending_skip_view_transitions_) {
+    bool needs_to_repeat_lifecycle = !IsTerminalState(state_);
     SkipTransition(pending_skip_response_, pending_skip_reason_);
-  } else if (state_ == State::kAnimating && style_tracker_ &&
-             !style_tracker_->RunPostPrePaintSteps()) {
-    SkipTransition(PromiseResponse::kRejectInvalidState,
-                   ViewTransitionSkipReason::kPostPrePaintFailed);
+    return needs_to_repeat_lifecycle;
   }
+  if (state_ == State::kAnimating && style_tracker_) {
+    switch (style_tracker_->RunPostPrePaintSteps()) {
+      case ViewTransitionStyleTracker::PostPrePaintResult::kClean:
+        return false;
+      case ViewTransitionStyleTracker::PostPrePaintResult::
+          kNeedsLifecycleRepeat:
+        return true;
+      case ViewTransitionStyleTracker::PostPrePaintResult::kFailed:
+        SkipTransition(PromiseResponse::kRejectInvalidState,
+                       ViewTransitionSkipReason::kPostPrePaintFailed);
+        return true;
+    }
+  }
+  return false;
 }
 
-void ViewTransition::RunViewTransitionStepsDuringMainFrame() {
+bool ViewTransition::RunViewTransitionStepsDuringMainFrame() {
   DCHECK_NE(state_, State::kWaitForRenderBlock);
 
   DCHECK_GE(document_->Lifecycle().GetState(),
@@ -1283,23 +1296,40 @@ void ViewTransition::RunViewTransitionStepsDuringMainFrame() {
 
   if (blocked_on_) {
     // Waiting on a skipped transition to start running its DOM callback.
-    return;
+    return false;
   }
 
+  bool needs_to_repeat_lifecycle = false;
   base::AutoReset<bool> scope(&in_main_lifecycle_update_, true);
   if (StateRunsInViewTransitionStepsDuringMainFrame(state_)) {
+    State state_before = state_;
     ProcessCurrentState();
+    // Any state transition (via AdvanceTo(), Capture(), or SkipTransition())
+    // may invalidate style or compositing, so repeat the lifecycle before
+    // running RunPostPrePaintSteps() on the next pass.
+    needs_to_repeat_lifecycle = state_ != state_before;
   }
 
   if (pending_skip_view_transitions_) {
+    needs_to_repeat_lifecycle |= !IsTerminalState(state_);
     SkipTransition(pending_skip_response_, pending_skip_reason_);
-  } else if (!IsTerminalState(state_) && style_tracker_ &&
-             document_->Lifecycle().GetState() >=
-                 DocumentLifecycle::kPrePaintClean &&
-             !style_tracker_->RunPostPrePaintSteps()) {
-    SkipTransition(PromiseResponse::kRejectInvalidState,
-                   ViewTransitionSkipReason::kPostPrePaintFailed);
+  } else if (!needs_to_repeat_lifecycle && !IsTerminalState(state_) &&
+             style_tracker_) {
+    switch (style_tracker_->RunPostPrePaintSteps()) {
+      case ViewTransitionStyleTracker::PostPrePaintResult::kClean:
+        break;
+      case ViewTransitionStyleTracker::PostPrePaintResult::
+          kNeedsLifecycleRepeat:
+        needs_to_repeat_lifecycle = true;
+        break;
+      case ViewTransitionStyleTracker::PostPrePaintResult::kFailed:
+        SkipTransition(PromiseResponse::kRejectInvalidState,
+                       ViewTransitionSkipReason::kPostPrePaintFailed);
+        needs_to_repeat_lifecycle = true;
+        break;
+    }
   }
+  return needs_to_repeat_lifecycle;
 }
 
 bool ViewTransition::NeedsUpToDateTags() const {

@@ -108,10 +108,12 @@ void IntersectionObserverController::PostTaskToDeliverNotifications() {
   DCHECK(GetExecutionContext());
   GetExecutionContext()
       ->GetTaskRunner(TaskType::kInternalIntersectionObserver)
-      ->PostTask(FROM_HERE,
-                 BindOnce(&IntersectionObserverController::DeliverNotifications,
-                          WrapWeakPersistent(this),
-                          IntersectionObserver::kPostTaskToDeliver));
+      ->PostTask(
+          FROM_HERE,
+          BindOnce(base::IgnoreResult(
+                       &IntersectionObserverController::DeliverNotifications),
+                   WrapWeakPersistent(this),
+                   IntersectionObserver::kPostTaskToDeliver));
 }
 
 void IntersectionObserverController::ScheduleIntersectionObserverForDelivery(
@@ -122,12 +124,12 @@ void IntersectionObserverController::ScheduleIntersectionObserverForDelivery(
     PostTaskToDeliverNotifications();
 }
 
-void IntersectionObserverController::DeliverNotifications(
+bool IntersectionObserverController::DeliverNotifications(
     IntersectionObserver::DeliveryBehavior behavior) {
   ExecutionContext* context = GetExecutionContext();
   if (!context) {
     pending_intersection_observers_.clear();
-    return;
+    return false;
   }
   CHECK(!computing_intersections_);
   HeapVector<Member<IntersectionObserver>> intersection_observers_being_invoked;
@@ -135,10 +137,12 @@ void IntersectionObserverController::DeliverNotifications(
     if (observer->GetDeliveryBehavior() == behavior)
       intersection_observers_being_invoked.push_back(observer);
   }
+  bool delivered = false;
   for (auto& observer : intersection_observers_being_invoked) {
     pending_intersection_observers_.erase(observer);
-    observer->Deliver();
+    delivered |= observer->Deliver();
   }
+  return delivered;
 }
 
 void IntersectionObserverController::UpdateIntersectionObserverStatus() {

@@ -66,8 +66,9 @@ class CORE_EXPORT IntersectionObserverController
   void ScheduleIntersectionObserverForDelivery(IntersectionObserver&);
 
   // Immediately deliver all notifications for all observers for which
-  // (observer->GetDeliveryBehavior() == behavior).
-  void DeliverNotifications(IntersectionObserver::DeliveryBehavior behavior);
+  // (observer->GetDeliveryBehavior() == behavior). Returns true if any
+  // notifications were delivered.
+  bool DeliverNotifications(IntersectionObserver::DeliveryBehavior behavior);
 
   void UpdateIntersectionObserverStatus();
 

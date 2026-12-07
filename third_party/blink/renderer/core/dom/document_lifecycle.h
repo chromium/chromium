@@ -44,6 +44,19 @@
 
 namespace blink {
 
+// DocumentLifecycle tracks the current lifecycle phase (e.g., kInStyleRecalc,
+// kInPerformLayout, kInPrePaint, kInPaint) during a lifecycle update to enforce
+// phase ordering and forbid invalid tree mutations.
+//
+// IMPORTANT: DocumentLifecycle is only meaningful while a lifecycle update is
+// in progress, and `GetState() >= k*Clean` does NOT mean a phase is clean.
+// For example:
+// - Style/animations (`Document::NeedsLayoutTreeUpdate()`) can become dirty
+//   without rewinding DocumentLifecycle.
+// - Layout, pre-paint, and paint invalidations generally do not rewind
+//   DocumentLifecycle.
+// - DocumentLifecycle is per-Document; invalidations in ancestor or descendant
+//   LocalFrames do not affect this Document's state.
 class CORE_EXPORT DocumentLifecycle {
   DISALLOW_NEW();
 
@@ -172,6 +185,8 @@ class CORE_EXPORT DocumentLifecycle {
   DocumentLifecycle& operator=(const DocumentLifecycle&) = delete;
 
   bool IsActive() const { return state_ > kInactive && state_ < kStopping; }
+  // Only meaningful during a lifecycle update, and does NOT guarantee phases
+  // are currently clean; see class comment.
   LifecycleState GetState() const { return state_; }
 
   bool StateAllowsTreeMutations() const;

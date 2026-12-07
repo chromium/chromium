@@ -28,7 +28,7 @@ LayoutViewTransitionRoot::LayoutViewTransitionRoot(Document& document)
 
 LayoutViewTransitionRoot::~LayoutViewTransitionRoot() = default;
 
-void LayoutViewTransitionRoot::UpdateSnapshotStyle(
+bool LayoutViewTransitionRoot::UpdateSnapshotStyle(
     const ViewTransitionStyleTracker& style_tracker) {
   PhysicalRect snapshot_containing_block_rect(
       PhysicalOffset(style_tracker.GetFixedToSnapshotRootOffset()),
@@ -46,7 +46,12 @@ void LayoutViewTransitionRoot::UpdateSnapshotStyle(
       Length::Fixed(snapshot_containing_block_rect.Height()));
   new_style_builder.SetPointerEvents(EPointerEvents::kNone);
 
-  SetStyle(*new_style_builder.TakeStyle());
+  const ComputedStyle* new_style = new_style_builder.TakeStyle();
+  if (Style() == *new_style) {
+    return false;
+  }
+  SetStyle(*new_style);
+  return true;
 }
 
 }  // namespace blink

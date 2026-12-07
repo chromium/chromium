@@ -456,22 +456,23 @@ TEST_P(FrameThrottlingTest, ThrottledLifecycleUpdate) {
                               AtomicString("transform: translateY(480px)"));
   CompositeFrame();
   EXPECT_TRUE(frame_document->View()->CanThrottleRendering());
+  EXPECT_FALSE(frame_document->View()->NeedsLayout());
   EXPECT_EQ(DocumentLifecycle::kPaintClean,
             frame_document->Lifecycle().GetState());
 
-  // Mutating the throttled frame followed by a beginFrame will not result in
-  // a complete lifecycle update.
-  // TODO(skyostil): these expectations are either wrong, or the test is
-  // not exercising the code correctly. PaintClean means the entire lifecycle
-  // ran.
+  // Resizing the <iframe> marks the throttled child frame as needing layout
+  // without rewinding its DocumentLifecycle; CompositeFrame() skips it and
+  // leaves NeedsLayout() true.
   frame_element->setAttribute(html_names::kWidthAttr, AtomicString("50"));
   CompositeFrame();
+  EXPECT_TRUE(frame_document->View()->NeedsLayout());
 
   EXPECT_EQ(DocumentLifecycle::kPaintClean,
             frame_document->Lifecycle().GetState());
 
   // A hit test will not force a complete lifecycle update.
   WebView().MainFrameWidget()->HitTestResultAt(gfx::PointF());
+  EXPECT_TRUE(frame_document->View()->NeedsLayout());
   EXPECT_EQ(DocumentLifecycle::kPaintClean,
             frame_document->Lifecycle().GetState());
 }

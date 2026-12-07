@@ -1906,14 +1906,9 @@ bool LocalFrameView::RunPostLayoutIntersectionObserverSteps() {
         if (auto* controller = frame_view.GetFrame()
                                    .GetDocument()
                                    ->GetIntersectionObserverController()) {
-          controller->DeliverNotifications(
+          needs_more_lifecycle_steps |= controller->DeliverNotifications(
               IntersectionObserver::kDeliverDuringPostLayoutSteps);
         }
-        // If the lifecycle state changed as a result of the notifications, we
-        // should run the lifecycle again.
-        needs_more_lifecycle_steps |= frame_view.Lifecycle().GetState() <
-                                          DocumentLifecycle::kPrePaintClean ||
-                                      frame_view.NeedsLayout();
       });
 
   return needs_more_lifecycle_steps;
@@ -2010,7 +2005,6 @@ void LocalFrameView::ScheduleRelayoutOfSubtree(LayoutObject& relayout_root) {
 }
 
 bool LocalFrameView::LayoutPending() const {
-  // FIXME: This should check Document::lifecycle instead.
   return has_pending_layout_;
 }
 
@@ -2918,9 +2912,9 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
     // error event was dispatched (requiring another pass to update any dirtied
     // state, gather deeper observations, or check for skipped observations), or
     // if anchor position fallback updates invalidated layout;
-    // RunPostLayoutIntersectionObserverSteps will return true if any
-    // observations led to content-visibility intersection changing visibility
-    // state synchronously (which happens on the first intersection
+    // RunPostLayoutIntersectionObserverSteps returns true if any post-layout
+    // intersection notifications were delivered (e.g., content-visibility
+    // intersection changing visibility state synchronously on the first
     // observation of a context).
     //
     // Note that we run the content-visibility intersection observation first.
@@ -2985,8 +2979,8 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
     }
 
     // ViewTransition mutates the tree and mirrors post layout transform for
-    // transitioning elements to UA created elements. This may dirty
-    // style/layout requiring another lifecycle update.
+    // transitioning elements to UA created elements. This may dirty style,
+    // layout, or paint properties requiring another lifecycle update.
     needs_to_repeat_lifecycle = RunViewTransitionSteps(target_state);
     if (!needs_to_repeat_lifecycle)
       break;
@@ -3097,31 +3091,32 @@ bool LocalFrameView::RunViewTransitionSteps(
   bool re_run_lifecycle = false;
   ForAllNonThrottledLocalFrameViews(
       [&re_run_lifecycle, target_state](LocalFrameView& frame_view) {
-        const auto* document = frame_view.GetFrame().GetDocument();
-        if (!document)
+        if (re_run_lifecycle) {
+          // If a view transition invalidated style/layout (possibly in another
+          // frame), rerun the lifecycle before processing any more frames or
+          // transitions.
           return;
+        }
+        const auto* document = frame_view.GetFrame().GetDocument();
+        if (!document) {
+          return;
+        }
 
         DCHECK_GE(document->Lifecycle().GetState(),
                   DocumentLifecycle::kPrePaintClean);
-        bool frame_is_dirty = false;
         ViewTransitionUtils::ForEachTransition(
             *document, [&](ViewTransition& transition) {
-              if (frame_is_dirty) {
-                // If a view transition invalidated style/layout, we need to
-                // rerun the lifecycle before processing any more transitions
-                // in this document.
+              if (re_run_lifecycle) {
                 return;
               }
               if (target_state == DocumentLifecycle::kPaintClean) {
-                transition.RunViewTransitionStepsDuringMainFrame();
+                re_run_lifecycle =
+                    transition.RunViewTransitionStepsDuringMainFrame();
               } else {
-                transition.RunViewTransitionStepsOutsideMainFrame();
+                re_run_lifecycle =
+                    transition.RunViewTransitionStepsOutsideMainFrame();
               }
-              frame_is_dirty = document->Lifecycle().GetState() <
-                                   DocumentLifecycle::kPrePaintClean ||
-                               frame_view.NeedsLayout();
             });
-        re_run_lifecycle |= frame_is_dirty;
       });
 
   return re_run_lifecycle;

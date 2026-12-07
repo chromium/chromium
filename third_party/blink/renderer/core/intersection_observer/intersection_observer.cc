@@ -486,15 +486,20 @@ IntersectionObserver::GetDeliveryBehavior() const {
   return delegate_->GetDeliveryBehavior();
 }
 
-void IntersectionObserver::Deliver() {
-  if (!NeedsDelivery())
-    return;
+bool IntersectionObserver::Deliver() {
+  if (!NeedsDelivery()) {
+    return false;
+  }
   HeapVector<Member<IntersectionObserverEntry>> entries;
-  for (auto& observation : observations_)
+  for (auto& observation : observations_) {
     observation->TakeRecords(entries);
+  }
   active_observations_.clear();
-  if (entries.size())
-    delegate_->Deliver(entries, *this);
+  if (entries.empty()) {
+    return false;
+  }
+  delegate_->Deliver(entries, *this);
+  return true;
 }
 
 bool IntersectionObserver::HasPendingActivity() const {

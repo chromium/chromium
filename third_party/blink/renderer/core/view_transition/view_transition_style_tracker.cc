@@ -1531,7 +1531,8 @@ PseudoElement* ViewTransitionStyleTracker::CreatePseudoElement(
   }
 }
 
-bool ViewTransitionStyleTracker::RunPostPrePaintSteps() {
+ViewTransitionStyleTracker::PostPrePaintResult
+ViewTransitionStyleTracker::RunPostPrePaintSteps() {
   DCHECK_GE(document_->Lifecycle().GetState(),
             DocumentLifecycle::kPrePaintClean);
   CHECK_NE(state_, State::kFinished);
@@ -1539,7 +1540,7 @@ bool ViewTransitionStyleTracker::RunPostPrePaintSteps() {
   // Abort if the originating element is not there.
   Element* scope = Scope();
   if (!scope) {
-    return false;
+    return PostPrePaintResult::kFailed;
   }
 
   const LayoutObject* layout_object = scope->GetLayoutObject();
@@ -1550,7 +1551,7 @@ bool ViewTransitionStyleTracker::RunPostPrePaintSteps() {
           : IsA<LayoutBox>(layout_object);
   if (!has_valid_layout) {
     if (is_element_scoped) {
-      return false;
+      return PostPrePaintResult::kFailed;
     }
     // If we have any view transition elements, while not having a valid layout
     // for the document element, we should abort. Target elements are only set
@@ -1559,21 +1560,21 @@ bool ViewTransitionStyleTracker::RunPostPrePaintSteps() {
     for (auto& entry : element_data_map_) {
       auto& element_data = entry.value;
       if (element_data->target_element) {
-        return false;
+        return PostPrePaintResult::kFailed;
       }
     }
-    return true;
+    return PostPrePaintResult::kClean;
   }
 
   DCHECK(scope && scope->GetLayoutObject());
   // We don't support changing device pixel ratio, because it's uncommon and
   // textures may have already been captured at a different size.
   if (device_pixel_ratio_ != DevicePixelRatioFromDocument(*document_)) {
-    return false;
+    return PostPrePaintResult::kFailed;
   }
 
   if (SnapshotRootDidChangeSize()) {
-    return false;
+    return PostPrePaintResult::kFailed;
   }
 
   // If we haven't captured the snapshot root size yet, we can't compute the
@@ -1583,7 +1584,8 @@ bool ViewTransitionStyleTracker::RunPostPrePaintSteps() {
   // (i.e. before capture has even started). If we are past the idle state but
   // don't have the size, we should abort the transition.
   if (!snapshot_root_layout_size_at_capture_.has_value()) {
-    return state_ == State::kIdle;
+    return state_ == State::kIdle ? PostPrePaintResult::kClean
+                                  : PostPrePaintResult::kFailed;
   }
 
   const int max_capture_size_in_layout = ComputeMaxCaptureSize(
@@ -1602,7 +1604,7 @@ bool ViewTransitionStyleTracker::RunPostPrePaintSteps() {
     // rather than skipping (and that would comply better with the spec).
     // Note that this can also happen for main frames, both in WebView and
     // on Android Chrome. See crbug.com/365502351
-    return false;
+    return PostPrePaintResult::kFailed;
   }
 
   bool needs_style_invalidation = false;
@@ -1614,20 +1616,26 @@ bool ViewTransitionStyleTracker::RunPostPrePaintSteps() {
     ElementData* entry = element_data_map_.at(tag);
     if (!RunPostPrePaintStepsForElement(tag, entry, max_capture_size_in_layout,
                                         needs_style_invalidation)) {
-      return false;
+      return PostPrePaintResult::kFailed;
     }
   }
 
+  bool snapshot_style_changed = false;
   if (LayoutViewTransitionRoot* snapshot_containing_block =
           document_->GetLayoutView()->GetViewTransitionRoot()) {
-    snapshot_containing_block->UpdateSnapshotStyle(*this);
+    snapshot_style_changed =
+        snapshot_containing_block->UpdateSnapshotStyle(*this);
   }
 
   if (needs_style_invalidation) {
     InvalidateStyleAndCompositing();
   }
 
-  return true;
+  if (needs_style_invalidation || snapshot_style_changed) {
+    return PostPrePaintResult::kNeedsLifecycleRepeat;
+  }
+
+  return PostPrePaintResult::kClean;
 }
 
 bool ViewTransitionStyleTracker::RemapSnapshotMatrixToNewParentSpace(
@@ -2312,9 +2320,9 @@ void ViewTransitionStyleTracker::InvalidatePseudoStyle() {
 }
 
 void ViewTransitionStyleTracker::InvalidateStyleAndCompositing() {
-  // This is needed even if the pseudo-element tree isn't generated, since it
-  // ensures that the lifecycle reruns to apply the paint property updates
-  // below (e.g. if the root is the only participant).
+  // Invalidate style on the scope element to update the pseudo-element tree
+  // (if any) and schedule a visual update when called outside a lifecycle
+  // update (e.g., Abort() or CaptureResolved()).
   if (auto* scope = Scope()) {
     scope->SetNeedsStyleRecalc(kLocalStyleChange,
                                StyleChangeReasonForTracing::Create(

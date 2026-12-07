@@ -202,13 +202,14 @@ class CORE_EXPORT ViewTransition : public GarbageCollected<ViewTransition>,
 
   // Dispatched during a lifecycle update after prepaint has finished its work.
   // This is only done if the lifecycle update was triggered outside of a main
-  // frame. For example by a script API like getComputedStyle.
-  void RunViewTransitionStepsOutsideMainFrame();
+  // frame (e.g., by a script API like getComputedStyle). Returns true if the
+  // lifecycle needs to be repeated.
+  bool RunViewTransitionStepsOutsideMainFrame();
 
   // Dispatched during a lifecycle update after prepaint has finished its work.
   // This is only done if we're in the main lifecycle update that will produce
-  // painted output.
-  void RunViewTransitionStepsDuringMainFrame();
+  // painted output. Returns true if the lifecycle needs to be repeated.
+  bool RunViewTransitionStepsDuringMainFrame();
 
   // This returns true if this transition object needs to gather tags as the
   // next step in the process. This is used to force activatable

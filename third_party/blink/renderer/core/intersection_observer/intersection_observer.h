@@ -221,7 +221,9 @@ class CORE_EXPORT IntersectionObserver final
 
   void ReportUpdates(IntersectionObservation&);
   DeliveryBehavior GetDeliveryBehavior() const;
-  void Deliver();
+  // Delivers pending notifications to the delegate. Returns true if any
+  // notifications were delivered.
+  bool Deliver();
 
   // Returns false if this observer has an explicit root node which has been
   // deleted; true otherwise.

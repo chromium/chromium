@@ -1192,6 +1192,8 @@ class CORE_EXPORT LocalFrameView final
 
   bool RunContainerQueryListSteps();
 
+  // Runs post-prepaint view transition steps. Returns true if the lifecycle
+  // needs to be repeated.
   bool RunViewTransitionSteps(DocumentLifecycle::LifecycleState target_state);
 
   bool CheckLayoutInvalidationIsAllowed() const;
@@ -1202,8 +1204,7 @@ class CORE_EXPORT LocalFrameView final
   // again before proceeding.
   bool RunPostLayoutIntersectionObserverSteps();
   // This is a recursive helper for determining intersection observations which
-  // need to happen in post-layout. Returns true if there are any active
-  // post-layout observations.
+  // need to happen in post-layout.
   void ComputePostLayoutIntersections(
       IntersectionObservation::ComputeFlags parent_flags,
       ComputeIntersectionsContext&);
