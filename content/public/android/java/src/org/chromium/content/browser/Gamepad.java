@@ -47,6 +47,20 @@ class Gamepad implements WindowEventObserver, UserData {
         GamepadList.onDetachedFromWindow();
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean gainFocus) {
+        GamepadList.onFocusChanged(gainFocus);
+    }
+
+    @Override
+    public void onViewFocusChanged(boolean gainFocus, boolean hideKeyboardOnBlur) {
+        // Gamepad key/motion events route to the focused view, so losing view
+        // focus (e.g. tapping the omnibox, or the activity leaving
+        // top-resumed) stops updates and leaves axes stale the same way a
+        // window-focus loss does. Reuse the same clear path.
+        if (!gainFocus) GamepadList.onFocusChanged(false);
+    }
+
     public boolean onGenericMotionEvent(MotionEvent event) {
         return GamepadList.onGenericMotionEvent(event);
     }

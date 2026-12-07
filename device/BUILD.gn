@@ -526,6 +526,7 @@ if (is_android) {
     enable_android_resources = false
     sources = [
       "gamepad/android/junit/src/org/chromium/device/gamepad/GamepadDeviceTest.java",
+      "gamepad/android/junit/src/org/chromium/device/gamepad/GamepadListTest.java",
       "gamepad/android/junit/src/org/chromium/device/gamepad/GamepadMappingsTest.java",
       "vr/public/junit/src/org/chromium/device/vr/XrFeatureStatusTest.java",
     ]

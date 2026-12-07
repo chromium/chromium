@@ -1055,6 +1055,64 @@ public class GamepadMappingsTest {
                 ERROR_TOLERANCE);
     }
 
+    @Test
+    @Feature({"Gamepad"})
+    public void testXboxOneS2016FirmwareResetStateClearsTriggerLatches() {
+        GamepadMappings mappings =
+                GamepadMappings.getMappings(
+                        GamepadMappings.MICROSOFT_VENDOR_ID,
+                        GamepadMappings.XBOX_ONE_S_2016_FIRMWARE_PRODUCT_ID,
+                        new int[0]);
+        Assert.assertNotNull(mappings);
+
+        mRawAxes[MotionEvent.AXIS_Z] = 1.0f;
+        mRawAxes[MotionEvent.AXIS_RZ] = 1.0f;
+        mappings.mapToStandardGamepad(mMappedAxes, mMappedButtons, mRawAxes, mRawButtons);
+        Assert.assertEquals(
+                1.0f, mMappedButtons[CanonicalButtonIndex.LEFT_TRIGGER], ERROR_TOLERANCE);
+        Assert.assertEquals(
+                1.0f, mMappedButtons[CanonicalButtonIndex.RIGHT_TRIGGER], ERROR_TOLERANCE);
+
+        Arrays.fill(mRawAxes, 0);
+        mappings.resetState(mRawAxes, mRawButtons);
+        mappings.mapToStandardGamepad(mMappedAxes, mMappedButtons, mRawAxes, mRawButtons);
+        Assert.assertEquals(
+                0.0f, mMappedButtons[CanonicalButtonIndex.LEFT_TRIGGER], ERROR_TOLERANCE);
+        Assert.assertEquals(
+                0.0f, mMappedButtons[CanonicalButtonIndex.RIGHT_TRIGGER], ERROR_TOLERANCE);
+        Assert.assertEquals(0.0f, mMappedAxes[CanonicalAxisIndex.LEFT_STICK_X], ERROR_TOLERANCE);
+        Assert.assertEquals(0.0f, mMappedAxes[CanonicalAxisIndex.LEFT_STICK_Y], ERROR_TOLERANCE);
+        Assert.assertEquals(0.0f, mMappedAxes[CanonicalAxisIndex.RIGHT_STICK_X], ERROR_TOLERANCE);
+        Assert.assertEquals(0.0f, mMappedAxes[CanonicalAxisIndex.RIGHT_STICK_Y], ERROR_TOLERANCE);
+    }
+
+    @Test
+    @Feature({"Gamepad"})
+    public void testPs4Ps5ResetStateIdlesTriggersAtZero() {
+        GamepadMappings.Ps4Ps5GamepadMappings mappings =
+                new GamepadMappings.Ps4Ps5GamepadMappings();
+
+        mRawAxes[MotionEvent.AXIS_RX] = 1.0f;
+        mRawAxes[MotionEvent.AXIS_RY] = 1.0f;
+        mappings.mapToStandardGamepad(mMappedAxes, mMappedButtons, mRawAxes, mRawButtons);
+        Assert.assertEquals(
+                1.0f, mMappedButtons[CanonicalButtonIndex.LEFT_TRIGGER], ERROR_TOLERANCE);
+        Assert.assertEquals(
+                1.0f, mMappedButtons[CanonicalButtonIndex.RIGHT_TRIGGER], ERROR_TOLERANCE);
+
+        Arrays.fill(mRawAxes, 0);
+        mappings.resetState(mRawAxes, mRawButtons);
+        mappings.mapToStandardGamepad(mMappedAxes, mMappedButtons, mRawAxes, mRawButtons);
+        Assert.assertEquals(
+                0.0f, mMappedButtons[CanonicalButtonIndex.LEFT_TRIGGER], ERROR_TOLERANCE);
+        Assert.assertEquals(
+                0.0f, mMappedButtons[CanonicalButtonIndex.RIGHT_TRIGGER], ERROR_TOLERANCE);
+        Assert.assertEquals(0.0f, mMappedAxes[CanonicalAxisIndex.LEFT_STICK_X], ERROR_TOLERANCE);
+        Assert.assertEquals(0.0f, mMappedAxes[CanonicalAxisIndex.LEFT_STICK_Y], ERROR_TOLERANCE);
+        Assert.assertEquals(0.0f, mMappedAxes[CanonicalAxisIndex.RIGHT_STICK_X], ERROR_TOLERANCE);
+        Assert.assertEquals(0.0f, mMappedAxes[CanonicalAxisIndex.RIGHT_STICK_Y], ERROR_TOLERANCE);
+    }
+
     private void assertMappedRXAndRYAxesToRightStick() {
         Assert.assertEquals(
                 mMappedAxes[CanonicalAxisIndex.RIGHT_STICK_X],
