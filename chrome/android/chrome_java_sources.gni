@@ -1101,7 +1101,6 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/share/ShareButtonController.java",
   "java/src/org/chromium/chrome/browser/share/ShareDelegateImpl.java",
   "java/src/org/chromium/chrome/browser/share/ShareHelper.java",
-  "java/src/org/chromium/chrome/browser/share/ShareUtils.java",
   "java/src/org/chromium/chrome/browser/share/TabGroupSharingControllerImpl.java",
   "java/src/org/chromium/chrome/browser/share/send_tab_to_self/SendTabToSelfShareTargetActivity.java",
   "java/src/org/chromium/chrome/browser/sharing/SharingNotificationUtil.java",

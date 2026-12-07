@@ -94,9 +94,6 @@ specific_include_rules = {
     "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtils.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/multiwindow/MultiWindowUtils.java",
   ],
-  "TabGridContextMenuCoordinator\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/share/ShareUtils.java",
-  ],
   "TabGridDialogViewBinder\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java",
   ],
