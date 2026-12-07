@@ -4,6 +4,8 @@
 
 #include "chrome/browser/profiles/profiles_state.h"
 
+#include <string>
+
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
@@ -12,6 +14,7 @@
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/not_fatal_until.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
@@ -117,10 +120,19 @@ base::FilePath GetLastUsedProfileBaseName(const PrefService& local_state) {
 }
 
 bool IsValidProfileDirectoryName(const base::FilePath& base_name) {
-  return !base_name.empty() && !base_name.IsAbsolute() &&
-         !base_name.EndsWithSeparator() && !base_name.ReferencesParent() &&
-         base_name.BaseName() == base_name &&
-         base_name.value() != base::FilePath::kCurrentDirectory;
+  if (base_name.empty() || base_name.IsAbsolute() ||
+      base_name.EndsWithSeparator() || base_name.ReferencesParent() ||
+      base_name.BaseName() != base_name ||
+      base_name.value() == base::FilePath::kCurrentDirectory) {
+    return false;
+  }
+  // Require a lossless UTF-8 round-trip so the name can be used as a Local
+  // State dictionary key without collapsing to empty (e.g., invalid bytes for
+  // the current POSIX locale) or changing code units (e.g., unpaired UTF-16
+  // surrogates on Windows).
+  const std::string utf8 = base_name.AsUTF8Unsafe();
+  return !utf8.empty() && base::IsStringUTF8AllowingNoncharacters(utf8) &&
+         base::FilePath::FromUTF8Unsafe(utf8).value() == base_name.value();
 }
 
 base::FilePath GetProfileDirFromCommandLine(

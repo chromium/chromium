@@ -574,6 +574,19 @@ TEST(IsValidProfileDirectoryNameTest, AcceptsValidAndRejectsInvalidNames) {
       base::FilePath::FromASCII(kProfile1).AsEndingWithSeparator()));
   EXPECT_FALSE(profiles::IsValidProfileDirectoryName(base::FilePath(
       base::FilePath::StringType(1, base::FilePath::kSeparators[0]))));
+#if BUILDFLAG(IS_POSIX)
+  EXPECT_FALSE(profiles::IsValidProfileDirectoryName(base::FilePath("\xff")));
+#elif BUILDFLAG(IS_WIN)
+  EXPECT_FALSE(
+      profiles::IsValidProfileDirectoryName(base::FilePath(L"\xD800")));
+  EXPECT_FALSE(
+      profiles::IsValidProfileDirectoryName(base::FilePath(L"C:Profile 1")));
+  EXPECT_FALSE(profiles::IsValidProfileDirectoryName(base::FilePath(L"C:")));
+  EXPECT_FALSE(
+      profiles::IsValidProfileDirectoryName(base::FilePath(L"\\Profile 1")));
+  EXPECT_FALSE(profiles::IsValidProfileDirectoryName(
+      base::FilePath(L"\\\\server\\share\\Profile")));
+#endif
 }
 
 #if BUILDFLAG(IS_ANDROID)

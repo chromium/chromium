@@ -5,6 +5,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 
 #include <algorithm>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -19,6 +20,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/not_fatal_until.h"
 #include "base/observer_list.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -33,6 +35,7 @@
 #include "chrome/browser/profiles/profile_avatar_downloader.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_metrics.h"
+#include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
@@ -260,6 +263,19 @@ void Rotate(base::ListValue& list, size_t from_index, size_t to_index) {
               list.rbegin() + inv_to_index + 1);
 }
 
+// Returns whether `key` from Local State (`prefs::kProfileAttributes`) is a
+// valid single profile directory name that `ProfileAttributesEntry` can write
+// back to without aliasing another profile or mutating
+// `prefs::kProfileAttributes` while the constructor iterates over it.
+bool IsValidStorageKey(std::string_view key) {
+  // Reject NUL bytes before `base::FilePath`'s constructor truncates them.
+  if (key.find('\0') != std::string_view::npos) {
+    return false;
+  }
+  return profiles::IsValidProfileDirectoryName(
+      base::FilePath::FromUTF8Unsafe(key));
+}
+
 }  // namespace
 
 ProfileAttributesStorage::ProfileAttributesStorage(
@@ -269,11 +285,17 @@ ProfileAttributesStorage::ProfileAttributesStorage(
       file_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
           {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
            base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN})),
-      user_data_dir_(user_data_dir) {
+      user_data_dir_(user_data_dir.StripTrailingSeparators()) {
   // Populate the attributes storage.
   ScopedDictPrefUpdate update(prefs_, prefs::kProfileAttributes);
   base::DictValue& attributes = update.Get();
   for (auto kv : attributes) {
+    // Externally modified Local State may contain invalid keys. Skip them
+    // without removing them here so external data is preserved and `attributes`
+    // is not mutated during iteration.
+    if (!IsValidStorageKey(kv.first)) {
+      continue;
+    }
     CHECK(kv.second.is_dict(), base::NotFatalUntil::M162);
     base::DictValue& info = kv.second.GetDict();
     std::string* name = info.FindString(ProfileAttributesEntry::kNameKey);
@@ -1012,9 +1034,7 @@ void ProfileAttributesStorage::NotifyProfileAiSubscriptionTierUpdated(
 
 std::string ProfileAttributesStorage::StorageKeyFromProfilePath(
     const base::FilePath& profile_path) const {
-  // TODO(crbug.com/591015591): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK_EQ(user_data_dir_, profile_path.DirName());
+  CHECK_EQ(user_data_dir_, profile_path.DirName(), base::NotFatalUntil::M165);
   return profile_path.BaseName().AsUTF8Unsafe();
 }
 

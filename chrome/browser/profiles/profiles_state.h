@@ -64,9 +64,10 @@ base::FilePath GetDefaultProfileDir(const base::FilePath& user_data_dir);
 // (`prefs::kProfileAttributes` in `local_state`).
 base::FilePath GetLastUsedProfileBaseName(const PrefService& local_state);
 
-// Returns whether `base_name` is a valid single profile directory name (non-
-// empty, relative, no path separators, no path traversal, and not "."). Accepts
-// `chrome::kSystemProfileDir` and `chrome::kGuestProfileDir`.
+// Returns whether `base_name` is a valid single profile directory name
+// (non-empty, relative, no path separators, no path traversal, not ".", and
+// round-trips through UTF-8). Accepts `chrome::kSystemProfileDir` and
+// `chrome::kGuestProfileDir`.
 bool IsValidProfileDirectoryName(const base::FilePath& base_name);
 
 // Returns the profile directory specified with --profile-directory on

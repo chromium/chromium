@@ -9,14 +9,18 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/format_macros.h"
 #include "base/functional/bind.h"
+#include "base/not_fatal_until.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
@@ -62,6 +66,11 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/settings/scoped_cros_settings_test_helper.h"
+#endif
+
+#if !defined(SYSTEM_NATIVE_UTF8) && \
+    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
+#include "base/test/scoped_locale.h"
 #endif
 
 using ::testing::Mock;
@@ -2734,6 +2743,186 @@ TEST_F(ProfileAttributesStorageTest, SetAiSubscriptionTierNotifiesObservers) {
       .Times(0);
   entry->SetAiSubscriptionTier(1);
   EXPECT_EQ(1, entry->GetAiSubscriptionTier());
+}
+
+TEST_F(ProfileAttributesStorageTest, IgnoresInvalidStorageKeysInLocalState) {
+  base::FilePath valid_profile_path = AddTestingProfile();
+  DisableObserver();
+
+  const std::string valid_key =
+      storage()->StorageKeyFromProfilePath(valid_profile_path);
+  ProfileAttributesEntry* initial_entry =
+      storage()->GetProfileAttributesWithPath(valid_profile_path);
+  ASSERT_NE(nullptr, initial_entry);
+  const std::u16string expected_name = initial_entry->GetName();
+  const GaiaId expected_gaia_id = initial_entry->GetGAIAId();
+  const std::u16string expected_user_name = initial_entry->GetUserName();
+
+  const base::FilePath user_data_dir =
+      testing_profile_manager().profile_manager()->user_data_dir();
+
+  // Regression test for crbug.com/591015591: Local State modified externally
+  // may contain invalid profile directory keys (e.g. multi-component paths,
+  // traversal, trailing separators, absolute paths, or embedded NULs).
+  std::vector<std::string> invalid_keys = {
+      base::FilePath::FromASCII("nested")
+          .AppendASCII("users")
+          .AppendASCII("user_id")
+          .AppendASCII("Default")
+          .AsUTF8Unsafe(),
+      // Basename "a" sorts before "b/a"; without validation,
+      // `ProfileAttributesEntry::Initialize()` would call `EnsureDict("a")`
+      // while iterating `prefs::kProfileAttributes`.
+      "b/a",
+      // Basenames colliding with `valid_key` must not alias or overwrite it.
+      base::FilePath::FromASCII("sub").AppendASCII(valid_key).AsUTF8Unsafe(),
+      valid_profile_path.BaseName().AsEndingWithSeparator().AsUTF8Unsafe(),
+      valid_key + std::string("\0extra", 6),
+      "",
+      ".",
+      "..",
+      base::FilePath(base::FilePath::kParentDirectory)
+          .AppendASCII("escape")
+          .AsUTF8Unsafe(),
+      base::FilePath::FromASCII("Profile 1")
+          .AsEndingWithSeparator()
+          .AsUTF8Unsafe(),
+      user_data_dir.AppendASCII("abs").AsUTF8Unsafe(),
+      std::string("Default\0extra", 13),
+  };
+#if BUILDFLAG(IS_WIN)
+  invalid_keys.push_back("C:Profile 1");
+  invalid_keys.push_back("C:");
+  invalid_keys.push_back("\\Profile 1");
+  invalid_keys.push_back("\\\\server\\share\\Profile");
+#endif
+
+  constexpr char kInvalidNonDictKey[] = "bad/non_dict";
+  PrefService* local_state = g_browser_process->local_state();
+  {
+    ScopedDictPrefUpdate update(local_state, prefs::kProfileAttributes);
+    for (const std::string& key : invalid_keys) {
+      update->Set(key, base::DictValue().Set(ProfileAttributesEntry::kNameKey,
+                                             "Invalid"));
+    }
+    update->Set(kInvalidNonDictKey, "not_a_dict");
+  }
+
+  ResetProfileAttributesStorage();
+
+  EXPECT_EQ(1u, storage()->GetNumberOfProfiles());
+  ProfileAttributesEntry* reloaded_entry =
+      storage()->GetProfileAttributesWithPath(valid_profile_path);
+  ASSERT_NE(nullptr, reloaded_entry);
+  EXPECT_EQ(expected_name, reloaded_entry->GetName());
+  EXPECT_EQ(expected_gaia_id, reloaded_entry->GetGAIAId());
+  EXPECT_EQ(expected_user_name, reloaded_entry->GetUserName());
+  EXPECT_THAT(EntriesToKeys(storage()->GetAllProfilesAttributes()),
+              testing::ElementsAre(valid_key));
+  EXPECT_THAT(
+      EntriesToKeys(storage()->GetAllProfilesAttributesSortedForDisplay()),
+      testing::ElementsAre(valid_key));
+
+  // Invalid keys are left untouched in Local State and no spurious entries are
+  // created from their basenames.
+  const base::DictValue& stored_attributes =
+      local_state->GetDict(prefs::kProfileAttributes);
+  EXPECT_EQ(2u + invalid_keys.size(), stored_attributes.size());
+  EXPECT_FALSE(stored_attributes.contains("a"));
+  EXPECT_FALSE(stored_attributes.contains("Default"));
+  EXPECT_THAT(stored_attributes.FindStr(kInvalidNonDictKey),
+              testing::Optional(std::string_view("not_a_dict")));
+  for (const std::string& key : invalid_keys) {
+    SCOPED_TRACE(testing::PrintToString(key));
+    const base::DictValue* dict = stored_attributes.FindDict(key);
+    ASSERT_NE(nullptr, dict);
+    EXPECT_EQ(1u, dict->size());
+    EXPECT_THAT(dict->FindStr(ProfileAttributesEntry::kNameKey),
+                testing::Optional(std::string_view("Invalid")));
+  }
+}
+
+TEST_F(ProfileAttributesStorageTest, LoadsValidSpecialAndUnicodeStorageKeys) {
+#if !defined(SYSTEM_NATIVE_UTF8) && \
+    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
+  base::ScopedLocale locale("en_US.UTF-8");
+#endif
+  DisableObserver();
+
+  const std::vector<std::string> valid_keys = {
+      "Profile 1", ".hidden", "a..b", "Profil\u00E9", "\u0645\u0644\u0641",
+  };
+  PrefService* local_state = g_browser_process->local_state();
+  {
+    ScopedDictPrefUpdate update(local_state, prefs::kProfileAttributes);
+    for (const std::string& key : valid_keys) {
+      update->Set(key,
+                  base::DictValue().Set(ProfileAttributesEntry::kNameKey, key));
+    }
+  }
+
+  ResetProfileAttributesStorage();
+
+  EXPECT_EQ(valid_keys.size(), storage()->GetNumberOfProfiles());
+  EXPECT_THAT(EntriesToKeys(storage()->GetAllProfilesAttributes()),
+              testing::UnorderedElementsAreArray(valid_keys));
+
+  // Trailing separators on `user_data_dir` are stripped so valid profiles still
+  // load.
+  const base::FilePath trailing_user_data_dir = testing_profile_manager()
+                                                    .profile_manager()
+                                                    ->user_data_dir()
+                                                    .AsEndingWithSeparator();
+  ProfileAttributesStorage trailing_storage(local_state,
+                                            trailing_user_data_dir);
+  trailing_storage.set_disable_avatar_download_for_testing(true);
+  EXPECT_EQ(valid_keys.size(), trailing_storage.GetNumberOfProfiles());
+}
+
+TEST_P(ProfileAttributesStorageTestWithProfileReorderingParam,
+       InvalidStorageKeysResetStaleProfilesOrder) {
+  base::FilePath valid_profile_path = AddTestingProfile();
+  DisableObserver();
+  const std::string valid_key =
+      storage()->StorageKeyFromProfilePath(valid_profile_path);
+
+  // Run an initial reload so `kProfilesOrderMigrated` is set when
+  // `switches::kProfilesReordering` is enabled.
+  ResetProfileAttributesStorage();
+  ASSERT_EQ(1u, storage()->GetNumberOfProfiles());
+
+  PrefService* local_state = g_browser_process->local_state();
+  {
+    ScopedDictPrefUpdate update(local_state, prefs::kProfileAttributes);
+    update->Set("b/a", base::DictValue().Set(ProfileAttributesEntry::kNameKey,
+                                             "Invalid"));
+  }
+  local_state->SetList(prefs::kProfilesOrder,
+                       base::ListValue().Append("b/a").Append(valid_key));
+
+  ResetProfileAttributesStorage();
+
+  EXPECT_THAT(
+      EntriesToKeys(storage()->GetAllProfilesAttributesSortedForDisplay()),
+      testing::ElementsAre(valid_key));
+  EXPECT_EQ(base::ListValue().Append(valid_key),
+            local_state->GetList(prefs::kProfilesOrder));
+}
+
+using ProfileAttributesStorageDeathTest = ProfileAttributesStorageTest;
+
+TEST_F(ProfileAttributesStorageDeathTest,
+       StorageKeyFromProfilePathChecksUserDataDir) {
+  const base::FilePath nested_path = testing_profile_manager()
+                                         .profile_manager()
+                                         ->user_data_dir()
+                                         .AppendASCII("sub")
+                                         .AppendASCII("Default");
+  EXPECT_CHECK_DEATH(
+      storage()->StorageKeyFromProfilePath(nested_path),
+      base::NotFatalUntil::M165, UNTIL_THEN({
+        EXPECT_EQ("Default", storage()->StorageKeyFromProfilePath(nested_path));
+      }));
 }
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
