@@ -395,10 +395,6 @@ void SearchEnginePreconnector::PreconnectDSE(bool is_startup) {
 
   const bool is_browser_app_likely_in_foreground =
       IsBrowserAppLikelyInForeground();
-  base::UmaHistogramBoolean(
-      "NavigationPredictor.SearchEnginePreconnector."
-      "IsBrowserAppLikelyInForeground",
-      is_browser_app_likely_in_foreground);
 
   if (base::GetFieldTrialParamByFeatureAsBool(features::kPreconnectToSearch,
                                               "skip_in_background",

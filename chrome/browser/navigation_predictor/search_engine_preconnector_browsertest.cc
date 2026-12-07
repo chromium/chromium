@@ -443,11 +443,6 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorForegroundBrowserTest,
                                              GetTestURL(kSearchURLWithQuery)));
   }
 
-  // We start recording the histogram here since the KeyedService may already
-  // spawn the preconnector and the histogram may already have some entries
-  // prior to this `StartPreconnect`. By placing the HistogramTester here, we
-  // will can ensure we only record the histogram for this test.
-  base::HistogramTester histogram_tester;
   GetSearchEnginePreconnector()->StartPreconnecting(
       /*with_startup_delay=*/false);
 
@@ -459,10 +454,6 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorForegroundBrowserTest,
   // foreground, then no preconnect should happen.
   EXPECT_EQ(skip_in_background() && !load_page() ? 0 : 1,
             preresolve_counts_[fake_search_url]);
-  histogram_tester.ExpectUniqueSample(
-      "NavigationPredictor.SearchEnginePreconnector."
-      "IsBrowserAppLikelyInForeground",
-      !!load_page(), 1);
   EXPECT_EQ(load_page() ? 1 : 0,
             preresolve_counts_[GetTestURL("/").DeprecatedGetOriginAsURL()]);
 }
