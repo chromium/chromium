@@ -13835,6 +13835,12 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(ash::features::kDeprecateQuickOffice)},
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+#if BUILDFLAG(IS_CHROMEOS)
+    {"cloud-upload-for-mgs", flag_descriptions::kCloudUploadForMgsName,
+     flag_descriptions::kCloudUploadForMgsDescription, kOsCrOS,
+     FEATURE_VALUE_TYPE(ash::features::kCloudUploadForMgs)},
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag

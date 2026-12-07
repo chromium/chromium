@@ -351,6 +351,9 @@ BASE_FEATURE(kClipboardHistoryPolicy, base::FEATURE_ENABLED_BY_DEFAULT);
 // will cause the clipboard history menu to show. From there, the user can
 // select a clipboard history item to replace the initially pasted content.
 
+// Enables cloud Office file handling in Managed Guest Sessions (MGS).
+BASE_FEATURE(kCloudUploadForMgs, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Controls enabling/disabling conch.
 BASE_FEATURE(kConch, base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -1879,6 +1882,10 @@ bool IsCaptureModeOnDeviceOcrEnabled() {
 
 bool IsClipboardHistoryPolicyEnabled() {
   return base::FeatureList::IsEnabled(kClipboardHistoryPolicy);
+}
+
+bool IsCloudUploadForMgsEnabled() {
+  return base::FeatureList::IsEnabled(kCloudUploadForMgs);
 }
 
 bool IsCoralFeatureEnabled() {

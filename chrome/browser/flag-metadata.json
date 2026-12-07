@@ -2133,6 +2133,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "cloud-upload-for-mgs",
+    "owners": [ "renkens@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "collaboration-entreprise-v2",
     "owners": ["haileywang@google.com", "//components/collaboration/OWNERS"],
     "expiry_milestone": 160

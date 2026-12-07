@@ -7383,6 +7383,11 @@ inline constexpr char kBluetoothUseLLPrivacyDescription[] =
     "Enable address resolution offloading to Bluetooth Controller if "
     "supported. Modifying this flag will cause Bluetooth Controller to reset.";
 
+inline constexpr char kCloudUploadForMgsName[] =
+    "Cloud upload for Managed Guest Sessions";
+inline constexpr char kCloudUploadForMgsDescription[] =
+    "Enables cloud Office file handling in Managed Guest Sessions (MGS).";
+
 inline constexpr char kCrosContentAdjustedRefreshRateName[] =
     "Content Adjusted Refresh Rate";
 inline constexpr char kCrosContentAdjustedRefreshRateDescription[] =
