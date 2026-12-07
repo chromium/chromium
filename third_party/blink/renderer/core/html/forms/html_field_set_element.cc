@@ -164,7 +164,10 @@ void HTMLFieldSetElement::DisabledAttributeChanged(
   }
   if (Element* focused_element =
           InvalidateDescendantDisabledStateAndFindFocusedOne(*this, reason)) {
-    focused_element->blur();
+    if (!RuntimeEnabledFeatures::
+            AvoidSynchronousBlurOnFieldsetChangeEnabled()) {
+      focused_element->blur();
+    }
   }
 }
 
@@ -213,7 +216,8 @@ void HTMLFieldSetElement::ChildrenChanged(const ChildrenChange& change) {
       }
     }
   }
-  if (!GetDocument().StatePreservingAtomicMoveInProgress() && focused_element) {
+  if (!RuntimeEnabledFeatures::AvoidSynchronousBlurOnFieldsetChangeEnabled() &&
+      !GetDocument().StatePreservingAtomicMoveInProgress() && focused_element) {
     focused_element->blur();
   }
 }
