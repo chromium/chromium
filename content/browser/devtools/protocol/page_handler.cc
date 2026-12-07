@@ -111,28 +111,28 @@ using BitmapEncoder =
 
 std::optional<std::vector<uint8_t>> EncodeBitmapAsPngSlow(
     const SkBitmap& bitmap) {
-  TRACE_EVENT0("devtools", "EncodeBitmapAsPngSlow");
+  TRACE_EVENT("devtools", "EncodeBitmapAsPngSlow");
   return gfx::PNGCodec::EncodeBGRASkBitmap(bitmap,
                                            /*discard_transparency=*/false);
 }
 
 std::optional<std::vector<uint8_t>> EncodeBitmapAsPngFast(
     const SkBitmap& bitmap) {
-  TRACE_EVENT0("devtools", "EncodeBitmapAsPngFast");
+  TRACE_EVENT("devtools", "EncodeBitmapAsPngFast");
   return gfx::PNGCodec::FastEncodeBGRASkBitmap(bitmap,
                                                /*discard_transparency=*/false);
 }
 
 std::optional<std::vector<uint8_t>> EncodeBitmapAsJpeg(int quality,
                                                        const SkBitmap& bitmap) {
-  TRACE_EVENT0("devtools", "EncodeBitmapAsJpeg");
+  TRACE_EVENT("devtools", "EncodeBitmapAsJpeg");
   return gfx::JPEGCodec::Encode(bitmap, quality);
 }
 
 std::optional<std::vector<uint8_t>> EncodeBitmapAsWebp(int quality,
                                                        int method,
                                                        const SkBitmap& bitmap) {
-  TRACE_EVENT0("devtools", "EncodeBitmapAsWebp");
+  TRACE_EVENT("devtools", "EncodeBitmapAsWebp");
   return gfx::WebpCodec::Encode(bitmap, quality, method);
 }
 
