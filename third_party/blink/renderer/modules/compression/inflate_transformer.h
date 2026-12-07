@@ -51,7 +51,7 @@ class InflateTransformer final : public TransformStreamTransformer {
 
   Member<ScriptState> script_state_;
 
-  z_stream stream_;
+  z_stream stream_ = {};
 
   Vector<uint8_t> out_buffer_;
 

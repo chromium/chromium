@@ -48,7 +48,7 @@ class DeflateTransformer final : public TransformStreamTransformer {
 
   Vector<uint8_t> out_buffer_;
 
-  z_stream stream_;
+  z_stream stream_ = {};
 
   bool was_flush_called_ = false;
 

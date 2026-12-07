@@ -5,10 +5,8 @@
 #include "third_party/blink/renderer/modules/compression/deflate_transformer.h"
 
 #include <algorithm>
-#include <cstring>
 #include <limits>
 
-#include "base/compiler_specific.h"
 #include "base/trace_event/typed_macros.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
@@ -31,7 +29,6 @@ DeflateTransformer::DeflateTransformer(ScriptState* script_state,
                                        int level)
     : script_state_(script_state), out_buffer_(kBufferSize) {
   DCHECK(level >= 1 && level <= 9);
-  UNSAFE_TODO(memset(&stream_, 0, sizeof(z_stream)));
   ZlibPartitionAlloc::Configure(&stream_);
   constexpr int kWindowBits = 15;
   constexpr int kUseGzip = 16;
