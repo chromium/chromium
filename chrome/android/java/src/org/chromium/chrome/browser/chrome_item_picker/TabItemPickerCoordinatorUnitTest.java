@@ -593,4 +593,17 @@ public class TabItemPickerCoordinatorUnitTest {
                 List.of(mockTabActiveState(1, /* isActive= */ true)));
         verify(mTabListEditorCoordinator).maybeShowSelectTabsIph();
     }
+
+    @Test
+    public void testShowEditorUi_offTheRecord_doesNotShowSelectTabsIph() {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+
+        showPickerAndGetShownTabs(
+                /* includePdfTabs= */ false,
+                /* shouldShowSelectTabsIph= */ true,
+                /* preselectedTabIds= */ new ArrayList<>(),
+                List.of(mockTabActiveState(1, /* isActive= */ true)));
+
+        verify(mTabListEditorCoordinator, never()).maybeShowSelectTabsIph();
+    }
 }

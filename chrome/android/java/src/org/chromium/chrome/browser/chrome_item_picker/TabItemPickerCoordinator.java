@@ -376,7 +376,12 @@ public class TabItemPickerCoordinator {
                 /* tabGroupSyncIds= */ Collections.emptyList(),
                 /* recyclerViewPosition= */ position);
         boolean hasPreselectedTabs = selectPreselectedTabs(controller, mTabModelSelector);
-        if (mShouldShowSelectTabsIph && !tabs.isEmpty() && !hasPreselectedTabs) {
+        Profile profile = mProfileSupplier.get();
+        if (mShouldShowSelectTabsIph
+                && !tabs.isEmpty()
+                && !hasPreselectedTabs
+                && profile != null
+                && !profile.isOffTheRecord()) {
             mTabListEditorCoordinator.maybeShowSelectTabsIph();
         }
     }
