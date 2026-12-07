@@ -12,7 +12,9 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/to_value_list.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
@@ -128,16 +130,33 @@ std::string SourceToString(policy::PolicySource source) {
   }
 }
 
+const base::DictValue* FindVersionDict(const policy::PolicyMap::Entry& entry,
+                                       std::string_view version) {
+  const base::Value* policy_value = entry.value(base::Value::Type::DICT);
+  return policy_value ? policy_value->GetDict().FindDict(version) : nullptr;
+}
+
+void CollectVersions(const policy::PolicyMap::Entry& entry,
+                     std::vector<std::string_view>& versions) {
+  const base::Value* policy_value = entry.value(base::Value::Type::DICT);
+  if (!policy_value) {
+    return;
+  }
+  for (const auto [version, value] : policy_value->GetDict()) {
+    if (value.is_dict()) {
+      versions.push_back(version);
+    }
+  }
+}
+
 // A helper struct to manage policy entry data, facilitating sorting and
 // conversion to the format expected by the policy UI.
 struct PolicyEntryData {
-  PolicyEntryData(std::string_view version,
-                  const policy::PolicyMap::Entry* entry)
+  // `entry` and `value` must be non-null and outlive this `PolicyEntryData`.
+  PolicyEntryData(const policy::PolicyMap::Entry* entry,
+                  const base::DictValue* value)
       : entry_(raw_ref<const policy::PolicyMap::Entry>::from_ptr(entry)),
-        value_(raw_ref<const base::DictValue>::from_ptr(
-            entry_->value(base::Value::Type::DICT)
-                ->GetDict()
-                .FindDict(version))) {
+        value_(raw_ref<const base::DictValue>::from_ptr(value)) {
     action_ = static_cast<em::ExtensionInstallPolicy::Action>(
         value_->FindInt("action").value_or(
             em::ExtensionInstallPolicy::ACTION_ALLOW));
@@ -223,10 +242,17 @@ AggregatedPolicyEntries AggregatePolicyEntriesForExtension(
     const policy::PolicyMap::Entry& entry) {
   std::vector<PolicyEntryData> entries;
   entries.reserve(1 + entry.conflicts.size());
-  entries.emplace_back(extension_version, &entry);
-  for (const auto& conflict : entry.conflicts) {
-    entries.emplace_back(extension_version, &conflict.entry());
+  if (const base::DictValue* value =
+          FindVersionDict(entry, extension_version)) {
+    entries.emplace_back(&entry, value);
   }
+  for (const auto& conflict : entry.conflicts) {
+    if (const base::DictValue* value =
+            FindVersionDict(conflict.entry(), extension_version)) {
+      entries.emplace_back(&conflict.entry(), value);
+    }
+  }
+  CHECK(!entries.empty());
 
   std::ranges::sort(entries, std::greater<>());
 
@@ -325,8 +351,13 @@ std::vector<ExtensionInstallPolicyItem> GetExtensionInstallPolicies(
       policy_service->GetPolicies(policy::PolicyNamespace(
           policy::POLICY_DOMAIN_EXTENSION_INSTALL, std::string()));
   for (const auto& [extension_id, entry] : extension_install_policy_map) {
-    const base::Value* policy_value = entry.value(base::Value::Type::DICT);
-    if (!policy_value) {
+    std::vector<std::string_view> version_list;
+    CollectVersions(entry, version_list);
+    for (const auto& conflict : entry.conflicts) {
+      CollectVersions(conflict.entry(), version_list);
+    }
+    base::flat_set<std::string_view> versions(std::move(version_list));
+    if (versions.empty()) {
       continue;
     }
 
@@ -336,7 +367,7 @@ std::vector<ExtensionInstallPolicyItem> GetExtensionInstallPolicies(
 
     const extensions::Extension* extension =
         registry->GetInstalledExtension(extension_id);
-    for (const auto [extension_version, value] : policy_value->GetDict()) {
+    for (std::string_view extension_version : versions) {
       std::string display_name =
           extension ? absl::StrFormat("%s (%s@%s)", extension->name(),
                                       extension_id, extension_version)

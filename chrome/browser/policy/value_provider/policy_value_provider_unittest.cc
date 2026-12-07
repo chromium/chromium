@@ -449,6 +449,114 @@ TEST_F(ExtensionInstallPoliciesValueProviderTest,
             l10n_util::GetStringUTF16(
                 IDS_POLICY_EXTENSION_INSTALL_IGNORED_BY_INSTALLATION_MODE));
 }
+
+TEST_F(ExtensionInstallPoliciesValueProviderTest,
+       MismatchedAndConflictOnlyVersions) {
+  // Primary machine entry covers 1.0.0 and 2.0.0 (plus a malformed non-dict
+  // version entry). Conflicting user entry covers 2.0.0 and 3.0.0. A second
+  // malformed non-dict conflict entry is also attached.
+  base::Value machine_value(
+      base::DictValue()
+          .Set("1.0.0", base::DictValue().Set(
+                            "action", em::ExtensionInstallPolicy::ACTION_ALLOW))
+          .Set("2.0.0", base::DictValue().Set(
+                            "action", em::ExtensionInstallPolicy::ACTION_ALLOW))
+          .Set("invalid", "not_a_dict"));
+  base::Value user_value(
+      base::DictValue()
+          .Set("2.0.0",
+               base::DictValue()
+                   .Set("action", em::ExtensionInstallPolicy::ACTION_BLOCK)
+                   .Set("reasons",
+                        base::ListValue().Append(
+                            em::ExtensionInstallPolicy::REASON_RISK_SCORE)))
+          .Set("3.0.0",
+               base::DictValue()
+                   .Set("action", em::ExtensionInstallPolicy::ACTION_BLOCK)
+                   .Set("reasons", base::ListValue().Append(
+                                       em::ExtensionInstallPolicy::
+                                           REASON_BLOCKED_CATEGORY))));
+
+  PolicyMap::Entry entry(POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE,
+                         POLICY_SOURCE_CLOUD, std::move(machine_value),
+                         nullptr);
+  entry.AddConflictingPolicy(
+      PolicyMap::Entry(POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+                       POLICY_SOURCE_CLOUD, std::move(user_value), nullptr));
+  entry.AddConflictingPolicy(PolicyMap::Entry(
+      POLICY_LEVEL_RECOMMENDED, POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
+      base::Value("malformed_conflict"), nullptr));
+  policy_map_.Set("extension_id", std::move(entry));
+
+  EXPECT_CALL(*policy_service_,
+              GetPolicies(PolicyNamespace(POLICY_DOMAIN_EXTENSION_INSTALL,
+                                          std::string())))
+      .WillRepeatedly(ReturnRef(policy_map_));
+
+  ExtensionInstallPoliciesValueProvider provider(profile_.get(),
+                                                 &mock_service_);
+
+  // Verify base::Value output.
+  base::DictValue values = provider.GetValues();
+  EXPECT_FALSE(GetPolicyDict(values, kExtensionInstallPoliciesId,
+                             "extension_id@invalid"));
+
+  const base::DictValue* v1 =
+      GetPolicyDict(values, kExtensionInstallPoliciesId, "extension_id@1.0.0");
+  ASSERT_TRUE(v1);
+  EXPECT_EQ(v1->FindStr("scope"), "machine");
+  EXPECT_EQ(v1->FindDict("value")->FindStr("action"), "allow");
+  EXPECT_FALSE(v1->Find("conflicts"));
+  EXPECT_FALSE(v1->Find("superseded"));
+
+  const base::DictValue* v2 =
+      GetPolicyDict(values, kExtensionInstallPoliciesId, "extension_id@2.0.0");
+  ASSERT_TRUE(v2);
+  EXPECT_EQ(v2->FindStr("scope"), "user");
+  EXPECT_EQ(v2->FindDict("value")->FindStr("action"), "block");
+  const base::ListValue* v2_conflicts = v2->FindList("conflicts");
+  ASSERT_TRUE(v2_conflicts);
+  ASSERT_EQ(v2_conflicts->size(), 1u);
+  EXPECT_EQ((*v2_conflicts)[0].GetDict().FindStr("scope"), "machine");
+  EXPECT_FALSE(v2->Find("superseded"));
+
+  const base::DictValue* v3 =
+      GetPolicyDict(values, kExtensionInstallPoliciesId, "extension_id@3.0.0");
+  ASSERT_TRUE(v3);
+  EXPECT_EQ(v3->FindStr("scope"), "user");
+  EXPECT_EQ(v3->FindDict("value")->FindStr("action"), "block");
+  EXPECT_FALSE(v3->Find("conflicts"));
+  EXPECT_FALSE(v3->Find("superseded"));
+
+  // Verify Mojo output.
+  PolicyGroupMojoMap mojo_values = provider.GetValuesMojo();
+  ASSERT_TRUE(mojo_values.contains(kExtensionInstallPoliciesId));
+  const mojom::PolicyGroupPtr& group =
+      mojo_values.at(kExtensionInstallPoliciesId);
+  EXPECT_FALSE(group->policies.contains("extension_id@invalid"));
+
+  ASSERT_TRUE(group->policies.contains("extension_id@1.0.0"));
+  const mojom::PolicyPtr& mojo_v1 = group->policies.at("extension_id@1.0.0");
+  EXPECT_EQ(mojo_v1->scope, mojom::PolicyScope::kMachine);
+  EXPECT_EQ(mojo_v1->value.GetDict().FindStr("action"), "allow");
+  EXPECT_TRUE(mojo_v1->conflicts.empty());
+  EXPECT_TRUE(mojo_v1->superseded.empty());
+
+  ASSERT_TRUE(group->policies.contains("extension_id@2.0.0"));
+  const mojom::PolicyPtr& mojo_v2 = group->policies.at("extension_id@2.0.0");
+  EXPECT_EQ(mojo_v2->scope, mojom::PolicyScope::kUser);
+  EXPECT_EQ(mojo_v2->value.GetDict().FindStr("action"), "block");
+  ASSERT_EQ(mojo_v2->conflicts.size(), 1u);
+  EXPECT_EQ(mojo_v2->conflicts[0]->scope, mojom::PolicyScope::kMachine);
+  EXPECT_TRUE(mojo_v2->superseded.empty());
+
+  ASSERT_TRUE(group->policies.contains("extension_id@3.0.0"));
+  const mojom::PolicyPtr& mojo_v3 = group->policies.at("extension_id@3.0.0");
+  EXPECT_EQ(mojo_v3->scope, mojom::PolicyScope::kUser);
+  EXPECT_EQ(mojo_v3->value.GetDict().FindStr("action"), "block");
+  EXPECT_TRUE(mojo_v3->conflicts.empty());
+  EXPECT_TRUE(mojo_v3->superseded.empty());
+}
 #endif  // BUIDLFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
