@@ -5,6 +5,7 @@
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 
 #include <optional>
+#include <string>
 
 #include "base/test/scoped_feature_list.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
@@ -52,8 +53,7 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
        GeminiOnlyDisablesSearchOrigins) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
-      {{features::kRemoteActorCredentialSharing,
-        {{"gemini_config_json", R"({
+      {{features::kRemoteActorCredentialSharing, {{"gemini_config_json", R"({
             "allowed_hosts": ["https://gemini-canary.corp.google.com"]
           })"}}}},
       /*disabled_features=*/{features::kRemoteActorCredentialSharingSearch});
@@ -61,8 +61,8 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
   EXPECT_TRUE(features::RemoteActorCredentialSharingGeminiEnabled());
   EXPECT_FALSE(features::RemoteActorCredentialSharingSearchEnabled());
 
-  for (const char* url : {"https://gemini.google.com",
-                          "https://gemini-canary.corp.google.com"}) {
+  for (const char* url :
+       {"https://gemini.google.com", "https://gemini-canary.corp.google.com"}) {
     const url::Origin origin = url::Origin::Create(GURL(url));
     SCOPED_TRACE(origin);
     EXPECT_EQ(GetRemoteActorTypeForOrigin(origin), RemoteActorType::kGemini);
@@ -91,8 +91,8 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
   EXPECT_FALSE(features::RemoteActorCredentialSharingGeminiEnabled());
   EXPECT_TRUE(features::RemoteActorCredentialSharingSearchEnabled());
 
-  for (const char* url : {"https://gemini.google.com",
-                          "https://gemini-canary.corp.google.com"}) {
+  for (const char* url :
+       {"https://gemini.google.com", "https://gemini-canary.corp.google.com"}) {
     const url::Origin origin = url::Origin::Create(GURL(url));
     SCOPED_TRACE(origin);
     EXPECT_EQ(GetRemoteActorTypeForOrigin(origin), std::nullopt);
@@ -152,8 +152,7 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
 TEST_F(RemoteActorCredentialSharingPolicyTest, AdditionalAllowedHostsViaFinch) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
-      {{features::kRemoteActorCredentialSharing,
-        {{"gemini_config_json", R"({
+      {{features::kRemoteActorCredentialSharing, {{"gemini_config_json", R"({
             "allowed_hosts": [
               "gemini-canary.corp.google.com",
               "https://gemini-dev.corp.google.com"
@@ -219,8 +218,7 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
        OriginPrecedenceFinchOverDefaults) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
-      {{features::kRemoteActorCredentialSharing,
-        {{"gemini_config_json", R"({
+      {{features::kRemoteActorCredentialSharing, {{"gemini_config_json", R"({
             "allowed_hosts": [
               "https://shared.example.com"
             ]
@@ -278,6 +276,99 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
               RemoteActorType::kGemini);
     EXPECT_EQ(GetRemoteActorTypeForOrigin(example_origin), std::nullopt);
   }
+}
+
+TEST(RemoteActorCredentialSharingPolicySaveArgsTest,
+     ValidatesBoundsTargetsAndNulCharacters) {
+  // Valid combinations: GPM-only, Passbox-only, both, empty username, and exact
+  // inclusive upper boundaries.
+  EXPECT_TRUE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", u"secret", /*save_to_passbox=*/false,
+      /*save_to_gpm=*/true, std::nullopt));
+  EXPECT_TRUE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"", u"pw", /*save_to_passbox=*/true,
+      /*save_to_gpm=*/false, "task_1"));
+  EXPECT_TRUE(AreSaveAgentPasswordArgumentsValid(
+      std::string(kMaxSaveAgentPasswordIdentifierLength, 'g'),
+      std::string(kMaxSaveAgentPasswordIdentifierLength, 'd'),
+      std::u16string(kMaxSaveAgentPasswordCredentialFieldLength, 'u'),
+      std::u16string(kMaxSaveAgentPasswordCredentialFieldLength, 'p'),
+      /*save_to_passbox=*/true, /*save_to_gpm=*/true,
+      std::string(kMaxSaveAgentPasswordIdentifierLength, 't')));
+
+  // At least one target (`save_to_passbox` or `save_to_gpm`) must be true.
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", u"pw", /*save_to_passbox=*/false,
+      /*save_to_gpm=*/false, "task_1"));
+
+  // `task_id` is required non-empty when `save_to_passbox` is true.
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", u"pw", /*save_to_passbox=*/true,
+      /*save_to_gpm=*/false, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", u"pw", /*save_to_passbox=*/true,
+      /*save_to_gpm=*/true, ""));
+
+  // Empty required fields.
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "", "example.com", u"alice", u"pw", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid("gaia", "", u"alice", u"pw",
+                                                  false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", u"", false, true, std::nullopt));
+
+  // Over-limit lengths.
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      std::string(kMaxSaveAgentPasswordIdentifierLength + 1, 'g'),
+      "example.com", u"alice", u"pw", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", std::string(kMaxSaveAgentPasswordIdentifierLength + 1, 'd'),
+      u"alice", u"pw", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com",
+      std::u16string(kMaxSaveAgentPasswordCredentialFieldLength + 1, 'u'),
+      u"pw", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice",
+      std::u16string(kMaxSaveAgentPasswordCredentialFieldLength + 1, 'p'),
+      false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", u"pw", true, false,
+      std::string(kMaxSaveAgentPasswordIdentifierLength + 1, 't')));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", u"pw", false, true,
+      std::string(kMaxSaveAgentPasswordIdentifierLength + 1, 't')));
+
+  // Embedded NUL characters in every argument.
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      std::string("ga\0ia", 5), "example.com", u"alice", u"pw", false, true,
+      std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", std::string("ex\0.com", 7), u"alice", u"pw", false, true,
+      std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", std::u16string(u"al\0ce", 5), u"pw", false, true,
+      std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", std::u16string(u"p\0w", 3), false, true,
+      std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid("gaia", "example.com",
+                                                  u"alice", u"pw", true, false,
+                                                  std::string("ta\0sk", 5)));
+
+  // Control characters and non-ASCII bytes are rejected on identifiers, while
+  // arbitrary Unicode usernames/passwords remain allowed.
+  EXPECT_TRUE(AreSaveAgentPasswordArgumentsValid("gaia", "example.com", u"üser",
+                                                 u"p@ss\u00E9", false, true,
+                                                 std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia\n1", "example.com", u"alice", u"pw", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example\t.com", u"alice", u"pw", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", u"pw", true, false, "task\x7f"));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "münchen.de", u"alice", u"pw", false, true, std::nullopt));
 }
 
 }  // namespace
