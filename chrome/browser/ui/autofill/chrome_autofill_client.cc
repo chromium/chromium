@@ -1918,10 +1918,8 @@ void ChromeAutofillClient::OnActorTaskStateChange(actor::ActorTask& task) {
           .conversation_id = task.source_info().id.value_or(""),
           .task_id = task_id,
           .is_under_user_control = task.IsUnderUserControl(),
-          .critical_action_logger_supports_task_source =
-              actor::ActorCriticalActionLogger::IsTaskSourceSupported(
-                  task.source_info().type),
-          .skip_history_recording = task.skip_history_recording(),
+          .should_log_critical_actions =
+              actor::ActorCriticalActionLogger::ShouldLogForTask(task),
       });
 
   // If the task was just created, known forms should be reparsed to ensure that

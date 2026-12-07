@@ -142,7 +142,7 @@ TEST_F(ActorAutofillManagerTest, OnFillOrPreviewFormLogsCriticalAction) {
   manager().OnActorTaskStateChanged(ActorAutofillManager::ActorTaskInfo{
       .conversation_id = "test-conv-id",
       .task_id = ::actor::TaskId(42),
-      .critical_action_logger_supports_task_source = true,
+      .should_log_critical_actions = true,
   });
 
   FormData form = test::GetFormData({NAME_FIRST, EMAIL_ADDRESS});
@@ -183,7 +183,7 @@ TEST_F(ActorAutofillManagerTest, OnFillOrPreviewFieldLogsCriticalAction) {
   manager().OnActorTaskStateChanged(ActorAutofillManager::ActorTaskInfo{
       .conversation_id = "test-conv-id",
       .task_id = ::actor::TaskId(42),
-      .critical_action_logger_supports_task_source = true,
+      .should_log_critical_actions = true,
   });
 
   FormData form = test::GetFormData({NAME_FIRST});
@@ -221,7 +221,7 @@ TEST_F(ActorAutofillManagerTest, ConsecutiveFillsKeepConversationId) {
   manager().OnActorTaskStateChanged(ActorAutofillManager::ActorTaskInfo{
       .conversation_id = "test-conv-id",
       .task_id = ::actor::TaskId(42),
-      .critical_action_logger_supports_task_source = true,
+      .should_log_critical_actions = true,
   });
 
   FormData form = test::GetFormData({NAME_FIRST, EMAIL_ADDRESS});
@@ -277,7 +277,7 @@ TEST_F(ActorAutofillManagerTest, NoCriticalActionLoggedWhileUserControlsTask) {
       .conversation_id = "test-conv-id",
       .task_id = ::actor::TaskId(42),
       .is_under_user_control = true,
-      .critical_action_logger_supports_task_source = true,
+      .should_log_critical_actions = true,
   });
 
   EXPECT_CALL(mock_critical_service(), AddCriticalAction).Times(0);
@@ -290,35 +290,15 @@ TEST_F(ActorAutofillManagerTest, NoCriticalActionLoggedWhileUserControlsTask) {
   EXPECT_TRUE(manager().IsTabInActorMode());
 }
 
-// Test that fills for a task whose source doesn't support critical action
-// logging (e.g. a non-Glic task) are not logged, while the tab stays in actor
-// mode.
+// Test that fills for a task that should not log critical actions (e.g. a
+// non-Glic task or one that skips history recording) are not logged, while the
+// tab stays in actor mode.
 TEST_F(ActorAutofillManagerTest,
-       NoCriticalActionLoggedForUnsupportedTaskSource) {
-  manager().OnActorTaskStateChanged(ActorAutofillManager::ActorTaskInfo{
-      .task_id = ::actor::TaskId(42),
-      .critical_action_logger_supports_task_source = false,
-  });
-
-  EXPECT_CALL(mock_critical_service(), AddCriticalAction).Times(0);
-  EXPECT_CALL(mock_critical_service(), AddCriticalActionWithNavigationId)
-      .Times(0);
-
-  FillSingleFieldForm();
-
-  // Other actor-specific Autofill behavior is unchanged.
-  EXPECT_TRUE(manager().IsTabInActorMode());
-}
-
-// Test that fills made by a task that skips history recording are not logged
-// as critical actions, while the tab stays in actor mode.
-TEST_F(ActorAutofillManagerTest,
-       NoCriticalActionLoggedWhenSkipHistoryRecordingIsTrue) {
+       NoCriticalActionLoggedWhenShouldLogCriticalActionsIsFalse) {
   manager().OnActorTaskStateChanged(ActorAutofillManager::ActorTaskInfo{
       .conversation_id = "test-conv-id",
       .task_id = ::actor::TaskId(42),
-      .critical_action_logger_supports_task_source = true,
-      .skip_history_recording = true,
+      .should_log_critical_actions = false,
   });
 
   EXPECT_CALL(mock_critical_service(), AddCriticalAction).Times(0);
@@ -338,7 +318,7 @@ TEST_F(ActorAutofillManagerTest, CreditCardFillsLogPayments) {
   manager().OnActorTaskStateChanged(ActorAutofillManager::ActorTaskInfo{
       .conversation_id = "test-conv-id",
       .task_id = ::actor::TaskId(42),
-      .critical_action_logger_supports_task_source = true,
+      .should_log_critical_actions = true,
   });
 
   FormData form = test::GetFormData({CREDIT_CARD_NUMBER});
@@ -371,7 +351,7 @@ TEST_F(ActorAutofillManagerTest, PreviewsAreNotLogged) {
   manager().OnActorTaskStateChanged(ActorAutofillManager::ActorTaskInfo{
       .conversation_id = "test-conv-id",
       .task_id = ::actor::TaskId(42),
-      .critical_action_logger_supports_task_source = true,
+      .should_log_critical_actions = true,
   });
 
   FormData form = test::GetFormData({NAME_FIRST});
@@ -396,7 +376,7 @@ TEST_F(ActorAutofillManagerTest, FormFillsWithoutFilledFieldsAreNotLogged) {
   manager().OnActorTaskStateChanged(ActorAutofillManager::ActorTaskInfo{
       .conversation_id = "test-conv-id",
       .task_id = ::actor::TaskId(42),
-      .critical_action_logger_supports_task_source = true,
+      .should_log_critical_actions = true,
   });
 
   FormData form = test::GetFormData({NAME_FIRST});
@@ -422,7 +402,7 @@ TEST_F(ActorAutofillManagerTest, OutOfScopeFillsAreNotLogged) {
   manager().OnActorTaskStateChanged(ActorAutofillManager::ActorTaskInfo{
       .conversation_id = "test-conv-id",
       .task_id = ::actor::TaskId(42),
-      .critical_action_logger_supports_task_source = true,
+      .should_log_critical_actions = true,
   });
 
   FormData form = test::GetFormData({IBAN_VALUE});

@@ -11,7 +11,6 @@
 #include "base/containers/flat_set.h"
 #include "chrome/common/actor.mojom.h"
 #include "components/actor/core/task_id.h"
-#include "components/actor/core/task_source_info.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 
 class Profile;
@@ -29,10 +28,6 @@ class ToolRequest;
 // agents during tool execution.
 class ActorCriticalActionLogger {
  public:
-  // Returns whether critical actions of tasks created by `source` should be
-  // logged. Only Glic tasks are supported for now.
-  static bool IsTaskSourceSupported(TaskSourceInfo::Client source);
-
   // Returns whether critical actions of `task` should be logged. True if the
   // source of `task` is supported and history is recorded for `task`.
   static bool ShouldLogForTask(const ActorTask& task);

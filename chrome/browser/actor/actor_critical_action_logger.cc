@@ -150,11 +150,7 @@ void NotifyActionLogged(Profile& profile) {
   }
 }
 
-}  // namespace
-
-// static
-bool ActorCriticalActionLogger::IsTaskSourceSupported(
-    TaskSourceInfo::Client source) {
+bool IsTaskSourceSupported(TaskSourceInfo::Client source) {
   switch (source) {
     // Only Glic critical action logging is supported for now.
     case TaskSourceInfo::Client::kGlic:
@@ -169,6 +165,8 @@ bool ActorCriticalActionLogger::IsTaskSourceSupported(
   }
   NOTREACHED();
 }
+
+}  // namespace
 
 // static
 bool ActorCriticalActionLogger::ShouldLogForTask(const ActorTask& task) {

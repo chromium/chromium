@@ -890,12 +890,13 @@ TEST_F(ChromeAutofillClientTestWithMockWindow,
   EXPECT_TRUE(client()->IsTabInActorMode());
 }
 
-class ChromeAutofillClientActorTaskSourceTest
+class ChromeAutofillClientActorCriticalActionLoggingTest
     : public ChromeAutofillClientTestWithMockWindow {
  protected:
-  // Starts a task created by `source_info`, adds it to the tab and notifies
-  // the client about the task state.
-  void StartTaskOnTab(const actor::TaskSourceInfo& source_info) {
+  // Starts a task with `source_info` and `options`, adds it to the tab, and
+  // notifies the client about the task state.
+  void StartTaskOnTab(const actor::TaskSourceInfo& source_info,
+                      actor::ActorTaskOptions options = {}) {
     auto* actor_service = static_cast<actor::ActorKeyedServiceFake*>(
         actor::ActorKeyedService::Get(profile()));
     ASSERT_TRUE(actor_service);
@@ -907,7 +908,7 @@ class ChromeAutofillClientActorTaskSourceTest
         .Times(::testing::AnyNumber());
 
     actor::TaskId task_id =
-        actor_service->CreateTaskWithSourceInfoForTesting(source_info);
+        actor_service->CreateTaskForTesting(source_info, std::move(options));
     actor::ActorTask* task = actor_service->GetTask(task_id);
     ASSERT_TRUE(task);
     actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab_interface());
@@ -922,29 +923,43 @@ class ChromeAutofillClientActorTaskSourceTest
   }
 };
 
-// Tests that `OnActorTaskStateChange()` marks a Glic task's source as
-// supported, so that its fills are logged as critical actions.
-TEST_F(ChromeAutofillClientActorTaskSourceTest,
-       OnActorTaskStateChange_GlicTaskSourceIsSupported) {
+// Tests that `OnActorTaskStateChange()` marks a Glic task as one whose fills
+// are logged as critical actions.
+TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
+       OnActorTaskStateChange_GlicTaskLogsCriticalActions) {
   StartTaskOnTab(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
                                        "conversation-123"));
 
   ASSERT_TRUE(active_actor_task());
-  EXPECT_TRUE(active_actor_task()->critical_action_logger_supports_task_source);
+  EXPECT_TRUE(active_actor_task()->should_log_critical_actions);
 }
 
-// Tests that `OnActorTaskStateChange()` marks a non-Glic task's source as
-// unsupported, so that its fills are not logged as critical actions, while the
-// tab stays in actor mode.
-TEST_F(ChromeAutofillClientActorTaskSourceTest,
-       OnActorTaskStateChange_NonGlicTaskSourceIsNotSupported) {
+// Tests that `OnActorTaskStateChange()` marks a task from an unsupported
+// source (e.g. a non-Glic task) as one whose fills are not logged as critical
+// actions, while the tab stays in actor mode.
+TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
+       OnActorTaskStateChange_UnsupportedTaskSourceDoesNotLogCriticalActions) {
   StartTaskOnTab(actor::TaskSourceInfo(
       actor::TaskSourceInfo::Client::kExperimentalActor, std::nullopt));
 
   ASSERT_TRUE(active_actor_task());
-  EXPECT_FALSE(
-      active_actor_task()->critical_action_logger_supports_task_source);
+  EXPECT_FALSE(active_actor_task()->should_log_critical_actions);
   EXPECT_TRUE(client()->IsTabInActorMode());
+}
+
+// Tests that `OnActorTaskStateChange()` marks a Glic task that skips history
+// recording as one whose fills are not logged as critical actions.
+TEST_F(
+    ChromeAutofillClientActorCriticalActionLoggingTest,
+    OnActorTaskStateChange_SkipHistoryRecordingDisablesCriticalActionLogging) {
+  actor::ActorTaskOptions options;
+  options.skip_history_recording = true;
+  StartTaskOnTab(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
+                                       "conversation-123"),
+                 std::move(options));
+
+  ASSERT_TRUE(active_actor_task());
+  EXPECT_FALSE(active_actor_task()->should_log_critical_actions);
 }
 
 // Tests that `OnActorTaskStateChange()` on a page without a tab (a headless
@@ -993,42 +1008,6 @@ TEST_F(ChromeAutofillClientTestWithMockWindow,
       headless_task_id);
   EXPECT_EQ(client()->GetActorAutofillManager()->active_actor_task()->task_id,
             tab_task_id);
-}
-
-// Test that `actor::ActorTaskOptions::skip_history_recording` is forwarded to
-// `ActorAutofillManager::ActorTaskInfo::skip_history_recording`.
-TEST_F(ChromeAutofillClientTestWithMockWindow,
-       OnActorTaskStateChange_PropagatesSkipHistoryRecording) {
-  actor::ActorKeyedServiceFake* actor_service =
-      static_cast<actor::ActorKeyedServiceFake*>(
-          actor::ActorKeyedService::Get(profile()));
-  ASSERT_TRUE(actor_service);
-
-  MockContentAutofillDriver* mock_driver = (*driver_injector_)[web_contents()];
-  ASSERT_TRUE(mock_driver);
-  EXPECT_CALL(*mock_driver, TriggerFormExtractionInAllFrames)
-      .Times(::testing::AnyNumber());
-
-  actor::ActorTaskOptions options;
-  options.skip_history_recording = true;
-  actor::TaskId task_id = actor_service->CreateTaskForTesting(
-      actor::TestTaskSourceInfo(), std::move(options));
-  actor::ActorTask* task = actor_service->GetTask(task_id);
-  ASSERT_TRUE(task);
-
-  actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab_interface());
-  task->AddTab(mock_tab_interface().GetHandle(),
-               /*stop_task_on_detach=*/true, base::DoNothing());
-
-  actor_service->NotifyTaskStateChanged(*task);
-  EXPECT_TRUE(client()->IsTabInActorMode());
-  ASSERT_TRUE(client()->GetActorAutofillManager());
-  ASSERT_TRUE(
-      client()->GetActorAutofillManager()->active_actor_task().has_value());
-  EXPECT_TRUE(client()
-                  ->GetActorAutofillManager()
-                  ->active_actor_task()
-                  ->skip_history_recording);
 }
 
 #endif  //  !BUILDFLAG(IS_ANDROID)

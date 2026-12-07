@@ -668,6 +668,49 @@ TEST_F(ActorCriticalActionLoggerTest,
       normal_task_id, actor::ActorTask::StoppedReason::kTaskComplete);
 }
 
+// Tests that `ShouldLogForTask()` returns true for a Glic task.
+TEST_F(ActorCriticalActionLoggerTest, ShouldLogForTaskReturnsTrueForGlicTask) {
+  TaskId task_id = CreateGlicTask();
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_TRUE(ActorCriticalActionLogger::ShouldLogForTask(*task));
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+// Tests that `ShouldLogForTask()` returns false for a task from an unsupported
+// source.
+TEST_F(ActorCriticalActionLoggerTest,
+       ShouldLogForTaskReturnsFalseForUnsupportedSource) {
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kExperimentalActor, std::nullopt));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_FALSE(ActorCriticalActionLogger::ShouldLogForTask(*task));
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+// Tests that `ShouldLogForTask()` returns false for a Glic task that skips
+// history recording.
+TEST_F(ActorCriticalActionLoggerTest,
+       ShouldLogForTaskReturnsFalseWhenSkippingHistoryRecording) {
+  ActorTaskOptions options;
+  options.skip_history_recording = true;
+  TaskId task_id = CreateGlicTask(std::move(options));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_FALSE(ActorCriticalActionLogger::ShouldLogForTask(*task));
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
 }  // namespace
 
 }  // namespace actor
