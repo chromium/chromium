@@ -1072,12 +1072,15 @@ class GraphBuilderTflite final {
   bool AreConstantOperandsEqual(OperandId lhs_operand_id,
                                 OperandId rhs_operand_id);
 
-  flatbuffers::Offset<::tflite::Tensor> CreateTensor(
-      const BufferInfo& buffer_info,
-      ShapeOffset shape,
-      ::tflite::TensorType tensor_type,
-      StringOffset name = 0,
-      QuantizateParametersOffset quantize_params = 0);
+  // Appends a tensor to `tensors_` and returns its index. Float16 tensors
+  // backed by a buffer are also recorded in `float16_constant_tensors_`,
+  // which `SerializeCastOperation()` requires for constant float16 inputs.
+  TensorIndex CreateTensor(const BufferInfo& buffer_info,
+                           ShapeOffset shape,
+                           ::tflite::TensorType tensor_type,
+                           StringOffset name = 0,
+                           QuantizateParametersOffset quantize_params = 0,
+                           bool record_float16_constant = true);
 
   // No further methods may be called on this class after calling this method
   // because the buffer of `buffer_` is now owned by the detached buffer.
@@ -1143,6 +1146,16 @@ class GraphBuilderTflite final {
   std::vector<BufferOffset> buffers_;
   std::vector<TensorOffset> tensors_;
   std::vector<ExternalBufferOffset> external_buffers_;
+
+  // The buffer and shape of each float16 constant tensor in `tensors_`, keyed
+  // by tensor index. Used by `SerializeCastOperation()` to give a DEQUANTIZE
+  // its own float16 input tensor that aliases the same buffer.
+  struct Float16ConstantTensor {
+    BufferInfo buffer_info;
+    ShapeOffset shape;
+  };
+  absl::flat_hash_map<TensorIndex, Float16ConstantTensor>
+      float16_constant_tensors_;
 
   // Decomposition subgraphs referenced by StableHLO composite operators. They
   // are appended after the main subgraph, so the subgraph index of the entry at
