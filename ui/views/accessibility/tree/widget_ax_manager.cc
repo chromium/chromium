@@ -136,10 +136,8 @@ void WidgetAXManager::Init() {
   if (ui::AXPlatform::GetInstance().GetMode().has_mode(
           ui::AXMode::kNativeAPIs)) {
     Enable();
-  } else {
-    if (widget_->is_top_level()) {
-      InitAXTreeManager();
-    }
+  } else if (widget_->is_top_level() && !ax_tree_manager_) {
+    InitAXTreeManager();
   }
 }
 
@@ -426,9 +424,7 @@ void WidgetAXManager::OnAXModeAdded(ui::AXMode mode) {
 void WidgetAXManager::OnWidgetCreated(Widget* widget) {
   CHECK_EQ(widget_, widget);
   widget_created_ = true;
-  if (is_waiting_for_widget_creation()) {
-    Enable();
-  }
+  Init();
 }
 
 void WidgetAXManager::OnWidgetDestroyed(Widget* widget) {
@@ -700,13 +696,10 @@ void WidgetAXManager::InitAXTreeManager() {
 }
 
 void WidgetAXManager::Enable() {
-  if (is_disabling()) {
-    state_ = State::kDisablingWithPendingEnable;
-    return;
-  }
   if (is_enabled()) {
     return;
   }
+  CHECK(!is_changing_enabled_state_);
 
   if (!widget_) {
     return;
@@ -718,13 +711,13 @@ void WidgetAXManager::Enable() {
   }
 
   if (!widget_created_) {
-    state_ = State::kWaitingForWidgetCreation;
     return;
   }
 
   base::WeakPtr<WidgetAXManager> weak_this = weak_factory_.GetWeakPtr();
   // Parent reconnection requires this manager to be enabled.
-  state_ = State::kEnabling;
+  is_changing_enabled_state_ = true;
+  is_enabled_ = true;
   UpdateParentTreeConnection();
   if (!weak_this) {
     return;
@@ -754,7 +747,7 @@ void WidgetAXManager::Enable() {
   if (!weak_this) {
     return;
   }
-  // Expose the explicit connection only once the rebuilt tree is available.
+  // Publish the explicit connection after the initial update attempt.
   if (View* host_view = ax_tree_host_tracker_.view()) {
     host_view->GetViewAccessibility().SetChildTreeID(ax_tree_id_);
   }
@@ -763,20 +756,18 @@ void WidgetAXManager::Enable() {
   }
   NotifyEnabled();
   if (weak_this) {
-    state_ = State::kEnabled;
+    is_changing_enabled_state_ = false;
   }
 }
 
 void WidgetAXManager::Disable() {
   CHECK(!is_enabling());
-  if (is_waiting_for_widget_creation()) {
-    state_ = State::kDisabled;
-  }
   if (!is_enabled()) {
     return;
   }
 
-  state_ = State::kDisabling;
+  is_changing_enabled_state_ = true;
+  is_enabled_ = false;
   base::WeakPtr<WidgetAXManager> weak_this = weak_factory_.GetWeakPtr();
   // Keep the tracked host as logical intent, but disconnect the active tree.
   DisconnectAXTreeFromHostView(ax_tree_host_tracker_.view());
@@ -810,11 +801,7 @@ void WidgetAXManager::Disable() {
   tree_serializer_.reset();
   tree_source_.reset();
   cache_ = std::make_unique<WidgetViewAXCache>();
-  const bool should_enable = is_disabling_with_pending_enable();
-  state_ = State::kDisabled;
-  if (should_enable) {
-    Enable();
-  }
+  is_changing_enabled_state_ = false;
 }
 
 void WidgetAXManager::NotifyEnabled() {

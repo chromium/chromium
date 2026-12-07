@@ -38,10 +38,6 @@ bool WidgetAXManagerTestApi::has_tree_serializer() const {
   return !!manager_->tree_serializer_;
 }
 
-bool WidgetAXManagerTestApi::enable_on_widget_created() const {
-  return manager_->is_waiting_for_widget_creation();
-}
-
 const std::vector<WidgetAXManager::Event>&
 WidgetAXManagerTestApi::pending_events() const {
   return manager_->pending_events_;

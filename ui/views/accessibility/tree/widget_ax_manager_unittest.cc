@@ -181,14 +181,6 @@ TEST_F(WidgetAXManagerTest, EnableSetsEnabled) {
   EXPECT_TRUE(manager()->is_enabled());
 }
 
-class WidgetAXManagerLifecycleTest : public WidgetAXManagerTest,
-                                     public testing::WithParamInterface<bool> {
-};
-
-INSTANTIATE_TEST_SUITE_P(WidgetAXManagerVariants,
-                         WidgetAXManagerLifecycleTest,
-                         testing::Bool());
-
 TEST_F(WidgetAXManagerTest, DisableClearsActiveStateAndCancelsPendingUpdates) {
   WidgetAXManagerTestApi api(manager());
   View* view = AddFocusableView();
@@ -233,29 +225,55 @@ TEST_F(WidgetAXManagerTest, DisableNeverEnabledPreservesBasicTree) {
   EXPECT_EQ(basic_manager->ax_tree()->size(), 1);
 }
 
-TEST_F(WidgetAXManagerTest, DisableCancelsEnableOnWidgetCreated) {
-  Widget uninitialized_widget;
-  WidgetAXManager uninitialized_manager(&uninitialized_widget);
-  WidgetAXManagerTestApi api(&uninitialized_manager);
-  uninitialized_manager.OnAXModeAdded(ui::AXMode::kNativeAPIs);
-  EXPECT_TRUE(api.enable_on_widget_created());
-  api.Disable();
-  EXPECT_FALSE(api.enable_on_widget_created());
-  Widget::InitParams params = CreateParams(
-      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
-  uninitialized_widget.Init(std::move(params));
-  EXPECT_FALSE(uninitialized_manager.is_enabled());
-  EXPECT_EQ(api.ax_tree_manager(), nullptr);
+TEST_F(WidgetAXManagerTest, WidgetCreationUsesCurrentMode) {
+  class WidgetWithModeChange : public Widget {
+   public:
+    explicit WidgetWithModeChange(bool native_at_creation)
+        : native_at_creation_(native_at_creation) {}
 
-  uninitialized_manager.OnAXModeAdded(ui::AXMode::kNativeAPIs);
-  EXPECT_TRUE(uninitialized_manager.is_enabled());
-  EXPECT_FALSE(api.enable_on_widget_created());
-  EXPECT_NE(api.ax_tree_manager(), nullptr);
+    void OnNativeWidgetCreated() override {
+      ASSERT_TRUE(ax_manager());
+      WidgetAXManagerTestApi api(ax_manager());
+      EXPECT_FALSE(ax_manager()->is_enabled());
+      // Initial setup ran with the opposite mode.
+      EXPECT_EQ(api.ax_tree_manager() != nullptr, native_at_creation_);
+
+      // The test platform changes its mode without notifying observers.
+      const ui::ScopedAXModeSetter ready_mode(
+          native_at_creation_ ? ui::AXMode(ui::AXMode::kNativeAPIs)
+                              : ui::AXMode());
+      Widget::OnNativeWidgetCreated();
+      EXPECT_EQ(ax_manager()->is_enabled(), native_at_creation_);
+      ASSERT_NE(api.ax_tree_manager(), nullptr);
+      if (!native_at_creation_) {
+        EXPECT_EQ(api.ax_tree_manager()->ax_tree()->size(), 1);
+      }
+      observed_creation = true;
+    }
+
+    bool observed_creation = false;
+
+   private:
+    const bool native_at_creation_;
+  };
+
+  for (bool native_at_creation : {false, true}) {
+    SCOPED_TRACE(native_at_creation);
+    const ui::ScopedAXModeSetter initial_mode(
+        native_at_creation ? ui::AXMode()
+                           : ui::AXMode(ui::AXMode::kNativeAPIs));
+    WidgetWithModeChange widget(native_at_creation);
+    widget.Init(CreateParams(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                             Widget::InitParams::TYPE_WINDOW));
+    EXPECT_TRUE(widget.observed_creation);
+  }
 }
 
 TEST_F(WidgetAXManagerTest, DisableNotifiesOncePerTransition) {
   WidgetAXManagerTestApi api(manager());
-  WidgetAXManagerObserver observer;
+  WidgetAXManagerObserver observer(
+      base::BindLambdaForTesting([&] { api.Enable(); }),
+      base::BindLambdaForTesting([&] { api.Disable(); }));
   manager()->AddObserver(&observer);
   api.Disable();
   EXPECT_EQ(observer.disabled_count(), 0);
@@ -269,53 +287,15 @@ TEST_F(WidgetAXManagerTest, DisableNotifiesOncePerTransition) {
   manager()->RemoveObserver(&observer);
 }
 
-TEST_P(WidgetAXManagerLifecycleTest, EnableDuringDisableWaitsForTeardown) {
-  const bool enable_via_ax_mode = GetParam();
+TEST_F(WidgetAXManagerTest, EnableDuringDisabledNotificationIsDisallowed) {
   WidgetAXManagerTestApi api(manager());
-  View* view = AddFocusableView();
   api.Enable();
-  auto old_manager = manager()->GetAXTreeManagerWeakPtrForTesting();
-  const ui::AXTreeID tree_id = manager()->GetAXTreeID();
-  WidgetAXManagerObserver requesting_observer(
-      {}, base::BindLambdaForTesting([&] {
-        EXPECT_FALSE(manager()->is_enabled());
-        EXPECT_TRUE(old_manager);
-        if (enable_via_ax_mode) {
-          ui::AXPlatform::GetInstance().NotifyModeAdded(
-              ui::AXMode::kNativeAPIs);
-        } else {
-          api.Enable();
-          api.Enable();
-        }
-        api.Disable();
-        EXPECT_FALSE(manager()->is_enabled());
-        EXPECT_EQ(api.ax_tree_manager(), old_manager.get());
-      }));
-  WidgetAXManagerObserver verifying_observer(base::BindLambdaForTesting([&] {
-    EXPECT_FALSE(old_manager);
-    EXPECT_EQ(requesting_observer.disabled_count(), 1);
-    EXPECT_EQ(verifying_observer.disabled_count(), 1);
-  }));
-  manager()->AddObserver(&requesting_observer);
-  manager()->AddObserver(&verifying_observer);
+  WidgetAXManagerObserver observer(
+      {}, base::BindLambdaForTesting([&] { api.Enable(); }));
+  manager()->AddObserver(&observer);
 
-  api.Disable();
-
-  EXPECT_TRUE(manager()->is_enabled());
-  EXPECT_FALSE(old_manager);
-  EXPECT_EQ(manager()->GetAXTreeID(), tree_id);
-  EXPECT_NE(api.ax_tree_manager(), nullptr);
-  EXPECT_TRUE(api.tree_source());
-  EXPECT_TRUE(api.has_tree_serializer());
-  EXPECT_TRUE(api.is_observing_focus());
-  EXPECT_EQ(api.cache()->Get(GetUniqueId(view)), &view->GetViewAccessibility());
-  WaitForPreviouslyPostedTasks();
-  EXPECT_EQ(requesting_observer.enabled_count(), 1);
-  EXPECT_EQ(verifying_observer.enabled_count(), 1);
-  EXPECT_EQ(requesting_observer.disabled_count(), 1);
-  EXPECT_EQ(verifying_observer.disabled_count(), 1);
-  manager()->RemoveObserver(&verifying_observer);
-  manager()->RemoveObserver(&requesting_observer);
+  EXPECT_CHECK_DEATH_WITH(api.Disable(), "!is_changing_enabled_state_");
+  manager()->RemoveObserver(&observer);
 }
 
 TEST_F(WidgetAXManagerTest, DisableDuringInitialUpdateIsDisallowed) {
@@ -443,6 +423,9 @@ TEST_F(WidgetAXManagerTest, InitInitializesBasicAXTreeManagerWhenAXOff) {
   EXPECT_EQ(api.ax_tree_manager()->ax_tree()->size(), 1);
 
   EXPECT_EQ(api.ax_tree_manager()->GetRoot()->id(), rax.GetUniqueId());
+  auto* basic_manager = api.ax_tree_manager();
+  manager.Init();
+  EXPECT_EQ(api.ax_tree_manager(), basic_manager);
 }
 
 TEST_F(WidgetAXManagerTest, InitInitializesFullyAXTreeManagerWhenAXOn) {
@@ -992,7 +975,17 @@ TEST_F(WidgetAXManagerEnabledTest,
   ExpectUnhostedTree(child_api, host_view);
   EXPECT_EQ(FindChildWidgetTreeHost(widget(), child_api.ax_tree_id()), nullptr);
 
+  bool initial_update_attempted = false;
+  child_widget->ax_manager()->SetUpdatesAndEventsCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const std::optional<ui::AXUpdatesAndEvents>&) {
+            initial_update_attempted = true;
+            EXPECT_EQ(host_view->GetViewAccessibility().GetChildTreeID(),
+                      ui::AXTreeIDUnknown());
+          }));
   child_api.Enable();
+  child_widget->ax_manager()->SetUpdatesAndEventsCallbackForTesting({});
+  EXPECT_TRUE(initial_update_attempted);
   EXPECT_EQ(child_api.parent_ax_tree_id(),
             host_widget->ax_manager()->GetAXTreeID());
   EXPECT_EQ(host_view->GetViewAccessibility().GetChildTreeID(),

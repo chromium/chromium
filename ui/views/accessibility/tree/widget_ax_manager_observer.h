@@ -27,9 +27,7 @@ class WidgetAXManagerObserver : public base::CheckedObserver {
   // Called once per enabled-to-disabled transition, with is_enabled() false.
   // The old native tree has not yet been destroyed: observers must clear their
   // native accessible references before returning. Observers may remove
-  // themselves or request enablement, which runs after teardown finishes,
-  // before Disable() returns. Nested Disable() calls do not cancel pending
-  // enablement.
+  // themselves. Enabling the manager during this callback CHECKs.
   virtual void OnWidgetAXManagerDisabled() {}
 };
 

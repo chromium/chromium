@@ -27,7 +27,6 @@ class WidgetAXManagerTestApi {
 
   bool is_observing_focus() const;
   bool has_tree_serializer() const;
-  bool enable_on_widget_created() const;
 
   const std::vector<WidgetAXManager::Event>& pending_events() const;
   const absl::flat_hash_set<ui::AXNodeID>& pending_data_updates() const;

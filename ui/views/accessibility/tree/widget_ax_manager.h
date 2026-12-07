@@ -68,16 +68,13 @@ class VIEWS_EXPORT WidgetAXManager : public ui::AXModeObserver,
   WidgetAXManager& operator=(WidgetAXManager&&) = delete;
   ~WidgetAXManager() override;
 
-  // Initializes the manager if needed. Initialization cannot be done in the
-  // constructor because the widget's RootView isn't available yet. Must be
-  // called once.
+  // Initializes resources for the current mode once the widget's RootView is
+  // available. Also called when the native widget becomes ready.
   void Init();
 
   // Includes initial tree construction, which participates in parent wiring
   // and serialization before enabled observers are notified.
-  bool is_enabled() const {
-    return state_ == State::kEnabling || state_ == State::kEnabled;
-  }
+  bool is_enabled() const { return is_enabled_; }
 
   void AddObserver(WidgetAXManagerObserver* observer);
   void RemoveObserver(WidgetAXManagerObserver* observer);
@@ -180,25 +177,14 @@ class VIEWS_EXPORT WidgetAXManager : public ui::AXModeObserver,
  private:
   friend class WidgetAXManagerTestApi;
 
-  bool is_waiting_for_widget_creation() const {
-    return state_ == State::kWaitingForWidgetCreation;
-  }
-  bool is_enabling() const { return state_ == State::kEnabling; }
-  bool is_disabling() const {
-    return state_ == State::kDisabling || is_disabling_with_pending_enable();
-  }
-  bool is_disabling_with_pending_enable() const {
-    return state_ == State::kDisablingWithPendingEnable;
-  }
+  bool is_enabling() const { return is_enabled_ && is_changing_enabled_state_; }
 
   void InitAXTreeManager();
-  // Synchronously builds the tree, or records a pending request if teardown is
-  // in progress.
+  // Synchronously builds the tree and attempts its initial update; the update
+  // may fail. CHECKs if Disable() is still running.
   void Enable();
   // Synchronously tears down the tree, preserving the tracked host for reuse.
   // CHECKs if Enable() is still running, including enabled-observer callbacks.
-  // Enable requests during teardown coalesce into one rebuild after cleanup,
-  // before this returns. Nested Disable calls during teardown do not cancel it.
   // A never-enabled manager retains its basic preinitialized tree.
   void Disable();
   void NotifyEnabled();
@@ -267,26 +253,11 @@ class VIEWS_EXPORT WidgetAXManager : public ui::AXModeObserver,
   // Holds the generated AXTree of AXNodes for the views-based tree.
   std::unique_ptr<ui::BrowserAccessibilityManager> ax_tree_manager_;
 
-  // Native calls and observers can call back during Enable() or Disable().
-  // Enable() during teardown requests one rebuild after cleanup, before
-  // Disable() returns. Further Enable() or Disable() calls do not change that.
-  // During Enable(), another Enable() returns immediately. Calling Disable()
-  // or HostAXTreeInView() before Enable() returns fails a CHECK.
-  enum class State {
-    // Full-tree processing is off; a basic preinitialized tree may remain.
-    kDisabled,
-    // Enablement is requested, but the widget is not ready.
-    kWaitingForWidgetCreation,
-    // Enable() is wiring, building, or notifying observers.
-    kEnabling,
-    // Tree construction, the initial update attempt, and notification finished.
-    kEnabled,
-    // Synchronous teardown, including disabled notification, is underway.
-    kDisabling,
-    // Teardown must finish before a requested Enable() can rebuild the tree.
-    kDisablingWithPendingEnable,
-  };
-  State state_ = State::kDisabled;
+  bool is_enabled_ = false;
+
+  // True while Enable() or Disable() is on the stack, including callbacks.
+  // Same-direction calls are no-ops; opposing calls CHECK.
+  bool is_changing_enabled_state_ = false;
 
   // Automatically unsubscribes from FocusManager on destruction.
   base::ScopedObservation<FocusManager, FocusChangeListener>
