@@ -1,0 +1,22 @@
+Tests the order and the number of the Network lifecycle events of a request that the network service does not serve: a memory cache hit, a blob: URL and a data: URL.
+--- first script (network)
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Script, url scheme: http
+requestWillBeSent count: 1
+response: 200 text/html
+--- second script (memory cache)
+events: requestWillBeSent > requestServedFromCache > responseReceived > dataReceived > loadingFinished
+type: Script, url scheme: http
+requestWillBeSent count: 1
+response: 200 text/html
+--- blob: fetch
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Fetch, url scheme: blob
+requestWillBeSent count: 1
+response: 200 text/plain
+--- data: fetch
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Other, url scheme: data
+requestWillBeSent count: 1
+response: 200 text/plain
+
