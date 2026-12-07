@@ -30,8 +30,8 @@ content::WebContents* FakeWebContentsManager::active_web_contents() const {
   return web_contents_;
 }
 
-content::WebContents* FakeWebContentsManager::webui_contents() const {
-  return web_contents_;
+content::WebContents* FakeWebContentsManager::overlay_contents() const {
+  return nullptr;
 }
 
 content::WebContents* FakeWebContentsManager::guest_contents() const {

@@ -613,7 +613,7 @@ IN_PROC_BROWSER_TEST_P(PrefersColorSchemeTest, FeatureOverridesChromeSchemes) {
 IN_PROC_BROWSER_TEST_P(PrefersColorSchemeTest, PrefersColorSchemeGlic) {
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
-  content::WebContents* webui_contents = instance->host().webui_contents();
+  content::WebContents* webui_contents = instance->host().active_web_contents();
   ASSERT_TRUE(webui_contents);
   ApplyColorProvider(*webui_contents);
 

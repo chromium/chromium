@@ -109,7 +109,7 @@ std::unique_ptr<views::View> GlicSidePanelUi::CreateView(Profile* profile) {
                           delegate_->host().GetWeakPtr()));
   glic_view->SetShowingLoadingPlaceholder(
       delegate_->host().IsShowingNativeLoading());
-  glic_view->SetWebContents(delegate_->host().webui_contents());
+  glic_view->SetWebContents(delegate_->host().active_web_contents());
   glic_view->UpdateBackgroundColor();
   glic_view_ = glic_view->GetWeakPtr();
   return glic_view;
@@ -168,7 +168,7 @@ void GlicSidePanelUi::Focus() {
 }
 
 void GlicSidePanelUi::SetFocusDelayed() {
-  if (auto* web_contents = delegate_->host().webui_contents();
+  if (auto* web_contents = delegate_->host().active_web_contents();
       web_contents && !delegate_->host().IsShowingNativeLoading()) {
     web_contents->Focus();
   } else if (glic_view_) {
@@ -267,7 +267,7 @@ void GlicSidePanelUi::ContentsCreated() {
   if (glic_view_) {
     glic_view_->SetShowingLoadingPlaceholder(
         delegate_->host().IsShowingNativeLoading());
-    glic_view_->SetWebContents(delegate_->host().webui_contents());
+    glic_view_->SetWebContents(delegate_->host().active_web_contents());
   }
   delegate_->host().AttachModalDialogManagerDelegate(
       scoped_modal_dialog_delegate_);

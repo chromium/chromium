@@ -191,7 +191,8 @@ bool Host::IsWebContentPresentAndMatches(
   if (!rfh_contents) {
     return false;
   }
-  return rfh_contents == webui_contents() ||
+  return rfh_contents == active_web_contents() ||
+         rfh_contents == contents_->overlay_contents() ||
          rfh_contents == web_client_contents();
 }
 
@@ -366,13 +367,7 @@ Host::InstanceDelegate& Host::instance_delegate() {
   return *instance_delegate_;
 }
 
-void Host::NotifyWindowIntentToShow() {
-  if (contents_ && contents_->ShouldReloadOnShow()) {
-    Reload();
-  }
-}
-
-void Host::MaybeReloadOnReactivation() {
+void Host::ReloadIfNeeded() {
   if (contents_ && contents_->ShouldReloadOnShow()) {
     Reload();
   }
@@ -399,7 +394,7 @@ bool Host::Print() {
   }
   content::WebContents* web_contents = web_client_contents();
   if (!web_contents) {
-    web_contents = webui_contents();
+    web_contents = active_web_contents();
   }
   if (!web_contents || web_contents->IsCrashed()) {
     return true;
@@ -526,7 +521,7 @@ InstanceId Host::GetInstanceId() const {
   return glic_instance_ ? glic_instance_->id() : InstanceId::CreateNullId();
 }
 
-content::WebContents* Host::webui_contents() const {
+content::WebContents* Host::active_web_contents() const {
   return contents_ ? contents_->active_web_contents() : nullptr;
 }
 
@@ -553,6 +548,9 @@ void Host::UpdateVisibility() {
   if (contents_) {
     contents_->SetVisibility(visibility);
   }
+  // `SetVisibility()` may detach `guest_contents()` when switching to native
+  // loading or an unsized overlay, flipping its visibility back to `HIDDEN`.
+  // Re-apply `visibility` afterward so loading guests stay `VISIBLE`.
   if (content::WebContents* client_contents = web_client_contents()) {
     client_contents->UpdateWebContentsVisibility(visibility);
   }

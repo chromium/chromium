@@ -63,7 +63,7 @@ GlicInactiveSidePanelUi::GlicInactiveSidePanelUi(
   inactive_view_controller_.CaptureScreenshot(
       delegate.host().IsShowingNativeLoading()
           ? nullptr
-          : delegate.host().webui_contents());
+          : delegate.host().active_web_contents());
   scoped_view_observation_.Observe(view.get());
   glic_side_panel_coordinator->SetContentsView(std::move(view));
 }

@@ -501,7 +501,10 @@ class GlicWebClientHandler
       return;
     }
 
-    content::WebContents* parent_web_contents = host_->webui_contents();
+    content::WebContents* parent_web_contents = host_->active_web_contents();
+    if (!parent_web_contents) {
+      return;
+    }
     gfx::NativeView native_view = parent_web_contents->GetContentNativeView();
     const display::Display& display =
         display::Screen::Get()->GetDisplayNearestView(native_view);
@@ -895,7 +898,7 @@ class GlicWebClientHandler
     const GaiaId expected_gaia(options->account_id);
     manager->ShowDrivePicker(
         drive_picker_owner_token_, expected_gaia, is_panel_showing,
-        host_->webui_contents(),
+        host_->active_web_contents(),
         base::BindOnce(
             [](ShowDrivePickerCallback cb,
                base::expected<std::vector<GlicDriveFileSelection>,
@@ -1080,7 +1083,7 @@ class GlicWebClientHandler
       return;
     }
 
-    content::WebContents* web_contents = host().webui_contents();
+    content::WebContents* web_contents = host().active_web_contents();
     ui::WindowAndroid* window_android =
         web_contents ? web_contents->GetTopLevelNativeWindow() : nullptr;
     if (!window_android) {
@@ -1825,7 +1828,7 @@ class GlicWebClientHandler
           "OS permission.");
       return;
     }
-    system_permission_settings::OpenSystemSettings(host_->webui_contents(),
+    system_permission_settings::OpenSystemSettings(host_->active_web_contents(),
                                                    type);
   }
 

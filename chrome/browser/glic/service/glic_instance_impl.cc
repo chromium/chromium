@@ -605,7 +605,7 @@ void GlicInstanceImpl::Show(ShowOptions options) {
     // invoking Glic again at a failed panel should get that retry rather than
     // the stale failure. This is a no-op for a page whose client is up.
     if (options.invocation_source != mojom::InvocationSource::kReshowInactive) {
-      host_.NotifyWindowIntentToShow();
+      host_.ReloadIfNeeded();
     }
     return;
   }
@@ -1653,7 +1653,7 @@ void GlicInstanceImpl::MaybeShowHostUi(
   VLOG(2) << "Glic [InstanceImpl] MaybeShowHostUi, id=" << id_.value();
 
   host_.SetDelegate(delegate);
-  host_.NotifyWindowIntentToShow();
+  host_.ReloadIfNeeded();
 
   NotifyPanelWillOpen(invocation_source, prompt_suggestion, fre_override);
 }
@@ -1954,7 +1954,7 @@ void GlicInstanceImpl::MaybeInitializeHiddenClient(
     EnsureHostAwake();
   }
 
-  host_.NotifyWindowIntentToShow();
+  host_.ReloadIfNeeded();
   NotifyPanelWillOpen(invocation_source, std::nullopt, fre_override);
 }
 
@@ -2031,7 +2031,7 @@ void GlicInstanceImpl::OnEmbedderWindowActivationChanged(bool has_focus) {
   NotifyInstanceActivationChanged(embedder_has_focus_ || HasActiveWebTab());
   if (!embedder_had_focus && embedder_has_focus_ && !is_in_show_ &&
       HasActiveEmbedder()) {
-    host_.MaybeReloadOnReactivation();
+    host_.ReloadIfNeeded();
   }
 }
 

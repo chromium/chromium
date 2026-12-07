@@ -118,7 +118,7 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsBrowserTest,
   constexpr uint64_t kOneMiB = 1024 * 1024;
   // Wait for any transient loading overlay WebContents to finish its
   // 0ms scheduled deletion once the guest is showing.
-  ASSERT_OK(RunUntilNull([&]() { return manager->webui_contents(); }));
+  ASSERT_OK(RunUntilNull([&]() { return manager->overlay_contents(); }));
   ASSERT_OK(RunUntilGreaterThan<uint64_t>(
       [&]() -> uint64_t {
         auto* wc = instance->host().web_client_contents();
@@ -244,13 +244,12 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsWarmingTest,
     // Note: The container is in the warming pool (no active GlicInstance or
     // Host has been attached yet), so WebClient does not connect while warming.
     // Wait for the warmed WebContents to finish loading instead.
-    auto warmed_contents = coordinator()
-                               .GetWebContentsWarmingPoolForTesting()
-                               .GetWarmedWebContents();
+    content::WebContents* warmed_contents =
+        coordinator()
+            .GetWebContentsWarmingPoolForTesting()
+            .GetWarmedWebContents();
     ASSERT_TRUE(warmed_contents);
-    content::WaitForLoadStop(warmed_contents->guest_contents
-                                 ? warmed_contents->guest_contents.get()
-                                 : warmed_contents->webui_contents.get());
+    content::WaitForLoadStop(warmed_contents);
   }
 
   // 2. Simulate memory pressure.

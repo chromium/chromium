@@ -37,7 +37,7 @@ class FakeWebContentsManager : public GlicWebContentsManager {
       ScopedModalDialogManagerDelegate& delegate) override;
   void SetVisibility(content::Visibility visibility) override;
   content::WebContents* active_web_contents() const override;
-  content::WebContents* webui_contents() const override;
+  content::WebContents* overlay_contents() const override;
   content::WebContents* guest_contents() const override;
   std::optional<GuestState> GetGuestState() const override;
   void OnActuatingChanged(bool actuating) override;

@@ -1797,7 +1797,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestRuntimeFeatureOff,
 
   ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kError));
 
-  auto* web_contents = instance->host().webui_contents();
+  auto* web_contents = instance->host().active_web_contents();
   ASSERT_TRUE(web_contents);
 
   // Verify the reload button works.

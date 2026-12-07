@@ -128,7 +128,7 @@ namespace {
     return base::unexpected("GlicInstance is null");
   }
   bool success = base::test::RunUntil([&]() {
-    auto* wc = instance->host().webui_contents();
+    auto* wc = instance->host().active_web_contents();
     return wc && wc->GetRenderWidgetHostView() &&
            !instance->GetPanelSize().IsEmpty() &&
            wc->GetRenderWidgetHostView()->GetVisibleViewportSize() ==
@@ -136,7 +136,7 @@ namespace {
   });
   if (!success) {
     std::stringstream ss;
-    auto* wc = instance->host().webui_contents();
+    auto* wc = instance->host().active_web_contents();
     auto* rwhv = wc ? wc->GetRenderWidgetHostView() : nullptr;
     ss << "Timed out waiting for WebContents size to match panel size. "
        << "Panel size: " << instance->GetPanelSize().ToString()
@@ -722,9 +722,6 @@ IN_PROC_BROWSER_TEST_F(
                        InvokePromotionPageForTab(tab1));
 
   // Programmatic focus does not count as direct user interaction.
-  if (content::WebContents* webui = instance->host().webui_contents()) {
-    webui->Focus();
-  }
   content::WebContents* guest = instance->host().web_client_contents();
   ASSERT_NE(nullptr, guest);
   guest->Focus();
@@ -1330,13 +1327,13 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorPrintingTest,
   // Trigger a reload.
   auto* glic_service = GlicKeyedService::Get(GetProfile());
   glic_service->Reload(
-      instance->host().webui_contents()->GetPrimaryMainFrame());
+      instance->host().active_web_contents()->GetPrimaryMainFrame());
 
   // Wait for the reload to complete.
   ASSERT_OK(WaitForGlicClient(instance));
-  ASSERT_TRUE(content::WaitForLoadStop(instance->host().webui_contents()));
+  ASSERT_TRUE(content::WaitForLoadStop(instance->host().active_web_contents()));
 
-  content::WebContents* glic_contents = instance->host().webui_contents();
+  content::WebContents* glic_contents = instance->host().active_web_contents();
   ASSERT_TRUE(glic_contents);
   auto* print_view_manager =
       printing::PrintViewManager::FromWebContents(glic_contents);

@@ -878,7 +878,8 @@ class GlicBrowserTestMixin : public T {
 
   content::Visibility GetContentsVisibility(GlicInstanceImpl* instance) {
     EXPECT_TRUE(instance);
-    content::WebContents* webui_contents = instance->host().webui_contents();
+    content::WebContents* webui_contents =
+        instance->host().active_web_contents();
     return webui_contents ? webui_contents->GetVisibility()
                           : content::Visibility::HIDDEN;
   }
@@ -1316,7 +1317,7 @@ class GlicBrowserTestMixin : public T {
 
   void TriggerCtrlWheel(GlicInstanceImpl* instance, bool zoom_in) {
     CHECK(instance);
-    content::WebContents* web_contents = instance->host().webui_contents();
+    content::WebContents* web_contents = instance->host().active_web_contents();
     TriggerCtrlWheel(web_contents, zoom_in);
   }
 

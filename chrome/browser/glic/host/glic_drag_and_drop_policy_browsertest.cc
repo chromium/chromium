@@ -127,7 +127,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragAndDropPolicyTest, testDragAndDropDlp) {
       temp_dir, "test.txt", "This is some test content for DLP scanning.");
 
   drag_and_drop_test_utils::DragAndDropSimulator simulator(
-      glic_host->webui_contents());
+      glic_host->active_web_contents());
   ASSERT_TRUE(simulator.SimulateDragEnter(host_relative_point, test_file));
 
   ContinueJsTest();
@@ -175,7 +175,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragAndDropPolicyTest, testDragAndDropDlpBlocked) {
                      "This content should be blocked by DLP policy.");
 
   drag_and_drop_test_utils::DragAndDropSimulator simulator(
-      glic_host->webui_contents());
+      glic_host->active_web_contents());
   ASSERT_TRUE(simulator.SimulateDragEnter(host_relative_point, test_file));
 
   ContinueJsTest();
@@ -253,7 +253,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragAndDropPolicyTest,
 
   // 3. Setup Glic host Drop simulator.
   drag_and_drop_test_utils::DragAndDropSimulator simulator(
-      glic_host->webui_contents());
+      glic_host->active_web_contents());
   gfx::Point host_relative_point = GetGuestCenterInHost(*glic_host);
 
   // 4. Start waiting for Gtest's real drag to initiate.

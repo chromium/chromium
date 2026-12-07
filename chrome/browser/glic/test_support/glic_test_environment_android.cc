@@ -73,7 +73,7 @@ class GlicTestEnvironmentAndroid {
       return nullptr;
     }
 
-    return GetGlicGuestWebContents(instance->host().webui_contents());
+    return GetGlicGuestWebContents(instance->host().active_web_contents());
   }
 
   void Destroy() {

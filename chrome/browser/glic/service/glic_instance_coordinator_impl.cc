@@ -437,15 +437,14 @@ GlicInstanceCoordinatorImpl::GetAllUnhibernatedWebContents() {
   for (const auto& entry : instances_) {
     if (entry.second && !entry.second->IsHibernated()) {
       auto* manager = entry.second->host().contents_manager();
-      result.push_back({manager ? manager->webui_contents() : nullptr,
+      result.push_back({manager ? manager->overlay_contents() : nullptr,
                         entry.second->host().web_client_contents()});
     }
   }
   if (web_contents_warming_pool_) {
-    if (auto warmed_contents =
+    if (content::WebContents* warmed_contents =
             web_contents_warming_pool_->GetWarmedWebContents()) {
-      result.push_back({warmed_contents->webui_contents.get(),
-                        warmed_contents->guest_contents.get()});
+      result.push_back({nullptr, warmed_contents});
     }
   }
   return result;

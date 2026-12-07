@@ -4,6 +4,8 @@
 
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 
+#include <optional>
+
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -434,15 +436,8 @@ GlicWebContentsWarmingPool::GetWarmedContainerForTesting() const {
   return warmed_container_.get();
 }
 
-std::optional<GlicWebContentsWarmingPool::WarmedWebContents>
-GlicWebContentsWarmingPool::GetWarmedWebContents() const {
-  if (!warmed_container_) {
-    return std::nullopt;
-  }
-  return WarmedWebContents{
-      .webui_contents = warmed_container_->webui_contents(),
-      .guest_contents = warmed_container_->guest_contents(),
-  };
+content::WebContents* GlicWebContentsWarmingPool::GetWarmedWebContents() const {
+  return warmed_container_ ? warmed_container_->guest_contents() : nullptr;
 }
 
 }  // namespace glic

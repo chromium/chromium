@@ -486,11 +486,6 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::SetVisibility(
   }
 }
 
-const gfx::Size&
-GlicNoWebviewContentsManager::OverlayContentsManager::cached_size() const {
-  return cached_size_;
-}
-
 bool GlicNoWebviewContentsManager::OverlayContentsManager::ShouldReloadOnShow()
     const {
   if (IsCrashed()) {
@@ -534,7 +529,6 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::
   if (size.IsEmpty()) {
     return;
   }
-  cached_size_ = size;
   owner_->cached_overlay_size_ = size;
   owner_->ApplySizeToGuest();
 }
@@ -734,10 +728,6 @@ GlicNoWebviewContentsManager::~GlicNoWebviewContentsManager() {
     actor::StopOffscreenRenderingForWebContents(guest_contents());
   }
 #endif
-}
-
-content::WebContents* GlicNoWebviewContentsManager::webui_contents() const {
-  return overlay_contents();
 }
 
 content::WebContents* GlicNoWebviewContentsManager::guest_contents() const {
@@ -1069,8 +1059,7 @@ void GlicNoWebviewContentsManager::OnGuestMainPageLoaded() {
 void GlicNoWebviewContentsManager::OnGuestNavigated(
     const GURL& url,
     bool is_api_allowed,
-    mojom::GuestPageType page_type,
-    bool is_initial_commit) {
+    mojom::GuestPageType page_type) {
   StopGuestBootstrap();
   guest_main_page_loaded_.Set(false);
 

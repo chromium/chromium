@@ -110,7 +110,7 @@ void GlicDragAndDropTestBase::PrepareGuestForDrag(Host& glic_host) {
   // Wait for `GlicNoWebviewContentsManager` to swap `active_web_contents()` to
   // `guest_contents`.
   ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return glic_host.webui_contents() == guest_contents; }));
+      [&]() { return glic_host.active_web_contents() == guest_contents; }));
 #if BUILDFLAG(IS_ANDROID)
   // Disable and blur the autofocus `<input id="inputBox">` in `test.html` so
   // Android's `InputMethodManager` does not keep the soft keyboard open and

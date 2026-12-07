@@ -1316,13 +1316,6 @@ IN_PROC_BROWSER_TEST_F(
       CheckResult(
           [&]() {
             content::RenderFrameHost* frame = FindGlicGuestMainFrame();
-            if (!frame && GetHost() && GetHost()->webui_contents() &&
-                !GetHost()->webui_contents()->GetInnerWebContents().empty()) {
-              frame = GetHost()
-                          ->webui_contents()
-                          ->GetInnerWebContents()[0]
-                          ->GetPrimaryMainFrame();
-            }
             CHECK(frame);
             return content::EvalJs(frame,
                                    R"js(

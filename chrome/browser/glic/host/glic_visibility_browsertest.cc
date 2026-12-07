@@ -186,18 +186,13 @@ std::string DescribeVisibilityState(GlicInstanceImpl* instance) {
       RunUntilEqual([&]() { return pool.HasWarmedContainerForTesting(); }, true,
                     "Timed out waiting for warmed container"));
   RETURN_IF_ERROR(RunUntilNotNull(
-      [&]() -> content::WebContents* {
-        auto warmed_contents = pool.GetWarmedWebContents();
-        return warmed_contents ? warmed_contents->guest_contents.get()
-                               : nullptr;
-      },
+      [&]() -> content::WebContents* { return pool.GetWarmedWebContents(); },
       "Timed out waiting for warmed guest_contents"));
 
-  auto warmed_contents = pool.GetWarmedWebContents();
-  if (!warmed_contents || !warmed_contents->guest_contents) {
+  content::WebContents* guest_contents = pool.GetWarmedWebContents();
+  if (!guest_contents) {
     return base::unexpected("guest_contents is null after waiting");
   }
-  content::WebContents* guest_contents = warmed_contents->guest_contents.get();
   if (!content::WaitForLoadStop(guest_contents)) {
     return base::unexpected("WaitForLoadStop failed for warmed guest contents");
   }
@@ -376,12 +371,6 @@ std::string DescribeVisibilityState(GlicInstanceImpl* instance) {
     return base::unexpected(
         base::StrCat({"client_contents window.screen.height is <= 0 [",
                       DescribeVisibilityState(instance), "]"}));
-  }
-
-  content::WebContents* webui_contents = instance->host().webui_contents();
-  if (webui_contents && webui_contents != client_contents) {
-    RETURN_IF_ERROR(
-        WaitForWebContentsRendered(instance, webui_contents, "webui_contents"));
   }
 
   return base::ok();

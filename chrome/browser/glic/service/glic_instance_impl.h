@@ -509,9 +509,8 @@ class GlicInstanceImpl : public GlicInstance,
   void UpdateLastActiveTime(EmbedderKey key);
   bool ShouldShowInactiveSidePanel(const SidePanelShowOptions& options) const;
 
-  // Idempotency helper: if the instance is hibernated
-  // (!host_.webui_contents()), creates the WebUI container. No-op if contents
-  // already exist.
+  // Idempotency helper: if the instance is hibernated (!host_.IsAwake()),
+  // creates the WebContents manager. No-op if contents already exist.
   void EnsureHostAwake();
 
   tabs::TabInterface* FindForegroundTabToActivate() const;

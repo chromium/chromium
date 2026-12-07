@@ -299,13 +299,10 @@ class Host : public GlicSharingManagerProvider {
   // Reload the web contents.
   void Reload();
 
-  // Signals the glic WebUI that the glic window will be shown soon.
-  void NotifyWindowIntentToShow();
-
-  // Reloads the client if it is in a recoverable failure/crashed state when
-  // the host's active embedder window becomes active again (e.g. returning to
-  // Chrome after a background renderer kill).
-  void MaybeReloadOnReactivation();
+  // Reloads the client if it is in a recoverable failure/crashed state (e.g.
+  // before showing the panel or returning to Chrome after a background renderer
+  // kill).
+  void ReloadIfNeeded();
 
   // Waits for the client load to finish, or runs `callback` immediately if
   // loading has already succeeded or failed.
@@ -344,8 +341,9 @@ class Host : public GlicSharingManagerProvider {
   void OnGuestWebClientCleared(bool had_web_client);
 
   GlicWebContentsManager* contents_manager() { return contents_.get(); }
-  // Returns the WebUI web contents. May be null.
-  content::WebContents* webui_contents() const;
+  // Returns the active WebContents currently displayed in the panel (guest or
+  // overlay). May be null when hibernated, hidden, or showing native loading.
+  content::WebContents* active_web_contents() const;
 
   // Attaches `delegate` to all WebContents managed by this host.
   void AttachModalDialogManagerDelegate(
@@ -605,7 +603,6 @@ class Host : public GlicSharingManagerProvider {
   std::optional<ClientLoadErrorReason> client_load_error_reason_;
   // Derived from `client_load_failed_` and web client connectivity.
   ClientLoadState client_load_state_ = ClientLoadState::kLoading;
-  std::optional<mojom::PanelState> pending_panel_state_;
   ClientState client_state_;
   bool drag_resize_enabled_ = false;
 

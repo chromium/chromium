@@ -566,7 +566,6 @@ void GlicWebClientManager::AttachGuestContents(
   CHECK(guest_contents);
   DVLOG(1) << "Glic [WebClientManager] AttachGuestContents " << guest_contents;
   pending_disconnect_weak_ptr_factory_.InvalidateWeakPtrs();
-  has_navigation_committed_ = false;
   blocked_navigation_ids_.clear();
   consecutive_guest_canonicalizations_ = 0;
   guest_load_stage_ = GuestLoadStage::kNotStarted;
@@ -669,9 +668,8 @@ void GlicWebClientManager::OnGuestNavigationBlocked(
   }
   metrics_->OnGuestNavigation(page_type, /*is_api_allowed=*/false);
   if (delegate_) {
-    delegate_->OnGuestNavigated(
-        blocked_url, /*is_api_allowed=*/false, page_type,
-        /*is_initial_commit=*/!has_navigation_committed_);
+    delegate_->OnGuestNavigated(blocked_url, /*is_api_allowed=*/false,
+                                page_type);
   }
   UnsetWebClient(GlicWebClientLifecycleEvent::kDisconnectedOnNavigation);
 }
@@ -926,14 +924,11 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
       page_type, is_api_allowed,
       Profile::FromBrowserContext(guest_main_frame->GetBrowserContext()),
       guest_main_frame->GetLastCommittedURL());
-  bool is_initial_commit = !has_navigation_committed_;
-  has_navigation_committed_ = true;
-
-  // Note, this notifies the WebUI page about the navigation, which may hide or
+  // Note, this notifies the owner about the navigation, which may hide or
   // show the guest contents.
   if (delegate_) {
     delegate_->OnGuestNavigated(guest_main_frame->GetLastCommittedURL(),
-                                is_api_allowed, page_type, is_initial_commit);
+                                is_api_allowed, page_type);
   }
   UnsetWebClient(GlicWebClientLifecycleEvent::kDisconnectedOnNavigation);
 }

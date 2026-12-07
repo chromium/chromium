@@ -100,7 +100,7 @@ GlicSidePanelUi::GlicSidePanelUi(Profile* profile,
   // (such as zoom changes and keyboard events).
   // TODO(crbug.com/534807813): Plumb remaining required delegate callbacks via
   // PrivilegedWebContents APIs instead of setting the delegate directly.
-  content::WebContents* web_contents = delegate_->host().webui_contents();
+  content::WebContents* web_contents = delegate_->host().active_web_contents();
   SetWebContentsDelegate(web_contents, /*delegate=*/this);
   ConfigureGlicDragAndDropForWebContents(web_contents);
 
@@ -133,7 +133,7 @@ GlicSidePanelUi::~GlicSidePanelUi() {
   panel_focus_dependent_hotkey_manager_.reset();
   panel_visibility_dependent_hotkey_manager_.reset();
   co_browse_views_resetter_.RunAndReset();
-  content::WebContents* web_contents = delegate_->host().webui_contents();
+  content::WebContents* web_contents = delegate_->host().active_web_contents();
   SetWebContentsDelegate(web_contents, /*delegate=*/nullptr,
                          /*expected_delegate=*/this);
 }
@@ -176,7 +176,7 @@ void GlicSidePanelUi::Focus() {
     co_browse_views_->RequestFocus();
     return;
   }
-  if (auto* web_contents = delegate_->host().webui_contents()) {
+  if (auto* web_contents = delegate_->host().active_web_contents()) {
     web_contents->Focus();
   }
 }
@@ -185,7 +185,7 @@ bool GlicSidePanelUi::HasFocus() {
   if (co_browse_views_) {
     return co_browse_views_->HasFocus();
   }
-  if (auto* web_contents = delegate_->host().webui_contents()) {
+  if (auto* web_contents = delegate_->host().active_web_contents()) {
     if (auto* view = web_contents->GetRenderWidgetHostView()) {
       return view->HasFocus();
     }
@@ -198,7 +198,7 @@ mojom::PanelState GlicSidePanelUi::GetPanelState() const {
 }
 
 gfx::Size GlicSidePanelUi::GetPanelSize() {
-  if (auto* web_contents = delegate_->host().webui_contents()) {
+  if (auto* web_contents = delegate_->host().active_web_contents()) {
     return web_contents->GetContainerBounds().size();
   }
   return gfx::Size();
@@ -255,7 +255,7 @@ void GlicSidePanelUi::RestoreFocusAfterReload() {
 }
 
 void GlicSidePanelUi::ContentsCreated() {
-  content::WebContents* web_contents = delegate_->host().webui_contents();
+  content::WebContents* web_contents = delegate_->host().active_web_contents();
   SetWebContentsDelegate(web_contents, /*delegate=*/this);
   ConfigureGlicDragAndDropForWebContents(web_contents);
   if (co_browse_views_) {
@@ -267,7 +267,7 @@ void GlicSidePanelUi::ContentsCreated() {
 
 void GlicSidePanelUi::ActiveWebContentsChanged(
     content::WebContents* new_contents) {
-  content::WebContents* old_contents = delegate_->host().webui_contents();
+  content::WebContents* old_contents = delegate_->host().active_web_contents();
   if (old_contents && old_contents != new_contents) {
     SetWebContentsDelegate(old_contents, /*delegate=*/nullptr,
                            /*expected_delegate=*/this);

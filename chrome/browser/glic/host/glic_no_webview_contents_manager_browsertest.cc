@@ -454,8 +454,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                                                  /*initially_hidden=*/true);
     warming_manager.OnGuestNavigated(GURL("https://example.com/"),
                                      /*is_api_allowed=*/true,
-                                     mojom::GuestPageType::kLoadError,
-                                     /*is_initial_commit=*/true);
+                                     mojom::GuestPageType::kLoadError);
     EXPECT_THAT(GetRecordedClientLoadErrors(recorder), testing::IsEmpty());
     warming_manager.AttachToHost(&instance->host());
     EXPECT_THAT(GetRecordedClientLoadErrors(recorder),
@@ -476,8 +475,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
 
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/true,
-                            mojom::GuestPageType::kLogin,
-                            /*is_initial_commit=*/true);
+                            mojom::GuestPageType::kLogin);
   // A web login page is shown to the user directly rather than as an error, so
   // it is not reported.
   EXPECT_THAT(
@@ -488,8 +486,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
 
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/false,
-                            mojom::GuestPageType::kSecurityInterstitial,
-                            /*is_initial_commit=*/true);
+                            mojom::GuestPageType::kSecurityInterstitial);
   // A security interstitial page is shown to the user directly rather than as
   // an error, so it is not reported.
   EXPECT_THAT(
@@ -500,8 +497,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
 
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/true,
-                            mojom::GuestPageType::kDisabledByAdmin,
-                            /*is_initial_commit=*/true);
+                            mojom::GuestPageType::kDisabledByAdmin);
   EXPECT_THAT(GetRecordedClientLoadErrors(recorder),
               testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
                                    StructuredErrorReason::CLIENT_ERROR,
@@ -634,8 +630,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                            StructuredErrorReason::GUEST_HTTP_SERVER_ERROR));
 
   manager->OnGuestNavigated(GURL(), /*is_api_allowed=*/false,
-                            mojom::GuestPageType::kOriginBlocked,
-                            /*is_initial_commit=*/true);
+                            mojom::GuestPageType::kOriginBlocked);
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
@@ -652,14 +647,12 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   // `GetGuestOriginBlockedReason()`).
   manager->ClearErrorState();
   manager->OnGuestNavigated(GURL("about:blank"), /*is_api_allowed=*/false,
-                            mojom::GuestPageType::kOriginBlocked,
-                            /*is_initial_commit=*/true);
+                            mojom::GuestPageType::kOriginBlocked);
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
 
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/false,
-                            mojom::GuestPageType::kRegular,
-                            /*is_initial_commit=*/true);
+                            mojom::GuestPageType::kRegular);
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
@@ -922,8 +915,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
 
   manager.OnGuestNavigated(manager.guest_contents()->GetLastCommittedURL(),
                            /*is_api_allowed=*/true,
-                           mojom::GuestPageType::kRegular,
-                           /*is_initial_commit=*/true);
+                           mojom::GuestPageType::kRegular);
   EXPECT_EQ(manager.guest_contents()->GetVisibility(),
             content::Visibility::HIDDEN);
 
@@ -2275,19 +2267,18 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewGuestInitialSizeBrowserTest,
                        AppliesInitialSizeWhileWarming) {
   auto& warming_pool = coordinator().GetWebContentsWarmingPoolForTesting();
   warming_pool.MaybeStartWarming(GlicWarmingTrigger::kStartup);
-  auto warmed_contents = warming_pool.GetWarmedWebContents();
-  ASSERT_TRUE(warmed_contents.has_value());
-  ASSERT_TRUE(warmed_contents->guest_contents);
-  EXPECT_TRUE(content::WaitForLoadStop(warmed_contents->guest_contents.get()));
+  content::WebContents* warmed_contents = warming_pool.GetWarmedWebContents();
+  ASSERT_TRUE(warmed_contents);
+  EXPECT_TRUE(content::WaitForLoadStop(warmed_contents));
 
-  auto actual_size = warmed_contents->guest_contents->GetRenderWidgetHostView()
-                         ->GetVisibleViewportSize();
+  auto actual_size =
+      warmed_contents->GetRenderWidgetHostView()->GetVisibleViewportSize();
   // Don't check exact size, it may round to a different value than the one
   // that's specified.
   EXPECT_GT(actual_size.width(), 0);
   EXPECT_GT(actual_size.height(), 0);
 
-  EXPECT_EQ(true, content::EvalJs(warmed_contents->guest_contents.get(),
+  EXPECT_EQ(true, content::EvalJs(warmed_contents,
                                   "window.innerWidth > 0 && "
                                   "window.innerHeight > 0"));
 }
@@ -2301,10 +2292,9 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewGuestInitialSizeBrowserTest,
     return container && container->web_client_manager()
                             .has_pending_web_client_receiver_for_testing();
   }));
-  auto warmed_contents = warming_pool.GetWarmedWebContents();
-  ASSERT_TRUE(warmed_contents.has_value());
-  ASSERT_TRUE(warmed_contents->guest_contents);
-  EXPECT_TRUE(content::WaitForLoadStop(warmed_contents->guest_contents.get()));
+  content::WebContents* warmed_contents = warming_pool.GetWarmedWebContents();
+  ASSERT_TRUE(warmed_contents);
+  EXPECT_TRUE(content::WaitForLoadStop(warmed_contents));
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));

@@ -89,7 +89,6 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
     GlicOverlayUI* GetOverlayUI() const;
     void ObservePanelState(ObservableValueView<mojom::PanelState>& panel_state);
     void SetVisibility(content::Visibility visibility);
-    const gfx::Size& cached_size() const;
     bool ShouldReloadOnShow() const;
 
     // Determines what the overlay state should be based on explicit inputs:
@@ -149,7 +148,6 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
     ObservedValue<GuestState> guest_state_;
     ObservedValue<bool> guest_main_page_loaded_;
     std::optional<ObservedValue<mojom::PanelState>> panel_state_;
-    gfx::Size cached_size_;
   };
 
   GlicNoWebviewContentsManager(Profile* profile,
@@ -170,7 +168,7 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
   bool IsShowingNativeLoading() const override;
   base::CallbackListSubscription RegisterNativeLoadingChangedCallback(
       NativeLoadingChangedCallback callback) override;
-  content::WebContents* webui_contents() const override;
+  content::WebContents* overlay_contents() const override;
   content::WebContents* guest_contents() const override;
   std::optional<GuestState> GetGuestState() const override;
   void OnActuatingChanged(bool actuating) override;
@@ -188,15 +186,11 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
   void OnGuestNavigationStarted() override;
   void OnGuestNavigated(const GURL& url,
                         bool is_api_allowed,
-                        mojom::GuestPageType page_type,
-                        bool is_initial_commit) override;
+                        mojom::GuestPageType page_type) override;
   void OnGuestMainPageLoaded() override;
   void OnGuestProcessGone(base::TerminationStatus status) override;
   void OnWebClientCreated() override;
   void OnWebClientStateChanged(mojom::WebClientState state) override;
-
-  // Returns the loading/error overlay WebContents if currently allocated.
-  content::WebContents* overlay_contents() const;
 
   // Lifecycle display states of the container.
   enum class DisplayState {

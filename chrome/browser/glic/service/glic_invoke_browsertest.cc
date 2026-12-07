@@ -3911,8 +3911,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // Ensure the renderer has processed the invoke mojo IPC before we freeze it
   // by closing the tab.
-  EXPECT_EQ(true,
-            content::EvalJs(weak_instance->host().webui_contents(), "true"));
+  EXPECT_EQ(true, content::EvalJs(weak_instance->host().active_web_contents(),
+                                  "true"));
 
   // 3. Close the tab. This should NOT fail the invocation because actuation
   // started.
@@ -4345,7 +4345,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
 // The `Host` state-transition tests below exercise `SetClientLoadFailed()` and
 // `ClearClientLoadFailed()` directly on top of the failure
 // `DisconnectWebClient()` leaves behind, using `kReshowInactive` so showing an
-// already-open panel does not trigger `NotifyWindowIntentToShow` reload.
+// already-open panel does not trigger `ReloadIfNeeded` reload.
 
 // Withdrawing the failure (a reload, or the retry on show) also forgets its
 // cause: a later `kUnknown` failure is a plain load error, not a stale

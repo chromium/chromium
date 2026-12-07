@@ -165,7 +165,7 @@ void GlicFloatingUi::CreateAndSetupWidget(gfx::Rect initial_bounds) {
                           delegate_->host().GetWeakPtr()));
   glic_view->SetShowingLoadingPlaceholder(
       delegate_->host().IsShowingNativeLoading());
-  glic_view->SetWebContents(delegate_->host().webui_contents());
+  glic_view->SetWebContents(delegate_->host().active_web_contents());
   glic_delegate_ =
       GlicWidget::CreateWidgetDelegate(std::move(glic_view), user_resizable_);
   glic_delegate_->SetAccessibleTitle(
@@ -433,7 +433,7 @@ void GlicFloatingUi::ContentsCreated() {
   if (auto* glic_view = GetGlicView()) {
     glic_view->SetShowingLoadingPlaceholder(
         delegate_->host().IsShowingNativeLoading());
-    glic_view->SetWebContents(delegate_->host().webui_contents());
+    glic_view->SetWebContents(delegate_->host().active_web_contents());
   }
   delegate_->host().AttachModalDialogManagerDelegate(
       scoped_modal_dialog_delegate_);
@@ -454,7 +454,7 @@ void GlicFloatingUi::Focus() {
     return;
   }
   GetGlicWidget()->Activate();
-  if (auto* web_contents = delegate_->host().webui_contents();
+  if (auto* web_contents = delegate_->host().active_web_contents();
       web_contents && !delegate_->host().IsShowingNativeLoading()) {
     web_contents->Focus();
   } else if (auto* glic_view = GetGlicView()) {

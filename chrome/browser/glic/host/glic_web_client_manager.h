@@ -122,8 +122,7 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
     // navigation was blocked before commit.
     virtual void OnGuestNavigated(const GURL& url,
                                   bool is_api_allowed,
-                                  mojom::GuestPageType page_type,
-                                  bool is_initial_commit) {}
+                                  mojom::GuestPageType page_type) {}
     // The guest main frame completed its onload event for a regular allowed
     // page (when kGlicShowLoaderUntilMainPageOnload is enabled).
     virtual void OnGuestMainPageLoaded() {}
@@ -247,8 +246,6 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
   // after the web client disconnects.
   raw_ptr<GlicWebClientAccess> web_client_ = nullptr;
 
-  // Whether the guest frame has completed at least one navigation commit.
-  bool has_navigation_committed_ = false;
   // Primary-main-frame navigations that have already been handled as blocked,
   // avoiding duplicate notifications when multiple throttles or observers
   // detect the same blocked navigation.

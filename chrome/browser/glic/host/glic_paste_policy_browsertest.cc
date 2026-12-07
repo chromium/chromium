@@ -946,9 +946,9 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_NE(block_dialog.dialog_delegate(), nullptr);
   views::Widget* dialog_widget = block_dialog.dialog_delegate()->GetWidget();
   ASSERT_NE(dialog_widget, nullptr);
-  ASSERT_NE(instance->host().webui_contents(), nullptr);
+  ASSERT_NE(instance->host().active_web_contents(), nullptr);
   views::Widget* floaty_widget = views::Widget::GetTopLevelWidgetForNativeView(
-      instance->host().webui_contents()->GetNativeView());
+      instance->host().active_web_contents()->GetNativeView());
   views::Widget* browser_widget = views::Widget::GetWidgetForNativeWindow(
       GetBrowser()->GetWindow()->GetNativeWindow());
   ASSERT_NE(floaty_widget, nullptr);

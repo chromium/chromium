@@ -129,13 +129,14 @@ class DISABLED_GlicProfileManagerUiTest : public test::InteractiveGlicTest {
   }
 
   auto CacheClientContents(bool) {
-    return Do([this]() { web_client_contents_ = GetHost()->webui_contents(); });
+    return Do(
+        [this]() { web_client_contents_ = GetHost()->active_web_contents(); });
   }
 
   auto CheckCachedClientContents(bool) {
     return Do([this]() {
-      EXPECT_EQ(web_client_contents_, GetHost()->webui_contents());
-      EXPECT_NE(nullptr, GetHost()->webui_contents());
+      EXPECT_EQ(web_client_contents_, GetHost()->active_web_contents());
+      EXPECT_NE(nullptr, GetHost()->active_web_contents());
       web_client_contents_ = nullptr;
     });
   }

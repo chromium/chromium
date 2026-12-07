@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_GLIC_HOST_GLIC_WEB_CONTENTS_WARMING_POOL_H_
 
 #include <memory>
-#include <optional>
 
 #include "base/feature.h"
 #include "base/memory/post_delayed_memory_reduction_task.h"
@@ -123,11 +122,6 @@ class GlicWebContentsWarmingPool : public ProfileObserver {
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicWarmedContainerFate)
 
-  struct WarmedWebContents {
-    raw_ptr<content::WebContents> webui_contents = nullptr;
-    raw_ptr<content::WebContents> guest_contents = nullptr;
-  };
-
   bool HasWarmedContainerForTesting() const;
   base::OneShotTimer& GetDelayTimerForTesting() {
     return backfill_scheduler_.GetTimerForTesting();
@@ -139,7 +133,7 @@ class GlicWebContentsWarmingPool : public ProfileObserver {
     return expiry_timer_.IsRunning();
   }
   GlicWebContentsManager* GetWarmedContainerForTesting() const;
-  std::optional<WarmedWebContents> GetWarmedWebContents() const;
+  content::WebContents* GetWarmedWebContents() const;
 
  protected:
   // Provides derived classes access to the profile when overriding

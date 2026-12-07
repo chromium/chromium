@@ -39,7 +39,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragAndDropBrowserTest, testDragAndDropFile) {
       temp_dir, "test.txt", "This is some test content for file drop.");
 
   drag_and_drop_test_utils::DragAndDropSimulator simulator(
-      glic_host->webui_contents());
+      glic_host->active_web_contents());
   ASSERT_TRUE(simulator.SimulateDragEnter(host_relative_point, test_file));
 
   ContinueJsTest();
@@ -67,7 +67,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragAndDropBrowserTest,
   gfx::Point host_relative_point = GetGuestCenterInHost(*glic_host);
 
   drag_and_drop_test_utils::DragAndDropSimulator simulator(
-      glic_host->webui_contents());
+      glic_host->active_web_contents());
   ASSERT_TRUE(
       simulator.SimulateDragEnter(host_relative_point, "Disallowed text"));
   ASSERT_TRUE(simulator.SimulateDrop(host_relative_point));
@@ -98,7 +98,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragAndDropBrowserTest,
       temp_dir, "test.txt", "This is some test content for file drop.");
 
   drag_and_drop_test_utils::DragAndDropSimulator simulator(
-      glic_host->webui_contents());
+      glic_host->active_web_contents());
   ASSERT_TRUE(simulator.SimulateDragEnter(host_relative_point, test_file));
   ASSERT_TRUE(simulator.SimulateDrop(host_relative_point));
 
