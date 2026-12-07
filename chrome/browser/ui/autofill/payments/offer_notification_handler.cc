@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "build/build_config.h"
@@ -130,35 +129,21 @@ void OfferNotificationHandler::UpdateOfferNotificationVisibility() {
   const GURL& url =
       web_contents()->GetPrimaryMainFrame()->GetLastCommittedURL();
 
-  if (ValidOfferExistsForUrl(url)) {
-    // TODO(crbug.com/40179715): GetOfferForUrl needs to know whether to give
-    //   precedence to card-linked offers or promo code offers. Eventually,
-    //   promo code offers should take precedence if a bubble is shown.
-    //   Currently, if a url has both types of offers and the promo code offer
-    //   is selected, no bubble will end up being shown (due to not yet being
-    //   implemented).
-    AutofillOfferManager& offer_manager = GetOfferManager();
-    const AutofillOfferData* const offer = offer_manager.GetOfferForUrl(url);
-    CHECK(IsOfferValid(offer));
-    const std::string& offer_id = offer->GetOfferId();
-    bool offer_id_has_shown_before =
-        offer_manager.HasShownNotification(offer_id);
-    client_->GetPaymentsAutofillClient()->UpdateOfferNotification(
-        *offer,
-        {
-            .notification_has_been_shown = offer_id_has_shown_before,
-            .show_notification_automatically = !offer_id_has_shown_before,
-        });
-    offer_manager.MarkNotificationShown(offer_id);
-  } else {
-    client_->GetPaymentsAutofillClient()->DismissOfferNotification();
-  }
-}
-
-bool OfferNotificationHandler::ValidOfferExistsForUrl(const GURL& url) const {
   AutofillOfferManager& offer_manager = GetOfferManager();
-  return offer_manager.IsUrlEligible(url) &&
-         IsOfferValid(offer_manager.GetOfferForUrl(url));
+  const AutofillOfferData* const offer = offer_manager.GetOfferForUrl(url);
+  if (!IsOfferValid(offer)) {
+    client_->GetPaymentsAutofillClient()->DismissOfferNotification();
+    return;
+  }
+
+  const std::string& offer_id = offer->GetOfferId();
+  bool offer_id_has_shown_before = offer_manager.HasShownNotification(offer_id);
+  client_->GetPaymentsAutofillClient()->UpdateOfferNotification(
+      *offer, {
+                  .notification_has_been_shown = offer_id_has_shown_before,
+                  .show_notification_automatically = !offer_id_has_shown_before,
+              });
+  offer_manager.MarkNotificationShown(offer_id);
 }
 
 AutofillOfferManager& OfferNotificationHandler::GetOfferManager() const {

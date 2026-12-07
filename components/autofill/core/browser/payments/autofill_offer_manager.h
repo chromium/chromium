@@ -8,7 +8,6 @@
 #include <string>
 
 #include "base/containers/flat_set.h"
-#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ref.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -29,10 +28,6 @@ class AutofillOfferManager : public KeyedService {
   AutofillOfferManager(const AutofillOfferManager&) = delete;
   AutofillOfferManager& operator=(const AutofillOfferManager&) = delete;
 
-  // Returns true only if there is an active promo code offer for the domain of
-  // `last_committed_primary_main_frame_url`.
-  bool IsUrlEligible(const GURL& last_committed_primary_main_frame_url);
-
   // Returns the most recently issued active promo code offer for the domain of
   // `last_committed_primary_main_frame_url`, or nullptr if there is none.
   const AutofillOfferData* GetOfferForUrl(
@@ -48,8 +43,6 @@ class AutofillOfferManager : public KeyedService {
   void ClearShownNotificationIdsForTesting();
 
  private:
-  FRIEND_TEST_ALL_PREFIXES(AutofillOfferManagerTest, IsUrlEligible);
-
   const raw_ref<PaymentsDataManager> payments_data_manager_;
 
   // The ids of the offers whose notification has been shown in this browser
