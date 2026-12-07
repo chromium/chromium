@@ -280,3 +280,45 @@ fn test_one_pass_huge_map_length_no_overflow() {
     let res = parse_with_config(data, Config::default());
     assert_eq!(res, Err(Error::IncorrectMapKeyType));
 }
+
+#[gtest(CBORReaderRustTest, TestNestingLimits)]
+fn test_nesting_limits() {
+    // Exact MAX_DEPTH boundary for arrays.
+    let mut depth_max = vec![0x81; MAX_DEPTH];
+    depth_max.push(0x01);
+    assert!(parse_with_config(&depth_max, Config::default()).is_ok());
+
+    let mut depth_over = vec![0x81; MAX_DEPTH + 1];
+    depth_over.push(0x01);
+    assert_eq!(parse_with_config(&depth_over, Config::default()), Err(Error::TooMuchNesting));
+
+    // Empty container at depth MAX_DEPTH is still allowed.
+    let mut depth_max_empty = vec![0x81; MAX_DEPTH];
+    depth_max_empty.push(0x80);
+    assert!(parse_with_config(&depth_max_empty, Config::default()).is_ok());
+
+    // Zero nesting level allows scalars and empty containers, rejects non-empty
+    // containers (even when truncated).
+    let zero = Config { max_nesting_level: 0, ..Config::default() };
+    assert_eq!(
+        parse_with_config(&[0x01], zero),
+        Ok(ParseResult { value: Value::Int(1), bytes_consumed: 1 })
+    );
+    assert_eq!(
+        parse_with_config(&[0x80], zero),
+        Ok(ParseResult { value: Value::Array(Vec::new()), bytes_consumed: 1 })
+    );
+    assert_eq!(
+        parse_with_config(&[0xa0], zero),
+        Ok(ParseResult { value: Value::Map(Map::new()), bytes_consumed: 1 })
+    );
+    assert_eq!(parse_with_config(&[0x81], zero), Err(Error::TooMuchNesting));
+    assert_eq!(parse_with_config(&[0xa1], zero), Err(Error::TooMuchNesting));
+
+    // Configuring max_nesting_level above MAX_DEPTH fails immediately.
+    for invalid_max in [MAX_DEPTH + 1, usize::MAX] {
+        let cfg = Config { max_nesting_level: invalid_max, ..Config::default() };
+        assert_eq!(parse_with_config(&[0x01], cfg), Err(Error::TooMuchNesting));
+        assert_eq!(parse_with_config(&[], cfg), Err(Error::TooMuchNesting));
+    }
+}

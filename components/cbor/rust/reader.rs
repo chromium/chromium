@@ -78,12 +78,17 @@ impl core::fmt::Display for Error {
 #[derive(Clone, Copy)]
 pub struct Config {
     pub allow_invalid_utf8: bool,
+    /// Maximum nesting depth of arrays and maps to permit. Defaults to
+    /// `MAX_DEPTH`.
+    ///
+    /// Values greater than `MAX_DEPTH` are rejected immediately with
+    /// `Error::TooMuchNesting` without inspecting the input.
     pub max_nesting_level: usize,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { allow_invalid_utf8: false, max_nesting_level: 16 }
+        Self { allow_invalid_utf8: false, max_nesting_level: MAX_DEPTH }
     }
 }
 
@@ -97,13 +102,19 @@ pub struct ParseResult<'a> {
 /// Parses CBOR bytes into a `Value`.
 ///
 /// Returns the parsed value and the number of bytes consumed.
+///
+/// Fails immediately with `Error::TooMuchNesting` without inspecting `input`
+/// if `config.max_nesting_level > MAX_DEPTH`.
 pub fn parse_with_config<'a>(
     mut input: &'a [u8],
     config: Config,
 ) -> Result<ParseResult<'a>, Error> {
+    if config.max_nesting_level > MAX_DEPTH {
+        return Err(Error::TooMuchNesting);
+    }
     let orig_len = input.len();
-    let decoder = Decoder { config };
-    let value = decoder.parse_value(&mut input, 0)?;
+    let decoder = Decoder { allow_invalid_utf8: config.allow_invalid_utf8 };
+    let value = decoder.parse_value(&mut input, config.max_nesting_level)?;
     let bytes_consumed = orig_len - input.len();
     Ok(ParseResult { value, bytes_consumed })
 }
@@ -171,15 +182,15 @@ enum Header {
 }
 
 struct Decoder {
-    config: Config,
+    allow_invalid_utf8: bool,
 }
 
 impl Decoder {
-    fn parse_value<'a>(&self, data: &mut &'a [u8], depth: usize) -> Result<Value<'a>, Error> {
-        if depth > self.config.max_nesting_level {
-            return Err(Error::TooMuchNesting);
-        }
-
+    fn parse_value<'a>(
+        &self,
+        data: &mut &'a [u8],
+        remaining_depth: usize,
+    ) -> Result<Value<'a>, Error> {
         match Self::read_header(data)? {
             Header::Int(val) => Ok(Value::Int(val)),
             Header::ByteString(len) => {
@@ -189,12 +200,12 @@ impl Decoder {
                 let bytes = Self::read_complete_bytestring(data, len)?;
                 match core::str::from_utf8(bytes) {
                     Ok(s) => Ok(Value::String(s)),
-                    Err(_) if self.config.allow_invalid_utf8 => Ok(Value::InvalidUtf8(bytes)),
+                    Err(_) if self.allow_invalid_utf8 => Ok(Value::InvalidUtf8(bytes)),
                     Err(_) => Err(Error::InvalidUtf8),
                 }
             }
-            Header::Array(num_elements) => self.parse_array(data, num_elements, depth),
-            Header::Map(num_elements) => self.parse_map(data, num_elements, depth),
+            Header::Array(num_elements) => self.parse_array(data, num_elements, remaining_depth),
+            Header::Map(num_elements) => self.parse_map(data, num_elements, remaining_depth),
             Header::SimpleValue(info) => match info {
                 SIMPLE_VALUE_FALSE => Ok(Value::Boolean(false)),
                 SIMPLE_VALUE_TRUE => Ok(Value::Boolean(true)),
@@ -212,11 +223,17 @@ impl Decoder {
         &self,
         data: &mut &'a [u8],
         num_elements: u64,
-        depth: usize,
+        remaining_depth: usize,
     ) -> Result<Value<'a>, Error> {
+        if num_elements == 0 {
+            return Ok(Value::Array(Vec::new()));
+        }
+        let Some(child_depth) = remaining_depth.checked_sub(1) else {
+            return Err(Error::TooMuchNesting);
+        };
         let mut ret = Vec::new();
         for _ in 0..num_elements {
-            ret.push(self.parse_value(data, depth + 1)?);
+            ret.push(self.parse_value(data, child_depth)?);
         }
         Ok(Value::Array(ret))
     }
@@ -225,12 +242,18 @@ impl Decoder {
         &self,
         data: &mut &'a [u8],
         num_elements: u64,
-        depth: usize,
+        remaining_depth: usize,
     ) -> Result<Value<'a>, Error> {
+        if num_elements == 0 {
+            return Ok(Value::Map(Map::new()));
+        }
+        let Some(child_depth) = remaining_depth.checked_sub(1) else {
+            return Err(Error::TooMuchNesting);
+        };
         let mut ret: Vec<MapEntry> = Vec::new();
 
         for _ in 0..num_elements {
-            let key = self.parse_map_key(data, depth + 1)?;
+            let key = Self::parse_map_key(data)?;
 
             if let Some(previous) = ret.last()
                 && previous.key >= key
@@ -238,18 +261,14 @@ impl Decoder {
                 return Err(Error::OutOfOrderOrDuplicateKey);
             }
 
-            let value = self.parse_value(data, depth + 1)?;
+            let value = self.parse_value(data, child_depth)?;
 
             ret.push(MapEntry { key, value });
         }
         Ok(Value::Map(Map::from_sorted_vec_unchecked(ret)))
     }
 
-    fn parse_map_key<'a>(&self, data: &mut &'a [u8], depth: usize) -> Result<MapKey<'a>, Error> {
-        if depth > self.config.max_nesting_level {
-            return Err(Error::TooMuchNesting);
-        }
-
+    fn parse_map_key<'a>(data: &mut &'a [u8]) -> Result<MapKey<'a>, Error> {
         match Self::read_header(data)? {
             Header::Int(val) => Ok(MapKey::Int(val)),
             Header::ByteString(len) => {

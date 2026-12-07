@@ -198,7 +198,7 @@ void ReadWithConfigDoesNotCrash(const std::string& input,
 FUZZ_TEST(CBORReaderFuzzTest, ReadWithConfigDoesNotCrash)
     .WithDomains(fuzztest::Arbitrary<std::string>().WithSeeds(GetCborCorpus),
                  fuzztest::Arbitrary<bool>(),
-                 fuzztest::InRange(0, int{cbor::Reader::kCBORMaxDepth}));
+                 fuzztest::InRange(-1, int{cbor::Reader::kCBORMaxDepth} + 1));
 
 void ReadValidCBORWithConfigDoesNotCrash(const std::vector<uint8_t>& input,
                                          bool allow_invalid_utf8,
@@ -211,7 +211,7 @@ void ReadValidCBORWithConfigDoesNotCrash(const std::vector<uint8_t>& input,
 FUZZ_TEST(CBORReaderFuzzTest, ReadValidCBORWithConfigDoesNotCrash)
     .WithDomains(ArbitrarySerializedCbor(),
                  fuzztest::Arbitrary<bool>(),
-                 fuzztest::InRange(0, int{cbor::Reader::kCBORMaxDepth}));
+                 fuzztest::InRange(-1, int{cbor::Reader::kCBORMaxDepth} + 1));
 
 void ReadValidAndTruncatedCBORDoesNotCrash(const std::vector<uint8_t>& input,
                                            size_t truncate_amount) {

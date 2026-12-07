@@ -60,6 +60,8 @@ ASSERT_DECODER_ERROR_EQ(OUT_OF_ORDER_OR_DUPLICATE_KEY,
 // LINT.ThenChange(//components/cbor/reader.h:DecoderError,//components/cbor/rust/reader.rs:Error)
 #undef ASSERT_DECODER_ERROR_EQ
 
+static_assert(Reader::kCBORMaxDepth == cbor::rust::MAX_DEPTH);
+
 namespace constants {
 const char kUnsupportedMajorType[] = "Unsupported major type.";
 }

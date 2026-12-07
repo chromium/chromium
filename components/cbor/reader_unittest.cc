@@ -1510,6 +1510,13 @@ TEST_P(CBORReaderTest, TestDefaultMaxNestingLevelBoundary) {
 
   // Depth 17 should fail with TOO_MUCH_NESTING under default max_nesting_level
   VerifyDecoderError(depth_17, Reader::DecoderError::TOO_MUCH_NESTING);
+
+  // max_nesting_level outside [0, kCBORMaxDepth] should fail with
+  // TOO_MUCH_NESTING even on a simple scalar input.
+  static constexpr uint8_t kSimpleInt[] = {0x01};
+  VerifyDecoderError(kSimpleInt, Reader::DecoderError::TOO_MUCH_NESTING,
+                     Reader::kCBORMaxDepth + 1);
+  VerifyDecoderError(kSimpleInt, Reader::DecoderError::TOO_MUCH_NESTING, -1);
 }
 
 namespace {
