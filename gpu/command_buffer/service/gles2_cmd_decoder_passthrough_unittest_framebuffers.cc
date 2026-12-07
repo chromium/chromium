@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+#include <limits>
 #include <string>
 
 #include "base/compiler_specific.h"
@@ -61,6 +62,85 @@ TEST_F(GLES3DecoderPassthroughTest, ReadPixels2PixelPackBuffer) {
   cmd.Init(0, 0, kWidth, kHeight, GL_RGBA, GL_UNSIGNED_BYTE, 0, 0, 0, 0, false);
   EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
   EXPECT_EQ(GL_NO_ERROR, GetGLError());
+}
+
+// A client memory ReadPixels wider than the framebuffer is clipped by ANGLE,
+// which then packs with the unclipped width as GL_PACK_ROW_LENGTH. A row pitch
+// of >= 256MiB overflows the stride computation of known GLES drivers, so the
+// decoder rejects it before it reaches ANGLE. crbug.com/591908983
+TEST_F(GLES2DecoderPassthroughTest, ReadPixelsRejectsLargeRowPitch) {
+  auto* result = GetSharedMemoryAs<cmds::ReadPixels::Result*>();
+  uint32_t result_shm_id = shared_memory_id_;
+  uint32_t result_shm_offset = kSharedMemoryOffset;
+  uint32_t pixels_shm_id = shared_memory_id_;
+  uint32_t pixels_shm_offset = kSharedMemoryOffset + sizeof(*result);
+
+  struct {
+    GLsizei width;
+    GLenum format;
+    GLenum type;
+  } kCases[] = {
+      // 0x10000000 bytes per row.
+      {0x4000000, GL_RGBA, GL_UNSIGNED_BYTE},
+      // 0x0FFFFFFF bytes per row, padded to 0x10000000 by GL_PACK_ALIGNMENT.
+      {0x5555555, GL_RGB, GL_UNSIGNED_BYTE},
+      // Overflows the row size computation.
+      {std::numeric_limits<GLsizei>::max(), GL_RGBA, GL_UNSIGNED_BYTE},
+      // GLES2Util cannot size this type, so it is assumed to be 16 bytes per
+      // pixel: 0x10000000 bytes per row.
+      {0x1000000, GL_BGRA_EXT, GL_UNSIGNED_SHORT_4_4_4_4_REV_EXT},
+  };
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(testing::Message() << "width " << test_case.width);
+    cmds::ReadPixels cmd;
+    cmd.Init(0, 0, test_case.width, 2, test_case.format, test_case.type,
+             pixels_shm_id, pixels_shm_offset, result_shm_id, result_shm_offset,
+             false);
+    result->success = 0;
+    EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
+    // GetGLError() reuses the result's shared memory, so check it first.
+    EXPECT_EQ(0u, result->success);
+    EXPECT_EQ(GL_INVALID_VALUE, GetGLError());
+  }
+}
+
+// A row pitch just below the limit is not rejected by the decoder. The read
+// still fails in ANGLE because the shared memory cannot hold it.
+TEST_F(GLES2DecoderPassthroughTest, ReadPixelsAllowsRowPitchBelowLimit) {
+  auto* result = GetSharedMemoryAs<cmds::ReadPixels::Result*>();
+  uint32_t result_shm_id = shared_memory_id_;
+  uint32_t result_shm_offset = kSharedMemoryOffset;
+  uint32_t pixels_shm_id = shared_memory_id_;
+  uint32_t pixels_shm_offset = kSharedMemoryOffset + sizeof(*result);
+
+  // 0x0FFFFFF8 bytes per row.
+  cmds::ReadPixels cmd;
+  cmd.Init(0, 0, 0x3FFFFFE, 2, GL_RGBA, GL_UNSIGNED_BYTE, pixels_shm_id,
+           pixels_shm_offset, result_shm_id, result_shm_offset, false);
+  result->success = 0;
+  EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
+  // GetGLError() reuses the result's shared memory, so check it first.
+  EXPECT_EQ(0u, result->success);
+  EXPECT_EQ(GL_INVALID_OPERATION, GetGLError());
+}
+
+TEST_F(GLES3DecoderPassthroughTest, ReadPixelsAsyncRejectsLargeRowPitch) {
+  auto* result = GetSharedMemoryAs<cmds::ReadPixels::Result*>();
+  uint32_t result_shm_id = shared_memory_id_;
+  uint32_t result_shm_offset = kSharedMemoryOffset;
+  uint32_t pixels_shm_id = shared_memory_id_;
+  uint32_t pixels_shm_offset = kSharedMemoryOffset + sizeof(*result);
+
+  cmds::ReadPixels cmd;
+  cmd.Init(0, 0, 0x4000000, 2, GL_RGBA, GL_UNSIGNED_BYTE, pixels_shm_id,
+           pixels_shm_offset, result_shm_id, result_shm_offset, true);
+  result->success = 0;
+  EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
+  // GetGLError() reuses the result's shared memory, so check it first.
+  EXPECT_EQ(0u, result->success);
+  EXPECT_EQ(GL_INVALID_VALUE, GetGLError());
+  EXPECT_FALSE(GetDecoder()->HasMoreIdleWork());
+  EXPECT_TRUE(GetPendingReadPixels().empty());
 }
 
 TEST_F(GLES2DecoderPassthroughTest, DiscardFramebufferEXTUnsupported) {

@@ -334,6 +334,38 @@ class ScopedPackStateButAlignmentReset {
   GLint row_length_ = 0;
 };
 
+// Returns true if a ReadPixels of `width` pixels into client memory (or a
+// decoder staging buffer) has a row pitch of at least
+// CopySharedImageHelper::kMaxReadbackRowBytes. GL_PACK_ROW_LENGTH is reset to
+// 0 for these reads, but ANGLE's GL backend clips reads to the framebuffer and
+// then uses the unclipped `width` as the pack row length. Known GLES drivers
+// (ARM Mali, Imagination) compute the stride in bits in signed 32-bit math,
+// which wraps at this pitch and writes rows before the destination. Any read
+// this wide extends far past the largest framebuffer, so legitimate clients
+// never send one. The pitch is rounded up to the largest GL_PACK_ALIGNMENT.
+// Format/type pairs that GLES2Util cannot size are assumed to use the largest
+// pixel size, so that they fail closed.
+bool ReadPixelsRowPitchTooLarge(GLsizei width, GLenum format, GLenum type) {
+  if (width <= 0) {
+    return false;
+  }
+  constexpr uint32_t kMaxPackAlignment = 8;
+  // GL_RGBA32F / GL_RGBA32UI.
+  constexpr uint32_t kMaxBytesPerPixel = 16;
+  uint32_t bytes_per_pixel = GLES2Util::ComputeImageGroupSize(format, type);
+  if (bytes_per_pixel == 0) {
+    bytes_per_pixel = kMaxBytesPerPixel;
+  }
+  uint32_t padded_row_size = 0;
+  if (!((base::CheckMul(static_cast<uint32_t>(width), bytes_per_pixel) +
+         (kMaxPackAlignment - 1)) /
+        kMaxPackAlignment * kMaxPackAlignment)
+           .AssignIfValid(&padded_row_size)) {
+    return true;
+  }
+  return padded_row_size >= CopySharedImageHelper::kMaxReadbackRowBytes;
+}
+
 bool ModifyAttachmentForEmulatedFramebuffer(GLenum* attachment) {
   switch (*attachment) {
     case GL_BACK:
@@ -2750,6 +2782,13 @@ error::Error GLES2DecoderPassthroughImpl::DoReadPixels(GLint x,
                                                        GLsizei* rows,
                                                        void* pixels,
                                                        int32_t* success) {
+  if (bound_buffers_[GL_PIXEL_PACK_BUFFER] == 0 &&
+      ReadPixelsRowPitchTooLarge(width, format, type)) {
+    InsertError(GL_INVALID_VALUE, "glReadPixels row pitch is too large");
+    *success = 0;
+    return error::kNoError;
+  }
+
   if (!CheckReadFramebufferSharedImageAccess(GL_COLOR_BUFFER_BIT,
                                              "glReadPixels")) {
     *success = 0;
@@ -2809,6 +2848,11 @@ error::Error GLES2DecoderPassthroughImpl::DoReadPixelsAsync(
     uint32_t result_shm_offset) {
   DCHECK(feature_info_->feature_flags().use_async_readpixels &&
          bound_buffers_[GL_PIXEL_PACK_BUFFER] == 0);
+
+  if (ReadPixelsRowPitchTooLarge(width, format, type)) {
+    InsertError(GL_INVALID_VALUE, "glReadPixels row pitch is too large");
+    return error::kNoError;
+  }
 
   if (!CheckReadFramebufferSharedImageAccess(GL_COLOR_BUFFER_BIT,
                                              "glReadPixels")) {
