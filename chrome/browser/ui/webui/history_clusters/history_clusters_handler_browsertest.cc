@@ -212,8 +212,6 @@ IN_PROC_BROWSER_TEST_F(HistoryClustersHandlerBrowserTest,
   base::HistogramTester histogram_tester;
 
   handler_->RecordToggledVisibility(false);
-  histogram_tester.ExpectUniqueSample(
-      "History.Clusters.UIActions.ToggledVisiblity", false, 1);
 
   content::WebContentsDestroyedWatcher destroyed_watcher(
       tab_strip_model->GetWebContentsAt(0));

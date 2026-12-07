@@ -109,9 +109,7 @@ void HistoryClustersMetricsLogger::RecordRelatedSearchAction(
     related_searches_click_count_++;
 }
 
-void HistoryClustersMetricsLogger::RecordToggledVisibility(bool visible) {
-  base::UmaHistogramBoolean("History.Clusters.UIActions.ToggledVisiblity",
-                            visible);
+void HistoryClustersMetricsLogger::RecordToggledVisibility() {
   toggled_visiblity_count_++;
 }
 

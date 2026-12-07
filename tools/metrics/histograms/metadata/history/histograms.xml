@@ -766,18 +766,6 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="History.Clusters.UIActions.ToggledVisibility"
-    enum="BooleanVisible" expires_after="2024-04-28">
-  <owner>mahmadi@chromium.org</owner>
-  <owner>chrome-journeys@google.com</owner>
-  <component>1457319</component>
-  <summary>
-    Recorded every time the user toggles the visibility of the history clusters
-    Web UI shown at chrome://history/journeys from the history Web UI sidebar.
-    The value represents the visibility of the history clusters Web UI.
-  </summary>
-</histogram>
-
 <histogram name="History.Clusters.UIActions.{VisitType}Visit.{VisitAction}"
     units="index" expires_after="2025-06-22">
   <owner>mahmadi@chromium.org</owner>

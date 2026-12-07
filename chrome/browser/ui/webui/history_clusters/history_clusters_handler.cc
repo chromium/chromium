@@ -608,10 +608,10 @@ void HistoryClustersHandler::RecordRelatedSearchAction(
                                   related_search_index);
 }
 
-void HistoryClustersHandler::RecordToggledVisibility(bool visible) {
+void HistoryClustersHandler::RecordToggledVisibility(bool /*visible*/) {
   HistoryClustersMetricsLogger::GetOrCreateForPage(
       web_contents_->GetPrimaryPage())
-      ->RecordToggledVisibility(visible);
+      ->RecordToggledVisibility();
 }
 
 void HistoryClustersHandler::ShowContextMenuForSearchbox(
