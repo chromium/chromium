@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/shared/ui/util/disabled_buttons_tap_gesture_recognizer.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -40,6 +41,9 @@ using layout_state::LayoutStateTestPassKeyFactory;
 
 // Narrow frame size used to force button title truncation.
 constexpr CGRect kNarrowAppBarFrame = {{0, 0}, {100, 50}};
+// Enabled and dimmed button opacities.
+constexpr CGFloat kEnabledAlpha = 1.0;
+constexpr CGFloat kDisabledAlpha = 0.5;
 
 // Configures feature overrides before `base::test::TaskEnvironment` starts
 // worker threads and tears them down after they finish.
@@ -982,7 +986,10 @@ TEST_F(AppBarViewControllerTestManual, TestLightAppBarButtonShadowOpacity) {
   }
 
   {
-    base::test::ScopedFeatureList scoped_feature_list(kLightAppBar);
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout, kLightAppBar},
+        {});
 
     AppBarViewController* vc = [[AppBarViewController alloc] init];
     vc.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
@@ -1102,9 +1109,6 @@ TEST_F(AppBarViewControllerTest, TestTabGridButtonTouchDown) {
 // disabled rather than falling back to dark `tertiaryLabelColor`.
 TEST_F(AppBarViewControllerTestManual,
        TestFiveButtonNavigationButtonsDisabledImageColor) {
-  constexpr CGFloat kEnabledAlpha = 1.0;
-  constexpr CGFloat kDisabledAlpha = 0.5;
-
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {kLightAppBar});
@@ -1366,6 +1370,111 @@ TEST_F(AppBarViewControllerTestManual, TestThreeButtonPortraitBottomInset) {
   EXPECT_GT(open_new_tab_button.configuration.contentInsets.top, 0.0);
   EXPECT_GT(open_new_tab_button.configuration.contentInsets.bottom,
             open_new_tab_button.configuration.contentInsets.top);
+}
+
+// Expected five-button New Tab background corner radii.
+constexpr CGFloat kExpectedNewTabCircleCornerRadius = 18.0;
+constexpr CGFloat kExpectedNewTabTabGroupsCornerRadius = 10.0;
+
+// Verifies that `color` resolves to the translucent browsing circle fill in
+// light and dark interface styles.
+void ExpectBrowsingBackgroundColor(UIColor* color) {
+  UITraitCollection* light_traits = [UITraitCollection
+      traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  UITraitCollection* dark_traits = [UITraitCollection
+      traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+  EXPECT_NSEQ([color resolvedColorWithTraitCollection:light_traits],
+              [UIColor.blackColor colorWithAlphaComponent:0.07]);
+  EXPECT_NSEQ([color resolvedColorWithTraitCollection:dark_traits],
+              [UIColor.blackColor colorWithAlphaComponent:0.25]);
+}
+
+// Tests that the three-button layout does not add a New Tab background view
+// and keeps the drop shadow on the button layer.
+TEST_F(AppBarViewControllerTestManual, TestThreeButtonNewTabButtonAppearance) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kChromeNextIa, kNextOldDesign},
+                                       {kFiveButtonAppBarLayout, kLightAppBar});
+
+  AppBarViewController* view_controller = [[AppBarViewController alloc] init];
+  [view_controller loadViewIfNeeded];
+  UIButton* button = [view_controller valueForKey:@"openNewTabButton"];
+  EXPECT_EQ([view_controller valueForKey:@"openNewTabButtonContainer"], nil);
+  EXPECT_EQ([view_controller valueForKey:@"openNewTabBackgroundView"], nil);
+  EXPECT_GT(button.layer.shadowOpacity, 0.0f);
+}
+
+// Tests the five-button New Tab button appearance across browsing and Tab Grid
+// states.
+TEST_F(AppBarViewControllerTestManual, TestFiveButtonNewTabButtonAppearance) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {kLightAppBar});
+
+  AppBarViewController* view_controller = [[AppBarViewController alloc] init];
+  [view_controller loadViewIfNeeded];
+  UIView* container =
+      [view_controller valueForKey:@"openNewTabButtonContainer"];
+  UIButton* button = [view_controller valueForKey:@"openNewTabButton"];
+  UIView* background =
+      [view_controller valueForKey:@"openNewTabBackgroundView"];
+  ASSERT_NE(container, nil);
+  ASSERT_NE(background, nil);
+
+  // Browsing: circle background behind `+`, white symbol, drop shadow enabled.
+  EXPECT_EQ(container.subviews.firstObject, background);
+  EXPECT_EQ(button.superview, container);
+  ExpectBrowsingBackgroundColor(background.backgroundColor);
+  EXPECT_EQ(background.layer.cornerRadius, kExpectedNewTabCircleCornerRadius);
+  ASSERT_NE(button.configuration.imageColorTransformer, nil);
+  EXPECT_NSEQ(button.configuration.imageColorTransformer(UIColor.blackColor),
+              UIColor.whiteColor);
+  EXPECT_GT(button.layer.shadowOpacity, 0.0f);
+
+  // Regular Tab Grid: blue circle, black symbol, no shadow.
+  [view_controller setTabGridVisible:YES];
+  [button layoutIfNeeded];
+  EXPECT_NSEQ(background.backgroundColor,
+              [UIColor colorNamed:kStaticBlue400Color]);
+  EXPECT_EQ(background.layer.cornerRadius, kExpectedNewTabCircleCornerRadius);
+  ASSERT_NE(button.configuration.imageColorTransformer, nil);
+  EXPECT_NSEQ(button.configuration.imageColorTransformer(UIColor.whiteColor),
+              UIColor.blackColor);
+  EXPECT_EQ(button.layer.shadowOpacity, 0.0f);
+
+  // Incognito Tab Grid: white circle.
+  [view_controller setIncognito:YES];
+  [button layoutIfNeeded];
+  EXPECT_NSEQ(background.backgroundColor, UIColor.whiteColor);
+  EXPECT_EQ(background.layer.cornerRadius, kExpectedNewTabCircleCornerRadius);
+
+  // Tab Groups page: blue rounded square; disabled dims the container uniformly
+  // while keeping the `+` symbol black.
+  [view_controller setTabGroupsPageVisible:YES];
+  [view_controller setButtonsEnabled:NO];
+  [button layoutIfNeeded];
+  EXPECT_NSEQ(background.backgroundColor,
+              [UIColor colorNamed:kStaticBlue400Color]);
+  EXPECT_EQ(background.layer.cornerRadius,
+            kExpectedNewTabTabGroupsCornerRadius);
+  EXPECT_EQ(container.alpha, kDisabledAlpha);
+  ASSERT_NE(button.configuration.imageColorTransformer, nil);
+  EXPECT_NSEQ(button.configuration.imageColorTransformer(UIColor.whiteColor),
+              UIColor.blackColor);
+
+  // Exiting Tab Grid restores browsing appearance and drop shadow.
+  [view_controller setButtonsEnabled:YES];
+  [view_controller setTabGridVisible:NO];
+  [view_controller setTabGroupsPageVisible:NO];
+  [view_controller setIncognito:NO];
+  [button layoutIfNeeded];
+  EXPECT_EQ(container.alpha, kEnabledAlpha);
+  ExpectBrowsingBackgroundColor(background.backgroundColor);
+  EXPECT_EQ(background.layer.cornerRadius, kExpectedNewTabCircleCornerRadius);
+  ASSERT_NE(button.configuration.imageColorTransformer, nil);
+  EXPECT_NSEQ(button.configuration.imageColorTransformer(UIColor.blackColor),
+              UIColor.whiteColor);
+  EXPECT_GT(button.layer.shadowOpacity, 0.0f);
 }
 
 }  // namespace
