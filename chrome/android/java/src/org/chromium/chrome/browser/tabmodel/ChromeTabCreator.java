@@ -38,7 +38,6 @@ import org.chromium.chrome.browser.tab.TabDelegateFactory;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabLaunchTypeUtils;
-import org.chromium.chrome.browser.tab.TabParentIntent;
 import org.chromium.chrome.browser.tab.TabResolver;
 import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tabmodel.TabCreator.NeedsTabModel;
@@ -337,8 +336,6 @@ public class ChromeTabCreator implements TabCreator, NeedsTabModel, NeedsTabMode
                                 "Android.Tab.CreateNewTabDuration."
                                         + TabLaunchTypeUtils.tabLaunchTypeToHistogramKey(type)
                                         + "2")) {
-            int parentId = parent != null ? parent.getId() : Tab.INVALID_TAB_ID;
-
             GURL url = UrlFormatter.fixupUrl(loadUrlParams.getUrl());
 
             // Sanitize the url.
@@ -389,36 +386,6 @@ public class ChromeTabCreator implements TabCreator, NeedsTabModel, NeedsTabMode
                                 mNativeWindow,
                                 createDefaultTabDelegateFactory(),
                                 params.getFinalizeCallback());
-            } else if (asyncParams != null && asyncParams.getWebContents() != null) {
-                loadUrlParams.destroyAdditionalNavigationParams();
-                openInForeground = true;
-                assumeNonNull(intent);
-
-                WebContents webContents = asyncParams.getWebContents();
-                // A WebContents was passed through the Intent. Create a new Tab to hold it.
-                Intent parentIntent =
-                        IntentUtils.safeGetParcelableExtra(
-                                intent, IntentHandler.EXTRA_PARENT_INTENT);
-                parentId =
-                        IntentUtils.safeGetIntExtra(
-                                intent, IntentHandler.EXTRA_PARENT_TAB_ID, parentId);
-                TabModelSelector selector = mTabModelSelectorSupplier.get();
-                parent = selector != null ? selector.getTabById(parentId) : null;
-                assert mTabModel.getTabById(assignedTabId) == null;
-                tab =
-                        TabBuilder.createLiveTab(getProfile(), !openInForeground)
-                                .setId(assignedTabId)
-                                .setParent(parent)
-                                .setWindow(mNativeWindow)
-                                .setLaunchType(type)
-                                .setWebContents(webContents)
-                                .setDelegateFactory(delegateFactory)
-                                .setInitiallyHidden(!openInForeground)
-                                .build();
-                assumeNonNull(parentIntent);
-                assumeNonNull(selector);
-                TabParentIntent.from(tab).set(parentIntent).setCurrentTab(selector::getCurrentTab);
-                webContents.resumeLoadingCreatedWebContents();
             } else if ((!openInForeground && SysUtils.isLowEndDevice())
                     || type == TabLaunchType.FROM_SYNC_BACKGROUND
                     || disableRenderer) {

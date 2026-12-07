@@ -684,7 +684,13 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
                                 mCustomTabDelegateFactory,
                                 /* finalizeCallback= */ null);
             } else {
-                WebContents webContents = takeWebContents();
+                WebContents webContents =
+                        WebContentsFactory.createWebContentsWithWarmRenderer(
+                                profile,
+                                /* initiallyHidden= */ false,
+                                AutofillClientProviderUtils.isPlatformAutofillEnabledForProfile(
+                                        profile),
+                                mIntentDataProvider.getTargetNetwork());
                 Callback<Tab> tabCallback =
                         preInitTab -> {
                             if (appId != null) {
@@ -709,41 +715,6 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         }
 
         return tab;
-    }
-
-    private WebContents takeWebContents() {
-        WebContents webContents = takeAsyncWebContents();
-        if (webContents != null) {
-            webContents.resumeLoadingCreatedWebContents();
-            return webContents;
-        }
-
-        ProfileProvider profileProvider = mProfileProviderSupplier.get();
-        assert profileProvider != null;
-        Profile profile =
-                ProfileProvider.getOrCreateProfile(
-                        profileProvider, mIntentDataProvider.isOffTheRecord());
-        return WebContentsFactory.createWebContentsWithWarmRenderer(
-                profile,
-                /* initiallyHidden= */ false,
-                AutofillClientProviderUtils.isPlatformAutofillEnabledForProfile(profile),
-                mIntentDataProvider.getTargetNetwork());
-    }
-
-    private @Nullable WebContents takeAsyncWebContents() {
-        // Async WebContents are not supported for Incognito/Ephemeral CCT.
-        if (mIntentDataProvider.isOffTheRecord()) return null;
-        // Async WebContents are not supported for multi-network CCT. In this case it's better to
-        // always create WebContents from scratch, otherwise we might break the "WebContents
-        // associated with a CCT tab targeting a network will always have
-        // WebContents::GetTargetNetwork == that target network" invariant (see
-        // WebContentsImpl::CreateWithOpener for more info).
-        if (mIntentDataProvider.hasTargetNetwork()) return null;
-        int assignedTabId = IntentHandler.getTabId(mIntent);
-        AsyncTabParams asyncParams =
-                AsyncTabParamsManagerSingleton.getInstance().remove(assignedTabId);
-        if (asyncParams == null) return null;
-        return asyncParams.getWebContents();
     }
 
     private boolean hasParentInTabModel(Tab tab) {

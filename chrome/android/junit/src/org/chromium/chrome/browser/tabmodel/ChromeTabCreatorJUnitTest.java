@@ -513,30 +513,12 @@ public class ChromeTabCreatorJUnitTest {
         LoadUrlParams destroyLoadUrlParams = new LoadUrlParams("https://example.com");
         AdditionalNavigationParams destroyAdditionalParams = mock(AdditionalNavigationParams.class);
         destroyLoadUrlParams.setAdditionalNavigationParams(destroyAdditionalParams);
-        WebContents destroyWebContents = mock(WebContents.class);
-        AsyncTabCreationParams destroyParams =
-                new AsyncTabCreationParams(destroyLoadUrlParams, destroyWebContents);
+        AsyncTabCreationParams destroyParams = new AsyncTabCreationParams(destroyLoadUrlParams);
 
         destroyParams.destroy();
 
         verify(destroyAdditionalParams).destroy();
-        verify(destroyWebContents).destroy();
         assertNull(destroyLoadUrlParams.getAdditionalNavigationParams());
-
-        LoadUrlParams preservedLoadUrlParams = new LoadUrlParams("https://example.com");
-        AdditionalNavigationParams preservedAdditionalParams =
-                mock(AdditionalNavigationParams.class);
-        preservedLoadUrlParams.setAdditionalNavigationParams(preservedAdditionalParams);
-        WebContents preservedWebContents = mock(WebContents.class);
-        AsyncTabCreationParams preservedParams =
-                new AsyncTabCreationParams(preservedLoadUrlParams, preservedWebContents);
-
-        preservedParams.destroyPreservingLoadUrlParams();
-
-        verify(preservedAdditionalParams, never()).destroy();
-        verify(preservedWebContents).destroy();
-        assertEquals(
-                preservedAdditionalParams, preservedLoadUrlParams.getAdditionalNavigationParams());
     }
 
     @Test

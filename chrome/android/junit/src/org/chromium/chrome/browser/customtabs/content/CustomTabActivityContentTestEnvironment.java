@@ -69,14 +69,12 @@ import org.chromium.chrome.browser.preloading.PreloadingDataBridgeJni;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tabmodel.AsyncTabCreationParams;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelInitializer;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorImpl;
 import org.chromium.chrome.browser.tabmodel.TabReparentingParams;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
-import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.NavigationController;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.mock.MockWebContents;
@@ -279,16 +277,6 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
         when(tabModelSelector.getCurrentTab()).thenReturn(tab);
         when(tabModelOrchestrator.getCurrentTab()).thenReturn(tab);
         when(tabModel.iterator()).thenAnswer(inv -> List.of(tab).iterator());
-    }
-
-    public WebContents prepareTransferredWebcontents() {
-        int tabId = 1;
-        WebContents webContents = mock(WebContents.class);
-        AsyncTabParamsManagerSingleton.getInstance()
-                .add(tabId, new AsyncTabCreationParams(mock(LoadUrlParams.class), webContents));
-        IntentHandler.setTabId(mIntent, tabId);
-        IntentUtils.setForceIsTrustedIntentForTesting(true);
-        return webContents;
     }
 
     public Tab prepareHiddenTab() {

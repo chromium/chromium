@@ -126,8 +126,7 @@ private fun AsyncTabParams.matchesCloseTarget(
   otrProfileId: OtrProfileId?,
 ): Boolean {
   if (originalProfile == null) return true
-  val entryProfile: Profile? =
-    tabToReparent?.profile ?: webContents?.let { Profile.fromWebContents(it) }
+  val entryProfile: Profile? = tabToReparent?.profile
   if (entryProfile == null) return false
   if (otrProfileId != null && entryProfile.otrProfileId != otrProfileId) return false
   return entryProfile == originalProfile || entryProfile.originalProfile == originalProfile
@@ -135,15 +134,11 @@ private fun AsyncTabParams.matchesCloseTarget(
 
 private fun AsyncTabParams.matchesProfile(targetOtrProfile: Profile?): Boolean {
   if (targetOtrProfile == null) return true
-  val entryProfile: Profile? =
-    tabToReparent?.profile ?: webContents?.let { Profile.fromWebContents(it) }
-  return entryProfile == targetOtrProfile
+  return tabToReparent?.profile == targetOtrProfile
 }
 
 private val AsyncTabParams.isIncognito: Boolean
   get() {
     val tab = tabToReparent
-    val isIncognitoTab = (tab?.isIncognitoBranded ?: false) || (tab?.isOffTheRecord ?: false)
-    val isIncognitoWebContents = webContents?.isIncognito ?: false
-    return isIncognitoTab || isIncognitoWebContents
+    return (tab?.isIncognitoBranded ?: false) || (tab?.isOffTheRecord ?: false)
   }

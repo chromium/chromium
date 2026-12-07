@@ -53,7 +53,6 @@ import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.content_public.browser.LoadUrlParams;
-import org.chromium.content_public.browser.WebContents;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.url.GURL;
@@ -658,11 +657,6 @@ public class ChromeTabCreatorTest {
                     @Override
                     public Integer getRequestId() {
                         return Tab.INVALID_TAB_ID;
-                    }
-
-                    @Override
-                    public WebContents getWebContents() {
-                        return null;
                     }
 
                     @Override

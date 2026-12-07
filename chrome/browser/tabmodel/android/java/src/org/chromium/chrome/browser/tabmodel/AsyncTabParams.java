@@ -10,7 +10,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.content_public.browser.LoadUrlParams;
-import org.chromium.content_public.browser.WebContents;
 
 /** Interface for handling tab related async operations over multiple activities. */
 @NullMarked
@@ -23,9 +22,6 @@ public interface AsyncTabParams {
 
     /** Returns the request ID (tab ID) for this {@link AsyncTabParams}. */
     @Nullable Integer getRequestId();
-
-    /** Returns the {@link WebContents} associated with this {@link AsyncTabParams}. */
-    @Nullable WebContents getWebContents();
 
     /** Returns the {@link ComponentName} that should handle this Intent. */
     @Nullable ComponentName getComponentName();
@@ -56,13 +52,4 @@ public interface AsyncTabParams {
 
     /** Destroy any internal fields if it is necessary. */
     void destroy();
-
-    /**
-     * Destroy any internal fields other than {@link #getLoadUrlParams()}, for callers that transfer
-     * ownership of {@link #getLoadUrlParams()} onward.
-     */
-    default void destroyPreservingLoadUrlParams() {
-        assert getLoadUrlParams() == null;
-        destroy();
-    }
 }

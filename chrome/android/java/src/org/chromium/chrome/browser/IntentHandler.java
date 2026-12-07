@@ -45,7 +45,6 @@ import org.chromium.chrome.browser.actor.ActorBackgroundActuationManager;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
-import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.browserservices.SessionDataHolder;
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
@@ -118,11 +117,6 @@ public class IntentHandler {
 
     /** The tab id of the parent tab, if any. */
     public static final String EXTRA_PARENT_TAB_ID = "com.android.chrome.parent_tab_id";
-
-    /**
-     * Intent to bring the parent Activity back, if the parent Tab lives in a different Activity.
-     */
-    public static final String EXTRA_PARENT_INTENT = "com.android.chrome.parent_intent";
 
     /**
      * ComponentName of the parent Activity. Can be used by an Activity launched on top of another
@@ -1770,11 +1764,6 @@ public class IntentHandler {
 
         if (isChromeUi) intent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
 
-        Activity parentActivity = getActivityForTabId(parentId);
-        if (parentActivity != null && parentActivity.getIntent() != null) {
-            intent.putExtra(IntentHandler.EXTRA_PARENT_INTENT, parentActivity.getIntent());
-        }
-
         if (asyncParams.getRequestId() != null) {
             intent.putExtra(
                     ServiceTabLauncher.LAUNCH_REQUEST_ID_EXTRA,
@@ -1782,19 +1771,6 @@ public class IntentHandler {
         }
 
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-    }
-
-    /**
-     * Returns the running Activity that owns the given Tab, null if the Activity couldn't be found.
-     */
-    private static @Nullable Activity getActivityForTabId(int id) {
-        if (id == Tab.INVALID_TAB_ID) return null;
-
-        Tab tab = TabWindowManagerSingleton.getInstance().getTabById(id);
-        if (tab == null) return null;
-
-        Context tabContext = tab.getContext();
-        return (tabContext instanceof Activity activity) ? activity : null;
     }
 
     /**

@@ -80,12 +80,8 @@ public class RedirectTabCreator extends ChromeTabCreator {
         // Clean up AsyncTabParams with the tab to reparent if any, while preserving the
         // LoadUrlParams when params shares the instance being forwarded.
         AsyncTabParams params = mAsyncTabParamsManager.remove(IntentHandler.getTabId(intent));
-        if (params != null) {
-            if (params.getLoadUrlParams() == loadUrlParams) {
-                params.destroyPreservingLoadUrlParams();
-            } else {
-                params.destroy();
-            }
+        if (params != null && params.getLoadUrlParams() != loadUrlParams) {
+            params.destroy();
         }
 
         // Sanitize the url.

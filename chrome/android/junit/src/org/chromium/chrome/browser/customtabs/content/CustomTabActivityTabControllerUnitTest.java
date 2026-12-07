@@ -548,14 +548,14 @@ public class CustomTabActivityTabControllerUnitTest {
                 .thenReturn(webContents);
         mTabController.setUpInitialTab(null);
         mTabController.finishNativeInitialization();
-        // CustomTabActivityTabController#takeWebContents is the only entrypoint that can correctly
+        // CustomTabActivityTabController#createTab is the only entrypoint that can correctly
         // handle IntentDataProvider#targetNetwork. As such, we expect it to always create a
         // WebContents, targeting that network, when a network is specified in the intent.
         // What does this mean? In practice, with the current code layout, we expect
         // CustomTabActivityTabFactory#createTab to
         // be called with a pre-existing WebContents. More specifically, we expect
         // WebContentsFactory#createWebContentsWithWarmRenderer, within
-        // CustomTabActivityTabController#takeWebContents to have handled that (for the reasons
+        // CustomTabActivityTabController#createTab to have handled that (for the reasons
         // stated above).
         // Note: This is a lot of ifs and poking into internal implementation details, which is
         // definitely not ideal. Unfortunately, this is the best we could come up to confirm that
@@ -574,11 +574,16 @@ public class CustomTabActivityTabControllerUnitTest {
     }
 
     @Test
-    public void usesTransferredWebContents_IfAvailable() {
-        WebContents transferredWebcontents = env.prepareTransferredWebcontents();
+    public void preservesTabReparentingParams_WhenFallbackCreatesWebContents() {
+        Tab tab = env.prepareTransferredTab();
+        env.saveTab(tab);
+        when(env.tabModelOrchestrator.getCurrentTab()).thenReturn(null);
+
         mTabController.setUpInitialTab(null);
         mTabController.finishNativeInitialization();
-        assertEquals(transferredWebcontents, env.webContentsCaptor.getValue());
+
+        assertEquals(env.tabFromFactory, env.tabProvider.getTab());
+        assertTrue(AsyncTabParamsManagerSingleton.getInstance().hasParamsForTabId(tab.getId()));
     }
 
     // This is important so that the tab doesn't get hidden, see ChromeActivity#onStopWithNative

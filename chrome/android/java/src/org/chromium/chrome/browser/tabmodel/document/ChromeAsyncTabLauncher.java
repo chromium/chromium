@@ -61,7 +61,7 @@ public class ChromeAsyncTabLauncher implements AsyncTabLauncher {
     }
 
     /**
-     * Launches a Tab to host the given WebContents asynchronously.
+     * Launches a Tab asynchronously.
      *
      * @param asyncParams Parameters to create the Tab with, including the URL.
      * @param type Information about how the tab was launched.
@@ -70,10 +70,6 @@ public class ChromeAsyncTabLauncher implements AsyncTabLauncher {
     public void launchNewTab(
             AsyncTabCreationParams asyncParams, @TabLaunchType int type, @TabId int parentId) {
         assert asyncParams != null;
-
-        // Tabs shouldn't be launched in affiliated mode when a webcontents exists.
-        assert !(type == TabLaunchType.FROM_LONGPRESS_BACKGROUND
-                && asyncParams.getWebContents() != null);
 
         Intent intent =
                 IntentHandler.createAsyncNewTabIntent(asyncParams, parentId, type, mIsIncognito);

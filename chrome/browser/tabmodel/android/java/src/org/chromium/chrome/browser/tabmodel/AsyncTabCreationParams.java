@@ -10,7 +10,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.content_public.browser.LoadUrlParams;
-import org.chromium.content_public.browser.WebContents;
 
 /**
  * Data that will be used later when a Tab is opened via an intent. Often only the necessary subset
@@ -21,9 +20,6 @@ public class AsyncTabCreationParams implements AsyncTabParams {
     /** Parameters used for opening a URL in the new Tab. */
     private final LoadUrlParams mLoadUrlParams;
 
-    /** WebContents object to initialize the Tab with. Set only by the TabDelegate. */
-    private final @Nullable WebContents mWebContents;
-
     /** The tab launch request ID from the ServiceTabLauncher. */
     private final @Nullable Integer mRequestId;
 
@@ -32,24 +28,18 @@ public class AsyncTabCreationParams implements AsyncTabParams {
 
     /** Create parameters for creating a Tab asynchronously. */
     public AsyncTabCreationParams(LoadUrlParams loadUrlParams) {
-        this(loadUrlParams, null, null, null);
-    }
-
-    /** Called by TabDelegate for creating new a Tab with a pre-existing WebContents. */
-    public AsyncTabCreationParams(LoadUrlParams loadUrlParams, WebContents webContents) {
-        this(loadUrlParams, webContents, null, null);
-        assert webContents != null;
+        this(loadUrlParams, /* requestId= */ null, /* componentName= */ null);
     }
 
     /** Called by ServiceTabLauncher to create tabs via service workers. */
     public AsyncTabCreationParams(LoadUrlParams loadUrlParams, Integer requestId) {
-        this(loadUrlParams, null, requestId, null);
+        this(loadUrlParams, requestId, /* componentName= */ null);
         assert requestId != null;
     }
 
     /** Called by OfflinePageDownloadBridge to create tabs for Offline Pages. */
     public AsyncTabCreationParams(LoadUrlParams loadUrlParams, ComponentName name) {
-        this(loadUrlParams, null, null, name);
+        this(loadUrlParams, /* requestId= */ null, name);
         assert name != null;
     }
 
@@ -64,36 +54,22 @@ public class AsyncTabCreationParams implements AsyncTabParams {
     }
 
     @Override
-    public @Nullable WebContents getWebContents() {
-        return mWebContents;
-    }
-
-    @Override
     public @Nullable ComponentName getComponentName() {
         return mComponentName;
     }
 
     private AsyncTabCreationParams(
             LoadUrlParams loadUrlParams,
-            @Nullable WebContents webContents,
             @Nullable Integer requestId,
             @Nullable ComponentName componentName) {
         assert loadUrlParams != null;
 
         // These parameters are set in very, very specific and exclusive circumstances.
-        if (webContents != null) {
-            assert requestId == null && componentName == null;
-        }
-        if (requestId != null) {
-            assert webContents == null && componentName == null;
-        }
-        if (componentName != null) {
-            assert webContents == null && requestId == null;
-        }
+        assert requestId == null || componentName == null
+                : "requestId and componentName are mutually exclusive.";
 
         mLoadUrlParams = loadUrlParams;
         mRequestId = requestId;
-        mWebContents = webContents;
         mComponentName = componentName;
     }
 
@@ -118,11 +94,5 @@ public class AsyncTabCreationParams implements AsyncTabParams {
     @Override
     public void destroy() {
         mLoadUrlParams.destroyAdditionalNavigationParams();
-        destroyPreservingLoadUrlParams();
-    }
-
-    @Override
-    public void destroyPreservingLoadUrlParams() {
-        if (mWebContents != null) mWebContents.destroy();
     }
 }
