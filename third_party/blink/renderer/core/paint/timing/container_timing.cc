@@ -172,7 +172,8 @@ void ContainerTiming::OnContainerRootDisconnected(HTMLElement* element) {
 }
 
 void ContainerTiming::OnElementPainted(Element& element,
-                                       const gfx::RectF& intersection_rect) {
+                                       const gfx::RectF& intersection_rect,
+                                       DirtyRecords& dirty_records) {
   // The tracker, populated by the pre-paint walk, maps only elements under a
   // container root. It keys images by their generating node and text by its
   // aggregation node, which is what the paint records carry.
@@ -190,7 +191,7 @@ void ContainerTiming::OnElementPainted(Element& element,
     Record* record = GetOrCreateRecord(root);
     if (record->IsRecording(input_count_) &&
         record->MaybeUpdateLastNewPaintedArea(&element, enclosing_rect)) {
-      dirty_records_.push_back(record);
+      dirty_records.push_back(record);
     }
   }
 }
@@ -202,12 +203,13 @@ PaintTimingClient::Type ContainerTiming::GetType() const {
 OptionalPaintTimingCallback ContainerTiming::OnPaintFinished(
     const HeapVector<Member<ImageRecord>>& image_records,
     const HeapVector<Member<TextRecord>>& text_records) {
-  auto on_painted = [this](Node* node, const gfx::RectF& rect) {
+  DirtyRecords dirty_records;
+  auto on_painted = [&](Node* node, const gfx::RectF& rect) {
     // Shadow trees are not exposed, for now. See
     // https://github.com/WICG/container-timing/issues/14.
     auto* element = DynamicTo<Element>(node);
     if (element && !element->IsInShadowTree()) {
-      OnElementPainted(*element, rect);
+      OnElementPainted(*element, rect, dirty_records);
     }
   };
   for (const ImageRecord* record : image_records) {
@@ -222,18 +224,27 @@ OptionalPaintTimingCallback ContainerTiming::OnPaintFinished(
       on_painted(record->GetNode(), record->IntersectionRect());
     }
   }
-  return TakePaintTimingCallback();
+  return CreatePaintTimingCallback(dirty_records);
 }
 
-OptionalPaintTimingCallback ContainerTiming::TakePaintTimingCallback() {
-  if (dirty_records_.empty()) {
+OptionalPaintTimingCallback ContainerTiming::PaintForTesting(
+    base::span<const std::pair<Member<Element>, gfx::RectF>> paints) {
+  DirtyRecords dirty_records;
+  for (const auto& [element, rect] : paints) {
+    OnElementPainted(*element, rect, dirty_records);
+  }
+  return CreatePaintTimingCallback(dirty_records);
+}
+
+OptionalPaintTimingCallback ContainerTiming::CreatePaintTimingCallback(
+    const DirtyRecords& dirty_records) {
+  if (dirty_records.empty()) {
     return std::nullopt;
   }
   auto* entries = MakeGarbageCollected<GCedHeapVector<PendingEntry>>();
-  for (Record* record : dirty_records_) {
+  for (Record* record : dirty_records) {
     entries->emplace_back(record, record->CreatePerformanceEntry(window_));
   }
-  dirty_records_.clear();
   return blink::BindOnce(&ContainerTiming::FlushTimingsOnFramePresented,
                          WrapWeakPersistent(this), WrapPersistent(entries));
 }
@@ -256,7 +267,6 @@ void ContainerTiming::Trace(Visitor* visitor) const {
   visitor->Trace(window_);
   visitor->Trace(performance_);
   visitor->Trace(container_root_records_);
-  visitor->Trace(dirty_records_);
   visitor->Trace(paint_attribution_tracker_);
 }
 

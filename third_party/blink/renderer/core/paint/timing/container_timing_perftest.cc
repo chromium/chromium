@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/paint/timing/container_timing.h"
 
+#include <tuple>
+
 #include "base/timer/lap_timer.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/perf/perf_result_reporter.h"
@@ -122,19 +124,19 @@ void RunImageAttributionBenchmark(const std::string& story,
 
   // Fail rather than time empty calls if the images were not attributed.
   auto* performance = DOMWindowPerformance::performance(*document.domWindow());
-  SimulateContainerTimingPaint(container_timing, images.front(),
-                               gfx::RectF(0, 0, 10, 10));
+  SimulatedContainerTimingPaint paint;
+  paint.Add(images.front(), gfx::RectF(0, 0, 10, 10));
   SimulateContainerTimingPresentation(
-      container_timing, performance->NavigationId().web_exposed_id);
+      paint.Finish(container_timing),
+      performance->NavigationId().web_exposed_id);
   ASSERT_FALSE(
       performance->getBufferedEntriesByType(AtomicString("container")).empty());
 
   base::LapTimer timer(kWarmupLaps, base::TimeDelta(), kLaps);
   for (int i = 0; i < kLaps + kWarmupLaps; ++i) {
     Element* image = images[static_cast<wtf_size_t>(i) % images.size()];
-    SimulateContainerTimingPaint(
-        container_timing, image,
-        gfx::RectF((i % 1000) * 10, (i / 1000) * 10, 10, 10));
+    paint.Add(image, gfx::RectF((i % 1000) * 10, (i / 1000) * 10, 10, 10));
+    std::ignore = paint.Finish(container_timing);
     timer.NextLap();
   }
 
@@ -171,13 +173,15 @@ void RunPaintBenchmark(const std::string& story_base,
   Element* content = document.getElementById(content_id);
   ASSERT_TRUE(content);
 
+  SimulatedContainerTimingPaint paint;
   base::LapTimer timer(kWarmupLaps, base::TimeDelta(), kLaps);
 
   for (int i = 0; i < kLaps + kWarmupLaps; ++i) {
     gfx::RectF rect =
         same_rect ? gfx::RectF(0, 0, 10, 10)
                   : gfx::RectF((i % 1000) * 10, (i / 1000) * 10, 10, 10);
-    SimulateContainerTimingPaint(container_timing, content, rect);
+    paint.Add(content, rect);
+    std::ignore = paint.Finish(container_timing);
     timer.NextLap();
   }
 
@@ -218,6 +222,7 @@ void RunInvalidationCycleBenchmark(const std::string& story_base,
   const AtomicString value_even("new_value0");
   const AtomicString value_odd("new_value1");
 
+  SimulatedContainerTimingPaint paint;
   base::LapTimer timer(kWarmupLaps, base::TimeDelta(), kLaps);
 
   for (int i = 0; i < kLaps + kWarmupLaps; ++i) {
@@ -229,7 +234,8 @@ void RunInvalidationCycleBenchmark(const std::string& story_base,
                           (i % 2) ? value_odd : value_even);
 
     gfx::RectF rect((i % 1000) * 10, (i / 1000) * 10, 10, 10);
-    SimulateContainerTimingPaint(container_timing, content, rect);
+    paint.Add(content, rect);
+    std::ignore = paint.Finish(container_timing);
     timer.NextLap();
   }
 

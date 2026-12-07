@@ -5,28 +5,43 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_TIMING_CONTAINER_TIMING_TEST_UTILS_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_TIMING_CONTAINER_TIMING_TEST_UTILS_H_
 
+#include <utility>
+
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/paint/timing/container_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_entry.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "ui/gfx/geometry/rect_f.h"
 
 namespace blink {
 
-// Calls ContainerTiming::OnElementPainted(), as paint would. Shared by unit
-// tests and perf tests.
-inline void SimulateContainerTimingPaint(ContainerTiming& container_timing,
-                                         Element* element,
-                                         const gfx::RectF& rect) {
-  container_timing.OnElementPainted(*element, rect);
-}
+// Collects the element paints of one frame, then runs them as a paint would.
+// Shared by unit tests and perf tests.
+class SimulatedContainerTimingPaint {
+ public:
+  using Paints = GCedHeapVector<std::pair<Member<Element>, gfx::RectF>>;
 
-// Ends the paint and presents the frame with the current time, reporting the
-// entries created since the last call.
+  void Add(Element* element, const gfx::RectF& rect) {
+    paints_->emplace_back(element, rect);
+  }
+
+  // Runs the paints collected since the last call, and returns the callback
+  // that reports the entries they created.
+  OptionalPaintTimingCallback Finish(ContainerTiming& container_timing) {
+    Paints* paints = paints_.Get();
+    paints_ = MakeGarbageCollected<Paints>();
+    return container_timing.PaintForTesting(*paints);
+  }
+
+ private:
+  Persistent<Paints> paints_ = MakeGarbageCollected<Paints>();
+};
+
+// Presents the frame of `callback`, if any, with the current time.
 inline void SimulateContainerTimingPresentation(
-    ContainerTiming& container_timing,
+    OptionalPaintTimingCallback callback,
     uint64_t navigation_id) {
-  OptionalPaintTimingCallback callback =
-      container_timing.TakePaintTimingCallback();
   if (!callback) {
     return;
   }

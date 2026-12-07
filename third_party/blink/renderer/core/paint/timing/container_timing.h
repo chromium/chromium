@@ -7,6 +7,7 @@
 
 #include <utility>
 
+#include "base/containers/span.h"
 #include "base/time/time.h"
 #include "cc/base/region.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -59,14 +60,10 @@ class CORE_EXPORT ContainerTiming final
     return paint_attribution_tracker_.Get();
   }
 
-  // Adds the paint of `element` to the container roots it is attributed to, if
-  // any. Called during paint.
-  void OnElementPainted(Element& element, const gfx::RectF& intersection_rect);
-
-  // Creates an entry for each container root that grew since the last call,
-  // and returns a callback that reports them once the frame is presented, or
-  // nullopt if none grew.
-  OptionalPaintTimingCallback TakePaintTimingCallback();
+  // Runs a paint of `paints`, each an element and its intersection rect, as
+  // OnPaintFinished() does with the paint records.
+  OptionalPaintTimingCallback PaintForTesting(
+      base::span<const std::pair<Member<Element>, gfx::RectF>> paints);
 
   bool HasRecordForTesting(HTMLElement* container_root) const {
     return container_root_records_.Contains(container_root);
@@ -127,6 +124,19 @@ class CORE_EXPORT ContainerTiming final
   // An entry created at paint time, and the record it reports.
   using PendingEntry =
       std::pair<Member<Record>, Member<PerformanceContainerTiming>>;
+  // The records that grew during a paint.
+  using DirtyRecords = HeapVector<Member<Record>>;
+
+  // Adds the paint of `element` to the container roots it is attributed to, if
+  // any, and appends those that grew to `dirty_records`.
+  void OnElementPainted(Element& element,
+                        const gfx::RectF& intersection_rect,
+                        DirtyRecords& dirty_records);
+
+  // Creates an entry for each of `dirty_records`, and returns a callback that
+  // reports them once the frame is presented, or nullopt if there are none.
+  OptionalPaintTimingCallback CreatePaintTimingCallback(
+      const DirtyRecords& dirty_records);
 
   // Paints propagate from a root to its ancestor roots. Both return null where
   // the propagation stops.
@@ -142,8 +152,6 @@ class CORE_EXPORT ContainerTiming final
   Member<LocalDOMWindow> window_;
   Member<WindowPerformance> performance_;
   HeapHashMap<WeakMember<HTMLElement>, Member<Record>> container_root_records_;
-  // Records that grew since the last TakePaintTimingCallback().
-  HeapVector<Member<Record>> dirty_records_;
   // Never null: created in the constructor, which CHECKs that container timing
   // is enabled, and never reassigned.
   const Member<ContainerTimingPaintAttributionTracker>

@@ -41,15 +41,23 @@ class ContainerTimingTest : public PageTestBase {
     return PaintTiming::From(GetDocument()).GetContainerTiming();
   }
 
+  // Adds a paint to the current frame.
   void SimulatePaint(Element* element, const gfx::RectF& rect) {
-    SimulateContainerTimingPaint(GetContainerTiming(), element, rect);
+    GetContainerTiming();
+    paint_.Add(element, rect);
   }
 
+  // Ends the current frame's paint, and returns its presentation callback.
+  OptionalPaintTimingCallback FinishPaint() {
+    return paint_.Finish(GetContainerTiming());
+  }
+
+  // Ends the current frame's paint and presents it.
   void TriggerPopulateEntries() {
     auto* performance =
         DOMWindowPerformance::performance(*GetDocument().domWindow());
     SimulateContainerTimingPresentation(
-        GetContainerTiming(), performance->NavigationId().web_exposed_id);
+        FinishPaint(), performance->NavigationId().web_exposed_id);
   }
 
   wtf_size_t GetContainerEntryCount() {
@@ -73,6 +81,7 @@ class ContainerTimingTest : public PageTestBase {
 
  private:
   ScopedContainerTimingForTest scoped_feature_{true};
+  SimulatedContainerTimingPaint paint_;
 };
 
 TEST_F(ContainerTimingTest, Propagation_BasicHierarchy) {
@@ -1043,7 +1052,7 @@ TEST_F(ContainerTimingTest, NoCallbackWhenNoContainerGrew) {
 
   // Inside the region painted so far.
   SimulatePaint(content, gfx::RectF(10, 10, 50, 50));
-  EXPECT_FALSE(GetContainerTiming().TakePaintTimingCallback());
+  EXPECT_FALSE(FinishPaint());
 }
 
 // Entries carry the navigation id from paint time, not the one current at
@@ -1064,8 +1073,7 @@ TEST_F(ContainerTimingTest, NavigationIdChangedBetweenPaintAndPresentation) {
       performance->NavigationId().web_exposed_id;
 
   SimulatePaint(content, gfx::RectF(0, 0, 100, 100));
-  OptionalPaintTimingCallback callback =
-      GetContainerTiming().TakePaintTimingCallback();
+  OptionalPaintTimingCallback callback = FinishPaint();
   ASSERT_TRUE(callback);
 
   performance->IncrementNavigationId();
@@ -1090,8 +1098,7 @@ TEST_F(ContainerTimingTest, RootDisconnectedBetweenPaintAndPresentation) {
   auto* content = GetElementById("content");
 
   SimulatePaint(content, gfx::RectF(0, 0, 100, 100));
-  OptionalPaintTimingCallback callback =
-      GetContainerTiming().TakePaintTimingCallback();
+  OptionalPaintTimingCallback callback = FinishPaint();
   ASSERT_TRUE(callback);
 
   root->remove();
@@ -1120,8 +1127,7 @@ TEST_F(ContainerTimingTest, AttributeRemovedBetweenPaintAndPresentation) {
   auto* content = GetElementById("content");
 
   SimulatePaint(content, gfx::RectF(0, 0, 100, 100));
-  OptionalPaintTimingCallback callback =
-      GetContainerTiming().TakePaintTimingCallback();
+  OptionalPaintTimingCallback callback = FinishPaint();
   ASSERT_TRUE(callback);
 
   root->removeAttribute(html_names::kContainertimingAttr);
@@ -1303,8 +1309,7 @@ TEST_F(ContainerTimingTest, Input_ReportsPaintPresentedAfterInput) {
   ASSERT_EQ(1u, GetContainerEntryCount());
 
   SimulatePaint(GetElementById("b"), gfx::RectF(0, 100, 100, 100));
-  OptionalPaintTimingCallback callback =
-      GetContainerTiming().TakePaintTimingCallback();
+  OptionalPaintTimingCallback callback = FinishPaint();
   ASSERT_TRUE(callback);
   GetContainerTiming().OnInputOrScroll();
   auto* performance =
@@ -1364,16 +1369,19 @@ TEST_F(ContainerTimingIframeIsolationTest, IframeIsolation) {
   Element* child_content =
       child_document->getElementById(AtomicString("child_content"));
   ASSERT_TRUE(child_content);
-  SimulateContainerTimingPaint(child_ct, child_content,
-                               gfx::RectF(0, 0, 100, 100));
+  SimulatedContainerTimingPaint parent_paint;
+  SimulatedContainerTimingPaint child_paint;
+  child_paint.Add(child_content, gfx::RectF(0, 0, 100, 100));
 
   auto* parent_performance =
       DOMWindowPerformance::performance(*GetDocument().domWindow());
   auto* child_performance = DOMWindowPerformance::performance(*child_window);
   SimulateContainerTimingPresentation(
-      parent_ct, parent_performance->NavigationId().web_exposed_id);
+      parent_paint.Finish(parent_ct),
+      parent_performance->NavigationId().web_exposed_id);
   SimulateContainerTimingPresentation(
-      child_ct, child_performance->NavigationId().web_exposed_id);
+      child_paint.Finish(child_ct),
+      child_performance->NavigationId().web_exposed_id);
 
   EXPECT_EQ(0u, parent_performance
                     ->getBufferedEntriesByType(AtomicString("container"))
