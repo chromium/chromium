@@ -40,6 +40,7 @@ import org.chromium.components.offline_items_collection.OfflineItem;
 import org.chromium.components.offline_items_collection.OfflineItemFilter;
 import org.chromium.components.offline_items_collection.OfflineItemProgressUnit;
 import org.chromium.components.offline_items_collection.OfflineItemState;
+import org.chromium.ui.base.MimeTypeUtils;
 
 import java.util.Calendar;
 import java.util.Date;
@@ -104,6 +105,20 @@ public class UiUtilsTest {
                 createOfflineItem(new ContentId("LEGACY_DOWNLOAD", "A"), OfflineItemState.COMPLETE);
         item.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
         assertFalse(UiUtils.canShare(item));
+    }
+
+    @Test
+    public void testCanOpenWith() {
+        OfflineItem item =
+                createOfflineItem(new ContentId("LEGACY_DOWNLOAD", "A"), OfflineItemState.COMPLETE);
+        item.mimeType = MimeTypeUtils.PDF_MIME_TYPE;
+        assertTrue(UiUtils.canOpenWith(item));
+
+        item.mimeType = "image/png";
+        assertFalse(UiUtils.canOpenWith(item));
+
+        item.mimeType = null;
+        assertFalse(UiUtils.canOpenWith(item));
     }
 
     @Test

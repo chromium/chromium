@@ -14,6 +14,10 @@ import static org.mockito.Mockito.doAnswer;
 import static org.chromium.chrome.browser.download.interstitial.DownloadInterstitialProperties.DOWNLOAD_ITEM;
 import static org.chromium.chrome.browser.download.interstitial.DownloadInterstitialProperties.STATE;
 
+import android.content.Context;
+import android.view.ContextThemeWrapper;
+import android.widget.FrameLayout;
+
 import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.Before;
@@ -26,7 +30,10 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.download.home.StubbedOfflineContentProvider;
+import org.chromium.chrome.browser.download.home.list.ListItem;
 import org.chromium.chrome.browser.download.home.list.ListProperties;
+import org.chromium.chrome.browser.download.home.list.holder.GenericViewHolder;
+import org.chromium.chrome.browser.download.internal.R;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.offline_items_collection.ContentId;
@@ -34,7 +41,12 @@ import org.chromium.components.offline_items_collection.OfflineItem;
 import org.chromium.components.offline_items_collection.OfflineItemProgressUnit;
 import org.chromium.components.offline_items_collection.OfflineItemState;
 import org.chromium.components.offline_items_collection.OpenParams;
+import org.chromium.ui.base.MimeTypeUtils;
+import org.chromium.ui.listmenu.BasicListMenu;
+import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
+import org.chromium.ui.modelutil.MVCListAdapter;
+import org.chromium.ui.modelutil.ModelListAdapter;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.test.util.modaldialog.FakeModalDialogManager;
 import org.chromium.url.JUnitTestGURLs;
@@ -229,6 +241,27 @@ public class DownloadInterstitialMediatorUnitTest {
         mModalDialogManager.clickPositiveButton();
 
         assertFalse(mProvider.getItems().contains(mModel.get(DOWNLOAD_ITEM)));
+    }
+
+    @Test
+    public void testCompletedPdfMenuDoesNotContainOpenWith() {
+        mItem0.mimeType = MimeTypeUtils.PDF_MIME_TYPE;
+        mProvider.completeDownload(mItem0.id);
+
+        Context context =
+                new ContextThemeWrapper(
+                        ApplicationProvider.getApplicationContext(),
+                        R.style.Theme_BrowserUI_DayNight);
+        GenericViewHolder holder = GenericViewHolder.create(new FrameLayout(context));
+        holder.bind(mModel, new ListItem.OfflineItemListItem(mModel.get(DOWNLOAD_ITEM)));
+
+        BasicListMenu menu = (BasicListMenu) holder.getListMenu();
+        ModelListAdapter adapter = menu.getContentAdapter();
+        for (int i = 0; i < adapter.getCount(); i++) {
+            MVCListAdapter.ListItem menuItem = (MVCListAdapter.ListItem) adapter.getItem(i);
+            assertNotEquals(
+                    R.string.menu_open_with, menuItem.model.get(ListMenuItemProperties.TITLE_ID));
+        }
     }
 
     private void clickButtonWithText(String text) {

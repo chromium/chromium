@@ -16,6 +16,7 @@ import android.widget.ImageView;
 
 import androidx.annotation.CallSuper;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.download.home.list.ListItem;
@@ -57,7 +58,6 @@ class OfflineItemViewHolder extends ListItemViewHolder implements ListMenuDelega
 
     // flag to hide rename list menu option for offline pages
     private boolean mCanRename;
-    private boolean mCanOpenWith;
     private boolean mCanShare;
     private boolean mShowRemoveFromHistory;
     private boolean mCanShowWarningBypassDialog;
@@ -78,10 +78,6 @@ class OfflineItemViewHolder extends ListItemViewHolder implements ListMenuDelega
     public void bind(PropertyModel properties, ListItem item) {
         OfflineItem offlineItem = ((ListItem.OfflineItemListItem) item).item;
         mCanRename = offlineItem.canRename;
-        mCanOpenWith =
-                offlineItem.mimeType != null
-                        && offlineItem.mimeType.equals(
-                                org.chromium.ui.base.MimeTypeUtils.PDF_MIME_TYPE);
         mCanShare = UiUtils.canShare(offlineItem);
         mShowRemoveFromHistory = DownloadUtils.isBlockedSensitiveDownload(offlineItem);
         mCanShowWarningBypassDialog = canShowWarningBypassDialog(offlineItem);
@@ -156,13 +152,11 @@ class OfflineItemViewHolder extends ListItemViewHolder implements ListMenuDelega
     private void bindMenuButtonCallbacks(PropertyModel properties, OfflineItem offlineItem) {
         if (mMore == null) return;
 
-        mOpenWithCallback =
-                mCanOpenWith
-                        ? () ->
-                                properties
-                                        .get(ListProperties.CALLBACK_OPEN_WITH)
-                                        .onResult(offlineItem)
+        Callback<OfflineItem> openWithCallback =
+                UiUtils.canOpenWith(offlineItem)
+                        ? properties.get(ListProperties.CALLBACK_OPEN_WITH)
                         : null;
+        mOpenWithCallback = openWithCallback != null ? openWithCallback.bind(offlineItem) : null;
 
         mShareCallback =
                 mCanShare
@@ -205,7 +199,7 @@ class OfflineItemViewHolder extends ListItemViewHolder implements ListMenuDelega
     public ListMenu getListMenu() {
         ModelList listItems = new ModelList();
 
-        if (mCanOpenWith) listItems.add(buildSimpleMenuItem(R.string.menu_open_with));
+        if (mOpenWithCallback != null) listItems.add(buildSimpleMenuItem(R.string.menu_open_with));
         if (mCanShare) listItems.add(buildSimpleMenuItem(R.string.share));
         if (mCanRename) listItems.add(buildSimpleMenuItem(R.string.rename));
         if (mCanShowWarningBypassDialog) {

@@ -9,6 +9,7 @@ import android.util.Pair;
 
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.offline_items_collection.OfflineItem;
 import org.chromium.components.offline_items_collection.OfflineItemVisuals;
 import org.chromium.components.offline_items_collection.VisualsCallback;
@@ -81,8 +82,12 @@ public interface ListProperties {
     WritableObjectPropertyKey<Callback<OfflineItem>> CALLBACK_RENAME =
             new WritableObjectPropertyKey<>();
 
-    /** The callback for when a UI action should open a {@link OfflineItem} with external apps. */
-    WritableObjectPropertyKey<Callback<OfflineItem>> CALLBACK_OPEN_WITH =
+    /**
+     * The callback for when a UI action should open a {@link OfflineItem} with external apps.
+     * Optional: UIs that don't support "Open with..." leave this unset, which hides the menu item.
+     * Per-item eligibility is determined by {@link UiUtils#canOpenWith(OfflineItem)}.
+     */
+    WritableObjectPropertyKey<@Nullable Callback<OfflineItem>> CALLBACK_OPEN_WITH =
             new WritableObjectPropertyKey<>();
 
     /**

@@ -38,6 +38,7 @@ import org.chromium.components.offline_items_collection.OfflineItemProgressUnit;
 import org.chromium.components.offline_items_collection.OfflineItemState;
 import org.chromium.components.url_formatter.SchemeDisplay;
 import org.chromium.components.url_formatter.UrlFormatter;
+import org.chromium.ui.base.MimeTypeUtils;
 
 import java.util.Calendar;
 import java.util.Date;
@@ -428,7 +429,16 @@ public final class UiUtils {
                         || LegacyHelpers.isLegacyOfflinePage(item.id));
     }
 
-    /** @return The domain associated with the given {@link OfflineItem}. */
+    /**
+     * @return Whether {@code item} can be opened with external apps via "Open with...".
+     */
+    public static boolean canOpenWith(OfflineItem item) {
+        return MimeTypeUtils.PDF_MIME_TYPE.equals(item.mimeType);
+    }
+
+    /**
+     * @return The domain associated with the given {@link OfflineItem}.
+     */
     public static String getDomainForItem(OfflineItem offlineItem) {
         String formattedUrl =
                 UrlFormatter.formatUrlForSecurityDisplay(
