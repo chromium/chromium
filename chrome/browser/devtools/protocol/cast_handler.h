@@ -115,6 +115,10 @@ class CastHandler : public protocol::Cast::Backend,
 
   std::unique_ptr<protocol::Cast::Frontend> frontend_;
 
+  // Whether `SetSinkToUse()` installed a start presentation callback on the
+  // `ControllerPresentationServiceDelegateImpl` of `web_contents_`.
+  bool start_presentation_cb_installed_ = false;
+
   base::WeakPtrFactory<CastHandler> weak_factory_{this};
 };
 

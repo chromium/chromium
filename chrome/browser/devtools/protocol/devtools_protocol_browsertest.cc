@@ -142,10 +142,13 @@
 #include "components/guest_view/browser/test_guest_view_manager.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
+#include "components/media_router/browser/media_router_dialog_controller.h"
+#include "components/media_router/browser/presentation/controller_presentation_service_delegate_impl.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/devtools_manager_delegate.h"
+#include "content/public/browser/presentation_request.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -2072,6 +2075,33 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
     SendCommandSync("Emulation.setAutomationOverride", std::move(params));
   }
   EXPECT_EQ(manager->infobars().size(), 1u);
+}
+
+// Tests that Cast.disable unregisters the sink override installed by
+// Cast.setSinkToUse, so that later presentation requests fall back to the
+// regular Media Router dialog instead of reaching the disabled handler.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, CastDisableClearsSinkToUse) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_test_server()->GetURL("/title1.html")));
+  Attach();
+  ASSERT_TRUE(SendCommandSync("Cast.enable"));
+  ASSERT_TRUE(SendCommandSync("Cast.setSinkToUse",
+                              base::DictValue().Set("sinkName", "sink")));
+  ASSERT_TRUE(SendCommandSync("Cast.disable"));
+
+  // Before the fix, this ran the callback installed by Cast.setSinkToUse on a
+  // disabled CastHandler and crashed.
+  content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  content::PresentationRequest request(main_frame->GetGlobalId(),
+                                       {GURL("https://example.com/")},
+                                       main_frame->GetLastCommittedOrigin());
+  media_router::ControllerPresentationServiceDelegateImpl::
+      GetOrCreateForWebContents(web_contents())
+          ->StartPresentation(request, base::DoNothing(), base::DoNothing());
+  media_router::MediaRouterDialogController::GetOrCreateForWebContents(
+      web_contents())
+      ->HideMediaRouterDialog();
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

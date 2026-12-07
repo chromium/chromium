@@ -779,6 +779,7 @@ if (enable_devtools_frontend) {
       "//components/infobars/content",
       "//components/javascript_dialogs",
       "//components/language/core/browser",
+      "//components/media_router/browser",
       "//components/prefs",
       "//components/private_verification_tokens/common:private_verification_tokens_token",
       "//components/subresource_filter/content/browser:test_support",

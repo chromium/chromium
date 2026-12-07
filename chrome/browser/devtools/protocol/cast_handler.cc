@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/ui/media_router/media_router_ui_helper.h"
 #include "components/media_router/browser/media_router.h"
@@ -97,6 +98,7 @@ Response CastHandler::SetSinkToUse(const std::string& in_sink_name) {
           ->set_start_presentation_cb(
               base::BindRepeating(&CastHandler::StartPresentation,
                                   weak_factory_.GetWeakPtr(), in_sink_name));
+  start_presentation_cb_installed_ = true;
   return Response::Success();
 }
 
@@ -173,11 +175,20 @@ Response CastHandler::Enable(std::optional<std::string> in_presentation_url) {
 }
 
 Response CastHandler::Disable() {
+  if (start_presentation_cb_installed_) {
+    // `StartPresentation()` relies on the state reset below, so make sure that
+    // presentation requests no longer reach it.
+    media_router::ControllerPresentationServiceDelegateImpl::
+        GetOrCreateForWebContents(web_contents_)
+            ->set_start_presentation_cb(base::NullCallback());
+    start_presentation_cb_installed_ = false;
+  }
   query_result_manager_.reset();
   routes_observer_.reset();
   issues_observer_.reset();
   for (const MediaRoute::Id& route_id : initiated_routes_)
     router_->TerminateRoute(route_id);
+  initiated_routes_.clear();
   return Response::Success();
 }
 
