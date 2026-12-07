@@ -567,40 +567,37 @@ using chrome_test_util::SettingsDoneButton;
 - (void)testMetricsReportingPolicy {
   [MetricsAppInterface stopOverridingMetricsAndCrashReportingForTesting];
   [MetricsAppInterface setForceIsMetricsReportingEnabledPrefLookup:YES];
+  // The override above is not a pref change, so apply it explicitly. The pref
+  // and policy changes below must reach MetricsServicesManager on their own.
+  [MetricsAppInterface updateUploadPermissions];
   [ChromeEarlGrey setBoolValue:YES
              forLocalStatePref:metrics::prefs::kMetricsReportingEnabled];
-  [MetricsAppInterface updateUploadPermissions];
   GREYAssert([MetricsAppInterface checkUKMRecordingEnabled:YES],
              @"Failed to assert that UKM was enabled.");
 
   policy_test_utils::SetPolicy(false, policy::key::kMetricsReportingEnabled);
-  [MetricsAppInterface updateUploadPermissions];
   GREYAssert([MetricsAppInterface checkUKMRecordingEnabled:NO],
              @"Failed to assert that UKM was disabled by policy.");
 
   policy_test_utils::ClearPolicies();
-  [MetricsAppInterface updateUploadPermissions];
   GREYAssert([MetricsAppInterface checkUKMRecordingEnabled:YES],
              @"Failed to assert that UKM was re-enabled.");
 
   // Clear the user pref so no explicit user choice is recorded.
   [ChromeEarlGrey
       resetDataForLocalStatePref:metrics::prefs::kMetricsReportingEnabled];
-  [MetricsAppInterface updateUploadPermissions];
   GREYAssert([MetricsAppInterface checkUKMRecordingEnabled:NO],
              @"Failed to assert that UKM was disabled with no user choice.");
 
   // Mandatory MetricsReportingEnabled=true is downgraded to a recommended
   // policy, enabling UKM when no user choice is set.
   policy_test_utils::SetPolicy(true, policy::key::kMetricsReportingEnabled);
-  [MetricsAppInterface updateUploadPermissions];
   GREYAssert([MetricsAppInterface checkUKMRecordingEnabled:YES],
              @"Failed to assert that recommended policy enabled UKM.");
 
   // The user can still opt out over the recommended true policy.
   [ChromeEarlGrey setBoolValue:NO
              forLocalStatePref:metrics::prefs::kMetricsReportingEnabled];
-  [MetricsAppInterface updateUploadPermissions];
   GREYAssert([MetricsAppInterface checkUKMRecordingEnabled:NO],
              @"Failed to assert that user opt-out overrode recommended "
              @"policy.");

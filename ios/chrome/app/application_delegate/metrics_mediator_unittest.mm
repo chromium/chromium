@@ -53,16 +53,22 @@
 - (void)setMetricsEnabled:(BOOL)enabled;
 - (void)setAppGroupMetricsEnabled:(BOOL)enabled;
 - (void)updateMetricsPrefsOnPermissionChange:(BOOL)enabled;
+- (void)updateMetricsServicesPermissions;
 @end
 
 // Mock class for testing MetricsMediator.
 @interface MetricsMediatorMock : MetricsMediator
 @property(nonatomic) NSInteger reportingValue;
+// Records, in order, the calls made when the metrics permission changes:
+// @"prefs" for -updateMetricsPrefsOnPermissionChange: and @"services" for
+// -updateMetricsServicesPermissions.
+@property(nonatomic, readonly) NSMutableArray<NSString*>* permissionChangeCalls;
 - (void)reset;
 @end
 
 @implementation MetricsMediatorMock
 @synthesize reportingValue = _reportingValue;
+@synthesize permissionChangeCalls = _permissionChangeCalls;
 
 - (void)reset {
   _reportingValue = -1;
@@ -78,6 +84,16 @@
 - (void)setAppGroupMetricsEnabled:(BOOL)enabled {
 }
 - (void)updateMetricsPrefsOnPermissionChange:(BOOL)enabled {
+  [self.permissionChangeCalls addObject:@"prefs"];
+}
+- (void)updateMetricsServicesPermissions {
+  [self.permissionChangeCalls addObject:@"services"];
+}
+- (NSMutableArray<NSString*>*)permissionChangeCalls {
+  if (!_permissionChangeCalls) {
+    _permissionChangeCalls = [NSMutableArray array];
+  }
+  return _permissionChangeCalls;
 }
 
 @end
@@ -1135,6 +1151,30 @@ TEST_F(MetricsMediatorDeferralTest,
   MetricsMediatorMock* mediator = [[MetricsMediatorMock alloc] init];
   [mediator updateMetricsStateBasedOnPrefsUserTriggered:NO];
   EXPECT_OCMOCK_VERIFY(subscriber_mock);
+
+  [subscriber_mock stopMocking];
+}
+
+class MetricsMediatorPermissionsTest : public PlatformTest {
+ private:
+  base::test::TaskEnvironment task_environment_;
+};
+
+// Test that a user triggered update updates the metrics prefs and then asks
+// MetricsServicesManager to update its permissions, in that order, and that
+// other updates do neither.
+TEST_F(MetricsMediatorPermissionsTest,
+       UpdatesPrefsThenMetricsServicesOnlyWhenUserTriggered) {
+  id subscriber_mock = OCMClassMock([MetricKitSubscriber class]);
+  OCMStub([subscriber_mock sharedInstance]).andReturn(subscriber_mock);
+
+  MetricsMediatorMock* mediator = [[MetricsMediatorMock alloc] init];
+  [mediator updateMetricsStateBasedOnPrefsUserTriggered:NO];
+  EXPECT_EQ(0u, mediator.permissionChangeCalls.count);
+
+  [mediator updateMetricsStateBasedOnPrefsUserTriggered:YES];
+  NSArray<NSString*>* expected_calls = @[ @"prefs", @"services" ];
+  EXPECT_TRUE([mediator.permissionChangeCalls isEqualToArray:expected_calls]);
 
   [subscriber_mock stopMocking];
 }

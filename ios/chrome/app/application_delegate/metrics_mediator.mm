@@ -34,6 +34,7 @@
 #import "components/metrics/metrics_reporting_choice_service.h"
 #import "components/metrics/metrics_service.h"
 #import "components/metrics/metrics_switches.h"
+#import "components/metrics_services_manager/metrics_services_manager.h"
 #import "components/password_manager/core/common/browser_assisted_login_type.h"
 #import "components/prefs/pref_service.h"
 #import "components/previous_session_info/previous_session_info.h"
@@ -296,8 +297,13 @@ using metrics_mediator::kAppDidFinishLaunchingConsecutiveCallsKey;
 using metrics_mediator::kAppEnteredBackgroundDateKey;
 
 @interface MetricsMediator ()
-// Starts or stops metrics recording.
+// Notifies the provider of the metrics reporting state.
 - (void)setMetricsEnabled:(BOOL)enabled;
+// Asks MetricsServicesManager to re-read the metrics reporting consent and
+// update the metrics services it manages. Called when the metrics reporting
+// pref changes, and once at launch when the pref observer is set up, if the
+// pref is not at its default value.
+- (void)updateMetricsServicesPermissions;
 // Sets variables needed by the app_group application to collect UMA data.
 // Process the pending logs produced by extensions.
 // Called on start (cold and warm) and UMA settings change to update the
@@ -748,6 +754,12 @@ BOOL _credentialExtensionWasUsed = NO;
   BOOL optIn = [self areMetricsEnabled];
   if (isUserTriggered) {
     [self updateMetricsPrefsOnPermissionChange:optIn];
+    // The prefs must be updated before the metrics services are started or
+    // stopped. MetricsServicesManager reads the consent itself. Its consent
+    // matches `optIn` in branded builds, but can differ in unbranded builds
+    // and in tests that override the consent. It also does not record UMA
+    // when field trials are forced.
+    [self updateMetricsServicesPermissions];
   }
   [self setMetricsEnabled:optIn];
   crash_helper::SetEnabled(optIn);
@@ -799,24 +811,18 @@ BOOL _credentialExtensionWasUsed = NO;
 #pragma mark - Internal methods.
 
 - (void)setMetricsEnabled:(BOOL)enabled {
-  metrics::MetricsService* metrics =
-      GetApplicationContext()->GetMetricsService();
-  DCHECK(metrics);
-  if (!metrics) {
-    return;
-  }
-  if (enabled) {
-    if (!metrics->recording_active()) {
-      metrics->Start();
-    }
-
-    metrics->EnableReporting();
-  } else {
-    if (metrics->recording_active()) {
-      metrics->Stop();
-    }
-  }
   ios::provider::SetMetricsReportingEnabled(enabled);
+}
+
+- (void)updateMetricsServicesPermissions {
+  // MetricsServicesManager owns the metrics services and decides which of them
+  // run, based on the current reporting consent. It applies the consent at
+  // launch, so it is only told again when the consent may have changed.
+  metrics_services_manager::MetricsServicesManager* metricsServicesManager =
+      GetApplicationContext()->GetMetricsServicesManager();
+  if (metricsServicesManager) {
+    metricsServicesManager->UpdateUploadPermissions();
+  }
 }
 
 - (void)setAppGroupMetricsEnabled:(BOOL)enabled {

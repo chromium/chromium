@@ -684,9 +684,10 @@ std::string GetProfileNameForChoice(ProfileChoice choice,
 
   GetApplicationContext()->OnAppEnterForeground();
 
-  // Although this duplicates some metrics_service startup logic also in
-  // IOSChromeMain(), this call does additional work, checking for wifi-only
-  // and setting up the required support structures.
+  // IOSChromeMainParts has already asked MetricsServicesManager to start the
+  // metrics services. This call sets up the rest of the metrics and crash
+  // reporting state: the provider's metrics reporting state, crash report
+  // uploading, app group metrics and MetricKit.
   [_metricsMediator updateMetricsStateBasedOnPrefsUserTriggered:NO];
 
   // Crash the app during startup if requested but only after we have enabled
@@ -888,8 +889,10 @@ std::string GetProfileNameForChoice(ProfileChoice choice,
 
   GetApplicationContext()->OnAppEnterForeground();
 
-  // Update the state of metrics and crash reporting as the method of
-  // communication may have changed while the app was in the backgroumd.
+  // Refresh the provider's metrics reporting state, crash report uploading,
+  // app group metrics and MetricKit. The metrics services are not updated
+  // here: MetricsServicesManager is notified when the metrics reporting pref
+  // changes.
   [_metricsMediator updateMetricsStateBasedOnPrefsUserTriggered:NO];
   [MetricsMediator
       logLaunchMetricsWithStartupInformation:self

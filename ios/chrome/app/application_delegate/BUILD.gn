@@ -229,6 +229,7 @@ source_set("metrics_mediator") {
     "//components/crash/core/common",
     "//components/metrics",
     "//components/metrics:metrics_pref_names",
+    "//components/metrics_services_manager",
     "//components/password_manager/core/common:browser_assisted_login_type",
     "//components/prefs",
     "//components/previous_session_info",

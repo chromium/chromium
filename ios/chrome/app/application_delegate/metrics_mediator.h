@@ -45,10 +45,12 @@ void RecordWidgetUsage(base::span<const HistogramNameCountPair> histograms);
 // Returns YES if the metrics pref is enabled.  Does not take into account the
 // wifi-only option or wwan state.
 - (BOOL)areMetricsEnabled;
-// Starts or stops the metrics service and crash report recording and/or
-// uploading, based on the current user preferences. Must be
+// Updates the provider's metrics reporting state, crash report uploading, app
+// group metrics and MetricKit based on the current user preferences. Must be
 // called both on initialization and after user triggered preference change.
-// `isUserTriggered` is used to distinguish between those cases.
+// `isUserTriggered` is used to distinguish between those cases. When it is
+// YES, the metrics prefs are also updated and MetricsServicesManager is asked
+// to start or stop the metrics services.
 - (void)updateMetricsStateBasedOnPrefsUserTriggered:(BOOL)isUserTriggered;
 // Registers the MetricKit subscriber if metrics reporting is enabled. This is
 // invoked as part of low priority startup tasks when registration is deferred.

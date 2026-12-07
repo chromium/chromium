@@ -21,6 +21,7 @@ include_rules = [
   "+components/keyed_service/core",
   "+components/language/core",
   "+components/metrics",
+  "+components/metrics_services_manager",
   "+components/optimization_guide/core",
   "+components/password_manager/core/browser",
   "+components/password_manager/core/common",
