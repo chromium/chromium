@@ -142,6 +142,8 @@
   // Coordinator to display the "Set a reminder" screen for the user's current
   // tab.
   ReminderNotificationsCoordinator* _reminderNotificationsCoordinator;
+  // Factory creating reading list table items and their accessibility actions.
+  ReadingListListItemFactory* _itemFactory;
 }
 
 #pragma mark - ChromeCoordinator
@@ -158,14 +160,13 @@
   // Create the mediator.
   ReadingListModel* model = ReadingListModelFactory::GetForProfile(profile);
   _syncService = SyncServiceFactory::GetForProfile(profile);
-  ReadingListListItemFactory* itemFactory =
-      [[ReadingListListItemFactory alloc] init];
+  _itemFactory = [[ReadingListListItemFactory alloc] init];
   FaviconLoader* faviconLoader =
       IOSChromeFaviconLoaderFactory::GetForProfile(profile);
   self.mediator = [[ReadingListMediator alloc] initWithModel:model
                                                  syncService:_syncService
                                                faviconLoader:faviconLoader
-                                             listItemFactory:itemFactory];
+                                             listItemFactory:_itemFactory];
   // Initialize services.
   _sceneHandler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
@@ -174,6 +175,7 @@
       std::make_unique<AuthenticationServiceObserverBridge>(_authService, self);
   _identityManager = IdentityManagerFactory::GetForProfile(profile);
   _prefService = profile->GetPrefs();
+  _itemFactory.delegate = self;
 
   // Create the table.
   self.tableViewController = [[ReadingListTableViewController alloc] init];
@@ -186,7 +188,7 @@
 
   self.tableViewController.menuProvider = self;
 
-  itemFactory.accessibilityDelegate = self.tableViewController;
+  _itemFactory.accessibilityDelegate = self.tableViewController;
 
   // Present RecentTabsNavigationController.
   self.navigationController = [[TableViewNavigationController alloc]
@@ -266,6 +268,10 @@
   [self.mediator disconnect];
   self.mediator = nil;
 
+  _itemFactory.delegate = nil;
+  _itemFactory.accessibilityDelegate = nil;
+  _itemFactory = nil;
+
   [self.sharingCoordinator stop];
   self.sharingCoordinator = nil;
 
@@ -289,6 +295,7 @@
 - (void)dealloc {
   CHECK(!_authServiceObserverBridge);
   CHECK(!self.mediator);
+  CHECK(!_itemFactory);
 }
 
 #pragma mark - ReadingListListViewControllerAudience
