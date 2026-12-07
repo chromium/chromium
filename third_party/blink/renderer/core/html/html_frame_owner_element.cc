@@ -840,9 +840,13 @@ void HTMLFrameOwnerElement::UpdateThrottlingStatusAfterMove() {
     return;
   }
   if (FrameView* content_view = ContentFrame()->View()) {
+    LocalFrameView* parent_view = GetDocument().View();
+    bool display_locked =
+        (parent_view && parent_view->IsDisplayLockThrottled()) ||
+        IsDisplayLocked();
     content_view->UpdateRenderThrottlingStatus(
         content_view->IsHiddenForThrottling(),
-        content_view->IsSubtreeThrottled(), IsDisplayLocked(),
+        content_view->IsSubtreeThrottled(), display_locked,
         /*recurse=*/true);
   }
 }

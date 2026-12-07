@@ -610,14 +610,17 @@ void LocalFrame::CreateView(const gfx::Size& viewport_size,
   }
 
   bool subtree_throttled = false;
+  bool parent_display_lock_throttled = false;
   if (Frame* parent = Tree().Parent()) {
     if (FrameView* parent_view = parent->View()) {
       subtree_throttled = parent_view->CanThrottleRenderingForPropagation();
+      parent_display_lock_throttled = parent_view->IsDisplayLockThrottled();
     }
   }
   frame_view->UpdateRenderThrottlingStatus(
       /*hidden_for_throttling=*/false, subtree_throttled,
-      /*display_locked=*/Owner() && Owner()->IsDisplayLocked(),
+      /*display_locked=*/parent_display_lock_throttled ||
+          (Owner() && Owner()->IsDisplayLocked()),
       /*recurse=*/false);
 
   AttachViewToOwner();

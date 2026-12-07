@@ -2451,9 +2451,16 @@ bool LocalFrameView::UpdateAllLifecyclePhases(DocumentUpdateReason reason) {
                 DocumentLifecycle::kPaintClean);
     });
 
-    // A required intersection observation should run throttled frames through
-    // kPrePaintClean.
     ForAllThrottledLocalFrameViews([](LocalFrameView& frame_view) {
+      // A display-lock-throttled frame skips lifecycle updates, so its child
+      // frames can't be updated either and must be display-lock throttled too.
+      if (frame_view.IsDisplayLockThrottled()) {
+        frame_view.ForAllChildLocalFrameViews([](LocalFrameView& child_view) {
+          DCHECK(child_view.IsDisplayLockThrottled());
+        });
+      }
+      // A required intersection observation should run throttled frames
+      // through kPrePaintClean.
       DCHECK(frame_view.intersection_observation_state_ != kRequired ||
              frame_view.IsDisplayLockThrottled() ||
              frame_view.Lifecycle().GetState() >=
