@@ -16,6 +16,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/types/expected.h"
 #include "net/http/http_request_headers.h"
 #include "url/gurl.h"
@@ -91,6 +92,8 @@ class ProvisioningDomainClient {
 
  private:
   void OnURLLoaderComplete(std::optional<std::string> response_body);
+  void OnFetchTimeout();
+  void FinishFetch(ProvisioningDomainClientResult result);
 
   SEQUENCE_CHECKER(sequence_checker_);
 
@@ -98,6 +101,7 @@ class ProvisioningDomainClient {
   const raw_ptr<Delegate> delegate_;
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
   std::unique_ptr<network::SimpleURLLoader> url_loader_;
+  base::OneShotTimer fetch_timeout_timer_;
   std::optional<base::TimeTicks> fetch_start_time_;
   std::vector<FetchCallback> pending_callbacks_;
 

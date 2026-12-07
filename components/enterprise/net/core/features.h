@@ -11,10 +11,12 @@
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
 
+#include <optional>
 #include <string>
 
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/time/time.h"
 
 namespace enterprise_net {
 
@@ -34,6 +36,10 @@ BASE_DECLARE_FEATURE(kEnforceProxyAffiliationOnPlatformManagedDevices);
 // Feature param for the maximum size limit (in bytes) for Provisioning Domain
 // configuration downloads. Defaults to 3 MiB.
 extern const base::FeatureParam<int> kPvdConfigMaxSizeBytesParam;
+
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kPvdFetchTimeout);
+
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kAccountManagedStatusTimeout);
 
 inline constexpr char kAllowedAuthDomainsParamName[] = "allowed_auth_domains";
 
@@ -87,6 +93,14 @@ bool ShouldForceSignInRequired();
 // Returns the maximum allowed size in bytes for Provisioning Domain
 // configuration downloads.
 size_t GetPvdConfigMaxSizeBytes();
+
+// Returns the total timeout duration for a Provisioning Domain configuration
+// HTTP fetch (including any retries).
+base::TimeDelta GetPvdFetchTimeout();
+
+// Returns the timeout duration for resolving account managed status before
+// fetching an OAuth access token.
+base::TimeDelta GetAccountManagedStatusTimeout();
 
 }  // namespace enterprise_net
 

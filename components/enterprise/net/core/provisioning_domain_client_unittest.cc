@@ -9,8 +9,10 @@
 #include <utility>
 
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "components/enterprise/net/core/features.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_request_headers.h"
@@ -66,6 +68,34 @@ class ProvisioningDomainClientTest : public testing::Test {
     return future.Take();
   }
 
+  void ExpectFetchTimesOutAfter(
+      ProvisioningDomainClient& client,
+      base::test::TestFuture<ProvisioningDomainClientResult>& future,
+      base::TimeDelta remaining_delay,
+      base::TimeDelta expected_total_latency,
+      base::HistogramTester& histogram_tester) {
+    task_environment_.FastForwardBy(remaining_delay - base::Milliseconds(1));
+    EXPECT_TRUE(client.is_fetching());
+    EXPECT_FALSE(future.IsReady());
+
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    ASSERT_TRUE(future.IsReady());
+    ProvisioningDomainClientResult result = future.Take();
+    EXPECT_FALSE(client.is_fetching());
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(net::ERR_TIMED_OUT, result.error().net_error);
+    EXPECT_EQ(-1, result.error().response_code);
+
+    histogram_tester.ExpectUniqueSample(
+        "Enterprise.ProvisioningDomainClient.FetchResult",
+        ProvisioningDomainClientFetchResult::kNetError, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Enterprise.ProvisioningDomainClient.NetError", -net::ERR_TIMED_OUT, 1);
+    histogram_tester.ExpectUniqueTimeSample(
+        "Enterprise.ProvisioningDomainClient.HttpLatency",
+        expected_total_latency, 1);
+  }
+
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   network::TestURLLoaderFactory test_url_loader_factory_;
@@ -91,6 +121,7 @@ TEST_F(ProvisioningDomainClientTest, SuccessfulFetchWithHeaders) {
       test_url_loader_factory_.GetPendingRequest(0)->request;
   EXPECT_EQ(kTestUrl1, pending_req.url.spec());
   EXPECT_TRUE(pending_req.load_flags & net::LOAD_BYPASS_PROXY);
+  EXPECT_TRUE(pending_req.load_flags & net::LOAD_DISABLE_CERT_NETWORK_FETCHES);
   EXPECT_EQ(
       kTestAuthHeaderValue,
       pending_req.headers.GetHeader(net::HttpRequestHeaders::kAuthorization)
@@ -285,10 +316,92 @@ TEST_F(ProvisioningDomainClientTest, CancelDoesNotRecordHttpLatency) {
   client.Cancel();
   EXPECT_FALSE(client.is_fetching());
   EXPECT_FALSE(callback_called);
+
+  // Fast-forwarding past the timeout must not fire `OnFetchTimeout()` or hit
+  // `CHECK(fetch_start_time_.has_value())`.
+  task_environment_.FastForwardBy(GetPvdFetchTimeout());
+  EXPECT_FALSE(callback_called);
   histogram_tester.ExpectTotalCount(
       "Enterprise.ProvisioningDomainClient.FetchResult", 0);
   histogram_tester.ExpectTotalCount(
       "Enterprise.ProvisioningDomainClient.HttpLatency", 0);
+}
+
+TEST_F(ProvisioningDomainClientTest, FetchTimesOutWithDefaultAndCustomParam) {
+  EXPECT_STREQ("pvd_fetch_timeout", kPvdFetchTimeout.name);
+
+  ProvisioningDomainClient client(GURL(kTestUrl1), &fake_delegate_,
+                                  GetURLLoaderFactory());
+
+  // Case 1: Default timeout.
+  {
+    base::HistogramTester histogram_tester;
+    base::test::TestFuture<ProvisioningDomainClientResult> future;
+    client.Fetch(/*access_token=*/std::nullopt, future.GetCallback());
+    ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+    EXPECT_TRUE(client.is_fetching());
+
+    const base::TimeDelta timeout = GetPvdFetchTimeout();
+    ExpectFetchTimesOutAfter(client, future, timeout, timeout,
+                             histogram_tester);
+  }
+
+  // Case 2: Custom `pvd_fetch_timeout` feature param override.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kEnableDynamicRouteFetching, {{kPvdFetchTimeout.name, "5s"}});
+
+    base::HistogramTester histogram_tester;
+    base::test::TestFuture<ProvisioningDomainClientResult> future;
+    client.Fetch(/*access_token=*/std::nullopt, future.GetCallback());
+    ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+
+    ExpectFetchTimesOutAfter(client, future, base::Seconds(5), base::Seconds(5),
+                             histogram_tester);
+  }
+
+  // Case 3: Non-positive `pvd_fetch_timeout` param falls back to the default.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kEnableDynamicRouteFetching, {{kPvdFetchTimeout.name, "0s"}});
+
+    base::HistogramTester histogram_tester;
+    base::test::TestFuture<ProvisioningDomainClientResult> future;
+    client.Fetch(/*access_token=*/std::nullopt, future.GetCallback());
+    ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+
+    const base::TimeDelta default_timeout = kPvdFetchTimeout.default_value;
+    EXPECT_EQ(default_timeout, GetPvdFetchTimeout());
+    ExpectFetchTimesOutAfter(client, future, default_timeout, default_timeout,
+                             histogram_tester);
+  }
+}
+
+TEST_F(ProvisioningDomainClientTest, FetchTotalTimeoutBoundsRetriesOnSlow5xx) {
+  base::HistogramTester histogram_tester;
+  ProvisioningDomainClient client(GURL(kTestUrl1), &fake_delegate_,
+                                  GetURLLoaderFactory());
+
+  base::test::TestFuture<ProvisioningDomainClientResult> future;
+  client.Fetch(/*access_token=*/std::nullopt, future.GetCallback());
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+
+  const base::TimeDelta timeout = GetPvdFetchTimeout();
+  const base::TimeDelta first_attempt_elapsed = base::Seconds(8);
+  ASSERT_LT(first_attempt_elapsed, timeout);
+
+  // Slow 500 on the first attempt triggers a `SimpleURLLoader` retry; the
+  // remaining budget bounds the retry so total duration stays <= `timeout`.
+  task_environment_.FastForwardBy(first_attempt_elapsed);
+  test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestUrl1, "", net::HTTP_INTERNAL_SERVER_ERROR);
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  EXPECT_TRUE(client.is_fetching());
+
+  ExpectFetchTimesOutAfter(client, future, timeout - first_attempt_elapsed,
+                           timeout, histogram_tester);
 }
 
 }  // namespace

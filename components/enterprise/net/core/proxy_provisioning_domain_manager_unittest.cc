@@ -17,6 +17,7 @@
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
 #include "components/enterprise/net/core/auth_scope_metadata.h"
 #include "components/enterprise/net/core/enterprise_network_auth_service.h"
+#include "components/enterprise/net/core/features.h"
 #include "components/enterprise/net/core/provisioning_domain_fetcher.h"
 #include "components/enterprise/net/core/scoped_extra_allowed_domains_for_testing.h"
 #include "components/enterprise/net/core/timer_utils.h"
@@ -212,6 +213,35 @@ class ProxyProvisioningDomainManagerTest : public testing::Test {
     EXPECT_EQ(expected_delay, manager->GetCurrentExpirationDelayForTesting());
   }
 
+  void WaitForFetchingState(ProxyProvisioningDomainManager* manager) {
+    MockDomainObserver observer;
+    manager->AddObserver(&observer);
+    base::RunLoop fetching_loop;
+    EXPECT_CALL(observer, OnProvisioningDomainStateChanged(manager))
+        .WillOnce([&](ProxyProvisioningDomainManager* m) {
+          EXPECT_EQ(ProvisioningDomainProxyConfig::State::kFetching,
+                    m->state());
+          fetching_loop.Quit();
+        });
+    fetching_loop.Run();
+    manager->RemoveObserver(&observer);
+    ASSERT_EQ(ProvisioningDomainProxyConfig::State::kFetching,
+              manager->state());
+  }
+
+  void ExpectFailedTransientWithInitialRetry(
+      const ProxyProvisioningDomainManager& manager,
+      ProvisioningDomainFetchResultStatus expected_status) {
+    EXPECT_EQ(ProvisioningDomainProxyConfig::State::kFailedTransient,
+              manager.state());
+    ASSERT_TRUE(manager.last_failure().has_value());
+    ASSERT_TRUE(manager.last_failure()->fetch_error.has_value());
+    EXPECT_EQ(expected_status, manager.last_failure()->fetch_error->status);
+    EXPECT_TRUE(manager.IsExpirationTimerRunningForTesting());
+    EXPECT_EQ(kTransientInitialRetryDelay,
+              manager.GetCurrentExpirationDelayForTesting());
+  }
+
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   signin::IdentityTestEnvironment identity_test_env_;
@@ -303,20 +333,15 @@ TEST_F(ProxyProvisioningDomainManagerTest, CancelRefreshAbortsInFlightRequest) {
   auto auth_service = CreateAuthService();
   auto manager = CreateManager(CreateTestPolicyConfig(), auth_service.get());
 
-  MockDomainObserver observer;
-  manager->AddObserver(&observer);
-
-  ExpectStateTransitions(
-      observer, manager.get(),
-      {ProvisioningDomainProxyConfig::State::kFetching,
-       ProvisioningDomainProxyConfig::State::kRefreshNeeded});
-
-  // Wait for initial task to start the fetch.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return manager->state() == ProvisioningDomainProxyConfig::State::kFetching;
-  }));
+  WaitForFetchingState(manager.get());
   EXPECT_TRUE(manager->is_refresh_in_progress());
   EXPECT_EQ(1, test_url_loader_factory_.NumPending());
+
+  MockDomainObserver observer;
+  manager->AddObserver(&observer);
+  ExpectStateTransitions(
+      observer, manager.get(),
+      {ProvisioningDomainProxyConfig::State::kRefreshNeeded});
 
   manager->CancelRefresh();
   EXPECT_FALSE(manager->is_refresh_in_progress());
@@ -1080,8 +1105,10 @@ TEST_F(ProxyProvisioningDomainManagerTest,
        TransientFailureOnExpiredConfigPreservesRoutesAndRetries) {
   auto auth_service = CreateAuthService();
 
-  // Create response with an expiration timestamp 10 minutes in the future.
-  base::Time expires = base::Time::Now() + base::Minutes(10);
+  // Create response with an expiration timestamp just past `kMinRefreshDelay`
+  // (60s) so proactive refresh fires before expiration and advancing a few
+  // seconds crosses expiration without hitting `GetPvdFetchTimeout()`.
+  base::Time expires = base::Time::Now() + base::Seconds(62);
   std::string pvd_json = base::StringPrintf(
       R"({
     "identifier": "api.example.com",
@@ -1109,17 +1136,17 @@ TEST_F(ProxyProvisioningDomainManagerTest,
   EXPECT_EQ(ProvisioningDomainProxyConfig::State::kValid, manager->state());
   EXPECT_GT(manager->fetched_config().proxy_endpoints.size(), 0u);
 
-  // Proactive refresh delay is ~80% of 10 min (480s, rounded to whole seconds).
   base::TimeDelta delay = manager->GetCurrentExpirationDelayForTesting();
-  EXPECT_GE(delay, base::Minutes(7));
-  EXPECT_LE(delay, base::Minutes(8));
+  EXPECT_EQ(kMinRefreshDelay, delay);
   task_environment_.FastForwardBy(delay);
 
   // A proactive refresh is now in flight.
   ASSERT_EQ(1, test_url_loader_factory_.NumPending());
 
-  // Advance virtual clock past the 10-minute expiration before server responds.
-  task_environment_.AdvanceClock(base::Minutes(5));
+  // Advance virtual clock past expiration before server responds, staying below
+  // `GetPvdFetchTimeout()`.
+  task_environment_.AdvanceClock(base::Seconds(5));
+  ASSERT_GT(base::Time::Now(), manager->fetched_config().expires);
 
   SimulateHttpError(500);
 
@@ -1204,6 +1231,41 @@ TEST_F(ProxyProvisioningDomainManagerTest, EmitsPolicyLogsForErrors) {
               "Failed to fetch configuration for PvD 'api.example.com': "
               "ParseError. Transitioning to FailedBlocked."),
       }));
+}
+
+TEST_F(ProxyProvisioningDomainManagerTest,
+       HttpFetchTimeoutTransitionsToFailedTransientAndRetries) {
+  auto auth_service = CreateAuthService();
+  auto manager = CreateManager(CreateTestPolicyConfig(), auth_service.get());
+
+  WaitForFetchingState(manager.get());
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+
+  task_environment_.FastForwardBy(GetPvdFetchTimeout());
+
+  ExpectFailedTransientWithInitialRetry(
+      *manager, ProvisioningDomainFetchResultStatus::kHttpError);
+  EXPECT_EQ(net::ERR_TIMED_OUT,
+            manager->last_failure()->fetch_error->net_error);
+}
+
+TEST_F(ProxyProvisioningDomainManagerTest,
+       AccountManagedStatusTimeoutTransitionsToFailedTransientAndRetries) {
+  identity_test_env_.MakePrimaryAccountAvailable("user@custom-domain.com",
+                                                 signin::ConsentLevel::kSignin);
+  auto auth_service = CreateAuthService();
+  auto manager = CreateManager(CreateTestPolicyConfigWithAuthAndHeaders(),
+                               auth_service.get());
+
+  WaitForFetchingState(manager.get());
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+
+  task_environment_.FastForwardBy(GetAccountManagedStatusTimeout());
+
+  ExpectFailedTransientWithInitialRetry(
+      *manager, ProvisioningDomainFetchResultStatus::kTokenFetchError);
+  EXPECT_EQ(TokenFetchError::kTransientError,
+            manager->last_failure()->fetch_error->token_fetch_error);
 }
 
 }  // namespace

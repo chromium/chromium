@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
@@ -135,8 +136,10 @@ void ProvisioningDomainClient::Fetch(
   auto request = std::make_unique<network::ResourceRequest>();
   request->url = url_;
   request->method = "GET";
-  // Bypass proxy to avoid deadlock with network traffic pauses.
-  request->load_flags = net::LOAD_BYPASS_PROXY;
+  // Bypass proxy and disable certificate network fetches (e.g. AIA) to avoid
+  // deadlocking on the paused `NetworkContext` during PvD refreshes.
+  request->load_flags =
+      net::LOAD_BYPASS_PROXY | net::LOAD_DISABLE_CERT_NETWORK_FETCHES;
   request->credentials_mode = network::mojom::CredentialsMode::kOmit;
 
   if (delegate_) {
@@ -155,6 +158,14 @@ void ProvisioningDomainClient::Fetch(
                                network::SimpleURLLoader::RETRY_ON_5XX);
   url_loader_->SetAllowHttpErrorResults(true);
 
+  // Enforce a single total timeout across the initial attempt and any
+  // `SimpleURLLoader` 5xx retries (since
+  // `SimpleURLLoader::SetTimeoutDuration()` resets on every retry).
+  fetch_timeout_timer_.Start(
+      FROM_HERE, GetPvdFetchTimeout(),
+      base::BindOnce(&ProvisioningDomainClient::OnFetchTimeout,
+                     base::Unretained(this)));
+
   fetch_start_time_ = base::TimeTicks::Now();
   url_loader_->DownloadToString(
       url_loader_factory_.get(),
@@ -165,6 +176,7 @@ void ProvisioningDomainClient::Fetch(
 
 void ProvisioningDomainClient::Cancel() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  fetch_timeout_timer_.Stop();
   url_loader_.reset();
   fetch_start_time_.reset();
   pending_callbacks_.clear();
@@ -190,6 +202,20 @@ void ProvisioningDomainClient::OnURLLoaderComplete(
     result = base::unexpected(ProvisioningDomainClientError{
         .net_error = net_error, .response_code = response_code});
   }
+
+  FinishFetch(std::move(result));
+}
+
+void ProvisioningDomainClient::OnFetchTimeout() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  FinishFetch(base::unexpected(ProvisioningDomainClientError{
+      .net_error = net::ERR_TIMED_OUT, .response_code = -1}));
+}
+
+void ProvisioningDomainClient::FinishFetch(
+    ProvisioningDomainClientResult result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  fetch_timeout_timer_.Stop();
 
   RecordFetchResultMetrics(result);
   CHECK(fetch_start_time_.has_value());

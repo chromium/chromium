@@ -25,6 +25,7 @@
 #include "components/signin/public/base/oauth_consumer_id.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/version_info/channel.h"
+#include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "net/http/http_request_headers.h"
 #include "url/gurl.h"
@@ -114,6 +115,7 @@ class EnterpriseNetworkAuthService : public KeyedService,
       signin_metrics::SourceForRefreshTokenOperation token_operation_source)
       override;
   void OnRefreshTokensLoaded() override;
+  void OnExtendedAccountInfoUpdated(const AccountInfo& info) override;
   void OnIdentityManagerShutdown(
       signin::IdentityManager* identity_manager) override;
 
@@ -197,6 +199,12 @@ class EnterpriseNetworkAuthService : public KeyedService,
   const raw_ptr<enterprise::ProfileIdService> profile_id_service_;
   const version_info::Channel channel_;
   GetURLLoaderFactoryCallback url_loader_factory_callback_;
+
+  // Set when an account managed-status check timed out transiently so
+  // `OnExtendedAccountInfoUpdated()` can trigger a single immediate refresh
+  // once managed status finishes loading (without firing on unrelated metadata
+  // updates).
+  std::optional<CoreAccountId> managed_status_timed_out_account_id_;
 
   // In-flight account managed status checks.
   base::IDMap<std::unique_ptr<PendingManagedStatusCheck>>

@@ -4,6 +4,7 @@
 
 #include "components/enterprise/net/core/features.h"
 
+#include "base/time/time.h"
 #include "build/build_config.h"
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
@@ -43,6 +44,31 @@ constexpr size_t kDefaultPvdConfigMaxSizeBytes = 3 * 1024 * 1024;
 const base::FeatureParam<int> kPvdConfigMaxSizeBytesParam{
     &kEnableDynamicRouteFetching, "pvd_config_max_size_bytes",
     static_cast<int>(kDefaultPvdConfigMaxSizeBytes)};
+
+namespace {
+
+constexpr base::TimeDelta kDefaultPvdFetchTimeout = base::Seconds(15);
+
+constexpr base::TimeDelta kDefaultAccountManagedStatusTimeout =
+    base::Seconds(10);
+
+}  // namespace
+
+// Total timeout for a Provisioning Domain HTTP configuration fetch (including
+// any retries).
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kPvdFetchTimeout,
+                   &kEnableDynamicRouteFetching,
+                   "pvd_fetch_timeout",
+                   kDefaultPvdFetchTimeout);
+
+// Timeout for resolving account managed status before fetching an OAuth access
+// token.
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kAccountManagedStatusTimeout,
+                   &kEnableDynamicRouteFetching,
+                   "account_managed_status_timeout",
+                   kDefaultAccountManagedStatusTimeout);
 
 const base::FeatureParam<std::string> kAllowedAuthDomainsParam{
     &kEnableDynamicRouteFetching, kAllowedAuthDomainsParamName, ""};
@@ -96,6 +122,16 @@ bool ShouldForceSignInRequired() {
 size_t GetPvdConfigMaxSizeBytes() {
   int size = kPvdConfigMaxSizeBytesParam.Get();
   return size > 0 ? static_cast<size_t>(size) : kDefaultPvdConfigMaxSizeBytes;
+}
+
+base::TimeDelta GetPvdFetchTimeout() {
+  base::TimeDelta timeout = kPvdFetchTimeout.Get();
+  return timeout.is_positive() ? timeout : kDefaultPvdFetchTimeout;
+}
+
+base::TimeDelta GetAccountManagedStatusTimeout() {
+  base::TimeDelta timeout = kAccountManagedStatusTimeout.Get();
+  return timeout.is_positive() ? timeout : kDefaultAccountManagedStatusTimeout;
 }
 
 }  // namespace enterprise_net
