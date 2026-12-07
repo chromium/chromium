@@ -850,19 +850,6 @@ void ReadAnythingUntrustedPageHandler::SendNextLanguageRequest() {
 }
 #endif
 
-ReadAnythingController*
-ReadAnythingUntrustedPageHandler::GetReadAnythingController() {
-  content::WebContents* main_web_contents = main_observer_->web_contents();
-  CHECK(main_web_contents);
-
-  tabs::TabInterface* tab =
-      tabs::TabInterface::GetFromContents(main_web_contents);
-  CHECK(tab);
-
-  auto* ra_controller = ReadAnythingController::From(tab);
-  return ra_controller;
-}
-
 void ReadAnythingUntrustedPageHandler::OnDistillationStateChanged(
     read_anything::mojom::ReadAnythingDistillationState new_state) {
   // Distillation state transitions to kNotAttempted are only valid during
@@ -887,10 +874,8 @@ void ReadAnythingUntrustedPageHandler::OnDistillationStateChanged(
   // Update IPH before ReadAnythingController, which moves Reading Mode from
   // immersive to the side panel when the page is empty.
   iph_controller_->OnDistillationStateChanged(new_state);
-  auto* ra_controller = GetReadAnythingController();
-  CHECK(ra_controller);
-
-  ra_controller->OnEmptyStateChanged(
+  CHECK(read_anything_controller_);
+  read_anything_controller_->OnEmptyStateChanged(
       new_state == ReadAnythingDistillationState::kDistillationEmpty);
 
   // Translate only once the content is distilled, so that the translation
@@ -1175,7 +1160,7 @@ void ReadAnythingUntrustedPageHandler::OnSendFeedback() {
       base::DictValue()
           .Set("presentation_state",
                std::to_underlying(
-                   GetReadAnythingController()->GetPresentationState()))
+                   read_anything_controller_->GetPresentationState()))
           .Set("distillation_state", std::to_underlying(distillation_state_))
           .Set("is_pdf", IsPdfContents(GetWebContents(), !!pdf_observer_))
           .Set("font_name",

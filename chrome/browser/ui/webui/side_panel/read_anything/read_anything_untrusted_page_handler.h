@@ -432,8 +432,6 @@ class ReadAnythingUntrustedPageHandler :
   void SetUpPdfObserver();
   void CheckIfActiveAXTreeChangedToPdf();
 
-  ReadAnythingController* GetReadAnythingController();
-
   // Called when reading_mode_hidden_ack_timer_ times out without hearing back
   // from the page_.
   void OnReadingModeHiddenAckTimeout();
