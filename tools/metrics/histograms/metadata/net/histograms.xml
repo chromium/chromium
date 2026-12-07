@@ -1313,12 +1313,15 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.AlternateServiceFailed" enum="NetErrorCodes"
-    expires_after="2025-04-13">
+    expires_after="2027-12-03">
   <owner>tbansal@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Positive net error codes that failed alternative protocol requests end with.
     Recorded only when an alternative job fails, and the main job succeeds.
+
+    Warning: this histogram was expired from 2025-04-13 to 2026-12-03; data may
+    be missing.
   </summary>
 </histogram>
 
@@ -6735,7 +6738,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Net.QuicSession.ConnectionClose.HandshakeFailureBlackHole.QuicError"
-    enum="QuicErrorCodes" expires_after="2023-09-17">
+    enum="QuicErrorCodes" expires_after="2027-12-03">
   <owner>dschinazi@chromium.org</owner>
   <owner>src/net/quic/OWNERS</owner>
   <summary>
@@ -6744,6 +6747,9 @@ chromium-metrics-reviews@google.com.
     provides a breakdown of the entires in
     Net.QuicSession.ConnectionClose.HandshakeNotConfirmed.Reason where the value
     is BLACK_HOLE.
+
+    Warning: this histogram was expired from 2023-09-17 to 2026-12-03; data may
+    be missing.
   </summary>
 </histogram>
 
@@ -6996,20 +7002,26 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.QuicSession.CryptoRetransmitCount.HandshakeConfirmed"
-    units="count" expires_after="2025-08-31">
+    units="count" expires_after="2027-12-03">
   <owner>fayang@chromium.org</owner>
   <owner>src/net/quic/OWNERS</owner>
   <summary>
     Times of retransmission time out of connections with successful handshake.
+
+    Warning: this histogram was expired from 2025-08-31 to 2026-12-03; data may
+    be missing.
   </summary>
 </histogram>
 
 <histogram name="Net.QuicSession.CryptoRetransmitCount.HandshakeNotConfirmed"
-    units="count" expires_after="2025-08-31">
+    units="count" expires_after="2027-12-03">
   <owner>fayang@chromium.org</owner>
   <owner>src/net/quic/OWNERS</owner>
   <summary>
     Times of crypto retransmission timeout of connections with failed handshake.
+
+    Warning: this histogram was expired from 2025-08-31 to 2026-12-03; data may
+    be missing.
   </summary>
 </histogram>
 
@@ -10129,13 +10141,16 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.SSL.ECHResult" enum="SSLECHResult"
-    expires_after="2026-05-03">
+    expires_after="2027-12-03">
   <owner>davidben@chromium.org</owner>
   <owner>trusty-transport@chromium.org</owner>
   <summary>
     For each TLS connection that offered Encrypted ClientHello (ECH), what was
     the result of that connection. In particular, this measures if the recovery
     flow was needed and, if so, whether it fixed the connection.
+
+    Warning: this histogram was expired from 2026-05-03 to 2026-12-03; data may
+    be missing.
   </summary>
 </histogram>
 
@@ -10241,6 +10256,11 @@ chromium-metrics-reviews@google.com.
   <summary>
     The time it takes to execute SSLClientSocketImpl::OnHandshakeIOComplete.
     Measured at the end of OnHandshakeIOComplete. Subsampled to 1/1000.
+
+    Note: This only measures subsequent async handshake I/O callbacks (such as
+    processing ServerHello and computing shared secrets), not the initial
+    synchronous handshake step inside SSLClientSocketImpl::Connect() where the
+    ClientHello and initial key shares are generated.
   </summary>
 </histogram>
 
