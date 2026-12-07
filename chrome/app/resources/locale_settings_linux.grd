@@ -186,8 +186,8 @@
       </message>
 
       <!-- The default value for |WebPreference::math_font_family| -->
-      <message name="IDS_MATH_FONT_FAMILY" use_name_for_id="true">
-        Latin Modern Math
+      <message name="IDS_MATH_FONT_FAMILY" use_name_for_id="true" translateable="false">
+        ,Latin Modern Math,STIX Two Math,DejaVu Math TeX Gyre,DejaVu Serif
       </message>
 
       <!-- The default value for |WebPreference::fixed_font_family_map| for
