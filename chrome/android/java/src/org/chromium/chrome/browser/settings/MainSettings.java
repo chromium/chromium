@@ -860,7 +860,8 @@ public class MainSettings extends ChromeBaseSettingsFragment
     }
 
     private static boolean shouldShowDefaultBrowserSetting() {
-        return ChromeFeatureList.sDefaultBrowserPromoEntryPoint.isEnabled();
+        return ChromeFeatureList.sDefaultBrowserPromoEntryPoint.isEnabled()
+                && !DefaultBrowserPromoUtils.isDefaultBrowserDisabledByPolicy();
     }
 
     private static boolean shouldShowDeveloperSettings() {
@@ -955,9 +956,11 @@ public class MainSettings extends ChromeBaseSettingsFragment
             }
             return false;
         } else if (key.equals(PREF_DEFAULT_BROWSER)) {
-            Activity activity = ContextUtils.activityFromContext(context);
-            assumeNonNull(activity);
-            showDefaultBrowserSettings(activity);
+            if (shouldShowDefaultBrowserSetting()) {
+                Activity activity = ContextUtils.activityFromContext(context);
+                assumeNonNull(activity);
+                showDefaultBrowserSettings(activity);
+            }
             return false;
         }
         // TODO(crbug.com/469676538): Handle the rest of preferences.

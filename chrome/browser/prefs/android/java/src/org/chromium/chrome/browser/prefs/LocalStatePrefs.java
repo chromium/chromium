@@ -23,15 +23,21 @@ public class LocalStatePrefs {
 
     /** Returns the {@link PrefService} associated with local state. */
     public static PrefService get() {
+        if (sPrefServiceForTesting != null) return sPrefServiceForTesting;
         if (BuildConfig.IS_ROBOLECTRIC) {
-            if (sPrefServiceForTesting == null) {
-                sPrefServiceForTesting = PrefService.createForTesting(); // IN-TEST
-                ResettersForTesting.register(() -> sPrefServiceForTesting = null); // IN-TEST
-            }
+            sPrefServiceForTesting = PrefService.createForTesting(); // IN-TEST
+            ResettersForTesting.register(() -> sPrefServiceForTesting = null); // IN-TEST
             return sPrefServiceForTesting;
         }
         assert sNativePrefsLoaded : "LocalStatePrefs accessed before native initialization";
         return LocalStatePrefsJni.get().getPrefService();
+    }
+
+    /** Overrides the Local State {@link PrefService} returned by {@link #get()} in tests. */
+    public static void setPrefServiceForTesting(@Nullable PrefService prefService) {
+        var oldValue = sPrefServiceForTesting;
+        sPrefServiceForTesting = prefService;
+        ResettersForTesting.register(() -> sPrefServiceForTesting = oldValue);
     }
 
     @CalledByNative

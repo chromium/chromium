@@ -27,6 +27,8 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.prefs.LocalStatePrefs;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.util.DefaultBrowserInfo;
 import org.chromium.chrome.browser.util.DefaultBrowserInfo.DefaultBrowserState;
@@ -34,6 +36,7 @@ import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.messages.MessageDispatcher;
 import org.chromium.components.messages.MessageDispatcherProvider;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.SearchEngineChoiceService;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -165,6 +168,7 @@ public class DefaultBrowserPromoUtils {
      * browser state satisfies the pre-defined conditions.
      */
     public boolean shouldShowNonRoleManagerPromo(Context context) {
+        if (isDefaultBrowserPolicyManaged()) return false;
         return !shouldShowRoleManagerPromo(context, DefaultBrowserPromoEntryPoint.CHROME_STARTUP)
                 && mImpressionCounter.shouldShowPromo(/* ignoreMaxCount= */ true)
                 && mStateProvider.shouldShowPromo();
@@ -180,6 +184,13 @@ public class DefaultBrowserPromoUtils {
      */
     public boolean shouldShowRoleManagerPromo(
             Context context, @DefaultBrowserPromoEntryPoint int source) {
+        if (isDefaultBrowserDisabledByPolicy()) return false;
+        // Passive promos are suppressed whenever the policy is set, matching Desktop.
+        if (source == DefaultBrowserPromoEntryPoint.CHROME_STARTUP
+                && isDefaultBrowserPolicyManaged()) {
+            return false;
+        }
+
         if (!isRoleAvailableButNotHeld(context)) {
             // Returns false if RoleManager default app setting is not available in the current
             // system, or the browser role is already held.
@@ -203,6 +214,8 @@ public class DefaultBrowserPromoUtils {
      * whether the Role Manager Promo should be shown during the First Run Experience.
      */
     public boolean shouldShowRoleManagerPromoForFre(Context context) {
+        if (isDefaultBrowserDisabledByPolicy()) return false;
+
         // For FRE, roleManager.isRoleHeld(RoleManager.ROLE_BROWSER) actually just returns false
         // even if Chrome (Canary, Dev, Beta, Stable) is set as default. But we're still calling
         // this method because it checks whether the role is available.
@@ -285,6 +298,21 @@ public class DefaultBrowserPromoUtils {
         return (TimeUtils.currentTimeMillis() - lastShownTime) < COOLDOWN_PERIOD_MS;
     }
 
+    /** Returns whether {@link Pref#DEFAULT_BROWSER_SETTING_ENABLED} is managed by policy. */
+    static boolean isDefaultBrowserPolicyManaged() {
+        return LocalStatePrefs.get().isManagedPreference(Pref.DEFAULT_BROWSER_SETTING_ENABLED);
+    }
+
+    /**
+     * Returns whether setting Chrome as the default browser is disabled by the
+     * DefaultBrowserSettingEnabled enterprise policy.
+     */
+    public static boolean isDefaultBrowserDisabledByPolicy() {
+        PrefService localState = LocalStatePrefs.get();
+        return localState.isManagedPreference(Pref.DEFAULT_BROWSER_SETTING_ENABLED)
+                && !localState.getBoolean(Pref.DEFAULT_BROWSER_SETTING_ENABLED);
+    }
+
     @SuppressLint("NewApi")
     private boolean isRoleAvailableButNotHeld(Context context) {
         RoleManager roleManager = (RoleManager) context.getSystemService(Context.ROLE_SERVICE);
@@ -300,6 +328,7 @@ public class DefaultBrowserPromoUtils {
      */
     public boolean shouldShowAppMenuItemEntryPoint() {
         return ChromeFeatureList.sDefaultBrowserPromoEntryPoint.isEnabled()
+                && !isDefaultBrowserDisabledByPolicy()
                 && mStateProvider.shouldShowPromo();
     }
 
@@ -322,6 +351,8 @@ public class DefaultBrowserPromoUtils {
             Activity activity,
             @Nullable WindowAndroid windowAndroid,
             @DefaultBrowserPromoEntryPoint int source) {
+        // The entry point may be stale if the policy changed after it was shown.
+        if (isDefaultBrowserDisabledByPolicy()) return;
 
         fetchDefaultBrowserInfo(
                 info -> {
