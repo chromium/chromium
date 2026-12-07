@@ -59,6 +59,8 @@ std::string UiEntrypointTypeToString(
       return "StickyModalDialogWithoutSettingsIllustration";
     case DefaultBrowserEntrypointType::kAppMenu:
       return "AppMenu";
+    case DefaultBrowserEntrypointType::kFirstRunDefaultBrowser:
+      return "FirstRunDefaultBrowser";
   }
   NOTREACHED();
 }

@@ -97,6 +97,8 @@ chromium-metrics-reviews@google.com.
       summary="the bubble dialog anchored to app menu button"/>
   <variant name="ChangeDetectedNotification"
       summary="the change detected Os notification"/>
+  <variant name="FirstRunDefaultBrowser"
+      summary="the first-run default browser step"/>
   <variant name="InfoBar" summary="the startup infobar"/>
   <variant name="ModalDialogWithoutSettingsIllustration"
       summary="the modal dialog without settings illustration"/>

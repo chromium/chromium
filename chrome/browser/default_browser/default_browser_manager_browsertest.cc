@@ -8,7 +8,10 @@
 #include <string>
 #include <utility>
 
+#include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -18,24 +21,35 @@
 #include "chrome/browser/default_browser/default_browser_controller.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
 #include "chrome/browser/default_browser/default_browser_notification_observer.h"
+#include "chrome/browser/default_browser/default_browser_setter.h"
 #include "chrome/browser/default_browser/test_support/fake_default_browser_monitor.h"
 #include "chrome/browser/default_browser/test_support/fake_default_browser_setter.h"
 #include "chrome/browser/default_browser/test_support/fake_shell_delegate.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/notifications/notification_display_service_tester.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/profiles/profile_picker.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
+#include "chrome/browser/ui/views/profiles/first_run_flow_controller.h"
+#include "chrome/browser/ui/views/profiles/profile_management_flow_controller.h"
+#include "chrome/browser/ui/views/profiles/profile_management_step_controller.h"
+#include "chrome/browser/ui/views/profiles/profile_picker_view_test_utils.h"
+#include "chrome/browser/ui/views/profiles/profile_picker_web_contents_host.h"
+#include "chrome/browser/ui/webui/intro/intro_ui.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/testing_browser_process.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "base/test/scoped_os_info_override_win.h"
@@ -490,9 +504,10 @@ class DefaultBrowserManagerBrowserTest : public InProcessBrowserTest {
                   &browser_process, std::make_unique<FakeShellDelegate>(),
                   base::BindLambdaForTesting([&]() { return GetProfile(); }),
                   std::make_unique<FakeDefaultBrowserMonitor>(),
-                  base::BindRepeating([](DefaultBrowserSetterType) {
+                  base::BindRepeating([](DefaultBrowserSetterType type) {
                     return std::unique_ptr<DefaultBrowserSetter>(
-                        std::make_unique<FakeDefaultBrowserSetter>());
+                        std::make_unique<FakeDefaultBrowserSetter>(
+                            DefaultBrowserState::IS_DEFAULT, type));
                   }));
             }));
   }
@@ -532,6 +547,71 @@ IN_PROC_BROWSER_TEST_F(DefaultBrowserManagerBrowserTest,
       DefaultBrowserInteractionType::kAccepted, 1);
   histogram_tester.ExpectUniqueSample(
       "DefaultBrowser.AppMenu.ShellIntegration.OutcomeV2", true, 1);
+}
+
+class FirstRunDefaultBrowserStepBrowserTest
+    : public DefaultBrowserManagerBrowserTest {
+ protected:
+  FirstRunDefaultBrowserStepBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        kDefaultBrowserSetterSelection,
+        {{"setter_option", "annotated_shell_integration"}});
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    DefaultBrowserManagerBrowserTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(switches::kForceFreDefaultBrowserStep);
+  }
+
+ private:
+#if BUILDFLAG(IS_WIN)
+  base::test::ScopedOSInfoOverride win11_os_{
+      base::test::ScopedOSInfoOverride::Type::kWin11Pro};
+#endif
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(FirstRunDefaultBrowserStepBrowserTest,
+                       UsesConfiguredSetter) {
+#if BUILDFLAG(IS_WIN)
+  constexpr char kExpectedSetterName[] = "AnnotatedShellIntegration";
+#else
+  constexpr char kExpectedSetterName[] = "ShellIntegration";
+#endif
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<void> step_completed_future;
+
+  ProfileManagementStepTestView* step_view = new ProfileManagementStepTestView(
+      ProfilePicker::Params::ForFirstRun(GetProfile()->GetPath(),
+                                         base::DoNothing()),
+      ProfileManagementFlowController::Step::kDefaultBrowser,
+      base::BindLambdaForTesting(
+          [&](ProfilePickerWebContentsHost* host)
+              -> std::unique_ptr<ProfileManagementStepController> {
+            return CreateDefaultBrowserStep(
+                host, GetProfile(), step_completed_future.GetCallback());
+          }));
+  step_view->ShowAndWait();
+
+  EXPECT_TRUE(content::ExecJs(step_view->GetPickerContents(),
+                              "chrome.send('setAsDefaultBrowser');"));
+  EXPECT_TRUE(step_completed_future.Wait());
+  step_view->GetWidget()->CloseNow();
+
+  histogram_tester.ExpectBucketCount("ProfilePicker.FirstRun.DefaultBrowser",
+                                     DefaultBrowserChoice::kClickSetAsDefault,
+                                     1);
+  histogram_tester.ExpectBucketCount(
+      "ProfilePicker.FirstRun.DefaultBrowser",
+      DefaultBrowserChoice::kSuccessfullySetAsDefault, 1);
+  histogram_tester.ExpectUniqueSample(
+      base::StrCat({"DefaultBrowser.FirstRunDefaultBrowser.",
+                    kExpectedSetterName, ".Interaction"}),
+      DefaultBrowserInteractionType::kAccepted, 1);
+  histogram_tester.ExpectUniqueSample(
+      base::StrCat({"DefaultBrowser.FirstRunDefaultBrowser.",
+                    kExpectedSetterName, ".OutcomeV2"}),
+      true, 1);
 }
 
 }  // namespace default_browser

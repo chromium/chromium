@@ -25,6 +25,9 @@
 #include "base/time/time.h"
 #include "base/version_info/channel.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/default_browser/default_browser_controller.h"
+#include "chrome/browser/default_browser/default_browser_manager.h"
+#include "chrome/browser/default_browser/default_browser_setter.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
@@ -418,11 +421,12 @@ class DefaultBrowserStepController : public ProfileManagementStepController {
 
   void OnStepCompleted(bool can_pin, DefaultBrowserChoice choice) {
     if (choice == DefaultBrowserChoice::kClickSetAsDefault) {
-      // The worker pointer is reference counted. While it is running, sequence
-      // it runs on will hold references to it and it will be automatically
-      // freed once all its tasks have finished.
-      base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
-          ->StartSetAsDefault(base::BindOnce(&MaybeLogSetAsDefaultSuccess));
+      CHECK_DEREF(
+          default_browser::DefaultBrowserManager::From(g_browser_process))
+          .CreateControllerFor(default_browser::DefaultBrowserEntrypointType::
+                                   kFirstRunDefaultBrowser)
+          ->OnAccepted(base::BindOnce(&MaybeLogSetAsDefaultSuccess),
+                       {.can_pin_to_taskbar = can_pin});
 #if BUILDFLAG(IS_WIN)
       if (can_pin) {
         browser_util::PinAppToTaskbar(
@@ -432,6 +436,7 @@ class DefaultBrowserStepController : public ProfileManagementStepController {
       }
 #endif  // BUILDFLAG(IS_WIN)
     }
+
     base::UmaHistogramEnumeration("ProfilePicker.FirstRun.DefaultBrowser",
                                   choice);
     CHECK(step_completed_callback_);

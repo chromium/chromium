@@ -1300,6 +1300,7 @@ if (enable_dice_support) {
       "//chrome/app:generated_resources",
       "//chrome/browser:browser_process",
       "//chrome/browser:global_features",
+      "//chrome/browser/default_browser",
       "//chrome/browser/enterprise",
       "//chrome/browser/policy",
       "//chrome/browser/prefs",
