@@ -42,9 +42,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_future.h"
-#include "base/test/test_timeouts.h"
 #include "base/test/with_feature_override.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
@@ -6933,24 +6931,6 @@ class ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest
     return it->second.size();
   }
 
-  void WaitForRequest(const std::string& relative_url) {
-    base::RunLoop run_loop;
-    {
-      base::AutoLock auto_lock(request_log_lock_);
-      if (request_log_.contains(relative_url)) {
-        return;
-      }
-      request_quit_closures_[relative_url] = run_loop.QuitClosure();
-    }
-
-    base::test::ScopedRunLoopTimeout timeout(
-        FROM_HERE, TestTimeouts::action_timeout());
-    run_loop.Run();
-
-    base::AutoLock auto_lock(request_log_lock_);
-    request_quit_closures_.erase(relative_url);
-  }
-
   net::EmbeddedTestServer* https_server() { return https_server_.get(); }
 
   ukm::TestAutoSetUkmRecorder& test_ukm_recorder() {
@@ -7069,19 +7049,8 @@ class ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest
         base::Unretained(this)));
   }
   void MonitorRequestHandler(const net::test_server::HttpRequest& request) {
-    base::OnceClosure quit_closure;
-    {
-      base::AutoLock auto_lock(request_log_lock_);
-      request_log_[request.relative_url].push_back(request);
-      auto it = request_quit_closures_.find(request.relative_url);
-      if (it != request_quit_closures_.end()) {
-        quit_closure = std::move(it->second);
-        request_quit_closures_.erase(it);
-      }
-    }
-    if (quit_closure) {
-      std::move(quit_closure).Run();
-    }
+    base::AutoLock auto_lock(request_log_lock_);
+    request_log_[request.relative_url].push_back(request);
   }
 
   scoped_refptr<ServiceWorkerVersion> RegisterRaceNetworkRequestServiceWorker(
@@ -7109,8 +7078,6 @@ class ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest
 
   mutable base::Lock request_log_lock_;
   std::map<std::string, std::vector<net::test_server::HttpRequest>> request_log_
-      GUARDED_BY(request_log_lock_);
-  std::map<std::string, base::OnceClosure> request_quit_closures_
       GUARDED_BY(request_log_lock_);
   std::unique_ptr<net::EmbeddedTestServer> https_server_;
   std::unique_ptr<ukm::TestAutoSetUkmRecorder> test_ukm_recorder_;
@@ -8025,33 +7992,59 @@ IN_PROC_BROWSER_TEST_P(
                    "response.status)"));
 }
 
-// TODO(crbug.com/593871122): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_Subresource_FetchHandler_Wins_Redirect \
-  DISABLED_Subresource_FetchHandler_Wins_Redirect
-#else
-#define MAYBE_Subresource_FetchHandler_Wins_Redirect \
-  Subresource_FetchHandler_Wins_Redirect
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
-    MAYBE_Subresource_FetchHandler_Wins_Redirect) {
-  SetupAndRegisterServiceWorker();
-  ReloadBlockUntilNavigationsComplete(shell(), 1);
-
+    Subresource_FetchHandler_Wins_Redirect) {
+  // Hold the raced network request on the server until the fetch handler
+  // starts committing its response so ServiceWorkerSubresourceLoader does not
+  // self-delete and cancel the raced URLLoader before the request reaches
+  // EmbeddedTestServer.
   const std::string path =
-      "/service_worker/mock_response?server_redirect&server_slow&sw_respond";
+      "/service_worker/controllable_redirect?sw_deferred_stream_respond";
   const std::string path_after_redirect =
-      "/service_worker/mock_response?&server_slow&sw_respond";
+      "/service_worker/controllable_redirect_target";
+  net::test_server::ControllableHttpResponse controllable_response(
+      embedded_test_server(), path);
+
+  SetupAndRegisterServiceWorker();
+  WorkerRunningStatusObserver observer(public_context());
+  ReloadBlockUntilNavigationsComplete(shell(), 1);
+  observer.WaitUntilRunning();
+
+  ASSERT_TRUE(ExecJs(GetPrimaryMainFrame(),
+                     JsReplace("window.responsePromise = fetch($1);", path),
+                     EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
+  controllable_response.WaitForRequest();
+
+  // Release the fetch handler's response headers while keeping its body stream
+  // open so the subresource loader stays alive to receive the 307 redirect on
+  // the losing raced network request.
+  EXPECT_EQ("fetch-handler", EvalJs(GetPrimaryMainFrame(), R"(
+              (async () => {
+                navigator.serviceWorker.controller.postMessage(
+                    'start_deferred_response');
+                const response = await window.responsePromise;
+                window.bodyPromise = response.text();
+                return response.headers.get('X-Response-From');
+              })()
+            )"));
+
+  controllable_response.Send(
+      net::HTTP_TEMPORARY_REDIRECT, "text/plain", "", {},
+      {"Content-Length: 0", "Location: " + path_after_redirect});
+  controllable_response.Done();
 
   EXPECT_EQ("[ServiceWorkerRaceNetworkRequest] Response from the fetch handler",
-            EvalJs(GetPrimaryMainFrame(),
-                   "fetch('" + path + "').then(response => response.text())"));
-  WaitForRequest(path);
-  // The first request is deduped.
+            EvalJs(GetPrimaryMainFrame(), R"(
+              (async () => {
+                navigator.serviceWorker.controller.postMessage(
+                    'finish_deferred_response');
+                return await window.bodyPromise;
+              })()
+            )"));
+  // The raced network request reached the server once, and the redirect target
+  // was never requested because the fetch handler won the race.
   EXPECT_EQ(1, GetRequestCount(path));
-  // Fetch handler handles the second request, and respond with a cached
-  // resource. RaceNetworkRequest is not triggered.
   EXPECT_EQ(0, GetRequestCount(path_after_redirect));
 }
 
