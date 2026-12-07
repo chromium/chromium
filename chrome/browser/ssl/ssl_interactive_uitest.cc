@@ -17,22 +17,15 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "net/base/features.h"
 
 class SSLUITestWithWebApps : public InteractiveBrowserTestMixin<SSLUITestBase> {
  public:
   SSLUITestWithWebApps() {
-    auto disabled_features = SSLUITestBase::GetDisabledFeatures();
-#if BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/532595481): Disabling navigation capturing as a
-    // workaround for flakiness on ChromeOS due to reentrant behavior in
-    // WebAppPublisherHelper.
-    disabled_features.push_back(features::kPwaNavigationCapturing);
-#endif  // BUILDFLAG(IS_CHROMEOS)
     scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{net::features::kVerifyQWACs}, disabled_features);
+        /*enabled_features=*/{net::features::kVerifyQWACs},
+        SSLUITestBase::GetDisabledFeatures());
   }
 
   BrowserWindowInterface* InstallAndOpenTestWebApp(const GURL& start_url) {

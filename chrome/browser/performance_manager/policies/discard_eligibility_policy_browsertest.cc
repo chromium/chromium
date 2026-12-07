@@ -11,8 +11,6 @@
 
 #include "base/base_switches.h"
 #include "base/memory/weak_ptr.h"
-#include "base/types/expected.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/performance_manager/policies/cannot_discard_reason.h"
 #include "chrome/browser/performance_manager/test_support/page_discarding_utils.h"
 #include "chrome/browser/profiles/profile.h"
@@ -26,7 +24,6 @@
 #include "components/performance_manager/public/graph/graph.h"
 #include "components/performance_manager/public/graph/page_node.h"
 #include "components/performance_manager/public/performance_manager.h"
-#include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -124,21 +121,10 @@ IN_PROC_BROWSER_TEST_F(DiscardEligibilityPolicyBrowserTest,
 
 // Test DiscardEligibilityPolicy behavior with web application.
 class DiscardEligibilityPolicyWebAppBrowserTest
-    : public web_app::WebAppBrowserTestBase,
-      public ::testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
+    : public web_app::WebAppBrowserTestBase {
  public:
   constexpr static std::string_view kTestAppUrl =
       "https://www.example.com/app/";
-
-  DiscardEligibilityPolicyWebAppBrowserTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam()), {});
-  }
-
-  bool LinkCapturingEnabledByDefault() const {
-    return GetParam() == apps::test::LinkCapturingFeatureVersion::kV2DefaultOn;
-  }
 
   // Convenience wrappers for DiscardEligibilityPolicy::CanDiscard().
   CanDiscardResult CanDiscard(
@@ -150,21 +136,12 @@ class DiscardEligibilityPolicyWebAppBrowserTest
                      /*ignore_recent_visibility=*/false,
                      cannot_discard_reasons);
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(DiscardEligibilityPolicyWebAppBrowserTest,
+IN_PROC_BROWSER_TEST_F(DiscardEligibilityPolicyWebAppBrowserTest,
                        CannotDiscardWebApp) {
   // Set up the web application.
-  webapps::AppId app_id =
-      web_app::test::InstallDummyWebApp(profile(), "App", GURL(kTestAppUrl));
-
-  if (!LinkCapturingEnabledByDefault()) {
-    ASSERT_EQ(apps::test::EnableLinkCapturingByUser(profile(), app_id),
-              base::ok());
-  }
+  web_app::test::InstallDummyWebApp(profile(), "App", GURL(kTestAppUrl));
 
   content::WebContents* browser_tab =
       browser()->tab_strip_model()->GetActiveWebContents();
@@ -200,13 +177,6 @@ IN_PROC_BROWSER_TEST_P(DiscardEligibilityPolicyWebAppBrowserTest,
             CanDiscard(page_node.get(), DiscardReason::EXTERNAL, &reasons_vec));
   EXPECT_TRUE(reasons_vec.empty());
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    DiscardEligibilityPolicyWebAppBrowserTest,
-    ::testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                      apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
 
 class DiscardEligibilityPolicyCrashBrowserTest
     : public DiscardEligibilityPolicyBrowserTest {
