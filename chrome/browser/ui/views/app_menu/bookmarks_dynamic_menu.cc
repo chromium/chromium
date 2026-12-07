@@ -22,6 +22,7 @@
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
+#include "chrome/browser/ui/bookmarks/bookmark_context_menu_controller.h"
 #include "chrome/browser/ui/bookmarks/bookmark_drag_drop.h"
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
 #include "chrome/browser/ui/bookmarks/bookmark_ui_operations_helper.h"
@@ -50,6 +51,8 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/color/color_id.h"
 #include "ui/compositor/layer_tree_owner.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
 DEFINE_UI_CLASS_PROPERTY_TYPE(BookmarksDynamicMenu::BookmarkFolderOrURL*)
@@ -191,6 +194,15 @@ BookmarksDynamicMenu::BookmarkFolderOrURL::GetIfNonPermanentNode() const {
   return folder ? folder->as_non_permanent_folder() : GetIfBookmarkURL();
 }
 
+std::vector<const bookmarks::BookmarkNode*>
+BookmarksDynamicMenu::BookmarkFolderOrURL::GetUnderlyingNodes(
+    const BookmarkMergedSurfaceService* service) const {
+  if (const bookmarks::BookmarkNode* node = GetIfBookmarkURL()) {
+    return {node};
+  }
+  return service->GetUnderlyingNodes(*GetIfBookmarkFolder());
+}
+
 // static
 std::variant<BookmarkParentFolder, raw_ptr<const bookmarks::BookmarkNode>>
 BookmarksDynamicMenu::BookmarkFolderOrURL::GetFromNode(
@@ -211,6 +223,9 @@ BookmarksDynamicMenu::BookmarksDynamicMenu(BrowserWindowInterface* browser,
 
 BookmarksDynamicMenu::~BookmarksDynamicMenu() {
   if (dynamic_section_ && dynamic_section_->GetParent()) {
+    dynamic_section_->GetParent()->SetProperty(
+        AppMenuActionItem::kContextMenuDelegateKey,
+        static_cast<AppMenuContextMenuDelegate*>(nullptr));
     dynamic_section_->GetParent()->SetProperty(
         AppMenuActionItem::kDragAndDropDelegateKey,
         static_cast<AppMenuDragAndDropDelegate*>(nullptr));
@@ -242,6 +257,8 @@ void BookmarksDynamicMenu::BuildBookmarksActions(
   }
 
   if (!dynamic_section_ || dynamic_section_->GetParent() != parent_item) {
+    parent_item->SetProperty(AppMenuActionItem::kContextMenuDelegateKey,
+                             static_cast<AppMenuContextMenuDelegate*>(this));
     parent_item->SetProperty(AppMenuActionItem::kDragAndDropDelegateKey,
                              static_cast<AppMenuDragAndDropDelegate*>(this));
     parent_item->SetProperty(kBookmarkFolderOrURLKey,
@@ -304,6 +321,106 @@ void BookmarksDynamicMenu::BuildBookmarksActions(
       AddBookmarkFolderAction(dynamic_section_.get(), mobile_folder, service);
     }
   }
+}
+
+bool BookmarksDynamicMenu::ShowContextMenu(
+    actions::BaseAction* action,
+    views::Widget* parent_widget,
+    const gfx::Point& p,
+    ui::mojom::MenuSourceType source_type) {
+  if (!action || !parent_widget || !dynamic_section_ ||
+      action == dynamic_section_->GetParent()) {
+    return false;
+  }
+
+  // When invoked from search results, `action` is an IndirectActionItem
+  // wrapping the underlying bookmark ActionItem.
+  const bool is_indirect = action != action->GetActionItem();
+  const BookmarkFolderOrURL* folder_or_url =
+      FindNodeForAction(is_indirect ? action->GetActionItem() : action);
+  if (!folder_or_url) {
+    return false;
+  }
+
+  BookmarkMergedSurfaceService* service = GetBookmarkMergedSurfaceService();
+  if (!service || !service->loaded()) {
+    return false;
+  }
+
+  std::vector<const bookmarks::BookmarkNode*> underlying_nodes =
+      folder_or_url->GetUnderlyingNodes(service);
+  if (underlying_nodes.empty()) {
+    return false;
+  }
+
+  BookmarkContextMenuController::Selection nodes;
+  std::vector<int64_t> node_ids;
+  nodes.reserve(underlying_nodes.size());
+  node_ids.reserve(underlying_nodes.size());
+  for (const bookmarks::BookmarkNode* node : underlying_nodes) {
+    nodes.push_back(node);
+    node_ids.push_back(node->id());
+  }
+
+  // Close the menu on delete when triggered from search results so the search
+  // results list does not retain a stale indirect item.
+  const bool close_on_remove = is_indirect;
+
+  auto parent_folder =
+      BookmarkContextMenuController::GetParentForNewNodes(nodes);
+  BookmarkUIOperationsHelperMergedSurfaces(service, parent_folder.get())
+      .CanPasteFromClipboard(base::BindOnce(
+          &BookmarksDynamicMenu::RunContextMenuAt,
+          weak_ptr_factory_.GetWeakPtr(), parent_widget->GetWeakPtr(),
+          std::move(node_ids), p, source_type, close_on_remove));
+  return true;
+}
+
+void BookmarksDynamicMenu::RunContextMenuAt(
+    base::WeakPtr<views::Widget> parent_widget,
+    std::vector<int64_t> node_ids,
+    const gfx::Point& p,
+    ui::mojom::MenuSourceType source_type,
+    bool close_on_remove,
+    bool can_paste) {
+  if (!parent_widget || !dynamic_section_) {
+    return;
+  }
+
+  Profile* profile = browser_window_interface_->GetProfile();
+  bookmarks::BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile);
+  if (!bookmark_model) {
+    return;
+  }
+
+  BookmarkContextMenuController::Selection nodes;
+  for (int64_t node_id : node_ids) {
+    if (const bookmarks::BookmarkNode* node =
+            bookmarks::GetBookmarkNodeByID(bookmark_model, node_id)) {
+      nodes.push_back(node);
+    }
+  }
+  if (nodes.empty()) {
+    return;
+  }
+
+  bookmark_context_menu_observation_.Reset();
+  context_menu_ = std::make_unique<BookmarkContextMenu>(
+      parent_widget.get(), browser_window_interface_, profile,
+      BookmarkLaunchLocation::kAppMenu, nodes, close_on_remove, can_paste);
+  bookmark_context_menu_observation_.Observe(context_menu_.get());
+  context_menu_->RunMenuAt(p, source_type);
+}
+
+void BookmarksDynamicMenu::WillRemoveBookmarks(
+    const BookmarkContextMenuController::Selection& bookmarks) {}
+
+void BookmarksDynamicMenu::DidRemoveBookmarks() {}
+
+void BookmarksDynamicMenu::OnContextMenuClosed() {
+  bookmark_context_menu_observation_.Reset();
+  context_menu_.reset();
 }
 
 bool BookmarksDynamicMenu::GetDropFormats(
