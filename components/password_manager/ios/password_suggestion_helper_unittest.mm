@@ -110,6 +110,11 @@ class PasswordSuggestionHelperTest : public PlatformTest {
         .WillByDefault(Return(&password_form_cache_));
   }
 
+  void TearDown() override {
+    [helper_ disconnect];
+    PlatformTest::TearDown();
+  }
+
   void AddWebFrame(std::unique_ptr<web::WebFrame> frame) {
     frames_manager_->AddWebFrame(std::move(frame));
   }
@@ -152,12 +157,12 @@ class PasswordSuggestionHelperTest : public PlatformTest {
   autofill::test::AutofillUnitTestEnvironment autofill_test_environment_;
   std::unique_ptr<autofill::TestAutofillClientIOS> autofill_client_;
   web::FakeWebState web_state_;
+  password_manager::MockPasswordManager password_manager_;
+  password_manager::MockPasswordFormCache password_form_cache_;
   id delegate_;
   PasswordSuggestionHelper* helper_;
   raw_ptr<web::FakeWebFrame> main_frame_;
   raw_ptr<web::FakeWebFramesManager> frames_manager_;
-  password_manager::MockPasswordManager password_manager_;
-  password_manager::MockPasswordFormCache password_form_cache_;
   base::test::ScopedFeatureList feature_list_;
 };
 
@@ -1190,4 +1195,91 @@ TEST_F(PasswordSuggestionHelperTest,
   EXPECT_FALSE(suggestion.metadata.should_trigger_submission);
   EXPECT_EQ(password_manager::SubmissionReadinessState::kTwoFields,
             suggestion.metadata.submission_readiness);
+}
+
+// Verifies that `-disconnect` clears the delegate, web state, and password
+// manager references.
+TEST_F(PasswordSuggestionHelperTest, DisconnectClearsReferences) {
+  auto local_password_manager =
+      std::make_unique<password_manager::MockPasswordManager>();
+  PasswordSuggestionHelper* local_helper = [[PasswordSuggestionHelper alloc]
+      initWithWebState:&web_state_
+       passwordManager:local_password_manager.get()];
+  local_helper.delegate = delegate_;
+
+  EXPECT_CALL(*local_password_manager, GetPasswordFormCache).Times(0);
+
+  [local_helper disconnect];
+  EXPECT_EQ(nil, local_helper.delegate);
+
+  FormSuggestionProviderQuery* query =
+      BuildQuery(@"password1", FieldType::kObfuscated, NSFrameId(main_frame_));
+  EXPECT_TRUE([local_helper isPasswordFieldOnForm:query webFrame:main_frame_]);
+
+  // Destroying the password manager while `local_helper` is still alive
+  // succeeds because `-disconnect` cleared its reference.
+  local_password_manager.reset();
+
+  // Calling `-disconnect` again is a safe no-op.
+  [local_helper disconnect];
+}
+
+// Verifies that `-disconnect` clears cached fill data, drops pending form
+// queries without running stale completions, and breaks the `PendingFormQuery`
+// retain cycle.
+TEST_F(PasswordSuggestionHelperTest,
+       DisconnectClearsPendingQueriesAndFillData) {
+  __weak PasswordSuggestionHelper* weak_helper = nil;
+  __block bool completion_called = false;
+
+  @autoreleasepool {
+    PasswordSuggestionHelper* local_helper =
+        [[PasswordSuggestionHelper alloc] initWithWebState:&web_state_
+                                           passwordManager:&password_manager_];
+    weak_helper = local_helper;
+
+    // Populate fill data for the main frame.
+    FormSuggestionProviderQuery* fill_query =
+        BuildQuery(@"username1", FieldType::kText, NSFrameId(main_frame_));
+    PasswordFormFillData form_fill_data = CreatePasswordFillData(
+        fill_query.formRendererID, fill_query.fieldRendererID,
+        autofill::test::MakeFieldRendererId());
+    [local_helper
+        processWithPasswordFormFillData:form_fill_data
+                             forFrameId:main_frame_->GetFrameId()
+                            isMainFrame:main_frame_->IsMainFrame()
+                      forSecurityOrigin:main_frame_->GetSecurityOrigin()];
+    ASSERT_EQ(1ul, [local_helper retrieveSuggestionsWithForm:fill_query].count);
+
+    // Queue an in-flight pending form query on a subframe without fill data.
+    auto subframe =
+        web::FakeWebFrame::Create("subframe_disconnect", false, GURL(kTestUrl));
+    web::FakeWebFrame* subframe_ptr = subframe.get();
+    AddWebFrame(std::move(subframe));
+
+    FormSuggestionProviderQuery* pending_query = BuildQuery(
+        @"password1", FieldType::kObfuscated, NSFrameId(subframe_ptr));
+    [local_helper checkIfSuggestionsAvailableForForm:pending_query
+                                   completionHandler:^(BOOL) {
+                                     completion_called = true;
+                                   }];
+    ASSERT_FALSE(completion_called);
+
+    [local_helper disconnect];
+
+    // Cached fill data and pending queries must be cleared.
+    EXPECT_FALSE(
+        [local_helper
+            passwordFillDataForUsername:SysUTF8ToNSString(kFillDataUsername)
+                     isBackupCredential:NO
+                             forFrameId:main_frame_->GetFrameId()]
+            .has_value());
+    [local_helper
+        processWithNoSavedCredentialsWithFrameId:subframe_ptr->GetFrameId()];
+    EXPECT_FALSE(completion_called);
+  }
+
+  // Releasing the helper after `-disconnect` must deallocate it, proving that
+  // `PendingFormQuery`'s strong reference back to the helper was broken.
+  EXPECT_EQ(nil, weak_helper);
 }

@@ -115,6 +115,10 @@ class WebState;
 // be called in password controller's -webState:didFinishNavigation:.
 - (void)resetForNewPage;
 
+// Disconnects the helper from the web state and external dependencies, and
+// clears cached fill data and pending queries. Safe to call multiple times.
+- (void)disconnect;
+
 // Prepares fill data with given password form data. Triggers callback for
 // -checkIfSuggestionsAvailableForForm... if needed.
 // This method should be called in password controller's

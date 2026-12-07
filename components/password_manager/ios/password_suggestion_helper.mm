@@ -197,8 +197,7 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
   BOOL _cleanupScheduled;
 
   // Password Manager tied to the same web state as this helper.
-  raw_ptr<password_manager::PasswordManagerInterface, DanglingUntriaged>
-      _passwordManager;
+  raw_ptr<password_manager::PasswordManagerInterface> _passwordManager;
 }
 
 #pragma mark - Initialization
@@ -404,6 +403,13 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
   _fillDataMap.clear();
   [_pendingFormQueries removeAllObjects];
   _framesFormExtractionStatus.clear();
+}
+
+- (void)disconnect {
+  [self resetForNewPage];
+  _passwordManager = nullptr;
+  _webState = nullptr;
+  self.delegate = nil;
 }
 
 - (void)cleanupForFrameId:(const std::string&)frameId {

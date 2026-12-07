@@ -2316,6 +2316,29 @@ TEST_F(PasswordControllerTest, PasswordManagerManualFillingAssistanceMetric) {
                                       FillingAssistance::kManual, 1);
 }
 
+// Verifies that `-webStateDestroyed:` disconnects the shared controller before
+// resetting the password manager.
+TEST_F(PasswordControllerTest,
+       WebStateDestroyedDisconnectsSharedControllerBeforeResettingManager) {
+  ASSERT_NE(passwordController_.passwordManager, nullptr);
+  ASSERT_EQ(passwordController_.sharedPasswordController.formHelper.delegate,
+            passwordController_.sharedPasswordController);
+
+  weak_client_ = nullptr;
+  [passwordController_ webStateDestroyed:web_state()];
+
+  EXPECT_EQ(passwordController_.passwordManager, nullptr);
+  EXPECT_EQ(passwordController_.sharedPasswordController.formHelper.delegate,
+            nil);
+
+  // Calling `-webStateDestroyed:` on the already-disconnected shared controller
+  // must be a safe no-op.
+  [passwordController_.sharedPasswordController webStateDestroyed:web_state()];
+
+  // Complete WebState destruction cleanly.
+  web_state_.reset();
+}
+
 // Test case data for form submission detection testing after form removals.
 struct RemovedFormsTestCase {
   // Represents a typing action that can be performed during a

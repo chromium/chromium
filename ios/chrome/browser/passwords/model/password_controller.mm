@@ -194,6 +194,7 @@ enum class PasswordInfoBarType { SAVE, UPDATE };
 }
 
 - (void)dealloc {
+  [_sharedPasswordController disconnect];
   if (_webState) {
     _webState->RemoveObserver(_webStateObserverBridge.get());
   }
@@ -218,6 +219,9 @@ enum class PasswordInfoBarType { SAVE, UPDATE };
 
 - (void)webStateDestroyed:(WebState*)webState {
   DCHECK_EQ(_webState, webState);
+  // Disconnect the shared controller before resetting `_passwordManager` so
+  // neither it nor its helpers keep referencing the manager during teardown.
+  [self.sharedPasswordController disconnect];
   if (_webState) {
     _webState->RemoveObserver(_webStateObserverBridge.get());
     _webStateObserverBridge.reset();

@@ -322,6 +322,7 @@ struct FocusedFieldState {
 
 - (void)dealloc {
   if (_webState) {
+    [_passwordController disconnect];
     autofill::AutofillJavaScriptFeature::GetInstance()
         ->GetWebFramesManager(_webState)
         ->RemoveObserver(_webFramesManagerObserverBridge.get());
@@ -1229,6 +1230,9 @@ struct FocusedFieldState {
   _autofillClient.reset();
   _webState->RemoveObserver(_webStateObserverBridge.get());
   _webStateObserverBridge.reset();
+  // Disconnect the password controller before resetting `_passwordManager` so
+  // neither it nor its helpers keep referencing the manager during teardown.
+  [_passwordController disconnect];
   _passwordManager.reset();
   _passwordManagerClient.reset();
   [self resetLastFormActivity];

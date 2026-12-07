@@ -146,6 +146,10 @@ class IOSChromeSharedPasswordControllerTest : public PlatformTest {
         .andReturn(driver_.get());
   }
 
+  ~IOSChromeSharedPasswordControllerTest() override {
+    [controller_ disconnect];
+  }
+
  protected:
   base::test::TaskEnvironment task_environment_;
   autofill::test::AutofillUnitTestEnvironment autofill_test_environment_;

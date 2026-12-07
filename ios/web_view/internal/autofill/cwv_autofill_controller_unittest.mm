@@ -288,6 +288,9 @@ class CWVAutofillControllerTestBase : public web::WebTest {
 
   void TearDown() override {
     password_manager_client_ = nullptr;
+    if (autofill_controller_.webState) {
+      [autofill_controller_ webStateDestroyed:&web_state_];
+    }
     [password_controller_ stopMocking];
     autofill_controller_ = nil;
     web::WebTest::TearDown();
@@ -1642,6 +1645,25 @@ TEST_P(CWVAutofillControllerTest, MethodsNoOpAfterWebStateDestroyed) {
                                      accept_completion_was_called = YES;
                                    }];
   EXPECT_FALSE(accept_completion_was_called);
+}
+
+// Tests that `-webStateDestroyed:` disconnects the password controller before
+// resetting the password manager.
+TEST_P(CWVAutofillControllerTest,
+       WebStateDestroyedDisconnectsPasswordController) {
+  __weak CWVAutofillController* weak_controller = autofill_controller_;
+  __block bool manager_alive_during_disconnect = false;
+  OCMExpect([password_controller_ disconnect])
+      .andDo(^(NSInvocation* invocation) {
+        manager_alive_during_disconnect =
+            weak_controller.passwordManager != nullptr;
+      });
+
+  [autofill_controller_ webStateDestroyed:&web_state_];
+
+  EXPECT_OCMOCK_VERIFY(password_controller_);
+  EXPECT_TRUE(manager_alive_during_disconnect);
+  EXPECT_EQ(autofill_controller_.passwordManager, nullptr);
 }
 
 // Tests that suggestions fetched for a field focused with a user gesture are

@@ -106,6 +106,10 @@ class PasswordManagerClient;
 
 - (instancetype)init NS_UNAVAILABLE;
 
+// Stops observing the web state and clears references to external dependencies.
+// Safe to call multiple times.
+- (void)disconnect;
+
 // Retrieves password fill data for a given username and frame.
 - (password_manager::FillDataRetrievalResult)
     passwordFillDataForUsername:(NSString*)username

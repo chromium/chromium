@@ -322,6 +322,9 @@ class SharedPasswordControllerTest : public PlatformTest {
     EXPECT_OCMOCK_VERIFY(suggestion_helper_);
     EXPECT_OCMOCK_VERIFY(driver_helper_);
     EXPECT_OCMOCK_VERIFY(delegate_);
+    OCMStub([form_helper_ setDelegate:nil]);
+    OCMStub([suggestion_helper_ disconnect]);
+    [controller_ disconnect];
   }
 
   void SetUp() override {
@@ -1548,6 +1551,8 @@ class SharedPasswordControllerTestWithRealSuggestionHelper
   ~SharedPasswordControllerTestWithRealSuggestionHelper() override {
     EXPECT_OCMOCK_VERIFY(form_helper_);
     EXPECT_OCMOCK_VERIFY(delegate_);
+    OCMStub([form_helper_ setDelegate:nil]);
+    [controller_ disconnect];
   }
 
   void SetUp() override {
@@ -2637,6 +2642,30 @@ TEST_F(SharedPasswordControllerTest,
 
     [controller_ triggerPasswordGeneration];
   }
+}
+
+// Verifies that `-disconnect` stops observing the web state, tears down helper
+// links, and is safe to call multiple times or before `-webStateDestroyed:`.
+TEST_F(SharedPasswordControllerTest, DisconnectStopsObservingAndIsIdempotent) {
+  OCMExpect([form_helper_ setDelegate:nil]);
+  OCMExpect([suggestion_helper_ disconnect]);
+
+  [controller_ disconnect];
+  EXPECT_OCMOCK_VERIFY(form_helper_);
+  EXPECT_OCMOCK_VERIFY(suggestion_helper_);
+
+  // Subsequent `-disconnect` and `-webStateDestroyed:` calls must be no-ops
+  // (strict helper mocks would fail if called again).
+  [controller_ disconnect];
+  [controller_ webStateDestroyed:&web_state_];
+
+  // WebState notifications after disconnect must not reach `password_manager_`
+  // (which is a strict mock).
+  web::FakeNavigationContext navigation_context;
+  navigation_context.SetHasCommitted(true);
+  navigation_context.SetIsSameDocument(false);
+  navigation_context.SetIsRendererInitiated(true);
+  web_state_.OnNavigationFinished(&navigation_context);
 }
 
 // TODO(crbug.com/40701292): Finish unit testing the rest of the public API.
