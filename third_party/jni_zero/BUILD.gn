@@ -35,6 +35,15 @@ config("jni_include_dir") {
   include_dirs = [ jni_headers_dir ]
 }
 
+# Forces JNI Java_* entrypoints inside static_library dependencies to be
+# extracted when neither manual JNI registration nor JNI multiplexing generates
+# C++ references to them.
+config("jni_undefined_glob") {
+  if ((use_lld || use_mold) && !is_apple) {
+    ldflags = [ "-Wl,--undefined-glob=Java_*" ]
+  }
+}
+
 # Must be a public config: jni_zero headers change behavior based on this
 # define (e.g. logging.h's JNI_ZERO_IMMEDIATE_CRASH, and safe pointers
 # headers will change class layouts and storage types), so dependents must

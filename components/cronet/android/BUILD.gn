@@ -169,7 +169,7 @@ static_library("cronet_base_feature") {
   ]
 }
 
-static_library("cronet_base_feature_unittest") {
+source_set("cronet_base_feature_unittest") {
   testonly = true
   sources = [ "cronet_base_feature_unittest.cc" ]
   deps = [
@@ -1586,7 +1586,10 @@ shared_library("cronet_tests") {
   include_dirs = [ _cronet_version_header_include_dir ]
 
   configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
-  configs += [ "//build/config/android:hide_all_but_jni" ]
+  configs += [
+    "//build/config/android:hide_all_but_jni",
+    "//third_party/jni_zero:jni_undefined_glob",
+  ]
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.

@@ -1572,6 +1572,13 @@ class TestRunGN2BPUnitTest(unittest.TestCase):
         )
         self.assertIn("libz", base_mod.target["android_arm64"].shared_libs)
 
+    def test_jni_undefined_glob_ldflag_ignored(self):
+        self.assertFalse(
+            gen_android_bp.translators._is_allowed_ldflag(
+                "-Wl,--undefined-glob=Java_*"
+            )
+        )
+
 
 if __name__ == '__main__':
     # This allows you to run the file directly

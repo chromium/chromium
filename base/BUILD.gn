@@ -1357,8 +1357,6 @@ component("base") {
       "memory_coordinator/memory_consumer_android.h",
       "message_loop/message_pump_android.cc",
       "message_loop/message_pump_android.h",
-      "os_compat_android.cc",
-      "os_compat_android.h",
       "power_monitor/energy_monitor_android.h",
       "process/process_android.cc",
       "process/process_info_android.cc",

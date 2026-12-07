@@ -19,7 +19,10 @@ shared_library("libcast_browser_android") {
 
   configs += [ "//chromecast:cast_config" ]
   configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
-  configs += [ "//build/config/android:hide_all_but_jni" ]
+  configs += [
+    "//build/config/android:hide_all_but_jni",
+    "//third_party/jni_zero:jni_undefined_glob",
+  ]
 
   deps = [
     "//base",

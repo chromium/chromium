@@ -1242,6 +1242,10 @@ def _is_allowed_ldflag(flag):
             # whole_archive.py to link Rust gtest rlibs with --whole-archive.
             # Soong already links rust_ffi_static dependencies via whole_static_libs.
             "-LinkWrapper,",
+            # Used by jni_zero in GN builds to extract Java_* entrypoints from
+            # static_library archives; Soong already links cc_library_static
+            # dependencies into cc_library_shared via whole_static_libs.
+            "-Wl,--undefined-glob=",
         ]
     )
 

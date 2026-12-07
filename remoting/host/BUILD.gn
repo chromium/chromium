@@ -1481,7 +1481,10 @@ if (enable_me2me_host) {
       "//remoting/host/webauthn:main",
     ]
     if (is_linux) {
-      deps += [ "//remoting/host/linux:remoting_migrate_host_main_impl" ]
+      deps += [
+        "//remoting/host/linux:remote_session_info_main_impl",
+        "//remoting/host/linux:remoting_migrate_host_main_impl",
+      ]
     }
     if (is_mac) {
       deps += [

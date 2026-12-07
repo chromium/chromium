@@ -283,6 +283,25 @@ source_set("remote_session_info_main_headers") {
   deps = [ "//remoting/host:host_main_headers" ]
 }
 
+source_set("remote_session_info_main_impl") {
+  sources = [ "remote_session_info_main.cc" ]
+  configs += [ "//remoting/build/config:host_implementation" ]
+  deps = [
+    ":remote_session_info_main_headers",
+    "//base",
+    "//components/named_mojo_ipc_server",
+    "//mojo/core/embedder",
+    "//mojo/public/cpp/bindings",
+    "//mojo/public/cpp/system",
+    "//remoting/base:logging",
+    "//remoting/base:security_key_socket_name",
+    "//remoting/host:ipc_constants",
+    "//remoting/host/base",
+    "//remoting/host/mojom",
+    "//remoting/host/security_key",
+  ]
+}
+
 static_library("platform_impls") {
   defines = [ "REMOTING_USE_X11" ]
   sources = [
@@ -404,7 +423,6 @@ static_library("platform_impls") {
     "pulse_audio_capturer.h",
     "remote_display_session_manager.cc",
     "remote_display_session_manager.h",
-    "remote_session_info_main.cc",
     "remote_user_desktop_session_creator.h",
     "scoped_portal_request.cc",
     "scoped_portal_request.h",
@@ -424,7 +442,6 @@ static_library("platform_impls") {
   deps = [
     ":gvariant",
     ":pipewire_loader",
-    ":remote_session_info_main_headers",
     ":session_routing_config",
     ":utils",
     ":x11",

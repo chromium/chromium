@@ -319,6 +319,15 @@ template("single_gcc_toolchain") {
     lib_switch = "-l"
     lib_dir_switch = "-L"
 
+    start_group_flag = ""
+    end_group_flag = ""
+    if (current_os != "aix") {
+      # The "--start-group .. --end-group" feature isn't available on the aix
+      # ld.
+      start_group_flag = "-Wl,--start-group"
+      end_group_flag = "-Wl,--end-group"
+    }
+
     # Object files go in this directory.
     object_subdir = "{{target_out_dir}}/{{label_name}}"
 
@@ -443,7 +452,8 @@ template("single_gcc_toolchain") {
         # TODO(40208899): See if it adding --detach for local builds helps.
         link_command += "\"-Wl,--separate-debug-file=$sofile_with_symbols\" -Wl,--no-detach "
       }
-      link_command += "@\"$rspfile\" {{rlibs}}"
+      link_command +=
+          "@\"$rspfile\" $start_group_flag {{rlibs}} $end_group_flag"
 
       # Generate a map file to be used for binary size analysis.
       # Map file adds ~10% to the link time on a z620.
@@ -479,15 +489,8 @@ template("single_gcc_toolchain") {
       }
       command += "-- $link_command $solink_extra_flags"
 
-      if (target_cpu == "mipsel" && is_component_build && is_android) {
-        rspfile_content = "-Wl,--start-group -Wl,--whole-archive {{inputs}} {{solibs}} -Wl,--no-whole-archive {{libs}} -Wl,--end-group"
-      } else if (current_os == "aix") {
-        # --whole-archive, --no-whole-archive flags are not available on the aix
-        # ld.
-        rspfile_content = "{{inputs}} {{solibs}} {{libs}}"
-      } else {
-        rspfile_content = "-Wl,--whole-archive {{inputs}} {{solibs}} -Wl,--no-whole-archive {{libs}}"
-      }
+      rspfile_content =
+          "$start_group_flag {{inputs}} $end_group_flag {{solibs}} {{libs}}"
 
       description = "SOLINK $sofile"
 
@@ -540,14 +543,9 @@ template("single_gcc_toolchain") {
       }
 
       soname_flag = ""
-      whole_archive_flag = ""
-      no_whole_archive_flag = ""
       if (current_os != "aix") {
-        # -soname, --whole-archive, --no-whole-archive flags are not available
-        # on aix ld
+        # -soname flag is not available on aix ld
         soname_flag = "-Wl,-soname=\"$soname\""
-        whole_archive_flag = "-Wl,--whole-archive"
-        no_whole_archive_flag = "-Wl,--no-whole-archive"
       }
 
       if (use_mold_separate_debug_file) {
@@ -561,7 +559,8 @@ template("single_gcc_toolchain") {
         # TODO(40208899): See if it adding --detach for local builds helps.
         link_command += "\"-Wl,--separate-debug-file=$sofile_with_symbols\" -Wl,--no-detach "
       }
-      link_command += "@\"$rspfile\" {{rlibs}}"
+      link_command +=
+          "@\"$rspfile\" $start_group_flag {{rlibs}} $end_group_flag"
 
       # Generate a map file to be used for binary size analysis.
       # Map file adds ~10% to the link time on a z620.
@@ -580,7 +579,8 @@ template("single_gcc_toolchain") {
       link_wrapper =
           rebase_path("//build/toolchain/gcc_link_wrapper.py", root_build_dir)
       command = "\"$python_path\" \"$link_wrapper\" --output=\"$sofile\"$strip_switch$map_switch -- $link_command"
-      rspfile_content = "$whole_archive_flag {{inputs}} {{solibs}} $no_whole_archive_flag {{libs}} {{rlibs}}"
+      rspfile_content =
+          "$start_group_flag {{inputs}} $end_group_flag {{solibs}} {{libs}}"
 
       description = "SOLINK_MODULE $sofile"
 
@@ -627,15 +627,6 @@ template("single_gcc_toolchain") {
         outfile_with_symbols = "{{root_out_dir}}/exe.unstripped/$exename"
       } else {
         outfile_with_symbols = outfile
-      }
-
-      start_group_flag = ""
-      end_group_flag = ""
-      if (current_os != "aix") {
-        # the "--start-group .. --end-group" feature isn't available on the aix
-        # ld.
-        start_group_flag = "-Wl,--start-group"
-        end_group_flag = "-Wl,--end-group "
       }
 
       if (use_mold_separate_debug_file) {

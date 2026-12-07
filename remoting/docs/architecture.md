@@ -154,13 +154,13 @@ process with a standalone binary:
     the `host_main_headers` target in `remoting/host/BUILD.gn` so that it is
     visible to the new target. See remoting/host/linux/BUILD.gn or
     remoting/host/remote_open_url/BUILD.gn as examples.
-1.  The main function implementation may be added to either a new target
-    (usually when it is in a new directory), or an existing target (e.g.,
-    `platform_impls` in `remoting/host/linux/BUILD.gn`). If it is a new target,
-    make sure it has `configs += [
-    "//remoting/build/config:host_implementation" ]`. The target should depend
-    on the main header target created in the step above. Otherwise the symbol
-    won't be exposed. See remoting/host/remote_open_url/BUILD.gn as an example.
+1.  Create a `source_set` for the main function implementation (not a
+    `static_library` like `platform_impls`, whose unreferenced archive members
+    are dropped when linking `remoting_core`) with `configs += [
+    "//remoting/build/config:host_implementation" ]`, depend on the main header
+    target created in the step above, and add the `source_set` to
+    `//remoting/host:implementation`. Otherwise the symbol won't be exposed. See
+    remoting/host/remote_open_url/BUILD.gn as an example.
 1.  Add the executable target, which depends on the main header target and
     remoting_core. See remoting/host/linux/BUILD.gn or
     remoting/host/remote_open_url/BUILD.gn as examples.

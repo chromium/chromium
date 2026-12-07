@@ -7,6 +7,7 @@
 # ==============================================================================
 
 import("//build/config/chromeos/args.gni")
+import("//build/config/compiler/compiler.gni")
 import("//build/config/compiler/pgo/pgo.gni")
 import("//build/config/devtools.gni")
 import("//build/config/gclient_args.gni")
@@ -615,6 +616,25 @@ template("test") {
                   "deps",
                 ] + _apk_specific_vars + _wrapper_script_vars +
                 TESTONLY_AND_VISIBILITY)
+
+        # JNI entry points (Java_*) and ANativeActivity_onCreate are looked up
+        # at runtime via dlsym() and are not referenced by any native code, so
+        # the linker does not pull the object files that define them out of
+        # static_library deps (this used to be masked by --whole-archive).
+        # When generate_final_jni = true, shared_library_with_jni keeps Java_*
+        # (via either the generated final JNI source_set or
+        # //third_party/jni_zero:jni_undefined_glob), but standalone
+        # subprojects (such as ANGLE) set generate_final_jni = false and cannot
+        # depend on //third_party/jni_zero, so add the flags here.
+        if (!_generate_final_jni && (use_lld || use_mold)) {
+          if (!defined(ldflags)) {
+            ldflags = []
+          }
+          ldflags += [
+            "-Wl,--undefined-glob=ANativeActivity_onCreate",
+            "-Wl,--undefined-glob=Java_*",
+          ]
+        }
 
         # Use a crate name that avoids creating a warning due to double
         # underscore (ie. `__`).
