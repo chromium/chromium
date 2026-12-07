@@ -69,7 +69,7 @@ source_set("browser_tests") {
     "//chrome/browser/policy:extension_force_install_mixin",
     "//chrome/browser/profiles:profile",
     "//chrome/common:constants",
-    "//chrome/test:test_support",
+    "//chrome/test/base:mixin_based_in_process_browser_test",
     "//chromeos/ash/components/browser_context_helper",
     "//components/account_id",
     "//components/user_manager",

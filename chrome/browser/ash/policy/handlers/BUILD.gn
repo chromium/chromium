@@ -316,6 +316,8 @@ source_set("browser_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base:features",
+    "//ui/message_center",
+    "//ui/message_center:test_support",
     "//url",
   ]
 }

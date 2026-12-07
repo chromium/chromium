@@ -79,6 +79,7 @@ source_set("browser_tests") {
     "//chrome/browser/ash/policy/core:test_support",
     "//chrome/browser/ash/settings",
     "//chrome/browser/ash/settings:test_support",
+    "//chrome/browser/extensions:test_support",
     "//chrome/browser/policy/messaging_layer/proto:add_remove_user_event_proto",
     "//chrome/test/base:fake_gaia_mixin",
     "//chrome/test/base:mixin_based_in_process_browser_test",

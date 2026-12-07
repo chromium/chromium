@@ -160,7 +160,6 @@ source_set("unit_tests") {
     "//chrome/browser/prefs",
     "//chrome/browser/ui/ash/login:test_support",
     "//chrome/common:constants",
-    "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
     "//chromeos/ash/components/install_attributes:test_support",
     "//chromeos/ash/components/login/session",
@@ -169,6 +168,7 @@ source_set("unit_tests") {
     "//chromeos/ash/components/system",
     "//components/policy/core/common:common_constants",
     "//components/prefs:test_support",
+    "//services/network:test_support",
     "//testing/gtest",
   ]
 }
