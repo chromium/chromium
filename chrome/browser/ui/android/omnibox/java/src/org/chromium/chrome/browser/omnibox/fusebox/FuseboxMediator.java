@@ -256,7 +256,9 @@ class FuseboxMediator implements BackPressHandler {
         mModel.set(
                 FuseboxProperties.POPUP_ATTACHMENTS_HEADER_VISIBLE,
                 !mIsDesktopPlatform && OmniboxFeatures.hasAccordion());
-        mModel.set(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_VISIBLE, !mIsDesktopPlatform);
+        mModel.set(
+                FuseboxProperties.POPUP_ATTACH_TAB_PICKER_VISIBLE,
+                !mIsDesktopPlatform && mTabModelSelectorSupplier.get() != null);
         mModel.set(FuseboxProperties.POPUP_ATTACH_CAMERA_VISIBLE, !mIsDesktopPlatform);
         mModel.set(FuseboxProperties.POPUP_ATTACH_GALLERY_VISIBLE, true);
         mModel.set(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE, false);
@@ -1621,9 +1623,10 @@ class FuseboxMediator implements BackPressHandler {
                 mInput != null && mInput.getRequestType() == AutocompleteRequestType.CANVAS;
         boolean hasAttachedTabs = mModelList != null && !mModelList.getAttachedTabIds().isEmpty();
 
+        boolean hasTabModelSelector = mTabModelSelectorSupplier.get() != null;
         // TODO(https://crbug.com/480976526): Control visibility as well.
         boolean tabsEnabled =
-                mTabModelSelectorSupplier.get() != null
+                hasTabModelSelector
                         && !(disableTabsForCanvas && isCanvasActive)
                         && (inputState == null
                                 || !inputState.disabledInputTypes.contains(
@@ -1647,6 +1650,9 @@ class FuseboxMediator implements BackPressHandler {
                 inputState == null
                         || !inputState.disabledInputTypes.contains(InputType.INPUT_TYPE_DRIVE);
         mModel.set(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_ENABLED, tabsEnabled);
+        mModel.set(
+                FuseboxProperties.POPUP_ATTACH_TAB_PICKER_VISIBLE,
+                !mIsDesktopPlatform && hasTabModelSelector);
         mModel.set(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_ENABLED, tabsEnabled);
         mModel.set(FuseboxProperties.POPUP_RECENT_TABS_ENABLED, tabsEnabled);
         mModel.set(FuseboxProperties.POPUP_ATTACH_CAMERA_ENABLED, imagesEnabled);

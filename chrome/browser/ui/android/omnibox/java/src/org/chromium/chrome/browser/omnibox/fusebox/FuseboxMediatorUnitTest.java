@@ -3124,16 +3124,26 @@ public class FuseboxMediatorUnitTest {
     }
 
     @Test
-    public void onInputStateChange_noTabModelSelector_disablesTabs() {
+    public void onInputStateChange_noTabModelSelector_hidesTabPickerAndDisablesTabs() {
         mTabModelSelectorSupplier = ObservableSuppliers.createMonotonic();
         recreateMediator();
+        assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_VISIBLE));
 
         mMediator.onPlusButtonClicked();
 
+        assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_VISIBLE));
         assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_ENABLED));
         assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_ENABLED));
         assertFalse(mModel.get(FuseboxProperties.POPUP_RECENT_TABS_ENABLED));
         assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_GALLERY_ENABLED));
+
+        // Close and reopen the popup once TabModelSelector becomes available.
+        mMediator.onPlusButtonClicked();
+        mTabModelSelectorSupplier.set(mTabModelSelector);
+        mMediator.onPlusButtonClicked();
+
+        assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_VISIBLE));
+        assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_ENABLED));
     }
 
     @Test
