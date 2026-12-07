@@ -19,8 +19,9 @@
 #include "ui/aura/window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/image_model.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
-#include "ui/color/color_provider.h"
+#include "ui/color/color_id.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_type.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -111,11 +112,6 @@ MicTestButton::MicTestButton() {
           &MicTestButton::OnMicTestButtonClicked, base::Unretained(this))));
 }
 
-void MicTestButton::OnThemeChanged() {
-  views::View::OnThemeChanged();
-  button_container_->OnThemeChanged();
-}
-
 void MicTestButton::OnMicTestButtonClicked(const ui::Event& event) {
   auto* controller = VideoConferenceTrayController::Get();
   const bool enabled = !controller->GetSidetoneEnabled();
@@ -132,7 +128,7 @@ void MicTestButton::OnMicTestButtonClicked(const ui::Event& event) {
     controller->SetSidetoneEnabled(enabled);
   }
 
-  OnThemeChanged();
+  button_container_->UpdateSidetoneState();
 }
 
 void MicTestButton::ShowSidetoneBubble(const bool supported) {
@@ -185,11 +181,7 @@ MicTestButtonContainer::MicTestButtonContainer(PressedCallback callback)
   auto* layout = SetLayoutManager(std::make_unique<views::BoxLayout>());
   layout->SetOrientation(views::BoxLayout::Orientation::kHorizontal);
   sidetone_icon_ = AddChildView(
-      views::Builder<views::ImageView>()
-          .SetImage(ui::ImageModel::FromVectorIcon(
-              kVideoConferenceSidetoneIcon, cros_tokens::kCrosSysOnSurface))
-          .SetImageSize(kIconSize)
-          .Build());
+      views::Builder<views::ImageView>().SetImageSize(kIconSize).Build());
   mic_indicator_ = AddChildView(std::make_unique<MicIndicator>());
 
   SetBorder(views::CreateEmptyBorder(kMicTestButtonPadding));
@@ -202,17 +194,18 @@ MicTestButtonContainer::MicTestButtonContainer(PressedCallback callback)
       IDS_ASH_VIDEO_CONFERENCE_BUBBLE_SIDETONE_TOGGLE_TOOLTIP));
   SetTooltipText(l10n_util::GetStringUTF16(
       IDS_ASH_VIDEO_CONFERENCE_BUBBLE_SIDETONE_TOGGLE_TOOLTIP));
+
+  UpdateSidetoneState();
 }
 
-void MicTestButtonContainer::OnThemeChanged() {
-  views::View::OnThemeChanged();
-
-  auto color_id = VideoConferenceTrayController::Get()->GetSidetoneEnabled()
-                      ? cros_tokens::kCrosSysSystemOnPrimaryContainer
-                      : cros_tokens::kCrosSysOnSurface;
+void MicTestButtonContainer::UpdateSidetoneState() {
+  const ui::ColorId color_id =
+      VideoConferenceTrayController::Get()->GetSidetoneEnabled()
+          ? cros_tokens::kCrosSysSystemOnPrimaryContainer
+          : cros_tokens::kCrosSysOnSurface;
   sidetone_icon_->SetImage(
       ui::ImageModel::FromVectorIcon(kVideoConferenceSidetoneIcon, color_id));
-  mic_indicator_->OnThemeChanged();
+  mic_indicator_->UpdateSidetoneState();
 }
 
 MicTestButtonContainer::~MicTestButtonContainer() = default;

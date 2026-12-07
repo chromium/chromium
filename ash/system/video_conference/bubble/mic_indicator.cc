@@ -65,7 +65,7 @@ MicIndicator::MicIndicator() {
 
   power_ = VideoConferenceTrayController::Get()->GetEwmaPower();
   step_ = 0;
-  color_ = cros_tokens::kCrosSysOnSurface;
+  UpdateSidetoneState();
 
   timer_ = std::make_unique<base::RepeatingTimer>();
   timer_->Start(FROM_HERE, base::Milliseconds(30),
@@ -93,7 +93,7 @@ void MicIndicator::OnPaint(gfx::Canvas* canvas) {
   cc::PaintFlags flags;
   flags.setAntiAlias(true);
   flags.setStrokeWidth(kIndicatorWidth);
-  flags.setColor(GetColorProvider()->GetColor(color_));
+  flags.setColor(GetColorProvider()->GetColor(color_id_));
   flags.setStyle(cc::PaintFlags::kStroke_Style);
   SkPathBuilder path;
 
@@ -119,13 +119,17 @@ void MicIndicator::OnPaint(gfx::Canvas* canvas) {
   }
 }
 
-void MicIndicator::OnThemeChanged() {
-  views::View::OnThemeChanged();
-
-  bool sidetone_enabled =
+void MicIndicator::UpdateSidetoneState() {
+  const bool sidetone_enabled =
       VideoConferenceTrayController::Get()->GetSidetoneEnabled();
-  color_ = sidetone_enabled ? cros_tokens::kCrosSysSystemOnPrimaryContainer
-                            : cros_tokens::kCrosSysOnSurface;
+  color_id_ = sidetone_enabled ? cros_tokens::kCrosSysSystemOnPrimaryContainer
+                               : cros_tokens::kCrosSysOnSurface;
+  SchedulePaint();
+}
+
+void MicIndicator::OnThemeChanged() {
+  views::BoxLayoutView::OnThemeChanged();
+  SchedulePaint();
 }
 
 BEGIN_METADATA(MicIndicator)

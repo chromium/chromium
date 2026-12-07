@@ -6,6 +6,7 @@
 #define ASH_SYSTEM_VIDEO_CONFERENCE_BUBBLE_MIC_INDICATOR_H_
 
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/color/color_id.h"
 #include "ui/views/layout/box_layout_view.h"
 
 namespace base {
@@ -28,7 +29,10 @@ class MicIndicator : public views::BoxLayoutView {
   MicIndicator& operator=(const MicIndicator&) = delete;
   ~MicIndicator() override;
 
-  // views::View
+  // Updates the indicator color for the current sidetone state.
+  void UpdateSidetoneState();
+
+  // views::View:
   void OnThemeChanged() override;
   void OnPaint(gfx::Canvas* canvas) override;
 
@@ -36,7 +40,7 @@ class MicIndicator : public views::BoxLayoutView {
   void UpdateProgress();
 
   float power_;
-  ui::ColorId color_;
+  ui::ColorId color_id_;
   int step_;
   // Timer to continuously update the wave when the microphone is capturing
   // audio.

@@ -40,8 +40,8 @@ class MicTestButtonContainer : public views::Button {
   MicTestButtonContainer& operator=(const MicTestButtonContainer&) = delete;
   ~MicTestButtonContainer() override;
 
-  // views::View
-  void OnThemeChanged() override;
+  // Updates the icon and mic indicator for the current sidetone state.
+  void UpdateSidetoneState();
 
  private:
   raw_ptr<views::ImageView> sidetone_icon_;
@@ -62,9 +62,6 @@ class MicTestButton : public views::View {
   void OnMicTestButtonClicked(const ui::Event& event);
   void CloseSidetoneBubble();
   void ShowSidetoneBubble(const bool supported);
-
-  // views::View
-  void OnThemeChanged() override;
 
   raw_ptr<views::View> background_view_ = nullptr;
   raw_ptr<MicTestButtonContainer> button_container_ = nullptr;
