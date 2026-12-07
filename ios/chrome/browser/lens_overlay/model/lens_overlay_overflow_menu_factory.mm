@@ -24,7 +24,6 @@ const CGFloat kMenuSymbolSize = 18;
 #endif
 
 @implementation LensOverlayOverflowMenuFactory {
-  raw_ptr<Browser> _browser;
   BrowserActionFactory* _actionFactory;
   __weak id<LensOverlayOverflowMenuDelegate> _overflowMenuDelegate;
 }
@@ -34,7 +33,6 @@ const CGFloat kMenuSymbolSize = 18;
                (id<LensOverlayOverflowMenuDelegate>)overflowMenuDelegate {
   self = [super init];
   if (self) {
-    _browser = browser;
     _actionFactory = [[BrowserActionFactory alloc]
         initWithBrowser:browser
                scenario:kMenuScenarioHistogramHistoryEntry];
