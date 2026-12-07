@@ -3176,7 +3176,7 @@
             ]
         }
     ],
-    "AutofillRegionalizedPrivatePassesForUnrestrictedCountries": [
+    "AutofillRegionalizedPrivatePassesUxRefine": [
         {
             "platforms": [
                 "android",
