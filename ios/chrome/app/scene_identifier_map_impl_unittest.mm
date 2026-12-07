@@ -13,13 +13,14 @@
 #import "base/strings/strcat.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
-#import "components/prefs/testing_pref_service.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/mutable_profile_attributes_storage_ios.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_ios.h"
 #import "ios/chrome/browser/window_activities/model/window_activity_helpers.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
@@ -80,23 +81,22 @@ inline constexpr std::string_view kSceneState2 = "SceneState2";
 inline constexpr std::string_view kSyntheticIdentifier =
     "{SyntheticIdentifier}";
 
-// Sub-class of TestingPrefServiceSimple registering the LocalState
-// preferences in its constructor (for SceneIdentifierMapImplTest).
-class LocalStatePrefService : public TestingPrefServiceSimple {
- public:
-  LocalStatePrefService() { RegisterLocalStatePrefs(registry()); }
-};
-
 }  // namespace
 
 class SceneIdentifierMapImplTest
     : public PlatformTest,
       public ::testing::WithParamInterface<MultipleSceneSupport> {
  public:
-  SceneIdentifierMapImplTest() : profile_attributes_storage_(&local_state_) {}
+  SceneIdentifierMapImplTest() : profile_attributes_storage_(local_state()) {}
 
   // Returns the local state PrefService.
-  PrefService* local_state() { return &local_state_; }
+  PrefService* local_state() {
+    return GetApplicationContext()->GetLocalState();
+  }
+
+  const PrefService* local_state() const {
+    return GetApplicationContext()->GetLocalState();
+  }
 
   // Returns the ProfileAttributesStorageIOS.
   ProfileAttributesStorageIOS* profile_attributes_storage() {
@@ -111,22 +111,22 @@ class SceneIdentifierMapImplTest
 
   // Returns the value of the kLastConnectedSceneIdentifier preference.
   const std::string& LastConnectedSceneIdentifier() const {
-    return local_state_.GetString(prefs::kLastConnectedSceneIdentifier);
+    return local_state()->GetString(prefs::kLastConnectedSceneIdentifier);
   }
 
   // Returns the value of the kSceneSessionIdentifierMap preference.
   const base::DictValue& SceneSessionIdentifierMap() const {
-    return local_state_.GetDict(prefs::kSceneSessionIdentifierMap);
+    return local_state()->GetDict(prefs::kSceneSessionIdentifierMap);
   }
 
   // Sets the value of the kLastConnectedSceneIdentifier preference.
   void SetLastConnectedSceneIdentifier(std::string_view value) {
-    local_state_.SetString(prefs::kLastConnectedSceneIdentifier, value);
+    local_state()->SetString(prefs::kLastConnectedSceneIdentifier, value);
   }
 
   // Sets the value of the kSceneSessionIdentifierMap preference.
   void SetSceneSessionIdentifierMap(base::DictValue value) {
-    local_state_.SetDict(prefs::kSceneSessionIdentifierMap, std::move(value));
+    local_state()->SetDict(prefs::kSceneSessionIdentifierMap, std::move(value));
   }
 
   // Sets up the MutableProfileAttributesStorageIOS so that it knows about
@@ -162,7 +162,7 @@ class SceneIdentifierMapImplTest
   }
 
  private:
-  LocalStatePrefService local_state_;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   MutableProfileAttributesStorageIOS profile_attributes_storage_;
 };
 

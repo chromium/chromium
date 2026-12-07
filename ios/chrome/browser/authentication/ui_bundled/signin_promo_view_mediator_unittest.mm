@@ -30,7 +30,6 @@
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
@@ -137,15 +136,6 @@ class SigninPromoViewMediatorTest : public PlatformTest {
     OCMStub([signin_promo_view_ secondaryButton]).andReturn(secondary_button_);
     close_button_ = OCMStrictClassMock([UIButton class]);
     OCMStub([signin_promo_view_ closeButton]).andReturn(close_button_);
-  }
-
-  std::unique_ptr<PrefServiceSyncable> CreatePrefService() {
-    PrefServiceMockFactory factory;
-    scoped_refptr<PrefRegistrySyncable> registry(new PrefRegistrySyncable);
-    std::unique_ptr<PrefServiceSyncable> prefs =
-        factory.CreateSyncable(registry.get());
-    RegisterProfilePrefs(registry.get());
-    return prefs;
   }
 
   AuthenticationService* GetAuthenticationService() {
@@ -648,9 +638,7 @@ TEST_F(SigninPromoViewMediatorTest,
 TEST_F(SigninPromoViewMediatorTest,
        ShouldNotDisplaySigninPromoViewIfDisabledByPolicy) {
   CreateMediator(signin_metrics::AccessPoint::kRecentTabs);
-  TestProfileIOS::Builder builder;
-  builder.SetPrefService(CreatePrefService());
-  std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
+  std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
   GetLocalState()->SetInteger(prefs::kBrowserSigninPolicy,
                               static_cast<int>(BrowserSigninMode::kDisabled));
   EXPECT_FALSE([SigninPromoViewMediator
@@ -799,9 +787,7 @@ TEST_F(SigninPromoViewMediatorTest,
 TEST_F(SigninPromoViewMediatorTest,
        ShouldNotDisplaySigninPromoViewIfAlreadySeen) {
   CreateMediator(signin_metrics::AccessPoint::kBookmarkManager);
-  TestProfileIOS::Builder builder;
-  builder.SetPrefService(CreatePrefService());
-  std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
+  std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
   profile->GetPrefs()->SetBoolean(prefs::kIosBookmarkSettingsPromoAlreadySeen,
                                   true);
   EXPECT_FALSE([SigninPromoViewMediator

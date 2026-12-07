@@ -21,7 +21,6 @@
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
@@ -38,20 +37,6 @@
 using testing::DefaultValue;
 using testing::NiceMock;
 using testing::Return;
-
-namespace {
-
-std::unique_ptr<sync_preferences::PrefServiceSyncable> CreatePrefService() {
-  sync_preferences::PrefServiceMockFactory factory;
-  scoped_refptr<user_prefs::PrefRegistrySyncable> registry(
-      new user_prefs::PrefRegistrySyncable);
-  std::unique_ptr<sync_preferences::PrefServiceSyncable> prefs =
-      factory.CreateSyncable(registry.get());
-  RegisterProfilePrefs(registry.get());
-  return prefs;
-}
-
-}  // anonymous namespace
 
 PassphraseTableViewControllerTest::PassphraseTableViewControllerTest()
     : LegacyChromeTableViewControllerTest(),
@@ -74,7 +59,6 @@ void PassphraseTableViewControllerTest::SetUp() {
       SyncServiceFactory::GetInstance(),
       base::BindOnce(&std::make_unique<NiceMock<syncer::MockSyncService>>));
   RegisterTestingFactories(builder);
-  builder.SetPrefService(CreatePrefService());
   profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
   app_state_ = [[AppState alloc] initWithStartupInformation:nil];
   profile_state_ = [[ProfileState alloc] initWithAppState:app_state_];

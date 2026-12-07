@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 
+#import "base/check_deref.h"
 #import "base/command_line.h"
 #import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -22,14 +23,12 @@
 #import "components/optimization_guide/core/optimization_guide_permissions_util.h"
 #import "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
 #import "components/sync_preferences/pref_service_syncable.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "components/ukm/test_ukm_recorder.h"
 #import "components/unified_consent/pref_names.h"
 #import "components/unified_consent/unified_consent_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_test_utils.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/navigation/navigation_manager.h"
@@ -97,30 +96,22 @@ class OptimizationGuideServiceTest : public PlatformTest {
 
   void SetUp() override {
     PlatformTest::SetUp();
-    auto testing_prefs =
-        std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
-    RegisterProfilePrefs(testing_prefs->registry());
-
     std::vector<base::test::FeatureRef> enabled_features;
     enabled_features.push_back(
         optimization_guide::features::kOptimizationHints);
-    if (url_keyed_anonymized_data_collection_enabled_) {
-      testing_prefs->SetBoolean(
-          unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled,
-          true);
-    }
     scoped_feature_list_.InitWithFeatures(enabled_features, {});
 
     TestProfileIOS::Builder builder;
-    builder.AddTestingFactory(
-        OptimizationGuideServiceFactory::GetInstance(),
-        OptimizationGuideServiceFactory::GetDefaultFactory());
     // Register a TestingFactory creating a FakeTabGroupSyncService as the real
     // implementation registers some optimization types.
     builder.AddTestingFactory(
         tab_groups::TabGroupSyncServiceFactory::GetInstance(),
         base::BindOnce(&std::make_unique<tab_groups::FakeTabGroupSyncService>));
-    builder.SetPrefService(std::move(testing_prefs));
+    if (install_optimization_guide_testing_factory_) {
+      builder.AddTestingFactory(
+          OptimizationGuideServiceFactory::GetInstance(),
+          OptimizationGuideServiceFactory::GetDefaultFactory());
+    }
     profile_ = std::move(builder).Build();
     optimization_guide_service_ =
         OptimizationGuideServiceFactory::GetForProfile(profile_.get());
@@ -213,8 +204,8 @@ class OptimizationGuideServiceTest : public PlatformTest {
             std::move(on_decision_callback), expected_decision));
   }
 
-  void SetUrlKeyedAnonymizedDataCollectionEnabled(bool enabled) {
-    url_keyed_anonymized_data_collection_enabled_ = enabled;
+  void SetInstallOptimizationGuideTestingFactory(bool enabled) {
+    install_optimization_guide_testing_factory_ = enabled;
   }
 
   void RunUntilIdle() { base::RunLoop().RunUntilIdle(); }
@@ -236,7 +227,7 @@ class OptimizationGuideServiceTest : public PlatformTest {
   base::test::ScopedFeatureList scoped_feature_list_;
   optimization_guide::testing::TestHintsComponentCreator
       test_hints_component_creator_;
-  bool url_keyed_anonymized_data_collection_enabled_ = false;
+  bool install_optimization_guide_testing_factory_ = true;
 };
 
 TEST_F(OptimizationGuideServiceTest, RemoteFetchingDisabled) {
@@ -587,16 +578,32 @@ class OptimizationGuideServiceMSBBUserTest
     : public OptimizationGuideServiceTest {
  public:
   void SetUp() override {
-    SetUrlKeyedAnonymizedDataCollectionEnabled(true);
+    SetInstallOptimizationGuideTestingFactory(false);
     OptimizationGuideServiceTest::SetUp();
   }
 };
 
 TEST_F(OptimizationGuideServiceMSBBUserTest, RemoteFetchingEnabled) {
+  // As the test fixture is configured to not install a `TestingFactory` for
+  // `OptimizationGuideServiceFactory`, no service should have been created.
+  EXPECT_FALSE(optimization_guide_service_.get());
+  histogram_tester()->ExpectUniqueSample(
+      "OptimizationGuide.RemoteFetchingEnabled", true, 0);
+
+  // Set the preference, and then create a service using the default factory
+  // and then verify that the histogram has been recorded.
+  profile_->GetPrefs()->SetBoolean(
+      unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled, true);
+  auto service = OptimizationGuideServiceFactory::GetDefaultFactory().Run(
+      CHECK_DEREF(profile_));
+
   histogram_tester()->ExpectUniqueSample(
       "OptimizationGuide.RemoteFetchingEnabled", true, 1);
   // TODO(crbug.com/40194448): Verify the optimization guide fetching synthetic
   // field trial is recorded.
+
+  service->Shutdown();
+  service.reset();
 }
 
 TEST_F(OptimizationGuideServiceTest, SetModelDownloadSchedulingParams) {

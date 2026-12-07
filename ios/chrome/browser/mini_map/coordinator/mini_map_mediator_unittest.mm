@@ -6,9 +6,8 @@
 
 #import "base/ios/ios_util.h"
 #import "base/test/scoped_feature_list.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/mini_map/coordinator/mini_map_mediator_delegate.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/web/common/features.h"
@@ -23,9 +22,7 @@
 class MiniMapMediatorTest : public PlatformTest {
  protected:
   MiniMapMediatorTest() {
-    TestProfileIOS::Builder builder;
-    builder.SetPrefService(CreatePrefService());
-    profile_ = std::move(builder).Build();
+    profile_ = TestProfileIOS::Builder().Build();
 
     delegate_ = OCMStrictProtocolMock(@protocol(MiniMapMediatorDelegate));
 
@@ -33,14 +30,6 @@ class MiniMapMediatorTest : public PlatformTest {
                                               webState:nullptr
                                                   type:MiniMapQueryType::kText];
     mediator_.delegate = delegate_;
-  }
-
-  std::unique_ptr<sync_preferences::PrefServiceSyncable> CreatePrefService() {
-    auto prefs =
-        std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
-    user_prefs::PrefRegistrySyncable* registry = prefs->registry();
-    RegisterProfilePrefs(registry);
-    return prefs;
   }
 
   void TearDown() override {

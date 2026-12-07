@@ -6,16 +6,16 @@
 
 #import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
-#import "components/prefs/testing_pref_service.h"
+#import "components/prefs/pref_service.h"
 #import "components/reading_list/core/reading_list_model_impl.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_model_factory.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_test_utils.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
-#import "ios/chrome/test/testing_application_context.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -26,10 +26,6 @@ class ReadingListBrowserAgentUnitTest : public PlatformTest {
  public:
   void SetUp() override {
     PlatformTest::SetUp();
-
-    local_state_ = std::make_unique<TestingPrefServiceSimple>();
-    RegisterLocalStatePrefs(local_state_->registry());
-    TestingApplicationContext::GetGlobal()->SetLocalState(local_state_.get());
 
     std::vector<scoped_refptr<ReadingListEntry>> initial_entries;
     TestProfileIOS::Builder builder;
@@ -56,8 +52,6 @@ class ReadingListBrowserAgentUnitTest : public PlatformTest {
     reading_list_browser_agent_ = nullptr;
     browser_.reset();
     profile_.reset();
-    TestingApplicationContext::GetGlobal()->SetLocalState(nullptr);
-    local_state_.reset();
   }
 
   ReadingListModel* reading_list_model() {
@@ -65,13 +59,13 @@ class ReadingListBrowserAgentUnitTest : public PlatformTest {
   }
 
  protected:
+  web::WebTaskEnvironment task_environment_;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
   base::HistogramTester histogram_tester_;
-  web::WebTaskEnvironment task_environment_;
   raw_ptr<ReadingListBrowserAgent> reading_list_browser_agent_;
   id mock_snackbar_commands_handler_;
-  std::unique_ptr<TestingPrefServiceSimple> local_state_;
 };
 
 #pragma mark - Tests.

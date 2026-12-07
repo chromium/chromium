@@ -14,7 +14,6 @@
 #import "base/values.h"
 #import "components/prefs/pref_service.h"
 #import "components/sync_preferences/features.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/app/application_delegate/fake_startup_information.h"
 #import "ios/chrome/app/profile/first_run_profile_agent+Testing.h"
@@ -56,8 +55,7 @@ Browser* BrowserForMode(SceneState* scene_state, bool is_off_the_record) {
 class FirstRunProfileAgentTest : public PlatformTest {
  public:
   explicit FirstRunProfileAgentTest() {
-    TestProfileIOS::Builder builder;
-    profile_ = std::move(builder).Build();
+    profile_ = TestProfileIOS::Builder().Build();
 
     profile_state_ = [[ProfileState alloc] initWithAppState:nil];
     profile_state_.profile = profile_.get();
@@ -102,20 +100,6 @@ class FirstRunProfileAgentTest : public PlatformTest {
 TEST_F(FirstRunProfileAgentTest, SyncedSetUpDoesNotTriggerInIncognito) {
   enabled_feature_list_.InitAndEnableFeature(
       sync_preferences::features::kEnableCrossDevicePrefTracker);
-
-  // Ensure that conditions are met for Synced Set Up to be shown on a
-  // non-incognito profile.
-  auto pref_service =
-      std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
-  pref_service->registry()->RegisterIntegerPref(
-      prefs::kSyncedSetUpImpressionCount, 0);
-  ASSERT_TRUE(pref_service->FindPreference(prefs::kSyncedSetUpImpressionCount));
-  ASSERT_LT(pref_service->GetInteger(prefs::kSyncedSetUpImpressionCount),
-            kSyncedSetUpImpressionLimit);
-
-  TestProfileIOS::Builder builder;
-  builder.SetPrefService(std::move(pref_service));
-  profile_ = std::move(builder).Build();
 
   InitializeActiveSceneState(/*is_off_the_record*/ true);
   ASSERT_NE(scene_state_.browserProviderInterface.currentBrowser, nullptr);

@@ -10,18 +10,18 @@
 #import "base/time/time.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
-#import "components/prefs/testing_pref_service.h"
+#import "components/prefs/pref_service.h"
 #import "components/segmentation_platform/public/features.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "ios/chrome/browser/default_browser/promo/contextual/public/contextual_default_browser_promo_constants.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_default_browser_promo_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
-#import "ios/chrome/test/testing_application_context.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -44,26 +44,25 @@ constexpr base::TimeDelta kMoreThan1Year = base::Days(365) + base::Days(1);
 NSString* const kLastHTTPURLOpenTime = @"lastHTTPURLOpenTime";
 
 class DefaultBrowserUtilsTest : public PlatformTest {
- protected:
+ public:
   void SetUp() override {
     PlatformTest::SetUp();
     ClearDefaultBrowserPromoData();
-
-    local_state_ = std::make_unique<TestingPrefServiceSimple>();
-    RegisterLocalStatePrefs(local_state_->registry());
-    TestingApplicationContext::GetGlobal()->SetLocalState(local_state_.get());
   }
+
   void TearDown() override {
     ClearDefaultBrowserPromoData();
-
-    TestingApplicationContext::GetGlobal()->SetLocalState(nullptr);
-    local_state_.reset();
     PlatformTest::TearDown();
   }
 
+  PrefService* local_state() {
+    return GetApplicationContext()->GetLocalState();
+  }
+
+ protected:
   web::WebTaskEnvironment task_environment_;
   base::test::ScopedFeatureList feature_list_;
-  std::unique_ptr<TestingPrefServiceSimple> local_state_;
+  IOSChromeScopedTestingLocalState testing_local_state_;
 };
 
 // Tests logging user interactions with a non-modal promo multiple times with
@@ -293,11 +292,11 @@ TEST_F(DefaultBrowserUtilsTest, TestDefaultBrowserBlueDotFirstDisplay) {
   // Save current pref value and try calling
   // `RecordDefaultBrowserBlueDotFirstDisplay` again.
   base::Time timestamp =
-      local_state_->GetTime(prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay);
+      local_state()->GetTime(prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay);
   RecordDefaultBrowserBlueDotFirstDisplay();
 
   // Get pref value again and check that it's same.
-  EXPECT_EQ(timestamp, local_state_->GetTime(
+  EXPECT_EQ(timestamp, local_state()->GetTime(
                            prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay));
 }
 
@@ -306,18 +305,18 @@ TEST_F(DefaultBrowserUtilsTest,
        TestResetDefaultBrowserBlueDotDisplayTimestampIfNeeded) {
   // It will not recent if the timestamp is less than 1 year old.
   base::Time timestamp = base::Time::Now() - k5Months;
-  local_state_->SetTime(prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay,
-                        timestamp);
+  local_state()->SetTime(prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay,
+                         timestamp);
   ResetDefaultBrowserBlueDotDisplayTimestampIfNeeded();
 
   // Check that didn't reset.
-  EXPECT_EQ(timestamp, local_state_->GetTime(
+  EXPECT_EQ(timestamp, local_state()->GetTime(
                            prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay));
   EXPECT_TRUE(HasDefaultBrowserBlueDotDisplayTimestamp());
 
   // Set the timestamp to over 1 year ago.
-  local_state_->SetTime(prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay,
-                        base::Time::Now() - kMoreThan1Year);
+  local_state()->SetTime(prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay,
+                         base::Time::Now() - kMoreThan1Year);
   ResetDefaultBrowserBlueDotDisplayTimestampIfNeeded();
 
   // Check that it got reset.

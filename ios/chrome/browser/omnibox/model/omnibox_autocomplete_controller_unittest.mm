@@ -20,7 +20,7 @@
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "components/omnibox/browser/search_provider.h"
 #import "components/open_from_clipboard/fake_clipboard_recent_content.h"
-#import "components/prefs/testing_pref_service.h"
+#import "components/prefs/pref_service.h"
 #import "components/search_engines/template_url_service.h"
 #import "ios/chrome/browser/omnibox/model/fake_omnibox_client.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_autocomplete_controller+Testing.h"
@@ -30,10 +30,9 @@
 #import "ios/chrome/browser/omnibox/model/omnibox_text_model.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_ui_features.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
-#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
-#import "ios/chrome/test/testing_application_context.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "net/base/apple/url_conversions.h"
 #import "testing/gmock/include/gmock/gmock.h"
@@ -173,10 +172,6 @@ class OmniboxAutocompleteControllerTest : public PlatformTest {
     clipboard_ = clipboard.get();
     ClipboardRecentContent::SetInstance(std::move(clipboard));
 
-    local_state_ = std::make_unique<TestingPrefServiceSimple>();
-    RegisterLocalStatePrefs(local_state_->registry());
-    TestingApplicationContext::GetGlobal()->SetLocalState(local_state_.get());
-
     omnibox_client_ =
         std::make_unique<testing::NiceMock<MockFakeOmniboxClient>>(
             profile_.get());
@@ -215,8 +210,6 @@ class OmniboxAutocompleteControllerTest : public PlatformTest {
     [omnibox_metrics_recorder_ disconnect];
     omnibox_metrics_recorder_ = nil;
     profile_.reset();
-    TestingApplicationContext::GetGlobal()->SetLocalState(nullptr);
-    local_state_.reset();
   }
 
   ACMatches SampleMatches() const {
@@ -256,8 +249,7 @@ class OmniboxAutocompleteControllerTest : public PlatformTest {
  protected:
   // Message loop for the main test thread.
   web::WebTaskEnvironment environment_;
-  // Application pref service.
-  std::unique_ptr<TestingPrefServiceSimple> local_state_;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   TestOmniboxAutocompleteController* controller_;
   std::unique_ptr<MockAutocompleteController> autocomplete_controller_;
@@ -363,11 +355,13 @@ TEST_F(OmniboxAutocompleteControllerTest, RequestResultPartVisible) {
 
 // Tests that omnibox position update is forwarded to autocompleteController.
 TEST_F(OmniboxAutocompleteControllerTest, OmniboxPositionUpdates) {
-  local_state_->SetBoolean(omnibox::kIsOmniboxInBottomPosition, true);
+  GetApplicationContext()->GetLocalState()->SetBoolean(
+      omnibox::kIsOmniboxInBottomPosition, true);
   EXPECT_EQ(autocomplete_controller_->omnibox_position,
             metrics::OmniboxEventProto::BOTTOM_POSITION);
 
-  local_state_->SetBoolean(omnibox::kIsOmniboxInBottomPosition, false);
+  GetApplicationContext()->GetLocalState()->SetBoolean(
+      omnibox::kIsOmniboxInBottomPosition, false);
   EXPECT_EQ(autocomplete_controller_->omnibox_position,
             metrics::OmniboxEventProto::TOP_POSITION);
 }

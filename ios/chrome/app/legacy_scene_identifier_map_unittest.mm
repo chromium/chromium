@@ -16,12 +16,13 @@
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
-#import "components/prefs/testing_pref_service.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/mutable_profile_attributes_storage_ios.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_ios.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
@@ -58,13 +59,6 @@ UISceneSession* CreateFakeSceneSession(std::string_view identifier) {
   return fake_scene_session;
 }
 
-// Sub-class of TestingPrefServiceSimple registering the LocalState
-// preferences in its constructor (for LegacySceneIdentifierMapTest).
-class LocalStatePrefService : public TestingPrefServiceSimple {
- public:
-  LocalStatePrefService() { RegisterLocalStatePrefs(registry()); }
-};
-
 }  // namespace
 
 class LegacySceneIdentifierMapTest
@@ -72,7 +66,7 @@ class LegacySceneIdentifierMapTest
       public ::testing::WithParamInterface<MultipleSceneSupport> {
  public:
   LegacySceneIdentifierMapTest()
-      : profile_attributes_storage_(&local_state_),
+      : profile_attributes_storage_(GetApplicationContext()->GetLocalState()),
         app_state_([[AppState alloc] initWithStartupInformation:nil]) {
     profile_attributes_storage_.AddProfile(kProfile1);
     profile_attributes_storage_.AddProfile(kProfile2);
@@ -114,7 +108,7 @@ class LegacySceneIdentifierMapTest
   }
 
  private:
-  LocalStatePrefService local_state_;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   MutableProfileAttributesStorageIOS profile_attributes_storage_;
   AppState* app_state_;
 };

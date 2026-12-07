@@ -4,14 +4,12 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/privacy/privacy_safe_browsing_mediator.h"
 
-#import "components/prefs/testing_pref_service.h"
+#import "components/prefs/pref_service.h"
 #import "components/safe_browsing/core/common/features.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/settings/ui_bundled/privacy/privacy_safe_browsing_mediator+Testing.h"
 #import "ios/chrome/browser/settings/ui_bundled/privacy/privacy_safe_browsing_navigation_commands.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_backed_boolean.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/ui/list_model/list_model.h"
@@ -31,23 +29,12 @@ typedef NS_ENUM(NSInteger, ItemType) {
   ItemTypeSafeBrowsingNoProtection,
 };
 
-// Registers account preference that will be used for Safe Browsing. Default
-// state of Safe Browsing should be Standard Protection.
-std::unique_ptr<sync_preferences::PrefServiceSyncable> CreatePrefService() {
-  auto prefs = std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
-  user_prefs::PrefRegistrySyncable* registry = prefs->registry();
-  RegisterProfilePrefs(registry);
-  return prefs;
-}
-
 }  // anonymous namespace
 
 class PrivacySafeBrowsingMediatorTest : public PlatformTest {
  public:
   PrivacySafeBrowsingMediatorTest() {
-    TestProfileIOS::Builder builder;
-    builder.SetPrefService(CreatePrefService());
-    profile_ = std::move(builder).Build();
+    profile_ = TestProfileIOS::Builder().Build();
 
     mediator_ = [[PrivacySafeBrowsingMediator alloc]
         initWithUserPrefService:profile_->GetPrefs()];

@@ -6,7 +6,6 @@
 
 #import "components/sync_preferences/pref_service_mock_factory.h"
 #import "components/sync_preferences/pref_service_syncable.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/web/model/print/print_handler.h"
@@ -41,14 +40,7 @@
 class PrintTabHelperTest : public PlatformTest {
  protected:
   PrintTabHelperTest() {
-    scoped_refptr<user_prefs::PrefRegistrySyncable> registry =
-        base::MakeRefCounted<user_prefs::PrefRegistrySyncable>();
-    RegisterProfilePrefs(registry.get());
-    sync_preferences::PrefServiceMockFactory factory;
-
-    TestProfileIOS::Builder test_profile_builder;
-    test_profile_builder.SetPrefService(factory.CreateSyncable(registry.get()));
-    profile_ = std::move(test_profile_builder).Build();
+    profile_ = TestProfileIOS::Builder().Build();
     web_state_.SetBrowserState(profile_.get());
 
     printer_ = [[PrintTabHelperTestPrinter alloc] init];

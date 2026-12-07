@@ -10,19 +10,16 @@
 #import "components/omnibox/browser/omnibox_prefs.h"
 #import "components/omnibox/browser/test_location_bar_model.h"
 #import "components/omnibox/browser/test_scheme_classifier.h"
-#import "components/prefs/testing_pref_service.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/omnibox/model/fake_omnibox_client.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_autocomplete_controller.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_text_model.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_text_input.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
-#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/sync/model/mock_sync_service_utils.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
-#import "ios/chrome/test/testing_application_context.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -74,19 +71,10 @@ class OmniboxTextControllerTest : public PlatformTest {
         ios::TemplateURLServiceFactory::GetDefaultFactory());
     profile_ = std::move(builder).Build();
 
-    pref_service_ =
-        std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
-    omnibox::RegisterProfilePrefs(pref_service_->registry());
-
     omnibox_client_ = std::make_unique<FakeOmniboxClient>(profile_.get());
-    omnibox_client_->set_prefs(pref_service_.get());
 
     omnibox_text_model_ =
         std::make_unique<OmniboxTextModel>(omnibox_client_.get());
-
-    local_state_ = std::make_unique<TestingPrefServiceSimple>();
-    RegisterLocalStatePrefs(local_state_->registry());
-    TestingApplicationContext::GetGlobal()->SetLocalState(local_state_.get());
 
     autocomplete_controller_ = std::make_unique<AutocompleteController>(
         omnibox_client_->CreateAutocompleteProviderClient(),
@@ -131,12 +119,10 @@ class OmniboxTextControllerTest : public PlatformTest {
     autocomplete_controller_.reset();
     omnibox_client_.reset();
     profile_.reset();
-    TestingApplicationContext::GetGlobal()->SetLocalState(nullptr);
-    local_state_.reset();
   }
 
   PrefService* classifier_pref_service() {
-    return pref_service_.get();  // fallback
+    return profile_->GetPrefs();  // fallback
   }
 
 
@@ -148,6 +134,7 @@ class OmniboxTextControllerTest : public PlatformTest {
 
  protected:
   web::WebTaskEnvironment environment_;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
 
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<AutocompleteController> autocomplete_controller_;
@@ -155,10 +142,7 @@ class OmniboxTextControllerTest : public PlatformTest {
   OmniboxAutocompleteController* omnibox_autocomplete_controller_;
   TestOmniboxTextController* omnibox_text_controller_;
   std::unique_ptr<OmniboxTextModel> omnibox_text_model_;
-  std::unique_ptr<sync_preferences::TestingPrefServiceSyncable> pref_service_;
   std::unique_ptr<FakeOmniboxClient> omnibox_client_;
-  // Application pref service.
-  std::unique_ptr<TestingPrefServiceSimple> local_state_;
 };
 
 // Tests if the controller updates the inline autocomplete text.

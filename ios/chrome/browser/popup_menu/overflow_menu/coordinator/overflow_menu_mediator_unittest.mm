@@ -33,7 +33,7 @@
 #import "components/policy/core/common/mock_configuration_policy_provider.h"
 #import "components/pref_registry/pref_registry_syncable.h"
 #import "components/prefs/pref_registry_simple.h"
-#import "components/prefs/testing_pref_service.h"
+#import "components/prefs/pref_service.h"
 #import "components/reading_list/core/fake_reading_list_model_storage.h"
 #import "components/reading_list/core/reading_list_model.h"
 #import "components/reading_list/core/reading_list_model_impl.h"
@@ -87,7 +87,6 @@
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
@@ -214,16 +213,6 @@ void CleanupNSUserDefaults() {
       removeObjectForKey:kWhatsNewM116UsageEntryKey];
 }
 
-// Creates a PrefService that can be used by the profile.
-std::unique_ptr<PrefServiceSyncable> CreatePrefServiceForProfile() {
-  PrefServiceMockFactory factory;
-  scoped_refptr<PrefRegistrySyncable> registry(new PrefRegistrySyncable);
-  std::unique_ptr<PrefServiceSyncable> prefs =
-      factory.CreateSyncable(registry.get());
-  RegisterProfilePrefs(registry.get());
-  return prefs;
-}
-
 }  // namespace
 
 class OverflowMenuMediatorTest : public PlatformTest {
@@ -243,10 +232,6 @@ class OverflowMenuMediatorTest : public PlatformTest {
     CleanupNSUserDefaults();
 
     TestProfileIOS::Builder builder;
-    // Set a pref service for the ProfileIOS that is needed by some
-    // factories (e.g. AuthenticationServiceFactory). The browser prefs for
-    // testing the mediator are usually hosted in `profilePrefs_`.
-    builder.SetPrefService(CreatePrefServiceForProfile());
     builder.AddTestingFactory(
         ios::TemplateURLServiceFactory::GetInstance(),
         ios::TemplateURLServiceFactory::GetDefaultFactory());

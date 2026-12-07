@@ -29,7 +29,6 @@
 #import "components/sync_preferences/pref_service_syncable.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_ios.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_storage_ios.h"
@@ -109,7 +108,6 @@ class AuthenticationServiceTest : public PlatformTest {
  protected:
   explicit AuthenticationServiceTest() {
     TestProfileIOS::Builder builder;
-    builder.SetPrefService(CreatePrefService());
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               base::BindOnce(&CreateMockSyncService));
     builder.AddTestingFactory(
@@ -137,16 +135,6 @@ class AuthenticationServiceTest : public PlatformTest {
         FROM_HERE, run_loop.QuitClosure());
     run_loop.Run();
     EXPECT_FALSE(authentication_service()->HasPrimaryIdentity());
-  }
-
-  std::unique_ptr<sync_preferences::PrefServiceSyncable> CreatePrefService() {
-    sync_preferences::PrefServiceMockFactory factory;
-    scoped_refptr<user_prefs::PrefRegistrySyncable> registry(
-        new user_prefs::PrefRegistrySyncable);
-    std::unique_ptr<sync_preferences::PrefServiceSyncable> prefs =
-        factory.CreateSyncable(registry.get());
-    RegisterProfilePrefs(registry.get());
-    return prefs;
   }
 
   void VerifyLastSigninTimestamp() {

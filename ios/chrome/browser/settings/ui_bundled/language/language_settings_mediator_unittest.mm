@@ -25,7 +25,6 @@
 #import "ios/chrome/browser/language/model/language_model_manager_factory.h"
 #import "ios/chrome/browser/settings/ui_bundled/language/cells/language_item.h"
 #import "ios/chrome/browser/settings/ui_bundled/language/language_settings_consumer.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/translate/model/chrome_ios_translate_client.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -96,9 +95,7 @@ class LanguageSettingsMediatorTest : public PlatformTest {
   LanguageSettingsMediatorTest()
       : task_environment_(web::WebTaskEnvironment::MainThreadType::UI) {
     // Create profile.
-    TestProfileIOS::Builder builder;
-    builder.SetPrefService(CreatePrefService());
-    profile_ = std::move(builder).Build();
+    profile_ = TestProfileIOS::Builder().Build();
 
     // Create TranslatePrefs.
     translate_prefs_ =
@@ -130,14 +127,6 @@ class LanguageSettingsMediatorTest : public PlatformTest {
   FakeLanguageSettingsConsumer* consumer() { return consumer_; }
 
   LanguageSettingsMediator* mediator() { return mediator_; }
-
-  std::unique_ptr<PrefServiceSyncable> CreatePrefService() {
-    scoped_refptr<PrefRegistrySyncable> registry = new PrefRegistrySyncable();
-    // Registers Translate and Language related prefs.
-    RegisterProfilePrefs(registry.get());
-    PrefServiceMockFactory factory;
-    return factory.CreateSyncable(registry.get());
-  }
 
  private:
   web::WebTaskEnvironment task_environment_;

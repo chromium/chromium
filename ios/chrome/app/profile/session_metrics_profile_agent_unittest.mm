@@ -13,7 +13,7 @@
 #import "base/time/time_override.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/feature_engagement/test/test_tracker.h"
-#import "components/prefs/testing_pref_service.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_test_utils.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
@@ -21,12 +21,11 @@
 #import "ios/chrome/browser/metrics/model/ios_profile_session_durations_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_activation_level.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
-#import "ios/chrome/test/testing_application_context.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
 
@@ -75,9 +74,6 @@ std::unique_ptr<KeyedService> BuildFeatureEngagementTestTracker(ProfileIOS&) {
 class SessionMetricsProfileAgentTest : public PlatformTest {
  public:
   SessionMetricsProfileAgentTest() {
-    RegisterLocalStatePrefs(local_state_.registry());
-    TestingApplicationContext::GetGlobal()->SetLocalState(local_state());
-
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         IOSProfileSessionDurationsServiceFactory::GetInstance(),
@@ -91,11 +87,6 @@ class SessionMetricsProfileAgentTest : public PlatformTest {
     profile_state_.profile = profile_.get();
 
     [profile_state_ addAgent:[[SessionMetricsProfileAgent alloc] init]];
-  }
-
-  ~SessionMetricsProfileAgentTest() override {
-    profile_state_.profile = nullptr;
-    TestingApplicationContext::GetGlobal()->SetLocalState(nullptr);
   }
 
   FakeProfileSessionDurationsService* GetProfileSessionDurationsService() {
@@ -128,7 +119,9 @@ class SessionMetricsProfileAgentTest : public PlatformTest {
     run_loop.Run();
   }
 
-  PrefService* local_state() { return &local_state_; }
+  PrefService* local_state() {
+    return GetApplicationContext()->GetLocalState();
+  }
 
   ProfileIOS* profile() { return profile_.get(); }
 
@@ -142,6 +135,7 @@ class SessionMetricsProfileAgentTest : public PlatformTest {
 
  private:
   web::WebTaskEnvironment task_environment_;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   ProfileState* profile_state_;
   base::test::ScopedFeatureList scoped_feature_list_;

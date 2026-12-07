@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/content_suggestions/most_visited_tiles/coordinator/most_visited_tiles_mediator.h"
 
+#import "base/check_deref.h"
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/string_number_conversions.h"
@@ -20,7 +21,6 @@
 #import "components/omnibox/browser/mock_aim_eligibility_service.h"
 #import "components/search_engines/ai_mode_button_service.h"
 #import "components/search_engines/template_url_service.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/aim/model/ai_mode_button_service_ios.h"
 #import "ios/chrome/browser/content_suggestions/model/content_suggestions_metrics_recorder.h"
 #import "ios/chrome/browser/content_suggestions/most_visited_tiles/ui/most_visited_item.h"
@@ -39,7 +39,6 @@
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
@@ -135,8 +134,6 @@ class MostVisitedTilesMediatorTest : public PlatformTest {
         ios::TemplateURLServiceFactory::GetDefaultFactory());
     profile_ = std::move(test_profile_builder).Build();
 
-    RegisterProfilePrefs(pref_service_.registry());
-
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser_.get());
     FakeUrlLoadingBrowserAgent::InjectForBrowser(browser_.get());
@@ -156,7 +153,7 @@ class MostVisitedTilesMediatorTest : public PlatformTest {
 
     mock_aim_eligibility_service_ =
         std::make_unique<testing::NiceMock<MockAimEligibilityService>>(
-            pref_service_, /*template_url_service=*/nullptr,
+            CHECK_DEREF(profile_->GetPrefs()), /*template_url_service=*/nullptr,
             /*url_loader_factory=*/nullptr, /*identity_manager=*/nullptr);
     EXPECT_CALL(*mock_aim_eligibility_service_,
                 RegisterEligibilityChangedCallback(testing::_))
@@ -187,7 +184,7 @@ class MostVisitedTilesMediatorTest : public PlatformTest {
         IOSChromeLargeIconCacheFactory::GetForProfile(profile_.get());
     std::unique_ptr<FakeMostVisitedSites> most_visited_sites =
         std::make_unique<FakeMostVisitedSites>(
-            &pref_service_, /*identity_manager=*/nullptr,
+            profile_->GetPrefs(), /*identity_manager=*/nullptr,
             /*supervised_user_service=*/nullptr,
             /*supervised_user_url_filtering_service=*/nullptr,
             /*top_sites=*/nullptr, /*popular_sites=*/nullptr,
@@ -201,7 +198,7 @@ class MostVisitedTilesMediatorTest : public PlatformTest {
     mediator_ = [[MostVisitedTilesMediator alloc]
         initWithMostVisitedSite:std::move(most_visited_sites)
                  historyService:history_service
-                    prefService:&pref_service_
+                    prefService:profile_->GetPrefs()
                largeIconService:large_icon_service
                  largeIconCache:cache
          URLLoadingBrowserAgent:url_loader_
@@ -275,7 +272,6 @@ class MostVisitedTilesMediatorTest : public PlatformTest {
  protected:
   base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_;
-  sync_preferences::TestingPrefServiceSyncable pref_service_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<Browser> browser_;
@@ -623,8 +619,8 @@ TEST_F(MostVisitedTilesMediatorTest,
   // should be immediately restored from `_lastMostVisitedTiles`.
   [mediator_
       pinOrUnpinMostVisited:mediator_.mostVisitedConfig.mostVisitedItems[0]];
-  EXPECT_EQ(-1,
-            pref_service_.GetInteger(prefs::kIosMostVisitedAiModeTileIndex));
+  EXPECT_EQ(-1, profile_->GetPrefs()->GetInteger(
+                    prefs::kIosMostVisitedAiModeTileIndex));
   ASSERT_EQ(2U, mediator_.mostVisitedConfig.mostVisitedItems.count);
   EXPECT_EQ(ntp_tiles::TileSource::TOP_SITES,
             mediator_.mostVisitedConfig.mostVisitedItems[0].source);

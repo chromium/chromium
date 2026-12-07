@@ -6,37 +6,29 @@
 
 #import "base/time/time.h"
 #import "components/prefs/pref_service.h"
-#import "components/prefs/testing_pref_service.h"
 #import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_test_utils.h"
 #import "ios/chrome/browser/download/model/auto_deletion/scheduled_file.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/test/testing_application_context.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "testing/platform_test.h"
 
 namespace auto_deletion {
 
 class SchedulerTest : public PlatformTest {
  protected:
-  SchedulerTest() {
-    local_state_ = std::make_unique<TestingPrefServiceSimple>();
-    RegisterLocalStatePrefs(local_state_->registry());
-    TestingApplicationContext::GetGlobal()->SetLocalState(local_state());
+  SchedulerTest() = default;
+
+  PrefService* local_state() {
+    return GetApplicationContext()->GetLocalState();
   }
 
-  void TearDown() override {
-    TestingApplicationContext::GetGlobal()->SetLocalState(nullptr);
-    local_state_.reset();
-    PlatformTest::TearDown();
-  }
-
-  PrefService* local_state() { return local_state_.get(); }
   const base::ListValue& scheduled_files() {
-    return local_state_->GetList(prefs::kDownloadAutoDeletionScheduledFiles);
+    return local_state()->GetList(prefs::kDownloadAutoDeletionScheduledFiles);
   }
 
  private:
-  std::unique_ptr<TestingPrefServiceSimple> local_state_;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
 };
 
 // Tests that files that are scheduled less than 30 days ago will not be

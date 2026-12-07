@@ -16,7 +16,6 @@
 #import "components/optimization_guide/core/optimization_guide_features.h"
 #import "components/optimization_guide/core/optimization_guide_permissions_util.h"
 #import "components/sync_preferences/pref_service_syncable.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "components/variations/hashing.h"
 #import "components/variations/scoped_variations_ids_provider.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
@@ -24,11 +23,9 @@
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_test_utils.h"
 #import "ios/chrome/browser/profile/model/test_with_profile.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/profile/scoped_profile_keep_alive_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
-#import "ios/chrome/test/testing_application_context.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "net/test/embedded_test_server/default_handlers.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
@@ -138,7 +135,7 @@ class PredictionManagerTestBase : public TestWithProfile {
     SetUpCommandLine(scoped_command_line_.GetProcessCommandLine());
 
     scoped_profile_ = CreateProfile("foo");
-    TestingApplicationContext::GetGlobal()
+    GetApplicationContext()
         ->GetOptimizationGuideGlobalState()
         ->prediction_manager()
         .SetUrlLoaderFactoryForTesting(

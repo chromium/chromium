@@ -15,7 +15,6 @@
 #import "components/prefs/scoped_user_pref_update.h"
 #import "components/sync_preferences/pref_service_mock_factory.h"
 #import "components/sync_preferences/pref_service_syncable.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/web/model/font_size/font_size_java_script_feature.h"
@@ -231,15 +230,6 @@ class FontSizeTabHelperTest : public PlatformTest {
     return base::StringPrintf("%s.%s",
                               base::SysNSStringToUTF8(category).c_str(),
                               url.GetHost().c_str());
-  }
-
-  std::unique_ptr<PrefServiceSyncable> CreatePrefService() {
-    scoped_refptr<PrefRegistrySyncable> registry =
-        base::MakeRefCounted<PrefRegistrySyncable>();
-    // Registers Translate and Language related prefs.
-    RegisterProfilePrefs(registry.get());
-    PrefServiceMockFactory factory;
-    return factory.CreateSyncable(registry.get());
   }
 
   void LoadWebpage() {

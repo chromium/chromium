@@ -30,10 +30,9 @@
 #import "components/password_manager/ios/shared_password_controller.h"
 #import "components/password_manager/ios/test_helpers.h"
 #import "components/prefs/pref_registry_simple.h"
-#import "components/prefs/testing_pref_service.h"
+#import "components/prefs/pref_service.h"
 #import "components/strings/grit/components_strings.h"
 #import "components/sync/protocol/webauthn_credential_specifics.pb.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "components/webauthn/core/browser/test_passkey_model.h"
 #import "components/webauthn/ios/fake_ios_passkey_client.h"
 #import "components/webauthn/ios/features.h"
@@ -59,7 +58,6 @@
 #import "ios/chrome/browser/passwords/model/ios_chrome_password_check_manager_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
 #import "ios/chrome/browser/passwords/model/password_tab_helper.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/test/fake_web_state_list_delegate.h"
@@ -285,11 +283,6 @@ class CredentialSuggestionBottomSheetMediatorTest : public PlatformTest {
   void SetUp() override {
     web_state_->SetCurrentURL(GURL(kTestUrl));
 
-    auto prefs =
-        std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
-    prefs_ptr_ = prefs.get();
-    RegisterProfilePrefs(prefs_ptr_->registry());
-
     // Set up the Profile used by the webstate.
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(ios::FaviconServiceFactory::GetInstance(),
@@ -306,7 +299,6 @@ class CredentialSuggestionBottomSheetMediatorTest : public PlatformTest {
         IOSChromeProfilePasswordStoreFactory::GetInstance(),
         base::BindOnce(&password_manager::BuildPasswordStore<
                        password_manager::TestPasswordStore>));
-    builder.SetPrefService(std::move(prefs));
     profile_ = std::move(builder).Build();
 
     web_state_->SetBrowserState(profile_.get());
@@ -407,7 +399,7 @@ class CredentialSuggestionBottomSheetMediatorTest : public PlatformTest {
           initWithWebStateList:web_state_list_.get()
                  faviconLoader:IOSChromeFaviconLoaderFactory::GetForProfile(
                                    profile_.get())
-                   prefService:prefs_ptr_
+                   prefService:profile_->GetPrefs()
                         params:params_
                   reauthModule:nil
           profilePasswordStore:store_
@@ -518,7 +510,7 @@ class CredentialSuggestionBottomSheetMediatorTest : public PlatformTest {
           initWithWebStateList:web_state_list_.get()
                  faviconLoader:IOSChromeFaviconLoaderFactory::GetForProfile(
                                    profile_.get())
-                   prefService:prefs_ptr_
+                   prefService:profile_->GetPrefs()
                         params:params_
                   reauthModule:nil
           profilePasswordStore:store_
@@ -531,7 +523,6 @@ class CredentialSuggestionBottomSheetMediatorTest : public PlatformTest {
 
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
-  raw_ptr<sync_preferences::TestingPrefServiceSyncable> prefs_ptr_;
   FakeWebStateListDelegate web_state_list_delegate_;
   std::unique_ptr<webauthn::TestPasskeyModel> passkey_model_;
   std::unique_ptr<WebStateList> web_state_list_;
@@ -620,21 +611,26 @@ TEST_F(CredentialSuggestionBottomSheetMediatorTest, IncrementDismissCount) {
   CreateMediatorWithDefaultSuggestions();
   ASSERT_TRUE(mediator_);
 
-  EXPECT_EQ(prefs_ptr_->GetInteger(prefs::kIosPasswordBottomSheetDismissCount),
+  EXPECT_EQ(profile_->GetPrefs()->GetInteger(
+                prefs::kIosPasswordBottomSheetDismissCount),
             0);
   [mediator_ onDismissWithoutAnyCredentialAction];
-  EXPECT_EQ(prefs_ptr_->GetInteger(prefs::kIosPasswordBottomSheetDismissCount),
+  EXPECT_EQ(profile_->GetPrefs()->GetInteger(
+                prefs::kIosPasswordBottomSheetDismissCount),
             1);
   [mediator_ onDismissWithoutAnyCredentialAction];
-  EXPECT_EQ(prefs_ptr_->GetInteger(prefs::kIosPasswordBottomSheetDismissCount),
+  EXPECT_EQ(profile_->GetPrefs()->GetInteger(
+                prefs::kIosPasswordBottomSheetDismissCount),
             2);
   [mediator_ onDismissWithoutAnyCredentialAction];
-  EXPECT_EQ(prefs_ptr_->GetInteger(prefs::kIosPasswordBottomSheetDismissCount),
+  EXPECT_EQ(profile_->GetPrefs()->GetInteger(
+                prefs::kIosPasswordBottomSheetDismissCount),
             3);
 
   // Expect the count to stay at 3 after 3 times.
   [mediator_ onDismissWithoutAnyCredentialAction];
-  EXPECT_EQ(prefs_ptr_->GetInteger(prefs::kIosPasswordBottomSheetDismissCount),
+  EXPECT_EQ(profile_->GetPrefs()->GetInteger(
+                prefs::kIosPasswordBottomSheetDismissCount),
             3);
 }
 
@@ -911,7 +907,7 @@ TEST_F(CredentialSuggestionBottomSheetMediatorTest,
         initWithWebStateList:web_state_list_.get()
                faviconLoader:IOSChromeFaviconLoaderFactory::GetForProfile(
                                  profile_.get())
-                 prefService:prefs_ptr_
+                 prefService:profile_->GetPrefs()
                       params:params_
                 reauthModule:mock_reauth_module
         profilePasswordStore:store_
