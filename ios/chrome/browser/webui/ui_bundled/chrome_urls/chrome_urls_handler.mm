@@ -30,7 +30,9 @@ bool IsWebUIInternal(std::string_view host) {
          host == private_ai_internals::kChromeUIPrivateAiInternalsHost ||
          host == kChromeUIDownloadInternalsHost ||
          host == kChromeUIInterstitialsHost ||
-         host == kChromeUILocalStateHost || host == kChromeUIActorInternalsHost;
+         host == kChromeUILocalStateHost ||
+         host == kChromeUIActorInternalsHost ||
+         host == kChromeUIUserActionsHost;
 }
 }  // namespace
 

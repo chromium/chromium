@@ -213,7 +213,9 @@ WebUIIOSFactoryFunction GetWebUIIOSFactoryFunction(const GURL& url) {
     return &NewWebUIIOS<UkmInternalsUI>;
   }
   if (url_host == kChromeUIUserActionsHost) {
-    return &NewWebUIIOS<UserActionsUI>;
+    return InternalDebugPagesEnabled()
+               ? &NewWebUIIOS<UserActionsUI>
+               : &NewWebUIIOS<InternalDebugPagesDisabledUI>;
   }
   if (url_host == kChromeUIUserDefaultsInternalsHost &&
       GetChannel() != Channel::STABLE) {
