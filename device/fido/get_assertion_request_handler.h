@@ -139,7 +139,7 @@ class COMPONENT_EXPORT(DEVICE_FIDO) GetAssertionRequestHandler
 
   // auth_token_requester_map_ holds active AuthTokenRequesters for
   // authenticators that need a pinUvAuthToken to service the request.
-  std::map<FidoAuthenticator*, std::unique_ptr<AuthTokenRequester>>
+  std::map<raw_ptr<FidoAuthenticator>, std::unique_ptr<AuthTokenRequester>>
       auth_token_requester_map_;
 
   // preselected_credential_ is set when the UI invokes `PreselectAccount()`. It

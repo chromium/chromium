@@ -214,7 +214,7 @@ class DEVICE_GAMEPAD_EXPORT GamepadService : public GamepadChangeClient {
   typedef std::set<ConsumerInfo> ConsumerSet;
   ConsumerSet consumers_;
 
-  typedef std::unordered_map<GamepadConsumer*, std::vector<bool>>
+  typedef std::unordered_map<raw_ptr<GamepadConsumer>, std::vector<bool>>
       ConsumerConnectedStateMap;
 
   ConsumerConnectedStateMap inactive_consumer_state_;

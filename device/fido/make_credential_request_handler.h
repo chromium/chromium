@@ -135,7 +135,7 @@ class COMPONENT_EXPORT(DEVICE_FIDO) MakeCredentialRequestHandler
   std::optional<base::RepeatingClosure> bio_enrollment_complete_barrier_;
   const MakeCredentialOptions options_;
 
-  std::map<FidoAuthenticator*, std::unique_ptr<AuthTokenRequester>>
+  std::map<raw_ptr<FidoAuthenticator>, std::unique_ptr<AuthTokenRequester>>
       auth_token_requester_map_;
 
   // selected_authenticator_for_pin_uv_auth_token_ points to the authenticator
