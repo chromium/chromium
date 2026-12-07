@@ -20,6 +20,14 @@
   padding-inline-end: 0;
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #cardHeading {
+  border-bottom: none;
+  padding-block: 12px;
+  padding-inline-start: 20px;
+}
+</if>
+
 #tab-item-list {
 <if expr="not is_android">
   padding: 8px 0;
@@ -31,14 +39,40 @@
 </if>
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #tab-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+}
+</if>
+
 #last-update-time {
   color: var(--cr-secondary-text-color);
 }
+
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #last-update-time {
+  flex-shrink: 0;
+  font-size: var(--card-time-font-size);
+  font-weight: 400;
+  margin-inline-start: 12px;
+}
+</if>
 
 #title-left-content {
   display: flex;
   overflow: hidden;
 }
+
+<if expr="not is_android">
+/* Moves the time to the end of the row. */
+:host-context([history-page-refresh-enabled]) #title-left-content {
+  flex: 1;
+  justify-content: space-between;
+}
+</if>
 
 #device-name {
   overflow: hidden;
@@ -56,6 +90,17 @@
 </if>
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #right-buttons {
+  margin-inline: 10px 14px;
+}
+
+:host-context([history-page-refresh-enabled]) #right-buttons cr-icon-button {
+  --cr-icon-button-margin-end: 0;
+  --cr-icon-button-margin-start: 0;
+}
+</if>
+
 #collapse {
   overflow: hidden;
 }
@@ -67,6 +112,12 @@
   border-radius: var(--cr-card-border-radius);
   box-shadow: var(--cr-card-shadow);
 }
+
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #history-item-container {
+  background-color: transparent;
+}
+</if>
 
 .item-container {
   align-items: center;
@@ -81,6 +132,36 @@
   padding: 12px 16px;
 </if>
 }
+
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) .item-container {
+  background-color: var(--cr-card-background-color);
+  border-radius: 4px;
+  margin: 0;
+  min-height: auto;
+  padding: 14px 20px;
+}
+
+:host-context([history-page-refresh-enabled]) .item-container:first-child,
+:host-context([history-page-refresh-enabled]) .window-header + .item-container {
+  border-start-end-radius: 16px;
+  border-start-start-radius: 16px;
+}
+
+:host-context([history-page-refresh-enabled]) .item-container:last-child,
+:host-context([history-page-refresh-enabled])
+    .item-container:has(+ .window-header) {
+  border-end-end-radius: 16px;
+  border-end-start-radius: 16px;
+}
+
+:host-context([history-page-refresh-enabled]) .website-title {
+  font-size: var(--item-title-font-size);
+  font-weight: 400;
+  line-height: var(--item-title-line-height);
+  margin-inline-start: 16px;
+}
+</if>
 
 .window-header {
   align-items: center;
@@ -107,6 +188,18 @@
   padding-top: 0;
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) .window-header {
+  border-top: none;
+  margin-block: 6px;
+  padding-top: 0;
+}
+
+:host-context([history-page-refresh-enabled]) .window-header:first-child {
+  margin-top: 0;
+}
+</if>
+
 .window-title {
   align-items: center;
   display: flex;
@@ -131,6 +224,12 @@
   --cr-icon-button-margin-start: 0;
   --cr-icon-button-size: 28px;
 }
+
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) .open-window-button {
+  --cr-icon-button-margin-end: 0;
+}
+</if>
 
 <if expr="is_android">
 #collapseButton {

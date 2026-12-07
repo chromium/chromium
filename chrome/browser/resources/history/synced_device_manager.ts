@@ -110,6 +110,10 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
       loadTimeData.getBoolean('isSignInAllowed');
   protected readonly enableDeviceTabVisibilitySettings_: boolean =
       loadTimeData.getBoolean('enableDeviceTabVisibilitySettings');
+  // <if expr="not is_android">
+  private readonly historyPageRefreshEnabled_: boolean =
+      loadTimeData.getBoolean('isHistoryPageRefreshEnabled');
+  // </if>
   private signinPausedImpressionRecorded_: boolean = false;
   private onIdentityStateChangedListenerId_: number|null = null;
   // <if expr="not is_chromeos">
@@ -243,9 +247,15 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
         }
       }
     }
+    let lastUpdateTime = '– ' + session.modifiedTime;
+    // <if expr="not is_android">
+    if (this.historyPageRefreshEnabled_) {
+      lastUpdateTime = session.modifiedTime;
+    }
+    // </if>
     return {
       device: session.name,
-      lastUpdateTime: '– ' + session.modifiedTime,
+      lastUpdateTime,
       opened: true,
       timestamp: session.timestamp,
       windows: windows,

@@ -575,6 +575,36 @@ suite('<history-synced-device-manager>', function() {
     assertNoSyncedTabsMessageShown(element, 'noSyncedResults');
     assertEquals(null, element.$.noSyncedTabs.querySelector('svg'));
   });
+
+  test('LastUpdateTimeSeparator', async () => {
+    // When historyPageRefresh is enabled, the last update time has no '– '
+    // separator.
+    assertTrue(loadTimeData.getBoolean('isHistoryPageRefreshEnabled'));
+    setForeignSessions([
+      createSession('Nexus 5', [createWindow(['http://www.google.com'])]),
+    ]);
+    await microtasksFinished();
+    assertEquals('2 seconds ago', getCards(element)[0]!.lastUpdateTime);
+  });
+
+  suite('HistoryPageRefreshDisabled', function() {
+    setup(async function() {
+      loadTimeData.overrideValues({isHistoryPageRefreshEnabled: false});
+      element = await createSyncedDeviceManager();
+    });
+
+    teardown(function() {
+      loadTimeData.overrideValues({isHistoryPageRefreshEnabled: true});
+    });
+
+    test('LastUpdateTimeSeparator', async () => {
+      setForeignSessions([
+        createSession('Nexus 5', [createWindow(['http://www.google.com'])]),
+      ]);
+      await microtasksFinished();
+      assertEquals('– 2 seconds ago', getCards(element)[0]!.lastUpdateTime);
+    });
+  });
   // </if>
 });
 

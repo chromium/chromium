@@ -61,8 +61,12 @@ html[webui-refresh-2026] {
 
 <if expr="not is_android">
 history-app[history-page-refresh-enabled] {
+  --card-padding-between: 24px;
+  --card-time-font-size: 12px;
   --cr-card-background-color: var(--color-sys-base);
   --cr-card-shadow: none;
+  --item-title-font-size: 14px;
+  --item-title-line-height: 20px;
   --side-bar-width: 262px;
 }
 </if>
