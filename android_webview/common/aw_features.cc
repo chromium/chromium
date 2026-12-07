@@ -359,6 +359,11 @@ BASE_FEATURE(kWebViewOptInToGmsBindServiceOptimization,
 BASE_FEATURE(kWebViewPersistHttpServerProperties,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, TransportSecurityState (including dynamic HSTS entries) will
+// be persisted to disk across app restarts.
+BASE_FEATURE(kWebViewPersistTransportSecurity,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kWebViewPrefetchAheadOfPrerender,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

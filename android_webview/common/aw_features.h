@@ -86,6 +86,7 @@ BASE_DECLARE_FEATURE(kWebViewNonBlockingCookieStoreHandoff);
 BASE_DECLARE_FEATURE(kWebViewNonembeddedLowEntropySourceKillSwitch);
 BASE_DECLARE_FEATURE(kWebViewOptInToGmsBindServiceOptimization);
 BASE_DECLARE_FEATURE(kWebViewPersistHttpServerProperties);
+BASE_DECLARE_FEATURE(kWebViewPersistTransportSecurity);
 BASE_DECLARE_FEATURE(kWebViewPrefetchAheadOfPrerender);
 BASE_DECLARE_FEATURE(kWebViewPrefetchNativeLibrary);
 BASE_DECLARE_FEATURE(kWebViewPrefetchOffTheMainThread);

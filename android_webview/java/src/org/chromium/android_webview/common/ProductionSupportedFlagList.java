@@ -1546,6 +1546,9 @@ public final class ProductionSupportedFlagList {
                 AwFeatures.WEBVIEW_PERSIST_HTTP_SERVER_PROPERTIES,
                 "When enabled, WebView will save Alt-Svc information across sessions."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_PERSIST_TRANSPORT_SECURITY,
+                "When enabled, WebView will persist dynamic HSTS state across sessions."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_PREFETCH_AHEAD_OF_PRERENDER,
                 "Enables automatic triggering of prefetch ahead of prerender in WebView."),
         Flag.baseFeature(ContentFeatures.WEBVIEW_PREFETCH_HIGHEST_PREFETCH_PRIORITY),

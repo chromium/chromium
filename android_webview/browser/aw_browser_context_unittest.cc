@@ -180,4 +180,27 @@ TEST_F(AwBrowserContextTest, CreateAwPrefetchManagerDurationHistogramRecorded) {
   task_environment_.RunUntilIdle();
 }
 
+TEST_F(AwBrowserContextTest, PersistTransportSecurityFlag) {
+  AwBrowserContext context(
+      AwBrowserContextStore::kDefaultContextName,
+      base::FilePath(AwBrowserContextStore::kDefaultContextPath),
+      /*is_default=*/true);
+
+  auto get_filename = [&](bool in_memory) {
+    network::mojom::NetworkContextParams params;
+    cert_verifier::mojom::CertVerifierCreationParams cert_params;
+    context.ConfigureNetworkContextParams(in_memory, base::FilePath(), &params,
+                                          &cert_params);
+    return params.file_paths->transport_security_persister_file_name;
+  };
+
+  EXPECT_FALSE(get_filename(/*in_memory=*/false).has_value());
+
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kWebViewPersistTransportSecurity);
+  EXPECT_EQ(get_filename(/*in_memory=*/false),
+            base::FilePath(FILE_PATH_LITERAL("TransportSecurity")));
+  EXPECT_FALSE(get_filename(/*in_memory=*/true).has_value());
+}
+
 }  // namespace android_webview

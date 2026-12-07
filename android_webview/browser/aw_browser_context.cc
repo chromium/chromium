@@ -611,6 +611,11 @@ void AwBrowserContext::ConfigureNetworkContextParams(
     context_params->file_paths->http_server_properties_file_name =
         base::FilePath(FILE_PATH_LITERAL("Network Persistent State"));
   }
+  if (!in_memory && base::FeatureList::IsEnabled(
+                        features::kWebViewPersistTransportSecurity)) {
+    context_params->file_paths->transport_security_persister_file_name =
+        base::FilePath(FILE_PATH_LITERAL("TransportSecurity"));
+  }
   base::FilePath cookie_path = AwBrowserContext::GetCookieStorePath();
   context_params->file_paths->data_directory = cookie_path.DirName();
   context_params->file_paths->cookie_database_name = cookie_path.BaseName();
