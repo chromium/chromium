@@ -1084,30 +1084,6 @@ targets.legacy_matrix_compound_suite(
 )
 
 targets.legacy_matrix_compound_suite(
-    name = "optimization_guide_win32_script_tests",
-    basic_suites = {
-        "model_validation_tests_suite": targets.legacy_matrix_config(
-            mixins = [
-                "gce",
-                "win10",
-            ],
-        ),
-        "model_validation_tests_light_suite": targets.legacy_matrix_config(
-            mixins = [
-                "gce",
-                "win10",
-            ],
-        ),
-        "ondevice_stability_tests_suite": targets.legacy_matrix_config(
-            variants = [
-                "WIN_HIGH_PERF_AMD",
-                "WIN_HIGH_PERF_NVIDIA",
-            ],
-        ),
-    },
-)
-
-targets.legacy_matrix_compound_suite(
     name = "optimization_guide_win64_script_tests",
     basic_suites = {
         "model_validation_tests_suite": targets.legacy_matrix_config(

@@ -4174,27 +4174,6 @@
       'ondevice_stability_tests_suite': {},
     },
 
-    'optimization_guide_win32_script_tests': {
-      'model_validation_tests_light_suite': {
-        'mixins': [
-          'gce',
-          'win10',
-        ],
-      },
-      'model_validation_tests_suite': {
-        'mixins': [
-          'gce',
-          'win10',
-        ],
-      },
-      'ondevice_stability_tests_suite': {
-        'variants': [
-          'WIN_HIGH_PERF_AMD',
-          'WIN_HIGH_PERF_NVIDIA',
-        ],
-      },
-    },
-
     'optimization_guide_win64_script_tests': {
       'chrome_ai_wpt_tests_manifest_cpu_conversation_suite': {
         'mixins': [

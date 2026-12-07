@@ -204,15 +204,6 @@
       },
     },
   },
-  'model_validation_tests MODEL_VALIDATION_BASE': {
-    'modifications': {
-      'optimization_guide-win32': {
-        'args': [
-          '--target-platform=win32',
-        ],
-      },
-    },
-  },
   'net_unittests LKGM': {
     # TODO(b/319364912): vpython cannot be delivered via CIPD on skylab builders
     'remove_from': [
@@ -227,33 +218,6 @@
       'ToTWinOfficial',
       'ToTWinOfficial64',
     ],
-  },
-  'ondevice_stability_tests AMD RX 5500 XT or RX 9070 XT': {
-    'modifications': {
-      'optimization_guide-win32': {
-        'args': [
-          '--target-platform=win32',
-        ],
-      },
-    },
-  },
-  'ondevice_stability_tests Intel UHD 630': {
-    'modifications': {
-      'optimization_guide-win32': {
-        'args': [
-          '--target-platform=win32',
-        ],
-      },
-    },
-  },
-  'ondevice_stability_tests NVIDIA GTX 1660 or RTX 4070 or RTX 5070': {
-    'modifications': {
-      'optimization_guide-win32': {
-        'args': [
-          '--target-platform=win32',
-        ],
-      },
-    },
   },
   'ozone_unittests': {
     'modifications': {
