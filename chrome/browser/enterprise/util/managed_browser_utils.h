@@ -101,7 +101,9 @@ bool UserAcceptedAccountManagementAndroid(Profile* profile,
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // Sets attribute entry 'user_accepted_account_management' of `profile` to
-// `accepted`.
+// `accepted`, and on Desktop/ChromeOS updates or clears device signals consent
+// preferences accordingly (even when `ProfileManager` is null in tests).
+// No-op if `profile` is null.
 //
 // TODO(crbug.com/578892816): Don't compile on Android once the migration is
 // complete.

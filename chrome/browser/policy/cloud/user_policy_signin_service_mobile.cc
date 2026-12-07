@@ -135,10 +135,7 @@ void UserPolicySigninService::OnPrimaryAccountChanged(
 
   has_logged_profile_can_be_managed_metric_ = false;
 
-  if (ProfileManager* profile_manager = g_browser_process->profile_manager()) {
-    // `ProfileManager` may be null in tests.
-    UpdateProfileAttributesWhenSignout(profile_, profile_manager);
-  }
+  enterprise_util::SetUserAcceptedAccountManagement(profile_, false);
 
   client_certificates::CertificateProvisioningService* provisioning_service =
       client_certificates::CertificateProvisioningServiceFactory::GetForProfile(

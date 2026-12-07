@@ -305,18 +305,29 @@ bool UserAcceptedAccountManagementAndroid(Profile* profile,
 #endif  // BUILDFLAG(IS_ANDROID)
 
 void SetUserAcceptedAccountManagement(Profile* profile, bool accepted) {
-  // Some tests do not have a profile manager.
-  if (!g_browser_process->profile_manager()) {
+  if (!profile) {
     return;
   }
-  // The updated consent screen also ask the user for consent to share device
+  // The updated consent screen also asks the user for consent to share device
   // signals.
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS)
-  profile->GetPrefs()->SetBoolean(
-      device_signals::prefs::kDeviceSignalsPermanentConsentReceived, accepted);
+  if (PrefService* prefs = profile->GetPrefs()) {
+    if (accepted) {
+      prefs->SetBoolean(
+          device_signals::prefs::kDeviceSignalsPermanentConsentReceived, true);
+    } else {
+      prefs->ClearPref(
+          device_signals::prefs::kDeviceSignalsPermanentConsentReceived);
+      prefs->ClearPref(device_signals::prefs::kDeviceSignalsConsentReceived);
+    }
+  }
 #endif
   ProfileManager* profile_manager = g_browser_process->profile_manager();
+  // Some tests do not have a profile manager.
+  if (!profile_manager) {
+    return;
+  }
   ProfileAttributesEntry* entry =
       profile_manager->GetProfileAttributesStorage()
           .GetProfileAttributesWithPath(profile->GetPath());

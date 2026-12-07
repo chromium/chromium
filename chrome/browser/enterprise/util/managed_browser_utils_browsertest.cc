@@ -18,6 +18,7 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/pref_names.h"
 #include "components/content_settings/core/common/pref_names.h"
+#include "components/device_signals/core/browser/pref_names.h"
 #include "components/device_signals/core/browser/user_permission_service.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
@@ -296,5 +297,37 @@ IN_PROC_BROWSER_TEST_F(ManagedBrowserUtilsDeviceSignalsBrowserTest,
   SetUserAcceptedAccountManagement(profile, true);
   ASSERT_TRUE(UserAcceptedAccountManagement(profile));
   ASSERT_EQ(user_permission_service->HasUserConsented(), true);
+}
+
+IN_PROC_BROWSER_TEST_F(ManagedBrowserUtilsDeviceSignalsBrowserTest,
+                       RevokingAccountManagementClearsDeviceSignalsConsent) {
+  Profile* profile = browser()->GetProfile();
+  auto* user_permission_service =
+      enterprise_signals::UserPermissionServiceFactory::GetForProfile(profile);
+  ASSERT_TRUE(user_permission_service);
+
+  SetUserAcceptedAccountManagement(profile, true);
+  profile->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived, true);
+
+  ASSERT_TRUE(UserAcceptedAccountManagement(profile));
+  ASSERT_TRUE(profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  ASSERT_TRUE(profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  ASSERT_TRUE(user_permission_service->HasUserConsented());
+
+  SetUserAcceptedAccountManagement(profile, false);
+
+  EXPECT_FALSE(UserAcceptedAccountManagement(profile));
+  EXPECT_FALSE(profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(profile->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(user_permission_service->HasUserConsented());
 }
 }  // namespace enterprise_util

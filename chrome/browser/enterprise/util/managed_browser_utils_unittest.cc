@@ -37,6 +37,12 @@
 #include "components/policy/core/common/policy_types.h"
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+#include "components/device_signals/core/browser/pref_names.h"
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
+
 #if BUILDFLAG(IS_ANDROID)
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gtest_util.h"
@@ -610,3 +616,70 @@ TEST_F(AutoSelectCertificateTest, MatchingCertOnDifferentUrlDoesntSelectCerts) {
   EXPECT_THAT(result.nonmatching_client_certs,
               UnorderedElementsAre(CertEq(client_1()), CertEq(client_2())));
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+TEST(ManagedBrowserUtils,
+     SetUserAcceptedAccountManagementClearsDeviceSignalsConsentPrefs) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+
+  TestingProfile* profile =
+      profile_manager.CreateTestingProfile("profile_name");
+  ASSERT_TRUE(profile);
+
+  enterprise_util::SetUserAcceptedAccountManagement(profile, true);
+  ASSERT_TRUE(enterprise_util::UserAcceptedAccountManagement(profile));
+  ASSERT_TRUE(profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+
+  profile->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived, true);
+  ASSERT_TRUE(profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+
+  enterprise_util::SetUserAcceptedAccountManagement(profile, false);
+
+  EXPECT_FALSE(enterprise_util::UserAcceptedAccountManagement(profile));
+  EXPECT_FALSE(profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(profile->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+
+  // Passing a null profile is a safe no-op.
+  enterprise_util::SetUserAcceptedAccountManagement(/*profile=*/nullptr, false);
+}
+
+TEST(ManagedBrowserUtils,
+     SetUserAcceptedAccountManagementUpdatesConsentPrefsWithoutProfileManager) {
+  content::BrowserTaskEnvironment task_environment;
+  ASSERT_FALSE(TestingBrowserProcess::GetGlobal()->profile_manager());
+
+  TestingProfile profile;
+  enterprise_util::SetUserAcceptedAccountManagement(&profile, true);
+  EXPECT_TRUE(profile.GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+
+  profile.GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived, true);
+  ASSERT_TRUE(profile.GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+
+  enterprise_util::SetUserAcceptedAccountManagement(&profile, false);
+
+  EXPECT_FALSE(profile.GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile.GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(profile.GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile.GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)

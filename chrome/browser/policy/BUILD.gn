@@ -577,6 +577,8 @@ source_set("browser_tests") {
     deps += [
       "//chrome/browser/enterprise",
       "//chrome/browser/ui/webui/signin:signin_utils",
+      "//components/device_signals/core/browser",
+      "//components/device_signals/core/browser:pref_names",
     ]
   }
 
@@ -1002,6 +1004,7 @@ source_set("unit_tests") {
       "client_data_delegate_desktop_unittest.cc",
       "restrict_signin_to_pattern_policy_handler_unittest.cc",
     ]
+    deps += [ "//components/device_signals/core/browser:pref_names" ]
   }
 
   if (enable_devtools_frontend) {
@@ -1019,7 +1022,10 @@ source_set("unit_tests") {
       "chrome_browser_cloud_management_controller_android_unittest.cc",
       "client_data_delegate_android_unittest.cc",
     ]
-    deps += [ "//chrome/browser/net" ]
+    deps += [
+      "//chrome/browser/net",
+      "//components/signin/public/base",
+    ]
   }
 
   if (is_linux || is_chromeos) {

@@ -89,13 +89,17 @@ UserPolicySigninService::~UserPolicySigninService() = default;
 
 void UserPolicySigninService::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event) {
-  if (IsSignoutEvent(event)) {
-    if (ProfileManager* profile_manager =
-            g_browser_process->profile_manager()) {
-      // `ProfileManager` may be null in tests.
-      UpdateProfileAttributesWhenSignout(profile_, profile_manager);
-    }
+  const CoreAccountInfo& previous_account =
+      event.GetPreviousState().primary_account;
+  const CoreAccountInfo& current_account =
+      event.GetCurrentState().primary_account;
+  const bool primary_account_switched =
+      !previous_account.account_id.empty() &&
+      !current_account.account_id.empty() &&
+      previous_account.account_id != current_account.account_id;
+  if (IsSignoutEvent(event) || primary_account_switched) {
     ShutdownCloudPolicyManager();
+    enterprise_util::SetUserAcceptedAccountManagement(profile_, false);
   }
 
   if (!IsAnySigninEvent(event))

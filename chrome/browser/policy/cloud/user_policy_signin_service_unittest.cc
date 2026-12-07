@@ -7,6 +7,7 @@
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -27,6 +28,7 @@
 #include "chrome/browser/prefs/browser_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
@@ -52,6 +54,8 @@
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/core/common/schema_registry.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_task_environment.h"
@@ -70,9 +74,21 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/policy/cloud/user_policy_signin_service_mobile.h"
+#include "components/signin/public/base/signin_prefs.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "google_apis/gaia/gaia_id.h"
 #else
 #include "chrome/browser/policy/cloud/user_policy_signin_service.h"
 #endif
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "chrome/browser/enterprise/util/managed_browser_utils.h"
+#include "components/device_signals/core/browser/pref_names.h"
+#include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/primary_account_mutator.h"
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 namespace em = enterprise_management;
 
@@ -1154,6 +1170,217 @@ TEST_F(UserPolicySigninServiceTest, UpdaterRunsBeforePolicyServiceOnSignIn) {
   EXPECT_TRUE(manager->core()->service());
 }
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+TEST_F(UserPolicySigninServiceTest, SignOutClearsDeviceSignalsConsentPrefs) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  TestingProfileManager testing_profile_manager(
+      TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(testing_profile_manager.SetUp(temp_dir.GetPath()));
+
+  const base::FilePath profile_path =
+      temp_dir.GetPath().AppendASCII("managed_profile");
+
+  ProfileAttributesStorage* storage =
+      &testing_profile_manager.profile_manager()->GetProfileAttributesStorage();
+  ProfileAttributesInitParams init_params;
+  init_params.profile_path = profile_path;
+  init_params.profile_name = u"managed_profile";
+  storage->AddProfile(std::move(init_params));
+  ProfileAttributesEntry* entry =
+      storage->GetProfileAttributesWithPath(profile_path);
+  ASSERT_TRUE(entry);
+
+  TestingProfile::TestingFactories testing_factories =
+      IdentityTestEnvironmentProfileAdaptor::
+          GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+              {TestingProfile::TestingFactory{
+                  ChromeSigninClientFactory::GetInstance(),
+                  base::BindRepeating(&signin::BuildTestSigninClient)}});
+
+  TestingProfile::Builder builder;
+  builder.SetPath(profile_path);
+  builder.AddTestingFactories(std::move(testing_factories));
+  builder.SetUserCloudPolicyManager(BuildCloudPolicyManager());
+
+  std::unique_ptr<TestingProfile> test_profile = builder.Build();
+  ASSERT_TRUE(test_profile);
+
+  UserPolicySigninService* signin_service =
+      UserPolicySigninServiceFactory::GetForProfile(test_profile.get());
+  ASSERT_TRUE(signin_service);
+
+  UserCloudPolicyManager* manager = test_profile->GetUserCloudPolicyManager();
+  ASSERT_TRUE(manager);
+  manager->Init(&schema_registry_);
+  auto* test_mock_store =
+      static_cast<MockUserCloudPolicyStore*>(manager->core()->store());
+  ASSERT_TRUE(test_mock_store);
+
+  signin_service->set_profile_can_be_managed_for_testing(false);
+  EXPECT_CALL(*test_mock_store, Clear());
+  signin_service->OnProfileReady(test_profile.get());
+  Mock::VerifyAndClearExpectations(test_mock_store);
+
+  IdentityTestEnvironmentProfileAdaptor test_env_adaptor(test_profile.get());
+  signin::IdentityTestEnvironment* test_identity_env =
+      test_env_adaptor.identity_test_env();
+
+  test_identity_env->MakePrimaryAccountAvailable(kTestUser,
+                                                 signin::ConsentLevel::kSignin);
+  enterprise_util::SetUserAcceptedAccountManagement(test_profile.get(), true);
+  test_profile->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived, true);
+
+  ASSERT_TRUE(
+      enterprise_util::UserAcceptedAccountManagement(test_profile.get()));
+  ASSERT_TRUE(test_profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  ASSERT_TRUE(test_profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+
+  EXPECT_CALL(*test_mock_store, Clear());
+  test_identity_env->ClearPrimaryAccount();
+
+  EXPECT_FALSE(
+      enterprise_util::UserAcceptedAccountManagement(test_profile.get()));
+  EXPECT_FALSE(test_profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(test_profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(test_profile->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(test_profile->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+}
+
+TEST_F(UserPolicySigninServiceTest,
+       SignOutClearsDeviceSignalsConsentPrefsWithoutProfileManager) {
+  ASSERT_FALSE(g_browser_process->profile_manager());
+
+  SigninToChrome();
+  profile_->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived, true);
+  profile_->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived, true);
+
+  ASSERT_TRUE(profile_->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  ASSERT_TRUE(profile_->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+
+  EXPECT_CALL(*mock_store_, Clear());
+  identity_test_env()->ClearPrimaryAccount();
+
+  EXPECT_FALSE(profile_->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile_->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(profile_->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile_->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+}
+
+TEST_F(UserPolicySigninServiceTest,
+       PrimaryAccountSwitchWithoutSignOutClearsDeviceSignalsConsentPrefs) {
+  TestingProfileManager testing_profile_manager(
+      TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(testing_profile_manager.SetUp());
+  ProfileAttributesStorage* storage =
+      testing_profile_manager.profile_attributes_storage();
+  ASSERT_TRUE(storage);
+
+  base::FilePath profile_path =
+      testing_profile_manager.profiles_dir().AppendASCII("switch_profile");
+  ProfileAttributesInitParams init_params;
+  init_params.profile_path = profile_path;
+  init_params.profile_name = u"switch_profile";
+  storage->AddProfile(std::move(init_params));
+
+  TestingProfile::TestingFactories testing_factories =
+      IdentityTestEnvironmentProfileAdaptor::
+          GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+              {TestingProfile::TestingFactory{
+                  ChromeSigninClientFactory::GetInstance(),
+                  base::BindRepeating(&signin::BuildTestSigninClient)}});
+
+  TestingProfile::Builder builder;
+  builder.SetPath(profile_path);
+  builder.AddTestingFactories(std::move(testing_factories));
+  builder.SetUserCloudPolicyManager(BuildCloudPolicyManager());
+
+  std::unique_ptr<TestingProfile> test_profile = builder.Build();
+  ASSERT_TRUE(test_profile);
+
+  UserPolicySigninService* signin_service =
+      UserPolicySigninServiceFactory::GetForProfile(test_profile.get());
+  ASSERT_TRUE(signin_service);
+
+  UserCloudPolicyManager* manager = test_profile->GetUserCloudPolicyManager();
+  ASSERT_TRUE(manager);
+  manager->Init(&schema_registry_);
+  auto* test_mock_store =
+      static_cast<MockUserCloudPolicyStore*>(manager->core()->store());
+  ASSERT_TRUE(test_mock_store);
+
+  signin_service->set_profile_can_be_managed_for_testing(false);
+  EXPECT_CALL(*test_mock_store, Clear());
+  signin_service->OnProfileReady(test_profile.get());
+  Mock::VerifyAndClearExpectations(test_mock_store);
+
+  IdentityTestEnvironmentProfileAdaptor test_env_adaptor(test_profile.get());
+  signin::IdentityTestEnvironment* test_identity_env =
+      test_env_adaptor.identity_test_env();
+
+  // Simulate a legacy syncing user who granted device signals consent without
+  // accepting account management, then revoked Sync consent (staying at
+  // `ConsentLevel::kSignin`).
+  test_identity_env->MakePrimaryAccountAvailable(kTestUser,
+                                                 signin::ConsentLevel::kSync);
+  test_profile->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived, true);
+  test_profile->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived, true);
+  ASSERT_FALSE(
+      enterprise_util::UserAcceptedAccountManagement(test_profile.get()));
+
+  // Revoking Sync consent keeps the same primary account and must not clear
+  // its consent prefs.
+  test_identity_env->RevokeSyncConsent();
+  EXPECT_TRUE(test_profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_TRUE(test_profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+
+  AccountInfo second_account =
+      test_identity_env->MakeAccountAvailable("second_user@example.com");
+
+  // Switching directly to a different primary account without a sign-out event
+  // must shut down cloud policy and clear both consent prefs.
+  EXPECT_CALL(*test_mock_store, Clear());
+  EXPECT_EQ(test_identity_env->identity_manager()
+                ->GetPrimaryAccountMutator()
+                ->SetPrimaryAccount(second_account.GetAccountId(),
+                                    signin::ConsentLevel::kSignin,
+                                    signin_metrics::AccessPoint::kWebSignin),
+            signin::PrimaryAccountMutator::PrimaryAccountError::kNoError);
+
+  EXPECT_EQ(test_identity_env->identity_manager()->GetPrimaryAccountId(
+                signin::ConsentLevel::kSignin),
+            second_account.GetAccountId());
+  EXPECT_FALSE(test_profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(test_profile->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(test_profile->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(test_profile->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
 #if BUILDFLAG(IS_ANDROID)
 class StoreLoadObserver : public CloudPolicyStore::Observer {
  public:
@@ -1339,6 +1566,68 @@ TEST_F(UserPolicySigninServiceTest,
   EXPECT_TRUE(
       test_env_adaptor.identity_test_env()->IsAccessTokenRequestPending() ||
       test_url_loader_factory_.NumPending() > 0);
+}
+
+TEST_F(UserPolicySigninServiceTest,
+       SignOutPreservesPerAccountDeviceSignalsConsent) {
+  TestingProfileManager testing_profile_manager(
+      TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(testing_profile_manager.SetUp());
+  ASSERT_TRUE(g_browser_process->profile_manager());
+
+  std::unique_ptr<UserCloudPolicyManager> cloud_policy_manager =
+      BuildCloudPolicyManager();
+  auto* test_mock_store = static_cast<MockUserCloudPolicyStore*>(
+      cloud_policy_manager->core()->store());
+
+  TestingProfile::Builder builder;
+  builder.SetProfileName("test_profile");
+  builder.AddTestingFactories(
+      IdentityTestEnvironmentProfileAdaptor::
+          GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+              {TestingProfile::TestingFactory{
+                  ChromeSigninClientFactory::GetInstance(),
+                  base::BindRepeating(&signin::BuildTestSigninClient)}}));
+  builder.SetUserCloudPolicyManager(std::move(cloud_policy_manager));
+
+  EXPECT_CALL(*test_mock_store, Clear());
+  TestingProfile* test_profile = testing_profile_manager.CreateTestingProfile(
+      std::move(builder), u"test_profile", 0);
+  ASSERT_TRUE(test_profile);
+  test_profile->GetUserCloudPolicyManager()->Init(&schema_registry_);
+  Mock::VerifyAndClearExpectations(test_mock_store);
+
+  IdentityTestEnvironmentProfileAdaptor test_env_adaptor(test_profile);
+  signin::IdentityTestEnvironment* test_identity_env =
+      test_env_adaptor.identity_test_env();
+
+  ProfileAttributesEntry* entry =
+      testing_profile_manager.profile_attributes_storage()
+          ->GetProfileAttributesWithPath(test_profile->GetPath());
+  ASSERT_TRUE(entry);
+
+  test_identity_env->MakePrimaryAccountAvailable(kTestUser,
+                                                 signin::ConsentLevel::kSignin);
+  const GaiaId gaia_id =
+      test_identity_env->identity_manager()
+          ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
+          .gaia;
+  ASSERT_FALSE(gaia_id.empty());
+
+  entry->SetUserAcceptedAccountManagement(true);
+  ASSERT_TRUE(entry->UserAcceptedAccountManagement());
+
+  SigninPrefs(*test_profile->GetPrefs())
+      .SetDeviceSignalsPermanentConsentReceived(gaia_id, true);
+  ASSERT_TRUE(SigninPrefs(*test_profile->GetPrefs())
+                  .GetDeviceSignalsPermanentConsentReceived(gaia_id));
+
+  EXPECT_CALL(*test_mock_store, Clear());
+  test_identity_env->ClearPrimaryAccount();
+
+  EXPECT_FALSE(entry->UserAcceptedAccountManagement());
+  EXPECT_TRUE(SigninPrefs(*test_profile->GetPrefs())
+                  .GetDeviceSignalsPermanentConsentReceived(gaia_id));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

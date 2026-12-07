@@ -15,6 +15,7 @@
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/enterprise/signals/user_permission_service_factory.h"
 #include "chrome/browser/enterprise/signin/profile_management_disclaimer_service.h"
 #include "chrome/browser/enterprise/signin/profile_management_disclaimer_service_factory.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
@@ -25,6 +26,8 @@
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/device_signals/core/browser/pref_names.h"
+#include "components/device_signals/core/browser/user_permission_service.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/device_management_service.h"
 #include "components/policy/core/common/policy_switches.h"
@@ -40,6 +43,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/base/command_line_switches.h"
 #include "content/public/test/browser_test.h"
 #include "google_apis/gaia/core_account_id.h"
@@ -286,4 +290,88 @@ IN_PROC_BROWSER_TEST_F(UserPolicySigninServiceTest, CreateNewProfile) {
   EXPECT_TRUE(enterprise_util::ProfileCanBeManaged(new_profile));
   EXPECT_FALSE(ChromeSigninClientFactory::GetForProfile(new_profile)
                    ->IsClearPrimaryAccountAllowed());
+}
+
+IN_PROC_BROWSER_TEST_F(UserPolicySigninServiceTest,
+                       SignOutClearsDeviceSignalsConsent) {
+  auto* user_permission_service =
+      enterprise_signals::UserPermissionServiceFactory::GetForProfile(
+          profile());
+  ASSERT_TRUE(user_permission_service);
+
+  Profile* signed_in_profile =
+      SignInAndEnsureManagedProfile(signin::SIGNIN_CHOICE_CONTINUE);
+  ASSERT_EQ(signed_in_profile, profile());
+
+  profile()->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived, true);
+
+  ASSERT_TRUE(enterprise_util::UserAcceptedAccountManagement(profile()));
+  ASSERT_TRUE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  ASSERT_TRUE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  ASSERT_TRUE(user_permission_service->HasUserConsented());
+
+  identity_manager()->GetPrimaryAccountMutator()->ClearPrimaryAccount(
+      signin_metrics::ProfileSignout::kAbortSignin);
+
+  EXPECT_FALSE(
+      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+  EXPECT_FALSE(enterprise_util::UserAcceptedAccountManagement(profile()));
+  EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(profile()->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile()->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(user_permission_service->HasUserConsented());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    UserPolicySigninServiceTest,
+    PrimaryAccountSwitchWithoutSignOutClearsDeviceSignalsConsent) {
+  auto* user_permission_service =
+      enterprise_signals::UserPermissionServiceFactory::GetForProfile(
+          profile());
+  ASSERT_TRUE(user_permission_service);
+
+  const AccountInfo first_account = signin::MakeAccountAvailable(
+      identity_manager(), signin::AccountAvailabilityOptionsBuilder()
+                              .AsPrimary(signin::ConsentLevel::kSignin)
+                              .Build("consumer_a@gmail.com"));
+  const AccountInfo second_account =
+      signin::MakeAccountAvailable(identity_manager(), "consumer_b@gmail.com");
+
+  ASSERT_FALSE(enterprise_util::UserAcceptedAccountManagement(profile()));
+  ASSERT_TRUE(signin_client()->IsClearPrimaryAccountAllowed());
+
+  profile()->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived, true);
+  profile()->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived, true);
+  ASSERT_TRUE(user_permission_service->HasUserConsented());
+
+  // Switching directly to a different primary account emits `Type::kSet`
+  // without an intermediate `Type::kCleared` sign-out event.
+  ASSERT_EQ(identity_manager()->GetPrimaryAccountMutator()->SetPrimaryAccount(
+                second_account.GetAccountId(), signin::ConsentLevel::kSignin,
+                signin_metrics::AccessPoint::kWebSignin),
+            signin::PrimaryAccountMutator::PrimaryAccountError::kNoError);
+
+  EXPECT_EQ(
+      identity_manager()->GetPrimaryAccountId(signin::ConsentLevel::kSignin),
+      second_account.GetAccountId());
+  EXPECT_NE(first_account.GetAccountId(), second_account.GetAccountId());
+  EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(profile()->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile()->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(user_permission_service->HasUserConsented());
 }

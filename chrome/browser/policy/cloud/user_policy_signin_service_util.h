@@ -12,13 +12,8 @@
 // user_policy_signin_service.cc and user_policy_signin_service_mobile.cc/
 
 class Profile;
-class ProfileManager;
 
 namespace policy {
-
-// Update the Profile attributes for when the account is signed out.
-void UpdateProfileAttributesWhenSignout(Profile* profile,
-                                        ProfileManager* profile_manager);
 
 // Returns the device DM token if the user is affiliated. For most of platforms,
 // this means DM token for CBCM.

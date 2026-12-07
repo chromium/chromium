@@ -920,6 +920,10 @@ source_set("unit_tests") {
     "//url",
   ]
 
+  if (!is_android) {
+    deps += [ "//components/device_signals/core/browser:pref_names" ]
+  }
+
   if (is_android) {
     sources += [
       "net/enterprise_proxy_tab_helper_platform_delegate_android_unittest.cc",
@@ -950,6 +954,7 @@ if (!is_android) {
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window:create_browser_window",
+      "//components/device_signals/core/browser:pref_names",
       "//components/enterprise:test_support",
       "//components/policy/core/common:test_support",
       "//content/test:test_support",
