@@ -778,6 +778,7 @@ source_set("browser_tests") {
     "tools/tab_management_tool_browsertest.cc",
     "tools/undo_close_tab_tool_browsertest.cc",
     "tools/window_management_tool_browsertest.cc",
+    "transport/browser_actuator_actor_flow_delegate_browsertest.cc",
   ]
 
   if (is_win || is_mac || is_linux || is_chromeos) {
@@ -930,6 +931,7 @@ source_set("browser_tests") {
   if (!is_android) {
     deps += [
       "//chrome/browser/ui:browser_window_header",
+      "//chrome/browser/ui/tabs:tabs_public",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/views/page_action:page_action_test_support",
     ]

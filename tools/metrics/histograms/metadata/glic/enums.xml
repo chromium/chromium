@@ -905,6 +905,7 @@ chromium-metrics-reviews@google.com.
       label="History page critical action row 'Open chat' linkout (opens at
              the recorded turn)"/>
   <int value="52" label="Context Hub Record Replay"/>
+  <int value="53" label="Tab added to an actor task"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/common/glic_enums.mojom:InvocationSource) -->
@@ -1490,6 +1491,10 @@ chromium-metrics-reviews@google.com.
   <int value="210" label="Context Hub Record Replay, attached, audio mode."/>
   <int value="211" label="Context Hub Record Replay, detached, text mode."/>
   <int value="212" label="Context Hub Record Replay, detached, audio mode."/>
+  <int value="213" label="Actor task tab added, attached, text mode."/>
+  <int value="214" label="Actor task tab added, attached, audio mode."/>
+  <int value="215" label="Actor task tab added, detached, text mode."/>
+  <int value="216" label="Actor task tab added, detached, audio mode."/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/glic/service/metrics/metrics_types.h:ResponseSegmentation) -->

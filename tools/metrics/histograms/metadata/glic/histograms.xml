@@ -193,6 +193,7 @@ chromium-metrics-reviews@google.com.
 <variants name="GlicInvocationSource">
   <variant name="ActivityListBubble"/>
   <variant name="ActorTaskIcon"/>
+  <variant name="ActorTaskTabAdded"/>
   <variant name="ActorTool"/>
   <variant name="AfterSignIn"/>
   <variant name="AnchoredContextualCue"/>

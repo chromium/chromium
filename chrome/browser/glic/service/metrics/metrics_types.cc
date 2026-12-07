@@ -169,6 +169,8 @@ std::string GetInvocationSourceString(mojom::InvocationSource source) {
       return "HistoryPageCriticalActionChatLinkout";
     case mojom::InvocationSource::kContextHubRecordReplay:
       return "ContextHubRecordReplay";
+    case mojom::InvocationSource::kActorTaskTabAdded:
+      return "ActorTaskTabAdded";
   }
 }
 

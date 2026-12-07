@@ -331,6 +331,8 @@ std::string InvocationSourceToString(glic::mojom::InvocationSource source) {
       return "kHistoryPageCriticalActionChatLinkout";
     case glic::mojom::InvocationSource::kContextHubRecordReplay:
       return "kContextHubRecordReplay";
+    case glic::mojom::InvocationSource::kActorTaskTabAdded:
+      return "kActorTaskTabAdded";
   }
   LOG(ERROR) << "Unexpected value for InvocationSource: "
              << static_cast<int>(source);

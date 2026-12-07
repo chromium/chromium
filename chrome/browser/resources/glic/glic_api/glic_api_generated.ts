@@ -907,6 +907,8 @@ export enum InvocationSource {
   HISTORY_PAGE_CRITICAL_ACTION_CHAT_LINKOUT = 51,
   // From the Context Hub Record Replay UI.
   CONTEXT_HUB_RECORD_REPLAY = 52,
+  // Invoked when a tab is added to an actor task.
+  ACTOR_TASK_TAB_ADDED = 53,
 }
 
 // Target for actuation.

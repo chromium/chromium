@@ -235,7 +235,11 @@ enum class ResponseSegmentation {
   kContextHubRecordReplayAttachedAudio = 210,
   kContextHubRecordReplayDetachedText = 211,
   kContextHubRecordReplayDetachedAudio = 212,
-  kMaxValue = kContextHubRecordReplayDetachedAudio,
+  kActorTaskTabAddedAttachedText = 213,
+  kActorTaskTabAddedAttachedAudio = 214,
+  kActorTaskTabAddedDetachedText = 215,
+  kActorTaskTabAddedDetachedAudio = 216,
+  kMaxValue = kActorTaskTabAddedDetachedAudio,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicResponseSegmentation)
 

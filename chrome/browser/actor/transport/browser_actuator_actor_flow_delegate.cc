@@ -4,34 +4,118 @@
 
 #include "chrome/browser/actor/transport/browser_actuator_actor_flow_delegate.h"
 
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "base/check.h"
 #include "base/memory/weak_ptr.h"
-#include "base/notimplemented.h"
+#include "base/notreached.h"
 #include "chrome/browser/actor/actor_flow_delegate.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_instance.h"
+#include "chrome/browser/glic/public/glic_invoke_options.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/common/glic_enums.mojom.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
 
 namespace actor {
+namespace {
+
+// TODO(crbug.com/594377734): Consolidate with glic::GetGeminiConversationId
+// once TaskSourceInfo::id is removed.
+std::optional<std::string> GetGeminiConversationId(const ActorTask& task) {
+  const std::optional<TaskSourceInfo::Conversation>& conversation =
+      task.source_info().conversation;
+  if (!conversation.has_value()) {
+    return std::nullopt;
+  }
+  CHECK(!conversation->id.empty());
+  switch (conversation->provider) {
+    case TaskSourceInfo::Conversation::Provider::kGemini:
+      return conversation->id;
+  }
+  NOTREACHED();
+}
+
+}  // namespace
 
 BrowserActuatorActorFlowDelegate::BrowserActuatorActorFlowDelegate(
-    ActorKeyedService& actor_service) {
-  // TODO(crbug.com/585137698): Implement.
-  NOTIMPLEMENTED();
-}
+    ActorKeyedService& actor_service)
+    : actor_service_(actor_service) {}
 
 BrowserActuatorActorFlowDelegate::~BrowserActuatorActorFlowDelegate() = default;
 
 void BrowserActuatorActorFlowDelegate::OnTabAddedToTask(
     TaskId task_id,
     tabs::TabHandle tab_handle) {
-  // TODO(crbug.com/585137698): Implement.
-  NOTIMPLEMENTED();
+  // TODO(crbug.com/587917726): Remove this temporary Glic dependency once the
+  // dedicated actor task side panel replaces it and the Glic fallback is
+  // retired.
+  ActorTask* task = actor_service_->GetTask(task_id);
+  if (!task || task->IsCompleted()) {
+    return;
+  }
+
+  std::optional<std::string> gemini_conversation_id =
+      GetGeminiConversationId(*task);
+  if (!gemini_conversation_id.has_value()) {
+    return;
+  }
+
+  Profile* profile = actor_service_->GetProfile();
+  if (!profile || !glic::GlicEnabling::IsEnabledAndConsentForProfile(profile)) {
+    return;
+  }
+
+  glic::GlicKeyedService* glic_service = glic::GlicKeyedService::Get(profile);
+  if (!glic_service) {
+    return;
+  }
+
+  tabs::TabInterface* tab = tab_handle.Get();
+  if (!tab) {
+    return;
+  }
+
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  if (!browser ||
+      browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
+    return;
+  }
+
+  // Skip invoking Glic if this tab is already bound to the task's conversation
+  // with either an active side panel or a detached floating panel, avoiding
+  // redundant invocations and duplicate metrics.
+  glic::GlicInstance* tab_instance = glic_service->GetInstanceForTab(tab);
+  if (tab_instance &&
+      tab_instance->conversation_id() == *gemini_conversation_id &&
+      (glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(tab) ||
+       tab_instance->GetPanelState()->kind ==
+           glic::mojom::PanelStateKind::kDetached)) {
+    return;
+  }
+
+  glic::GlicInvokeOptions invoke_options(
+      glic::Target(*tab, glic::ConversationId(*gemini_conversation_id)),
+      glic::mojom::InvocationSource::kActorTaskTabAdded);
+  invoke_options.prefer_peek = true;
+  invoke_options.focus_on_show = false;
+  invoke_options.preserve_active_surface = true;
+  glic_service->Invoke(std::move(invoke_options));
 }
 
 base::WeakPtr<ActorFlowDelegate>
 BrowserActuatorActorFlowDelegate::GetWeakPtr() {
-  // TODO(crbug.com/585137698): Implement.
-  NOTIMPLEMENTED();
-  return nullptr;
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 }  // namespace actor

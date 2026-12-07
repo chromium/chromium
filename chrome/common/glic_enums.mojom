@@ -196,6 +196,8 @@ enum InvocationSource {
   [MinVersion=35] kHistoryPageCriticalActionChatLinkout = 51,
   // From the Context Hub Record Replay UI.
   [MinVersion=36] kContextHubRecordReplay = 52,
+  // Invoked when a tab is added to an actor task.
+  [MinVersion=37] kActorTaskTabAdded = 53,
 };
 
 // LINT.ThenChange(//chrome/browser/glic/public/android/java/src/org/chromium/chrome/browser/glic/GlicKeyedService.java:GlicInvocationSource,
