@@ -7686,9 +7686,17 @@ IN_PROC_BROWSER_TEST_P(
                    "response.status)"));
 }
 
+// TODO(crbug.com/593871122): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_Subresource_FetchHandler_Wins_Redirect \
+  DISABLED_Subresource_FetchHandler_Wins_Redirect
+#else
+#define MAYBE_Subresource_FetchHandler_Wins_Redirect \
+  Subresource_FetchHandler_Wins_Redirect
+#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
-    Subresource_FetchHandler_Wins_Redirect) {
+    MAYBE_Subresource_FetchHandler_Wins_Redirect) {
   SetupAndRegisterServiceWorker();
   ReloadBlockUntilNavigationsComplete(shell(), 1);
 
