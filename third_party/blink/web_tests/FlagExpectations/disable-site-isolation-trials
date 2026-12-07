@@ -175,3 +175,6 @@ virtual/subapps/* [ Skip ]
 wpt_internal/svg/use-count-svg-filter-nested-iframe.sub.https.html [ Skip ]
 wpt_internal/svg/use-count-svg-filter-remote-iframe.sub.https.html [ Skip ]
 wpt_internal/svg/use-count-svg-filter-will-change.sub.https.html [ Skip ]
+
+# Gardener 2026-12-07
+crbug.com/594123718 virtual/direct-sockets/external/wpt/direct-sockets/window-open-brand-check.https.html [ Failure ]

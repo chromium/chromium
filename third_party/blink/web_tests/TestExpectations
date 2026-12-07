@@ -8905,3 +8905,8 @@ crbug.com/592362209 [ Linux ] external/wpt/webdriver/tests/bidi/emulation/set_sc
 
 # Gardener 2026-12-03
 crbug.com/593193798 external/wpt/scroll-animations/scroll-timelines/pseudo-element-scroll-source.html [ Failure Pass ]
+
+# Gardener 2026-12-07
+crbug.com/593531583 [ Win10.20h2 ] external/wpt/webnn/conformance_tests/sqrt-near-one-reduce-mean-576.https.any.html?cpu [ Failure Pass ]
+crbug.com/593531583 [ Win10.20h2 ] external/wpt/webnn/conformance_tests/sqrt-near-one-reduce-mean-576.https.any.html?gpu [ Failure Pass ]
+crbug.com/593531583 [ Win10.20h2 ] external/wpt/webnn/conformance_tests/sqrt-near-one-reduce-mean-576.https.any.html?npu [ Failure Pass ]
