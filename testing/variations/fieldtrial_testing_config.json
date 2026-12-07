@@ -8329,6 +8329,26 @@
             ]
         }
     ],
+    "EnableADPFScrollNoRendererMain": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "EnabledWithAsyncSetThreads",
+                    "params": {
+                        "ADPFScrollNoRendererMainRestoreOnWakeUp": "true",
+                        "ADPFScrollNoRendererMainUnlessScrollsOnMain": "true"
+                    },
+                    "enable_features": [
+                        "EnableADPFAsyncSetThreads",
+                        "EnableADPFScrollNoRendererMain"
+                    ]
+                }
+            ]
+        }
+    ],
     "EnableADPFSeparateRendererMainSession": [
         {
             "platforms": [
