@@ -2,16 +2,29 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+#include <array>
 #include <memory>
+#include <string_view>
 
 #include "base/component_export.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "base/sequence_checker.h"
 #include "chromeos/ash/components/chromebox_for_meetings/features.h"
 #include "chromeos/ash/components/dbus/chromebox_for_meetings/cfm_hotline_client.h"
 #include "chromeos/services/chromebox_for_meetings/public/cpp/service_connection.h"
+#include "chromeos/services/chromebox_for_meetings/public/mojom/cfm_browser.mojom.h"
 #include "chromeos/services/chromebox_for_meetings/public/mojom/cfm_service_manager.mojom.h"
+#include "chromeos/services/chromebox_for_meetings/public/mojom/external_display_brightness.mojom.h"
+#include "chromeos/services/chromebox_for_meetings/public/mojom/meet_browser.mojom.h"
+#include "chromeos/services/chromebox_for_meetings/public/mojom/meet_devices_data_aggregator.mojom.h"
+#include "chromeos/services/chromebox_for_meetings/public/mojom/meet_devices_diagnostics.mojom.h"
+#include "chromeos/services/chromebox_for_meetings/public/mojom/meet_devices_hotrod_status.mojom.h"
+#include "chromeos/services/chromebox_for_meetings/public/mojom/meet_devices_info.mojom.h"
+#include "chromeos/services/chromebox_for_meetings/public/mojom/meet_devices_logger.mojom.h"
+#include "chromeos/services/chromebox_for_meetings/public/mojom/xu_camera.mojom.h"
 #include "mojo/core/configuration.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -29,6 +42,46 @@ namespace {
 namespace mojom = ::chromeos::cfm::mojom;
 
 constexpr char kPlatformErrorMessage[] = "CfmServiceContext bootstrap failed: ";
+
+enum class ContextType {
+  // In-process browser callers that may provide adaptors and request any
+  // service.
+  kInternal,
+  // Out-of-process callers (e.g. allowlisted extensions) restricted to binding
+  // explicitly allowlisted interfaces.
+  kRestricted,
+};
+
+bool IsRestrictedInterfaceAllowed(std::string_view interface_name) {
+  if (interface_name == ::ash::cfm::mojom::XuCamera::Name_) {
+    // Mirror the direct binder's feature gate; return false when disabled so
+    // extension startup probes do not terminate the renderer.
+    return base::FeatureList::IsEnabled(ash::cfm::features::kXuControls);
+  }
+  static constexpr auto kAllowedInterfaces = std::to_array<std::string_view>({
+      mojom::ExternalDisplayBrightness::Name_,
+      ::ash::cfm::mojom::HotrodStatus::Name_,
+      // Out-of-tree ChromeOS daemon interfaces consumed by extensions.
+      "chromeos.cfm.mojom.MeetCamera",
+      "chromeos.cfm.mojom.Scaler",
+  });
+  return std::ranges::contains(kAllowedInterfaces, interface_name);
+}
+
+// Known browser-hosted / platform-only interfaces that external callers must
+// never bind across any release.
+bool IsInternalOnlyInterface(std::string_view interface_name) {
+  static constexpr auto kInternalOnlyInterfaces =
+      std::to_array<std::string_view>({
+          mojom::CfmBrowser::Name_,
+          ::ash::cfm::mojom::DataAggregator::Name_,
+          ::ash::cfm::mojom::MeetBrowser::Name_,
+          mojom::MeetDevicesDiagnostics::Name_,
+          mojom::MeetDevicesInfo::Name_,
+          mojom::MeetDevicesLogger::Name_,
+      });
+  return std::ranges::contains(kInternalOnlyInterfaces, interface_name);
+}
 
 // Real Impl of ServiceConnection for ash built for Chromebox For Meetings.
 // Wraps |CfmServiceContext| to allow a single mojo invitation to facilitate
@@ -51,12 +104,12 @@ class COMPONENT_EXPORT(CHROMEOS_CFMSERVICE) ServiceConnectionCfmAshImpl
       mojo::PendingReceiver<mojom::CfmServiceContext> receiver) override;
 
  private:
-  // Binds |receiver| to this implementation. |may_provide_adaptor|
-  // determines whether |ProvideAdaptor| calls made on |receiver| are
-  // forwarded to the underlying daemon.
+  // Binds |receiver| to this implementation tagged with |context_type|, which
+  // controls whether |ProvideAdaptor| and unrestricted |RequestBindService|
+  // calls are forwarded to the underlying daemon.
   void BindServiceContextInternal(
       mojo::PendingReceiver<mojom::CfmServiceContext> receiver,
-      bool may_provide_adaptor);
+      ContextType context_type);
 
   // Binds the primary |CfmServiceContext| remote to the underlying daemon so
   // that the connected reciever set can forward requests only if the remote is
@@ -85,9 +138,9 @@ class COMPONENT_EXPORT(CHROMEOS_CFMSERVICE) ServiceConnectionCfmAshImpl
   void OnMojoConnectionError();
 
   mojo::Remote<mojom::CfmServiceContext> remote_;
-  // Each receiver's context is true if it was bound for an in-process caller
-  // that may register service adaptors with the underlying daemon.
-  mojo::ReceiverSet<mojom::CfmServiceContext, bool> receiver_set_;
+  // Tracks whether each receiver was bound for an in-process caller or a
+  // restricted external caller (e.g. an extension renderer).
+  mojo::ReceiverSet<mojom::CfmServiceContext, ContextType> receiver_set_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 
@@ -98,18 +151,17 @@ class COMPONENT_EXPORT(CHROMEOS_CFMSERVICE) ServiceConnectionCfmAshImpl
 
 void ServiceConnectionCfmAshImpl::BindServiceContext(
     mojo::PendingReceiver<mojom::CfmServiceContext> receiver) {
-  BindServiceContextInternal(std::move(receiver), /*may_provide_adaptor=*/true);
+  BindServiceContextInternal(std::move(receiver), ContextType::kInternal);
 }
 
 void ServiceConnectionCfmAshImpl::BindRestrictedServiceContext(
     mojo::PendingReceiver<mojom::CfmServiceContext> receiver) {
-  BindServiceContextInternal(std::move(receiver),
-                             /*may_provide_adaptor=*/false);
+  BindServiceContextInternal(std::move(receiver), ContextType::kRestricted);
 }
 
 void ServiceConnectionCfmAshImpl::BindServiceContextInternal(
     mojo::PendingReceiver<mojom::CfmServiceContext> receiver,
-    bool may_provide_adaptor) {
+    ContextType context_type) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // If experiment is disabled reset receiver
@@ -125,7 +177,7 @@ void ServiceConnectionCfmAshImpl::BindServiceContextInternal(
 
   BindPlatformServiceContextIfNeeded();
 
-  receiver_set_.Add(this, std::move(receiver), may_provide_adaptor);
+  receiver_set_.Add(this, std::move(receiver), context_type);
   VLOG(2) << "Bound |CfmServiceContext| Request";
 }
 
@@ -203,8 +255,10 @@ void ServiceConnectionCfmAshImpl::ProvideAdaptor(
     const std::string& interface_name,
     mojo::PendingRemote<mojom::CfmServiceAdaptor> adaptor_remote,
     ProvideAdaptorCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
   // Only in-process callers may register service adaptors with the daemon.
-  if (!receiver_set_.current_context()) {
+  if (receiver_set_.current_context() == ContextType::kRestricted) {
     receiver_set_.ReportBadMessage(
         "Restricted CfmServiceContext cannot register service adaptors.");
     return;
@@ -223,6 +277,25 @@ void ServiceConnectionCfmAshImpl::RequestBindService(
     const std::string& interface_name,
     mojo::ScopedMessagePipeHandle receiver_pipe,
     RequestBindServiceCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  if (receiver_set_.current_context() == ContextType::kRestricted) {
+    if (IsInternalOnlyInterface(interface_name)) {
+      receiver_set_.ReportBadMessage(
+          "Restricted CfmServiceContext cannot request internal service.");
+      return;
+    }
+
+    if (!IsRestrictedInterfaceAllowed(interface_name)) {
+      // Fail closed without terminating the renderer: the kiosk extension
+      // updates independently of Chrome/ChromeOS and probes availability via
+      // RequestBindService(), so ReportBadMessage() on version skew would cause
+      // a restart loop. Returning false drops |receiver_pipe| locally.
+      std::move(callback).Run(false);
+      return;
+    }
+  }
+
   BindPlatformServiceContextIfNeeded();
 
   // Wrap callback with default invoke to correctly report a failure in the
