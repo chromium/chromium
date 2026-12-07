@@ -18,4 +18,21 @@ found in the LICENSE file.
         <item name="android:paddingBottom">@dimen/account_picker_content_padding_bottom</item>
         <item name="android:clipToPadding">false</item>
     </style>
+
+    <!-- The AI tier pill, see AiTierPillUtils. -->
+    <style name="AiTierPill">
+        <item name="android:minHeight">22dp</item>
+        <item name="android:maxWidth">200dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textAppearance">@style/TextAppearance.TextSmallThick.Primary</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:visibility">gone</item>
+    </style>
 </resources>

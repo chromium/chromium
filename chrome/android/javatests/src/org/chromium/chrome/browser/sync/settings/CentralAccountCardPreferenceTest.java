@@ -11,8 +11,6 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
@@ -255,6 +253,7 @@ public class CentralAccountCardPreferenceTest {
         preference.onBindViewHolder(holder);
         TextView pill = holder.itemView.findViewById(R.id.central_account_ai_tier_pill);
         Drawable background = pill.getBackground();
+        assertNotNull(background);
 
         // The same view is bound again, after the pill is hidden and shown again: it keeps its
         // drawable.
@@ -274,8 +273,6 @@ public class CentralAccountCardPreferenceTest {
         assertNotNull(newPill.getBackground());
         assertNotSame(background, newPill.getBackground());
         assertSame(background, pill.getBackground());
-
-        verify(mProfileDataCache, times(2)).createAiTierPillDrawable();
     }
 
     @Test
@@ -359,8 +356,6 @@ public class CentralAccountCardPreferenceTest {
     }
 
     private CentralAccountCardPreference createPreference(DisplayableProfileData profileData) {
-        when(mProfileDataCache.createAiTierPillDrawable())
-                .thenAnswer(invocation -> new ColorDrawable());
         when(mProfileDataCache.getById(TestAccounts.ACCOUNT1.getId())).thenReturn(profileData);
         CentralAccountCardPreference preference =
                 new CentralAccountCardPreference(mContext, /* attrs= */ null);

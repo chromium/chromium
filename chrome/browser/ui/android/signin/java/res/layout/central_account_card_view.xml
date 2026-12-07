@@ -45,22 +45,11 @@ found in the LICENSE file.
              from the card's description. -->
         <TextView
             android:id="@+id/central_account_ai_tier_pill"
+            style="@style/AiTierPill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:layout_marginBottom="8dp"
-            android:minHeight="22dp"
-            android:maxWidth="200dp"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="3dp"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:importantForAccessibility="no"
-            android:textAppearance=
-                "@style/TextAppearance.TextSmallThick.Primary"
-            android:visibility="gone"/>
+            android:layout_marginBottom="8dp"/>
 
         <TextView
             android:id="@+id/central_account_primary_text"
