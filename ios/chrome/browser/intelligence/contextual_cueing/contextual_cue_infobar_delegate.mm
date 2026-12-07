@@ -111,7 +111,7 @@ bool ContextualCueInfobarDelegate::Create(web::WebState* web_state,
   // creation into ContextualCueingTabHelper.
   // Atomically check Feature Engagement Tracker triggering conditions and
   // rate limits. If FET rejects the promo, do not display the banner.
-  if (!tab_helper->RecordCueShown()) {
+  if (!tab_helper->BeginCuePresentation()) {
     return false;
   }
 

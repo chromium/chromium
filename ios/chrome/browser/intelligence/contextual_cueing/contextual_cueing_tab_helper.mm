@@ -225,7 +225,7 @@ ContextualCueingTabHelper::GetActiveCategoryType() const {
   return active_category_type_;
 }
 
-bool ContextualCueingTabHelper::RecordCueShown() {
+bool ContextualCueingTabHelper::BeginCuePresentation() {
   CHECK(!fet_dismiss_runner_);
   // Each call starts a new presentation, even if FET rejects it below, so a
   // later click is never attributed to an earlier one.
@@ -415,7 +415,7 @@ bool ContextualCueingTabHelper::ShowContextualCueChip(
   config.shouldHideBadgeAfterChipCollapse = YES;
 
   [handler updateBadgeConfig:config];
-  RecordCueShown();
+  BeginCuePresentation();
   return true;
 }
 
@@ -874,8 +874,8 @@ void ContextualCueingTabHelper::OnHistoryQueryComplete(
     }
   }
 
-  // Kept for `RecordCueShown()`, which logs them as the `recent_pages` of the
-  // cue this request produces.
+  // Kept for `BeginCuePresentation()`, which logs them as the `recent_pages` of
+  // the cue this request produces.
   cue_request_background_tabs_.assign(request.background_tabs().begin(),
                                       request.background_tabs().end());
 

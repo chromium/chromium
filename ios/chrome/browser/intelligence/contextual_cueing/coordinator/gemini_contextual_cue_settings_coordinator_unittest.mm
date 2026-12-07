@@ -107,7 +107,7 @@ class GeminiContextualCueSettingsCoordinatorTest : public PlatformTest {
     optimization_guide::proto::ContextualCue cue;
     cue.mutable_gemini_in_chrome_surface()->set_prompt("Summarize this page");
     tab_helper->SetContextualCueForTesting(std::move(cue));
-    EXPECT_TRUE(tab_helper->RecordCueShown());
+    EXPECT_TRUE(tab_helper->BeginCuePresentation());
     tab_helper->RecordCueSettingsSheetOpened();
     browser_->GetWebStateList()->InsertWebState(
         std::move(web_state),

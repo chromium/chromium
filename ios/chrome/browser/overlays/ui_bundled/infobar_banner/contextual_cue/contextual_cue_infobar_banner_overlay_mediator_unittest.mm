@@ -165,7 +165,7 @@ TEST_F(ContextualCueInfobarBannerOverlayMediatorTest,
       web_state_.get());
   tab_helper->SetContextualCueForTesting(
       optimization_guide::proto::ContextualCue());
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   base::HistogramTester histogram_tester;
   [mediator_ dismissInfobarBannerForUserInteraction:NO];
@@ -183,7 +183,7 @@ TEST_F(ContextualCueInfobarBannerOverlayMediatorTest, PresentsSettings) {
   auto* tab_helper = contextual_cueing::ContextualCueingTabHelper::FromWebState(
       web_state_.get());
   tab_helper->SetContextualCueForTesting({});
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
   ASSERT_TRUE(tab_helper->HasActiveCuePresentationForTesting());
 
   OCMExpect([mock_gemini_handler_ showGeminiContextualCueSettingsModal]);

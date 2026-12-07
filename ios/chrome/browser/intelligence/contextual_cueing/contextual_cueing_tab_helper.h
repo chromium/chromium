@@ -153,11 +153,13 @@ class ContextualCueingTabHelper
   // if presentation succeeded or was queued.
   bool ShowContextualCueChip(id<LocationBarBadgeCommands> badge_handler = nil);
 
-  // Records that a contextual cue was shown to the user. Must only be called
-  // once per cue presentation. Returns true if the cue is allowed to be shown.
-  // Returns false if the Feature Engagement Tracker rejected the promo, in
-  // which case the cue is invalidated and callers MUST hide the chip.
-  bool RecordCueShown();
+  // Begins the presentation of the contextual cue. Must only be called once
+  // per cue presentation, before showing its UI. Returns true if the cue is
+  // allowed to be shown, in which case the presentation is recorded (metrics,
+  // frequency capping, and Private Insights). Returns false if the Feature
+  // Engagement Tracker rejected the promo, in which case the cue is invalidated
+  // and callers MUST NOT show it.
+  bool BeginCuePresentation();
 
   // Records that a contextual cue was explicitly dismissed by the user.
   void RecordCueDismissed();
@@ -193,7 +195,7 @@ class ContextualCueingTabHelper
   void ResetCueSettingsSheetState();
 
   // Returns true if a contextual cue presentation recorded by
-  // `RecordCueShown()` is still active and has not yet ended.
+  // `BeginCuePresentation()` is still active and has not yet ended.
   bool HasActiveCuePresentationForTesting() const;
 
   // Sets the contextual cue directly for testing purposes.
@@ -332,9 +334,10 @@ class ContextualCueingTabHelper
   // `fet_dismiss_runner_`. No-op if the promo is not active.
   void DismissFeatureEngagementPromo();
 
-  // Metadata captured when `RecordCueShown()` succeeds so terminal interaction
-  // metrics carry the exact form factor and category of the shown cue even if
-  // `InvalidateCue()` clears `cue_ui_type_` or `active_category_type_` first.
+  // Metadata captured when `BeginCuePresentation()` succeeds so terminal
+  // interaction metrics carry the exact form factor and category of the shown
+  // cue even if `InvalidateCue()` clears `cue_ui_type_` or
+  // `active_category_type_` first.
   struct ShownCueMetricsState {
     CueFormFactor form_factor;
     std::optional<page_content_annotations::CategoryType> category;
@@ -394,21 +397,21 @@ class ContextualCueingTabHelper
   // The UI surface (`kMessage` or `kOmniboxChip`) selected for `cue_`.
   std::optional<ContextualCueUiType> cue_ui_type_;
   // Background tabs sent with the latest `ContextualCueingRequest`, which
-  // `RecordCueShown()` logs to Private Insights as the `recent_pages` of the
-  // cue that request produced. Cleared once the request yields no cue or its
-  // cue is invalidated.
+  // `BeginCuePresentation()` logs to Private Insights as the `recent_pages` of
+  // the cue that request produced. Cleared once the request yields no cue or
+  // its cue is invalidated.
   std::vector<optimization_guide::proto::Tab> cue_request_background_tabs_;
-  // Snapshot of the current cue presentation, taken by `RecordCueShown()`.
-  // CLICKED is built from it rather than from `cue_`, so it carries the
-  // `cue_id` and page context of SHOWN. It deliberately survives
-  // `InvalidateCue()` and `WasHidden()`: a chip tap starts Gemini before
-  // recording the click, and starting Gemini invalidates the cue (in a posted
-  // task) and could hide the tab. Cleared when the presentation ends: on click,
-  // on dismissal, on the next `RecordCueShown()`, on navigation to a new page,
-  // or when the user is no longer eligible for suggestions.
+  // Snapshot of the current cue presentation, taken by
+  // `BeginCuePresentation()`. CLICKED is built from it rather than from `cue_`,
+  // so it carries the `cue_id` and page context of SHOWN. It deliberately
+  // survives `InvalidateCue()` and `WasHidden()`: a chip tap starts Gemini
+  // before recording the click, and starting Gemini invalidates the cue (in a
+  // posted task) and could hide the tab. Cleared when the presentation ends: on
+  // click, on dismissal, on the next `BeginCuePresentation()`, on navigation to
+  // a new page, or when the user is no longer eligible for suggestions.
   std::unique_ptr<ContextualCueSnapshot> shown_cue_snapshot_;
   // Metrics state for the currently active cue presentation, set by
-  // `RecordCueShown()` and consumed on the first terminal interaction.
+  // `BeginCuePresentation()` and consumed on the first terminal interaction.
   std::optional<ShownCueMetricsState> shown_cue_metrics_state_;
   // Metrics state of the cue presentation that ended when the user opened the
   // settings sheet from it, consumed by the first action taken in the sheet.
@@ -416,7 +419,7 @@ class ContextualCueingTabHelper
   // page, or when the user is no longer eligible for suggestions.
   std::optional<ShownCueMetricsState> settings_sheet_metrics_state_;
   // Timestamp when page classification started on a visible tab, used to
-  // compute end-to-end latency to `RecordCueShown()`.
+  // compute end-to-end latency to `BeginCuePresentation()`.
   base::TimeTicks classification_start_time_;
   // Whether `cue_` has already been presented on a UI surface.
   bool has_presented_cue_ = false;

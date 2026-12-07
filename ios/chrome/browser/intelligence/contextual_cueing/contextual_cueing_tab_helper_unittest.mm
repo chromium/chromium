@@ -892,7 +892,7 @@ TEST_F(ContextualCueingTabHelperTest, RecordCueInteractions) {
               ShouldTriggerHelpUI(testing::Ref(
                   feature_engagement::kIPHiOSGeminiContextualCueChip)))
       .WillOnce(testing::Return(true));
-  EXPECT_TRUE(tab_helper->RecordCueShown());
+  EXPECT_TRUE(tab_helper->BeginCuePresentation());
 
   EXPECT_CALL(*mock_tracker_,
               Dismissed(testing::Ref(
@@ -904,7 +904,7 @@ TEST_F(ContextualCueingTabHelperTest, RecordCueInteractions) {
               ShouldTriggerHelpUI(testing::Ref(
                   feature_engagement::kIPHiOSGeminiContextualCueChip)))
       .WillOnce(testing::Return(true));
-  EXPECT_TRUE(tab_helper->RecordCueShown());
+  EXPECT_TRUE(tab_helper->BeginCuePresentation());
 
   EXPECT_CALL(
       *mock_tracker_,
@@ -1757,7 +1757,7 @@ TEST_F(ContextualCueingTabHelperTest, FETDismissedOnTabHideOrInvalidation) {
               ShouldTriggerHelpUI(testing::Ref(
                   feature_engagement::kIPHiOSGeminiContextualCueChip)))
       .WillOnce(testing::Return(true));
-  EXPECT_TRUE(tab_helper->RecordCueShown());
+  EXPECT_TRUE(tab_helper->BeginCuePresentation());
 
   EXPECT_CALL(*mock_tracker_,
               Dismissed(testing::Ref(
@@ -1766,10 +1766,10 @@ TEST_F(ContextualCueingTabHelperTest, FETDismissedOnTabHideOrInvalidation) {
   tab_helper->WasHidden(web_state_.get());
 }
 
-// Tests that when FET rejects ShouldTriggerHelpUI during RecordCueShown, the
-// decision kTargetFeatureNotEligible is recorded, CapTracker is not updated,
-// and the cue is invalidated so callers stop showing the chip.
-TEST_F(ContextualCueingTabHelperTest, RecordCueShownBlockedByFET) {
+// Tests that when FET rejects ShouldTriggerHelpUI during BeginCuePresentation,
+// the decision kTargetFeatureNotEligible is recorded, CapTracker is not
+// updated, and the cue is invalidated so callers stop showing the chip.
+TEST_F(ContextualCueingTabHelperTest, BeginCuePresentationBlockedByFET) {
   base::HistogramTester histogram_tester;
   const GURL test_url("https://example.com/store/item1");
   web_state_->SetCurrentURL(test_url);
@@ -1798,7 +1798,7 @@ TEST_F(ContextualCueingTabHelperTest, RecordCueShownBlockedByFET) {
                   feature_engagement::kIPHiOSGeminiContextualCueChip)))
       .WillOnce(testing::Return(false));
 
-  EXPECT_FALSE(tab_helper->RecordCueShown());
+  EXPECT_FALSE(tab_helper->BeginCuePresentation());
 
   // The cue is dropped and observers are told to tear down the chip.
   EXPECT_FALSE(tab_helper->GetContextualCue().has_value());
@@ -1828,7 +1828,7 @@ TEST_F(ContextualCueingTabHelperTest, FETDismissedOnDestruction) {
               ShouldTriggerHelpUI(testing::Ref(
                   feature_engagement::kIPHiOSGeminiContextualCueChip)))
       .WillOnce(testing::Return(true));
-  EXPECT_TRUE(tab_helper->RecordCueShown());
+  EXPECT_TRUE(tab_helper->BeginCuePresentation());
 
   EXPECT_CALL(*mock_tracker_,
               Dismissed(testing::Ref(
@@ -2108,7 +2108,7 @@ TEST_F(ContextualCueingTabHelperTest, TestMode_VerticalsOnly) {
   EXPECT_EQ(observer.cue_call_count_, 1);
 
   // Dismissing the cue switches Education to Omnibox Chip UI permanently.
-  EXPECT_TRUE(tab_helper->RecordCueShown());
+  EXPECT_TRUE(tab_helper->BeginCuePresentation());
   tab_helper->RecordCueDismissed();
   EXPECT_EQ(
       ContextualCueingCapTrackerServiceFactory::GetForProfile(profile_.get())
@@ -2187,11 +2187,11 @@ TEST_F(ContextualCueingTabHelperTest,
   EXPECT_EQ(fake_page_classification_service_->last_classified_web_state_id_,
             web_state_->GetUniqueIdentifier());
 
-  // Cue was received with Message UI and RecordCueShown succeeds despite FET
-  // returning false.
+  // Cue was received with Message UI and BeginCuePresentation succeeds despite
+  // FET returning false.
   EXPECT_EQ(tab_helper->GetContextualCueUiType(),
             ContextualCueUiType::kMessage);
-  EXPECT_TRUE(tab_helper->RecordCueShown());
+  EXPECT_TRUE(tab_helper->BeginCuePresentation());
   tab_helper->RecordCueDismissed();
 
   // After dismissal in default UI mode, the vertical transitions to
@@ -2978,7 +2978,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   ContextualCueLogEvent clicked_event;
   ExpectShownThenClicked(&shown_event, &clicked_event);
 
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   // Invoking Gemini invalidates the cue in a posted task.
   tab_helper_->SetGeminiInvoked(true);
   ASSERT_TRUE(base::test::RunUntil(
@@ -3014,9 +3014,9 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest, EachShowHasFreshCueId) {
         events.push_back(std::move(event));
       });
 
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   tab_helper_->RecordCueDismissed();
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   tab_helper_->RecordCueClicked();
 
   ASSERT_THAT(events,
@@ -3034,7 +3034,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest, SecondClickLogsNothing) {
   ContextualCueLogEvent clicked_event;
   ExpectShownThenClicked(&shown_event, &clicked_event);
 
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   tab_helper_->RecordCueClicked();
   tab_helper_->RecordCueClicked();
 }
@@ -3045,7 +3045,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest, DismissLogsNothing) {
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
   ExpectOnlyShown();
 
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   tab_helper_->RecordCueDismissed();
   tab_helper_->RecordCueClicked();
 }
@@ -3056,7 +3056,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
        RejectedShowEndsPreviousPresentation) {
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
   ExpectOnlyShown();
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   // Hiding the tab drops the cue and ends the Feature Engagement Tracker
   // session, but keeps the presentation.
   web_state_->WasHidden();
@@ -3066,7 +3066,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
               testing::Ref(feature_engagement::kIPHiOSGeminiContextualCueChip)))
       .WillByDefault(testing::Return(false));
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
-  ASSERT_FALSE(tab_helper_->RecordCueShown());
+  ASSERT_FALSE(tab_helper_->BeginCuePresentation());
   tab_helper_->RecordCueClicked();
 }
 
@@ -3077,7 +3077,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
   ExpectOnlyShown();
 
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   SimulateNavigation(GURL("https://example.com/store/item2"),
                      /*is_same_document=*/false);
   tab_helper_->RecordCueClicked();
@@ -3092,7 +3092,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   ContextualCueLogEvent clicked_event;
   ExpectShownThenClicked(&shown_event, &clicked_event);
 
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   SimulateNavigation(GURL(std::string(kCuePageUrl) + "#reviews"),
                      /*is_same_document=*/true);
   ASSERT_TRUE(tab_helper_->GetContextualCue().has_value());
@@ -3110,7 +3110,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   ContextualCueLogEvent clicked_event;
   ExpectShownThenClicked(&shown_event, &clicked_event);
 
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   web_state_->WasHidden();
   ASSERT_FALSE(tab_helper_->GetContextualCue().has_value());
   tab_helper_->RecordCueClicked();
@@ -3125,7 +3125,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
   ExpectOnlyShown();
 
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiSuggestionsSetting, false);
   tab_helper_->RecordCueClicked();
 }
@@ -3143,7 +3143,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
 
   EXPECT_CALL(*mock_service_, LogContextualCueEvent).Times(0);
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   tab_helper_->RecordCueClicked();
 }
 
@@ -3158,7 +3158,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
 
   EXPECT_CALL(*mock_service_, LogContextualCueEvent).Times(0);
-  EXPECT_FALSE(tab_helper_->RecordCueShown());
+  EXPECT_FALSE(tab_helper_->BeginCuePresentation());
   tab_helper_->RecordCueClicked();
 }
 
@@ -3179,7 +3179,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   otr_tab_helper->SetContextualCueForTesting(CreatePresentableCue());
 
   EXPECT_CALL(*mock_service_, LogContextualCueEvent).Times(0);
-  ASSERT_TRUE(otr_tab_helper->RecordCueShown());
+  ASSERT_TRUE(otr_tab_helper->BeginCuePresentation());
   otr_tab_helper->RecordCueClicked();
 }
 
@@ -3188,7 +3188,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest, NoEventsWithoutCue) {
   ASSERT_FALSE(tab_helper_->GetContextualCue().has_value());
 
   EXPECT_CALL(*mock_service_, LogContextualCueEvent).Times(0);
-  EXPECT_TRUE(tab_helper_->RecordCueShown());
+  EXPECT_TRUE(tab_helper_->BeginCuePresentation());
   tab_helper_->RecordCueClicked();
 }
 
@@ -3208,7 +3208,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   EXPECT_CALL(*mock_service_,
               LogContextualCueEvent(IsCueEvent(ContextualCueLogEvent::SHOWN)))
       .WillOnce(testing::SaveArg<0>(&shown_event));
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
 
   EXPECT_THAT(
       shown_event.cue_context().recent_pages(),
@@ -3232,7 +3232,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
       .WillRepeatedly(testing::SaveArg<0>(&shown_event));
 
   ASSERT_NO_FATAL_FAILURE(ReceiveCueFromServer());
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
   ASSERT_THAT(shown_event.cue_context().recent_pages(),
               base::test::IsJson(base::ListValue().Append(
                   CreateRecentPage(kBackgroundTabUrl1, kBackgroundTabTitle1))));
@@ -3241,7 +3241,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   // session, so that another cue can be shown.
   web_state_->WasHidden();
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
-  ASSERT_TRUE(tab_helper_->RecordCueShown());
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
 
   EXPECT_THAT(shown_event.cue_context().recent_pages(),
               base::test::IsJson(base::ListValue()));
@@ -3564,7 +3564,7 @@ TEST_F(ContextualCueingTabHelperTest,
 // recorded once even if the cue is invalidated before clicking or clicked
 // twice.
 TEST_F(ContextualCueingTabHelperTest,
-       RecordCueShownAndClickedRecordsCoreMetricsOnce) {
+       BeginCuePresentationAndClickedRecordsCoreMetricsOnce) {
   base::HistogramTester histogram_tester;
 
   const GURL url("https://example.com/product");
@@ -3624,7 +3624,7 @@ TEST_F(ContextualCueingTabHelperTest, DismissalAfterInvalidationIsNotRecorded) {
   tab_helper->SetContextualCueForTesting(CreatePresentableCue());
   SetCueState(tab_helper, ContextualCueUiType::kMessage,
               page_content_annotations::CategoryType::kShopping);
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   // Hiding the tab invalidates the cue and tears down its UI.
   web_state_->WasHidden();
@@ -3650,7 +3650,7 @@ TEST_F(ContextualCueingTabHelperTest, TimedOutCueIsNotRecordedAsDismissed) {
   tab_helper->SetContextualCueForTesting(CreatePresentableCue());
   SetCueState(tab_helper, ContextualCueUiType::kMessage,
               page_content_annotations::CategoryType::kShopping);
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   tab_helper->RecordCueTimedOut();
   // The presentation ended, so a later dismissal is not recorded either.
@@ -3676,7 +3676,7 @@ TEST_F(ContextualCueingTabHelperTest,
   tab_helper->SetContextualCueForTesting(CreatePresentableCue());
   SetCueState(tab_helper, ContextualCueUiType::kMessage,
               page_content_annotations::CategoryType::kShopping);
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   web::FakeNavigationContext uncommitted_context;
   uncommitted_context.SetIsSameDocument(false);
@@ -3749,7 +3749,7 @@ TEST_F(ContextualCueingTabHelperTest,
   tab_helper->SetContextualCueForTesting(CreatePresentableCue());
   SetCueState(tab_helper, ContextualCueUiType::kMessage,
               page_content_annotations::CategoryType::kShopping);
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
   ASSERT_TRUE(tab_helper->GetContextualCue().has_value());
 
   tab_helper->RecordCueClicked();
@@ -3768,7 +3768,7 @@ TEST_F(ContextualCueingTabHelperTest,
 
   // Start a new presentation, dismiss it, then click while `cue_` is still set.
   base::HistogramTester dismiss_histogram_tester;
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
   ASSERT_TRUE(tab_helper->GetContextualCue().has_value());
 
   tab_helper->RecordCueDismissed();
@@ -3798,7 +3798,7 @@ TEST_F(ContextualCueingTabHelperTest,
   tab_helper->SetContextualCueForTesting(CreatePresentableCue());
   SetCueState(tab_helper, ContextualCueUiType::kMessage,
               page_content_annotations::CategoryType::kEducation);
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   // Navigate to a new page; subsequent click/dismiss must not log.
   const GURL next_url("https://example.com/page2");
@@ -3816,7 +3816,7 @@ TEST_F(ContextualCueingTabHelperTest,
   tab_helper->SetContextualCueForTesting(CreatePresentableCue());
   SetCueState(tab_helper, ContextualCueUiType::kMessage,
               page_content_annotations::CategoryType::kEducation);
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
   profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiSuggestionsSetting, false);
 
   tab_helper->RecordCueClicked();
@@ -3838,7 +3838,7 @@ TEST_F(ContextualCueingTabHelperTest,
   SetCueState(tab_helper, ContextualCueUiType::kOmniboxChip,
               page_content_annotations::CategoryType::kEducation);
 
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
   histogram_tester.ExpectUniqueSample(kContextualCueFormFactorShownHistogram,
                                       CueFormFactor::kChip, 1);
   histogram_tester.ExpectUniqueSample(kContextualCueShownCategoryHistogram,
@@ -3874,7 +3874,7 @@ TEST_F(ContextualCueingTabHelperTest,
   tab_helper->SetContextualCueForTesting(CreatePresentableCue());
   SetCueState(tab_helper, ContextualCueUiType::kMessage,
               page_content_annotations::CategoryType::kEducation);
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   EXPECT_CALL(
       *mock_tracker_,
@@ -3925,7 +3925,7 @@ TEST_F(ContextualCueingTabHelperTest,
 
   {
     base::HistogramTester histogram_tester;
-    ASSERT_TRUE(tab_helper->RecordCueShown());
+    ASSERT_TRUE(tab_helper->BeginCuePresentation());
     tab_helper->RecordCueSettingsSheetOpened();
     tab_helper->RecordCueSuggestionsSettings();
 
@@ -3939,7 +3939,7 @@ TEST_F(ContextualCueingTabHelperTest,
 
   {
     base::HistogramTester histogram_tester;
-    ASSERT_TRUE(tab_helper->RecordCueShown());
+    ASSERT_TRUE(tab_helper->BeginCuePresentation());
     tab_helper->RecordCueSettingsSheetOpened();
     tab_helper->RecordCueSettingsSheetDismissed();
 
@@ -3966,9 +3966,9 @@ TEST_F(ContextualCueingTabHelperTest,
   tab_helper->RecordCueSettingsSheetOpened();
   tab_helper->RecordCueSuggestionsSettings();
 
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
   tab_helper->RecordCueSettingsSheetOpened();
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
   tab_helper->RecordCueEditPrompt();
   tab_helper->RecordCueSettingsSheetDismissed();
 

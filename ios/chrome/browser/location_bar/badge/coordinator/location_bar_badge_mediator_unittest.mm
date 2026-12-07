@@ -528,7 +528,7 @@ TEST_F(LocationBarBadgeMediatorTest,
               ShouldTriggerHelpUI(testing::Ref(
                   feature_engagement::kIPHiOSGeminiContextualCueChip)))
       .WillOnce(testing::Return(true));
-  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   EXPECT_CALL(*tracker_,
               Dismissed(testing::Ref(
