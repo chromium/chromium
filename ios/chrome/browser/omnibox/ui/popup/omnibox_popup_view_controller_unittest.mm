@@ -8,7 +8,10 @@
 #import "ios/chrome/browser/omnibox/model/suggestions/autocomplete_suggestion_group_impl.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_consumer.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_mutator.h"
+#import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
+#import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -279,6 +282,69 @@ TEST_F(OmniboxPopupViewControllerTest, HeaderViewColor) {
   EXPECT_NSEQ(@"Test Section Header", configuration.text);
   EXPECT_NSEQ([UIColor colorNamed:kTextSecondaryColor],
               configuration.textProperties.color);
+}
+
+// Tests that the section header leading margin aligns to `kTopOmniboxGuide` in
+// popout layout without installing a `FrameLayoutGuide` on the popup view.
+TEST_F(OmniboxPopupViewControllerTest,
+       HeaderLeadingMarginQueriesOmniboxFrameWithoutLayoutGuide) {
+  UIWindow* window = [[UIWindow alloc]
+      initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
+  window.frame = CGRectMake(0, 0, 800, 800);
+
+  OCMStub([mutator_ onTraitCollectionChange]);
+  popup_view_controller_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  popup_view_controller_.traitOverrides.verticalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  [window addSubview:popup_view_controller_.view];
+  popup_view_controller_.view.frame = CGRectMake(100, 50, 600, 500);
+
+  LayoutGuideCenter* layout_guide_center = [[LayoutGuideCenter alloc] init];
+  popup_view_controller_.layoutGuideCenter = layout_guide_center;
+
+  // Reference an omnibox view at x = 140 in window coordinates (x = 40 in
+  // popup_view_controller_.view coordinates).
+  UIView* omnibox_view =
+      [[UIView alloc] initWithFrame:CGRectMake(140, 10, 520, 44)];
+  [window addSubview:omnibox_view];
+  [layout_guide_center referenceView:omnibox_view underName:kTopOmniboxGuide];
+
+  id<AutocompleteSuggestionGroup> group = [AutocompleteSuggestionGroupImpl
+      groupWithTitle:@"Section"
+         suggestions:GenerateMockSuggestions(1u)
+                type:SuggestionGroupType::kUnspecifiedSuggestionGroup];
+  ExpectPreviewSuggestion(group.suggestions[0], YES);
+  [popup_view_controller_ updateMatches:@[ group ]
+             preselectedMatchGroupIndex:0];
+  [mutator_ verify];
+
+  UITableViewHeaderFooterView* header =
+      (UITableViewHeaderFooterView*)[popup_view_controller_
+                       tableView:popup_view_controller_.tableView
+          viewForHeaderInSection:0];
+  ASSERT_TRUE([header isKindOfClass:[UITableViewHeaderFooterView class]]);
+  ASSERT_NE(nil, header.configurationUpdateHandler);
+
+  // Evaluate with a referenced omnibox view.
+  header.configurationUpdateHandler(header, header.configurationState);
+  UIListContentConfiguration* aligned_config =
+      (UIListContentConfiguration*)header.contentConfiguration;
+  const CGFloat aligned_leading =
+      aligned_config.directionalLayoutMargins.leading;
+
+  // Without a referenced omnibox view, leading margin drops by the 40pt offset.
+  [layout_guide_center referenceView:nil underName:kTopOmniboxGuide];
+  header.configurationUpdateHandler(header, header.configurationState);
+  UIListContentConfiguration* fallback_config =
+      (UIListContentConfiguration*)header.contentConfiguration;
+  EXPECT_EQ(aligned_leading - 40,
+            fallback_config.directionalLayoutMargins.leading);
+
+  // Verify no `FrameLayoutGuide` was added to the popup view.
+  for (UILayoutGuide* guide in popup_view_controller_.view.layoutGuides) {
+    EXPECT_FALSE([guide isKindOfClass:[FrameLayoutGuide class]]);
+  }
 }
 
 }  // namespace

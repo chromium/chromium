@@ -124,11 +124,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
 /// content inset.
 @property(nonatomic, assign) CGFloat cachedContentHeight;
 
-/// Layout guide that tracks the position of the omnibox in the top toolbar.
-/// This is useful to add constraints to, or to derive manual layout values off
-/// of.
-@property(nonatomic, readonly) UILayoutGuide* omniboxGuide;
-
 /// Whether to show the omnibox in the bottom when the popup is open.
 @property(nonatomic, assign) BOOL useBottomOmniboxInPopup;
 
@@ -144,8 +139,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
   // The additional vertical insets for the content of the popup.
   UIEdgeInsets _additionalVerticalContentInset;
 }
-
-@synthesize omniboxGuide = _omniboxGuide;
 
 - (instancetype)initWithPresentationContext:
     (OmniboxPresentationContext)presentationContext {
@@ -321,7 +314,7 @@ const CGFloat kCloseButtonPadding = 16.0f;
 - (void)adjustMarginsToMatchOmniboxWidth {
   // Prevent update when the frame is invalid, can happen during animation:
   // crbug.com/479184311.
-  if (!self.omniboxGuide || CGRectIsEmpty(self.tableView.frame) ||
+  if (CGRectIsEmpty(self.tableView.frame) ||
       CGRectIsInfinite(self.tableView.frame) ||
       isnan(self.tableView.frame.size.width) ||
       isnan(self.tableView.frame.size.height) ||
@@ -869,9 +862,11 @@ const CGFloat kCloseButtonPadding = 16.0f;
         // Inset the header to match the omnibox width, similar to
         // `adjustMarginsToMatchOmniboxWidth` method.
         CGFloat leadingPadding = kHeaderPadding;
-        if (ShouldApplyOmniboxPopoutLayout(strongSelf) &&
-            strongSelf.omniboxGuide) {
-          leadingPadding += CGRectGetMinX(strongSelf.omniboxGuide.layoutFrame);
+        if (ShouldApplyOmniboxPopoutLayout(strongSelf)) {
+          CGRect omniboxFrame = [strongSelf.layoutGuideCenter
+              frameOfReferencedViewUnderName:kTopOmniboxGuide
+                             convertedToView:strongSelf.view];
+          leadingPadding += CGRectGetMinX(omniboxFrame);
         }
 
         UIListContentConfiguration* configurationCopy =
@@ -1312,15 +1307,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
   [self presentViewController:self.debugInfoViewController
                      animated:YES
                    completion:nil];
-}
-
-- (UILayoutGuide*)omniboxGuide {
-  if (!_omniboxGuide) {
-    _omniboxGuide =
-        [self.layoutGuideCenter makeLayoutGuideNamed:kTopOmniboxGuide];
-    [self.view addLayoutGuide:_omniboxGuide];
-  }
-  return _omniboxGuide;
 }
 
 // Updates table view insets and margins based on the current size class.
