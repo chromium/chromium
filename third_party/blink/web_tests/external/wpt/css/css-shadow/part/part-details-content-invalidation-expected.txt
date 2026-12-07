@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] Stylesheet rule mutation invalidates ::part()::details-content
+  assert_equals: insertRule invalidates ::part(d)::details-content expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+[FAIL] Mutating part attribute invalidates ::part()::details-content
+  assert_equals: adding part attribute invalidates ::part()::details-content expected "rgb(0, 128, 0)" but got "rgba(0, 0, 0, 0)"
+[FAIL] Mutating exportparts attribute invalidates ::part()::details-content
+  assert_equals: adding exportparts attribute invalidates ::part()::details-content expected "rgb(0, 128, 0)" but got "rgba(0, 0, 0, 0)"
+Harness: the test ran to completion.
+
