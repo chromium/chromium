@@ -550,6 +550,7 @@ void AutofillHandler::OnAutofillManagerStateChanged(
 void AutofillHandler::OnContentAutofillDriverFactoryDestroyed(
     autofill::ContentAutofillDriverFactory& factory) {
   autofill_manager_observation_.Reset();
+  factory_observation_.Reset();
 }
 
 void AutofillHandler::OnContentAutofillDriverCreated(
@@ -616,6 +617,7 @@ Response AutofillHandler::Enable() {
 Response AutofillHandler::Disable() {
   enabled_ = false;
   autofill_manager_observation_.Reset();
+  factory_observation_.Reset();
   autofill::AutofillClient* autofill_client = GetAutofillClient();
   if (autofill_client) {
     autofill_client->set_test_addresses({});

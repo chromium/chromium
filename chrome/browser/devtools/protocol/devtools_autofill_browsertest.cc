@@ -555,6 +555,14 @@ IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, TriggerCreditCardAcrossOOPIFs) {
   EXPECT_EQ(GetFilledOutForm("", session_id), GetTestCreditCard());
 }
 
+IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, EnableAfterDisable) {
+  Attach();
+  ASSERT_TRUE(SendCommandSync("Autofill.enable"));
+  ASSERT_TRUE(SendCommandSync("Autofill.disable"));
+  ASSERT_TRUE(SendCommandSync("Autofill.enable"));
+  ASSERT_TRUE(SendCommandSync("Autofill.disable"));
+}
+
 IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, AddressFormFilled) {
   Attach();
   // Create a profile to read information from and send to devtools.
