@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "base/base_paths.h"
+#include "base/base_switches.h"
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
@@ -216,12 +217,17 @@ int main(int argc, char** argv) {
   // Assume all test bots have the {ISOLATED_OUTDIR} environment variable set or
   // run in bot mode (`--test-launcher-bot-mode` or `CHROME_HEADLESS`).
   // Otherwise, don't run branded updater tests on a developer's system because
-  // doing so breaks the updater on the system.
+  // doing so breaks the updater on the system. A multiprocess test child is
+  // exempt: its parent test process has already passed this check, and the
+  // child can run with an environment that the parent didn't pass on, such as
+  // that of another token.
   using std::operator""sv;
   if constexpr ("ChromiumUpdater"sv.compare(PRODUCT_FULLNAME_STRING)) {
+    const base::CommandLine* command_line =
+        base::CommandLine::ForCurrentProcess();
     if (!getenv("ISOLATED_OUTDIR") && !getenv("CHROME_HEADLESS") &&
-        !base::CommandLine::ForCurrentProcess()->HasSwitch(
-            switches::kTestLauncherBotMode)) {
+        !command_line->HasSwitch(switches::kTestLauncherBotMode) &&
+        !command_line->HasSwitch(switches::kTestChildProcess)) {
       LOG(ERROR)
           << "Running branded updater tests breaks the updater for "
              "the branded browser. This is unavoidable in the current "

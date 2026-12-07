@@ -377,6 +377,8 @@ if (is_win || is_mac || is_linux) {
         "win/ui/ui_ctls.h",
         "win/ui/ui_util.cc",
         "win/ui/ui_util.h",
+        "win/ui/validated_token_launch.cc",
+        "win/ui/validated_token_launch.h",
         "win/ui/webview2_progress_wnd.cc",
         "win/ui/webview2_progress_wnd.h",
         "win/ui/webview2ui.cc",
@@ -416,6 +418,7 @@ if (is_win || is_mac || is_linux) {
       libs = [
         "comctl32.lib",
         "msxml2.lib",
+        "userenv.lib",
         "uxtheme.lib",
         "wtsapi32.lib",
       ]
@@ -1082,6 +1085,7 @@ if (is_win || is_mac || is_linux) {
         "win/ui/progress_wnd_unittest.cc",
         "win/ui/ui_test_util.h",
         "win/ui/ui_util_unittest.cc",
+        "win/ui/validated_token_launch_unittest.cc",
         "win/ui/webview2_progress_wnd_unittest.cc",
         "win/ui/webview2ui_unittest.cc",
         "win/updater_tests.rc",
