@@ -4,7 +4,6 @@
 
 source_set("public") {
   sources = [
-    "default_browser_promo_non_modal_commands.h",
     "default_browser_promo_non_modal_metrics_util.h",
     "default_browser_promo_non_modal_metrics_util.mm",
   ]

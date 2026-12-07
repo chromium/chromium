@@ -8,7 +8,8 @@
 #import "ios/chrome/browser/shared/coordinator/scene/observing_scene_state_agent.h"
 
 // A scene-agent scheduler that determines when to show the non-modal default
-// browser promo based on many sources of data.
+// browser promo based on many sources of data. The promo is shown as an infobar
+// banner overlay on the active WebState.
 @interface NonModalDefaultBrowserPromoSchedulerSceneAgent : ObservingSceneAgent
 
 // Handles the user pasting in the omnibox and schedules a promo if necessary.
@@ -21,20 +22,11 @@
 // promo if necessary.
 - (void)logUserEnteredAppViaFirstPartyScheme;
 
-// Handles the promo being dismissed, either through user action or timeout.
-- (void)logPromoWasDismissed;
-
 // Handles entering the tab grid, dismissing the promo.
 - (void)logTabGridEntered;
 
 // Handles presenting the popup menu, dismissing the promo.
 - (void)logPopupMenuEntered;
-
-// Handles the user performing the promo action.
-- (void)logUserPerformedPromoAction;
-
-// Handles the user manually dismissing the promo.
-- (void)logUserDismissedPromo;
 
 @end
 

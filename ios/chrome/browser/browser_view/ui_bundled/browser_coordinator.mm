@@ -89,10 +89,6 @@
 #import "ios/chrome/browser/context_menu/ui_bundled/context_menu_configuration_provider.h"
 #import "ios/chrome/browser/contextual_panel/model/contextual_panel_tab_helper.h"
 #import "ios/chrome/browser/credential_provider_promo/ui_bundled/credential_provider_promo_coordinator.h"
-#import "ios/chrome/browser/default_browser/promo/non_modal/coordinator/default_browser_promo_non_modal_coordinator.h"
-#import "ios/chrome/browser/default_browser/promo/non_modal/coordinator/default_promo_non_modal_presentation_delegate.h"
-#import "ios/chrome/browser/default_browser/promo/non_modal/model/non_modal_default_browser_promo_scheduler_scene_agent.h"
-#import "ios/chrome/browser/default_browser/promo/non_modal/public/default_browser_promo_non_modal_commands.h"
 #import "ios/chrome/browser/download/coordinator/ar_quick_look_coordinator.h"
 #import "ios/chrome/browser/download/coordinator/download_manager_coordinator.h"
 #import "ios/chrome/browser/download/coordinator/safari_download_coordinator.h"
@@ -285,8 +281,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     AutofillSettingsNavigator,
     BrowserCoordinatorCommands,
     BubblePresenterDelegate,
-    DefaultBrowserPromoNonModalCommands,
-    DefaultPromoNonModalPresentationDelegate,
     EditMenuBuilder,
     FindInPageCommands,
     NetExportTabHelperDelegate,
@@ -368,10 +362,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
 // The coordinator that manages net export.
 @property(nonatomic, strong) NetExportCoordinator* netExportCoordinator;
-
-// Coordinator for the non-modal default promo.
-@property(nonatomic, strong)
-    DefaultBrowserPromoNonModalCoordinator* nonModalPromoCoordinator;
 
 // Coordinator for new tab pages.
 @property(nonatomic, strong) NewTabPageCoordinator* NTPCoordinator;
@@ -875,7 +865,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   // handlers.
   NSArray<Protocol*>* protocols = @[
     @protocol(BrowserCoordinatorCommands),
-    @protocol(DefaultBrowserPromoNonModalCommands),
     @protocol(FindInPageCommands),
     @protocol(ReaderModeCommands),
     @protocol(NewTabPageCommands),
@@ -1340,9 +1329,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
   [self hideTextZoomUI];
 
-  [self.nonModalPromoCoordinator stop];
-  self.nonModalPromoCoordinator = nil;
-
   [self.netExportCoordinator stop];
   self.netExportCoordinator = nil;
 
@@ -1383,8 +1369,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
   browserViewController.reauthHandler =
       HandlerForProtocol(self.dispatcher, IncognitoReauthCommands);
-
-  browserViewController.nonModalPromoPresentationDelegate = self;
 
   if (self.isOffTheRecord) {
     self.incognitoAuthMediator = [[IncognitoReauthMediator alloc]
@@ -2246,44 +2230,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   // Disconnect the presenter from the context to cancel active overlays.
   OverlayPresenter::FromBrowser(self.browser, OverlayModality::kInfobarBanner)
       ->SetPresentationContext(nullptr);
-}
-
-#pragma mark - DefaultBrowserPromoNonModalCommands
-
-- (void)showDefaultBrowserNonModalPromoWithReason:
-    (NonModalDefaultBrowserPromoReason)promoReason {
-  self.nonModalPromoCoordinator =
-      [[DefaultBrowserPromoNonModalCoordinator alloc]
-          initWithBaseViewController:self.viewController
-                             browser:self.browser
-                         promoReason:promoReason];
-  [self.nonModalPromoCoordinator start];
-  [self.nonModalPromoCoordinator presentInfobarBannerAnimated:YES
-                                                   completion:nil];
-}
-
-- (void)dismissDefaultBrowserNonModalPromoAnimated:(BOOL)animated {
-  [self.nonModalPromoCoordinator dismissInfobarBannerAnimated:animated
-                                                   completion:nil];
-}
-
-- (void)defaultBrowserNonModalPromoWasDismissed {
-  [[NonModalDefaultBrowserPromoSchedulerSceneAgent
-      agentFromScene:self.sceneState] logPromoWasDismissed];
-  [self.nonModalPromoCoordinator stop];
-  self.nonModalPromoCoordinator = nil;
-}
-
-#pragma mark - DefaultPromoNonModalPresentationDelegate
-
-- (BOOL)defaultNonModalPromoIsShowing {
-  return self.nonModalPromoCoordinator != nil;
-}
-
-- (void)dismissDefaultNonModalPromoAnimated:(BOOL)animated
-                                 completion:(void (^)())completion {
-  [self.nonModalPromoCoordinator dismissInfobarBannerAnimated:animated
-                                                   completion:completion];
 }
 
 #pragma mark - EditMenuBuilder

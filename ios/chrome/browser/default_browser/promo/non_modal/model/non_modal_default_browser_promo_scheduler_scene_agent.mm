@@ -4,20 +4,40 @@
 
 #import "ios/chrome/browser/default_browser/promo/non_modal/model/non_modal_default_browser_promo_scheduler_scene_agent.h"
 
+#import <optional>
+
+#import "base/callback_list.h"
+#import "base/check.h"
+#import "base/functional/bind.h"
+#import "base/memory/raw_ptr.h"
 #import "base/notreached.h"
+#import "base/scoped_observation.h"
 #import "base/timer/timer.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/public/tracker.h"
+#import "components/infobars/core/infobar_manager.h"
+#import "ios/chrome/browser/browser_view/model/browser_view_visibility_notifier_browser_agent.h"
+#import "ios/chrome/browser/browser_view/public/browser_view_visibility_state.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
-#import "ios/chrome/browser/default_browser/promo/non_modal/public/default_browser_promo_non_modal_commands.h"
+#import "ios/chrome/browser/default_browser/promo/non_modal/model/default_browser_promo_non_modal_infobar_delegate.h"
 #import "ios/chrome/browser/default_browser/promo/non_modal/public/default_browser_promo_non_modal_metrics_util.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/infobars/model/infobar_ios.h"
+#import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
+#import "ios/chrome/browser/infobars/model/infobar_type.h"
+#import "ios/chrome/browser/overlays/model/public/common/infobars/infobar_overlay_request_config.h"
+#import "ios/chrome/browser/overlays/model/public/infobar_banner/infobar_banner_overlay_responses.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_callback_manager.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_dispatch_callback.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter_observer_bridge.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_request.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_response.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser_observer_bridge.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -41,9 +61,6 @@ constexpr base::TimeDelta kShowPromoWebpageLoadWaitTime = base::Seconds(3);
 // completed.
 constexpr base::TimeDelta kShowPromoPostShareWaitTime = base::Seconds(1);
 
-// Timeout before the promo is dismissed.
-constexpr base::TimeDelta kPromoTimeout = base::Seconds(10);
-
 NonModalPromoTriggerType MetricTypeForPromoReason(
     NonModalDefaultBrowserPromoReason reason) {
   switch (reason) {
@@ -60,6 +77,54 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
       NOTREACHED();
   }
 }
+
+// Returns whether `infobar` is the promo infobar.
+bool IsPromoInfobar(infobars::InfoBar* infobar) {
+  return infobar->delegate()->GetIdentifier() ==
+         infobars::InfoBarDelegate::
+             DEFAULT_BROWSER_NON_MODAL_PROMO_INFOBAR_DELEGATE_IOS;
+}
+
+// Returns whether `request` is the banner request of the promo infobar.
+bool IsPromoInfobarRequest(OverlayRequest* request) {
+  InfobarOverlayRequestConfig* config =
+      request->GetConfig<InfobarOverlayRequestConfig>();
+  return config && config->infobar() && IsPromoInfobar(config->infobar());
+}
+
+// Observes the InfoBarManager of the WebState showing the promo. Banners are
+// presented one at a time, so another banner added to that WebState would wait
+// behind the promo; the promo is dismissed instead.
+class PromoInfoBarManagerObserver : public infobars::InfoBarManager::Observer {
+ public:
+  PromoInfoBarManagerObserver(infobars::InfoBarManager* manager,
+                              base::RepeatingClosure banner_added_callback)
+      : banner_added_callback_(std::move(banner_added_callback)) {
+    observation_.Observe(manager);
+  }
+
+  // infobars::InfoBarManager::Observer:
+  void OnInfoBarAdded(infobars::InfoBar* infobar) override {
+    if (IsPromoInfobar(infobar) ||
+        static_cast<InfoBarIOS*>(infobar)->skip_banner()) {
+      return;
+    }
+    // Running the callback may delete `this`, so members must not be accessed
+    // afterwards.
+    base::RepeatingClosure callback = banner_added_callback_;
+    callback.Run();
+  }
+
+  void OnManagerWillBeDestroyed(infobars::InfoBarManager* manager) override {
+    observation_.Reset();
+  }
+
+ private:
+  base::RepeatingClosure banner_added_callback_;
+  base::ScopedObservation<infobars::InfoBarManager,
+                          infobars::InfoBarManager::Observer>
+      observation_{this};
+};
 
 }  // namespace
 
@@ -80,10 +145,17 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
   // Timer for showing the promo after page load.
   std::unique_ptr<base::OneShotTimer> _showPromoTimer;
 
-  // Timer for dismissing the promo after it is shown.
-  std::unique_ptr<base::OneShotTimer> _dismissPromoTimer;
+  // The infobar backing the promo banner, if it is showing.
+  raw_ptr<InfoBarIOS> _promoInfobar;
+  // Observer of the InfoBarManager owning `_promoInfobar`.
+  std::unique_ptr<PromoInfoBarManagerObserver> _promoInfobarManagerObserver;
 
-  __weak id<DefaultBrowserPromoNonModalCommands> _handler;
+  // Subscription observing browser view visibility changes to cancel or dismiss
+  // the promo when the browser view leaves the hierarchy.
+  base::CallbackListSubscription _browserViewVisibilitySubscription;
+  // Latest reported visibility state of the browser view, if known.
+  std::optional<BrowserViewVisibilityState> _browserViewVisibilityState;
+
   NSInteger _userInteractionWithNonModalPromoCount;
 
   // Whether `webStateToListenTo` may switch once to a newly inserted active
@@ -209,35 +281,50 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
   _canRetargetToInsertedWebState = YES;
 }
 
-- (void)logPromoWasDismissed {
+- (void)logTabGridEntered {
+  [self cancelShowPromoTimer];
+  [self dismissPromo];
+}
+
+- (void)logPopupMenuEntered {
+  [self cancelShowPromoTimer];
+  [self dismissPromo];
+}
+
+#pragma mark - Private
+
+// Resets the promo flow state once the promo is gone.
+- (void)resetPromoState {
   self.currentPromoReason = NonModalDefaultBrowserPromoReason::PromoReasonNone;
   self.webStateToListenTo = nullptr;
   self.promoIsShowing = NO;
 }
 
-- (void)logTabGridEntered {
-  [self dismissPromoAnimated:YES];
-}
-
-- (void)logPopupMenuEntered {
-  [self dismissPromoAnimated:YES];
-}
-
+// Handles the user performing the promo action.
 - (void)logUserPerformedPromoAction {
+  if (self.promoShownTime.is_null()) {
+    return;
+  }
   [self logPromoAction:self.currentPromoReason
         promoShownTime:self.promoShownTime];
   self.promoShownTime = base::TimeTicks();
 }
 
+// Handles the user manually dismissing the promo.
 - (void)logUserDismissedPromo {
+  if (self.promoShownTime.is_null()) {
+    return;
+  }
   [self logPromoUserDismiss:self.currentPromoReason
              promoShownTime:self.promoShownTime];
   self.promoShownTime = base::TimeTicks();
 }
 
-- (void)dismissPromoAnimated:(BOOL)animated {
-  _dismissPromoTimer = nullptr;
-  [self notifyHandlerDismissPromo:animated];
+// Dismisses the promo, if it is showing, without recording a user interaction
+// or a timeout.
+- (void)dismissPromo {
+  self.promoShownTime = base::TimeTicks();
+  [self removePromoInfobar];
 }
 
 - (bool)promoCanBeDisplayed {
@@ -249,26 +336,115 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
                              GetFeatureForPromoReason(self.currentPromoReason));
 }
 
-- (void)notifyHandlerShowPromo {
-  [_handler showDefaultBrowserNonModalPromoWithReason:self.currentPromoReason];
+// Adds the promo infobar to the active WebState, which presents the promo
+// banner. Returns whether the infobar was added.
+- (BOOL)addPromoInfobar {
+  web::WebState* activeWebState =
+      self.webStateList ? self.webStateList->GetActiveWebState() : nullptr;
+  if (!activeWebState) {
+    return NO;
+  }
+  InfoBarManagerImpl* infobarManager =
+      InfoBarManagerImpl::FromWebState(activeWebState);
+  if (!infobarManager) {
+    return NO;
+  }
+
+  __weak __typeof(self) weakSelf = self;
+  auto delegate = std::make_unique<DefaultBrowserPromoNonModalInfoBarDelegate>(
+      self.currentPromoReason, base::BindOnce(^{
+        [weakSelf logUserPerformedPromoAction];
+      }),
+      base::BindOnce(^{
+        [weakSelf promoInfobarDestroyed];
+      }));
+  // If the infobar can't be added, it is destroyed right away, which resets the
+  // promo state through `-promoInfobarDestroyed`.
+  infobars::InfoBar* infobar =
+      infobarManager->AddInfoBar(std::make_unique<InfoBarIOS>(
+          InfobarType::kInfobarTypeConfirm, std::move(delegate)));
+  if (!infobar) {
+    return NO;
+  }
+  _promoInfobar = static_cast<InfoBarIOS*>(infobar);
+  _promoInfobarManagerObserver = std::make_unique<PromoInfoBarManagerObserver>(
+      infobarManager, base::BindRepeating(^{
+        [weakSelf dismissPromo];
+      }));
+  return YES;
 }
 
-- (void)notifyHandlerDismissPromo:(BOOL)animated {
-  [_handler dismissDefaultBrowserNonModalPromoAnimated:animated];
+// Removes the promo infobar, if any, which dismisses the promo banner.
+- (void)removePromoInfobar {
+  InfoBarIOS* infobar = _promoInfobar.get();
+  _promoInfobar = nullptr;
+  _promoInfobarManagerObserver = nullptr;
+  // iOS infobars are deleted synchronously when removed, so the infobar always
+  // has an owner while `_promoInfobar` points to it.
+  if (infobar) {
+    CHECK(infobar->owner());
+    infobar->owner()->RemoveInfoBar(infobar);
+  }
+}
+
+// Called when the promo infobar is destroyed, whatever the reason.
+- (void)promoInfobarDestroyed {
+  _promoInfobar = nullptr;
+  _promoInfobarManagerObserver = nullptr;
+  if (!self.promoShownTime.is_null()) {
+    // Neither the user nor the scheduler dismissed the promo, so the banner
+    // timed out.
+    [self logPromoTimeout:self.currentPromoReason
+           promoShownTime:self.promoShownTime];
+    self.promoShownTime = base::TimeTicks();
+  }
+  if (self.tracker && self.currentPromoReason !=
+                          NonModalDefaultBrowserPromoReason::PromoReasonNone) {
+    self.tracker->Dismissed(GetFeatureForPromoReason(self.currentPromoReason));
+  }
+  [self resetPromoState];
+}
+
+// Records that the promo banner was presented to the user.
+- (void)recordPromoShown {
+  [self logPromoAppear:self.currentPromoReason];
+  self.promoShownTime = base::TimeTicks::Now();
+  LogToFETDefaultBrowserPromoShown(self.tracker);
+}
+
+// Records the user-initiated dismissals of the promo banner shown for
+// `request`.
+- (void)observeUserDismissalForRequest:(OverlayRequest*)request {
+  __weak __typeof(self) weakSelf = self;
+  request->GetCallbackManager()->AddDispatchCallback(OverlayDispatchCallback(
+      base::BindRepeating(^(OverlayResponse* response) {
+        [weakSelf logUserDismissedPromo];
+      }),
+      InfobarBannerUserInitiatedDismissalResponse::ResponseSupport()));
+}
+
+// Handles browser view visibility changes.
+- (void)browserViewVisibilityDidChange:(BrowserViewVisibilityState)state {
+  _browserViewVisibilityState = state;
+  // The banner can only be seen on the browser view, e.g. not in the tab grid.
+  if (state == BrowserViewVisibilityState::kNotInViewHierarchy) {
+    [self cancelShowPromoTimer];
+    [self dismissPromo];
+  }
 }
 
 - (void)onEnteringBackground:
             (NonModalDefaultBrowserPromoReason)currentPromoReason
-              promoIsShowing:(bool)promoIsShowing {
+               promoWasShown:(bool)promoWasShown {
   if (currentPromoReason !=
           NonModalDefaultBrowserPromoReason::PromoReasonNone &&
-      !promoIsShowing) {
+      !promoWasShown) {
     LogNonModalPromoAction(NonModalPromoAction::kBackgroundCancel,
                            MetricTypeForPromoReason(currentPromoReason),
                            _userInteractionWithNonModalPromoCount);
   }
   [self cancelShowPromoTimer];
-  [self dismissPromoAnimated:NO];
+  [self dismissPromo];
 }
 
 - (void)logPromoAppear:(NonModalDefaultBrowserPromoReason)currentPromoReason {
@@ -318,9 +494,14 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
 
 - (void)setBrowser:(Browser*)browser {
   if (_browser) {
+    [self cancelShowPromoTimer];
+    // The promo infobar belongs to a WebState of the browser being removed.
+    [self dismissPromo];
+    _browserViewVisibilitySubscription = {};
+    _browserViewVisibilityState.reset();
+    _browserObserver = nullptr;
     self.webStateList = nullptr;
     self.overlayPresenter = nullptr;
-    _handler = nil;
   }
 
   _browser = browser;
@@ -330,8 +511,16 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
     self.webStateList = _browser->GetWebStateList();
     self.overlayPresenter = OverlayPresenter::FromBrowser(
         _browser, OverlayModality::kInfobarBanner);
-    _handler = HandlerForProtocol(browser->GetCommandDispatcher(),
-                                  DefaultBrowserPromoNonModalCommands);
+    if (BrowserViewVisibilityNotifierBrowserAgent* visibilityNotifier =
+            BrowserViewVisibilityNotifierBrowserAgent::FromBrowser(_browser)) {
+      __weak __typeof(self) weakSelf = self;
+      _browserViewVisibilitySubscription =
+          visibilityNotifier->RegisterBrowserVisibilityStateChangedCallback(
+              base::BindRepeating(^(BrowserViewVisibilityState currentState,
+                                    BrowserViewVisibilityState previousState) {
+                [weakSelf browserViewVisibilityDidChange:currentState];
+              }));
+    }
   }
 }
 
@@ -436,6 +625,12 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
     if (status.new_active_web_state != self.webStateToListenTo) {
       [self cancelShowPromoTimer];
     }
+    // The promo banner belongs to the previously active WebState, so it is
+    // removed. It is recorded as a timeout, like when the promo stayed over the
+    // new tab until it timed out.
+    if (self.promoIsShowing) {
+      [self removePromoInfobar];
+    }
   }
 }
 
@@ -461,8 +656,15 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
 - (void)overlayPresenter:(OverlayPresenter*)presenter
     willShowOverlayForRequest:(OverlayRequest*)request
           initialPresentation:(BOOL)initialPresentation {
+  if (IsPromoInfobarRequest(request)) {
+    if (initialPresentation) {
+      [self observeUserDismissalForRequest:request];
+      [self recordPromoShown];
+    }
+    return;
+  }
   [self cancelShowPromoTimer];
-  [self dismissPromoAnimated:YES];
+  [self dismissPromo];
 }
 
 - (void)overlayPresenterDestroyed:(OverlayPresenter*)presenter {
@@ -475,7 +677,7 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
     transitionedToActivationLevel:(SceneActivationLevel)level {
   if (level <= SceneActivationLevelBackground) {
     [self onEnteringBackground:self.currentPromoReason
-                promoIsShowing:self.promoIsShowing];
+                 promoWasShown:!self.promoShownTime.is_null()];
   }
 }
 
@@ -557,6 +759,16 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
     return;
   }
 
+  // Don't queue the promo behind another banner that is already presented, and
+  // only display when the browser view is on screen.
+  if ((self.overlayPresenter && self.overlayPresenter->IsShowingOverlayUI()) ||
+      self.sceneState.tabGridState.tabGridVisible ||
+      _browserViewVisibilityState ==
+          BrowserViewVisibilityState::kNotInViewHierarchy) {
+    [self cancelShowPromoTimer];
+    return;
+  }
+
   // Record the impression before calling ShouldTriggerHelpUI, as it will
   // increase the impression count.
   _userInteractionWithNonModalPromoCount = [self nonModalPromoInteractionCount];
@@ -568,35 +780,13 @@ NonModalPromoTriggerType MetricTypeForPromoReason(
   }
 
   _showPromoTimer = nullptr;
-  [self notifyHandlerShowPromo];
   self.promoIsShowing = YES;
-  [self logPromoAppear:self.currentPromoReason];
-  self.promoShownTime = base::TimeTicks::Now();
-
-  if (!UIAccessibilityIsVoiceOverRunning()) {
-    [self startDismissPromoTimer];
-  }
-}
-
-- (void)startDismissPromoTimer {
-  if (_dismissPromoTimer) {
-    return;
-  }
-
-  __weak __typeof(self) weakSelf = self;
-  _dismissPromoTimer = std::make_unique<base::OneShotTimer>();
-  _dismissPromoTimer->Start(FROM_HERE, kPromoTimeout, base::BindOnce(^{
-                              [weakSelf dismissPromoTimerFinished];
-                            }));
-}
-
-- (void)dismissPromoTimerFinished {
-  _dismissPromoTimer = nullptr;
-  if (self.promoIsShowing) {
-    [self logPromoTimeout:self.currentPromoReason
-           promoShownTime:self.promoShownTime];
-    self.promoShownTime = base::TimeTicks();
-    [self notifyHandlerDismissPromo:YES];
+  // The promo is recorded as shown when its banner is presented, in
+  // `-overlayPresenter:willShowOverlayForRequest:initialPresentation:`.
+  if (![self addPromoInfobar] && self.promoIsShowing) {
+    // The infobar couldn't be created. A rejected infobar is destroyed right
+    // away, which already cleaned up the promo state.
+    [self promoInfobarDestroyed];
   }
 }
 

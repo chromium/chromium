@@ -30,7 +30,6 @@
 #import "ios/chrome/browser/browser_view/ui_bundled/safe_area_provider.h"
 #import "ios/chrome/browser/content_suggestions/public/ntp_home_constants.h"
 #import "ios/chrome/browser/crash_report/model/crash_keys_helper.h"
-#import "ios/chrome/browser/default_browser/promo/non_modal/coordinator/default_promo_non_modal_presentation_delegate.h"
 #import "ios/chrome/browser/discover_feed/model/feed_constants.h"
 #import "ios/chrome/browser/first_run/public/first_run_util.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
@@ -1349,24 +1348,9 @@ bool IsFullscreenNextIAEnabled() {
         hideFloatyIfInvokedAnimated:YES
                          fromSource:gemini::FloatyUpdateSource::ViewTransition];
   }
-  void (^superCall)() = ^{
-    [super presentViewController:viewControllerToPresent
-                        animated:flag
-                      completion:finalCompletionHandler];
-  };
-  // TODO(crbug.com/40628488): The Default Browser Promo is
-  // currently the only presented controller that allows interaction with the
-  // rest of the App while they are being presented. Dismiss it in case the
-  // user or system has triggered another presentation.
-  if ([self.nonModalPromoPresentationDelegate defaultNonModalPromoIsShowing]) {
-    self.visibilityState = BrowserViewVisibilityState::kVisible;
-    [self.nonModalPromoPresentationDelegate
-        dismissDefaultNonModalPromoAnimated:NO
-                                 completion:superCall];
-
-  } else {
-    superCall();
-  }
+  [super presentViewController:viewControllerToPresent
+                      animated:flag
+                    completion:finalCompletionHandler];
 }
 
 - (BOOL)shouldAutorotate {

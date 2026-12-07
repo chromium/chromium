@@ -18,12 +18,14 @@
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/feature_engagement/test/test_tracker.h"
+#import "components/infobars/core/confirm_infobar_delegate.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/app/application_delegate/fake_startup_information.h"
+#import "ios/chrome/browser/browser_view/model/browser_view_visibility_notifier_browser_agent.h"
+#import "ios/chrome/browser/browser_view/public/browser_view_visibility_state.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
-#import "ios/chrome/browser/default_browser/promo/non_modal/public/default_browser_promo_non_modal_commands.h"
 #import "ios/chrome/browser/default_browser/promo/non_modal/public/default_browser_promo_non_modal_metrics_util.h"
 #import "ios/chrome/browser/feature_engagement/model/event_exporter.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
@@ -31,12 +33,16 @@
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/infobars/model/test/fake_infobar_ios.h"
 #import "ios/chrome/browser/overlays/model/public/common/infobars/infobar_overlay_request_config.h"
+#import "ios/chrome/browser/overlays/model/public/infobar_banner/infobar_banner_overlay_responses.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_callback_manager.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_response.h"
 #import "ios/chrome/browser/overlays/model/test/fake_overlay_presentation_context.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
@@ -83,6 +89,7 @@ class NonModalDefaultBrowserPromoSchedulerSceneAgentTest : public PlatformTest {
 
     OverlayPresenter::FromBrowser(browser(), OverlayModality::kInfobarBanner)
         ->SetPresentationContext(&overlay_presentation_context_);
+    BrowserViewVisibilityNotifierBrowserAgent::CreateForBrowser(browser());
 
     // Add initial web state
     auto web_state = std::make_unique<web::FakeWebState>();
@@ -94,13 +101,6 @@ class NonModalDefaultBrowserPromoSchedulerSceneAgentTest : public PlatformTest {
         WebStateList::InsertionParams::Automatic().Activate());
 
     ClearDefaultBrowserPromoData();
-
-    promo_commands_handler_ =
-        OCMStrictProtocolMock(@protocol(DefaultBrowserPromoNonModalCommands));
-    [browser()->GetCommandDispatcher()
-        startDispatchingToTarget:promo_commands_handler_
-                     forProtocol:@protocol(
-                                     DefaultBrowserPromoNonModalCommands)];
 
     pip_commands_handler_ =
         OCMStrictProtocolMock(@protocol(PictureInPictureCommands));
@@ -122,7 +122,6 @@ class NonModalDefaultBrowserPromoSchedulerSceneAgentTest : public PlatformTest {
     [application_ stopMocking];
     [scene_state_ shutdown];
     scene_state_ = nil;
-    EXPECT_OCMOCK_VERIFY(promo_commands_handler_);
     EXPECT_OCMOCK_VERIFY(pip_commands_handler_);
     EXPECT_OCMOCK_VERIFY(application_);
   }
@@ -170,6 +169,9 @@ class NonModalDefaultBrowserPromoSchedulerSceneAgentTest : public PlatformTest {
   // Inserts a new `FakeWebState` into the `WebStateList` and returns it.
   web::FakeWebState* InsertNewWebState(bool activate) {
     auto web_state = std::make_unique<web::FakeWebState>();
+    web_state->SetNavigationManager(
+        std::make_unique<web::FakeNavigationManager>());
+    InfoBarManagerImpl::CreateForWebState(web_state.get());
     web::FakeWebState* raw_web_state = web_state.get();
     WebStateList::InsertionParams params =
         WebStateList::InsertionParams::Automatic();
@@ -187,6 +189,127 @@ class NonModalDefaultBrowserPromoSchedulerSceneAgentTest : public PlatformTest {
     web_state->SetLoading(false);
   }
 
+  // Makes the FET tracker allow (or not) the promo for `feature`.
+  void SetTrackerAllowsPromo(const base::Feature& feature, bool allowed) {
+    EXPECT_CALL(*mock_tracker_, WouldTriggerHelpUI(testing::Ref(feature)))
+        .WillRepeatedly(testing::Return(allowed));
+    EXPECT_CALL(*mock_tracker_, ShouldTriggerHelpUI(testing::Ref(feature)))
+        .WillRepeatedly(testing::Return(allowed));
+  }
+
+  // Simulates a successful page load in the active WebState.
+  void FinishPageLoad() {
+    test_web_state()->SetLoading(true);
+    test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+    test_web_state()->SetLoading(false);
+  }
+
+  // Returns the promo infobar in any WebState of the browser, or null if the
+  // promo isn't showing.
+  InfoBarIOS* GetPromoInfobar() {
+    WebStateList* web_state_list = browser()->GetWebStateList();
+    for (int index = 0; index < web_state_list->count(); ++index) {
+      InfoBarManagerImpl* manager = InfoBarManagerImpl::FromWebState(
+          web_state_list->GetWebStateAt(index));
+      if (!manager) {
+        continue;
+      }
+      for (infobars::InfoBar* infobar : manager->infobars()) {
+        if (infobar->delegate()->GetIdentifier() ==
+            infobars::InfoBarDelegate::
+                DEFAULT_BROWSER_NON_MODAL_PROMO_INFOBAR_DELEGATE_IOS) {
+          return static_cast<InfoBarIOS*>(infobar);
+        }
+      }
+    }
+    return nullptr;
+  }
+
+  // Simulates a tap on the promo banner's action button.
+  void AcceptPromo() {
+    InfoBarIOS* infobar = GetPromoInfobar();
+    ASSERT_TRUE(infobar);
+    infobar->delegate()->AsConfirmInfoBarDelegate()->Accept();
+  }
+
+  // Simulates the dismissal of the promo banner, e.g. after its timeout.
+  void RemovePromoInfobar() {
+    InfoBarIOS* infobar = GetPromoInfobar();
+    ASSERT_TRUE(infobar);
+    infobar->owner()->RemoveInfoBar(infobar);
+  }
+
+  // Returns the number of interactions with the Omnibox Paste promo recorded
+  // in the FET.
+  int GetOmniboxPastePromoInteractionCount() {
+    std::unique_ptr<feature_engagement::Tracker> tracker =
+        feature_engagement::CreateTestTracker(
+            std::make_unique<EventExporter>());
+    tracker->AddOnInitializedCallback(BoolArgumentQuitClosure());
+    run_loop_.Run();
+    std::vector<std::pair<feature_engagement::EventConfig, int>> events =
+        tracker->ListEvents(
+            feature_engagement::
+                kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature);
+    for (const auto& event : events) {
+      if (event.first.name == feature_engagement::events::
+                                  kNonModalDefaultBrowserPromoUrlPasteTrigger) {
+        return event.second;
+      }
+    }
+    return 0;
+  }
+
+  // Presents the banner of `infobar` in the active WebState and returns its
+  // request.
+  OverlayRequest* PresentBanner(InfoBarIOS* infobar) {
+    std::unique_ptr<OverlayRequest> added_request =
+        OverlayRequest::CreateWithConfig<InfobarOverlayRequestConfig>(
+            infobar, InfobarOverlayType::kBanner, infobar->high_priority());
+    OverlayRequest* request = added_request.get();
+    OverlayRequestQueue::FromWebState(test_web_state(),
+                                      OverlayModality::kInfobarBanner)
+        ->AddRequest(std::move(added_request));
+    return request;
+  }
+
+  // Adds an infobar with a banner, other than the promo, to the active
+  // WebState and returns it.
+  InfoBarIOS* AddOtherInfobar() {
+    std::unique_ptr<InfoBarIOS> added_infobar =
+        std::make_unique<FakeInfobarIOS>(InfobarType::kInfobarTypePasswordSave,
+                                         u"");
+    InfoBarIOS* infobar = added_infobar.get();
+    InfoBarManagerImpl::FromWebState(test_web_state())
+        ->AddInfoBar(std::move(added_infobar));
+    return infobar;
+  }
+
+  // Triggers the Omnibox Paste promo, without presenting its banner.
+  void TriggerOmniboxPastePromo() {
+    SetTrackerAllowsPromo(
+        feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
+        true);
+    [scheduler_ logUserPastedInOmnibox];
+    FinishPageLoad();
+    task_env_.FastForwardBy(base::Seconds(3));
+    ASSERT_TRUE(GetPromoInfobar());
+  }
+
+  // Shows the Omnibox Paste promo and presents its banner. If not null,
+  // `out_request` is set to the banner request.
+  void ShowOmniboxPastePromo(OverlayRequest** out_request = nullptr) {
+    TriggerOmniboxPastePromo();
+    InfoBarIOS* infobar = GetPromoInfobar();
+    ASSERT_TRUE(infobar);
+    OverlayRequest* request = PresentBanner(infobar);
+    if (out_request) {
+      *out_request = request;
+    }
+    // Presenting its own banner must not dismiss the promo.
+    ASSERT_TRUE(GetPromoInfobar());
+  }
+
   web::WebTaskEnvironment task_env_{
       web::WebTaskEnvironment::TimeSource::MOCK_TIME};
   base::test::ScopedFeatureList feature_list_;
@@ -194,7 +317,6 @@ class NonModalDefaultBrowserPromoSchedulerSceneAgentTest : public PlatformTest {
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<feature_engagement::test::MockTracker> mock_tracker_;
   FakeOverlayPresentationContext overlay_presentation_context_;
-  id promo_commands_handler_;
   id pip_commands_handler_;
   NonModalDefaultBrowserPromoSchedulerSceneAgent* scheduler_;
   id application_ = nil;
@@ -205,74 +327,46 @@ class NonModalDefaultBrowserPromoSchedulerSceneAgentTest : public PlatformTest {
 // Tests that the omnibox paste event triggers the promo to show.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestOmniboxPasteShowsPromo) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
+      true);
 
   [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
+  FinishPageLoad();
 
   // First advance the timer by a small delay. This should not trigger the
   // promo.
   task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
 
   // Then advance the timer by the remaining post-load delay. This should
   // trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonOmniboxPaste];
   task_env_.FastForwardBy(base::Seconds(2));
-
-  [promo_commands_handler_ verify];
+  InfoBarIOS* infobar = GetPromoInfobar();
+  ASSERT_TRUE(infobar);
+  EXPECT_EQ(InfobarType::kInfobarTypeConfirm, infobar->infobar_type());
 }
 
 // Tests that the entering the app via first party scheme event triggers the
 // promo.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestFirstPartySchemeShowsPromo) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalAppSwitcherDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalAppSwitcherDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalAppSwitcherDefaultBrowserFeature,
+      true);
 
   [scheduler_ logUserEnteredAppViaFirstPartyScheme];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
+  FinishPageLoad();
 
   // First advance the timer by a small delay. This should not trigger the
   // promo.
   task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
 
   // Then advance the timer by the remaining post-load delay. This should
   // trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonAppSwitcher];
   task_env_.FastForwardBy(base::Seconds(2));
-
-  [promo_commands_handler_ verify];
+  EXPECT_TRUE(GetPromoInfobar());
 }
 
 // Tests that when the app is entered via a first party scheme and the link
@@ -288,11 +382,8 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   web::FakeWebState* new_web_state = InsertNewWebState(/*activate=*/true);
   SimulatePageLoad(new_web_state);
 
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonAppSwitcher];
   task_env_.FastForwardBy(base::Seconds(3));
-  EXPECT_OCMOCK_VERIFY(promo_commands_handler_);
+  EXPECT_TRUE(GetPromoInfobar());
 }
 
 // Tests that when the app is entered via a first party scheme with an empty
@@ -311,11 +402,8 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   web::FakeWebState* new_web_state = InsertNewWebState(/*activate=*/true);
   SimulatePageLoad(new_web_state);
 
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonAppSwitcher];
   task_env_.FastForwardBy(base::Seconds(3));
-  EXPECT_OCMOCK_VERIFY(promo_commands_handler_);
+  EXPECT_TRUE(GetPromoInfobar());
 }
 
 // Tests that when the app is entered via a first party scheme and a tab is
@@ -332,11 +420,8 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   InsertNewWebState(/*activate=*/false);
   SimulatePageLoad(test_web_state());
 
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonAppSwitcher];
   task_env_.FastForwardBy(base::Seconds(3));
-  EXPECT_OCMOCK_VERIFY(promo_commands_handler_);
+  EXPECT_TRUE(GetPromoInfobar());
 }
 
 // Tests that retargeting to an inserted active tab happens at most once per
@@ -355,9 +440,8 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   web::FakeWebState* second_web_state = InsertNewWebState(/*activate=*/true);
   SimulatePageLoad(second_web_state);
 
-  // The strict mock fails if `showDefaultBrowserNonModalPromoWithReason:` is
-  // called.
   task_env_.FastForwardBy(base::Seconds(3));
+  EXPECT_FALSE(GetPromoInfobar());
 }
 
 // Tests that once the initial tab finishes loading, closing the sole tab and
@@ -375,9 +459,8 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   web::FakeWebState* new_web_state = InsertNewWebState(/*activate=*/true);
   SimulatePageLoad(new_web_state);
 
-  // The strict mock fails if `showDefaultBrowserNonModalPromoWithReason:` is
-  // called.
   task_env_.FastForwardBy(base::Seconds(3));
+  EXPECT_FALSE(GetPromoInfobar());
 }
 
 // Tests that retargeting is only allowed for the first insertion after a first
@@ -394,9 +477,8 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   web::FakeWebState* new_web_state = InsertNewWebState(/*activate=*/true);
   SimulatePageLoad(new_web_state);
 
-  // The strict mock fails if `showDefaultBrowserNonModalPromoWithReason:` is
-  // called.
   task_env_.FastForwardBy(base::Seconds(3));
+  EXPECT_FALSE(GetPromoInfobar());
 }
 
 // Tests that when the link opens in Incognito, a later unrelated new active tab
@@ -415,40 +497,22 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   web::FakeWebState* new_web_state = InsertNewWebState(/*activate=*/true);
   SimulatePageLoad(new_web_state);
 
-  // The strict mock fails if `showDefaultBrowserNonModalPromoWithReason:` is
-  // called.
   task_env_.FastForwardBy(base::Seconds(3));
+  EXPECT_FALSE(GetPromoInfobar());
 }
 
 // Tests that the completed share event triggers the promo.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestShareCompletedShowsPromo) {
-  // Mock the FET tracker.
-  EXPECT_CALL(
-      *mock_tracker_,
-      WouldTriggerHelpUI(testing::Ref(
-          feature_engagement::kIPHiOSPromoNonModalShareDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(
-      *mock_tracker_,
-      ShouldTriggerHelpUI(testing::Ref(
-          feature_engagement::kIPHiOSPromoNonModalShareDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalShareDefaultBrowserFeature, true);
 
   [scheduler_ logUserFinishedActivityFlow];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
+  FinishPageLoad();
 
   // Advance the timer by the post-share delay. This should trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonShare];
   task_env_.FastForwardBy(base::Seconds(1));
-
-  [promo_commands_handler_ verify];
+  EXPECT_TRUE(GetPromoInfobar());
 }
 
 // Tests that if the promo can't be shown when the show timer fires, the pending
@@ -464,18 +528,15 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
       .WillOnce(testing::Return(false))
       .WillRepeatedly(testing::Return(true));
 
-  // The first attempt is rejected by the tracker when the timer fires. The
-  // strict mock fails if the promo is shown.
+  // The first attempt is rejected by the tracker when the timer fires.
   [scheduler_ logUserFinishedActivityFlow];
   task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
 
   // A later trigger shows the promo.
   [scheduler_ logUserFinishedActivityFlow];
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonShare];
   task_env_.FastForwardBy(base::Seconds(1));
-  EXPECT_OCMOCK_VERIFY(promo_commands_handler_);
+  EXPECT_TRUE(GetPromoInfobar());
 }
 
 // Tests that if the promo becomes ineligible before the show timer fires, the
@@ -500,15 +561,13 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   [scheduler_ logUserFinishedActivityFlow];
   eligible = false;
   task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
   eligible = true;
 
   // A later trigger shows the promo.
   [scheduler_ logUserFinishedActivityFlow];
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonShare];
   task_env_.FastForwardBy(base::Seconds(1));
-  EXPECT_OCMOCK_VERIFY(promo_commands_handler_);
+  EXPECT_TRUE(GetPromoInfobar());
 }
 
 // Tests that if the promo can't be shown when the show timer fires,
@@ -526,12 +585,10 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   base::HistogramTester histogram_tester;
   [scheduler_ logUserFinishedActivityFlow];
   task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
 
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:NO];
   [scheduler_ sceneState:nil
       transitionedToActivationLevel:SceneActivationLevelBackground];
-  EXPECT_OCMOCK_VERIFY(promo_commands_handler_);
 
   histogram_tester.ExpectBucketCount("IOS.DefaultBrowserPromo.NonModal.Share",
                                      NonModalPromoAction::kBackgroundCancel, 0);
@@ -540,44 +597,21 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
       NonModalPromoAction::kBackgroundCancel, 0);
 }
 
-// Tests that the promo dismisses automatically after the dismissal time and
-// the event is stored.
+// Tests that the dismissal of the banner by its timeout is recorded.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestTimeoutDismissesPromo) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
+  base::HistogramTester histogram_tester;
+  ShowOmniboxPastePromo();
 
-  [scheduler_ logUserPastedInOmnibox];
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kAppear, 1);
 
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
+  RemovePromoInfobar();
 
-  // Advance the timer by the post-load delay. This should trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonOmniboxPaste];
-  task_env_.FastForwardBy(base::Seconds(3));
-
-  [promo_commands_handler_ verify];
-
-  // Advance the timer by the default dismissal time. This should dismiss the
-  // promo.
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:YES];
-  task_env_.FastForwardBy(base::Seconds(60));
-  [promo_commands_handler_ verify];
-
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kTimeout, 1);
   // Check that NSUserDefaults has been updated.
   EXPECT_EQ(UserInteractionWithNonModalPromoCount(), 1);
 }
@@ -585,32 +619,8 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
 // Tests that if the user takes the promo action, that is handled correctly.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestActionDismissesPromo) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-
-  [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
-
-  // Advance the timer by the post-load delay. This should trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonOmniboxPaste];
-  task_env_.FastForwardBy(base::Seconds(3));
-
-  [promo_commands_handler_ verify];
+  base::HistogramTester histogram_tester;
+  ShowOmniboxPastePromo();
 
   if (IsDefaultAppsDestinationAvailable()) {
     [[pip_commands_handler_ expect]
@@ -619,7 +629,7 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
     NSURL* url = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
     [[application_ expect] openURL:url options:{} completionHandler:nil];
   }
-  [scheduler_ logUserPerformedPromoAction];
+  AcceptPromo();
 
   if (IsDefaultAppsDestinationAvailable()) {
     [pip_commands_handler_ verify];
@@ -627,116 +637,94 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
     [application_ verify];
   }
 
+  // The banner is dismissed after the action, which must not be recorded as a
+  // timeout.
+  RemovePromoInfobar();
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kAccepted, 1);
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kTimeout, 0);
+
   // Check that NSUserDefaults has been updated.
   EXPECT_EQ(UserInteractionWithNonModalPromoCount(), 1);
 
   // Check that the FET has been updated.
-  std::unique_ptr<feature_engagement::Tracker> tracker =
-      feature_engagement::CreateTestTracker(std::make_unique<EventExporter>());
-  tracker->AddOnInitializedCallback(BoolArgumentQuitClosure());
-  run_loop_.Run();
-  unsigned int interactions = 0;
-  std::vector<std::pair<feature_engagement::EventConfig, int>> events =
-      tracker->ListEvents(
-          feature_engagement::
-              kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature);
-  for (const auto& event : events) {
-    if (event.first.name == feature_engagement::events::
-                                kNonModalDefaultBrowserPromoUrlPasteTrigger) {
-      interactions = event.second;
-      break;
-    }
-  }
-
-  EXPECT_EQ((int)interactions, 1);
+  EXPECT_EQ(GetOmniboxPastePromoInteractionCount(), 1);
 }
 
 // Tests that if the user manages to trigger multiple interactions, the
 // interactions count is only incremented once.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestMultipleInteractionsOnlyIncrementsCountOnce) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-
-  [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
-
-  // Advance the timer by the post-load delay. This should trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonOmniboxPaste];
-  task_env_.FastForwardBy(base::Seconds(3));
-
-  [promo_commands_handler_ verify];
+  ShowOmniboxPastePromo();
 
   if (IsDefaultAppsDestinationAvailable()) {
     OCMStub(
         [pip_commands_handler_ showPictureInPictureWithConfig:[OCMArg any]]);
   }
 
-  // Attempt to log the action 3 times.
-  [scheduler_ logUserPerformedPromoAction];
-  [scheduler_ logUserPerformedPromoAction];
-  [scheduler_ logUserPerformedPromoAction];
+  // Attempt to accept the promo 3 times.
+  AcceptPromo();
+  AcceptPromo();
+  AcceptPromo();
 
   // Check that NSUserDefaults has been updated, incremented only by 1.
   EXPECT_EQ(UserInteractionWithNonModalPromoCount(), 1);
 
   // Check that the FET has been updated.
-  std::unique_ptr<feature_engagement::Tracker> tracker =
-      feature_engagement::CreateTestTracker(std::make_unique<EventExporter>());
-  tracker->AddOnInitializedCallback(BoolArgumentQuitClosure());
-  run_loop_.Run();
-  unsigned int interactions = 0;
-  std::vector<std::pair<feature_engagement::EventConfig, int>> events =
-      tracker->ListEvents(
-          feature_engagement::
-              kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature);
-  for (const auto& event : events) {
-    if (event.first.name == feature_engagement::events::
-                                kNonModalDefaultBrowserPromoUrlPasteTrigger) {
-      interactions = event.second;
-      break;
-    }
-  }
+  EXPECT_EQ(GetOmniboxPastePromoInteractionCount(), 1);
+}
 
-  EXPECT_EQ((int)interactions, 1);
+// Tests that a user-initiated dismissal of the banner is recorded as such.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestUserDismissalIsRecorded) {
+  base::HistogramTester histogram_tester;
+  OverlayRequest* request = nullptr;
+  ShowOmniboxPastePromo(&request);
+  ASSERT_TRUE(request);
+
+  request->GetCallbackManager()->DispatchResponse(
+      OverlayResponse::CreateWithInfo<
+          InfobarBannerUserInitiatedDismissalResponse>());
+  RemovePromoInfobar();
+
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kDismiss, 1);
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kTimeout, 0);
+}
+
+// Tests that switching to another tab dismisses the shown promo and records it
+// as a timeout.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestTabSwitchDismissesShownPromo) {
+  base::HistogramTester histogram_tester;
+  ShowOmniboxPastePromo();
+
+  auto web_state = std::make_unique<web::FakeWebState>();
+  browser()->GetWebStateList()->InsertWebState(
+      std::move(web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  EXPECT_FALSE(GetPromoInfobar());
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kTimeout, 1);
 }
 
 // Tests that if the user switches to a different tab before the post-load timer
 // finishes, the promo does not show.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestTabSwitchPreventsPromoShown) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
+      true);
   [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
+  FinishPageLoad();
 
   // Switch to a new tab.
   auto web_state = std::make_unique<web::FakeWebState>();
@@ -744,30 +732,18 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
       std::move(web_state),
       WebStateList::InsertionParams::Automatic().Activate());
 
-  // Advance the timer and the mock handler should not have any interactions.
   task_env_.FastForwardBy(base::Seconds(60));
+  EXPECT_FALSE(GetPromoInfobar());
 }
 
 // Tests that if a message is triggered on page load, the promo is not shown.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestMessagePreventsPromoShown) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
+      true);
   [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
+  FinishPageLoad();
 
   InfobarType type = InfobarType::kInfobarTypePasswordSave;
 
@@ -779,157 +755,123 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
 
   OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
       test_web_state(), OverlayModality::kInfobarBanner);
-
-  // Showing a message will also dismiss any existing promos.
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:YES];
   queue->AddRequest(
       OverlayRequest::CreateWithConfig<InfobarOverlayRequestConfig>(
           infobar, InfobarOverlayType::kBanner, infobar->high_priority()));
 
-  [promo_commands_handler_ verify];
-
-  // Advance the timer and the mock handler not have any interaction.
   task_env_.FastForwardBy(base::Seconds(60));
+  EXPECT_FALSE(GetPromoInfobar());
+}
+
+// Tests that another banner being shown dismisses the promo, without recording
+// a timeout.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestMessageDismissesShownPromo) {
+  base::HistogramTester histogram_tester;
+  ShowOmniboxPastePromo();
+
+  // Banners are presented one at a time, so the promo makes room for the new
+  // banner.
+  AddOtherInfobar();
+
+  EXPECT_FALSE(GetPromoInfobar());
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kTimeout, 0);
+}
+
+// Tests that the promo isn't shown while another banner is presented.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestPresentedBannerPreventsPromoShown) {
+  PresentBanner(AddOtherInfobar());
+
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
+      true);
+  [scheduler_ logUserPastedInOmnibox];
+  FinishPageLoad();
+  task_env_.FastForwardBy(base::Seconds(60));
+
+  EXPECT_FALSE(GetPromoInfobar());
+}
+
+// Tests that a promo whose banner was never presented is neither recorded as
+// shown nor as timed out.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestUnpresentedPromoIsNotRecorded) {
+  base::HistogramTester histogram_tester;
+  TriggerOmniboxPastePromo();
+
+  EXPECT_CALL(*mock_tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)));
+  RemovePromoInfobar();
+
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kAppear, 0);
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kTimeout, 0);
+}
+
+// Tests that opening the popup menu dismisses the promo.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestPopupMenuDismissesPromo) {
+  ShowOmniboxPastePromo();
+
+  [scheduler_ logPopupMenuEntered];
+
+  EXPECT_FALSE(GetPromoInfobar());
+  EXPECT_EQ(UserInteractionWithNonModalPromoCount(), 0);
 }
 
 // Tests that backgrounding the app with the promo showing hides the promo but
 // does not update the shown promo count.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestBackgroundingDismissesPromo) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-
-  [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
-
-  // Advance the timer by the post-load delay. This should trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonOmniboxPaste];
-  task_env_.FastForwardBy(base::Seconds(3));
-
-  [promo_commands_handler_ verify];
+  ShowOmniboxPastePromo();
 
   // Background the app.
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:NO];
   [scheduler_ sceneState:nil
       transitionedToActivationLevel:SceneActivationLevelBackground];
-  [promo_commands_handler_ verify];
+  EXPECT_FALSE(GetPromoInfobar());
 
   // Check that NSUserDefaults has not been updated.
   EXPECT_EQ(UserInteractionWithNonModalPromoCount(), 0);
 
-  // Check that the FET has been updated.
-  std::unique_ptr<feature_engagement::Tracker> tracker =
-      feature_engagement::CreateTestTracker(std::make_unique<EventExporter>());
-  tracker->AddOnInitializedCallback(BoolArgumentQuitClosure());
-  run_loop_.Run();
-  unsigned int interactions = 0;
-  std::vector<std::pair<feature_engagement::EventConfig, int>> events =
-      tracker->ListEvents(
-          feature_engagement::
-              kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature);
-  for (const auto& event : events) {
-    if (event.first.name == feature_engagement::events::
-                                kNonModalDefaultBrowserPromoUrlPasteTrigger) {
-      interactions = event.second;
-      break;
-    }
-  }
-
-  EXPECT_EQ((int)interactions, 0);
+  // Check that the FET has not been updated.
+  EXPECT_EQ(GetOmniboxPastePromoInteractionCount(), 0);
 }
 
 // Tests that entering the tab grid with the promo showing hides the promo but
 // does not update the shown promo count.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestTabGridDismissesPromo) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-
-  [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
-
-  // Advance the timer by the post-load delay. This should trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonOmniboxPaste];
-  task_env_.FastForwardBy(base::Seconds(3));
-
-  [promo_commands_handler_ verify];
+  ShowOmniboxPastePromo();
 
   // Enter the tab grid.
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:YES];
+  EXPECT_CALL(*mock_tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)));
   [scheduler_ logTabGridEntered];
-  [promo_commands_handler_ verify];
+  EXPECT_FALSE(GetPromoInfobar());
 
   // Check that NSUserDefaults has not been updated.
   EXPECT_EQ(UserInteractionWithNonModalPromoCount(), 0);
 
-  // Check that the FET has been updated.
-  std::unique_ptr<feature_engagement::Tracker> tracker =
-      feature_engagement::CreateTestTracker(std::make_unique<EventExporter>());
-  tracker->AddOnInitializedCallback(BoolArgumentQuitClosure());
-  run_loop_.Run();
-  unsigned int interactions = 0;
-  std::vector<std::pair<feature_engagement::EventConfig, int>> events =
-      tracker->ListEvents(
-          feature_engagement::
-              kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature);
-  for (const auto& event : events) {
-    if (event.first.name == feature_engagement::events::
-                                kNonModalDefaultBrowserPromoUrlPasteTrigger) {
-      interactions = event.second;
-      break;
-    }
-  }
-
-  EXPECT_EQ((int)interactions, 0);
+  // Check that the FET has not been updated.
+  EXPECT_EQ(GetOmniboxPastePromoInteractionCount(), 0);
 }
 
 // Tests background cancel metric logs correctly.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestBackgroundCancelMetric) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
+      true);
 
   base::HistogramTester histogram_tester;
   histogram_tester.ExpectUniqueSample(
@@ -937,9 +879,6 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
       NonModalPromoAction::kBackgroundCancel, 0);
 
   [scheduler_ logUserPastedInOmnibox];
-
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:NO];
 
   [scheduler_ sceneState:nil
       transitionedToActivationLevel:SceneActivationLevelBackground];
@@ -952,39 +891,8 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
 // Tests background cancel metric is not logged after a promo is shown.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestBackgroundCancelMetricNotLogAfterPromoShown) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-
   base::HistogramTester histogram_tester;
-  histogram_tester.ExpectUniqueSample(
-      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
-      NonModalPromoAction::kBackgroundCancel, 0);
-
-  [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
-
-  // Advance the timer by the post-load delay. This should trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonOmniboxPaste];
-  task_env_.FastForwardBy(base::Seconds(3));
-  [promo_commands_handler_ verify];
-
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:NO];
+  ShowOmniboxPastePromo();
 
   [scheduler_ sceneState:nil
       transitionedToActivationLevel:SceneActivationLevelBackground];
@@ -997,44 +905,10 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
 // Tests background cancel metric is not logged after a promo is dismissed.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestBackgroundCancelMetricNotLogAfterPromoDismiss) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-
   base::HistogramTester histogram_tester;
-  histogram_tester.ExpectUniqueSample(
-      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
-      NonModalPromoAction::kBackgroundCancel, 0);
+  ShowOmniboxPastePromo();
 
-  [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
-
-  // Advance the timer by the post-load delay. This should trigger the promo.
-  [[promo_commands_handler_ expect]
-      showDefaultBrowserNonModalPromoWithReason:
-          NonModalDefaultBrowserPromoReason::PromoReasonOmniboxPaste];
-  task_env_.FastForwardBy(base::Seconds(3));
-  [promo_commands_handler_ verify];
-
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:YES];
-
-  task_env_.FastForwardBy(base::Seconds(100));
-
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:NO];
+  RemovePromoInfobar();
 
   [scheduler_ sceneState:nil
       transitionedToActivationLevel:SceneActivationLevelBackground];
@@ -1057,34 +931,18 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   NSUserDefaults* standardDefaults = [NSUserDefaults standardUserDefaults];
   [standardDefaults setObject:[NSDate date]
                        forKey:@"lastTimeUserInteractedWithFullscreenPromo"];
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(false));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(false));
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
+      false);
 
   [scheduler_ logUserPastedInOmnibox];
-
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
+  FinishPageLoad();
 
   // Advance the timer by the post-load delay. This should not trigger the
   // promo.
   task_env_.FastForwardBy(base::Seconds(3));
-  // Advance the timer by the post-load delay. This should not dismiss the
-  // promo.
   task_env_.FastForwardBy(base::Seconds(100));
-
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:NO];
+  EXPECT_FALSE(GetPromoInfobar());
 
   [scheduler_ sceneState:nil
       transitionedToActivationLevel:SceneActivationLevelBackground];
@@ -1101,14 +959,10 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest, NoPromoIfDefault) {
   LogOpenHTTPURLFromExternalURL();
 
   [scheduler_ logUserPastedInOmnibox];
+  FinishPageLoad();
 
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
-
-  // Advance the timer and the mock handler should not have any interactions.
   task_env_.FastForwardBy(base::Seconds(60));
+  EXPECT_FALSE(GetPromoInfobar());
 }
 
 // Tests that if the promo can't be shown, the state is cleaned up, so a
@@ -1116,17 +970,9 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest, NoPromoIfDefault) {
 // crbug.com/1224427
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        NoDCHECKIfPromoNotShown) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(true));
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
+      true);
 
   [scheduler_ logUserPastedInOmnibox];
 
@@ -1139,47 +985,150 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
 
   // Activate the first page again.
   browser()->GetWebStateList()->ActivateWebStateAt(0);
+  FinishPageLoad();
 
-  // Finish loading the page.
-  test_web_state()->SetLoading(true);
-  test_web_state()->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  test_web_state()->SetLoading(false);
-
-  // Advance the timer and the mock handler should not have any interactions and
-  // there should be no DCHECK.
+  // Advance the timer, the promo should not show and there should be no
+  // DCHECK.
   task_env_.FastForwardBy(base::Seconds(60));
+  EXPECT_FALSE(GetPromoInfobar());
 }
 
 // Tests that backgrounding the app will not record anything if promo couldn't
 // have been displayed. See b/326565601.
 TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
        TestBackgroundingDoesNotRecordIfCannotDisplayPromo) {
-  // Mock the FET tracker.
-  EXPECT_CALL(*mock_tracker_,
-              WouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(false));
-  EXPECT_CALL(*mock_tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::
-                      kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature)))
-      .WillRepeatedly(testing::Return(false));
+  SetTrackerAllowsPromo(
+      feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
+      false);
 
   base::HistogramTester histogram_tester;
   [scheduler_ logUserPastedInOmnibox];
 
   // Background the app before page is finished loading.
   test_web_state()->SetLoading(true);
-  [[promo_commands_handler_ expect]
-      dismissDefaultBrowserNonModalPromoAnimated:NO];
   [scheduler_ sceneState:nil
       transitionedToActivationLevel:SceneActivationLevelBackground];
-  [promo_commands_handler_ verify];
 
   // Check that backgrounding did not record any metrics.
   histogram_tester.ExpectUniqueSample(
       "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
       NonModalPromoAction::kBackgroundCancel, 0);
+}
+
+// Tests that entering the tab grid cancels a pending show timer.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestTabGridEnteredCancelsPendingTimer) {
+  ExpectPromoFeatureNeverTriggers(
+      feature_engagement::kIPHiOSPromoNonModalShareDefaultBrowserFeature);
+
+  [scheduler_ logUserFinishedActivityFlow];
+  [scheduler_ logTabGridEntered];
+
+  task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
+}
+
+// Tests that opening the popup menu cancels a pending show timer.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestPopupMenuEnteredCancelsPendingTimer) {
+  ExpectPromoFeatureNeverTriggers(
+      feature_engagement::kIPHiOSPromoNonModalShareDefaultBrowserFeature);
+
+  [scheduler_ logUserFinishedActivityFlow];
+  [scheduler_ logPopupMenuEntered];
+
+  task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
+}
+
+// Tests that the promo is not triggered while the tab grid is visible.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestDoesNotShowPromoWhenTabGridVisible) {
+  ExpectPromoFeatureNeverTriggers(
+      feature_engagement::kIPHiOSPromoNonModalShareDefaultBrowserFeature);
+
+  scene_state_.tabGridState.tabGridVisible = YES;
+  [scheduler_ logUserFinishedActivityFlow];
+
+  task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
+}
+
+// Tests that the browser view leaving the hierarchy cancels a pending timer
+// and dismisses a showing promo without recording a timeout.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestBrowserViewLeavingHierarchyDismissesPromo) {
+  BrowserViewVisibilityNotifierBrowserAgent* visibility_notifier =
+      BrowserViewVisibilityNotifierBrowserAgent::FromBrowser(browser());
+  ASSERT_TRUE(visibility_notifier);
+  auto notify_visibility = visibility_notifier->GetNotificationCallback();
+
+  // Leaving the view hierarchy cancels a pending show timer.
+  ExpectPromoFeatureNeverTriggers(
+      feature_engagement::kIPHiOSPromoNonModalShareDefaultBrowserFeature);
+  [scheduler_ logUserFinishedActivityFlow];
+  notify_visibility.Run(BrowserViewVisibilityState::kNotInViewHierarchy,
+                        BrowserViewVisibilityState::kVisible);
+  task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
+
+  // Returning to visible allows a subsequent promo to show, and leaving again
+  // dismisses it without recording a timeout.
+  notify_visibility.Run(BrowserViewVisibilityState::kVisible,
+                        BrowserViewVisibilityState::kNotInViewHierarchy);
+  base::HistogramTester histogram_tester;
+  ShowOmniboxPastePromo();
+
+  notify_visibility.Run(BrowserViewVisibilityState::kNotInViewHierarchy,
+                        BrowserViewVisibilityState::kVisible);
+  EXPECT_FALSE(GetPromoInfobar());
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kTimeout, 0);
+}
+
+// Tests that backgrounding after the infobar is queued, before the banner is
+// presented, records a background cancel.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestBackgroundingBeforeBannerPresentedRecordsCancel) {
+  base::HistogramTester histogram_tester;
+  TriggerOmniboxPastePromo();
+
+  [scheduler_ sceneState:nil
+      transitionedToActivationLevel:SceneActivationLevelBackground];
+
+  EXPECT_FALSE(GetPromoInfobar());
+  histogram_tester.ExpectUniqueSample(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kBackgroundCancel, 1);
+}
+
+// Tests that disabling scene UI cancels a pending show timer so it does not
+// fire after UI is re-enabled.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestDisablingUICancelsPendingTimer) {
+  ExpectPromoFeatureNeverTriggers(
+      feature_engagement::kIPHiOSPromoNonModalShareDefaultBrowserFeature);
+
+  [scheduler_ logUserFinishedActivityFlow];
+  [scheduler_ sceneStateDidDisableUI:scene_state_];
+  [scheduler_ sceneStateDidEnableUI:scene_state_];
+
+  task_env_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(GetPromoInfobar());
+}
+
+// Tests that accepting or user-dismissing before the banner is presented does
+// not record action or dismissal metrics.
+TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
+       TestActionAndDismissIgnoredBeforeBannerPresented) {
+  base::HistogramTester histogram_tester;
+  TriggerOmniboxPastePromo();
+
+  AcceptPromo();
+
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
+      NonModalPromoAction::kAccepted, 0);
 }
 }  // namespace

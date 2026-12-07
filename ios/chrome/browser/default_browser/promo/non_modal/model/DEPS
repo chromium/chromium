@@ -1,6 +1,9 @@
 include_rules = [
   # keep-sorted start
+  "+ios/chrome/browser/browser_view/model/browser_view_visibility_notifier_browser_agent.h",
+  "+ios/chrome/browser/browser_view/public/browser_view_visibility_state.h",
   "+ios/chrome/browser/feature_engagement/model",
+  "+ios/chrome/browser/infobars/model",
   "+ios/chrome/browser/overlays/model/public",
   # keep-sorted end
 ]

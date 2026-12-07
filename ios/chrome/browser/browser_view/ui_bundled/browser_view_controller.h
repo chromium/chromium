@@ -28,7 +28,6 @@
 @class BookmarksCoordinator;
 @class BrowserContentViewController;
 @protocol BrowserCoordinatorCommands;
-@protocol DefaultPromoNonModalPresentationDelegate;
 @protocol FindInPageCommands;
 class FullscreenBrowserAgent;
 class FullscreenController;
@@ -118,10 +117,6 @@ struct BrowserViewControllerDependencies {
 
 // Whether web usage is enabled for the WebStates in `self.browser`.
 @property(nonatomic) BOOL webUsageEnabled;
-
-// Presentation delegate for the non-modal default browser promo.
-@property(nonatomic, weak) id<DefaultPromoNonModalPresentationDelegate>
-    nonModalPromoPresentationDelegate;
 
 // Command handler for Gemini commands.
 @property(nonatomic, weak) id<GeminiCommands> geminiHandler;
