@@ -88,7 +88,7 @@ bool AbsoluteAddress::Write(offset_t offset, MutableBufferView* image) {
 
 Abs32RvaExtractorWin32::Abs32RvaExtractorWin32(
     ConstBufferView image,
-    AbsoluteAddress&& addr,
+    AbsoluteAddress addr,
     const std::deque<offset_t>& abs32_locations,
     offset_t lo,
     offset_t hi)
@@ -125,7 +125,7 @@ std::optional<Abs32RvaExtractorWin32::Unit> Abs32RvaExtractorWin32::GetNext() {
 
 /******** Abs32ReaderWin32 ********/
 
-Abs32ReaderWin32::Abs32ReaderWin32(Abs32RvaExtractorWin32&& abs32_rva_extractor,
+Abs32ReaderWin32::Abs32ReaderWin32(Abs32RvaExtractorWin32 abs32_rva_extractor,
                                    const AddressTranslator& translator)
     : abs32_rva_extractor_(std::move(abs32_rva_extractor)),
       target_rva_to_offset_(translator) {}
@@ -146,7 +146,7 @@ std::optional<Reference> Abs32ReaderWin32::GetNext() {
 /******** Abs32WriterWin32 ********/
 
 Abs32WriterWin32::Abs32WriterWin32(MutableBufferView image,
-                                   AbsoluteAddress&& addr,
+                                   AbsoluteAddress addr,
                                    const AddressTranslator& translator)
     : image_(image),
       addr_(std::move(addr)),
@@ -165,7 +165,7 @@ void Abs32WriterWin32::PutNext(Reference ref) {
 /******** Exported Functions ********/
 
 size_t RemoveUntranslatableAbs32(ConstBufferView image,
-                                 AbsoluteAddress&& addr,
+                                 AbsoluteAddress addr,
                                  const AddressTranslator& translator,
                                  std::deque<offset_t>* locations) {
   AddressTranslator::RvaToOffsetCache target_rva_checker(translator);

@@ -144,7 +144,7 @@ bool RelocRvaReaderWin32::LoadRelocBlock(
 
 /******** RelocReaderWin32 ********/
 
-RelocReaderWin32::RelocReaderWin32(RelocRvaReaderWin32&& reloc_rva_reader,
+RelocReaderWin32::RelocReaderWin32(RelocRvaReaderWin32 reloc_rva_reader,
                                    uint16_t reloc_type,
                                    offset_t offset_bound,
                                    const AddressTranslator& translator)

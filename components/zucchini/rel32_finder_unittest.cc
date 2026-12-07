@@ -493,7 +493,7 @@ std::vector<typename REL32_FINDER::Result> ArmExtractRel32(
     ConstBufferView image,
     const std::deque<offset_t>& abs32_locations,
     int abs32_width,
-    REL32_FINDER&& rel32_finder) {
+    REL32_FINDER& rel32_finder) {
   std::vector<typename REL32_FINDER::Result> results;
   Abs32GapFinder gap_finder(image, image, abs32_locations, abs32_width);
   while (gap_finder.FindNext()) {
@@ -543,9 +543,9 @@ TEST(Rel32FinderAArch32Test, IntegratedArmModeWithoutAbs32) {
   AddressTranslator translator(GetTrivialTranslator(image.size()));
   Rel32FinderAArch32 rel32_finder(image, translator, /* is_thumb2 */ false);
 
-  std::vector<Result> results = ArmExtractRel32(
-      image, /* abs32_locations */ {}, DisassemblerElfAArch32::Traits::kVAWidth,
-      std::move(rel32_finder));
+  std::vector<Result> results =
+      ArmExtractRel32(image, /* abs32_locations */ {},
+                      DisassemblerElfAArch32::Traits::kVAWidth, rel32_finder);
 
   EXPECT_EQ(expected_results, results);
 }
@@ -570,9 +570,9 @@ TEST(Rel32FinderAArch32Test, IntegratedArmModeWithAbs32) {
   AddressTranslator translator(GetTrivialTranslator(image.size()));
   Rel32FinderAArch32 rel32_finder(image, translator, /* is_thumb2 */ false);
 
-  std::vector<Result> results = ArmExtractRel32(
-      image, abs32_locations, DisassemblerElfAArch32::Traits::kVAWidth,
-      std::move(rel32_finder));
+  std::vector<Result> results =
+      ArmExtractRel32(image, abs32_locations,
+                      DisassemblerElfAArch32::Traits::kVAWidth, rel32_finder);
 
   EXPECT_EQ(expected_results, results);
 }
@@ -630,9 +630,9 @@ TEST(Rel32FinderAArch32Test, IntegratedThumb2ModeWithoutAbs32) {
   AddressTranslator translator(GetTrivialTranslator(image.size()));
   Rel32FinderAArch32 rel32_finder(image, translator, /* is_thumb2 */ true);
 
-  std::vector<Result> results = ArmExtractRel32(
-      image, /* abs32_locations */ {}, DisassemblerElfAArch32::Traits::kVAWidth,
-      std::move(rel32_finder));
+  std::vector<Result> results =
+      ArmExtractRel32(image, /* abs32_locations */ {},
+                      DisassemblerElfAArch32::Traits::kVAWidth, rel32_finder);
 
   EXPECT_EQ(expected_results, results);
 }
@@ -671,9 +671,9 @@ TEST(Rel32FinderAArch32Test, IntegratedThumb2ModeWithAbs32) {
   AddressTranslator translator(GetTrivialTranslator(image.size()));
   Rel32FinderAArch32 rel32_finder(image, translator, /* is_thumb2 */ true);
 
-  std::vector<Result> results = ArmExtractRel32(
-      image, abs32_locations, DisassemblerElfAArch32::Traits::kVAWidth,
-      std::move(rel32_finder));
+  std::vector<Result> results =
+      ArmExtractRel32(image, abs32_locations,
+                      DisassemblerElfAArch32::Traits::kVAWidth, rel32_finder);
 
   EXPECT_EQ(expected_results, results);
 }
@@ -716,9 +716,9 @@ TEST(Rel32FinderAArch64Test, IntegratedWithoutAbs32) {
   AddressTranslator translator(GetTrivialTranslator(image.size()));
   Rel32FinderAArch64 rel32_finder(image, translator);
 
-  std::vector<Result> results = ArmExtractRel32(
-      image, /* abs32_locations */ {}, DisassemblerElfAArch64::Traits::kVAWidth,
-      std::move(rel32_finder));
+  std::vector<Result> results =
+      ArmExtractRel32(image, /* abs32_locations */ {},
+                      DisassemblerElfAArch64::Traits::kVAWidth, rel32_finder);
 
   EXPECT_EQ(expected_results, results);
 }
@@ -746,9 +746,9 @@ TEST(Rel32FinderAArch64Test, IntegratedWithAbs32) {
   AddressTranslator translator(GetTrivialTranslator(image.size()));
   Rel32FinderAArch64 rel32_finder(image, translator);
 
-  std::vector<Result> results = ArmExtractRel32(
-      image, abs32_locations, DisassemblerElfAArch64::Traits::kVAWidth,
-      std::move(rel32_finder));
+  std::vector<Result> results =
+      ArmExtractRel32(image, abs32_locations,
+                      DisassemblerElfAArch64::Traits::kVAWidth, rel32_finder);
 
   EXPECT_EQ(expected_results, results);
 }

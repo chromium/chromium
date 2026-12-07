@@ -68,7 +68,7 @@ AddressTranslator& AddressTranslator::operator=(AddressTranslator&&) = default;
 AddressTranslator::~AddressTranslator() = default;
 
 AddressTranslator::Status AddressTranslator::Initialize(
-    std::vector<Unit>&& units) {
+    std::vector<Unit> units) {
   for (Unit& unit : units) {
     // Check for overflows and fail if found.
     if (!RangeIsBounded<offset_t>(unit.offset_begin, unit.offset_size,

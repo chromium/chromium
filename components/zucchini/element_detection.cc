@@ -10,6 +10,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/functional/callback.h"
 #include "components/zucchini/buildflags.h"
 #include "components/zucchini/disassembler.h"
 #include "components/zucchini/disassembler_no_op.h"
@@ -193,7 +194,7 @@ std::optional<Element> DetectElementFromDisassembler(ConstBufferView image) {
 /******** ElementFinder ********/
 
 ElementFinder::ElementFinder(ConstBufferView image,
-                             ElementDetector&& detector,
+                             ElementDetector detector,
                              offset_t init_pos)
     : image_(image),
       detector_(std::move(detector)),

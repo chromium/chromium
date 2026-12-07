@@ -56,7 +56,7 @@ std::optional<Element> DetectElementFromDisassembler(ConstBufferView image);
 class ElementFinder {
  public:
   ElementFinder(ConstBufferView image,
-                ElementDetector&& detector,
+                ElementDetector detector,
                 offset_t init_pos);
   ElementFinder(const ElementFinder&) = delete;
   ElementFinder& operator=(const ElementFinder&) = delete;

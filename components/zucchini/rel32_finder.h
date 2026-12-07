@@ -221,7 +221,7 @@ class Rel32FinderArm : public Rel32Finder {
   ~Rel32FinderArm() override;
 
   // Helper for Scan*() that also assigns |rel32_|.
-  NextIterators SetResult(Result&& result,
+  NextIterators SetResult(Result result,
                           ConstBufferView::const_iterator cursor,
                           int instr_size);
 

@@ -89,11 +89,11 @@ class OffsetMapper {
   // needed for bounds checks and to handle dangling targets.
   // - From a list of |equivalences|, already sorted (by |src_offset|) and
   //   pruned, useful for tests.
-  OffsetMapper(std::deque<Equivalence>&& equivalences,
+  OffsetMapper(std::deque<Equivalence> equivalences,
                offset_t old_image_size,
                offset_t new_image_size);
   // - From a generator, useful for Zucchini-apply.
-  OffsetMapper(EquivalenceSource&& equivalence_source,
+  OffsetMapper(EquivalenceSource equivalence_source,
                offset_t old_image_size,
                offset_t new_image_size);
   // - From an EquivalenceMap that needs to be processed, useful for
@@ -160,8 +160,8 @@ class EquivalenceMap {
   using const_iterator = std::vector<EquivalenceCandidate>::const_iterator;
 
   EquivalenceMap();
-  // Initializes the object with |equivalences|.
-  explicit EquivalenceMap(std::vector<EquivalenceCandidate>&& candidates);
+  // Initializes the object with `candidates`.
+  explicit EquivalenceMap(std::vector<EquivalenceCandidate> candidates);
   EquivalenceMap(EquivalenceMap&&);
   EquivalenceMap& operator=(EquivalenceMap&&);
   EquivalenceMap(const EquivalenceMap&) = delete;

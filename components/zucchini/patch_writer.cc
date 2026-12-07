@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
@@ -280,7 +281,7 @@ EnsemblePatchWriter::EnsemblePatchWriter(ConstBufferView old_image,
   header_.new_crc = CalculateCrc32(new_image);
 }
 
-void EnsemblePatchWriter::AddElement(PatchElementWriter&& patch_element) {
+void EnsemblePatchWriter::AddElement(PatchElementWriter patch_element) {
   DCHECK(patch_element.new_element().offset == current_dst_offset_);
   current_dst_offset_ = patch_element.new_element().EndOffset();
   elements_.push_back(std::move(patch_element));

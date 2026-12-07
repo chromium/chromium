@@ -34,9 +34,10 @@ class ReferenceSet {
   ~ReferenceSet();
 
   // Either one of the initializers below should be called exactly once. These
-  // insert all references from |ref_reader/refs| into this class. The targets
-  // of these references must be in |target_pool_|.
-  void InitReferences(ReferenceReader&& ref_reader);
+  // insert all references from `ref_reader` or `refs` into this class, reading
+  // `ref_reader` to the end. The targets of these references must be in the
+  // `TargetPool` passed to the constructor.
+  void InitReferences(ReferenceReader& ref_reader);
   void InitReferences(const std::vector<Reference>& refs);
 
   const std::vector<Reference>& references() const { return references_; }

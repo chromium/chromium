@@ -374,8 +374,8 @@ class InstructionReferenceReader : public ReferenceReader {
                              offset_t lo,
                              offset_t hi,
                              const std::vector<offset_t>& code_item_offsets,
-                             Filter&& filter,
-                             Mapper&& mapper)
+                             Filter filter,
+                             Mapper mapper)
       : image_(image),
         lo_(lo),
         hi_(hi),
@@ -457,7 +457,7 @@ class ItemReferenceReader : public ReferenceReader {
                       const dex::MapItem& map_item,
                       size_t item_size,
                       size_t rel_location,
-                      Mapper&& mapper,
+                      Mapper mapper,
                       bool mapper_wants_item = false)
       : hi_(hi),
         item_base_offset_(base::checked_cast<offset_t>(map_item.offset)),
@@ -671,11 +671,11 @@ class CachedItemListReferenceReader : public ReferenceReader {
                                 offset_t hi,
                                 uint32_t rel_location,
                                 const std::vector<offset_t>& item_offsets,
-                                Mapper&& mapper)
+                                Mapper mapper)
       : hi_(hi),
         rel_location_(rel_location),
         end_it_(item_offsets.cend()),
-        mapper_(mapper) {
+        mapper_(std::move(mapper)) {
     cur_it_ = std::upper_bound(item_offsets.cbegin(), item_offsets.cend(), lo);
     // Adding |rel_location_| is necessary as references can be offset from the
     // start of the item.
@@ -815,7 +815,7 @@ class ReferenceWriterAdaptor : public ReferenceWriter {
  public:
   using Writer = base::RepeatingCallback<void(Reference, MutableBufferView)>;
 
-  ReferenceWriterAdaptor(MutableBufferView image, Writer&& writer)
+  ReferenceWriterAdaptor(MutableBufferView image, Writer writer)
       : image_(image), writer_(std::move(writer)) {}
   ReferenceWriterAdaptor(const ReferenceWriterAdaptor&) = delete;
   ReferenceWriterAdaptor& operator=(const ReferenceWriterAdaptor&) = delete;

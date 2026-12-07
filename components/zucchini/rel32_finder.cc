@@ -180,7 +180,7 @@ Rel32FinderArm<ADDR_TYPE>::~Rel32FinderArm() = default;
 
 template <typename ADDR_TYPE>
 Rel32Finder::NextIterators Rel32FinderArm<ADDR_TYPE>::SetResult(
-    Result&& result,
+    Result result,
     ConstBufferView::const_iterator cursor,
     int instr_size) {
   rel32_ = result;

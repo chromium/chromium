@@ -7,7 +7,8 @@
 #include <algorithm>
 #include <map>
 #include <memory>
-#include <utility>
+#include <optional>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/logging.h"
@@ -127,7 +128,7 @@ bool ApplyReferencesCorrection(ExecutableType exe_type,
     TargetPool targets;
     // Load "old" targets, then filter and map them to "new" targets.
     for (ReferenceGroup group : sub_groups)
-      targets.InsertTargets(std::move(*group.GetReader(old_disasm.get())));
+      targets.InsertTargets(*group.GetReader(old_disasm.get()));
     targets.FilterAndProject(offset_mapper);
 
     // Load extra targets from patch.

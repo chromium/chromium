@@ -5,10 +5,11 @@
 #include "components/zucchini/image_index.h"
 
 #include <algorithm>
-#include <utility>
+#include <vector>
 
 #include "components/zucchini/algorithm.h"
 #include "components/zucchini/disassembler.h"
+#include "components/zucchini/image_utils.h"
 
 namespace zucchini {
 
@@ -26,13 +27,12 @@ bool ImageIndex::Initialize(Disassembler* disasm) {
     DCHECK_NE(kNoPoolTag, group.pool_tag());
     TargetPool& target_pool = target_pools_[group.pool_tag()];
     target_pool.AddType(group.type_tag());
-    target_pool.InsertTargets(std::move(*group.GetReader(disasm)));
+    target_pool.InsertTargets(*group.GetReader(disasm));
   }
   for (const auto& group : ref_groups) {
     // Find and store all references for each type, returns false on finding
     // any overlap, to signal error.
-    if (!InsertReferences(group.traits(),
-                          std::move(*group.GetReader(disasm)))) {
+    if (!InsertReferences(group.traits(), *group.GetReader(disasm))) {
       return false;
     }
   }
@@ -53,14 +53,14 @@ bool ImageIndex::IsToken(offset_t location) const {
 }
 
 bool ImageIndex::InsertReferences(const ReferenceTypeTraits& traits,
-                                  ReferenceReader&& ref_reader) {
+                                  ReferenceReader& ref_reader) {
   // Store ReferenceSet for current type (of |group|).
   DCHECK_NE(kNoTypeTag, traits.type_tag);
   auto result = reference_sets_.emplace(
       traits.type_tag, ReferenceSet(traits, pool(traits.pool_tag)));
   DCHECK(result.second);
 
-  result.first->second.InitReferences(std::move(ref_reader));
+  result.first->second.InitReferences(ref_reader);
   for (auto ref : reference_sets_.at(traits.type_tag)) {
     DCHECK(RangeIsBounded(ref.location, traits.width, size()));
     auto cur_type_tag = type_tags_.begin() + ref.location;

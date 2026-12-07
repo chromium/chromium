@@ -202,20 +202,20 @@ class PatchElementWriter {
   // corresponding block is replaced. All streams must be set before call to
   // SerializedSize() of SerializeInto().
 
-  void SetEquivalenceSink(EquivalenceSink&& equivalences) {
+  void SetEquivalenceSink(EquivalenceSink equivalences) {
     equivalences_.emplace(std::move(equivalences));
   }
-  void SetExtraDataSink(ExtraDataSink&& extra_data) {
+  void SetExtraDataSink(ExtraDataSink extra_data) {
     extra_data_.emplace(std::move(extra_data));
   }
-  void SetRawDeltaSink(RawDeltaSink&& raw_delta) {
+  void SetRawDeltaSink(RawDeltaSink raw_delta) {
     raw_delta_.emplace(std::move(raw_delta));
   }
   void SetReferenceDeltaSink(ReferenceDeltaSink reference_delta) {
     reference_delta_.emplace(std::move(reference_delta));
   }
   // Set additional targets for pool identified with |pool_tag|.
-  void SetTargetSink(PoolTag pool_tag, TargetSink&& extra_targets) {
+  void SetTargetSink(PoolTag pool_tag, TargetSink extra_targets) {
     DCHECK(pool_tag != kNoPoolTag);
     extra_targets_.emplace(pool_tag, std::move(extra_targets));
   }
@@ -251,7 +251,7 @@ class EnsemblePatchWriter {
 
   // Adds an patch element into the patch. Patch elements must be ordered by
   // their location in the new image file.
-  void AddElement(PatchElementWriter&& patch_element);
+  void AddElement(PatchElementWriter patch_element);
 
   // Returns the serialized size in bytes of the data this object is holding.
   size_t SerializedSize() const;

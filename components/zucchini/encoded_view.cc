@@ -4,8 +4,11 @@
 
 #include "components/zucchini/encoded_view.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 #include "base/check_op.h"
 
@@ -63,7 +66,7 @@ size_t EncodedView::Cardinality() const {
 }
 
 void EncodedView::SetLabels(PoolTag pool,
-                            std::vector<uint32_t>&& labels,
+                            std::vector<uint32_t> labels,
                             size_t bound) {
   DCHECK_EQ(labels.size(), image_index_->pool(pool).size());
   DCHECK(labels.empty() || *max_element(labels.begin(), labels.end()) < bound);

@@ -70,7 +70,7 @@ class Abs32RvaExtractorWin32 {
   // Requires |lo| <= |hi|, and they must not straddle a reference body (with
   // length |addr.width()|) in |abs32_locations|.
   Abs32RvaExtractorWin32(ConstBufferView image,
-                         AbsoluteAddress&& addr,
+                         AbsoluteAddress addr,
                          const std::deque<offset_t>& abs32_locations,
                          offset_t lo,
                          offset_t hi);
@@ -93,7 +93,7 @@ class Abs32RvaExtractorWin32 {
 // |abs32_rva_extractor_|.
 class Abs32ReaderWin32 : public ReferenceReader {
  public:
-  Abs32ReaderWin32(Abs32RvaExtractorWin32&& abs32_rva_extractor,
+  Abs32ReaderWin32(Abs32RvaExtractorWin32 abs32_rva_extractor,
                    const AddressTranslator& translator);
   Abs32ReaderWin32(const Abs32ReaderWin32&) = delete;
   Abs32ReaderWin32& operator=(const Abs32ReaderWin32&) = delete;
@@ -112,7 +112,7 @@ class Abs32ReaderWin32 : public ReferenceReader {
 class Abs32WriterWin32 : public ReferenceWriter {
  public:
   Abs32WriterWin32(MutableBufferView image,
-                   AbsoluteAddress&& addr,
+                   AbsoluteAddress addr,
                    const AddressTranslator& translator);
   Abs32WriterWin32(const Abs32WriterWin32&) = delete;
   Abs32WriterWin32& operator=(const Abs32WriterWin32&) = delete;
@@ -130,7 +130,7 @@ class Abs32WriterWin32 : public ReferenceWriter {
 // Given a list of abs32 |locations|, removes all elements whose targets cannot
 // be translated. Returns the number of elements removed.
 size_t RemoveUntranslatableAbs32(ConstBufferView image,
-                                 AbsoluteAddress&& addr,
+                                 AbsoluteAddress addr,
                                  const AddressTranslator& translator,
                                  std::deque<offset_t>* locations);
 

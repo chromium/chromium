@@ -5,10 +5,13 @@
 #include "components/zucchini/imposed_ensemble_matcher.h"
 
 #include <algorithm>
+#include <optional>
 #include <sstream>
+#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
 #include "components/zucchini/element_detection.h"
 #include "components/zucchini/io_utils.h"
@@ -25,7 +28,7 @@ ImposedMatchParser::Status ImposedMatchParser::Parse(
     std::string imposed_matches,
     ConstBufferView old_image,
     ConstBufferView new_image,
-    ElementDetector&& detector) {
+    const ElementDetector& detector) {
   CHECK(matches_.empty());
   CHECK(bad_matches_.empty());
 

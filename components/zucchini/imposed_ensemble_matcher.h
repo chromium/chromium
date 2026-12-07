@@ -45,7 +45,7 @@ class ImposedMatchParser {
   Status Parse(std::string imposed_matches,
                ConstBufferView old_image,
                ConstBufferView new_image,
-               ElementDetector&& detector);
+               const ElementDetector& detector);
 
   size_t num_identical() const { return num_identical_; }
   std::vector<ElementMatch>* mutable_matches() { return &matches_; }

@@ -153,7 +153,7 @@ class EncodedView {
 
   // Associates |labels| to targets for a given |pool|, replacing previous
   // association. Values in |labels| must be smaller than |bound|.
-  void SetLabels(PoolTag pool, std::vector<uint32_t>&& labels, size_t bound);
+  void SetLabels(PoolTag pool, std::vector<uint32_t> labels, size_t bound);
   const ImageIndex& image_index() const { return *image_index_; }
 
   // Range functions.

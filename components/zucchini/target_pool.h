@@ -26,7 +26,7 @@ class TargetPool {
 
   TargetPool();
   // Initializes the object with given sorted and unique |targets|.
-  explicit TargetPool(std::deque<offset_t>&& targets);
+  explicit TargetPool(std::deque<offset_t> targets);
   TargetPool(TargetPool&&);
   TargetPool& operator=(TargetPool&&);
   TargetPool(const TargetPool&);
@@ -41,8 +41,9 @@ class TargetPool {
   void InsertTargets(TargetSource* targets);
   // - From list of References, useful for listing targets in Zucchini-gen:
   void InsertTargets(const std::vector<Reference>& references);
-  // - From ReferenceReader, useful for listing targets in Zucchini-apply:
-  void InsertTargets(ReferenceReader&& references);
+  // - From ReferenceReader, which it reads to the end, useful for listing
+  //   targets in Zucchini-apply:
+  void InsertTargets(ReferenceReader& references);
 
   // Adds |type| as a reference type associated with the pool of targets.
   void AddType(TypeTag type) { types_.push_back(type); }

@@ -7,7 +7,6 @@
 #include <stdint.h>
 
 #include <deque>
-#include <utility>
 #include <vector>
 
 #include "components/zucchini/equivalence_map.h"
@@ -29,11 +28,11 @@ constexpr double kDummySim = 0.0;
 
 // Helper function wrapping GenerateReferencesDelta().
 std::vector<int32_t> GenerateReferencesDeltaTest(
-    std::vector<Reference>&& old_references,
-    std::vector<Reference>&& new_references,
-    std::deque<offset_t>&& exp_old_targets,
-    std::deque<offset_t>&& exp_projected_old_targets,
-    EquivalenceMap&& equivalence_map) {
+    const std::vector<Reference>& old_references,
+    const std::vector<Reference>& new_references,
+    const std::deque<offset_t>& exp_old_targets,
+    const std::deque<offset_t>& exp_projected_old_targets,
+    const EquivalenceMap& equivalence_map) {
   // OffsetMapper needs image sizes for forward-projection overflow check. These
   // are tested elsewhere, so just use arbitrary large value.
   constexpr offset_t kOldImageSize = 1000000;

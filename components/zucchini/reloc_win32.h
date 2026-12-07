@@ -97,7 +97,7 @@ class RelocReaderWin32 : public ReferenceReader {
   // Takes ownership of |reloc_rva_reader|. |offset_bound| specifies the
   // exclusive upper bound of reloc target offsets, taking account of widths of
   // targets (which are abs32 References).
-  RelocReaderWin32(RelocRvaReaderWin32&& reloc_rva_reader,
+  RelocReaderWin32(RelocRvaReaderWin32 reloc_rva_reader,
                    uint16_t reloc_type,
                    offset_t offset_bound,
                    const AddressTranslator& translator);

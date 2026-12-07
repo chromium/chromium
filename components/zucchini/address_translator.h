@@ -161,7 +161,7 @@ class AddressTranslator {
 
   // Consumes |units| to populate data in this class. Performs consistency
   // checks and overlapping Units. Returns Status to indicate success.
-  Status Initialize(std::vector<Unit>&& units);
+  Status Initialize(std::vector<Unit> units);
 
   // Returns the (possibly dangling) RVA corresponding to |offset|, or
   // kInvalidRva if not found.

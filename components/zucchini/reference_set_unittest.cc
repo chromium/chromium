@@ -31,7 +31,8 @@ TEST_F(ReferenceSetTest, InitReferencesFromReader) {
   EXPECT_EQ(std::vector<Reference>(), reference_set_.references());
   EXPECT_EQ(0U, reference_set_.size());
   std::vector<Reference> references = {{10, 0}, {12, 2}, {14, 5}};
-  reference_set_.InitReferences(TestReferenceReader(references));
+  TestReferenceReader reader(references);
+  reference_set_.InitReferences(reader);
   EXPECT_EQ(references, reference_set_.references());
 }
 

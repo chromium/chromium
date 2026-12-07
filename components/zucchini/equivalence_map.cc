@@ -216,7 +216,7 @@ EquivalenceCandidate VisitEquivalenceSeed(
 
 /******** OffsetMapper ********/
 
-OffsetMapper::OffsetMapper(std::deque<Equivalence>&& equivalences,
+OffsetMapper::OffsetMapper(std::deque<Equivalence> equivalences,
                            offset_t old_image_size,
                            offset_t new_image_size)
     : equivalences_(std::move(equivalences)),
@@ -230,7 +230,7 @@ OffsetMapper::OffsetMapper(std::deque<Equivalence>&& equivalences,
   // This is for testing. Assume pruned.
 }
 
-OffsetMapper::OffsetMapper(EquivalenceSource&& equivalence_source,
+OffsetMapper::OffsetMapper(EquivalenceSource equivalence_source,
                            offset_t old_image_size,
                            offset_t new_image_size)
     : old_image_size_(old_image_size), new_image_size_(new_image_size) {
@@ -393,8 +393,8 @@ void OffsetMapper::PruneEquivalencesAndSortBySource(
 
 EquivalenceMap::EquivalenceMap() = default;
 
-EquivalenceMap::EquivalenceMap(std::vector<EquivalenceCandidate>&& equivalences)
-    : candidates_(std::move(equivalences)) {
+EquivalenceMap::EquivalenceMap(std::vector<EquivalenceCandidate> candidates)
+    : candidates_(std::move(candidates)) {
   SortByDestination();
 }
 
