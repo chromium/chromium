@@ -405,11 +405,20 @@ TEST(AccountConsistencyModeManagerTest, DiceOnlyForRegularProfile) {
     ASSERT_TRUE(profile->IsGuestSession());
     EXPECT_FALSE(
         AccountConsistencyModeManager::IsDiceEnabledForProfile(profile.get()));
+    EXPECT_FALSE(
+        AccountConsistencyModeManagerFactory::GetForProfile(profile.get()));
     EXPECT_EQ(
         signin::AccountConsistencyMethod::kDisabled,
         AccountConsistencyModeManager::GetMethodForProfile(profile.get()));
     EXPECT_FALSE(AccountConsistencyModeManager::ShouldBuildServiceForProfile(
         profile.get()));
+
+    Profile* guest_otr_profile =
+        profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+    ASSERT_TRUE(guest_otr_profile->IsOffTheRecord());
+    ASSERT_TRUE(guest_otr_profile->IsGuestSession());
+    EXPECT_FALSE(
+        AccountConsistencyModeManagerFactory::GetForProfile(guest_otr_profile));
   }
 
   // Isolated profile.
@@ -424,6 +433,8 @@ TEST(AccountConsistencyModeManagerTest, DiceOnlyForRegularProfile) {
 
     EXPECT_FALSE(AccountConsistencyModeManager::IsDiceEnabledForProfile(
         isolated_profile));
+    EXPECT_FALSE(
+        AccountConsistencyModeManagerFactory::GetForProfile(isolated_profile));
     EXPECT_FALSE(AccountConsistencyModeManager::ShouldBuildServiceForProfile(
         isolated_profile));
     EXPECT_EQ(
