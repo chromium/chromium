@@ -169,15 +169,8 @@ RtcTransportDependencies::RtcTransportDependencies(ExecutionContext& context,
             std::unique_ptr<IpcNetworkManager> network_manager =
                 std::make_unique<IpcNetworkManager>(p2p_socket_dispatcher,
                                                     /*mdns_responder=*/nullptr);
-            auto devtools_token_getter =
-                [](base::OnceCallback<void(
-                       std::optional<base::UnguessableToken>)> then) {
-                  // TODO(crbug.com/443019066): Actually get a devtools token.
-                  std::move(then).Run(std::nullopt);
-                };
             std::unique_ptr<IpcPacketSocketFactory> socket_factory =
                 std::make_unique<IpcPacketSocketFactory>(
-                    CrossThreadBindRepeating(devtools_token_getter),
                     p2p_socket_dispatcher, kRtcTransportTrafficAnnotation,
                     /*batch_udp_packets=*/true);
 

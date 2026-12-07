@@ -47,7 +47,6 @@ void NoOpP2PSocketManager::CreateSocket(
     const network::P2PPortRange& port_range,
     const network::P2PHostAndIPEndPoint& remote_address,
     const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
-    const std::optional<base::UnguessableToken>& devtools_token,
     mojo::PendingRemote<network::mojom::P2PSocketClient> client,
     mojo::PendingReceiver<network::mojom::P2PSocket> receiver) {
   // Never create a socket. Letting these pending pipes go out of scope should

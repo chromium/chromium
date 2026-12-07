@@ -1815,6 +1815,7 @@ interface NetworkContext {
   [EnableIf=is_p2p_enabled]
   CreateP2PSocketManager(
       NetworkAnonymizationKey network_anonymization_key,
+      mojo_base.mojom.UnguessableToken? devtools_token,
       pending_remote<P2PTrustedSocketManagerClient> client,
       pending_receiver<P2PTrustedSocketManager> trusted_socket_manager,
       pending_receiver<P2PSocketManager> socket_manager);

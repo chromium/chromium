@@ -22,6 +22,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -80,7 +81,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) P2PSocketManager final
           trusted_socket_manager_receiver,
       mojo::PendingReceiver<mojom::P2PSocketManager> socket_manager_receiver,
       DeleteCallback delete_callback,
-      net::URLRequestContext* url_request_context);
+      net::URLRequestContext* url_request_context,
+      std::optional<base::UnguessableToken> devtools_token);
 
   P2PSocketManager(const P2PSocketManager&) = delete;
   P2PSocketManager& operator=(const P2PSocketManager&) = delete;
@@ -136,7 +138,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) P2PSocketManager final
       const P2PPortRange& port_range,
       const P2PHostAndIPEndPoint& remote_address,
       const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
-      const std::optional<base::UnguessableToken>& devtools_token,
       mojo::PendingRemote<mojom::P2PSocketClient> client,
       mojo::PendingReceiver<mojom::P2PSocket> receiver) override;
 
@@ -156,6 +157,7 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) P2PSocketManager final
   DeleteCallback delete_callback_;
   raw_ptr<net::URLRequestContext> url_request_context_;
   const net::NetworkAnonymizationKey network_anonymization_key_;
+  const std::optional<base::UnguessableToken> devtools_token_;
 
   std::unique_ptr<ProxyResolvingClientSocketFactory>
       proxy_resolving_socket_factory_;

@@ -61,7 +61,6 @@ class FakeP2PSocketManager : public network::mojom::blink::P2PSocketManager {
       const network::P2PPortRange& port_range,
       const network::P2PHostAndIPEndPoint& remote_address,
       const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
-      const std::optional<base::UnguessableToken>& devtools_token,
       mojo::PendingRemote<network::mojom::blink::P2PSocketClient> client,
       mojo::PendingReceiver<network::mojom::blink::P2PSocket> socket) override {
   }
@@ -83,9 +82,6 @@ class IpcPacketSocketFactoryTest : public testing::Test {
     mojo_binding_context_ = MakeGarbageCollected<FakeMojoBindingContext>(
         task_environment_.GetMainThreadTaskRunner());
     socket_factory_ = std::make_unique<IpcPacketSocketFactory>(
-        CrossThreadBindRepeating(
-            [](base::OnceCallback<void(
-                   std::optional<base::UnguessableToken>)>) {}),
         &P2PSocketDispatcher::From(*mojo_binding_context_),
         TRAFFIC_ANNOTATION_FOR_TESTS, false);
 

@@ -3197,6 +3197,15 @@ void DidStartNavigating(FrameTreeNode& ftn,
                    loader_id, navigation_type);
 }
 
+base::UnguessableToken GetDevToolsFrameToken(RenderFrameHostImpl& rfh) {
+  RenderFrameHostImpl* local_root = &rfh;
+  while (!local_root->is_local_root()) {
+    local_root = local_root->GetParent();
+    CHECK(local_root);
+  }
+  return local_root->GetDevToolsFrameToken();
+}
+
 }  // namespace devtools_instrumentation
 
 }  // namespace content

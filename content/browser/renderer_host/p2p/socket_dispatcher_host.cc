@@ -11,6 +11,8 @@
 #include "base/containers/heap_array.h"
 #include "base/functional/bind.h"
 #include "content/browser/bad_message.h"
+#include "content/browser/devtools/devtools_instrumentation.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/storage_partition_impl.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -82,10 +84,16 @@ void P2PSocketDispatcherHost::BindReceiver(
   receivers_.Add(
       this, trusted_socket_manager_client.InitWithNewPipeAndPassReceiver());
 
+  std::optional<base::UnguessableToken> devtools_token;
+  if (auto* frame = RenderFrameHostImpl::FromID(render_frame_host_id)) {
+    devtools_token = devtools_instrumentation::GetDevToolsFrameToken(*frame);
+  }
+
   mojo::PendingRemote<network::mojom::P2PTrustedSocketManager>
       pending_trusted_socket_manager;
   process.GetStoragePartition()->GetNetworkContext()->CreateP2PSocketManager(
-      anonymization_key, std::move(trusted_socket_manager_client),
+      anonymization_key, devtools_token,
+      std::move(trusted_socket_manager_client),
       pending_trusted_socket_manager.InitWithNewPipeAndPassReceiver(),
       std::move(receiver));
   mojo::Remote<network::mojom::P2PTrustedSocketManager> trusted_socket_manager(

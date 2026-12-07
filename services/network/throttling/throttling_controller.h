@@ -65,6 +65,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) ThrottlingController {
 #if BUILDFLAG(IS_P2P_ENABLED)
   static ThrottlingP2PNetworkInterceptor* GetP2PInterceptor(
       uint32_t net_log_source_id);
+  static ThrottlingP2PNetworkInterceptor* GetP2PInterceptorForProfile(
+      const base::UnguessableToken& throttling_profile_id);
 #endif
 
   // The controller is a process-wide singleton that binds to the first thread

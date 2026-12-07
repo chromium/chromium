@@ -230,11 +230,6 @@ class MODULES_EXPORT PeerConnectionDependencyFactory
       base::WaitableEvent* event);
   void CleanupPeerConnectionFactory();
 
-  void DoGetDevtoolsThrottlingToken(
-      base::OnceCallback<void(std::optional<base::UnguessableToken>)> then);
-  std::optional<base::UnguessableToken> GetDevtoolsThrottlingToken();
-  scoped_refptr<base::SequencedTaskRunner> context_task_runner_;
-
   // network_manager_ must be deleted on the network thread. The network manager
   // uses |p2p_socket_dispatcher_|.
   std::unique_ptr<IpcNetworkManager> network_manager_;

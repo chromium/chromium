@@ -156,8 +156,7 @@ TEST_F(NoOpP2PSocketManagerTest, CreateSocketClosesSocketPipe) {
       network::P2PHostAndIPEndPoint(
           "example.com", net::IPEndPoint(net::IPAddress::IPv4Localhost(), 0)),
       net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS),
-      /*devtools_token=*/std::nullopt, std::move(client),
-      std::move(socket_receiver));
+      std::move(client), std::move(socket_receiver));
 
   EXPECT_TRUE(socket_disconnected.Wait());
   EXPECT_FALSE(socket.is_connected());

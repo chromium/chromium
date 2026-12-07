@@ -9,11 +9,9 @@
 
 #include <memory>
 
-#include "base/unguessable_token.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_persistent.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
-#include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/webrtc/api/environment/environment.h"
 #include "third_party/webrtc/api/packet_socket_factory.h"
 
@@ -31,9 +29,6 @@ class P2PSocketDispatcher;
 class IpcPacketSocketFactory : public webrtc::PacketSocketFactory {
  public:
   PLATFORM_EXPORT explicit IpcPacketSocketFactory(
-      CrossThreadFunction<
-          void(base::OnceCallback<void(std::optional<base::UnguessableToken>)>)>
-          devtools_token_getter,
       P2PSocketDispatcher* socket_dispatcher,
       const net::NetworkTrafficAnnotationTag& traffic_annotation,
       bool batch_udp_packets);
@@ -61,9 +56,6 @@ class IpcPacketSocketFactory : public webrtc::PacketSocketFactory {
       override;
 
  private:
-  CrossThreadFunction<void(
-      base::OnceCallback<void(std::optional<base::UnguessableToken>)>)>
-      devtools_token_getter_;
   const bool batch_udp_packets_;
 
   // `P2PSocketDispatcher` is owned by the main thread, and must be accessed in

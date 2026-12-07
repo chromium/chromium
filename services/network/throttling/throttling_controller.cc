@@ -82,6 +82,16 @@ ThrottlingP2PNetworkInterceptor* ThrottlingController::GetP2PInterceptor(
     uint32_t net_log_source_id) {
   return instance().FindP2PInterceptor(net_log_source_id);
 }
+
+// static
+ThrottlingP2PNetworkInterceptor*
+ThrottlingController::GetP2PInterceptorForProfile(
+    const base::UnguessableToken& throttling_profile_id) {
+  ThrottlingController& controller = instance();
+  DCHECK_CALLED_ON_VALID_THREAD(controller.thread_checker_);
+  auto it = controller.p2p_interceptors_.find(throttling_profile_id);
+  return it != controller.p2p_interceptors_.end() ? it->second.get() : nullptr;
+}
 #endif
 
 // static

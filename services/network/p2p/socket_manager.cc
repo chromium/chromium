@@ -37,6 +37,8 @@
 #include "services/network/p2p/socket_tcp.h"
 #include "services/network/proxy_resolving_client_socket_factory.h"
 #include "services/network/public/cpp/p2p_param_traits.h"
+#include "services/network/throttling/throttling_controller.h"
+#include "services/network/throttling/throttling_p2p_network_interceptor.h"
 #include "third_party/webrtc/media/base/rtp_utils.h"
 #include "third_party/webrtc/media/base/turn_utils.h"
 
@@ -205,10 +207,12 @@ P2PSocketManager::P2PSocketManager(
         trusted_socket_manager_receiver,
     mojo::PendingReceiver<mojom::P2PSocketManager> socket_manager_receiver,
     DeleteCallback delete_callback,
-    net::URLRequestContext* url_request_context)
+    net::URLRequestContext* url_request_context,
+    std::optional<base::UnguessableToken> devtools_token)
     : delete_callback_(std::move(delete_callback)),
       url_request_context_(url_request_context),
       network_anonymization_key_(network_anonymization_key),
+      devtools_token_(std::move(devtools_token)),
       network_list_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
           {base::MayBlock(), base::TaskPriority::USER_VISIBLE})),
       trusted_socket_manager_client_(std::move(trusted_socket_manager_client)),
@@ -438,6 +442,14 @@ void P2PSocketManager::GetHostAddress(
     std::optional<net::AddressFamily> address_family,
     bool enable_mdns,
     mojom::P2PSocketManager::GetHostAddressCallback callback) {
+  if (devtools_token_) {
+    if (auto* interceptor = ThrottlingController::GetP2PInterceptorForProfile(
+            *devtools_token_);
+        interceptor && interceptor->IsOffline()) {
+      std::move(callback).Run(net::IPAddressList());
+      return;
+    }
+  }
   if (dns_requests_.size() >= kMaxSimultaneousDnsRequests) {
     LOG(WARNING) << "Too many concurrent DNS requests";
     std::move(callback).Run(net::IPAddressList());
@@ -459,7 +471,6 @@ void P2PSocketManager::CreateSocket(
     const P2PPortRange& port_range,
     const P2PHostAndIPEndPoint& remote_address,
     const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
-    const std::optional<base::UnguessableToken>& devtools_token,
     mojo::PendingRemote<mojom::P2PSocketClient> client,
     mojo::PendingReceiver<mojom::P2PSocket> receiver) {
   if (port_range.min_port > port_range.max_port ||
@@ -481,11 +492,19 @@ void P2PSocketManager::CreateSocket(
     LOG(ERROR) << "Too many sockets created";
     return;
   }
+  if (devtools_token_) {
+    if (auto* interceptor =
+            ThrottlingController::GetP2PInterceptorForProfile(*devtools_token_);
+        interceptor && interceptor->IsOffline()) {
+      return;
+    }
+  }
+
   std::unique_ptr<P2PSocket> socket = P2PSocket::Create(
       this, std::move(client), std::move(receiver), type,
       net::NetworkTrafficAnnotationTag(traffic_annotation),
       url_request_context_->net_log(), proxy_resolving_socket_factory_.get(),
-      &throttler_, devtools_token);
+      &throttler_, devtools_token_);
 
   if (!socket)
     return;

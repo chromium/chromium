@@ -51,6 +51,8 @@
 #include "net/url_request/url_request_test_util.h"
 #include "services/network/p2p/socket.h"
 #include "services/network/p2p/socket_test_utils.h"
+#include "services/network/throttling/network_conditions.h"
+#include "services/network/throttling/throttling_controller.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/scheme_host_port.h"
@@ -306,7 +308,8 @@ class P2PSocketManagerTest : public testing::Test {
   P2PSocketManagerTest() = default;
 
   void SetUpSocketManager(
-      std::unique_ptr<net::HostResolver> host_resolver = nullptr) {
+      std::unique_ptr<net::HostResolver> host_resolver = nullptr,
+      std::optional<base::UnguessableToken> devtools_token = std::nullopt) {
     mojo::PendingRemote<mojom::P2PTrustedSocketManagerClient> client;
     mojo::PendingReceiver<mojom::P2PTrustedSocketManager>
         trusted_socket_manager;
@@ -329,7 +332,7 @@ class P2PSocketManagerTest : public testing::Test {
         socket_manager_remote_.BindNewPipeAndPassReceiver(),
         base::BindOnce(&P2PSocketManagerTest::OnSocketManagerDestroyed,
                        base::Unretained(this)),
-        url_request_context_.get());
+        url_request_context_.get(), std::move(devtools_token));
   }
 
   mojo::Remote<mojom::P2PSocket> CreateStunTcpSocket(
@@ -352,8 +355,7 @@ class P2PSocketManagerTest : public testing::Test {
         net::IPEndPoint(net::IPAddress::IPv4Localhost(), 0), port_range,
         remote_address,
         net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS),
-        std::nullopt, std::move(client_remote),
-        socket_remote.BindNewPipeAndPassReceiver());
+        std::move(client_remote), socket_remote.BindNewPipeAndPassReceiver());
     return socket_remote;
   }
 
@@ -366,7 +368,7 @@ class P2PSocketManagerTest : public testing::Test {
         type, net::IPEndPoint(net::IPAddress::IPv4Localhost(), 0),
         P2PPortRange(), remote_address,
         net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS),
-        std::nullopt, std::move(client), std::move(receiver));
+        std::move(client), std::move(receiver));
   }
 
   void OnSocketManagerDestroyed(P2PSocketManager* socket_manager) {
@@ -439,7 +441,7 @@ TEST_F(P2PSocketManagerTest, CreateSocketRestrictedPort) {
       net::IPEndPoint(net::IPAddress::IPv4Localhost(), 0), port_range,
       remote_address,
       net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS),
-      std::nullopt, std::move(client_remote), std::move(socket_receiver));
+      std::move(client_remote), std::move(socket_receiver));
 
   run_loop.Run();
   EXPECT_FALSE(socket_remote.is_connected());
@@ -666,6 +668,76 @@ TEST_F(P2PSocketManagerTest, MaxSimultaneousDnsRequests) {
                                          base::DoNothing());
   resolver_ptr->WaitForPendingRequests(
       P2PSocketManager::kMaxSimultaneousDnsRequests);
+}
+
+TEST_F(P2PSocketManagerTest, OfflineBlocksCreateSocketForUdpAndTcp) {
+  const base::UnguessableToken profile_id = base::UnguessableToken::Create();
+  const base::UnguessableToken client_id = base::UnguessableToken::Create();
+  SetUpSocketManager(/*host_resolver=*/nullptr, profile_id);
+
+  ThrottlingController::SetConditions(
+      profile_id, client_id,
+      {{std::string(), NetworkConditions(/*offline=*/true)}});
+
+  auto verify_blocked = [&](P2PSocketType type, uint16_t remote_port) {
+    mojo::Remote<mojom::P2PSocket> socket_remote;
+    mojo::PendingRemote<mojom::P2PSocketClient> client_remote;
+    std::ignore = client_remote.InitWithNewPipeAndPassReceiver();
+
+    P2PPortRange port_range;
+    port_range.min_port = 0;
+    port_range.max_port = 0;
+
+    P2PHostAndIPEndPoint remote_address;
+    remote_address.ip_address =
+        net::IPEndPoint(net::IPAddress::IPv4Localhost(), remote_port);
+
+    base::RunLoop run_loop;
+    mojo::PendingReceiver<mojom::P2PSocket> socket_receiver =
+        socket_remote.BindNewPipeAndPassReceiver();
+    socket_remote.set_disconnect_handler(run_loop.QuitClosure());
+
+    socket_manager_remote_->CreateSocket(
+        type, net::IPEndPoint(net::IPAddress::IPv4Localhost(), 0), port_range,
+        remote_address,
+        net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS),
+        std::move(client_remote), std::move(socket_receiver));
+
+    run_loop.Run();
+    EXPECT_FALSE(socket_remote.is_connected());
+  };
+
+  verify_blocked(P2P_SOCKET_UDP, 0);
+  verify_blocked(P2P_SOCKET_STUN_TCP_CLIENT, 3478);
+
+  ThrottlingController::SetConditions(profile_id, client_id, {});
+}
+
+TEST_F(P2PSocketManagerTest, OfflineBlocksGetHostAddress) {
+  const base::UnguessableToken profile_id = base::UnguessableToken::Create();
+  const base::UnguessableToken client_id = base::UnguessableToken::Create();
+  auto resolver = std::make_unique<ReentrantFailingHostResolver>();
+  ReentrantFailingHostResolver* resolver_ptr = resolver.get();
+  SetUpSocketManager(std::move(resolver), profile_id);
+
+  ThrottlingController::SetConditions(
+      profile_id, client_id,
+      {{std::string(), NetworkConditions(/*offline=*/true)}});
+
+  base::RunLoop run_loop;
+  net::IPAddressList result = {net::IPAddress::IPv4Localhost()};
+  socket_manager_remote_->GetHostAddress(
+      "stun.example", /*address_family=*/std::nullopt, /*enable_mdns=*/false,
+      base::BindLambdaForTesting([&](const net::IPAddressList& addresses) {
+        result = addresses;
+        run_loop.Quit();
+      }));
+  run_loop.Run();
+
+  EXPECT_TRUE(result.empty());
+  EXPECT_EQ(resolver_ptr->pending_count(), 0u);
+
+  ThrottlingController::SetConditions(profile_id, client_id, {});
 }
 
 }  // namespace network

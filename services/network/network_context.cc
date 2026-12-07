@@ -3195,6 +3195,7 @@ void NetworkContext::PreconnectSockets(
 #if BUILDFLAG(IS_P2P_ENABLED)
 void NetworkContext::CreateP2PSocketManager(
     const net::NetworkAnonymizationKey& network_anonymization_key,
+    const std::optional<base::UnguessableToken>& devtools_token,
     mojo::PendingRemote<mojom::P2PTrustedSocketManagerClient> client,
     mojo::PendingReceiver<mojom::P2PTrustedSocketManager>
         trusted_socket_manager,
@@ -3205,7 +3206,7 @@ void NetworkContext::CreateP2PSocketManager(
           std::move(trusted_socket_manager), std::move(socket_manager_receiver),
           base::BindRepeating(&NetworkContext::DestroySocketManager,
                               base::Unretained(this)),
-          url_request_context_);
+          url_request_context_, devtools_token);
   socket_managers_[socket_manager.get()] = std::move(socket_manager);
 }
 #endif  // BUILDFLAG(IS_P2P_ENABLED)

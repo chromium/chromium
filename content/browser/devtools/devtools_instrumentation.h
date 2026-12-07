@@ -592,6 +592,10 @@ bool ApplyNetworkCookieControlsOverrides(
     DevToolsAgentHostImpl* params,
     net::CookieSettingOverrides& overrides);
 
+// Returns the DevTools frame token of the nearest ancestor (including `rfh`)
+// that would own a RenderFrameDevToolsAgentHost (i.e. a local root).
+base::UnguessableToken GetDevToolsFrameToken(RenderFrameHostImpl& rfh);
+
 }  // namespace devtools_instrumentation
 
 }  // namespace content

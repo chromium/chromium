@@ -36,6 +36,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) ThrottlingP2PNetworkInterceptor {
   // Applies network emulation configuration.
   void UpdateConditions(const NetworkConditions& conditions);
 
+  bool IsOffline() const { return conditions_ && conditions_->offline(); }
+
  private:
   void OnSendNetworkTimer();
   void OnReceiveNetworkTimer();

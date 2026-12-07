@@ -3899,7 +3899,8 @@ TEST_F(NetworkContextTest, P2PHostResolution) {
   mojo::Remote<mojom::P2PTrustedSocketManager> trusted_socket_manager;
   mojo::Remote<mojom::P2PSocketManager> socket_manager;
   network_context_remote_->CreateP2PSocketManager(
-      network_anonymization_key, receiver.BindNewPipeAndPassRemote(),
+      network_anonymization_key, /*devtools_token=*/std::nullopt,
+      receiver.BindNewPipeAndPassRemote(),
       trusted_socket_manager.BindNewPipeAndPassReceiver(),
       socket_manager.BindNewPipeAndPassReceiver());
 
@@ -3970,7 +3971,8 @@ TEST_F(NetworkContextTest, P2PHostResolutionWithFamily) {
   mojo::Remote<mojom::P2PTrustedSocketManager> trusted_socket_manager;
   mojo::Remote<mojom::P2PSocketManager> socket_manager;
   network_context_remote_->CreateP2PSocketManager(
-      network_anonymization_key, receiver.BindNewPipeAndPassRemote(),
+      network_anonymization_key, /*devtools_token=*/std::nullopt,
+      receiver.BindNewPipeAndPassRemote(),
       trusted_socket_manager.BindNewPipeAndPassReceiver(),
       socket_manager.BindNewPipeAndPassReceiver());
 

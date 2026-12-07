@@ -722,8 +722,6 @@ PeerConnectionDependencyFactory::PeerConnectionDependencyFactory(
     PassKey)
     : Supplement(context),
       ExecutionContextLifecycleObserver(&context),
-      context_task_runner_(
-          context.GetTaskRunner(TaskType::kInternalMediaRealTime)),
       network_manager_(nullptr),
       p2p_socket_dispatcher_(P2PSocketDispatcher::From(context)) {
   // Initialize mojo pipe for encode/decode performance stats data collection.
@@ -901,11 +899,8 @@ void PeerConnectionDependencyFactory::InitializeSignalingThread(
     )");
   // TODO(crbug.com/40265716): remove batch_udp_packets parameter.
   socket_factory_ = std::make_unique<IpcPacketSocketFactory>(
-      CrossThreadBindRepeating(
-          &PeerConnectionDependencyFactory::DoGetDevtoolsThrottlingToken,
-          WrapCrossThreadWeakPersistent(this)),
-      p2p_socket_dispatcher_.Get(), traffic_annotation, /*batch_udp_packets=*/
-      false);
+      p2p_socket_dispatcher_.Get(), traffic_annotation,
+      /*batch_udp_packets=*/false);
 
   gpu_factories_ = gpu_factories;
   // WrapCrossThreadWeakPersistent is safe below, because
@@ -975,34 +970,6 @@ void PeerConnectionDependencyFactory::InitializeSignalingThread(
   pc_factory_->SetOptions(factory_options);
 
   event->Signal();
-}
-
-void PeerConnectionDependencyFactory::DoGetDevtoolsThrottlingToken(
-    base::OnceCallback<void(std::optional<base::UnguessableToken>)> then) {
-  context_task_runner_->PostTaskAndReplyWithResult(
-      FROM_HERE,
-      ConvertToBaseOnceCallback(CrossThreadBindOnce(
-          [](PeerConnectionDependencyFactory* factory)
-              -> std::optional<base::UnguessableToken> {
-            if (!factory) {
-              return std::nullopt;
-            }
-            return factory->GetDevtoolsThrottlingToken();
-          },
-          WrapCrossThreadWeakPersistent(this))),
-      std::move(then));
-}
-
-std::optional<base::UnguessableToken>
-PeerConnectionDependencyFactory::GetDevtoolsThrottlingToken() {
-  if (!GetExecutionContext()) {
-    return std::nullopt;
-  }
-  CHECK(GetExecutionContext()->IsContextThread());
-  std::optional<base::UnguessableToken> devtools_throttling_token;
-  probe::WillCreateP2PSocketUdp(GetExecutionContext(),
-                                &devtools_throttling_token);
-  return devtools_throttling_token;
 }
 
 bool PeerConnectionDependencyFactory::PeerConnectionFactoryCreated() {

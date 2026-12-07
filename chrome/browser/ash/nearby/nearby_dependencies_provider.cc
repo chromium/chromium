@@ -222,7 +222,7 @@ NearbyDependenciesProvider::GetWebRtcDependencies() {
   // Create socket manager.
   GetNetworkContext()->CreateP2PSocketManager(
       net::NetworkAnonymizationKey::CreateTransient(),
-      std::move(socket_manager_client.remote),
+      /*devtools_token=*/std::nullopt, std::move(socket_manager_client.remote),
       std::move(trusted_socket_manager.receiver),
       std::move(socket_manager.receiver));
 

@@ -238,7 +238,6 @@
         "DirectUDPSocketChunkReceived",
         "DirectUDPSocketJoinedMulticastGroup",
         "DirectUDPSocketLeftMulticastGroup",
-        "WillCreateP2PSocketUdp",
         "WillCreateWebSocket",
         "WillDispatchEventSourceEvent",
         "WillLoadXHR",

@@ -2076,11 +2076,6 @@ String InspectorNetworkAgent::GetProtocolAsString(
   return protocol;
 }
 
-void InspectorNetworkAgent::WillCreateP2PSocketUdp(
-    std::optional<base::UnguessableToken>* devtools_throttling_token) {
-  *devtools_throttling_token = devtools_throttling_token_;
-}
-
 void InspectorNetworkAgent::WillCreateWebSocket(
     ExecutionContext* execution_context,
     uint64_t identifier,
