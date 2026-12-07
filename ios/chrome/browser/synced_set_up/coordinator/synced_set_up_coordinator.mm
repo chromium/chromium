@@ -47,6 +47,10 @@ constexpr base::TimeDelta kDismissalDelay = base::Seconds(5);
   SyncedSetUpMediator* _mediator;
   // View controller responsible for displaying the Synced Set Up interstitial.
   SyncedSetUpViewController* _viewController;
+  // YES when the mediator completed while `_viewController` is still
+  // presenting, presented, or dismissing, so coordinator finish is deferred
+  // until dismissal completes.
+  BOOL _pendingCompletion;
 }
 
 #pragma mark - ChromeCoordinator
@@ -92,12 +96,16 @@ constexpr base::TimeDelta kDismissalDelay = base::Seconds(5);
 }
 
 - (void)stop {
-  if (!_viewController.isBeingDismissed) {
+  // Dismiss the interstitial if it is currently showing and not already
+  // transitioning.
+  if (_viewController.presentingViewController &&
+      !_viewController.isBeingPresented && !_viewController.isBeingDismissed) {
     [_viewController.presentingViewController
         dismissViewControllerAnimated:YES
                            completion:nil];
   }
 
+  _pendingCompletion = NO;
   _mediator.delegate = nil;
   _mediator.consumer = nil;
   [_mediator disconnect];
@@ -131,6 +139,17 @@ constexpr base::TimeDelta kDismissalDelay = base::Seconds(5);
 
 - (void)syncedSetUpMediatorDidComplete:(SyncedSetUpMediator*)mediator {
   CHECK_EQ(_mediator, mediator);
+  if (_viewController.isBeingPresented || _viewController.isBeingDismissed) {
+    // Defer coordinator finish until the in-flight transition completes.
+    _pendingCompletion = YES;
+    return;
+  }
+  // If the interstitial is currently showing, dismiss it before finishing.
+  if (_viewController.presentingViewController) {
+    _pendingCompletion = YES;
+    [self dismissSyncedSetUpInterstitial];
+    return;
+  }
   [self.delegate syncedSetUpCoordinatorDidFinish:self];
 }
 
@@ -154,20 +173,28 @@ constexpr base::TimeDelta kDismissalDelay = base::Seconds(5);
 
 // Shows the full-screen welcome interstitial for the Synced Set Up flow.
 - (void)showSyncedSetUpInterstitial {
+  // Do nothing if the interstitial is unavailable or already showing.
   if (!_viewController || _viewController.presentingViewController) {
     return;
   }
 
   base::UmaHistogramBoolean("IOS.SyncedSetUp.Interstitial.Shown", true);
 
-  __weak __typeof(_mediator) weakMediator = _mediator;
-  [self.baseViewController presentViewController:_viewController
-                                        animated:YES
-                                      completion:^{
-                                        [weakMediator applyPrefs];
-                                      }];
-
   __weak __typeof(self) weakSelf = self;
+  __weak UIViewController* weakViewController = _viewController;
+  [self.baseViewController
+      presentViewController:_viewController
+                   animated:YES
+                 completion:^{
+                   if (!weakSelf) {
+                     [weakViewController.presentingViewController
+                         dismissViewControllerAnimated:NO
+                                            completion:nil];
+                     return;
+                   }
+                   [weakSelf handleInterstitialDidPresent:weakViewController];
+                 }];
+
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE, base::BindOnce(^{
         [weakSelf dismissSyncedSetUpInterstitial];
@@ -175,18 +202,44 @@ constexpr base::TimeDelta kDismissalDelay = base::Seconds(5);
       kDismissalDelay);
 }
 
+// Called when the welcome interstitial finishes presenting.
+- (void)handleInterstitialDidPresent:(UIViewController*)viewController {
+  if (!_viewController) {
+    [viewController.presentingViewController dismissViewControllerAnimated:NO
+                                                                completion:nil];
+    return;
+  }
+  if (_pendingCompletion) {
+    [self dismissSyncedSetUpInterstitial];
+    return;
+  }
+  [_mediator applyPrefs];
+}
+
 // Dismisses the full-screen interstitial.
 - (void)dismissSyncedSetUpInterstitial {
-  if (_viewController.isBeingDismissed) {
+  // Do nothing if the interstitial is not showing or is already transitioning.
+  if (!_viewController.presentingViewController ||
+      _viewController.isBeingPresented || _viewController.isBeingDismissed) {
     return;
   }
 
-  __weak __typeof(_mediator) weakMediator = _mediator;
+  __weak __typeof(self) weakSelf = self;
   [_viewController.presentingViewController
       dismissViewControllerAnimated:YES
                          completion:^{
-                           [weakMediator showSnackbarIfNeeded];
+                           [weakSelf handleInterstitialDidDismiss];
                          }];
+}
+
+// Called when the welcome interstitial finishes dismissing.
+- (void)handleInterstitialDidDismiss {
+  if (_pendingCompletion) {
+    _pendingCompletion = NO;
+    [self.delegate syncedSetUpCoordinatorDidFinish:self];
+    return;
+  }
+  [_mediator showSnackbarIfNeeded];
 }
 
 @end

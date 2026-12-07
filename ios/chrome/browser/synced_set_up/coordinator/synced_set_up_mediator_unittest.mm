@@ -7,6 +7,7 @@
 #import <string>
 
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/task_environment.h"
 #import "base/time/time.h"
 #import "base/values.h"
@@ -32,6 +33,8 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
+#import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
+#import "ios/chrome/browser/shared/public/snackbar/snackbar_message_action.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service.h"
@@ -42,6 +45,7 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/synced_set_up/coordinator/synced_set_up_mediator_delegate.h"
+#import "ios/chrome/browser/synced_set_up/public/synced_set_up_metrics.h"
 #import "ios/chrome/browser/synced_set_up/ui/synced_set_up_consumer.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -518,4 +522,145 @@ TEST_F(SyncedSetUpMediatorTest, TestConsumerUpdatesOnAccountInfoUpdated) {
   system_identity_manager->FireIdentityUpdatedNotification(fake_identity_);
 
   EXPECT_OCMOCK_VERIFY(consumer_mock_);
+}
+
+// Tests that changing the primary account after caching prefs aborts the flow
+// so cached prefs from the previous account are not applied to the new account.
+TEST_F(SyncedSetUpMediatorTest, TestPrimaryAccountChangeAbortsBeforeApply) {
+  ResetFirstRunSentinel();
+  ASSERT_TRUE(IsFirstRun());
+
+  std::string remote_guid = "remote_device";
+  sync_preferences::TimestampedPrefValue magic_stack_timestamped_pref_value;
+  ConfigureTimestampedPrefValue(magic_stack_timestamped_pref_value,
+                                base::Value(true), remote_guid);
+  pref_tracker_.AddSyncedPrefValue(
+      prefs::kCrossDeviceMagicStackHomeModuleEnabled,
+      magic_stack_timestamped_pref_value);
+
+  device_info_sync_service_.GetDeviceInfoTracker()->Add(
+      syncer::TestDeviceInfoBuilder(syncer::DeviceInfo::OsType::kIOS)
+          .WithGuid(remote_guid)
+          .Build());
+
+  SetProfilePref(ntp_tiles::prefs::kMagicStackHomeModuleEnabled,
+                 base::Value(false));
+  ASSERT_FALSE(profile_->GetPrefs()
+                   ->GetValue(ntp_tiles::prefs::kMagicStackHomeModuleEnabled)
+                   .GetBool());
+
+  InitializeMediator(/*on_ntp=*/true);
+
+  FakeSystemIdentityManager* system_identity_manager =
+      FakeSystemIdentityManager::FromSystemIdentityManager(
+          GetApplicationContext()->GetSystemIdentityManager());
+  FakeSystemIdentity* second_identity = [FakeSystemIdentity fakeIdentity2];
+  system_identity_manager->AddIdentity(fake_identity_);
+  system_identity_manager->AddIdentity(second_identity);
+  authentication_service_->SignIn(fake_identity_,
+                                  signin_metrics::AccessPoint::kStartPage);
+
+  OCMExpect(
+      [delegate_mock_ syncedSetUpMediatorWillStartPostFirstRunFlow:mediator_]);
+  [mediator_ startSyncedSetUpFlow];
+  EXPECT_OCMOCK_VERIFY(delegate_mock_);
+
+  // Switching the primary account mid-flow should abort and notify completion.
+  OCMExpect([delegate_mock_ syncedSetUpMediatorDidComplete:mediator_]);
+  authentication_service_->SignOut(signin_metrics::ProfileSignout::kTest);
+  EXPECT_OCMOCK_VERIFY(delegate_mock_);
+
+  // Signing in with a different account while already idle should not notify
+  // completion again.
+  authentication_service_->SignIn(second_identity,
+                                  signin_metrics::AccessPoint::kStartPage);
+  EXPECT_OCMOCK_VERIFY(delegate_mock_);
+
+  // Applying prefs after abort must not write the previous account's cached
+  // prefs.
+  OCMExpect([delegate_mock_ syncedSetUpMediatorDidComplete:mediator_]);
+  [mediator_ applyPrefs];
+  EXPECT_OCMOCK_VERIFY(delegate_mock_);
+  EXPECT_FALSE(profile_->GetPrefs()
+                   ->GetValue(ntp_tiles::prefs::kMagicStackHomeModuleEnabled)
+                   .GetBool());
+}
+
+// Tests that changing the primary account while a Synced Set Up snackbar is
+// active dismisses the snackbar, aborts the flow, and safely handles subsequent
+// snackbar callbacks.
+TEST_F(SyncedSetUpMediatorTest,
+       TestPrimaryAccountChangeDismissesActiveSnackbarAndAborts) {
+  base::HistogramTester histogram_tester;
+  ForceFirstRunRecency(7);
+  ASSERT_FALSE(IsFirstRun());
+
+  std::string remote_guid = "remote_device";
+  sync_preferences::TimestampedPrefValue omnibox_timestamped_pref_value;
+  ConfigureTimestampedPrefValue(omnibox_timestamped_pref_value,
+                                base::Value(true), remote_guid);
+  pref_tracker_.AddSyncedPrefValue(prefs::kCrossDeviceOmniboxIsInBottomPosition,
+                                   omnibox_timestamped_pref_value);
+
+  device_info_sync_service_.GetDeviceInfoTracker()->Add(
+      syncer::TestDeviceInfoBuilder(syncer::DeviceInfo::OsType::kIOS)
+          .WithGuid(remote_guid)
+          .Build());
+
+  SetLocalStatePref(omnibox::kIsOmniboxInBottomPosition, base::Value(false));
+
+  InitializeMediator(/*on_ntp=*/false);
+
+  FakeSystemIdentityManager* system_identity_manager =
+      FakeSystemIdentityManager::FromSystemIdentityManager(
+          GetApplicationContext()->GetSystemIdentityManager());
+  system_identity_manager->AddIdentity(fake_identity_);
+  authentication_service_->SignIn(fake_identity_,
+                                  signin_metrics::AccessPoint::kStartPage);
+
+  OCMExpect([delegate_mock_ syncedSetUpMediatorWillStartFromURLPage:mediator_]);
+  [mediator_ startSyncedSetUpFlow];
+  EXPECT_OCMOCK_VERIFY(delegate_mock_);
+
+  __block SnackbarMessage* captured_message = nil;
+  OCMExpect([snackbar_handler_mock_
+      showSnackbarMessage:[OCMArg
+                              checkWithBlock:^BOOL(SnackbarMessage* message) {
+                                captured_message = message;
+                                return message != nil;
+                              }]]);
+  OCMExpect([delegate_mock_ syncedSetUpMediatorDidShow:mediator_]);
+  [mediator_ applyPrefs];
+  EXPECT_OCMOCK_VERIFY(snackbar_handler_mock_);
+  EXPECT_OCMOCK_VERIFY(delegate_mock_);
+  ASSERT_NE(captured_message, nil);
+
+  // Signing out while the snackbar is active should dismiss only this
+  // mediator's snackbar (synchronously firing its completion handler as
+  // `SnackbarCoordinator` does) and notify completion once.
+  ASSERT_TRUE(captured_message.completionHandler);
+  ASSERT_TRUE(captured_message.action.handler);
+  OCMExpect([snackbar_handler_mock_
+                dismissSnackbarWithMessage:captured_message.title
+                                  animated:NO])
+      .andDo(^(NSInvocation* invocation) {
+        captured_message.completionHandler(/*userInteracted=*/NO);
+      });
+  OCMExpect([delegate_mock_ syncedSetUpMediatorDidComplete:mediator_]);
+  authentication_service_->SignOut(signin_metrics::ProfileSignout::kTest);
+  EXPECT_OCMOCK_VERIFY(snackbar_handler_mock_);
+  EXPECT_OCMOCK_VERIFY(delegate_mock_);
+
+  // Late dismissal and action callbacks after abort should be no-ops and not
+  // record spurious snackbar interaction metrics.
+  captured_message.completionHandler(/*userInteracted=*/NO);
+  captured_message.action.handler();
+  EXPECT_OCMOCK_VERIFY(snackbar_handler_mock_);
+  EXPECT_OCMOCK_VERIFY(delegate_mock_);
+  EXPECT_FALSE(
+      TestingApplicationContext::GetGlobal()->GetLocalState()->GetBoolean(
+          omnibox::kIsOmniboxInBottomPosition));
+  histogram_tester.ExpectUniqueSample(
+      "IOS.SyncedSetUp.Snackbar.Interaction",
+      SyncedSetUpSnackbarInteraction::kShownSuggestion, 1);
 }

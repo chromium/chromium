@@ -266,6 +266,9 @@ void LogSnackbarInteraction(SyncedSetUpState state,
   // Number of active Snackbars. This helps determine when this mediator is
   // finished.
   int _snackbarCount;
+  // Title of the most recently presented snackbar, used to dismiss only this
+  // mediator's snackbar if the flow is aborted.
+  NSString* _lastSnackbarTitle;
 }
 
 #pragma mark - Public methods
@@ -315,6 +318,9 @@ void LogSnackbarInteraction(SyncedSetUpState state,
   _identityManagerObserverBridge.reset();
   _profilePrefsToApply.clear();
   _localStatePrefsToApply.clear();
+  _state = SyncedSetUpState::kIdle;
+  _snackbarCount = 0;
+  _lastSnackbarTitle = nil;
   _prefTracker = nullptr;
   _authenticationService = nullptr;
   _accountManagerService = nullptr;
@@ -391,7 +397,9 @@ void LogSnackbarInteraction(SyncedSetUpState state,
 
   _snackbarCount++;
   LogSnackbarInteraction(_state, SnackbarInteractionType::kShown);
-  [_snackbarHandler showSnackbarMessage:[self snackbarMessage]];
+  SnackbarMessage* message = [self snackbarMessage];
+  _lastSnackbarTitle = [message.title copy];
+  [_snackbarHandler showSnackbarMessage:message];
   [self.delegate syncedSetUpMediatorDidShow:self];
   return YES;
 }
@@ -413,6 +421,14 @@ void LogSnackbarInteraction(SyncedSetUpState state,
 // switch).
 - (void)primaryAccountDidChange:
     (const signin::PrimaryAccountChangeEvent&)event {
+  if (event.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
+      signin::PrimaryAccountChangeEvent::Type::kNone) {
+    return;
+  }
+  if (_state != SyncedSetUpState::kIdle || _snackbarCount > 0) {
+    [self abortFlow];
+    return;
+  }
   [self updatePrimaryIdentity];
 }
 
@@ -597,15 +613,12 @@ void LogSnackbarInteraction(SyncedSetUpState state,
   SyncedSetUpState state = _state;
 
   button.handler = ^{
-    LogSnackbarInteraction(state, SnackbarInteractionType::kClicked);
-    [weakSelf handleSnackbarButtonAction];
+    [weakSelf handleSnackbarButtonActionForState:state];
   };
   message.action = button;
   message.completionHandler = ^(BOOL userInteracted) {
-    if (!userInteracted) {
-      LogSnackbarInteraction(state, SnackbarInteractionType::kDismissed);
-    }
-    [weakSelf handleSnackbarDismissal];
+    [weakSelf handleSnackbarDismissalForState:state
+                               userInteracted:userInteracted];
   };
   return message;
 }
@@ -720,10 +733,11 @@ void LogSnackbarInteraction(SyncedSetUpState state,
 }
 
 // Handles Synced Set Up Snackbar button presses.
-- (void)handleSnackbarButtonAction {
+- (void)handleSnackbarButtonActionForState:(SyncedSetUpState)snackbarState {
   switch (_state) {
     case SyncedSetUpState::kPendingApplyAction:
     case SyncedSetUpState::kPendingRedoAction:
+      LogSnackbarInteraction(snackbarState, SnackbarInteractionType::kClicked);
       [self applyPrefsFromRemoteDevice];
       _state = SyncedSetUpState::kPendingUndoAction;
       [self showSnackbarIfNeeded];
@@ -733,23 +747,49 @@ void LogSnackbarInteraction(SyncedSetUpState state,
       // States `kPendingAutoApply` and `kPendingUndoAction` both show the same
       // Snackbar, prompting a user to undo pref changes and revert to the local
       // device prefs.
+      LogSnackbarInteraction(snackbarState, SnackbarInteractionType::kClicked);
       [self applyPrefsFromLocalDevice];
       _state = SyncedSetUpState::kPendingRedoAction;
       [self showSnackbarIfNeeded];
       return;
     case SyncedSetUpState::kIdle:
-      NOTREACHED();
+      return;
   }
 }
 
 // Handles the dismissal of a Synced Set Up Snackbar. If there is no visible
 // Snackbar after the current one dismisses, the dismissal ends this mediator.
-- (void)handleSnackbarDismissal {
-  CHECK_GT(_snackbarCount, 0);
+- (void)handleSnackbarDismissalForState:(SyncedSetUpState)snackbarState
+                         userInteracted:(BOOL)userInteracted {
+  if (_snackbarCount == 0) {
+    return;
+  }
+  if (!userInteracted) {
+    LogSnackbarInteraction(snackbarState, SnackbarInteractionType::kDismissed);
+  }
   _snackbarCount--;
   if (_snackbarCount == 0) {
+    _lastSnackbarTitle = nil;
     [self notifyMediatorIsFinished];
   }
+}
+
+// Aborts an active Synced Set Up flow, clearing cached prefs and dismissing
+// any active snackbar so preferences from a previous account are never applied
+// to a new account.
+- (void)abortFlow {
+  int snackbarCount = _snackbarCount;
+  _state = SyncedSetUpState::kIdle;
+  _profilePrefsToApply.clear();
+  _localStatePrefsToApply.clear();
+  _snackbarCount = 0;
+
+  if (snackbarCount > 0 && _lastSnackbarTitle) {
+    NSString* snackbarTitle = _lastSnackbarTitle;
+    _lastSnackbarTitle = nil;
+    [_snackbarHandler dismissSnackbarWithMessage:snackbarTitle animated:NO];
+  }
+  [self notifyMediatorIsFinished];
 }
 
 // Called when this mediator is finished.
