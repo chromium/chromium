@@ -4,10 +4,15 @@
 
 #include "ash/public/cpp/holding_space/holding_space_controller.h"
 
+#include <map>
+#include <utility>
+
 #include "ash/public/cpp/holding_space/holding_space_controller_observer.h"
 #include "ash/public/cpp/session/session_controller.h"
-#include "base/check.h"
 #include "base/check_is_test.h"
+#include "base/check_op.h"
+#include "base/observer_list.h"
+#include "components/account_id/account_id.h"
 
 namespace ash {
 

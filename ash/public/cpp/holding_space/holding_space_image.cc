@@ -4,20 +4,28 @@
 
 #include "ash/public/cpp/holding_space/holding_space_image.h"
 
-#include <algorithm>
-#include <map>
+#include <memory>
+#include <optional>
 #include <set>
+#include <utility>
 
-#include "ash/public/cpp/holding_space/holding_space_constants.h"
 #include "ash/public/cpp/image_util.h"
+#include "base/callback_list.h"
+#include "base/check_op.h"
+#include "base/files/file.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chromeos/ui/base/file_icon_util.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/image/image_skia_source.h"
-#include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/skia_util.h"
 
 namespace ash {

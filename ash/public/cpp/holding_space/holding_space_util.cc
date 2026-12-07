@@ -5,8 +5,15 @@
 #include "ash/public/cpp/holding_space/holding_space_util.h"
 
 #include <algorithm>
+#include <string_view>
 
 #include "ash/public/cpp/holding_space/holding_space_constants.h"
+#include "ash/public/cpp/holding_space/holding_space_file.h"
+#include "ash/public/cpp/holding_space/holding_space_item.h"
+#include "base/check.h"
+#include "base/containers/flat_set.h"
+#include "base/functional/callback.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace ash::holding_space_util {
 

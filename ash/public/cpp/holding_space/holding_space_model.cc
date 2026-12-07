@@ -5,19 +5,30 @@
 #include "ash/public/cpp/holding_space/holding_space_model.h"
 
 #include <algorithm>
-#include <numeric>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
-#include "ash/constants/ash_features.h"
-#include "ash/public/cpp/holding_space/holding_space_constants.h"
+#include "ash/public/cpp/holding_space/holding_space_colors.h"
+#include "ash/public/cpp/holding_space/holding_space_file.h"
 #include "ash/public/cpp/holding_space/holding_space_item.h"
 #include "ash/public/cpp/holding_space/holding_space_item_updated_fields.h"
 #include "ash/public/cpp/holding_space/holding_space_model_observer.h"
-#include "ash/public/cpp/holding_space/holding_space_section.h"
+#include "ash/public/cpp/holding_space/holding_space_progress.h"
 #include "ash/public/cpp/holding_space/holding_space_util.h"
-#include "base/check.h"
+#include "base/check_op.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
+#include "base/observer_list.h"
+#include "url/gurl.h"
 
 namespace ash {
 

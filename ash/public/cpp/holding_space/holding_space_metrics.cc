@@ -4,20 +4,28 @@
 
 #include "ash/public/cpp/holding_space/holding_space_metrics.h"
 
+#include <stddef.h>
+
 #include <algorithm>
+#include <array>
+#include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "ash/public/cpp/holding_space/holding_space_file.h"
+#include "ash/public/cpp/holding_space/holding_space_item.h"
 #include "ash/public/cpp/holding_space/holding_space_util.h"
-#include "base/check_is_test.h"
 #include "base/check_op.h"
 #include "base/containers/fixed_flat_set.h"
+#include "base/files/file_path.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
+#include "url/gurl.h"
 
 namespace ash::holding_space_metrics {
 

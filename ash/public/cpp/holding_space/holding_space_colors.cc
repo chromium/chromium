@@ -4,6 +4,8 @@
 
 #include "ash/public/cpp/holding_space/holding_space_colors.h"
 
+#include "third_party/skia/include/core/SkColor.h"
+
 namespace ash {
 
 HoldingSpaceColors::HoldingSpaceColors(SkColor dark_mode, SkColor light_mode)

@@ -6,6 +6,9 @@
 
 #include <tuple>
 
+#include "base/files/file_path.h"
+#include "url/gurl.h"
+
 namespace ash {
 
 HoldingSpaceFile::HoldingSpaceFile(const base::FilePath& file_path,

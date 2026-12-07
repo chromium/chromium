@@ -4,7 +4,9 @@
 
 #include "ash/public/cpp/holding_space/holding_space_progress.h"
 
+#include <cstdint>
 #include <limits>
+#include <optional>
 #include <tuple>
 
 #include "base/check_op.h"

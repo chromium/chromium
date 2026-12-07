@@ -5,14 +5,29 @@
 #include "ash/public/cpp/holding_space/holding_space_item.h"
 
 #include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "ash/public/cpp/holding_space/holding_space_colors.h"
+#include "ash/public/cpp/holding_space/holding_space_constants.h"
+#include "ash/public/cpp/holding_space/holding_space_file.h"
 #include "ash/public/cpp/holding_space/holding_space_image.h"
+#include "ash/public/cpp/holding_space/holding_space_progress.h"
 #include "ash/public/cpp/holding_space/holding_space_util.h"
 #include "ash/strings/grit/ash_strings.h"
+#include "base/callback_list.h"
+#include "base/check.h"
+#include "base/files/file_path.h"
+#include "base/functional/callback.h"
 #include "base/json/values_util.h"
 #include "base/memory/ptr_util.h"
 #include "base/unguessable_token.h"
+#include "base/values.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
 
 namespace ash {
 

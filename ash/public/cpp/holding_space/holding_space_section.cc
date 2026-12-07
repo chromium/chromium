@@ -4,8 +4,17 @@
 
 #include "ash/public/cpp/holding_space/holding_space_section.h"
 
-#include <map>
+#include <stddef.h>
 
+#include <map>
+#include <optional>
+#include <set>
+#include <tuple>
+#include <utility>
+
+#include "ash/public/cpp/holding_space/holding_space_item.h"
+#include "base/check.h"
+#include "base/dcheck_is_on.h"
 #include "base/no_destructor.h"
 
 namespace ash {
