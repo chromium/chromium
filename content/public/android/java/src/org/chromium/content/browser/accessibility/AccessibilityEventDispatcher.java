@@ -5,6 +5,7 @@
 package org.chromium.content.browser.accessibility;
 
 import android.os.SystemClock;
+import android.util.LongSparseArray;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -35,7 +36,7 @@ public class AccessibilityEventDispatcher {
 
     // For events being throttled (see: |mEventsToThrottle|), this array will map the eventType
     // to the last time (long in milliseconds) such an event has been sent.
-    private final Map<Long, Long> mEventLastFiredTimes = new HashMap<Long, Long>();
+    private final LongSparseArray<Long> mEventLastFiredTimes = new LongSparseArray<>();
 
     // For events being throttled (see: |mEventsToThrottle|), this array will map the eventType
     // to a single Runnable that will send an event after some delay.
@@ -118,8 +119,8 @@ public class AccessibilityEventDispatcher {
         // immediately and record the time and clear any lingering callbacks.
         long now = SystemClock.elapsedRealtime();
         long uuid = uuid(virtualViewId, eventType);
-        if (mEventLastFiredTimes.get(uuid) == null
-                || now - mEventLastFiredTimes.get(uuid) >= mEventThrottleDelays.get(eventType)) {
+        Long lastFiredTime = mEventLastFiredTimes.get(uuid);
+        if (lastFiredTime == null || now - lastFiredTime >= mEventThrottleDelays.get(eventType)) {
             // Attempt to dispatch an event, can fail and return false if node is invalid etc.
             if (mClient.dispatchEvent(virtualViewId, eventType, setSubtreeChanged)) {
                 // Record time of last fired event if the dispatch was successful.
@@ -150,8 +151,7 @@ public class AccessibilityEventDispatcher {
                     };
 
             mClient.postRunnable(
-                    myRunnable,
-                    (mEventLastFiredTimes.get(uuid) + mEventThrottleDelays.get(eventType)) - now);
+                    myRunnable, (lastFiredTime + mEventThrottleDelays.get(eventType)) - now);
             mPendingEvents.put(uuid, myRunnable);
         }
     }
