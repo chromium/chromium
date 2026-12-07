@@ -151,7 +151,6 @@ public class ScreenshotCaptureTest {
             throws IOException, TimeoutException, InterruptedException {
         mActivityTestRule.startOnNtp();
         UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-        NewTabPageTestUtils.waitForNtpLoaded(mActivityTestRule.getActivityTab());
 
         CallbackHelper callbackHelper = new CallbackHelper();
         int currentNavIndex =
@@ -231,7 +230,6 @@ public class ScreenshotCaptureTest {
             throws IOException, TimeoutException, InterruptedException {
         mActivityTestRule.startOnNtp();
         UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-        NewTabPageTestUtils.waitForNtpLoaded(mActivityTestRule.getActivityTab());
 
         CallbackHelper callbackHelper = new CallbackHelper();
         int currentNavIndex =
@@ -276,7 +274,6 @@ public class ScreenshotCaptureTest {
             throws IOException, TimeoutException, InterruptedException {
         mActivityTestRule.startOnNtp();
         UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-        NewTabPageTestUtils.waitForNtpLoaded(mActivityTestRule.getActivityTab());
 
         mActivityTestRule.loadUrl(mTestServer.getURL(TEST_PAGE));
 
@@ -318,7 +315,6 @@ public class ScreenshotCaptureTest {
         mActivityTestRule.startOnNtp();
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
         UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-        NewTabPageTestUtils.waitForNtpLoaded(activity.getActivityTab());
         FullscreenManagerTestUtils.disableBrowserOverrides();
         mActivityTestRule.loadUrl(LONG_HTML_TEST_PAGE);
         BrowserControlsManager browserControlManager = activity.getBrowserControlsManager();

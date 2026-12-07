@@ -341,7 +341,7 @@ public class ChromeTabUtils {
      *     Transit at the NTP Station, or start at the NTP with an entry point such as {@code
      *     startOnNtp()}.
      */
-    // TODO(crbug.com/428022848): Remove once legacy tests that start on the NTP or open NTPs via
+    // TODO(crbug.com/586569481): Remove once legacy tests that start on the NTP or open NTPs via
     // the *FromMenu() helpers use a Public Transit entry point or hop on.
     @Deprecated
     public static void waitForNtpLoaded(final Tab tab) {
