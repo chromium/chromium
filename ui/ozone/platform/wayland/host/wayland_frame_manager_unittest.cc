@@ -4,6 +4,8 @@
 
 #include "ui/ozone/platform/wayland/host/wayland_frame_manager.h"
 
+#include <xdg-shell-client-protocol.h>
+
 #include <memory>
 #include <optional>
 #include <vector>
@@ -238,6 +240,10 @@ class WaylandFrameManagerTest : public WaylandTestSimple {
 
   bool HasPendingFrameCallback() {
     return !!frame_manager_->wl_frame_callback_;
+  }
+
+  bool HasFrameCallbackTimerRunning() {
+    return frame_manager_->frame_callback_timer_.IsRunning();
   }
 
   bool LastSubmittedFrameAcked() {
@@ -1281,36 +1287,191 @@ TEST_F(WaylandFrameManagerTest,
   Mock::VerifyAndClearExpectations(&delegate_);
 }
 
+// Regression test: hiding the subsurface that owns `wl_frame_callback_` without
+// attaching a replacement buffer must clear `frame_callback_occluded_` so it
+// never outlives `wl_frame_callback_` or strands occlusion across Hide().
 TEST_F(WaylandFrameManagerTest,
-       UnsuspendRestoresVisibilityAfterFrameCallbackTimeout) {
+       SubsurfaceHideWithoutReplacementCallbackClearsOcclusion) {
   base::test::ScopedFeatureList scoped_feature_list{kWaylandWindowOcclusion};
+  InitBufferManager();
+  WaylandSubsurface subsurface(connection_.get(), window_.get());
+  SyncDisplay();
+
+  const uint32_t sub_id = subsurface.wayland_surface()->get_surface_id();
+  PostToServerAndWait([sub_id](wl::TestWaylandServerThread* server) {
+    server->GetObject<wl::MockSurface>(sub_id)->AllowResettingFrameCallback();
+  });
+
+  // Frame 1 attaches root buffer 1 and completes its frame callback.
+  const uint32_t kRootBuf1 = 100;
+  CreateHostShmBuffer(kRootBuf1);
+  {
+    wl::WaylandOverlayConfig root_cfg;
+    root_cfg.buffer_id = kRootBuf1;
+    root_cfg.bounds_rect = {0, 0, kWidth, kHeight};
+    frame_manager_->RecordFrame(std::make_unique<WaylandFrame>(
+        window_->root_surface(), std::move(root_cfg)));
+  }
+  SendFrameCallback();
+
+  // Frame 2 keeps root buffer 1 (so root does not attach a new buffer) and
+  // attaches a buffer on the subsurface, which therefore owns the callback.
+  const uint32_t kSubBuf1 = 101;
+  CreateHostShmBuffer(kSubBuf1);
+  {
+    wl::WaylandOverlayConfig root_cfg;
+    root_cfg.buffer_id = kRootBuf1;
+    root_cfg.bounds_rect = {0, 0, kWidth, kHeight};
+    wl::WaylandOverlayConfig sub_cfg;
+    sub_cfg.buffer_id = kSubBuf1;
+    sub_cfg.bounds_rect = {0, 0, kWidth, kHeight};
+    base::circular_deque<
+        std::pair<WaylandSubsurface*, wl::WaylandOverlayConfig>>
+        subs;
+    subs.emplace_back(&subsurface, std::move(sub_cfg));
+    frame_manager_->RecordFrame(std::make_unique<WaylandFrame>(
+        window_->root_surface(), std::move(root_cfg), std::move(subs)));
+  }
+  ASSERT_TRUE(HasPendingFrameCallback());
+
+  task_environment_.FastForwardBy(
+      WaylandFrameManager::GetFrameCallbackOcclusionTimeoutForTesting());
+  EXPECT_TRUE(frame_manager_->is_frame_callback_occluded());
+
+  // Enable video capture so the next frame plays back while skipping frame
+  // callbacks, hiding the subsurface without attaching a new root buffer.
+  frame_manager_->SetVideoCapture();
+  {
+    wl::WaylandOverlayConfig root_cfg;
+    root_cfg.buffer_id = kRootBuf1;
+    root_cfg.bounds_rect = {0, 0, kWidth, kHeight};
+    base::circular_deque<
+        std::pair<WaylandSubsurface*, wl::WaylandOverlayConfig>>
+        subs;
+    subs.emplace_back(&subsurface, wl::WaylandOverlayConfig());
+    frame_manager_->RecordFrame(std::make_unique<WaylandFrame>(
+        window_->root_surface(), std::move(root_cfg), std::move(subs)));
+  }
+  EXPECT_FALSE(HasPendingFrameCallback());
+  EXPECT_FALSE(frame_manager_->is_frame_callback_occluded());
+
+  // Hide() also leaves occlusion cleared.
+  frame_manager_->Hide();
+  EXPECT_FALSE(frame_manager_->is_frame_callback_occluded());
+}
+
+// Regression test: when FrameCallbackTimeout() triggers playback that hides the
+// subsurface owning `wl_frame_callback_` and creates a replacement callback,
+// the replacement callback must keep its own full two-stage timeout rather than
+// being overwritten by the prior callback's second-stage occlusion timer.
+TEST_F(WaylandFrameManagerTest,
+       FrameCallbackTimeoutReplacementCallbackKeepsFullTimeout) {
+  base::test::ScopedFeatureList scoped_feature_list{kWaylandWindowOcclusion};
+  InitBufferManager();
+  WaylandSubsurface subsurface(connection_.get(), window_.get());
+  SyncDisplay();
+
+  const uint32_t sub_id = subsurface.wayland_surface()->get_surface_id();
+  PostToServerAndWait([sub_id](wl::TestWaylandServerThread* server) {
+    server->GetObject<wl::MockSurface>(sub_id)->AllowResettingFrameCallback();
+  });
+
+  // Frame 1 attaches root buffer 1 and completes its frame callback.
+  const uint32_t kRootBuf1 = 100;
+  CreateHostShmBuffer(kRootBuf1);
+  {
+    wl::WaylandOverlayConfig root_cfg;
+    root_cfg.buffer_id = kRootBuf1;
+    root_cfg.bounds_rect = {0, 0, kWidth, kHeight};
+    frame_manager_->RecordFrame(std::make_unique<WaylandFrame>(
+        window_->root_surface(), std::move(root_cfg)));
+  }
+  SendFrameCallback();
+
+  // Frame 2 keeps root buffer 1 and attaches a buffer on the subsurface, which
+  // therefore owns `wl_frame_callback_`.
+  const uint32_t kSubBuf1 = 101;
+  CreateHostShmBuffer(kSubBuf1);
+  {
+    wl::WaylandOverlayConfig root_cfg;
+    root_cfg.buffer_id = kRootBuf1;
+    root_cfg.bounds_rect = {0, 0, kWidth, kHeight};
+    wl::WaylandOverlayConfig sub_cfg;
+    sub_cfg.buffer_id = kSubBuf1;
+    sub_cfg.bounds_rect = {0, 0, kWidth, kHeight};
+    base::circular_deque<
+        std::pair<WaylandSubsurface*, wl::WaylandOverlayConfig>>
+        subs;
+    subs.emplace_back(&subsurface, std::move(sub_cfg));
+    frame_manager_->RecordFrame(std::make_unique<WaylandFrame>(
+        window_->root_surface(), std::move(root_cfg), std::move(subs)));
+  }
+  ASSERT_TRUE(HasPendingFrameCallback());
+
+  // Queue Frame 3 during video capture: it hides the subsurface and attaches a
+  // new root buffer so playback inside FrameCallbackTimeout() replaces
+  // `wl_frame_callback_`.
+  frame_manager_->SetVideoCapture();
+  const uint32_t kRootBuf2 = 102;
+  CreateHostShmBuffer(kRootBuf2);
+  {
+    wl::WaylandOverlayConfig root_cfg;
+    root_cfg.buffer_id = kRootBuf2;
+    root_cfg.bounds_rect = {0, 0, kWidth, kHeight};
+    base::circular_deque<
+        std::pair<WaylandSubsurface*, wl::WaylandOverlayConfig>>
+        subs;
+    subs.emplace_back(&subsurface, wl::WaylandOverlayConfig());
+    frame_manager_->RecordFrame(std::make_unique<WaylandFrame>(
+        window_->root_surface(), std::move(root_cfg), std::move(subs)));
+  }
+  ASSERT_EQ(1u, NumPendingFrames());
+
+  frame_manager_->FrameCallbackTimeout();
+  ASSERT_EQ(0u, NumPendingFrames());
+  ASSERT_TRUE(HasPendingFrameCallback());
+  ASSERT_TRUE(HasFrameCallbackTimerRunning());
+
+  const base::TimeDelta timeout =
+      WaylandFrameManager::GetFrameCallbackOcclusionTimeoutForTesting();
+  task_environment_.FastForwardBy(timeout - base::Milliseconds(1));
+  EXPECT_FALSE(frame_manager_->is_frame_callback_occluded());
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(frame_manager_->is_frame_callback_occluded());
+}
+
+class WaylandFrameManagerXdgShellV6Test : public WaylandFrameManagerTest {
+ public:
+  WaylandFrameManagerXdgShellV6Test()
+      : WaylandFrameManagerTest(
+            {.xdg_shell_version = XDG_TOPLEVEL_STATE_SUSPENDED_SINCE_VERSION}) {
+  }
+};
+
+// Compositors advertising xdg_wm_base >= v6 report occlusion via
+// xdg_toplevel::suspended, so the frame callback occlusion fallback is not
+// armed.
+TEST_F(WaylandFrameManagerXdgShellV6Test,
+       FrameCallbackTimeoutDoesNotMarkOccludedOnXdgShellV6) {
+  base::test::ScopedFeatureList scoped_feature_list{kWaylandWindowOcclusion};
+  ASSERT_GE(wl::get_version_of_object(connection_->shell()),
+            static_cast<uint32_t>(XDG_TOPLEVEL_STATE_SUSPENDED_SINCE_VERSION));
   InitBufferManager();
 
   CommitWindowShmFrame();
-  EXPECT_CALL(delegate_,
-              OnOcclusionStateChanged(PlatformWindowOcclusionState::kOccluded))
-      .Times(1);
-  task_environment_.FastForwardBy(
-      WaylandFrameManager::GetFrameCallbackOcclusionTimeoutForTesting());
-  Mock::VerifyAndClearExpectations(&delegate_);
 
-  // Entering xdg_toplevel::suspended while already occluded via frame callback
-  // timeout stays occluded, and leaving suspended restores visibility
-  // immediately without waiting for another frame callback.
   EXPECT_CALL(delegate_, OnOcclusionStateChanged(_)).Times(0);
-  WaylandWindow::WindowStates states;
-  states.is_suspended = true;
-  window_->HandleToplevelConfigure(kWidth, kHeight, states);
-  window_->HandleSurfaceConfigure(2);
+  task_environment_.FastForwardBy(
+      WaylandFrameManager::GetFrameCallbackOcclusionTimeoutForTesting() * 2);
   Mock::VerifyAndClearExpectations(&delegate_);
 
-  EXPECT_CALL(delegate_,
-              OnOcclusionStateChanged(PlatformWindowOcclusionState::kVisible))
-      .Times(1);
-  states.is_suspended = false;
-  window_->HandleToplevelConfigure(kWidth, kHeight, states);
-  window_->HandleSurfaceConfigure(3);
-  Mock::VerifyAndClearExpectations(&delegate_);
+  RecordHostShmFrame();
+  ASSERT_TRUE(HasPendingFrameCallback());
+  task_environment_.FastForwardBy(
+      WaylandFrameManager::GetFrameCallbackOcclusionTimeoutForTesting() * 2);
+  EXPECT_FALSE(frame_manager_->is_frame_callback_occluded());
+  EXPECT_FALSE(HasFrameCallbackTimerRunning());
 }
 
 // Tests that a never-shown (unmapped) toplevel window acks swaps immediately

@@ -6,6 +6,7 @@
 
 #include <presentation-time-client-protocol.h>
 #include <sync/sync.h>
+#include <xdg-shell-client-protocol.h>
 
 #include <cstdint>
 #include <ranges>
@@ -50,21 +51,18 @@ constexpr uint32_t kMaxFramesInFlight = 3u;
 // value that optimally identifies a freeze due to window occlusion so
 // that it warrants ignoring frame callbacks during tab capture.
 constexpr int kFrameCallbackTimeoutMs = 50;
-// How long an in-flight wl_surface.frame callback may go unanswered before the
-// window is reported as occluded. This runs on every compositor, not only when
-// an output is powered off. wl_surface.frame says: "A server should avoid
-// signaling the frame callbacks if the surface is not visible in any way, e.g.
-// the surface is off-screen, or completely obscured by other opaque surfaces."
-// So a window on another workspace or fully covered by other windows is also
-// reported as occluded, which is the intended semantics. This matters on
-// compositors that don't send xdg_toplevel::suspended (e.g. Weston and sway
-// with xdg_wm_base v5), including when the output enters DPMS-off. The value
-// matches Mutter's delay before sending xdg_toplevel::suspended
+// How long an in-flight wl_surface.frame callback may go unanswered before a
+// window is reported as occluded on compositors advertising xdg_wm_base < v6
+// (i.e. without xdg_toplevel::suspended, such as Weston and sway).
+// wl_surface.frame says: "A server should avoid signaling the frame callbacks
+// if the surface is not visible in any way, e.g. the surface is off-screen, or
+// completely obscured by other opaque surfaces." Armed as a second stage of
+// `frame_callback_timer_` after the 50 ms freeze timeout. The total 3 s delay
+// matches Mutter's delay before sending suspended
 // (https://gitlab.gnome.org/GNOME/mutter/-/merge_requests/3019).
-// Both this and kFrameCallbackTimeoutMs are armed for the same in-flight
-// callback: the 50 ms one only changes frame playback during tab capture,
-// while this one changes the window's visibility.
 constexpr base::TimeDelta kFrameCallbackOcclusionTimeout = base::Seconds(3);
+static_assert(kFrameCallbackOcclusionTimeout >
+              base::Milliseconds(kFrameCallbackTimeoutMs));
 
 constexpr base::TimeDelta kPresentationFlushTimerDuration =
     base::Milliseconds(160);
@@ -358,9 +356,8 @@ void WaylandFrameManager::PlayBackFrame(std::unique_ptr<WaylandFrame> frame) {
            wl_fixed_from_double(config.opacity) == 0)) {
         // The subsurface owning the pending frame callback is being hidden and
         // will not be presented, so allow this frame to request a replacement
-        // callback on a visible surface. Keep the occlusion state: the
-        // replacement callback takes over from the hidden one.
-        ClearFrameCallback();
+        // callback on a visible surface.
+        ResetFrameCallback();
         break;
       }
     }
@@ -582,14 +579,11 @@ std::optional<bool> WaylandFrameManager::ApplySurfaceConfigure(
       frame_callback_surface_id_ = surface->get_surface_id();
       frame_callback_frame_id_ = frame->frame_id;
       created_frame_callback = true;
-      if (frame_callback_timer_.IsRunning()) {
-        frame_callback_timer_.Reset();
-      } else {
-        frame_callback_timer_.Start(
-            FROM_HERE, base::Milliseconds(kFrameCallbackTimeoutMs), this,
-            &WaylandFrameManager::FrameCallbackTimeout);
-      }
-      MaybeStartFrameCallbackOcclusionTimer();
+      CHECK(!frame_callback_timer_.IsRunning());
+      CHECK(!frame_callback_occluded_);
+      frame_callback_timer_.Start(
+          FROM_HERE, base::Milliseconds(kFrameCallbackTimeoutMs), this,
+          &WaylandFrameManager::FrameCallbackTimeout);
       wl_callback_add_listener(wl_frame_callback_.get(),
                                &kFrameCallbackListener, this);
       needs_commit = true;
@@ -692,27 +686,17 @@ void WaylandFrameManager::HandleFrameCallback(wl_callback* callback) {
 }
 
 void WaylandFrameManager::ResetFrameCallback() {
-  ClearFrameCallback();
-  SetFrameCallbackOccluded(false);
-}
-
-void WaylandFrameManager::ClearFrameCallback() {
   wl_frame_callback_.reset();
   frame_callback_surface_id_ = 0;
   frame_callback_frame_id_ = 0;
   frame_callback_timer_.Stop();
-  frame_callback_occlusion_timer_.Stop();
+  SetFrameCallbackOccluded(false);
 }
 
-void WaylandFrameManager::MaybeStartFrameCallbackOcclusionTimer() {
-  if (!IsWaylandWindowOcclusionEnabled() || !wl_frame_callback_ ||
-      window_->IsSuspended() || frame_callback_occluded_ ||
-      frame_callback_occlusion_timer_.IsRunning()) {
-    return;
-  }
-  frame_callback_occlusion_timer_.Start(
-      FROM_HERE, kFrameCallbackOcclusionTimeout, this,
-      &WaylandFrameManager::FrameCallbackOcclusionTimeout);
+bool WaylandFrameManager::UseFrameCallbackOcclusionFallback() const {
+  return IsWaylandWindowOcclusionEnabled() &&
+         wl::get_version_of_object(connection_->shell()) <
+             XDG_TOPLEVEL_STATE_SUSPENDED_SINCE_VERSION;
 }
 
 void WaylandFrameManager::FrameCallbackOcclusionTimeout() {
@@ -1180,6 +1164,14 @@ void WaylandFrameManager::FrameCallbackTimeout() {
   DVLOG(1) << "surface=" << window_->root_surface()->get_surface_id()
            << " frame callback timed out";
   frame_callback_freeze_detected_ = true;
+  if (wl_frame_callback_ && !frame_callback_occluded_ &&
+      UseFrameCallbackOcclusionFallback()) {
+    frame_callback_timer_.Start(
+        FROM_HERE,
+        kFrameCallbackOcclusionTimeout -
+            base::Milliseconds(kFrameCallbackTimeoutMs),
+        this, &WaylandFrameManager::FrameCallbackOcclusionTimeout);
+  }
   EvaluateShouldSkipFrameCallbacks();
 }
 
@@ -1281,12 +1273,6 @@ void WaylandFrameManager::OnWindowSuspensionChanged() {
            << " surface=" << window_->root_surface()->get_surface_id()
            << " is_suspended=" << window_->IsSuspended();
   EvaluateShouldAckSwapWithoutCommit();
-  if (window_->IsSuspended()) {
-    frame_callback_occlusion_timer_.Stop();
-  } else {
-    SetFrameCallbackOccluded(false);
-    MaybeStartFrameCallbackOcclusionTimer();
-  }
 }
 
 void WaylandFrameManager::OnWindowVisibilityChanged() {

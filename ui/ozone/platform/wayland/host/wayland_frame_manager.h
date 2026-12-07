@@ -222,9 +222,7 @@ class WaylandFrameManager {
   void HandleFrameCallback(wl_callback* callback);
   // Drops the in-flight frame callback and clears the occlusion state.
   void ResetFrameCallback();
-  // Like ResetFrameCallback() but keeps the occlusion state.
-  void ClearFrameCallback();
-  void MaybeStartFrameCallbackOcclusionTimer();
+  bool UseFrameCallbackOcclusionFallback() const;
   void FrameCallbackOcclusionTimeout();
   void SetFrameCallbackOccluded(bool occluded);
 
@@ -305,8 +303,11 @@ class WaylandFrameManager {
   uint32_t frame_callback_surface_id_ = 0;
   uint32_t frame_callback_frame_id_ = 0;
 
+  // Two-stage timeout for `wl_frame_callback_`: first fires
+  // FrameCallbackTimeout() after 50 ms for tab-capture freeze detection, then
+  // re-arms for the remaining time to kFrameCallbackOcclusionTimeout when
+  // xdg_wm_base < v6.
   base::OneShotTimer frame_callback_timer_;
-  base::OneShotTimer frame_callback_occlusion_timer_;
   // True once the in-flight frame callback went unanswered for
   // kFrameCallbackOcclusionTimeout. Cleared with the callback.
   bool frame_callback_occluded_ = false;

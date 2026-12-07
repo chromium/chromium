@@ -14,8 +14,6 @@ namespace wl {
 
 namespace {
 
-constexpr uint32_t kXdgShellVersion = 3;
-
 void GetXdgSurfaceImpl(wl_client* client,
                        wl_resource* resource,
                        uint32_t id,
@@ -71,10 +69,8 @@ const struct xdg_wm_base_interface kMockXdgShellImpl = {
     &Pong,              // pong
 };
 
-MockXdgShell::MockXdgShell()
-    : GlobalObject(&xdg_wm_base_interface,
-                   &kMockXdgShellImpl,
-                   kXdgShellVersion) {}
+MockXdgShell::MockXdgShell(uint32_t version)
+    : GlobalObject(&xdg_wm_base_interface, &kMockXdgShellImpl, version) {}
 
 MockXdgShell::~MockXdgShell() {}
 

@@ -93,6 +93,8 @@ struct ServerConfig {
   bool supports_xdg_decoration = false;
   // Whether to advertise the Mutter-specific gtk_shell1 global.
   bool supports_gtk_shell = false;
+  // Version advertised by the xdg_wm_base global.
+  uint32_t xdg_shell_version = MockXdgShell::kDefaultVersion;
 };
 
 class TestWaylandServerThread;
