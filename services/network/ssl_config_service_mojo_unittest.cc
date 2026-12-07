@@ -5,14 +5,17 @@
 #include "services/network/ssl_config_service_mojo.h"
 
 #include <array>
+#include <vector>
 
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/features.h"
 #include "net/base/test_completion_callback.h"
 #include "net/cert/asn1_util.h"
 #include "net/cert/cert_verifier.h"
@@ -240,6 +243,7 @@ class NetworkServiceSSLConfigServiceTest : public testing::Test {
   }
 
  protected:
+  base::test::ScopedFeatureList feature_list_;
   base::test::TaskEnvironment task_environment_;
   std::unique_ptr<NetworkService> network_service_;
   mojo::Remote<mojom::SSLConfigClient> ssl_config_client_;
@@ -428,7 +432,24 @@ TEST_F(NetworkServiceSSLConfigServiceTest, CanShareConnectionWithClientCerts) {
       config_service->CanShareConnectionWithClientCerts("example.net"));
 }
 
-TEST_F(NetworkServiceSSLConfigServiceTest, NamedGroupsDefaultPreset) {
+class NetworkServiceSSLConfigServiceNamedGroupsTest
+    : public NetworkServiceSSLConfigServiceTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  NetworkServiceSSLConfigServiceNamedGroupsTest() {
+    feature_list_.InitWithFeatureState(
+        net::features::kTLSKeyExchangeECCPreferP384, PreferP384());
+  }
+
+  bool PreferP384() const { return GetParam(); }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         NetworkServiceSSLConfigServiceNamedGroupsTest,
+                         testing::Bool());
+
+TEST_P(NetworkServiceSSLConfigServiceNamedGroupsTest,
+       NamedGroupsDefaultPreset) {
   mojom::NetworkContextParamsPtr network_context_params =
       mojom::NetworkContextParams::New();
   network_context_params->initial_ssl_config = mojom::SSLConfig::New();
@@ -437,18 +458,25 @@ TEST_F(NetworkServiceSSLConfigServiceTest, NamedGroupsDefaultPreset) {
   SetUpNetworkContext(std::move(network_context_params));
 
   net::SSLContextConfig net_config = GetSSLContextConfig();
-  std::vector<uint16_t> expected_supported_groups = {
-      SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519, SSL_GROUP_SECP256R1,
-      SSL_GROUP_SECP384R1};
+  std::vector<uint16_t> expected_supported_groups =
+      PreferP384()
+          ? std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768,
+                                  SSL_GROUP_SECP384R1, SSL_GROUP_X25519,
+                                  SSL_GROUP_SECP256R1}
+          : std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519,
+                                  SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1};
   EXPECT_EQ(net_config.GetSupportedGroups(), expected_supported_groups);
 
-  std::vector<uint16_t> expected_key_shares = {SSL_GROUP_X25519_MLKEM768,
-                                               SSL_GROUP_X25519};
+  std::vector<uint16_t> expected_key_shares =
+      PreferP384()
+          ? std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768,
+                                  SSL_GROUP_SECP384R1, SSL_GROUP_X25519}
+          : std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519};
   EXPECT_EQ(net_config.GetSupportedGroups(/*key_shares_only=*/true),
             expected_key_shares);
 }
 
-TEST_F(NetworkServiceSSLConfigServiceTest, NamedGroupsCnsa2Preset) {
+TEST_P(NetworkServiceSSLConfigServiceNamedGroupsTest, NamedGroupsCnsa2Preset) {
   mojom::NetworkContextParamsPtr network_context_params =
       mojom::NetworkContextParams::New();
   network_context_params->initial_ssl_config = mojom::SSLConfig::New();

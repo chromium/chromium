@@ -41,8 +41,7 @@ net::SSLContextConfig MojoSSLConfigToSSLContextConfig(
   // Translate the configuration options related to named groups.
   switch (mojo_config->named_groups_preset) {
     case network::mojom::SSLNamedGroupsPreset::kDefault:
-      // Do nothing, the `net::SSLContextConfig` constructor starts with the
-      // default list.
+      // Do nothing, `net::SSLContextConfig` will read the default list.
       break;
     case network::mojom::SSLNamedGroupsPreset::kCnsa2:
       net_config.supported_named_groups = {

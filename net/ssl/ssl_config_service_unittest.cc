@@ -137,36 +137,78 @@ TEST(SSLConfigServiceTest, ConfigUpdatesNotifyObservers) {
   mock_service.SetSSLContextConfig(initial_config);
 
   // Test that changing the named groups config triggers an update.
-  initial_config.supported_named_groups.pop_back();
+  initial_config.supported_named_groups = {
+      {.group_id = SSL_GROUP_X25519, .send_key_share = true},
+      {.group_id = SSL_GROUP_SECP256R1, .send_key_share = false},
+  };
+  EXPECT_CALL(observer, OnSSLContextConfigChanged()).Times(1);
+  mock_service.SetSSLContextConfig(initial_config);
+
+  initial_config.supported_named_groups->pop_back();
   EXPECT_CALL(observer, OnSSLContextConfigChanged()).Times(1);
   mock_service.SetSSLContextConfig(initial_config);
 
   mock_service.RemoveObserver(&observer);
 }
 
-TEST(SSLContextConfigTest, GetSupportedGroups) {
+class SSLContextConfigSupportedGroupsTest
+    : public testing::TestWithParam<bool> {
+ protected:
+  bool PreferP384() const { return GetParam(); }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SSLContextConfigSupportedGroupsTest,
+                         testing::Bool());
+
+TEST_P(SSLContextConfigSupportedGroupsTest, GetSupportedGroups) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatureState(features::kTLSKeyExchangeECCPreferP384,
+                                    PreferP384());
+
   SSLContextConfig config;
+  EXPECT_FALSE(config.supported_named_groups.has_value());
 
   // Verify the defaults.
-  std::vector<uint16_t> expected_supported_groups = {
-      SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519, SSL_GROUP_SECP256R1,
-      SSL_GROUP_SECP384R1};
-  std::vector<uint16_t> expected_key_shares = {SSL_GROUP_X25519_MLKEM768,
-                                               SSL_GROUP_X25519};
+  std::vector<uint16_t> expected_supported_groups =
+      PreferP384()
+          ? std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768,
+                                  SSL_GROUP_SECP384R1, SSL_GROUP_X25519,
+                                  SSL_GROUP_SECP256R1}
+          : std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519,
+                                  SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1};
+  std::vector<uint16_t> expected_key_shares =
+      PreferP384()
+          ? std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768,
+                                  SSL_GROUP_SECP384R1, SSL_GROUP_X25519}
+          : std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519};
 
   EXPECT_EQ(config.GetSupportedGroups(), expected_supported_groups);
   EXPECT_EQ(config.GetSupportedGroups(/*key_shares_only=*/true),
             expected_key_shares);
+  EXPECT_FALSE(config.supported_named_groups.has_value());
 
-  // Remove the last group, SSL_GROUP_SECP384R1.
-  config.supported_named_groups.pop_back();
-  // It should be removed from the output of GetSupportedGroups().
-  expected_supported_groups.pop_back();
-  EXPECT_EQ(config.GetSupportedGroups(), expected_supported_groups);
-  // The expected key shares are not changed because the removed group was not
-  // configured to send a key share.
-  EXPECT_EQ(config.GetSupportedGroups(/*key_shares_only=*/true),
-            expected_key_shares);
+  // Verify an explicit `supported_named_groups` overrides the defaults.
+  config.supported_named_groups = {
+      {.group_id = SSL_GROUP_X25519_MLKEM768, .send_key_share = true},
+      {.group_id = SSL_GROUP_X25519, .send_key_share = true},
+      {.group_id = SSL_GROUP_SECP256R1, .send_key_share = false},
+  };
+  EXPECT_THAT(config.GetSupportedGroups(),
+              testing::ElementsAre(SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519,
+                                   SSL_GROUP_SECP256R1));
+  EXPECT_THAT(
+      config.GetSupportedGroups(/*key_shares_only=*/true),
+      testing::ElementsAre(SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519));
+
+  // Removing a non-key-share group leaves key shares unchanged.
+  config.supported_named_groups->pop_back();
+  EXPECT_THAT(
+      config.GetSupportedGroups(),
+      testing::ElementsAre(SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519));
+  EXPECT_THAT(
+      config.GetSupportedGroups(/*key_shares_only=*/true),
+      testing::ElementsAre(SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519));
 }
 
 TEST(SSLContextConfigTest, RequestServerPadding) {
