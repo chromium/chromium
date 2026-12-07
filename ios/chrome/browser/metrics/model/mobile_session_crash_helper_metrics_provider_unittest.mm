@@ -6,10 +6,15 @@
 
 #import <Foundation/Foundation.h>
 
+#import <cstdint>
 #import <tuple>
 
 #import "base/containers/fixed_flat_map.h"
+#import "base/strings/stringprintf.h"
+#import "base/strings/sys_string_conversions.h"
+#import "base/system/sys_info.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/version.h"
 #import "components/previous_session_info/previous_session_info.h"
 #import "components/previous_session_info/previous_session_info_private.h"
 #import "ios/chrome/test/testing_application_context.h"
@@ -230,5 +235,75 @@ TEST_F(MobileSessionCrashHelperMetricsProviderTest,
         "Stability.iOS.UTE.OSRestartedAfterPreviousSession", true, 1);
     histogram_tester.ExpectUniqueSample(
         "Stability.iOS.UTE.HasPossibleExplanation", true, 1);
+  }
+}
+
+// Tests that invalid `OSVersion` values stored in `PreviousSessionInfo` do not
+// crash or record `Stability.iOS.UTE.OSVersion`.
+TEST_F(MobileSessionCrashHelperMetricsProviderTest,
+       OSVersionMetricInvalidVersionIgnored) {
+  TestingApplicationContext::GetGlobal()->SetLastShutdownClean(false);
+
+  for (NSString* invalid_version in @[ @"", @"not_a_version", @"+1.0" ]) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(invalid_version));
+    base::HistogramTester histogram_tester;
+    [PreviousSessionInfo resetSharedInstanceForTesting];
+    [[PreviousSessionInfo sharedInstance] setIsFirstSessionAfterUpgrade:NO];
+    [PreviousSessionInfo sharedInstance].OSVersion = invalid_version;
+
+    mobile_session_metrics::OnProcessIntermediateDumpsFinished(false);
+
+    histogram_tester.ExpectTotalCount("Stability.iOS.UTE.OSVersion", 0);
+  }
+}
+
+// Tests that valid `OSVersion` values record the expected comparison bucket in
+// `Stability.iOS.UTE.OSVersion`.
+TEST_F(MobileSessionCrashHelperMetricsProviderTest,
+       OSVersionMetricValidVersions) {
+  TestingApplicationContext::GetGlobal()->SetLastShutdownClean(false);
+  base::Version current_version(base::SysInfo::OperatingSystemVersion());
+  ASSERT_TRUE(current_version.IsValid());
+
+  // Same version.
+  {
+    base::HistogramTester histogram_tester;
+    [PreviousSessionInfo resetSharedInstanceForTesting];
+    [[PreviousSessionInfo sharedInstance] setIsFirstSessionAfterUpgrade:NO];
+    [PreviousSessionInfo sharedInstance].OSVersion =
+        base::SysUTF8ToNSString(current_version.GetString());
+
+    mobile_session_metrics::OnProcessIntermediateDumpsFinished(false);
+
+    histogram_tester.ExpectUniqueSample("Stability.iOS.UTE.OSVersion", 0, 1);
+  }
+
+  // Minor version change.
+  {
+    base::HistogramTester histogram_tester;
+    [PreviousSessionInfo resetSharedInstanceForTesting];
+    [[PreviousSessionInfo sharedInstance] setIsFirstSessionAfterUpgrade:NO];
+    uint32_t minor = current_version.components().size() > 1
+                         ? current_version.components()[1] + 1
+                         : 1;
+    [PreviousSessionInfo sharedInstance].OSVersion = base::SysUTF8ToNSString(
+        base::StringPrintf("%u.%u", current_version.components()[0], minor));
+
+    mobile_session_metrics::OnProcessIntermediateDumpsFinished(false);
+
+    histogram_tester.ExpectUniqueSample("Stability.iOS.UTE.OSVersion", 1, 1);
+  }
+
+  // Major version change.
+  {
+    base::HistogramTester histogram_tester;
+    [PreviousSessionInfo resetSharedInstanceForTesting];
+    [[PreviousSessionInfo sharedInstance] setIsFirstSessionAfterUpgrade:NO];
+    [PreviousSessionInfo sharedInstance].OSVersion = base::SysUTF8ToNSString(
+        base::StringPrintf("%u.0", current_version.components()[0] + 1));
+
+    mobile_session_metrics::OnProcessIntermediateDumpsFinished(false);
+
+    histogram_tester.ExpectUniqueSample("Stability.iOS.UTE.OSVersion", 2, 1);
   }
 }

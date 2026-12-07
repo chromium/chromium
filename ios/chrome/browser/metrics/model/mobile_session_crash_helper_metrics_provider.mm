@@ -162,6 +162,9 @@ void LogOSVersionChange(std::string os_version) {
   base::Version previous_os_version = base::Version(os_version);
   base::Version current_os_version =
       base::Version(base::SysInfo::OperatingSystemVersion());
+  if (!previous_os_version.IsValid() || !current_os_version.IsValid()) {
+    return;
+  }
 
   VersionComparison difference = VersionComparison::kSameVersion;
   if (previous_os_version.CompareTo(current_os_version) != 0) {
