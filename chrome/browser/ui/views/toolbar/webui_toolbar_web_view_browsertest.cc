@@ -466,7 +466,7 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPixelBrowserTest, Accessibility) {
   const ui::AXNodeData& back = back_node->GetData();
   EXPECT_EQ(ax::mojom::Role::kButton, back.role);
   EXPECT_EQ("Back", back.GetStringAttribute(ax::mojom::StringAttribute::kName));
-  EXPECT_EQ("Click to go back, hold to see history",
+  EXPECT_EQ("Press to go back, context menu to see history",
             back.GetStringAttribute(ax::mojom::StringAttribute::kDescription));
 
   // Verify appropriate accessibility properties for forward button.
@@ -481,7 +481,7 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPixelBrowserTest, Accessibility) {
   EXPECT_EQ("Forward",
             forward.GetStringAttribute(ax::mojom::StringAttribute::kName));
   EXPECT_EQ(
-      "Click to go forward, hold to see history",
+      "Press to go forward, context menu to see history",
       forward.GetStringAttribute(ax::mojom::StringAttribute::kDescription));
 
   // Verify appropriate accessibility properties for reload button.

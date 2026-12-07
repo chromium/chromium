@@ -266,11 +266,13 @@ WebUIToolbarUI::WebUIToolbarUI(content::WebUI* web_ui)
 
   static constexpr webui::LocalizedString kStrings[] = {
       // go/keep-sorted start
+      {"backButtonAccDescription", IDS_ACCDESCRIPTION_BACK},
       {"backButtonAccName", IDS_ACCNAME_BACK},
       {"backButtonTooltip", IDS_TOOLTIP_BACK},
       {"batterySaverButtonAccName", IDS_BATTERY_SAVER_BUTTON_ACCNAME},
       {"batterySaverButtonTooltip", IDS_BATTERY_SAVER_BUTTON_TOOLTIP},
       {"clearButtonTooltip", IDS_OMNIBOX_CLEAR_ALL},
+      {"forwardButtonAccDescription", IDS_ACCDESCRIPTION_FORWARD},
       {"forwardButtonAccName", IDS_ACCNAME_FORWARD},
       {"forwardButtonTooltip", IDS_TOOLTIP_FORWARD},
       {"glicButtonAccName", IDS_GLIC_BUTTON_ENTRYPOINT_LABEL},

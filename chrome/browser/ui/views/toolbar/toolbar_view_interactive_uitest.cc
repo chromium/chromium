@@ -449,7 +449,7 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewTest, BackButtonDistanceFromEdge) {
     //   phases when adjacent container boundaries override edge spacing.
     // - `0`: Touch UI mode on Ash (where TOOLBAR_INTERIOR_MARGIN is 0) or
     //   when running under maximized window Fitts' law target stretching
-    //   where outer margins collapse directly into inner wrapper padding.
+    //   where outer margins collapse into the button's leading margin.
     RunTestSequence(
         std::move(restore_if_maximized), WaitForToolbarLoaded(),
         CheckJsResultAt(

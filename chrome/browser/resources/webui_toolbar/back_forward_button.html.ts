@@ -8,27 +8,31 @@ import type {BackForwardButtonElement} from './back_forward_button.js';
 
 export function getHtml(this: BackForwardButtonElement) {
   return html`<!--_html_template_start_-->
-<!-- buttonWrapper expands the clickable hit target to window edges
-  (Fitts' law). The title attribute is duplicated on buttonWrapper so hovering
-  over the expanded padding area properly displays the native browser
-  tooltip (browsers prioritize the identical inner button title when hovered
-  directly). Note: Because <div> has no native disabled behavior, ?disabled
-  is applied strictly as a CSS selector hook for styling disabled states. -->
+<!-- The button's leading margin expands the clickable hit target to the
+  window edge (Fitts' law; see back_forward_button.css). buttonWrapper only
+  holds the pointer handlers, and duplicates the title so hovering over that
+  margin also displays the native browser tooltip (toolbar-chip-button sets the
+  title only on its inner button, which browsers prioritize when it's hovered
+  directly). -->
 <div id="buttonWrapper" title="${this.getTooltip_()}"
-    ?disabled="${!this.state.enabled}" @pointerdown="${this.onPointerdown_}"
-    @pointerup="${this.onPointerup_}" @pointercancel="${this.onPointercancel_}"
-    @pointerleave="${this.onPointerleave_}"
+    @pointerdown="${this.onPointerdown_}" @pointerup="${this.onPointerup_}"
+    @pointercancel="${this.onPointercancel_}"
     @pointerenter="${this.onPointerenter_}"
     @contextmenu="${this.pressHandler_.onContextmenu}"
     @click="${this.onClick_}">
-  <!-- Disable standard ink ripple when Glow Up is enabled to avoid visual
+  <!-- Disable the pressed highlight when Glow Up is enabled to avoid visual
     clashing with the interactive SMIL icon animation and glow styling. -->
-  <cr-icon-button id="button" class="iph-visual-target"
-      iron-icon="${this.getIronIcon_()}" ?disabled="${!this.state.enabled}"
-      ?noink="${this.glowUpEnabled}" aria-label="${this.getAriaLabel_()}"
-      title="${this.getTooltip_()}"
+  <toolbar-chip-button id="button"
+      class="icon-button ${this.hasHelpBubble ? 'help-anchor-highlight' : ''}"
+      .buttonTabIndex="${0}" ?disabled="${!this.state.enabled}"
+      ?disable-pressed-highlight="${this.glowUpEnabled}"
+      .ariaLabel="${this.getAriaLabel_()}" .tooltip="${this.getTooltip_()}"
+      .ariaDescription="${this.getAriaDescription_()}"
       ?is-menu-open="${this.state.isContextMenuVisible}">
-  </cr-icon-button>
+    <cr-icon id="icon" slot="prefix-icon" icon="${this.getIronIcon_()}"
+        flip-in-rtl>
+    </cr-icon>
+  </toolbar-chip-button>
 </div>
 <!--_html_template_end_-->`;
 }
