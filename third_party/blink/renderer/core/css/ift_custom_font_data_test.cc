@@ -1097,5 +1097,60 @@ TEST_F(IftCustomFontDataTest, UnsupportedFeatureTriggersPatchFetch) {
   EXPECT_TRUE(custom_font_data->IftRequireSubset("a", smcp_features));
 }
 
+TEST_F(IftCustomFontDataTest, FontFeatureSettingsAppliesFeaturePatch) {
+  SimSubresourceRequest patch_smcp_glyph(kPatchSmcpGlyphUrl,
+                                         "application/octet-stream");
+  const IftFont* ift_font = LoadIftFont("a");
+  ASSERT_NE(ift_font, nullptr);
+
+  SetTargetStyle("font-feature-settings: 'smcp' 1");
+  Compositor().BeginFrame();
+  EXPECT_FALSE(IsShapedWith(ift_font));
+  EXPECT_EQ(ift_font->GetStateForTesting(), IftFont::State::kCollecting);
+
+  test::RunPendingTasks();
+  patch_smcp_glyph.Complete(PatchPayload(kPatchSmcpGlyphUrl));
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+  EXPECT_TRUE(IsShapedWithUpdated(ift_font));
+  const FontFeatureTag smcp_features[] = {kSmcpTag};
+  EXPECT_TRUE(ift_font->RequireSubset("a", {}, smcp_features));
+}
+
+TEST_F(IftCustomFontDataTest, DisabledFontFeatureSettingsDoesNotFetchPatch) {
+  const IftFont* ift_font = LoadIftFont("a");
+  ASSERT_NE(ift_font, nullptr);
+
+  SetTargetStyle("font-feature-settings: 'smcp' 0");
+  Compositor().BeginFrame();
+  EXPECT_TRUE(IsShapedWith(ift_font));
+  EXPECT_EQ(ift_font->GetStateForTesting(), IftFont::State::kIdle);
+
+  SetTargetStyle("font-feature-settings: 'smcp' 1, 'smcp' 0");
+  Compositor().BeginFrame();
+  EXPECT_TRUE(IsShapedWith(ift_font));
+  test::RunPendingTasks();
+  EXPECT_EQ(ift_font->GetStateForTesting(), IftFont::State::kIdle);
+}
+
+TEST_F(IftCustomFontDataTest,
+       FontFeatureSettingsDescriptorAppliesFeaturePatch) {
+  SimSubresourceRequest patch_smcp_glyph(kPatchSmcpGlyphUrl,
+                                         "application/octet-stream");
+  font_face_descriptors_ = "font-feature-settings: 'smcp' 1;";
+  const IftFont* ift_font = LoadIftFont("a");
+  ASSERT_NE(ift_font, nullptr);
+
+  Compositor().BeginFrame();
+  EXPECT_FALSE(IsShapedWith(ift_font));
+  EXPECT_EQ(ift_font->GetStateForTesting(), IftFont::State::kCollecting);
+
+  test::RunPendingTasks();
+  patch_smcp_glyph.Complete(PatchPayload(kPatchSmcpGlyphUrl));
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+  EXPECT_TRUE(IsShapedWithUpdated(ift_font));
+}
+
 }  // namespace
 }  // namespace blink

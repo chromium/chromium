@@ -877,11 +877,38 @@ inline hb_shim::Language GetLanguageFromFontDescription(
   return font_description.LocaleOrDefault().HarfbuzzLanguage();
 }
 
-bool IftRequireSubset(const SimpleFontData* font_data, const StringView& text) {
-  if (const auto* custom_font_data = font_data->GetCustomFontData()) {
-    return custom_font_data->IftRequireSubset(text, {});
+// Collects the effective set of enabled OpenType feature tags for an IFT subset
+// request, matching the precedence order used by `ShapeRange()`
+// (`ResolvedFeatures()` < `font_features`).
+Vector<FontFeatureTag, 32> CollectIftFeatureTags(
+    const SimpleFontData& font_data,
+    const FontFeatureRanges& font_features) {
+  Vector<FontFeatureValue, 32> features;
+  features.append_range(font_data.PlatformData().ResolvedFeatures());
+  for (const FontFeatureRange& feature : font_features) {
+    features.push_back(FontFeatureValue{feature.tag, feature.value});
   }
-  return true;
+
+  // Resolve duplicates with last-wins semantics (matching HarfBuzz) and keep
+  // only enabled (`value != 0`) feature tags.
+  std::stable_sort(features.begin(), features.end(),
+                   [](const FontFeatureValue& a, const FontFeatureValue& b) {
+                     return a.tag < b.tag;
+                   });
+  Vector<FontFeatureTag, 32> enabled_tags;
+  enabled_tags.reserve(features.size());
+  for (wtf_size_t i = 0; i < features.size();) {
+    wtf_size_t j = i + 1;
+    while (j < features.size() && features[j].tag == features[i].tag) {
+      ++j;
+    }
+    if (features[j - 1].value != 0) {
+      enabled_tags.push_back(features[j - 1].tag);
+    }
+    i = j;
+  }
+
+  return enabled_tags;
 }
 
 }  // namespace
@@ -1010,17 +1037,26 @@ void HarfBuzzShaper::ShapeSegment(
     CheckTextEnd(shape_start, shape_end);
 
     if (incremental_font_transfer_enabled) {
-      // TODO(wmedrano): Filter codepoints against
-      // `current_font_data_for_range_set->Ranges()` so we do not request
-      // patches for codepoints excluded by a @font-face's `unicode-range`.
-      bool is_ready = IftRequireSubset(
-          font_data, text_.subview(shape_start, shape_end - shape_start));
-      // Skip the IFT font if we are going to patch it anyways.
-      if (!is_ready && !IsLastFontToShape(fallback_stage)) {
-        QueueCharacters(range_data, font_data, font_cycle_queued,
-                        BufferSlice{shape_start, shape_end - shape_start, 0, 0},
-                        fallback_stage);
-        continue;
+      if (const CustomFontData* custom_font_data =
+              font_data->GetCustomFontData();
+          custom_font_data && custom_font_data->IsIftFont()) {
+        StringView subview =
+            text_.subview(shape_start, shape_end - shape_start);
+        Vector<FontFeatureTag, 32> feature_tags =
+            CollectIftFeatureTags(*font_data, range_data->font_features);
+        // TODO(wmedrano): Filter codepoints against
+        // `current_font_data_for_range_set->Ranges()` so we do not request
+        // patches for codepoints excluded by a @font-face's `unicode-range`.
+        bool is_ready =
+            custom_font_data->IftRequireSubset(subview, feature_tags);
+        // Skip the IFT font if we are going to patch it anyways.
+        if (!is_ready && !IsLastFontToShape(fallback_stage)) {
+          QueueCharacters(
+              range_data, font_data, font_cycle_queued,
+              BufferSlice{shape_start, shape_end - shape_start, 0, 0},
+              fallback_stage);
+          continue;
+        }
       }
     }
 
