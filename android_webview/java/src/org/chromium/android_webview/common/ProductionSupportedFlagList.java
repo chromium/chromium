@@ -445,6 +445,10 @@ public final class ProductionSupportedFlagList {
                 BlinkFeatures.BACK_FORWARD_CACHE_SEND_NOT_RESTORED_REASONS,
                 "Expose NotRestoredReasons via PerformanceNavigationTiming API."),
         Flag.baseFeature(
+                "BackForwardCacheSizeOnMemoryPressure",
+                "Overrides the number of pages kept in the back/forward cache on memory"
+                        + " pressure. Without params, memory pressure doesn't prune the cache."),
+        Flag.baseFeature(
                 BlinkFeatures.BACKGROUND_RESOURCE_FETCH,
                 "Process resource requests in a background thread inside Blink."),
         Flag.baseFeature(

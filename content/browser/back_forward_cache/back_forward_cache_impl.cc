@@ -85,6 +85,15 @@ const base::FeatureParam<int> kBackForwardCacheSizeCacheSize{
 const base::FeatureParam<int> kBackForwardCacheSizeForegroundCacheSize{
     &kBackForwardCacheSize, "foreground_cache_size", 0};
 
+// Overrides the cache size limits on memory pressure.
+BASE_FEATURE(kBackForwardCacheSizeOnMemoryPressure,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+// The number of entries to keep on both moderate and critical memory pressure,
+// regardless of the visibility. Capped to the regular cache size. If negative,
+// which is the default, memory pressure doesn't prune the cache.
+const base::FeatureParam<int> kBackForwardCacheSizeOnMemoryPressureCacheSize{
+    &kBackForwardCacheSizeOnMemoryPressure, "cache_size", -1};
+
 namespace {
 
 constexpr char kMemoryConsumerName[] = "BackForwardCache";
@@ -1966,6 +1975,11 @@ bool BackForwardCacheImpl::IsStatefulMemoryPressureEnabled() const {
 size_t BackForwardCacheImpl::GetConfiguredPressureLimit(
     base::MemoryLimit limit) {
   CHECK(limit <= base::MemoryLimit::ModeratePressureThreshold());
+  if (base::FeatureList::IsEnabled(kBackForwardCacheSizeOnMemoryPressure)) {
+    int cache_size = kBackForwardCacheSizeOnMemoryPressureCacheSize.Get();
+    return cache_size < 0 ? baseline_max_cache_size_
+                          : static_cast<size_t>(cache_size);
+  }
   bool is_visible = IsVisible();
   if (limit <= base::MemoryLimit::CriticalPressureThreshold()) {
     return is_visible ? kForegroundCacheSizeOnCriticalPressure
