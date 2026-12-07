@@ -31,6 +31,7 @@
 #include "media/base/media_switches.h"
 #include "media/capture/video/video_capture_device_descriptor.h"
 #include "net/cookies/site_for_cookies.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "url/origin.h"
 
 namespace content {
@@ -152,9 +153,14 @@ void GetMediaDeviceSaltAndOrigin(GlobalRenderFrameHostId render_frame_host_id,
   WebContents* web_contents = WebContents::FromRenderFrameHost(frame_host);
   bool is_background = web_contents && web_contents->IsNeverComposited();
   std::string frame_salt = frame_host->GetMediaDeviceIDSaltBase();
+  // Copy the storage key instead of passing `frame_host->GetStorageKey()`
+  // directly: the embedder's `GetMediaDeviceIDSalt()` may synchronously
+  // dispatch UI/observer notifications (e.g., for site data access) that
+  // destroy `frame_host`, invalidating a reference into `frame_host`.
+  blink::StorageKey storage_key = frame_host->GetStorageKey();
 
   GetContentClient()->browser()->GetMediaDeviceIDSalt(
-      frame_host, site_for_cookies, frame_host->GetStorageKey(),
+      frame_host, site_for_cookies, storage_key,
       base::BindOnce(&GotSalt, std::move(frame_salt), std::move(origin),
                      has_focus, is_background, std::move(source_id),
                      std::move(callback)));
