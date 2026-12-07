@@ -78,7 +78,6 @@ by a child template that "extends" this file.
         <!--suppress HardcodedText -->
         <activity android:name="org.chromium.android_webview.devui.MainActivity"
                   android:windowSoftInputMode="adjustPan"
-                  android:visibleToInstantApps="true"
                   android:label="WebView DevTools"
                   android:icon="@drawable/icon_webview"
                   android:theme="@style/Theme.DevUi.DayNight"
@@ -127,13 +126,11 @@ by a child template that "extends" this file.
         <!-- If you change this component make sure to update the corresponding copy in
              test/shell/AndroidManifest.xml-->
         <provider android:name="org.chromium.android_webview.services.DeveloperModeContentProvider"
-                  android:visibleToInstantApps="true"
                   android:exported="true"
                   android:authorities="{{ manifest_package }}.DeveloperModeContentProvider"
                   android:process=":webview_service"  {# Explicit process required for WebView. #}
                   tools:ignore="ExportedContentProvider" />
         <provider android:name="androidx.core.content.FileProvider"
-                  android:visibleToInstantApps="true"
                   android:exported="false"
                   android:authorities="{{ manifest_package }}.net_logs_provider"
                   android:process=":webview_service"  {# Explicit process required for WebView. #}
@@ -145,13 +142,11 @@ by a child template that "extends" this file.
         <!-- If you change this component make sure to update the corresponding copy in
              test/shell/AndroidManifest.xml-->
         <provider android:name="org.chromium.android_webview.services.SafeModeVariationsSeedContentProvider"
-                  android:visibleToInstantApps="true"
                   android:exported="true"
                   android:authorities="{{ manifest_package }}.SafeModeVariationsSeedContentProvider"
                   android:process=":webview_service"  {# Explicit process required for WebView. #}
                   tools:ignore="ExportedContentProvider" />
         <provider android:name="org.chromium.android_webview.services.SafeModeContentProvider"
-                  android:visibleToInstantApps="true"
                   android:exported="true"
                   android:authorities="{{ manifest_package }}.SafeModeContentProvider"
                   android:process=":webview_service"  {# Explicit process required for WebView. #}
@@ -200,7 +195,6 @@ by a child template that "extends" this file.
                  tools:ignore="ExportedService" />
         <service android:name="org.chromium.android_webview.services.MetricsBridgeService"
                  android:exported="true"
-                 android:visibleToInstantApps="true"
                  android:process=":webview_service"  {# Explicit process required for WebView. #}
                  tools:ignore="ExportedService" />
 
@@ -210,8 +204,7 @@ by a child template that "extends" this file.
             android:isolatedProcess="true"
             android:exported="true"
             android:externalService="true"
-            tools:ignore="ExportedService"
-            android:visibleToInstantApps="true" />
+            tools:ignore="ExportedService" />
         {% block extra_application_definitions %}
         {% endblock %}
         {% for i in range(2) %}
@@ -220,16 +213,14 @@ by a child template that "extends" this file.
                      android:isolatedProcess="true"
                      android:exported="true"
                      android:externalService="true"
-                     tools:ignore="ExportedService"
-                     android:visibleToInstantApps="true" />
+                     tools:ignore="ExportedService" />
             <service android:name="org.chromium.content.app.NativeOnlySandboxedProcessService{{ i }}"
                      android:nativeService="true"
                      android:process=":sandboxed_process{{ i }}"
                      android:isolatedProcess="true"
                      android:exported="true"
                      android:externalService="true"
-                     tools:ignore="ExportedService"
-                     android:visibleToInstantApps="true">
+                     tools:ignore="ExportedService">
                 <property android:name="android.app.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME"
                           android:value="libwebviewchromium.so" />
                 <property android:name="android.app.PROPERTY_NATIVE_SERVICE_FUNCTION_NAME"
