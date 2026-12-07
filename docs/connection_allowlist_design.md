@@ -26,6 +26,27 @@ applied **restrictively and additively**. A request must satisfy **all**
 applicable security policies to proceed; if any policy blocks the request, the
 request is blocked.
 
+## Threat Model
+
+Connection Allowlist is designed to mitigate **web-level data exfiltration**
+(for example, untrusted script running in an uncompromised renderer
+process) by restricting the destinations a document or worker can connect to.
+
+Connection Allowlist is **not** a process-isolated security boundary and does
+**not** defend against a compromised renderer process (see [Threat Model and
+Defenses Against Compromised Renderers](security/compromised-renderers.md)):
+
+* Chromium's process model (`ProcessLock` / `SiteInfo`) isolates renderer
+  processes by site/origin and specific isolation properties, **not** by
+  `Connection-Allowlist` response headers. A single renderer process can
+  therefore co-host a document or worker with a `Connection-Allowlist`
+  alongside same-site contexts without one (or with a less restrictive
+  allowlist).
+* A compromised renderer with arbitrary native code execution can bypass a
+  restricted document's allowlist by reusing network capabilities (such as a
+  `URLLoaderFactory`) belonging to a co-hosted unrestricted context, or by
+  bypassing Blink-side checks (such as Service Worker fetch interception).
+
 ## Design
 
 ### Network service integration
@@ -40,8 +61,6 @@ dispatched. The majority of Connection Allowlist enforcement occurs here.
   * Enforce allowlists for other networking APIs like WebSockets, DNS Prefetch,
     and WebTransport.
 * **Benefits:**
-  * **Defense-in-Depth:** Since enforcement occurs in the Network Service
-    process, compromised renderer processes cannot bypass these checks.
   * **Centralized Enforcement:** The Network Service handles HTTP/HTTPS
     requests, WebSockets, and WebTransport. Enforcing allowlists at this level
     provides a single, uniform point of control across different network
@@ -143,14 +162,22 @@ policies.
     `NavigationRequest::IsAllowedByConnectionAllowlist` function. This function
     enforces allowlist policies during key phases of navigation (such as
     initial request start and handling redirects).
+  * Enforce WebRTC blocking when disallowed by a document's Connection
+    Allowlist by binding no-op Mojo implementations (`NoOpP2PSocketManager` in
+    `BindSocketManager` and `NoOpMdnsResponder` in
+    `RenderFrameHostImpl::CreateMdnsResponder`) instead of the real Network
+    Service interfaces.
 
 ### Blink checks
 
 Blink is the rendering engine running in the renderer process.
 * **Responsibilities:**
   * Enforce Connection Allowlists in the renderer process for:
-    1. WebRTC connections. These checks are also validated in the network
-       service to handle compromised renderers.
+    1. WebRTC connections (filtering ICE servers and preventing remote
+       candidates). Because Blink does not gate every per-request WebRTC
+       networking path, the browser process also enforces this by binding no-op
+       `P2PSocketManager` and `MdnsResponder` interfaces for disallowed
+       documents.
     2. Requests initiated via `fetch()` when they will be intercepted by a
        Service Worker. This is done in blink because the renderer directly
        talks to the Service Worker URLLoaderFactory in these cases, not giving
