@@ -74,8 +74,8 @@ void RecordCueSliceMetrics(std::string_view interaction,
   }
 }
 
-// Returns the `ContextualTasks.SearchJourney.CueOutcome{JourneyType}` suffix
-// for journeys labeled with `hint`.
+// Returns the `.{JourneyType}` suffix for `ContextualTasks.SearchJourney.*`
+// histograms for journeys labeled with `hint`.
 std::string_view GetQueryHintJourneyType(AimPromoQueryHint hint) {
   switch (hint) {
     case AimPromoQueryHint::kNone:
@@ -161,37 +161,50 @@ void RecordRestoredActions(const JourneyState& journey) {
       base::UserMetricsAction("ContextualTasks.SearchJourney.Restored"));
 }
 
-// Records why `journey` ended and, if its cue was eligible, what happened to
-// the cue, sliced by each journey type that applies.
-void RecordJourneyEnd(const JourneyState& journey,
-                      SearchJourneyEndReason reason) {
-  base::UmaHistogramEnumeration("ContextualTasks.SearchJourney.EndReason",
-                                reason);
-  if (!journey.eligible_recorded) {
-    return;
-  }
-  static constexpr char kCueOutcome[] =
-      "ContextualTasks.SearchJourney.CueOutcome";
-  const SearchJourneyCueOutcome outcome = GetCueOutcome(journey, reason);
-  base::UmaHistogramEnumeration(kCueOutcome, outcome);
+// Records `value` to `base_name` and to `base_name.{JourneyType}` for each
+// journey type that applies to `journey`. Query-hint slices (including
+// `NoQueryHint`) are only recorded once `promo_params` have arrived from the
+// search results page, since query hints are populated alongside them.
+template <typename Enum>
+void RecordByJourneyType(std::string_view base_name,
+                         const JourneyState& journey,
+                         Enum value) {
+  base::UmaHistogramEnumeration(base_name, value);
   if (journey.matched_copy) {
-    base::UmaHistogramEnumeration(base::StrCat({kCueOutcome, ".CopyMatch"}),
-                                  outcome);
+    base::UmaHistogramEnumeration(base::StrCat({base_name, ".CopyMatch"}),
+                                  value);
   }
   if (journey.is_context_menu_search) {
     base::UmaHistogramEnumeration(
-        base::StrCat({kCueOutcome, ".ContextMenuSearch"}), outcome);
+        base::StrCat({base_name, ".ContextMenuSearch"}), value);
+  }
+  if (!journey.promo_params.has_value()) {
+    return;
   }
   if (journey.query_hints.empty()) {
     base::UmaHistogramEnumeration(
         base::StrCat(
-            {kCueOutcome, GetQueryHintJourneyType(AimPromoQueryHint::kNone)}),
-        outcome);
+            {base_name, GetQueryHintJourneyType(AimPromoQueryHint::kNone)}),
+        value);
+  } else {
+    for (AimPromoQueryHint hint : journey.query_hints) {
+      base::UmaHistogramEnumeration(
+          base::StrCat({base_name, GetQueryHintJourneyType(hint)}), value);
+    }
   }
-  for (AimPromoQueryHint hint : journey.query_hints) {
-    base::UmaHistogramEnumeration(
-        base::StrCat({kCueOutcome, GetQueryHintJourneyType(hint)}), outcome);
+}
+
+// Records why `journey` ended and, if its cue was eligible, what happened to
+// the cue, sliced by each journey type that applies.
+void RecordJourneyEnd(const JourneyState& journey,
+                      SearchJourneyEndReason reason) {
+  RecordByJourneyType("ContextualTasks.SearchJourney.EndReason", journey,
+                      reason);
+  if (!journey.eligible_recorded) {
+    return;
   }
+  RecordByJourneyType("ContextualTasks.SearchJourney.CueOutcome", journey,
+                      GetCueOutcome(journey, reason));
 }
 
 }  // namespace

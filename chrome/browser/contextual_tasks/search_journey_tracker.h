@@ -63,7 +63,8 @@ using AimPromoQueryHints = base::EnumSet<AimPromoQueryHint,
 
 // Why an armed ABA journey ended. These values are persisted to logs. Entries
 // should not be renumbered and numeric values should never be reused. Recorded
-// in `ContextualTasks.SearchJourney.EndReason`.
+// in `ContextualTasks.SearchJourney.EndReason` and
+// `ContextualTasks.SearchJourney.EndReason.{JourneyType}`.
 // LINT.IfChange(SearchJourneyEndReason)
 enum class SearchJourneyEndReason {
   // The journey's AI Overview was restored in the side panel.
@@ -92,7 +93,8 @@ enum class SearchJourneyEndReason {
 // What happened to an eligible ABA journey's contextual cue by the time the
 // journey ended. These values are persisted to logs. Entries should not be
 // renumbered and numeric values should never be reused. Recorded in
-// `ContextualTasks.SearchJourney.CueOutcome{JourneyType}`.
+// `ContextualTasks.SearchJourney.CueOutcome` and
+// `ContextualTasks.SearchJourney.CueOutcome.{JourneyType}`.
 // LINT.IfChange(SearchJourneyCueOutcome)
 enum class SearchJourneyCueOutcome {
   // The cue never showed.

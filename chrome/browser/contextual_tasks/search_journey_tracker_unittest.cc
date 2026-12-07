@@ -869,8 +869,20 @@ TEST_F(SearchJourneyTrackerTest, RecordsAnchoredMessageClickedOutcome) {
 
   tracker_.OnJourneyRestored(kSourceTab1);
 
-  histogram_tester.ExpectUniqueSample("ContextualTasks.SearchJourney.EndReason",
-                                      SearchJourneyEndReason::kRestored, 1);
+  for (const char* histogram : {
+           "ContextualTasks.SearchJourney.EndReason",
+           "ContextualTasks.SearchJourney.EndReason.CopyMatch",
+           "ContextualTasks.SearchJourney.EndReason.ContextMenuSearch",
+           "ContextualTasks.SearchJourney.EndReason.EduHomework",
+           "ContextualTasks.SearchJourney.EndReason.HowToWebApp",
+       }) {
+    histogram_tester.ExpectUniqueSample(histogram,
+                                        SearchJourneyEndReason::kRestored, 1);
+  }
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.EduConceptual", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.NoQueryHint", 0);
   for (const char* histogram : {
            "ContextualTasks.SearchJourney.CueOutcome",
            "ContextualTasks.SearchJourney.CueOutcome.CopyMatch",
@@ -885,6 +897,85 @@ TEST_F(SearchJourneyTrackerTest, RecordsAnchoredMessageClickedOutcome) {
       "ContextualTasks.SearchJourney.CueOutcome.EduConceptual", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.SearchJourney.CueOutcome.NoQueryHint", 0);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       RecordsEndReasonSliceHistogramsBeforeEligibility) {
+  base::HistogramTester histogram_tester;
+  const std::u16string kCopyQuery = u"how do ocean tides work";
+
+  // Armed journey with CopyMatch + EduConceptual dropped via intermediate tab
+  // before returning to Tab A still records per-slice EndReason histograms.
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kCopyQuery);
+  StartJourney(kSourceTab1, kSearchTab1, kCopyQuery);
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, kCopyQuery, CreatePromoParams(),
+      {AimPromoQueryHint::kEduConceptual}));
+  tracker_.OnTabActivated(kOtherTab, /*nav_entry_id=*/0);
+
+  for (const char* histogram : {
+           "ContextualTasks.SearchJourney.EndReason",
+           "ContextualTasks.SearchJourney.EndReason.CopyMatch",
+           "ContextualTasks.SearchJourney.EndReason.EduConceptual",
+       }) {
+    histogram_tester.ExpectUniqueSample(
+        histogram, SearchJourneyEndReason::kIntermediateTab, 1);
+  }
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.ContextMenuSearch", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.NoQueryHint", 0);
+  histogram_tester.ExpectTotalCount("ContextualTasks.SearchJourney.CueOutcome",
+                                    0);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       RecordsEndReasonBehavioralSlicesBeforePromoParams) {
+  base::HistogramTester histogram_tester;
+  const std::u16string kPrePromoCopyQuery = u"photosynthesis light reactions";
+
+  // Armed journey ending BEFORE promo params arrive records EndReason and
+  // CopyMatch, but does not record query-hint slices (including NoQueryHint).
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kPrePromoCopyQuery);
+  StartJourney(kSourceTab1, kSearchTab1, kPrePromoCopyQuery);
+  tracker_.OnTabDestroyed(kSourceTab1);
+
+  for (const char* histogram : {
+           "ContextualTasks.SearchJourney.EndReason",
+           "ContextualTasks.SearchJourney.EndReason.CopyMatch",
+       }) {
+    histogram_tester.ExpectUniqueSample(
+        histogram, SearchJourneyEndReason::kSourceTabClosed, 1);
+  }
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.NoQueryHint", 0);
+  histogram_tester.ExpectTotalCount("ContextualTasks.SearchJourney.CueOutcome",
+                                    0);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       RecordsEndReasonNoQueryHintAfterEmptyPromoParams) {
+  base::HistogramTester histogram_tester;
+  const std::u16string kBaselineQuery = u"quantum computing";
+
+  // Baseline armed journey ending AFTER promo params arrive with empty hints
+  // (before eligibility) records EndReason.NoQueryHint and 0 CueOutcome.
+  StartJourney(kSourceTab1, kSearchTab1, kBaselineQuery);
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(kSearchTab1, kBaselineQuery,
+                                                CreatePromoParams(), {}));
+  tracker_.OnTabDestroyed(kSourceTab1);
+
+  for (const char* histogram : {
+           "ContextualTasks.SearchJourney.EndReason",
+           "ContextualTasks.SearchJourney.EndReason.NoQueryHint",
+       }) {
+    histogram_tester.ExpectUniqueSample(
+        histogram, SearchJourneyEndReason::kSourceTabClosed, 1);
+  }
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.CopyMatch", 0);
+  histogram_tester.ExpectTotalCount("ContextualTasks.SearchJourney.CueOutcome",
+                                    0);
 }
 
 TEST_F(SearchJourneyTrackerTest, RecordsAnchoredMessageCollapsedThenClicked) {
