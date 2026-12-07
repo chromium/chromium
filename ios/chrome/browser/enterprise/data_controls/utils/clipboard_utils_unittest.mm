@@ -40,7 +40,9 @@ const char kDestinationUrl[] = "https://test.com";
 class MockIOSRulesService : public IOSRulesService {
  public:
   explicit MockIOSRulesService(ProfileIOS& profile)
-      : IOSRulesService(&profile) {}
+      : IOSRulesService(profile.GetPrefs(),
+                        profile.IsOffTheRecord(),
+                        profile.GetStatePath()) {}
 
   MOCK_METHOD(Verdict,
               GetPasteVerdict,

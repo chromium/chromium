@@ -5,19 +5,27 @@
 #ifndef IOS_CHROME_BROWSER_ENTERPRISE_DATA_CONTROLS_MODEL_IOS_RULES_SERVICE_H_
 #define IOS_CHROME_BROWSER_ENTERPRISE_DATA_CONTROLS_MODEL_IOS_RULES_SERVICE_H_
 
+#import "base/files/file_path.h"
 #import "components/enterprise/data_controls/core/browser/action_context.h"
 #import "components/enterprise/data_controls/core/browser/rules_service_base.h"
 #import "components/enterprise/data_controls/core/browser/verdict.h"
 #import "url/gurl.h"
 
+class PrefService;
 class ProfileIOS;
+
+namespace base {
+class FilePath;
+}
 
 namespace data_controls {
 
 // IOS-specific implementation of `data_controls::RulesServiceBase`.
 class IOSRulesService : public RulesServiceBase {
  public:
-  explicit IOSRulesService(ProfileIOS* profile);
+  IOSRulesService(PrefService* pref_service,
+                  bool is_off_the_record,
+                  const base::FilePath& profile_path);
 
   IOSRulesService(const IOSRulesService&) = delete;
   IOSRulesService& operator=(const IOSRulesService&) = delete;
@@ -36,14 +44,8 @@ class IOSRulesService : public RulesServiceBase {
   // RulesServiceBase override.
   bool incognito_profile() const override;
 
-  // Helpers to help build ActionSource and ActionDestination.
-  ActionSource GetAsActionSource(const GURL& source_url,
-                                 ProfileIOS* source_profile) const;
-  ActionDestination GetAsActionDestination(
-      const GURL& destination_url,
-      ProfileIOS* destination_profile) const;
-
-  const raw_ptr<ProfileIOS> profile_ = nullptr;
+  const bool is_off_the_record_;
+  const base::FilePath profile_path_;
 };
 
 }  // namespace data_controls
