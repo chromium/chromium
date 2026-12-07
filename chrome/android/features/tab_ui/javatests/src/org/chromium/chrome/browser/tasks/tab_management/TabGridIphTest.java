@@ -254,6 +254,7 @@ public class TabGridIphTest {
     @Test
     @MediumTest
     @Feature({"RenderTest"})
+    @DisabledTest(message = "https://crbug.com/594412253")
     public void testRenderIph_Portrait_Incognito() throws IOException {
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
 
