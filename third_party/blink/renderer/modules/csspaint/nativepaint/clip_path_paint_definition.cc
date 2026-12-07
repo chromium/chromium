@@ -8,6 +8,7 @@
 
 #include "cc/paint/paint_recorder.h"
 #include "third_party/blink/renderer/core/animation/basic_shape_interpolation_functions.h"
+#include "third_party/blink/renderer/core/animation/compositor_clip_path_value.h"
 #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_double.h"
 #include "third_party/blink/renderer/core/animation/css_default_interpolation_type.h"
 #include "third_party/blink/renderer/core/animation/css_shape_interpolation_type.h"
@@ -46,30 +47,6 @@ namespace blink {
 
 namespace {
 
-// TODO(crbug.com/474206417) This essentially replicated logic in
-// PaintPropertyTreeBuilder/PathToRRect, but direct between SkPaths and SkRRects
-// rather than through blink types. This isn't strictly necessary, and only done
-// because of implementation details in the clip path paint definition which
-// would make using blink::Path to calculate the SkRRects at paint time
-// difficult. See comment in ClipPathPaintDefinition::Paint.
-std::optional<SkRRect> ReduceToRRectIfPossible(SkPath path) {
-  if (path.isInverseFillType()) {
-    return std::nullopt;
-  }
-  SkRect rect;
-  if (path.isRect(&rect)) {
-    return SkRRect::MakeRect(rect);
-  }
-  SkRRect rrect;
-  if (path.isRRect(&rrect)) {
-    return rrect;
-  }
-  if (path.isOval(&rect)) {
-    return SkRRect::MakeOval(rect);
-  }
-  return std::nullopt;
-}
-
 // This struct contains the keyframe index and the intra-keyframe progress. It
 // is calculated by GetAdjustedProgress.
 struct AnimationProgress {
@@ -90,36 +67,28 @@ class ClipPathPaintWorkletInput : public PaintWorkletInput {
       const gfx::RectF& image_area,
       int worklet_id,
       float zoom,
-      Vector<SkPath> paths,
-      Vector<bool> shape_compatibilities,
+      Vector<CompositorClipPathValue> values,
       Vector<double> offsets,
       Vector<std::unique_ptr<gfx::TimingFunction>> timing_functions,
       const std::optional<double>& progress,
-      const SkPath static_shape,
+      const CompositorClipPathValue& fill,
       cc::PaintWorkletInput::PropertyKeys property_keys)
       : PaintWorkletInput(image_area.size(),
                           worklet_id,
                           std::move(property_keys)),
-        paths_(std::move(paths)),
-        shape_compatibilities_(std::move(shape_compatibilities)),
+        values_(std::move(values)),
+        fill_value_(fill),
         offsets_(std::move(offsets)),
         timing_functions_(std::move(timing_functions)),
         progress_(progress),
-        static_shape_(static_shape),
         dx_(-image_area.x()),
         dy_(-image_area.y()) {}
 
   ~ClipPathPaintWorkletInput() override = default;
 
   const std::optional<double>& MainThreadProgress() const { return progress_; }
-  const Vector<SkPath>& Paths() const { return paths_; }
-  const SkPath StaticPath() const { return static_shape_; }
-
-  // Returns TRUE if the BasicShape::ShapeType of the keyframe and its following
-  // keyframe are equal, FALSE otherwise. Not defined for the last keyframe.
-  bool CanAttemptInterpolation(int keyframe) const {
-    return shape_compatibilities_[keyframe];
-  }
+  const Vector<CompositorClipPathValue>& Values() const { return values_; }
+  const CompositorClipPathValue& Fill() const { return fill_value_; }
 
   PaintWorkletInputType GetType() const override {
     return PaintWorkletInputType::kClipPath;
@@ -183,13 +152,11 @@ class ClipPathPaintWorkletInput : public PaintWorkletInput {
   }
 
  private:
-  Vector<SkPath> paths_;
-  // Many shape types produce interpolable SkPaths, e.g. inset and a 4 point
-  // polygon are both 4 point paths. By spec, we only interpolate if the the
-  // BasicShape::ShapeType of each keyframe pair are equal. This tracks whether
-  // the input ShapeTypes were equal. If equal, we should attempt to interpolate
-  // between the resulting shapes.
-  Vector<bool> shape_compatibilities_;
+  Vector<CompositorClipPathValue> values_;
+  // The value to be painted when the animation is not in the active interval.
+  // This can be the underlying value, or be the 1st keyframe in the case of
+  // fill-mode: backwards.
+  CompositorClipPathValue fill_value_;
   Vector<double> offsets_;
   // TODO(crbug.com/1374390): Refactor composited animations so that
   // custom timing functions work for bgcolor animations as well
@@ -197,7 +164,6 @@ class ClipPathPaintWorkletInput : public PaintWorkletInput {
   // properties exist in both this and Background Color paint worklet input
   Vector<std::unique_ptr<gfx::TimingFunction>> timing_functions_;
   std::optional<double> progress_;
-  SkPath static_shape_;
 
   SkScalar dx_, dy_;
 };
@@ -297,43 +263,37 @@ const BasicShape* GetAnimatedShapeFromKeyframe(
   }
 }
 
-std::optional<SkPath> GetFillRequiredByEffect(const AnimationEffect* effect,
-                                              const LayoutObject& obj,
-                                              const gfx::RectF& reference_box,
-                                              const gfx::Vector2dF& clip_offset,
-                                              const float zoom,
-                                              SkPath first_keyframe) {
+std::optional<CompositorClipPathValue> GetFillRequiredByEffect(
+    const AnimationEffect* effect,
+    const LayoutObject& obj,
+    const gfx::RectF& reference_box,
+    const gfx::Vector2dF& clip_offset,
+    const float zoom,
+    CompositorClipPathValue& first_keyframe) {
   switch (effect->SpecifiedTiming().fill_mode) {
     case Timing::FillMode::AUTO:
     case Timing::FillMode::NONE:
     case Timing::FillMode::FORWARDS: {
       if (obj.Style().HasClipPath()) {
-        ClipPathOperation* static_op = obj.Style().ClipPath();
-        Path path;
-        switch (static_op->GetType()) {
+        ClipPathOperation* underlying_op = obj.Style().ClipPath();
+        switch (underlying_op->GetType()) {
           case ClipPathOperation::kShape:
-            path = To<ShapeClipPathOperation>(static_op)->GetPath(
-                reference_box, zoom, /*path_scale=*/1.f);
-            if (!clip_offset.IsZero()) {
-              path = PathBuilder(path).Translate(clip_offset).Finalize();
-            }
-            break;
+            return CompositorClipPathValue::FromShape(
+                To<ShapeClipPathOperation>(underlying_op)->GetBasicShape(),
+                reference_box, clip_offset, zoom);
+
           case ClipPathOperation::kGeometryBox: {
             ContouredRect box = ClipPathClipper::RoundedReferenceBox(
-                To<GeometryBoxClipPathOperation>(static_op)->GetGeometryBox(),
+                To<GeometryBoxClipPathOperation>(underlying_op)
+                    ->GetGeometryBox(),
                 obj);
-            if (!clip_offset.IsZero()) {
-              box.Move(clip_offset);
-            }
-            path = box.GetPath();
-            break;
+            return CompositorClipPathValue::FromGeometryBox(box, clip_offset);
           }
           case ClipPathOperation::kReference:
             // Reference clip paths are implemented with mask images, and are
             // not reducible to single SkPaths.
             NOTREACHED();
         }
-        return path.GetSkPath();
       } else {
         // Caller decides what to do for clip-path: none.
         return std::nullopt;
@@ -405,21 +365,6 @@ bool ValidateClipPathValue(const Element* element,
     return true;
   }
   return false;
-}
-
-SkPath InterpolatePaths(const bool shapes_are_compatible,
-                        const SkPath& from,
-                        const SkPath& to,
-                        const float progress) {
-  if (shapes_are_compatible && to.isInterpolatable(from)) {
-    SkPath out;
-    to.interpolate(from, progress, &out);
-    return out;
-  } else if (progress < 0.5) {
-    return from;
-  } else {
-    return to;
-  }
 }
 
 }  // namespace
@@ -501,9 +446,8 @@ PaintRecord ClipPathPaintDefinition::Paint(
         animated_property_values) {
   const auto* input = To<ClipPathPaintWorkletInput>(compositor_input);
 
-  const Vector<SkPath>& paths = input->Paths();
-
-  SkPath cur_path = input->StaticPath();
+  const Vector<CompositorClipPathValue>& values = input->Values();
+  CompositorClipPathValue current = input->Fill();
 
   if (input->MainThreadProgress().has_value() ||
       !animated_property_values.empty()) {
@@ -519,9 +463,8 @@ PaintRecord ClipPathPaintDefinition::Paint(
 
     auto [result_index, adjusted_progress] =
         input->GetAdjustedProgress(progress);
-    cur_path = InterpolatePaths(input->CanAttemptInterpolation(result_index),
-                                paths[result_index], paths[result_index + 1],
-                                adjusted_progress);
+    values[result_index].Interpolate(values[result_index + 1],
+                                     adjusted_progress, &current);
   }
 
   cc::InspectablePaintRecorder paint_recorder;
@@ -529,34 +472,8 @@ PaintRecord ClipPathPaintDefinition::Paint(
       gfx::ToRoundedSize(gfx::RectF(InfiniteIntRect()).size()));
   cc::PaintCanvas* canvas = paint_recorder.beginRecording(clip_area_size);
 
-  cc::PaintFlags flags;
-  flags.setAntiAlias(true);
   input->ApplyTranslation(canvas);
-
-  // TODO(crbug.com/474206417): Rather than computing a reduction to SkRRect
-  // every time, we can make this path even simpler by just interpolating on the
-  // SkRRect itself when it is available, which would be slightly more
-  // efficient. Additionally, it would be best to maintain consistency with
-  // SynthesizedClip::PaintContentsToDisplayList (for which this method
-  // essentially duplicates + interpolation), which uses a non-reducible path to
-  // clip the RRect rather than drawing one or the other, which might be
-  // slightly more efficient. To do either of these choices in a sane manner,
-  // this somewhat bloated and hodgepodge compilation unit would need to be
-  // significantly refactored as multiple code paths (keyframe acquisition,
-  // underlying value acquisition, and bounding rect computation) assume that
-  // each keyframe can be cleanly represented as a single skia path. Instead, an
-  // approach like bgcolors's would probably be better, where the keyframe type
-  // handling is sequestered in its own struct. Doing this also would streamline
-  // how clip paths handle timing functions and underlying values, which are
-  // currently done in an ad-hoc fashion. See also crbug.com/40197332,
-  // crbug.com/381126162, crbug.com/459701868
-  const std::optional<SkRRect> path_as_rrect =
-      ReduceToRRectIfPossible(cur_path);
-  if (path_as_rrect.has_value()) {
-    canvas->drawRRect(*path_as_rrect, flags);
-  } else {
-    canvas->drawPath(cur_path, flags);
-  }
+  current.Draw(canvas);
 
   return paint_recorder.finishRecordingAsPicture();
 }
@@ -581,8 +498,7 @@ scoped_refptr<Image> ClipPathPaintDefinition::Paint(
   gfx::Vector2dF clip_offset =
       gfx::Vector2dF(node.GetLayoutObject()->FirstFragment().PaintOffset());
 
-  Vector<SkPath> paths;
-  Vector<bool> shape_compatibilities;
+  Vector<CompositorClipPathValue> values;
   Vector<double> offsets;
   std::optional<double> progress;
 
@@ -601,45 +517,25 @@ scoped_refptr<Image> ClipPathPaintDefinition::Paint(
           PropertyHandle(GetCSSPropertyClipPath()));
 
   Vector<std::unique_ptr<gfx::TimingFunction>> timing_functions;
-
-  // TODO(crbug.com/459701868): The following code essentially re-implments
-  // ClipPathClipper::PathBasedClipInternal as well as
-  // CSSBasicShapeInterpolationType. There's no good reason cc clip paths need a
-  // completely divergent implementation, all we really need is to extract shape
-  // compatibility as well as handle the case where clip path is none. This
-  // class should be refactored to use the main thread machinery directly.
-  std::optional<BasicShape::ShapeType> prev_type = std::nullopt;
   for (const auto& frame : *frames) {
     const BasicShape* basic_shape =
         GetAnimatedShapeFromKeyframe(frame, model, state);
 
-    // No compatibility for the first shape.
-    if (!paths.empty()) {
-      shape_compatibilities.push_back(
-          prev_type && basic_shape ? (basic_shape->GetType() == *prev_type)
-                                   : false);
-    }
-
     if (basic_shape) {
-      Path path = basic_shape->GetPath(reference_box, zoom, /*path_scale=*/1.f);
-      if (!clip_offset.IsZero()) {
-        path = PathBuilder(path).Translate(clip_offset).Finalize();
-      }
-      paths.push_back(path.GetSkPath());
-      prev_type = basic_shape->GetType();
+      values.push_back(CompositorClipPathValue::FromShape(
+          *basic_shape, reference_box, clip_offset, zoom));
     } else {
-      paths.push_back(SkPath::Rect(gfx::RectFToSkRect(clip_area_rect)));
-      prev_type = std::nullopt;
+      values.push_back(CompositorClipPathValue::FromRectF(clip_area_rect));
     }
 
     offsets.push_back(frame->Offset());
     timing_functions.push_back(frame->Easing().CloneToCC());
   }
   progress = effect->Progress();
-  SkPath static_path =
+  CompositorClipPathValue fill =
       GetFillRequiredByEffect(effect, *element->GetLayoutObject(),
-                              reference_box, clip_offset, zoom, paths[0])
-          .value_or(SkPath::Rect(gfx::RectFToSkRect(clip_area_rect)));
+                              reference_box, clip_offset, zoom, values[0])
+          .value_or(CompositorClipPathValue::FromRectF(clip_area_rect));
 
   node.GetLayoutObject()->GetMutableForPainting().EnsureId();
   CompositorElementId element_id = CompositorElementIdFromUniqueObjectId(
@@ -651,9 +547,8 @@ scoped_refptr<Image> ClipPathPaintDefinition::Paint(
       CompositorPaintWorkletInput::NativePropertyType::kClipPath, element_id);
   scoped_refptr<ClipPathPaintWorkletInput> input =
       base::MakeRefCounted<ClipPathPaintWorkletInput>(
-          clip_area_rect, worklet_id, zoom, std::move(paths),
-          std::move(shape_compatibilities), std::move(offsets),
-          std::move(timing_functions), progress, static_path,
+          clip_area_rect, worklet_id, zoom, std::move(values),
+          std::move(offsets), std::move(timing_functions), progress, fill,
           std::move(input_property_keys));
 
   return PaintWorkletDeferredImage::Create(std::move(input),
@@ -683,17 +578,8 @@ std::optional<gfx::RectF> ComputeKeyframeUnionIncludingExtrapolation(
       model->GetPropertySpecificKeyframes(
           PropertyHandle(GetCSSPropertyClipPath()));
 
-  HeapVector<Member<const BasicShape>> animated_shapes;
+  HeapVector<CompositorClipPathValue> values;
   gfx::RectF clip_area;
-
-  for (const auto& frame : *frames) {
-    const BasicShape* shape = GetAnimatedShapeFromKeyframe(frame, model, state);
-    if (!shape) {
-      // clip-path: none
-      return std::nullopt;
-    }
-    animated_shapes.push_back(shape);
-  }
 
   scoped_refptr<TimingFunction> effect_timing =
       effect->SpecifiedTiming().timing_function;
@@ -707,17 +593,25 @@ std::optional<gfx::RectF> ComputeKeyframeUnionIncludingExtrapolation(
                          ? obj.Style().EffectiveZoom()
                          : 1.f;
 
+  for (const auto& frame : *frames) {
+    const BasicShape* shape = GetAnimatedShapeFromKeyframe(frame, model, state);
+    if (!shape) {
+      // clip-path: none
+      return std::nullopt;
+    }
+    values.push_back(CompositorClipPathValue::FromShape(
+        *shape, reference_box, gfx::Vector2dF(0.f, 0.f), zoom));
+  }
+
   if (effect->SpecifiedTiming().start_delay.time_delay > AnimationTimeDelta()) {
-    std::optional<SkPath> fill = GetFillRequiredByEffect(
-        effect, obj, reference_box, gfx::Vector2dF(0.f, 0.f), zoom, SkPath());
+    std::optional<CompositorClipPathValue> fill = GetFillRequiredByEffect(
+        effect, obj, reference_box, gfx::Vector2dF(0.f, 0.f), zoom, values[0]);
     if (!fill.has_value()) {
       // clip-path: none
       return std::nullopt;
     }
 
-    if (!fill->isEmpty()) {
-      clip_area.Union(gfx::SkRectToRectF(fill->getBounds()));
-    }
+    clip_area.Union(gfx::SkRectToRectF(fill->GetBounds()));
   }
 
   double min_total_progress = 0.0;
@@ -729,11 +623,8 @@ std::optional<gfx::RectF> ComputeKeyframeUnionIncludingExtrapolation(
   }
 
   for (unsigned i = 0; i < frames->size(); i++) {
-    const BasicShape* cur_shape = animated_shapes[i];
-    CHECK(cur_shape);
-
-    const Path path = cur_shape->GetPath(reference_box, zoom, 1.f);
-    clip_area.Union(path.BoundingRect());
+    const CompositorClipPathValue& cur_value = values[i];
+    clip_area.Union(gfx::SkRectToRectF(cur_value.GetBounds()));
 
     if (i + 1 == frames->size()) {
       break;
@@ -781,24 +672,23 @@ std::optional<gfx::RectF> ComputeKeyframeUnionIncludingExtrapolation(
     // ourselves for the maximal value to find the clip area for
     // this keyframe pair.
 
-    const BasicShape* next_shape = animated_shapes[i + 1];
-    Path toPath = next_shape->GetPath(reference_box, zoom, 1.f);
+    const CompositorClipPathValue& next_value = values[i + 1];
+    CompositorClipPathValue extrapolated;
 
     if (min_progress < 0) {
-      SkPath interpolated =
-          InterpolatePaths(cur_shape->GetType() == next_shape->GetType(),
-                           path.GetSkPath(), toPath.GetSkPath(), min_progress);
-      clip_area.Union(gfx::SkRectToRectF(interpolated.getBounds()));
+      cur_value.Interpolate(next_value, min_progress, &extrapolated);
+      clip_area.Union(gfx::SkRectToRectF(extrapolated.GetBounds()));
     }
     if (max_progress > 1) {
-      SkPath interpolated =
-          InterpolatePaths(cur_shape->GetType() == next_shape->GetType(),
-                           path.GetSkPath(), toPath.GetSkPath(), max_progress);
-      clip_area.Union(gfx::SkRectToRectF(interpolated.getBounds()));
+      cur_value.Interpolate(next_value, max_progress, &extrapolated);
+      clip_area.Union(gfx::SkRectToRectF(extrapolated.GetBounds()));
     }
 
-    if (IsA<BasicShapeInset>(cur_shape) && IsA<BasicShapeInset>(next_shape) &&
-        !path.GetSkPath().isInterpolatable(toPath.GetSkPath())) {
+    if (cur_value.GetShapeType().has_value() &&
+        *cur_value.GetShapeType() ==
+            BasicShape::ShapeType::kBasicShapeInsetType &&
+        cur_value.AreShapeTypesInterpolable(next_value) &&
+        !cur_value.ArePathsInterpolatable(next_value)) {
       *rounded_inset_is_empty = true;
       return std::nullopt;
     }
