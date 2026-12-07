@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/core/streams/readable_stream_default_controller_with_script_scope.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/performance.h"
+#include "third_party/blink/renderer/core/timing/time_clamper.h"
 #include "third_party/blink/renderer/core/timing/worker_global_scope_performance.h"
 #include "third_party/blink/renderer/core/workers/worker_global_scope.h"
 #include "third_party/blink/renderer/modules/breakout_box/breakout_box_util.h"
@@ -31,6 +32,7 @@
 #include "third_party/blink/renderer/modules/breakout_box/stream_test_utils.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_track.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_track_impl.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/modules/mediastream/mock_media_stream_audio_sink.h"
 #include "third_party/blink/renderer/modules/webcodecs/audio_data.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -254,13 +256,9 @@ TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
     AudioData* audio_data = ReadObjectFromStream<AudioData>(v8_scope, reader);
     base::TimeDelta pushed_timestamp = base::Seconds(i);
     base::TimeTicks capture_time = base::TimeTicks() + pushed_timestamp;
-    DOMHighResTimeStamp expected_rtc_timestamp =
-        Performance::MonotonicTimeToDOMHighResTimeStamp(
-            time_origin, capture_time, /*allow_negative_value=*/true,
-            cross_origin_isolated);
-    int64_t expected_timestamp_us =
-        base::Milliseconds(expected_rtc_timestamp).InMicroseconds();
-    EXPECT_NEAR(audio_data->timestamp(), expected_timestamp_us, 1);
+    base::TimeDelta expected_timestamp = MediaMonotonicTimeToRelativeTimeDelta(
+        time_origin, capture_time, cross_origin_isolated);
+    EXPECT_EQ(audio_data->timestamp(), expected_timestamp.InMicroseconds());
   }
 
   // Pulling causes a pending pull since there are no frames available for
@@ -329,12 +327,41 @@ TEST_F(MediaStreamAudioTrackUnderlyingSourceTest, BufferPooling_Simple) {
   Performance* performance =
       GetPerformanceFromExecutionContext(v8_scope.GetExecutionContext());
   ASSERT_TRUE(performance);
-  DOMHighResTimeStamp expected_rtc_timestamp =
-      Performance::MonotonicTimeToDOMHighResTimeStamp(
-          performance->GetTimeOriginInternal(), now,
-          /*allow_negative_value=*/true,
-          performance->CrossOriginIsolatedCapability());
-  EXPECT_EQ(buffer->timestamp(), base::Milliseconds(expected_rtc_timestamp));
+  base::TimeDelta expected_timestamp = MediaMonotonicTimeToRelativeTimeDelta(
+      performance->GetTimeOriginInternal(), now,
+      performance->CrossOriginIsolatedCapability());
+  EXPECT_EQ(buffer->timestamp(), expected_timestamp);
+
+  source->Close();
+  track->stopTrack(v8_scope.GetExecutionContext());
+}
+
+TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
+       BufferPooling_UsesPerformanceClamperWhenDedicatedClamperDisabled) {
+  feature_list_ = std::make_unique<base::test::ScopedFeatureList>();
+  feature_list_->InitWithFeatures(
+      {kBreakoutBoxExposePageRelativeAudioCaptureTime},
+      {kBreakoutBoxDedicatedMediaTimestampClamper});
+
+  V8TestingScope v8_scope;
+  auto* track = CreateTrack(v8_scope.GetExecutionContext());
+  auto* source = CreateSource(v8_scope.GetScriptState(), track, 0u);
+  auto* buffer_pool = source->GetAudioBufferPoolForTesting();
+  buffer_pool->SetFormat(kStereoParams);
+
+  auto audio_bus = CreateTestData(kStereoParams, 0.25);
+  base::TimeTicks now = base::TimeTicks::Now();
+  auto buffer = buffer_pool->CopyIntoAudioBuffer(*audio_bus, now);
+
+  // With the flag disabled, the original Performance-based timestamp is used.
+  Performance* performance =
+      GetPerformanceFromExecutionContext(v8_scope.GetExecutionContext());
+  ASSERT_TRUE(performance);
+  EXPECT_EQ(buffer->timestamp(),
+            base::Milliseconds(Performance::MonotonicTimeToDOMHighResTimeStamp(
+                performance->GetTimeOriginInternal(), now,
+                /*allow_negative_value=*/true,
+                performance->CrossOriginIsolatedCapability())));
 
   source->Close();
   track->stopTrack(v8_scope.GetExecutionContext());
@@ -553,16 +580,11 @@ TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
   Performance* performance =
       GetPerformanceFromExecutionContext(v8_scope.GetExecutionContext());
   ASSERT_TRUE(performance);
-  DOMHighResTimeStamp expected_capture_time_ms1 =
-      Performance::MonotonicTimeToDOMHighResTimeStamp(
+  base::TimeDelta expected_capture_time1 =
+      MediaMonotonicTimeToRelativeTimeDelta(
           performance->GetTimeOriginInternal(), capture_time1,
-          /*allow_negative_value=*/true,
           performance->CrossOriginIsolatedCapability());
-  int64_t expected_capture_time_us1 =
-      base::Milliseconds(expected_capture_time_ms1).InMicroseconds();
-
-  // EXPECT_NEAR with 1 microsecond tolerance (due to Milliseconds conversion).
-  EXPECT_NEAR(audio_data1->timestamp(), expected_capture_time_us1, 1);
+  EXPECT_EQ(audio_data1->timestamp(), expected_capture_time1.InMicroseconds());
 
   // Deliver second frame after some delay.
   base::TimeDelta delay = base::Milliseconds(100);
@@ -573,15 +595,11 @@ TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
   AudioData* audio_data2 = ReadObjectFromStream<AudioData>(v8_scope, reader);
   ASSERT_TRUE(audio_data2);
 
-  DOMHighResTimeStamp expected_capture_time_ms2 =
-      Performance::MonotonicTimeToDOMHighResTimeStamp(
+  base::TimeDelta expected_capture_time2 =
+      MediaMonotonicTimeToRelativeTimeDelta(
           performance->GetTimeOriginInternal(), capture_time2,
-          /*allow_negative_value=*/true,
           performance->CrossOriginIsolatedCapability());
-  int64_t expected_capture_time_us2 =
-      base::Milliseconds(expected_capture_time_ms2).InMicroseconds();
-
-  EXPECT_NEAR(audio_data2->timestamp(), expected_capture_time_us2, 1);
+  EXPECT_EQ(audio_data2->timestamp(), expected_capture_time2.InMicroseconds());
 
   source->Close();
   track->stopTrack(v8_scope.GetExecutionContext());
@@ -650,25 +668,65 @@ TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
 
   scoped_refptr<media::AudioBuffer> buffer_initial =
       buffer_pool->CopyIntoAudioBuffer(*audio_bus, capture_time);
-  DOMHighResTimeStamp expected_initial_timestamp =
-      Performance::MonotonicTimeToDOMHighResTimeStamp(
-          initial_time_origin, capture_time, /*allow_negative_value=*/true,
-          initial_cross_origin_isolated);
-  EXPECT_EQ(buffer_initial->timestamp(),
-            base::Milliseconds(expected_initial_timestamp));
+  base::TimeDelta expected_initial_timestamp =
+      MediaMonotonicTimeToRelativeTimeDelta(initial_time_origin, capture_time,
+                                            initial_cross_origin_isolated);
+  EXPECT_EQ(buffer_initial->timestamp(), expected_initial_timestamp);
 
   base::TimeTicks new_time_origin = initial_time_origin - base::Seconds(1);
   source->UpdateRealmInfo(new_time_origin, /*is_cross_origin_isolated=*/true);
 
   scoped_refptr<media::AudioBuffer> buffer_updated =
       buffer_pool->CopyIntoAudioBuffer(*audio_bus, capture_time);
-  DOMHighResTimeStamp expected_updated_timestamp =
-      Performance::MonotonicTimeToDOMHighResTimeStamp(
-          new_time_origin, capture_time, /*allow_negative_value=*/true,
+  base::TimeDelta expected_updated_timestamp =
+      MediaMonotonicTimeToRelativeTimeDelta(
+          new_time_origin, capture_time,
           /*cross_origin_isolated_capability=*/true);
-  EXPECT_EQ(buffer_updated->timestamp(),
-            base::Milliseconds(expected_updated_timestamp));
+  EXPECT_EQ(buffer_updated->timestamp(), expected_updated_timestamp);
   EXPECT_NE(buffer_initial->timestamp(), buffer_updated->timestamp());
+
+  source->Close();
+  track->stopTrack(v8_scope.GetExecutionContext());
+}
+
+TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
+       AudioDataTimestampUsesDedicatedMediaClamper) {
+  V8TestingScope v8_scope;
+  Performance* performance =
+      GetPerformanceFromExecutionContext(v8_scope.GetExecutionContext());
+  ASSERT_TRUE(performance);
+  const base::TimeTicks time_origin = performance->GetTimeOriginInternal();
+  MediaStreamTrack* track = CreateTrack(v8_scope.GetExecutionContext());
+  MediaStreamAudioTrackUnderlyingSource* source =
+      CreateSource(v8_scope.GetScriptState(), track, 0u);
+  auto* pool = source->GetAudioBufferPoolForTesting();
+  pool->SetFormat(kStereoParams);
+  auto audio_bus = CreateTestData(kStereoParams, 0.25);
+
+  EXPECT_EQ(
+      pool->CopyIntoAudioBuffer(*audio_bus, base::TimeTicks())->timestamp(),
+      base::TimeDelta());
+  constexpr base::TimeDelta kResolution =
+      base::Microseconds(TimeClamper::kCoarseResolutionMicroseconds);
+  int diffs_from_performance = 0;
+  for (int i = 0; i < 64; ++i) {
+    const base::TimeTicks t = base::TimeTicks() + base::Seconds(10) +
+                              i * kResolution + kResolution / 2;
+    const base::TimeDelta ts =
+        pool->CopyIntoAudioBuffer(*audio_bus, t)->timestamp();
+    EXPECT_EQ(ts,
+              MediaMonotonicTimeToRelativeTimeDelta(
+                  time_origin, t, /*cross_origin_isolated_capability=*/false));
+    if (ts !=
+        ClampPerformanceTimeResolutionAsTimeDelta(
+            t.since_origin(), /*cross_origin_isolated_capability=*/false) -
+            ClampPerformanceTimeResolutionAsTimeDelta(
+                time_origin.since_origin(),
+                /*cross_origin_isolated_capability=*/false)) {
+      ++diffs_from_performance;
+    }
+  }
+  EXPECT_GT(diffs_from_performance, 0);
 
   source->Close();
   track->stopTrack(v8_scope.GetExecutionContext());

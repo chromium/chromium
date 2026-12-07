@@ -22,6 +22,10 @@ namespace blink {
 MODULES_EXPORT BASE_DECLARE_FEATURE(
     kBreakoutBoxExposePageRelativeAudioCaptureTime);
 
+// Kill switch for clamping page-relative AudioData timestamps with the
+// dedicated media TimeClamper instead of Performance's TimeClamper.
+MODULES_EXPORT BASE_DECLARE_FEATURE(kBreakoutBoxDedicatedMediaTimestampClamper);
+
 class MediaStreamComponent;
 class Performance;
 class ReadableStreamTransferringOptimizer;

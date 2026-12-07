@@ -6,6 +6,8 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/time/time.h"
 #include "media/base/video_frame.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -18,6 +20,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_frame.h"
 #include "third_party/blink/renderer/core/streams/writable_stream.h"
 #include "third_party/blink/renderer/core/streams/writable_stream_default_writer.h"
+#include "third_party/blink/renderer/core/timing/time_clamper.h"
 #include "third_party/blink/renderer/modules/breakout_box/frame_queue_underlying_source.h"
 #include "third_party/blink/renderer/modules/breakout_box/pushable_media_stream_video_source.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_video_track.h"
@@ -322,6 +325,37 @@ TEST_F(MediaStreamVideoTrackUnderlyingSinkTest,
     // the decision to not write capture times is sticky
     EXPECT_FALSE(media_frame->metadata().capture_begin_time.has_value());
   }
+}
+
+TEST_F(MediaStreamVideoTrackUnderlyingSinkTest,
+       EstimatedCaptureTimeIsCoarsened) {
+  V8TestingScope v8_scope;
+  ScriptState* script_state = v8_scope.GetScriptState();
+  auto* writable_stream = WritableStream::CreateWithCountQueueingStrategy(
+      script_state, CreateUnderlyingSink(script_state), 1u);
+  auto track = CreateTrack();
+  MockMediaStreamVideoSink video_sink;
+  video_sink.ConnectToTrack(track);
+
+  base::TimeTicks delivered;
+  base::RunLoop loop;
+  EXPECT_CALL(video_sink, OnVideoFrame(_))
+      .WillOnce(testing::DoAll(testing::SaveArg<0>(&delivered),
+                               base::test::RunOnceClosure(loop.QuitClosure())));
+  NonThrowableExceptionState exception_state;
+  auto* writer = writable_stream->getWriter(script_state, exception_state);
+  ScriptPromiseTester write_tester(
+      script_state,
+      writer->write(script_state, CreateVideoFrameChunk(script_state),
+                    exception_state));
+  write_tester.WaitUntilSettled();
+  loop.Run();
+
+  // Clamped values are always on the clamper's 100 us grid.
+  EXPECT_EQ(delivered.since_origin() %
+                base::Microseconds(TimeClamper::kCoarseResolutionMicroseconds),
+            base::TimeDelta());
+  video_sink.DisconnectFromTrack();
 }
 
 }  // namespace blink

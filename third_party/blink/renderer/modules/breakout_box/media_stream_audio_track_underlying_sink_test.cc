@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/breakout_box/media_stream_audio_track_underlying_sink.h"
 
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
@@ -30,6 +31,7 @@
 #include "third_party/blink/renderer/modules/breakout_box/breakout_box_util.h"
 #include "third_party/blink/renderer/modules/breakout_box/media_stream_audio_track_underlying_source.h"
 #include "third_party/blink/renderer/modules/breakout_box/pushable_media_stream_audio_source.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/modules/mediastream/mock_media_stream_audio_sink.h"
 #include "third_party/blink/renderer/modules/webcodecs/audio_data.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -131,6 +133,12 @@ class MediaStreamAudioTrackUnderlyingSinkTest : public testing::Test {
         GetPerformanceFromExecutionContext(v8_scope.GetExecutionContext());
     ASSERT_TRUE(performance);
     base::TimeTicks time_origin = performance->GetTimeOriginInternal();
+    if (base::FeatureList::IsEnabled(kBreakoutBoxCoarsenSinkClocks)) {
+      time_origin =
+          base::TimeTicks() + ClampPerformanceTimeResolutionAsTimeDelta(
+                                  time_origin.since_origin(),
+                                  performance->CrossOriginIsolatedCapability());
+    }
 
     base::TimeDelta js_timestamp = base::Milliseconds(100);
     base::TimeTicks page_relative_capture_time = time_origin + js_timestamp;
@@ -409,6 +417,69 @@ TEST_F(MediaStreamAudioTrackUnderlyingSinkTest,
   feature_list.InitAndDisableFeature(
       kBreakoutBoxExposePageRelativeAudioCaptureTime);
   RunWriteToStreamTest(/*expose_page_relative_time=*/false);
+}
+
+TEST_F(MediaStreamAudioTrackUnderlyingSinkTest,
+       WriteToStreamUsesRawTimeOriginWhenCoarseningDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {kBreakoutBoxExposePageRelativeAudioCaptureTime},
+      {kBreakoutBoxCoarsenSinkClocks});
+  RunWriteToStreamTest(/*expose_page_relative_time=*/true);
+}
+
+TEST_F(MediaStreamAudioTrackUnderlyingSinkTest,
+       CoarsensTimeOriginWithPerformanceClamper) {
+  CreateTrackAndConnectToSource();
+  V8TestingScope v8_scope;
+  ScriptState* script_state = v8_scope.GetScriptState();
+  Performance* performance =
+      GetPerformanceFromExecutionContext(v8_scope.GetExecutionContext());
+  ASSERT_TRUE(performance);
+
+  const base::TimeTicks raw_origin =
+      base::TimeTicks() + base::Seconds(100) + base::Microseconds(37);
+  const base::TimeTicks clamped_origin =
+      base::TimeTicks() + ClampPerformanceTimeResolutionAsTimeDelta(
+                              raw_origin.since_origin(),
+                              /*cross_origin_isolated_capability=*/false);
+  ASSERT_NE(clamped_origin, raw_origin);
+  performance->ResetTimeOriginForTesting(raw_origin);
+
+  auto* writable_stream = WritableStream::CreateWithCountQueueingStrategy(
+      script_state, CreateUnderlyingSink(script_state), 1u);
+  StrictMock<MockMediaStreamAudioSink> mock_sink;
+  EXPECT_CALL(mock_sink, OnSetFormat(_)).Times(::testing::AnyNumber());
+  WebMediaStreamAudioSink::AddToAudioTrack(
+      &mock_sink, WebMediaStreamTrack(media_stream_component_.Get()));
+
+  NonThrowableExceptionState exception_state;
+  auto* writer = writable_stream->getWriter(script_state, exception_state);
+  auto write_and_capture = [&](base::TimeDelta js_timestamp) {
+    base::RunLoop write_loop;
+    base::TimeTicks delivered;
+    EXPECT_CALL(mock_sink, OnData(_, _))
+        .WillOnce(testing::DoAll(
+            testing::SaveArg<1>(&delivered),
+            base::test::RunOnceClosure(write_loop.QuitClosure())));
+    ScriptPromiseTester write_tester(
+        script_state,
+        writer->write(script_state, CreateAudioData(script_state, js_timestamp),
+                      exception_state));
+    write_tester.WaitUntilSettled();
+    write_loop.Run();
+    return delivered;
+  };
+
+  EXPECT_EQ(write_and_capture(base::Milliseconds(100)),
+            clamped_origin + base::Milliseconds(100));
+  // Negative timestamps are also offset from the clamped origin.
+  const base::TimeDelta neg_raw = -raw_origin.since_origin();
+  EXPECT_EQ(write_and_capture(neg_raw), clamped_origin + neg_raw);
+
+  writer->releaseLock(script_state);
+  WebMediaStreamAudioSink::RemoveFromAudioTrack(
+      &mock_sink, WebMediaStreamTrack(media_stream_component_.Get()));
 }
 
 }  // namespace blink

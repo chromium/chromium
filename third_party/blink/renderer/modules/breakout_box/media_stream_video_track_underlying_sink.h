@@ -73,6 +73,8 @@ class MODULES_EXPORT MediaStreamVideoTrackUnderlyingSink
       0;
 
   bool should_try_to_write_capture_time_ = true;
+  // Cached value of kBreakoutBoxCoarsenSinkClocks.
+  const bool coarsen_sink_clocks_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 };

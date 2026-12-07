@@ -13,8 +13,11 @@
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_frame.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/streams/writable_stream_transferring_optimizer.h"
+#include "third_party/blink/renderer/modules/breakout_box/breakout_box_util.h"
 #include "third_party/blink/renderer/modules/breakout_box/metrics.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
@@ -68,7 +71,9 @@ class TransferringOptimizer : public WritableStreamTransferringOptimizer {
 
 MediaStreamVideoTrackUnderlyingSink::MediaStreamVideoTrackUnderlyingSink(
     scoped_refptr<PushableMediaStreamVideoSource::Broker> source_broker)
-    : source_broker_(std::move(source_broker)) {
+    : source_broker_(std::move(source_broker)),
+      coarsen_sink_clocks_(
+          base::FeatureList::IsEnabled(kBreakoutBoxCoarsenSinkClocks)) {
   RecordBreakoutBoxUsage(BreakoutBoxUsage::kWritableVideo);
 }
 
@@ -106,6 +111,13 @@ ScriptPromise<IDLUndefined> MediaStreamVideoTrackUnderlyingSink::write(
 
   static const base::TimeDelta kLongDelta = base::Minutes(1);
   base::TimeDelta now = base::TimeTicks::Now() - base::TimeTicks();
+  if (coarsen_sink_clocks_) {
+    // Clamp like performance.now() to avoid exposing raw TimeTicks::Now().
+    ExecutionContext* execution_context = ExecutionContext::From(script_state);
+    now = ClampPerformanceTimeResolutionAsTimeDelta(
+        now, execution_context &&
+                 execution_context->CrossOriginIsolatedCapability());
+  }
   if (base::FeatureList::IsEnabled(
           kBreakoutBoxWriteVideoFrameCaptureTimestamp) &&
       should_try_to_write_capture_time_ &&
@@ -133,7 +145,8 @@ ScriptPromise<IDLUndefined> MediaStreamVideoTrackUnderlyingSink::write(
     return EmptyPromise();
   }
 
-  base::TimeTicks estimated_capture_time = base::TimeTicks::Now();
+  const base::TimeTicks estimated_capture_time =
+      coarsen_sink_clocks_ ? base::TimeTicks() + now : base::TimeTicks::Now();
 
   // Try to convert to an NV12 MappableSI-backed frame if the encoder
   // prefers that format. Unfortunately, for the first few frames, we may not

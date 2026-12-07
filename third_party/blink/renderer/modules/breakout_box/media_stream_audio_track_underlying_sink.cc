@@ -14,6 +14,7 @@
 #include "third_party/blink/renderer/modules/breakout_box/media_stream_audio_track_underlying_source.h"
 #include "third_party/blink/renderer/modules/breakout_box/metrics.h"
 #include "third_party/blink/renderer/modules/breakout_box/pushable_media_stream_audio_source.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/modules/webcodecs/audio_data.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
@@ -43,10 +44,22 @@ class TransferringOptimizer : public WritableStreamTransferringOptimizer {
   const scoped_refptr<PushableMediaStreamAudioSource::Broker> source_broker_;
 };
 
-base::TimeTicks GetTimeOrigin(ScriptState* script_state) {
+std::optional<base::TimeTicks> GetTimeOrigin(ScriptState* script_state) {
   Performance* performance =
       GetPerformanceFromExecutionContext(ExecutionContext::From(script_state));
-  return performance ? performance->GetTimeOriginInternal() : base::TimeTicks();
+  if (!performance || performance->GetTimeOriginInternal().is_null()) {
+    return std::nullopt;
+  }
+  const base::TimeTicks time_origin = performance->GetTimeOriginInternal();
+  if (!base::FeatureList::IsEnabled(
+          kBreakoutBoxExposePageRelativeAudioCaptureTime) ||
+      !base::FeatureList::IsEnabled(kBreakoutBoxCoarsenSinkClocks)) {
+    return time_origin;
+  }
+  // Coarsen `time_origin` before adding page-controlled AudioData timestamps.
+  return base::TimeTicks() + ClampPerformanceTimeResolutionAsTimeDelta(
+                                 time_origin.since_origin(),
+                                 performance->CrossOriginIsolatedCapability());
 }
 
 }  // namespace
@@ -97,7 +110,8 @@ ScriptPromise<IDLUndefined> MediaStreamAudioTrackUnderlyingSink::write(
     return EmptyPromise();
   }
 
-  if (is_expose_page_relative_capture_time_enabled_ && time_origin_.is_null()) {
+  if (is_expose_page_relative_capture_time_enabled_ &&
+      !time_origin_.has_value()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "Context destroyed");
     return EmptyPromise();
@@ -118,7 +132,7 @@ ScriptPromise<IDLUndefined> MediaStreamAudioTrackUnderlyingSink::write(
   base::TimeTicks estimated_capture_time;
   if (is_expose_page_relative_capture_time_enabled_) {
     estimated_capture_time =
-        time_origin_ + base::Microseconds(audio_data->timestamp());
+        *time_origin_ + base::Microseconds(audio_data->timestamp());
   }
   source_broker_->PushAudioData(audio_data->data(), estimated_capture_time);
   audio_data->close();

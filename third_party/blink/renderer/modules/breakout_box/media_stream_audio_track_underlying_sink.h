@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_BREAKOUT_BOX_MEDIA_STREAM_AUDIO_TRACK_UNDERLYING_SINK_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_BREAKOUT_BOX_MEDIA_STREAM_AUDIO_TRACK_UNDERLYING_SINK_H_
 
+#include <optional>
+
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/streams/underlying_sink_base.h"
@@ -45,7 +47,7 @@ class MODULES_EXPORT MediaStreamAudioTrackUnderlyingSink
   void Disconnect();
   const scoped_refptr<PushableMediaStreamAudioSource::Broker> source_broker_;
   bool is_connected_ = false;
-  const base::TimeTicks time_origin_;
+  const std::optional<base::TimeTicks> time_origin_;
   const bool is_expose_page_relative_capture_time_enabled_;
   SEQUENCE_CHECKER(sequence_checker_);
 };

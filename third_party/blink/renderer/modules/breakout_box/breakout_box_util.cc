@@ -14,6 +14,8 @@
 
 namespace blink {
 
+BASE_FEATURE(kBreakoutBoxCoarsenSinkClocks, base::FEATURE_ENABLED_BY_DEFAULT);
+
 Performance* GetPerformanceFromExecutionContext(ExecutionContext* context) {
   if (!context) {
     return nullptr;

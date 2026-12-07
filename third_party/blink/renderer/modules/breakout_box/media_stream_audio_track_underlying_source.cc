@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/modules/breakout_box/frame_queue_transferring_optimizer.h"
 #include "third_party/blink/renderer/modules/breakout_box/metrics.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_track.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_track.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/deque.h"
@@ -25,6 +26,9 @@
 namespace blink {
 
 BASE_FEATURE(kBreakoutBoxExposePageRelativeAudioCaptureTime,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kBreakoutBoxDedicatedMediaTimestampClamper,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Expects all calls to SetFormat() and CopyIntoAudioBuffer() to come from the
@@ -37,12 +41,18 @@ class AudioBufferPoolImpl
  public:
   AudioBufferPoolImpl(base::TimeTicks time_origin,
                       bool is_cross_origin_isolated,
-                      bool should_expose_page_relative_capture_time)
+                      bool should_expose_page_relative_capture_time,
+                      bool use_dedicated_time_clamper)
       : time_origin_delta_us_(
             (time_origin - base::TimeTicks()).InMicroseconds()),
         is_cross_origin_isolated_(is_cross_origin_isolated),
         should_expose_page_relative_capture_time_(
-            should_expose_page_relative_capture_time) {}
+            should_expose_page_relative_capture_time),
+        use_dedicated_time_clamper_(use_dedicated_time_clamper) {
+    if (use_dedicated_time_clamper_) {
+      WarmUpMediaTimeClampers();
+    }
+  }
   ~AudioBufferPoolImpl() override = default;
 
   AudioBufferPoolImpl(const AudioBufferPoolImpl&) = delete;
@@ -75,11 +85,16 @@ class AudioBufferPoolImpl
                                   std::memory_order_relaxed));
       bool is_cross_origin_isolated =
           is_cross_origin_isolated_.load(std::memory_order_relaxed);
-      DOMHighResTimeStamp page_relative_timestamp =
-          Performance::MonotonicTimeToDOMHighResTimeStamp(
-              time_origin, capture_time, /*allow_negative_value=*/true,
-              is_cross_origin_isolated);
-      timestamp = base::Milliseconds(page_relative_timestamp);
+      if (use_dedicated_time_clamper_) {
+        timestamp = MediaMonotonicTimeToRelativeTimeDelta(
+            time_origin, capture_time, is_cross_origin_isolated);
+      } else {
+        DOMHighResTimeStamp page_relative_timestamp =
+            Performance::MonotonicTimeToDOMHighResTimeStamp(
+                time_origin, capture_time, /*allow_negative_value=*/true,
+                is_cross_origin_isolated);
+        timestamp = base::Milliseconds(page_relative_timestamp);
+      }
     } else {
       timestamp = capture_time - base::TimeTicks();
     }
@@ -164,6 +179,7 @@ class AudioBufferPoolImpl
   // Cached to avoid querying base::FeatureList::IsEnabled on the real-time
   // audio thread.
   const bool should_expose_page_relative_capture_time_;
+  const bool use_dedicated_time_clamper_;
 
   static constexpr int kInlineCapacity = 4;
   Deque<scoped_refptr<media::AudioBuffer>, kInlineCapacity> buffers_;
@@ -185,6 +201,7 @@ MediaStreamAudioTrackUnderlyingSource::MediaStreamAudioTrackUnderlyingSource(
   base::TimeTicks time_origin;
   bool is_cross_origin_isolated = false;
   bool should_expose_page_relative_capture_time = false;
+  bool use_dedicated_time_clamper = false;
   Performance* performance =
       GetPerformanceFromExecutionContext(ExecutionContext::From(script_state));
   if (performance) {
@@ -192,10 +209,14 @@ MediaStreamAudioTrackUnderlyingSource::MediaStreamAudioTrackUnderlyingSource(
     is_cross_origin_isolated = performance->CrossOriginIsolatedCapability();
     should_expose_page_relative_capture_time = base::FeatureList::IsEnabled(
         kBreakoutBoxExposePageRelativeAudioCaptureTime);
+    use_dedicated_time_clamper =
+        should_expose_page_relative_capture_time &&
+        base::FeatureList::IsEnabled(
+            kBreakoutBoxDedicatedMediaTimestampClamper);
   }
   buffer_pool_ = std::make_unique<AudioBufferPoolImpl>(
       time_origin, is_cross_origin_isolated,
-      should_expose_page_relative_capture_time);
+      should_expose_page_relative_capture_time, use_dedicated_time_clamper);
 }
 
 bool MediaStreamAudioTrackUnderlyingSource::StartFrameDelivery() {
