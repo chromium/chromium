@@ -6,7 +6,6 @@
 
 #include <stdint.h>
 
-#include <algorithm>
 #include <memory>
 #include <ostream>
 #include <queue>
@@ -38,6 +37,7 @@
 #include "chrome/enterprise_companion/event_logger.h"
 #include "chrome/enterprise_companion/global_constants.h"
 #include "chrome/enterprise_companion/installer_paths.h"
+#include "chrome/enterprise_companion/policy_fetch_response_processor.h"
 #include "chrome/enterprise_companion/proto/enterprise_companion_event.pb.h"
 #include "chrome/enterprise_companion/token_renewal_manager.h"
 #include "components/policy/core/common/cloud/client_data_delegate.h"
@@ -110,22 +110,6 @@ std::ostream& operator<<(std::ostream& os,
     os << "Network error: " << net::ErrorToString(result.GetNetError());
   }
   return os;
-}
-
-// Convert a CloudPolicyClient::ResponseMap to a DMPolicyMap by dropping the
-// "settings entity ID" from the key and serializing the fetch response.
-device_management_storage::DMPolicyMap ToDMPolicyMap(
-    const policy::CloudPolicyClient::ResponseMap& in) {
-  device_management_storage::DMPolicyMap out;
-  std::ranges::transform(
-      in, std::inserter(out, out.end()),
-      [](const std::pair<policy::PolicyTypeToFetch,
-                         enterprise_management::PolicyFetchResponse>&
-             response) {
-        return std::make_pair(response.first.policy_type(),
-                              response.second.SerializeAsString());
-      });
-  return out;
 }
 
 class DMConfiguration : public policy::DeviceManagementService::Configuration {
@@ -301,7 +285,8 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
         cloud_policy_client_provider_(cloud_policy_client_provider),
         cloud_policy_client_(cloud_policy_client_provider_.Run(&dm_service_)),
         dm_storage_(dm_storage),
-        policy_fetch_response_validator_(policy_fetch_response_validator),
+        policy_fetch_response_processor_(dm_storage_,
+                                         policy_fetch_response_validator),
         failed_enrollment_token_service_(
             std::move(failed_enrollment_token_service)) {
     dm_service_.ScheduleInitialization(0);
@@ -310,7 +295,7 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
       token_renewal_manager_ = std::make_unique<TokenRenewalManager>(
           base::BindRepeating(&DMClientImpl::CreateCloudPolicyClient,
                               base::Unretained(this)),
-          dm_storage_, policy_fetch_response_validator_,
+          dm_storage_, std::move(policy_fetch_response_validator),
           base::BindRepeating(
               &DMClientImpl::ReplaceCloudPolicyClientWithNewToken,
               weak_ptr_factory_.GetWeakPtr()));
@@ -414,45 +399,35 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
     StatusCallback callback =
         pending_callback_ ? std::move(pending_callback_) : base::DoNothing();
 
-    if (cloud_policy_client_->last_dm_status() !=
-        policy::DeviceManagementStatus::DM_STATUS_SUCCESS) {
-      std::move(callback).Run(
-          EnterpriseCompanionStatus::FromDeviceManagementStatus(
-              cloud_policy_client_->last_dm_status()));
-      return;
-    }
-
-    policy::CloudPolicyClient::ResponseMap responses =
-        cloud_policy_client_->last_policy_fetch_responses();
-    FetchedPolicyValidator::ValidationResult validation_result =
-        ValidatePolicyFetchResponses(responses);
-    if (validation_result.status != FetchedPolicyValidator::VALIDATION_OK) {
-      VLOG(1) << "Clearing policy cache due to fetched policy validation error";
-      dm_storage_->RemoveAllPolicies();
-      cloud_policy_client_->UploadPolicyValidationReport(
-          validation_result.status, validation_result.value_validation_issues,
-          policy::ValidationAction::kStore,
-          policy::dm_protocol::kGoogleUpdateMachineLevelAppsPolicyType,
-          validation_result.policy_token,
-          base::BindOnce(
-              [](policy::CloudPolicyClient::Result upload_report_result) {
-                VLOG_IF(1, !upload_report_result.IsSuccess())
-                    << "Failed to upload policy validation report: "
-                    << upload_report_result;
-              })
-              .Then(base::BindOnce(
-                  std::move(callback),
-                  EnterpriseCompanionStatus::FromCloudPolicyValidationResult(
-                      validation_result.status))));
-      return;
-    }
-
-    device_management_storage::DMPolicyMap policy_map =
-        ToDMPolicyMap(responses);
-    if (!dm_storage_->PersistPolicies(policy_map)) {
-      std::move(callback).Run(EnterpriseCompanionStatus(
-          ApplicationError::kPolicyPersistenceFailed));
-      return;
+    PolicyFetchResponseProcessor::Result result =
+        policy_fetch_response_processor_.Process(
+            *cloud_policy_client_, dm_storage_->GetDmToken(),
+            dm_storage_->GetDeviceID(), *cached_policy_info_,
+            {.allow_empty_responses = true});
+    switch (result.outcome) {
+      case PolicyFetchResponseProcessor::Result::Outcome::kFetchFailed:
+      case PolicyFetchResponseProcessor::Result::Outcome::kPersistenceFailed:
+        std::move(callback).Run(result.status);
+        return;
+      case PolicyFetchResponseProcessor::Result::Outcome::kValidationFailed:
+        VLOG(1)
+            << "Clearing policy cache due to fetched policy validation error";
+        dm_storage_->RemoveAllPolicies();
+        cloud_policy_client_->UploadPolicyValidationReport(
+            result.validation_result->status,
+            result.validation_result->value_validation_issues,
+            policy::ValidationAction::kStore,
+            policy::dm_protocol::kGoogleUpdateMachineLevelAppsPolicyType,
+            result.validation_result->policy_token,
+            base::BindOnce([](policy::CloudPolicyClient::Result
+                                  upload_report_result) {
+              VLOG_IF(1, !upload_report_result.IsSuccess())
+                  << "Failed to upload policy validation report: "
+                  << upload_report_result;
+            }).Then(base::BindOnce(std::move(callback), result.status)));
+        return;
+      case PolicyFetchResponseProcessor::Result::Outcome::kSuccess:
+        break;
     }
 
     // token_renewal_manager_ is only initialized for the environments and
@@ -461,7 +436,7 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
       // Update cached_policy_info_ before renewing the DM token, since its
       // public key is needed for the policy fetch that occurs during token
       // renewal.
-      UpdateCachedPolicyInfoFromPolicies(policy_map);
+      UpdateCachedPolicyInfoFromPolicies(result.persisted_policies);
       token_renewal_manager_->MaybeRenewDmToken(cloud_policy_client_.get(),
                                                 *cached_policy_info_);
     }
@@ -549,27 +524,6 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
     return true;
   }
 
-  // Validates all of the fetched policies.
-  FetchedPolicyValidator::ValidationResult ValidatePolicyFetchResponses(
-      const policy::CloudPolicyClient::ResponseMap& responses) {
-    for (const auto& [key, response] : responses) {
-      std::unique_ptr<FetchedPolicyValidator::ValidationResult>
-          validation_result = policy_fetch_response_validator_.Run(
-              dm_storage_->GetDmToken(), dm_storage_->GetDeviceID(),
-              cached_policy_info_->public_key(),
-              cached_policy_info_->timestamp(), response);
-      CHECK(validation_result) << "Policy validation result cannot be null";
-      if (validation_result->status != FetchedPolicyValidator::VALIDATION_OK) {
-        VLOG(1) << "Policy validation failed for " << key.policy_type()
-                << " response: "
-                << FetchedPolicyValidator::StatusToString(
-                       validation_result->status);
-        return *validation_result;
-      }
-    }
-    return FetchedPolicyValidator::ValidationResult();
-  }
-
   // Update the cached policy information, configuring the CloudPolicyClient
   // with the results.
   void UpdateCachedPolicyInfo() {
@@ -649,7 +603,7 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
   CloudPolicyClientProvider cloud_policy_client_provider_;
   std::unique_ptr<policy::CloudPolicyClient> cloud_policy_client_;
   scoped_refptr<device_management_storage::DMStorage> dm_storage_;
-  PolicyFetchResponseValidator policy_fetch_response_validator_;
+  PolicyFetchResponseProcessor policy_fetch_response_processor_;
   ClientDataDelegate client_data_delegate_;
   StatusCallback pending_callback_;
   base::OneShotTimer task_timer_;

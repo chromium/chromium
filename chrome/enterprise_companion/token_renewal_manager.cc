@@ -4,8 +4,6 @@
 
 #include "chrome/enterprise_companion/token_renewal_manager.h"
 
-#include <algorithm>
-#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -24,37 +22,17 @@
 #include "chrome/enterprise_companion/device_management_storage/dm_storage.h"
 #include "chrome/enterprise_companion/dm_client.h"
 #include "chrome/enterprise_companion/enterprise_companion_status.h"
+#include "chrome/enterprise_companion/policy_fetch_response_processor.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
 #include "components/policy/core/common/cloud/cloud_policy_client_types.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
-#include "components/policy/core/common/cloud/cloud_policy_validator.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "net/http/http_util.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 
 namespace enterprise_companion {
-
-namespace {
-
-// Convert a CloudPolicyClient::ResponseMap to a DMPolicyMap by dropping the
-// "settings entity ID" from the key and serializing the fetch response.
-device_management_storage::DMPolicyMap ToDMPolicyMap(
-    const policy::CloudPolicyClient::ResponseMap& in) {
-  device_management_storage::DMPolicyMap out;
-  std::ranges::transform(
-      in, std::inserter(out, out.end()),
-      [](const std::pair<policy::PolicyTypeToFetch,
-                         enterprise_management::PolicyFetchResponse>&
-             response) {
-        return std::make_pair(response.first.policy_type(),
-                              response.second.SerializeAsString());
-      });
-  return out;
-}
-
-}  // namespace
 
 // Manages a single-fetch lifecycle for DM token renewal: starts `FetchPolicy`
 // on construction, validates and persists policies and the renewed DM token,
@@ -77,8 +55,10 @@ class TokenRenewalManager::DedicatedPolicyFetcher
       : client_(std::move(client)),
         cached_policy_info_(std::move(cached_policy_info)),
         new_dm_token_(new_dm_token),
-        dm_storage_(dm_storage),
-        policy_fetch_response_validator_(policy_fetch_response_validator),
+        dm_storage_(std::move(dm_storage)),
+        policy_fetch_response_processor_(
+            dm_storage_,
+            std::move(policy_fetch_response_validator)),
         on_done_(std::move(on_done)) {
     client_->AddObserver(this);
     client_->SetupRegistration(new_dm_token_, dm_storage_->GetDeviceID(),
@@ -100,45 +80,13 @@ class TokenRenewalManager::DedicatedPolicyFetcher
 
   // Overrides for policy::CloudPolicyClient::Observer.
   void OnPolicyFetched(policy::CloudPolicyClient*) override {
-    // TODO(b/592159464): extract logic common to both this method and
-    // DMClientImpl::OnPolicyFetched into a helper PolicyFetchResponseProcessor.
-    if (client_->last_dm_status() !=
-        policy::DeviceManagementStatus::DM_STATUS_SUCCESS) {
-      Done(EnterpriseCompanionStatus::FromDeviceManagementStatus(
-          client_->last_dm_status()));
-      return;
-    }
-
-    const policy::CloudPolicyClient::ResponseMap& responses =
-        client_->last_policy_fetch_responses();
-    if (responses.empty()) {
-      VLOG(1) << "Parsed policy fetch response contained no policy data";
-      Done(EnterpriseCompanionStatus::FromDeviceManagementStatus(
-          policy::DM_STATUS_RESPONSE_DECODING_ERROR));
-      return;
-    }
-    for (const auto& [key, response] : responses) {
-      std::unique_ptr<policy::CloudPolicyValidatorBase::ValidationResult>
-          validation_result = policy_fetch_response_validator_.Run(
-              new_dm_token_, dm_storage_->GetDeviceID(),
-              cached_policy_info_.public_key(), cached_policy_info_.timestamp(),
-              response);
-      CHECK(validation_result) << "Policy validation result cannot be null";
-      if (validation_result->status !=
-          policy::CloudPolicyValidatorBase::VALIDATION_OK) {
-        VLOG(1) << "Policy validation failed for " << key.policy_type()
-                << " response: "
-                << policy::CloudPolicyValidatorBase::StatusToString(
-                       validation_result->status);
-        Done(EnterpriseCompanionStatus::FromCloudPolicyValidationResult(
-            validation_result->status));
-        return;
-      }
-    }
-
-    if (!dm_storage_->PersistPolicies(ToDMPolicyMap(responses))) {
-      Done(EnterpriseCompanionStatus(
-          ApplicationError::kPolicyPersistenceFailed));
+    PolicyFetchResponseProcessor::Result result =
+        policy_fetch_response_processor_.Process(
+            *client_, new_dm_token_, dm_storage_->GetDeviceID(),
+            cached_policy_info_, {.allow_empty_responses = false});
+    if (result.outcome !=
+        PolicyFetchResponseProcessor::Result::Outcome::kSuccess) {
+      Done(result.status);
       return;
     }
 
@@ -171,7 +119,7 @@ class TokenRenewalManager::DedicatedPolicyFetcher
   const device_management_storage::CachedPolicyInfo cached_policy_info_;
   const std::string new_dm_token_;
   scoped_refptr<device_management_storage::DMStorage> dm_storage_;
-  PolicyFetchResponseValidator policy_fetch_response_validator_;
+  PolicyFetchResponseProcessor policy_fetch_response_processor_;
   OnDoneCallback on_done_;
 };
 
