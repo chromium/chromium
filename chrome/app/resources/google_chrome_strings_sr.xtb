@@ -33,6 +33,7 @@
 <translation id="1278833599417554002">Поново покрени да би се &amp;Chrome ажурирао</translation>
 <translation id="1289911795790071537">Отвори претрагу помоћу Chrome-а</translation>
 <translation id="1290883685122687410">Грешка при подешавању: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Да бисте користили овај профил са Претрагом помоћу Chrome-а, отворите Chrome и пријавите се</translation>
 <translation id="1330562121671411446">Откривени језик</translation>
 <translation id="1333654552732143316">Покрени Chrome</translation>
 <translation id="1341711321000856656">Можете да се пребаците да бисте видели лозинке са другог Chrome профила</translation>
@@ -229,6 +230,7 @@
 <translation id="3100998948628680988">Дајте назив Chrome профилу</translation>
 <translation id="310459126943037700">Завршавање задатака није успело.</translation>
 <translation id="3112458742631356345">Chrome је блокирао ово преузимање јер се овај фајл не преузима често и може да буде опасан</translation>
+<translation id="3119234755690025886">Прикажи пречице за сајтове у Chrome-у</translation>
 <translation id="3119573284443908657">Chrome је блокирао ово преузимање јер фајл архиве садржи друге фајлове који могу да крију малвер</translation>
 <translation id="3124332159330678621">Прилагодите Chrome да бисте прешли на нов изглед прегледача</translation>
 <translation id="3125851611828811913">Претражујте и постављајте питања с било ког места, чак и ако је Chrome умањен. Дозвољава Chrome-у да ради у позадини.</translation>

@@ -723,6 +723,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1798726622311813209">Kreditne i debitne kartice</translation>
 <translation id="1802687198411089702">Stranica se ne odaziva. Možete da sačekate da počne da se odaziva ili da je zatvorite.</translation>
 <translation id="1803287124763873748">Želite da se prijavite na telefonu?</translation>
+<translation id="1803357771926359311">To može da utiče na istoriju četa ili podešavanja.</translation>
 <translation id="1803531841600994172">Jezik na koji želite da prevodite</translation>
 <translation id="1803703903842028149">Kreditne i debitne kartice i IBAN-ovi</translation>
 <translation id="180441032496361123">Kliknite da biste aktivirali <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1701,6 +1702,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2871029453856004998">Ova aplikacija je potencijalno opasna i Google ju je blokirao</translation>
 <translation id="2871733351037274014">Predučitavajte stranice</translation>
 <translation id="2871813825302180988">Ovaj nalog se već koristi na ovom uređaju.</translation>
+<translation id="2872736500963950098">Organizacija je ažurirala smernice za Gemini Enterprise u Chrome-u</translation>
 <translation id="2874939134665556319">Prethodna pesma</translation>
 <translation id="2875698561019555027">(Chrome stranice sa greškama)</translation>
 <translation id="2876369937070532032">Šalje URL-ove nekih stranica koje posećujete Google-u kada je bezbednost ugrožena</translation>
@@ -3323,6 +3325,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4593021220803146968">&amp;Idi na <ph name="URL" /></translation>
 <translation id="4593962599442730215">Promenite podešavanja</translation>
 <translation id="4595560905247879544">Aplikacije i dodatke može da menja samo menadžer (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">To može da utiče na istoriju četa ili podešavanja</translation>
 <translation id="4598345735110653698">Upravljajte pristupnim kodovima</translation>
 <translation id="4600978165652322776">Došlo je do greške na mreži. Proverite internet vezu i podešavanja mreže.</translation>
 <translation id="4601095002996233687">Detaljna skeniranja sumnjivih preuzimanja.</translation>
@@ -3441,6 +3444,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4715631922189108923">Izmeni korisničko ime</translation>
 <translation id="47158868804223727">Kliknite na naziv grupe da biste je proširili ili skupili</translation>
 <translation id="471759229191973607">Promeni temu</translation>
+<translation id="4721436080211542611">Organizacija je ažurirala smernice za Gemini Enterprise u Chrome-u i zahteva da ponovo pokrenete pregledač da biste nastavili.</translation>
 <translation id="4722332387043141878">Sajtovi obično koriste senzore pokreta i svetlosti uređaja za potrebe funkcija poput virtuelne realnosti ili praćenja fitnesa</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Izbriši grupu}one{Izbriši grupe}few{Izbriši grupe}other{Izbriši grupe}}</translation>
 <translation id="4722735765955348426">Lozinka za <ph name="USERNAME" /></translation>
@@ -4561,6 +4565,7 @@ Vodite računa da ne otkrijete nikakve osetljive informacije.</translation>
 <translation id="5990386583461751448">Prevedeno</translation>
 <translation id="5991039386730545918">Izabrana šema boja stranice koristi se samo dok je uključen visok kontrast sistema</translation>
 <translation id="5992652489368666106">Bez ivica</translation>
+<translation id="599463189994396731">Ovde se prikazuju fajlovi koje otvorite ili koji se dele sa vama</translation>
 <translation id="5996490984199062729">Profil nije podešen</translation>
 <translation id="5997337190805127100">Saznajte više o pristupu sajtovima</translation>
 <translation id="5997562608469198702">Prikaži detalje za: <ph name="MODEL_CATEGORY" /></translation>
@@ -6467,6 +6472,7 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8053390638574070785">Ponovo učitaj ovu stranicu</translation>
 <translation id="8054517699425078995">Ovaj tip datoteke može da naškodi uređaju. Želite li da ipak zadržite datoteku <ph name="FILE_NAME" />?</translation>
 <translation id="8054883179223321715">Dostupno za određene sajtove za video snimke</translation>
+<translation id="8056380829138945153">Prikaži Google objektiv i AI režim</translation>
 <translation id="8058655154417507695">Godina isteka</translation>
 <translation id="8058859727260002063">Promenjeno je u <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Isprekidan</translation>
@@ -7409,6 +7415,7 @@ To može da obuhvata informacije o instaliranom softveru, fajlovima, pregledaču
 <translation id="9084064520949870008">Otvori kao prozor</translation>
 <translation id="9084383457260170045">Izolovane veb-aplikacije mogu da zatraže da kontrolišu čitače pametnih kartica.</translation>
 <translation id="9085256200913095638">Napravi duplikat izabrane kartice</translation>
+<translation id="9087278630667466898">Još uvek nema fajlova</translation>
 <translation id="9088234649737575428">Dodatnu komponentu <ph name="PLUGIN_NAME" /> blokiraju smernice preduzeća</translation>
 <translation id="90885733430013283">WiFi SSID</translation>
 <translation id="9088578317174654338">Gemini donja tabela je zatvorena.</translation>

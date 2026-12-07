@@ -2720,7 +2720,7 @@ Als je het apparaat wilt uitzetten, houd je de aan/uit-knop op het apparaat weer
 <translation id="7544977292347272434">Vraag je ouder om een extensie toe te staan</translation>
 <translation id="7545466883021407599">Kan geen verbinding maken met de server. Check je netwerkverbinding en probeer het opnieuw. Als je nog steeds problemen ondervindt, start je de Chromebook opnieuw op. Foutcode: <ph name="ERROR_CODE" />.</translation>
 <translation id="7548434653388805669">Bedtijd</translation>
-<translation id="7551059576287086432"><ph name="FILE_NAME" /> is gedownload</translation>
+<translation id="7551059576287086432">Downloaden van <ph name="FILE_NAME" /> mislukt</translation>
 <translation id="7551643184018910560">Vastzetten op plank</translation>
 <translation id="7553012839257224005">De Linux-container wordt gecontroleerd</translation>
 <translation id="7553242001898162573">Geef je wachtwoord op</translation>
