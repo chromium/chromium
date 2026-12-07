@@ -173,8 +173,8 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
             "org.chromium.chrome.browser.customtabs.EXTRA_ENABLE_EMBEDDED_MEDIA_EXPERIENCE";
 
     /** Indicates the type of UI Custom Tab should use. */
-    public static final String EXTRA_UI_TYPE =
-            "org.chromium.chrome.browser.customtabs.EXTRA_UI_TYPE";
+    // TODO(crbug.com/591010337): Use CustomTabsIntentUtils.EXTRA_UI_TYPE directly.
+    public static final String EXTRA_UI_TYPE = CustomTabsIntentUtils.EXTRA_UI_TYPE;
 
     public static final String EXTRA_TABBED_CCT_ALLOWED_BY_EMBEDDER =
             "androidx.browser.customtabs.extra.EXTRA_TABBED_CCT_ALLOWED_BY_EMBEDDER";

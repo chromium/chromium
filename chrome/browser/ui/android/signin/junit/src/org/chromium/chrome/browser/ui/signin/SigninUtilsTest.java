@@ -6,22 +6,39 @@ package org.chromium.chrome.browser.ui.signin;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.provider.Browser;
 import android.provider.Settings;
+import android.view.ContextThemeWrapper;
+
+import androidx.browser.customtabs.CustomTabsIntent;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
 
+import org.chromium.base.ContextUtils;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.BuildConfig;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
+import org.chromium.chrome.browser.customtabs.CustomTabsIntentUtils;
 
 /** Unit tests for {@link SigninUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SigninUtilsTest {
+    private static final String INFO_PAGE_URL = "https://example.com/info";
+
     @Test
     public void testOpenSettingsForAllAccounts() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -32,7 +49,87 @@ public class SigninUtilsTest {
         assertNotNull(intent);
         assertEquals(Settings.ACTION_SYNC_SETTINGS, intent.getAction());
         assertEquals(
-                Intent.FLAG_ACTIVITY_NEW_TASK,
-                intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK);
+                Intent.FLAG_ACTIVITY_NEW_TASK, intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    @Test
+    public void testShowInfoPage() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+
+        SigninUtils.showInfoPage(activity, INFO_PAGE_URL);
+
+        // The page should be opened in a self-trusted custom tab of this app on top of the current
+        // activity.
+        Intent intent = shadowOf(activity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals(Intent.ACTION_VIEW, intent.getAction());
+        assertEquals(INFO_PAGE_URL, intent.getDataString());
+        assertEquals(activity.getPackageName(), intent.getPackage());
+        assertTrue(intent.hasExtra(CustomTabsIntent.EXTRA_SESSION));
+        assertEquals(
+                CustomTabsIntent.SHOW_PAGE_TITLE,
+                intent.getIntExtra(
+                        CustomTabsIntent.EXTRA_TITLE_VISIBILITY_STATE, CustomTabsIntent.NO_TITLE));
+        assertEquals(0, intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK);
+        assertEquals(
+                CustomTabsUiType.INFO_PAGE,
+                intent.getIntExtra(CustomTabsIntentUtils.EXTRA_UI_TYPE, CustomTabsUiType.DEFAULT));
+        assertEquals(
+                activity.getPackageName(), intent.getStringExtra(Browser.EXTRA_APPLICATION_ID));
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(intent));
+        assertEquals(
+                CustomTabsIntent.COLOR_SCHEME_LIGHT,
+                intent.getIntExtra(CustomTabsIntent.EXTRA_COLOR_SCHEME, -1));
+    }
+
+    @Test
+    public void testShowInfoPage_wrappedActivityContext() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Context wrappedContext = new ContextThemeWrapper(activity, 0);
+
+        SigninUtils.showInfoPage(wrappedContext, INFO_PAGE_URL);
+
+        Intent intent = shadowOf(activity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals(0, intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK);
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(intent));
+    }
+
+    @Test
+    public void testShowInfoPage_applicationContextAddsNewTaskFlag() {
+        Context appContext = ContextUtils.getApplicationContext();
+
+        SigninUtils.showInfoPage(appContext, INFO_PAGE_URL);
+
+        Intent intent = shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals(
+                Intent.FLAG_ACTIVITY_NEW_TASK, intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK);
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(intent));
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    public void testShowInfoPage_nightMode() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+
+        SigninUtils.showInfoPage(activity, INFO_PAGE_URL);
+
+        Intent intent = shadowOf(activity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals(
+                CustomTabsIntent.COLOR_SCHEME_DARK,
+                intent.getIntExtra(CustomTabsIntent.EXTRA_COLOR_SCHEME, -1));
+    }
+
+    @Test
+    public void testShowInfoPage_nonHttpsUrl() {
+        assumeTrue(BuildConfig.ENABLE_ASSERTS);
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+
+        assertThrows(
+                AssertionError.class,
+                () -> SigninUtils.showInfoPage(activity, "http://example.com/info"));
+        assertNull(shadowOf(activity).getNextStartedActivity());
     }
 }

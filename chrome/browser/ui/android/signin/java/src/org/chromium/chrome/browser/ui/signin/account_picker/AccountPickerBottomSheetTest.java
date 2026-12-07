@@ -12,6 +12,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.intent.Intents.intended;
 import static androidx.test.espresso.intent.Intents.intending;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtraWithKey;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasPackage;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE;
@@ -52,6 +53,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.provider.Browser;
 import android.text.TextUtils;
 import android.view.View;
 
@@ -63,7 +65,9 @@ import androidx.test.espresso.intent.rule.IntentsRule;
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 
+import org.hamcrest.Description;
 import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -81,6 +85,7 @@ import org.mockito.quality.Strictness;
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.params.ParameterAnnotations.ClassParameter;
 import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
@@ -94,6 +99,8 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
+import org.chromium.chrome.browser.customtabs.CustomTabsIntentUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -2078,7 +2085,22 @@ public class AccountPickerBottomSheetTest {
                 allOf(
                         hasAction(Intent.ACTION_VIEW),
                         hasPackage(mActivityTestRule.getActivity().getPackageName()),
-                        hasExtraWithKey(CustomTabsIntent.EXTRA_SESSION));
+                        hasExtraWithKey(CustomTabsIntent.EXTRA_SESSION),
+                        hasExtra(CustomTabsIntentUtils.EXTRA_UI_TYPE, CustomTabsUiType.INFO_PAGE),
+                        hasExtra(
+                                Browser.EXTRA_APPLICATION_ID,
+                                mActivityTestRule.getActivity().getPackageName()),
+                        new TypeSafeMatcher<Intent>() {
+                            @Override
+                            protected boolean matchesSafely(Intent intent) {
+                                return IntentUtils.isTrustedIntentFromSelf(intent);
+                            }
+
+                            @Override
+                            public void describeTo(Description description) {
+                                description.appendText("is trusted intent from self");
+                            }
+                        });
         intending(customTabIntentMatcher)
                 .respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK, null));
 

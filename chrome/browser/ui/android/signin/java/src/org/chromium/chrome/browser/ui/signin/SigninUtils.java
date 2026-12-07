@@ -8,17 +8,25 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.net.Uri;
+import android.provider.Browser;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.View;
 
+import androidx.browser.customtabs.CustomTabsIntent;
+
+import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
+import org.chromium.chrome.browser.customtabs.CustomTabsIntentUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.components.sync.UserActionableError;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.util.ColorUtils;
 
 /** Helper functions for sign-in and accounts. */
 @NullMarked
@@ -175,5 +183,38 @@ public final class SigninUtils {
     public static boolean shouldShowAccountPickerDialog(Context context) {
         return ChromeFeatureList.sAccountPickerDialog.isEnabled()
                 && DeviceFormFactor.isNonMultiDisplayContextOnTablet(context);
+    }
+
+    /**
+     * Opens an informational web page in a Chrome custom tab on top of the sign-in UI, so that the
+     * user can return to the sign-in flow (e.g. the management notice) after reading it.
+     *
+     * <p>Unlike CustomTabActivity#showInfoPage(), which lives in the main Chrome target, this
+     * routes through ChromeLauncherActivity and must only be called after First Run completes.
+     *
+     * @param context The context used to launch the custom tab.
+     * @param url The URL of the web page. It must be a trusted, app-controlled URL starting with
+     *     "https://". It is opened as-is.
+     */
+    public static void showInfoPage(Context context, String url) {
+        assert url.startsWith("https://") : "URL must start with https://";
+        CustomTabsIntent customTabsIntent =
+                new CustomTabsIntent.Builder()
+                        .setShowTitle(true)
+                        .setColorScheme(
+                                ColorUtils.inNightMode(context)
+                                        ? CustomTabsIntent.COLOR_SCHEME_DARK
+                                        : CustomTabsIntent.COLOR_SCHEME_LIGHT)
+                        .build();
+        Intent intent = customTabsIntent.intent;
+        intent.setData(Uri.parse(url));
+        intent.setPackage(context.getPackageName());
+        intent.putExtra(CustomTabsIntentUtils.EXTRA_UI_TYPE, CustomTabsUiType.INFO_PAGE);
+        intent.putExtra(Browser.EXTRA_APPLICATION_ID, context.getPackageName());
+        if (ContextUtils.activityFromContext(context) == null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        IntentUtils.addTrustedIntentExtras(intent);
+        IntentUtils.safeStartActivity(context, intent);
     }
 }
