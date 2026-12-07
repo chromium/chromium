@@ -338,6 +338,7 @@ source_set("testing_profile") {
     "//components/keyed_service/content",
     "//components/keyed_service/core",
     "//components/policy/core/common",
+    "//components/prefs",
     "//content/public/browser",
     "//extensions/buildflags",
     "//services/network/public/cpp",

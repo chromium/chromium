@@ -34,8 +34,6 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/supervised_user/core/browser/supervised_user_test_environment.h"
-#include "components/supervised_user/core/common/pref_names.h"
-#include "components/sync_preferences/pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "content/public/test/test_web_ui.h"
@@ -140,17 +138,12 @@ class ProfilePickerHandlerTest : public testing::Test {
     VerifyProfileListWasPushed(ordered_profile_entries);
   }
 
-  // Creates a new testing profile, sets its supervision status
-  // and returns its `ProfileAttributesEntry`.
+  // Creates a new testing profile and returns its `ProfileAttributesEntry`.
   ProfileAttributesEntry* CreateTestingProfile(
-      const std::string& profile_name,
-      const bool is_supervised = false) {
+      const std::string& profile_name) {
     auto* profile = profile_manager()->CreateTestingProfile(
-        profile_name, std::unique_ptr<sync_preferences::PrefServiceSyncable>(),
-        base::UTF8ToUTF16(profile_name), /*avatar_id=*/0,
-        IdentityTestEnvironmentProfileAdaptor::
-            GetIdentityTestEnvironmentFactories(),
-        /*is_supervised_profile=*/is_supervised);
+        profile_name, IdentityTestEnvironmentProfileAdaptor::
+                          GetIdentityTestEnvironmentFactories());
     ProfileAttributesEntry* entry =
         profile_manager()
             ->profile_attributes_storage()
@@ -361,16 +354,38 @@ TEST_F(ProfilePickerHandlerTest, OmittedProfileOnInit) {
 // Tests the behavior of the profile picker handler in presence of supervised
 // profiles.
 class SupervisedProfilePickerHandlerTest : public ProfilePickerHandlerTest {
+ protected:
+  signin::IdentityManager* GetIdentityManagerForProfile(
+      const ProfileAttributesEntry* entry) {
+    Profile* profile = profile_manager()->profile_manager()->GetProfileByPath(
+        entry->GetPath());
+    CHECK(profile);
+    return IdentityManagerFactory::GetForProfile(profile);
+  }
 };
 
 TEST_F(SupervisedProfilePickerHandlerTest,
        AddSupervisedProfileDisablesGuestMode) {
   ProfileAttributesEntry* profile_a = CreateTestingProfile("A");
+  // During Profile Picker sign-in, a new profile is omitted from the picker
+  // until sign-in completes.
+  ProfileAttributesEntry* profile_b = CreateTestingProfile("B");
+  profile_b->SetIsEphemeral(true);
+  profile_b->SetIsOmitted(true);
+
   InitializeMainViewAndVerifyProfileList({profile_a});
   web_ui()->ClearTrackedCalls();
 
-  // Adding a new supervised profile should disable the guest mode.
-  CreateTestingProfile("B", /*is_supervised=*/true);
+  // Signing into a supervised account while the profile is still omitted keeps
+  // guest mode enabled until the profile is revealed.
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      GetIdentityManagerForProfile(profile_b));
+  VerifyIfGuestModeUpdateWasCalled(/*expected_guest_mode=*/true);
+  web_ui()->ClearTrackedCalls();
+
+  // Revealing the newly signed-in supervised profile should disable guest mode.
+  profile_b->SetIsOmitted(false);
+  VerifyProfileListWasPushed({profile_a, profile_b});
   VerifyIfGuestModeUpdateWasCalled(/*expected_guest_mode=*/false);
   web_ui()->ClearTrackedCalls();
 }
@@ -378,10 +393,12 @@ TEST_F(SupervisedProfilePickerHandlerTest,
 TEST_F(SupervisedProfilePickerHandlerTest,
        RemoveLastSupervisedProfileEnablesGuestMode) {
   ProfileAttributesEntry* profile_a = CreateTestingProfile("A");
-  ProfileAttributesEntry* profile_b =
-      CreateTestingProfile("B", /*is_supervised=*/true);
-  ProfileAttributesEntry* profile_c =
-      CreateTestingProfile("C", /*is_supervised=*/true);
+  ProfileAttributesEntry* profile_b = CreateTestingProfile("B");
+  ProfileAttributesEntry* profile_c = CreateTestingProfile("C");
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      GetIdentityManagerForProfile(profile_b));
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      GetIdentityManagerForProfile(profile_c));
 
   InitializeMainViewAndVerifyProfileList({profile_a, profile_b, profile_c});
   web_ui()->ClearTrackedCalls();
@@ -405,19 +422,13 @@ TEST_F(SupervisedProfilePickerHandlerTest,
        SettingSupervisedProfileRemovesGuestMode) {
   ProfileAttributesEntry* profile_a = CreateTestingProfile("A");
   ProfileAttributesEntry* profile_b = CreateTestingProfile("B");
-  Profile* profile_b_ptr =
-      profile_manager()->profile_manager()->GetProfileByPath(
-          profile_b->GetPath());
-  CHECK(profile_b_ptr);
 
   InitializeMainViewAndVerifyProfileList({profile_a, profile_b});
   web_ui()->ClearTrackedCalls();
 
   // Make Profile B supervised.
   supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
-      IdentityManagerFactory::GetForProfile(profile_b_ptr));
-  profile_b->SetSupervisedUserId(
-      profile_b_ptr->GetPrefs()->GetString(prefs::kSupervisedUserId));
+      GetIdentityManagerForProfile(profile_b));
 
   // Guest mode should be set to disabled.
   VerifyIfGuestModeUpdateWasCalled(/*expected_guest_mode=*/false);
@@ -428,17 +439,12 @@ TEST_F(SupervisedProfilePickerHandlerTest,
 TEST_F(SupervisedProfilePickerHandlerTest,
        RemovingSupervisionFromProfileTriggersProfileUpdate) {
   ProfileAttributesEntry* profile = CreateTestingProfile("A");
-  Profile* profile_ptr = profile_manager()->profile_manager()->GetProfileByPath(
-      profile->GetPath());
-  CHECK(profile_ptr);
   signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(profile_ptr);
+      GetIdentityManagerForProfile(profile);
 
   // Make the profile supervised.
   supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
       identity_manager);
-  profile->SetSupervisedUserId(
-      profile_ptr->GetPrefs()->GetString(prefs::kSupervisedUserId));
 
   InitializeMainViewAndVerifyProfileList({profile});
   web_ui()->ClearTrackedCalls();
@@ -446,8 +452,6 @@ TEST_F(SupervisedProfilePickerHandlerTest,
   // Remove supervision from the profile.
   supervised_user::SupervisedUserTestEnvironment::EnableRegularAccount(
       identity_manager);
-  profile->SetSupervisedUserId(
-      profile_ptr->GetPrefs()->GetString(prefs::kSupervisedUserId));
 
   // An update of of the profile was triggered.
   // The method contains checks for the avatar badge.
