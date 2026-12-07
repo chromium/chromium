@@ -1,0 +1,50 @@
+Tests that stepping into blackboxed framework will not pause on setTimeout() inside the framework.
+Set timer for test function.
+Call stack:
+    0) stop (frameworks-step-into-skips-setTimeout.js:19)
+    1) callback (frameworks-step-into-skips-setTimeout.js:13)
+  * 2) Framework_scheduleUntilDone (framework.js:15)
+    [setTimeout]
+  * 0) Framework.schedule (framework.js:6)
+  * 1) Framework.scheduleUntilDone (framework.js:11)
+    2) testFunction (frameworks-step-into-skips-setTimeout.js:6)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+
+Executing StepOut...
+Call stack:
+    0) callback (frameworks-step-into-skips-setTimeout.js:14)
+  * 1) Framework_scheduleUntilDone (framework.js:15)
+    [setTimeout]
+  * 0) Framework.schedule (framework.js:6)
+  * 1) Framework.scheduleUntilDone (framework.js:11)
+    2) testFunction (frameworks-step-into-skips-setTimeout.js:6)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+
+Executing StepInto...
+Call stack:
+    0) callback (frameworks-step-into-skips-setTimeout.js:14)
+  * 1) Framework_scheduleUntilDone (framework.js:15)
+    [setTimeout]
+  * 0) Framework.schedule (framework.js:6)
+  * 1) Framework.scheduleUntilDone (framework.js:11)
+    2) testFunction (frameworks-step-into-skips-setTimeout.js:6)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+
+Executing StepInto...
+Call stack:
+    0) callback (frameworks-step-into-skips-setTimeout.js:11)
+  * 1) Framework_scheduleUntilDone (framework.js:15)
+    [setTimeout]
+  * 0) Framework.schedule (framework.js:6)
+  * 1) Framework_scheduleUntilDone (framework.js:17)
+    [setTimeout]
+  * 0) Framework.schedule (framework.js:6)
+  * 1) Framework.scheduleUntilDone (framework.js:11)
+    2) testFunction (frameworks-step-into-skips-setTimeout.js:6)
+    [setTimeout]
+    0) (anonymous) ((anonymous):1)
+Final counter: 2
+
