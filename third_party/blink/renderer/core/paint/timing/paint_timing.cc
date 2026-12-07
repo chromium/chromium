@@ -716,6 +716,7 @@ ContainerTiming& PaintTiming::EnsureContainerTiming() {
   if (!container_timing_) {
     container_timing_ = MakeGarbageCollected<ContainerTiming>(
         CHECK_DEREF(GetSupplementable()->domWindow()));
+    AddClient(container_timing_);
   }
   return *container_timing_;
 }

@@ -21,6 +21,7 @@
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/paint/timing/effective_visual_size_result.h"
+#include "third_party/blink/renderer/core/paint/timing/element_timing_utils.h"
 #include "third_party/blink/renderer/core/paint/timing/largest_contentful_paint_calculator.h"
 #include "third_party/blink/renderer/core/paint/timing/largest_contentful_paint_manager.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
@@ -55,6 +56,24 @@ bool IsSufficientlyLoadedForReporting(const MediaTiming& media_timing) {
     return true;
   }
   return false;
+}
+
+// Only container timing reads an image record's intersection rect, so skip the
+// geometry mapping until a container root has created it.
+//
+// TODO(crbug.com/535432431): Always set it once element timing uses
+// `ImageRecord`s.
+void MaybeSetIntersectionRect(
+    PaintTiming& paint_timing,
+    ImageRecord& record,
+    const LayoutObject& image_layout_object,
+    const gfx::Rect& image_border,
+    const PropertyTreeStateOrAlias& paint_chunk_properties) {
+  if (!paint_timing.GetContainerTiming()) {
+    return;
+  }
+  record.SetIntersectionRect(element_timing_utils::ComputeIntersectionRect(
+      image_layout_object.GetFrame(), image_border, paint_chunk_properties));
 }
 
 }  // namespace
@@ -227,8 +246,13 @@ void ImagePaintTimingDetector::RecordImage(
         mapped_visual_rect, record_id.GetHash(), effective_visual_size_result);
 
     if (ignore_paint_depth > 0) {
-      if (auto* manager = GetLargestContentfulPaintManager()) {
-        manager->MaybeUpdateLargestIgnoredImage(record);
+      auto* manager = GetLargestContentfulPaintManager();
+      if (manager && manager->MaybeUpdateLargestIgnoredImage(record)) {
+        // The largest ignored image can be reported later, without another
+        // RecordImage() call.
+        MaybeSetIntersectionRect(paint_timing_detector_->GetPaintTiming(),
+                                 *record, image_layout_object, image_border,
+                                 current_paint_chunk_properties);
       }
       return;
     }
@@ -277,6 +301,9 @@ void ImagePaintTimingDetector::RecordImage(
   // Mark the image as sufficiently loaded first since clients may depend on
   // that for filtering.
   record->SetIsSufficientlyLoadedForReporting();
+  MaybeSetIntersectionRect(paint_timing_detector_->GetPaintTiming(), *record,
+                           image_layout_object, image_border,
+                           current_paint_chunk_properties);
 
   if (!is_video) {
     record->SetLoadTime(style_image ? LoadTime(*style_image)

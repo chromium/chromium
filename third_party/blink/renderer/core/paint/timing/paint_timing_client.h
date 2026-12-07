@@ -29,6 +29,7 @@ class PaintTimingClient : public GarbageCollectedMixin {
     kSoftNavigationHeuristics = 0,
     kLargestContentfulPaint,
     kElementTiming,
+    kContainerTiming,
     kTest,
   };
 

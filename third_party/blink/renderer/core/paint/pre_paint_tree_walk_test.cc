@@ -793,7 +793,7 @@ class ContainerTimingPrePaintTreeWalkTest : public RenderingTest {
 
   ContainerTimingPaintAttributionTracker* GetTracker() {
     return ContainerTiming::From(*GetDocument().domWindow())
-        .PaintAttributionTracker();
+        ->PaintAttributionTracker();
   }
 
  private:

@@ -58,6 +58,14 @@ class CORE_EXPORT PaintTimingRecord
 
   const gfx::RectF& RootVisualRect() const { return root_visual_rect_; }
 
+  // Returns the element timing intersection rect, see
+  // element_timing_utils::ComputeIntersectionRect(). Image records set it when
+  // queued for reporting, and only once a container root exists.
+  const gfx::RectF& IntersectionRect() const { return intersection_rect_; }
+  void SetIntersectionRect(const gfx::RectF& rect) {
+    intersection_rect_ = rect;
+  }
+
   SoftNavigationContext* GetSoftNavigationContext() const {
     return soft_navigation_context_;
   }
@@ -99,6 +107,7 @@ class CORE_EXPORT PaintTimingRecord
   const Member<Node> node_;
   const WeakMember<LayoutObject> node_layout_object_;
   const gfx::RectF root_visual_rect_;
+  gfx::RectF intersection_rect_;
   bool is_needed_for_lcp_ = false;
   Member<SoftNavigationContext> soft_navigation_context_;
   // LCP rect information, only populated when tracing is enabled.
@@ -109,7 +118,7 @@ class CORE_EXPORT TextRecord final : public PaintTimingRecord {
  public:
   TextRecord(Node* node,
              uint64_t new_recorded_size,
-             const gfx::RectF& element_timing_rect,
+             const gfx::RectF& intersection_rect,
              const gfx::Rect& frame_visual_rect,
              const gfx::RectF& root_visual_rect);
 
@@ -118,9 +127,6 @@ class CORE_EXPORT TextRecord final : public PaintTimingRecord {
     return effective_visual_size_;
   }
 
-  // See element_timing_utils::ComputeIntersectionRect().
-  const gfx::RectF& ElementTimingRect() const { return element_timing_rect_; }
-
   bool WasPreviouslyReported() const { return was_previously_reported_; }
   void SetWasPreviouslyReported(bool value) {
     was_previously_reported_ = value;
@@ -128,7 +134,6 @@ class CORE_EXPORT TextRecord final : public PaintTimingRecord {
 
  private:
   const uint64_t effective_visual_size_;
-  const gfx::RectF element_timing_rect_;
   bool was_previously_reported_ = false;
 };
 

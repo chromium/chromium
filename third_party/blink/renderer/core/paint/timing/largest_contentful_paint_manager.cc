@@ -315,19 +315,19 @@ void LargestContentfulPaintManager::MaybeUpdateLargestIgnoredText(
   }
 }
 
-void LargestContentfulPaintManager::MaybeUpdateLargestIgnoredImage(
+bool LargestContentfulPaintManager::MaybeUpdateLargestIgnoredImage(
     ImageRecord* record) {
   CHECK(IsRecordingLcp());
 
   if (IgnorePaintTimingScope::IgnoreDepth() != 1 ||
       !IgnorePaintTimingScope::IsDocumentElementInvisible()) {
-    return;
+    return false;
   }
 
   // TODO(crbug.com/449779010): This should probably be based on first frame for
   // animated images.
   if (!record->GetMediaTiming()->IsSufficientContentLoadedForPaint()) {
-    return;
+    return false;
   }
 
   // Set the load time now since the image is sufficiently loaded, rather
@@ -341,7 +341,9 @@ void LargestContentfulPaintManager::MaybeUpdateLargestIgnoredImage(
   if (largest_contentful_paint_calculator_->IsEligibleForLcp(*record) &&
       record->IsEffectiveSizeLargerThan(largest_ignored_image_)) {
     largest_ignored_image_ = record;
+    return true;
   }
+  return false;
 }
 
 }  // namespace blink

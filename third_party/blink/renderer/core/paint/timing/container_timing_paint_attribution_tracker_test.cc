@@ -31,7 +31,7 @@ class ContainerTimingPaintAttributionTrackerTest : public PageTestBase {
   void SetUp() override {
     PageTestBase::SetUp();
     tracker_ = ContainerTiming::From(*GetDocument().domWindow())
-                   .PaintAttributionTracker();
+                   ->PaintAttributionTracker();
   }
 
   Persistent<ContainerTimingPaintAttributionTracker> tracker_;
@@ -592,8 +592,7 @@ TEST_F(ContainerTimingPaintAttributionTrackerTest, SiblingSubtreeUnaffected) {
 // An image-type leaf with containertimingignore (and no containertiming)
 // under a CT ancestor must not be stored in the tracker. The leaf-marking
 // step would otherwise map the image to the ancestor root, which would be
-// semantically wrong even though ContributesToContainerTiming masks it at
-// paint time.
+// semantically wrong.
 TEST_F(ContainerTimingPaintAttributionTrackerTest, IgnoreOnlyOnImageLeaf) {
   SetBodyContent(R"HTML(
     <div id="root" containertiming="root">

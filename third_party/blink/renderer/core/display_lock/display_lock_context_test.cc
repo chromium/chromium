@@ -4208,7 +4208,7 @@ class ContainerTimingDisplayLockContextTest : public DisplayLockContextTest {
  public:
   ContainerTimingPaintAttributionTracker* GetTracker() {
     return ContainerTiming::From(*GetDocument().domWindow())
-        .PaintAttributionTracker();
+        ->PaintAttributionTracker();
   }
 
  private:

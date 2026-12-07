@@ -41,6 +41,7 @@
 #include "third_party/blink/renderer/core/paint/pre_paint_disable_side_effects_scope.h"
 #include "third_party/blink/renderer/core/paint/timing/container_timing.h"
 #include "third_party/blink/renderer/core/paint/timing/container_timing_paint_attribution_tracker.h"
+#include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
 #include "third_party/blink/renderer/core/timing/soft_navigation_heuristics.h"
 #include "third_party/blink/renderer/core/timing/soft_navigation_paint_attribution_tracker.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
@@ -75,7 +76,11 @@ GetContainerTimingPaintAttributionTrackerIfEnabled(LocalFrameView& frame_view) {
   if (!window || !RuntimeEnabledFeatures::ContainerTimingEnabled(window)) {
     return nullptr;
   }
-  return ContainerTiming::From(*window).PaintAttributionTracker();
+  // Created by the first connected container root; until then nothing to track.
+  auto* container_timing =
+      PaintTiming::From(*window->document()).GetContainerTiming();
+  return container_timing ? container_timing->PaintAttributionTracker()
+                          : nullptr;
 }
 
 }  // anonymous namespace

@@ -12,6 +12,7 @@
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/paint/timing/container_timing_paint_attribution_tracker.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
+#include "third_party/blink/renderer/core/paint/timing/paint_timing_record.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/performance_container_timing.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
@@ -32,9 +33,12 @@ uint64_t GetRegionSize(const cc::Region& region) {
 }  // namespace
 
 // static
-ContainerTiming& ContainerTiming::From(LocalDOMWindow& window) {
-  return PaintTiming::From(CHECK_DEREF(window.document()))
-      .EnsureContainerTiming();
+ContainerTiming* ContainerTiming::From(LocalDOMWindow& window) {
+  if (!RuntimeEnabledFeatures::ContainerTimingEnabled(&window)) {
+    return nullptr;
+  }
+  return &PaintTiming::From(CHECK_DEREF(window.document()))
+              .EnsureContainerTiming();
 }
 
 ContainerTiming::ContainerTiming(LocalDOMWindow& window)
@@ -43,38 +47,6 @@ ContainerTiming::ContainerTiming(LocalDOMWindow& window)
       paint_attribution_tracker_(
           MakeGarbageCollected<ContainerTimingPaintAttributionTracker>()) {
   CHECK(RuntimeEnabledFeatures::ContainerTimingEnabled(&window));
-}
-
-// static
-bool ContainerTiming::ContributesToContainerTiming(Element* element) {
-  if (!element || element->IsInShadowTree()) {
-    return false;
-  }
-  // Check the feature before From(), which would create the supplement: this
-  // runs for every text record considered for timing.
-  LocalDOMWindow* window = element->GetDocument().domWindow();
-  if (!window || !RuntimeEnabledFeatures::ContainerTimingEnabled(window)) {
-    return false;
-  }
-  // The paint attribution tracker, populated during the pre-paint walk (which
-  // runs before paint), keys images by their generating node and text by its
-  // aggregation node, which is exactly `element` either way.
-  ContainerTiming& container_timing = From(*window);
-  return container_timing.IsRecordingFor(
-      container_timing.PaintAttributionTracker()->GetContainerRootFor(element));
-}
-
-bool ContainerTiming::IsRecordingFor(HTMLElement* container_root) const {
-  // A root without a record has not painted yet, so it would start recording.
-  for (HTMLElement* root = LiveContainerRoot(container_root); root;
-       root = NextPropagationRoot(root)) {
-    auto it = container_root_records_.find(root);
-    if (it == container_root_records_.end() ||
-        it->value->IsRecording(input_count_)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 // static
@@ -201,12 +173,9 @@ void ContainerTiming::OnContainerRootDisconnected(HTMLElement* element) {
 
 void ContainerTiming::OnElementPainted(Element& element,
                                        const gfx::RectF& intersection_rect) {
-  // The tracker only maps elements that are actually attributed to a container
-  // root. A null result means this paint (e.g. a text record that only exists
-  // for element timing) is not under any container root and must be ignored.
-  //
-  // TODO(crbug.com/559075199): decoupling ContainerTiming from ElementTiming
-  // would let this become a CHECK.
+  // The tracker, populated by the pre-paint walk, maps only elements under a
+  // container root. It keys images by their generating node and text by its
+  // aggregation node, which is what the paint records carry.
   HTMLElement* container_root =
       paint_attribution_tracker_->GetContainerRootFor(&element);
   if (!container_root) {
@@ -216,15 +185,44 @@ void ContainerTiming::OnElementPainted(Element& element,
   const gfx::Rect enclosing_rect = gfx::ToEnclosingRect(intersection_rect);
   for (HTMLElement* root = LiveContainerRoot(container_root); root;
        root = NextPropagationRoot(root)) {
-    // ElementTiming also calls this for elements registered for element
-    // timing, which ContributesToContainerTiming() did not filter, so check
-    // that the root is still recording.
+    // Each root stops recording at the first input or scroll after its first
+    // paint.
     Record* record = GetOrCreateRecord(root);
     if (record->IsRecording(input_count_) &&
         record->MaybeUpdateLastNewPaintedArea(&element, enclosing_rect)) {
       dirty_records_.push_back(record);
     }
   }
+}
+
+PaintTimingClient::Type ContainerTiming::GetType() const {
+  return Type::kContainerTiming;
+}
+
+OptionalPaintTimingCallback ContainerTiming::OnPaintFinished(
+    const HeapVector<Member<ImageRecord>>& image_records,
+    const HeapVector<Member<TextRecord>>& text_records) {
+  auto on_painted = [this](Node* node, const gfx::RectF& rect) {
+    // Shadow trees are not exposed, for now. See
+    // https://github.com/WICG/container-timing/issues/14.
+    auto* element = DynamicTo<Element>(node);
+    if (element && !element->IsInShadowTree()) {
+      OnElementPainted(*element, rect);
+    }
+  };
+  for (const ImageRecord* record : image_records) {
+    // First video frames are queued outside of paint, so the video may have
+    // been removed since.
+    if (!record->WasNodeRemoved()) {
+      on_painted(record->GetNode(), record->IntersectionRect());
+    }
+  }
+  for (const TextRecord* record : text_records) {
+    if (!record->WasPreviouslyReported()) {
+      on_painted(record->GetNode(), record->IntersectionRect());
+    }
+  }
+  return TakePaintTimingCallback();
 }
 
 OptionalPaintTimingCallback ContainerTiming::TakePaintTimingCallback() {
@@ -254,6 +252,7 @@ void ContainerTiming::FlushTimingsOnFramePresented(
 }
 
 void ContainerTiming::Trace(Visitor* visitor) const {
+  PaintTimingClient::Trace(visitor);
   visitor->Trace(window_);
   visitor->Trace(performance_);
   visitor->Trace(container_root_records_);

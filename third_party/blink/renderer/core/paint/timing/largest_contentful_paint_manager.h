@@ -54,9 +54,9 @@ class CORE_EXPORT LargestContentfulPaintManager
   void OnInputOrScroll() override;
 
   // Called when a text or image element is painted while paints are being
-  // ignored.
+  // ignored. The image version returns true if `record` is now the largest.
   void MaybeUpdateLargestIgnoredText(const LayoutObject&, TextRecord*);
-  void MaybeUpdateLargestIgnoredImage(ImageRecord*);
+  bool MaybeUpdateLargestIgnoredImage(ImageRecord*);
 
   // Returns the current largest ignored `TextRecord` if it exists and the
   // underlying node has not been removed from the DOM, and nullptr otherwise.

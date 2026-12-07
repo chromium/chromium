@@ -47,8 +47,11 @@ bool ElementTiming::IsRegisteredForElementTiming(const Element* element) {
   return element->FastHasAttribute(html_names::kElementtimingAttr);
 }
 
-// static
-bool ElementTiming::IsNeededForElementOrContainerTiming(Node* node) {
+namespace {
+
+// Returns true if the node is eligible (a non-shadow tree element) and marked
+// with the 'elementtiming' attribute, and false otherwise.
+bool IsNeededForElementTiming(Node* node) {
   auto* element = DynamicTo<Element>(node);
   // It's possible that the `node` isn't an Element, in which case `element`
   // will be null and we don't report element timing. This happens if the text
@@ -65,9 +68,10 @@ bool ElementTiming::IsNeededForElementOrContainerTiming(Node* node) {
   if (element->IsInShadowTree()) {
     return false;
   }
-  return IsRegisteredForElementTiming(element) ||
-         ContainerTiming::ContributesToContainerTiming(element);
+  return ElementTiming::IsRegisteredForElementTiming(element);
 }
+
+}  // namespace
 
 // static
 ElementTiming& ElementTiming::From(LocalDOMWindow& window) {
@@ -108,7 +112,7 @@ void ElementTiming::NotifyImagePaint(
             PaintTimingContentImagePseudoElementsEnabled()) {
       return;
     }
-    if (IsNeededForElementOrContainerTiming(generating_node)) {
+    if (IsNeededForElementTiming(generating_node)) {
       UseCounter::Count(layout_object.GetDocument(),
                         WebFeature::kImageElementTimingNotImageOrVideoNode);
     }
@@ -191,11 +195,11 @@ void ElementTiming::QueuePerformanceEntriesForReportingIfNeeded(
     const PropertyTreeStateOrAlias& current_paint_chunk_properties,
     const gfx::Rect& image_border,
     base::TimeTicks load_time) {
-  // If this content isn't eligible or needed for element timing or container
-  // timing, there's nothing to do. Note that `generating_node` might not be an
-  // `Element` for background images, e.g. if a style applied to the body causes
-  // this node to be a Document Node. Ignore these images.
-  if (!IsNeededForElementOrContainerTiming(&generating_node)) {
+  // If this content isn't eligible or needed for element timing, there's
+  // nothing to do. Note that `generating_node` might not be an `Element` for
+  // background images, e.g. if a style applied to the body causes this node to
+  // be a Document Node. Ignore these images.
+  if (!IsNeededForElementTiming(&generating_node)) {
     return;
   }
 
@@ -206,68 +210,56 @@ void ElementTiming::QueuePerformanceEntriesForReportingIfNeeded(
   CHECK_EQ(frame, image_layout_object.GetDocument().GetFrame());
 
   // Non-elements and shadow tree nodes should have been filtered out by
-  // `IsNeededForElementOrContainerTiming()`.
+  // `IsNeededForElementTiming()`.
   auto* element = To<Element>(&generating_node);
   CHECK(!generating_node.IsInShadowTree());
 
   gfx::RectF intersection_rect = element_timing_utils::ComputeIntersectionRect(
       frame, image_border, current_paint_chunk_properties);
 
-  if (IsRegisteredForElementTiming(element)) {
-    RespectImageOrientationEnum respect_orientation =
-        image_layout_object.Style().ImageOrientation();
-    gfx::Size intrinsic_size = cached_image.IntrinsicSize(respect_orientation);
+  RespectImageOrientationEnum respect_orientation =
+      image_layout_object.Style().ImageOrientation();
+  gfx::Size intrinsic_size = cached_image.IntrinsicSize(respect_orientation);
 
-    // If the image URL is a data URL ("data:image/..."), then the |name| of the
-    // PerformanceElementTiming entry should be the URL trimmed to 100
-    // characters. If it is not, then pass in the full URL regardless of the
-    // length to be consistent with Resource Timing.
-    const KURL& url = cached_image.Url();
-    const String& image_string = url.GetString();
-    const String& image_url = url.ProtocolIsData()
-                                  ? image_string.substr(0, kInlineImageMaxChars)
-                                  : image_string;
-    static const base::NoDestructor<AtomicString> kImagePaint(
-        AtomicString::FromLiteral<"image-paint">());
-    element_timings_.push_back(PerformanceElementTiming::Create(
-        *kImagePaint, image_url, intersection_rect,
-        performance_->MonotonicTimeToDOMHighResTimeStamp(load_time),
-        element->FastGetAttribute(html_names::kElementtimingAttr),
-        intrinsic_size.width(), intrinsic_size.height(),
-        element->GetIdAttribute(), element, window_));
-  }
-
-  if (EnsureContainerTiming()) {
-    container_timing_->OnElementPainted(*element, intersection_rect);
-  }
+  // If the image URL is a data URL ("data:image/..."), then the |name| of the
+  // PerformanceElementTiming entry should be the URL trimmed to 100
+  // characters. If it is not, then pass in the full URL regardless of the
+  // length to be consistent with Resource Timing.
+  const KURL& url = cached_image.Url();
+  const String& image_string = url.GetString();
+  const String& image_url = url.ProtocolIsData()
+                                ? image_string.substr(0, kInlineImageMaxChars)
+                                : image_string;
+  static const base::NoDestructor<AtomicString> kImagePaint(
+      AtomicString::FromLiteral<"image-paint">());
+  element_timings_.push_back(PerformanceElementTiming::Create(
+      *kImagePaint, image_url, intersection_rect,
+      performance_->MonotonicTimeToDOMHighResTimeStamp(load_time),
+      element->FastGetAttribute(html_names::kElementtimingAttr),
+      intrinsic_size.width(), intrinsic_size.height(),
+      element->GetIdAttribute(), element, window_));
 }
 
 void ElementTiming::QueuePerformanceEntriesForReportingIfNeeded(
     const TextRecord& record) {
-  if (!IsNeededForElementOrContainerTiming(record.GetNode())) {
+  if (!IsNeededForElementTiming(record.GetNode())) {
     return;
   }
 
   // Non-elements and shadow tree nodes should have been filtered out by
-  // `IsNeededForElementOrContainerTiming()`.
+  // `IsNeededForElementTiming()`.
   auto* element = To<Element>(record.GetNode());
   CHECK(!element->IsInShadowTree());
 
-  if (IsRegisteredForElementTiming(element)) {
-    static const base::NoDestructor<AtomicString> kTextPaint(
-        AtomicString::FromLiteral<"text-paint">());
-    element_timings_.push_back(PerformanceElementTiming::Create(
-        *kTextPaint,
-        /*url=*/g_empty_string, record.ElementTimingRect(),
-        /*load_time=*/0.0,
-        element->FastGetAttribute(html_names::kElementtimingAttr),
-        /*naturalWidth=*/0, /*naturalHeight=*/0, element->GetIdAttribute(),
-        element, window_));
-  }
-
-  if (EnsureContainerTiming()) {
-    container_timing_->OnElementPainted(*element, record.ElementTimingRect());
-  }
+  static const base::NoDestructor<AtomicString> kTextPaint(
+      AtomicString::FromLiteral<"text-paint">());
+  element_timings_.push_back(PerformanceElementTiming::Create(
+      *kTextPaint,
+      /*url=*/g_empty_string, record.IntersectionRect(),
+      /*load_time=*/0.0,
+      element->FastGetAttribute(html_names::kElementtimingAttr),
+      /*naturalWidth=*/0, /*naturalHeight=*/0, element->GetIdAttribute(),
+      element, window_));
 }
 
 PaintTimingClient::Type ElementTiming::GetType() const {
@@ -284,13 +276,8 @@ OptionalPaintTimingCallback ElementTiming::OnPaintFinished(
     QueuePerformanceEntriesForReportingIfNeeded(*record);
   }
 
-  OptionalPaintTimingCallback container_timing_callback;
-  if (container_timing_) {
-    container_timing_callback = container_timing_->TakePaintTimingCallback();
-  }
-
   if (element_timings_.empty()) {
-    return container_timing_callback;
+    return std::nullopt;
   }
 
   auto* pending_element_timings =
@@ -298,25 +285,18 @@ OptionalPaintTimingCallback ElementTiming::OnPaintFinished(
           std::move(element_timings_));
   return blink::BindOnce(&ElementTiming::FlushTimingsOnFramePresented,
                          WrapWeakPersistent(this),
-                         WrapPersistent(pending_element_timings),
-                         std::move(container_timing_callback));
+                         WrapPersistent(pending_element_timings));
 }
 
 void ElementTiming::FlushTimingsOnFramePresented(
     GCedHeapVector<Member<PerformanceElementTiming>>* element_timings,
-    OptionalPaintTimingCallback container_timing_callback,
-    const base::TimeTicks& raw_presentation_timestamp,
+    const base::TimeTicks&,
     const DOMPaintTimingInfo& paint_timing_info,
     uint64_t navigation_id) {
   CHECK(performance_);
   for (PerformanceElementTiming* entry : *element_timings) {
     entry->FinalizeEntry(paint_timing_info, navigation_id);
     performance_->AddElementTiming(entry);
-  }
-
-  if (container_timing_callback) {
-    std::move(*container_timing_callback)
-        .Run(raw_presentation_timestamp, paint_timing_info, navigation_id);
   }
 }
 
@@ -326,31 +306,9 @@ void ElementTiming::OnImageRemoved(const LayoutObject& layout_object,
       MediaRecordId::GenerateHash(&layout_object, media_timing));
 }
 
-void ElementTiming::OnInputOrScroll() {
-  // TODO(crbug.com/559075199): Make ContainerTiming a PaintTimingClient.
-  if (EnsureContainerTiming()) {
-    container_timing_->OnInputOrScroll();
-  }
-}
-
-bool ElementTiming::EnsureContainerTiming() {
-  if (container_timing_) {
-    return true;
-  }
-  // WindowPerformance memoizes its answer, so it can outlive the live feature
-  // state, while ContainerTiming::From() CHECKs the live one. Check it here so
-  // a stale cache cannot become a crash.
-  if (!RuntimeEnabledFeatures::ContainerTimingEnabled(window_)) {
-    return false;
-  }
-  container_timing_ = ContainerTiming::From(*window_);
-  return true;
-}
-
 void ElementTiming::Trace(Visitor* visitor) const {
   visitor->Trace(window_);
   visitor->Trace(performance_);
-  visitor->Trace(container_timing_);
   visitor->Trace(image_paint_timing_detector_);
   visitor->Trace(element_timings_);
 }

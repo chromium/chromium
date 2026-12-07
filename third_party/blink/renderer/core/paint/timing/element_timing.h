@@ -8,7 +8,6 @@
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
-#include "third_party/blink/renderer/core/paint/timing/container_timing.h"
 #include "third_party/blink/renderer/core/paint/timing/media_record_id.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing_client.h"
 #include "third_party/blink/renderer/core/timing/window_performance.h"
@@ -33,9 +32,7 @@ class TextRecord;
 
 // ElementTiming is responsible for tracking the paint timing and emitting
 // performance entries for image and text elements marked with a "elementtiming"
-// or "containertiming" attribute.
-//
-// TODO(crbug.com/559075199): Decouple `ContainerTiming` from this class.
+// attribute.
 class CORE_EXPORT ElementTiming final : public GarbageCollected<ElementTiming>,
                                         public PaintTimingClient {
  public:
@@ -49,11 +46,6 @@ class CORE_EXPORT ElementTiming final : public GarbageCollected<ElementTiming>,
   // and false otherwise.
   static bool IsRegisteredForElementTiming(const Element*);
 
-  // Returns true if the node is eligible (a non-shadow tree element) and needed
-  // for element or container timing (either marked with the 'elementtiming'
-  // attribute or contributing to container timing), and false otherwise.
-  static bool IsNeededForElementOrContainerTiming(Node*);
-
   ElementTiming(LocalDOMWindow&, const ImagePaintTimingDetector&);
 
   ElementTiming(const ElementTiming&) = delete;
@@ -65,7 +57,6 @@ class CORE_EXPORT ElementTiming final : public GarbageCollected<ElementTiming>,
       const HeapVector<Member<ImageRecord>>&,
       const HeapVector<Member<TextRecord>>&) override;
   void OnImageRemoved(const LayoutObject&, const MediaTiming*) override;
-  void OnInputOrScroll() override;
   void Trace(Visitor*) const override;
 
   // Called by `PaintTimingDetector` when an image is painted.
@@ -95,7 +86,6 @@ class CORE_EXPORT ElementTiming final : public GarbageCollected<ElementTiming>,
 
   void FlushTimingsOnFramePresented(
       GCedHeapVector<Member<PerformanceElementTiming>>*,
-      OptionalPaintTimingCallback container_timing_callback,
       const base::TimeTicks&,
       const DOMPaintTimingInfo&,
       uint64_t navigation_id);
@@ -117,11 +107,8 @@ class CORE_EXPORT ElementTiming final : public GarbageCollected<ElementTiming>,
       base::TimeTicks load_time);
   void QueuePerformanceEntriesForReportingIfNeeded(const TextRecord&);
 
-  bool EnsureContainerTiming();
-
   Member<LocalDOMWindow> window_;
   Member<WindowPerformance> performance_;
-  Member<ContainerTiming> container_timing_;
   Member<const ImagePaintTimingDetector> image_paint_timing_detector_;
 
   // Pending element timing entries queued during paint to be processed on
