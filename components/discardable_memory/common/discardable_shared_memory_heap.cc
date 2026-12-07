@@ -12,11 +12,13 @@
 #include <string>
 #include <utility>
 
+#include "base/byte_size.h"
 #include "base/format_macros.h"
 #include "base/memory/aligned_memory.h"
 #include "base/memory/discardable_shared_memory.h"
 #include "base/memory/page_size.h"
 #include "base/memory/ptr_util.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/trace_event/memory_dump_manager.h"
 
@@ -41,7 +43,7 @@ DiscardableSharedMemoryHeap::Span::Span(
 DiscardableSharedMemoryHeap::ScopedMemorySegment::ScopedMemorySegment(
     DiscardableSharedMemoryHeap* heap,
     std::unique_ptr<base::DiscardableSharedMemory> shared_memory,
-    size_t size,
+    base::ByteSize size,
     int32_t id,
     base::OnceClosure deleted_callback)
     : heap_(heap),
@@ -76,14 +78,12 @@ bool DiscardableSharedMemoryHeap::ScopedMemorySegment::ContainsSpan(
 base::trace_event::MemoryAllocatorDump*
 DiscardableSharedMemoryHeap::ScopedMemorySegment::CreateMemoryAllocatorDump(
     Span* span,
-    size_t block_size,
     const char* name,
     base::trace_event::ProcessMemoryDump* pmd) const {
   DCHECK_EQ(shared_memory_.get(), span->shared_memory());
   base::trace_event::MemoryAllocatorDump* dump = pmd->CreateAllocatorDump(name);
   dump->AddScalar(base::trace_event::MemoryAllocatorDump::kNameSize,
-                  base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-                  static_cast<uint64_t>(span->num_blocks_ * block_size));
+                  heap_->BlocksToSize(span->num_blocks_));
 
   pmd->AddSuballocation(
       dump->guid(),
@@ -122,7 +122,8 @@ DiscardableSharedMemoryHeap::Grow(
 
   auto* raw_shared_memory = shared_memory.get();
   auto scoped_memory_segment = std::make_unique<ScopedMemorySegment>(
-      this, std::move(shared_memory), size, id, std::move(deleted_callback));
+      this, std::move(shared_memory), base::ByteSize(size), id,
+      std::move(deleted_callback));
   std::unique_ptr<Span> span(
       new Span(raw_shared_memory, 0u, size / block_size_));
   CHECK(spans_.find(SpanBeginKey(*span)) == spans_.end());
@@ -261,8 +262,9 @@ size_t DiscardableSharedMemoryHeap::GetFreelistSize() const {
   return num_free_blocks_ * block_size_;
 }
 
-std::optional<size_t> DiscardableSharedMemoryHeap::GetResidentSize() const {
-  size_t resident_size = 0;
+std::optional<base::ByteSize> DiscardableSharedMemoryHeap::GetResidentSize()
+    const {
+  base::ByteSize resident_size;
   // Each member of |free_spans_| is a LinkedList of Spans. We need to iterate
   // over each of these.
   for (const base::UnsafeLinkedList<Span>& span_list : free_spans_) {
@@ -276,7 +278,7 @@ std::optional<size_t> DiscardableSharedMemoryHeap::GetResidentSize() const {
       if (!resident_in_span) {
         return std::nullopt;
       }
-      resident_size += resident_in_span.value();
+      resident_size += base::ByteSize(resident_in_span.value());
     }
   }
   return resident_size;
@@ -290,28 +292,19 @@ bool DiscardableSharedMemoryHeap::OnMemoryDump(
   // for each segment below.
   auto* total_dump = pmd->CreateAllocatorDump(base::StringPrintf(
       "discardable/child_0x%" PRIXPTR, reinterpret_cast<uintptr_t>(this)));
-  const size_t freelist_size = GetFreelistSize();
-  total_dump->AddScalar("freelist_size",
-                        base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-                        freelist_size);
+  total_dump->AddScalar("freelist_size", BlocksToSize(num_free_blocks_));
   if (args.level_of_detail ==
       base::trace_event::MemoryDumpLevelOfDetail::kBackground) {
     // These metrics (size and virtual size) are also reported by each
     // individual segment. If we report both, then the counts are artificially
     // inflated in detailed dumps, depending on aggregation (for instance, in
     // about:tracing's UI).
-    const size_t total_size = GetSize();
     total_dump->AddScalar(base::trace_event::MemoryAllocatorDump::kNameSize,
-                          base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-                          total_size - freelist_size);
-    total_dump->AddScalar("virtual_size",
-                          base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-                          total_size);
-    auto resident_size = GetResidentSize();
+                          BlocksToSize(num_blocks_ - num_free_blocks_));
+    total_dump->AddScalar("virtual_size", BlocksToSize(num_blocks_));
+    std::optional<base::ByteSize> resident_size = GetResidentSize();
     if (resident_size) {
-      total_dump->AddScalar("resident_size",
-                            base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-                            resident_size.value());
+      total_dump->AddScalar("resident_size", resident_size.value());
     }
   } else {
     // This iterates over all the memory allocated by the heap, and calls
@@ -389,8 +382,8 @@ void DiscardableSharedMemoryHeap::UnregisterSpan(Span* span) {
 
 bool DiscardableSharedMemoryHeap::IsMemoryUsed(
     const base::DiscardableSharedMemory* shared_memory,
-    size_t size) {
-  size_t blocks = size / block_size_;
+    base::ByteSize size) {
+  size_t blocks = SizeToBlocks(size);
   Span* span = spans_[{shared_memory, 0u}];
   CHECK_LE(span->num_blocks_, blocks);
   // Memory is used if first span is not in free list or shorter than segment.
@@ -404,9 +397,9 @@ bool DiscardableSharedMemoryHeap::IsMemoryResident(
 
 void DiscardableSharedMemoryHeap::ReleaseMemory(
     const base::DiscardableSharedMemory* shared_memory,
-    size_t size) {
+    base::ByteSize size) {
   size_t offset = 0u;
-  size_t end = size / block_size_;
+  size_t end = SizeToBlocks(size);
   while (offset < end) {
     Span* span = spans_[{shared_memory, offset}];
     UnregisterSpan(span);
@@ -428,14 +421,14 @@ void DiscardableSharedMemoryHeap::ReleaseMemory(
 
 void DiscardableSharedMemoryHeap::OnMemoryDump(
     const base::DiscardableSharedMemory* shared_memory,
-    size_t size,
+    base::ByteSize size,
     int32_t segment_id,
     base::trace_event::ProcessMemoryDump* pmd) {
   size_t allocated_objects_count = 0u;
   size_t allocated_objects_size_in_blocks = 0u;
   size_t locked_objects_size_in_blocks = 0u;
   size_t offset = 0u;
-  size_t end = size / block_size_;
+  size_t end = SizeToBlocks(size);
   while (offset < end) {
     Span* span = spans_[{shared_memory, offset}];
     if (!IsInFreeList(span)) {
@@ -445,18 +438,12 @@ void DiscardableSharedMemoryHeap::OnMemoryDump(
     }
     offset += span->num_blocks_;
   }
-  size_t allocated_objects_size_in_bytes =
-      allocated_objects_size_in_blocks * block_size_;
-  size_t locked_objects_size_in_bytes =
-      locked_objects_size_in_blocks * block_size_;
 
   std::string segment_dump_name =
       base::StringPrintf("discardable/segment_%d", segment_id);
   base::trace_event::MemoryAllocatorDump* segment_dump =
       pmd->CreateAllocatorDump(segment_dump_name);
-  segment_dump->AddScalar("virtual_size",
-                          base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-                          size);
+  segment_dump->AddScalar("virtual_size", size);
 
   base::trace_event::MemoryAllocatorDump* obj_dump =
       pmd->CreateAllocatorDump(segment_dump_name + "/allocated_objects");
@@ -464,11 +451,9 @@ void DiscardableSharedMemoryHeap::OnMemoryDump(
                       base::trace_event::MemoryAllocatorDump::kUnitsObjects,
                       allocated_objects_count);
   obj_dump->AddScalar(base::trace_event::MemoryAllocatorDump::kNameSize,
-                      base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-                      allocated_objects_size_in_bytes);
+                      BlocksToSize(allocated_objects_size_in_blocks));
   obj_dump->AddScalar("locked_size",
-                      base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-                      locked_objects_size_in_bytes);
+                      BlocksToSize(locked_objects_size_in_blocks));
 
   // The memory is owned by the client process (current).
   shared_memory->CreateSharedMemoryOwnershipEdge(segment_dump, pmd,
@@ -484,7 +469,7 @@ DiscardableSharedMemoryHeap::CreateMemoryAllocatorDump(
     base::trace_event::MemoryAllocatorDump* dump =
         pmd->CreateAllocatorDump(name);
     dump->AddScalar(base::trace_event::MemoryAllocatorDump::kNameSize,
-                    base::trace_event::MemoryAllocatorDump::kUnitsBytes, 0u);
+                    base::ByteSize());
     return dump;
   }
 
@@ -494,7 +479,15 @@ DiscardableSharedMemoryHeap::CreateMemoryAllocatorDump(
         return segment->ContainsSpan(span);
       });
   CHECK(it != memory_segments_.end());
-  return (*it)->CreateMemoryAllocatorDump(span, block_size_, name, pmd);
+  return (*it)->CreateMemoryAllocatorDump(span, name, pmd);
+}
+
+base::ByteSize DiscardableSharedMemoryHeap::BlocksToSize(size_t blocks) const {
+  return base::ByteSize(block_size_) * blocks;
+}
+
+size_t DiscardableSharedMemoryHeap::SizeToBlocks(base::ByteSize size) const {
+  return base::checked_cast<size_t>(size.InBytes() / block_size_);
 }
 
 // static

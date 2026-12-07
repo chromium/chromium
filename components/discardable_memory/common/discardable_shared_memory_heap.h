@@ -14,6 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "base/byte_size.h"
 #include "base/containers/linked_list.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
@@ -123,7 +124,7 @@ class DISCARDABLE_MEMORY_EXPORT DiscardableSharedMemoryHeap {
     ScopedMemorySegment(
         DiscardableSharedMemoryHeap* heap,
         std::unique_ptr<base::DiscardableSharedMemory> shared_memory,
-        size_t size,
+        base::ByteSize size,
         int32_t id,
         base::OnceClosure deleted_callback);
 
@@ -139,7 +140,6 @@ class DISCARDABLE_MEMORY_EXPORT DiscardableSharedMemoryHeap {
 
     base::trace_event::MemoryAllocatorDump* CreateMemoryAllocatorDump(
         Span* span,
-        size_t block_size,
         const char* name,
         base::trace_event::ProcessMemoryDump* pmd) const;
 
@@ -149,7 +149,7 @@ class DISCARDABLE_MEMORY_EXPORT DiscardableSharedMemoryHeap {
    private:
     const raw_ptr<DiscardableSharedMemoryHeap> heap_;
     std::unique_ptr<base::DiscardableSharedMemory> shared_memory_;
-    const size_t size_;
+    const base::ByteSize size_;
     const int32_t id_;
     base::OnceClosure deleted_callback_;
   };
@@ -160,18 +160,22 @@ class DISCARDABLE_MEMORY_EXPORT DiscardableSharedMemoryHeap {
   void RegisterSpan(Span* span);
   void UnregisterSpan(Span* span);
   bool IsMemoryUsed(const base::DiscardableSharedMemory* shared_memory,
-                    size_t size);
+                    base::ByteSize size);
   bool IsMemoryResident(const base::DiscardableSharedMemory* shared_memory);
   void ReleaseMemory(const base::DiscardableSharedMemory* shared_memory,
-                     size_t size);
+                     base::ByteSize size);
 
-  std::optional<size_t> GetResidentSize() const;
+  std::optional<base::ByteSize> GetResidentSize() const;
 
   // Dumps memory statistics about a memory segment for chrome://tracing.
   void OnMemoryDump(const base::DiscardableSharedMemory* shared_memory,
-                    size_t size,
+                    base::ByteSize size,
                     int32_t segment_id,
                     base::trace_event::ProcessMemoryDump* pmd);
+
+  // Converts between a number of blocks and the corresponding size in bytes.
+  base::ByteSize BlocksToSize(size_t blocks) const;
+  size_t SizeToBlocks(base::ByteSize size) const;
 
   static std::pair<const base::DiscardableSharedMemory*, size_t> SpanBeginKey(
       const Span& span);
