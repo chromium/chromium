@@ -37,7 +37,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -76,9 +75,8 @@ public class TabGroupSyncLocalObserverUnitTest {
     private static final int TAB_ID_1 = 1;
     private static final int TAB_ID_2 = 2;
     private static final int TAB_ID_3 = 3;
-    private static final Token TOKEN_1 = new Token(2, 3);
-    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 =
-            new LocalTabGroupId(TabGroupId.fromRawToken(TOKEN_1));
+    private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
+    private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 = new LocalTabGroupId(TAB_GROUP_ID_1);
     private static final String SYNC_ID = "sync_id";
     private static final String TITLE_1 = "Group Title";
     private static final String TAB_TITLE_1 = "Tab Title";
@@ -118,8 +116,8 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void setUp() {
         mActionTester = new UserActionTester();
         mTabGroupSyncService = spy(new TestTabGroupSyncService());
-        mTab1 = prepareTab(TAB_ID_1, LOCAL_TAB_GROUP_ID_1.tabGroupId);
-        mTab2 = prepareTab(TAB_ID_2, LOCAL_TAB_GROUP_ID_1.tabGroupId);
+        mTab1 = prepareTab(TAB_ID_1, TAB_GROUP_ID_1);
+        mTab2 = prepareTab(TAB_ID_2, TAB_GROUP_ID_1);
         mTab3 = prepareTab(TAB_ID_3, /* tabGroupId= */ null);
 
         mTabModel = spy(new MockTabModel(mProfile, null));
@@ -130,7 +128,7 @@ public class TabGroupSyncLocalObserverUnitTest {
 
         when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(true);
         when(mTabModel.isTabInTabGroup(mTab2)).thenReturn(true);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
 
         doNothing().when(mTabModel).addObserver(mTabModelObserverCaptor.capture());
         doNothing().when(mTabModel).addTabGroupObserver(mTabGroupObserverCaptor.capture());
@@ -331,7 +329,7 @@ public class TabGroupSyncLocalObserverUnitTest {
 
     @Test
     public void testWillCloseTabs_SingleTab() {
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(false);
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(false);
         mTabModelObserverCaptor
                 .getValue()
                 .willCloseTabs(List.of(mTab1), /* isAllTabs= */ false, /* allowUndo= */ true);
@@ -342,7 +340,7 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void testWillCloseTabs_GroupDeleted() {
         List<Tab> tabs = new ArrayList<>(Arrays.asList(mTab1, mTab2));
 
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(false);
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(false);
         mTabModelObserverCaptor
                 .getValue()
                 .willCloseTabs(tabs, /* isAllTabs= */ false, /* allowUndo= */ true);
@@ -355,9 +353,8 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void testWillCloseTabs_IncompleteGroupHiding() {
         List<Tab> tabs = new ArrayList<>(Arrays.asList(mTab1));
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
-                .thenReturn(
-                        LazyOneshotSupplier.fromValue(Set.of(TabGroupId.fromRawToken(TOKEN_1))));
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(true);
+                .thenReturn(LazyOneshotSupplier.fromValue(Set.of(TAB_GROUP_ID_1)));
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(true);
         mTabModelObserverCaptor
                 .getValue()
                 .willCloseTabs(tabs, /* isAllTabs= */ false, /* allowUndo= */ true);
@@ -370,7 +367,7 @@ public class TabGroupSyncLocalObserverUnitTest {
         List<Tab> tabs = new ArrayList<>(Arrays.asList(mTab1, mTab2));
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
                 .thenReturn(LazyOneshotSupplier.fromValue(new HashSet<>()));
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(true);
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(true);
         mTabModelObserverCaptor
                 .getValue()
                 .willCloseTabs(tabs, /* isAllTabs= */ false, /* allowUndo= */ true);
@@ -380,7 +377,7 @@ public class TabGroupSyncLocalObserverUnitTest {
 
     @Test
     public void testWillCloseTabs_AllTabs() {
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(false);
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(false);
         List<Tab> tabs = List.of(mTab1, mTab2);
         mTabModelObserverCaptor
                 .getValue()
@@ -392,7 +389,7 @@ public class TabGroupSyncLocalObserverUnitTest {
 
     @Test
     public void testWillCloseTabGroup_NullGroup() {
-        mTabGroupObserverCaptor.getValue().willCloseTabGroup(TOKEN_1, /* isHiding= */ true);
+        mTabGroupObserverCaptor.getValue().willCloseTabGroup(TAB_GROUP_ID_1, /* isHiding= */ true);
         verify(mTabGroupSyncService, never()).removeLocalTabGroupMapping(any(), anyInt());
         assertFalse(mLocalObserver.hasAnyPendingTabGroupClosuresForTesting());
     }
@@ -409,7 +406,7 @@ public class TabGroupSyncLocalObserverUnitTest {
         savedTabGroup.savedTabs.add(savedTab1);
         savedTabGroup.savedTabs.add(savedTab2);
         when(mTabGroupSyncService.getGroup(LOCAL_TAB_GROUP_ID_1)).thenReturn(savedTabGroup);
-        mTabGroupObserverCaptor.getValue().willCloseTabGroup(TOKEN_1, /* isHiding= */ true);
+        mTabGroupObserverCaptor.getValue().willCloseTabGroup(TAB_GROUP_ID_1, /* isHiding= */ true);
         verify(mTabGroupSyncService, never()).removeLocalTabGroupMapping(any(), anyInt());
         verify(mTabGroupSyncService, never()).removeGroup(anyString());
         assertTrue(mLocalObserver.hasAnyPendingTabGroupClosuresForTesting());
@@ -427,7 +424,7 @@ public class TabGroupSyncLocalObserverUnitTest {
         savedTabGroup.savedTabs.add(savedTab1);
         savedTabGroup.savedTabs.add(savedTab2);
         when(mTabGroupSyncService.getGroup(LOCAL_TAB_GROUP_ID_1)).thenReturn(savedTabGroup);
-        mTabGroupObserverCaptor.getValue().willCloseTabGroup(TOKEN_1, /* isHiding= */ false);
+        mTabGroupObserverCaptor.getValue().willCloseTabGroup(TAB_GROUP_ID_1, /* isHiding= */ false);
         verify(mTabGroupSyncService)
                 .removeLocalTabGroupMapping(LOCAL_TAB_GROUP_ID_1, ClosingSource.DELETED_BY_USER);
         verify(mTabGroupSyncService).removeGroup(SYNC_ID);
@@ -447,16 +444,15 @@ public class TabGroupSyncLocalObserverUnitTest {
         savedTabGroup.savedTabs.add(savedTab2);
         when(mTabGroupSyncService.getGroup(LOCAL_TAB_GROUP_ID_1)).thenReturn(savedTabGroup);
         boolean hiding = true;
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(hiding);
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(hiding);
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
                 .thenReturn(LazyOneshotSupplier.fromValue(new HashSet<>()));
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TOKEN_1)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID_1)).thenReturn(List.of(mTab1, mTab2));
         TabModelObserver modelObserver = mTabModelObserverCaptor.getValue();
         TabGroupObserver groupObserver = mTabGroupObserverCaptor.getValue();
 
         // Close starting.
-        groupObserver.willCloseTabGroup(TOKEN_1, hiding);
+        groupObserver.willCloseTabGroup(TAB_GROUP_ID_1, hiding);
         assertTrue(mLocalObserver.hasAnyPendingTabGroupClosuresForTesting());
         modelObserver.willCloseTabs(
                 List.of(mTab1, mTab2), /* isAllTabs= */ false, /* allowUndo= */ true);
@@ -486,16 +482,15 @@ public class TabGroupSyncLocalObserverUnitTest {
         savedTabGroup.savedTabs.add(savedTab2);
         when(mTabGroupSyncService.getGroup(LOCAL_TAB_GROUP_ID_1)).thenReturn(savedTabGroup);
         boolean hiding = true;
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(hiding);
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(hiding);
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
                 .thenReturn(LazyOneshotSupplier.fromValue(new HashSet<>()));
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TOKEN_1)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID_1)).thenReturn(List.of(mTab1, mTab2));
         TabModelObserver modelObserver = mTabModelObserverCaptor.getValue();
         TabGroupObserver groupObserver = mTabGroupObserverCaptor.getValue();
 
         // Close starting.
-        groupObserver.willCloseTabGroup(TOKEN_1, hiding);
+        groupObserver.willCloseTabGroup(TAB_GROUP_ID_1, hiding);
         assertTrue(mLocalObserver.hasAnyPendingTabGroupClosuresForTesting());
         modelObserver.willCloseTabs(
                 List.of(mTab1, mTab2), /* isAllTabs= */ false, /* allowUndo= */ true);
@@ -529,14 +524,14 @@ public class TabGroupSyncLocalObserverUnitTest {
         savedTabGroup.savedTabs.add(savedTab2);
         when(mTabGroupSyncService.getGroup(LOCAL_TAB_GROUP_ID_1)).thenReturn(savedTabGroup);
         boolean hiding = true;
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(hiding);
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(hiding);
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
                 .thenReturn(LazyOneshotSupplier.fromValue(new HashSet<>()));
         TabModelObserver modelObserver = mTabModelObserverCaptor.getValue();
         TabGroupObserver groupObserver = mTabGroupObserverCaptor.getValue();
 
         // Close starting.
-        groupObserver.willCloseTabGroup(TOKEN_1, hiding);
+        groupObserver.willCloseTabGroup(TAB_GROUP_ID_1, hiding);
         assertTrue(mLocalObserver.hasAnyPendingTabGroupClosuresForTesting());
         modelObserver.willCloseTabs(
                 List.of(mTab1, mTab2), /* isAllTabs= */ false, /* allowUndo= */ true);
@@ -564,12 +559,12 @@ public class TabGroupSyncLocalObserverUnitTest {
         savedTabGroup.savedTabs.add(savedTab2);
         when(mTabGroupSyncService.getGroup(LOCAL_TAB_GROUP_ID_1)).thenReturn(savedTabGroup);
         boolean hiding = false;
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(hiding);
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(hiding);
         TabModelObserver modelObserver = mTabModelObserverCaptor.getValue();
         TabGroupObserver groupObserver = mTabGroupObserverCaptor.getValue();
 
         // Close starting.
-        groupObserver.willCloseTabGroup(TOKEN_1, hiding);
+        groupObserver.willCloseTabGroup(TAB_GROUP_ID_1, hiding);
         verify(mTabGroupSyncService)
                 .removeLocalTabGroupMapping(LOCAL_TAB_GROUP_ID_1, ClosingSource.DELETED_BY_USER);
         verify(mTabGroupSyncService).removeGroup(SYNC_ID);
@@ -602,12 +597,12 @@ public class TabGroupSyncLocalObserverUnitTest {
         savedTabGroup.savedTabs.add(savedTab2);
         when(mTabGroupSyncService.getGroup(LOCAL_TAB_GROUP_ID_1)).thenReturn(savedTabGroup);
         boolean hiding = false;
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(hiding);
+        when(mTabModel.isTabGroupHiding(TAB_GROUP_ID_1)).thenReturn(hiding);
         TabModelObserver modelObserver = mTabModelObserverCaptor.getValue();
         TabGroupObserver groupObserver = mTabGroupObserverCaptor.getValue();
 
         // Close starting.
-        groupObserver.willCloseTabGroup(TOKEN_1, hiding);
+        groupObserver.willCloseTabGroup(TAB_GROUP_ID_1, hiding);
         verify(mTabGroupSyncService)
                 .removeLocalTabGroupMapping(LOCAL_TAB_GROUP_ID_1, ClosingSource.DELETED_BY_USER);
         verify(mTabGroupSyncService).removeGroup(SYNC_ID);
@@ -630,7 +625,7 @@ public class TabGroupSyncLocalObserverUnitTest {
         verify(mTabGroupSyncService, times(1)).addGroup(mSavedTabGroupCaptor.capture());
         Assert.assertEquals(LOCAL_TAB_GROUP_ID_1, mSavedTabGroupCaptor.getValue().localId);
         verify(mTabModel, never()).getRelatedTabList(anyInt());
-        verify(mTabModel, times(1)).getTabsInGroup(TabGroupId.fromOptionalToken(TOKEN_1));
+        verify(mTabModel, times(1)).getTabsInGroup(TAB_GROUP_ID_1);
     }
 
     @Test
@@ -648,7 +643,7 @@ public class TabGroupSyncLocalObserverUnitTest {
 
     @Test
     public void testOnTabGroupCreated() {
-        mTabGroupObserverCaptor.getValue().onTabGroupCreated(LOCAL_TAB_GROUP_ID_1.tabGroupId);
+        mTabGroupObserverCaptor.getValue().onTabGroupCreated(TAB_GROUP_ID_1);
         verify(mTabGroupSyncService, times(1)).addGroup(mSavedTabGroupCaptor.capture());
         Assert.assertEquals(LOCAL_TAB_GROUP_ID_1, mSavedTabGroupCaptor.getValue().localId);
     }
@@ -664,42 +659,36 @@ public class TabGroupSyncLocalObserverUnitTest {
     @Test
     public void testDidChangeTitle() {
         // Valid title.
-        when(mTabModel.getTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId)).thenReturn(TITLE_1);
-        mTabGroupObserverCaptor
-                .getValue()
-                .didChangeTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId, TITLE_1);
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID_1)).thenReturn(TITLE_1);
+        mTabGroupObserverCaptor.getValue().didChangeTabGroupTitle(TAB_GROUP_ID_1, TITLE_1);
         verify(mTabGroupSyncService, times(1))
                 .updateVisualData(eq(LOCAL_TAB_GROUP_ID_1), eq(TITLE_1), anyInt());
 
         // Unset title.
-        when(mTabModel.getTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId))
-                .thenReturn(UNSET_TAB_GROUP_TITLE);
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID_1)).thenReturn(UNSET_TAB_GROUP_TITLE);
         mTabGroupObserverCaptor
                 .getValue()
-                .didChangeTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId, UNSET_TAB_GROUP_TITLE);
+                .didChangeTabGroupTitle(TAB_GROUP_ID_1, UNSET_TAB_GROUP_TITLE);
         verify(mTabGroupSyncService, times(1))
                 .updateVisualData(eq(LOCAL_TAB_GROUP_ID_1), eq(UNSET_TAB_GROUP_TITLE), anyInt());
     }
 
     @Test
     public void testDidChangeColor() {
-        when(mTabModel.getTabGroupColor(LOCAL_TAB_GROUP_ID_1.tabGroupId))
-                .thenReturn(TabGroupColorId.RED);
+        when(mTabModel.getTabGroupColor(TAB_GROUP_ID_1)).thenReturn(TabGroupColorId.RED);
 
         mTabGroupObserverCaptor
                 .getValue()
-                .didChangeTabGroupColor(LOCAL_TAB_GROUP_ID_1.tabGroupId, TabGroupColorId.RED);
+                .didChangeTabGroupColor(TAB_GROUP_ID_1, TabGroupColorId.RED);
         verify(mTabGroupSyncService, times(1))
                 .updateVisualData(eq(LOCAL_TAB_GROUP_ID_1), any(), eq(TabGroupColorId.RED));
     }
 
     @Test
     public void testDidChangeTitleAndColorForNonExistingGroup() {
-        when(mTabModel.containsTabGroup(LOCAL_TAB_GROUP_ID_1.tabGroupId)).thenReturn(false);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(false);
         // Handle updates for non-existing groups.
-        mTabGroupObserverCaptor
-                .getValue()
-                .didChangeTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId, TITLE_1);
+        mTabGroupObserverCaptor.getValue().didChangeTabGroupTitle(TAB_GROUP_ID_1, TITLE_1);
         verify(mTabGroupSyncService, never()).updateVisualData(any(), any(), anyInt());
 
         // Handle updates for non-existing groups.
@@ -713,7 +702,7 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void testDidRemoveGroup_Close() {
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(LOCAL_TAB_GROUP_ID_1.tabGroupId, DidRemoveTabGroupReason.CLOSE);
+                .didRemoveTabGroup(TAB_GROUP_ID_1, DidRemoveTabGroupReason.CLOSE);
         verify(mTabGroupSyncService, never()).removeGroup(LOCAL_TAB_GROUP_ID_1);
     }
 
@@ -721,7 +710,7 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void testDidRemoveGroup_Merge() {
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(LOCAL_TAB_GROUP_ID_1.tabGroupId, DidRemoveTabGroupReason.MERGE);
+                .didRemoveTabGroup(TAB_GROUP_ID_1, DidRemoveTabGroupReason.MERGE);
         verify(mTabGroupSyncService).removeGroup(LOCAL_TAB_GROUP_ID_1);
     }
 
@@ -729,8 +718,7 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void testDidRemoveGroup_Ungroup() {
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(
-                        LOCAL_TAB_GROUP_ID_1.tabGroupId, DidRemoveTabGroupReason.UNGROUP);
+                .didRemoveTabGroup(TAB_GROUP_ID_1, DidRemoveTabGroupReason.UNGROUP);
         verify(mTabGroupSyncService).removeGroup(LOCAL_TAB_GROUP_ID_1);
     }
 }

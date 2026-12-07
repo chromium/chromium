@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tabmodel;
 
 import androidx.annotation.IntDef;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.tab_groups.TabGroupColorId;
@@ -168,5 +167,5 @@ public interface TabGroupObserver {
      * @param tabGroupId The tab group id.
      * @param isHiding Whether the tab group is set to hide.
      */
-    default void willCloseTabGroup(Token tabGroupId, boolean isHiding) {}
+    default void willCloseTabGroup(TabGroupId tabGroupId, boolean isHiding) {}
 }

@@ -342,8 +342,10 @@ public class StripLayoutHelper
                 }
 
                 @Override
-                public void willCloseTabGroup(Token tabGroupId, boolean isHiding) {
-                    onWillCloseView(StripLayoutUtils.findGroupTitle(mStripGroupTitles, tabGroupId));
+                public void willCloseTabGroup(TabGroupId tabGroupId, boolean isHiding) {
+                    onWillCloseView(
+                            StripLayoutUtils.findGroupTitle(
+                                    mStripGroupTitles, tabGroupId.getToken()));
                 }
 
                 @Override

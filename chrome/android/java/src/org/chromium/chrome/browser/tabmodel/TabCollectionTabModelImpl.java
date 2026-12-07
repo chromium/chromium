@@ -3123,9 +3123,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 }
             } else {
                 boolean hiding = mHidingTabGroups.contains(tabGroupId);
-                Token token = tabGroupId.getToken();
                 for (TabGroupObserver observer : mTabGroupObservers) {
-                    observer.willCloseTabGroup(token, hiding);
+                    observer.willCloseTabGroup(tabGroupId, hiding);
                     observer.onTabGroupRemoving(tabGroupId);
                 }
             }

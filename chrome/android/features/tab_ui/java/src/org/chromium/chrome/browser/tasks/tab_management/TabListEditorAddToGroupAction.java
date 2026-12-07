@@ -50,7 +50,7 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
     private final TabGroupObserver mFilterObserver =
             new TabGroupObserver() {
                 @Override
-                public void willCloseTabGroup(Token tabGroupId, boolean isHiding) {
+                public void willCloseTabGroup(TabGroupId tabGroupId, boolean isHiding) {
                     updateText();
                 }
 

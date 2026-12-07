@@ -4163,8 +4163,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver groupObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void willCloseTabGroup(Token id, boolean hiding) {
-                        assertEquals(tabGroupId.getToken(), id);
+                    public void willCloseTabGroup(TabGroupId id, boolean hiding) {
+                        assertEquals(tabGroupId, id);
                         hidingInWillClose.set(hiding);
                         willCloseTabGroupHelper.notifyCalled();
                     }
@@ -4257,8 +4257,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver groupObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void willCloseTabGroup(Token id, boolean hiding) {
-                        assertEquals(tabGroupId.getToken(), id);
+                    public void willCloseTabGroup(TabGroupId id, boolean hiding) {
+                        assertEquals(tabGroupId, id);
                         hidingInWillClose.set(hiding);
                         willCloseTabGroupHelper.notifyCalled();
                     }
@@ -4323,8 +4323,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver groupObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void willCloseTabGroup(Token id, boolean hiding) {
-                        assertEquals(tabGroupId.getToken(), id);
+                    public void willCloseTabGroup(TabGroupId id, boolean hiding) {
+                        assertEquals(tabGroupId, id);
                         hidingInWillClose.set(hiding);
                         willCloseTabGroupHelper.notifyCalled();
                     }
@@ -4371,7 +4371,7 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver groupObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void willCloseTabGroup(Token id, boolean hiding) {
+                    public void willCloseTabGroup(TabGroupId id, boolean hiding) {
                         fail("willCloseTabGroup should not be called for partial closure.");
                     }
                 };
@@ -4426,8 +4426,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver groupObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void willCloseTabGroup(Token id, boolean hiding) {
-                        assertEquals(tabGroupId.getToken(), id);
+                    public void willCloseTabGroup(TabGroupId id, boolean hiding) {
+                        assertEquals(tabGroupId, id);
                         hidingInWillClose.set(hiding);
                         willCloseTabGroupHelper.notifyCalled();
                     }

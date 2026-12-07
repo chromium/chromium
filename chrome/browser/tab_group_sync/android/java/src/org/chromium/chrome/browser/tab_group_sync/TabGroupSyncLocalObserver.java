@@ -9,7 +9,6 @@ import static org.chromium.build.NullUtil.assertNonNull;
 import android.util.Pair;
 
 import org.chromium.base.Log;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -280,7 +279,7 @@ public final class TabGroupSyncLocalObserver {
             }
 
             @Override
-            public void willCloseTabGroup(Token tabGroupId, boolean isHiding) {
+            public void willCloseTabGroup(TabGroupId tabGroupId, boolean isHiding) {
                 if (!mIsObserving) return;
                 String builder =
                         "willCloseTabGroup, tabGroupId = "
@@ -290,7 +289,7 @@ public final class TabGroupSyncLocalObserver {
                 LogUtils.log(TAG, builder.toString());
 
                 mRemoteTabGroupMutationHelper.handleWillCloseTabGroup(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId)), isHiding);
+                        new LocalTabGroupId(tabGroupId), isHiding);
             }
 
             @Override
