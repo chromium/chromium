@@ -28,6 +28,8 @@
 #include "components/viz/common/resources/shared_image_format.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkSurface.h"
 #include "ui/gfx/buffer_types.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -1084,6 +1086,61 @@ TEST_P(WaylandSurfaceFactoryTest, CanvasResize) {
     EXPECT_EQ(wl_shm_buffer_get_width(buffer), 100);
     EXPECT_EQ(wl_shm_buffer_get_height(buffer), 50);
   });
+}
+
+// Checks that a recycled canvas buffer holds the latest frame's content before
+// it is painted, also outside of the region that is going to be repainted.
+TEST_P(WaylandSurfaceFactoryTest, CanvasRecycledBufferUpToDateBeforePaint) {
+  auto canvas = CreateCanvas(widget_);
+  ASSERT_TRUE(canvas);
+  canvas->ResizeCanvas(gfx::Size(100, 100), 1);
+  const uint32_t surface_id = window_->root_surface()->get_surface_id();
+
+  auto read_pixel = [](SkCanvas* sk_canvas, int x, int y) {
+    SkBitmap bitmap;
+    bitmap.allocN32Pixels(1, 1);
+    EXPECT_TRUE(sk_canvas->readPixels(bitmap, x, y));
+    return bitmap.getColor(0, 0);
+  };
+  auto present = [&](const gfx::Rect& damage) {
+    canvas->PresentCanvas(damage);
+    base::RunLoop run_loop;
+    canvas->OnSwapBuffers(
+        base::IgnoreArgs<const gfx::Size&>(run_loop.QuitClosure()),
+        gfx::FrameData());
+    run_loop.Run();
+    PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
+      auto* mock_surface = server->GetObject<wl::MockSurface>(surface_id);
+      mock_surface->ReleaseBuffer(mock_surface->attached_buffer());
+      mock_surface->SendFrameCallback();
+    });
+  };
+
+  // Frame 1 paints the first buffer red, frame 2 the second buffer green.
+  SkCanvas* sk_canvas1 = canvas->GetCanvas();
+  ASSERT_TRUE(sk_canvas1);
+  sk_canvas1->clear(SK_ColorRED);
+  present(gfx::Rect(0, 0, 100, 100));
+
+  SkCanvas* sk_canvas2 = canvas->GetCanvas();
+  ASSERT_TRUE(sk_canvas2);
+  ASSERT_NE(sk_canvas1, sk_canvas2);
+  sk_canvas2->clear(SK_ColorGREEN);
+  present(gfx::Rect(0, 0, 100, 100));
+
+  // Frame 3 reuses the first buffer, which must already show frame 2.
+  ASSERT_EQ(sk_canvas1, canvas->GetCanvas());
+  EXPECT_EQ(SK_ColorGREEN, read_pixel(sk_canvas1, 75, 50));
+  sk_canvas1->save();
+  sk_canvas1->clipIRect(SkIRect::MakeWH(50, 100));
+  sk_canvas1->clear(SK_ColorBLUE);
+  sk_canvas1->restore();
+  present(gfx::Rect(0, 0, 50, 100));
+
+  // Frame 4 reuses the second buffer, which must show frame 3.
+  ASSERT_EQ(sk_canvas2, canvas->GetCanvas());
+  EXPECT_EQ(SK_ColorBLUE, read_pixel(sk_canvas2, 25, 50));
+  EXPECT_EQ(SK_ColorGREEN, read_pixel(sk_canvas2, 75, 50));
 }
 
 // Checks that buffer swap ack is called only after Wayland calls OnSubmission.

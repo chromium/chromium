@@ -132,6 +132,11 @@ class WaylandCanvasSurface : public SurfaceOzoneCanvas,
   // Previously used buffer. Set on OnSubmission().
   raw_ptr<SharedMemoryBuffer> previous_buffer_ = nullptr;
 
+  // The buffer most recently painted by the client. Set in PresentCanvas().
+  // It is fully up to date and is used to bring other buffers up to date in
+  // GetCanvas().
+  raw_ptr<SharedMemoryBuffer> last_painted_buffer_ = nullptr;
+
   // Used by the internal VSyncProvider implementation. Set on OnPresentation().
   base::TimeTicks last_timestamp_;
   base::TimeDelta last_interval_;

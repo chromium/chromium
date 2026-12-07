@@ -266,6 +266,13 @@ SkCanvas* WaylandCanvasSurface::GetCanvas() {
 
   CHECK(pending_buffer_, base::NotFatalUntil::M163);
   pending_buffer_->OnUse();
+
+  // Bring the buffer up to date before handing it out. The client may read
+  // pixels outside of the region it redraws (e.g. for backdrop filters), so
+  // the whole buffer must hold the latest frame's content.
+  if (last_painted_buffer_ && last_painted_buffer_ != pending_buffer_) {
+    pending_buffer_->CopyDirtyRegionFrom(last_painted_buffer_);
+  }
   return pending_buffer_->sk_surface()->getCanvas();
 }
 
@@ -289,6 +296,7 @@ void WaylandCanvasSurface::ResizeCanvas(const gfx::Size& viewport_size,
   // smaller than the old size).
   previous_buffer_ = nullptr;
   pending_buffer_ = nullptr;
+  last_painted_buffer_ = nullptr;
 
   // We must preserve FIFO. Thus, manually destroy pending frames.
   for (auto& frame : unsubmitted_frames_) {
@@ -307,6 +315,17 @@ void WaylandCanvasSurface::PresentCanvas(const gfx::Rect& damage) {
     return;
 
   pending_buffer_->set_pending_damage_region(damage);
+
+  // The buffer was brought up to date in GetCanvas() and |damage| has been
+  // repainted, so the buffer is fully up to date. Other buffers are now
+  // outdated in |damage|.
+  pending_buffer_->UpdateDirtyRegion(damage, SkRegion::kDifference_Op);
+  for (auto& buffer : buffers_) {
+    if (buffer.get() != pending_buffer_) {
+      buffer->UpdateDirtyRegion(damage, SkRegion::kUnion_Op);
+    }
+  }
+  last_painted_buffer_ = pending_buffer_;
 }
 
 bool WaylandCanvasSurface::SupportsAsyncBufferSwap() const {
@@ -354,25 +373,6 @@ void WaylandCanvasSurface::MaybeProcessUnsubmittedFrames() {
   }
 
   gfx::Rect damage = frame_buffer->pending_damage_region();
-
-  // The buffer has been updated. Thus, the |damage| can be subtracted
-  // from its dirty region.
-  frame_buffer->UpdateDirtyRegion(damage, SkRegion::kDifference_Op);
-
-  // Make sure the buffer is up-to-date by copying the outdated region from
-  // the previous buffer.
-  if (previous_buffer_ && previous_buffer_ != frame_buffer) {
-    frame_buffer->CopyDirtyRegionFrom(previous_buffer_);
-  }
-
-  // As long as the current frame's buffer has been updated, add dirty region to
-  // other buffers to make sure their regions will be updated with up-to-date
-  // content.
-  for (auto& buffer : buffers_) {
-    if (buffer.get() != frame_buffer) {
-      buffer->UpdateDirtyRegion(damage, SkRegion::kUnion_Op);
-    }
-  }
 
   constexpr bool enable_blend_for_shadow = true;
   buffer_manager_->CommitBuffer(
