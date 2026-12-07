@@ -441,11 +441,8 @@ export async function zipExtractShowMultiPanel() {
       !!await remoteCall.callRemoteTestUtil('fakeMouseClick', appId, [extract]),
       'fakeMouseClick failed');
 
-  // We don't verify that two new Files app windows have opened because there is
-  // a race setting appId when opening multiple windows at the same time.
-
-  // Check that the error appears in the feedback panel.
   const caller = getCaller();
+  // Check that the progress message appears in the feedback panel.
   await repeatUntil(async () => {
     const element = await remoteCall.waitForElement(
         appId, ['#progress-panel', 'xf-panel-item']);
@@ -459,6 +456,23 @@ export async function zipExtractShowMultiPanel() {
     return pending(
         caller,
         `Expected feedback panel msg: "${expectedMsg}", got "${actualMsg}"`);
+  });
+
+  // The panel message appears as soon as the extract IO task starts, but the
+  // task only finishes (and records the status histogram) after both archives
+  // have been extracted. On success, ExtractIOTask::FinishedExtraction opens
+  // one new Files app window per archive before it records the histogram, so
+  // wait for both new windows. This also makes sure that the windows are not
+  // opened while the browser is shutting down at the end of the test.
+  // Count the windows instead of using waitForWindow(), which can race when
+  // several windows open at the same time.
+  await repeatUntil(async () => {
+    const windowCount = Object.keys(await remoteCall.getWindows()).length;
+    if (windowCount >= 3) {
+      return;
+    }
+    return pending(
+        caller, `Waiting for 2 new Files app windows, got ${windowCount - 1}`);
   });
 
   // Check: a extract archive status histogram value should have been recorded.
