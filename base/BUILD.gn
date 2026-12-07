@@ -1337,6 +1337,7 @@ component("base") {
       "android/sys_utils.h",
       "android/task_scheduler/post_task_android.cc",
       "android/task_scheduler/post_task_android.h",
+      "android/task_scheduler/scoped_blocking_call_android.cc",
       "android/task_scheduler/task_runner_android.cc",
       "android/task_scheduler/task_runner_android.h",
       "android/task_scheduler/task_traits_android.h",
@@ -5838,6 +5839,7 @@ if (is_android) {
       "android/java/src/org/chromium/base/EarlyTraceEvent.java",
       "android/java/src/org/chromium/base/ThreadUtils.java",
       "android/java/src/org/chromium/base/task/PostTask.java",
+      "android/java/src/org/chromium/base/task/ScopedBlockingCall.java",
       "android/java/src/org/chromium/base/task/TaskRunnerImpl.java",
     ]
   }
@@ -5887,6 +5889,7 @@ if (is_android) {
       "android/java/src/org/chromium/base/task/Location.java",
       "android/java/src/org/chromium/base/task/LocationAwareExecutor.java",
       "android/java/src/org/chromium/base/task/PostTask.java",
+      "android/java/src/org/chromium/base/task/ScopedBlockingCall.java",
       "android/java/src/org/chromium/base/task/SequencedTaskRunner.java",
       "android/java/src/org/chromium/base/task/SequencedTaskRunnerImpl.java",
       "android/java/src/org/chromium/base/task/SerialExecutor.java",
