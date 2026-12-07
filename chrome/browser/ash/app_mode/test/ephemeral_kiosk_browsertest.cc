@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
 #include "base/check.h"
 #include "base/strings/strcat.h"
@@ -138,6 +139,35 @@ std::string ParamName(const testing::TestParamInfo<TestParam>& info) {
                        ToString(kiosk_ephemeral)});
 }
 
+// Exhaustively tests the full 3x4 policy matrix on the first app type and
+// spot-checks both ephemeral and persistent sessions on the remaining types to
+// avoid redundant Kiosk launches.
+std::vector<TestParam> BuildTestParams() {
+  std::vector<TestParam> params;
+  std::vector<KioskMixin::Config> configs =
+      KioskMixin::ConfigsToAutoLaunchEachAppType();
+  CHECK(!configs.empty());
+
+  for (auto device_ephemeral : {DeviceEphemeralUsersPolicy::kUnset,
+                                DeviceEphemeralUsersPolicy::kEnabled,
+                                DeviceEphemeralUsersPolicy::kDisabled}) {
+    for (auto kiosk_ephemeral :
+         {KioskEphemeralMode::kUnset,
+          KioskEphemeralMode::kFollowDeviceWidePolicy,
+          KioskEphemeralMode::kDisable, KioskEphemeralMode::kEnable}) {
+      params.emplace_back(configs.front(), device_ephemeral, kiosk_ephemeral);
+    }
+  }
+
+  for (size_t i = 1; i < configs.size(); ++i) {
+    params.emplace_back(configs[i], DeviceEphemeralUsersPolicy::kEnabled,
+                        KioskEphemeralMode::kUnset);
+    params.emplace_back(configs[i], DeviceEphemeralUsersPolicy::kEnabled,
+                        KioskEphemeralMode::kDisable);
+  }
+  return params;
+}
+
 }  // namespace
 
 class EphemeralKioskTest : public MixinBasedInProcessBrowserTest,
@@ -191,18 +221,9 @@ IN_PROC_BROWSER_TEST_P(EphemeralKioskTest,
       FakeUserDataAuthClient::TestApi::Get()->IsCurrentSessionEphemeral());
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    EphemeralKioskTest,
-    testing::Combine(
-        testing::ValuesIn(KioskMixin::ConfigsToAutoLaunchEachAppType()),
-        testing::Values(DeviceEphemeralUsersPolicy::kUnset,
-                        DeviceEphemeralUsersPolicy::kEnabled,
-                        DeviceEphemeralUsersPolicy::kDisabled),
-        testing::Values(KioskEphemeralMode::kUnset,
-                        KioskEphemeralMode::kFollowDeviceWidePolicy,
-                        KioskEphemeralMode::kDisable,
-                        KioskEphemeralMode::kEnable)),
-    ParamName);
+INSTANTIATE_TEST_SUITE_P(All,
+                         EphemeralKioskTest,
+                         testing::ValuesIn(BuildTestParams()),
+                         ParamName);
 
 }  // namespace ash
