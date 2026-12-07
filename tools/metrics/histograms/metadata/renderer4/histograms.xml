@@ -56,19 +56,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Renderer4.GpuImageUploadState" enum="GpuImageUsageState"
-    expires_after="2024-04-28">
-  <owner>khushalsagar@chromium.org</owner>
-  <owner>vmpstr@chromium.org</owner>
-  <owner>thiabaud@google.com</owner>
-  <summary>
-    Gpu image upload usage statistics. Images are uploaded and locked prior to
-    use; this indicates how that upload is used during tile management. Warning:
-    this histogram was expired from 2021-06-06 to 2022-05-20; data may be
-    missing.
-  </summary>
-</histogram>
-
 <histogram name="Renderer4.GpuImageUploadState.FirstLockWasted"
     enum="BooleanWasted" expires_after="2026-04-05">
   <owner>vmpstr@chromium.org</owner>

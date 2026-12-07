@@ -78,22 +78,6 @@ static const int kSuspendedMaxItemsInCacheForGpu = 0;
 // memory spikes.
 static const int kMaxItemsInWorkingSet = 256;
 
-// lock_count │ used  │ result state
-// ═══════════╪═══════╪══════════════════
-//  1         │ false │ WASTED_ONCE
-//  1         │ true  │ USED_ONCE
-//  >1        │ false │ WASTED_RELOCKED
-//  >1        │ true  │ USED_RELOCKED
-// Note that it's important not to reorder the following enum, since the
-// numerical values are used in the histogram code.
-enum ImageUsageState : int {
-  IMAGE_USAGE_STATE_WASTED_ONCE,
-  IMAGE_USAGE_STATE_USED_ONCE,
-  IMAGE_USAGE_STATE_WASTED_RELOCKED,
-  IMAGE_USAGE_STATE_USED_RELOCKED,
-  IMAGE_USAGE_STATE_COUNT
-};
-
 // Returns true if an image would not be drawn and should therefore be
 // skipped rather than decoded.
 bool SkipImage(const DrawImageWithTarget& draw_image) {
@@ -533,23 +517,6 @@ void GpuImageDecodeCache::ImageDataBase::OnUnlock() {
     usage_stats_.first_lock_wasted = !usage_stats_.used;
 }
 
-int GpuImageDecodeCache::ImageDataBase::UsageState() const {
-  ImageUsageState state = IMAGE_USAGE_STATE_WASTED_ONCE;
-  if (usage_stats_.lock_count == 1) {
-    if (usage_stats_.used)
-      state = IMAGE_USAGE_STATE_USED_ONCE;
-    else
-      state = IMAGE_USAGE_STATE_WASTED_ONCE;
-  } else {
-    if (usage_stats_.used)
-      state = IMAGE_USAGE_STATE_USED_RELOCKED;
-    else
-      state = IMAGE_USAGE_STATE_WASTED_RELOCKED;
-  }
-
-  return state;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 // GpuImageDecodeCache::DecodedAuxImageData
 
@@ -787,9 +754,6 @@ void GpuImageDecodeCache::UploadedImageData::Reset() {
 }
 
 void GpuImageDecodeCache::UploadedImageData::ReportUsageStats() const {
-  UMA_HISTOGRAM_ENUMERATION("Renderer4.GpuImageUploadState",
-                            static_cast<ImageUsageState>(UsageState()),
-                            IMAGE_USAGE_STATE_COUNT);
   UMA_HISTOGRAM_BOOLEAN("Renderer4.GpuImageUploadState.FirstLockWasted",
                         usage_stats_.first_lock_wasted);
 }

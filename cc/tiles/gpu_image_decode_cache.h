@@ -247,9 +247,6 @@ class CC_EXPORT GpuImageDecodeCache
       bool first_lock_wasted = false;
     };
 
-    // Returns the usage state (see cc file) for histogram logging.
-    int UsageState() const;
-
     bool is_locked_ = false;
     UsageStats usage_stats_;
   };

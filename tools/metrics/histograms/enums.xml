@@ -4635,13 +4635,6 @@ shown properly on the user-facing crash UI.
   <int value="16" label="DEVICE_MANAGEMENT_ERROR"/>
 </enum>
 
-<enum name="GpuImageUsageState">
-  <int value="0" label="Wasted, once"/>
-  <int value="1" label="Used, once"/>
-  <int value="2" label="Wasted, relocked"/>
-  <int value="3" label="Used, relocked"/>
-</enum>
-
 <enum name="GuestOsFailureClasses">
   <int value="0" label="Concierge"/>
   <int value="1" label="Cicerone"/>
