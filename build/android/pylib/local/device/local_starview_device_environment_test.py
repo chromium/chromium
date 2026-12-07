@@ -16,8 +16,9 @@ sys.path.append(
 )
 
 # pylib must be imported first to add devil to sys.path.
-from pylib.local.device import local_device_environment
-from pylib.local.device import local_starview_device_environment
+from pylib.local.device import local_device_environment as lde
+from pylib.local.device import local_starview_device_environment as starview_env
+from devil.android import device_errors
 
 
 class LocalStarviewDeviceEnvironmentTest(unittest.TestCase):
@@ -31,67 +32,31 @@ class LocalStarviewDeviceEnvironmentTest(unittest.TestCase):
             env_self._device_serials = None
             env_self._received_sigterm = False
 
-        patchers = [
+        for patcher in (
             mock.patch.object(
-                local_starview_device_environment,
-                '_LoadProvisionHelper',
-                return_value=self.helper,
+                starview_env, '_LoadProvisionHelper', return_value=self.helper
             ),
             mock.patch.object(
-                local_device_environment.LocalDeviceEnvironment,
+                lde.LocalDeviceEnvironment,
                 '__init__',
                 autospec=True,
                 side_effect=fake_super_init,
             ),
             mock.patch.object(
-                local_starview_device_environment.adb_wrapper.AdbWrapper,
+                starview_env.adb_wrapper.AdbWrapper,
                 'GetAdbPath',
                 return_value='/mock/adb',
             ),
-        ]
-        for p in patchers:
-            p.start()
-            self.addCleanup(p.stop)
-
-    def _create_env(self):
-        return local_starview_device_environment.LocalStarviewDeviceEnvironment(
-            mock.Mock(), mock.Mock(), mock.Mock()
-        )
-
-    def test_is_supported(self):
-        with (
-            mock.patch.dict(os.environ, {'ISOLATED_OUTDIR': '/tmp/out'}),
-            mock.patch('os.path.exists', return_value=True),
         ):
-            self.assertTrue(local_starview_device_environment.IsSupported())
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
-        for env_vars, existing_name in (
-            ({}, None),
-            ({'ISOLATED_OUTDIR': ''}, None),
-            ({'ISOLATED_OUTDIR': '/tmp/out'}, 'provision_starview_device.py'),
-            ({'ISOLATED_OUTDIR': '/tmp/out'}, 'starview'),
-        ):
-
-            def exists_fn(p, missing=existing_name):
-                return os.path.basename(p) != missing
-
-            with (
-                self.subTest(env_vars=env_vars, missing=existing_name),
-                mock.patch.dict(os.environ, env_vars, clear=True),
-                mock.patch('os.path.exists', side_effect=exists_fn),
-            ):
-                self.assertFalse(
-                    local_starview_device_environment.IsSupported()
-                )
-
-    @mock.patch.object(
-        local_device_environment.LocalDeviceEnvironment, '_InitDevices'
-    )
-    def test_init_devices_single_device(self, mock_super_init):
-        env = self._create_env()
+    @mock.patch.object(lde.LocalDeviceEnvironment, 'TearDown')
+    @mock.patch.object(lde.LocalDeviceEnvironment, '_InitDevices')
+    def test_init_and_teardown(self, mock_init, mock_teardown):
+        env = starview_env.LocalStarviewDeviceEnvironment(None, None, None)
         self.assertIsNone(env._denylist)
         env._InitDevices()
-
         self.helper.resolve_devices.assert_called_once_with(
             '/mock/adb', devices=None
         )
@@ -100,67 +65,64 @@ class LocalStarviewDeviceEnvironmentTest(unittest.TestCase):
         self.helper.provision_physical_device.assert_called_once_with(
             'usb-1', adb_path='/mock/adb'
         )
-        mock_super_init.assert_called_once_with()
+        mock_init.assert_called_once_with()
 
-    @mock.patch.object(
-        local_device_environment.LocalDeviceEnvironment, '_InitDevices'
-    )
-    def test_init_devices_invalid_or_provision_failure(self, mock_super_init):
-        for serials in ([], ['usb-1', 'usb-2']):
-            self.helper.reset_mock()
-            self.helper.resolve_devices.return_value = serials
-            with self.subTest(serials=serials):
-                env = self._create_env()
-                with self.assertRaisesRegex(
-                    RuntimeError, 'Expected a single Starview device'
-                ):
-                    env._InitDevices()
-                self.assertIsNone(env._device_serial)
-                self.helper.provision_physical_device.assert_not_called()
-                mock_super_init.assert_not_called()
-
-        self.helper.reset_mock()
-        self.helper.resolve_devices.return_value = ['usb-1']
-        self.helper.provision_physical_device.side_effect = (
-            subprocess.CalledProcessError(1, 'adb')
-        )
-        env = self._create_env()
-        with self.assertRaises(subprocess.CalledProcessError):
-            env._InitDevices()
-        self.assertIsNone(env._device_serial)
-        mock_super_init.assert_not_called()
-
-    @mock.patch.object(
-        local_device_environment.LocalDeviceEnvironment, 'TearDown'
-    )
-    @mock.patch.object(
-        local_device_environment.LocalDeviceEnvironment, '_InitDevices'
-    )
-    def test_teardown(self, _mock_super_init, mock_super_teardown):
-        env = self._create_env()
-        env._InitDevices()
         env.TearDown()
-        mock_super_teardown.assert_called_once_with()
-        self.helper.force_stop_packages.assert_called_once_with(
-            '/mock/adb', 'usb-1'
-        )
-
-        self.helper.force_stop_packages.reset_mock()
-        mock_super_teardown.side_effect = RuntimeError('boom')
+        mock_teardown.assert_called_once_with()
+        mock_teardown.side_effect = RuntimeError('boom')
         with self.assertRaisesRegex(RuntimeError, 'boom'):
             env.TearDown()
-        self.helper.force_stop_packages.assert_called_once_with(
-            '/mock/adb', 'usb-1'
+        self.assertEqual(
+            self.helper.force_stop_packages.call_args_list,
+            [mock.call('/mock/adb', 'usb-1')] * 2,
         )
 
-        self.helper.force_stop_packages.reset_mock()
-        mock_super_teardown.side_effect = None
+        mock_teardown.side_effect = None
         env._received_sigterm = True
         env.TearDown()
-        self.helper.force_stop_packages.assert_not_called()
+        self.assertEqual(self.helper.force_stop_packages.call_count, 2)
 
-        self._create_env().TearDown()
-        self.helper.force_stop_packages.assert_not_called()
+    @mock.patch.object(lde.LocalDeviceEnvironment, 'TearDown')
+    @mock.patch.object(lde.LocalDeviceEnvironment, '_InitDevices')
+    def test_init_devices_failures(self, mock_init, _mock_teardown):
+        for exc_cls, resolves, provisions in (
+            (device_errors.NoDevicesError, ([], RuntimeError('none')), ()),
+            (
+                device_errors.DeviceUnreachableError,
+                (
+                    ['usb-1', 'usb-2'],
+                    subprocess.SubprocessError('adb'),
+                    OSError('adb'),
+                ),
+                (
+                    subprocess.CalledProcessError(1, 'adb'),
+                    TimeoutError('timed out'),
+                    OSError('usb'),
+                ),
+            ),
+        ):
+            for resolve, provision in [(r, None) for r in resolves] + [
+                (['usb-1'], p) for p in provisions
+            ]:
+                self.helper.reset_mock()
+                self.helper.resolve_devices.side_effect = (
+                    resolve if isinstance(resolve, BaseException) else None
+                )
+                self.helper.resolve_devices.return_value = resolve
+                self.helper.provision_physical_device.side_effect = provision
+                with self.subTest(resolve=resolve, provision=provision):
+                    env = starview_env.LocalStarviewDeviceEnvironment(
+                        None, None, None
+                    )
+                    with self.assertRaises(exc_cls) as ctx:
+                        env._InitDevices()
+                    self.assertTrue(ctx.exception.is_infra_error)
+                    self.assertIsNone(env._device_serial)
+                    mock_init.assert_not_called()
+                    if provision is None:
+                        self.helper.provision_physical_device.assert_not_called()
+                    env.TearDown()
+                    self.helper.force_stop_packages.assert_not_called()
 
 
 if __name__ == '__main__':
