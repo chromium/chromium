@@ -8,11 +8,19 @@
 #include <stdint.h>
 #include <sys/system_properties.h>
 
+#include <array>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
 #include "base/android/android_info.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/logging.h"
-#include "base/strings/string_number_conversions.h"
+#include "base/strings/cstring_view.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/system/sys_info_internal.h"
 
@@ -25,6 +33,12 @@ const int kDefaultAndroidMajorVersion = 9999;
 const int kDefaultAndroidMinorVersion = 0;
 const int kDefaultAndroidBugfixVersion = 0;
 
+std::string GetAndroidSystemPropertyString(base::cstring_view name) {
+  return base::SysInfo::GetAndroidSystemProperty<std::string>(
+             name, [](std::string_view value) { return std::string(value); })
+      .value_or(std::string());
+}
+
 // Get and parse out the OS version numbers from the system properties.
 // Note if parse fails, the "default" version is returned as fallback.
 void GetOsVersionStringAndNumbers(std::string* version_string,
@@ -32,13 +46,13 @@ void GetOsVersionStringAndNumbers(std::string* version_string,
                                   int32_t* minor_version,
                                   int32_t* bugfix_version) {
   // Read the version number string out from the properties.
-  char os_version_str[PROP_VALUE_MAX];
-  __system_property_get("ro.build.version.release", os_version_str);
-
-  if (os_version_str[0]) {
+  if (std::string os_version =
+          GetAndroidSystemPropertyString("ro.build.version.release");
+      !os_version.empty()) {
     // Try to parse out the version numbers from the string.
-    int num_read = UNSAFE_TODO(sscanf(os_version_str, "%d.%d.%d", major_version,
-                                      minor_version, bugfix_version));
+    int num_read =
+        UNSAFE_TODO(sscanf(os_version.c_str(), "%d.%d.%d", major_version,
+                           minor_version, bugfix_version));
 
     if (num_read > 0) {
       // If we don't have a full set of version numbers, make the extras 0.
@@ -48,7 +62,7 @@ void GetOsVersionStringAndNumbers(std::string* version_string,
       if (num_read < 3) {
         *bugfix_version = 0;
       }
-      *version_string = std::string(os_version_str);
+      *version_string = std::move(os_version);
       return;
     }
   }
@@ -61,60 +75,62 @@ void GetOsVersionStringAndNumbers(std::string* version_string,
                                          *minor_version, *bugfix_version);
 }
 
-// Reads an Android system property of arbitrary length.
-// This is preferred over `__system_property_get` because the legacy API is
-// limited to `PROP_VALUE_MAX` (92 bytes) and will fail to return the value
-// (returning a warning message instead) if the property is longer.
-std::string ReadArbitrarilyLongSystemProperty(const char* name) {
-  // `__system_property_read_callback` was introduced in Android API level 26.
-  // When available, use it because it allows reading properties of arbitrary
-  // length without being truncated or limited by `PROP_VALUE_MAX`.
-  if (__builtin_available(android 26, *)) {
-    const prop_info* pi = __system_property_find(name);
-    if (!pi) {
-      return std::string();
-    }
-    std::string value;
-    __system_property_read_callback(
-        pi,
-        [](void* cookie, const char* /*name*/, const char* value,
-           uint32_t /*serial*/) {
-          // This static_cast is safe because:
-          // 1. The cookie is passed as `&value` where `value` is a
-          // `std::string`
-          //    local variable in `ReadArbitrarilyLongSystemProperty`.
-          // 2. `__system_property_read_callback` executes the callback
-          //    synchronously on the same thread before returning.
-          // 3. Therefore, the `value` object is guaranteed to be alive on the
-          //    stack during the callback execution.
-          std::string* out = static_cast<std::string*>(cookie);
-          *out = value;
-        },
-        &value);
-    return value;
-  }
-
-  // Fallback for devices running pre-API 26 or targets compiled with a
-  // minimum deployment target lower than Android 26.
-  char value_str[PROP_VALUE_MAX] = "";
-  __system_property_get(name, value_str);
-  return std::string(value_str);
-}
-
 }  // anonymous namespace
 
 namespace base {
 
+// static
+bool SysInfo::HasAndroidSystemProperty(cstring_view name) {
+  return GetAndroidSystemPropertyImpl(name, [](std::string_view) {});
+}
+
+// static
+bool SysInfo::GetAndroidSystemPropertyImpl(
+    cstring_view name,
+    FunctionRef<void(std::string_view)> callback) {
+  // `__system_property_read_callback` requires API 26 and avoids the
+  // `PROP_VALUE_MAX` (92-byte) limit.
+  if (__builtin_available(android 26, *)) {
+    const prop_info* pi = __system_property_find(name.c_str());
+    if (!pi) {
+      return false;
+    }
+    struct Context {
+      FunctionRef<void(std::string_view)> callback;
+      bool invoked = false;
+    } context{callback};
+    __system_property_read_callback(
+        pi,
+        [](void* cookie, const char* /*name*/, const char* value,
+           uint32_t /*serial*/) {
+          // `__system_property_read_callback` invokes this callback
+          // synchronously on the calling thread, so `cookie` remains valid.
+          if (value && *value != '\0') {
+            auto* ctx = static_cast<Context*>(cookie);
+            ctx->invoked = true;
+            ctx->callback(std::string_view(value));
+          }
+        },
+        &context);
+    return context.invoked;
+  }
+
+  std::array<char, PROP_VALUE_MAX> value_str = {};
+  const int len = __system_property_get(name.c_str(), value_str.data());
+  if (len <= 0) {
+    return false;
+  }
+  callback(base::as_string_view(
+      base::span(value_str).first(static_cast<size_t>(len))));
+  return true;
+}
+
 std::string SysInfo::HardwareModelName() {
-  char device_model_str[PROP_VALUE_MAX];
-  __system_property_get("ro.product.model", device_model_str);
-  return std::string(device_model_str);
+  return GetAndroidSystemPropertyString("ro.product.model");
 }
 
 std::string SysInfo::SocManufacturer() {
-  char soc_manufacturer_str[PROP_VALUE_MAX];
-  __system_property_get("ro.soc.manufacturer", soc_manufacturer_str);
-  return std::string(soc_manufacturer_str);
+  return GetAndroidSystemPropertyString("ro.soc.manufacturer");
 }
 
 std::string SysInfo::OperatingSystemName() {
@@ -137,40 +153,28 @@ void SysInfo::OperatingSystemVersionNumbers(int32_t* major_version,
 }
 
 std::string SysInfo::GetAndroidBuildCodename() {
-  char os_version_codename_str[PROP_VALUE_MAX];
-  __system_property_get("ro.build.version.codename", os_version_codename_str);
-  return std::string(os_version_codename_str);
+  return GetAndroidSystemPropertyString("ro.build.version.codename");
 }
 
 std::string SysInfo::GetAndroidBuildID() {
-  char os_build_id_str[PROP_VALUE_MAX];
-  __system_property_get("ro.build.id", os_build_id_str);
-  return std::string(os_build_id_str);
+  return GetAndroidSystemPropertyString("ro.build.id");
 }
 
 std::string SysInfo::GetAndroidHardware() {
-  char os_hardware_str[PROP_VALUE_MAX];
-  __system_property_get("ro.hardware", os_hardware_str);
-  return std::string(os_hardware_str);
+  return GetAndroidSystemPropertyString("ro.hardware");
 }
 
 std::string SysInfo::GetAndroidHardwareEGL() {
-  char os_hardware_egl_str[PROP_VALUE_MAX];
-  __system_property_get("ro.hardware.egl", os_hardware_egl_str);
-  return std::string(os_hardware_egl_str);
+  return GetAndroidSystemPropertyString("ro.hardware.egl");
 }
 
 std::string SysInfo::GetAndroidHardwareClass() {
-  char os_hardware_id_str[PROP_VALUE_MAX];
-  __system_property_get("ro.boot.product.hardware.id", os_hardware_id_str);
-  return std::string(os_hardware_id_str);
+  return GetAndroidSystemPropertyString("ro.boot.product.hardware.id");
 }
 
 // static
 std::string SysInfo::HardwareManufacturer() {
-  char device_model_str[PROP_VALUE_MAX];
-  __system_property_get("ro.product.manufacturer", device_model_str);
-  return std::string(device_model_str);
+  return GetAndroidSystemPropertyString("ro.product.manufacturer");
 }
 
 // static
@@ -200,7 +204,7 @@ SysInfo::HardwareInfo SysInfo::GetHardwareInfoSync() {
 }
 
 std::string SysInfo::GetAndroidBuildFingerprint() {
-  return ReadArbitrarilyLongSystemProperty("ro.build.fingerprint");
+  return GetAndroidSystemPropertyString("ro.build.fingerprint");
 }
 
 }  // namespace base

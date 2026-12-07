@@ -618,4 +618,42 @@ TEST_F(SysInfoTest, MemoryOverride_IsNGbDevice) {
 }
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
 
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(SysInfoTest, GetAndroidSystemProperty) {
+  EXPECT_FALSE(
+      SysInfo::HasAndroidSystemProperty("chromium.test.nonexistent.prop"));
+  EXPECT_TRUE(SysInfo::HasAndroidSystemProperty("ro.build.id"));
+  EXPECT_TRUE(SysInfo::HasAndroidSystemProperty("ro.build.fingerprint"));
+
+  EXPECT_FALSE(SysInfo::GetAndroidSystemProperty<size_t>(
+                   "chromium.test.nonexistent.prop",
+                   [](std::string_view value) {
+                     ADD_FAILURE();
+                     return value.size();
+                   })
+                   .has_value());
+
+  std::optional<size_t> build_id_len =
+      SysInfo::GetAndroidSystemProperty<size_t>(
+          "ro.build.id", [](std::string_view value) { return value.size(); });
+  ASSERT_TRUE(build_id_len.has_value());
+  EXPECT_GT(build_id_len.value(), 0u);
+
+  // Returning std::optional<U> from the mapper is not flattened.
+  std::optional<std::optional<int>> nested =
+      SysInfo::GetAndroidSystemProperty<std::optional<int>>(
+          "ro.build.id",
+          [](std::string_view) -> std::optional<int> { return std::nullopt; });
+  ASSERT_TRUE(nested.has_value());
+  EXPECT_FALSE(nested.value().has_value());
+
+  std::optional<std::string> fingerprint =
+      SysInfo::GetAndroidSystemProperty<std::string>(
+          "ro.build.fingerprint",
+          [](std::string_view value) { return std::string(value); });
+  ASSERT_TRUE(fingerprint.has_value());
+  EXPECT_FALSE(fingerprint.value().empty());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 }  // namespace base

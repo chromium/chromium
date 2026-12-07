@@ -28,6 +28,11 @@
 #include "base/feature_list.h"
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/functional/function_ref.h"
+#include "base/strings/cstring_view.h"
+#endif
+
 namespace base {
 
 #if BUILDFLAG(IS_MAC)
@@ -331,6 +336,22 @@ class BASE_EXPORT SysInfo {
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_ANDROID)
+  // Returns true if the Android system property `name` is set and non-empty.
+  static bool HasAndroidSystemProperty(cstring_view name);
+
+  // Reads an Android system property without heap allocation, mapping the
+  // non-empty value to `T`. Returns std::nullopt if the property is unset or
+  // empty. Does not flatten nested std::optional types.
+  template <typename T>
+  static std::optional<T> GetAndroidSystemProperty(
+      cstring_view name,
+      FunctionRef<T(std::string_view)> mapper) {
+    std::optional<T> result;
+    GetAndroidSystemPropertyImpl(
+        name, [&](std::string_view value) { result.emplace(mapper(value)); });
+    return result;
+  }
+
   // Returns the Android build's codename.
   static std::string GetAndroidBuildCodename();
 
@@ -413,6 +434,12 @@ class BASE_EXPORT SysInfo {
   static ByteSize AmountOfAvailablePhysicalMemoryImpl();
   static bool IsLowEndDeviceImpl();
   static HardwareInfo GetHardwareInfoSync();
+
+#if BUILDFLAG(IS_ANDROID)
+  static bool GetAndroidSystemPropertyImpl(
+      cstring_view name,
+      FunctionRef<void(std::string_view)> callback);
+#endif
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
     BUILDFLAG(IS_AIX)
