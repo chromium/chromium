@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/base_switches.h"
+#include "base/command_line.h"
 #include "base/containers/to_value_list.h"
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -56,6 +57,7 @@
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/subscription_eligibility/subscription_eligibility_prefs.h"
+#include "components/sync/base/command_line_switches.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/variations/service/variations_service.h"
 #include "content/public/test/browser_test.h"
@@ -102,6 +104,15 @@ class GlicActorPolicyCheckerBrowserTestBase : public GlicBrowserTest {
         /* disabled_features = */ {features::kGlicActorPolicyControlExemption});
   }
   ~GlicActorPolicyCheckerBrowserTestBase() override = default;
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    GlicBrowserTest::SetUpCommandLine(command_line);
+    // Policy checker tests sign in with IdentityTestEnvironment without a fake
+    // Sync server. Disable Sync so SyncEngineBackend does not schedule delayed
+    // retry tasks on ThreadPool that outlive TearDown() and race
+    // ~ScopedFeatureList() on Android.
+    command_line->AppendSwitch(syncer::kDisableSync);
+  }
 
   void SetUpOnMainThread() override {
     content::SetupCrossSiteRedirector(embedded_test_server());
