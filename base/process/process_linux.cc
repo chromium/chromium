@@ -25,6 +25,7 @@
 #include "build/build_config.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/process/process_priority_delegate.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)

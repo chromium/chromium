@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include "base/clang_profiling_buildflags.h"
+#include "base/feature_list.h"
 #include "base/features.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_macros.h"
