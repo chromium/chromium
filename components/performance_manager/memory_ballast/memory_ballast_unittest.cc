@@ -11,15 +11,18 @@
 #include <string>
 #include <vector>
 
+#include "base/bits.h"
 #include "base/byte_size.h"
 #include "base/containers/span.h"
 #include "base/memory/page_size.h"
 #include "base/notreached.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_amount_of_physical_memory_override.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/threading/sequence_bound.h"
 #include "base/time/time.h"
+#include "partition_alloc/page_allocator_constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -287,6 +290,64 @@ TEST(MemoryBallastParamsTest, Clamped) {
                                                     {{"SizeMb", "1000000"}});
     const MemoryBallast::Params params = MemoryBallast::GetParamsFromFeature();
     EXPECT_EQ(base::GiB(4), params.size);
+  }
+}
+
+// Verifies that `SizePercent` sets the ballast size as a percentage of total
+// physical memory, overrides `SizeMb` when non-negative, falls back to `SizeMb`
+// when negative, aligns down to the page allocation granularity, and caps at
+// the maximum size.
+TEST(MemoryBallastParamsTest, SizePercent) {
+  {
+    base::test::ScopedAmountOfPhysicalMemoryOverride ram_override(
+        base::MiB(1000));
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        kMemoryBallast, {{"SizeMb", "50"}, {"SizePercent", "15"}});
+    EXPECT_EQ(base::MiB(150), MemoryBallast::GetParamsFromFeature().size);
+  }
+  {
+    base::test::ScopedAmountOfPhysicalMemoryOverride ram_override(
+        base::MiB(1000));
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        kMemoryBallast, {{"SizeMb", "50"}, {"SizePercent", "0"}});
+    EXPECT_EQ(base::ByteSize(), MemoryBallast::GetParamsFromFeature().size);
+  }
+  {
+    base::test::ScopedAmountOfPhysicalMemoryOverride ram_override(
+        base::MiB(1000));
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        kMemoryBallast, {{"SizeMb", "50"}, {"SizePercent", "-1"}});
+    EXPECT_EQ(base::MiB(50), MemoryBallast::GetParamsFromFeature().size);
+  }
+  {
+    base::test::ScopedAmountOfPhysicalMemoryOverride ram_override(base::GiB(1));
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(kMemoryBallast,
+                                                    {{"SizePercent", "1"}});
+    const uint64_t expected_bytes = base::bits::AlignDown<uint64_t>(
+        base::GiB(1).InBytes() / 100u,
+        partition_alloc::internal::PageAllocationGranularity());
+    EXPECT_EQ(base::ByteSize(expected_bytes),
+              MemoryBallast::GetParamsFromFeature().size);
+  }
+  {
+    base::test::ScopedAmountOfPhysicalMemoryOverride ram_override(
+        base::GiB(100));
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(kMemoryBallast,
+                                                    {{"SizePercent", "10"}});
+    EXPECT_EQ(base::GiB(4), MemoryBallast::GetParamsFromFeature().size);
+  }
+  {
+    base::test::ScopedAmountOfPhysicalMemoryOverride ram_override(
+        base::GiB(64));
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        kMemoryBallast, {{"SizePercent", "2147483647"}});
+    EXPECT_EQ(base::GiB(4), MemoryBallast::GetParamsFromFeature().size);
   }
 }
 

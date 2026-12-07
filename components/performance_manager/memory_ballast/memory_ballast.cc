@@ -4,8 +4,11 @@
 
 #include "components/performance_manager/memory_ballast/memory_ballast.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 
+#include "base/bits.h"
 #include "base/byte_size.h"
 #include "base/check.h"
 #include "base/compiler_specific.h"
@@ -16,8 +19,10 @@
 #include "base/memory/page_size.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/clamped_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/rand_util.h"
+#include "base/system/sys_info.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/sequence_bound.h"
@@ -45,6 +50,10 @@ constexpr base::FeatureParam<MemoryBallast::Mode> kMode{
 // The experiment is expected to configure a smaller size on 32-bit, where a
 // large allocation is likely to exhaust address space.
 constexpr base::FeatureParam<int> kSizeMb{&kMemoryBallast, "SizeMb", 100};
+// If non-negative, sets the ballast size as a percentage of total physical
+// memory, overriding `SizeMb`.
+constexpr base::FeatureParam<int> kSizePercent{&kMemoryBallast, "SizePercent",
+                                               -1};
 constexpr base::FeatureParam<base::TimeDelta> kTouchInterval{
     &kMemoryBallast, "TouchInterval", base::Seconds(10)};
 
@@ -79,6 +88,23 @@ base::span<uint8_t> AllocateBallast(base::ByteSize size) {
   // SAFETY: AllocPages() returned `size_bytes` of writable memory.
   return UNSAFE_BUFFERS(
       base::span<uint8_t>(static_cast<uint8_t*>(pages), size_bytes));
+}
+
+base::ByteSize GetSizeFromFeature() {
+  const int size_percent = kSizePercent.Get();
+  if (size_percent >= 0) {
+    const uint64_t total_ram_bytes =
+        base::SysInfo::AmountOfTotalPhysicalMemory().InBytes();
+    const uint64_t size_bytes =
+        (base::ClampedNumeric<uint64_t>(total_ram_bytes) *
+         static_cast<uint64_t>(size_percent)) /
+        100u;
+    return base::ByteSize(base::bits::AlignDown<uint64_t>(
+        std::min(size_bytes, kMaxSize.InBytes()),
+        partition_alloc::internal::PageAllocationGranularity()));
+  }
+  return std::min(base::MiB(static_cast<uint64_t>(std::max(kSizeMb.Get(), 0))),
+                  kMaxSize);
 }
 
 }  // namespace
@@ -138,9 +164,7 @@ base::SequenceBound<MemoryBallast> MemoryBallast::CreateIfEnabled() {
 MemoryBallast::Params MemoryBallast::GetParamsFromFeature() {
   return {
       .mode = kMode.Get(),
-      .size =
-          std::min(base::MiB(static_cast<uint64_t>(std::max(kSizeMb.Get(), 0))),
-                   kMaxSize),
+      .size = GetSizeFromFeature(),
       .touch_interval = std::max(kTouchInterval.Get(), kMinTouchInterval),
   };
 }
