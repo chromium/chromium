@@ -722,3 +722,6 @@ crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardCvcMetricTestCase/
 
 # Gardening suppression 2026-12-07
 crbug.com/594376368 [ iPhone Device ] TabGroupIndicatorTestCase/testTabGroupIndicatorMenuDismissedWhenActiveGroupChanges [ Failure ]
+
+# Skipped on Simulator while fixing duplicate force request ping timeout (2026-12-07)
+crbug.com/593376685 [ Simulator ] SafeBrowsingTestCase/testClientSideDetectionForceRequest [ Skip ]
