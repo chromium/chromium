@@ -3375,14 +3375,6 @@ void WebLocalFrameImpl::AddInspectorIssueImpl(
           InspectorIssue::Create(std::move(info)))));
 }
 
-void WebLocalFrameImpl::AddUserReidentificationIssueImpl(
-    std::optional<std::string> devtools_request_id,
-    const WebURL& affected_request_url) {
-  DCHECK(GetFrame());
-  AuditsIssue::ReportUserReidentificationResourceBlockedIssue(
-      GetFrame(), devtools_request_id, affected_request_url);
-}
-
 void WebLocalFrameImpl::AddGenericIssueImpl(
     mojom::blink::GenericIssueErrorType error_type,
     int violating_node_id) {
