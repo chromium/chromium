@@ -23,8 +23,10 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory_coordinator/scoped_memory_pressure_level_override.h"
 #include "base/metrics/statistics_recorder.h"
+#include "base/numerics/byte_conversions.h"
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/run_loop.h"
@@ -119,6 +121,8 @@
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/os_crypt/async/browser/os_crypt_async.h"
+#include "components/os_crypt/async/common/encryptor.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_annotations_switches.h"
@@ -137,6 +141,7 @@
 #include "components/sessions/core/command_storage_features.h"
 #include "components/sessions/core/command_storage_manager.h"
 #include "components/sessions/core/command_storage_manager_test_helper.h"
+#include "components/sessions/core/command_storage_read_status.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "components/sessions/core/session_command.h"
 #include "components/sessions/core/session_constants.h"
@@ -181,6 +186,7 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/color_palette.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_platform.h"
@@ -3941,105 +3947,240 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
             0U);
 }
 
-// This class and tests are to verify reading a file with an error in it results
-// in a restore and logging the error. The file was created from the test
-// TwoTabsSecondSelected with an extra command at the end of the file that does
-// not have the right amount of data in it. This should still result in a
-// restore.
+// Verifies startup behavior when reading a session file with an incomplete
+// trailing command, both with encryption disabled (cleartext) and enabled in
+// phase 3 (encrypted-only writes, prefer encrypted reads). The source file was
+// created from `TwoTabsSecondSelected` with a truncated trailing command.
 //
-// The test is split in to two parts. An empty one whose sole purpose is to
-// ensure on the second run the profile is not marked as new. This is necessary
-// as the startup flow won't honor kRestoreLastSession for a new profile.
-// The real test copies the file and verifies restore.
-class SessionRestoreWithIncompleteFileTest : public InProcessBrowserTest {
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    // TODO(crbug.com/479420496): Add support for encrypted files before full
-    // launch of encrypted sessions.
-    feature_list_.InitAndDisableFeature(sessions::kEncryptSessionStorage);
-    command_line->AppendSwitch(switches::kRestoreLastSession);
+// Split into two parts: `PRE_LogsReadError` initializes the profile (so
+// `kRestoreLastSession` is honored on restart) and, in phase 3, stages an
+// encrypted copy of the incomplete file; `LogsReadError` installs it and
+// verifies restore behavior.
+class SessionRestoreWithIncompleteFileTest
+    : public InProcessBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  SessionRestoreWithIncompleteFileTest() {
+    if (encrypt_session_storage()) {
+      feature_list_.InitAndEnableFeatureWithParameters(
+          sessions::kEncryptSessionStorage,
+          {{"stage",
+            sessions::internal::
+                kEncryptSessionStorageStageWriteEncryptedReadPreferEncrypted}});
+    } else {
+      feature_list_.InitAndDisableFeature(sessions::kEncryptSessionStorage);
+    }
   }
+
+ protected:
+  static constexpr char kStagedEncryptedFileName[] =
+      "encrypted_file_with_incomplete_command";
+
+  bool encrypt_session_storage() const { return GetParam(); }
+
+  static base::FilePath GetTestDataFilePath() {
+    return chrome_test_utils::GetTestFilePath(
+        base::FilePath(FILE_PATH_LITERAL("sessions")),
+        base::FilePath(FILE_PATH_LITERAL("file_with_incomplete_command")));
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    command_line->AppendSwitch(switches::kRestoreLastSession);
+#if BUILDFLAG(IS_CHROMEOS)
+    // ChromeOS defaults `kAlwaysCreateTabbedBrowserOnSessionRestore` to false;
+    // without this switch an empty restore falls back to `OpenTabsInBrowser()`,
+    // triggering a second restore in `SessionService::WindowOpened()`.
+    command_line->AppendSwitch(ash::switches::kCreateBrowserOnStartupForTests);
+#endif
+  }
+
   bool SetUpUserDataDirectory() override {
-    const bool result = InProcessBrowserTest::SetUpUserDataDirectory();
-    if (!result) {
+    if (!InProcessBrowserTest::SetUpUserDataDirectory()) {
+      return false;
+    }
+    if (GetTestPreCount() > 0) {
+      return true;
+    }
+
+    base::FilePath user_data_dir;
+    if (!base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir)) {
+      ADD_FAILURE() << "Unable to get user data dir";
+      return false;
+    }
+    base::FilePath profile_dir =
+        user_data_dir.AppendASCII(TestingProfile::kTestUserProfileDir);
+    base::FilePath sessions_dir =
+        profile_dir.Append(sessions::kSessionsDirectory);
+    base::FilePath encrypted_sessions_dir =
+        profile_dir.Append(sessions::kEncryptedSessionsDirectory);
+
+    // Wipe both session directories so `PRE_LogsReadError` shutdown files do
+    // not shadow `Session_1234` and phase 3 has no leftover cleartext fallback
+    // file.
+    if (!base::DeletePathRecursively(sessions_dir) ||
+        !base::DeletePathRecursively(encrypted_sessions_dir)) {
+      ADD_FAILURE() << "Unable to delete sessions directories";
       return false;
     }
 
-    // Copy a file over that has an incomplete command. The file should still
-    // be read, but a read error should be logged.
-    base::FilePath user_data_dir;
-    EXPECT_TRUE(base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir));
-    base::FilePath sessions_dir =
-        user_data_dir.AppendASCII(TestingProfile::kTestUserProfileDir)
-            .Append(sessions::kSessionsDirectory);
-    if (!base::DeletePathRecursively(sessions_dir)) {
-      ADD_FAILURE() << "Unable to delete sessions directory";
-      return false;
-    }
-    if (!base::CreateDirectory(sessions_dir)) {
+    const base::FilePath target_dir =
+        encrypt_session_storage() ? encrypted_sessions_dir : sessions_dir;
+    if (!base::CreateDirectory(target_dir)) {
       ADD_FAILURE() << "Unable to create sessions directory";
       return false;
     }
-    base::FilePath session_file_path = sessions_dir.AppendUTF8("Session_1234");
-    base::FilePath data_dir;
-    if (!base::PathService::Get(chrome::DIR_TEST_DATA, &data_dir)) {
-      ADD_FAILURE() << "Unable to get data dir";
-      return false;
-    }
-    base::FilePath bogus_file_path =
-        data_dir.AppendASCII("sessions")
-            .AppendASCII("file_with_incomplete_command");
-    if (!base::CopyFile(bogus_file_path, session_file_path)) {
+
+    const base::FilePath source_file_path =
+        encrypt_session_storage()
+            ? user_data_dir.AppendASCII(kStagedEncryptedFileName)
+            : GetTestDataFilePath();
+    if (!base::CopyFile(source_file_path,
+                        target_dir.AppendUTF8("Session_1234"))) {
       ADD_FAILURE() << "Unable to copy file for test";
       return false;
     }
     return true;
   }
 
+  base::HistogramTester histogram_tester_;
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(SessionRestoreWithIncompleteFileTest,
+IN_PROC_BROWSER_TEST_P(SessionRestoreWithIncompleteFileTest,
                        PRE_LogsReadError) {
-  // Does nothing as kRestoreLastSession is only used if the profile is not a
-  // new (just created) profile. At this point the profile is new, but after the
-  // restart and LogsReadError() runs it will no longer be new.
+  if (!encrypt_session_storage()) {
+    return;
+  }
+
+  // Obtain this user data directory's `OSCryptAsync` encryptor so
+  // `LogsReadError()` can decrypt the staged file after restart.
+  base::test::TestFuture<scoped_refptr<os_crypt_async::Encryptor>>
+      encryptor_future;
+  g_browser_process->os_crypt_async()->GetInstance(
+      encryptor_future.GetCallback());
+  scoped_refptr<os_crypt_async::Encryptor> encryptor = encryptor_future.Take();
+  ASSERT_TRUE(encryptor);
+  ASSERT_TRUE(encryptor->IsEncryptionAvailable());
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath temp_sessions_dir =
+      temp_dir.GetPath().Append(sessions::kSessionsDirectory);
+  ASSERT_TRUE(base::CreateDirectory(temp_sessions_dir));
+  ASSERT_TRUE(base::CopyFile(GetTestDataFilePath(),
+                             temp_sessions_dir.AppendUTF8("Session_1234")));
+
+  auto task_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+  sessions::CommandStorageBackend::ReadCommandsResult read_result =
+      base::MakeRefCounted<sessions::CommandStorageBackend>(
+          task_runner, temp_dir.GetPath(),
+          sessions::CommandStorageManager::SessionType::kSessionRestore,
+          /*encryptor=*/nullptr)
+          ->ReadLastSessionCommands();
+  ASSERT_EQ(sessions::CommandStorageReadStatus::kInvalidCommand,
+            read_result.status);
+  ASSERT_FALSE(read_result.commands.empty());
+
+  base::FilePath temp_encrypted_file_path;
+  {
+    auto encrypted_backend =
+        base::MakeRefCounted<sessions::CommandStorageBackend>(
+            task_runner, temp_dir.GetPath(),
+            sessions::CommandStorageManager::SessionType::kSessionRestore,
+            std::move(encryptor));
+    encrypted_backend->AppendCommands(std::move(read_result.commands),
+                                      /*truncate=*/true, {});
+    temp_encrypted_file_path = encrypted_backend->current_path_for_testing();
+    ASSERT_FALSE(temp_encrypted_file_path.empty());
+    // Release synchronously on this sequence to close the exclusive handle
+    // before appending below.
+  }
+
+  // Append a truncated encrypted command header (4-byte size, no payload;
+  // mirrors the trailing 2-byte `0x5858` in `file_with_incomplete_command`).
+  ASSERT_TRUE(base::AppendToFile(temp_encrypted_file_path,
+                                 base::U32ToNativeEndian(0x5858u)));
+
+  base::FilePath user_data_dir;
+  ASSERT_TRUE(base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir));
+  ASSERT_TRUE(
+      base::CopyFile(temp_encrypted_file_path,
+                     user_data_dir.AppendASCII(kStagedEncryptedFileName)));
 }
 
-IN_PROC_BROWSER_TEST_F(SessionRestoreWithIncompleteFileTest, LogsReadError) {
-  // The file that was copied over should result in two tabs with the second
-  // selected (mirrors that of TwoTabsSecondSelected). It has one extra tab as
-  // the startup path appends a url to the commandline, which triggers another
-  // tab. The first two tabs come from the saved session file.
+IN_PROC_BROWSER_TEST_P(SessionRestoreWithIncompleteFileTest, LogsReadError) {
   ASSERT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
-  ASSERT_EQ(3, browser()->tab_strip_model()->count());
-  // Use ExtractFileName() as the path written to the restore file is from a
-  // local build.
-  EXPECT_EQ("bot1.html", browser()
-                             ->tab_strip_model()
-                             ->GetWebContentsAt(0)
-                             ->GetURL()
-                             .ExtractFileName());
-  EXPECT_EQ("bot2.html", browser()
-                             ->tab_strip_model()
-                             ->GetWebContentsAt(1)
-                             ->GetURL()
-                             .ExtractFileName());
-  // The tab at index 2 is the one created by startup.
+  if (encrypt_session_storage()) {
+    // Confirm the encrypted incomplete file passed header+marker decryption and
+    // hit `kInvalidCommand`. In phase 3, `CommandStorageManager` currently
+    // discards the partial encrypted read on error and falls back to cleartext
+    // (`kNoFile` here), so only the startup tab opens.
+    histogram_tester_.ExpectUniqueSample(
+        "Session.CommandStorageBackend.SessionRestore.Encrypted."
+        "FindLastSessionFile.Found.FilesRead",
+        1, 1);
+    histogram_tester_.ExpectUniqueSample(
+        "Session.CommandStorageBackend.SessionRestore.Encrypted."
+        "ReadLastSessionCommands.Status",
+        sessions::CommandStorageReadStatus::kInvalidCommand, 1);
+    histogram_tester_.ExpectUniqueSample(
+        "Session.CommandStorageBackend.SessionRestore.Cleartext."
+        "ReadLastSessionCommands.Status",
+        sessions::CommandStorageReadStatus::kNoFile, 1);
 
-  // Ensure there is a restore event
+    ASSERT_EQ(1, browser()->tab_strip_model()->count());
+    EXPECT_EQ(GURL(url::kAboutBlankURL),
+              browser()->tab_strip_model()->GetWebContentsAt(0)->GetURL());
+  } else {
+    histogram_tester_.ExpectUniqueSample(
+        "Session.CommandStorageBackend.SessionRestore.Cleartext."
+        "ReadLastSessionCommands.Status",
+        sessions::CommandStorageReadStatus::kInvalidCommand, 1);
+
+    // Restores the two saved tabs (bot1.html, bot2.html) plus the startup tab.
+    // Use `ExtractFileName()` because the saved file has local build paths.
+    ASSERT_EQ(3, browser()->tab_strip_model()->count());
+    EXPECT_EQ("bot1.html", browser()
+                               ->tab_strip_model()
+                               ->GetWebContentsAt(0)
+                               ->GetURL()
+                               .ExtractFileName());
+    EXPECT_EQ("bot2.html", browser()
+                               ->tab_strip_model()
+                               ->GetWebContentsAt(1)
+                               ->GetURL()
+                               .ExtractFileName());
+  }
+
+  // Ensure a restore event was logged after `kExit`.
   auto events = GetSessionServiceEvents(browser()->GetProfile());
+  bool found_restore_event = false;
   for (const SessionServiceEvent& event : std::views::reverse(events)) {
-    // For normal shutdown (as this test triggers) kRestore should always occur
-    // after kExit. This iterates in reverse, so that kRestore should occur
-    // first.
     ASSERT_NE(SessionServiceEventLogType::kExit, event.type);
     if (event.type == SessionServiceEventLogType::kRestore) {
-      EXPECT_EQ(1, event.data.restore.encountered_error_reading);
+      found_restore_event = true;
+      EXPECT_EQ(encrypt_session_storage() ? 0 : 1,
+                event.data.restore.window_count);
+      EXPECT_EQ(encrypt_session_storage() ? 0 : 2,
+                event.data.restore.tab_count);
+      EXPECT_EQ(!encrypt_session_storage(),
+                event.data.restore.encountered_error_reading);
       break;
     }
   }
+  EXPECT_TRUE(found_restore_event);
 }
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SessionRestoreWithIncompleteFileTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "EncryptedPhase3"
+                                             : "Unencrypted";
+                         });
 
 // TODO(crbug.com/41488859): Test fails on Mac.
 #if BUILDFLAG(IS_MAC)

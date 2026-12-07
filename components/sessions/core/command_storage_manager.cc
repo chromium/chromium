@@ -146,6 +146,11 @@ void OnEncryptedBackendReadFinishedWithPreferEncrypted(
   }
 
   // Fallback to the cleartext backend.
+  // TODO(crbug.com/479420496): After launch, preserve partial commands and the
+  // read-error status from `result` when cleartext fallback has no usable data.
+  // The current behavior is acceptable for launch as this is a rare edge case.
+  // Note that `SessionRestoreWithIncompleteFileTest` will need to be updated
+  // when this behavior is changed.
   if (cleartext_result) {
     if (!IsCommandStorageReadError(cleartext_result->data.status)) {
       std::move(callback).Run(std::move(cleartext_result->data.commands),
