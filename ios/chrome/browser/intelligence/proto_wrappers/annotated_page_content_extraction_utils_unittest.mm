@@ -2081,3 +2081,197 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
     EXPECT_EQ(data.aria_autocomplete(), test_case.expected_aria_autocomplete);
   }
 }
+
+// Verifies `PopulateRangeData` redacts `current_value` for password decisions
+// even when `autofill_context` is null, redacts `current_value` for Autofill
+// payment decisions when enabled, and clears empty `range_data`.
+TEST_F(AnnotatedPageContentExtractionUtilsTest, RangeDataRedaction) {
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+
+  // 1. Password redaction with null `autofill_context` preserves bounds/step
+  // while omitting `current_value`.
+  {
+    base::DictValue form_control;
+    form_control.Set(
+        "redactionDecision",
+        static_cast<int>(optimization_guide::proto::
+                             REDACTION_DECISION_REDACTED_CUSTOM_PASSWORD_CSS));
+
+    base::DictValue range_data;
+    range_data.Set("minValue", 0.0);
+    range_data.Set("maxValue", 9999.0);
+    range_data.Set("step", 1.0);
+    range_data.Set("currentValue", 1234.0);
+
+    base::DictValue content_attributes;
+    content_attributes.Set(
+        "attributeType",
+        static_cast<int>(
+            optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL));
+    content_attributes.Set("formControlData", std::move(form_control));
+    content_attributes.Set("rangeData", std::move(range_data));
+
+    base::DictValue node_dict;
+    node_dict.Set("contentAttributes", std::move(content_attributes));
+
+    optimization_guide::proto::ContentNode destination_node;
+    FrameGrafter grafter;
+    PopulateAPCNodeFromContentTree(node_dict, origin, grafter,
+                                   /*context=*/nullptr, &destination_node,
+                                   base::DoNothing());
+
+    ASSERT_TRUE(destination_node.content_attributes().has_range_data());
+    const auto& proto_range =
+        destination_node.content_attributes().range_data();
+    EXPECT_TRUE(proto_range.has_min_value());
+    EXPECT_EQ(proto_range.min_value(), 0.0);
+    EXPECT_EQ(proto_range.max_value(), 9999.0);
+    EXPECT_EQ(proto_range.step(), 1.0);
+    EXPECT_FALSE(proto_range.has_current_value());
+  }
+
+  // 2. Redacting the only populated field (`current_value`) clears
+  // `range_data`.
+  {
+    base::DictValue form_control;
+    form_control.Set(
+        "redactionDecision",
+        static_cast<int>(optimization_guide::proto::
+                             REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD));
+
+    base::DictValue range_data;
+    range_data.Set("currentValue", 1234.0);
+
+    base::DictValue content_attributes;
+    content_attributes.Set(
+        "attributeType",
+        static_cast<int>(
+            optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL));
+    content_attributes.Set("formControlData", std::move(form_control));
+    content_attributes.Set("rangeData", std::move(range_data));
+
+    base::DictValue node_dict;
+    node_dict.Set("contentAttributes", std::move(content_attributes));
+
+    optimization_guide::proto::ContentNode destination_node;
+    FrameGrafter grafter;
+    PopulateAPCNodeFromContentTree(node_dict, origin, grafter,
+                                   /*context=*/nullptr, &destination_node,
+                                   base::DoNothing());
+
+    EXPECT_FALSE(destination_node.content_attributes().has_range_data());
+  }
+
+  // 3. Autofill redaction decisions — including empty payment/OTP fields —
+  // omit `current_value` while preserving structural bounds.
+  for (const auto decision : {
+           optimization_guide::proto::
+               REDACTION_DECISION_REDACTED_IS_SENSITIVE_PAYMENT_FIELD,
+           optimization_guide::proto::
+               REDACTION_DECISION_UNREDACTED_EMPTY_PAYMENT_FIELD,
+           optimization_guide::proto::
+               REDACTION_DECISION_UNREDACTED_EMPTY_OTP_FIELD,
+       }) {
+    base::DictValue form_control;
+    form_control.Set("redactionDecision", static_cast<int>(decision));
+
+    base::DictValue range_data;
+    range_data.Set("minValue", 1.0);
+    range_data.Set("maxValue", 12.0);
+    range_data.Set("currentValue", 6.0);
+
+    base::DictValue content_attributes;
+    content_attributes.Set(
+        "attributeType",
+        static_cast<int>(
+            optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL));
+    content_attributes.Set("formControlData", std::move(form_control));
+    content_attributes.Set("rangeData", std::move(range_data));
+
+    base::DictValue node_dict;
+    node_dict.Set("contentAttributes", std::move(content_attributes));
+
+    base::flat_map<std::string, uint32_t> section_numbers;
+    AutofillExtractionContext context(
+        /*web_state=*/nullptr, /*frame_token=*/std::nullopt,
+        /*extract_autofill_credit_card_redactions=*/true,
+        /*extract_autofill_otp_redactions=*/true, &section_numbers);
+
+    optimization_guide::proto::ContentNode destination_node;
+    FrameGrafter grafter;
+    PopulateAPCNodeFromContentTree(node_dict, origin, grafter, &context,
+                                   &destination_node, base::DoNothing());
+
+    ASSERT_TRUE(destination_node.content_attributes().has_range_data());
+    const auto& proto_range =
+        destination_node.content_attributes().range_data();
+    EXPECT_EQ(proto_range.min_value(), 1.0);
+    EXPECT_EQ(proto_range.max_value(), 12.0);
+    EXPECT_FALSE(proto_range.has_current_value());
+  }
+}
+
+// Verifies `PopulateRangeData` rejects inverted bounds (`maxValue < minValue`),
+// non-positive `step`, and empty `rangeData`, while allowing equal bounds.
+TEST_F(AnnotatedPageContentExtractionUtilsTest, RangeDataValidation) {
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+
+  const char* kInvalidCases[] = {
+      R"({"minValue": 10.0, "maxValue": 5.0})",
+      R"({"minValue": 0.0, "step": 0.0})",
+      R"({"minValue": 0.0, "step": -1.0})",
+      R"({})",
+  };
+  for (const char* range_json : kInvalidCases) {
+    SCOPED_TRACE(range_json);
+    base::Value range_value = base::test::ParseJson(range_json);
+    ASSERT_TRUE(range_value.is_dict());
+
+    base::DictValue content_attributes;
+    content_attributes.Set(
+        "attributeType",
+        static_cast<int>(
+            optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER));
+    content_attributes.Set("rangeData", std::move(range_value).TakeDict());
+
+    base::DictValue node_dict;
+    node_dict.Set("contentAttributes", std::move(content_attributes));
+
+    optimization_guide::proto::ContentNode destination_node;
+    FrameGrafter grafter;
+    PopulateAPCNodeFromContentTree(node_dict, origin, grafter,
+                                   /*context=*/nullptr, &destination_node,
+                                   base::DoNothing());
+    EXPECT_FALSE(destination_node.content_attributes().has_range_data());
+  }
+
+  // Equal bounds (`minValue == maxValue`) are valid.
+  {
+    base::DictValue range_data;
+    range_data.Set("minValue", 10.0);
+    range_data.Set("maxValue", 10.0);
+    range_data.Set("currentValue", 10.0);
+
+    base::DictValue content_attributes;
+    content_attributes.Set(
+        "attributeType",
+        static_cast<int>(
+            optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER));
+    content_attributes.Set("rangeData", std::move(range_data));
+
+    base::DictValue node_dict;
+    node_dict.Set("contentAttributes", std::move(content_attributes));
+
+    optimization_guide::proto::ContentNode destination_node;
+    FrameGrafter grafter;
+    PopulateAPCNodeFromContentTree(node_dict, origin, grafter,
+                                   /*context=*/nullptr, &destination_node,
+                                   base::DoNothing());
+    ASSERT_TRUE(destination_node.content_attributes().has_range_data());
+    const auto& proto_range =
+        destination_node.content_attributes().range_data();
+    EXPECT_EQ(proto_range.min_value(), 10.0);
+    EXPECT_EQ(proto_range.max_value(), 10.0);
+    EXPECT_EQ(proto_range.current_value(), 10.0);
+  }
+}

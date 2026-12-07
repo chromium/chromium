@@ -418,6 +418,13 @@ export interface PageContentFormControlData {
   redactionDecision: PageContentRedactionDecision;
 }
 
+export interface PageContentRangeData {
+  minValue?: number;
+  maxValue?: number;
+  currentValue?: number;
+  step?: number;
+}
+
 export interface PageContentAttributes {
   domNodeId?: number;
   ariaRole?: AxRole;
@@ -439,6 +446,7 @@ export interface PageContentAttributes {
   label?: string;
   labelForDomNodeId?: number;
   isAdRelated: boolean;
+  rangeData?: PageContentRangeData;
 }
 
 export interface PageContentNode {
@@ -485,7 +493,7 @@ export interface PageContentOptions {
 
 export enum AxRole {
   AX_ROLE_NONE = 0,
-  AX_ROLE_UNKNOWN = 181, // The role has not been set.
+  AX_ROLE_UNKNOWN = 181,  // The role has not been set.
   AX_ROLE_BANNER = 7,
   AX_ROLE_BUTTON = 9,
   AX_ROLE_CHECK_BOX = 14,
@@ -504,4 +512,9 @@ export enum AxRole {
   AX_ROLE_REGION = 143,
   AX_ROLE_COMPLEMENTARY = 22,
   AX_ROLE_CONTENT_INFO = 26,
+  AX_ROLE_METER = 129,
+  AX_ROLE_PROGRESS_INDICATOR = 140,
+  AX_ROLE_SCROLL_BAR = 150,
+  AX_ROLE_SLIDER = 155,
+  AX_ROLE_SPIN_BUTTON = 156,
 }

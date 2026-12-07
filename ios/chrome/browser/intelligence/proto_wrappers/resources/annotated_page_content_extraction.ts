@@ -7,7 +7,7 @@ import {safeOwnerDocument} from '//components/autofill/ios/form_util/resources/u
 import {APC_NODE_DEPTH_COST, ApcCrashPhase, getRemoteFrameRemoteToken, NONCE_ATTR, setApcCrashPhase} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/common.js';
 import {getNodeId, getOrCreateNodeId} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/dom_node_ids.js';
 import {AxRole, FormControlType, PageContentAnchorRel, PageContentAnnotatedRole, PageContentAriaAutocomplete, PageContentAttributeType, PageContentClickabilityReason, PageContentCssPosition, PageContentInteractionDisabledReason, PageContentMediaType, PageContentRedactionDecision, PageContentTableRowType, PageContentTextSize} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
-import type {PageContent, PageContentAttributes, PageContentFormControlData, PageContentFormData, PageContentFrameData, PageContentFrameInteractionInfo, PageContentGeometry, PageContentMediaData, PageContentNode, PageContentNodeInteractionInfo, PageContentPageInteractionInfo, PageContentScrollerInfo, PageContentTableData, Point, Rect} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
+import type {PageContent, PageContentAttributes, PageContentFormControlData, PageContentFormData, PageContentFrameData, PageContentFrameInteractionInfo, PageContentGeometry, PageContentMediaData, PageContentNode, PageContentNodeInteractionInfo, PageContentPageInteractionInfo, PageContentRangeData, PageContentScrollerInfo, PageContentTableData, Point, Rect} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
 
 // TODO(crbug.com/504261632): Report metrics from here down to the native
 // browser side so they can be uma-reported.
@@ -574,6 +574,11 @@ const ATTR_VALUE_ROLE_COMPLEMENTARY = 'complementary';
 const ATTR_VALUE_ROLE_CONTENT_INFO = 'contentinfo';
 const ATTR_VALUE_ROLE_NONE = 'none';
 const ATTR_VALUE_ROLE_PRESENTATION = 'presentation';
+const ATTR_VALUE_ROLE_METER = 'meter';
+const ATTR_VALUE_ROLE_PROGRESSBAR = 'progressbar';
+const ATTR_VALUE_ROLE_SCROLLBAR = 'scrollbar';
+const ATTR_VALUE_ROLE_SLIDER = 'slider';
+const ATTR_VALUE_ROLE_SPINBUTTON = 'spinbutton';
 
 // Style values.
 const ATTR_POSITION_ABSOLUTE = 'absolute';
@@ -612,6 +617,7 @@ const INTERACTIVE_AX_ROLES = new Set([
   AxRole.AX_ROLE_MENU_ITEM_RADIO,
   AxRole.AX_ROLE_LIST_BOX_OPTION,
   AxRole.AX_ROLE_RADIO_BUTTON,
+  AxRole.AX_ROLE_SPIN_BUTTON,
   AxRole.AX_ROLE_SWITCH,
   AxRole.AX_ROLE_TAB,
 ]);
@@ -807,6 +813,16 @@ function getAXRoleForAriaRole(roleString: string): AxRole {
         return AxRole.AX_ROLE_COMPLEMENTARY;
       case ATTR_VALUE_ROLE_CONTENT_INFO:
         return AxRole.AX_ROLE_CONTENT_INFO;
+      case ATTR_VALUE_ROLE_METER:
+        return AxRole.AX_ROLE_METER;
+      case ATTR_VALUE_ROLE_PROGRESSBAR:
+        return AxRole.AX_ROLE_PROGRESS_INDICATOR;
+      case ATTR_VALUE_ROLE_SCROLLBAR:
+        return AxRole.AX_ROLE_SCROLL_BAR;
+      case ATTR_VALUE_ROLE_SLIDER:
+        return AxRole.AX_ROLE_SLIDER;
+      case ATTR_VALUE_ROLE_SPINBUTTON:
+        return AxRole.AX_ROLE_SPIN_BUTTON;
       case ATTR_VALUE_ROLE_NONE:
       case ATTR_VALUE_ROLE_PRESENTATION:
         return AxRole.AX_ROLE_NONE;
@@ -1146,6 +1162,153 @@ function getAriaFormControlData(element: HTMLElement):
   }
 
   return formControlData;
+}
+
+// Matches strict HTML floating-point number syntax (HTML spec §2.3.4.3 /
+// WebKit `parseToDoubleForNumberType`): no leading/trailing whitespace, no
+// leading `+`, and no trailing decimal point (e.g. "42", "-1.5", ".5", "1e-3").
+const STRICT_HTML_FLOAT_REGEX = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+// Matches finite base-10 decimal literals after trimming leading/trailing
+// whitespace for ARIA numeric attributes: e.g. "42", "-1.5", "+0.5", ".5",
+// "1e-3". Rejects empty strings, "Infinity", "NaN", and non-decimal literals
+// (e.g. "0x10", "0b10") that `Number()` would otherwise coerce or accept.
+const FINITE_DECIMAL_REGEX = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+// Parses an HTML numeric attribute (`min`, `max`, `step`) using strict HTML
+// floating-point syntax without trimming whitespace.
+function parseStrictHtmlFloat(value: string|null): number|undefined {
+  if (value === null || !STRICT_HTML_FLOAT_REGEX.test(value)) {
+    return undefined;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+// Parses an ARIA numeric attribute string into a finite base-10 number.
+// Returns `undefined` for null, empty, non-decimal, or non-finite values.
+function parseFiniteNumber(value: string|null): number|undefined {
+  if (value === null) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (!FINITE_DECIMAL_REGEX.test(trimmed)) {
+    return undefined;
+  }
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function isNativeRangeFormControlType(formControlType?: FormControlType):
+    boolean {
+  return formControlType === FormControlType.INPUT_RANGE ||
+      formControlType === FormControlType.INPUT_NUMBER;
+}
+
+function isRedactedDecision(redactionDecision?: PageContentRedactionDecision):
+    boolean {
+  switch (redactionDecision) {
+    case undefined:
+    case PageContentRedactionDecision.NO_REDACTION_NECESSARY:
+    case PageContentRedactionDecision.UNREDACTED_EMPTY_PASSWORD:
+    case PageContentRedactionDecision.UNREDACTED_EMPTY_CUSTOM_PASSWORD:
+      return false;
+    case PageContentRedactionDecision.REDACTED_HAS_BEEN_PASSWORD:
+    case PageContentRedactionDecision.REDACTED_CUSTOM_PASSWORD_CSS:
+    case PageContentRedactionDecision.REDACTED_CUSTOM_PASSWORD_JS:
+      return true;
+    default:
+      return false;
+  }
+}
+
+function getNativeInputRangeData(
+    inputElement: HTMLInputElement,
+    redactionDecision?: PageContentRedactionDecision): PageContentRangeData|
+    undefined {
+  const inputType = inputElement.type;
+  if (inputType !== 'range' && inputType !== 'number') {
+    return undefined;
+  }
+
+  const rangeData: PageContentRangeData = {};
+  let minValue = parseStrictHtmlFloat(safeGetAttribute(inputElement, 'min'));
+  let maxValue = parseStrictHtmlFloat(safeGetAttribute(inputElement, 'max'));
+  if (inputType === 'range') {
+    if (minValue === undefined) {
+      minValue = 0;
+    }
+    if (maxValue === undefined) {
+      maxValue = 100;
+    }
+  }
+  if (minValue !== undefined && maxValue !== undefined && maxValue < minValue) {
+    maxValue = minValue;
+  }
+  if (minValue !== undefined) {
+    rangeData.minValue = minValue;
+  }
+  if (maxValue !== undefined) {
+    rangeData.maxValue = maxValue;
+  }
+
+  const stepAttr = safeGetAttribute(inputElement, 'step');
+  if (!stepAttr || stepAttr.toLowerCase() !== 'any') {
+    const parsedStep = parseStrictHtmlFloat(stepAttr);
+    rangeData.step =
+        parsedStep !== undefined && parsedStep > 0 ? parsedStep : 1;
+  }
+
+  if (!isRedactedDecision(redactionDecision) &&
+      Number.isFinite(inputElement.valueAsNumber)) {
+    rangeData.currentValue = inputElement.valueAsNumber;
+  }
+
+  if (rangeData.minValue === undefined && rangeData.maxValue === undefined &&
+      rangeData.currentValue === undefined && rangeData.step === undefined) {
+    return undefined;
+  }
+  return rangeData;
+}
+
+function isAriaRangeAxRole(axRole?: AxRole): boolean {
+  return axRole === AxRole.AX_ROLE_METER ||
+      axRole === AxRole.AX_ROLE_PROGRESS_INDICATOR ||
+      axRole === AxRole.AX_ROLE_SCROLL_BAR ||
+      axRole === AxRole.AX_ROLE_SLIDER || axRole === AxRole.AX_ROLE_SPIN_BUTTON;
+}
+
+function getAriaRangeData(
+    element: Element, axRole?: AxRole,
+    styleCache?: StyleCache): PageContentRangeData|undefined {
+  if (!isAriaRangeAxRole(axRole) || isTextSecurityMasked(element, styleCache)) {
+    return undefined;
+  }
+
+  const rangeData: PageContentRangeData = {};
+  const minValue =
+      parseFiniteNumber(safeGetAttribute(element, 'aria-valuemin'));
+  let maxValue = parseFiniteNumber(safeGetAttribute(element, 'aria-valuemax'));
+  if (minValue !== undefined && maxValue !== undefined && maxValue < minValue) {
+    maxValue = minValue;
+  }
+  if (minValue !== undefined) {
+    rangeData.minValue = minValue;
+  }
+  if (maxValue !== undefined) {
+    rangeData.maxValue = maxValue;
+  }
+  const currentValue =
+      parseFiniteNumber(safeGetAttribute(element, 'aria-valuenow'));
+  if (currentValue !== undefined) {
+    rangeData.currentValue = currentValue;
+  }
+
+  if (rangeData.minValue === undefined && rangeData.maxValue === undefined &&
+      rangeData.currentValue === undefined) {
+    return undefined;
+  }
+  return rangeData;
 }
 
 /**
@@ -2635,6 +2798,15 @@ function isLikelyJSCustomPasswordField(fieldValue: string): boolean {
   return codePointCount >= 2;
 }
 
+// Returns true if the element's text is visually masked via
+// `-webkit-text-security` (e.g. `disc`, `circle`, or `square`).
+function isTextSecurityMasked(
+    element: Element, styleCache?: StyleCache): boolean {
+  const style = getComputedStyleForElement(element, styleCache);
+  const textSecurity = style?.getPropertyValue('-webkit-text-security');
+  return Boolean(textSecurity && textSecurity !== 'none');
+}
+
 /**
  * Checks if the element is a custom password field (e.g. using CSS
  * text-security or JS masking).
@@ -2655,9 +2827,7 @@ function isCustomPasswordField(
     return true;
   }
 
-  const style = getComputedStyleForElement(element, styleCache);
-  const textSecurity = style?.getPropertyValue('-webkit-text-security');
-  return Boolean(textSecurity && textSecurity !== 'none');
+  return isTextSecurityMasked(element, styleCache);
 }
 
 /**
@@ -2750,7 +2920,13 @@ function getFormControlData(
           getCustomPasswordRedactionDecision(domNode, needRedaction);
     }
     if (!needRedaction) {
-      formControlData.fieldValue = value;
+      const valueText =
+          (formControlData.redactionDecision ===
+               PageContentRedactionDecision.NO_REDACTION_NECESSARY &&
+           isNativeRangeFormControlType(formControlType)) ?
+          safeGetAttribute(domNode as Element, 'aria-valuetext') :
+          null;
+      formControlData.fieldValue = valueText || value;
     }
   }
 
@@ -3107,12 +3283,17 @@ function getBasicContentForNonGenericElement(
           });
         }
       }
+      const rangeData = tagName === TAG_INPUT ?
+          getNativeInputRangeData(
+              domNode as HTMLInputElement, formControlData.redactionDecision) :
+          undefined;
       return {
         childrenNodes: childrenNodes,
         contentAttributes: {
           ...BASIC_CONTENT_ATTRIBUTES,
           attributeType: PageContentAttributeType.FORM_CONTROL,
           formControlData: formControlData,
+          ...(rangeData ? {rangeData: rangeData} : {}),
         },
       };
     }
@@ -3402,17 +3583,24 @@ function getContentForElementNode(
   }
 
   // 4. Fallback: Generic Container.
-  if (!contentNode &&
-      isGenericContainer(
-          domNode, interactiveNodeIds, interactionInfo, annotatedRoles,
-          styleCache)) {
-    contentNode = {
-      childrenNodes: [],
-      contentAttributes: {
-        attributeType: PageContentAttributeType.CONTAINER,
-        isAdRelated: false,
-      },
-    };
+  if (!contentNode) {
+    let shouldEmitContainer = isGenericContainer(
+        domNode, interactiveNodeIds, interactionInfo, annotatedRoles,
+        styleCache);
+    if (!shouldEmitContainer && actionableMode) {
+      const roleAttr = safeGetAttribute(domNode, ATTR_KEY_ROLE);
+      shouldEmitContainer = roleAttr !== null &&
+          isAriaRangeAxRole(getAXRoleForAriaRole(roleAttr));
+    }
+    if (shouldEmitContainer) {
+      contentNode = {
+        childrenNodes: [],
+        contentAttributes: {
+          attributeType: PageContentAttributeType.CONTAINER,
+          isAdRelated: false,
+        },
+      };
+    }
   }
 
   // TODO(crbug.com/468852704): Populate the rest of the attributes on top of
@@ -3422,6 +3610,25 @@ function getContentForElementNode(
     populateCommonAttributes(
         domNode, contentNode.contentAttributes, interactionInfo,
         paidContentContext, actionableMode, annotatedRoles, styleCache);
+    const attrs = contentNode.contentAttributes;
+    const redactionDecision = attrs.formControlData?.redactionDecision;
+    const allowAriaRangeData = redactionDecision === undefined ||
+        redactionDecision ===
+            PageContentRedactionDecision.NO_REDACTION_NECESSARY;
+    if (!attrs.rangeData && allowAriaRangeData &&
+        !isNativeRangeFormControlType(attrs.formControlData?.formControlType)) {
+      let ariaRole = attrs.ariaRole;
+      if (ariaRole === undefined) {
+        const roleAttr = safeGetAttribute(domNode, ATTR_KEY_ROLE);
+        if (roleAttr !== null) {
+          ariaRole = getAXRoleForAriaRole(roleAttr);
+        }
+      }
+      const ariaRangeData = getAriaRangeData(domNode, ariaRole, styleCache);
+      if (ariaRangeData) {
+        attrs.rangeData = ariaRangeData;
+      }
+    }
     if (labelForDOMNodeID !== undefined) {
       contentNode.contentAttributes.labelForDomNodeId = labelForDOMNodeID;
     }

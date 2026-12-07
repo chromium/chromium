@@ -12278,6 +12278,286 @@ TEST_P(PageContextWrapperTest, RejectsAttackerTriggeredBackNavigation) {
   EXPECT_EQ(response.error(), PageContextWrapperError::kGenericError);
 }
 
+// Tests that native range/number inputs and ARIA range widgets populate
+// `ContentAttributes.range_data`.
+TEST_P(PageContextWrapperTest, PopulatePageContext_RangeData) {
+  if (!IsRefactored()) {
+    GTEST_SKIP()
+        << "Rich Extraction not supported for the non-refactored APC wrapper";
+  }
+
+  auto page_structure = HtmlPage("", RawHtml(R"HTML(
+        <input id="range-default" type="range"
+               style="display:block;width:40px;height:10px;">
+        <input id="range" type="range" min="0" max="10" step="2" value="6"
+               aria-valuetext="6 of 10"
+               style="display:block;width:40px;height:10px;">
+        <input id="range-padded-min" type="range" min=" 80 " max="100"
+               style="display:block;width:40px;height:10px;">
+        <input id="range-step-any" type="range" min="0" max="1" step="any"
+               value="0.25" style="display:block;width:40px;height:10px;">
+        <input id="number" type="number" min="1" max="5" step="0.5" value="2.5"
+               style="display:block;width:40px;height:10px;">
+        <input id="number-unbounded" type="number"
+               style="display:block;width:40px;height:10px;">
+        <input id="number-masked" type="number" min="0" max="9999" step="1"
+               value="1234" aria-valuetext="secret"
+               style="display:block;width:40px;height:10px;
+                      -webkit-text-security:disc;">
+        <input id="number-masked-step-any" type="number" step="any" value="1234"
+               style="display:block;width:40px;height:10px;
+                      -webkit-text-security:disc;">
+        <div id="slider" role="slider" aria-valuemin="0" aria-valuemax="100"
+             aria-valuenow="75" aria-valuetext="75%"
+             style="display:block;width:40px;height:10px;"></div>
+        <div id="spinbutton" role="spinbutton" aria-valuemin="-5"
+             aria-valuemax="5" aria-valuenow="-2"
+             style="display:block;width:40px;height:10px;"></div>
+        <input id="text-spinbutton" type="text" role="spinbutton"
+               aria-valuemin="1" aria-valuemax="12" aria-valuenow="6"
+               value="6" style="display:block;width:40px;height:10px;">
+        <input id="password-slider" type="password" role="slider"
+               aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"
+               value="secret" style="display:block;width:40px;height:10px;">
+        <input id="empty-password-slider" type="password" role="slider"
+               aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"
+               style="display:block;width:40px;height:10px;">
+        <div id="progress" role="progressbar" aria-valuemin="0"
+             aria-valuemax="50" aria-valuenow="25"
+             style="display:block;width:40px;height:10px;"></div>
+        <div id="meter" role="meter" aria-valuemin="0" aria-valuemax="1"
+             aria-valuenow="0.8"
+             style="display:block;width:40px;height:10px;"></div>
+        <div id="scrollbar" role="scrollbar" aria-valuemin="0"
+             aria-valuemax="200" aria-valuenow="40"
+             style="display:block;width:40px;height:10px;"></div>
+        <div id="masked-slider" role="slider" aria-valuemin="0"
+             aria-valuemax="10" aria-valuenow="7"
+             style="display:block;width:40px;height:10px;
+                    -webkit-text-security:disc;"></div>
+        <div id="invalid-aria" role="slider" aria-valuenow="abc"
+             style="display:block;width:40px;height:10px;"></div>
+        <input id="number-inverted" type="number" min="10" max="5" value="7"
+               style="display:block;width:40px;height:10px;">
+        <div id="inverted-slider" role="slider" aria-valuemin="10"
+             aria-valuemax="5" aria-valuenow="7"
+             style="display:block;width:40px;height:10px;"></div>
+      )HTML"));
+  std::string main_html = page_helper_->Build(page_structure);
+
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder()
+          .SetUseRichExtraction(true)
+          .SetUseRichExtractionWithActionable(true)
+          .Build();
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response.value()->has_annotated_page_content());
+
+  std::vector<optimization_guide::proto::ContentNode> range_nodes;
+  auto collect =
+      [&](auto&& self,
+          const optimization_guide::proto::ContentNode& node) -> void {
+    if (node.content_attributes().has_range_data()) {
+      range_nodes.push_back(node);
+    }
+    for (const auto& child : node.children_nodes()) {
+      self(self, child);
+    }
+  };
+  collect(collect, response.value()->annotated_page_content().root_node());
+
+  // `#number-masked-step-any` (all fields redacted), `#password-slider`,
+  // `#empty-password-slider`, `#masked-slider` (masked ARIA range widget), and
+  // `#invalid-aria` (non-numeric `aria-valuenow`) omit `range_data`, leaving 15
+  // nodes.
+  ASSERT_EQ(range_nodes.size(), 15u);
+
+  // Default <input type="range"> bounds (0..100, step 1, value 50).
+  const auto& range_default = range_nodes[0].content_attributes().range_data();
+  EXPECT_TRUE(range_default.has_min_value());
+  EXPECT_EQ(range_default.min_value(), 0.0);
+  EXPECT_EQ(range_default.max_value(), 100.0);
+  EXPECT_EQ(range_default.step(), 1.0);
+  EXPECT_EQ(range_default.current_value(), 50.0);
+
+  const auto& range = range_nodes[1].content_attributes().range_data();
+  EXPECT_TRUE(range.has_min_value());
+  EXPECT_EQ(range.min_value(), 0.0);
+  EXPECT_EQ(range.max_value(), 10.0);
+  EXPECT_EQ(range.step(), 2.0);
+  EXPECT_EQ(range.current_value(), 6.0);
+  EXPECT_EQ(
+      range_nodes[1].content_attributes().form_control_data().field_value(),
+      "6 of 10");
+
+  // Whitespace-padded HTML `min=" 80 "` is rejected by strict HTML float
+  // parsing (matching WebKit), so bounds default to 0..100 and value to 50.
+  const auto& range_padded = range_nodes[2].content_attributes().range_data();
+  EXPECT_TRUE(range_padded.has_min_value());
+  EXPECT_EQ(range_padded.min_value(), 0.0);
+  EXPECT_EQ(range_padded.max_value(), 100.0);
+  EXPECT_EQ(range_padded.current_value(), 50.0);
+
+  // `step="any"` omits `step`.
+  const auto& range_step_any = range_nodes[3].content_attributes().range_data();
+  EXPECT_TRUE(range_step_any.has_min_value());
+  EXPECT_EQ(range_step_any.min_value(), 0.0);
+  EXPECT_EQ(range_step_any.max_value(), 1.0);
+  EXPECT_FALSE(range_step_any.has_step());
+  EXPECT_EQ(range_step_any.current_value(), 0.25);
+
+  const auto& number = range_nodes[4].content_attributes().range_data();
+  EXPECT_EQ(number.min_value(), 1.0);
+  EXPECT_EQ(number.max_value(), 5.0);
+  EXPECT_EQ(number.step(), 0.5);
+  EXPECT_EQ(number.current_value(), 2.5);
+
+  // Unbounded empty <input type="number"> emits only default step 1.
+  const auto& number_unbounded =
+      range_nodes[5].content_attributes().range_data();
+  EXPECT_FALSE(number_unbounded.has_min_value());
+  EXPECT_FALSE(number_unbounded.has_max_value());
+  EXPECT_FALSE(number_unbounded.has_current_value());
+  EXPECT_EQ(number_unbounded.step(), 1.0);
+
+  // CSS-masked <input type="number"> keeps bounds/step but redacts
+  // `current_value` and `field_value` (suppressing `aria-valuetext`).
+  const auto& number_masked = range_nodes[6].content_attributes().range_data();
+  EXPECT_TRUE(number_masked.has_min_value());
+  EXPECT_EQ(number_masked.min_value(), 0.0);
+  EXPECT_EQ(number_masked.max_value(), 9999.0);
+  EXPECT_EQ(number_masked.step(), 1.0);
+  EXPECT_FALSE(number_masked.has_current_value());
+  EXPECT_FALSE(range_nodes[6]
+                   .content_attributes()
+                   .form_control_data()
+                   .has_field_value());
+
+  EXPECT_EQ(range_nodes[7].content_attributes().aria_role(),
+            optimization_guide::proto::AX_ROLE_SLIDER);
+  const auto& slider = range_nodes[7].content_attributes().range_data();
+  EXPECT_TRUE(slider.has_min_value());
+  EXPECT_EQ(slider.min_value(), 0.0);
+  EXPECT_EQ(slider.max_value(), 100.0);
+  EXPECT_EQ(slider.current_value(), 75.0);
+
+  EXPECT_EQ(range_nodes[8].content_attributes().aria_role(),
+            optimization_guide::proto::AX_ROLE_SPINBUTTON);
+  const auto& spinbutton = range_nodes[8].content_attributes().range_data();
+  EXPECT_EQ(spinbutton.min_value(), -5.0);
+  EXPECT_EQ(spinbutton.max_value(), 5.0);
+  EXPECT_EQ(spinbutton.current_value(), -2.0);
+
+  // `<input type="text" role="spinbutton">` gets ARIA `range_data`, while
+  // `<input type="password" role="slider">` (both non-empty and empty) omits
+  // `range_data`.
+  EXPECT_EQ(range_nodes[9].content_attributes().aria_role(),
+            optimization_guide::proto::AX_ROLE_SPINBUTTON);
+  const auto& text_spinbutton =
+      range_nodes[9].content_attributes().range_data();
+  EXPECT_EQ(text_spinbutton.min_value(), 1.0);
+  EXPECT_EQ(text_spinbutton.max_value(), 12.0);
+  EXPECT_EQ(text_spinbutton.current_value(), 6.0);
+
+  EXPECT_EQ(range_nodes[10].content_attributes().aria_role(),
+            optimization_guide::proto::AX_ROLE_PROGRESSINDICATOR);
+  const auto& progress = range_nodes[10].content_attributes().range_data();
+  EXPECT_TRUE(progress.has_min_value());
+  EXPECT_EQ(progress.min_value(), 0.0);
+  EXPECT_EQ(progress.max_value(), 50.0);
+  EXPECT_EQ(progress.current_value(), 25.0);
+
+  EXPECT_EQ(range_nodes[11].content_attributes().aria_role(),
+            optimization_guide::proto::AX_ROLE_METER);
+  const auto& meter = range_nodes[11].content_attributes().range_data();
+  EXPECT_TRUE(meter.has_min_value());
+  EXPECT_EQ(meter.min_value(), 0.0);
+  EXPECT_EQ(meter.max_value(), 1.0);
+  EXPECT_EQ(meter.current_value(), 0.8);
+
+  EXPECT_EQ(range_nodes[12].content_attributes().aria_role(),
+            optimization_guide::proto::AX_ROLE_SCROLLBAR);
+  const auto& scrollbar = range_nodes[12].content_attributes().range_data();
+  EXPECT_TRUE(scrollbar.has_min_value());
+  EXPECT_EQ(scrollbar.min_value(), 0.0);
+  EXPECT_EQ(scrollbar.max_value(), 200.0);
+  EXPECT_EQ(scrollbar.current_value(), 40.0);
+
+  // Inverted bounds (`max < min`) clamp `max_value` to `min_value` for both
+  // native `<input type="number">` and ARIA range widgets.
+  const auto& number_inverted =
+      range_nodes[13].content_attributes().range_data();
+  EXPECT_EQ(number_inverted.min_value(), 10.0);
+  EXPECT_EQ(number_inverted.max_value(), 10.0);
+  EXPECT_EQ(number_inverted.current_value(), 7.0);
+
+  const auto& inverted_slider =
+      range_nodes[14].content_attributes().range_data();
+  EXPECT_EQ(inverted_slider.min_value(), 10.0);
+  EXPECT_EQ(inverted_slider.max_value(), 10.0);
+  EXPECT_EQ(inverted_slider.current_value(), 7.0);
+}
+
+// Tests that default (non-actionable) mode still resolves explicit ARIA roles
+// on emitted nodes such as `<input type="text" role="spinbutton">` to populate
+// `range_data`.
+TEST_P(PageContextWrapperTest, PopulatePageContext_RangeDataDefaultMode) {
+  if (!IsRefactored()) {
+    GTEST_SKIP()
+        << "Rich Extraction not supported for the non-refactored APC wrapper";
+  }
+
+  auto page_structure = HtmlPage("", RawHtml(R"HTML(
+        <input id="text-spinbutton" type="text" role="spinbutton"
+               aria-valuemin="1" aria-valuemax="12" aria-valuenow="6"
+               value="6" style="display:block;width:40px;height:10px;">
+      )HTML"));
+  std::string main_html = page_helper_->Build(page_structure);
+
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response.value()->has_annotated_page_content());
+
+  std::vector<optimization_guide::proto::ContentNode> range_nodes;
+  auto collect =
+      [&](auto&& self,
+          const optimization_guide::proto::ContentNode& node) -> void {
+    if (node.content_attributes().has_range_data()) {
+      range_nodes.push_back(node);
+    }
+    for (const auto& child : node.children_nodes()) {
+      self(self, child);
+    }
+  };
+  collect(collect, response.value()->annotated_page_content().root_node());
+
+  ASSERT_EQ(range_nodes.size(), 1u);
+  const auto& text_spinbutton =
+      range_nodes[0].content_attributes().range_data();
+  EXPECT_EQ(text_spinbutton.min_value(), 1.0);
+  EXPECT_EQ(text_spinbutton.max_value(), 12.0);
+  EXPECT_EQ(text_spinbutton.current_value(), 6.0);
+}
+
 INSTANTIATE_TEST_SUITE_P(,
                          PageContextWrapperTest,
                          testing::Bool(),

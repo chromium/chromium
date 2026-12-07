@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/proto_wrappers/annotated_page_content_extraction_utils.h"
 
+#import <cmath>
 #import <cstdint>
 #import <string_view>
 
@@ -133,6 +134,11 @@ constexpr char kFragmentVisibleBoundingBoxesKey[] =
     "fragmentVisibleBoundingBoxes";
 constexpr char kCssPositionKey[] = "cssPosition";
 constexpr char kIsFocusedDocumentKey[] = "isFocusedDocument";
+constexpr char kRangeDataKey[] = "rangeData";
+constexpr char kMinValueKey[] = "minValue";
+constexpr char kMaxValueKey[] = "maxValue";
+constexpr char kCurrentValueKey[] = "currentValue";
+constexpr char kStepKey[] = "step";
 
 // Values matching the `RedactedFrameMetadata.Reason` enum in
 // page_content_types.ts.
@@ -642,6 +648,71 @@ void PopulateFormControlData(
     PopulateAutofillData(
         destination_node->content_attributes().common_ancestor_dom_node_id(),
         autofill_context, proto_form_control_data);
+  }
+}
+
+// Populates the range data of `destination_node` from `range_data`, validating
+// finite values, positive `step`, and `max_value >= min_value` and omitting
+// `current_value` unless `destination_node` has
+// `REDACTION_DECISION_NO_REDACTION_NECESSARY` (matching
+// `page_content_proto_util.cc`).
+void PopulateRangeData(
+    const base::DictValue& range_data,
+    optimization_guide::proto::ContentNode* destination_node) {
+  const std::optional<double> min_value =
+      ReadJsNumber<double>(range_data, kMinValueKey);
+  const std::optional<double> max_value =
+      ReadJsNumber<double>(range_data, kMaxValueKey);
+  const std::optional<double> current_value =
+      ReadJsNumber<double>(range_data, kCurrentValueKey);
+  const std::optional<double> step = ReadJsNumber<double>(range_data, kStepKey);
+
+  if ((min_value.has_value() && !std::isfinite(*min_value)) ||
+      (max_value.has_value() && !std::isfinite(*max_value)) ||
+      (current_value.has_value() && !std::isfinite(*current_value))) {
+    return;
+  }
+  if (step.has_value() && (!std::isfinite(*step) || *step <= 0.0)) {
+    return;
+  }
+  if (min_value.has_value() && max_value.has_value() &&
+      *max_value < *min_value) {
+    return;
+  }
+  if (!min_value.has_value() && !max_value.has_value() &&
+      !current_value.has_value() && !step.has_value()) {
+    return;
+  }
+
+  const auto redaction_decision =
+      destination_node->content_attributes().has_form_control_data()
+          ? destination_node->content_attributes()
+                .form_control_data()
+                .redaction_decision()
+          : optimization_guide::proto::
+                REDACTION_DECISION_NO_REDACTION_NECESSARY;
+  const bool allow_current_value =
+      redaction_decision ==
+      optimization_guide::proto::REDACTION_DECISION_NO_REDACTION_NECESSARY;
+
+  auto* proto_range_data =
+      destination_node->mutable_content_attributes()->mutable_range_data();
+  if (min_value.has_value()) {
+    proto_range_data->set_min_value(*min_value);
+  }
+  if (max_value.has_value()) {
+    proto_range_data->set_max_value(*max_value);
+  }
+  if (allow_current_value && current_value.has_value()) {
+    proto_range_data->set_current_value(*current_value);
+  }
+  if (step.has_value()) {
+    proto_range_data->set_step(*step);
+  }
+  if (!proto_range_data->has_min_value() &&
+      !proto_range_data->has_max_value() &&
+      !proto_range_data->has_current_value() && !proto_range_data->has_step()) {
+    destination_node->mutable_content_attributes()->clear_range_data();
   }
 }
 
@@ -1173,6 +1244,12 @@ void PopulateAPCNodeFromContentTree(
     }
     default:
       break;
+  }
+
+  // Handle Range Data (after `FormControlData` so Autofill redaction applies).
+  if (const base::DictValue* range_data =
+          content_attributes->FindDict(kRangeDataKey)) {
+    PopulateRangeData(*range_data, destination_node);
   }
 
   // Handle Interaction Info.
