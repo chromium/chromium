@@ -11,6 +11,7 @@
 #include "third_party/blink/renderer/core/loader/resource/ift_font.h"
 #include "third_party/blink/renderer/platform/fonts/custom_font_data.h"
 #include "third_party/blink/renderer/platform/fonts/opentype/font_settings.h"
+#include "third_party/blink/renderer/platform/fonts/shaping/font_features.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
@@ -40,7 +41,10 @@ class CORE_EXPORT IftCustomFontData final : public CustomFontData {
   void Trace(Visitor*) const override;
 
   // CustomFontData:
-  bool IftRequireSubset(const StringView& text) const override;
+  bool IsIftFont() const override { return true; }
+  bool IftRequireSubset(
+      const StringView& text,
+      base::span<const FontFeatureTag> feature_tags) const override;
 
   const IftFont* GetIftFont() const { return ift_font_.Get(); }
   base::span<const FontVariationAxis> GetVariationAxesForTesting() const

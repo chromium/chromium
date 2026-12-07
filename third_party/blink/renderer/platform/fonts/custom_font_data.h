@@ -21,6 +21,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_CUSTOM_FONT_DATA_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_CUSTOM_FONT_DATA_H_
 
+#include "base/containers/span.h"
+#include "third_party/blink/renderer/platform/fonts/shaping/font_features.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
@@ -46,15 +48,26 @@ class PLATFORM_EXPORT CustomFontData : public GarbageCollected<CustomFontData> {
   virtual bool ShouldSkipDrawing() const { return false; }
   virtual bool IsPendingDataUrl() const { return false; }
 
-  // Requests that an IFT font is extended to support `text` at this font
-  // instance's variation coordinates. Returns true if the rendered font already
-  // supports it, or if the font has no patches for it (which is always the case
-  // for non-IFT fonts).
+  // Returns true if this font data is backed by an IFT font and may require
+  // incremental subset extension during shaping.
+  virtual bool IsIftFont() const { return false; }
+
+  // Requests that an IFT font is extended to support `text` with `feature_tags`
+  // at this font instance's variation coordinates. Returns true if the rendered
+  // font already supports it, or if the font has no patches for it (which is
+  // always the case for non-IFT fonts).
   //
   // See https://www.w3.org/TR/IFT/ for IFT fonts.
   //
-  // TODO(wmedrano): Add support for features.
-  virtual bool IftRequireSubset(const StringView& text) const { return true; }
+  // TODO(wmedrano): For performance, consider letting callers mutate an
+  // `IftSubsetDefinition` directly instead of passing `text` and `feature_tags`
+  // through this indirection (which requires building intermediate containers
+  // and copying them into the subset definition).
+  virtual bool IftRequireSubset(
+      const StringView& text,
+      base::span<const FontFeatureTag> feature_tags) const {
+    return true;
+  }
 };
 
 }  // namespace blink

@@ -14,6 +14,7 @@
 #include "base/types/pass_key.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/fonts/opentype/font_settings.h"
+#include "third_party/blink/renderer/platform/fonts/shaping/font_features.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
@@ -67,12 +68,12 @@ class CORE_EXPORT IftFont final : public GarbageCollected<IftFont> {
   void Trace(Visitor*) const;
 
   // Requests that the font is extended to support `text` for the given
-  // `variation_axes`. Returns true if the rendered font already supports it, or
-  // if the font has no patches for it. See
+  // `variation_axes` and `feature_tags`. Returns true if the rendered font
+  // already supports it, or if the font has no patches for it. See
   // `CustomFontData::IftRequireSubset()`.
-  bool RequireSubset(
-      const StringView& text,
-      base::span<const FontVariationAxis> variation_axes = {}) const;
+  bool RequireSubset(const StringView& text,
+                     base::span<const FontVariationAxis> variation_axes = {},
+                     base::span<const FontFeatureTag> feature_tags = {}) const;
 
   // TODO(wmedrano): Make `State` private once all behaviors are publicly
   // observable.

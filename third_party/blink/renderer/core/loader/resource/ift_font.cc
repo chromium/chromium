@@ -114,7 +114,8 @@ void IftFont::Trace(Visitor* visitor) const {
 
 bool IftFont::RequireSubset(
     const StringView& text,
-    base::span<const FontVariationAxis> variation_axes) const {
+    base::span<const FontVariationAxis> variation_axes,
+    base::span<const FontFeatureTag> feature_tags) const {
   if (state_ == State::kFailed) {
     return false;
   }
@@ -127,6 +128,9 @@ bool IftFont::RequireSubset(
   }
   for (const FontVariationAxis& axis : variation_axes) {
     scratch_subset_->AddDesignSpace(axis.Tag(), axis.Value(), axis.Value());
+  }
+  for (FontFeatureTag feature_tag : feature_tags) {
+    scratch_subset_->AddFeatureTag(feature_tag);
   }
   // If there are no patches either the font already supports the subset, or the
   // font can never support the subset. In the no support case, it is up to the

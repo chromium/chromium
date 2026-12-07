@@ -48,8 +48,10 @@ void IftCustomFontData::Trace(Visitor* visitor) const {
   CustomFontData::Trace(visitor);
 }
 
-bool IftCustomFontData::IftRequireSubset(const StringView& text) const {
-  return ift_font_->RequireSubset(text, variation_axes_);
+bool IftCustomFontData::IftRequireSubset(
+    const StringView& text,
+    base::span<const FontFeatureTag> feature_tags) const {
+  return ift_font_->RequireSubset(text, variation_axes_, feature_tags);
 }
 
 }  // namespace blink

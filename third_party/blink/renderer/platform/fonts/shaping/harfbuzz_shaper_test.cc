@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/platform/fonts/font_selector.h"
 #include "third_party/blink/renderer/platform/fonts/font_test_utilities.h"
 #include "third_party/blink/renderer/platform/fonts/font_variant_emoji.h"
+#include "third_party/blink/renderer/platform/fonts/shaping/font_features.h"
 #include "third_party/blink/renderer/platform/fonts/shaping/shape_result_run.h"
 #include "third_party/blink/renderer/platform/fonts/shaping/shape_result_spacing.h"
 #include "third_party/blink/renderer/platform/fonts/shaping/shape_result_test_info.h"
@@ -2479,7 +2480,10 @@ class FakeIftFont final : public CustomFontData {
   void SetFontData(const SimpleFontData* font_data) { font_data_ = font_data; }
 
   // CustomFontData:
-  bool IftRequireSubset(const StringView& text) const override {
+  bool IsIftFont() const override { return true; }
+  bool IftRequireSubset(
+      const StringView& text,
+      base::span<const FontFeatureTag> feature_tags) const override {
     extension_requests_.push_back(text.ToString());
     return extension_succeeds_;
   }

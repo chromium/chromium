@@ -33,6 +33,7 @@
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/fonts/custom_font_data.h"
 #include "third_party/blink/renderer/platform/fonts/font_description.h"
+#include "third_party/blink/renderer/platform/fonts/shaping/font_features.h"
 #include "third_party/blink/renderer/platform/fonts/shaping/shape_result.h"
 #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
@@ -66,6 +67,8 @@ constexpr char kPatchBExpandedWghtGlyphUrl[] =
     "https://example.com/fonts/04.2.ift_gk";
 // Glyph-keyed patch with the outline for 'c'.
 constexpr char kPatchCGlyphUrl[] = "https://example.com/fonts/08.1.ift_gk";
+// Glyph-keyed patch with the outlines for 'smcp'.
+constexpr char kPatchSmcpGlyphUrl[] = "https://example.com/fonts/0C.1.ift_gk";
 // Table-keyed patch for wght [500, 900] applied to the base font.
 constexpr char kPatchWghtTableUrl[] = "https://example.com/fonts/1S.ift_tk";
 // Table-keyed patch for 'b' applied after `kPatchWghtTableUrl`.
@@ -78,6 +81,8 @@ constexpr SkFourByteTag kOpszTag = SkSetFourByteTag('o', 'p', 's', 'z');
 constexpr SkFourByteTag kSlntTag = SkSetFourByteTag('s', 'l', 'n', 't');
 constexpr SkFourByteTag kWdthTag = SkSetFourByteTag('w', 'd', 't', 'h');
 constexpr SkFourByteTag kWghtTag = SkSetFourByteTag('w', 'g', 'h', 't');
+constexpr FontFeatureTag kLigaTag('l', 'i', 'g', 'a');
+constexpr FontFeatureTag kSmcpTag('s', 'm', 'c', 'p');
 
 Vector<char> LoadTestData(const String& file_name) {
   std::optional<Vector<char>> data =
@@ -1053,6 +1058,43 @@ TEST_F(IftCustomFontDataTest, CodepointAndDesignSpacePatchesAppliedTogether) {
   EXPECT_FALSE(font_data->PlatformData().SyntheticBold());
   const FontVariationAxis bold_axes[] = {{kWghtTag, 700}};
   EXPECT_TRUE(ift_font->RequireSubset("b", bold_axes));
+}
+
+TEST_F(IftCustomFontDataTest, SupportedFeaturesDoNotRequireFetch) {
+  const IftFont* ift_font = LoadIftFont();
+  ASSERT_NE(ift_font, nullptr);
+
+  const FontFeatureTag supported_features[] = {kLigaTag};
+  EXPECT_TRUE(ift_font->RequireSubset("a", {}, supported_features));
+
+  // Empty text does not fetch feature patches even for an unpatched feature.
+  const FontFeatureTag smcp_features[] = {kSmcpTag};
+  EXPECT_TRUE(ift_font->RequireSubset("", {}, smcp_features));
+
+  test::RunPendingTasks();
+  EXPECT_EQ(ift_font->GetStateForTesting(), IftFont::State::kIdle);
+}
+
+TEST_F(IftCustomFontDataTest, UnsupportedFeatureTriggersPatchFetch) {
+  SimSubresourceRequest patch_smcp_glyph(kPatchSmcpGlyphUrl,
+                                         "application/octet-stream");
+  const IftFont* ift_font = LoadIftFont("a");
+  ASSERT_NE(ift_font, nullptr);
+  const CustomFontData* custom_font_data =
+      initial_font_data_->GetCustomFontData();
+  ASSERT_NE(custom_font_data, nullptr);
+  EXPECT_TRUE(custom_font_data->IsIftFont());
+
+  const FontFeatureTag smcp_features[] = {kSmcpTag};
+  EXPECT_FALSE(custom_font_data->IftRequireSubset("a", smcp_features));
+  EXPECT_EQ(ift_font->GetStateForTesting(), IftFont::State::kCollecting);
+
+  test::RunPendingTasks();
+  patch_smcp_glyph.Complete(PatchPayload(kPatchSmcpGlyphUrl));
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+  EXPECT_TRUE(IsShapedWithUpdated(ift_font));
+  EXPECT_TRUE(custom_font_data->IftRequireSubset("a", smcp_features));
 }
 
 }  // namespace

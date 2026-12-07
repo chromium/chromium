@@ -31,9 +31,12 @@ constexpr char kPatchCAfterBTableUrl[] = "14.ift_tk";
 constexpr char kPatchBGlyphUrl[] = "04.1.ift_gk";
 // Glyph-keyed patch with the outline for 'c'.
 constexpr char kPatchCGlyphUrl[] = "08.1.ift_gk";
+// Glyph-keyed patch with the outlines for 'smcp'.
+constexpr char kPatchSmcpGlyphUrl[] = "0C.1.ift_gk";
 // Table-keyed patch for wght [500, 900] applied to the base font.
 constexpr char kPatchWghtTableUrl[] = "1S.ift_tk";
 constexpr uint32_t kLigaTag = 0x6c696761;  // 'liga'
+constexpr uint32_t kSmcpTag = 0x736d6370;  // 'smcp'
 constexpr uint32_t kWghtTag = 0x77676874;  // 'wght'
 constexpr uint32_t kWdthTag = 0x77647468;  // 'wdth'
 
@@ -173,6 +176,29 @@ TEST_F(IftPatcherTest, DesignSpaceOutsideBaseFontRequiresPatches) {
   ASSERT_EQ(patcher->ApplyPatches(bold), IftPatcher::ApplyStatus::kSuccess);
   patcher->MarkFontDataRendered();
   EXPECT_FALSE(patcher->RenderedFontRequiresPatches(bold));
+}
+
+TEST_F(IftPatcherTest, FeatureTagOutsideBaseFontRequiresPatches) {
+  std::unique_ptr<IftPatcher> patcher = IftPatcher::Create(IftFont());
+  ASSERT_NE(patcher, nullptr);
+
+  // 'liga' has no patch entry in the test font.
+  IftSubsetDefinition supported;
+  supported.AddCodepoint('a');
+  supported.AddFeatureTag(kLigaTag);
+  EXPECT_FALSE(patcher->RenderedFontRequiresPatches(supported));
+
+  // 'smcp' glyph outlines are in a glyph-keyed patch.
+  IftSubsetDefinition smcp;
+  smcp.AddCodepoint('a');
+  smcp.AddFeatureTag(kSmcpTag);
+  EXPECT_TRUE(patcher->RenderedFontRequiresPatches(smcp));
+  ASSERT_THAT(patcher->RequestPatches(smcp),
+              base::test::ValueIs(testing::ElementsAre(kPatchSmcpGlyphUrl)));
+  patcher->AddPatchData(kPatchSmcpGlyphUrl, LoadTestData(kPatchSmcpGlyphUrl));
+  ASSERT_EQ(patcher->ApplyPatches(smcp), IftPatcher::ApplyStatus::kSuccess);
+  patcher->MarkFontDataRendered();
+  EXPECT_FALSE(patcher->RenderedFontRequiresPatches(smcp));
 }
 
 TEST_F(IftPatcherTest, ApplyPatchesSequentiallyUpdatesFontData) {

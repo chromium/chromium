@@ -879,7 +879,7 @@ inline hb_shim::Language GetLanguageFromFontDescription(
 
 bool IftRequireSubset(const SimpleFontData* font_data, const StringView& text) {
   if (const auto* custom_font_data = font_data->GetCustomFontData()) {
-    return custom_font_data->IftRequireSubset(text);
+    return custom_font_data->IftRequireSubset(text, {});
   }
   return true;
 }
