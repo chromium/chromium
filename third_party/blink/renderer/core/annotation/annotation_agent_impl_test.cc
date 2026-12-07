@@ -16,6 +16,7 @@
 #include "components/shared_highlighting/core/common/fragment_directives_constants.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_font_face_descriptors.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_scroll_into_view_options.h"
@@ -167,7 +168,7 @@ class AnnotationAgentImplTest : public SimTest {
   }
 
   AnnotationAgentImpl* CreateNodeAgent(
-      DOMNodeId dom_node_id,
+      DOMNodeIdType dom_node_id,
       mojom::blink::AnnotationType type = mojom::blink::AnnotationType::kGlic) {
     auto* selector = MakeGarbageCollected<NodeAnnotationSelector>(dom_node_id);
     auto* container =
@@ -1240,7 +1241,7 @@ TEST_F(AnnotationAgentImplTest, NodeContentsBeginsWithLineBreak) {
   auto* element_foo =
       GetDocument().body()->getElementById(AtomicString("section"));
   ASSERT_NE(element_foo, nullptr);
-  auto* agent = CreateNodeAgent(element_foo->GetDomNodeId());
+  auto* agent = CreateNodeAgent(DOMNodeIdType(element_foo->GetDomNodeId()));
   // Produce a compositor frame. This should process the DOM mutations and
   // finish attaching the agent.
   Compositor().BeginFrame();
@@ -1274,7 +1275,8 @@ TEST_F(AnnotationAgentImplTest, NodeWithDisplayContents) {
   auto* div_with_display_contents =
       GetDocument().body()->getElementById(AtomicString("contents"));
   ASSERT_NE(div_with_display_contents, nullptr);
-  auto* agent = CreateNodeAgent(div_with_display_contents->GetDomNodeId());
+  auto* agent =
+      CreateNodeAgent(DOMNodeIdType(div_with_display_contents->GetDomNodeId()));
   // Produce a compositor frame. This should process the DOM mutations and
   // finish attaching the agent.
   Compositor().BeginFrame();

@@ -11,6 +11,7 @@
 #include "base/types/pass_key.h"
 #include "components/shared_highlighting/core/common/disabled_sites.h"
 #include "components/shared_highlighting/core/common/shared_highlighting_features.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/web/web_plugin.h"
 #include "third_party/blink/renderer/core/annotation/annotation_agent_generator.h"
 #include "third_party/blink/renderer/core/annotation/annotation_agent_impl.h"
@@ -177,7 +178,7 @@ void AnnotationAgentContainerImpl::PerformInitialAttachments() {
 AnnotationAgentImpl* AnnotationAgentContainerImpl::CreateUnboundAgent(
     mojom::blink::AnnotationType type,
     AnnotationSelector& selector,
-    std::optional<DOMNodeId> search_range_start_node_id) {
+    std::optional<DOMNodeIdType> search_range_start_node_id) {
   auto* agent_impl = MakeGarbageCollected<AnnotationAgentImpl>(
       *this, type, selector, search_range_start_node_id, PassKey());
   agents_.push_back(agent_impl);
@@ -233,13 +234,14 @@ void AnnotationAgentContainerImpl::CreateAgent(
       }
       break;
     case mojom::blink::Selector::Tag::kNodeId:
-      annotation_selector =
-          MakeGarbageCollected<NodeAnnotationSelector>(selector->get_node_id());
+      annotation_selector = MakeGarbageCollected<NodeAnnotationSelector>(
+          DOMNodeIdType(selector->get_node_id()));
       break;
   }
 
-  auto* agent_impl = CreateUnboundAgent(type, *annotation_selector,
-                                        search_range_start_node_id);
+  auto* agent_impl = CreateUnboundAgent(
+      type, *annotation_selector,
+      std::optional<DOMNodeIdType>(search_range_start_node_id));
   agent_impl->Bind(std::move(host_remote), std::move(agent_receiver));
 }
 

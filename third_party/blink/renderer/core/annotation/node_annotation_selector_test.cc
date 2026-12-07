@@ -7,6 +7,7 @@
 #include "base/functional/callback.h"
 #include "base/test/test_future.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/renderer/core/annotation/annotation_selector.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -42,14 +43,14 @@ class NodeAnnotationSelectorTest : public RenderingTest {
 };
 
 TEST_F(NodeAnnotationSelectorTest, ConstructorAndSerialize) {
-  DOMNodeId test_id = 123;
+  const DOMNodeIdType test_id(123);
   NodeAnnotationSelector* selector =
       MakeGarbageCollected<NodeAnnotationSelector>(test_id);
   EXPECT_EQ(selector->Serialize(), "123");
 }
 
 TEST_F(NodeAnnotationSelectorTest, IsTextSelectorReturnsTrue) {
-  DOMNodeId test_id = 456;
+  const DOMNodeIdType test_id(456);
   NodeAnnotationSelector* selector =
       MakeGarbageCollected<NodeAnnotationSelector>(test_id);
   EXPECT_FALSE(selector->IsTextSelector());
@@ -61,7 +62,7 @@ TEST_F(NodeAnnotationSelectorTest, FindRangeNodeFound) {
   )HTML");
   Element* div_element = GetElementById("first_div");
 
-  DOMNodeId target_node_id = div_element->GetDomNodeId();
+  const DOMNodeIdType target_node_id(div_element->GetDomNodeId());
   NodeAnnotationSelector* selector =
       MakeGarbageCollected<NodeAnnotationSelector>(target_node_id);
   base::test::TestFuture<const RangeInFlatTree*> future;
@@ -94,7 +95,7 @@ TEST_F(NodeAnnotationSelectorTest, FindRangeNodeFoundMultipleTextNodes) {
   )HTML");
   Element* div_element = GetElementById("first_div");
 
-  DOMNodeId target_node_id = div_element->GetDomNodeId();
+  const DOMNodeIdType target_node_id(div_element->GetDomNodeId());
   NodeAnnotationSelector* selector =
       MakeGarbageCollected<NodeAnnotationSelector>(target_node_id);
   base::test::TestFuture<const RangeInFlatTree*> future;
@@ -132,7 +133,7 @@ TEST_F(NodeAnnotationSelectorTest,
   )HTML");
   Element* span_element = GetElementById("first_span");
 
-  DOMNodeId target_node_id = span_element->GetDomNodeId();
+  const DOMNodeIdType target_node_id(span_element->GetDomNodeId());
   NodeAnnotationSelector* selector =
       MakeGarbageCollected<NodeAnnotationSelector>(target_node_id);
   base::test::TestFuture<const RangeInFlatTree*> future;
@@ -167,7 +168,7 @@ TEST_F(NodeAnnotationSelectorTest, FindRangeNodeFoundButNoText) {
   )HTML");
   Element* div_element = GetElementById("first_div");
 
-  DOMNodeId target_node_id = div_element->GetDomNodeId();
+  const DOMNodeIdType target_node_id(div_element->GetDomNodeId());
   NodeAnnotationSelector* selector =
       MakeGarbageCollected<NodeAnnotationSelector>(target_node_id);
   base::test::TestFuture<const RangeInFlatTree*> future;
@@ -188,8 +189,8 @@ TEST_F(NodeAnnotationSelectorTest, FindRangeNodeNotFound) {
   )HTML");
   Element* div_element = GetElementById("first_div");
 
-  DOMNodeId target_node_id =
-      div_element->GetDomNodeId() + 9999;  // a non-existent node id
+  const DOMNodeIdType target_node_id(div_element->GetDomNodeId() +
+                                     9999);  // a non-existent node id
   NodeAnnotationSelector* selector =
       MakeGarbageCollected<NodeAnnotationSelector>(target_node_id);
   base::test::TestFuture<const RangeInFlatTree*> future;
@@ -213,7 +214,8 @@ TEST_F(NodeAnnotationSelectorTest, FindRangeNodeIsDisconnected) {
   Element* div_element = GetElementById("first_div");
 
   NodeAnnotationSelector* selector =
-      MakeGarbageCollected<NodeAnnotationSelector>(div_element->GetDomNodeId());
+      MakeGarbageCollected<NodeAnnotationSelector>(
+          DOMNodeIdType(div_element->GetDomNodeId()));
   div_element->remove();
   base::test::TestFuture<const RangeInFlatTree*> future;
   selector->FindRange(*DocumentBodyRange(),
@@ -241,7 +243,8 @@ TEST_F(NodeAnnotationSelectorTest, FindRangeNodeFromDifferentDocument) {
   // Note that we use div_element's (which is in the iframe's document) ID, and
   // the main frame's document.
   NodeAnnotationSelector* selector =
-      MakeGarbageCollected<NodeAnnotationSelector>(div_element->GetDomNodeId());
+      MakeGarbageCollected<NodeAnnotationSelector>(
+          DOMNodeIdType(div_element->GetDomNodeId()));
   base::test::TestFuture<const RangeInFlatTree*> future;
   selector->FindRange(*DocumentBodyRange(),
                       AnnotationSelector::SearchType::kSynchronous,

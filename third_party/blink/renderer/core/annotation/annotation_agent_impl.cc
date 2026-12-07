@@ -10,6 +10,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/typed_macros.h"
 #include "cc/base/features.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/scroll/scroll_into_view_params.mojom-blink.h"
@@ -242,7 +243,7 @@ AnnotationAgentImpl::AnnotationAgentImpl(
     AnnotationAgentContainerImpl& owning_container,
     mojom::blink::AnnotationType annotation_type,
     AnnotationSelector& selector,
-    std::optional<DOMNodeId> search_range_start_node_id,
+    std::optional<DOMNodeIdType> search_range_start_node_id,
     AnnotationAgentContainerImpl::PassKey)
     : agent_host_(owning_container.GetSupplementable()->GetExecutionContext()),
       receiver_(this,
@@ -309,7 +310,7 @@ void AnnotationAgentImpl::Attach(AnnotationAgentContainerImpl::PassKey) {
 
   if (search_range_start_node_id_.has_value()) {
     Node* search_range_start_node =
-        Node::FromDomNodeId(search_range_start_node_id_.value());
+        Node::FromDomNodeId(search_range_start_node_id_->value());
     // Check if the search range start node is null, which is not in the
     // document.
     if (!search_range_start_node || search_range->collapsed()) {
