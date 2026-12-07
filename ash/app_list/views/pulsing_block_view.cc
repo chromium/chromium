@@ -70,13 +70,14 @@ PulsingBlockView::PulsingBlockView(const gfx::Size& size,
               views::Builder<views::View>()
                   .CopyAddressTo(&background_color_view_)
                   .SetEnabled(false)
-                  .SetBackground(views::CreateSolidBackground(
+                  .SetPaintToLayer(ui::LAYER_SOLID_COLOR)
+                  .SetBackground(views::CreateLayerBasedSolidBackground(
                       DarkLightModeControllerImpl::Get()->IsDarkModeEnabled()
                           ? SkColorSetA(SK_ColorWHITE, 0x4D)
                           : SkColorSetA(SK_ColorBLACK, 0x33)))
                   .SetPreferredSize(block_size_))
           .SetPreferredSize(block_size_)
-          .SetPaintToLayer()
+          .SetPaintToLayer(ui::LAYER_SOLID_COLOR)
           .Build());
 
   stacked_views->layer()->SetMasksToBounds(true);
@@ -101,9 +102,6 @@ void PulsingBlockView::OnStartDelayTimer() {
     return;
   }
 
-  background_color_view_->SetPaintToLayer();
-  background_color_view_->layer()->SetFillsBoundsOpaquely(false);
-
   SchedulePulsingAnimation(background_color_view_->layer());
 }
 
@@ -111,10 +109,11 @@ void PulsingBlockView::OnThemeChanged() {
   views::View::OnThemeChanged();
 
   if (background_color_view_) {
-    background_color_view_->SetBackground(views::CreateSolidBackground(
-        DarkLightModeControllerImpl::Get()->IsDarkModeEnabled()
-            ? SkColorSetA(SK_ColorWHITE, 0x4D)
-            : SkColorSetA(SK_ColorBLACK, 0x33)));
+    background_color_view_->SetBackground(
+        views::CreateLayerBasedSolidBackground(
+            DarkLightModeControllerImpl::Get()->IsDarkModeEnabled()
+                ? SkColorSetA(SK_ColorWHITE, 0x4D)
+                : SkColorSetA(SK_ColorBLACK, 0x33)));
   }
 }
 
