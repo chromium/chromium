@@ -17,6 +17,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/escape.h"
@@ -31,6 +32,7 @@
 #include "build/build_config.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/webrtc/features.h"
+#include "mojo/public/cpp/system/functions.h"
 #include "net/base/features.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
@@ -202,6 +204,11 @@ class NetworkServiceBoostIOThreadTest : public testing::Test {
   NetworkService* service() { return service_.get(); }
 
  private:
+  // Constructing an out-of-process NetworkService installs a global Mojo
+  // default process error handler; save and restore the previous handler so it
+  // does not leak across tests in the same batch.
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler_{
+      base::DoNothing()};
   base::test::ScopedFeatureList scoped_feature_list_;
   std::optional<base::test::TaskEnvironment> task_environment_;
   mojo::Remote<mojom::NetworkService> network_service_;
