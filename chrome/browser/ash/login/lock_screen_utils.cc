@@ -82,9 +82,9 @@ std::string GetUserLastInputMethodId(PrefService& local_state,
   if (!account_id.is_valid())
     return std::string();
   user_manager::KnownUser known_user(&local_state);
-  if (const std::string* input_method_id =
+  if (std::optional<std::string_view> input_method_id =
           known_user.GetUserLastInputMethodId(account_id)) {
-    return *input_method_id;
+    return std::string(*input_method_id);
   }
 
   // Try profile prefs. For the ephemeral case known_user does not persist the

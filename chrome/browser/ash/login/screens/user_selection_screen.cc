@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -1051,7 +1052,7 @@ UserSelectionScreen::UpdateAndReturnUserListForAsh() {
     user_info.show_pin_pad_for_password = false;
     if (known_user.GetIsEnterpriseManaged(user->GetAccountId()) &&
         user->GetType() != user_manager::UserType::kPublicAccount) {
-      if (const std::string* account_manager =
+      if (std::optional<std::string_view> account_manager =
               known_user.GetAccountManager(user->GetAccountId())) {
         user_info.user_account_manager = *account_manager;
       } else {

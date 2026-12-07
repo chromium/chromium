@@ -116,11 +116,9 @@ namespace {
 // Read the salt from local state.
 std::string GetUserSalt(const AccountId& account_id) {
   user_manager::KnownUser known_user(Shell::Get()->local_state());
-  if (const std::string* salt =
-          known_user.FindStringPath(account_id, prefs::kQuickUnlockPinSalt)) {
-    return *salt;
-  }
-  return {};
+  return std::string(
+      known_user.FindStringPath(account_id, prefs::kQuickUnlockPinSalt)
+          .value_or(""));
 }
 
 const char* LocalAuthenticationWithPinStateToString(

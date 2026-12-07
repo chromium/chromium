@@ -32,11 +32,8 @@ constexpr AccountId::Literal kDefaultAccountId =
 std::optional<std::string> GetStringPrefValue(KnownUser* known_user,
                                               const AccountId& account_id,
                                               const char* pref_name) {
-  if (const std::string* value =
-          known_user->FindStringPath(account_id, pref_name)) {
-    return *value;
-  }
-  return std::nullopt;
+  return std::optional<std::string>(
+      known_user->FindStringPath(account_id, pref_name));
 }
 }  // namespace
 
@@ -262,9 +259,7 @@ TEST_F(KnownUserTest, FindGaiaIdForGaiaAccount) {
       AccountId::FromUserEmailGaiaId("account1@gmail.com", GaiaId("gaia_id"));
   known_user.SaveKnownUser(kAccountIdGaia);
 
-  const std::string* gaia_id = known_user.FindGaiaID(kAccountIdGaia);
-  ASSERT_TRUE(gaia_id);
-  EXPECT_EQ(*gaia_id, "gaia_id");
+  EXPECT_EQ(known_user.FindGaiaID(kAccountIdGaia), "gaia_id");
 }
 
 // TODO(crbug.com/40731309): Add tests for GetAccountId.

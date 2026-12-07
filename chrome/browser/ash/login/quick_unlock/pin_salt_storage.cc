@@ -22,11 +22,9 @@ PinSaltStorageImpl::~PinSaltStorageImpl() = default;
 // Read the salt from local state.
 std::string PinSaltStorageImpl::GetSalt(const AccountId& account_id) const {
   user_manager::KnownUser known_user(&local_state_.get());
-  if (const std::string* salt =
-          known_user.FindStringPath(account_id, prefs::kQuickUnlockPinSalt)) {
-    return *salt;
-  }
-  return std::string();
+  return std::string(
+      known_user.FindStringPath(account_id, prefs::kQuickUnlockPinSalt)
+          .value_or(""));
 }
 
 // Write the salt to local state.

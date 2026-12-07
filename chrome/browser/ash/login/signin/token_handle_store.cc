@@ -72,7 +72,7 @@ void TokenHandleStore::RegisterPrefs(PrefRegistrySimple* registry) {
 }
 
 bool TokenHandleStore::HasToken(const AccountId& account_id) const {
-  const std::string* token =
+  std::optional<std::string_view> token =
       known_user_->FindStringPath(account_id, kTokenHandlePref);
   return token && !token->empty();
 }
@@ -110,18 +110,18 @@ void TokenHandleStore::IsReauthRequired(
     return;
   }
 
-  const std::string* token =
-      known_user_->FindStringPath(account_id, kTokenHandlePref);
-  if (!token) {
-    // A token fetch is still in flight and we do not have a token yet. This is
-    // not an error case, so no error handling or logging is required.
-    std::move(callback).Run(account_id, /*token=*/std::string(),
-                            /*reauth_required=*/false);
-    return;
-  }
+  ASSIGN_OR_RETURN(
+      std::string_view token,
+      known_user_->FindStringPath(account_id, kTokenHandlePref), [&] {
+        // A token fetch is still in flight and we do not have a token yet. This
+        // is not an error case, so no error handling or logging is required.
+        std::move(callback).Run(account_id, /*token=*/std::string(),
+                                /*reauth_required=*/false);
+      });
 
-  if (invalid_token_for_testing_ == *token) {
-    std::move(callback).Run(account_id, *token, /*reauth_required=*/true);
+  if (invalid_token_for_testing_ == token) {
+    std::move(callback).Run(account_id, std::string(token),
+                            /*reauth_required=*/true);
     return;
   }
 
@@ -133,7 +133,7 @@ void TokenHandleStore::IsReauthRequired(
   // destroy the owned `GaiaOAuthClient`, therefore invalidating the weak_ptrs
   // referencing it.
   pending_checks_[account_id] = std::make_unique<TokenHandleChecker>(
-      account_id, *token, url_loader_factory);
+      account_id, token, url_loader_factory);
 
   pending_checks_[account_id]->StartCheck(base::BindOnce(
       &TokenHandleStore::OnCheckToken, weak_factory_.GetWeakPtr()));
@@ -277,9 +277,8 @@ void TokenHandleStore::ReplyToTokenHandleCheck(
     const AccountId& account_id,
     const TokenHandleChecker::Status& status,
     std::optional<bool> user_has_gaia_password) {
-  if (const std::string* pref_status =
-          known_user_->FindStringPath(account_id, kTokenHandleStatusPref);
-      pref_status != nullptr && *pref_status == kTokenHandleStatusStale) {
+  if (known_user_->FindStringPath(account_id, kTokenHandleStatusPref) ==
+      kTokenHandleStatusStale) {
     // Token handle has been marked as stale, we defer replying to checks
     // until we fetch the new token handle.
     return;
@@ -317,17 +316,13 @@ void TokenHandleStore::ScheduleFetcherDelete(const AccountId& account_id) {
 
 bool TokenHandleStore::HasTokenStatusInvalid(
     const AccountId& account_id) const {
-  const std::string* status =
-      known_user_->FindStringPath(account_id, kTokenHandleStatusPref);
-
-  return status && *status == kTokenHandleStatusInvalid;
+  return known_user_->FindStringPath(account_id, kTokenHandleStatusPref) ==
+         kTokenHandleStatusInvalid;
 }
 
 bool TokenHandleStore::IsTokenHandleStale(const AccountId& account_id) const {
-  const std::string* status =
-      known_user_->FindStringPath(account_id, kTokenHandleStatusPref);
-
-  return status && *status == kTokenHandleStatusStale;
+  return known_user_->FindStringPath(account_id, kTokenHandleStatusPref) ==
+         kTokenHandleStatusStale;
 }
 
 void TokenHandleStore::SetInvalidTokenForTesting(const char* token) {

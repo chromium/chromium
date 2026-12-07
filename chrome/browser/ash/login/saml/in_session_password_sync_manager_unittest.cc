@@ -130,9 +130,7 @@ TEST_F(InSessionPasswordSyncManagerTest, AuthenticateTokenNotInitialized) {
   manager_->OnTokenCreated(kFakeToken);
   EXPECT_FALSE(IsReauthRequiredBySamlTokenMismatch());
   EXPECT_FALSE(IsTokenFetcherCreated());
-  const std::string* sync_token =
-      known_user_->GetPasswordSyncToken(saml_login_account_id1_);
-  ASSERT_TRUE(sync_token);
-  EXPECT_EQ(kFakeToken, *sync_token);
+  EXPECT_EQ(known_user_->GetPasswordSyncToken(saml_login_account_id1_),
+            kFakeToken);
 }
 }  // namespace ash

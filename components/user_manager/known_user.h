@@ -37,6 +37,10 @@ enum class ProfileRequiresPolicy {
 };
 
 // Accessor for attributes of per-user properties stored in local_state.
+//
+// Getters that return a `std::string_view` return a view into memory owned by
+// the `PrefService`. A later write to the known user prefs may invalidate it,
+// so copy the value if it has to outlive that.
 class USER_MANAGER_EXPORT KnownUser final {
  public:
   // Constructing KnownUser is cheap.
@@ -56,9 +60,10 @@ class USER_MANAGER_EXPORT KnownUser final {
                const std::string& path,
                std::optional<base::Value> opt_value);
 
-  // Returns `nullptr` if value is not found or not a string.
-  const std::string* FindStringPath(const AccountId& account_id,
-                                    std::string_view path) const;
+  // Returns `std::nullopt` if value is not found or not a string. The returned
+  // view points into memory owned by the `PrefService`, see the class comment.
+  std::optional<std::string_view> FindStringPath(const AccountId& account_id,
+                                                 std::string_view path) const;
 
   // Returns true if |account_id| preference by |path| does exist,
   // fills in |out_value|. Otherwise returns false.
@@ -151,8 +156,10 @@ class USER_MANAGER_EXPORT KnownUser final {
   // `account_id`.
   void UpdateId(const AccountId& account_id);
 
-  // Find GAIA ID for user with `account_id`, returns `nullptr` if not found.
-  const std::string* FindGaiaID(const AccountId& account_id);
+  // Find GAIA ID for user with `account_id`, returns `std::nullopt` if not
+  // found. The returned view points into memory owned by the `PrefService`, see
+  // the class comment.
+  std::optional<std::string_view> FindGaiaID(const AccountId& account_id) const;
 
   // Setter and getter for DeviceId known user string preference.
   void SetDeviceId(const AccountId& account_id, const std::string& device_id);
@@ -226,11 +233,18 @@ class USER_MANAGER_EXPORT KnownUser final {
 
   void SetAccountManager(const AccountId& account_id,
                          const std::string& manager);
-  const std::string* GetAccountManager(const AccountId& account_id);
+
+  // The returned view points into memory owned by the `PrefService`, see the
+  // class comment.
+  std::optional<std::string_view> GetAccountManager(
+      const AccountId& account_id) const;
   void SetUserLastLoginInputMethodId(const AccountId& account_id,
                                      const std::string& input_method_id);
 
-  const std::string* GetUserLastInputMethodId(const AccountId& account_id);
+  // The returned view points into memory owned by the `PrefService`, see the
+  // class comment.
+  std::optional<std::string_view> GetUserLastInputMethodId(
+      const AccountId& account_id) const;
 
   // Exposes the user's PIN length in local state for PIN auto submit.
   void SetUserPinLength(const AccountId& account_id, int pin_length);
@@ -247,7 +261,10 @@ class USER_MANAGER_EXPORT KnownUser final {
   void SetPasswordSyncToken(const AccountId& account_id,
                             const std::string& token);
 
-  const std::string* GetPasswordSyncToken(const AccountId& account_id) const;
+  // The returned view points into memory owned by the `PrefService`, see the
+  // class comment.
+  std::optional<std::string_view> GetPasswordSyncToken(
+      const AccountId& account_id) const;
 
   // Removes password sync token associated with the user. Can be relevant e.g.
   // if user switches from SAML to GAIA.

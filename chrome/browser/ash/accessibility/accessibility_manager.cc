@@ -2557,9 +2557,10 @@ const std::string AccessibilityManager::GetBluetoothBrailleDisplayAddress()
   user_manager::KnownUser known_user(&local_state_.get());
   // |user_list| is sorted by last log in date. Take the most recent user to
   // log in.
-  const std::string* val = known_user.FindStringPath(
-      user_list[0]->GetAccountId(), kUserBluetoothBrailleDisplayAddress);
-  return val ? *val : std::string();
+  return std::string(known_user
+                         .FindStringPath(user_list[0]->GetAccountId(),
+                                         kUserBluetoothBrailleDisplayAddress)
+                         .value_or(""));
 }
 
 void AccessibilityManager::UpdateBluetoothBrailleDisplayAddress(

@@ -5,7 +5,9 @@
 #include "chrome/browser/ash/login/saml/password_sync_token_verifier.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_login_pref_names.h"
@@ -118,7 +120,7 @@ void PasswordSyncTokenVerifier::PerformTokenCheck() {
   // Get current sync token for primary_user_.
   std::string token_to_verify = fake_token;
   user_manager::KnownUser known_user(&local_state_.get());
-  const std::string* sync_token =
+  std::optional<std::string_view> sync_token =
       known_user.GetPasswordSyncToken(primary_user_->GetAccountId());
   // Local copy of the token exists on the device and will be used for
   // verification. Otherwise we will create it by sending user through the

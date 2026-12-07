@@ -7,7 +7,6 @@
 
 #include <memory>
 #include <string>
-#include <unordered_map>
 
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
@@ -15,6 +14,7 @@
 #include "components/account_id/account_id.h"
 #include "components/user_manager/user.h"
 #include "net/base/backoff_entry.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 class PrefService;
 
@@ -60,8 +60,8 @@ class PasswordSyncTokenCheckersCollection
   const scoped_refptr<network::SharedURLLoaderFactory>
       shared_url_loader_factory_;
 
-  std::unordered_map<std::string,
-                     std::unique_ptr<PasswordSyncTokenLoginChecker>>
+  absl::flat_hash_map<std::string,
+                      std::unique_ptr<PasswordSyncTokenLoginChecker>>
       sync_token_checkers_;
   net::BackoffEntry sync_token_retry_backoff_;
 };

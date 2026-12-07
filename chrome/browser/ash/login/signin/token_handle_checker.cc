@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -44,7 +45,7 @@ std::string StatusToString(const TokenHandleChecker::Status& status) {
 
 TokenHandleChecker::TokenHandleChecker(
     const AccountId& account_id,
-    const std::string& token,
+    std::string_view token,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory)
     : account_id_(account_id),
       token_(token),

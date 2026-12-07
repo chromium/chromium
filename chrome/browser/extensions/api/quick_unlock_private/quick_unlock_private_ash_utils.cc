@@ -39,11 +39,9 @@ using QuickUnlockStorage = ash::quick_unlock::QuickUnlockStorage;
 // Read the salt from local state.
 std::string GetUserSalt(const AccountId& account_id) {
   user_manager::KnownUser known_user{g_browser_process->local_state()};
-  if (const std::string* salt = known_user.FindStringPath(
-          account_id, ash::prefs::kQuickUnlockPinSalt)) {
-    return *salt;
-  }
-  return {};
+  return std::string(
+      known_user.FindStringPath(account_id, ash::prefs::kQuickUnlockPinSalt)
+          .value_or(""));
 }
 
 QuickUnlockPrivateGetAuthTokenHelper::QuickUnlockPrivateGetAuthTokenHelper(

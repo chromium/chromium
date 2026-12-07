@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -140,9 +141,9 @@ void GetFilesIdSaltReady(
     base::OnceCallback<void(const std::string&)> files_id_callback) {
   CHECK(CanGetFilesId(), base::NotFatalUntil::M162);
   user_manager::KnownUser known_user(local_state);
-  if (const std::string* stored_value =
+  if (std::optional<std::string_view> stored_value =
           known_user.FindStringPath(account_id, kWallpaperFilesId)) {
-    std::move(files_id_callback).Run(*stored_value);
+    std::move(files_id_callback).Run(std::string(*stored_value));
     return;
   }
 

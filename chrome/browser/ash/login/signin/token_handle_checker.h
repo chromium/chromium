@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ASH_LOGIN_SIGNIN_TOKEN_HANDLE_CHECKER_H_
 
 #include <string>
+#include <string_view>
 
 #include "base/functional/callback.h"
 #include "base/time/time.h"
@@ -35,7 +36,7 @@ class TokenHandleChecker : public gaia::GaiaOAuthClient::Delegate {
 
   TokenHandleChecker(
       const AccountId& account_id,
-      const std::string& token,
+      std::string_view token,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
 
   TokenHandleChecker(const TokenHandleChecker&) = delete;

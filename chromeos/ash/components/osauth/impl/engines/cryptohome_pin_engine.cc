@@ -90,11 +90,9 @@ void CryptohomePinEngine::PerformAuthenticationAttempt(
 std::string CryptohomePinEngine::GetUserSalt(const AccountId& account_id,
                                              PrefService* local_state) const {
   user_manager::KnownUser known_user(local_state);
-  if (const std::string* salt =
-          known_user.FindStringPath(account_id, prefs::kQuickUnlockPinSalt)) {
-    return *salt;
-  }
-  return {};
+  return std::string(
+      known_user.FindStringPath(account_id, prefs::kQuickUnlockPinSalt)
+          .value_or(""));
 }
 
 CryptohomePinEngineFactory::CryptohomePinEngineFactory(PrefService* local_state)

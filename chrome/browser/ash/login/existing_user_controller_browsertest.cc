@@ -990,10 +990,7 @@ IN_PROC_BROWSER_TEST_F(ExistingUserControllerProfileTest,
   EXPECT_TRUE(known_user.GetIsEnterpriseManaged(managed_user_.account_id));
 
   // Verify that managed_by has been stored in prefs
-  const std::string* manager =
-      known_user.GetAccountManager(managed_user_.account_id);
-  ASSERT_TRUE(manager);
-  EXPECT_EQ(*manager, kManager);
+  EXPECT_EQ(known_user.GetAccountManager(managed_user_.account_id), kManager);
 
   // Set the lock screen so that the managed warning can be queried.
   ScreenLockerTester().Lock();
@@ -1016,10 +1013,8 @@ IN_PROC_BROWSER_TEST_F(ExistingUserControllerProfileTest, ManagedUserDomain) {
   EXPECT_TRUE(known_user.GetIsEnterpriseManaged(managed_user_.account_id));
 
   // Verify that managed_by has been stored in prefs
-  const std::string* manager =
-      known_user.GetAccountManager(managed_user_.account_id);
-  ASSERT_TRUE(manager);
-  EXPECT_EQ(*manager, kManagedDomain);
+  EXPECT_EQ(known_user.GetAccountManager(managed_user_.account_id),
+            kManagedDomain);
 
   // Set the lock screen so that the managed warning can be queried.
   ScreenLockerTester().Lock();

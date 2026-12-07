@@ -6,8 +6,10 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/check_deref.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/login/saml/password_sync_token_login_checker.h"
 #include "components/user_manager/known_user.h"
 #include "components/user_manager/user.h"
@@ -50,32 +52,36 @@ void PasswordSyncTokenCheckersCollection::StartPasswordSyncCheckers(
       continue;
 
     user_manager::KnownUser known_user(&local_state_.get());
-    const std::string* sync_token =
-        known_user.GetPasswordSyncToken(user->GetAccountId());
-    if (sync_token && !sync_token->empty() &&
-        !sync_token_checkers_.contains(*sync_token)) {
-      sync_token_checkers_.insert(
-          {*sync_token, std::make_unique<PasswordSyncTokenLoginChecker>(
-                            shared_url_loader_factory_, user->GetAccountId(),
-                            *sync_token, &sync_token_retry_backoff_)});
-      if (observer)
-        sync_token_checkers_[*sync_token]->AddObserver(observer);
-      sync_token_checkers_[*sync_token]->AddObserver(this);
-      sync_token_checkers_[*sync_token]->RecordTokenPollingStart();
-      sync_token_checkers_[*sync_token]->CheckForPasswordNotInSync();
+    std::string_view sync_token =
+        known_user.GetPasswordSyncToken(user->GetAccountId()).value_or("");
+    if (sync_token.empty()) {
+      continue;
     }
+
+    auto [it, inserted] = sync_token_checkers_.try_emplace(sync_token);
+    if (!inserted) {
+      continue;
+    }
+
+    auto& [token, checker] = *it;
+    checker = std::make_unique<PasswordSyncTokenLoginChecker>(
+        shared_url_loader_factory_, user->GetAccountId(), token,
+        &sync_token_retry_backoff_);
+    if (observer) {
+      checker->AddObserver(observer);
+    }
+    checker->AddObserver(this);
+    checker->RecordTokenPollingStart();
+    checker->CheckForPasswordNotInSync();
   }
 }
 
 void PasswordSyncTokenCheckersCollection::OnInvalidSyncToken(
     const AccountId& account_id) {
   user_manager::KnownUser known_user(&local_state_.get());
-  const std::string* sync_token = known_user.GetPasswordSyncToken(account_id);
-  if (!sync_token)
-    return;
-  if (sync_token_checkers_.contains(*sync_token)) {
-    sync_token_checkers_.erase(*sync_token);
-  }
+  ASSIGN_OR_RETURN(std::string_view sync_token,
+                   known_user.GetPasswordSyncToken(account_id), [] {});
+  sync_token_checkers_.erase(sync_token);
 }
 
 }  // namespace ash

@@ -11,7 +11,6 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/test/test_future.h"
-#include "base/types/optional_util.h"
 #include "chrome/browser/ash/login/signin/token_handle_store_factory.h"
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -108,7 +107,7 @@ class TokenHandleServiceTest : public testing::Test {
   }
 
   std::optional<std::string> GetTokenHandleStatus() {
-    return base::OptionalFromPtr(
+    return std::optional<std::string>(
         user_manager::KnownUser(
             TestingBrowserProcess::GetGlobal()->local_state())
             .FindStringPath(account_id_, kTokenHandleStatusPref));
