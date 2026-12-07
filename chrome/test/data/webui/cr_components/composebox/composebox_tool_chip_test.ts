@@ -130,4 +130,17 @@ suite('ComposeboxToolChipTest', () => {
         assertTrue(!!button);
         assertEquals('Remove Canvas', button.getAttribute('aria-label'));
       });
+
+  test('Renders a tool outside the Mojom enum without a config', async () => {
+    loadTimeData.overrideValues({useSearchboxConfigIconIds: false});
+    const unknownTool: number = 999;
+    toolChip['inputState'] = new MockInputState({
+      activeTool: unknownTool,
+      toolConfigs: [],
+    });
+    await microtasksFinished();
+
+    assertEquals('', $$<CrIconElement>(toolChip, '.tool-icon')!.icon);
+    assertEquals('', $$(toolChip, '.tool-label')!.textContent.trim());
+  });
 });

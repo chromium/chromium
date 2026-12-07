@@ -551,8 +551,10 @@ export function recordContextualElementShownMetric(
   recordEnumerationValue(metricName, contextType, ContextType.MAX_VALUE + 1);
 }
 
+// Tools and models are server-defined keys, so these helpers accept values
+// outside the Mojom enums.
 export function recordToolModeSelection(
-    mode: ToolMode, composeboxSource: string, popupType: string) {
+    mode: number, composeboxSource: string, popupType: string) {
   let contextType = ContextType.UNKNOWN;
   switch (mode) {
     case ToolMode.kImageGen:
@@ -564,26 +566,15 @@ export function recordToolModeSelection(
     case ToolMode.kCanvas:
       contextType = ContextType.CANVAS;
       break;
-    case ToolMode.kUnspecified:
-    case ToolMode.kGeminiPro:
-    case ToolMode.kDeepBrowse:
-    case ToolMode.kImageGenSelfie:
-    case ToolMode.kImageGenUpload:
-    case ToolMode.kDisableSuggest:
-    case ToolMode.kAim:
-    case ToolMode.kAimGenPrompt:
-    case ToolMode.kAgentTask:
-    case ToolMode.kSearchMore:
-      break;
     default:
-      assertNotReachedCase(mode);
+      break;
   }
   recordContextualElementClickedMetric(
       composeboxSource, popupType, contextType);
 }
 
 export function recordToolModeShown(
-    mode: ToolMode, composeboxSource: string, popupType: string) {
+    mode: number, composeboxSource: string, popupType: string) {
   let contextType = ContextType.UNKNOWN;
   switch (mode) {
     case ToolMode.kImageGen:
@@ -595,25 +586,14 @@ export function recordToolModeShown(
     case ToolMode.kCanvas:
       contextType = ContextType.CANVAS;
       break;
-    case ToolMode.kUnspecified:
-    case ToolMode.kGeminiPro:
-    case ToolMode.kDeepBrowse:
-    case ToolMode.kImageGenSelfie:
-    case ToolMode.kImageGenUpload:
-    case ToolMode.kDisableSuggest:
-    case ToolMode.kAim:
-    case ToolMode.kAimGenPrompt:
-    case ToolMode.kAgentTask:
-    case ToolMode.kSearchMore:
-      break;
     default:
-      assertNotReachedCase(mode);
+      break;
   }
   recordContextualElementShownMetric(composeboxSource, popupType, contextType);
 }
 
 export function recordModelModeSelection(
-    model: ModelMode, composeboxSource: string, popupType: string) {
+    model: number, composeboxSource: string, popupType: string) {
   let contextType = ContextType.UNKNOWN;
   switch (model) {
     case ModelMode.kGeminiRegular:
@@ -628,30 +608,15 @@ export function recordModelModeSelection(
     case ModelMode.kGeminiProNoGenUi:
       contextType = ContextType.PRO_NO_GEN_UI_MODEL;
       break;
-    case ModelMode.kUnspecified:
-    case ModelMode.kGeminiFlashLatest:
-    case ModelMode.kGeminiProLatest:
-    case ModelMode.kGeminiPreview:
-    case ModelMode.kAimModelAlfa:
-    case ModelMode.kAimModelBravo:
-    case ModelMode.kAimModelCharlie:
-    case ModelMode.kAimModelDelta:
-    case ModelMode.kAimModelEcho:
-    case ModelMode.kAimModelFoxtrot:
-    case ModelMode.kAimModelGolf:
-    case ModelMode.kAimModelHotel:
-    case ModelMode.kAimModelIndia:
-    case ModelMode.kAimModelJuliett:
-      break;
     default:
-      assertNotReachedCase(model);
+      break;
   }
   recordContextualElementClickedMetric(
       composeboxSource, popupType, contextType);
 }
 
 export function recordModelModeShown(
-    model: ModelMode, composeboxSource: string, popupType: string) {
+    model: number, composeboxSource: string, popupType: string) {
   let contextType = ContextType.UNKNOWN;
   switch (model) {
     case ModelMode.kGeminiRegular:
@@ -666,23 +631,8 @@ export function recordModelModeShown(
     case ModelMode.kGeminiProNoGenUi:
       contextType = ContextType.PRO_NO_GEN_UI_MODEL;
       break;
-    case ModelMode.kUnspecified:
-    case ModelMode.kGeminiFlashLatest:
-    case ModelMode.kGeminiProLatest:
-    case ModelMode.kGeminiPreview:
-    case ModelMode.kAimModelAlfa:
-    case ModelMode.kAimModelBravo:
-    case ModelMode.kAimModelCharlie:
-    case ModelMode.kAimModelDelta:
-    case ModelMode.kAimModelEcho:
-    case ModelMode.kAimModelFoxtrot:
-    case ModelMode.kAimModelGolf:
-    case ModelMode.kAimModelHotel:
-    case ModelMode.kAimModelIndia:
-    case ModelMode.kAimModelJuliett:
-      break;
     default:
-      assertNotReachedCase(model);
+      break;
   }
   recordContextualElementShownMetric(composeboxSource, popupType, contextType);
 }

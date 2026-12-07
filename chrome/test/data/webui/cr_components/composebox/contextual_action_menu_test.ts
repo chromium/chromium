@@ -1170,6 +1170,23 @@ suite('ContextualActionMenu', () => {
         !!$$(actionMenu, `[data-model="${ModelMode.kGeminiRegular}"]`));
   });
 
+  test('Renders tools and models outside the Mojom enums', async () => {
+    loadTimeData.overrideValues({useSearchboxConfigIconIds: false});
+    const unknownTool: number = 999;
+    const unknownModel: number = 999;
+    actionMenu.inputState = new MockInputState({
+      allowedTools: [unknownTool],
+      toolConfigs: [],
+      allowedModels: [unknownModel],
+      modelConfigs: [],
+    });
+    actionMenu.showAt(actionMenu);
+    await microtasksFinished();
+
+    assertTrue(!!$$(actionMenu, `[data-mode="${unknownTool}"]`));
+    assertTrue(!!$$(actionMenu, `[data-model="${unknownModel}"]`));
+  });
+
   test('Browser tab suggestions respect allowedInputTypes', async () => {
     // Arrange: Provide tab suggestions but disallow browser tabs in InputState.
     const tabInfo = {

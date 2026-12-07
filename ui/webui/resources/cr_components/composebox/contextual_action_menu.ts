@@ -722,7 +722,9 @@ export class ContextualActionMenuElement extends
     return new Set((this.aimThreadRestoredTabs || []).map(t => t.tabId));
   }
 
-  protected getToolLabel_(tool: ToolMode): string {
+  // Takes any key, since the server can send tools that this client doesn't
+  // know.
+  protected getToolLabel_(tool: number): string {
     if (this.inputState) {
       const config = this.inputState.toolConfigs.find(c => c.tool === tool);
       if (config && config.menuLabel) {
@@ -736,23 +738,12 @@ export class ContextualActionMenuElement extends
         return this.i18n('createImages');
       case ToolMode.kCanvas:
         return this.i18n('canvas');
-      case ToolMode.kUnspecified:
-      case ToolMode.kGeminiPro:
-      case ToolMode.kDeepBrowse:
-      case ToolMode.kImageGenSelfie:
-      case ToolMode.kImageGenUpload:
-      case ToolMode.kDisableSuggest:
-      case ToolMode.kAim:
-      case ToolMode.kAimGenPrompt:
-      case ToolMode.kAgentTask:
-      case ToolMode.kSearchMore:
-        return '';
       default:
-        assertNotReachedCase(tool);
+        return '';
     }
   }
 
-  protected getModelLabel_(model: ModelMode): string {
+  protected getModelLabel_(model: number): string {
     if (this.inputState) {
       const config = this.inputState.modelConfigs.find(c => c.model === model);
       if (config && config.menuLabel) {
@@ -760,31 +751,12 @@ export class ContextualActionMenuElement extends
       }
     }
     switch (model) {
-      // We don't have a string for the regular model in the client code.
-      case ModelMode.kGeminiRegular:
-        return '';
       case ModelMode.kGeminiProAutoroute:
         return this.i18n('geminiModelAuto');
       case ModelMode.kGeminiPro:
         return this.i18n('geminiModelThinking');
-      case ModelMode.kUnspecified:
-      case ModelMode.kGeminiProNoGenUi:
-      case ModelMode.kGeminiFlashLatest:
-      case ModelMode.kGeminiProLatest:
-      case ModelMode.kGeminiPreview:
-      case ModelMode.kAimModelAlfa:
-      case ModelMode.kAimModelBravo:
-      case ModelMode.kAimModelCharlie:
-      case ModelMode.kAimModelDelta:
-      case ModelMode.kAimModelEcho:
-      case ModelMode.kAimModelFoxtrot:
-      case ModelMode.kAimModelGolf:
-      case ModelMode.kAimModelHotel:
-      case ModelMode.kAimModelIndia:
-      case ModelMode.kAimModelJuliett:
-        return '';
       default:
-        assertNotReachedCase(model);
+        return '';
     }
   }
 
@@ -1453,7 +1425,7 @@ export class ContextualActionMenuElement extends
     return this.supportedTools_.get(mode)?.icon;
   }
 
-  protected getIconForModelMode_(mode: ModelMode): string|undefined {
+  protected getIconForModelMode_(mode: number): string|undefined {
     if (getLoadTimeBoolean('useSearchboxConfigIconIds', false) &&
         this.inputState) {
       const config = this.inputState.modelConfigs.find(c => c.model === mode);
@@ -1473,22 +1445,8 @@ export class ContextualActionMenuElement extends
         return 'composebox:timer';
       case ModelMode.kGeminiFlashLatest:
         return 'composebox:bolt';
-      case ModelMode.kUnspecified:
-      case ModelMode.kGeminiProLatest:
-      case ModelMode.kGeminiPreview:
-      case ModelMode.kAimModelAlfa:
-      case ModelMode.kAimModelBravo:
-      case ModelMode.kAimModelCharlie:
-      case ModelMode.kAimModelDelta:
-      case ModelMode.kAimModelEcho:
-      case ModelMode.kAimModelFoxtrot:
-      case ModelMode.kAimModelGolf:
-      case ModelMode.kAimModelHotel:
-      case ModelMode.kAimModelIndia:
-      case ModelMode.kAimModelJuliett:
-        return undefined;
       default:
-        assertNotReachedCase(mode);
+        return undefined;
     }
   }
 }

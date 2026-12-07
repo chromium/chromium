@@ -2023,6 +2023,24 @@ suite('ComposeboxMixinTest', () => {
     assertEquals(1, metrics.count(`${metricName}.ProNoGenUiModel`, 0));
   });
 
+  test(
+      'metrics are recorded for tools and models outside the Mojom enums',
+      () => {
+        element.composeboxSource = 'TestEmbedder';
+
+        const metricName =
+            'TestEmbedder.AimEntrypoint.AimPopup.ContextualElement.Clicked';
+        const unknownKey: number = 999;
+        element.onToolClick(new CustomEvent('tool-click', {
+          detail: {toolMode: unknownKey},
+        }));
+        element.onModelClick(new CustomEvent('model-click', {
+          detail: {model: unknownKey},
+        }));
+        assertEquals(2, metrics.count(metricName, ContextType.UNKNOWN));
+        assertEquals(2, metrics.count(`${metricName}.Unknown`, 0));
+      });
+
   test('metrics are recorded for file uploads', () => {
     element.composeboxSource = 'TestEmbedder';
 

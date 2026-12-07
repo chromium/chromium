@@ -9,7 +9,6 @@ import './icons.html.js';
 import './searchbox_config_icons.html.js';
 
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
-import {assertNotReachedCase} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getLoadTimeBoolean} from './common.js';
@@ -55,27 +54,18 @@ export class ComposeboxToolChipElement extends I18nMixinLit
         return config.chipLabel;
       }
     }
-    // Fallback to i18n strings
-    switch (this.inputState.activeTool) {
+    // Fallback to i18n strings. The server can send tools that this client
+    // doesn't know, so this switches on a plain number.
+    const tool: number = this.inputState.activeTool;
+    switch (tool) {
       case ToolMode.kDeepSearch:
         return this.i18n('deepSearch');
       case ToolMode.kImageGen:
         return this.i18n('createImages');
       case ToolMode.kCanvas:
         return this.i18n('canvas');
-      case ToolMode.kUnspecified:
-      case ToolMode.kGeminiPro:
-      case ToolMode.kDeepBrowse:
-      case ToolMode.kImageGenSelfie:
-      case ToolMode.kImageGenUpload:
-      case ToolMode.kDisableSuggest:
-      case ToolMode.kAim:
-      case ToolMode.kAimGenPrompt:
-      case ToolMode.kAgentTask:
-      case ToolMode.kSearchMore:
-        return '';
       default:
-        assertNotReachedCase(this.inputState.activeTool);
+        return '';
     }
   }
 
@@ -97,7 +87,8 @@ export class ComposeboxToolChipElement extends I18nMixinLit
       return `searchbox_config:${config ? config.icon : 0}`;
     }
 
-    switch (this.inputState.activeTool) {
+    const tool: number = this.inputState.activeTool;
+    switch (tool) {
       case ToolMode.kDeepSearch:
         return 'composebox:travel-explore';
       case ToolMode.kImageGen:
@@ -105,19 +96,8 @@ export class ComposeboxToolChipElement extends I18nMixinLit
                                      'composebox:nanoBanana-custom';
       case ToolMode.kCanvas:
         return 'composebox:draft-spark';
-      case ToolMode.kUnspecified:
-      case ToolMode.kGeminiPro:
-      case ToolMode.kDeepBrowse:
-      case ToolMode.kImageGenSelfie:
-      case ToolMode.kImageGenUpload:
-      case ToolMode.kDisableSuggest:
-      case ToolMode.kAim:
-      case ToolMode.kAimGenPrompt:
-      case ToolMode.kAgentTask:
-      case ToolMode.kSearchMore:
-        return '';
       default:
-        assertNotReachedCase(this.inputState.activeTool);
+        return '';
     }
   }
 
