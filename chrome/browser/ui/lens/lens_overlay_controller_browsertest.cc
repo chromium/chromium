@@ -1538,13 +1538,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
             lens::INJECTED_IMAGE);
 }
 
-// TODO(https://crbug.com/485838444): Race condition when deciding whether to
-// call `LensOverlayController::NotifyOverlayClosing()` is flaky when animations
-// are enabled, always hit when animations are off (current state).
-//
-// Fix the call path for the notification and re-enable this test.
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
-                       DISABLED_CloseSidePanel) {
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest, CloseSidePanel) {
   WaitForPaint();
 
   // State should start in off.
