@@ -102,15 +102,15 @@ class DeclarativeConditionSet {
 
  private:
   using URLMatcherIdToCondition =
-      std::map<base::MatcherStringPattern::ID, const ConditionT*>;
+      std::map<base::MatcherStringPattern::ID, raw_ptr<const ConditionT>>;
 
   DeclarativeConditionSet(
       Conditions conditions,
       const URLMatcherIdToCondition& match_id_to_condition,
       const std::vector<const ConditionT*>& conditions_without_urls);
 
-  const URLMatcherIdToCondition match_id_to_condition_;
   const Conditions conditions_;
+  const URLMatcherIdToCondition match_id_to_condition_;
   const std::vector<raw_ptr<const ConditionT>> conditions_without_urls_;
 };
 
@@ -344,8 +344,8 @@ DeclarativeConditionSet<ConditionT>::DeclarativeConditionSet(
     Conditions conditions,
     const URLMatcherIdToCondition& match_id_to_condition,
     const std::vector<const ConditionT*>& conditions_without_urls)
-    : match_id_to_condition_(match_id_to_condition),
-      conditions_(std::move(conditions)),
+    : conditions_(std::move(conditions)),
+      match_id_to_condition_(match_id_to_condition),
       conditions_without_urls_(
           base::ToVector<raw_ptr<const ConditionT>>(conditions_without_urls)) {}
 
