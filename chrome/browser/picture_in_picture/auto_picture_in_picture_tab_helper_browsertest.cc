@@ -4700,13 +4700,7 @@ IN_PROC_BROWSER_TEST_P(AutoPictureInPictureTabHelperHatsDocumentPipBrowserTest,
   GetUserMediaAndAccept(web_contents);
 
   // Trigger Auto-PiP by switching to a new tab.
-  {
-    content::MediaStartStopObserver enter_pip_observer(
-        web_contents,
-        content::MediaStartStopObserver::Type::kEnterPictureInPicture);
-    OpenNewTab(browser());
-    enter_pip_observer.Wait();
-  }
+  SwitchToNewTabAndWaitForAutoPip();
   ASSERT_TRUE(web_contents->HasPictureInPictureDocument());
   auto* pip_contents =
       PictureInPictureWindowManager::GetInstance()->GetChildWebContents();
@@ -4766,13 +4760,7 @@ IN_PROC_BROWSER_TEST_P(AutoPictureInPictureTabHelperHatsVideoPipBrowserTest,
   SetExpectedHasHighEngagement(true);
 
   // Trigger Auto-PiP by switching to a new tab.
-  {
-    content::MediaStartStopObserver enter_pip_observer(
-        web_contents,
-        content::MediaStartStopObserver::Type::kEnterPictureInPicture);
-    OpenNewTab(browser());
-    enter_pip_observer.Wait();
-  }
+  SwitchToNewTabAndWaitForAutoPip();
   ASSERT_TRUE(web_contents->HasPictureInPictureVideo());
 
   // Interact with the Auto-PiP window.
