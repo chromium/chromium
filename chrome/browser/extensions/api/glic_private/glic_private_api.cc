@@ -20,6 +20,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/extensions/glic_util.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
@@ -40,6 +41,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/contextual_tasks/public/account_utils.h"
@@ -735,8 +737,6 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
 
-  tabs::TabInterface* tab_interface = nullptr;
-
   content::RenderFrameHost* rfh = GetRfhForDocumentId(document_id);
   std::optional<extensions::api::glic_private::ErrorCode> validation_error =
       ValidateRenderFrameHost(profile, rfh);
@@ -758,12 +758,8 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
                         guest_view->embedder_web_contents())) {
     web_contents = guest_view->embedder_web_contents();
   }
-  tab_interface = tabs::TabInterface::MaybeGetFromContents(web_contents);
-  if (!tab_interface) {
-    Respond(GetPromptResponseValueAndLog(
-        extensions::api::glic_private::ErrorCode::kLocalNoActiveTab));
-    return;
-  }
+  tabs::TabInterface* tab_interface =
+      tabs::TabInterface::MaybeGetFromContents(web_contents);
 
   glic::GlicKeyedService* glic_service =
       glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile,
@@ -774,6 +770,11 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
   }
 
   if (target_url.has_value()) {
+    if (!tab_interface) {
+      Respond(GetPromptResponseValueAndLog(
+          extensions::api::glic_private::ErrorCode::kLocalNoActiveTab));
+      return;
+    }
     BrowserWindowInterface* browser_window =
         tab_interface->GetBrowserWindowInterface();
     NavigateParams nav_params =
@@ -816,6 +817,18 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
     // destination finishes loading.
     options.target.surface = target_tab->GetHandle();
   } else if (in_new_tab) {
+    BrowserWindowInterface* browser_window = nullptr;
+    if (tab_interface) {
+      browser_window = tab_interface->GetBrowserWindowInterface();
+    } else if (contextual_tasks::ContextualTasksPanelController::
+                   IsWebContentsInPanel(web_contents)) {
+      browser_window = webui::GetBrowserWindowInterface(web_contents);
+    }
+    if (!browser_window) {
+      Respond(GetPromptResponseValueAndLog(
+          extensions::api::glic_private::ErrorCode::kLocalNoActiveTab));
+      return;
+    }
     bool open_in_foreground = true;
     if (invocation_source !=
         api::glic_private::InvocationSource::kWebContinuity) {
@@ -832,9 +845,13 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
                              !profile_state.user_enable_actuation_on_web;
       }
     }
-    options.target.surface = glic::NewTab(
-        tab_interface->GetBrowserWindowInterface(), open_in_foreground);
+    options.target.surface = glic::NewTab(browser_window, open_in_foreground);
   } else {
+    if (!tab_interface) {
+      Respond(GetPromptResponseValueAndLog(
+          extensions::api::glic_private::ErrorCode::kLocalNoActiveTab));
+      return;
+    }
     options.target.surface = tab_interface->GetHandle();
   }
 

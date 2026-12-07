@@ -7,14 +7,18 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/uuid.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_api_test_base.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/extensions/extension_apitest.h"
+#include "chrome/browser/extensions/tab_helper.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
@@ -29,8 +33,10 @@
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #endif
 
 #include "chrome/browser/profiles/profile.h"
@@ -42,6 +48,8 @@
 #include "chrome/common/extensions/extension_constants.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/actor/core/task_source_info.h"
+#include "components/contextual_tasks/public/contextual_task.h"
+#include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/guest_view/browser/guest_view_base.h"
 #include "components/guest_view/browser/guest_view_manager.h"
@@ -50,6 +58,7 @@
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/prerender_host_id.h"
 #include "content/public/browser/render_frame_host.h"
@@ -1274,20 +1283,13 @@ std::unique_ptr<KeyedService> CreateMockGlicKeyedService(
 }
 }  // namespace
 
-class GlicMessagingWebContinuityBrowserTest : public GlicPrivateApiTestBase {
+class GlicMessagingMockServiceBrowserTest : public GlicPrivateApiTestBase {
  public:
-  GlicMessagingWebContinuityBrowserTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        {{contextual_tasks::kContextualTasks, {}},
-         {extensions_features::kApiGlicPrivate, {}},
-         {extensions_features::kApiGlicAccessFromWebContinuity, {}},
-         {features::kGlicActor, {}},
-         {features::kGlicActorPolicyControlExemption, {}}},
-        {});
+  GlicMessagingMockServiceBrowserTest() {
     create_services_subscription_ =
         BrowserContextDependencyManager::GetInstance()
             ->RegisterCreateServicesCallbackForTesting(
-                base::BindRepeating(&GlicMessagingWebContinuityBrowserTest::
+                base::BindRepeating(&GlicMessagingMockServiceBrowserTest::
                                         OnWillCreateBrowserContextServices,
                                     base::Unretained(this)));
   }
@@ -1334,6 +1336,20 @@ class GlicMessagingWebContinuityBrowserTest : public GlicPrivateApiTestBase {
   base::CallbackListSubscription create_services_subscription_;
   network::TestURLLoaderFactory test_url_loader_factory_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> identity_adaptor_;
+};
+
+class GlicMessagingWebContinuityBrowserTest
+    : public GlicMessagingMockServiceBrowserTest {
+ public:
+  GlicMessagingWebContinuityBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{contextual_tasks::kContextualTasks, {}},
+         {extensions_features::kApiGlicPrivate, {}},
+         {extensions_features::kApiGlicAccessFromWebContinuity, {}},
+         {features::kGlicActor, {}},
+         {features::kGlicActorPolicyControlExemption, {}}},
+        {});
+  }
 };
 
 IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
@@ -1850,6 +1866,138 @@ IN_PROC_BROWSER_TEST_F(
   histogram_tester.ExpectUniqueSample(
       "Glic.Instance.AutoOpenedPanel.FirstAction.WebHandoff",
       glic::DaisyChainFirstAction::kInputSubmitted, 1);
+}
+
+class GlicMessagingContextualTasksSidePanelBrowserTest
+    : public GlicMessagingMockServiceBrowserTest {
+ public:
+  GlicMessagingContextualTasksSidePanelBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{contextual_tasks::kContextualTasks, {}},
+         {contextual_tasks::kContextualTasksRearchitecture, {}},
+         {contextual_tasks::kContextualTasksSidePanelRearchitecture, {}},
+         {extensions_features::kApiGlicPrivate, {}},
+         {extensions_features::kApiGlicAccessFromGoogleWebpage, {}},
+         {features::kGlicActor, {}},
+         {features::kGlicActorPolicyControlExemption, {}}},
+        {});
+  }
+
+ protected:
+  content::WebContents* OpenSidePanelAndWaitForGooglePage() {
+    auto panel_contents_owned = content::WebContents::Create(
+        content::WebContents::CreateParams(profile()));
+    content::WebContents* panel_contents = panel_contents_owned.get();
+    extensions::TabHelper::CreateForWebContents(panel_contents);
+    EXPECT_TRUE(content::NavigateToURL(
+        panel_contents, GURL("https://www.google.com/empty.html")));
+
+    auto* tasks_service =
+        contextual_tasks::ContextualTasksServiceFactory::GetForProfile(
+            profile());
+    EXPECT_TRUE(tasks_service);
+    if (!tasks_service) {
+      return nullptr;
+    }
+    base::Uuid task_id = tasks_service->CreateTask().GetTaskId();
+    auto* panel_controller =
+        contextual_tasks::ContextualTasksPanelController::From(browser());
+    EXPECT_TRUE(panel_controller);
+    if (!panel_controller) {
+      return nullptr;
+    }
+    panel_controller->TransferWebContentsFromTab(
+        task_id, std::move(panel_contents_owned));
+    EXPECT_EQ(nullptr,
+              tabs::TabInterface::MaybeGetFromContents(panel_contents));
+    EXPECT_TRUE(
+        contextual_tasks::ContextualTasksPanelController::IsWebContentsInPanel(
+            panel_contents));
+    return panel_contents;
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingContextualTasksSidePanelBrowserTest,
+                       InvokeFromSidePanelInNewTab) {
+  content::WebContents* panel_contents = OpenSidePanelAndWaitForGooglePage();
+  ASSERT_TRUE(panel_contents);
+  auto interceptor = CreateMockPromptResponseInterceptor("test prompt");
+
+  auto* mock_service = static_cast<glic::MockGlicKeyedService*>(
+      glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                         /*create=*/true));
+  ASSERT_TRUE(mock_service);
+
+  BrowserWindowInterface* expected_window = browser();
+  EXPECT_CALL(
+      *mock_service,
+      InvokeWithAutoSubmit(
+          testing::_,
+          testing::AllOf(
+              testing::Property(
+                  &glic::GlicInvokeOptions::GetInvocationSource,
+                  testing::Eq(glic::mojom::InvocationSource::kUniversalCart)),
+              testing::Field(
+                  &glic::GlicInvokeOptions::target,
+                  testing::Field(
+                      &glic::Target::surface,
+                      testing::VariantWith<glic::NewTab>(
+                          testing::Field(&glic::NewTab::window,
+                                         testing::Eq(expected_window))))))))
+      .Times(1);
+
+  EXPECT_EQ("success",
+            ExecuteInvoke(panel_contents, "TEST_PROMPT_ID", "universal-cart",
+                          std::nullopt, std::nullopt, std::nullopt,
+                          /*in_new_tab=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingContextualTasksSidePanelBrowserTest,
+                       InvokeFromSidePanelWithoutNewTabFails) {
+  content::WebContents* panel_contents = OpenSidePanelAndWaitForGooglePage();
+  ASSERT_TRUE(panel_contents);
+  auto interceptor = CreateMockPromptResponseInterceptor("test prompt");
+
+  auto* mock_service = static_cast<glic::MockGlicKeyedService*>(
+      glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                         /*create=*/true));
+  ASSERT_TRUE(mock_service);
+
+  EXPECT_CALL(*mock_service, InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+
+  EXPECT_EQ("local-no-active-tab",
+            ExecuteInvoke(panel_contents, "TEST_PROMPT_ID", "universal-cart"));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingContextualTasksSidePanelBrowserTest,
+                       InvokeFromNonPanelWebContentsInNewTabFails) {
+  auto non_panel_contents = content::WebContents::Create(
+      content::WebContents::CreateParams(profile()));
+  extensions::TabHelper::CreateForWebContents(non_panel_contents.get());
+  ASSERT_TRUE(content::NavigateToURL(
+      non_panel_contents.get(), GURL("https://www.google.com/empty.html")));
+  webui::SetBrowserWindowInterface(non_panel_contents.get(), browser());
+  ASSERT_EQ(nullptr,
+            tabs::TabInterface::MaybeGetFromContents(non_panel_contents.get()));
+  ASSERT_FALSE(
+      contextual_tasks::ContextualTasksPanelController::IsWebContentsInPanel(
+          non_panel_contents.get()));
+
+  auto interceptor = CreateMockPromptResponseInterceptor("test prompt");
+
+  auto* mock_service = static_cast<glic::MockGlicKeyedService*>(
+      glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                         /*create=*/true));
+  ASSERT_TRUE(mock_service);
+
+  EXPECT_CALL(*mock_service, InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+
+  EXPECT_EQ("local-no-active-tab",
+            ExecuteInvoke(non_panel_contents.get(), "TEST_PROMPT_ID",
+                          "universal-cart", std::nullopt, std::nullopt,
+                          std::nullopt, /*in_new_tab=*/true));
 }
 
 #endif  // !BUILDFLAG(IS_ANDROID)
