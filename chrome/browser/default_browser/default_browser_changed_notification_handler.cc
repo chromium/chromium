@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
-#include "base/notreached.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/default_browser/default_browser_controller.h"
 #include "chrome/browser/default_browser/default_browser_manager.h"
@@ -123,23 +122,31 @@ void DefaultBrowserChangedNotificationHandler::OnClick(
     return;
   }
 
+  // `action_index` comes from OS notification activation arguments and may be
+  // out of range. Ignore unexpected indices without consuming `showing_`.
+  if (action_index.has_value() && *action_index != 0 && *action_index != 1) {
+    return;
+  }
+
   if (!std::exchange(showing_, false)) {
     return;
   }
 
   if (std::unique_ptr<DefaultBrowserController> controller =
           CreateController()) {
-    if (!action_index.has_value() || action_index.value() == 0) {
+    if (!action_index.has_value() || *action_index == 0) {
       controller->OnAccepted(base::DoNothing());
-    } else if (action_index.value() == 1) {
-      controller->OnDismissed();
     } else {
-      NOTREACHED();
+      controller->OnDismissed();
     }
   }
 
-  NotificationDisplayServiceFactory::GetForProfile(profile)->Close(
-      NotificationHandler::Type::DEFAULT_BROWSER_CHANGED, notification_id);
+  if (NotificationDisplayService* display_service =
+          profile ? NotificationDisplayServiceFactory::GetForProfile(profile)
+                  : nullptr) {
+    display_service->Close(NotificationHandler::Type::DEFAULT_BROWSER_CHANGED,
+                           notification_id);
+  }
 }
 
 }  // namespace default_browser

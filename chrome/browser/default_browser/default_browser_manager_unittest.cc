@@ -5,6 +5,7 @@
 #include "chrome/browser/default_browser/default_browser_manager.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,6 +28,8 @@
 #include "chrome/browser/default_browser/test_support/fake_default_browser_setter.h"
 #include "chrome/browser/default_browser/test_support/fake_shell_delegate.h"
 #include "chrome/browser/global_features.h"
+#include "chrome/browser/notifications/notification_display_service_factory.h"
+#include "chrome/browser/notifications/notification_display_service_tester.h"
 #include "chrome/browser/notifications/notification_handler.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/hats/hats_service.h"
@@ -611,6 +614,97 @@ TEST_F(DefaultBrowserManagerTest,
   histogram_tester.ExpectTotalCount(
       "DefaultBrowser.ChangeDetectedNotification.ShellIntegration.Interaction",
       0);
+}
+
+TEST_F(DefaultBrowserManagerTest,
+       NotificationClickWithUnexpectedActionIndexIsIgnored) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDefaultBrowserSetterSelection);
+
+  base::HistogramTester histogram_tester;
+  NotificationDisplayServiceTester display_service_tester(profile_.get());
+  int close_count = 0;
+  display_service_tester.SetNotificationClosedClosure(
+      base::BindLambdaForTesting([&]() { ++close_count; }));
+
+  bool setter_called = false;
+  SetSetterFactory(
+      base::BindLambdaForTesting([&](DefaultBrowserSetterType type)
+                                     -> std::unique_ptr<DefaultBrowserSetter> {
+        setter_called = true;
+        return std::make_unique<FakeDefaultBrowserSetter>(
+            DefaultBrowserState::IS_DEFAULT, type);
+      }));
+
+  DefaultBrowserChangedNotificationHandler handler;
+  NotificationHandler& notification_handler = handler;
+  notification_handler.OnShow(profile_.get(),
+                              DefaultBrowserManager::kNotificationId);
+
+  for (int invalid_index : {-2, -1, 2}) {
+    base::test::TestFuture<void> completed_future;
+    notification_handler.OnClick(
+        profile_.get(), GURL(), DefaultBrowserManager::kNotificationId,
+        invalid_index, /*reply=*/std::nullopt, completed_future.GetCallback());
+    EXPECT_TRUE(completed_future.IsReady());
+  }
+
+  EXPECT_FALSE(setter_called);
+  EXPECT_EQ(close_count, 0);
+  histogram_tester.ExpectTotalCount(
+      "DefaultBrowser.ChangeDetectedNotification.ShellIntegration.Interaction",
+      0);
+
+  base::test::TestFuture<void> dismiss_future;
+  notification_handler.OnClick(
+      profile_.get(), GURL(), DefaultBrowserManager::kNotificationId,
+      /*action_index=*/1, /*reply=*/std::nullopt, dismiss_future.GetCallback());
+
+  EXPECT_TRUE(dismiss_future.IsReady());
+  EXPECT_EQ(close_count, 1);
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.ChangeDetectedNotification.ShellIntegration.Interaction",
+      DefaultBrowserInteractionType::kDismissed, 1);
+}
+
+TEST_F(DefaultBrowserManagerTest,
+       NotificationClickWithoutDisplayServiceDoesNotCrash) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDefaultBrowserSetterSelection);
+
+  base::HistogramTester histogram_tester;
+  NotificationDisplayServiceFactory::GetInstance()->SetTestingFactory(
+      profile_.get(), base::NullCallback());
+
+  DefaultBrowserChangedNotificationHandler handler;
+  NotificationHandler& notification_handler = handler;
+  notification_handler.OnShow(profile_.get(),
+                              DefaultBrowserManager::kNotificationId);
+
+  base::test::TestFuture<void> null_service_future;
+  notification_handler.OnClick(profile_.get(), GURL(),
+                               DefaultBrowserManager::kNotificationId,
+                               /*action_index=*/1, /*reply=*/std::nullopt,
+                               null_service_future.GetCallback());
+
+  EXPECT_TRUE(null_service_future.IsReady());
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.ChangeDetectedNotification.ShellIntegration.Interaction",
+      DefaultBrowserInteractionType::kDismissed, 1);
+
+  notification_handler.OnShow(/*profile=*/nullptr,
+                              DefaultBrowserManager::kNotificationId);
+
+  base::test::TestFuture<void> null_profile_future;
+  notification_handler.OnClick(/*profile=*/nullptr, GURL(),
+                               DefaultBrowserManager::kNotificationId,
+                               /*action_index=*/1, /*reply=*/std::nullopt,
+                               null_profile_future.GetCallback());
+
+  EXPECT_TRUE(null_profile_future.IsReady());
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.ChangeDetectedNotification.ShellIntegration.Interaction",
+      DefaultBrowserInteractionType::kDismissed, 2);
 }
 
 }  // namespace default_browser

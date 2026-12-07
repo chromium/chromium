@@ -144,6 +144,8 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser:global_features",
     "//chrome/browser:shell_integration",
+    "//chrome/browser/notifications",
+    "//chrome/browser/notifications:test_support",
     "//chrome/browser/ui/hats",
     "//chrome/browser/ui/hats:test_support",
     "//chrome/browser/ui/views/default_browser",
