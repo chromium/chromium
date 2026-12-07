@@ -249,7 +249,12 @@ void RemoteActorCredentialSharingController::OnAllLoginsRetrieved() {
 #if BUILDFLAG(IS_IOS)
     ProceedWithCredential(std::move(selected_form));
 #else
-    AuthenticateIfNeeded(std::move(selected_form));
+    if (features::
+            RemoteActorCredentialSharingSkipReauthAlreadyConsentedEnabled()) {
+      ProceedWithCredential(std::move(selected_form));
+    } else {
+      AuthenticateIfNeeded(std::move(selected_form));
+    }
 #endif
     return;
   }

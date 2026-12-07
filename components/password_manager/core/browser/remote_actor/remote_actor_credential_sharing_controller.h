@@ -68,9 +68,11 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
         base::OnceCallback<void(CredentialOrError)> callback) = 0;
 
     // Called when a single matching credential is being shared automatically
-    // without user selection. Device reauthentication is only skipped on iOS
-    // (matching `SetUserHasAlreadyConsented()`); other platforms still execute
-    // `AuthenticateIfNeeded()`.
+    // without user selection. Device reauthentication is skipped on iOS, and
+    // on Desktop when
+    // `kRemoteActorCredentialSharingSkipReauthAlreadyConsented` is enabled
+    // (matching `SetUserHasAlreadyConsented()`); otherwise
+    // `AuthenticateIfNeeded()` is still executed.
     virtual void OnAutoSharingCredential(const PasswordForm& credential,
                                          const url::Origin& origin);
   };
@@ -115,9 +117,10 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
   // Configures whether the user has already consented to sharing an existing
   // credential via `Start()` when only a single non-weak (exact or affiliated)
   // matching credential exists, skipping credential selection (and device
-  // reauthentication on iOS). Ignored when
-  // `kRemoteActorCredentialSharingAlreadyConsented` is disabled. Must be called
-  // before `Start()`.
+  // reauthentication on iOS, or on Desktop when
+  // `kRemoteActorCredentialSharingSkipReauthAlreadyConsented` is enabled).
+  // Ignored when `kRemoteActorCredentialSharingAlreadyConsented` is disabled.
+  // Must be called before `Start()`.
   void SetUserHasAlreadyConsented(bool user_has_already_consented);
 
   // Returns whether `Start()` was called and the result was not reported yet.

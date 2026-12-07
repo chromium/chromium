@@ -1069,6 +1069,182 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
       kResultHistogram,
       RemoteActorCredentialSharingResult::kAuthenticatorFailed, 1);
 }
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       AutoShareWithConsent_SingleCredential_SkipsReauthWhenSkipFlagEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {features::kRemoteActorCredentialSharingAlreadyConsented,
+       features::kRemoteActorCredentialSharingSkipReauthAlreadyConsented},
+      {});
+  using ShareParams = RemoteActorCredentialSharingService::ShareParameters;
+  base::HistogramTester histograms;
+  AddAccountLogin("https://example.com", u"user", u"pass");
+
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
+      .WillByDefault(Return(true));
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
+      .WillByDefault(Return(true));
+  EXPECT_CALL(mock_client_, GetDeviceAuthenticator).Times(0);
+
+  EXPECT_CALL(
+      sharing_service_,
+      SharePassword(
+          AllOf(Field(&ShareParams::password_data,
+                      Property(&sync_pb::PasswordSpecificsData::username_value,
+                               "user")),
+                Field(&ShareParams::password_data,
+                      Property(&sync_pb::PasswordSpecificsData::password_value,
+                               "pass")),
+                Field(&ShareParams::web_origin, "https://example.com"),
+                Field(&ShareParams::task_id, "actor_id")),
+          _))
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  auto controller = CreateController();
+  controller->SetUserHasAlreadyConsented(true);
+  controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
+
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kSuccess);
+  EXPECT_FALSE(delegate_.show_credential_selection_called());
+  ASSERT_TRUE(delegate_.auto_shared_credential().has_value());
+  EXPECT_EQ(delegate_.auto_shared_credential()->username_value, u"user");
+  EXPECT_EQ(delegate_.auto_shared_domain(), "https://example.com");
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+}
+
+TEST_F(
+    RemoteActorCredentialSharingControllerTest,
+    AutoShareWithConsent_MultipleCredentials_StillRequiresReauthWhenSkipFlagEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {features::kRemoteActorCredentialSharingAlreadyConsented,
+       features::kRemoteActorCredentialSharingSkipReauthAlreadyConsented},
+      {});
+  base::HistogramTester histograms;
+  AddAccountLogin("https://example.com", u"user1", u"pass1");
+  AddAccountLogin("https://example.com", u"user2", u"pass2");
+
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
+      .WillByDefault(Return(true));
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
+      .WillByDefault(Return(true));
+  auto authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  EXPECT_CALL(*authenticator,
+              AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+      .WillOnce(Return(ByMove(std::move(authenticator))));
+  EXPECT_CALL(sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  auto controller = CreateController();
+  controller->SetUserHasAlreadyConsented(true);
+  controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
+
+  std::vector<std::unique_ptr<PasswordForm>> credentials =
+      delegate_.TakeShownCredentials();
+  ASSERT_EQ(credentials.size(), 2u);
+  EXPECT_FALSE(delegate_.auto_shared_credential().has_value());
+
+  delegate_.SelectCredential(*credentials[0]);
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kSuccess);
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       AutoShareWithConsent_PSLMatch_StillRequiresReauthWhenSkipFlagEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {features::kRemoteActorCredentialSharingAlreadyConsented,
+       features::kRemoteActorCredentialSharingSkipReauthAlreadyConsented},
+      {});
+  base::HistogramTester histograms;
+  AddAccountLogin("https://admin.example.com", u"psl_user", u"psl_pass");
+  mock_match_helper_.ExpectCallToGetAffiliatedAndGrouped(
+      PasswordFormDigest(PasswordForm::Scheme::kHtml,
+                         "https://blog.example.com/",
+                         GURL("https://blog.example.com/")),
+      /*affiliated_realms=*/{}, /*grouped_realms=*/{});
+
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
+      .WillByDefault(Return(true));
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
+      .WillByDefault(Return(true));
+  auto authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  EXPECT_CALL(
+      *authenticator,
+      AuthenticateWithMessage(ExpectedReauthMessage(u"blog.example.com"), _))
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+      .WillOnce(Return(ByMove(std::move(authenticator))));
+  EXPECT_CALL(sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  auto controller = CreateController();
+  controller->SetUserHasAlreadyConsented(true);
+  controller->Start(gaia_id(), "blog.example.com", kTaskId,
+                    result.GetCallback());
+
+  std::vector<std::unique_ptr<PasswordForm>> credentials =
+      delegate_.TakeShownCredentials();
+  ASSERT_EQ(credentials.size(), 1u);
+  EXPECT_TRUE(delegate_.show_credential_selection_called());
+  EXPECT_FALSE(delegate_.auto_shared_credential().has_value());
+
+  delegate_.SelectCredential(*credentials[0]);
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kSuccess);
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       WithoutConsent_SingleCredential_StillRequiresReauthWhenSkipFlagEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {features::kRemoteActorCredentialSharingAlreadyConsented,
+       features::kRemoteActorCredentialSharingSkipReauthAlreadyConsented},
+      {});
+  base::HistogramTester histograms;
+  AddAccountLogin("https://example.com", u"user", u"pass");
+
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
+      .WillByDefault(Return(true));
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
+      .WillByDefault(Return(true));
+  auto authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  EXPECT_CALL(*authenticator,
+              AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+      .WillOnce(Return(ByMove(std::move(authenticator))));
+  EXPECT_CALL(sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  auto controller = CreateController();
+  controller->SetUserHasAlreadyConsented(false);
+  controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
+
+  std::vector<std::unique_ptr<PasswordForm>> credentials =
+      delegate_.TakeShownCredentials();
+  ASSERT_EQ(credentials.size(), 1u);
+  EXPECT_TRUE(delegate_.show_credential_selection_called());
+  EXPECT_FALSE(delegate_.auto_shared_credential().has_value());
+
+  delegate_.SelectCredential(*credentials[0]);
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kSuccess);
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+}
 #endif  // BUILDFLAG(IS_IOS)
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
