@@ -20,7 +20,7 @@ import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {Router} from '../router.js';
+import {RouteObserverMixinLit, Router} from '../router.js';
 import type {SearchResult} from '../settings_search.mojom-webui.js';
 
 import {getCss} from './settings_search_dropdown.css.js';
@@ -33,7 +33,10 @@ export interface SettingsSearchDropdownElement {
   };
 }
 
-export class SettingsSearchDropdownElement extends CrLitElement {
+const SettingsSearchDropdownElementBase = RouteObserverMixinLit(CrLitElement);
+
+export class SettingsSearchDropdownElement extends
+    SettingsSearchDropdownElementBase {
   static get is() {
     return 'settings-search-dropdown';
   }
@@ -49,12 +52,24 @@ export class SettingsSearchDropdownElement extends CrLitElement {
   static override get properties() {
     return {
       query: {type: String},
+      open_: {type: Boolean},
       results_: {type: Array},
     };
   }
 
   accessor query: string = '';
+  private accessor open_: boolean = false;
   protected accessor results_: SearchResult[] = [];
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    // Reopen whenever the query changes. Empty and short queries have no
+    // results, so the dropdown stays hidden for them.
+    if (changedProperties.has('query')) {
+      this.open_ = true;
+    }
+  }
 
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
@@ -65,6 +80,12 @@ export class SettingsSearchDropdownElement extends CrLitElement {
         changedProperties.get('query') !== undefined) {
       this.onQueryChanged_();
     }
+  }
+
+  override currentRouteChanged() {
+    // Close on every navigation, including Back/Forward and navigating to a
+    // result, so that results aren't shown over the new page.
+    this.open_ = false;
   }
 
   /** Requests results for `query` and shows them. */
@@ -89,6 +110,31 @@ export class SettingsSearchDropdownElement extends CrLitElement {
     const route = Router.getInstance().getRouteForPath(item.route);
     assert(route);
     return route.getIcon();
+  }
+
+  protected shouldHideDropdown_(): boolean {
+    return !this.open_ || !this.results_.length;
+  }
+
+  /** Navigates to the clicked result's setting. */
+  protected onResultClick_(e: Event) {
+    const index = Number((e.currentTarget as HTMLElement).dataset['index']);
+    const result = this.results_[index];
+    assert(result);
+    const router = Router.getInstance();
+    const route = router.getRouteForPath(result.route);
+    assert(route);
+    const params = new URLSearchParams({settingId: String(result.id)});
+    // Let settings-ui know that the upcoming navigation comes from a result,
+    // so that it keeps the search query.
+    this.fire('search-result-selected');
+    if (route === router.getCurrentRoute()) {
+      // Replace the history entry for a result on the current page, so that
+      // Back goes to the previous page.
+      router.updateRouteParams(params);
+      return;
+    }
+    router.navigateTo(route, params, /* removeSearch */ true);
   }
 }
 

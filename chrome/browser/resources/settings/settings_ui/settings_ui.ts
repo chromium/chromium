@@ -93,6 +93,9 @@ export class SettingsUiElement extends SettingsUiElementBase {
 
   private activeTimer_: ActiveTimer|null = null;
 
+  // Whether the current navigation comes from selecting a search result.
+  private navigatingToSearchResult_: boolean = false;
+
   private searchMetricsRecorder_: SearchMetricsRecorder =
       new SearchMetricsRecorder();
 
@@ -197,6 +200,17 @@ export class SettingsUiElement extends SettingsUiElementBase {
     // TODO(b:578148222): Support the URL `search` param with the search
     // dropdown. Until then, skip the in-page search when it's enabled.
     if (this.isSettingsSearch2026Enabled_) {
+      // Keep the query after navigating to a search result, so that the user
+      // can refine it. Clear it on any other navigation, including
+      // Back/Forward, which leaves search. Check the field itself, since it
+      // may hold text that hasn't fired 'search-changed' yet. The search field
+      // has no bindable value, so clear it through its API.
+      const navigatingToSearchResult = this.navigatingToSearchResult_;
+      this.navigatingToSearchResult_ = false;
+      const searchField = this.$.toolbar.getSearchField();
+      if (!navigatingToSearchResult && searchField.getValue() !== '') {
+        searchField.setValue('');
+      }
       return;
     }
 
@@ -254,6 +268,14 @@ export class SettingsUiElement extends SettingsUiElementBase {
             new URLSearchParams('search=' + encodeURIComponent(query)) :
             undefined,
         /* removeSearch */ true);
+  }
+
+  /**
+   * Handles the 'search-result-selected' event fired from
+   * settings-search-dropdown right before it navigates to a result.
+   */
+  protected onSearchResultSelected_() {
+    this.navigatingToSearchResult_ = true;
   }
 
   /**

@@ -4,12 +4,12 @@
 
 // clang-format off
 import {COLORS_CSS_SELECTOR} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
-import type {CrDrawerElement, CrToolbarElement, CrToolbarSearchFieldElement, SettingsUiElement} from 'chrome://settings/settings.js';
-import {loadTimeData, MAX_QUERY_LENGTH, MAX_SEARCH_RESULTS, resetRouterForTesting, Router, routes, settingsSearchBrowserProxyFactory, SettingsSearchManagerImpl} from 'chrome://settings/settings.js';
+import type {CrDrawerElement, CrToolbarElement, CrToolbarSearchFieldElement, SettingsSearchDropdownElement, SettingsUiElement} from 'chrome://settings/settings.js';
+import {loadTimeData, MAX_QUERY_LENGTH, MAX_SEARCH_RESULTS, resetRouterForTesting, Router, routes, SettingId, settingsSearchBrowserProxyFactory, SettingsSearchManagerImpl} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {TestSettingsSearchHandler} from './test_settings_search_handler.js';
+import {createSearchResult, TestSettingsSearchHandler} from './test_settings_search_handler.js';
 // clang-format on
 
 /** @fileoverview Suite of tests for the Settings layout. */
@@ -257,6 +257,12 @@ suite('SettingsSearch2026', () => {
     searchField = ui.$.toolbar.getSearchField();
   }
 
+  function getDropdown(): SettingsSearchDropdownElement {
+    const dropdown = ui.shadowRoot.querySelector('settings-search-dropdown');
+    assertTrue(!!dropdown);
+    return dropdown;
+  }
+
   setup(() => {
     window.history.replaceState(undefined, '', routes.BASIC.path);
     loadTimeData.overrideValues({enableSettingsSearch2026: true});
@@ -282,6 +288,98 @@ suite('SettingsSearch2026', () => {
     await microtasksFinished();
     assertEquals('', searchField.getValue());
     assertEquals(0, handler.getCallCount('search'));
+  });
+
+  test('PassesQueryToDropdown', async () => {
+    const dropdown = getDropdown();
+    searchField.setValue('theme');
+    await microtasksFinished();
+    assertEquals('theme', dropdown.query);
+  });
+
+  test('ClearsSearchOnNavigation', async () => {
+    const dropdown = getDropdown();
+    searchField.setValue('theme');
+    await microtasksFinished();
+
+    Router.getInstance().navigateTo(routes.APPEARANCE);
+    await microtasksFinished();
+    assertEquals('', searchField.getValue());
+    assertEquals('', dropdown.query);
+  });
+
+  test('ClearsSearchOnBackNavigation', async () => {
+    const dropdown = getDropdown();
+    searchField.setValue('theme');
+    await microtasksFinished();
+
+    // Going Back to a previously clicked result's entry still leaves search.
+    Router.getInstance().setCurrentRoute(
+        routes.APPEARANCE,
+        new URLSearchParams({settingId: String(SettingId.kThemes)}),
+        /* isPopstate= */ true);
+    await microtasksFinished();
+    assertEquals('', searchField.getValue());
+    assertEquals('', dropdown.query);
+  });
+
+  test('ClearsUnsubmittedSearchOnNavigation', async () => {
+    // Text that hasn't fired 'search-changed' yet, e.g. while the search
+    // field's debounce is pending.
+    searchField.setValue('the', /* noEvent= */ true);
+
+    Router.getInstance().navigateTo(routes.APPEARANCE);
+    await microtasksFinished();
+    assertEquals('', searchField.getValue());
+  });
+
+  test('KeepsSearchAfterResultClick', async () => {
+    const dropdown = getDropdown();
+    handler.setSearchResults([createSearchResult({
+      id: SettingId.kFontSize,
+      route: routes.FONTS.path,
+      title: 'Font size',
+    })]);
+    searchField.setValue('font');
+    await handler.whenCalled('search');
+    await microtasksFinished();
+
+    const row = dropdown.$.dropdown.querySelector<HTMLElement>('.result');
+    assertTrue(!!row);
+    assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
+    row.click();
+    await microtasksFinished();
+    assertEquals(routes.FONTS, Router.getInstance().getCurrentRoute());
+    assertEquals(
+        `settingId=${SettingId.kFontSize}`,
+        Router.getInstance().getQueryParameters().toString());
+    assertEquals('font', searchField.getValue());
+    assertFalse(isVisible(dropdown.$.dropdown));
+  });
+
+  test('KeepsSearchAfterResultClickOnCurrentPageAfterBack', async () => {
+    // Back/Forward to the page first, then click a result on that same page,
+    // which only updates the URL params.
+    Router.getInstance().setCurrentRoute(
+        routes.APPEARANCE, new URLSearchParams(), /* isPopstate= */ true);
+    const dropdown = getDropdown();
+    handler.setSearchResults([createSearchResult({
+      id: SettingId.kThemes,
+      route: routes.APPEARANCE.path,
+      title: 'Theme',
+    })]);
+    searchField.setValue('theme');
+    await handler.whenCalled('search');
+    await microtasksFinished();
+
+    const row = dropdown.$.dropdown.querySelector<HTMLElement>('.result');
+    assertTrue(!!row);
+    row.click();
+    await microtasksFinished();
+    assertEquals(
+        `settingId=${SettingId.kThemes}`,
+        Router.getInstance().getQueryParameters().toString());
+    assertEquals('theme', searchField.getValue());
   });
 
   test('DisabledFlagDoesNotUseSearchHandler', () => {

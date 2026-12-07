@@ -5,9 +5,9 @@
 // clang-format off
 import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import type {SearchResult, SettingsSearchDropdownElement} from 'chrome://settings/settings.js';
-import {loadTimeData, resetPageVisibilityForTesting, resetRouterForTesting, routes, SettingId, settingsSearchBrowserProxyFactory, SettingsSearchManagerImpl} from 'chrome://settings/settings.js';
-import {assertDeepEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import type {Route, SearchResult, SettingsSearchDropdownElement} from 'chrome://settings/settings.js';
+import {loadTimeData, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SettingId, settingsSearchBrowserProxyFactory, SettingsSearchManagerImpl} from 'chrome://settings/settings.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createSearchResult, TestSettingsSearchHandler} from './test_settings_search_handler.js';
@@ -209,5 +209,83 @@ suite('SettingsSearchDropdown', () => {
         [createSearchResult({route: routes.RESET_DIALOG.path})]);
     await simulateSearchQuery('reset');
     assertDeepEquals(['cr:settings-filled'], getRowIcons());
+  });
+
+  test('ClosesOnNavigation', async () => {
+    handler.setSearchResults([createSearchResult({title: 'Theme'})]);
+    await simulateSearchQuery('theme');
+    assertTrue(isVisible(dropdown.$.dropdown));
+
+    Router.getInstance().navigateTo(routes.FONTS);
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+
+    // Changing the query reopens it.
+    await simulateSearchQuery('themes');
+    assertTrue(isVisible(dropdown.$.dropdown));
+  });
+
+  test('NavigatesToClickedResult', async () => {
+    handler.setSearchResults([
+      createSearchResult({title: 'Theme', route: routes.APPEARANCE.path}),
+      createSearchResult({
+        id: SettingId.kFontSize,
+        title: 'Font size',
+        route: routes.FONTS.path,
+      }),
+    ]);
+    await simulateSearchQuery('font');
+    assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
+
+    const rows = dropdown.$.dropdown.querySelectorAll<HTMLElement>('.result');
+    assertEquals(2, rows.length);
+    rows[1]!.click();
+    await microtasksFinished();
+    assertEquals(routes.FONTS, Router.getInstance().getCurrentRoute());
+    assertEquals(
+        `settingId=${SettingId.kFontSize}`,
+        Router.getInstance().getQueryParameters().toString());
+    assertFalse(isVisible(dropdown.$.dropdown));
+  });
+
+  test('FiresSearchResultSelectedBeforeNavigating', async () => {
+    handler.setSearchResults([createSearchResult({
+      id: SettingId.kFontSize,
+      title: 'Font size',
+      route: routes.FONTS.path,
+    })]);
+    await simulateSearchQuery('font');
+
+    const routesWhenFired: Route[] = [];
+    dropdown.addEventListener('search-result-selected', () => {
+      routesWhenFired.push(Router.getInstance().getCurrentRoute());
+    });
+    const row = dropdown.$.dropdown.querySelector<HTMLElement>('.result');
+    assertTrue(!!row);
+    row.click();
+    assertDeepEquals([routes.BASIC], routesWhenFired);
+    assertEquals(routes.FONTS, Router.getInstance().getCurrentRoute());
+  });
+
+  test('ReplacesHistoryEntryForResultOnCurrentPage', async () => {
+    Router.getInstance().navigateTo(routes.APPEARANCE);
+    const historyLength = window.history.length;
+    handler.setSearchResults([createSearchResult({
+      id: SettingId.kThemes,
+      title: 'Theme',
+      route: routes.APPEARANCE.path,
+    })]);
+    await simulateSearchQuery('theme');
+
+    const row = dropdown.$.dropdown.querySelector<HTMLElement>('.result');
+    assertTrue(!!row);
+    row.click();
+    await microtasksFinished();
+    assertEquals(routes.APPEARANCE, Router.getInstance().getCurrentRoute());
+    assertEquals(
+        `settingId=${SettingId.kThemes}`,
+        Router.getInstance().getQueryParameters().toString());
+    assertEquals(historyLength, window.history.length);
+    assertFalse(isVisible(dropdown.$.dropdown));
   });
 });
