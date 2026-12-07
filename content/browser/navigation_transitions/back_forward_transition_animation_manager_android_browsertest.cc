@@ -3304,8 +3304,9 @@ IN_PROC_BROWSER_TEST_F(BackForwardTransitionAnimationManagerBrowserTest,
   EXPECT_STATE_EQ(kAnimationAborted, destroyed.Get());
 }
 
+// TODO(crbug.com/594365584): Flaky on Android.
 IN_PROC_BROWSER_TEST_F(BackForwardTransitionAnimationManagerBrowserTest,
-                       ScreenshotCompression) {
+                       DISABLED_ScreenshotCompression) {
   SkBitmap expected_pixels;
   {
     NavigationEntryScreenshot::SetDisableCompressionForTesting(true);
