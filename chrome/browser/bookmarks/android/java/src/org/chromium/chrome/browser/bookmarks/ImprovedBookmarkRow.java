@@ -29,6 +29,7 @@ import androidx.annotation.IntDef;
 import androidx.annotation.StyleRes;
 
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayPref;
@@ -84,6 +85,7 @@ public class ImprovedBookmarkRow extends ViewLookupCachingFrameLayout
     private ListMenuButton mMoreButton;
     private ImageView mEndImageView;
     private @Nullable ViewPropertyAnimator mFadeAnimator;
+    private @Nullable LazyOneshotSupplier<Drawable> mPendingStartIconSupplier;
 
     private @Nullable ImageView mDragHandle;
     private @Nullable BookmarkManagerDragHelper mDragHelper;
@@ -341,6 +343,14 @@ public class ImprovedBookmarkRow extends ViewLookupCachingFrameLayout
 
         mFadeAnimator = mStartImageView.animate().setDuration(BASE_ANIMATION_DURATION_MS).alpha(1f);
         mFadeAnimator.start();
+    }
+
+    void setPendingStartIconSupplier(@Nullable LazyOneshotSupplier<Drawable> supplier) {
+        mPendingStartIconSupplier = supplier;
+    }
+
+    @Nullable LazyOneshotSupplier<Drawable> getPendingStartIconSupplier() {
+        return mPendingStartIconSupplier;
     }
 
     void setStartIconTint(ColorStateList tint) {

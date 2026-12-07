@@ -39,6 +39,10 @@ public class ImprovedBookmarkRowViewBinder {
             assert startImageVisibility != ImageVisibility.MENU;
             row.setStartImageVisible(startImageVisibility == ImageVisibility.DRAWABLE);
             row.setFolderViewVisible(startImageVisibility == ImageVisibility.FOLDER_DRAWABLE);
+            if (startImageVisibility != ImageVisibility.DRAWABLE) {
+                // Non-drawable models may leave START_ICON_DRAWABLE unset.
+                row.setPendingStartIconSupplier(/* supplier= */ null);
+            }
             if (startImageVisibility != ImageVisibility.FOLDER_DRAWABLE) {
                 // Non-folder models leave FOLDER_START_IMAGE_FOLDER_DRAWABLES unset.
                 folderView.setPendingDrawablesSupplier(/* supplier= */ null);
@@ -54,11 +58,24 @@ public class ImprovedBookmarkRowViewBinder {
         } else if (key == ImprovedBookmarkRowProperties.START_ICON_TINT) {
             row.setStartIconTint(model.get(ImprovedBookmarkRowProperties.START_ICON_TINT));
         } else if (key == ImprovedBookmarkRowProperties.START_ICON_DRAWABLE) {
-            // TODO(crbug.com/592298268): Guard stale callbacks and avoid clearing before .get().
-            row.setStartIconDrawable(null);
-            model.get(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE)
-                    .onAvailable(row::setStartIconDrawable);
-            model.get(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE).get();
+            LazyOneshotSupplier<Drawable> drawableSupplier =
+                    model.get(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE);
+            Drawable drawable = drawableSupplier.get();
+            if (drawableSupplier.hasValue()) {
+                row.setPendingStartIconSupplier(/* supplier= */ null);
+                row.setStartIconDrawable(drawable);
+            } else {
+                row.setPendingStartIconSupplier(drawableSupplier);
+                row.setStartIconDrawable(/* drawable= */ null);
+                drawableSupplier.onAvailable(
+                        loadedDrawable -> {
+                            if (row.getPendingStartIconSupplier() != drawableSupplier) {
+                                return;
+                            }
+                            row.setPendingStartIconSupplier(/* supplier= */ null);
+                            row.setStartIconDrawable(loadedDrawable);
+                        });
+            }
         } else if (key == ImprovedBookmarkRowProperties.ACCESSORY_VIEW) {
             row.setAccessoryView(model.get(ImprovedBookmarkRowProperties.ACCESSORY_VIEW));
         } else if (key == ImprovedBookmarkRowProperties.LIST_MENU_BUTTON_DELEGATE) {

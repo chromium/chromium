@@ -618,6 +618,13 @@ public class ImprovedBookmarkRowTest {
         };
     }
 
+    private static LazyOneshotSupplierImpl<Drawable> createPendingStartIconSupplier() {
+        return new LazyOneshotSupplierImpl<>() {
+            @Override
+            public void doSet() {}
+        };
+    }
+
     private BitmapDrawable createBitmapDrawable() {
         return new BitmapDrawable(
                 mActivity.getResources(),
@@ -804,5 +811,73 @@ public class ImprovedBookmarkRowTest {
         assertEquals(View.VISIBLE, secondaryImageContainer.getVisibility());
         assertSame(secondDrawable, secondaryImage.getDrawable());
         assertEquals(View.GONE, noImagePlaceholder.getVisibility());
+    }
+
+    @Test
+    public void testSetStartIconDrawable_syncSupplierAppliesImmediately() {
+        ImageView startImage = mImprovedBookmarkRow.findViewById(R.id.start_image);
+        mModel.set(
+                ImprovedBookmarkRowProperties.START_ICON_DRAWABLE,
+                LazyOneshotSupplier.fromSupplier(() -> mDrawable));
+        assertSame(mDrawable, startImage.getDrawable());
+    }
+
+    @Test
+    public void testSetStartIconDrawable_staleCallbackIgnoredAfterRecycle() {
+        ImageView startImage = mImprovedBookmarkRow.findViewById(R.id.start_image);
+        LazyOneshotSupplierImpl<Drawable> staleSupplier = createPendingStartIconSupplier();
+        mModel.set(ImprovedBookmarkRowProperties.START_IMAGE_VISIBILITY, ImageVisibility.DRAWABLE);
+        mModel.set(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE, staleSupplier);
+        assertNull(startImage.getDrawable());
+
+        // Recycle to a folder row (non-drawable visibility) and fulfill stale supplier.
+        mModel.set(
+                ImprovedBookmarkRowProperties.START_IMAGE_VISIBILITY,
+                ImageVisibility.FOLDER_DRAWABLE);
+        staleSupplier.set(mDrawable);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertNull(startImage.getDrawable());
+
+        // Pending supplier superseded by a new drawable supplier also ignores stale completion.
+        LazyOneshotSupplierImpl<Drawable> supersededSupplier = createPendingStartIconSupplier();
+        BitmapDrawable activeDrawable = createBitmapDrawable();
+        mModel.set(ImprovedBookmarkRowProperties.START_IMAGE_VISIBILITY, ImageVisibility.DRAWABLE);
+        mModel.set(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE, supersededSupplier);
+        mModel.set(
+                ImprovedBookmarkRowProperties.START_ICON_DRAWABLE,
+                LazyOneshotSupplier.fromValue(activeDrawable));
+        assertSame(activeDrawable, startImage.getDrawable());
+
+        supersededSupplier.set(mDrawable);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertSame(activeDrawable, startImage.getDrawable());
+
+        // Pending supplier superseded by another unfulfilled supplier keeps identity check active.
+        LazyOneshotSupplierImpl<Drawable> firstPendingSupplier = createPendingStartIconSupplier();
+        LazyOneshotSupplierImpl<Drawable> secondPendingSupplier = createPendingStartIconSupplier();
+        BitmapDrawable secondDrawable = createBitmapDrawable();
+        mModel.set(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE, firstPendingSupplier);
+        mModel.set(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE, secondPendingSupplier);
+        assertNull(startImage.getDrawable());
+
+        firstPendingSupplier.set(mDrawable);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertNull(startImage.getDrawable());
+
+        secondPendingSupplier.set(secondDrawable);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertSame(secondDrawable, startImage.getDrawable());
+    }
+
+    @Test
+    public void testSetStartIconDrawable_pendingAsyncSupplierAppliesOnFulfillment() {
+        ImageView startImage = mImprovedBookmarkRow.findViewById(R.id.start_image);
+        LazyOneshotSupplierImpl<Drawable> pendingSupplier = createPendingStartIconSupplier();
+        mModel.set(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE, pendingSupplier);
+        assertNull(startImage.getDrawable());
+
+        pendingSupplier.set(mDrawable);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertSame(mDrawable, startImage.getDrawable());
     }
 }
