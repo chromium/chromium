@@ -21,9 +21,9 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/saved_tab_groups/coordinator/face_pile_configuration.h"
 #import "ios/chrome/browser/saved_tab_groups/coordinator/face_pile_coordinator.h"
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_coordinator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_coordinator.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/share_kit/model/share_kit_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -42,7 +42,7 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/create_tab_group_coordinator.h"
 #import "ios/chrome/browser/toolbar/tab_group/coordinator/tab_group_indicator_mediator.h"
 #import "ios/chrome/browser/toolbar/tab_group/coordinator/tab_group_indicator_mediator_delegate.h"
-#import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_action_commands.h"
+#import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_removal_commands.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_view.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -60,7 +60,7 @@ constexpr CGFloat kFacePileAvatarSize = 20;
 
 @interface TabGroupIndicatorCoordinator () <
     CreateOrEditTabGroupCoordinatorDelegate,
-    TabGroupIndicatorActionCommands,
+    TabGroupIndicatorRemovalCommands,
     TabGroupIndicatorMediatorDelegate>
 @end
 
@@ -70,7 +70,7 @@ constexpr CGFloat kFacePileAvatarSize = 20;
   CreateTabGroupCoordinator* _createTabGroupCoordinator;
   // Coordinator that handles confirmation dialog for the action taken for a tab
   // group.
-  TabGroupConfirmationCoordinator* _tabGroupConfirmationCoordinator;
+  TabGroupRemovalCoordinator* _tabGroupRemovalCoordinator;
 }
 
 #pragma mark - ChromeCoordinator
@@ -109,15 +109,15 @@ constexpr CGFloat kFacePileAvatarSize = 20;
   _mediator.sceneHandler =
       HandlerForProtocol(browser->GetCommandDispatcher(), SceneCommands);
   _view.mutator = _mediator;
-  _view.tabGroupIndicatorActionHandler = self;
+  _view.tabGroupIndicatorRemovalHandler = self;
   [browser->GetSceneState() addObserver:_mediator];
 }
 
 - (void)stop {
   [self stopCreateTabGroupCoordinator];
-  [self stopTabGroupConfirmationCoordinator];
+  [self stopTabGroupRemovalCoordinator];
   _view.mutator = nil;
-  _view.tabGroupIndicatorActionHandler = nil;
+  _view.tabGroupIndicatorRemovalHandler = nil;
   [self.browser->GetSceneState() removeObserver:_mediator];
   [_mediator disconnect];
   _mediator = nil;
@@ -129,42 +129,42 @@ constexpr CGFloat kFacePileAvatarSize = 20;
   return !_view.hidden;
 }
 
-#pragma mark - TabGroupIndicatorActionCommands
+#pragma mark - TabGroupIndicatorRemovalCommands
 
-- (void)requestTabGroupAction:(TabGroupActionType)actionType
-                      groupID:(tab_groups::TabGroupId)groupID {
+- (void)requestTabGroupRemoval:(TabGroupRemovalType)removalType
+                       groupID:(tab_groups::TabGroupId)groupID {
   const TabGroup* tabGroup = [_mediator activeTabGroupWithID:groupID];
   if (!tabGroup) {
     return;
   }
   BOOL isShared = [_mediator isActiveSharedTabGroup:tabGroup];
-  switch (actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
-    case TabGroupActionType::kDeleteTabGroup:
+  switch (removalType) {
+    case TabGroupRemovalType::kUngroup:
+    case TabGroupRemovalType::kDelete:
       if (isShared) {
         return;
       }
       break;
-    case TabGroupActionType::kLeaveSharedTabGroup:
-    case TabGroupActionType::kDeleteSharedTabGroup:
+    case TabGroupRemovalType::kLeaveShared:
+    case TabGroupRemovalType::kDeleteShared:
       if (!isShared) {
         return;
       }
       break;
   }
 
-  [self stopTabGroupConfirmationCoordinator];
-  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
+  [self stopTabGroupRemovalCoordinator];
+  _tabGroupRemovalCoordinator = [[TabGroupRemovalCoordinator alloc]
       initWithBaseViewController:self.baseViewController
                          browser:self.browser
-                      actionType:actionType
+                     removalType:removalType
                          groupID:groupID
                       sourceView:_view];
   __weak __typeof(self) weakSelf = self;
-  _tabGroupConfirmationCoordinator.completion = ^(BOOL confirmed) {
-    [weakSelf stopTabGroupConfirmationCoordinator];
+  _tabGroupRemovalCoordinator.completion = ^(BOOL confirmed) {
+    [weakSelf stopTabGroupRemovalCoordinator];
   };
-  [_tabGroupConfirmationCoordinator start];
+  [_tabGroupRemovalCoordinator start];
 }
 
 #pragma mark - TabGroupIndicatorMediatorDelegate
@@ -190,7 +190,7 @@ constexpr CGFloat kFacePileAvatarSize = 20;
 }
 
 - (void)dismissTabGroupConfirmation {
-  [self stopTabGroupConfirmationCoordinator];
+  [self stopTabGroupRemovalCoordinator];
 }
 
 - (void)showTabGroupIndicatorSnackbarAfterClosingGroup {
@@ -328,10 +328,10 @@ constexpr CGFloat kFacePileAvatarSize = 20;
   _createTabGroupCoordinator = nil;
 }
 
-// Stops `_tabGroupConfirmationCoordinator`.
-- (void)stopTabGroupConfirmationCoordinator {
-  [_tabGroupConfirmationCoordinator stop];
-  _tabGroupConfirmationCoordinator = nil;
+// Stops `_tabGroupRemovalCoordinator`.
+- (void)stopTabGroupRemovalCoordinator {
+  [_tabGroupRemovalCoordinator stop];
+  _tabGroupRemovalCoordinator = nil;
 }
 
 @end

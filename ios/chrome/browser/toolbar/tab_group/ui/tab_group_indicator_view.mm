@@ -12,14 +12,14 @@
 #import "components/tab_groups/tab_group_id.h"
 #import "ios/chrome/browser/menu/ui_bundled/action_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/ui/face_pile_providing.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/share_kit/model/sharing_state.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/color_palette/tab_group_color_palette.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
-#import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_action_commands.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_constants.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_mutator.h"
+#import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_removal_commands.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_height_delegate.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
@@ -278,11 +278,11 @@ NSString* const kDestructiveActionsMenuIdentifier =
                  [weakSelf.mutator addNewTabInGroup];
                }]];
   if (_sharingState == SharingState::kNotShared) {
-    [editActions
-        addObject:[actionFactory actionToUngroupTabGroupWithBlock:^{
-          [weakSelf requestTabGroupAction:TabGroupActionType::kUngroupTabGroup
-                                  groupID:groupID];
-        }]];
+    [editActions addObject:[actionFactory actionToUngroupTabGroupWithBlock:^{
+                   [weakSelf
+                       requestTabGroupRemoval:TabGroupRemovalType::kUngroup
+                                      groupID:groupID];
+                 }]];
   }
   [menuElements addObject:[UIMenu menuWithTitle:@""
                                           image:nil
@@ -300,27 +300,25 @@ NSString* const kDestructiveActionsMenuIdentifier =
       case SharingState::kNotShared: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteTabGroupWithBlock:^{
-              [weakSelf
-                  requestTabGroupAction:TabGroupActionType::kDeleteTabGroup
-                                groupID:groupID];
+              [weakSelf requestTabGroupRemoval:TabGroupRemovalType::kDelete
+                                       groupID:groupID];
             }]];
         break;
       }
       case SharingState::kShared: {
         [destructiveActions
             addObject:[actionFactory actionToLeaveSharedTabGroupWithBlock:^{
-              [weakSelf
-                  requestTabGroupAction:TabGroupActionType::kLeaveSharedTabGroup
-                                groupID:groupID];
+              [weakSelf requestTabGroupRemoval:TabGroupRemovalType::kLeaveShared
+                                       groupID:groupID];
             }]];
         break;
       }
       case SharingState::kSharedAndOwned: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteSharedTabGroupWithBlock:^{
-              [weakSelf requestTabGroupAction:TabGroupActionType::
-                                                  kDeleteSharedTabGroup
-                                      groupID:groupID];
+              [weakSelf
+                  requestTabGroupRemoval:TabGroupRemovalType::kDeleteShared
+                                 groupID:groupID];
             }]];
         break;
       }
@@ -336,15 +334,15 @@ NSString* const kDestructiveActionsMenuIdentifier =
   _menuButton.menu = [UIMenu menuWithChildren:[menuElements copy]];
 }
 
-// Forwards `actionType` for `groupID` to `tabGroupIndicatorActionHandler` if
+// Forwards `removalType` for `groupID` to `tabGroupIndicatorRemovalHandler` if
 // `groupID` is set.
-- (void)requestTabGroupAction:(TabGroupActionType)actionType
-                      groupID:(std::optional<tab_groups::TabGroupId>)groupID {
+- (void)requestTabGroupRemoval:(TabGroupRemovalType)removalType
+                       groupID:(std::optional<tab_groups::TabGroupId>)groupID {
   if (!groupID) {
     return;
   }
-  [self.tabGroupIndicatorActionHandler requestTabGroupAction:actionType
-                                                     groupID:*groupID];
+  [self.tabGroupIndicatorRemovalHandler requestTabGroupRemoval:removalType
+                                                       groupID:*groupID];
 }
 
 // Sets the constraints of the view.

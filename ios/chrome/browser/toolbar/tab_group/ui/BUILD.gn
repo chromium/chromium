@@ -4,9 +4,9 @@
 
 source_set("ui") {
   sources = [
-    "tab_group_indicator_action_commands.h",
     "tab_group_indicator_consumer.h",
     "tab_group_indicator_mutator.h",
+    "tab_group_indicator_removal_commands.h",
     "tab_group_indicator_view.h",
     "tab_group_indicator_view.mm",
   ]
@@ -17,7 +17,7 @@ source_set("ui") {
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/menu/ui_bundled",
     "//ios/chrome/browser/saved_tab_groups/ui",
-    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_action_type",
+    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_removal_type",
     "//ios/chrome/browser/share_kit/model:constants",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/util/color_palette:group_color",

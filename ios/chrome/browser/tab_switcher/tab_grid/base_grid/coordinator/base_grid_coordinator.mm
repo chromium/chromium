@@ -12,8 +12,8 @@
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/menu/ui_bundled/tab_context_menu_delegate.h"
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_coordinator.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_coordinator.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -57,7 +57,7 @@
   CreateTabGroupCoordinator* _tabGroupCreator;
   // The coordinator to handle the confirmation dialog for the action taken for
   // a tab group.
-  TabGroupConfirmationCoordinator* _tabGroupConfirmationCoordinator;
+  TabGroupRemovalCoordinator* _tabGroupRemovalCoordinator;
   // The coordinator to handle the half sheet for the recent activity in a
   // shared tab group.
   RecentActivityCoordinator* _tabGroupRecentActivityCoordinator;
@@ -171,7 +171,7 @@
 }
 
 - (void)stopChildCoordinators {
-  [self stopTabGroupConfirmationCoordinator];
+  [self stopTabGroupRemovalCoordinator];
   [_tabGroupRecentActivityCoordinator stop];
   _tabGroupRecentActivityCoordinator = nil;
   [self hideTabGroupCreationAnimated:NO];
@@ -228,11 +228,11 @@
   [self.mediator disconnect];
 }
 
-#pragma mark - TabGroupActionCommands
+#pragma mark - TabGroupRemovalCommands
 
-- (void)requestTabGroupAction:(TabGroupActionType)actionType
-                        group:(base::WeakPtr<const TabGroup>)group
-                   sourceView:(UIView*)sourceView {
+- (void)requestTabGroupRemoval:(TabGroupRemovalType)removalType
+                         group:(base::WeakPtr<const TabGroup>)group
+                    sourceView:(UIView*)sourceView {
   if (!group) {
     return;
   }
@@ -241,21 +241,21 @@
       !self.browser->GetWebStateList()->ContainsGroup(group.get())) {
     searchItemToRemove = [GridItemIdentifier groupIdentifier:group.get()];
   }
-  [self stopTabGroupConfirmationCoordinator];
-  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
+  [self stopTabGroupRemovalCoordinator];
+  _tabGroupRemovalCoordinator = [[TabGroupRemovalCoordinator alloc]
       initWithBaseViewController:self.baseViewController
                          browser:self.browser
-                      actionType:actionType
+                     removalType:removalType
                          groupID:group->tab_group_id()
                       sourceView:sourceView];
   __weak BaseGridCoordinator* weakSelf = self;
-  _tabGroupConfirmationCoordinator.completion = ^(BOOL confirmed) {
-    [weakSelf handleTabGroupConfirmationCompleted:confirmed
-                               searchItemToRemove:searchItemToRemove];
+  _tabGroupRemovalCoordinator.completion = ^(BOOL confirmed) {
+    [weakSelf handleTabGroupRemovalCompleted:confirmed
+                          searchItemToRemove:searchItemToRemove];
   };
-  [_tabGroupConfirmationCoordinator start];
+  [_tabGroupRemovalCoordinator start];
   self.gridViewController.tabGroupConfirmationHandler =
-      _tabGroupConfirmationCoordinator;
+      _tabGroupRemovalCoordinator;
 }
 
 #pragma mark - TabGroupsCommands
@@ -415,20 +415,19 @@
 
 #pragma mark - Private
 
-// Handles completion of `_tabGroupConfirmationCoordinator`.
-- (void)handleTabGroupConfirmationCompleted:(BOOL)confirmed
-                         searchItemToRemove:
-                             (GridItemIdentifier*)searchItemToRemove {
+// Handles completion of `_tabGroupRemovalCoordinator`.
+- (void)handleTabGroupRemovalCompleted:(BOOL)confirmed
+                    searchItemToRemove:(GridItemIdentifier*)searchItemToRemove {
   if (confirmed) {
     [self.mediator didConfirmTabGroupActionWithSearchItem:searchItemToRemove];
   }
-  [self stopTabGroupConfirmationCoordinator];
+  [self stopTabGroupRemovalCoordinator];
 }
 
-// Stops `_tabGroupConfirmationCoordinator`.
-- (void)stopTabGroupConfirmationCoordinator {
-  [_tabGroupConfirmationCoordinator stop];
-  _tabGroupConfirmationCoordinator = nil;
+// Stops `_tabGroupRemovalCoordinator`.
+- (void)stopTabGroupRemovalCoordinator {
+  [_tabGroupRemovalCoordinator stop];
+  _tabGroupRemovalCoordinator = nil;
   self.gridViewController.tabGroupConfirmationHandler = nil;
 }
 

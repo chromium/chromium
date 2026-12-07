@@ -13,7 +13,7 @@
 #import "ios/chrome/browser/data_sharing/model/data_sharing_service_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_service_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/share_kit/model/share_kit_service_factory.h"
 #import "ios/chrome/browser/share_kit/model/test_share_kit_service.h"
 #import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
@@ -31,7 +31,7 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_mode_holder.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_removal_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_view_controller.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -193,17 +193,17 @@ class TabGroupCoordinatorTest : public PlatformTest {
     });
   }
 
-  // Starts `coordinator_` and requests `action_type` on the displayed group
+  // Starts `coordinator_` and requests `removal_type` on the displayed group
   // through the view controller's action handler.
-  void StartAndRequestAction(TabGroupActionType action_type) {
+  void StartAndRequestAction(TabGroupRemovalType removal_type) {
     [coordinator_ start];
     const TabGroup* group =
         browser_->GetWebStateList()->GetGroupOfWebStateAt(0);
     ASSERT_TRUE(group);
-    [coordinator_.viewController.tabGroupActionHandler
-        requestTabGroupAction:action_type
-                        group:group->GetWeakPtr()
-                   sourceView:coordinator_.viewController.view];
+    [coordinator_.viewController.tabGroupRemovalHandler
+        requestTabGroupRemoval:removal_type
+                         group:group->GetWeakPtr()
+                    sourceView:coordinator_.viewController.view];
   }
 
   // Needed for test profile created by TestBrowser().
@@ -276,15 +276,16 @@ TEST_F(TabGroupCoordinatorWithSharedTabGroupsTest, Started) {
 TEST_F(TabGroupCoordinatorTest, HandlesGroupActions) {
   [coordinator_ start];
 
-  EXPECT_EQ(static_cast<id>(coordinator_),
-            static_cast<id>(coordinator_.viewController.tabGroupActionHandler));
+  EXPECT_EQ(
+      static_cast<id>(coordinator_),
+      static_cast<id>(coordinator_.viewController.tabGroupRemovalHandler));
 }
 
 // Tests that requesting a group action presents a confirmation.
 TEST_F(TabGroupCoordinatorTest, RequestActionPresentsConfirmation) {
   StubActionSheetCoordinator();
 
-  StartAndRequestAction(TabGroupActionType::kUngroupTabGroup);
+  StartAndRequestAction(TabGroupRemovalType::kUngroup);
 
   EXPECT_EQ(1, action_sheet_start_count_);
   EXPECT_TRUE(destructive_action_);
@@ -296,7 +297,7 @@ TEST_F(TabGroupCoordinatorTest, RequestActionPresentsConfirmation) {
 // action is executed.
 TEST_F(TabGroupCoordinatorTest, ConfirmUngroupHidesTabGroup) {
   StubActionSheetCoordinator();
-  StartAndRequestAction(TabGroupActionType::kUngroupTabGroup);
+  StartAndRequestAction(TabGroupRemovalType::kUngroup);
   ASSERT_TRUE(destructive_action_);
   // Mimics `BaseGridCoordinator`, which stops the coordinator synchronously.
   __block int hide_count = 0;
@@ -317,7 +318,7 @@ TEST_F(TabGroupCoordinatorTest, ConfirmUngroupHidesTabGroup) {
 // view.
 TEST_F(TabGroupCoordinatorTest, CancelConfirmationKeepsTabGroup) {
   StubActionSheetCoordinator();
-  StartAndRequestAction(TabGroupActionType::kDeleteTabGroup);
+  StartAndRequestAction(TabGroupRemovalType::kDelete);
   ASSERT_TRUE(cancel_action_);
   OCMReject([tab_groups_commands_handler_ hideTabGroup]);
 
@@ -330,7 +331,7 @@ TEST_F(TabGroupCoordinatorTest, CancelConfirmationKeepsTabGroup) {
 // Tests that stopping the coordinator dismisses a pending confirmation.
 TEST_F(TabGroupCoordinatorTest, StopDismissesConfirmation) {
   StubActionSheetCoordinator();
-  StartAndRequestAction(TabGroupActionType::kDeleteTabGroup);
+  StartAndRequestAction(TabGroupRemovalType::kDelete);
   ASSERT_EQ(0, action_sheet_stop_count_);
 
   [coordinator_ stop];
@@ -342,7 +343,7 @@ TEST_F(TabGroupCoordinatorTest, StopDismissesConfirmation) {
 // Tests that stopping the child coordinators dismisses a pending confirmation.
 TEST_F(TabGroupCoordinatorTest, StopChildCoordinatorsDismissesConfirmation) {
   StubActionSheetCoordinator();
-  StartAndRequestAction(TabGroupActionType::kUngroupTabGroup);
+  StartAndRequestAction(TabGroupRemovalType::kUngroup);
   ASSERT_EQ(0, action_sheet_stop_count_);
 
   [coordinator_ stopChildCoordinators];

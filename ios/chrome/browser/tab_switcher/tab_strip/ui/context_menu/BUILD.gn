@@ -7,7 +7,7 @@ source_set("context_menu") {
     "tab_strip_context_menu_helper.h",
     "tab_strip_context_menu_helper.mm",
     "tab_strip_context_menu_provider.h",
-    "tab_strip_group_action_commands.h",
+    "tab_strip_group_removal_commands.h",
   ]
   deps = [
     "//base",
@@ -18,7 +18,7 @@ source_set("context_menu") {
     "//ios/chrome/browser/menu/ui_bundled",
     "//ios/chrome/browser/ntp/model:util",
     "//ios/chrome/browser/saved_tab_groups/model",
-    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_action_type",
+    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_removal_type",
     "//ios/chrome/browser/share_kit/model",
     "//ios/chrome/browser/share_kit/model:constants",
     "//ios/chrome/browser/share_kit/model:factory",
@@ -51,7 +51,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/collaboration/model",
     "//ios/chrome/browser/menu/public",
     "//ios/chrome/browser/saved_tab_groups/model",
-    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_action_type",
+    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_removal_type",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",

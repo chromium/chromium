@@ -24,9 +24,9 @@ source_set("tab_groups") {
     "tab_groups_panel_mediator_delegate.h",
   ]
   deps = [
-    ":tab_group_action_commands",
     ":tab_group_consumer",
     ":tab_group_mutator",
+    ":tab_group_removal_commands",
     ":tab_groups_constant",
     ":tab_groups_ui",
     "//base",
@@ -46,12 +46,12 @@ source_set("tab_groups") {
     "//ios/chrome/browser/net/model:crurl",
     "//ios/chrome/browser/policy/model:policy_util",
     "//ios/chrome/browser/saved_tab_groups/coordinator",
-    "//ios/chrome/browser/saved_tab_groups/coordinator:tab_group_confirmation",
+    "//ios/chrome/browser/saved_tab_groups/coordinator:tab_group_removal",
     "//ios/chrome/browser/saved_tab_groups/favicon/coordinator",
     "//ios/chrome/browser/saved_tab_groups/favicon/ui",
     "//ios/chrome/browser/saved_tab_groups/model",
     "//ios/chrome/browser/saved_tab_groups/ui",
-    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_action_type",
+    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_removal_type",
     "//ios/chrome/browser/saved_tab_groups/ui:utils",
     "//ios/chrome/browser/share_kit/model",
     "//ios/chrome/browser/share_kit/model:constants",
@@ -152,7 +152,6 @@ source_set("tab_groups_ui") {
     "tab_group_presentation_commands.h",
     "tab_group_view_controller.h",
     "tab_group_view_controller.mm",
-    "tab_groups_panel_action_commands.h",
     "tab_groups_panel_cell.h",
     "tab_groups_panel_cell.mm",
     "tab_groups_panel_consumer.h",
@@ -166,14 +165,15 @@ source_set("tab_groups_ui") {
     "tab_groups_panel_notification_cell.mm",
     "tab_groups_panel_out_of_date_message_cell.h",
     "tab_groups_panel_out_of_date_message_cell.mm",
+    "tab_groups_panel_removal_commands.h",
     "tab_groups_panel_view_controller.h",
     "tab_groups_panel_view_controller.mm",
   ]
   deps = [
-    ":tab_group_action_commands",
     ":tab_group_consumer",
     ":tab_group_edition_delegate",
     ":tab_group_mutator",
+    ":tab_group_removal_commands",
     ":tab_groups_constant",
     "//base",
     "//base:i18n",
@@ -184,7 +184,7 @@ source_set("tab_groups_ui") {
     "//ios/chrome/browser/net/model:crurl",
     "//ios/chrome/browser/saved_tab_groups/favicon/ui",
     "//ios/chrome/browser/saved_tab_groups/ui",
-    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_action_type",
+    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_removal_type",
     "//ios/chrome/browser/share_kit/model",
     "//ios/chrome/browser/share_kit/model:constants",
     "//ios/chrome/browser/shared/coordinator/scene/state",
@@ -271,8 +271,8 @@ source_set("snapshots_view") {
   ]
 }
 
-source_set("tab_group_action_commands") {
-  sources = [ "tab_group_action_commands.h" ]
+source_set("tab_group_removal_commands") {
+  sources = [ "tab_group_removal_commands.h" ]
   deps = [ "//base" ]
 }
 
@@ -324,9 +324,9 @@ source_set("unit_tests") {
     "tab_groups_panel_view_controller_unittest.mm",
   ]
   deps = [
-    ":tab_group_action_commands",
     ":tab_group_consumer",
     ":tab_group_creation",
+    ":tab_group_removal_commands",
     ":tab_groups",
     ":tab_groups_constant",
     ":tab_groups_ui",
@@ -347,10 +347,10 @@ source_set("unit_tests") {
     "//ios/chrome/browser/drag_and_drop/model",
     "//ios/chrome/browser/main/model",
     "//ios/chrome/browser/policy/model:policy_util",
-    "//ios/chrome/browser/saved_tab_groups/coordinator:tab_group_confirmation",
+    "//ios/chrome/browser/saved_tab_groups/coordinator:tab_group_removal",
     "//ios/chrome/browser/saved_tab_groups/model",
     "//ios/chrome/browser/saved_tab_groups/model:tab_group_service",
-    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_action_type",
+    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_removal_type",
     "//ios/chrome/browser/saved_tab_groups/ui:test_support",
     "//ios/chrome/browser/share_kit/model:constants",
     "//ios/chrome/browser/share_kit/model:factory",

@@ -13,7 +13,7 @@
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_util.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/share_kit/model/share_kit_service.h"
 #import "ios/chrome/browser/share_kit/model/share_kit_service_factory.h"
 #import "ios/chrome/browser/share_kit/model/sharing_state.h"
@@ -23,7 +23,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/tab_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/tab_strip_commands.h"
-#import "ios/chrome/browser/tab_switcher/tab_strip/ui/context_menu/tab_strip_group_action_commands.h"
+#import "ios/chrome/browser/tab_switcher/tab_strip/ui/context_menu/tab_strip_group_removal_commands.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/tab_strip_mutator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_switcher_item.h"
@@ -241,13 +241,12 @@ UIContextMenuConfiguration* CreateUIContextMenuConfiguration(
                  [weakSelf.mutator addNewTabInGroup:tabGroupItem];
                }]];
   if (sharingState == SharingState::kNotShared) {
-    [editActions
-        addObject:[actionFactory actionToUngroupTabGroupWithBlock:^{
-          [weakSelf.tabStripGroupActionHandler
-              requestTabGroupAction:TabGroupActionType::kUngroupTabGroup
-                          groupItem:tabGroupItem
-                         sourceView:originView];
-        }]];
+    [editActions addObject:[actionFactory actionToUngroupTabGroupWithBlock:^{
+                   [weakSelf.tabStripGroupRemovalHandler
+                       requestTabGroupRemoval:TabGroupRemovalType::kUngroup
+                                    groupItem:tabGroupItem
+                                   sourceView:originView];
+                 }]];
   }
   [menuElements addObject:CreateDisplayInlineUIMenu([editActions copy])];
 
@@ -261,31 +260,30 @@ UIContextMenuConfiguration* CreateUIContextMenuConfiguration(
       case SharingState::kNotShared: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteTabGroupWithBlock:^{
-              [weakSelf.tabStripGroupActionHandler
-                  requestTabGroupAction:TabGroupActionType::kDeleteTabGroup
-                              groupItem:tabGroupItem
-                             sourceView:originView];
+              [weakSelf.tabStripGroupRemovalHandler
+                  requestTabGroupRemoval:TabGroupRemovalType::kDelete
+                               groupItem:tabGroupItem
+                              sourceView:originView];
             }]];
         break;
       }
       case SharingState::kShared: {
         [destructiveActions
             addObject:[actionFactory actionToLeaveSharedTabGroupWithBlock:^{
-              [weakSelf.tabStripGroupActionHandler
-                  requestTabGroupAction:TabGroupActionType::kLeaveSharedTabGroup
-                              groupItem:tabGroupItem
-                             sourceView:originView];
+              [weakSelf.tabStripGroupRemovalHandler
+                  requestTabGroupRemoval:TabGroupRemovalType::kLeaveShared
+                               groupItem:tabGroupItem
+                              sourceView:originView];
             }]];
         break;
       }
       case SharingState::kSharedAndOwned: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteSharedTabGroupWithBlock:^{
-              [weakSelf.tabStripGroupActionHandler
-                  requestTabGroupAction:TabGroupActionType::
-                                            kDeleteSharedTabGroup
-                              groupItem:tabGroupItem
-                             sourceView:originView];
+              [weakSelf.tabStripGroupRemovalHandler
+                  requestTabGroupRemoval:TabGroupRemovalType::kDeleteShared
+                               groupItem:tabGroupItem
+                              sourceView:originView];
             }]];
         break;
       }

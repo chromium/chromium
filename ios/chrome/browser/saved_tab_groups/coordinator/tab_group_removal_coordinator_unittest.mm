@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_coordinator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_coordinator.h"
 
 #import <memory>
 #import <optional>
@@ -22,7 +22,7 @@
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
@@ -73,7 +73,7 @@ std::unique_ptr<KeyedService> BuildMockCollaborationService(
 // Stops `coordinator` on any `WebStateList` change.
 class StopCoordinatorObserver : public WebStateListObserver {
  public:
-  explicit StopCoordinatorObserver(TabGroupConfirmationCoordinator* coordinator)
+  explicit StopCoordinatorObserver(TabGroupRemovalCoordinator* coordinator)
       : coordinator_(coordinator) {}
 
   void WebStateListDidChange(WebStateList* web_state_list,
@@ -83,12 +83,12 @@ class StopCoordinatorObserver : public WebStateListObserver {
   }
 
  private:
-  __weak TabGroupConfirmationCoordinator* coordinator_;
+  __weak TabGroupRemovalCoordinator* coordinator_;
 };
 
 }  // namespace
 
-class TabGroupConfirmationCoordinatorTest : public PlatformTest {
+class TabGroupRemovalCoordinatorTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
@@ -194,17 +194,17 @@ class TabGroupConfirmationCoordinatorTest : public PlatformTest {
                                        TabGroupId::GenerateNew());
   }
 
-  // Creates a `TabGroupConfirmationCoordinator` wired to record its completion
+  // Creates a `TabGroupRemovalCoordinator` wired to record its completion
   // result in `confirmed_result_`.
-  TabGroupConfirmationCoordinator* CreateCoordinator(
-      TabGroupActionType action_type,
+  TabGroupRemovalCoordinator* CreateCoordinator(
+      TabGroupRemovalType removal_type,
       EitherGroupID group_id,
       Browser* browser = nullptr) {
-    TabGroupConfirmationCoordinator* coordinator =
-        [[TabGroupConfirmationCoordinator alloc]
+    TabGroupRemovalCoordinator* coordinator =
+        [[TabGroupRemovalCoordinator alloc]
             initWithBaseViewController:base_view_controller_
                                browser:browser ? browser : &*browser_
-                            actionType:action_type
+                           removalType:removal_type
                                groupID:std::move(group_id)
                             sourceView:source_view_];
     coordinator.completion = ^(BOOL confirmed) {
@@ -231,10 +231,10 @@ class TabGroupConfirmationCoordinatorTest : public PlatformTest {
 };
 
 // Tests that confirming ungroup deletes the group while keeping its tabs.
-TEST_F(TabGroupConfirmationCoordinatorTest, UngroupLocalTabGroup) {
+TEST_F(TabGroupRemovalCoordinatorTest, UngroupLocalTabGroup) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
-  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
-      TabGroupActionType::kUngroupTabGroup, group->tab_group_id());
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kUngroup, group->tab_group_id());
 
   [coordinator start];
   ASSERT_TRUE(action_sheet_started_);
@@ -252,10 +252,10 @@ TEST_F(TabGroupConfirmationCoordinatorTest, UngroupLocalTabGroup) {
 
 // Tests that confirming delete on a local group closes its tabs and deletes
 // the group.
-TEST_F(TabGroupConfirmationCoordinatorTest, DeleteLocalTabGroup) {
+TEST_F(TabGroupRemovalCoordinatorTest, DeleteLocalTabGroup) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
-  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
-      TabGroupActionType::kDeleteTabGroup, group->tab_group_id());
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kDelete, group->tab_group_id());
 
   [coordinator start];
   ASSERT_TRUE(action_sheet_started_);
@@ -273,11 +273,11 @@ TEST_F(TabGroupConfirmationCoordinatorTest, DeleteLocalTabGroup) {
 
 // Tests that confirming delete reports `NO` when the group disappears while
 // the confirmation sheet is open.
-TEST_F(TabGroupConfirmationCoordinatorTest,
+TEST_F(TabGroupRemovalCoordinatorTest,
        DeleteLocalTabGroupIgnoredWhenGroupRemovedBeforeConfirm) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
-  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
-      TabGroupActionType::kDeleteTabGroup, group->tab_group_id());
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kDelete, group->tab_group_id());
 
   [coordinator start];
   ASSERT_TRUE(action_sheet_started_);
@@ -296,11 +296,11 @@ TEST_F(TabGroupConfirmationCoordinatorTest,
 
 // Tests that `completion` is still invoked with YES when a `WebStateList`
 // observer synchronously stops the coordinator while the group is deleted.
-TEST_F(TabGroupConfirmationCoordinatorTest,
+TEST_F(TabGroupRemovalCoordinatorTest,
        CompletionCalledWhenObserverStopsCoordinatorDuringDelete) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
-  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
-      TabGroupActionType::kDeleteTabGroup, group->tab_group_id());
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kDelete, group->tab_group_id());
   StopCoordinatorObserver observer(coordinator);
   base::ScopedObservation<WebStateList, WebStateListObserver> observation(
       &observer);
@@ -319,10 +319,10 @@ TEST_F(TabGroupConfirmationCoordinatorTest,
 
 // Tests that cancelling leaves the group untouched and invokes `completion`
 // with NO.
-TEST_F(TabGroupConfirmationCoordinatorTest, CancelDoesNotModifyGroup) {
+TEST_F(TabGroupRemovalCoordinatorTest, CancelDoesNotModifyGroup) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
-  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
-      TabGroupActionType::kDeleteTabGroup, group->tab_group_id());
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kDelete, group->tab_group_id());
 
   [coordinator start];
   ASSERT_TRUE(action_sheet_started_);
@@ -340,10 +340,10 @@ TEST_F(TabGroupConfirmationCoordinatorTest, CancelDoesNotModifyGroup) {
 
 // Tests that `dismissTabGroupConfirmation` cancels the flow and invokes
 // `completion` with NO.
-TEST_F(TabGroupConfirmationCoordinatorTest, DismissCommandCancelsFlow) {
+TEST_F(TabGroupRemovalCoordinatorTest, DismissCommandCancelsFlow) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
-  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
-      TabGroupActionType::kUngroupTabGroup, group->tab_group_id());
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kUngroup, group->tab_group_id());
 
   [coordinator start];
   ASSERT_TRUE(action_sheet_started_);
@@ -359,9 +359,9 @@ TEST_F(TabGroupConfirmationCoordinatorTest, DismissCommandCancelsFlow) {
 
 // Tests that starting the coordinator for a missing group immediately invokes
 // `completion` with NO without presenting an action sheet.
-TEST_F(TabGroupConfirmationCoordinatorTest, MissingGroupCallsCompletionWithNO) {
-  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
-      TabGroupActionType::kDeleteTabGroup, TabGroupId::GenerateNew());
+TEST_F(TabGroupRemovalCoordinatorTest, MissingGroupCallsCompletionWithNO) {
+  TabGroupRemovalCoordinator* coordinator = CreateCoordinator(
+      TabGroupRemovalType::kDelete, TabGroupId::GenerateNew());
 
   [coordinator start];
 
@@ -375,7 +375,7 @@ TEST_F(TabGroupConfirmationCoordinatorTest, MissingGroupCallsCompletionWithNO) {
 // Tests that confirming a shared group leave flow runs the
 // `CollaborationService` result callback with `kSuccess` and invokes
 // `completion` with YES.
-TEST_F(TabGroupConfirmationCoordinatorTest, LeaveSharedTabGroupConfirm) {
+TEST_F(TabGroupRemovalCoordinatorTest, LeaveSharedTabGroupConfirm) {
   const TabGroup* group = AddGroupToBrowser(&*browser_, u"Shared Group");
   TabGroupId group_id = group->tab_group_id();
 
@@ -389,8 +389,8 @@ TEST_F(TabGroupConfirmationCoordinatorTest, LeaveSharedTabGroupConfirm) {
             captured_delegate = std::move(delegate);
           });
 
-  TabGroupConfirmationCoordinator* coordinator =
-      CreateCoordinator(TabGroupActionType::kLeaveSharedTabGroup, group_id);
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kLeaveShared, group_id);
 
   [coordinator start];
   ASSERT_NE(nullptr, captured_delegate);
@@ -421,7 +421,7 @@ TEST_F(TabGroupConfirmationCoordinatorTest, LeaveSharedTabGroupConfirm) {
 // Tests that cancelling a shared group leave flow runs the
 // `CollaborationService` result callback with `kCancel` and invokes
 // `completion` with NO.
-TEST_F(TabGroupConfirmationCoordinatorTest, LeaveSharedTabGroupCancel) {
+TEST_F(TabGroupRemovalCoordinatorTest, LeaveSharedTabGroupCancel) {
   const TabGroup* group = AddGroupToBrowser(&*browser_, u"Shared Group");
   TabGroupId group_id = group->tab_group_id();
 
@@ -435,8 +435,8 @@ TEST_F(TabGroupConfirmationCoordinatorTest, LeaveSharedTabGroupCancel) {
             captured_delegate = std::move(delegate);
           });
 
-  TabGroupConfirmationCoordinator* coordinator =
-      CreateCoordinator(TabGroupActionType::kLeaveSharedTabGroup, group_id);
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kLeaveShared, group_id);
 
   [coordinator start];
   ASSERT_NE(nullptr, captured_delegate);
@@ -465,8 +465,7 @@ TEST_F(TabGroupConfirmationCoordinatorTest, LeaveSharedTabGroupCancel) {
 
 // Tests that confirming a shared group delete flow by sync ID runs the
 // `CollaborationService` result callback with `kSuccess`.
-TEST_F(TabGroupConfirmationCoordinatorTest,
-       DeleteSharedTabGroupBySyncIDConfirm) {
+TEST_F(TabGroupRemovalCoordinatorTest, DeleteSharedTabGroupBySyncIDConfirm) {
   tab_groups::SavedTabGroup saved_group =
       tab_groups::test::CreateTestSavedTabGroup();
   const base::Uuid sync_id = saved_group.saved_guid();
@@ -482,8 +481,8 @@ TEST_F(TabGroupConfirmationCoordinatorTest,
             captured_delegate = std::move(delegate);
           });
 
-  TabGroupConfirmationCoordinator* coordinator =
-      CreateCoordinator(TabGroupActionType::kDeleteSharedTabGroup, sync_id);
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kDeleteShared, sync_id);
 
   [coordinator start];
   ASSERT_NE(nullptr, captured_delegate);
@@ -512,7 +511,7 @@ TEST_F(TabGroupConfirmationCoordinatorTest,
 
 // Tests that stopping the coordinator directly cancels a pending shared flow
 // with `kCancel` without invoking `completion`.
-TEST_F(TabGroupConfirmationCoordinatorTest,
+TEST_F(TabGroupRemovalCoordinatorTest,
        StopCancelsSharedFlowWithoutCallingCompletion) {
   const TabGroup* group = AddGroupToBrowser(&*browser_, u"Shared Group");
   TabGroupId group_id = group->tab_group_id();
@@ -527,8 +526,8 @@ TEST_F(TabGroupConfirmationCoordinatorTest,
             captured_delegate = std::move(delegate);
           });
 
-  TabGroupConfirmationCoordinator* coordinator =
-      CreateCoordinator(TabGroupActionType::kDeleteSharedTabGroup, group_id);
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kDeleteShared, group_id);
 
   [coordinator start];
   ASSERT_NE(nullptr, captured_delegate);
@@ -553,7 +552,7 @@ TEST_F(TabGroupConfirmationCoordinatorTest,
 
 // Tests that a late `CollaborationService` confirmation callback arriving after
 // `-stop` cancels immediately without presenting an action sheet.
-TEST_F(TabGroupConfirmationCoordinatorTest,
+TEST_F(TabGroupRemovalCoordinatorTest,
        StoppedCoordinatorIgnoresLateSharedConfirmationCallback) {
   const TabGroup* group = AddGroupToBrowser(&*browser_, u"Shared Group");
   TabGroupId group_id = group->tab_group_id();
@@ -568,8 +567,8 @@ TEST_F(TabGroupConfirmationCoordinatorTest,
             captured_delegate = std::move(delegate);
           });
 
-  TabGroupConfirmationCoordinator* coordinator =
-      CreateCoordinator(TabGroupActionType::kLeaveSharedTabGroup, group_id);
+  TabGroupRemovalCoordinator* coordinator =
+      CreateCoordinator(TabGroupRemovalType::kLeaveShared, group_id);
 
   [coordinator start];
   ASSERT_NE(nullptr, captured_delegate);

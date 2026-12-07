@@ -15,7 +15,7 @@
 #import "ios/chrome/browser/menu/ui_bundled/action_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/ui/face_pile_color_updater.h"
 #import "ios/chrome/browser/saved_tab_groups/ui/face_pile_providing.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/share_kit/model/sharing_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
@@ -29,10 +29,10 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/tab_group_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_paging.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_gradient_view.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_mutator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_presentation_commands.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_removal_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_bottom_toolbar.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_grid_delegate.h"
@@ -862,10 +862,10 @@ UIButton* TopToolbarButton(Symbol symbol,
 - (void)ungroup {
   // Shows the confirmation to ungroup the current group (keep the tab) and
   // close the view. Do nothing when a user cancels the action.
-  [self.tabGroupActionHandler
-      requestTabGroupAction:TabGroupActionType::kUngroupTabGroup
-                      group:_tabGroup
-                 sourceView:_menuButton];
+  [self.tabGroupRemovalHandler
+      requestTabGroupRemoval:TabGroupRemovalType::kUngroup
+                       group:_tabGroup
+                  sourceView:_menuButton];
 }
 
 // Closes the tabs and deletes the current group and closes the view.
@@ -878,10 +878,10 @@ UIButton* TopToolbarButton(Symbol symbol,
 - (void)deleteGroup {
   // Shows the confirmation to delete the tabs, delete the current group and
   // close the view. Do nothing when a user cancels the action.
-  [self.tabGroupActionHandler
-      requestTabGroupAction:TabGroupActionType::kDeleteTabGroup
-                      group:_tabGroup
-                 sourceView:_menuButton];
+  [self.tabGroupRemovalHandler
+      requestTabGroupRemoval:TabGroupRemovalType::kDelete
+                       group:_tabGroup
+                  sourceView:_menuButton];
 }
 
 // Deletes the shared group and closes the view.
@@ -889,10 +889,10 @@ UIButton* TopToolbarButton(Symbol symbol,
   CHECK(_gridViewController.shared);
   CHECK_EQ(_sharingState, SharingState::kSharedAndOwned);
 
-  [self.tabGroupActionHandler
-      requestTabGroupAction:TabGroupActionType::kDeleteSharedTabGroup
-                      group:_tabGroup
-                 sourceView:_menuButton];
+  [self.tabGroupRemovalHandler
+      requestTabGroupRemoval:TabGroupRemovalType::kDeleteShared
+                       group:_tabGroup
+                  sourceView:_menuButton];
 }
 
 // Leaves the shared group and closes the view.
@@ -900,10 +900,10 @@ UIButton* TopToolbarButton(Symbol symbol,
   CHECK(_gridViewController.shared);
   CHECK_EQ(_sharingState, SharingState::kShared);
 
-  [self.tabGroupActionHandler
-      requestTabGroupAction:TabGroupActionType::kLeaveSharedTabGroup
-                      group:_tabGroup
-                 sourceView:_menuButton];
+  [self.tabGroupRemovalHandler
+      requestTabGroupRemoval:TabGroupRemovalType::kLeaveShared
+                       group:_tabGroup
+                  sourceView:_menuButton];
 }
 
 // Called when the size class changed.

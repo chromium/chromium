@@ -9,7 +9,7 @@
 
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_consumer.h"
 
-@protocol TabGroupIndicatorActionCommands;
+@protocol TabGroupIndicatorRemovalCommands;
 @protocol TabGroupIndicatorMutator;
 @protocol ToolbarHeightDelegate;
 
@@ -30,9 +30,9 @@
 // Mutator for actions happening in the view.
 @property(nonatomic, weak) id<TabGroupIndicatorMutator> mutator;
 
-// Handler for tab group actions on the displayed tab group.
-@property(nonatomic, weak) id<TabGroupIndicatorActionCommands>
-    tabGroupIndicatorActionHandler;
+// Handler for the removal of the displayed tab group.
+@property(nonatomic, weak) id<TabGroupIndicatorRemovalCommands>
+    tabGroupIndicatorRemovalHandler;
 
 // Delegate that handles the toolbars height.
 @property(nonatomic, weak) id<ToolbarHeightDelegate> toolbarHeightDelegate;

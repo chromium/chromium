@@ -6,7 +6,7 @@
 #define IOS_CHROME_BROWSER_TAB_SWITCHER_TAB_GRID_BASE_GRID_COORDINATOR_BASE_GRID_COORDINATOR_SUBCLASSING_H_
 
 #import "ios/chrome/browser/tab_switcher/tab_grid/base_grid/coordinator/base_grid_coordinator.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_removal_commands.h"
 
 @class BaseGridMediator;
 @class BaseGridViewController;
@@ -14,9 +14,9 @@
 @protocol GridMediatorDelegate;
 @class TabGroupCoordinator;
 
-// Conforms to `TabGroupActionCommands` so that subclasses can set themselves as
-// their context menu's `tabGroupActionHandler`.
-@interface BaseGridCoordinator () <TabGroupActionCommands>
+// Conforms to `TabGroupRemovalCommands` so that subclasses can set themselves
+// as their context menu's `tabGroupRemovalHandler`.
+@interface BaseGridCoordinator () <TabGroupRemovalCommands>
 
 // Redefined as readwrite.
 @property(nonatomic, strong, readwrite)

@@ -22,7 +22,7 @@
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -34,7 +34,7 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_item_identifier.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_context_menu/tab_cell.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_context_menu/tab_item.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_removal_commands.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -48,16 +48,17 @@
 - (BOOL)canSendToYourDeviceForItem:(TabItem*)item;
 @end
 
-// Fake `TabGroupActionCommands` handler recording the tab group action
+// Fake `TabGroupRemovalCommands` handler recording the tab group removal
 // requests.
-@interface FakeContextMenuTabGroupActionHandler
-    : NSObject <TabGroupActionCommands>
+@interface FakeContextMenuTabGroupRemovalHandler
+    : NSObject <TabGroupRemovalCommands>
 
-// Number of times a tab group action has been requested.
-@property(nonatomic, readonly) int actionRequestCount;
+// Number of times a tab group removal has been requested.
+@property(nonatomic, readonly) int removalRequestCount;
 
 // Action type of the last request, if any.
-@property(nonatomic, readonly) std::optional<TabGroupActionType> lastActionType;
+@property(nonatomic, readonly) std::optional<TabGroupRemovalType>
+    lastRemovalType;
 
 // Source view of the last request.
 @property(nonatomic, readonly) UIView* lastSourceView;
@@ -67,7 +68,7 @@
 
 @end
 
-@implementation FakeContextMenuTabGroupActionHandler {
+@implementation FakeContextMenuTabGroupRemovalHandler {
   base::WeakPtr<const TabGroup> _lastGroup;
 }
 
@@ -75,13 +76,13 @@
   return _lastGroup.get();
 }
 
-#pragma mark - TabGroupActionCommands
+#pragma mark - TabGroupRemovalCommands
 
-- (void)requestTabGroupAction:(TabGroupActionType)actionType
-                        group:(base::WeakPtr<const TabGroup>)group
-                   sourceView:(UIView*)sourceView {
-  _actionRequestCount++;
-  _lastActionType = actionType;
+- (void)requestTabGroupRemoval:(TabGroupRemovalType)removalType
+                         group:(base::WeakPtr<const TabGroup>)group
+                    sourceView:(UIView*)sourceView {
+  _removalRequestCount++;
+  _lastRemovalType = removalType;
   _lastGroup = group;
   _lastSourceView = sourceView;
 }
@@ -346,8 +347,9 @@ class TabContextMenuHelperGroupCellTest : public PlatformTest {
 
     helper_ = [[TabContextMenuHelper alloc] initWithProfile:profile
                                      tabContextMenuDelegate:nil];
-    group_action_handler_ = [[FakeContextMenuTabGroupActionHandler alloc] init];
-    helper_.tabGroupActionHandler = group_action_handler_;
+    group_removal_handler_ =
+        [[FakeContextMenuTabGroupRemovalHandler alloc] init];
+    helper_.tabGroupRemovalHandler = group_removal_handler_;
   }
 
   // Returns the action with the title of `message_id` in the context menu of
@@ -365,16 +367,16 @@ class TabContextMenuHelperGroupCellTest : public PlatformTest {
   }
 
   // Checks that triggering the action titled `message_id` requests
-  // `action_type` on the group, from the group cell.
+  // `removal_type` on the group, from the group cell.
   void ExpectActionRequestsGroupAction(int message_id,
-                                       TabGroupActionType action_type) {
+                                       TabGroupRemovalType removal_type) {
     UIAction* action = GroupMenuAction(message_id);
     ASSERT_TRUE(action);
     [action performWithSender:nil target:nil];
-    EXPECT_EQ(1, group_action_handler_.actionRequestCount);
-    EXPECT_EQ(action_type, group_action_handler_.lastActionType);
-    EXPECT_EQ(group_, group_action_handler_.lastGroup);
-    EXPECT_EQ(cell_, group_action_handler_.lastSourceView);
+    EXPECT_EQ(1, group_removal_handler_.removalRequestCount);
+    EXPECT_EQ(removal_type, group_removal_handler_.lastRemovalType);
+    EXPECT_EQ(group_, group_removal_handler_.lastGroup);
+    EXPECT_EQ(cell_, group_removal_handler_.lastSourceView);
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -383,7 +385,7 @@ class TabContextMenuHelperGroupCellTest : public PlatformTest {
   std::unique_ptr<TestBrowser> browser_;
   raw_ptr<const TabGroup> group_ = nullptr;
   TabCell* cell_;
-  FakeContextMenuTabGroupActionHandler* group_action_handler_;
+  FakeContextMenuTabGroupRemovalHandler* group_removal_handler_;
   TabContextMenuHelper* helper_;
 };
 
@@ -392,7 +394,7 @@ class TabContextMenuHelperGroupCellTest : public PlatformTest {
 TEST_F(TabContextMenuHelperGroupCellTest, UngroupRequestsGroupAction) {
   SetUpWithSharedGroupRole(/*role=*/std::nullopt);
   ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_UNGROUP,
-                                  TabGroupActionType::kUngroupTabGroup);
+                                  TabGroupRemovalType::kUngroup);
 }
 
 // Tests that the delete action of a non-shared group requests the delete group
@@ -401,7 +403,7 @@ TEST_F(TabContextMenuHelperGroupCellTest, DeleteRequestsGroupAction) {
   SetUpWithSharedGroupRole(/*role=*/std::nullopt);
   EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP));
   ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_DELETEGROUP,
-                                  TabGroupActionType::kDeleteTabGroup);
+                                  TabGroupRemovalType::kDelete);
 }
 
 // Tests that the leave action of a shared group, for a member, requests the
@@ -411,7 +413,7 @@ TEST_F(TabContextMenuHelperGroupCellTest, LeaveSharedRequestsGroupAction) {
   EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_UNGROUP));
   EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_DELETESHAREDGROUP));
   ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP,
-                                  TabGroupActionType::kLeaveSharedTabGroup);
+                                  TabGroupRemovalType::kLeaveShared);
 }
 
 // Tests that the delete action of a shared group, for its owner, requests the
@@ -421,7 +423,7 @@ TEST_F(TabContextMenuHelperGroupCellTest, DeleteSharedRequestsGroupAction) {
   EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_UNGROUP));
   EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP));
   ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_DELETESHAREDGROUP,
-                                  TabGroupActionType::kDeleteSharedTabGroup);
+                                  TabGroupRemovalType::kDeleteShared);
 }
 
 // Tests that, in incognito, ungroup is the only group action offered among the
@@ -432,18 +434,18 @@ TEST_F(TabContextMenuHelperGroupCellTest, IncognitoOnlyOffersUngroup) {
   EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP));
   EXPECT_FALSE(GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_DELETESHAREDGROUP));
   ExpectActionRequestsGroupAction(IDS_IOS_CONTENT_CONTEXT_UNGROUP,
-                                  TabGroupActionType::kUngroupTabGroup);
+                                  TabGroupRemovalType::kUngroup);
 }
 
-// Tests that triggering a group action without `tabGroupActionHandler`, as for
+// Tests that triggering a group action without `tabGroupRemovalHandler`, as for
 // the helpers which never show group cells, does nothing.
 TEST_F(TabContextMenuHelperGroupCellTest, NoHandlerDoesNothing) {
   SetUpWithSharedGroupRole(/*role=*/std::nullopt);
-  helper_.tabGroupActionHandler = nil;
+  helper_.tabGroupRemovalHandler = nil;
   UIAction* action = GroupMenuAction(IDS_IOS_CONTENT_CONTEXT_DELETEGROUP);
   ASSERT_TRUE(action);
   [action performWithSender:nil target:nil];
-  EXPECT_EQ(0, group_action_handler_.actionRequestCount);
+  EXPECT_EQ(0, group_removal_handler_.removalRequestCount);
 }
 
 }  // namespace

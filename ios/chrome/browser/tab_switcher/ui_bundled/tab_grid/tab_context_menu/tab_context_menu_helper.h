@@ -11,7 +11,7 @@
 
 class ProfileIOS;
 @protocol TabContextMenuDelegate;
-@protocol TabGroupActionCommands;
+@protocol TabGroupRemovalCommands;
 
 //  TabContextMenuHelper controls the creation of context menus for tab items.
 @interface TabContextMenuHelper : NSObject <TabContextMenuProvider>
@@ -22,7 +22,7 @@ class ProfileIOS;
 // Handler for the group cell actions requiring a confirmation (ungroup, delete,
 // leave shared and delete shared). Typically the grid coordinator owning
 // `self`.
-@property(nonatomic, weak) id<TabGroupActionCommands> tabGroupActionHandler;
+@property(nonatomic, weak) id<TabGroupRemovalCommands> tabGroupRemovalHandler;
 
 - (instancetype)initWithProfile:(ProfileIOS*)profile
          tabContextMenuDelegate:

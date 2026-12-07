@@ -14,10 +14,10 @@
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/data_sharing/model/data_sharing_service_factory.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_coordinator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_coordinator.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_service_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/share_kit/model/share_kit_service_factory.h"
 #import "ios/chrome/browser/share_kit/model/test_share_kit_service.h"
 #import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
@@ -33,10 +33,10 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/disabled_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_container_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_toolbars_mutator.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_action_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator_delegate.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_removal_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_main_tab_grid_delegate.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -285,22 +285,22 @@ TEST_F(TabGroupsPanelCoordinatorTest,
               StartLeaveOrDeleteFlow(::testing::_, ::testing::_, ::testing::_))
       .Times(0);
 
-  id<TabGroupsPanelActionCommands> handler =
-      (id<TabGroupsPanelActionCommands>)coordinator_;
+  id<TabGroupsPanelRemovalCommands> handler =
+      (id<TabGroupsPanelRemovalCommands>)coordinator_;
   UIView* source_view = [[UIView alloc] init];
   TabGroupsPanelItem* item = [[TabGroupsPanelItem alloc]
       initWithSavedTabGroupID:sync_id
                  sharingState:tab_groups::SharingState::kShared];
-  [handler requestTabGroupAction:TabGroupActionType::kLeaveSharedTabGroup
-                            item:item
-                      sourceView:source_view];
+  [handler requestTabGroupRemoval:TabGroupRemovalType::kLeaveShared
+                             item:item
+                       sourceView:source_view];
 
   item = [[TabGroupsPanelItem alloc]
       initWithSavedTabGroupID:sync_id
                  sharingState:tab_groups::SharingState::kSharedAndOwned];
-  [handler requestTabGroupAction:TabGroupActionType::kDeleteSharedTabGroup
-                            item:item
-                      sourceView:source_view];
+  [handler requestTabGroupRemoval:TabGroupRemovalType::kDeleteShared
+                             item:item
+                       sourceView:source_view];
 
   EXPECT_EQ(nil, base_view_controller_.presentedViewController);
 }
@@ -355,10 +355,10 @@ TEST_F(TabGroupsPanelCoordinatorTest, RequestDeleteStartsConfirmation) {
   TabGroupsPanelItem* item = [[TabGroupsPanelItem alloc]
       initWithSavedTabGroupID:sync_id
                  sharingState:tab_groups::SharingState::kNotShared];
-  [(id<TabGroupsPanelActionCommands>)coordinator_
-      requestTabGroupAction:TabGroupActionType::kDeleteTabGroup
-                       item:item
-                 sourceView:[[UIView alloc] init]];
+  [(id<TabGroupsPanelRemovalCommands>)coordinator_
+      requestTabGroupRemoval:TabGroupRemovalType::kDelete
+                        item:item
+                  sourceView:[[UIView alloc] init]];
   item = nil;
   EXPECT_OCMOCK_VERIFY(action_sheet_class_mock);
   ASSERT_NE(nil, destructive_action);

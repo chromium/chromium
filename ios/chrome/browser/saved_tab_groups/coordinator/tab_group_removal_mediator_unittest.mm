@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_mediator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_mediator.h"
 
 #import <memory>
 #import <optional>
@@ -30,7 +30,7 @@
 using tab_groups::FakeTabGroupSyncService;
 using tab_groups::TabGroupId;
 
-class TabGroupConfirmationMediatorTest : public PlatformTest {
+class TabGroupRemovalMediatorTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
@@ -58,7 +58,7 @@ class TabGroupConfirmationMediatorTest : public PlatformTest {
                       tab_groups::TabGroupSyncService* sync_service = nullptr,
                       bool incognito = false) {
     Browser* target_browser = browser ? browser : &*browser_;
-    mediator_ = [[TabGroupConfirmationMediator alloc]
+    mediator_ = [[TabGroupRemovalMediator alloc]
         initWithWebStateList:target_browser->GetWebStateList()
                  browserList:browser_list_
          tabGroupSyncService:sync_service
@@ -95,11 +95,11 @@ class TabGroupConfirmationMediatorTest : public PlatformTest {
   std::optional<TestBrowser> otr_browser_;
   raw_ptr<BrowserList> browser_list_;
   FakeTabGroupSyncService sync_service_;
-  TabGroupConfirmationMediator* mediator_;
+  TabGroupRemovalMediator* mediator_;
 };
 
 // Tests that a local group of the mediator's browser is found with its title.
-TEST_F(TabGroupConfirmationMediatorTest, FindsLocalGroupInOwnBrowser) {
+TEST_F(TabGroupRemovalMediatorTest, FindsLocalGroupInOwnBrowser) {
   const TabGroup* group = AddGroupToBrowser(&*browser_, u"Own");
   CreateMediator();
 
@@ -108,7 +108,7 @@ TEST_F(TabGroupConfirmationMediatorTest, FindsLocalGroupInOwnBrowser) {
 }
 
 // Tests that a local group of another browser window is found with its title.
-TEST_F(TabGroupConfirmationMediatorTest, FindsLocalGroupInAnotherBrowser) {
+TEST_F(TabGroupRemovalMediatorTest, FindsLocalGroupInAnotherBrowser) {
   const TabGroup* group = AddGroupToBrowser(&*other_browser_, u"Other");
   CreateMediator();
 
@@ -118,7 +118,7 @@ TEST_F(TabGroupConfirmationMediatorTest, FindsLocalGroupInAnotherBrowser) {
 
 // Tests that an incognito mediator finds groups of its own incognito browser
 // without a sync service, but not groups of regular browsers.
-TEST_F(TabGroupConfirmationMediatorTest, IncognitoLookup) {
+TEST_F(TabGroupRemovalMediatorTest, IncognitoLookup) {
   otr_browser_.emplace(profile_->GetOffTheRecordProfile());
   const TabGroup* otr_group = AddGroupToBrowser(&*otr_browser_, u"Incognito");
   const TabGroup* regular_group = AddGroupToBrowser(&*other_browser_);
@@ -131,7 +131,7 @@ TEST_F(TabGroupConfirmationMediatorTest, IncognitoLookup) {
 }
 
 // Tests that a synced group is found with its title through the sync service.
-TEST_F(TabGroupConfirmationMediatorTest, FindsSyncedGroup) {
+TEST_F(TabGroupRemovalMediatorTest, FindsSyncedGroup) {
   tab_groups::SavedTabGroup saved_group =
       tab_groups::test::CreateTestSavedTabGroup();
   saved_group.SetTitle(u"Synced");
@@ -145,7 +145,7 @@ TEST_F(TabGroupConfirmationMediatorTest, FindsSyncedGroup) {
 
 // Tests that missing groups are not found, including synced groups when there
 // is no sync service.
-TEST_F(TabGroupConfirmationMediatorTest, MissingGroups) {
+TEST_F(TabGroupRemovalMediatorTest, MissingGroups) {
   tab_groups::SavedTabGroup saved_group =
       tab_groups::test::CreateTestSavedTabGroup();
   sync_service_.AddGroup(saved_group);
@@ -161,7 +161,7 @@ TEST_F(TabGroupConfirmationMediatorTest, MissingGroups) {
 }
 
 // Tests that a disconnected mediator no longer finds groups.
-TEST_F(TabGroupConfirmationMediatorTest, DisconnectedMediatorFindsNothing) {
+TEST_F(TabGroupRemovalMediatorTest, DisconnectedMediatorFindsNothing) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
   tab_groups::SavedTabGroup saved_group =
       tab_groups::test::CreateTestSavedTabGroup();
@@ -175,7 +175,7 @@ TEST_F(TabGroupConfirmationMediatorTest, DisconnectedMediatorFindsNothing) {
 }
 
 // Tests that ungrouping a local group deletes the group while keeping its tabs.
-TEST_F(TabGroupConfirmationMediatorTest, UngroupLocalGroup) {
+TEST_F(TabGroupRemovalMediatorTest, UngroupLocalGroup) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
   CreateMediator(/*browser=*/nullptr, &sync_service_);
 
@@ -187,7 +187,7 @@ TEST_F(TabGroupConfirmationMediatorTest, UngroupLocalGroup) {
 
 // Tests that ungrouping finds and ungroups a group in another browser window
 // (e.g., cross-window Tab Grid search).
-TEST_F(TabGroupConfirmationMediatorTest, UngroupGroupFromAnotherBrowser) {
+TEST_F(TabGroupRemovalMediatorTest, UngroupGroupFromAnotherBrowser) {
   const TabGroup* group = AddGroupToBrowser(&*other_browser_);
   CreateMediator(/*browser=*/nullptr, &sync_service_);
 
@@ -198,7 +198,7 @@ TEST_F(TabGroupConfirmationMediatorTest, UngroupGroupFromAnotherBrowser) {
 }
 
 // Tests that ungrouping works in incognito without a sync service.
-TEST_F(TabGroupConfirmationMediatorTest, UngroupGroupInIncognito) {
+TEST_F(TabGroupRemovalMediatorTest, UngroupGroupInIncognito) {
   otr_browser_.emplace(profile_->GetOffTheRecordProfile());
   const TabGroup* group = AddGroupToBrowser(&*otr_browser_);
   CreateMediator(&*otr_browser_, /*sync_service=*/nullptr, /*incognito=*/true);
@@ -210,7 +210,7 @@ TEST_F(TabGroupConfirmationMediatorTest, UngroupGroupInIncognito) {
 }
 
 // Tests that ungrouping is ignored and returns NO for a missing group.
-TEST_F(TabGroupConfirmationMediatorTest, UngroupMissingGroup) {
+TEST_F(TabGroupRemovalMediatorTest, UngroupMissingGroup) {
   AddGroupToBrowser(&*browser_);
   CreateMediator(/*browser=*/nullptr, &sync_service_);
 
@@ -220,7 +220,7 @@ TEST_F(TabGroupConfirmationMediatorTest, UngroupMissingGroup) {
 }
 
 // Tests that ungrouping is ignored and returns NO for a shared group.
-TEST_F(TabGroupConfirmationMediatorTest, UngroupSharedGroupIgnored) {
+TEST_F(TabGroupRemovalMediatorTest, UngroupSharedGroupIgnored) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
   MakeGroupShared(group);
   CreateMediator(/*browser=*/nullptr, &sync_service_);
@@ -231,7 +231,7 @@ TEST_F(TabGroupConfirmationMediatorTest, UngroupSharedGroupIgnored) {
 }
 
 // Tests that deleting a local group closes its tabs and deletes the group.
-TEST_F(TabGroupConfirmationMediatorTest, DeleteLocalGroup) {
+TEST_F(TabGroupRemovalMediatorTest, DeleteLocalGroup) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
   CreateMediator(/*browser=*/nullptr, &sync_service_);
 
@@ -242,7 +242,7 @@ TEST_F(TabGroupConfirmationMediatorTest, DeleteLocalGroup) {
 }
 
 // Tests that deleting a local group in another browser window closes its tabs.
-TEST_F(TabGroupConfirmationMediatorTest, DeleteLocalGroupFromAnotherBrowser) {
+TEST_F(TabGroupRemovalMediatorTest, DeleteLocalGroupFromAnotherBrowser) {
   const TabGroup* group = AddGroupToBrowser(&*other_browser_);
   CreateMediator(/*browser=*/nullptr, &sync_service_);
 
@@ -254,7 +254,7 @@ TEST_F(TabGroupConfirmationMediatorTest, DeleteLocalGroupFromAnotherBrowser) {
 
 // Tests that deleting by sync ID closes the local tabs when the group is open
 // locally.
-TEST_F(TabGroupConfirmationMediatorTest, DeleteSyncedGroupOpenLocally) {
+TEST_F(TabGroupRemovalMediatorTest, DeleteSyncedGroupOpenLocally) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
   tab_groups::SavedTabGroup saved_group =
       tab_groups::test::CreateTestSavedTabGroup();
@@ -270,7 +270,7 @@ TEST_F(TabGroupConfirmationMediatorTest, DeleteSyncedGroupOpenLocally) {
 
 // Tests that deleting by sync ID removes the group from the sync service when
 // it does not exist locally.
-TEST_F(TabGroupConfirmationMediatorTest, DeleteSyncedGroupRemoteOnly) {
+TEST_F(TabGroupRemovalMediatorTest, DeleteSyncedGroupRemoteOnly) {
   tab_groups::SavedTabGroup saved_group =
       tab_groups::test::CreateTestSavedTabGroup();
   const base::Uuid sync_id = saved_group.saved_guid();
@@ -284,7 +284,7 @@ TEST_F(TabGroupConfirmationMediatorTest, DeleteSyncedGroupRemoteOnly) {
 
 // Tests that deleting is ignored and returns NO for missing groups, including
 // synced groups without a sync service.
-TEST_F(TabGroupConfirmationMediatorTest, DeleteMissingGroup) {
+TEST_F(TabGroupRemovalMediatorTest, DeleteMissingGroup) {
   AddGroupToBrowser(&*browser_);
   tab_groups::SavedTabGroup saved_group =
       tab_groups::test::CreateTestSavedTabGroup();
@@ -300,7 +300,7 @@ TEST_F(TabGroupConfirmationMediatorTest, DeleteMissingGroup) {
 
 // Tests that deleting is ignored and returns NO for shared groups, by local or
 // sync ID.
-TEST_F(TabGroupConfirmationMediatorTest, DeleteSharedGroupIgnored) {
+TEST_F(TabGroupRemovalMediatorTest, DeleteSharedGroupIgnored) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
   MakeGroupShared(group);
   CreateMediator(/*browser=*/nullptr, &sync_service_);

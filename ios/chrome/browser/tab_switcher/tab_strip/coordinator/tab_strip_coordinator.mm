@@ -21,10 +21,10 @@
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/coordinator/face_pile_configuration.h"
 #import "ios/chrome/browser/saved_tab_groups/coordinator/face_pile_coordinator.h"
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_coordinator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_coordinator.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_util.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/share_kit/model/share_kit_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/alert/alert_coordinator.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
@@ -51,7 +51,7 @@
 #import "ios/chrome/browser/tab_switcher/tab_strip/coordinator/tab_strip_mediator.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/coordinator/tab_strip_mediator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/context_menu/tab_strip_context_menu_helper.h"
-#import "ios/chrome/browser/tab_switcher/tab_strip/ui/context_menu/tab_strip_group_action_commands.h"
+#import "ios/chrome/browser/tab_switcher/tab_strip/ui/context_menu/tab_strip_group_removal_commands.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/swift.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/create_or_edit_tab_group_coordinator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/create_tab_group_coordinator.h"
@@ -76,7 +76,7 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 
 @interface TabStripCoordinator () <CreateOrEditTabGroupCoordinatorDelegate,
                                    TabStripCommands,
-                                   TabStripGroupActionCommands,
+                                   TabStripGroupRemovalCommands,
                                    TabStripMediatorDelegate>
 
 // Mediator for updating the TabStrip when the WebStateList changes.
@@ -94,7 +94,7 @@ constexpr CGFloat kFacePileAvatarSize = 16;
   AlertCoordinator* _alertCoordinator;
   // The coordinator to handle the confirmation dialog for the action taken for
   // a tab group.
-  TabGroupConfirmationCoordinator* _tabGroupConfirmationCoordinator;
+  TabGroupRemovalCoordinator* _tabGroupRemovalCoordinator;
 }
 
 @synthesize baseViewController = _baseViewController;
@@ -163,7 +163,7 @@ constexpr CGFloat kFacePileAvatarSize = 16;
   self.contextMenuHelper.mutator = self.mediator;
   self.contextMenuHelper.handler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), TabStripCommands);
-  self.contextMenuHelper.tabStripGroupActionHandler = self;
+  self.contextMenuHelper.tabStripGroupRemovalHandler = self;
   self.mediator.delegate = self;
 
   self.tabStripViewController.mutator = self.mediator;
@@ -175,7 +175,7 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 
 - (void)stop {
   [self hideTabStripGroupCreation];
-  [self stopTabGroupConfirmationCoordinator];
+  [self stopTabGroupRemovalCoordinator];
   [_sharingCoordinator stop];
   _sharingCoordinator = nil;
   [self.contextMenuHelper disconnect];
@@ -363,30 +363,30 @@ constexpr CGFloat kFacePileAvatarSize = 16;
   [tabGroupsHandler showRecentActivityForGroup:tabGroup];
 }
 
-#pragma mark - TabStripGroupActionCommands
+#pragma mark - TabStripGroupRemovalCommands
 
-- (void)requestTabGroupAction:(TabGroupActionType)actionType
-                    groupItem:(TabGroupItem*)tabGroupItem
-                   sourceView:(UIView*)sourceView {
+- (void)requestTabGroupRemoval:(TabGroupRemovalType)removalType
+                     groupItem:(TabGroupItem*)tabGroupItem
+                    sourceView:(UIView*)sourceView {
   const TabGroup* tabGroup = tabGroupItem.tabGroup;
   if (!tabGroup) {
     return;
   }
-  [self stopTabGroupConfirmationCoordinator];
-  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
+  [self stopTabGroupRemovalCoordinator];
+  _tabGroupRemovalCoordinator = [[TabGroupRemovalCoordinator alloc]
       initWithBaseViewController:self.baseViewController
                          browser:self.browser
-                      actionType:actionType
+                     removalType:removalType
                          groupID:tabGroup->tab_group_id()
                       sourceView:sourceView];
   __weak TabStripCoordinator* weakSelf = self;
-  _tabGroupConfirmationCoordinator.completion = ^(BOOL confirmed) {
-    [weakSelf handleTabGroupConfirmationCompletedWithActionType:actionType
-                                                      confirmed:confirmed];
+  _tabGroupRemovalCoordinator.completion = ^(BOOL confirmed) {
+    [weakSelf handleTabGroupRemovalCompletedWithRemovalType:removalType
+                                                  confirmed:confirmed];
   };
-  [_tabGroupConfirmationCoordinator start];
+  [_tabGroupRemovalCoordinator start];
   self.tabStripViewController.tabGroupConfirmationHandler =
-      _tabGroupConfirmationCoordinator;
+      _tabGroupRemovalCoordinator;
 }
 
 #pragma mark - CreateOrEditTabGroupCoordinatorDelegate
@@ -436,33 +436,33 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 
 // Records metrics on confirmed tab strip group actions and stops the
 // confirmation coordinator.
-- (void)handleTabGroupConfirmationCompletedWithActionType:
-            (TabGroupActionType)actionType
-                                                confirmed:(BOOL)confirmed {
+- (void)handleTabGroupRemovalCompletedWithRemovalType:
+            (TabGroupRemovalType)removalType
+                                            confirmed:(BOOL)confirmed {
   if (confirmed) {
-    switch (actionType) {
-      case TabGroupActionType::kUngroupTabGroup:
+    switch (removalType) {
+      case TabGroupRemovalType::kUngroup:
         base::RecordAction(
             base::UserMetricsAction("MobileTabStripUngroupTabs"));
         break;
-      case TabGroupActionType::kDeleteTabGroup:
+      case TabGroupRemovalType::kDelete:
         base::RecordAction(
             base::UserMetricsAction("MobileTabStripDeleteGroup"));
         break;
-      case TabGroupActionType::kLeaveSharedTabGroup:
-      case TabGroupActionType::kDeleteSharedTabGroup:
+      case TabGroupRemovalType::kLeaveShared:
+      case TabGroupRemovalType::kDeleteShared:
         // Shared group leave/delete metrics are recorded by
         // `CollaborationService`.
         break;
     }
   }
-  [self stopTabGroupConfirmationCoordinator];
+  [self stopTabGroupRemovalCoordinator];
 }
 
-// Stops `_tabGroupConfirmationCoordinator`.
-- (void)stopTabGroupConfirmationCoordinator {
-  [_tabGroupConfirmationCoordinator stop];
-  _tabGroupConfirmationCoordinator = nil;
+// Stops `_tabGroupRemovalCoordinator`.
+- (void)stopTabGroupRemovalCoordinator {
+  [_tabGroupRemovalCoordinator stop];
+  _tabGroupRemovalCoordinator = nil;
   self.tabStripViewController.tabGroupConfirmationHandler = nil;
 }
 

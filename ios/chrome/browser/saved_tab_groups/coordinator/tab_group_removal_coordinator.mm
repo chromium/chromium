@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_coordinator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_coordinator.h"
 
 #import <memory>
 #import <utility>
@@ -19,9 +19,9 @@
 #import "components/tab_groups/tab_group_id.h"
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/collaboration/model/ios_collaboration_controller_delegate.h"
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_mediator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_mediator.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -43,15 +43,15 @@ using collaboration::IOSCollaborationControllerDelegate;
 using ResultCallback =
     collaboration::CollaborationControllerDelegate::ResultCallback;
 
-@implementation TabGroupConfirmationCoordinator {
-  // The action type that a tab group is going to take.
-  TabGroupActionType _actionType;
+@implementation TabGroupRemovalCoordinator {
+  // The type of removal to perform on the tab group.
+  TabGroupRemovalType _removalType;
   // The identifier of the target tab group.
   tab_groups::EitherGroupID _groupID;
   // The source view where the confirmation dialog anchors to.
   UIView* _sourceView;
   // Resolves and mutates the target tab group.
-  TabGroupConfirmationMediator* _mediator;
+  TabGroupRemovalMediator* _mediator;
   // The resolved title of the tab group, used in shared-group confirmation
   // messages.
   NSString* _tabGroupName;
@@ -66,12 +66,12 @@ using ResultCallback =
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser
-                                actionType:(TabGroupActionType)actionType
+                               removalType:(TabGroupRemovalType)removalType
                                    groupID:(tab_groups::EitherGroupID)groupID
                                 sourceView:(UIView*)sourceView {
   self = [super initWithBaseViewController:viewController browser:browser];
   if (self) {
-    _actionType = actionType;
+    _removalType = removalType;
     _groupID = std::move(groupID);
     _sourceView = sourceView;
   }
@@ -82,28 +82,28 @@ using ResultCallback =
 
 - (void)start {
   ProfileIOS* profile = self.profile;
-  _mediator = [[TabGroupConfirmationMediator alloc]
+  _mediator = [[TabGroupRemovalMediator alloc]
       initWithWebStateList:self.browser->GetWebStateList()
                browserList:BrowserListFactory::GetForProfile(profile)
        tabGroupSyncService:tab_groups::TabGroupSyncServiceFactory::
                                GetForProfile(profile)
                  incognito:profile->IsOffTheRecord()];
 
-  switch (_actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
+  switch (_removalType) {
+    case TabGroupRemovalType::kUngroup:
       // Ungroup keeps the group's tabs open without the group, so it needs the
       // group to be open locally, identified by its `TabGroupId`.
       CHECK(std::holds_alternative<tab_groups::TabGroupId>(_groupID));
       [[fallthrough]];
-    case TabGroupActionType::kDeleteTabGroup:
+    case TabGroupRemovalType::kDelete:
       if (![_mediator hasGroupWithID:_groupID]) {
         [self completeWithConfirmed:NO];
         return;
       }
       [self showActionSheet];
       break;
-    case TabGroupActionType::kLeaveSharedTabGroup:
-    case TabGroupActionType::kDeleteSharedTabGroup:
+    case TabGroupRemovalType::kLeaveShared:
+    case TabGroupRemovalType::kDeleteShared:
       [self startLeaveOrDeleteSharedGroupFlow];
       break;
   }
@@ -139,10 +139,10 @@ using ResultCallback =
     return;
   }
 
-  __weak TabGroupConfirmationCoordinator* weakSelf = self;
+  __weak TabGroupRemovalCoordinator* weakSelf = self;
   base::OnceCallback<void(ResultCallback)> confirmationCallback =
       base::BindOnce(
-          [](TabGroupConfirmationCoordinator* strongSelf,
+          [](TabGroupRemovalCoordinator* strongSelf,
              ResultCallback resultCallback) {
             if (!strongSelf) {
               std::move(resultCallback)
@@ -207,7 +207,7 @@ using ResultCallback =
   _actionSheetCoordinator.alertController.view.accessibilityIdentifier =
       kTabGroupConfirmationDialogIdentifier;
 
-  __weak TabGroupConfirmationCoordinator* weakSelf = self;
+  __weak TabGroupRemovalCoordinator* weakSelf = self;
   [_actionSheetCoordinator addItemWithTitle:[self primaryItemTitle]
                                      action:^{
                                        [weakSelf handlePrimaryAction];
@@ -227,23 +227,23 @@ using ResultCallback =
 
   // Capture `completion` before mutating the `WebStateList` so a synchronous
   // observer that calls `-stop` does not swallow the completion callback.
-  TabGroupConfirmationCompletionBlock completion = self.completion;
+  TabGroupRemovalCompletionBlock completion = self.completion;
   self.completion = nil;
   // Retain the mediator, as a synchronous `-stop` would otherwise release it
   // while it is mutating the `WebStateList`.
-  TabGroupConfirmationMediator* mediator = _mediator;
+  TabGroupRemovalMediator* mediator = _mediator;
 
   BOOL executed = NO;
-  switch (_actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
+  switch (_removalType) {
+    case TabGroupRemovalType::kUngroup:
       executed = [mediator
           ungroupGroupWithID:std::get<tab_groups::TabGroupId>(_groupID)];
       break;
-    case TabGroupActionType::kDeleteTabGroup:
+    case TabGroupRemovalType::kDelete:
       executed = [mediator deleteGroupWithID:_groupID];
       break;
-    case TabGroupActionType::kLeaveSharedTabGroup:
-    case TabGroupActionType::kDeleteSharedTabGroup:
+    case TabGroupRemovalType::kLeaveShared:
+    case TabGroupRemovalType::kDeleteShared:
       executed = _leaveOrDeleteResultCallback ? YES : NO;
       [self runLeaveOrDeleteResultCallbackWithOutcome:
                 CollaborationControllerDelegate::Outcome::kSuccess];
@@ -273,7 +273,7 @@ using ResultCallback =
 
 // Invokes and clears `self.completion` with `confirmed`.
 - (void)completeWithConfirmed:(BOOL)confirmed {
-  TabGroupConfirmationCompletionBlock completion = self.completion;
+  TabGroupRemovalCompletionBlock completion = self.completion;
   self.completion = nil;
   if (completion) {
     completion(confirmed);
@@ -289,31 +289,31 @@ using ResultCallback =
 
 // Returns a string used in the first item of the action sheet.
 - (NSString*)primaryItemTitle {
-  switch (_actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
+  switch (_removalType) {
+    case TabGroupRemovalType::kUngroup:
       return l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_UNGROUP);
-    case TabGroupActionType::kDeleteTabGroup:
+    case TabGroupRemovalType::kDelete:
       return l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_DELETEGROUP);
-    case TabGroupActionType::kLeaveSharedTabGroup:
+    case TabGroupRemovalType::kLeaveShared:
       return l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP);
-    case TabGroupActionType::kDeleteSharedTabGroup:
+    case TabGroupRemovalType::kDeleteShared:
       return l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_DELETESHAREDGROUP);
   }
 }
 
 // Returns a string used in the action sheet as a title.
 - (NSString*)sheetTitle {
-  switch (_actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
+  switch (_removalType) {
+    case TabGroupRemovalType::kUngroup:
       return l10n_util::GetNSString(
           IDS_IOS_TAB_GROUP_CONFIRMATION_UNGROUP_TITLE);
-    case TabGroupActionType::kDeleteTabGroup:
+    case TabGroupRemovalType::kDelete:
       return l10n_util::GetNSString(
           IDS_IOS_TAB_GROUP_CONFIRMATION_DELETE_TITLE);
-    case TabGroupActionType::kLeaveSharedTabGroup:
+    case TabGroupRemovalType::kLeaveShared:
       return l10n_util::GetNSString(
           IDS_IOS_SHARED_TAB_GROUP_CONFIRMATION_LEAVE_TITLE);
-    case TabGroupActionType::kDeleteSharedTabGroup:
+    case TabGroupRemovalType::kDeleteShared:
       return l10n_util::GetNSString(
           IDS_IOS_SHARED_TAB_GROUP_CONFIRMATION_DELETE_TITLE);
   }
@@ -331,8 +331,8 @@ using ResultCallback =
     userEmail = identity.userEmail;
   }
 
-  switch (_actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
+  switch (_removalType) {
+    case TabGroupRemovalType::kUngroup:
       if (userEmail) {
         return l10n_util::GetNSStringF(
             IDS_IOS_TAB_GROUP_CONFIRMATION_UNGROUP_MESSAGE_WITH_EMAIL,
@@ -341,7 +341,7 @@ using ResultCallback =
         return l10n_util::GetNSString(
             IDS_IOS_TAB_GROUP_CONFIRMATION_UNGROUP_MESSAGE_WITHOUT_EMAIL);
       }
-    case TabGroupActionType::kDeleteTabGroup:
+    case TabGroupRemovalType::kDelete:
       if (userEmail) {
         return l10n_util::GetNSStringF(
             IDS_IOS_TAB_GROUP_CONFIRMATION_DELETE_MESSAGE_WITH_EMAIL,
@@ -350,13 +350,13 @@ using ResultCallback =
         return l10n_util::GetNSString(
             IDS_IOS_TAB_GROUP_CONFIRMATION_DELETE_MESSAGE_WITHOUT_EMAIL);
       }
-    case TabGroupActionType::kLeaveSharedTabGroup: {
+    case TabGroupRemovalType::kLeaveShared: {
       CHECK(_tabGroupName);
       return l10n_util::GetNSStringF(
           IDS_IOS_SHARED_TAB_GROUP_CONFIRMATION_LEAVE_MESSAGE,
           base::SysNSStringToUTF16(_tabGroupName));
     }
-    case TabGroupActionType::kDeleteSharedTabGroup: {
+    case TabGroupRemovalType::kDeleteShared: {
       CHECK(_tabGroupName);
       return l10n_util::GetNSStringF(
           IDS_IOS_SHARED_TAB_GROUP_CONFIRMATION_DELETE_MESSAGE,

@@ -25,12 +25,12 @@ source_set("coordinator") {
   ]
 }
 
-source_set("tab_group_confirmation") {
+source_set("tab_group_removal") {
   sources = [
-    "tab_group_confirmation_coordinator.h",
-    "tab_group_confirmation_coordinator.mm",
-    "tab_group_confirmation_mediator.h",
-    "tab_group_confirmation_mediator.mm",
+    "tab_group_removal_coordinator.h",
+    "tab_group_removal_coordinator.mm",
+    "tab_group_removal_mediator.h",
+    "tab_group_removal_mediator.mm",
   ]
   public_deps = [
     "//components/saved_tab_groups/public",
@@ -45,7 +45,7 @@ source_set("tab_group_confirmation") {
     "//ios/chrome/browser/collaboration/model",
     "//ios/chrome/browser/collaboration/model:collaboration_delegate",
     "//ios/chrome/browser/saved_tab_groups/model",
-    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_action_type",
+    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_removal_type",
     "//ios/chrome/browser/shared/coordinator/alert",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/profile",
@@ -63,13 +63,13 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "face_pile_mediator_unittest.mm",
-    "tab_group_confirmation_coordinator_unittest.mm",
-    "tab_group_confirmation_mediator_unittest.mm",
+    "tab_group_removal_coordinator_unittest.mm",
+    "tab_group_removal_mediator_unittest.mm",
   ]
 
   deps = [
     ":coordinator",
-    ":tab_group_confirmation",
+    ":tab_group_removal",
     "//base/test:test_support",
     "//components/collaboration:test_support",
     "//components/collaboration/public",
@@ -83,7 +83,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/favicon/model",
     "//ios/chrome/browser/saved_tab_groups/model",
     "//ios/chrome/browser/saved_tab_groups/model:tab_group_service",
-    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_action_type",
+    "//ios/chrome/browser/saved_tab_groups/ui:tab_group_removal_type",
     "//ios/chrome/browser/saved_tab_groups/ui:test_support",
     "//ios/chrome/browser/share_kit/model:test_support",
     "//ios/chrome/browser/shared/coordinator/alert",

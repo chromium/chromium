@@ -15,10 +15,10 @@
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/saved_tab_groups/coordinator/face_pile_configuration.h"
 #import "ios/chrome/browser/saved_tab_groups/coordinator/face_pile_coordinator.h"
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_coordinator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_coordinator.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_action_context.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
-#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_action_type.h"
+#import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/share_kit/model/share_kit_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
@@ -29,10 +29,10 @@
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/disabled_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_container_view_controller.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_action_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator_delegate.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_removal_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_view_controller.h"
 
 using collaboration::CollaborationServiceFactory;
@@ -45,7 +45,7 @@ constexpr CGFloat kFacePileAvatarSize = 24;
 
 }  // namespace
 
-@interface TabGroupsPanelCoordinator () <TabGroupsPanelActionCommands,
+@interface TabGroupsPanelCoordinator () <TabGroupsPanelRemovalCommands,
                                          TabGroupsPanelMediatorDelegate>
 @end
 
@@ -56,7 +56,7 @@ constexpr CGFloat kFacePileAvatarSize = 24;
   __weak id<DisabledGridViewControllerDelegate> _disabledViewControllerDelegate;
   // The coordinator to handle the confirmation dialog for the action taken for
   // a tab group.
-  TabGroupConfirmationCoordinator* _tabGroupConfirmationCoordinator;
+  TabGroupRemovalCoordinator* _tabGroupRemovalCoordinator;
   // Cache of FacePileCoordinators, keyed by group ID.
   NSMutableDictionary<NSString*, FacePileCoordinator*>* _facePileCoordinators;
 }
@@ -134,14 +134,14 @@ constexpr CGFloat kFacePileAvatarSize = 24;
   _mediator.consumer = _gridViewController;
   _mediator.delegate = self;
   _gridViewController.mutator = _mediator;
-  _gridViewController.tabGroupsPanelActionHandler = self;
+  _gridViewController.tabGroupsPanelRemovalHandler = self;
   _gridViewController.itemDataSource = _mediator;
 }
 
 - (void)stop {
   [super stop];
 
-  [self stopTabGroupConfirmationCoordinator];
+  [self stopTabGroupRemovalCoordinator];
 
   for (FacePileCoordinator* coordinator in _facePileCoordinators.allValues) {
     [coordinator stop];
@@ -163,31 +163,31 @@ constexpr CGFloat kFacePileAvatarSize = 24;
 }
 
 - (void)stopChildCoordinators {
-  [self stopTabGroupConfirmationCoordinator];
+  [self stopTabGroupRemovalCoordinator];
   [_gridViewController dismissModals];
 }
 
-#pragma mark - TabGroupsPanelActionCommands
+#pragma mark - TabGroupsPanelRemovalCommands
 
-- (void)requestTabGroupAction:(TabGroupActionType)actionType
-                         item:(TabGroupsPanelItem*)item
-                   sourceView:(UIView*)sourceView {
+- (void)requestTabGroupRemoval:(TabGroupRemovalType)removalType
+                          item:(TabGroupsPanelItem*)item
+                    sourceView:(UIView*)sourceView {
   // The panel lists saved groups, which may not be open in any window. Ungroup
   // keeps a group's tabs open without the group, so it only applies to groups
   // open locally and is never offered here.
-  CHECK_NE(actionType, TabGroupActionType::kUngroupTabGroup);
-  [self stopTabGroupConfirmationCoordinator];
-  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
+  CHECK_NE(removalType, TabGroupRemovalType::kUngroup);
+  [self stopTabGroupRemovalCoordinator];
+  _tabGroupRemovalCoordinator = [[TabGroupRemovalCoordinator alloc]
       initWithBaseViewController:self.baseViewController
                          browser:self.browser
-                      actionType:actionType
+                     removalType:removalType
                          groupID:item.savedTabGroupID
                       sourceView:sourceView];
   __weak TabGroupsPanelCoordinator* weakSelf = self;
-  _tabGroupConfirmationCoordinator.completion = ^(BOOL confirmed) {
-    [weakSelf stopTabGroupConfirmationCoordinator];
+  _tabGroupRemovalCoordinator.completion = ^(BOOL confirmed) {
+    [weakSelf stopTabGroupRemovalCoordinator];
   };
-  [_tabGroupConfirmationCoordinator start];
+  [_tabGroupRemovalCoordinator start];
 }
 
 #pragma mark - TabGroupsPanelMediatorDelegate
@@ -222,10 +222,10 @@ constexpr CGFloat kFacePileAvatarSize = 24;
 
 #pragma mark - Private
 
-// Stops `_tabGroupConfirmationCoordinator`.
-- (void)stopTabGroupConfirmationCoordinator {
-  [_tabGroupConfirmationCoordinator stop];
-  _tabGroupConfirmationCoordinator = nil;
+// Stops `_tabGroupRemovalCoordinator`.
+- (void)stopTabGroupRemovalCoordinator {
+  [_tabGroupRemovalCoordinator stop];
+  _tabGroupRemovalCoordinator = nil;
 }
 
 @end

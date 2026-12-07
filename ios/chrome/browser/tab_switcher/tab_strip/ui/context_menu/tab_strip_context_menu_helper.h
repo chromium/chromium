@@ -13,7 +13,7 @@ class BrowserList;
 class ProfileIOS;
 @protocol TabStripMutator;
 @protocol TabStripCommands;
-@protocol TabStripGroupActionCommands;
+@protocol TabStripGroupRemovalCommands;
 class WebStateList;
 
 // Creates context menus for tab strip items.
@@ -23,9 +23,9 @@ class WebStateList;
 @property(nonatomic, weak) id<TabStripMutator> mutator;
 // Handler of tab strip commands.
 @property(nonatomic, weak) id<TabStripCommands> handler;
-// Handler of the actions on tab groups.
-@property(nonatomic, weak) id<TabStripGroupActionCommands>
-    tabStripGroupActionHandler;
+// Handler of the removal of tab groups.
+@property(nonatomic, weak) id<TabStripGroupRemovalCommands>
+    tabStripGroupRemovalHandler;
 // Whether this context menu is displayed in an Incognito browser.
 @property(nonatomic, assign) BOOL incognito;
 // Weak reference to ProfileIOS;

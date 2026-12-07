@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_mediator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_removal_mediator.h"
 
 #import <optional>
 #import <utility>
@@ -35,7 +35,7 @@ const TabGroup* GroupWithLocalID(WebStateList* web_state_list,
 
 }  // namespace
 
-@implementation TabGroupConfirmationMediator {
+@implementation TabGroupRemovalMediator {
   // The `WebStateList` of the browser presenting the confirmation.
   raw_ptr<WebStateList> _webStateList;
   // The list of browsers of the profile, used for cross-window lookups.

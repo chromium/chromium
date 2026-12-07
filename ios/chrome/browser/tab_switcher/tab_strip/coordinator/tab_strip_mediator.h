@@ -17,7 +17,7 @@ class BrowserList;
 class FaviconLoader;
 class ProfileIOS;
 class ShareKitService;
-enum class TabGroupActionType;
+enum class TabGroupRemovalType;
 @protocol TabStripCommands;
 @protocol TabStripConsumer;
 @protocol TabStripMediatorDelegate;

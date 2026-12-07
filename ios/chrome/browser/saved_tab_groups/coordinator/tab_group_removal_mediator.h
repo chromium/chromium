@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_COORDINATOR_TAB_GROUP_CONFIRMATION_MEDIATOR_H_
-#define IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_COORDINATOR_TAB_GROUP_CONFIRMATION_MEDIATOR_H_
+#ifndef IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_COORDINATOR_TAB_GROUP_REMOVAL_MEDIATOR_H_
+#define IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_COORDINATOR_TAB_GROUP_REMOVAL_MEDIATOR_H_
 
 #import <Foundation/Foundation.h>
 
@@ -18,8 +18,8 @@ class TabGroupSyncService;
 }  // namespace tab_groups
 
 // Mediator resolving and mutating the tab group targeted by a
-// `TabGroupConfirmationCoordinator`.
-@interface TabGroupConfirmationMediator : NSObject
+// `TabGroupRemovalCoordinator`.
+@interface TabGroupRemovalMediator : NSObject
 
 // Initializes the mediator. `tabGroupSyncService` may be `nullptr` (e.g. in
 // incognito).
@@ -51,4 +51,4 @@ class TabGroupSyncService;
 
 @end
 
-#endif  // IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_COORDINATOR_TAB_GROUP_CONFIRMATION_MEDIATOR_H_
+#endif  // IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_COORDINATOR_TAB_GROUP_REMOVAL_MEDIATOR_H_
