@@ -3315,10 +3315,9 @@ bool LocalFrameView::RunPrePaintLifecyclePhase(
             if (layout_view->ShouldCheckForPaintInvalidation()) {
               owner->SetShouldCheckForPaintInvalidation();
             }
-            PrePaintSubtreeWalkReasons reasons =
-                CrossFramePrePaintSubtreeWalkReasons(base::Union(
-                    layout_view->GetPrePaintSubtreeWalkReasons(),
-                    layout_view->GetDescendantPrePaintSubtreeWalkReasons()));
+            PrePaintSubtreeWalkReasons reasons = base::Union(
+                layout_view->GetPrePaintSubtreeWalkReasons(),
+                layout_view->GetDescendantPrePaintSubtreeWalkReasons());
             if (!reasons.empty()) {
               owner->SetDescendantNeedsPrePaintSubtreeWalk(reasons);
             }

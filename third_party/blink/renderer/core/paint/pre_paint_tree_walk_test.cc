@@ -843,7 +843,8 @@ TEST_F(SoftNavigationPrePaintTreeWalkTest,
 
 class ContainerTimingPrePaintTreeWalkTest : public RenderingTest {
  public:
-  ContainerTimingPrePaintTreeWalkTest() = default;
+  ContainerTimingPrePaintTreeWalkTest()
+      : RenderingTest(MakeGarbageCollected<SingleChildLocalFrameClient>()) {}
   ~ContainerTimingPrePaintTreeWalkTest() override = default;
 
   ContainerTimingPaintAttributionTracker* GetTracker() {
@@ -940,6 +941,31 @@ TEST_F(ContainerTimingPrePaintTreeWalkTest,
   ContainerTimingPaintAttributionTracker* tracker = GetTracker();
   ASSERT_TRUE(tracker);
   EXPECT_EQ(tracker->GetContainerRootFor(content.GetNode()), target_element);
+}
+
+TEST_F(ContainerTimingPrePaintTreeWalkTest, ContainerTimingInsideIframe) {
+  SetBodyInnerHTML(R"HTML(
+    <iframe style="width: 200px; height: 200px;"></iframe>
+  )HTML");
+  SetChildFrameHTML(R"HTML(
+    <div id="target" style="width: 100px; height: 100px;">
+      <div id="content">Hello</div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* target = ChildDocument().getElementById(AtomicString("target"));
+  auto* content = ChildDocument().getElementById(AtomicString("content"));
+  target->setAttribute(html_names::kContainertimingAttr,
+                       AtomicString("iframe-container"));
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_FALSE(target->GetLayoutObject()->ShouldInheritContainerTimingRoot());
+  auto* container_timing = ContainerTiming::From(*ChildDocument().domWindow());
+  ASSERT_TRUE(container_timing);
+  auto* tracker = container_timing->PaintAttributionTracker();
+  ASSERT_TRUE(tracker);
+  EXPECT_EQ(tracker->GetContainerRootFor(content), target);
 }
 
 }  // namespace blink

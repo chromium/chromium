@@ -26,7 +26,9 @@ inline constexpr unsigned kPrePaintSubtreeWalkReasonBits =
 
 using PrePaintSubtreeWalkReasons = base::EnumSet<PrePaintSubtreeWalkReason>;
 
-// Returns reasons that apply across frame boundaries.
+// Returns reasons whose subtree walk propagates downward across frame
+// boundaries. Upward dirty-bit propagation (so PrePaintTreeWalk reaches a dirty
+// child frame) intentionally preserves all reasons.
 inline PrePaintSubtreeWalkReasons CrossFramePrePaintSubtreeWalkReasons(
     PrePaintSubtreeWalkReasons reasons) {
   return base::Intersection(
