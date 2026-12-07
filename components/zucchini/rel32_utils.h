@@ -185,6 +185,8 @@ class Rel32MixerArm : public ReferenceMixer {
  public:
   Rel32MixerArm(ConstBufferView src_image, ConstBufferView dst_image)
       : src_image_(src_image), dst_image_(dst_image) {}
+  Rel32MixerArm(const Rel32MixerArm&) = delete;
+  Rel32MixerArm& operator=(const Rel32MixerArm&) = delete;
   ~Rel32MixerArm() override = default;
 
   ConstBufferView Mix(offset_t src_offset, offset_t dst_offset) override {

@@ -75,6 +75,8 @@ class RelocReaderElf : public ReferenceReader {
       offset_t lo,
       offset_t hi,
       const AddressTranslator& translator);
+  RelocReaderElf(const RelocReaderElf&) = delete;
+  RelocReaderElf& operator=(const RelocReaderElf&) = delete;
   ~RelocReaderElf() override;
 
   // If |rel| contains |r_offset| for |rel_type_|, return the RVA. Otherwise
@@ -103,6 +105,8 @@ class RelocWriterElf : public ReferenceWriter {
   RelocWriterElf(MutableBufferView image,
                  Bitness bitness,
                  const AddressTranslator& translator);
+  RelocWriterElf(const RelocWriterElf&) = delete;
+  RelocWriterElf& operator=(const RelocWriterElf&) = delete;
   ~RelocWriterElf() override;
 
   // ReferenceWriter:

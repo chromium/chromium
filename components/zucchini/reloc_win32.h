@@ -64,6 +64,7 @@ class RelocRvaReaderWin32 {
                       offset_t lo,
                       offset_t hi);
   RelocRvaReaderWin32(RelocRvaReaderWin32&&);
+  RelocRvaReaderWin32& operator=(RelocRvaReaderWin32&&) = delete;
   ~RelocRvaReaderWin32();
 
   // Successively visits and returns data for each reloc unit, or std::nullopt
@@ -100,6 +101,8 @@ class RelocReaderWin32 : public ReferenceReader {
                    uint16_t reloc_type,
                    offset_t offset_bound,
                    const AddressTranslator& translator);
+  RelocReaderWin32(const RelocReaderWin32&) = delete;
+  RelocReaderWin32& operator=(const RelocReaderWin32&) = delete;
   ~RelocReaderWin32() override;
 
   // ReferenceReader:
@@ -123,6 +126,8 @@ class RelocWriterWin32 : public ReferenceWriter {
                    BufferRegion reloc_region,
                    const std::vector<offset_t>& reloc_block_offsets,
                    const AddressTranslator& translator);
+  RelocWriterWin32(const RelocWriterWin32&) = delete;
+  RelocWriterWin32& operator=(const RelocWriterWin32&) = delete;
   ~RelocWriterWin32() override;
 
   // ReferenceWriter:

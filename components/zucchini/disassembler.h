@@ -130,6 +130,10 @@ class ReferenceGroup {
         writer_factory_(static_cast<WriterFactory>(writer_factory)),
         mixer_factory_(static_cast<MixerFactory>(mixer_factory)) {}
 
+  ReferenceGroup(const ReferenceGroup&) = default;
+  // `traits_` has const fields, so copy assignment can't be defaulted.
+  ReferenceGroup& operator=(const ReferenceGroup&) = delete;
+
   // Returns a reader for all references in the binary.
   // Invalidates any other writer or reader previously obtained for |disasm|.
   std::unique_ptr<ReferenceReader> GetReader(Disassembler* disasm) const;

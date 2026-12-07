@@ -101,6 +101,8 @@ class CodeItemParser {
   using size_type = BufferSource::size_type;
 
   explicit CodeItemParser(ConstBufferView image) : image_(image) {}
+  CodeItemParser(const CodeItemParser&) = delete;
+  CodeItemParser& operator=(const CodeItemParser&) = delete;
 
   // Initializes the parser, returns true on success and false on error.
   bool Init(const dex::MapItem& code_map_item) {
@@ -284,6 +286,8 @@ class InstructionParser {
       : image_begin_(image.begin()),
         insns_(CodeItemParser::GetCodeItemInsns(image, base_offset)),
         payload_boundary_(insns_.end()) {}
+  InstructionParser(InstructionParser&&) = default;
+  InstructionParser& operator=(InstructionParser&&) = default;
 
   // Reads the next instruction. On success, makes the data read available via
   // value() and returns true. Otherwise (done or found error) returns false.
@@ -388,6 +392,9 @@ class InstructionReferenceReader : public ReferenceReader {
       --cur_it_;
     parser_ = InstructionParser(image_, *cur_it_);
   }
+  InstructionReferenceReader(const InstructionReferenceReader&) = delete;
+  InstructionReferenceReader& operator=(const InstructionReferenceReader&) =
+      delete;
 
   // ReferenceReader:
   std::optional<Reference> GetNext() override {
@@ -478,6 +485,8 @@ class ItemReferenceReader : public ReferenceReader {
       cur_idx_ = num_items_;
     }
   }
+  ItemReferenceReader(const ItemReferenceReader&) = delete;
+  ItemReferenceReader& operator=(const ItemReferenceReader&) = delete;
 
   // ReferenceReader:
   std::optional<Reference> GetNext() override {
@@ -808,6 +817,8 @@ class ReferenceWriterAdaptor : public ReferenceWriter {
 
   ReferenceWriterAdaptor(MutableBufferView image, Writer&& writer)
       : image_(image), writer_(std::move(writer)) {}
+  ReferenceWriterAdaptor(const ReferenceWriterAdaptor&) = delete;
+  ReferenceWriterAdaptor& operator=(const ReferenceWriterAdaptor&) = delete;
 
   // ReferenceWriter:
   void PutNext(Reference ref) override { writer_.Run(ref, image_); }

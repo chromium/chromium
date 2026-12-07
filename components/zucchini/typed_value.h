@@ -26,6 +26,8 @@ class TypedValue {
  public:
   constexpr TypedValue() = default;
   explicit constexpr TypedValue(const T& value) : value_(value) {}
+  constexpr TypedValue(const TypedValue&) = default;
+  constexpr TypedValue& operator=(const TypedValue&) = default;
 
   explicit operator T() const { return value_; }
   const T value() const { return value_; }

@@ -35,6 +35,8 @@ class LimitedOutputStream : public std::ostream {
   class StreamBuf : public std::stringbuf {
    public:
     StreamBuf(std::ostream& os, int limit);
+    StreamBuf(const StreamBuf&) = delete;
+    StreamBuf& operator=(const StreamBuf&) = delete;
     ~StreamBuf() override;
 
     int sync() override;
@@ -131,6 +133,7 @@ class StrictUInt {
  public:
   explicit StrictUInt(T& var) : var_(var) {}
   StrictUInt(const StrictUInt&) = default;
+  StrictUInt& operator=(const StrictUInt&) = delete;
 
   friend std::istream& operator>>(std::istream& istr, StrictUInt<T> obj) {
     if (!istr.fail() && !base::IsAsciiDigit(istr.peek())) {

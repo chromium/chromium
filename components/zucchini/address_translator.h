@@ -154,6 +154,7 @@ class AddressTranslator {
 
   AddressTranslator();
   AddressTranslator(AddressTranslator&&);
+  AddressTranslator& operator=(AddressTranslator&&);
   AddressTranslator(const AddressTranslator&) = delete;
   AddressTranslator& operator=(const AddressTranslator&) = delete;
   ~AddressTranslator();

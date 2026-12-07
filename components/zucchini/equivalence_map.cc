@@ -399,6 +399,7 @@ EquivalenceMap::EquivalenceMap(std::vector<EquivalenceCandidate>&& equivalences)
 }
 
 EquivalenceMap::EquivalenceMap(EquivalenceMap&&) = default;
+EquivalenceMap& EquivalenceMap::operator=(EquivalenceMap&&) = default;
 
 EquivalenceMap::~EquivalenceMap() = default;
 

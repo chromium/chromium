@@ -42,6 +42,8 @@ class BufferSource : public ConstBufferView {
   BufferSource(const ConstBufferView& buffer, size_type offset);
 
   BufferSource(const BufferSource&) = default;
+  BufferSource& operator=(const BufferSource&) = default;
+  BufferSource(BufferSource&&) = default;
   BufferSource& operator=(BufferSource&&) = default;
 
   // Advances the cursor by |n| bytes and returns true if there are enough bytes

@@ -293,6 +293,8 @@ class ZtfReferenceReader : public ReferenceReader {
         parser_(hi_, image, config_) {
     DCHECK_LE(hi_, image.size());
   }
+  ZtfReferenceReader(const ZtfReferenceReader&) = delete;
+  ZtfReferenceReader& operator=(const ZtfReferenceReader&) = delete;
 
   // Walks |offset_| from |lo| to |hi_| running |parser_|. If any matches are
   // found they are returned.
@@ -345,6 +347,8 @@ class ZtfReferenceWriter : public ReferenceWriter {
                      const ZtfTranslator& translator,
                      ZtfConfig config)
       : translator_(translator), writer_(image, config) {}
+  ZtfReferenceWriter(const ZtfReferenceWriter&) = delete;
+  ZtfReferenceWriter& operator=(const ZtfReferenceWriter&) = delete;
 
   void PutNext(Reference reference) override {
     T line_col;

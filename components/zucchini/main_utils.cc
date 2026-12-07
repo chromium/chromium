@@ -49,6 +49,7 @@ struct Command {
         num_args(num_args_in),
         command_function(command_function_in) {}
   Command(const Command&) = default;
+  Command& operator=(const Command&) = delete;
   ~Command() = default;
 
   // Unique name of command. |-name| is used to select from command-line.
@@ -159,6 +160,10 @@ class ScopedResourceUsageTracker {
                          &start_peak_working_set_size_);
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
   }
+
+  ScopedResourceUsageTracker(const ScopedResourceUsageTracker&) = delete;
+  ScopedResourceUsageTracker& operator=(const ScopedResourceUsageTracker&) =
+      delete;
 
   // Computes and prints usage.
   ~ScopedResourceUsageTracker() {

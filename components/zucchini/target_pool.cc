@@ -23,7 +23,9 @@ TargetPool::TargetPool(std::deque<offset_t>&& targets) {
 }
 
 TargetPool::TargetPool(TargetPool&&) = default;
+TargetPool& TargetPool::operator=(TargetPool&&) = default;
 TargetPool::TargetPool(const TargetPool&) = default;
+TargetPool& TargetPool::operator=(const TargetPool&) = default;
 TargetPool::~TargetPool() = default;
 
 void TargetPool::InsertTargets(const std::vector<offset_t>& targets) {

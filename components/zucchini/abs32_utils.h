@@ -24,6 +24,7 @@ class AbsoluteAddress {
  public:
   AbsoluteAddress(Bitness bitness, uint64_t image_base);
   AbsoluteAddress(AbsoluteAddress&&);
+  AbsoluteAddress& operator=(AbsoluteAddress&&) = delete;
   ~AbsoluteAddress();
 
   // Attempts to translate |rva| to an abs32 address. On success, assigns
@@ -74,6 +75,7 @@ class Abs32RvaExtractorWin32 {
                          offset_t lo,
                          offset_t hi);
   Abs32RvaExtractorWin32(Abs32RvaExtractorWin32&&);
+  Abs32RvaExtractorWin32& operator=(Abs32RvaExtractorWin32&&) = delete;
   ~Abs32RvaExtractorWin32();
 
   // Visits given abs32 locations, rejects invalid locations and non-existent

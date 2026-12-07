@@ -70,6 +70,7 @@ class EquivalenceSink {
                   const std::vector<uint8_t>& copy_count);
 
   EquivalenceSink(EquivalenceSink&&);
+  EquivalenceSink& operator=(EquivalenceSink&&);
   ~EquivalenceSink();
 
   // Core functions.
@@ -99,6 +100,7 @@ class ExtraDataSink {
   ExtraDataSink();
   explicit ExtraDataSink(const std::vector<uint8_t>& extra_data);
   ExtraDataSink(ExtraDataSink&&);
+  ExtraDataSink& operator=(ExtraDataSink&&);
   ~ExtraDataSink();
 
   // Core functions.
@@ -117,6 +119,7 @@ class RawDeltaSink {
   RawDeltaSink(const std::vector<uint8_t>& raw_delta_skip,
                const std::vector<uint8_t>& raw_delta_diff);
   RawDeltaSink(RawDeltaSink&&);
+  RawDeltaSink& operator=(RawDeltaSink&&);
   ~RawDeltaSink();
 
   // Core functions.
@@ -141,6 +144,7 @@ class ReferenceDeltaSink {
   ReferenceDeltaSink();
   explicit ReferenceDeltaSink(const std::vector<uint8_t>& reference_delta);
   ReferenceDeltaSink(ReferenceDeltaSink&&);
+  ReferenceDeltaSink& operator=(ReferenceDeltaSink&&);
   ~ReferenceDeltaSink();
 
   // Core functions.
@@ -158,6 +162,7 @@ class TargetSink {
   TargetSink();
   explicit TargetSink(const std::vector<uint8_t>& extra_targets);
   TargetSink(TargetSink&&);
+  TargetSink& operator=(TargetSink&&);
   ~TargetSink();
 
   // Core functions.
@@ -186,6 +191,7 @@ class PatchElementWriter {
   PatchElementWriter();
   explicit PatchElementWriter(ElementMatch element_match);
   PatchElementWriter(PatchElementWriter&&);
+  PatchElementWriter& operator=(PatchElementWriter&&);
   ~PatchElementWriter();
 
   const ElementMatch& element_match() const { return element_match_; }

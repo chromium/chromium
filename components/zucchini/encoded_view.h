@@ -169,6 +169,7 @@ class EncodedView {
   struct PoolInfo {
     PoolInfo();
     PoolInfo(PoolInfo&&);
+    PoolInfo& operator=(PoolInfo&&);
     ~PoolInfo();
 
     // |labels| translates IndirectReference target_key to label.

@@ -83,6 +83,8 @@ bool ParseBuffer(BufferSource* source, BufferSource* buffer) {
 
 EquivalenceSource::EquivalenceSource() = default;
 EquivalenceSource::EquivalenceSource(const EquivalenceSource&) = default;
+EquivalenceSource& EquivalenceSource::operator=(const EquivalenceSource&) =
+    default;
 EquivalenceSource::~EquivalenceSource() = default;
 
 bool EquivalenceSource::Initialize(BufferSource* source) {
@@ -138,6 +140,7 @@ std::optional<Equivalence> EquivalenceSource::GetNext() {
 
 ExtraDataSource::ExtraDataSource() = default;
 ExtraDataSource::ExtraDataSource(const ExtraDataSource&) = default;
+ExtraDataSource& ExtraDataSource::operator=(const ExtraDataSource&) = default;
 ExtraDataSource::~ExtraDataSource() = default;
 
 bool ExtraDataSource::Initialize(BufferSource* source) {
@@ -156,6 +159,7 @@ std::optional<ConstBufferView> ExtraDataSource::GetNext(offset_t size) {
 
 RawDeltaSource::RawDeltaSource() = default;
 RawDeltaSource::RawDeltaSource(const RawDeltaSource&) = default;
+RawDeltaSource& RawDeltaSource::operator=(const RawDeltaSource&) = default;
 RawDeltaSource::~RawDeltaSource() = default;
 
 bool RawDeltaSource::Initialize(BufferSource* source) {
@@ -198,6 +202,8 @@ std::optional<RawDeltaUnit> RawDeltaSource::GetNext() {
 ReferenceDeltaSource::ReferenceDeltaSource() = default;
 ReferenceDeltaSource::ReferenceDeltaSource(const ReferenceDeltaSource&) =
     default;
+ReferenceDeltaSource& ReferenceDeltaSource::operator=(
+    const ReferenceDeltaSource&) = default;
 ReferenceDeltaSource::~ReferenceDeltaSource() = default;
 
 bool ReferenceDeltaSource::Initialize(BufferSource* source) {
@@ -218,6 +224,7 @@ std::optional<int32_t> ReferenceDeltaSource::GetNext() {
 
 TargetSource::TargetSource() = default;
 TargetSource::TargetSource(const TargetSource&) = default;
+TargetSource& TargetSource::operator=(const TargetSource&) = default;
 TargetSource::~TargetSource() = default;
 
 bool TargetSource::Initialize(BufferSource* source) {
@@ -249,6 +256,8 @@ std::optional<offset_t> TargetSource::GetNext() {
 
 PatchElementReader::PatchElementReader() = default;
 PatchElementReader::PatchElementReader(PatchElementReader&&) = default;
+PatchElementReader& PatchElementReader::operator=(PatchElementReader&&) =
+    default;
 PatchElementReader::~PatchElementReader() = default;
 
 bool PatchElementReader::Initialize(BufferSource* source) {
@@ -336,6 +345,8 @@ std::optional<EnsemblePatchReader> EnsemblePatchReader::Create(
 
 EnsemblePatchReader::EnsemblePatchReader() = default;
 EnsemblePatchReader::EnsemblePatchReader(EnsemblePatchReader&&) = default;
+EnsemblePatchReader& EnsemblePatchReader::operator=(EnsemblePatchReader&&) =
+    default;
 EnsemblePatchReader::~EnsemblePatchReader() = default;
 
 bool EnsemblePatchReader::Initialize(BufferSource* source) {

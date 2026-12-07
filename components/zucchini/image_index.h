@@ -28,7 +28,9 @@ class ImageIndex {
  public:
   explicit ImageIndex(ConstBufferView image);
   ImageIndex(const ImageIndex&) = delete;
+  ImageIndex& operator=(const ImageIndex&) = delete;
   ImageIndex(ImageIndex&&);
+  ImageIndex& operator=(ImageIndex&&) = delete;
   ~ImageIndex();
 
   // Inserts all references read from |disasm|. This should be called exactly

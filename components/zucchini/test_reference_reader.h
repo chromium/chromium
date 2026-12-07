@@ -18,6 +18,8 @@ namespace zucchini {
 class TestReferenceReader : public ReferenceReader {
  public:
   explicit TestReferenceReader(const std::vector<Reference>& refs);
+  TestReferenceReader(const TestReferenceReader&) = delete;
+  TestReferenceReader& operator=(const TestReferenceReader&) = delete;
   ~TestReferenceReader() override;
 
   std::optional<Reference> GetNext() override;

@@ -30,7 +30,7 @@ class BufferSink : public MutableBufferView {
   BufferSink() = default;
   explicit BufferSink(MutableBufferView buffer);
   BufferSink(const BufferSink&) = default;
-  BufferSink& operator=(BufferSink&&) = default;
+  BufferSink& operator=(const BufferSink&) = default;
 
   // If sufficient space is available, writes the binary representation of
   // |value| starting at the cursor, while advancing the cursor beyond the

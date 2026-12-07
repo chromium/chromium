@@ -63,6 +63,7 @@ offset_t AddressTranslator::RvaToOffsetCache::Convert(rva_t rva) const {
 AddressTranslator::AddressTranslator() = default;
 
 AddressTranslator::AddressTranslator(AddressTranslator&&) = default;
+AddressTranslator& AddressTranslator::operator=(AddressTranslator&&) = default;
 
 AddressTranslator::~AddressTranslator() = default;
 

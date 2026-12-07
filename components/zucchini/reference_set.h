@@ -28,7 +28,9 @@ class ReferenceSet {
   ReferenceSet(const ReferenceTypeTraits& traits,
                const TargetPool& target_pool);
   ReferenceSet(const ReferenceSet&) = delete;
+  ReferenceSet& operator=(const ReferenceSet&) = delete;
   ReferenceSet(ReferenceSet&&);
+  ReferenceSet& operator=(ReferenceSet&&) = delete;
   ~ReferenceSet();
 
   // Either one of the initializers below should be called exactly once. These

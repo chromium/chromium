@@ -101,6 +101,8 @@ class OffsetMapper {
   OffsetMapper(const EquivalenceMap& equivalence_map,
                offset_t old_image_size,
                offset_t new_image_size);
+  OffsetMapper(const OffsetMapper&) = delete;
+  OffsetMapper& operator=(const OffsetMapper&) = delete;
   ~OffsetMapper();
 
   size_t size() const { return equivalences_.size(); }
@@ -161,7 +163,9 @@ class EquivalenceMap {
   // Initializes the object with |equivalences|.
   explicit EquivalenceMap(std::vector<EquivalenceCandidate>&& candidates);
   EquivalenceMap(EquivalenceMap&&);
+  EquivalenceMap& operator=(EquivalenceMap&&);
   EquivalenceMap(const EquivalenceMap&) = delete;
+  EquivalenceMap& operator=(const EquivalenceMap&) = delete;
   ~EquivalenceMap();
 
   // Finds relevant equivalences between |old_view| and |new_view|, using
