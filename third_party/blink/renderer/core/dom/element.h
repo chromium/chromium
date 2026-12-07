@@ -1973,9 +1973,6 @@ class CORE_EXPORT Element : public ContainerNode {
   ContainerQueryEvaluator* GetContainerQueryEvaluator() const;
   ContainerQueryEvaluator& EnsureContainerQueryEvaluator();
   bool SkippedContainerStyleRecalc() const;
-  // Mark the element as not being skipped for container style recalc.
-  // Returns true if the element had been skipped.
-  bool ClearSkippedContainerStyleRecalc();
 
   StyleScopeData& EnsureStyleScopeData();
   StyleScopeData* GetStyleScopeData() const;

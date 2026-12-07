@@ -5250,7 +5250,17 @@ void Element::DetachLayoutTree(bool performing_reattach) {
     if (!performing_reattach) {
       DetachOverscroll();
       data->ClearPseudoElements();
-      data->ClearContainerQueryData();
+      if (ContainerQueryData* cq_data = data->GetContainerQueryData()) {
+        if (cq_data->SkippedStyleRecalc()) {
+          // We may not revisit a skipped container style recalc if a
+          // content-visibility ancestor becomes locked during interleaved
+          // container recalc. SkipStyleRecalcForDisplayLock() will then call
+          // DetachLayoutTree() to make sure we have no skipped container style
+          // recalcs at the end of a lifecycle update.
+          GetDocument().GetStyleEngine().DecrementSkippedContainerRecalc();
+        }
+        data->ClearContainerQueryData();
+      }
       data->ClearOutOfFlowData();
       data->RemoveScrollMarkerGroupData();
     } else if (data->GetOutOfFlowData()) {
@@ -5325,22 +5335,28 @@ void Element::DetachLayoutTree(bool performing_reattach) {
 void Element::SkipStyleRecalcForDisplayLock() {
   for (Node* child = FlatTreeTraversal::FirstChild(*this); child;
        child = FlatTreeTraversal::NextSibling(*child)) {
-    bool should_detach = child->GetForceReattachLayoutTree();
     Element* child_element = DynamicTo<Element>(child);
-    if (child_element && child_element->ClearSkippedContainerStyleRecalc()) {
-      // Skipped container style recalc should not survive a lifecycle update.
-      // If we have skipped style recalc for a subtree which later becomes a
-      // descendant of a content-visibility:hidden during the same lifecycle
-      // update, we need to clear and detach the skipped subtree.
-      should_detach = true;
-    }
-    if (should_detach) {
+    // Skipped container style recalc should not survive a lifecycle update.
+    // If we have skipped style recalc for a subtree which later becomes a
+    // descendant of a content-visibility:hidden during the same lifecycle
+    // update, we need to clear and detach the skipped subtree.
+    if (child->GetForceReattachLayoutTree() ||
+        (child_element && child_element->SkippedContainerStyleRecalc())) {
       child->DetachLayoutTree();
       // DetachLayoutTree() clears the ComputedStyle and any dirty flags
       // (via ClearNeedsStyleRecalc()), so we must mark it for recalc here to
       // ensure the node is revisited when the subtree is no longer skipped.
+      // It also clears ContainerQueryData and decreases the skipped container
+      // recalc count.
       child->SetStyleChangeOnInsertion();
-    } else if (child_element && child_element->ChildNeedsStyleRecalc()) {
+    } else if (child_element &&
+               (child_element->ChildNeedsStyleRecalc() ||
+                (GetDocument().GetStyleEngine().SkippedContainerRecalc() &&
+                 child_element->GetComputedStyle()))) {
+      // GetForceReattachLayoutTree() descendants always have
+      // ChildNeedsStyleRecalc(), while skipped container recalc elements are
+      // reachable if it is reachable via layout. For simplicity, we check that
+      // we have skipped recalcs and the child has a computed style.
       child_element->SkipStyleRecalcForDisplayLock();
     }
   }
@@ -5588,16 +5604,6 @@ bool Element::SkipStyleRecalcForContainer(
   // stored child_change contains the correct flags to resume recalc of child
   // nodes.
   ClearChildNeedsStyleRecalc();
-  return true;
-}
-
-bool Element::ClearSkippedContainerStyleRecalc() {
-  ContainerQueryData* cq_data = GetContainerQueryData();
-  if (!cq_data || !cq_data->SkippedStyleRecalc()) {
-    return false;
-  }
-  cq_data->ClearSkippedStyleRecalc();
-  GetDocument().GetStyleEngine().DecrementSkippedContainerRecalc();
   return true;
 }
 
