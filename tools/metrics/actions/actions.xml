@@ -11282,6 +11282,13 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="CustomTabs.ToolbarTabSwitcherClicked">
+  <owner>jinsukkim@google.com</owner>
+  <description>
+    User tapped the Tab Switcher button on the toolbar in custom tabs.
+  </description>
+</action>
+
 <action name="CustomTabsCustomActionButtonClick">
   <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
   <description>

@@ -8498,6 +8498,11 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_LOADING_MODAL_DIALOG_CONTENT_DESCRIPTION" desc="Accessibility content description for the fullscreen loading modal dialog.">
         Loading…
       </message>
+
+      <!-- Custom Tabs Tab Switcher button -->
+      <message name="IDS_CUSTOM_TABS_TAB_SWITCHER_BUTTON" desc="Tooltip and accessibility content description for the Custom Tabs toolbar action button that opens the app tab switcher.">
+        Show tabs
+      </message>
     </messages>
   </release>
 </grit>

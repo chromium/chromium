@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.customtabs.features.toolbar;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -37,6 +38,7 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
@@ -95,6 +97,7 @@ public class CustomTabToolbarCoordinatorUnitTest {
     @Mock private ToolbarManager mToolbarManager;
     @Mock private DesktopWindowStateManager mDesktopWindowStateManager;
     @Mock private CustomTabToolbarButtonsCoordinator mToolbarButtonsCoordinator;
+    @Mock private Runnable mOpenTabSwitcherRunnable;
 
     private CustomTabBrowserControlsVisibilityDelegate mVisibilityDelegate;
     private Activity mActivity;
@@ -139,7 +142,8 @@ public class CustomTabToolbarCoordinatorUnitTest {
                 mVisibilityDelegate,
                 mToolbarColorController,
                 mDesktopWindowStateManager,
-                mCompositorContentInitializer);
+                mCompositorContentInitializer,
+                mOpenTabSwitcherRunnable);
     }
 
     private void clickButtonAndVerifyPendingIntent() {
@@ -162,6 +166,17 @@ public class CustomTabToolbarCoordinatorUnitTest {
         mCoordinator.onCustomButtonClick(
                 mActivity, CustomButtonParamsImpl.createShareButton(mActivity, testColor));
         verify(mShareDelegate).share(any(), eq(false), eq(ShareOrigin.CUSTOM_TAB_SHARE_BUTTON));
+    }
+
+    @Test
+    public void testTabSwitcherButtonClicked() {
+        UserActionTester userActionTester = new UserActionTester();
+        mCoordinator.onCustomButtonClick(
+                mActivity, CustomButtonParamsImpl.createTabSwitcherButton(mActivity));
+        verify(mOpenTabSwitcherRunnable).run();
+        verify(mShareDelegate, never()).share(any(Tab.class), eq(false), anyInt());
+        assertEquals(1, userActionTester.getActionCount("CustomTabs.ToolbarTabSwitcherClicked"));
+        assertEquals(1, userActionTester.getActionCount("CustomTabsCustomActionButtonClick"));
     }
 
     @Test

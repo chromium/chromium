@@ -897,7 +897,8 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                         getCustomTabBrowserControlsVisibilityDelegate(),
                         getCustomTabToolbarColorController(),
                         getAppHeaderCoordinator(),
-                        getCustomTabCompositorContentInitializer());
+                        getCustomTabCompositorContentInitializer(),
+                        this::openTabSwitcher);
 
         CustomTabIntentHandlingStrategy customTabIntentHandlingStrategy =
                 new DefaultCustomTabIntentHandlingStrategy(
@@ -1343,6 +1344,9 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                 mBaseCustomTabRootUiCoordinator.getOpenInAppMenuItemProvider(),
                 mBaseCustomTabRootUiCoordinator::getWebAppHeaderLayoutCoordinator);
     }
+
+    /** Opens the app tab switcher when Tabbed Custom Tabs is enabled. */
+    protected void openTabSwitcher() {}
 
     @Override
     protected int getControlContainerLayoutId() {

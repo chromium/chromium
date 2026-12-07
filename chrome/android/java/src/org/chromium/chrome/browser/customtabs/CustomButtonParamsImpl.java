@@ -11,12 +11,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -35,6 +38,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browserservices.intents.CustomButtonParams;
 import org.chromium.chrome.browser.theme.ThemeUtils;
 import org.chromium.components.browser_ui.widget.TintedDrawable;
+import org.chromium.ui.UiUtils;
 import org.chromium.ui.util.ColorUtils;
 import org.chromium.ui.widget.Toast;
 
@@ -420,6 +424,36 @@ public class CustomButtonParamsImpl implements CustomButtonParams {
                 /* tinted= */ true,
                 /* onToolbar= */ true,
                 ButtonType.CCT_OPEN_IN_BROWSER_BUTTON);
+    }
+
+    /** Creates and returns a {@link CustomButtonParams} for a tab switcher button in toolbar. */
+    @VisibleForTesting
+    public static CustomButtonParams createTabSwitcherButton(Context context) {
+        int id = CustomTabsIntent.TOOLBAR_ACTION_BUTTON_ID;
+        String description = context.getString(R.string.custom_tabs_tab_switcher_button);
+
+        // Rasterize the vector drawable in opaque white so TintedDrawable can apply the active
+        // toolbar icon tint at draw time without baking a disabled-state alpha into the bitmap.
+        Drawable drawable =
+                UiUtils.getTintedDrawable(
+                        context,
+                        R.drawable.custom_tabs_tab_switcher,
+                        ColorStateList.valueOf(Color.WHITE));
+        DisplayMetrics displayMetrics = context.getResources().getDisplayMetrics();
+        int size = context.getResources().getDimensionPixelSize(R.dimen.toolbar_icon_height);
+        Bitmap bitmap = Bitmap.createBitmap(displayMetrics, size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        drawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());
+        drawable.draw(canvas);
+
+        return new CustomButtonParamsImpl(
+                id,
+                bitmap,
+                description,
+                /* pendingIntent= */ null,
+                /* tinted= */ true,
+                /* onToolbar= */ true,
+                ButtonType.CCT_TAB_SWITCHER_BUTTON);
     }
 
     /**

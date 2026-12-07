@@ -35,7 +35,8 @@ public interface CustomButtonParams extends Parcelable {
         ButtonType.OTHER,
         ButtonType.CCT_SHARE_BUTTON,
         ButtonType.CCT_OPEN_IN_BROWSER_BUTTON,
-        ButtonType.EXTERNAL
+        ButtonType.EXTERNAL,
+        ButtonType.CCT_TAB_SWITCHER_BUTTON
     })
     @Retention(RetentionPolicy.SOURCE)
     @interface ButtonType {
@@ -49,6 +50,9 @@ public interface CustomButtonParams extends Parcelable {
 
         /** Button from external embedding applications. */
         int EXTERNAL = 3;
+
+        /** Tab switcher button, created by Chrome. */
+        int CCT_TAB_SWITCHER_BUTTON = 4;
     }
 
     /** Replaces the current icon and description with new ones. */

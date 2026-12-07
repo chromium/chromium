@@ -71,22 +71,34 @@ public class CustomTabToolbarButtonsViewBinder
 
     /**
      * Adjusts button visibility priority between minimize and Custom/Chrome action buttons. Chrome
-     * action buttons (Share, Open-in-Browser) of state DEFAULT has a priority lower than minimize
-     * button i.e. MINIMIZE > SHARE > OPEN-IN-CHROME > EXPAND. If MINIMIZE was hidden and either
-     * SHARE or OPEN-IN-CHROME is visible, flip their state.
+     * action buttons (Tab Switcher, Share, Open-in-Browser) have a priority lower than minimize
+     * button i.e. MINIMIZE > TAB_SWITCHER > SHARE > OPEN-IN-CHROME > EXPAND. If MINIMIZE was hidden
+     * and any of TAB_SWITCHER, SHARE, or OPEN-IN-CHROME is visible, flip their state.
      */
     private static class ButtonVisibilityFlipper {
         private boolean mActive; // Visibility needs flipping if true.
-        private @ButtonType int mButtonToHide; // The type of Chrome action button to hide.
+        private @ButtonType int mButtonToHide; // The highest-priority Chrome action button to hide.
         private final SparseBooleanArray mVisibleButtons =
-                new SparseBooleanArray(2); // For OPEN_IN_BROWSER, SHARE
+                new SparseBooleanArray(3); // For OPEN_IN_BROWSER, SHARE, TAB_SWITCHER
 
         private boolean canShowMinimizeButton() {
             return mActive;
         }
 
         private boolean isCustomButtonToHide(@ButtonType int buttonType) {
-            return mActive && mButtonToHide == buttonType;
+            if (!mActive) return false;
+            return switch (mButtonToHide) {
+                case ButtonType.CCT_TAB_SWITCHER_BUTTON ->
+                        buttonType == ButtonType.CCT_TAB_SWITCHER_BUTTON
+                                || buttonType == ButtonType.CCT_SHARE_BUTTON
+                                || buttonType == ButtonType.CCT_OPEN_IN_BROWSER_BUTTON;
+                case ButtonType.CCT_SHARE_BUTTON ->
+                        buttonType == ButtonType.CCT_SHARE_BUTTON
+                                || buttonType == ButtonType.CCT_OPEN_IN_BROWSER_BUTTON;
+                case ButtonType.CCT_OPEN_IN_BROWSER_BUTTON ->
+                        buttonType == ButtonType.CCT_OPEN_IN_BROWSER_BUTTON;
+                default -> false;
+            };
         }
 
         private void addVisibleButtonType(@ButtonType int buttonType) {
@@ -96,16 +108,19 @@ public class CustomTabToolbarButtonsViewBinder
         private boolean maybeFlipVisibility() {
             if (mActive) return false;
 
-            // If minimize button is hidden and chrome action (either share or open-in-browser) is
-            // shown, set |mActive| to true to enable minimize button, mark the chrome action (in
-            // the order of open-in-browser, share) to hide. This take effect in the next round of
-            // positioning job.
+            // If minimize button is hidden and a Chrome action (tab switcher, share, or
+            // open-in-browser) is shown, set |mActive| to true to enable minimize button and mark
+            // the Chrome action (in the order of open-in-browser, share, tab switcher) to hide.
+            // This takes effect in the next round of positioning job.
             if (mVisibleButtons.get(ButtonType.CCT_OPEN_IN_BROWSER_BUTTON)) {
                 mActive = true;
                 mButtonToHide = ButtonType.CCT_OPEN_IN_BROWSER_BUTTON;
             } else if (mVisibleButtons.get(ButtonType.CCT_SHARE_BUTTON)) {
                 mActive = true;
                 mButtonToHide = ButtonType.CCT_SHARE_BUTTON;
+            } else if (mVisibleButtons.get(ButtonType.CCT_TAB_SWITCHER_BUTTON)) {
+                mActive = true;
+                mButtonToHide = ButtonType.CCT_TAB_SWITCHER_BUTTON;
             }
             return mActive;
         }
@@ -273,7 +288,8 @@ public class CustomTabToolbarButtonsViewBinder
                     /* isEndAligned= */ false);
         } else {
             // Set to true only when hidden due to width constraint.
-            minimizeButtonHidden = !(posParams.availableWidth >= defaultButtonWidth);
+            minimizeButtonHidden =
+                    minimizeButtonData.visible && !(posParams.availableWidth >= defaultButtonWidth);
             if (view.getMinimizeButton() != null) view.getMinimizeButton().setVisibility(View.GONE);
         }
 

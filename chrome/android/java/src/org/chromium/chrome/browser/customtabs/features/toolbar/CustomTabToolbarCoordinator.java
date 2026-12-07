@@ -80,6 +80,7 @@ public class CustomTabToolbarCoordinator {
     private final CustomTabBrowserControlsVisibilityDelegate mVisibilityDelegate;
     private final CustomTabToolbarColorController mToolbarColorController;
     private final @Nullable DesktopWindowStateManager mDesktopWindowStateManager;
+    private final Runnable mOpenTabSwitcherRunnable;
 
     private @Nullable ToolbarManager mToolbarManager;
     private @Nullable AppHeaderObserver mAppHeaderObserver;
@@ -107,7 +108,8 @@ public class CustomTabToolbarCoordinator {
             CustomTabBrowserControlsVisibilityDelegate visibilityDelegate,
             CustomTabToolbarColorController toolbarColorController,
             @Nullable DesktopWindowStateManager desktopWindowStateManager,
-            CustomTabCompositorContentInitializer customTabCompositorContentInitializer) {
+            CustomTabCompositorContentInitializer customTabCompositorContentInitializer,
+            Runnable openTabSwitcherRunnable) {
         mIntentDataProvider = intentDataProvider;
         mTabProvider = tabProvider;
         mActivity = activity;
@@ -118,6 +120,7 @@ public class CustomTabToolbarCoordinator {
         mVisibilityDelegate = visibilityDelegate;
         mToolbarColorController = toolbarColorController;
         mDesktopWindowStateManager = desktopWindowStateManager;
+        mOpenTabSwitcherRunnable = openTabSwitcherRunnable;
 
         customTabCompositorContentInitializer.addCallback(this::onCompositorContentInitialized);
         observeDesktopWindowingState();
@@ -267,6 +270,9 @@ public class CustomTabToolbarCoordinator {
             CustomTabsConnection.getInstance()
                     .notifyOpenInBrowser(assumeNonNull(mIntentDataProvider.getSession()), tab);
             mNavigationController.openCurrentUrlInBrowser();
+        } else if (params.getType() == CustomButtonParams.ButtonType.CCT_TAB_SWITCHER_BUTTON) {
+            RecordUserAction.record("CustomTabs.ToolbarTabSwitcherClicked");
+            mOpenTabSwitcherRunnable.run();
         } else {
             sendButtonPendingIntentWithUrlAndTitle(
                     context, params, tab.getOriginalUrl(), tab.getTitle());

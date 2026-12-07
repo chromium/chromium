@@ -2912,6 +2912,171 @@ public class CustomTabIntentDataProviderTest {
                         intent, /* session= */ null));
     }
 
+    @Test
+    @DisableFeatures({
+        ChromeFeatureList.TABBED_CCT_IF_ALLOWED_BY_EMBEDDER,
+        ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER
+    })
+    public void maybeAddTabSwitcherOption_tabbedCctDisabled_notAdded() {
+        Intent intent = createTabbedCctIntent();
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        var provider = new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        var buttons = provider.getCustomButtonsOnToolbar();
+        assertEquals(1, buttons.size());
+        assertEquals(ButtonType.CCT_SHARE_BUTTON, buttons.get(0).getType());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void maybeAddTabSwitcherOption_tabbedCctEnabled_addedWithDefaultShare() {
+        Intent intent = createTabbedCctIntent();
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        var provider = new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        var buttons = provider.getCustomButtonsOnToolbar();
+        assertEquals(2, buttons.size());
+        assertEquals(ButtonType.CCT_TAB_SWITCHER_BUTTON, buttons.get(0).getType());
+        assertEquals(ButtonType.CCT_SHARE_BUTTON, buttons.get(1).getType());
+        assertEquals(
+                mContext.getString(R.string.custom_tabs_tab_switcher_button),
+                buttons.get(0).getDescription());
+        assertTrue(buttons.get(0).doesIconFitToolbar(mContext));
+        int expectedSize =
+                mContext.getResources().getDimensionPixelSize(R.dimen.toolbar_icon_height);
+        var icon = buttons.get(0).getIcon(mContext);
+        assertTrue(icon instanceof TintedDrawable);
+        Bitmap iconBitmap = ((TintedDrawable) icon).getBitmap();
+        assertEquals(expectedSize, iconBitmap.getWidth());
+        assertEquals(expectedSize, iconBitmap.getHeight());
+        assertEquals(
+                mContext.getResources().getDisplayMetrics().densityDpi, iconBitmap.getDensity());
+        assertFalse(provider.shouldShowShareMenuItem());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void maybeAddTabSwitcherOption_tabbedCctEnabledWithCustomMenuItems_keepsDefaultShare() {
+        Intent intent = createTabbedCctIntent();
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        intent.putExtra(
+                CustomTabsIntent.EXTRA_MENU_ITEMS,
+                new ArrayList<>(Collections.singletonList(createMenuItemBundle())));
+        var provider = new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        var buttons = provider.getCustomButtonsOnToolbar();
+        assertEquals(2, buttons.size());
+        assertEquals(ButtonType.CCT_TAB_SWITCHER_BUTTON, buttons.get(0).getType());
+        assertEquals(ButtonType.CCT_SHARE_BUTTON, buttons.get(1).getType());
+        assertFalse(provider.shouldShowShareMenuItem());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void maybeAddTabSwitcherOption_tabbedCctEnabledShareOff_onlyTabSwitcher() {
+        Intent intent = createTabbedCctIntent();
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        intent.putExtra(CustomTabsIntent.EXTRA_SHARE_STATE, CustomTabsIntent.SHARE_STATE_OFF);
+        var provider = new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        var buttons = provider.getCustomButtonsOnToolbar();
+        assertEquals(1, buttons.size());
+        assertEquals(ButtonType.CCT_TAB_SWITCHER_BUTTON, buttons.get(0).getType());
+        assertFalse(provider.shouldShowShareMenuItem());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void maybeAddTabSwitcherOption_preservedAcrossDataHolderRecreation() {
+        Intent intent = createTabbedCctIntent();
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        var original = new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        var restored =
+                new CustomTabIntentDataProvider(
+                        intent,
+                        mContext,
+                        COLOR_SCHEME_LIGHT,
+                        original.getCustomTabIntentDataHolder());
+        var buttons = restored.getCustomButtonsOnToolbar();
+        assertEquals(2, buttons.size());
+        assertEquals(ButtonType.CCT_TAB_SWITCHER_BUTTON, buttons.get(0).getType());
+        assertEquals(ButtonType.CCT_SHARE_BUTTON, buttons.get(1).getType());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void maybeAddTabSwitcherOption_higherPriorityThanOpenInBrowserAndShare() {
+        // Tab Switcher + OIB ON (Share DEFAULT) -> [TAB_SWITCHER, OIB].
+        Intent oibIntent = createTabbedCctIntent();
+        oibIntent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        oibIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_OPEN_IN_BROWSER_STATE,
+                CustomTabIntentDataProvider.CustomTabsButtonState.BUTTON_STATE_ON);
+        var oibProvider = new CustomTabIntentDataProvider(oibIntent, mContext, COLOR_SCHEME_LIGHT);
+        var oibButtons = oibProvider.getCustomButtonsOnToolbar();
+        assertEquals(2, oibButtons.size());
+        assertEquals(ButtonType.CCT_TAB_SWITCHER_BUTTON, oibButtons.get(0).getType());
+        assertEquals(ButtonType.CCT_OPEN_IN_BROWSER_BUTTON, oibButtons.get(1).getType());
+
+        // Tab Switcher + OIB ON + Share ON -> [TAB_SWITCHER, SHARE].
+        Intent shareAndOibIntent = createTabbedCctIntent();
+        shareAndOibIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        shareAndOibIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_OPEN_IN_BROWSER_STATE,
+                CustomTabIntentDataProvider.CustomTabsButtonState.BUTTON_STATE_ON);
+        shareAndOibIntent.putExtra(
+                CustomTabsIntent.EXTRA_SHARE_STATE, CustomTabsIntent.SHARE_STATE_ON);
+        var shareAndOibProvider =
+                new CustomTabIntentDataProvider(shareAndOibIntent, mContext, COLOR_SCHEME_LIGHT);
+        var shareAndOibButtons = shareAndOibProvider.getCustomButtonsOnToolbar();
+        assertEquals(2, shareAndOibButtons.size());
+        assertEquals(ButtonType.CCT_TAB_SWITCHER_BUTTON, shareAndOibButtons.get(0).getType());
+        assertEquals(ButtonType.CCT_SHARE_BUTTON, shareAndOibButtons.get(1).getType());
+
+        // 1 custom button + Tab Switcher + OIB ON + Share ON -> [CUSTOM, TAB_SWITCHER].
+        int customId = 100;
+        var customBundles = new ArrayList<Bundle>();
+        customBundles.add(createCustomActionButtonBundleWithId(customId));
+        Intent oneCustomIntent = createTabbedCctIntent();
+        oneCustomIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        oneCustomIntent.putExtra(CustomTabsIntent.EXTRA_TOOLBAR_ITEMS, customBundles);
+        oneCustomIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_OPEN_IN_BROWSER_STATE,
+                CustomTabIntentDataProvider.CustomTabsButtonState.BUTTON_STATE_ON);
+        oneCustomIntent.putExtra(
+                CustomTabsIntent.EXTRA_SHARE_STATE, CustomTabsIntent.SHARE_STATE_ON);
+        var oneCustomProvider =
+                new CustomTabIntentDataProvider(oneCustomIntent, mContext, COLOR_SCHEME_LIGHT);
+        var oneCustomButtons = oneCustomProvider.getCustomButtonsOnToolbar();
+        assertEquals(2, oneCustomButtons.size());
+        assertEquals(customId, oneCustomButtons.get(0).getId());
+        assertEquals(ButtonType.CCT_TAB_SWITCHER_BUTTON, oneCustomButtons.get(1).getType());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void maybeAddTabSwitcherOption_lowerPriorityThanTwoCustomButtons() {
+        int customId1 = 100;
+        int customId2 = 101;
+        var customBundles = new ArrayList<Bundle>();
+        customBundles.add(createCustomActionButtonBundleWithId(customId1));
+        customBundles.add(createCustomActionButtonBundleWithId(customId2));
+        Intent twoCustomIntent = createTabbedCctIntent();
+        twoCustomIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        twoCustomIntent.putExtra(CustomTabsIntent.EXTRA_TOOLBAR_ITEMS, customBundles);
+        twoCustomIntent.putExtra(
+                CustomTabIntentDataProvider.EXTRA_OPEN_IN_BROWSER_STATE,
+                CustomTabIntentDataProvider.CustomTabsButtonState.BUTTON_STATE_ON);
+        twoCustomIntent.putExtra(
+                CustomTabsIntent.EXTRA_SHARE_STATE, CustomTabsIntent.SHARE_STATE_ON);
+
+        var provider =
+                new CustomTabIntentDataProvider(twoCustomIntent, mContext, COLOR_SCHEME_LIGHT);
+        var buttons = provider.getCustomButtonsOnToolbar();
+        assertEquals(2, buttons.size());
+        assertEquals(customId1, buttons.get(0).getId());
+        assertEquals(customId2, buttons.get(1).getId());
+    }
+
     private int getOibStateForType(int type) {
         if (type == CustomTabsUiType.AUTH_TAB) {
             Intent intent = new Intent(Intent.ACTION_VIEW);

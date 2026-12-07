@@ -579,6 +579,11 @@ public class CustomTabActivity extends BaseCustomTabActivity {
         return super.onMenuOrKeyboardAction(id, fromMenu, menuItemData, triggeringMotion);
     }
 
+    @Override
+    protected void openTabSwitcher() {
+        // TODO(crbug.com/590128489): Invoke Tab switcher UI
+    }
+
     public boolean canDeliverTouchInput() {
         // We should block touches while the enter animation is still running. An enter animation
         // that makes the Activity "appear" transparent for a long time may lead users to touch
