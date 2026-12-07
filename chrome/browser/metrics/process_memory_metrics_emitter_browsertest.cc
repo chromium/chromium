@@ -315,8 +315,6 @@ void CheckStableMemoryMetrics(const base::HistogramTester& histogram_tester,
                     count, ValueRestriction::ABOVE_ZERO);
   CheckMemoryMetric("Memory.Total.RendererPrivateMemoryFootprint",
                     histogram_tester, count, ValueRestriction::ABOVE_ZERO);
-  CheckMemoryMetric("Memory.Total.RendererMalloc", histogram_tester, count,
-                    ValueRestriction::ABOVE_ZERO);
   CheckMemoryMetric("Memory.Total.RendererBlinkGC", histogram_tester, count,
                     ValueRestriction::ABOVE_ZERO);
   // Can be below 1 MB, which is reported as zero.

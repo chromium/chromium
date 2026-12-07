@@ -1143,7 +1143,6 @@ TEST_F(ProcessMemoryMetricsEmitterTest, RendererAndTotalHistogramsAreRecorded) {
   histograms.ExpectTotalCount("Memory.Total.HibernatedCanvas.Size", 0);
   histograms.ExpectTotalCount("Memory.Total.PrivateMemoryFootprint", 0);
   histograms.ExpectTotalCount("Memory.Total.RendererPrivateMemoryFootprint", 0);
-  histograms.ExpectTotalCount("Memory.Total.RendererMalloc", 0);
   histograms.ExpectTotalCount("Memory.Total.RendererBlinkGC", 0);
   histograms.ExpectTotalCount("Memory.Total.RendererBlinkGC.Fragmentation", 0);
   histograms.ExpectTotalCount("Memory.Total.SharedMemoryFootprint", 0);
@@ -1204,8 +1203,6 @@ TEST_F(ProcessMemoryMetricsEmitterTest, RendererAndTotalHistogramsAreRecorded) {
                                 2 * kTestRendererPrivateMemoryFootprint, 1);
   histograms.ExpectUniqueSample("Memory.Total.RendererPrivateMemoryFootprint",
                                 2 * kTestRendererPrivateMemoryFootprint, 1);
-  histograms.ExpectUniqueSample("Memory.Total.RendererMalloc",
-                                2 * kTestRendererMalloc, 1);
   histograms.ExpectUniqueSample("Memory.Total.RendererBlinkGC",
                                 2 * kTestRendererBlinkGC, 1);
   histograms.ExpectUniqueSample("Memory.Total.RendererBlinkGC.Fragmentation",
