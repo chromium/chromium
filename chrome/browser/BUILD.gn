@@ -3657,7 +3657,6 @@ source_set("browser") {
       "//chrome/browser/ash/printing",
       "//chrome/browser/ash/printing/enterprise",
       "//chrome/browser/ash/printing/history",
-      "//chrome/browser/ash/printing/oauth2",
       "//chrome/browser/ash/printing/print_management",
       "//chrome/browser/ash/profiles",
       "//chrome/browser/ash/remote_apps",

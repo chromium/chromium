@@ -1271,6 +1271,12 @@ constexpr char kNtpToolChipsVisible[] = "NewTabPage.ToolChipsVisible";
 // Deprecated 12/2026.
 constexpr char kNtpPromoPrefDisabled[] = "in_product_help.ntp_promos.disabled";
 
+#if BUILDFLAG(IS_CHROMEOS)
+// Deprecated 12/2026.
+constexpr char kPrintingOAuth2AuthorizationServers[] =
+    "printing.oauth2_authorization_servers";
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1372,6 +1378,11 @@ void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
   registry->RegisterDictionaryPref(kUmaCellDataUse);
   registry->RegisterDictionaryPref(kUserCellDataUse);
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Deprecated 12/2026.
+  registry->RegisterDictionaryPref(kPrintingOAuth2AuthorizationServers);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 // Register prefs used only for migration (clearing or moving to a new key).
@@ -2913,6 +2924,9 @@ void MigrateObsoleteLocalStatePrefs(PrefService* local_state) {
     local_state->ClearPref(ash::prefs::kDnsOverHttpsSalt);
     local_state->ClearPref(ash::prefs::kDnsOverHttpsTemplatesWithIdentifiers);
   }
+
+  // Added 12/2026.
+  local_state->ClearPref(kPrintingOAuth2AuthorizationServers);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.

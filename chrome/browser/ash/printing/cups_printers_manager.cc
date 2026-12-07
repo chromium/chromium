@@ -33,7 +33,6 @@
 #include "chrome/browser/ash/printing/enterprise/enterprise_printers_provider.h"
 #include "chrome/browser/ash/printing/enterprise/print_servers_policy_provider.h"
 #include "chrome/browser/ash/printing/enterprise/print_servers_provider.h"
-#include "chrome/browser/ash/printing/oauth2/client_ids_database.h"
 #include "chrome/browser/ash/printing/ppd_provider_factory.h"
 #include "chrome/browser/ash/printing/ppd_resolution_tracker.h"
 #include "chrome/browser/ash/printing/printer_configurer.h"
@@ -1349,7 +1348,6 @@ void CupsPrintersManager::RegisterProfilePrefs(
 void CupsPrintersManager::RegisterLocalStatePrefs(
     PrefRegistrySimple* registry) {
   PrintServersProvider::RegisterLocalStatePrefs(registry);
-  printing::oauth2::ClientIdsDatabase::RegisterLocalStatePrefs(registry);
 }
 
 }  // namespace ash

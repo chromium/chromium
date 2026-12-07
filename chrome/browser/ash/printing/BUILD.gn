@@ -120,7 +120,6 @@ static_library("printing") {
     "//chrome/browser/ash/printing/enterprise",
     "//chrome/browser/ash/printing/history",
     "//chrome/browser/ash/printing/history:print_job_info_proto",
-    "//chrome/browser/ash/printing/oauth2",
     "//chrome/browser/ash/printing/print_management",
     "//chrome/browser/ash/profiles",
     "//chrome/browser/component_updater",
@@ -150,10 +149,6 @@ static_library("printing") {
     "//ui/chromeos/styles:cros_tokens_color_mappings",
     "//ui/message_center",
   ]
-
-  if (use_cups) {
-    deps += [ "//chrome/browser/ash/printing/oauth2" ]
-  }
 
   if (enable_oop_printing) {
     deps += [ "//chrome/services/printing/public/mojom" ]
@@ -229,7 +224,6 @@ source_set("unit_tests") {
     "//chrome/browser/ash/printing:test_support",
     "//chrome/browser/ash/printing/enterprise",
     "//chrome/browser/ash/printing/history:print_job_info_proto",
-    "//chrome/browser/ash/printing/oauth2",
     "//chrome/browser/ash/settings",
     "//chrome/browser/ash/settings:test_support",
     "//chrome/browser/local_discovery",
