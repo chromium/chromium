@@ -8,8 +8,9 @@ create {
       # TODO(agrieve): Move back to rui314 if PRs are accepted:
       #    https://github.com/rui314/mold/pull/1590
       #    https://github.com/rui314/mold/pull/1790
+      #    https://github.com/rui314/mold/pull/1794
       repo: "https://github.com/agrieve/mold.git"
-      fixed_commit: "3882f1ca9006079b4e131e75ae890dd340b9ca8c"
+      fixed_commit: "93fe89610c72952d0d10298a588e42a44e25bd5f"
     }
   }
 
