@@ -5,7 +5,10 @@
 #include "base/containers/unique_ptr_adapters.h"
 
 #include <algorithm>
+#include <map>
 #include <memory>
+#include <set>
+#include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -231,6 +234,68 @@ TEST(UniquePtrMatcherTest, Deleter) {
   raw_foo2 = nullptr;
   raw_foo3 = nullptr;
 }
+
+TEST(TakeUniquePtrOrNullTest, Basic) {
+  std::set<std::unique_ptr<Foo>, UniquePtrComparator> set;
+  auto owned1 = std::make_unique<Foo>();
+  auto owned2 = std::make_unique<Foo>();
+  Foo* ptr1 = owned1.get();
+  raw_ptr<Foo> raw_ptr2 = owned2.get();
+  Foo unowned;
+
+  set.insert(std::move(owned1));
+  set.insert(std::move(owned2));
+  EXPECT_EQ(3, Foo::instance_count);
+
+  // Missing element returns nullptr without modifying the set.
+  EXPECT_EQ(TakeUniquePtrOrNull(set, &unowned), nullptr);
+  EXPECT_EQ(2u, set.size());
+
+  // Extract by `Foo*`.
+  std::unique_ptr<Foo> taken1 = TakeUniquePtrOrNull(set, ptr1);
+  EXPECT_EQ(taken1.get(), ptr1);
+  EXPECT_EQ(1u, set.size());
+  EXPECT_EQ(TakeUniquePtrOrNull(set, ptr1), nullptr);
+
+  // Extract by `raw_ptr<Foo>`.
+  std::unique_ptr<Foo> taken2 = TakeUniquePtrOrNull(set, raw_ptr2);
+  EXPECT_EQ(taken2.get(), raw_ptr2.get());
+  EXPECT_TRUE(set.empty());
+
+  raw_ptr2 = nullptr;
+  taken1.reset();
+  taken2.reset();
+  EXPECT_EQ(1, Foo::instance_count);
+}
+
+TEST(TakeUniquePtrOrNullTest, CustomDeleter) {
+  using UniqueFoo = std::unique_ptr<Foo, TestDeleter>;
+
+  std::set<UniqueFoo, UniquePtrComparator> set;
+  UniqueFoo owned(new Foo());
+  Foo* raw = owned.get();
+  set.insert(std::move(owned));
+  EXPECT_EQ(1, Foo::instance_count);
+
+  UniqueFoo taken = TakeUniquePtrOrNull(set, raw);
+  EXPECT_EQ(taken.get(), raw);
+  EXPECT_EQ(1, Foo::instance_count);
+  EXPECT_TRUE(set.empty());
+
+  taken.reset();
+  EXPECT_EQ(0, Foo::instance_count);
+}
+
+template <typename Set, typename Key>
+concept CanTakeUniquePtrOrNull =
+    requires(Set& set, const Key& key) { TakeUniquePtrOrNull(set, key); };
+
+static_assert(
+    CanTakeUniquePtrOrNull<std::set<std::unique_ptr<Foo>, UniquePtrComparator>,
+                           Foo*>);
+static_assert(!CanTakeUniquePtrOrNull<std::set<int>, int>);
+static_assert(
+    !CanTakeUniquePtrOrNull<std::map<int, std::unique_ptr<int>>, int>);
 
 }  // namespace
 }  // namespace base

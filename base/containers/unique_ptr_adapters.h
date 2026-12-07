@@ -6,8 +6,10 @@
 #define BASE_CONTAINERS_UNIQUE_PTR_ADAPTERS_H_
 
 #include <memory>
+#include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/types/is_instantiation.h"
 
 namespace base {
 
@@ -91,6 +93,22 @@ template <class T,
           base::RawPtrTraits Traits = base::RawPtrTraits::kEmpty>
 UniquePtrMatcher<T, Deleter> MatchesUniquePtr(const raw_ptr<T, Traits>& t) {
   return UniquePtrMatcher<T, Deleter>(t.get());
+}
+
+// Removes and returns the `std::unique_ptr` matching `key` from `set`, or
+// returns null if not found. Works with any set supporting `extract(it)` (e.g.
+// `std::set<std::unique_ptr<T>, base::UniquePtrComparator>`).
+//
+// TODO(crbug.com/501142609): Revisit whether this helper is still needed once
+// libc++ implements C++23 P2077R3 (heterogeneous `std::set::extract()`).
+template <typename Set, typename Key>
+  requires is_instantiation<typename Set::value_type, std::unique_ptr>
+[[nodiscard]] typename Set::value_type TakeUniquePtrOrNull(Set& set,
+                                                           const Key& key) {
+  if (auto it = set.find(key); it != set.end()) {
+    return std::move(set.extract(it).value());
+  }
+  return {};
 }
 
 }  // namespace base
