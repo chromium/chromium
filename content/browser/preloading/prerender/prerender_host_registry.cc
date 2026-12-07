@@ -13,6 +13,7 @@
 #include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/memory_coordinator_features.h"
 #include "base/memory_coordinator/utils.h"
 #include "base/metrics/field_trial_params.h"
@@ -1066,11 +1067,18 @@ std::set<PrerenderHostId> PrerenderHostRegistry::CancelHosts(
   CHECK(!reserved_prerender_host_);
 
   std::set<PrerenderHostId> cancelled_ids;
+  // TODO(crbug.com/591378379): `weak_this` guards the outer loop and
+  // activation callers only. Also guard `PrerenderHostRegistry`
+  // self-destruction inside `CancelHostInternal()` and `StartPrerendering()`.
+  base::WeakPtr<PrerenderHostRegistry> weak_this = weak_factory_.GetWeakPtr();
 
   for (PrerenderHostId host_id : prerender_host_ids) {
     if (CancelHostInternal(host_id, reason) ||
         CancelNewTabHostInternal(host_id, reason)) {
       cancelled_ids.insert(host_id);
+    }
+    if (!weak_this) {
+      return cancelled_ids;
     }
   }
 
@@ -1260,16 +1268,21 @@ PrerenderHostId PrerenderHostRegistry::FindPotentialHostToActivate(
   if (!host) {
     return PrerenderHostId();
   }
+  const PrerenderHostId host_id = host->prerender_host_id();
   // Cannot activate if prerendering navigation has not started yet.
   if (!host->GetInitialNavigationId().has_value()) {
-    CancelHost(host->prerender_host_id(),
-               PrerenderFinalStatus::kActivatedBeforeStarted);
+    CancelHost(host_id, PrerenderFinalStatus::kActivatedBeforeStarted);
     return PrerenderHostId();
   }
 
-  return CanNavigationActivateHost(navigation_request, *host)
-             ? host->prerender_host_id()
-             : PrerenderHostId();
+  base::WeakPtr<PrerenderHostRegistry> weak_this = weak_factory_.GetWeakPtr();
+  base::WeakPtr<NavigationRequest> weak_navigation_request =
+      navigation_request.GetWeakPtr();
+  if (!CanNavigationActivateHost(navigation_request, *host) || !weak_this ||
+      !weak_navigation_request || !prerender_host_by_id_.contains(host_id)) {
+    return PrerenderHostId();
+  }
+  return host_id;
 }
 
 std::optional<ReservedPrerenderHostInfo>
@@ -1307,14 +1320,26 @@ PrerenderHostRegistry::ReserveHostToActivate(
     return std::nullopt;
   }
 
-  if (!CanNavigationActivateHost(navigation_request, host_ref)) {
+  base::WeakPtr<PrerenderHostRegistry> weak_this = weak_factory_.GetWeakPtr();
+  base::WeakPtr<NavigationRequest> weak_navigation_request =
+      navigation_request.GetWeakPtr();
+  if (!CanNavigationActivateHost(navigation_request, host_ref) || !weak_this ||
+      !weak_navigation_request) {
+    return std::nullopt;
+  }
+
+  // Re-lookup `expected_host_id`, as observer callbacks inside
+  // `CanNavigationActivateHost()` may have cancelled it without destroying
+  // `navigation_request`.
+  it = prerender_host_by_id_.find(expected_host_id);
+  if (it == prerender_host_by_id_.end()) {
     return std::nullopt;
   }
 
   // Disallow activation when ongoing navigations exist. It can happen when the
   // main frame navigation starts after PrerenderCommitDeferringCondition posts
   // a task to resume activation and before the activation is completed.
-  auto& prerender_frame_tree = host_ref.GetPrerenderFrameTree();
+  auto& prerender_frame_tree = it->second->GetPrerenderFrameTree();
   if (prerender_frame_tree.root()->HasNavigation()) {
     CancelHost(expected_host_id,
                PrerenderFinalStatus::kActivatedDuringMainFrameNavigation);
@@ -1322,9 +1347,8 @@ PrerenderHostRegistry::ReserveHostToActivate(
   }
 
   // Remove the host from the map of non-reserved hosts.
-  std::unique_ptr<PrerenderHost> host =
-      std::move(prerender_host_by_id_[expected_host_id]);
-  prerender_host_by_id_.erase(expected_host_id);
+  std::unique_ptr<PrerenderHost> host = std::move(it->second);
+  prerender_host_by_id_.erase(it);
   RemoveFromArrivalOrderQueues(expected_host_id);
   CHECK(host->IsUrlMatch(navigation_request.GetURL()));
 
@@ -1898,10 +1922,19 @@ bool PrerenderHostRegistry::CanNavigationActivateHost(
   for (const auto& [host_id, handle] : prerender_new_tab_handle_by_id_) {
     cancelled_prerenders.push_back(handle->prerender_host_id());
   }
+  base::WeakPtr<PrerenderHostRegistry> weak_this = weak_factory_.GetWeakPtr();
+  // Clear `pending_prerenders_` before `CancelHosts()` so `this` is not
+  // touched if `CancelHosts()` destroys the registry and any new pending
+  // prerenders queued by an observer are not discarded while still in
+  // `prerender_host_by_id_`. All other existing hosts are already listed in
+  // `cancelled_prerenders`.
+  pending_prerenders_.clear();
   CancelHosts(cancelled_prerenders,
               PrerenderCancellationReason(
                   PrerenderFinalStatus::kOtherPrerenderedPageActivated));
-  pending_prerenders_.clear();
+  if (!weak_this) {
+    return false;
+  }
 
   return true;
 }

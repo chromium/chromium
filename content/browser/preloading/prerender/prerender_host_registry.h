@@ -184,18 +184,26 @@ class CONTENT_EXPORT PrerenderHostRegistry : public WebContentsObserver,
   // NavigationRequest. Returns the PrerenderHostId of the prerendered page.
   // This doesn't reserve the host so it can be destroyed or activated by
   // another navigation. This also cancels all the prerender hosts except the
-  // one to be activated. See also comments on ReserveHostToActivate().
+  // one to be activated (or the candidate host if activation is disallowed),
+  // which may synchronously run observers and destroy `navigation_request`
+  // (returning an invalid `PrerenderHostId` in that case). Callers must verify
+  // `navigation_request` is still alive upon return.
+  // See also comments on `ReserveHostToActivate()`.
   PrerenderHostId FindPotentialHostToActivate(
       NavigationRequest& navigation_request);
 
   // For activators. Reserves the host to activate for a navigation for the
   // given NavigationRequest.
   // Returns a valid ReservedPrerenderHostInfo, which has the valid
-  // PrerenderHostId of the prerendered page. Returns nullopt if it's not found
-  // or not ready for activation yet.
-  // The caller is responsible for calling OnActivationFinished() with the id to
-  // release the reserved host. This also cancels all the prerender hosts except
-  // the one to be activated.
+  // `PrerenderHostId` of the prerendered page. Returns `std::nullopt` if it's
+  // not found, not ready for activation yet, or if `navigation_request` or
+  // `expected_host_id` is destroyed/cancelled during the check.
+  // The caller is responsible for verifying `navigation_request` is still alive
+  // upon return (since cancelling hosts may synchronously run observers and
+  // destroy `navigation_request`), and for calling `OnActivationFinished()`
+  // with the id to release the reserved host when a non-`std::nullopt` value is
+  // returned. This also cancels all the prerender hosts except the one to be
+  // activated.
   std::optional<ReservedPrerenderHostInfo> ReserveHostToActivate(
       NavigationRequest& navigation_request,
       PrerenderHostId expected_host_id);

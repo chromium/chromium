@@ -11,6 +11,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/memory_coordinator_features.h"
@@ -39,14 +40,17 @@
 #include "content/browser/preloading/prerender/prerender_no_vary_search_hint_commit_deferring_condition.h"
 #include "content/browser/preloading/speculation_rules/speculation_host_impl.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
+#include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/site_instance_impl.h"
+#include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/content_navigation_policy.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/javascript_dialog_manager.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/preload_pipeline_info.h"
+#include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -2133,6 +2137,152 @@ TEST_F(PrerenderHostRegistryTest,
 
   // The second prerender should still exist.
   EXPECT_NE(registry().FindHostByUrlForTesting(kPrerenderingUrl), nullptr);
+}
+
+class ReloadOnRetriggerableObserver : public PrerenderHostRegistry::Observer {
+ public:
+  // `web_contents` and `registry` must be non-null and outlive `this`.
+  ReloadOnRetriggerableObserver(WebContentsImpl* web_contents,
+                                PrerenderHostRegistry* registry,
+                                PrerenderHostId target_host_id)
+      : web_contents_(raw_ref<WebContentsImpl>::from_ptr(web_contents)),
+        target_host_id_(target_host_id) {
+    observation_.Observe(registry);
+  }
+
+  void OnRetriggerable(PrerenderHostId host_id,
+                       const PrerenderCancellationReason& reason) override {
+    if (!reloaded_ && host_id == target_host_id_ &&
+        reason.final_status() ==
+            PrerenderFinalStatus::kOtherPrerenderedPageActivated) {
+      reloaded_ = true;
+      if (NavigationRequest* request = web_contents_->GetPrimaryFrameTree()
+                                           .root()
+                                           ->navigation_request()) {
+        destroyed_navigation_request_ = request->GetWeakPtr();
+        destroyed_navigation_url_ = request->GetURL();
+      }
+      web_contents_->GetController().Reload(ReloadType::NORMAL,
+                                            /*check_for_repost=*/false);
+    }
+  }
+
+  void OnRegistryDestroyed() override { observation_.Reset(); }
+
+  bool reloaded() const { return reloaded_; }
+  const base::WeakPtr<const NavigationRequest>& destroyed_navigation_request()
+      const {
+    return destroyed_navigation_request_;
+  }
+  const GURL& destroyed_navigation_url() const {
+    return destroyed_navigation_url_;
+  }
+
+ private:
+  const raw_ref<WebContentsImpl> web_contents_;
+  const PrerenderHostId target_host_id_;
+  bool reloaded_ = false;
+  base::WeakPtr<const NavigationRequest> destroyed_navigation_request_;
+  GURL destroyed_navigation_url_;
+  base::ScopedObservation<PrerenderHostRegistry,
+                          PrerenderHostRegistry::Observer>
+      observation_{this};
+};
+
+// Regression test for crbug.com/591378379:
+// Verifies that if an observer invoked while `CanNavigationActivateHost()`
+// cancels other prerender hosts destroys the activating `NavigationRequest`
+// during `FindPotentialHostToActivate()`, both `FindPotentialHostToActivate()`
+// and `NavigationRequest::MaybeStartPrerenderingActivationChecks()` unwind
+// cleanly without touching the freed `NavigationRequest`.
+TEST_F(PrerenderHostRegistryTest,
+       DestroyNavigationRequestDuringFindPotentialHostToActivate) {
+  const GURL kReadyUrl("https://example.com/ready");
+  const GURL kOtherUrl("https://example.com/other");
+
+  RenderFrameHostImpl* render_frame_host = contents()->GetPrimaryMainFrame();
+  const PrerenderHostId ready_host_id =
+      registry().CreateAndStartHost(GeneratePrerenderAttributes(
+          kReadyUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate, render_frame_host));
+  ASSERT_TRUE(ready_host_id);
+  CommitPrerenderNavigation(*registry().FindNonReservedHostById(ready_host_id));
+
+  const PrerenderHostId other_host_id =
+      registry().CreateAndStartHost(GeneratePrerenderAttributes(
+          kOtherUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate, render_frame_host));
+  ASSERT_TRUE(other_host_id);
+
+  ReloadOnRetriggerableObserver observer(contents(), &registry(),
+                                         other_host_id);
+
+  std::unique_ptr<NavigationSimulatorImpl> navigation =
+      CreateActivation(kReadyUrl, *contents());
+  navigation->Start();
+
+  EXPECT_TRUE(observer.reloaded());
+  EXPECT_EQ(observer.destroyed_navigation_url(), kReadyUrl);
+  EXPECT_FALSE(observer.destroyed_navigation_request());
+  EXPECT_NE(registry().FindNonReservedHostById(ready_host_id), nullptr);
+  EXPECT_FALSE(registry().HasReservedHost());
+  ExpectUniqueSampleOfSpeculationRuleFinalStatus(
+      PrerenderFinalStatus::kOtherPrerenderedPageActivated);
+}
+
+// Verifies that if an observer invoked while `CanNavigationActivateHost()`
+// cancels other prerender hosts destroys the activating `NavigationRequest`,
+// `ReserveHostToActivate()` neither dereferences the freed `NavigationRequest`
+// nor leaves `ready_host_id` leaked in `reserved_prerender_host_`.
+TEST_F(PrerenderHostRegistryTest,
+       DestroyNavigationRequestWhenOtherHostCancelledDuringReserve) {
+  const GURL kReadyUrl("https://example.com/ready");
+  const GURL kOtherUrl("https://example.com/other");
+
+  const PrerenderHostId ready_host_id =
+      registry().CreateAndStartHost(GeneratePrerenderAttributes(
+          kReadyUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate,
+          contents()->GetPrimaryMainFrame()));
+  ASSERT_TRUE(ready_host_id);
+  CommitPrerenderNavigation(*registry().FindNonReservedHostById(ready_host_id));
+
+  MockCommitDeferringConditionInstaller installer(
+      kReadyUrl, CommitDeferringCondition::Result::kDefer);
+  std::unique_ptr<NavigationSimulatorImpl> navigation =
+      CreateActivation(kReadyUrl, *contents());
+  navigation->Start();
+  installer.WaitUntilInstalled();
+  installer.condition().WaitUntilInvoked();
+
+  auto* navigation_request =
+      static_cast<NavigationRequest*>(navigation->GetNavigationHandle());
+  ASSERT_TRUE(navigation_request);
+  base::WeakPtr<NavigationRequest> weak_navigation_request =
+      navigation_request->GetWeakPtr();
+  // Drop `navigation` before `navigation_request` is destroyed prior to
+  // `DidStartNavigation`, otherwise `NavigationSimulatorImpl`'s `raw_ptr` to
+  // the request dangles on destruction.
+  navigation.reset();
+
+  // Trigger a second prerender while the activation is deferred so
+  // `CanNavigationActivateHost()` cancels it on the activation path.
+  const PrerenderHostId other_host_id =
+      registry().CreateAndStartHost(GeneratePrerenderAttributes(
+          kOtherUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate,
+          contents()->GetPrimaryMainFrame()));
+  ASSERT_TRUE(other_host_id);
+
+  ReloadOnRetriggerableObserver observer(contents(), &registry(),
+                                         other_host_id);
+  installer.condition().CallResumeClosure();
+
+  EXPECT_TRUE(observer.reloaded());
+  EXPECT_FALSE(weak_navigation_request);
+  EXPECT_FALSE(registry().HasReservedHost());
+  ExpectUniqueSampleOfSpeculationRuleFinalStatus(
+      PrerenderFinalStatus::kOtherPrerenderedPageActivated);
 }
 
 // Tests that prerendering should be canceled if the trigger is in the

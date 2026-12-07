@@ -2804,8 +2804,13 @@ void NavigationRequest::UpdateNavigationStartTime(const base::TimeTicks& time,
 bool NavigationRequest::MaybeStartPrerenderingActivationChecks() {
   // Find an available prerendered page for this request. If it's found, this
   // request may activate it instead of loading a page via network.
+  base::WeakPtr<NavigationRequest> weak_self = weak_factory_.GetWeakPtr();
   PrerenderHostId candidate_prerender_host_id =
       GetPrerenderHostRegistry().FindPotentialHostToActivate(*this);
+  if (!weak_self) {
+    CHECK(candidate_prerender_host_id.is_null());
+    return false;
+  }
   if (candidate_prerender_host_id.is_null()) {
     return false;
   }
@@ -2857,14 +2862,14 @@ void NavigationRequest::OnPrerenderingActivationChecksComplete(
   // Attempt to reserve the potential PrerenderHost.
   //
   // If it has been requested to cancel prerendered page activation during
-  // CommitDeferringConditions, ReserveHostToActivate() returns an invalid
-  // PrerenderHostId, and then NavigationRequest continues as regular
-  // navigation.
+  // CommitDeferringConditions, ReserveHostToActivate() returns std::nullopt,
+  // and then NavigationRequest continues as regular navigation.
   base::WeakPtr<NavigationRequest> this_ptr(weak_factory_.GetWeakPtr());
   std::optional<ReservedPrerenderHostInfo> reserved_prerender_host_info =
       GetPrerenderHostRegistry().ReserveHostToActivate(
           *this, candidate_prerender_host_id.value());
   if (!this_ptr) {
+    CHECK(!reserved_prerender_host_info.has_value());
     // DO NOT ADD CODE after this. The previous call to
     // ReserveHostToActivate() has destroyed the NavigationRequest.
     return;

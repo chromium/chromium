@@ -2099,6 +2099,9 @@ class CONTENT_EXPORT NavigationRequest
   // Checks if this navigation may activate a prerendered page. If it's
   // possible, schedules to start running CommitDeferringConditions for
   // prerendered page activation and returns true.
+  // Cancelling prerender hosts during the check may synchronously destroy
+  // `this` (returning false in that case), so callers must verify `this` is
+  // still alive upon return.
   bool MaybeStartPrerenderingActivationChecks();
 
   // Called from OnCommitDeferringConditionChecksComplete() if this request is
