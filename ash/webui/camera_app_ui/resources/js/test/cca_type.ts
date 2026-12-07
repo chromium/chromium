@@ -8,12 +8,12 @@ import {State} from '../state.js';
 import {ViewName} from '../type.js';
 
 export const SELECTOR_MAP = {
-  backAspectRatioOptions: `#view-photo-aspect-ratio-settings ` +
-      `.menu-item>input[data-facing="environment"]`,
-  backPhotoResolutionOptions: `#view-photo-resolution-settings ` +
-      `.menu-item>input[data-facing="environment"]`,
-  backVideoResolutionOptions: `#view-video-resolution-settings ` +
-      `.menu-item>input[data-facing="environment"]`,
+  backAspectRatioOptions: '#view-photo-aspect-ratio-settings ' +
+      '.menu-item>input[data-facing="environment"]',
+  backPhotoResolutionOptions: '#view-photo-resolution-settings ' +
+      '.menu-item>input[data-facing="environment"]',
+  backVideoResolutionOptions: '#view-video-resolution-settings ' +
+      '.menu-item>input[data-facing="environment"]',
   barcodeChipText: '.barcode-chip-text',
   barcodeChipUrl: '#barcode-chip-url',
   barcodeChipWifi: '#barcode-chip-wifi',
@@ -28,8 +28,8 @@ export const SELECTOR_MAP = {
   documentCancelButton:
       '.document-preview-mode button[i18n-text=cancel_review_button]',
   documentCorner: '#preview-document-corner-overlay .corner',
-  documentDoneFixButton: `.document-fix-mode ` +
-      `button[i18n-text=label_crop_done]`,
+  documentDoneFixButton: '.document-fix-mode ' +
+      'button[i18n-text=label_crop_done]',
   documentFixButton:
       '.document-preview-mode button[i18n-label=fix_page_button]',
   documentFixModeCorner: '.document-fix-mode .dot',
@@ -46,7 +46,7 @@ export const SELECTOR_MAP = {
   expertSaveMetadataOption: '#expert-save-metadata',
   expertShowMetadataOption: '#expert-show-metadata',
   feedbackButton: '#settings-feedback',
-  fps60Buttons: `.fps-60:not(.invisible)`,
+  fps60Buttons: '.fps-60:not(.invisible)',
   frontAspectRatioOptions:
       '#view-photo-aspect-ratio-settings .menu-item>input[data-facing="user"]',
   frontPhotoResolutionOptions:

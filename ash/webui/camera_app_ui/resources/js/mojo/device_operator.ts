@@ -206,7 +206,7 @@ export class DeviceOperator {
         const {device, status} =
             await this.deviceProvider.getCameraAppDevice(deviceId);
         if (status === GetCameraAppDeviceStatus.kErrorInvalidId) {
-          throw new Error(`Invalid device id`);
+          throw new Error('Invalid device id');
         }
         if (device === null) {
           throw new Error('Unknown error');
@@ -604,7 +604,7 @@ export class DeviceOperator {
         (effect: Effect, status: number, blob: MojoBlob|null) => {
           const event = assertExists(portraitEvents.get(effect));
           if (blob === null) {
-            event.signalError(new Error(`Capture failed.`));
+            event.signalError(new Error('Capture failed.'));
             return;
           }
           if (effect === Effect.kPortraitMode &&

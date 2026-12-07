@@ -361,7 +361,7 @@ export function replacePlaceholderWithHtml(
     // The placeholder should still exist after translation, so this is likely
     // an error in translation.
     console.error(
-      `Translated string doesn't contain expected placeholder`,
+      'Translated string doesn\'t contain expected placeholder',
       s,
       placeholder,
     );

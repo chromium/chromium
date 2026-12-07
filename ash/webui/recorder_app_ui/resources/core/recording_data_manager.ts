@@ -471,7 +471,7 @@ export class RecordingDataManager {
             const meta = await getMetadataFromFilename(x);
             return [meta.id, meta] as const;
           } catch (e) {
-            console.error(`Failed to parse metadata file.`, e);
+            console.error('Failed to parse metadata file.', e);
             return null;
           }
         }),

@@ -243,7 +243,7 @@ export class PrintPreviewDestinationSelectCrosElement extends
     // notifyPath to trigger the destination to recalculate its status icon and
     // error status text.
     if (this.destination && this.destination.key === destinationKey) {
-      this.notifyPath(`destination.printerStatusReason`);
+      this.notifyPath('destination.printerStatusReason');
     }
   }
 

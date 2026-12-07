@@ -441,7 +441,7 @@ function mojoLoadModelResultToModelLoadError(result: MojoLoadModelResult):
     case MojoLoadModelResult.kCrosNeedReboot:
       return ModelLoadError.NEEDS_REBOOT;
     case MojoLoadModelResult.kSuccess:
-      return assertNotReached(`Try transforming success load result to error`);
+      return assertNotReached('Try transforming success load result to error');
     case MojoLoadModelResult.MIN_VALUE:
     case MojoLoadModelResult.MAX_VALUE:
       return assertNotReached(

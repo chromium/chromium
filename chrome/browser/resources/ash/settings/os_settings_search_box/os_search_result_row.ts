@@ -644,7 +644,7 @@ export class OsSearchResultRowElement extends OsSearchResultRowElementBase {
             pathAndOptParams[0]);
 
     const paramsString = `search=${encodeURIComponent(this.searchQuery)}` +
-        (pathAndOptParams.length === 2 ? `&${pathAndOptParams[1]}` : ``);
+        (pathAndOptParams.length === 2 ? `&${pathAndOptParams[1]}` : '');
     const params = new URLSearchParams(paramsString);
     Router.getInstance().navigateTo(route, params);
 

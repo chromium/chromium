@@ -241,7 +241,7 @@ export class PrintPreviewDestinationListItemElement extends
   private onPrinterStatusReceived_(destinationKey: string) {
     if (this.destination.key === destinationKey) {
       // Notify printerStatusReason to trigger icon and status text update.
-      this.notifyPath(`destination.printerStatusReason`);
+      this.notifyPath('destination.printerStatusReason');
     }
   }
 }

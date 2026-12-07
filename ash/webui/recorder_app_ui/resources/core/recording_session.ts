@@ -315,7 +315,7 @@ export class RecordingSession {
     const sodaState = platformHandler.getSodaState(language);
     assert(
       sodaState.value.kind !== 'unavailable',
-      `Trying to install SODA when it's unavailable`,
+      'Trying to install SODA when it\'s unavailable',
     );
     // Because there's no `OnSodaUninstalled` event, `installed` state may be
     // outdated when other process removes the library. Wait for status update

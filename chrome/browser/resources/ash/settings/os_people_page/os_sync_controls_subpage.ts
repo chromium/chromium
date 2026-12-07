@@ -82,7 +82,7 @@ export class OsSyncControlsSubpageElement extends
       areDataTypeTogglesDisabled_: {
         type: Boolean,
         value: true,
-        computed: `computeDataTypeTogglesDisabled_(osSyncPrefs.syncAllOsTypes)`,
+        computed: 'computeDataTypeTogglesDisabled_(osSyncPrefs.syncAllOsTypes)',
       },
     };
   }

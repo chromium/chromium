@@ -147,7 +147,7 @@ export class SettingsGoogleDriveSubpageElement extends
   static get observers() {
     return [
       `updateDriveDisabled_(prefs.${GOOGLE_DRIVE_DISABLED_PREF}.value)`,
-      `updateBulkPinningVisible_(prefs.drivefs.bulk_pinning.visible.value)`,
+      'updateBulkPinningVisible_(prefs.drivefs.bulk_pinning.visible.value)',
     ];
   }
 

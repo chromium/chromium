@@ -789,7 +789,7 @@ export class FaceGazeAddActionDialogElement extends
     if (!gestureInfo) {
       this.holdingGesture_ = false;
       previewContainer.className = 'gesture-not-detected';
-      sliderBar.style.width = `0%`;
+      sliderBar.style.width = '0%';
       return;
     }
 

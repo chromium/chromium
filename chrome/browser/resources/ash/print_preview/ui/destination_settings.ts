@@ -483,7 +483,7 @@ export class PrintPreviewDestinationSettingsElement extends
     // notifyPath to trigger the destination to recalculate its status icon and
     // error status text.
     if (this.destination && this.destination.key === destinationKey) {
-      this.notifyPath(`destination.printerStatusReason`);
+      this.notifyPath('destination.printerStatusReason');
 
       // If the selected destination was unreachable and now it's online, force
       // select it again so the capabilities and preview will now load.

@@ -52,7 +52,7 @@ export class PowerOptimizedChargingDialogElement extends
 
   static get properties() {
     return {
-      previousStrategy: {type: Number, computed: `getPreviousPrefValue_()`},
+      previousStrategy: {type: Number, computed: 'getPreviousPrefValue_()'},
       selectedOption_: {
         type: String,
         computed: 'computeButtonName_(previousStrategy)',

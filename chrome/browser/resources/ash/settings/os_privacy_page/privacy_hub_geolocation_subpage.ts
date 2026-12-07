@@ -152,14 +152,14 @@ export class SettingsPrivacyHubGeolocationSubpage extends
         type: String,
         computed: 'computeNightLightText_(' +
             'systemGeolocationAccessLevel_,' +
-            `prefs.ash.night_light.schedule_type.value,` +
+            'prefs.ash.night_light.schedule_type.value,' +
             'currentSunRiseTime_, currentSunSetTime_)',
       },
       darkThemeText_: {
         type: String,
         computed: 'computeDarkThemeText_(' +
             'systemGeolocationAccessLevel_,' +
-            `prefs.ash.dark_mode.schedule_type.value,` +
+            'prefs.ash.dark_mode.schedule_type.value,' +
             'currentSunRiseTime_, currentSunSetTime_)',
       },
       localWeatherText_: {

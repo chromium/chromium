@@ -77,13 +77,13 @@ export class ChangeDictationLocaleDialog extends
 
       displayedLocales_: {
         type: Array,
-        computed: `getAllDictationLocales_(options, lowercaseQueryString_)`,
+        computed: 'getAllDictationLocales_(options, lowercaseQueryString_)',
       },
 
       recommendedLocales_: {
         type: Array,
         computed:
-            `getRecommendedDictationLocales_(options, lowercaseQueryString_)`,
+            'getRecommendedDictationLocales_(options, lowercaseQueryString_)',
       },
 
       /**

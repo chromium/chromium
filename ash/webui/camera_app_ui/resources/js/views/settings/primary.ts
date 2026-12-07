@@ -78,11 +78,11 @@ export class PrimarySettings extends BaseSettings {
     });
 
     this.photoResolutionSettings =
-        dom.get(`#settings-photo-resolution`, HTMLButtonElement);
+        dom.get('#settings-photo-resolution', HTMLButtonElement);
     this.photoAspectRatioSettings =
-        dom.get(`#settings-photo-aspect-ratio`, HTMLButtonElement);
+        dom.get('#settings-photo-aspect-ratio', HTMLButtonElement);
     this.videoResolutionSettings =
-        dom.get(`#settings-video-resolution`, HTMLButtonElement);
+        dom.get('#settings-video-resolution', HTMLButtonElement);
 
     this.subViews = [
       new PhotoResolutionSettings(this.cameraManager),

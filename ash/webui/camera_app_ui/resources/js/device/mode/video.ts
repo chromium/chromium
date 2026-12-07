@@ -494,7 +494,7 @@ export class Video extends ModeBase {
       reportError(
           ErrorType.NO_AVAILABLE_LEVEL, ErrorLevel.WARNING,
           new Error(
-              `No valid level found for ` +
+              'No valid level found for ' +
               `profile: ${h264.getProfileName(profile)} bitrate: ${bitrate}`));
       return null;
     }

@@ -189,7 +189,7 @@ export class CcaTest {
       const resolutionPicker = dom.get(selector, HTMLInputElement);
       resolutionPicker.click();
     } catch {
-      throw new Error(`Cannot find a resolution`);
+      throw new Error('Cannot find a resolution');
     }
   }
 
@@ -199,7 +199,7 @@ export class CcaTest {
    */
   static getFocusedElementAriaLabel(): string|null {
     if (document.activeElement === null) {
-      throw new Error(`There is no active element`);
+      throw new Error('There is no active element');
     }
     return document.activeElement.ariaLabel;
   }

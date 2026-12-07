@@ -117,11 +117,11 @@ class Corner {
   constructor(container: HTMLDivElement) {
     const tpl = util.instantiateTemplate('#document-corner-template');
 
-    this.corner = dom.getFrom(tpl, `div.corner`, HTMLDivElement);
+    this.corner = dom.getFrom(tpl, 'div.corner', HTMLDivElement);
     this.prevLine =
-        new Line(dom.getAllFrom(tpl, `div.line`, HTMLDivElement)[0]);
+        new Line(dom.getAllFrom(tpl, 'div.line', HTMLDivElement)[0]);
     this.nextLine =
-        new Line(dom.getAllFrom(tpl, `div.line`, HTMLDivElement)[1]);
+        new Line(dom.getAllFrom(tpl, 'div.line', HTMLDivElement)[1]);
 
     container.appendChild(tpl);
   }
@@ -179,7 +179,7 @@ export class DocumentCornerOverlay {
       const lines = [];
       for (let i = 0; i < 4; i++) {
         const tpl = util.instantiateTemplate('#document-side-template');
-        const el = dom.getFrom(tpl, `div`, HTMLDivElement);
+        const el = dom.getFrom(tpl, 'div', HTMLDivElement);
         lines.push(new Line(el));
         this.cornerContainer.appendChild(tpl);
       }

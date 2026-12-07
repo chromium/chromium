@@ -108,7 +108,7 @@ export class FaceGazeActionsCardElement extends FaceGazeActionsCardElementBase {
   }
 
   static get observers() {
-    return [`initFromPrefs_(prefs.settings.a11y.face_gaze.enabled.value)`];
+    return ['initFromPrefs_(prefs.settings.a11y.face_gaze.enabled.value)'];
   }
 
   declare disabled: boolean;
