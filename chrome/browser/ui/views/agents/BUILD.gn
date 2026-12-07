@@ -1,0 +1,51 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(!is_android)
+
+source_set("agents") {
+  sources = [
+    "agent_flyout_bubble_controller.cc",
+    "agent_flyout_bubble_controller.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//extensions/common",
+  ]
+
+  deps = [
+    "//chrome/app:generated_resources",
+    "//chrome/browser/ui/views/bubble",
+    "//chrome/browser/ui/webui/agents_flyout",
+    "//chrome/common",
+    "//content/public/common",
+    "//net",
+    "//ui/views",
+    "//url",
+  ]
+}
+
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "agent_flyout_bubble_controller_browsertest.cc" ]
+  deps = [
+    ":agents",
+    "//base/test:test_support",
+    "//chrome/browser/ui:browser_window_header",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/views/bubble",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/webui/top_chrome",
+    "//chrome/common:chrome_features",
+    "//chrome/test:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//net",
+    "//testing/gtest",
+    "//ui/views",
+    "//url",
+  ]
+}
