@@ -20,6 +20,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "media/audio/audio_features.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
@@ -856,6 +857,45 @@ TEST_F(RendererWebAudioDeviceImplTest, NullSink_RepeatedResumeWorks) {
   webaudio_device_->Pause();
   webaudio_device_->Resume();
   webaudio_device_->Resume();
+  webaudio_device_->Stop();
+}
+
+TEST_F(RendererWebAudioDeviceImplTest,
+       AudibleSink_PauseAndStopSuppressRenderCallbacks) {
+  auto audio_bus = media::AudioBus::Create(1, kHardwareBufferSize);
+  audio_bus->Zero();
+  auto render = [&]() {
+    mock_audio_renderer_sink_->callback_->Render(
+        base::TimeDelta::Min(), base::TimeTicks::Now(), {}, audio_bus.get());
+  };
+
+  {
+    InSequence s;
+
+    EXPECT_CALL(*mock_audio_renderer_sink_, Start).Times(1);
+    EXPECT_CALL(*mock_audio_renderer_sink_, Play).Times(1);
+    EXPECT_CALL(*this, Render).Times(1);
+    EXPECT_CALL(*mock_audio_renderer_sink_,
+                Pause(media::AudioRendererSink::PauseReason::kPlaybackPaused))
+        .WillOnce(render);
+    EXPECT_CALL(*mock_audio_renderer_sink_, Play).Times(1);
+    EXPECT_CALL(*this, Render).Times(1);
+    EXPECT_CALL(*mock_audio_renderer_sink_, Stop).WillOnce(render);
+  }
+
+  SetupDevice(media::ChannelLayoutConfig::Mono());
+  webaudio_device_->Start();
+  render();
+
+  // Callbacks arriving during or after `Pause()` must not reach
+  // `webaudio_callback_` until `Resume()`.
+  webaudio_device_->Pause();
+  render();
+
+  webaudio_device_->Resume();
+  render();
+
+  // Callbacks arriving during `Stop()` must not reach `webaudio_callback_`.
   webaudio_device_->Stop();
 }
 

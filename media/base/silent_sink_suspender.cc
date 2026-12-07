@@ -4,6 +4,7 @@
 
 #include "media/base/silent_sink_suspender.h"
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
@@ -42,9 +43,16 @@ int SilentSinkSuspender::Render(base::TimeDelta delay,
                                 base::TimeTicks delay_timestamp,
                                 const AudioGlitchInfo& glitch_info,
                                 AudioBus* dest) {
-  // Lock required since AudioRendererSink::Pause() is not synchronous, we need
-  // to discard these calls during the transition to the fake sink.
+  // Lock required since `AudioRendererSink::Pause()` is not synchronous; we
+  // need to discard calls from `sink_` while paused or during the transition to
+  // the fake sink.
   base::AutoLock al(transition_lock_);
+  if (is_paused_) {
+    CHECK(dest);
+    dest->Zero();
+    return dest->frames();
+  }
+
   if (is_using_fake_sink_ && dest) {
     // Audio should be silent at this point, if not, it will be handled once the
     // transition to the fake sink is complete.
@@ -124,20 +132,19 @@ void SilentSinkSuspender::OnPaused() {
   fake_sink_.Stop();
 
   base::AutoLock al(transition_lock_);
-
-  // Nothing to do if we haven't touched the sink.
-  if (!is_using_fake_sink_ && !is_transition_pending_) {
-    first_silence_time_ = base::TimeTicks();
-    return;
-  }
-
-  // If we've moved over to the fake sink, we just need to stop it and cancel
-  // any pending transitions.
+  is_paused_ = true;
   is_using_fake_sink_ = false;
   is_transition_pending_ = false;
   first_silence_time_ = base::TimeTicks();
   sink_transition_callback_.Reset(base::BindRepeating(
       &SilentSinkSuspender::TransitionSinks, base::Unretained(this)));
+}
+
+void SilentSinkSuspender::OnResumed() {
+  CHECK(task_runner_->BelongsToCurrentThread());
+
+  base::AutoLock al(transition_lock_);
+  is_paused_ = false;
 }
 
 void SilentSinkSuspender::SetDetectSilence(bool detect_silence) {
@@ -170,11 +177,12 @@ void SilentSinkSuspender::TransitionSinks(bool use_fake_sink) {
   DCHECK(task_runner_->BelongsToCurrentThread());
 
   // Ignore duplicate requests which can occur if the transition takes too long
-  // and multiple Render() events occur.
+  // and multiple `Render()` events occur, or if playback was paused.
   {
     base::AutoLock al(transition_lock_);
-    if (use_fake_sink == is_using_fake_sink_)
+    if (is_paused_ || use_fake_sink == is_using_fake_sink_) {
       return;
+    }
   }
 
   if (use_fake_sink) {

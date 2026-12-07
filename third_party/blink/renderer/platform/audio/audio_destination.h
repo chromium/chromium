@@ -104,7 +104,7 @@ class PLATFORM_EXPORT AudioDestination final
   AudioDestination& operator=(const AudioDestination&) = delete;
 
   // The actual render function isochronously invoked by the media
-  // renderer. This is never called after Stop() is called.
+  // renderer. This is never called while stopped or paused.
   int Render(base::TimeDelta delay,
              base::TimeTicks delay_timestamp,
              const media::AudioGlitchInfo& glitch_info,
@@ -210,8 +210,9 @@ class PLATFORM_EXPORT AudioDestination final
                          uint32_t session_id,
                          bool has_unexpected_fifo_underrun_occurred);
 
-  // Returns true if it was able to provide audio, false otherwise (this would
-  // happen if and only if rendering is stopping or stopped.
+  // Returns true if it was able to provide audio, false otherwise (for example,
+  // when an asynchronous AudioWorklet render task runs while the destination is
+  // changing state, paused/stopped, or after a session change).
   bool RequestRender(size_t frames_requested,
                      size_t frames_to_render,
                      base::TimeDelta delay,
