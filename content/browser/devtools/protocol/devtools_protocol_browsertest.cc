@@ -2714,6 +2714,64 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
       testing::Optional(static_cast<int>(crdtp::DispatchCode::SERVER_ERROR)));
 }
 
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       PageNavigateRejectsSubframeTransitionForMainFrame) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
+  Attach();
+
+  const GURL target_url = embedded_test_server()->GetURL("/title2.html");
+  for (const char* transition_type : {"auto_subframe", "manual_subframe"}) {
+    SCOPED_TRACE(transition_type);
+    base::DictValue params;
+    params.Set("url", target_url.spec());
+    params.Set("transitionType", transition_type);
+    EXPECT_FALSE(SendCommandSync("Page.navigate", std::move(params)));
+    ASSERT_TRUE(error());
+    EXPECT_THAT(error()->FindInt("code"),
+                testing::Optional(
+                    static_cast<int>(crdtp::DispatchCode::INVALID_PARAMS)));
+  }
+
+  // A main frame transition type still navigates the main frame.
+  base::DictValue params;
+  params.Set("url", target_url.spec());
+  params.Set("transitionType", "link");
+  TestNavigationObserver navigation_observer(shell()->web_contents());
+  EXPECT_TRUE(SendCommandSync("Page.navigate", std::move(params)));
+  navigation_observer.Wait();
+  EXPECT_EQ(target_url, shell()->web_contents()->GetLastCommittedURL());
+
+  // Subframe transition types still succeed when navigating a child frame.
+  ASSERT_TRUE(ExecJs(shell()->web_contents(),
+                     "const iframe = document.createElement('iframe');"
+                     "document.body.appendChild(iframe);"));
+  FrameTreeNode* child = static_cast<RenderFrameHostImpl*>(
+                             shell()->web_contents()->GetPrimaryMainFrame())
+                             ->child_at(0);
+  ASSERT_TRUE(child);
+  const std::string child_frame_id =
+      child->current_frame_host()->devtools_frame_token().ToString();
+
+  for (const char* transition_type : {"auto_subframe", "manual_subframe"}) {
+    SCOPED_TRACE(transition_type);
+    const GURL subframe_url = embedded_test_server()->GetURL(
+        std::string("/title1.html?") + transition_type);
+    base::DictValue subframe_params;
+    subframe_params.Set("url", subframe_url.spec());
+    subframe_params.Set("frameId", child_frame_id);
+    subframe_params.Set("transitionType", transition_type);
+    TestNavigationObserver subframe_observer(shell()->web_contents());
+    const base::DictValue* result =
+        SendCommandSync("Page.navigate", std::move(subframe_params));
+    ASSERT_TRUE(result);
+    EXPECT_FALSE(result->FindStr("errorText"));
+    subframe_observer.Wait();
+    EXPECT_EQ(subframe_url, child->current_frame_host()->GetLastCommittedURL());
+  }
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
                        NavigationToExternalFileUrlRequiresFileAccess) {

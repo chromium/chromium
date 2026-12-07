@@ -1167,6 +1167,16 @@ void PageHandler::Navigate(const std::string& url,
     policy = parsed_policy.value();
   }
 
+  // Main frames must commit with a main frame transition, otherwise the
+  // renderer and the browser reject the commit. Subframe navigations get their
+  // transition type from the renderer, so the requested type is irrelevant.
+  if (frame_tree_node->IsMainFrame() && !frame_tree_node->IsFencedFrameRoot() &&
+      !ui::PageTransitionIsMainFrame(type)) {
+    callback->sendFailure(Response::InvalidParams(
+        "Subframe transitionType cannot be used for a main frame"));
+    return;
+  }
+
   NavigationController::LoadURLParams params(gurl);
   params.referrer = Referrer(GURL(referrer.value_or("")), policy);
   params.transition_type = type;
