@@ -190,6 +190,31 @@ class CommerceUiTabHelperTest : public testing::TestWithParam<TestSyncConfig> {
     tab_helper_.reset();
   }
 
+  // Simulates TabFeatures::~TabFeatures() member destruction order when a tab
+  // is detached or closed re-entrantly while WebContents remains alive.
+  void DestroyTabFeaturesInOrder() {
+    price_insights_page_action_controller_.reset();
+    discounts_page_action_controller_.reset();
+    tab_helper_.reset();
+    side_panel_registry_.reset();
+  }
+
+  void NavigateToPriceInsightsProductPage() {
+    commerce::SetUpPriceInsightsEligibility(&features_, account_checker_.get(),
+                                            true);
+    std::optional<ProductInfo> product_info = CreateProductInfo(
+        kClusterId, GURL(kProductImageUrl), kProductClusterTitle);
+    shopping_service_->SetResponseForGetProductInfoForUrl(product_info);
+    std::optional<PriceInsightsInfo> price_insights_info =
+        CreateValidPriceInsightsInfo(true, true, PriceBucket::kLowPrice);
+    shopping_service_->SetResponseForGetPriceInsightsInfoForUrl(
+        price_insights_info);
+
+    SimulateNavigationCommitted(GURL(kProductUrl));
+    ASSERT_TRUE(side_panel_registry_->GetEntryForKey(
+        SidePanelEntry::Key(SidePanelEntry::Id::kShoppingInsights)));
+  }
+
   void SetupImageFetcherForSimpleImage() {
     ON_CALL(*image_fetcher_, FetchImageAndData_)
         .WillByDefault(
@@ -449,6 +474,23 @@ TEST_P(CommerceUiTabHelperTest, TestRecordShoppingInformationUKM) {
       entries[0], Shopping_ShoppingInformation::kIsShoppingContentName, 1);
   ukm_recorder.ExpectEntryMetric(
       entries[0], Shopping_ShoppingInformation::kHasDiscountName, 1);
+}
+
+TEST_P(CommerceUiTabHelperTest,
+       DestroyTabHelperDuringSidePanelCloseOnNavigation) {
+  MockSidePanelUI mock_side_panel_ui(window_data_host_);
+  NavigateToPriceInsightsProductPage();
+
+  ON_CALL(mock_side_panel_ui, IsSidePanelEntryShowing(SidePanelEntryKey(
+                                  SidePanelEntry::Id::kShoppingInsights)))
+      .WillByDefault(testing::Return(true));
+  EXPECT_CALL(mock_side_panel_ui, Close(testing::_, testing::_))
+      .WillOnce([this](SidePanelEntryHideReason, bool) {
+        DestroyTabFeaturesInOrder();
+      });
+
+  SimulateNavigationCommitted(GURL("http://example.com/other"));
+  EXPECT_EQ(tab_helper_, nullptr);
 }
 
 INSTANTIATE_TEST_SUITE_P(
