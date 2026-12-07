@@ -10,9 +10,10 @@
 #import <utility>
 
 #import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/run_loop.h"
 #import "base/test/metrics/histogram_tester.h"
-#import "base/test/run_until.h"
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/feature_engagement/public/event_constants.h"
@@ -29,6 +30,7 @@
 #import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/signin/public/identity_manager/identity_test_utils.h"
+#import "components/signin/public/identity_manager/test_identity_manager_observer.h"
 #import "components/signin/public/identity_manager/tribool.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/app/profile/profile_init_stage.h"
@@ -519,8 +521,11 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   EXPECT_CALL(*promos_manager_,
               DeregisterPromo(promos_manager::Promo::AccountSwitching));
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  testing::Mock::VerifyAndClearExpectations(promos_manager_.get());
 
   // The promo is only evaluated at startup.
+  EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(testing::_))
+      .Times(0);
   scene_state_.activationLevel = SceneActivationLevelBackground;
   task_environment_.FastForwardBy(base::Days(28));
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
@@ -895,11 +900,17 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   signin::RecordAccountSwitchingPromoAccepted(*profile_->GetPrefs(),
                                               primary.gaiaId);
 
+  base::RunLoop run_loop;
+  signin::TestIdentityManagerObserver identity_manager_observer(
+      identity_manager_);
+  identity_manager_observer.SetOnPrimaryAccountChangedCallback(
+      base::IgnoreArgs<signin::PrimaryAccountChangeEvent>(
+          run_loop.QuitClosure()));
   FakeSystemIdentityManager::FromSystemIdentityManager(
       GetApplicationContext()->GetSystemIdentityManager())
       ->ForgetIdentityFromOtherApplication(primary);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&] { return !authentication_service_->HasPrimaryIdentity(); }));
+  run_loop.Run();
+  ASSERT_FALSE(authentication_service_->HasPrimaryIdentity());
   histogram_tester.ExpectTotalCount(
       "Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours", 0);
 
