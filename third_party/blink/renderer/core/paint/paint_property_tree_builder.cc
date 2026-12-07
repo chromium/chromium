@@ -1811,8 +1811,11 @@ void FragmentPaintPropertyTreeBuilder::UpdateTransform() {
       &ObjectPaintProperties::ClearTransform);
 
   // Since we're doing a full update, clear list of objects waiting for a
-  // deferred update
-  object_.GetFrameView()->RemovePendingTransformUpdate(object_);
+  // deferred update.
+  if (NeedsPaintPropertyUpdate() &&
+      !PrePaintDisableSideEffectsScope::IsDisabled()) {
+    object_.GetFrameView()->RemovePendingTransformUpdate(object_);
+  }
 
   // properties_->Transform() is present if a CSS transform is present,
   // and is also present if transform-style: preserve-3d is set.
@@ -2263,14 +2266,16 @@ void FragmentPaintPropertyTreeBuilder::UpdateUnboundedWrapperNodes(
 
 void FragmentPaintPropertyTreeBuilder::UpdateEffect() {
   DCHECK(properties_);
-  // Since we're doing a full update, clear list of objects waiting for a
-  // deferred update
-  object_.GetFrameView()->RemovePendingOpacityUpdate(object_);
   const ComputedStyle& style = object_.Style();
   const bool was_canvas_drawable =
       properties_->Effect() && properties_->Effect()->HasCanvasDrawableState();
 
   if (NeedsPaintPropertyUpdate()) {
+    // Since we're doing a full update, clear list of objects waiting for a
+    // deferred update.
+    if (!PrePaintDisableSideEffectsScope::IsDisabled()) {
+      object_.GetFrameView()->RemovePendingOpacityUpdate(object_);
+    }
     if (NeedsEffect()) {
       std::optional<gfx::RectF> mask_clip = CSSMaskPainter::MaskBoundingBox(
           object_, context_.current.paint_offset);
