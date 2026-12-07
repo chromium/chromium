@@ -253,6 +253,13 @@ if (!is_chromeos_device) {
       ]
     }
 
+    if (is_mac) {
+      deps += [
+        "//chrome/browser/ui:view_ids",
+        "//chrome/browser/ui/location_bar",
+      ]
+    }
+
     if (use_aura) {
       deps += [
         "//ui/aura",

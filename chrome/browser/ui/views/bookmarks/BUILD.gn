@@ -307,6 +307,7 @@ if (!is_chromeos_device) {
       "//chrome/browser/ui/views/commerce",
       "//chrome/browser/ui/views/data_sharing",
       "//chrome/browser/ui/views/frame:browser_view_header",
+      "//chrome/browser/ui/views/page_action:page_action_test_support",
       "//chrome/browser/ui/views/test:view_event_test_base",
       "//chrome/test:test_support",
       "//chrome/test/base:testing_browser_process",
@@ -325,6 +326,7 @@ if (!is_chromeos_device) {
       "//ui/gfx/geometry",
       "//ui/views",
       "//ui/views:test_support",
+      "//ui/webui/tracked_element",
     ]
 
     if (use_ozone) {

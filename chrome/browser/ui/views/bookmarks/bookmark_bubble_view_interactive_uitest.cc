@@ -36,11 +36,13 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_timeouts.h"
 #include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/signin/cross_device_signin_qr_bubble.h"
+#include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/sync/base/user_selectable_type.h"
@@ -52,6 +54,8 @@
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/widget/widget.h"
+#include "ui/webui/tracked_element/tracked_element_handler.h"
+#include "ui/webui/tracked_element/tracked_element_web_ui.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 namespace {
@@ -303,7 +307,11 @@ IN_PROC_BROWSER_TEST_F(BookmarkBubbleViewCrossDeviceSigninInteractiveTest,
   RunTestSequence(
       NavigateWebContents(kTestTab,
                           embedded_test_server()->GetURL("/bookmark2.html")),
-      PressButton(kBookmarkStarViewElementId),
+      // Use keyboard input so WebUI's 100ms post-unhighlight mouse-click
+      // suppression window after closing the QR bubble does not drop this press
+      // when local navigation finishes quickly (matching Views' default
+      // `InputType::kDontCare` behavior).
+      PressButton(kBookmarkStarViewElementId, InputType::kKeyboard),
       WaitForShow(kBookmarkBubbleOkButtonId),
       PressButton(kBookmarkBubbleOkButtonId),
       WaitForHide(kBookmarkBubbleOkButtonId),
@@ -339,6 +347,13 @@ IN_PROC_BROWSER_TEST_F(BookmarkBubbleViewCrossDeviceSigninInteractiveTest,
           BrowserActions::From(browser())->root_action_item());
   ASSERT_TRUE(bookmark_action_item);
 
+  // Give WebUI's HighlightTracker enough post-unhighlight click-suppression
+  // headroom on slow builds (e.g. Windows ASan), where pointerdown can reach
+  // Blink >100ms after focus loss closes the QR bubble and unhighlights the
+  // star.
+  page_actions::PageActionTestAccessor(browser(), kActionBookmarkThisTab)
+      .SetSuppressionThreshold(TestTimeouts::action_timeout());
+
   RunTestSequence(
       InstrumentTab(kTestTab),
       NavigateWebContents(kTestTab,
@@ -363,6 +378,15 @@ IN_PROC_BROWSER_TEST_F(BookmarkBubbleViewCrossDeviceSigninInteractiveTest,
             return bookmark_action_item->GetIsShowingBubble();
           },
           true),
+      // Ensure the WebUI renderer has processed the QR bubble's anchor
+      // highlight before sending the mouse click.
+      WithElement(kBookmarkStarViewElementId,
+                  [](ui::TrackedElement* element) {
+                    if (auto* webui_element =
+                            element->AsA<ui::TrackedElementWebUI>()) {
+                      webui_element->handler()->FlushManagerRemoteForTesting();
+                    }
+                  }),
       MoveMouseTo(kBookmarkStarViewElementId), ClickMouse(),
       InAnyContext(WaitForHide(kCrossDeviceSigninQrBubbleWebViewElementId)),
       EnsureNotPresent(kBookmarkBubbleFrameViewId));

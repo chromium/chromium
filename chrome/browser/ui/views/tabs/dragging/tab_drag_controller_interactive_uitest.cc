@@ -127,8 +127,8 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
-#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
+#include "chrome/browser/ui/location_bar/location_bar.h"
+#include "chrome/browser/ui/view_ids.h"
 #include "ui/base/test/scoped_fake_nswindow_fullscreen.h"
 #endif
 
@@ -1347,13 +1347,16 @@ IN_PROC_BROWSER_TEST_F(TabDragControllerTest,
   ASSERT_NE(tab_strip_widget, browser_widget);
   ASSERT_FALSE(tab_strip_widget->IsActive());
 
-  OmniboxViewViews* const omnibox_view =
-      browser_view->GetLocationBarView()->omnibox_view();
-  omnibox_view->RequestFocus();
+  LocationBar* const location_bar = browser_view->GetLocationBar();
+  ASSERT_NE(location_bar, nullptr);
+  location_bar->FocusLocation(/*is_user_initiated=*/false,
+                              /*clear_focus_if_failed=*/false);
   views::FocusManager* const focus_manager =
       tab_strip_widget->GetFocusManager();
   ASSERT_EQ(focus_manager, browser_widget->GetFocusManager());
-  ASSERT_EQ(omnibox_view, focus_manager->GetFocusedView());
+  views::View* const focused_view = focus_manager->GetFocusedView();
+  ASSERT_NE(focused_view, nullptr);
+  ASSERT_TRUE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_OMNIBOX));
 
   Tab* tab1 = tab_strip->tab_at(1);
   const gfx::Point tab_1_center = GetCenterInScreenCoordinates(tab1);
@@ -1376,7 +1379,7 @@ IN_PROC_BROWSER_TEST_F(TabDragControllerTest,
 
   controller->EndDrag(EndDragReason::kComplete);
   EXPECT_FALSE(TabDragController::IsActive());
-  EXPECT_EQ(omnibox_view, focus_manager->GetFocusedView());
+  EXPECT_EQ(focused_view, focus_manager->GetFocusedView());
 }
 #endif  // BUILDFLAG(IS_MAC)
 
