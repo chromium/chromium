@@ -146,9 +146,9 @@ TEST_F(ToolRequestTest, SubclassSurfaceConstructorsStoreTarget) {
       FileUploadToolRequest(actor_surface_handle_, target, /*files=*/{}));
   expect_targets_surface(
       FindAndHighlightToolRequest(actor_surface_handle_, "query"));
-  expect_targets_surface(GetPointerToolRequest(
-      actor_surface_handle_, /*locations=*/{}, GetPointerResultOptions(),
-      /*capture_timeout=*/base::Seconds(1)));
+  expect_targets_surface(
+      GetPointerToolRequest(actor_surface_handle_, /*locations=*/{},
+                            /*capture_timeout=*/base::Seconds(1)));
   expect_targets_surface(GetScreenshotToolRequest(actor_surface_handle_));
   expect_targets_surface(HistoryBackToolRequest(actor_surface_handle_));
   expect_targets_surface(HistoryForwardToolRequest(actor_surface_handle_));

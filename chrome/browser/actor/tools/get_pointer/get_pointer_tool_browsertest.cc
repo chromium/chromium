@@ -107,13 +107,11 @@ class ActorGetPointerToolBrowserTest : public ActorToolsTest {
   std::unique_ptr<ToolRequest> MakeRequest(
       std::vector<PointerLocation> locations = {{.point = gfx::PointF(30, 18),
                                                  .is_press = true}},
-      GetPointerResultOptions options = {},
       base::TimeDelta capture_timeout = TestTimeouts::action_timeout(),
       PointerSnapshotSource snapshot_source = {}) {
     return std::make_unique<GetPointerToolRequest>(
         ActorSurfaceHandle::From(active_tab()->GetHandle()),
-        std::move(locations), options, capture_timeout,
-        std::move(snapshot_source));
+        std::move(locations), capture_timeout, std::move(snapshot_source));
   }
 
   // Returns a source that answers at once, with `snapshots`.
@@ -180,7 +178,8 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, GetPointer) {
                                 pointer->image_data.size(), 1);
 }
 
-// A request without locations is answered, but without an image.
+// A request without locations, on a page where nothing is selected, is
+// answered without an image.
 IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, NoActivePointer) {
   base::HistogramTester histograms;
   NavigateToPageWithButton();
@@ -205,8 +204,8 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, SelectedImage) {
   )js"));
 
   ActResultFuture result;
-  const GetPointerToolResult* pointer = ActAndGetResult(
-      MakeRequest(/*locations=*/{}, {.use_selection = true}), result);
+  const GetPointerToolResult* pointer =
+      ActAndGetResult(MakeRequest(/*locations=*/{}), result);
   ASSERT_TRUE(pointer);
   const base::DictValue& dict = pointer->dict;
   EXPECT_EQ(dict.FindStr("status"), "ok");
@@ -234,8 +233,8 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   )js"));
 
   ActResultFuture result;
-  const GetPointerToolResult* pointer = ActAndGetResult(
-      MakeRequest(/*locations=*/{}, {.use_selection = true}), result);
+  const GetPointerToolResult* pointer =
+      ActAndGetResult(MakeRequest(/*locations=*/{}), result);
   ASSERT_TRUE(pointer);
   const base::DictValue& dict = pointer->dict;
   const std::optional<std::string_view> text =
@@ -321,8 +320,7 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, CaptureTimesOut) {
 
   // No time at all: the capture cannot finish before the timer fires.
   std::unique_ptr<ToolRequest> request =
-      MakeRequest(/*locations=*/{}, /*options=*/{},
-                  /*capture_timeout=*/base::TimeDelta());
+      MakeRequest(/*locations=*/{}, /*capture_timeout=*/base::TimeDelta());
   ActResultFuture result;
   actor_task().Act(ToRequestList(request), result.GetCallback());
   ExpectErrorResult(result, mojom::ActionResultCode::kToolTimeout);
@@ -454,11 +452,10 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   std::vector<PointerSnapshot> snapshots;
   snapshots.push_back(std::move(*snapshot));
   ActResultFuture result;
-  const GetPointerToolResult* pointer =
-      ActAndGetResult(MakeRequest(/*locations=*/{}, /*options=*/{},
-                                  TestTimeouts::action_timeout(),
-                                  SourceOf(std::move(snapshots))),
-                      result);
+  const GetPointerToolResult* pointer = ActAndGetResult(
+      MakeRequest(/*locations=*/{}, TestTimeouts::action_timeout(),
+                  SourceOf(std::move(snapshots))),
+      result);
   ASSERT_TRUE(pointer);
   EXPECT_EQ(pointer->dict.FindStr("status"), "ok");
   EXPECT_TRUE(pointer->dict.FindDict("crop_region"));
@@ -492,7 +489,7 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, WaitsForSnapshotSource) {
   PointerSnapshotsCallback answer;
   std::unique_ptr<ToolRequest> request = MakeRequest(
       /*locations=*/{{.point = gfx::PointF(30, 18), .is_press = true}},
-      /*options=*/{}, TestTimeouts::action_timeout(),
+      TestTimeouts::action_timeout(),
       base::BindLambdaForTesting([&](PointerSnapshotsCallback callback) {
         answer = std::move(callback);
       }));
@@ -527,8 +524,7 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   const GetPointerToolResult* pointer = ActAndGetResult(
       MakeRequest(
           /*locations=*/{{.point = gfx::PointF(30, 18), .is_press = true}},
-          /*options=*/{}, TestTimeouts::action_timeout(),
-          SourceOf(/*snapshots=*/{})),
+          TestTimeouts::action_timeout(), SourceOf(/*snapshots=*/{})),
       result);
   ASSERT_TRUE(pointer);
   const base::ListValue* points = pointer->dict.FindList("points");
@@ -538,8 +534,8 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   histograms.ExpectTotalCount(kGetPointerCaptureLatencyHistogram, 1);
 }
 
-// Without snapshots, locations or a selection to look for, the user is not
-// pointing. The tool says so without capturing the page.
+// Without snapshots or locations, the tool still captures the page, to see
+// whether the user has selected something. If not, the user is not pointing.
 IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
                        NoActivePointerWhenSourceHasNoSnapshots) {
   base::HistogramTester histograms;
@@ -547,13 +543,33 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
 
   ActResultFuture result;
   const GetPointerToolResult* pointer = ActAndGetResult(
-      MakeRequest(/*locations=*/{}, /*options=*/{},
-                  TestTimeouts::action_timeout(), SourceOf(/*snapshots=*/{})),
+      MakeRequest(/*locations=*/{}, TestTimeouts::action_timeout(),
+                  SourceOf(/*snapshots=*/{})),
       result);
   ASSERT_TRUE(pointer);
   EXPECT_EQ(pointer->dict.FindStr("status"), "no_active_pointer");
   EXPECT_TRUE(pointer->image_data.empty());
-  histograms.ExpectTotalCount(kGetPointerCaptureLatencyHistogram, 0);
+  histograms.ExpectTotalCount(kGetPointerCaptureLatencyHistogram, 1);
+}
+
+// Without snapshots or locations, the tool answers with what the user has
+// selected.
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
+                       SelectionWhenSourceHasNoSnapshots) {
+  NavigateToPageWithImageBetweenParagraphs();
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "getSelection().selectAllChildren(document.getElementById('before'));"));
+
+  ActResultFuture result;
+  const GetPointerToolResult* pointer = ActAndGetResult(
+      MakeRequest(/*locations=*/{}, TestTimeouts::action_timeout(),
+                  SourceOf(/*snapshots=*/{})),
+      result);
+  ASSERT_TRUE(pointer);
+  EXPECT_EQ(pointer->dict.FindStr("status"), "ok");
+  EXPECT_EQ(pointer->dict.FindStrByDottedPath("selection.text"), "Before");
+  EXPECT_FALSE(gfx::JPEGCodec::Decode(pointer->image_data).isNull());
 }
 
 // A source can tell the tool to give up. The tool then fails without capturing
@@ -565,7 +581,7 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
 
   std::unique_ptr<ToolRequest> request = MakeRequest(
       /*locations=*/{{.point = gfx::PointF(30, 18), .is_press = true}},
-      /*options=*/{}, TestTimeouts::action_timeout(),
+      TestTimeouts::action_timeout(),
       base::BindRepeating([](PointerSnapshotsCallback callback) {
         std::move(callback).Run(std::nullopt);
       }));
@@ -585,7 +601,7 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   PointerSnapshotsCallback answer;
   std::unique_ptr<ToolRequest> request = MakeRequest(
       /*locations=*/{{.point = gfx::PointF(30, 18), .is_press = true}},
-      /*options=*/{}, /*capture_timeout=*/base::TimeDelta(),
+      /*capture_timeout=*/base::TimeDelta(),
       base::BindLambdaForTesting([&](PointerSnapshotsCallback callback) {
         answer = std::move(callback);
       }));
@@ -607,7 +623,7 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   PointerSnapshotsCallback answer;
   std::unique_ptr<ToolRequest> request = MakeRequest(
       /*locations=*/{{.point = gfx::PointF(30, 18), .is_press = true}},
-      /*options=*/{}, TestTimeouts::action_timeout(),
+      TestTimeouts::action_timeout(),
       base::BindLambdaForTesting([&](PointerSnapshotsCallback callback) {
         answer = std::move(callback);
       }));
@@ -636,7 +652,7 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   std::vector<PointerSnapshot> snapshots;
   snapshots.push_back(std::move(*snapshot));
   std::unique_ptr<ToolRequest> request = MakeRequest(
-      /*locations=*/{}, /*options=*/{}, TestTimeouts::action_timeout(),
+      /*locations=*/{}, TestTimeouts::action_timeout(),
       SourceOf(std::move(snapshots)));
   ASSERT_TRUE(
       content::NavigateToURL(web_contents(), GetUrl("/actor/blank.html")));
@@ -664,7 +680,7 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   std::vector<PointerSnapshot> snapshots;
   snapshots.push_back(std::move(*snapshot));
   std::unique_ptr<ToolRequest> request = MakeRequest(
-      /*locations=*/{}, /*options=*/{}, TestTimeouts::action_timeout(),
+      /*locations=*/{}, TestTimeouts::action_timeout(),
       SourceOf(std::move(snapshots)));
   ActResultFuture result;
   actor_task().Act(ToRequestList(request), result.GetCallback());

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/containers/adapters.h"
 #include "base/containers/span.h"
 #include "base/numerics/safe_conversions.h"
@@ -267,8 +268,7 @@ std::optional<RedactedScreenshot> DecodeAndRedact(
 }  // namespace
 
 ToolResult BuildGetPointerResult(const PointerContext& context,
-                                 base::span<const PointerLocation> locations,
-                                 const GetPointerResultOptions& options) {
+                                 base::span<const PointerLocation> locations) {
   // The viewport is what the screenshot shows, so that the points, the image
   // and the hit test all agree on what is in it.
   const std::optional<RedactedScreenshot> redacted = DecodeAndRedact(context);
@@ -291,11 +291,9 @@ ToolResult BuildGetPointerResult(const PointerContext& context,
     }
   }
   if (points.empty()) {
-    if (options.use_selection) {
-      if (std::optional<GetPointerToolResult> result =
-              BuildSelectionResult(context, screenshot, viewport)) {
-        return ToolResult(std::move(*result));
-      }
+    if (std::optional<GetPointerToolResult> result =
+            BuildSelectionResult(context, screenshot, viewport)) {
+      return ToolResult(std::move(*result));
     }
     return ToolResult(GetPointerToolResult(
         base::DictValue().Set("status", "no_active_pointer"),
@@ -381,11 +379,7 @@ std::vector<std::optional<PointerSnapshot>> BuildPointerSnapshots(
 
 ToolResult BuildGetPointerResultFromSnapshots(
     base::span<const PointerSnapshot> snapshots) {
-  if (snapshots.empty()) {
-    return ToolResult(GetPointerToolResult(
-        base::DictValue().Set("status", "no_active_pointer"),
-        /*image_data=*/{}));
-  }
+  CHECK(!snapshots.empty());
 
   base::ListValue point_list;
   for (size_t i = 0; i < snapshots.size(); ++i) {

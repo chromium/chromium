@@ -39,14 +39,12 @@ GetPointerTool::GetPointerTool(TaskId task_id,
                                ActorSurface& actor_surface,
                                base::WeakPtr<content::Page> target_page,
                                std::vector<PointerLocation> locations,
-                               GetPointerResultOptions options,
                                base::TimeDelta capture_timeout,
                                PointerSnapshotSource snapshot_source)
     : Tool(task_id, tool_delegate),
       actor_surface_handle_(actor_surface.GetHandle()),
       target_page_(std::move(target_page)),
       locations_(std::move(locations)),
-      options_(options),
       capture_timeout_(capture_timeout),
       snapshot_source_(std::move(snapshot_source)) {}
 
@@ -130,9 +128,7 @@ void GetPointerTool::OnSnapshotsFetched(
       return;
     }
   }
-  // Without snapshots, pointer locations or a selection to look for, the
-  // answer is that the user is not pointing, which takes no capture.
-  if (!snapshots->empty() || (locations_.empty() && !options_.use_selection)) {
+  if (!snapshots->empty()) {
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE, {base::TaskPriority::USER_BLOCKING},
         base::BindOnce(&BuildGetPointerResultFromSnapshots,
@@ -141,8 +137,10 @@ void GetPointerTool::OnSnapshotsFetched(
                        weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
     return;
   }
-  // The wait for the snapshots and the capture share one timeout, so that the
-  // call takes no longer for having waited.
+  // The page is captured even if the user did not point: whether they have
+  // selected something is only known from the capture. The wait for the
+  // snapshots and the capture share one timeout, so that the call takes no
+  // longer for having waited.
   CapturePage(
       std::max(base::TimeDelta(), capture_timeout_ - (base::TimeTicks::Now() -
                                                       snapshot_wait_start_)),
@@ -174,7 +172,7 @@ void GetPointerTool::OnCaptured(base::ElapsedTimer capture_timer,
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::TaskPriority::USER_BLOCKING},
       base::BindOnce(&BuildGetPointerResult, std::move(context).value(),
-                     locations_, options_),
+                     locations_),
       base::BindOnce(&GetPointerTool::OnResultBuilt,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }

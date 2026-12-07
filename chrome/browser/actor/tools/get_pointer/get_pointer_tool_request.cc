@@ -29,12 +29,10 @@ namespace actor {
 GetPointerToolRequest::GetPointerToolRequest(
     ActorSurfaceHandle actor_surface_handle,
     std::vector<PointerLocation> locations,
-    GetPointerResultOptions options,
     base::TimeDelta capture_timeout,
     PointerSnapshotSource snapshot_source)
     : TabToolRequest(actor_surface_handle),
       locations_(std::move(locations)),
-      options_(options),
       capture_timeout_(capture_timeout),
       snapshot_source_(std::move(snapshot_source)) {
   if (ActorSurface* actor_surface = actor_surface_handle.Get();
@@ -59,13 +57,10 @@ std::optional<ToolDefinition> GetPointerToolRequest::GetToolDefinition() {
       "when the user refers to something on screen with words like "
       "\"this\", \"that\", \"here\" or \"there\" without naming it. "
       "If it returns no_active_pointer, the user is not pointing at "
-      "anything; answer from the page content or ask.";
-  if (kActorGetPointerToolUseSelection.Get()) {
-    description +=
-        " If the user is not pointing but has selected text or an image on "
-        "the page, it returns the selection instead, in an image without a "
-        "crosshair.";
-  }
+      "anything; answer from the page content or ask. "
+      "If the user is not pointing but has selected text or an image on "
+      "the page, it returns the selection instead, in an image without a "
+      "crosshair.";
   if (kActorGetPointerToolSpeechCapture.Get()) {
     description +=
         " Each point may include the spoken word that triggered its capture; "
@@ -89,7 +84,7 @@ ToolRequest::CreateToolResult GetPointerToolRequest::CreateTool(
   }
   return {std::make_unique<GetPointerTool>(
               task_id, tool_delegate, *actor_surface, target_page_, locations_,
-              options_, capture_timeout_, snapshot_source_),
+              capture_timeout_, snapshot_source_),
           MakeOkResult()};
 }
 

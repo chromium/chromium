@@ -124,7 +124,9 @@ extern const base::FeatureParam<base::TimeDelta>
     kGlicActorLoadAndExtractContentToolTimeout;
 
 // Enables the get_pointer tool, which tells the model what the user pointed at
-// in a tab, so that it can answer "what is this?". The tool's client, TTC
+// in a tab, so that it can answer "what is this?". If they are not pointing,
+// it tells what they have selected, e.g. on a tablet, where there is no
+// pointer. The tool's client, TTC
 // (chrome/browser/ttc), tracks the pointer, builds the tool's request and
 // marks the spot, so the client reads the params below, not the tool.
 // Design: go/ttc-get-pointer.
@@ -149,9 +151,6 @@ extern const base::FeatureParam<int> kActorGetPointerToolMaxResults;
 // How long get_pointer waits for the page to be captured before it gives up.
 extern const base::FeatureParam<base::TimeDelta>
     kActorGetPointerToolCaptureTimeout;
-// Whether get_pointer answers with the text the user has selected when they
-// are not pointing at anything, e.g. on a tablet, where there is no pointer.
-extern const base::FeatureParam<bool> kActorGetPointerToolUseSelection;
 // Whether the client briefly marks, on the page, where get_pointer took the
 // user to be pointing, so that they can see what the answer is about. Does
 // nothing on Android yet.

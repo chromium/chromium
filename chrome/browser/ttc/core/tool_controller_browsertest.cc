@@ -3444,7 +3444,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
                   "result", testing::HasSubstr("\"status\":\"ok\""))));
 }
 
-// A user whose pointer the session has not seen is not pointing.
+// A user whose pointer the session has not seen, and who has selected nothing,
+// is not pointing.
 IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest, NoActivePointer) {
   base::HistogramTester histograms;
   SessionControllerImpl* controller = StartSessionAt(PageWithText());
@@ -3464,28 +3465,15 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest, NoActivePointer) {
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kNoActivePointer, 1);
   histograms.ExpectTotalCount("Ttc.GetPointer.TotalLatency", 0);
-  // The page was not captured for it.
-  histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
+  // The page was captured, to see whether the user had selected something.
+  histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 1);
 }
-
-class ToolControllerGetPointerSelectionBrowserTest
-    : public ToolControllerGetPointerBrowserTest {
- public:
-  ToolControllerGetPointerSelectionBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        actor::kActorGetPointerTool,
-        {{"use_selection", "true"},
-         {"capture_timeout", CaptureTimeoutParam()}});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
 
 // A user who is not pointing but has selected text gets the selection. What
 // is reported of a selection is tested with `actor::GetPointerTool`.
-IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSelectionBrowserTest,
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
                        ShowsSelectionWhenNotPointing) {
+  base::HistogramTester histograms;
   SessionControllerImpl* controller = StartSessionAt(PageWithText());
   ASSERT_TRUE(controller);
   ASSERT_TRUE(content::ExecJs(
@@ -3509,19 +3497,10 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSelectionBrowserTest,
   ASSERT_TRUE(response.visual_content());
   EXPECT_FALSE(
       gfx::JPEGCodec::Decode(response.visual_content()->image_data).isNull());
-}
 
-IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSelectionBrowserTest,
-                       NoPointerAndNoSelection) {
-  SessionControllerImpl* controller = StartSessionAt(PageWithText());
-  ASSERT_TRUE(controller);
-  controller->pointer_tracker()->Clear();
-  base::test::TestFuture<ToolResponse> future;
-  CallGetPointer(*controller, future);
-  ToolResponse response = future.Take();
-  ASSERT_TRUE(response.Ok());
-  EXPECT_EQ(response.GetResult(),
-            base::DictValue().Set("status", "no_active_pointer"));
+  histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
+                                GetPointerOutcome::kOk, 1);
+  histograms.ExpectUniqueSample("Ttc.GetPointer.LocationCount", 0, 1);
 }
 
 // Like get_screenshot, get_pointer does not capture pages that the actor may
@@ -3531,6 +3510,24 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest, DisallowedUrl) {
   SessionControllerImpl* controller = StartSessionAt(GURL("chrome://version"));
   ASSERT_TRUE(controller);
   PressAt(gfx::Point(30, 18));
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kActionsBlockedForScheme);
+  histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
+                                GetPointerOutcome::kPageNotAllowed, 1);
+}
+
+// Whether the user is pointing or not: the page would have to be captured to
+// see whether they have selected something.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
+                       DisallowedUrlWhenNotPointing) {
+  base::HistogramTester histograms;
+  SessionControllerImpl* controller = StartSessionAt(GURL("chrome://version"));
+  ASSERT_TRUE(controller);
+  // The machine's own pointer may be over the window, and so have been seen.
+  controller->pointer_tracker()->Clear();
   base::test::TestFuture<ToolResponse> future;
   CallGetPointer(*controller, future);
   ToolResponse response = future.Take();
@@ -3840,6 +3837,32 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   EXPECT_EQ(point.FindStr("kind"), "press");
   EXPECT_EQ(point.FindStrByDottedPath("node.text"), "Right");
   histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 1);
+}
+
+// A user who has said no deictic word and is not pointing, but has selected
+// text, gets the selection: the tool finds no snapshots and captures the page.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
+                       ShowsSelectionWhenNoWordWasSpoken) {
+  raw_ptr<FakeSpeechSource> source = nullptr;
+  SessionControllerImpl* controller = StartSpeechSession(&source);
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(controller->pointer_snapshot_cache());
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "document.body.innerHTML = '<p id=\"p\">The quick brown fox</p>';"
+      "getSelection().selectAllChildren(document.getElementById('p'));"));
+  // The machine's own pointer may be over the window, and so have been seen.
+  controller->pointer_tracker()->Clear();
+
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+  const base::DictValue& result = response.GetResult();
+  EXPECT_FALSE(result.contains("points"));
+  EXPECT_EQ(result.FindStrByDottedPath("selection.text"),
+            "The quick brown fox");
+  EXPECT_TRUE(response.visual_content());
 }
 
 // The snapshots of a request are dropped once the model has finished a turn,

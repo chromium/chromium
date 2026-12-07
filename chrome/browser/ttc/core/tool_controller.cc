@@ -763,35 +763,23 @@ void ToolController::GetPointer(ToolResponseCallback callback) {
         ToolResponse::Error(actor::mojom::ActionResultCode::kActionsCancelled));
     return;
   }
-  // The tool's description follows the same param.
-  const actor::GetPointerResultOptions options{
-      .use_selection = actor::kActorGetPointerToolUseSelection.Get()};
   std::vector<actor::PointerLocation> locations =
       ResolvePointerLocations(*session_controller_);
-  const PointerSnapshotCache* cache =
-      session_controller_->pointer_snapshot_cache();
-  // Whether the user has selected something is only known once the page is
-  // captured, and whether a word they spoke has a snapshot only once its
-  // capture has finished.
-  if (locations.empty() && !options.use_selection &&
-      (!cache || cache->empty())) {
-    std::move(callback).Run(ToolResponse::Success(
-        base::DictValue().Set("status", "no_active_pointer")));
-    return;
-  }
-  // The tool asks for the snapshots made as the user spoke when it runs, and
-  // answers from where the pointer is if there are none.
+  // The tool runs even if the user did not point. It asks for the snapshots
+  // made as the user spoke, and if there are none it captures the page and
+  // answers from where the pointer is or from what the user has selected,
+  // which is only known from the capture.
   actor::PointerSnapshotSource snapshot_source;
-  if (cache) {
+  if (session_controller_->pointer_snapshot_cache()) {
     snapshot_source = base::BindRepeating(&ToolController::TakePointerSnapshots,
                                           weak_factory_.GetWeakPtr());
   }
   PerformActionOnTrackedContents(
-      [&locations, &options,
+      [&locations,
        &snapshot_source](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::GetPointerToolRequest>(
-            actor_surface_handle, std::move(locations), options,
+            actor_surface_handle, std::move(locations),
             actor::kActorGetPointerToolCaptureTimeout.Get(),
             std::move(snapshot_source));
       },

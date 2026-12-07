@@ -53,7 +53,6 @@ class GetPointerTool : public Tool {
                  ActorSurface& actor_surface,
                  base::WeakPtr<content::Page> target_page,
                  std::vector<PointerLocation> locations,
-                 GetPointerResultOptions options,
                  base::TimeDelta capture_timeout,
                  PointerSnapshotSource snapshot_source);
   ~GetPointerTool() override;
@@ -91,7 +90,6 @@ class GetPointerTool : public Tool {
   const ActorSurfaceHandle actor_surface_handle_;
   const base::WeakPtr<content::Page> target_page_;
   const std::vector<PointerLocation> locations_;
-  const GetPointerResultOptions options_;
   const base::TimeDelta capture_timeout_;
   const PointerSnapshotSource snapshot_source_;
   // Set while the tool waits for `snapshot_source_` to answer.

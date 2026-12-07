@@ -35,12 +35,6 @@ struct PointerLocation {
   bool is_dwell = false;
 };
 
-// What the tool reports.
-struct GetPointerResultOptions {
-  // Whether the user's selection is reported if they are not pointing.
-  bool use_selection = false;
-};
-
 // Asks what the user pointed at in a tab. See `BuildGetPointerResult()` for
 // the answer.
 class GetPointerToolRequest : public TabToolRequest {
@@ -58,7 +52,6 @@ class GetPointerToolRequest : public TabToolRequest {
   // `capture_timeout`.
   GetPointerToolRequest(ActorSurfaceHandle actor_surface_handle,
                         std::vector<PointerLocation> locations,
-                        GetPointerResultOptions options,
                         base::TimeDelta capture_timeout,
                         PointerSnapshotSource snapshot_source = {});
   GetPointerToolRequest(const GetPointerToolRequest&);
@@ -67,8 +60,7 @@ class GetPointerToolRequest : public TabToolRequest {
 
   // Returns the `ToolId::kGetPointer` tool schema definition. Its description
   // tells the model what a result holds, going by the params of
-  // `kActorGetPointerTool`. Callers take a request's options from the same
-  // params.
+  // `kActorGetPointerTool`.
   static std::optional<ToolDefinition> GetToolDefinition();
 
   // ToolRequest:
@@ -82,7 +74,6 @@ class GetPointerToolRequest : public TabToolRequest {
   // that the user pointed at.
   base::WeakPtr<content::Page> target_page_;
   std::vector<PointerLocation> locations_;
-  GetPointerResultOptions options_;
   base::TimeDelta capture_timeout_;
   PointerSnapshotSource snapshot_source_;
 };
