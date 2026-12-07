@@ -120,6 +120,17 @@ if (!is_android) {
       "//testing/gmock",
       "//testing/gtest",
     ]
+    if (enterprise_content_analysis) {
+      sources += [ "network_request_toast_browsertest.cc" ]
+      deps += [
+        "//chrome/browser/enterprise",
+        "//chrome/browser/profiles:profile",
+        "//chrome/browser/ui/browser_window",
+        "//chrome/browser/ui/toasts",
+        "//chrome/browser/ui/toasts/api:toasts",
+        "//ui/views",
+      ]
+    }
     if (enterprise_data_controls) {
       sources += [
         "clipboard_toast_tracker_browsertest.cc",
@@ -167,5 +178,23 @@ if (enterprise_data_controls && !is_android) {
         "//printing:test_support",
       ]
     }
+  }
+}
+
+if (is_android) {
+  source_set("android_browsertests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [ "network_request_toast_android_browsertest.cc" ]
+    deps = [
+      "//chrome/browser/enterprise",
+      "//chrome/browser/profiles:profile",
+      "//chrome/test/base:android_browser_test",
+      "//chrome/test/base:chrome_test_utils",
+      "//components/tabs:public",
+      "//content/public/browser",
+      "//content/test:test_support",
+      "//testing/gtest",
+    ]
   }
 }

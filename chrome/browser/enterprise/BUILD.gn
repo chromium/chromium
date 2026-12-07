@@ -33,6 +33,7 @@ source_set("enterprise") {
     "core/dependency_factory_impl.h",
     "data_protection/data_protection_features.h",
     "data_protection/data_protection_utils.h",
+    "data_protection/network_request_toast.h",
     "data_protection/view_source_navigation_throttle.h",
     "encryption/cache_encryption_provider_impl.h",
     "identifiers/profile_id_delegate_impl.h",
@@ -451,6 +452,7 @@ source_set("impl") {
     "data_protection/data_protection_page_user_data.cc",
     "data_protection/data_protection_url_lookup_service_factory.cc",
     "data_protection/data_protection_utils.cc",
+    "data_protection/network_request_toast.cc",
     "data_protection/view_source_navigation_throttle.cc",
     "encryption/cache_encryption_provider_impl.cc",
     "identifiers/profile_id_delegate_impl.cc",
@@ -590,6 +592,9 @@ source_set("impl") {
       "//components/enterprise/browser/reporting/android:signals_reporting_scheduler",
       "//components/enterprise/device_attestation/android",
       "//components/enterprise/device_attestation/android:jni_headers",
+      "//components/strings:components_strings_grit",
+      "//ui/android",
+      "//ui/base",
     ]
   } else {
     sources += [
@@ -866,6 +871,12 @@ source_set("impl") {
 
   if (enterprise_content_analysis) {
     sources += [ "data_protection/print_utils.cc" ]
+    if (!is_android) {
+      deps += [
+        "//chrome/browser/ui/toasts",
+        "//chrome/browser/ui/toasts/api:toasts",
+      ]
+    }
   }
 
   if (enable_extensions_core) {
