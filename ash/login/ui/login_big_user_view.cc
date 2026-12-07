@@ -16,6 +16,7 @@
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/color/color_id.h"
 #include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/background.h"
 #include "ui/views/layout/fill_layout.h"
 
@@ -124,14 +125,13 @@ void LoginBigUserView::OnWallpaperBlurChanged() {
   if (Shell::Get()->wallpaper_controller()->IsWallpaperBlurredForLockState() ||
       Shell::Get()->session_controller()->GetSessionState() !=
           session_manager::SessionState::LOCKED) {
-    SetPaintToLayer(ui::LayerType::LAYER_NOT_DRAWN);
     SetBackground(nullptr);
+    SetPaintToLayer(ui::LayerType::LAYER_NOT_DRAWN);
   } else {
-    SetPaintToLayer();
-    layer()->SetFillsBoundsOpaquely(false);
-    const ui::ColorId background_color_id = cros_tokens::kCrosSysScrim2;
-    SetBackground(views::CreateRoundedRectBackground(
-        background_color_id, login::kNonBlurredWallpaperBackgroundRadiusDp, 0));
+    SetPaintToLayer(ui::LAYER_SOLID_COLOR);
+    SetBackground(views::CreateLayerBasedRoundedBackground(
+        cros_tokens::kCrosSysScrim2,
+        gfx::RoundedCornersF(login::kNonBlurredWallpaperBackgroundRadiusDp)));
   }
 }
 
