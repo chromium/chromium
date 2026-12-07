@@ -844,6 +844,7 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="The user was not signed in"/>
   <int value="5" label="The feature was disabled by an enterprise policy"/>
   <int value="6" label="The Drive service is not supported"/>
+  <int value="7" label="Sign-in is disabled"/>
 </enum>
 
 <!-- LINT.ThenChange(//ios/chrome/browser/drive/model/drive_availability.mm:FilePickerDriveDisplayed) -->

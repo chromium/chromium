@@ -10,6 +10,7 @@
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
+#import "components/signin/public/base/signin_pref_names.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_ui_test_util.h"
 #import "ios/chrome/browser/download/model/download_app_interface.h"
@@ -160,7 +161,9 @@ std::unique_ptr<net::test_server::HttpResponse> TestPageResponse(
 
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config = [super appConfigurationForTestCase];
-  if ([self isRunningTest:@selector(testDriveInContextMenuWhenSignedOut)]) {
+  if ([self isRunningTest:@selector(testDriveInContextMenuWhenSignedOut)] ||
+      [self isRunningTest:@selector(
+                              testDriveNotInContextMenuWhenSigninDisabled)]) {
     config.features_enabled.push_back(kIOSChooseFromDriveSignedOut);
   } else if ([self isRunningTest:@selector(testFileUploadPanel)]) {
     config.features_disabled.push_back(kIOSChooseFromDriveSignedOut);
@@ -886,6 +889,31 @@ std::unique_ptr<net::test_server::HttpResponse> TestPageResponse(
                  chrome_test_util::ContextMenuItemWithAccessibilityLabelId(
                      IDS_IOS_CHOOSE_FROM_DRIVE_ACTION_NAME)]
       assertWithMatcher:grey_sufficientlyVisible()];
+}
+
+// Tests that "Google Drive" is not present in the file upload context menu when
+// sign-in is disabled, even with `kIOSChooseFromDriveSignedOut` enabled.
+- (void)testDriveNotInContextMenuWhenSigninDisabled {
+  // The file upload panel is only available on iOS 18.4+.
+  if (!base::ios::IsRunningOnOrLater(18, 4, 0)) {
+    EARL_GREY_TEST_SKIPPED(@"Test is only available for iOS 18.4+, skipping.");
+  }
+
+  [ChromeEarlGrey setBoolValue:NO
+             forLocalStatePref:prefs::kSigninAllowedOnDevice];
+  [self addTeardownBlock:^{
+    [ChromeEarlGrey resetDataForLocalStatePref:prefs::kSigninAllowedOnDevice];
+  }];
+
+  [self loadURLAndTapInputWithPath:"" waitForText:"File input"];
+
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::ContextMenuItemWithAccessibilityLabelId(
+                          IDS_IOS_FILE_UPLOAD_PANEL_CHOOSE_FILES_ACTION_LABEL)];
+  [[EarlGrey selectElementWithMatcher:
+                 chrome_test_util::ContextMenuItemWithAccessibilityLabelId(
+                     IDS_IOS_CHOOSE_FROM_DRIVE_ACTION_NAME)]
+      assertWithMatcher:grey_nil()];
 }
 
 // Tests that tapping the camera action logs the correct metric.

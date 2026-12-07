@@ -143,6 +143,7 @@ void ConfirmChangeProfileWithCompletion(
   ProfileIOS* profile = self.profile->GetOriginalProfile();
   AuthenticationService* authenticationService =
       AuthenticationServiceFactory::GetForProfile(profile);
+  CHECK(authenticationService->SigninEnabled());
   _imageFetcher = std::make_unique<DriveFilePickerImageFetcher>(
       profile->GetSharedURLLoaderFactory());
   _mediator = [[DriveFilePickerMediator alloc]

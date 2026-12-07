@@ -21,6 +21,8 @@ namespace {
 // LINT.IfChange(FilePickerDriveDisplayed)
 
 // Whether the Drive element was displayed, and the reason why it was not.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 enum class FilePickerDriveDisplayed {
   kDisplayed = 0,
   kNoWebState = 1,
@@ -29,7 +31,8 @@ enum class FilePickerDriveDisplayed {
   kNotSignedIn = 4,
   kDisabledByPolicy = 5,
   kDriveServiceNotSupported = 6,
-  kMaxValue = kDriveServiceNotSupported,
+  kSigninDisabled = 7,
+  kMaxValue = kSigninDisabled,
 };
 
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSFilePickerDriveDisplayed)
@@ -72,7 +75,8 @@ bool IsChooseFromDriveAvailable(web::WebState* web_state,
                                 bool is_incognito,
                                 signin::IdentityManager* identity_manager,
                                 drive::DriveService* drive_service,
-                                PrefService* pref_service) {
+                                PrefService* pref_service,
+                                AuthenticationService* auth_service) {
   // Check WebState still exists.
   if (!web_state) {
     base::UmaHistogramEnumeration("IOS.FilePicker.Drive.Displayed",
@@ -84,6 +88,13 @@ bool IsChooseFromDriveAvailable(web::WebState* web_state,
   if (is_incognito) {
     base::UmaHistogramEnumeration("IOS.FilePicker.Drive.Displayed",
                                   FilePickerDriveDisplayed::kOTR);
+    return false;
+  }
+
+  // Drive is unavailable if the user cannot sign in.
+  if (!auth_service || !auth_service->SigninEnabled()) {
+    base::UmaHistogramEnumeration("IOS.FilePicker.Drive.Displayed",
+                                  FilePickerDriveDisplayed::kSigninDisabled);
     return false;
   }
 

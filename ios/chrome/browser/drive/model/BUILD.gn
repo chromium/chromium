@@ -173,6 +173,7 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "drive_availability_unittest.mm",
     "drive_service_factory_unittest.mm",
     "drive_tab_helper_unittest.mm",
     "drive_upload_task_unittest.mm",
@@ -181,6 +182,7 @@ source_set("unit_tests") {
     "upload_task_unittest.mm",
   ]
   deps = [
+    ":drive_availability",
     ":drive_service_factory",
     ":drive_tab_helper",
     ":drive_upload_task",
@@ -197,17 +199,24 @@ source_set("unit_tests") {
     "//ios/chrome/browser/drive/model:upload_task",
     "//ios/chrome/browser/enterprise/cloud_content_scanning/model",
     "//ios/chrome/browser/enterprise/connectors/analysis",
+    "//ios/chrome/browser/policy/model:policy_util",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/signin/model",
+    "//ios/chrome/browser/signin/model:authentication_service",
+    "//ios/chrome/browser/signin/model:authentication_service_factory",
     "//ios/chrome/browser/signin/model:fake_system_identity",
     "//ios/chrome/browser/signin/model:fake_system_identity_manager",
     "//ios/chrome/browser/signin/model:system_identity_manager",
     "//ios/chrome/browser/signin/model:test_support",
+    "//ios/chrome/browser/sync/model",
+    "//ios/chrome/browser/sync/model:test_support",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/fakes",
     "//ios/components/enterprise/analysis:features",

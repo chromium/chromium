@@ -29,7 +29,8 @@ bool IsChooseFromDriveAvailable(web::WebState* web_state,
                                 bool is_incognito,
                                 signin::IdentityManager* identity_manager,
                                 drive::DriveService* drive_service,
-                                PrefService* pref_service);
+                                PrefService* pref_service,
+                                AuthenticationService* auth_service);
 
 }  // namespace drive
 

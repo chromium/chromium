@@ -1602,19 +1602,22 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   if (!tab_helper || !tab_helper->IsChoosingFiles()) {
     return;
   }
-  if (!(base::FeatureList::IsEnabled(kIOSChooseFromDriveSignedOut) ||
-        AuthenticationServiceFactory::GetForProfile(_browser->GetProfile())
-            ->HasPrimaryIdentity())) {
-    // Drive can be accessed if either:
-    //   - The user has a primary identity, or
-    //   - The kIOSChooseFromDriveSignedOut flag is enabled.
-    // Since neither of these are true, the file picker is not presented.
-    tab_helper->SetIsPresentingFilePicker(false);
-    return;
-  }
   // The user should not have been offered to use the drive if they are in
   // incognito.
   CHECK_EQ(_browser->type(), Browser::Type::kRegular);
+  AuthenticationService* authenticationService =
+      AuthenticationServiceFactory::GetForProfile(_browser->GetProfile());
+  // Drive can be accessed if sign-in is enabled and either the user has a
+  // primary identity or `kIOSChooseFromDriveSignedOut` is enabled.
+  const bool signedIn = authenticationService->HasPrimaryIdentity();
+  const bool signedOutEnabled =
+      base::FeatureList::IsEnabled(kIOSChooseFromDriveSignedOut);
+  const bool canAccessDrive =
+      authenticationService->SigninEnabled() && (signedIn || signedOutEnabled);
+  if (!canAccessDrive) {
+    tab_helper->SetIsPresentingFilePicker(false);
+    return;
+  }
   _driveFilePickerCoordinator = [[RootDriveFilePickerCoordinator alloc]
       initWithBaseViewController:_baseViewController
                          browser:_browser
@@ -1641,16 +1644,23 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
                         maxAttachmentCount:(NSUInteger)maxAttachmentCount
                          snackbarPresenter:
                              (ComposeboxSnackbarPresenter*)snackbarPresenter {
-  // In the context of the compose box the user should not have been offered to
-  // use the drive if they are not signed-in.
-  CHECK(AuthenticationServiceFactory::GetForProfile(_browser->GetProfile())
-            ->HasPrimaryIdentity());
   // The user should not have been offered to use the drive if they are in
   // incognito.
   CHECK_EQ(_browser->type(), Browser::Type::kRegular);
+  AuthenticationService* authenticationService =
+      AuthenticationServiceFactory::GetForProfile(_browser->GetProfile());
+  // In the context of the compose box the user should not have been offered to
+  // use the drive if they are not signed-in.
+  CHECK(authenticationService->HasPrimaryIdentity());
 
   // If there is a coordinator, stop it before showing it again.
   [self hideDriveFilePicker];
+  // Sign-in can be disabled by policy/settings before the asynchronous sign-out
+  // completes while UI is presented, so `HasPrimaryIdentity()` may still be
+  // true even though `SigninEnabled()` is already false.
+  if (!authenticationService->SigninEnabled()) {
+    return;
+  }
   web::WebState* activeWebState = self.activeWebState;
   if (!activeWebState || activeWebState->IsBeingDestroyed()) {
     return;

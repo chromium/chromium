@@ -23,6 +23,7 @@
 #import "ios/chrome/browser/shared/public/commands/file_upload_panel_commands.h"
 #import "ios/chrome/browser/shared/ui/buildflags.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
+#import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/web/model/choose_file/choose_file_controller.h"
 #import "ios/chrome/browser/web/model/choose_file/choose_file_tab_helper.h"
@@ -46,9 +47,11 @@ BOOL IsChooseFromDriveAvailable(Browser* browser,
       IdentityManagerFactory::GetInstance()->GetForProfile(profile);
   drive::DriveService* driveService =
       drive::DriveServiceFactory::GetForProfile(profile);
+  AuthenticationService* authService =
+      AuthenticationServiceFactory::GetForProfile(profile);
   return drive::IsChooseFromDriveAvailable(
       activeWebState, profile->IsOffTheRecord(), identityManager, driveService,
-      profile->GetPrefs());
+      profile->GetPrefs(), authService);
 }
 
 }  // namespace
@@ -521,8 +524,9 @@ BOOL IsChooseFromDriveAvailable(Browser* browser,
 - (void)showDriveFilePicker {
   if (!IsChooseFromDriveAvailable(self.browser,
                                   _mediator.allowsDirectorySelection)) {
-    //  If the user gets signed-out, the feature may become unavailable during
-    // usage.
+    // If the user gets signed-out or sign-in gets disabled, the feature may
+    // become unavailable during usage.
+    [_mediator cancelFileSelection];
     return;
   }
   id<DriveFilePickerCommands> driveFilePickerCommands = HandlerForProtocol(
