@@ -447,4 +447,12 @@ agentic_review {
     content_patterns: "\\b[A-Za-z0-9_]*Coordinator\\.[A-Za-z0-9_]*Handler\\s*="
     rules: "ios/agents/knowledge_base/rules/chrome/local-command-protocols-stay-in-feature-ui.md"
   }
+  capability_groups {
+    path_expression: "ios/(?:.*/)?[^/]*\\.h"
+    path_expression_exclusion: "ios/third_party/.*"
+    content_patterns: "\\bextern\\s+const\\b"
+    content_patterns: "(?m)^constexpr\\s+[^({\\n=]*\\bk[A-Z][A-Za-z0-9_]*(?:\\[\\])?\\s*="
+    content_patterns: "\\b(?:inline\\s+constexpr|constexpr\\s+inline)\\b"
+    rules: "ios/agents/knowledge_base/rules/general/prefer-inline-constexpr-for-header-constants.md"
+  }
 }

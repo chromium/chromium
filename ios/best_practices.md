@@ -292,6 +292,15 @@ ______________________________________________________________________
   2. Class methods (convenience constructors first)
   3. Initializers (`-init...`)
   4. Instance methods
+- **Use `inline constexpr` for compile-time C++ constants in headers:** Declare
+  compile-time C++ constants in headers as `inline constexpr` rather than
+  `extern const`, following
+  [Defining compile-time constants correctly](/styleguide/c++/defining_compile_time_const.md).
+  Keep `extern` for Objective-C constants and non-compile-time objects such as
+  `base::FeatureParam`. When adding `inline constexpr` constants to a legacy
+  header with sibling compile-time C++ `extern const` declarations, consider
+  migrating them in the same CL when small, or in a follow-up CL, to
+  [keep the header internally consistent](#modifying-existing-and-legacy-code).
 
 ### Properties and Instance Variables
 
