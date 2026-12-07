@@ -6,9 +6,11 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
@@ -22,6 +24,7 @@
 #include "chrome/browser/background/glic/glic_background_mode_manager.h"
 #include "chrome/browser/background/glic/glic_launcher_configuration.h"
 #include "chrome/browser/glic/common/glic_relaunch.h"
+#include "chrome/browser/glic/gemini_enterprise/geic_pref_names.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -55,15 +58,28 @@
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/version_info/channel.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_launcher.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace glic {
 namespace {
 
 constexpr char kPolicyUrl[] = "https://business.gemini.google/home/cid/abc123";
+constexpr char kVertexPolicyUrl[] =
+    "https://vertexaisearch.cloud.google.com/home/cid/abc123";
+constexpr char kVertexFreKey[] =
+    "https://vertexaisearch.cloud.google.com/side-panel?configId=abc123";
+constexpr char kEnterpriseGeminiPolicyUrl[] =
+    "https://enterprise.gemini.google.com/cid/abc123";
+constexpr char kEnterpriseGeminiTrailingSlashPolicyUrl[] =
+    "https://enterprise.gemini.google.com/cid/abc123/side-panel/";
+constexpr char kEnterpriseGeminiCanonicalKey[] =
+    "https://enterprise.gemini.google.com/cid/abc123/side-panel";
 
 // Counts the client load errors reported by a host.
 class ClientLoadErrorCounter : public Host::Observer {
@@ -103,6 +119,8 @@ class GlicProviderSwitchNoticeBrowserTest : public InProcessBrowserTest {
     policy::PolicyScope policy_scope = policy::POLICY_SCOPE_USER;
     // Whether the policy is also set at the `PRE_` step's startup.
     bool set_policy_in_pre_test = false;
+    std::string_view pre_test_policy_url = kPolicyUrl;
+    std::string_view policy_url = kPolicyUrl;
   };
 
   GlicProviderSwitchNoticeBrowserTest()
@@ -118,7 +136,11 @@ class GlicProviderSwitchNoticeBrowserTest : public InProcessBrowserTest {
     policy_provider_.SetDefaultReturns(
         /*is_initialization_complete_return=*/true,
         /*is_first_policy_load_complete_return=*/true);
-    if (!content::IsPreTest() || options_.set_policy_in_pre_test) {
+    if (content::IsPreTest()) {
+      if (options_.set_policy_in_pre_test) {
+        SetPolicyUrl(options_.pre_test_policy_url);
+      }
+    } else {
       SetPolicy();
     }
     policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
@@ -149,11 +171,13 @@ class GlicProviderSwitchNoticeBrowserTest : public InProcessBrowserTest {
  protected:
   Profile* profile() { return chrome_test_utils::GetProfile(this); }
 
-  void SetPolicy() {
+  void SetPolicy() { SetPolicyUrl(options_.policy_url); }
+
+  void SetPolicyUrl(std::string_view url) {
     policy::PolicyMap policies;
     policies.Set(policy::key::kGeminiEnterpriseUrl,
                  policy::POLICY_LEVEL_MANDATORY, options_.policy_scope,
-                 policy::POLICY_SOURCE_CLOUD, base::Value(kPolicyUrl), nullptr);
+                 policy::POLICY_SOURCE_CLOUD, base::Value(url), nullptr);
     policy_provider_.UpdateChromePolicy(policies);
   }
 
@@ -269,6 +293,127 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeUserOptOutBrowserTest,
   EXPECT_EQ(GetProviderSwitchNotice(*profile()), GlicProviderChange::kNone);
 }
 
+// Consumer Gemini -> Gemini Enterprise (`enterprise.gemini.google.com`) resets
+// effective FRE status (`geic.completed_fre` is separate from
+// `prefs::kGlicCompletedFre`) while preserving the consumer onboarding pref and
+// keeping the profile ready to load the Gemini Enterprise in-client FRE.
+class GlicProviderSwitchNoticeGeminiToEnterpriseGeminiBrowserTest
+    : public GlicProviderSwitchNoticeBrowserTest {
+ public:
+  GlicProviderSwitchNoticeGeminiToEnterpriseGeminiBrowserTest()
+      : GlicProviderSwitchNoticeBrowserTest(
+            {.policy_url = kEnterpriseGeminiPolicyUrl}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeGeminiToEnterpriseGeminiBrowserTest,
+    PRE_GeminiToEnterpriseGeminiResetsFreAndShowsNotice) {
+  ASSERT_EQ(LatchedProviderKey(), GlicProviderKey::Gemini());
+  CompleteOnboarding();
+  ASSERT_TRUE(GlicEnabling::HasConsentedForProfile(profile()));
+  ASSERT_EQ(KnownProviderKey(), GlicProviderKey::Gemini());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeGeminiToEnterpriseGeminiBrowserTest,
+    GeminiToEnterpriseGeminiResetsFreAndShowsNotice) {
+  ASSERT_EQ(LatchedProviderKey(),
+            GlicProviderKey::GeminiEnterprise(kEnterpriseGeminiCanonicalKey));
+  EXPECT_EQ(GetProviderSwitchNotice(*profile()),
+            GlicProviderChange::kGeminiToGeic);
+  EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(profile()));
+  EXPECT_EQ(GlicEnabling::GetProfileReadyState(profile()),
+            mojom::ProfileReadyState::kReady);
+  EXPECT_EQ(profile()->GetPrefs()->GetInteger(prefs::kGlicCompletedFre),
+            std::to_underlying(prefs::FreStatus::kCompleted));
+}
+
+// Switching Gemini Enterprise hosts
+// (`vertexaisearch.cloud.google.com/home/cid/<cid>` ->
+// `enterprise.gemini.google.com/cid/<cid>`) resets FRE for the new origin while
+// keeping the previous host's entry in `geic.completed_fre` for rollback.
+class GlicProviderSwitchNoticeVertexToEnterpriseGeminiBrowserTest
+    : public GlicProviderSwitchNoticeBrowserTest {
+ public:
+  GlicProviderSwitchNoticeVertexToEnterpriseGeminiBrowserTest()
+      : GlicProviderSwitchNoticeBrowserTest(
+            {.set_policy_in_pre_test = true,
+             .pre_test_policy_url = kVertexPolicyUrl,
+             .policy_url = kEnterpriseGeminiPolicyUrl}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeVertexToEnterpriseGeminiBrowserTest,
+    PRE_VertexToEnterpriseGeminiResetsFreAndShowsNotice) {
+  ASSERT_EQ(LatchedProviderKey(),
+            GlicProviderKey::GeminiEnterprise(kVertexFreKey));
+  CompleteOnboarding();
+  ASSERT_TRUE(GlicEnabling::HasConsentedForProfile(profile()));
+  ASSERT_EQ(KnownProviderKey(),
+            GlicProviderKey::GeminiEnterprise(kVertexFreKey));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeVertexToEnterpriseGeminiBrowserTest,
+    VertexToEnterpriseGeminiResetsFreAndShowsNotice) {
+  ASSERT_EQ(LatchedProviderKey(),
+            GlicProviderKey::GeminiEnterprise(kEnterpriseGeminiCanonicalKey));
+  EXPECT_EQ(GetProviderSwitchNotice(*profile()),
+            GlicProviderChange::kGeicToOtherGeic);
+  EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(profile()));
+  EXPECT_EQ(GlicEnabling::GetProfileReadyState(profile()),
+            mojom::ProfileReadyState::kReady);
+
+  const base::DictValue* vertex_entry =
+      profile()
+          ->GetPrefs()
+          ->GetDict(geic::prefs::kGeicCompletedFre)
+          .FindDict(kVertexFreKey);
+  ASSERT_TRUE(vertex_entry);
+  EXPECT_EQ(vertex_entry->FindInt("status"),
+            std::to_underlying(geic::prefs::GeicFreStatus::kCompleted));
+}
+
+// When the user triggers relaunch from the provider-change prompt, the
+// post-relaunch switch notice is suppressed so the Gemini Enterprise guest
+// renders its in-client FRE directly without an interstitial notice before it.
+class GlicProviderSwitchNoticeGeminiToEnterpriseGeminiWithPromptBrowserTest
+    : public GlicProviderSwitchNoticeBrowserTest {
+ public:
+  GlicProviderSwitchNoticeGeminiToEnterpriseGeminiWithPromptBrowserTest()
+      : GlicProviderSwitchNoticeBrowserTest(
+            {.enable_relaunch_prompt = true,
+             .policy_url = kEnterpriseGeminiPolicyUrl}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeGeminiToEnterpriseGeminiWithPromptBrowserTest,
+    PRE_RelaunchFromPromptSkipsNoticeForEnterpriseGeminiFre) {
+  ASSERT_EQ(LatchedProviderKey(), GlicProviderKey::Gemini());
+  CompleteOnboarding();
+  SetPolicy();
+  ASSERT_EQ(GlicEnabling::GetPendingProviderChange(profile()),
+            GlicProviderChange::kGeminiToGeic);
+
+  bool restarted = false;
+  auto restart_override = SetRestartCallbackForTesting(
+      base::BindLambdaForTesting([&] { restarted = true; }));
+  MaybeRelaunchForProviderChange(profile());
+  EXPECT_TRUE(restarted);
+  EXPECT_EQ(KnownProviderKey(), std::nullopt);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeGeminiToEnterpriseGeminiWithPromptBrowserTest,
+    RelaunchFromPromptSkipsNoticeForEnterpriseGeminiFre) {
+  ASSERT_EQ(LatchedProviderKey(),
+            GlicProviderKey::GeminiEnterprise(kEnterpriseGeminiCanonicalKey));
+  EXPECT_EQ(GetProviderSwitchNotice(*profile()), GlicProviderChange::kNone);
+  EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(profile()));
+  EXPECT_EQ(GlicEnabling::GetProfileReadyState(profile()),
+            mojom::ProfileReadyState::kReady);
+}
+
 // Opens Glic with a notice due. The `PRE_` step latches to GEiC from the
 // user-scoped `GeminiEnterpriseUrl` policy and onboards to it. The policy is
 // gone at the main step's startup, so it latches to Gemini with a GEiC to
@@ -289,18 +434,31 @@ class GlicProviderSwitchNoticePanelBrowserTest : public GlicBrowserTest {
         /*is_initialization_complete_return=*/true,
         /*is_first_policy_load_complete_return=*/true);
     if (content::IsPreTest()) {
-      SetPolicy();
+      if (std::optional<std::string_view> pre_url = GetPreTestPolicyUrl()) {
+        SetPolicyUrl(*pre_url);
+      }
+    } else if (std::optional<std::string_view> main_url = GetMainPolicyUrl()) {
+      SetPolicyUrl(*main_url);
     }
     policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
         &policy_provider_);
   }
 
  protected:
-  void SetPolicy() {
+  virtual std::optional<std::string_view> GetPreTestPolicyUrl() const {
+    return kPolicyUrl;
+  }
+  virtual std::optional<std::string_view> GetMainPolicyUrl() const {
+    return std::nullopt;
+  }
+
+  void SetPolicy() { SetPolicyUrl(kPolicyUrl); }
+
+  void SetPolicyUrl(std::string_view url) {
     policy::PolicyMap policies;
     policies.Set(policy::key::kGeminiEnterpriseUrl,
                  policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-                 policy::POLICY_SOURCE_CLOUD, base::Value(kPolicyUrl), nullptr);
+                 policy::POLICY_SOURCE_CLOUD, base::Value(url), nullptr);
     policy_provider_.UpdateChromePolicy(policies);
   }
 
@@ -604,5 +762,148 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeApiBundleBrowserTest,
             GlicProviderChange::kNone);
   EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
 }
+
+// Verifies the overlay switch-notice -> Gemini Enterprise in-client FRE handoff
+// when transitioning from `vertexaisearch.cloud.google.com` to a trailing-slash
+// `enterprise.gemini.google.com/cid/<cid>/side-panel/` policy URL.
+class GlicProviderSwitchNoticeVertexToEnterpriseGeminiPanelBrowserTest
+    : public GlicProviderSwitchNoticePanelBrowserTest {
+ public:
+  GlicProviderSwitchNoticeVertexToEnterpriseGeminiPanelBrowserTest() {
+    glic_test_environment().SetFreStatusForNewProfiles(std::nullopt);
+  }
+
+ protected:
+  std::optional<std::string_view> GetPreTestPolicyUrl() const override {
+    return kVertexPolicyUrl;
+  }
+  std::optional<std::string_view> GetMainPolicyUrl() const override {
+    return kEnterpriseGeminiTrailingSlashPolicyUrl;
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeVertexToEnterpriseGeminiPanelBrowserTest,
+    PRE_ContinueHandoffClearsNoticeWithFreReset) {
+  OnboardToGeic();
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeVertexToEnterpriseGeminiPanelBrowserTest,
+    ContinueHandoffClearsNoticeWithFreReset) {
+  EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+  EXPECT_EQ(GlicEnabling::GetProfileReadyState(GetProfile()),
+            mojom::ProfileReadyState::kReady);
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kProviderSwitchNoticeGeicToOtherGeic, instance));
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnProviderSwitchNoticeContinueClicked();
+
+  EXPECT_EQ(KnownProviderKey(),
+            GlicProviderKey::GeminiEnterprise(kEnterpriseGeminiCanonicalKey));
+  EXPECT_EQ(instance->host().provider_switch_notice(),
+            GlicProviderChange::kNone);
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+  EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+  // No host resolver rule is set for `enterprise.gemini.google.com`, so the
+  // navigation itself fails; verify the guest WebContents requested the
+  // canonicalized URL with the trailing `/side-panel/` slash stripped.
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    content::WebContents* guest =
+        GetContentsManager(instance)->guest_contents();
+    if (!guest) {
+      return false;
+    }
+    const GURL& url = guest->GetVisibleURL();
+    return url.SchemeIs(url::kHttpsScheme) &&
+           url.host() == "enterprise.gemini.google.com" &&
+           url.path() == "/cid/abc123/side-panel";
+  }));
+}
+
+// Verifies the overlay switch-notice -> Gemini Enterprise in-client FRE handoff
+// when transitioning from consumer Gemini to a trailing-slash
+// `enterprise.gemini.google.com/cid/<cid>/side-panel/` policy URL.
+class GlicProviderSwitchNoticeGeminiToEnterpriseGeminiPanelBrowserTest
+    : public GlicProviderSwitchNoticePanelBrowserTest {
+ public:
+  GlicProviderSwitchNoticeGeminiToEnterpriseGeminiPanelBrowserTest() {
+    glic_test_environment().SetFreStatusForNewProfiles(std::nullopt);
+  }
+
+  void SetUpOnMainThread() override {
+    GlicProviderSwitchNoticePanelBrowserTest::SetUpOnMainThread();
+    // Avoid spawning an async default-browser check during consumer Gemini
+    // onboarding in `PRE_`, which can race browser shutdown in branded builds.
+    GlicLauncherConfiguration::SetCheckDefaultBrowserCallbackForTesting(
+        base::DoNothing());
+  }
+
+  void TearDownOnMainThread() override {
+    GlicLauncherConfiguration::SetCheckDefaultBrowserCallbackForTesting({});
+    GlicProviderSwitchNoticePanelBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  std::optional<std::string_view> GetPreTestPolicyUrl() const override {
+    return std::nullopt;
+  }
+  std::optional<std::string_view> GetMainPolicyUrl() const override {
+    return kEnterpriseGeminiTrailingSlashPolicyUrl;
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeGeminiToEnterpriseGeminiPanelBrowserTest,
+    PRE_ContinueHandoffClearsNoticeWithFreReset) {
+  ASSERT_EQ(GetGlicProviderSpec(GetProfile()).GetProviderKeyForTesting(),
+            GlicProviderKey::Gemini());
+  GetGlicProviderSpec(GetProfile())
+      .GetFreStore()
+      .CompleteOnboarding(GetProfile());
+  ASSERT_EQ(KnownProviderKey(), GlicProviderKey::Gemini());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderSwitchNoticeGeminiToEnterpriseGeminiPanelBrowserTest,
+    ContinueHandoffClearsNoticeWithFreReset) {
+  EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+  EXPECT_EQ(GlicEnabling::GetProfileReadyState(GetProfile()),
+            mojom::ProfileReadyState::kReady);
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kProviderSwitchNoticeGeminiToGeic, instance));
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnProviderSwitchNoticeContinueClicked();
+
+  EXPECT_EQ(KnownProviderKey(),
+            GlicProviderKey::GeminiEnterprise(kEnterpriseGeminiCanonicalKey));
+  EXPECT_EQ(instance->host().provider_switch_notice(),
+            GlicProviderChange::kNone);
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+  EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+  // No host resolver rule is set for `enterprise.gemini.google.com`, so the
+  // navigation itself fails; verify the guest WebContents requested the
+  // canonicalized URL with the trailing `/side-panel/` slash stripped.
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    content::WebContents* guest =
+        GetContentsManager(instance)->guest_contents();
+    if (!guest) {
+      return false;
+    }
+    const GURL& url = guest->GetVisibleURL();
+    return url.SchemeIs(url::kHttpsScheme) &&
+           url.host() == "enterprise.gemini.google.com" &&
+           url.path() == "/cid/abc123/side-panel";
+  }));
+}
+
 }  // namespace
 }  // namespace glic

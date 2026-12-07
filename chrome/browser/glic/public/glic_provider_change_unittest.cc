@@ -341,5 +341,53 @@ TEST_F(GlicProviderChangeGeicEnabledParamFalseTest, PolicyAddedIsNone) {
   EXPECT_EQ(GetPendingProviderChange(), GlicProviderChange::kNone);
 }
 
+TEST_F(GlicProviderChangeGeminiLatchedTest,
+       PolicyForEnterpriseGeminiIsGeminiToGeic) {
+  SetPolicyUrl("https://enterprise.gemini.google.com/cid/a");
+  EXPECT_EQ(GetPendingProviderChange(), GlicProviderChange::kGeminiToGeic);
+}
+
+TEST_F(GlicProviderChangeGeicLatchedTest,
+       PolicyForEnterpriseGeminiWithSameCidIsGeicToOtherGeic) {
+  SetPolicyUrl("https://enterprise.gemini.google.com/cid/a");
+  EXPECT_EQ(GetPendingProviderChange(), GlicProviderChange::kGeicToOtherGeic);
+}
+
+// Profiles latched to a `/cid/<cid>` URL treat `/cid/<cid>/side-panel`,
+// trailing slashes, and locale params on the same origin as identical, while a
+// different Gemini Enterprise origin reports `kGeicToOtherGeic`.
+TEST_F(GlicProviderChangeTest,
+       EnterpriseGeminiCanonicalVariantsMatchAndOriginDiffers) {
+  InitFeatures("https://enterprise.gemini.google.com/cid/a");
+  helper_.SetUp();
+  ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*profile()),
+            GlicProvider::kGeminiEnterprise);
+
+  scoped_command_line_.GetProcessCommandLine()->AppendSwitchASCII(
+      kGeicGuestUrlSwitch,
+      "https://enterprise.gemini.google.com/cid/a/side-panel/?hl=fr");
+  EXPECT_EQ(GetPendingProviderChange(), GlicProviderChange::kNone);
+
+  scoped_command_line_.GetProcessCommandLine()->RemoveSwitch(
+      kGeicGuestUrlSwitch);
+  scoped_command_line_.GetProcessCommandLine()->AppendSwitchASCII(
+      kGeicGuestUrlSwitch, "https://enterprise.gemini.cloud.google/cid/a");
+  EXPECT_EQ(GetPendingProviderChange(), GlicProviderChange::kGeicToOtherGeic);
+}
+
+TEST_F(GlicProviderChangeTest, EnterpriseGeminiByoidIdpChangeIsNone) {
+  InitFeatures("https://enterprise.gemini.cloud.google/cid/a/side-panel");
+  helper_.SetUp();
+  ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*profile()),
+            GlicProvider::kGeminiEnterprise);
+
+  scoped_command_line_.GetProcessCommandLine()->AppendSwitchASCII(
+      kGeicGuestUrlSwitch,
+      "https://auth.cloud.google/signin/locations/global/workforcePools/"
+      "pool-1/providers/idp-1?continueUrl=https%3A%2F%2F"
+      "enterprise.gemini.cloud.google%2Fcid%2Fa%2Fside-panel%2F");
+  EXPECT_EQ(GetPendingProviderChange(), GlicProviderChange::kNone);
+}
+
 }  // namespace
 }  // namespace glic

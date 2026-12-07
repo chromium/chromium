@@ -375,5 +375,53 @@ TEST_F(GlicProviderSwitchNoticeTest, AcknowledgeRecordsGemini) {
   EXPECT_EQ(GetProviderSwitchNotice(*profile), GlicProviderChange::kNone);
 }
 
+TEST_F(GlicProviderSwitchNoticeTest, VertexToEnterpriseGeminiNotice) {
+  constexpr char kVertexKey[] =
+      "https://vertexaisearch.cloud.google.com/side-panel?configId=a";
+  InitFeatures("https://enterprise.gemini.google.com/cid/a");
+  TestingProfile* profile =
+      StartUp(CreatePrefs(kVertexKey, /*onboarded_keys=*/{kVertexKey}));
+
+  EXPECT_EQ(GetProviderSwitchNotice(*profile),
+            GlicProviderChange::kGeicToOtherGeic);
+}
+
+TEST_F(GlicProviderSwitchNoticeTest, GeminiToEnterpriseGeminiNotice) {
+  InitFeatures("https://enterprise.gemini.google.com/cid/a");
+  TestingProfile* profile =
+      StartUp(CreatePrefs(kGeminiKey, /*onboarded_keys=*/{kGeminiKey}));
+
+  EXPECT_EQ(GetProviderSwitchNotice(*profile),
+            GlicProviderChange::kGeminiToGeic);
+}
+
+TEST_F(GlicProviderSwitchNoticeTest,
+       EnterpriseGeminiTrailingSlashAndLocaleAreNoSwitch) {
+  constexpr char kEnterpriseGeminiCanonical[] =
+      "https://enterprise.gemini.google.com/cid/a/side-panel";
+  InitFeatures("https://enterprise.gemini.google.com/cid/a/side-panel/?hl=fr");
+  TestingProfile* profile =
+      StartUp(CreatePrefs(kEnterpriseGeminiCanonical,
+                          /*onboarded_keys=*/{kEnterpriseGeminiCanonical}));
+
+  EXPECT_EQ(GetProviderSwitchNotice(*profile), GlicProviderChange::kNone);
+  EXPECT_EQ(KnownProviderKey(),
+            GlicProviderKey::GeminiEnterprise(kEnterpriseGeminiCanonical));
+}
+
+TEST_F(GlicProviderSwitchNoticeTest, EnterpriseGeminiByoidIdpChangeIsNoSwitch) {
+  constexpr char kEnterpriseGemini3pCanonical[] =
+      "https://enterprise.gemini.cloud.google/cid/a/side-panel";
+  InitFeatures(
+      "https://auth.cloud.google/signin/locations/global/workforcePools/"
+      "pool-1/providers/new-idp?continueUrl=https%3A%2F%2F"
+      "enterprise.gemini.cloud.google%2Fcid%2Fa%2Fside-panel%2F");
+  TestingProfile* profile =
+      StartUp(CreatePrefs(kEnterpriseGemini3pCanonical,
+                          /*onboarded_keys=*/{kEnterpriseGemini3pCanonical}));
+
+  EXPECT_EQ(GetProviderSwitchNotice(*profile), GlicProviderChange::kNone);
+}
+
 }  // namespace
 }  // namespace glic

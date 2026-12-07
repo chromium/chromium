@@ -367,6 +367,54 @@ IN_PROC_BROWSER_TEST_F(GlicGeicFreApiBrowserTest,
                                       1);
 }
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+// Verifies the `enterprise.gemini.google.com` hostname works end-to-end
+// through the GEiC URL allowlist without `--geic-allow-any-guest-url` and
+// completes `geic.completed_fre`.
+class GlicGeicEnterpriseGeminiFreApiBrowserTest
+    : public GlicGeicFreApiBrowserTest {
+ public:
+  GlicGeicEnterpriseGeminiFreApiBrowserTest() {
+    embedded_https_test_server().SetCertHostnames(
+        {"enterprise.gemini.google.com", "127.0.0.1"});
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    GlicApiBrowserTest::SetUpCommandLine(command_line);
+    GURL::Replacements replacements;
+    replacements.SetHostStr("enterprise.gemini.google.com");
+    command_line->AppendSwitchASCII(
+        geic::kGeicGuestURLSwitch,
+        GetGuestURL().ReplaceComponents(replacements).spec());
+  }
+
+  void SetUpOnMainThread() override {
+    GlicGeicFreApiBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("enterprise.gemini.google.com", "127.0.0.1");
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(GlicGeicEnterpriseGeminiFreApiBrowserTest,
+                       testGeicSetOnboardingCompleted) {
+  ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*GetProfile()),
+            GlicProvider::kGeminiEnterprise);
+  ASSERT_OK(OpenGlicForActiveTab());
+  ExecuteJsTest();
+
+  ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+
+  ContinueJsTest();
+
+  EXPECT_TRUE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+  EXPECT_EQ(geic::GetFreStatus(GetProfile()),
+            geic::prefs::GeicFreStatus::kCompleted);
+  EXPECT_EQ(GetProfile()->GetPrefs()->GetInteger(prefs::kGlicCompletedFre),
+            std::to_underlying(prefs::FreStatus::kNotStarted));
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
+
 IN_PROC_BROWSER_TEST_F(GlicGeicApiBrowserTest,
                        testGeicRolloutStagesSuppressedBySwitch) {
   ASSERT_OK(OpenGlicForActiveTab());

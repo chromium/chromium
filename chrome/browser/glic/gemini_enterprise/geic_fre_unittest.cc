@@ -418,5 +418,103 @@ TEST_F(GeicFreTest, AutomationSwitchDoesNotApply) {
   EXPECT_EQ(GetFreStatus(profile_.get()), GeicFreStatus::kNotStarted);
 }
 
+TEST_F(GeicFreTest, EnterpriseGeminiPathVariantsShareFreKey) {
+  constexpr char kExpected1pKey[] =
+      "https://enterprise.gemini.google.com/cid/abc/side-panel";
+  EXPECT_EQ(
+      GetFreKeyForGuestUrl("https://enterprise.gemini.google.com/cid/abc"),
+      kExpected1pKey);
+  EXPECT_EQ(
+      GetFreKeyForGuestUrl("https://enterprise.gemini.google.com/cid/abc/"),
+      kExpected1pKey);
+  EXPECT_EQ(GetFreKeyForGuestUrl(
+                "https://enterprise.gemini.google.com/cid/abc/side-panel"),
+            kExpected1pKey);
+  EXPECT_EQ(GetFreKeyForGuestUrl(
+                "https://enterprise.gemini.google.com/cid/abc/side-panel/"),
+            kExpected1pKey);
+  EXPECT_EQ(
+      GetFreKeyForGuestUrl(
+          "https://enterprise.gemini.google.com/cid/abc/side-panel?hl=fr"),
+      kExpected1pKey);
+
+  constexpr char kExpected3pKey[] =
+      "https://enterprise.gemini.cloud.google/cid/abc/side-panel";
+  EXPECT_EQ(GetFreKeyForGuestUrl(
+                "https://enterprise.gemini.cloud.google/cid/abc/side-panel/"),
+            kExpected3pKey);
+  EXPECT_EQ(
+      GetFreKeyForGuestUrl(
+          "https://auth.cloud.google/signin/locations/global/workforcePools/"
+          "pool-1/providers/idp-1?continueUrl=https%3A%2F%2F"
+          "enterprise.gemini.cloud.google%2Fcid%2Fabc"),
+      kExpected3pKey);
+}
+
+TEST_F(GeicFreTest, HostChangeResetsFreAndPreservesPriorEntry) {
+  base::test::ScopedFeatureList feature_list;
+  InitGeicFeatures(feature_list,
+                   "https://enterprise.gemini.google.com/cid/abc");
+  TestingProfile enterprise_profile;
+
+  const std::string vertex_key = GetFreKeyForGuestUrl(
+      "https://vertexaisearch.cloud.google.com/home/cid/abc");
+  const std::string business_key =
+      GetFreKeyForGuestUrl("https://business.gemini.google/home/cid/abc");
+  {
+    ScopedDictPrefUpdate update(enterprise_profile.GetPrefs(),
+                                prefs::kGeicCompletedFre);
+    update->Set(vertex_key,
+                base::DictValue().Set(
+                    kStatusKey, std::to_underlying(GeicFreStatus::kCompleted)));
+    update->Set(business_key,
+                base::DictValue().Set(
+                    kStatusKey, std::to_underlying(GeicFreStatus::kCompleted)));
+  }
+
+  // Switching to a new Gemini Enterprise host starts FRE as not started.
+  EXPECT_EQ(GetFreStatus(&enterprise_profile), GeicFreStatus::kNotStarted);
+
+  // Completing FRE on the new host leaves prior host entries intact.
+  CompleteFre(&enterprise_profile);
+  EXPECT_EQ(GetFreStatus(&enterprise_profile), GeicFreStatus::kCompleted);
+  const base::DictValue& dict =
+      enterprise_profile.GetPrefs()->GetDict(prefs::kGeicCompletedFre);
+  const base::DictValue* vertex_entry = dict.FindDict(vertex_key);
+  ASSERT_TRUE(vertex_entry);
+  EXPECT_EQ(vertex_entry->FindInt(kStatusKey),
+            std::to_underlying(GeicFreStatus::kCompleted));
+  const base::DictValue* business_entry = dict.FindDict(business_key);
+  ASSERT_TRUE(business_entry);
+  EXPECT_EQ(business_entry->FindInt(kStatusKey),
+            std::to_underlying(GeicFreStatus::kCompleted));
+  const base::DictValue* enterprise_entry =
+      dict.FindDict("https://enterprise.gemini.google.com/cid/abc/side-panel");
+  ASSERT_TRUE(enterprise_entry);
+  EXPECT_EQ(enterprise_entry->FindInt(kStatusKey),
+            std::to_underlying(GeicFreStatus::kCompleted));
+}
+
+TEST_F(GeicFreTest, ConsumerFreDoesNotSatisfyEnterpriseGeminiFreAndViceVersa) {
+  base::test::ScopedFeatureList feature_list;
+  InitGeicFeatures(feature_list,
+                   "https://enterprise.gemini.google.com/cid/abc");
+  TestingProfile enterprise_profile;
+
+  enterprise_profile.GetPrefs()->SetInteger(
+      glic::prefs::kGlicCompletedFre,
+      std::to_underlying(glic::prefs::FreStatus::kCompleted));
+  EXPECT_EQ(GetFreStatus(&enterprise_profile), GeicFreStatus::kNotStarted);
+
+  enterprise_profile.GetPrefs()->SetInteger(
+      glic::prefs::kGlicCompletedFre,
+      std::to_underlying(glic::prefs::FreStatus::kNotStarted));
+  CompleteFre(&enterprise_profile);
+  EXPECT_EQ(GetFreStatus(&enterprise_profile), GeicFreStatus::kCompleted);
+  EXPECT_EQ(
+      enterprise_profile.GetPrefs()->GetInteger(glic::prefs::kGlicCompletedFre),
+      std::to_underlying(glic::prefs::FreStatus::kNotStarted));
+}
+
 }  // namespace
 }  // namespace geic

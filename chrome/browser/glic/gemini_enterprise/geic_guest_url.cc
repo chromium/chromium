@@ -299,6 +299,15 @@ GURL CanonicalizeGuestUrl(const GURL& input_url) {
     return input_url.ReplaceComponents(replacements);
   }
 
+  // Strip a trailing slash from canonical `.../side-panel/` paths so that
+  // `/cid/<cid>`, `/cid/<cid>/side-panel`, and `/cid/<cid>/side-panel/` share a
+  // single canonical URL and FRE/storage key.
+  if (path.ends_with("/side-panel/")) {
+    GURL::Replacements replacements;
+    replacements.SetPathStr(path.substr(0, path.size() - 1));
+    return input_url.ReplaceComponents(replacements);
+  }
+
   return input_url;
 }
 

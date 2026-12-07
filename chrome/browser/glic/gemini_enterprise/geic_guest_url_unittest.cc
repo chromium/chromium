@@ -474,6 +474,20 @@ TEST(GeicGuestUrlTest, CanonicalizeGuestUrlRewritesStandaloneLandingPaths) {
        "https://gemini.cloud.google/u/1/cid/abc123/side-panel"},
       {"https://gemini.cloud.google/us/cid/abc123",
        "https://gemini.cloud.google/us/cid/abc123/side-panel"},
+      {"https://enterprise.gemini.google.com/cid/abc123",
+       "https://enterprise.gemini.google.com/cid/abc123/side-panel"},
+      {"https://enterprise.gemini.google.com/cid/abc123/",
+       "https://enterprise.gemini.google.com/cid/abc123/side-panel"},
+      {"https://enterprise.gemini.google.com/cid/abc123/side-panel/",
+       "https://enterprise.gemini.google.com/cid/abc123/side-panel"},
+      {"https://enterprise.gemini.google.com/side-panel/",
+       "https://enterprise.gemini.google.com/side-panel"},
+      {"https://enterprise.gemini.cloud.google/cid/abc123/side-panel/",
+       "https://enterprise.gemini.cloud.google/cid/abc123/side-panel"},
+      {"https://business.gemini.google/work/cid/abc123/side-panel/?hl=en",
+       "https://business.gemini.google/work/cid/abc123/side-panel?hl=en"},
+      {"https://business.gemini.google/side-panel/?configId=abc123",
+       "https://business.gemini.google/side-panel?configId=abc123"},
   };
   for (const Case& test_case : kCases) {
     EXPECT_EQ(CanonicalizeGuestUrl(GURL(test_case.input)),
@@ -499,6 +513,9 @@ TEST(GeicGuestUrlTest,
       "https://business.gemini.google/work/cid/",
       "https://business.gemini.google/a/b/cid/abc123",
       "https://business.gemini.google/a/b/home/cid/abc123",
+      "https://enterprise.gemini.google.com/cid/abc123/side-panel",
+      "https://enterprise.gemini.google.com/cid/abc123/side-panel//",
+      "https://business.gemini.google/foo-side-panel/",
   };
   for (const char* spec : kUnchanged) {
     EXPECT_EQ(CanonicalizeGuestUrl(GURL(spec)), GURL(spec)) << spec;
