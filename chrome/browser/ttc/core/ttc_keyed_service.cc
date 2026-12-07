@@ -12,13 +12,13 @@
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
+#include "chrome/browser/actor/ui/noop_actor_ui_state_manager.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/app/public/make_conversation.h"
 #include "chrome/browser/ttc/core/journal_trace_saver.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/session_journal_impl.h"
 #include "chrome/browser/ttc/core/session_view.h"
-#include "chrome/browser/ttc/core/ttc_actor_ui_state_manager.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
 #include "components/ttc/app/public/conversation.h"
 
@@ -43,7 +43,8 @@ TtcKeyedService::TtcKeyedService(Profile* profile,
           profile_
               ? std::make_unique<actor::ActorEnterprisePolicyChecker>(profile_)
               : nullptr),
-      actor_ui_state_manager_(std::make_unique<TtcActorUiStateManager>()) {}
+      actor_ui_state_manager_(
+          std::make_unique<actor::ui::NoOpActorUiStateManager>()) {}
 
 TtcKeyedService::~TtcKeyedService() = default;
 
@@ -172,7 +173,8 @@ std::unique_ptr<Conversation> TtcKeyedService::MakeConversation(
   return conversation;
 }
 
-TtcActorUiStateManager& TtcKeyedService::actor_ui_state_manager() {
+actor::ui::ActorUiStateManagerInterface&
+TtcKeyedService::actor_ui_state_manager() {
   return CHECK_DEREF(actor_ui_state_manager_.get());
 }
 

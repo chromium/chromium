@@ -184,8 +184,6 @@ source_set("impl") {
     "transcript_tracker.h",
     "ttc_actor_task_delegate.cc",
     "ttc_actor_task_delegate.h",
-    "ttc_actor_ui_state_manager.cc",
-    "ttc_actor_ui_state_manager.h",
     "ttc_keyed_service.cc",
     "ttc_keyed_service_factory.cc",
     "ttc_page_context_monitor.cc",

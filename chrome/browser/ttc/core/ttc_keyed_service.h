@@ -22,7 +22,10 @@ class Profile;
 
 namespace actor {
 class EnterprisePolicyChecker;
-}
+namespace ui {
+class ActorUiStateManagerInterface;
+}  // namespace ui
+}  // namespace actor
 
 namespace content {
 class BrowserContext;
@@ -39,7 +42,6 @@ class SessionControllerImpl;
 class SessionJournalImpl;
 class SessionView;
 class SessionViewDelegate;
-class TtcActorUiStateManager;
 class TtcEvalHarness;
 
 // SupportsUserData lets platform-specific bridges (e.g. the Android JNI
@@ -130,7 +132,7 @@ class TtcKeyedService : public KeyedService, public base::SupportsUserData {
 
   // The ActorUiStateManagerInterface implementation used by actor tasks created
   // for TTC sessions.
-  TtcActorUiStateManager& actor_ui_state_manager();
+  actor::ui::ActorUiStateManagerInterface& actor_ui_state_manager();
 
   // The EnterprisePolicyChecker used for policy gating in TTC sessions.
   const actor::EnterprisePolicyChecker* enterprise_policy_checker() const;
@@ -145,7 +147,8 @@ class TtcKeyedService : public KeyedService, public base::SupportsUserData {
   std::unique_ptr<actor::EnterprisePolicyChecker> enterprise_policy_checker_;
   // Must outlive `session_controller_`, which indirectly holds a reference to
   // it, as do the actor tasks created during a session.
-  std::unique_ptr<TtcActorUiStateManager> actor_ui_state_manager_;
+  std::unique_ptr<actor::ui::ActorUiStateManagerInterface>
+      actor_ui_state_manager_;
   std::unique_ptr<JournalTraceSaver> journal_trace_saver_;
   std::unique_ptr<SessionControllerImpl> session_controller_;
 

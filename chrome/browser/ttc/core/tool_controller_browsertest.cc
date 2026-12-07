@@ -3978,8 +3978,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   ASSERT_TRUE(future.Take().Ok());
   ASSERT_EQ(web_contents()->GetLastCommittedURL(), url);
 
-  // No UI should be showing as the TTC specific ActorUiStateManagerInterface
-  // is used.
+  // No UI should be showing as TtcKeyedService's no-op
+  // ActorUiStateManagerInterface is used.
   EXPECT_EQ(tab_controller->GetCurrentUiTabState(), actor::ui::UiTabState());
   ttc_service().EndSession();
 
