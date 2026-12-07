@@ -81,13 +81,10 @@ bool FileChooser::OpenFileChooser(ChromeClientImpl& chrome_client_impl) {
   frame->GetBrowserInterfaceBroker().GetInterface(
       file_chooser_.BindNewPipeAndPassReceiver());
   file_chooser_.set_disconnect_handler(
-      blink::BindOnce(&FileChooser::DidCloseChooser, blink::Unretained(this)));
+      blink::BindOnce(&FileChooser::DidCloseChooser, blink::RetainedRef(this)));
   file_chooser_->OpenFileChooser(
       params_.Clone(),
-      blink::BindOnce(&FileChooser::DidChooseFiles, blink::Unretained(this)));
-
-  // Should be released on file choosing or connection error.
-  AddRef();
+      blink::BindOnce(&FileChooser::DidChooseFiles, blink::RetainedRef(this)));
   chrome_client_impl.RegisterPopupOpeningObserver(client_);
   return true;
 }
@@ -101,16 +98,16 @@ void FileChooser::EnumerateChosenDirectory() {
   frame->GetBrowserInterfaceBroker().GetInterface(
       file_chooser_.BindNewPipeAndPassReceiver());
   file_chooser_.set_disconnect_handler(
-      blink::BindOnce(&FileChooser::DidCloseChooser, blink::Unretained(this)));
+      blink::BindOnce(&FileChooser::DidCloseChooser, blink::RetainedRef(this)));
   file_chooser_->EnumerateChosenDirectory(
       std::move(params_->selected_files[0]),
-      blink::BindOnce(&FileChooser::DidChooseFiles, blink::Unretained(this)));
-
-  // Should be released on file choosing or connection error.
-  AddRef();
+      blink::BindOnce(&FileChooser::DidChooseFiles, blink::RetainedRef(this)));
 }
 
 void FileChooser::DidChooseFiles(mojom::blink::FileChooserResultPtr result) {
+  // Close the single-response remote before synchronous event dispatch so a
+  // nested message loop cannot invoke the disconnect handler mid-dispatch.
+  file_chooser_.reset();
   if (client_) {
     if (result) {
       client_->FilesChosen(std::move(result->files), result->base_directory);
@@ -137,7 +134,6 @@ void FileChooser::DidCloseChooser() {
 
   if (client_)
     client_->DisconnectFileChooser();
-  Release();
 }
 
 FileChooserFileInfoPtr CreateFileChooserFileInfoNative(

@@ -42,13 +42,26 @@ class MockFileChooser : public mojom::blink::FileChooser {
   }
 
   void ResponseOnOpenFileChooser(FileChooserFileInfoList files) {
+    ResponseOnOpenFileChooserWithoutFlush(std::move(files));
+    receivers_.FlushForTesting();
+  }
+
+  void ResponseOnOpenFileChooserWithoutFlush(FileChooserFileInfoList files) {
     DCHECK(callback_)
         << "OpenFileChooser() or EnumerateChosenDirectory() should "
            "be called beforehand.";
     std::move(callback_).Run(mojom::blink::FileChooserResult::New(
         std::move(files), base::FilePath()));
-    receivers_.FlushForTesting();
   }
+
+  void CancelFileChooserWithoutFlush() {
+    DCHECK(callback_)
+        << "OpenFileChooser() or EnumerateChosenDirectory() should "
+           "be called beforehand.";
+    std::move(callback_).Run(nullptr);
+  }
+
+  void DisconnectReceivers() { receivers_.Clear(); }
 
  private:
   void BindFileChooserReceiver(mojo::ScopedMessagePipeHandle handle) {
