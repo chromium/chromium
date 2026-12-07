@@ -1,7 +1,10 @@
 // Copyright 2024 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-const composeCustomResponse = () => {
+const DEFAULT_FETCH_HANDLER_RESPONSE_BODY =
+    '[ServiceWorkerRaceNetworkRequest] Response from the fetch handler';
+
+const composeCustomResponse = (body = DEFAULT_FETCH_HANDLER_RESPONSE_BODY) => {
   const headers = new Headers();
   headers.append('Content-Type', 'text/html');
   headers.append('X-Response-From', 'fetch-handler');
@@ -11,12 +14,15 @@ const composeCustomResponse = () => {
     headers
   };
 
-  return new Response(
-      '[ServiceWorkerRaceNetworkRequest] Response from the fetch handler',
-      options);
+  return new Response(body, options);
 };
 
 const errors = [];
+const requests = [];
+let deferredResponseStarted = false;
+let deferredResponseFinished = false;
+let startDeferredResponse = null;
+let finishDeferredResponse = null;
 
 self.addEventListener('activate', e => {
   e.waitUntil(clients.claim());
@@ -44,6 +50,36 @@ self.addEventListener('fetch', e => {
   // Force respond from the cache
   if (url.search.includes('sw_respond')) {
     e.respondWith(composeCustomResponse());
+  }
+
+  // Defer sending response headers until `start_deferred_response` and hold
+  // the response body stream open until `finish_deferred_response` so tests
+  // can deterministically synchronize server arrival and response ordering.
+  if (url.search.includes('sw_deferred_stream_respond')) {
+    const startPromise =
+        deferredResponseStarted ? Promise.resolve() : new Promise(resolve => {
+          startDeferredResponse = resolve;
+        });
+    const finishPromise =
+        deferredResponseFinished ? Promise.resolve() : new Promise(resolve => {
+          finishDeferredResponse = resolve;
+        });
+    deferredResponseStarted = false;
+    deferredResponseFinished = false;
+    e.waitUntil(finishPromise);
+    e.respondWith((async () => {
+      await startPromise;
+      const stream = new ReadableStream({
+        async start(controller) {
+          await finishPromise;
+          controller.enqueue(
+              new TextEncoder().encode(DEFAULT_FETCH_HANDLER_RESPONSE_BODY));
+          controller.close();
+        }
+      });
+      return composeCustomResponse(stream);
+    })());
+    return;
   }
 
   if (url.search.includes('sw_pass_through')) {
@@ -179,5 +215,24 @@ self.addEventListener('fetch', e => {
 self.addEventListener('message', e => {
   if (e.data == 'errors') {
     e.source.postMessage(errors);
+  } else if (e.data == 'requests') {
+    e.source.postMessage(requests);
+  } else if (e.data == 'clear_requests') {
+    requests.length = 0;
+    e.source.postMessage('cleared');
+  } else if (e.data == 'start_deferred_response') {
+    if (startDeferredResponse) {
+      startDeferredResponse();
+      startDeferredResponse = null;
+    } else {
+      deferredResponseStarted = true;
+    }
+  } else if (e.data == 'finish_deferred_response') {
+    if (finishDeferredResponse) {
+      finishDeferredResponse();
+      finishDeferredResponse = null;
+    } else {
+      deferredResponseFinished = true;
+    }
   }
 });
