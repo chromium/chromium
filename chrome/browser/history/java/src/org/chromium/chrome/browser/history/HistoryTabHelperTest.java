@@ -33,12 +33,13 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
+import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.content_public.browser.LoadUrlParams;
-import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.url.GURL;
 
 import java.util.concurrent.atomic.AtomicReference;
@@ -60,7 +61,6 @@ public class HistoryTabHelperTest {
     @DisableIf.Build(
             sdk_is_less_than = VERSION_CODES.UPSIDE_DOWN_CAKE,
             message = "This test is using an API introduced in Android U.")
-    @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // https://crbug.com/511288253
     public void testAppHistory() throws Exception {
         Context context = ContextUtils.getApplicationContext();
         String url1 = mActivityTestRule.getTestServer().getURL(FILE_PATH);
@@ -135,43 +135,51 @@ public class HistoryTabHelperTest {
             String targetUrl) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    mActivityTestRule
-                            .getActivity()
-                            .getTabModelSelector()
-                            .getModel(/* incognito= */ false)
-                            .addObserver(
-                                    new TabModelObserver() {
-                                        @Override
-                                        public void didAddTab(
-                                                Tab tab,
-                                                int type,
-                                                int creationState,
-                                                boolean markedForSelection) {
-                                            mActivityTestRule
-                                                    .getActivity()
-                                                    .getTabModelSelector()
-                                                    .getModel(/* incognito= */ false)
-                                                    .removeObserver(this);
-                                            ThreadUtils.postOnUiThread(
-                                                    () -> {
-                                                        initialAppId.set(
-                                                                HistoryTabHelper.getAppIdForTesting(
-                                                                        tab.getWebContents()));
-                                                    });
-                                            tab.addObserver(
-                                                    new TabObserver() {
-                                                        @Override
-                                                        public void onPageLoadFinished(
-                                                                Tab tab, GURL url) {
-                                                            if (targetUrl.equals(url.getSpec())) {
-                                                                tab.removeObserver(this);
-                                                                initialPageLoadHelper
-                                                                        .notifyCalled();
-                                                            }
-                                                        }
-                                                    });
-                                        }
-                                    });
+                    TabModel model =
+                            mActivityTestRule
+                                    .getActivity()
+                                    .getTabModelSelector()
+                                    .getModel(/* incognito= */ false);
+                    model.addObserver(
+                            new TabModelObserver() {
+                                @Override
+                                public void didAddTab(
+                                        Tab tab,
+                                        int type,
+                                        int creationState,
+                                        boolean markedForSelection) {
+                                    model.removeObserver(this);
+                                    tab.addObserver(
+                                            createInitialLoadObserver(
+                                                    initialAppId,
+                                                    initialPageLoadHelper,
+                                                    targetUrl));
+                                }
+                            });
                 });
+    }
+
+    private TabObserver createInitialLoadObserver(
+            AtomicReference<String> initialAppId,
+            CallbackHelper initialPageLoadHelper,
+            String targetUrl) {
+        return new TabObserver() {
+            // HistoryTabHelper clears the view intent app ID in OnURLVisited, after the visit is
+            // written, so read it at commit.
+            @Override
+            public void onDidFinishNavigationInPrimaryMainFrame(Tab tab, NavigationHandle handle) {
+                if (handle.hasCommitted() && targetUrl.equals(handle.getUrl().getSpec())) {
+                    initialAppId.set(HistoryTabHelper.getAppIdForTesting(tab.getWebContents()));
+                }
+            }
+
+            @Override
+            public void onPageLoadFinished(Tab tab, GURL url) {
+                if (targetUrl.equals(url.getSpec())) {
+                    tab.removeObserver(this);
+                    initialPageLoadHelper.notifyCalled();
+                }
+            }
+        };
     }
 }
