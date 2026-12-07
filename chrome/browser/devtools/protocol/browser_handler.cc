@@ -166,6 +166,12 @@ Response BrowserHandler::SetWindowBounds(
   }
 
   const std::string window_state = window_bounds->GetWindowState("normal");
+  // The protocol layer does not validate enum strings, so `window_state` can
+  // be any string sent by the client.
+  if (window_state != "normal" && window_state != "minimized" &&
+      window_state != "maximized" && window_state != "fullscreen") {
+    return Response::InvalidParams("Invalid windowState: " + window_state);
+  }
   if (set_bounds && window_state != "normal") {
     return Response::InvalidParams(
         "The 'minimized', 'maximized' and 'fullscreen' states cannot be "

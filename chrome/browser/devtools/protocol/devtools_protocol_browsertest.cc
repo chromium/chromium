@@ -221,6 +221,29 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, CreateDeleteContext) {
   }
 }
 
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       SetWindowBoundsRejectsInvalidWindowState) {
+  AttachToBrowserTarget();
+  const base::DictValue* window_result = SendCommandSync(
+      "Browser.getWindowForTarget",
+      base::DictValue().Set(
+          "targetId",
+          content::DevToolsAgentHost::GetOrCreateFor(web_contents())->GetId()));
+  ASSERT_TRUE(window_result);
+  const std::optional<int> window_id = window_result->FindInt("windowId");
+  ASSERT_TRUE(window_id.has_value());
+
+  EXPECT_FALSE(SendCommandSync(
+      "Browser.setWindowBounds",
+      base::DictValue()
+          .Set("windowId", *window_id)
+          .Set("bounds",
+               base::DictValue().Set("windowState", "invalid-window-state"))));
+  ASSERT_TRUE(error());
+  EXPECT_THAT(error()->FindInt("code"),
+              testing::Optional(-32602));  // INVALID_PARAMS
+}
+
 IN_PROC_BROWSER_TEST_F(
     DevToolsProtocolTest,
     DownloadBehaviorOverridesRemainIndependentAcrossBrowserContexts) {
