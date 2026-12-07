@@ -19,6 +19,7 @@
 #include "components/account_id/account_id.h"
 #include "components/embedder_support/user_agent_utils.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
+#include "components/enterprise/common/proto/synced_from_google3/chrome_reporting_entity.pb.h"
 #include "components/enterprise/isolated_mode/isolated_mode_features.h"
 #include "components/policy/core/common/cloud/cloud_policy_store.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
@@ -142,6 +143,15 @@ base::DictValue GetContext(Profile* profile) {
 
   request.mutable_profile()->set_profile_path(
       profile->GetPath().AsUTF8Unsafe());
+  // Everything else in `request.profile` describes the original profile, so
+  // this is the only field that tells Enterprise Isolated Mode events apart.
+  // It is left unset for every other profile, and for all profiles when
+  // disabled.
+  if (enterprise_isolated_mode::IsProfileTypeReportingEnabledInIsolatedMode() &&
+      profile->IsEnterpriseIsolatedModeProfile()) {
+    request.mutable_profile()->set_profile_type(
+        ::chrome::cros::reporting::proto::Profile::ISOLATED);
+  }
   ProfileAttributesEntry* profile_attributes =
       g_browser_process->profile_manager()
           ->GetProfileAttributesStorage()
