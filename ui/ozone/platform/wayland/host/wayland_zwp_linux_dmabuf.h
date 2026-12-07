@@ -69,6 +69,8 @@ class WaylandZwpLinuxDmabuf
   bool CanCreateBufferImmed() const;
 
  private:
+  friend class WaylandZwpLinuxDmabufTest;
+
   struct FormatModifierPair {
     uint32_t format;
     uint64_t modifier;
@@ -94,6 +96,12 @@ class WaylandZwpLinuxDmabuf
   // |new_buffer| can be null.
   void NotifyRequestCreateBufferDone(zwp_linux_buffer_params_v1* params,
                                      wl_buffer* new_buffer);
+
+  // Called with the render node of the compositor's main device. Resets the
+  // supported formats and decides whether modifiers must be restricted to
+  // DRM_FORMAT_MOD_LINEAR, which is the case when --render-node-override
+  // names a different device.
+  void OnMainDeviceRenderNode(const char* main_device_path);
 
   // zwp_linux_dmabuf_v1_listener callbacks:
   static void OnModifiers(void* data,
@@ -154,6 +162,10 @@ class WaylandZwpLinuxDmabuf
   dev_t main_dev_;
 
   Tranche pending_tranche_;
+
+  // True if buffers are allocated on a different device than the compositor's
+  // main device, so only linear buffers can be shared with the compositor.
+  bool restrict_to_linear_modifiers_ = false;
 };
 
 }  // namespace ui

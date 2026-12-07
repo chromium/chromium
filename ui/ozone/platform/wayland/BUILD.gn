@@ -592,6 +592,7 @@ source_set("wayland_unittests") {
     "host/wayland_window_manager_unittest.cc",
     "host/wayland_window_unittest.cc",
     "host/wayland_wp_color_manager_unittest.cc",
+    "host/wayland_zwp_linux_dmabuf_unittest.cc",
     "host/wayland_zwp_pointer_gestures_unittest.cc",
     "host/xdg_activation_unittest.cc",
     "host/xdg_foreign_wrapper_unittest.cc",

@@ -78,6 +78,7 @@ class WaylandBufferFactory {
   friend class WaylandDrm;
   friend class WaylandShm;
   friend class WaylandZwpLinuxDmabuf;
+  friend class WaylandZwpLinuxDmabufTest;
 
   // A wrapper around wl_drm.
   std::unique_ptr<WaylandDrm> wayland_drm_;

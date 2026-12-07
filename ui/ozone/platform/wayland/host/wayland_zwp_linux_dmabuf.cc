@@ -8,11 +8,13 @@
 #include <fcntl.h>
 #include <linux-dmabuf-unstable-v1-client-protocol.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <xf86drm.h>
 
 #include <algorithm>
 #include <cstring>
 
+#include "base/command_line.h"
 #include "base/files/scoped_file.h"
 #include "base/logging.h"
 #include "base/notimplemented.h"
@@ -20,6 +22,7 @@
 #include "ui/gfx/linux/drm_util_linux.h"
 #include "ui/ozone/platform/wayland/host/wayland_buffer_factory.h"
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
+#include "ui/ozone/public/ozone_switches.h"
 
 namespace ui {
 
@@ -322,10 +325,32 @@ void WaylandZwpLinuxDmabuf::OnMainDevice(void* data,
   base::ScopedFD drm_fd(open(drm_device_path, O_RDWR));
 
   self->connection_->SetRenderNodePath(drm_fd, drm_device_path);
+  self->OnMainDeviceRenderNode(drm_device_path);
+#endif  // defined(WAYLAND_GBM)
+}
+
+void WaylandZwpLinuxDmabuf::OnMainDeviceRenderNode(
+    const char* main_device_path) {
+  // The GPU process allocates buffers on the --render-node-override device.
+  // If that is a different device than the compositor's main device (e.g. a
+  // discrete GPU on a hybrid system), the advertised modifiers describe
+  // layouts of the main device, and buffers with implicit or vendor-specific
+  // layouts generally can't be imported by the compositor. Only linear
+  // buffers are portable between devices.
+  const auto* command_line = base::CommandLine::ForCurrentProcess();
+  struct stat main_stat;
+  struct stat override_stat;
+  restrict_to_linear_modifiers_ =
+      command_line->HasSwitch(switches::kRenderNodeOverride) &&
+      (stat(main_device_path, &main_stat) != 0 ||
+       stat(command_line->GetSwitchValueASCII(switches::kRenderNodeOverride)
+                .c_str(),
+            &override_stat) != 0 ||
+       main_stat.st_dev != override_stat.st_dev ||
+       main_stat.st_ino != override_stat.st_ino);
 
   // Prepare to receive new formats and modifiers
-  self->supported_formats_with_modifiers_.clear();
-#endif  // defined(WAYLAND_GBM)
+  supported_formats_with_modifiers_.clear();
 }
 
 void WaylandZwpLinuxDmabuf::OnTrancheDone(
@@ -340,6 +365,10 @@ void WaylandZwpLinuxDmabuf::OnTrancheDone(
     for (const auto& table_index : self->pending_tranche_.formats) {
       CHECK_LE(table_index, self->format_table_.size());
       auto format_pair = self->format_table_[table_index];
+      if (self->restrict_to_linear_modifiers_ &&
+          format_pair.modifier != DRM_FORMAT_MOD_LINEAR) {
+        continue;
+      }
       self->AddSupportedFourCCFormatAndModifier(format_pair.format,
                                                 {format_pair.modifier});
     }
