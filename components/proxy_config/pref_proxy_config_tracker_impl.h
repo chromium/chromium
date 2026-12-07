@@ -13,21 +13,13 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/threading/thread_checker.h"
-#include "build/build_config.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/proxy_config/dynamic_routing_overlay_provider.h"
 #include "components/proxy_config/pref_proxy_config_tracker.h"
+#include "components/proxy_config/pref_proxy_override_rules_tracker.h"
 #include "components/proxy_config/proxy_config_dictionary.h"
 #include "net/proxy_resolution/proxy_config_service.h"
 #include "net/proxy_resolution/proxy_config_with_annotation.h"
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-#include <optional>
-
-#include "components/policy/core/common/policy_service.h"
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
 
 class PrefService;
 class PrefRegistrySimple;
@@ -40,33 +32,9 @@ namespace policy {
 class PolicyService;
 }
 
-// Killswitch for the rules set by the "ProxyOverrideRules" policy.
-PROXY_CONFIG_EXPORT BASE_DECLARE_FEATURE(kEnableProxyOverrideRules);
-
 // Killswitch for preserving explicit proxy rules when system proxy is unset.
 PROXY_CONFIG_EXPORT BASE_DECLARE_FEATURE(
     kProxyOverrideRulesFixUnsetSystemProxy);
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-namespace proxy_config {
-
-// Impact of enforcing platform-level device management on currently viable
-// `ProxyOverrideRules` configurations.
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-// LINT.IfChange(ProxyPlatformAffiliationImpact)
-enum class ProxyPlatformAffiliationImpact {
-  kUnaffected = 0,
-  kAllowedByForAllUsers = 1,
-  kWouldBeBlocked = 2,
-  kMaxValue = kWouldBeBlocked,
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:ProxyPlatformAffiliationImpact)
-
-}  // namespace proxy_config
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
 
 namespace proxy_config {
 class ProxyConfigServiceImpl;
@@ -77,15 +45,7 @@ class ProxyConfigServiceImpl;
 // ProxyConfigServiceImpl::UpdateProxyConfig.
 class PROXY_CONFIG_EXPORT PrefProxyConfigTrackerImpl
     : public PrefProxyConfigTracker,
-      public proxy_config::DynamicRoutingOverlayProvider::Observer
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-    ,
-      public policy::PolicyService::Observer,
-      public policy::PolicyService::ProviderUpdateObserver
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
-{
+      public proxy_config::DynamicRoutingOverlayProvider::Observer {
  public:
   // `proxy_config_service_task_runner` is the thread the `ProxyConfigService`
   // will live on. Use nullptr if it lives on the current thread.
@@ -169,17 +129,6 @@ class PROXY_CONFIG_EXPORT PrefProxyConfigTrackerImpl
   void OnDynamicRoutingOverlayChanged() override;
   void OnDynamicRoutingOverlayProviderDestroyed() override;
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-  // policy::PolicyService::Observer implementation:
-  void OnPolicyServiceInitialized(policy::PolicyDomain domain) override;
-
-  // policy::PolicyService::ProviderUpdateObserver implementation:
-  void OnProviderUpdatePropagated(
-      policy::ConfigurationPolicyProvider* provider) override;
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
-
  protected:
   // Get the proxy configuration currently defined by preferences.
   // Status is indicated in the return value.
@@ -225,41 +174,7 @@ class PROXY_CONFIG_EXPORT PrefProxyConfigTrackerImpl
 
   base::ThreadChecker thread_checker_;
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-  enum class AffiliationMetricsSource {
-    kPolicy,
-    kExtension,
-  };
-
-  // Returns the active `kProxyOverrideRules` source (`kPolicy` or
-  // `kExtension`), or `std::nullopt` if controlled by neither.
-  std::optional<AffiliationMetricsSource> GetAffiliationMetricsSource() const;
-
-  // Classifies and records platform-affiliation rollout impact for active
-  // `config` override rules, deduplicating unchanged states across refreshes.
-  void MaybeRecordProxyOverrideRulesAffiliationMetrics(
-      const net::ProxyConfig& config);
-
-  // True only for the primary regular-profile tracker to avoid duplicate UMA
-  // counts from Safe Browsing or Incognito network contexts.
-  const bool record_affiliation_metrics_ = false;
-  // Tracks whether `this` is registered as a `PolicyService::Observer` while
-  // waiting for `POLICY_DOMAIN_CHROME` initialization to complete.
-  bool is_observing_policy_service_init_ = false;
-  // Caches the last emitted impact bucket per controlling source in this
-  // profile session so routine policy/pref refreshes (and fallback between
-  // policy and extension control) only re-emit when a source's classification
-  // changes.
-  std::optional<proxy_config::ProxyPlatformAffiliationImpact>
-      last_recorded_policy_impact_;
-  std::optional<proxy_config::ProxyPlatformAffiliationImpact>
-      last_recorded_extension_impact_;
-  base::ScopedObservation<policy::PolicyService,
-                          policy::PolicyService::ProviderUpdateObserver>
-      policy_service_observation_{this};
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
+  proxy_config::PrefProxyOverrideRulesTracker override_rules_tracker_;
 
   base::ScopedObservation<proxy_config::DynamicRoutingOverlayProvider,
                           proxy_config::DynamicRoutingOverlayProvider::Observer>

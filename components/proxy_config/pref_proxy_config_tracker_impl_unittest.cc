@@ -159,6 +159,18 @@ class PrefProxyConfigTrackerImplTest : public testing::Test {
         // BUILDFLAG(IS_ANDROID)
     ON_CALL(mock_policy_service_, GetPolicies(_))
         .WillByDefault(testing::ReturnRef(policy_map_));
+    ON_CALL(mock_policy_service_, AddProviderUpdateObserver(_))
+        .WillByDefault(
+            [this](policy::PolicyService::ProviderUpdateObserver* observer) {
+              provider_update_observer_ = observer;
+            });
+    ON_CALL(mock_policy_service_, RemoveProviderUpdateObserver(_))
+        .WillByDefault(
+            [this](policy::PolicyService::ProviderUpdateObserver* observer) {
+              if (provider_update_observer_ == observer) {
+                provider_update_observer_ = nullptr;
+              }
+            });
   }
 
   // Initializes the proxy config service. The delegate config service has the
@@ -255,6 +267,11 @@ class PrefProxyConfigTrackerImplTest : public testing::Test {
     test_overlay_provider_.SetDynamicRoutingConfig(config);
   }
 
+  void NotifyProviderUpdatePropagated() {
+    ASSERT_TRUE(provider_update_observer_);
+    provider_update_observer_->OnProviderUpdatePropagated(nullptr);
+  }
+
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
     BUILDFLAG(IS_ANDROID)
   std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
@@ -264,6 +281,8 @@ class PrefProxyConfigTrackerImplTest : public testing::Test {
   policy::PolicyMap policy_map_;
   testing::NiceMock<policy::MockPolicyService> mock_policy_service_;
   raw_ptr<policy::PolicyService> policy_service_ = &mock_policy_service_;
+  raw_ptr<policy::PolicyService::ProviderUpdateObserver>
+      provider_update_observer_ = nullptr;
 };
 
 TEST_F(PrefProxyConfigTrackerImplTest, BaseConfiguration) {
@@ -1135,7 +1154,7 @@ TEST_F(PrefProxyConfigOverrideRulesTest,
     policy_map.Set(policy::key::kEnableProxyOverrideRulesForAllUsers,
                    policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
                    policy::POLICY_SOURCE_CLOUD, base::Value(1), nullptr);
-    proxy_config_tracker_->OnProviderUpdatePropagated(nullptr);
+    NotifyProviderUpdatePropagated();
   });
   EXPECT_EQ(net::ProxyConfigService::CONFIG_VALID,
             proxy_config_service_->GetLatestProxyConfig(&actual_config));
@@ -1147,7 +1166,7 @@ TEST_F(PrefProxyConfigOverrideRulesTest,
     policy_map.Set(policy::key::kEnableProxyOverrideRulesForAllUsers,
                    policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
                    policy::POLICY_SOURCE_CLOUD, base::Value(1), nullptr);
-    proxy_config_tracker_->OnProviderUpdatePropagated(nullptr);
+    NotifyProviderUpdatePropagated();
   });
   EXPECT_EQ(net::ProxyConfigService::CONFIG_VALID,
             proxy_config_service_->GetLatestProxyConfig(&actual_config));
@@ -1159,7 +1178,7 @@ TEST_F(PrefProxyConfigOverrideRulesTest,
                    policy::POLICY_SOURCE_CLOUD, base::Value(0), nullptr);
     pref_service_->SetInteger(
         proxy_config::prefs::kEnableProxyOverrideRulesForAllUsers, 0);
-    proxy_config_tracker_->OnProviderUpdatePropagated(nullptr);
+    NotifyProviderUpdatePropagated();
   });
   EXPECT_EQ(net::ProxyConfigService::CONFIG_VALID,
             proxy_config_service_->GetLatestProxyConfig(&actual_config));
@@ -1169,7 +1188,7 @@ TEST_F(PrefProxyConfigOverrideRulesTest,
   // the override rules even while kEnableProxyOverrideRulesForAllUsers is 0.
   RunAndWaitForProxyConfigChange([&] {
     policy_map.SetUserAffiliationIds({"device_id"});
-    proxy_config_tracker_->OnProviderUpdatePropagated(nullptr);
+    NotifyProviderUpdatePropagated();
   });
   EXPECT_EQ(net::ProxyConfigService::CONFIG_VALID,
             proxy_config_service_->GetLatestProxyConfig(&actual_config));
@@ -1178,7 +1197,7 @@ TEST_F(PrefProxyConfigOverrideRulesTest,
   // Dynamically becoming unaffiliated again should remove the override rules.
   RunAndWaitForProxyConfigChange([&] {
     policy_map.SetUserAffiliationIds({"other_id"});
-    proxy_config_tracker_->OnProviderUpdatePropagated(nullptr);
+    NotifyProviderUpdatePropagated();
   });
   EXPECT_EQ(net::ProxyConfigService::CONFIG_VALID,
             proxy_config_service_->GetLatestProxyConfig(&actual_config));
@@ -1286,7 +1305,7 @@ class PrefProxyConfigOverrideRulesAffiliationMetricsTest
     } else {
       policy_map_.SetDeviceAffiliationIds({});
     }
-    proxy_config_tracker_->OnProviderUpdatePropagated(nullptr);
+    NotifyProviderUpdatePropagated();
   }
 
   void ExpectBuckets(const base::HistogramTester& tester,
@@ -1322,21 +1341,23 @@ TEST_F(PrefProxyConfigOverrideRulesAffiliationMetricsTest,
   // Detaching before `PolicyService` initializes removes the init observer
   // cleanly without emitting; `OnPolicyServiceInitialized()` also ignores
   // non-`POLICY_DOMAIN_CHROME` domains.
+  policy::PolicyService::Observer* init_observer = nullptr;
   EXPECT_CALL(mock_policy_service_,
               AddObserver(policy::POLICY_DOMAIN_CHROME, _))
-      .Times(1);
+      .WillOnce(testing::SaveArg<1>(&init_observer));
   InitMetricsTracker(/*record_affiliation_metrics=*/true,
                      /*policy_service_initialized=*/false);
+  ASSERT_TRUE(init_observer);
   SetManagedOverrideRules(policy::POLICY_SCOPE_USER);
   policy_service_initialized_ = true;
-  proxy_config_tracker_->OnPolicyServiceInitialized(
-      policy::POLICY_DOMAIN_EXTENSIONS);
+  init_observer->OnPolicyServiceInitialized(policy::POLICY_DOMAIN_EXTENSIONS);
   ExpectBuckets(histogram_tester_, kPolicyHistogram, 0, 0, 0);
 
   policy_service_initialized_ = false;
-  EXPECT_CALL(mock_policy_service_, RemoveObserver(policy::POLICY_DOMAIN_CHROME,
-                                                   proxy_config_tracker_.get()))
+  EXPECT_CALL(mock_policy_service_,
+              RemoveObserver(policy::POLICY_DOMAIN_CHROME, init_observer))
       .Times(1);
+  init_observer = nullptr;
   proxy_config_tracker_->DetachFromPrefService();
   proxy_config_tracker_.reset();
   proxy_config_service_.reset();
@@ -1346,18 +1367,18 @@ TEST_F(PrefProxyConfigOverrideRulesAffiliationMetricsTest,
   // completes, then remove the init observer and emit.
   EXPECT_CALL(mock_policy_service_,
               AddObserver(policy::POLICY_DOMAIN_CHROME, _))
-      .Times(1);
+      .WillOnce(testing::SaveArg<1>(&init_observer));
   InitMetricsTracker(/*record_affiliation_metrics=*/true,
                      /*policy_service_initialized=*/false);
+  ASSERT_TRUE(init_observer);
   SetManagedOverrideRules(policy::POLICY_SCOPE_USER);
   ExpectBuckets(histogram_tester_, kPolicyHistogram, 0, 0, 0);
 
-  EXPECT_CALL(mock_policy_service_, RemoveObserver(policy::POLICY_DOMAIN_CHROME,
-                                                   proxy_config_tracker_.get()))
+  EXPECT_CALL(mock_policy_service_,
+              RemoveObserver(policy::POLICY_DOMAIN_CHROME, init_observer))
       .Times(1);
   policy_service_initialized_ = true;
-  proxy_config_tracker_->OnPolicyServiceInitialized(
-      policy::POLICY_DOMAIN_CHROME);
+  init_observer->OnPolicyServiceInitialized(policy::POLICY_DOMAIN_CHROME);
   ExpectBuckets(histogram_tester_, kPolicyHistogram, 0, 0, 1);
   ExpectBuckets(histogram_tester_, kExtensionHistogram, 0, 0, 0);
 

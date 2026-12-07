@@ -3381,7 +3381,7 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Platform-managed device, would be blocked on rollout"/>
 </enum>
 
-<!-- LINT.ThenChange(//components/proxy_config/pref_proxy_config_tracker_impl.h:ProxyPlatformAffiliationImpact) -->
+<!-- LINT.ThenChange(//components/proxy_config/pref_proxy_override_rules_tracker.h:ProxyPlatformAffiliationImpact) -->
 
 <enum name="PsmResult">
   <int value="0" label="Successful Determination"/>

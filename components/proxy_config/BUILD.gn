@@ -16,6 +16,8 @@ component("proxy_config") {
     "pref_proxy_config_tracker.h",
     "pref_proxy_config_tracker_impl.cc",
     "pref_proxy_config_tracker_impl.h",
+    "pref_proxy_override_rules_tracker.cc",
+    "pref_proxy_override_rules_tracker.h",
     "proxy_config_dictionary.cc",
     "proxy_config_dictionary.h",
     "proxy_config_export.h",

@@ -10,13 +10,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/values.h"
-#include "build/buildflag.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/proxy_config/dynamic_routing_overlay_provider.h"
@@ -24,16 +24,6 @@
 #include "components/proxy_config/proxy_config_pref_names.h"
 #include "components/proxy_config/proxy_config_service_impl.h"
 #include "components/proxy_config/proxy_prefs_utils.h"
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-#include "base/check.h"
-#include "base/metrics/histogram_functions.h"
-#include "components/enterprise/net/core/proxy_policy_utils.h"
-#include "components/policy/core/common/policy_map.h"
-#include "components/policy/core/common/policy_namespace.h"
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
 
 namespace {
 
@@ -61,30 +51,6 @@ constexpr net::NetworkTrafficAnnotationTag
           "Using 'ProxySettings' policy can set Chrome to use specific "
           "proxy settings."
       })");
-
-// Reads and validates `kProxyOverrideRules` from `pref_service`, returning an
-// empty vector if unset, disabled, disallowed by affiliation, or invalid.
-std::vector<net::ProxyConfig::ProxyOverrideRule> ReadPrefProxyOverrideRules(
-    const PrefService* pref_service,
-    policy::PolicyService* policy_service) {
-  const PrefService::Preference* pref =
-      pref_service->FindPreference(proxy_config::prefs::kProxyOverrideRules);
-  DCHECK(pref);
-
-  if (!pref->GetValue() || !pref->GetValue()->is_list()) {
-    return {};
-  }
-
-  const base::ListValue& rules_list =
-      pref_service->GetList(proxy_config::prefs::kProxyOverrideRules);
-  if (rules_list.empty() ||
-      !base::FeatureList::IsEnabled(kEnableProxyOverrideRules) ||
-      !proxy_config::ProxyOverrideRulesAllowed(pref_service, policy_service)) {
-    return {};
-  }
-
-  return proxy_config::ParseProxyOverrideRules(rules_list);
-}
 
 // Reads the baseline `kProxy` preference from `pref_service`, populating
 // `base_config` without any overlay rules.
@@ -197,35 +163,8 @@ net::ProxyConfigService::ConfigAvailability SelectBaseProxyConfig(
   return system_availability;
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-// Classifies whether currently active `kProxyOverrideRules` would be affected
-// by enforcing affiliation on trusted platform-managed devices without CBCM.
-proxy_config::ProxyPlatformAffiliationImpact ComputePlatformAffiliationImpact(
-    const PrefService* pref_service,
-    policy::PolicyService* policy_service) {
-  if (!proxy_config::IsUserOrExtensionProxyOverrideRules(pref_service)) {
-    return proxy_config::ProxyPlatformAffiliationImpact::kUnaffected;
-  }
-
-  const policy::PolicyMap& policies = policy_service->GetPolicies(
-      policy::PolicyNamespace(policy::POLICY_DOMAIN_CHROME, std::string()));
-  if (!policies.GetDeviceAffiliationIds().empty() ||
-      !enterprise_net::IsDevicePlatformManaged()) {
-    return proxy_config::ProxyPlatformAffiliationImpact::kUnaffected;
-  }
-
-  return enterprise_net::IsUnaffiliatedUserProxyPolicyAllowed(policies)
-             ? proxy_config::ProxyPlatformAffiliationImpact::
-                   kAllowedByForAllUsers
-             : proxy_config::ProxyPlatformAffiliationImpact::kWouldBeBlocked;
-}
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
-
 }  // namespace
 
-BASE_FEATURE(kEnableProxyOverrideRules, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kProxyOverrideRulesFixUnsetSystemProxy,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -240,14 +179,7 @@ PrefProxyConfigTrackerImpl::PrefProxyConfigTrackerImpl(
     : pref_service_(pref_service),
       policy_service_(policy_service),
       proxy_config_service_impl_(nullptr),
-      proxy_config_service_task_runner_(proxy_config_service_task_runner)
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-      ,
-      record_affiliation_metrics_(record_affiliation_metrics)
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
-{
+      proxy_config_service_task_runner_(proxy_config_service_task_runner) {
   pref_config_state_ =
       ReadPrefConfig(pref_service_, &pref_config_, policy_service_);
   active_config_state_ = pref_config_state_;
@@ -258,32 +190,11 @@ PrefProxyConfigTrackerImpl::PrefProxyConfigTrackerImpl(
       proxy_config::prefs::kProxy,
       base::BindRepeating(&PrefProxyConfigTrackerImpl::OnProxyPrefChanged,
                           base::Unretained(this)));
-  if (base::FeatureList::IsEnabled(kEnableProxyOverrideRules)) {
-    proxy_prefs_.Add(
-        proxy_config::prefs::kProxyOverrideRules,
-        base::BindRepeating(&PrefProxyConfigTrackerImpl::OnProxyPrefChanged,
-                            base::Unretained(this)));
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-    proxy_prefs_.Add(
-        proxy_config::prefs::kProxyOverrideRulesScope,
-        base::BindRepeating(&PrefProxyConfigTrackerImpl::OnProxyPrefChanged,
-                            base::Unretained(this)));
-    if (policy_service_) {
-      policy_service_observation_.Observe(policy_service_);
-      if (record_affiliation_metrics_) {
-        if (!policy_service_->IsInitializationComplete(
-                policy::POLICY_DOMAIN_CHROME)) {
-          policy_service_->AddObserver(policy::POLICY_DOMAIN_CHROME, this);
-          is_observing_policy_service_init_ = true;
-        } else {
-          MaybeRecordProxyOverrideRulesAffiliationMetrics(pref_config_.value());
-        }
-      }
-    }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
-  }
+  override_rules_tracker_.Init(
+      pref_service_, policy_service_, record_affiliation_metrics,
+      pref_config_.value(),
+      base::BindRepeating(&PrefProxyConfigTrackerImpl::OnProxyPrefChanged,
+                          base::Unretained(this)));
 }
 
 PrefProxyConfigTrackerImpl::PrefProxyConfigTrackerImpl(
@@ -329,18 +240,9 @@ void PrefProxyConfigTrackerImpl::DetachFromPrefService() {
   DCHECK(thread_checker_.CalledOnValidThread());
   // Stop notifications.
   proxy_prefs_.RemoveAll();
+  override_rules_tracker_.Detach();
   pref_service_ = nullptr;
   proxy_config_service_impl_ = nullptr;
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-  if (is_observing_policy_service_init_ && policy_service_) {
-    policy_service_->RemoveObserver(policy::POLICY_DOMAIN_CHROME, this);
-    is_observing_policy_service_init_ = false;
-  }
-  // Stop observing policy provider updates for user affiliation changes.
-  policy_service_observation_.Reset();
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
   policy_service_ = nullptr;
   dynamic_routing_overlay_observation_.Reset();
 }
@@ -394,19 +296,7 @@ PrefProxyConfigTrackerImpl::GetEffectiveProxyConfig(
 void PrefProxyConfigTrackerImpl::RegisterPrefs(PrefRegistrySimple* registry) {
   registry->RegisterDictionaryPref(proxy_config::prefs::kProxy,
                                    ProxyConfigDictionary::CreateSystem());
-  registry->RegisterListPref(proxy_config::prefs::kProxyOverrideRules);
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  registry->RegisterIntegerPref(
-      proxy_config::prefs::kEnableProxyOverrideRulesForAllUsers, 0);
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-  registry->RegisterIntegerPref(proxy_config::prefs::kProxyOverrideRulesScope,
-                                0);
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
+  proxy_config::PrefProxyOverrideRulesTracker::RegisterPrefs(registry);
 }
 
 // static
@@ -415,19 +305,7 @@ void PrefProxyConfigTrackerImpl::RegisterProfilePrefs(
   registry->RegisterDictionaryPref(proxy_config::prefs::kProxy,
                                    ProxyConfigDictionary::CreateSystem());
   registry->RegisterBooleanPref(proxy_config::prefs::kUseSharedProxies, false);
-  registry->RegisterListPref(proxy_config::prefs::kProxyOverrideRules);
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  registry->RegisterIntegerPref(
-      proxy_config::prefs::kEnableProxyOverrideRulesForAllUsers, 0);
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-  registry->RegisterIntegerPref(proxy_config::prefs::kProxyOverrideRulesScope,
-                                0);
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
+  proxy_config::PrefProxyOverrideRulesTracker::RegisterPrefs(registry);
 }
 
 // static
@@ -440,7 +318,8 @@ ProxyPrefs::ConfigState PrefProxyConfigTrackerImpl::ReadPrefConfig(
 
   // Phase 2: Overlay `kProxyOverrideRules` onto the baseline preference config.
   std::vector<net::ProxyConfig::ProxyOverrideRule> override_rules =
-      ReadPrefProxyOverrideRules(pref_service, policy_service);
+      proxy_config::PrefProxyOverrideRulesTracker::ReadPrefRules(
+          pref_service, policy_service);
   if (!override_rules.empty()) {
     *config = ApplyProxyOverlays(*config, std::move(override_rules),
                                  /*dynamic_routing_config=*/{});
@@ -540,82 +419,6 @@ void PrefProxyConfigTrackerImpl::OnDynamicRoutingOverlayProviderDestroyed() {
   dynamic_routing_overlay_observation_.Reset();
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-void PrefProxyConfigTrackerImpl::OnPolicyServiceInitialized(
-    policy::PolicyDomain domain) {
-  DCHECK(thread_checker_.CalledOnValidThread());
-  if (domain != policy::POLICY_DOMAIN_CHROME) {
-    return;
-  }
-  if (is_observing_policy_service_init_ && policy_service_) {
-    policy_service_->RemoveObserver(policy::POLICY_DOMAIN_CHROME, this);
-    is_observing_policy_service_init_ = false;
-  }
-  OnProxyPrefChanged();
-}
-
-void PrefProxyConfigTrackerImpl::OnProviderUpdatePropagated(
-    policy::ConfigurationPolicyProvider* provider) {
-  DCHECK(thread_checker_.CalledOnValidThread());
-  OnProxyPrefChanged();
-}
-
-std::optional<PrefProxyConfigTrackerImpl::AffiliationMetricsSource>
-PrefProxyConfigTrackerImpl::GetAffiliationMetricsSource() const {
-  const PrefService::Preference* pref =
-      pref_service_->FindPreference(proxy_config::prefs::kProxyOverrideRules);
-  CHECK(pref);
-  // `MANAGED_STORE` strictly shadows `EXTENSION_STORE` in `PrefValueStore`
-  // (`IsExtensionControlled()` returns false while `IsManaged()` is true). Only
-  // the active controlling source is reported so shadowed extension settings
-  // are not counted unless policy is removed and the extension takes control.
-  if (pref->IsManaged()) {
-    return AffiliationMetricsSource::kPolicy;
-  }
-  if (pref->IsExtensionControlled()) {
-    return AffiliationMetricsSource::kExtension;
-  }
-  return std::nullopt;
-}
-
-void PrefProxyConfigTrackerImpl::
-    MaybeRecordProxyOverrideRulesAffiliationMetrics(
-        const net::ProxyConfig& config) {
-  DCHECK(thread_checker_.CalledOnValidThread());
-  if (!record_affiliation_metrics_ || !pref_service_ || !policy_service_ ||
-      !policy_service_->IsInitializationComplete(
-          policy::POLICY_DOMAIN_CHROME) ||
-      config.proxy_override_rules().empty()) {
-    return;
-  }
-
-  const std::optional<AffiliationMetricsSource> source =
-      GetAffiliationMetricsSource();
-  if (!source) {
-    return;
-  }
-
-  const proxy_config::ProxyPlatformAffiliationImpact impact =
-      ComputePlatformAffiliationImpact(pref_service_, policy_service_);
-  std::optional<proxy_config::ProxyPlatformAffiliationImpact>& last_recorded =
-      *source == AffiliationMetricsSource::kPolicy
-          ? last_recorded_policy_impact_
-          : last_recorded_extension_impact_;
-  if (last_recorded == impact) {
-    return;
-  }
-
-  last_recorded = impact;
-  const char* histogram_name =
-      *source == AffiliationMetricsSource::kPolicy
-          ? "Enterprise.ProxyOverrideRules.PlatformAffiliationImpact.Policy"
-          : "Enterprise.ProxyOverrideRules.PlatformAffiliationImpact.Extension";
-  base::UmaHistogramEnumeration(histogram_name, impact);
-}
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
-
 bool PrefProxyConfigTrackerImpl::PrefConfigToNetConfig(
     const ProxyConfigDictionary& proxy_dict,
     net::ProxyConfigWithAnnotation* config) {
@@ -628,11 +431,7 @@ void PrefProxyConfigTrackerImpl::OnProxyPrefChanged() {
   net::ProxyConfigWithAnnotation new_config;
   ProxyPrefs::ConfigState config_state =
       ReadPrefConfig(pref_service_, &new_config, policy_service_);
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_ANDROID)
-  MaybeRecordProxyOverrideRulesAffiliationMetrics(new_config.value());
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_ANDROID)
+  override_rules_tracker_.OnPrefConfigEvaluated(new_config.value());
   if (pref_config_state_ != config_state ||
       (pref_config_state_ != ProxyPrefs::CONFIG_UNSET &&
        !pref_config_.value().Equals(new_config.value()))) {
