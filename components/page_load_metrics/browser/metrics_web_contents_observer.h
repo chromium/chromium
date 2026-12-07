@@ -362,9 +362,6 @@ class MetricsWebContentsObserver
   // Tries to move a PageLoadTracker from `inactive_pages_` to
   // `primary_page_`, when a navigation activates a back/forward-cached or
   // prerendered page. Returns true if `primary_page_` is updated.
-  // Note that FencedFrames is not supported by back/forward-cache and
-  // prerendering and this method doesn't support handling both containing
-  // FencedFrames.
   bool MaybeActivatePageLoadTracker(
       content::NavigationHandle* navigation_handle);
 
@@ -381,7 +378,7 @@ class MetricsWebContentsObserver
 
   // This map tracks all of the navigations ongoing that are not committed
   // yet. Once a navigation is committed, it moves from the map to
-  // `primary_page_`, `active_pages_, or `inactive_pages_`. Note that a
+  // `primary_page_` or `inactive_pages_`. Note that a
   // PageLoadTracker's NavigationHandle is only valid until commit time, when we
   // remove it from the map.
   std::map<content::NavigationHandle*, std::unique_ptr<PageLoadTracker>>
@@ -397,11 +394,6 @@ class MetricsWebContentsObserver
   // This stores the PageLoadTracker for the primary page. GetPageLoadTracker()
   // is available to find a PageLoadTracker for non-primary pages.
   std::unique_ptr<PageLoadTracker> primary_page_;
-
-  // This stores the PageLoadTracker for non-primary pages, such as
-  // FencedFrames, or MPArch based Portals in the future.
-  base::flat_map<content::RenderFrameHost*, std::unique_ptr<PageLoadTracker>>
-      active_pages_;
 
   // This stores the PageLoadTracker for each main frame of inactive pages,
   // including pages in the back/forward cache and prerendered pages. (The main
