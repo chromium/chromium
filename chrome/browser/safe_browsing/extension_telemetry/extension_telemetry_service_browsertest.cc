@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -41,6 +42,8 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/enterprise/common/proto/synced_from_google3/chrome_reporting_entity.pb.h"
+#include "components/enterprise/common/proto/upload_request_response.pb.h"
 #include "components/enterprise/connectors/core/reporting_constants.h"
 #include "components/enterprise/isolated_mode/isolated_mode_features.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
@@ -1497,10 +1500,13 @@ class ExtensionTelemetryServiceIsolatedModeBrowserTest
     : public ExtensionTelemetryServiceBrowserTest,
       public testing::WithParamInterface<bool> {
  public:
-  ExtensionTelemetryServiceIsolatedModeBrowserTest() {
-    isolated_mode_feature_list_.InitWithFeatureState(
-        enterprise_isolated_mode::kEnterpriseIsolatedModeExtensionTelemetry,
-        IsIsolatedModeTelemetryEnabled());
+  explicit ExtensionTelemetryServiceIsolatedModeBrowserTest(
+      bool profile_type_reporting_enabled = false) {
+    isolated_mode_feature_list_.InitWithFeatureStates(
+        {{enterprise_isolated_mode::kEnterpriseIsolatedModeExtensionTelemetry,
+          IsIsolatedModeTelemetryEnabled()},
+         {enterprise_isolated_mode::kEnterpriseIsolatedModeMilestone2,
+          profile_type_reporting_enabled}});
   }
 
   bool IsIsolatedModeTelemetryEnabled() const { return GetParam(); }
@@ -1557,6 +1563,62 @@ class ExtensionTelemetryServiceIsolatedModeBrowserTest
                           context,
                           BrowserContextKeyedServiceFactory::TestingFactory());
             }));
+  }
+
+  // Opens an Isolated Mode window and makes an extension read the cookie store
+  // with `store_id`: "0" is the regular profile's and "1" is the Isolated Mode
+  // profile's. Then sends the enterprise report of the service that reports
+  // this activity, and sets `request` to the request uploaded through the
+  // reporting client of that service's profile. Expects no upload through the
+  // other profile's client.
+  void UploadCookieStoreActivity(
+      std::string_view store_id,
+      ::chrome::cros::reporting::proto::UploadEventsRequest& request) {
+    const extensions::ExtensionId extension_id = LoadTestExtension("spanning");
+    OpenIsolatedWindow();
+    // Activity on the Isolated Mode cookie store is reported by the Isolated
+    // Mode profile's service when it has one. Everything else is reported by
+    // the regular profile's service.
+    const bool reported_by_isolated_service =
+        store_id == "1" && IsIsolatedModeTelemetryEnabled();
+    ExtensionTelemetryService* reporting_service =
+        reported_by_isolated_service ? isolated_service() : telemetry_service();
+    policy::MockCloudPolicyClient regular_client;
+    regular_client.SetDMToken("dm_token");
+    policy::MockCloudPolicyClient isolated_client;
+    isolated_client.SetDMToken("dm_token");
+    base::ScopedClosureRunner reset_regular_client =
+        UseCloudPolicyClient(browser()->GetProfile(), &regular_client);
+    base::ScopedClosureRunner reset_isolated_client =
+        UseCloudPolicyClient(isolated_profile(), &isolated_client);
+    // The service that reports the activity uploads the report through the
+    // reporting client of its own profile.
+    policy::MockCloudPolicyClient& uploading_client =
+        reported_by_isolated_service ? isolated_client : regular_client;
+    policy::MockCloudPolicyClient& idle_client =
+        reported_by_isolated_service ? regular_client : isolated_client;
+    base::test::TestFuture<
+        ::chrome::cros::reporting::proto::UploadEventsRequest>
+        uploaded;
+    EXPECT_CALL(uploading_client, UploadSecurityEvent)
+        .WillOnce(
+            [&uploaded](bool,
+                        ::chrome::cros::reporting::proto::UploadEventsRequest
+                            uploaded_request,
+                        policy::CloudPolicyClient::ResultCallback) {
+              uploaded.SetValue(std::move(uploaded_request));
+            });
+    EXPECT_CALL(idle_client, UploadSecurityEvent).Times(0);
+    GetCookiesFromExtension(extension_id, "getAll", store_id);
+    ASSERT_NE(reporting_service, nullptr);
+    ASSERT_TRUE(HasEnterpriseSignals(*reporting_service, extension_id));
+
+    SendEnterpriseReport(*reporting_service);
+
+    ASSERT_TRUE(uploaded.Wait());
+    request = uploaded.Take();
+    ASSERT_EQ(request.events_size(), 1);
+    EXPECT_TRUE(request.events(0).has_extension_telemetry_event());
   }
 
  private:
@@ -1976,34 +2038,13 @@ IN_PROC_BROWSER_TEST_P(ExtensionTelemetryServiceIsolatedModeBrowserTest,
 IN_PROC_BROWSER_TEST_P(
     ExtensionTelemetryServiceIsolatedModeBrowserTest,
     UploadsIsolatedActivityThroughOwnProfileReportingClient) {
-  const extensions::ExtensionId extension_id = LoadTestExtension("spanning");
-  OpenIsolatedWindow();
-  policy::MockCloudPolicyClient regular_client;
-  regular_client.SetDMToken("dm_token");
-  policy::MockCloudPolicyClient isolated_client;
-  isolated_client.SetDMToken("dm_token");
-  base::ScopedClosureRunner reset_regular_client =
-      UseCloudPolicyClient(browser()->GetProfile(), &regular_client);
-  base::ScopedClosureRunner reset_isolated_client =
-      UseCloudPolicyClient(isolated_profile(), &isolated_client);
-  // The service that reports the Isolated Mode activity uploads the report
-  // through the reporting client of its own profile.
-  policy::MockCloudPolicyClient& uploading_client =
-      IsIsolatedModeTelemetryEnabled() ? isolated_client : regular_client;
-  policy::MockCloudPolicyClient& idle_client =
-      IsIsolatedModeTelemetryEnabled() ? regular_client : isolated_client;
-  base::test::TestFuture<void> uploaded;
-  EXPECT_CALL(uploading_client, UploadSecurityEvent)
-      .WillOnce(base::test::InvokeFuture(uploaded));
-  EXPECT_CALL(idle_client, UploadSecurityEvent).Times(0);
-  GetCookiesFromExtension(extension_id, "getAll", /*store_id=*/"1");
-  ASSERT_NE(ServiceForIsolatedActivity(), nullptr);
-  ASSERT_TRUE(
-      HasEnterpriseSignals(*ServiceForIsolatedActivity(), extension_id));
+  ::chrome::cros::reporting::proto::UploadEventsRequest request;
+  ASSERT_NO_FATAL_FAILURE(UploadCookieStoreActivity(/*store_id=*/"1", request));
 
-  SendEnterpriseReport(*ServiceForIsolatedActivity());
-
-  EXPECT_TRUE(uploaded.Wait());
+  // Upload requests are not marked with the profile type by default.
+  EXPECT_EQ(
+      request.profile().profile_type(),
+      ::chrome::cros::reporting::proto::Profile::PROFILE_TYPE_UNSPECIFIED);
 }
 
 IN_PROC_BROWSER_TEST_P(
@@ -2043,5 +2084,54 @@ INSTANTIATE_TEST_SUITE_P(,
                            return info.param ? "IsolatedModeTelemetryEnabled"
                                              : "IsolatedModeTelemetryDisabled";
                          });
+
+// Enables marking the upload requests of Isolated Mode profiles with their
+// profile type.
+class ExtensionTelemetryServiceIsolatedModeProfileTypeBrowserTest
+    : public ExtensionTelemetryServiceIsolatedModeBrowserTest {
+ public:
+  ExtensionTelemetryServiceIsolatedModeProfileTypeBrowserTest()
+      : ExtensionTelemetryServiceIsolatedModeBrowserTest(
+            /*profile_type_reporting_enabled=*/true) {}
+};
+
+IN_PROC_BROWSER_TEST_P(
+    ExtensionTelemetryServiceIsolatedModeProfileTypeBrowserTest,
+    MarksOnlyIsolatedModeProfileUploadsAsIsolated) {
+  ::chrome::cros::reporting::proto::UploadEventsRequest request;
+  ASSERT_NO_FATAL_FAILURE(UploadCookieStoreActivity(/*store_id=*/"1", request));
+
+  // The Isolated Mode activity is uploaded by the Isolated Mode profile when
+  // it has its own telemetry service, and by the regular profile otherwise.
+  // Only the requests of Isolated Mode profiles have a profile type.
+  EXPECT_EQ(request.profile().profile_type(),
+            IsIsolatedModeTelemetryEnabled()
+                ? ::chrome::cros::reporting::proto::Profile::ISOLATED
+                : ::chrome::cros::reporting::proto::Profile::
+                      PROFILE_TYPE_UNSPECIFIED);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    ExtensionTelemetryServiceIsolatedModeProfileTypeBrowserTest,
+    DoesNotMarkRegularProfileUploads) {
+  ::chrome::cros::reporting::proto::UploadEventsRequest request;
+  ASSERT_NO_FATAL_FAILURE(UploadCookieStoreActivity(/*store_id=*/"0", request));
+
+  // The regular profile's activity is always uploaded by the regular profile,
+  // whose requests have no profile type, even with an Isolated Mode window
+  // open.
+  EXPECT_EQ(
+      request.profile().profile_type(),
+      ::chrome::cros::reporting::proto::Profile::PROFILE_TYPE_UNSPECIFIED);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ExtensionTelemetryServiceIsolatedModeProfileTypeBrowserTest,
+    testing::Bool(),
+    [](const testing::TestParamInfo<bool>& info) {
+      return info.param ? "IsolatedModeTelemetryEnabled"
+                        : "IsolatedModeTelemetryDisabled";
+    });
 
 }  // namespace safe_browsing

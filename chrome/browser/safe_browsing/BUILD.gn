@@ -1392,6 +1392,8 @@ source_set("browser_tests") {
       "//chrome/common:constants",
       "//chrome/test:test_support",
       "//chrome/test/base:browser_test_waiters",
+      "//components/enterprise/common/proto:chrome_reporting_entity",
+      "//components/enterprise/common/proto:upload_request_response",
       "//components/enterprise/connectors/core",
       "//components/enterprise/isolated_mode",
       "//components/enterprise/isolated_mode:test_support",
