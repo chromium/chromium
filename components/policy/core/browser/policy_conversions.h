@@ -193,6 +193,10 @@ class POLICY_EXPORT ChromePolicyConversions
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 };
 
+// Conversions from policy types to their chrome://policy Mojo counterparts.
+POLICY_EXPORT mojom::PolicyLevel ToMojoPolicyLevel(PolicyLevel level);
+POLICY_EXPORT mojom::PolicyScope ToMojoPolicyScope(PolicyScope scope);
+
 }  // namespace policy
 
 #endif  // COMPONENTS_POLICY_CORE_BROWSER_POLICY_CONVERSIONS_H_

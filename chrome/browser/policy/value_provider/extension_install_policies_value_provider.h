@@ -23,7 +23,9 @@ class ExtensionInstallPoliciesValueProvider
 
   // policy::PolicyValueProvider implementation.
   base::DictValue GetValues() override;
+  policy::PolicyGroupMojoMap GetValuesMojo() const override;
   base::DictValue GetNames() override;
+  policy::PolicyGroupNamesMojoMap GetNamesMojo() const override;
 
   // policy::ExtensionInstallPolicyService::Observer implementation.
   void OnExtensionInstallPolicyUpdated() override;

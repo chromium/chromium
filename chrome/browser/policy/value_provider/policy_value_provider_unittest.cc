@@ -305,6 +305,150 @@ TEST_F(ExtensionInstallPoliciesValueProviderTest,
             l10n_util::GetStringUTF16(
                 IDS_POLICY_EXTENSION_INSTALL_IGNORED_BY_INSTALLATION_MODE));
 }
+
+TEST_F(ExtensionInstallPoliciesValueProviderTest, GetValuesMojo) {
+  SetPolicy(
+      policy_map_, "extension_id",
+      base::Value(base::DictValue().Set(
+          "1.2.3",
+          base::DictValue()
+              .Set("action", em::ExtensionInstallPolicy::ACTION_BLOCK)
+              .Set("reasons",
+                   base::ListValue().Append(
+                       em::ExtensionInstallPolicy::REASON_BLOCKED_CATEGORY)))));
+
+  EXPECT_CALL(*policy_service_,
+              GetPolicies(PolicyNamespace(POLICY_DOMAIN_EXTENSION_INSTALL,
+                                          std::string())))
+      .WillOnce(ReturnRef(policy_map_));
+
+  ExtensionInstallPoliciesValueProvider provider(profile_.get(),
+                                                 &mock_service_);
+  PolicyGroupMojoMap values = provider.GetValuesMojo();
+  ASSERT_TRUE(values.contains(kExtensionInstallPoliciesId));
+  const mojom::PolicyGroupPtr& group = values.at(kExtensionInstallPoliciesId);
+  EXPECT_EQ(group->name, kExtensionInstallPoliciesName);
+  EXPECT_FALSE(group->is_extension);
+  EXPECT_FALSE(group->is_web_app);
+
+  ASSERT_TRUE(group->policies.contains("extension_id@1.2.3"));
+  const mojom::PolicyPtr& policy = group->policies.at("extension_id@1.2.3");
+  EXPECT_EQ(policy->name, "extension_id@1.2.3");
+  EXPECT_EQ(policy->level, mojom::PolicyLevel::kMandatory);
+  EXPECT_EQ(policy->scope, mojom::PolicyScope::kUser);
+  EXPECT_EQ(policy->source, "cloud");
+  EXPECT_EQ(
+      policy->value,
+      base::Value(base::DictValue()
+                      .Set("action", "block")
+                      .Set("reasons", base::ListValue().Append("category"))));
+  EXPECT_FALSE(policy->ignored);
+  EXPECT_TRUE(policy->conflicts.empty());
+  EXPECT_TRUE(policy->superseded.empty());
+}
+
+TEST_F(ExtensionInstallPoliciesValueProviderTest,
+       GetValuesMojo_ConflictsAndSuperseded) {
+  // A mandatory user policy that blocks the extension, conflicting with a
+  // machine policy that allows it, and superseded by a recommended user policy
+  // with the same value.
+  base::Value block_value(base::DictValue().Set(
+      "1.2.3",
+      base::DictValue()
+          .Set("action", em::ExtensionInstallPolicy::ACTION_BLOCK)
+          .Set("reasons", base::ListValue().Append(
+                              em::ExtensionInstallPolicy::REASON_RISK_SCORE))));
+  base::Value allow_value(base::DictValue().Set(
+      "1.2.3", base::DictValue().Set(
+                   "action", em::ExtensionInstallPolicy::ACTION_ALLOW)));
+
+  PolicyMap::Entry entry(POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+                         POLICY_SOURCE_CLOUD, block_value.Clone(), nullptr);
+  entry.AddConflictingPolicy(
+      PolicyMap::Entry(POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE,
+                       POLICY_SOURCE_CLOUD, allow_value.Clone(), nullptr));
+  entry.AddConflictingPolicy(
+      PolicyMap::Entry(POLICY_LEVEL_RECOMMENDED, POLICY_SCOPE_USER,
+                       POLICY_SOURCE_CLOUD, block_value.Clone(), nullptr));
+  policy_map_.Set("extension_id", std::move(entry));
+
+  EXPECT_CALL(*policy_service_,
+              GetPolicies(PolicyNamespace(POLICY_DOMAIN_EXTENSION_INSTALL,
+                                          std::string())))
+      .WillOnce(ReturnRef(policy_map_));
+
+  ExtensionInstallPoliciesValueProvider provider(profile_.get(),
+                                                 &mock_service_);
+  PolicyGroupMojoMap values = provider.GetValuesMojo();
+  ASSERT_TRUE(values.contains(kExtensionInstallPoliciesId));
+  const mojom::PolicyGroupPtr& group = values.at(kExtensionInstallPoliciesId);
+  ASSERT_TRUE(group->policies.contains("extension_id@1.2.3"));
+  const mojom::PolicyPtr& policy = group->policies.at("extension_id@1.2.3");
+
+  // The blocking mandatory user policy wins.
+  EXPECT_EQ(policy->level, mojom::PolicyLevel::kMandatory);
+  EXPECT_EQ(policy->scope, mojom::PolicyScope::kUser);
+  EXPECT_EQ(policy->value.GetDict().FindStr("action"), "block");
+
+  ASSERT_EQ(policy->conflicts.size(), 1u);
+  EXPECT_EQ(policy->conflicts[0]->scope, mojom::PolicyScope::kMachine);
+  EXPECT_EQ(policy->conflicts[0]->source, "cloud");
+  ASSERT_TRUE(policy->conflicts[0]->value.has_value());
+  EXPECT_EQ(policy->conflicts[0]->value->GetDict().FindStr("action"), "allow");
+
+  ASSERT_EQ(policy->superseded.size(), 1u);
+  EXPECT_EQ(policy->superseded[0]->level, mojom::PolicyLevel::kRecommended);
+  ASSERT_TRUE(policy->superseded[0]->value.has_value());
+  EXPECT_EQ(policy->superseded[0]->value->GetDict().FindStr("action"), "block");
+}
+
+TEST_F(ExtensionInstallPoliciesValueProviderTest, GetNamesMojo) {
+  ExtensionInstallPoliciesValueProvider provider(profile_.get(),
+                                                 &mock_service_);
+  PolicyGroupNamesMojoMap names = provider.GetNamesMojo();
+  ASSERT_TRUE(names.contains(kExtensionInstallPoliciesId));
+  EXPECT_EQ(names.at(kExtensionInstallPoliciesId)->name,
+            kExtensionInstallPoliciesName);
+  EXPECT_TRUE(names.at(kExtensionInstallPoliciesId)->policy_names.empty());
+}
+
+TEST_F(ExtensionInstallPoliciesValueProviderTest,
+       GetValuesMojo_IgnoredByInstallationMode) {
+  SetPolicy(policy_map_, kExtensionId,
+            base::Value(base::DictValue().Set(
+                "1.2.3",
+                base::DictValue()
+                    .Set("action", em::ExtensionInstallPolicy::ACTION_BLOCK)
+                    .Set("reasons",
+                         base::ListValue().Append(
+                             em::ExtensionInstallPolicy::REASON_RISK_SCORE)))));
+
+  EXPECT_CALL(*policy_service_,
+              GetPolicies(PolicyNamespace(POLICY_DOMAIN_EXTENSION_INSTALL,
+                                          std::string())))
+      .WillRepeatedly(ReturnRef(policy_map_));
+
+  // Explicitly allow the extension.
+  {
+    extensions::ExtensionManagementPrefUpdater<
+        sync_preferences::TestingPrefServiceSyncable>
+        pref_updater(profile_->GetTestingPrefService());
+    pref_updater.SetIndividualExtensionInstallationAllowed(kExtensionId, true);
+  }
+
+  ExtensionInstallPoliciesValueProvider provider(profile_.get(),
+                                                 &mock_service_);
+  PolicyGroupMojoMap values = provider.GetValuesMojo();
+  ASSERT_TRUE(values.contains(kExtensionInstallPoliciesId));
+  const std::string policy_name = absl::StrFormat("%s@1.2.3", kExtensionId);
+  const mojom::PolicyGroupPtr& group = values.at(kExtensionInstallPoliciesId);
+  ASSERT_TRUE(group->policies.contains(policy_name));
+  const mojom::PolicyPtr& policy = group->policies.at(policy_name);
+  EXPECT_TRUE(policy->ignored);
+  EXPECT_EQ(base::UTF8ToUTF16(policy->info),
+            l10n_util::GetStringUTF16(
+                IDS_POLICY_EXTENSION_INSTALL_IGNORED_BY_INSTALLATION_MODE));
+}
 #endif  // BUIDLFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)

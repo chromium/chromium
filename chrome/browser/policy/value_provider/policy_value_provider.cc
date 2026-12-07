@@ -4,10 +4,7 @@
 
 #include "chrome/browser/policy/value_provider/policy_value_provider.h"
 
-#include <utility>
-
 #include "base/observer_list.h"
-#include "components/policy/resources/webui/mojom/policy.mojom.h"
 
 namespace policy {
 
@@ -29,16 +26,6 @@ void PolicyValueProvider::AddObserver(Observer* observer) {
 
 void PolicyValueProvider::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
-}
-
-base::flat_map<std::string, policy::mojom::PolicyGroupPtr>
-PolicyValueProvider::GetValuesMojo() const {
-  return {};
-}
-
-base::flat_map<std::string, policy::mojom::PolicyGroupNamesPtr>
-PolicyValueProvider::GetNamesMojo() const {
-  return {};
 }
 
 }  // namespace policy

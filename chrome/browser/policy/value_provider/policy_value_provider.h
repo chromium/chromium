@@ -35,16 +35,18 @@ class PolicyValueProvider {
   virtual ~PolicyValueProvider();
 
   // Returns the dictionary containing policy values.
-  virtual base::DictValue GetValues() = 0;
   // TODO(crbug.com/40897784): Remove the non-mojo version once the migration is
-  // complete and make the mojo definition pure.
-  virtual PolicyGroupMojoMap GetValuesMojo() const;
+  // complete.
+  virtual base::DictValue GetValues() = 0;
+  // Returns the policy groups keyed by their ID.
+  virtual PolicyGroupMojoMap GetValuesMojo() const = 0;
 
   // Returns the dictionary containing the policy names.
-  virtual base::DictValue GetNames() = 0;
   // TODO(crbug.com/40897784): Remove the non-mojo version once the migration is
-  // complete and make the mojo definition pure.
-  virtual PolicyGroupNamesMojoMap GetNamesMojo() const;
+  // complete.
+  virtual base::DictValue GetNames() = 0;
+  // Returns the policy names of each policy group keyed by the group's ID.
+  virtual PolicyGroupNamesMojoMap GetNamesMojo() const = 0;
 
   // Refreshes the policy values and notifies the observers.
   virtual void Refresh();

@@ -54,24 +54,6 @@ std::string_view PolicyLevelToString(policy::PolicyLevel level) {
   }
 }
 
-policy::mojom::PolicyScope ToMojoPolicyScope(policy::PolicyScope scope) {
-  switch (scope) {
-    case policy::POLICY_SCOPE_USER:
-      return policy::mojom::PolicyScope::kUser;
-    case policy::POLICY_SCOPE_MACHINE:
-      return policy::mojom::PolicyScope::kMachine;
-  }
-}
-
-policy::mojom::PolicyLevel ToMojoPolicyLevel(policy::PolicyLevel level) {
-  switch (level) {
-    case policy::POLICY_LEVEL_RECOMMENDED:
-      return policy::mojom::PolicyLevel::kRecommended;
-    case policy::POLICY_LEVEL_MANDATORY:
-      return policy::mojom::PolicyLevel::kMandatory;
-  }
-}
-
 // Policy metadata inherited from the ManagedConfigurationPerOrigin policy.
 // All fields are unset if that policy is not set.
 struct PolicyMetadata {
@@ -133,10 +115,12 @@ policy::mojom::PolicyPtr CreateManagedConfigurationEntryMojo(
   if (metadata.source) {
     config_entry->source = policy::kPolicySources[*metadata.source].name;
   }
-  config_entry->scope = metadata.scope ? ToMojoPolicyScope(*metadata.scope)
-                                       : policy::mojom::PolicyScope::kMachine;
-  config_entry->level = metadata.level ? ToMojoPolicyLevel(*metadata.level)
-                                       : policy::mojom::PolicyLevel::kMandatory;
+  config_entry->scope = metadata.scope
+                            ? policy::ToMojoPolicyScope(*metadata.scope)
+                            : policy::mojom::PolicyScope::kMachine;
+  config_entry->level = metadata.level
+                            ? policy::ToMojoPolicyLevel(*metadata.level)
+                            : policy::mojom::PolicyLevel::kMandatory;
   return config_entry;
 }
 

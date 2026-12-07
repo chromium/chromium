@@ -261,4 +261,24 @@ base::DictValue ChromePolicyConversions::GetPrecedencePolicies() {
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
+mojom::PolicyLevel ToMojoPolicyLevel(PolicyLevel level) {
+  switch (level) {
+    case POLICY_LEVEL_MANDATORY:
+      return mojom::PolicyLevel::kMandatory;
+    case POLICY_LEVEL_RECOMMENDED:
+      return mojom::PolicyLevel::kRecommended;
+  }
+  NOTREACHED();
+}
+
+mojom::PolicyScope ToMojoPolicyScope(PolicyScope scope) {
+  switch (scope) {
+    case POLICY_SCOPE_USER:
+      return mojom::PolicyScope::kUser;
+    case POLICY_SCOPE_MACHINE:
+      return mojom::PolicyScope::kMachine;
+  }
+  NOTREACHED();
+}
+
 }  // namespace policy

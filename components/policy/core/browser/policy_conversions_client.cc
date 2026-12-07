@@ -18,6 +18,7 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/policy/core/browser/configuration_policy_handler_list.h"
+#include "components/policy/core/browser/policy_conversions.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_details.h"
 #include "components/policy/core/common/policy_logger.h"
@@ -64,28 +65,6 @@ std::optional<bool> GetAllSourcesMerged(const PolicyMap::Entry& policy) {
     }
   }
   return true;
-}
-
-mojom::PolicyLevel ToMojoPolicyLevel(PolicyLevel level) {
-  switch (level) {
-    case POLICY_LEVEL_MANDATORY:
-      return mojom::PolicyLevel::kMandatory;
-    case POLICY_LEVEL_RECOMMENDED:
-      return mojom::PolicyLevel::kRecommended;
-    default:
-      NOTREACHED();
-  }
-}
-
-mojom::PolicyScope ToMojoPolicyScope(PolicyScope scope) {
-  switch (scope) {
-    case POLICY_SCOPE_USER:
-      return mojom::PolicyScope::kUser;
-    case POLICY_SCOPE_MACHINE:
-      return mojom::PolicyScope::kMachine;
-    default:
-      NOTREACHED();
-  }
 }
 
 }  // namespace
