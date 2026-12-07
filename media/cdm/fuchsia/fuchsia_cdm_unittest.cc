@@ -26,12 +26,15 @@
 #include "base/fuchsia/mem_buffer_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/message_loop/message_pump_type.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/threading/thread.h"
 #include "media/base/callback_registry.h"
 #include "media/base/cdm_callback_promise.h"
 #include "media/base/cdm_context.h"
@@ -168,11 +171,15 @@ class FakeContentDecryptionModule final
     binding_.Close(status);
   }
 
+  bool is_bound() const { return binding_.is_bound(); }
+
   FakeLicenseSession& last_session() { return sessions_.back(); }
 
   FakeLicenseSession& session(size_t index) { return sessions_[index]; }
 
   size_t sessions_count() const { return sessions_.size(); }
+
+  size_t decryptors_count() const { return decryptors_count_; }
 
   void set_next_session_error(drm::Error error) { next_session_error_ = error; }
 
@@ -254,9 +261,16 @@ class FakeContentDecryptionModule final
     }
   }
 
+  void CreateDecryptor(drm::DecryptorParams params,
+                       fidl::InterfaceRequest<fuchsia::media::StreamProcessor>
+                           request) override {
+    ++decryptors_count_;
+  }
+
  private:
   fidl::Binding<drm::ContentDecryptionModule> binding_{this};
   std::deque<FakeLicenseSession> sessions_;
+  size_t decryptors_count_ = 0;
   int next_session_id_ = 1;
   std::optional<drm::Error> next_session_error_;
   LoadSessionBehavior load_session_behavior_ = LoadSessionBehavior::kSucceed;
@@ -306,6 +320,20 @@ class FuchsiaCdmTest : public testing::Test {
             session_future.GetCallback<const std::string&>(),
             base::BindOnce(&FailOnReject)));
     return session_future.Take();
+  }
+
+  // Calls CreateStreamDecryptor() on another thread, as media decoders do.
+  // Joins that thread without running the main loop, so the CreateDecryptor()
+  // task posted back to this thread is still pending on return.
+  void CreateStreamDecryptorOnMediaThread() {
+    base::Thread media_thread("Media");
+    ASSERT_TRUE(media_thread.StartWithOptions(
+        base::Thread::Options(base::MessagePumpType::IO, 0)));
+    media_thread.task_runner()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          cdm_->CreateStreamDecryptor(/*secure_mode=*/false);
+        }));
+    media_thread.Stop();
   }
 
   base::test::TaskEnvironment task_environment_{
@@ -669,6 +697,37 @@ TEST_F(FuchsiaCdmTest, OnLicenseMessageGeneratedSurvivesSessionClose) {
   EXPECT_TRUE(message_handled.Wait());
   EXPECT_TRUE(closed_cb.Wait());
   EXPECT_TRUE(close_promise.Wait());
+}
+
+TEST_F(FuchsiaCdmTest, CreateStreamDecryptorOnMediaThread) {
+  ProvisionCdm();
+  CreateStreamDecryptorOnMediaThread();
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return fake_cdm_.decryptors_count() == 1u; }));
+}
+
+TEST_F(FuchsiaCdmTest, CreateStreamDecryptorAfterDisconnect) {
+  fake_cdm_.Close();
+  ASSERT_EQ(ready_future_.Take(),
+            std::make_tuple(false, CreateCdmStatus::kDisconnectionError));
+  CreateStreamDecryptorOnMediaThread();
+
+  // Run the pending CreateDecryptor() task, which must drop the request.
+  base::test::TestFuture<void> flushed;
+  task_environment_.GetMainThreadTaskRunner()->PostTask(FROM_HERE,
+                                                        flushed.GetCallback());
+  EXPECT_TRUE(flushed.Wait());
+}
+
+TEST_F(FuchsiaCdmTest, CreateStreamDecryptorThenDestroyCdm) {
+  ProvisionCdm();
+  CreateStreamDecryptorOnMediaThread();
+  cdm_.reset();
+
+  // The fake reads every message queued on the channel before it sees the
+  // close, so it would count a CreateDecryptor() sent from the media thread.
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !fake_cdm_.is_bound(); }));
+  EXPECT_EQ(fake_cdm_.decryptors_count(), 0u);
 }
 
 }  // namespace media

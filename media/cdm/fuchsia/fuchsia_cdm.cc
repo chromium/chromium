@@ -9,9 +9,12 @@
 
 #include "base/fuchsia/fuchsia_logging.h"
 #include "base/fuchsia/mem_buffer_util.h"
+#include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/task/bind_post_task.h"
+#include "base/task/single_thread_task_runner.h"
 #include "media/base/callback_registry.h"
 #include "media/base/cdm_factory.h"
 #include "media/base/cdm_promise.h"
@@ -288,6 +291,10 @@ FuchsiaCdm::FuchsiaCdm(fuchsia::media::drm::ContentDecryptionModulePtr cdm,
       decryptor_(this),
       cdm_(std::move(cdm)) {
   CHECK(cdm_);
+  create_decryptor_cb_ = base::BindPostTask(
+      base::SingleThreadTaskRunner::GetCurrentDefault(),
+      base::BindRepeating(&FuchsiaCdm::CreateDecryptorOnCdmThread,
+                          weak_factory_.GetWeakPtr()));
   cdm_.events().OnProvisioned =
       fit::bind_member(this, &FuchsiaCdm::OnProvisioned);
   cdm_.set_error_handler([this](zx_status_t status) {
@@ -322,7 +329,7 @@ std::unique_ptr<SysmemBufferStream> FuchsiaCdm::CreateStreamDecryptor(
   params.mutable_input_details()->set_format_details_version_ordinal(0);
 
   fuchsia::media::StreamProcessorPtr stream_processor;
-  cdm_->CreateDecryptor(std::move(params), stream_processor.NewRequest());
+  create_decryptor_cb_.Run(std::move(params), stream_processor.NewRequest());
 
   auto decryptor =
       std::make_unique<FuchsiaStreamDecryptor>(std::move(stream_processor));
@@ -335,6 +342,17 @@ std::unique_ptr<SysmemBufferStream> FuchsiaCdm::CreateStreamDecryptor(
   }
 
   return decryptor;
+}
+
+void FuchsiaCdm::CreateDecryptorOnCdmThread(
+    fuchsia::media::drm::DecryptorParams params,
+    fidl::InterfaceRequest<fuchsia::media::StreamProcessor> request) {
+  // `cdm_` is unbound after a channel error, and calling it then would run
+  // its error handler again. Dropping `request` closes the stream's channel,
+  // which the decoder sees as a stream error.
+  if (cdm_) {
+    cdm_->CreateDecryptor(std::move(params), std::move(request));
+  }
 }
 
 void FuchsiaCdm::SetServerCertificate(

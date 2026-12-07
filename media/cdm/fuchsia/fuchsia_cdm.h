@@ -10,7 +10,8 @@
 #include <optional>
 
 #include "base/containers/flat_map.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "media/base/callback_registry.h"
 #include "media/base/cdm_context.h"
 #include "media/base/cdm_factory.h"
@@ -89,6 +90,9 @@ class MEDIA_EXPORT FuchsiaCdm : public ContentDecryptionModule,
 
   ~FuchsiaCdm() override;
 
+  void CreateDecryptorOnCdmThread(
+      fuchsia::media::drm::DecryptorParams params,
+      fidl::InterfaceRequest<fuchsia::media::StreamProcessor> request);
   void OnProvisioned();
   void OnCreateSession(std::unique_ptr<CdmSession> session,
                        uint32_t promise_id,
@@ -137,6 +141,15 @@ class MEDIA_EXPORT FuchsiaCdm : public ContentDecryptionModule,
   // reference `session_callbacks_`, so `cdm_` must be destroyed before
   // `session_callbacks_`.
   fuchsia::media::drm::ContentDecryptionModulePtr cdm_;
+
+  // Decoders call `CreateStreamDecryptor()` on the media thread, while `cdm_`
+  // is bound to the CDM thread.
+  base::RepeatingCallback<void(
+      fuchsia::media::drm::DecryptorParams,
+      fidl::InterfaceRequest<fuchsia::media::StreamProcessor>)>
+      create_decryptor_cb_;
+
+  base::WeakPtrFactory<FuchsiaCdm> weak_factory_{this};
 };
 
 }  // namespace media
