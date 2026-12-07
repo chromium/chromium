@@ -1,0 +1,12 @@
+Tests the events of a dedicated worker main script that redirects, on the page target and on the worker target, when the page has Network enabled.
+--- final response on the worker target
+status: 200, url: final.js
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+requestWillBeSent events on the page target: 1
+requestWillBeSent redirect1.pl on the page target: has the id of the response: true
+requestWillBeSent events on the worker target: 0
+
