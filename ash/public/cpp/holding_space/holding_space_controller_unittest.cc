@@ -4,7 +4,10 @@
 
 #include "ash/public/cpp/holding_space/holding_space_controller.h"
 
+#include <memory>
+
 #include "ash/public/cpp/holding_space/mock_holding_space_controller_observer.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {

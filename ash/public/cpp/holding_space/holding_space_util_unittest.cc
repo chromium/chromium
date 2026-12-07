@@ -6,8 +6,10 @@
 
 #include <string>
 
+#include "ash/public/cpp/holding_space/holding_space_file.h"
 #include "ash/public/cpp/holding_space/holding_space_item.h"
 #include "base/containers/enum_set.h"
+#include "base/containers/flat_set.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash::holding_space_util {

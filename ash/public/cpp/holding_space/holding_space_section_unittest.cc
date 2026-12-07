@@ -4,6 +4,9 @@
 
 #include "ash/public/cpp/holding_space/holding_space_section.h"
 
+#include <stddef.h>
+
+#include <optional>
 #include <set>
 
 #include "ash/public/cpp/holding_space/holding_space_item.h"

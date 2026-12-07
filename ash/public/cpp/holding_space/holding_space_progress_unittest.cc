@@ -5,6 +5,7 @@
 #include "ash/public/cpp/holding_space/holding_space_progress.h"
 
 #include <limits>
+#include <optional>
 #include <vector>
 
 #include "testing/gtest/include/gtest/gtest.h"

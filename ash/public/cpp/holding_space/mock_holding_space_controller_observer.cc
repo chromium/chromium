@@ -4,8 +4,6 @@
 
 #include "ash/public/cpp/holding_space/mock_holding_space_controller_observer.h"
 
-#include "ash/public/cpp/holding_space/holding_space_controller.h"
-
 namespace ash {
 
 MockHoldingSpaceControllerObserver::MockHoldingSpaceControllerObserver() =

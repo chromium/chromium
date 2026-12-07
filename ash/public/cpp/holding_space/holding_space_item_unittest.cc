@@ -5,22 +5,28 @@
 #include "ash/public/cpp/holding_space/holding_space_item.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
+#include "ash/public/cpp/holding_space/holding_space_colors.h"
+#include "ash/public/cpp/holding_space/holding_space_constants.h"
 #include "ash/public/cpp/holding_space/holding_space_file.h"
 #include "ash/public/cpp/holding_space/holding_space_image.h"
 #include "ash/public/cpp/holding_space/holding_space_progress.h"
 #include "ash/public/cpp/holding_space/holding_space_util.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/test/bind.h"
 #include "base/test/scoped_locale.h"
 #include "base/values.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
+#include "ui/color/color_id.h"
 #include "ui/gfx/vector_icon_types.h"
+#include "url/gurl.h"
 
 namespace ash {
 
