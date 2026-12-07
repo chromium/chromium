@@ -115,10 +115,8 @@ class BLINK_PLATFORM_EXPORT ResourceRequestSender {
       std::unique_ptr<ResourceLoadInfoNotifierWrapper>
           resource_load_info_notifier_wrapper,
       CodeCacheHost* code_cache_host,
-      base::OnceCallback<void(mojom::blink::RendererEvictionReason)>
-          evict_from_bfcache_callback,
-      base::RepeatingCallback<void(size_t)>
-          did_buffer_load_while_in_bfcache_callback);
+      base::RepeatingCallback<void(mojom::blink::RendererEvictionReason)>
+          evict_from_bfcache_callback);
 
   // Cancels the current request and `request_info_` will be released.
   virtual void Cancel(scoped_refptr<base::SequencedTaskRunner> task_runner);
