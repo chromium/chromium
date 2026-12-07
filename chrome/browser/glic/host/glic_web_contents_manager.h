@@ -38,7 +38,10 @@ class GlicWebContentsManager {
       base::RepeatingCallback<void(content::WebContents*)>;
   using NativeLoadingChangedCallback = base::RepeatingCallback<void(bool)>;
 
-  virtual ~GlicWebContentsManager() = default;
+  GlicWebContentsManager();
+  GlicWebContentsManager(const GlicWebContentsManager&) = delete;
+  GlicWebContentsManager& operator=(const GlicWebContentsManager&) = delete;
+  virtual ~GlicWebContentsManager();
 
   // Attaches this manager's WebContents to the provided Host. This must be
   // called exactly once when the manager is connected to a live panel host.
@@ -129,6 +132,13 @@ class GlicWebContentsManager {
   // Called when the host's provider switch notice is cleared without the user
   // continuing from it here, e.g. because they did in another instance.
   virtual void OnProviderSwitchNoticeCleared();
+
+  // Registers a callback invoked when this manager is being destroyed.
+  base::CallbackListSubscription AddWillDestroyCallback(
+      base::OnceClosure callback);
+
+ private:
+  base::OnceClosureList will_destroy_callbacks_;
 };
 
 }  // namespace glic

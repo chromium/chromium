@@ -366,5 +366,18 @@ TEST_F(GlicGuestObserverTest,
       pwc->web_contents()->GetPrimaryMainFrame()->GetProcess()));
 }
 
+TEST_F(GlicGuestObserverTest, DetachesWhenContentsManagerIsDestroyed) {
+  {
+    FakeWebContentsManager contents_manager;
+    GlicGuestObserver::CreateForWebContents(*web_contents(), contents_manager);
+    EXPECT_TRUE(IsGlicGuest(web_contents()));
+    EXPECT_EQ(GetContentsManagerForWebContents(web_contents()),
+              &contents_manager);
+  }
+
+  EXPECT_FALSE(IsGlicGuest(web_contents()));
+  EXPECT_EQ(GetContentsManagerForWebContents(web_contents()), nullptr);
+}
+
 }  // namespace
 }  // namespace glic

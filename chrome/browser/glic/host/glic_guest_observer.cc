@@ -7,11 +7,13 @@
 #include <tuple>
 
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/host/glic_theme_util.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/navigation_handle.h"
@@ -109,7 +111,11 @@ GlicGuestObserver::GlicGuestObserver(content::WebContents& web_contents,
                                      GlicWebContentsManager& contents_manager)
     : content::WebContentsObserver(&web_contents),
       content::WebContentsUserData<GlicGuestObserver>(web_contents),
-      contents_manager_(contents_manager) {
+      contents_manager_(contents_manager),
+      contents_manager_destroyed_subscription_(
+          contents_manager.AddWillDestroyCallback(
+              base::BindOnce(&GlicGuestObserver::OnContentsManagerDestroyed,
+                             base::Unretained(this)))) {
   MaybeUpdateTopLevelScreenInfo();
 }
 
@@ -209,6 +215,13 @@ void GlicGuestObserver::MaybeUpdateTopLevelScreenInfo() {
                                                        /*stay_hidden=*/true,
                                                        /*stay_awake=*/false,
                                                        /*is_activity=*/false);
+}
+
+void GlicGuestObserver::OnContentsManagerDestroyed() {
+  if (web_contents()) {
+    web_contents()->RemoveUserData(UserDataKey());
+    // `this` is destroyed by RemoveUserData().
+  }
 }
 
 }  // namespace glic
