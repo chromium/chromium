@@ -9,6 +9,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "build/build_config.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/loader/navigation_predictor.mojom-blink.h"
 #include "third_party/blink/public/mojom/webpreferences/web_preferences.mojom-blink.h"
@@ -28,7 +29,6 @@
 #include "third_party/blink/renderer/core/loader/anchor_element_interaction_tracker.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
-#include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/widget/frame_widget.h"
 
 namespace blink {
@@ -195,7 +195,7 @@ HTMLAnchorElementBase* AnchorElementViewportPositionTracker::MaybeObserveAnchor(
              smallest_observed_anchor_it->percent_area < percent_area) {
     should_observe = true;
     Node* node =
-        DOMNodeIds::NodeForId(smallest_observed_anchor_it->dom_node_id);
+        DOMNodeIds::NodeForId(smallest_observed_anchor_it->dom_node_id.value());
     CHECK(node);
     anchor_unobserved = To<HTMLAnchorElementBase>(node);
     if (intersection_observer_) {
@@ -212,11 +212,11 @@ HTMLAnchorElementBase* AnchorElementViewportPositionTracker::MaybeObserveAnchor(
     }
     observed_anchors_.insert(
         {.percent_area = percent_area,
-         .dom_node_id = DOMNodeIds::IdForNode(&anchor_element)});
+         .dom_node_id = DOMNodeIdType(DOMNodeIds::IdForNode(&anchor_element))});
   } else {
     not_observed_anchors_.insert(
         {.percent_area = percent_area,
-         .dom_node_id = DOMNodeIds::IdForNode(&anchor_element)});
+         .dom_node_id = DOMNodeIdType(DOMNodeIds::IdForNode(&anchor_element))});
   }
 
   return anchor_unobserved;
@@ -224,7 +224,7 @@ HTMLAnchorElementBase* AnchorElementViewportPositionTracker::MaybeObserveAnchor(
 
 void AnchorElementViewportPositionTracker::RemoveAnchor(
     HTMLAnchorElementBase& anchor) {
-  if (DOMNodeId node_id = DOMNodeIds::ExistingIdForNode(&anchor);
+  if (DOMNodeIdType node_id(DOMNodeIds::ExistingIdForNode(&anchor));
       node_id && max_number_of_observations_) {
     // Note: We use std::ranges::find instead of std::set::find here
     // (and below) as we don't have a way to map HTMLAnchorElementBase ->
@@ -242,7 +242,7 @@ void AnchorElementViewportPositionTracker::RemoveAnchor(
             std::prev(not_observed_anchors_.end());
         if (intersection_observer_) {
           intersection_observer_->observe(To<Element>(DOMNodeIds::NodeForId(
-              largest_non_observed_anchor_it->dom_node_id)));
+              largest_non_observed_anchor_it->dom_node_id.value())));
         }
         observed_anchors_.insert(
             not_observed_anchors_.extract(largest_non_observed_anchor_it));
@@ -481,8 +481,8 @@ void AnchorElementViewportPositionTracker::InitializeIntersectionObserver() {
        .delay = intersection_observer_delay_});
 
   for (const AnchorObservation& observed_anchor : observed_anchors_) {
-    intersection_observer_->observe(
-        To<Element>(DOMNodeIds::NodeForId(observed_anchor.dom_node_id)));
+    intersection_observer_->observe(To<Element>(
+        DOMNodeIds::NodeForId(observed_anchor.dom_node_id.value())));
   }
 }
 

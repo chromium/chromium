@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/loader/navigation_predictor.mojom-blink-forward.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -141,8 +142,8 @@ class CORE_EXPORT AnchorElementViewportPositionTracker
     // mojom::blink::AnchorElementMetrics::ratio_area * 100 (see documentation
     // in navigation_predictor.mojom).
     int percent_area;
-    // DOMNodeId for the anchor this AnchorObservation is created for.
-    DOMNodeId dom_node_id;
+    // ID of the anchor this AnchorObservation is created for.
+    DOMNodeIdType dom_node_id;
 
     bool operator==(const AnchorObservation&) const = default;
     auto operator<=>(const AnchorObservation&) const = default;
