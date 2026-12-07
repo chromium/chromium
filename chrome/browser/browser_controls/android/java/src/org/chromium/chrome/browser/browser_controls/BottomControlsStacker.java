@@ -887,7 +887,12 @@ public class BottomControlsStacker implements BrowserControlsStateProvider.Obser
                 continue;
             }
             mLayerVisibilities.put(type, isLayerVisible);
-            if (isLayerVisible) ++mNumberOfVisibleLayers;
+            if (isLayerVisible) {
+                ++mNumberOfVisibleLayers;
+                if (ChromeFeatureList.sBottomControlsJankImprovement.isEnabled()) {
+                    mDispatchedHiddenYOffsets.delete(type);
+                }
+            }
         }
     }
 

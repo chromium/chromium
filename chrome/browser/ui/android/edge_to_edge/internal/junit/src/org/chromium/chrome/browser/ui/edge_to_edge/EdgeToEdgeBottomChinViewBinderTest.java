@@ -5,12 +5,15 @@
 package org.chromium.chrome.browser.ui.edge_to_edge;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.CAN_SHOW;
+import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.CAN_SHOW_SCENE_LAYER;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.HEIGHT;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.IS_VISIBLE;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.Y_OFFSET;
@@ -49,6 +52,7 @@ public class EdgeToEdgeBottomChinViewBinderTest {
         mModel =
                 new PropertyModel.Builder(EdgeToEdgeBottomChinProperties.ALL_KEYS)
                         .with(EdgeToEdgeBottomChinProperties.CAN_SHOW, true)
+                        .with(EdgeToEdgeBottomChinProperties.CAN_SHOW_SCENE_LAYER, true)
                         .with(EdgeToEdgeBottomChinProperties.Y_OFFSET, 0)
                         .with(EdgeToEdgeBottomChinProperties.HEIGHT, 60)
                         .with(EdgeToEdgeBottomChinProperties.IS_VISIBLE, true)
@@ -98,10 +102,19 @@ public class EdgeToEdgeBottomChinViewBinderTest {
     public void testUpdate_CanShow() {
         mModel.set(CAN_SHOW, false);
         assertEquals(View.GONE, mAndroidView.getVisibility());
-        verify(mSceneLayer).setCanShow(eq(false));
+        verify(mSceneLayer, never()).setCanShow(anyBoolean());
 
         mModel.set(CAN_SHOW, true);
         assertEquals(View.VISIBLE, mAndroidView.getVisibility());
+        verify(mSceneLayer, never()).setCanShow(anyBoolean());
+    }
+
+    @Test
+    public void testUpdate_CanShowSceneLayer() {
+        mModel.set(CAN_SHOW_SCENE_LAYER, false);
+        verify(mSceneLayer).setCanShow(eq(false));
+
+        mModel.set(CAN_SHOW_SCENE_LAYER, true);
         verify(mSceneLayer).setCanShow(eq(true));
     }
 

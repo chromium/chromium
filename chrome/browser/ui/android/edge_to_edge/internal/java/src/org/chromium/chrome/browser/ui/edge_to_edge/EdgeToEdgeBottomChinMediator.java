@@ -4,6 +4,7 @@
 package org.chromium.chrome.browser.ui.edge_to_edge;
 
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.CAN_SHOW;
+import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.CAN_SHOW_SCENE_LAYER;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.COLOR;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.DIVIDER_COLOR;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.HAS_CONSTRAINT;
@@ -230,6 +231,18 @@ class EdgeToEdgeBottomChinMediator
         if (heightChanged || visibilityChanged || layerVisibilityChanged) {
             mBottomControlsStacker.requestLayerUpdate(false);
         }
+        // Covers height/edge-to-edge/fullscreen changes even when requestLayerUpdate does not
+        // reposition.
+        updateCanShowSceneLayer();
+    }
+
+    private void updateCanShowSceneLayer() {
+        mModel.set(
+                CAN_SHOW_SCENE_LAYER,
+                mBottomControlsStacker.isLayerVisible(getType())
+                        && mIsDrawingToEdge
+                        && mModel.get(HEIGHT) > 0
+                        && !mFullscreenManager.getPersistentFullscreenMode());
     }
 
     // LayoutStateProvider.LayoutStateObserver
@@ -342,6 +355,10 @@ class EdgeToEdgeBottomChinMediator
 
         mModel.set(IS_VISIBLE, isVisibleBasedOnOffset());
         mModel.set(Y_OFFSET, layerYOffset);
+        // Stacker visibility flips caused by other layers trigger repositionLayers ->
+        // onBrowserControlsOffsetUpdate; scroll offset updates leave visibility unchanged so
+        // PropertyModel#set dedups without scheduling a compositor frame.
+        updateCanShowSceneLayer();
     }
 
     @Override

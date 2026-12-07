@@ -2422,6 +2422,44 @@ public class BottomControlsStackerUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.BOTTOM_CONTROLS_JANK_IMPROVEMENT)
+    public void repositionLayers_clearsHiddenCacheWhenVisibleBeforeReposition() {
+        doReturn(true).when(mBrowserControlsSizer).offsetOverridden();
+        TestLayer layer =
+                spy(
+                        new TestLayer(
+                                BOTTOM_LAYER,
+                                50,
+                                LayerScrollBehavior.DEFAULT_SCROLL_OFF,
+                                LayerVisibility.VISIBLE));
+        mBottomControlsStacker.addLayer(layer);
+        mBottomControlsStacker.requestLayerUpdate(false);
+        verify(layer, times(1)).onBrowserControlsOffsetUpdate(anyInt());
+
+        // Hide the layer so mDispatchedHiddenYOffsets records the hidden offset.
+        layer.setVisibility(LayerVisibility.HIDDEN);
+        mBottomControlsStacker.requestLayerUpdate(false);
+        verify(layer, times(2)).onBrowserControlsOffsetUpdate(anyInt());
+        verify(layer, times(1)).onBrowserControlsOffsetUpdate(50);
+
+        // Flip back to VISIBLE during a deferred visibility update without repositioning yet.
+        layer.setVisibility(LayerVisibility.VISIBLE);
+        mBottomControlsStacker.updateLayerVisibilitiesAndSizes();
+        assertTrue(mBottomControlsStacker.isLayerVisible(BOTTOM_LAYER));
+
+        // Flip back to HIDDEN before any reposition runs; the hidden offset should be dispatched
+        // again because updateLayerVisibilities() cleared mDispatchedHiddenYOffsets.
+        layer.setVisibility(LayerVisibility.HIDDEN);
+        mBottomControlsStacker.requestLayerUpdate(false);
+        verify(layer, times(2)).onBrowserControlsOffsetUpdate(50);
+        verify(layer, times(3)).onBrowserControlsOffsetUpdate(anyInt());
+
+        // Subsequent repositionings while still HIDDEN remain deduplicated.
+        onBottomControlsOffsetChanged(0, 0, false);
+        verify(layer, times(3)).onBrowserControlsOffsetUpdate(anyInt());
+    }
+
+    @Test
     @EnableFeatures({
         ChromeFeatureList.ANDROID_BOTTOM_BAR,
         ChromeFeatureList.BOTTOM_CONTROLS_JANK_IMPROVEMENT

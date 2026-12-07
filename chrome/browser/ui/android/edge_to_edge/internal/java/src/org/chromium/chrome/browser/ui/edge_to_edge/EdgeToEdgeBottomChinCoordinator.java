@@ -21,7 +21,6 @@ import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 
-import java.util.Collections;
 import java.util.Set;
 
 /**
@@ -94,6 +93,7 @@ public class EdgeToEdgeBottomChinCoordinator implements Destroyable, SystemBarCo
         PropertyModel model =
                 new PropertyModel.Builder(EdgeToEdgeBottomChinProperties.ALL_KEYS)
                         .with(EdgeToEdgeBottomChinProperties.CAN_SHOW, false)
+                        .with(EdgeToEdgeBottomChinProperties.CAN_SHOW_SCENE_LAYER, false)
                         .with(EdgeToEdgeBottomChinProperties.COLOR, Color.TRANSPARENT)
                         .with(EdgeToEdgeBottomChinProperties.DIVIDER_COLOR, Color.TRANSPARENT)
                         .with(EdgeToEdgeBottomChinProperties.Y_OFFSET, 0)
@@ -107,8 +107,9 @@ public class EdgeToEdgeBottomChinCoordinator implements Destroyable, SystemBarCo
                         ? Set.of(
                                 EdgeToEdgeBottomChinProperties.Y_OFFSET,
                                 EdgeToEdgeBottomChinProperties.OFFSET_TAG,
-                                EdgeToEdgeBottomChinProperties.IS_VISIBLE)
-                        : Collections.emptySet();
+                                EdgeToEdgeBottomChinProperties.IS_VISIBLE,
+                                EdgeToEdgeBottomChinProperties.CAN_SHOW)
+                        : Set.of(EdgeToEdgeBottomChinProperties.CAN_SHOW_SCENE_LAYER);
         mLayoutManager.createCompositorMCPWithExclusions(
                 model, sceneLayer, EdgeToEdgeBottomChinViewBinder::bindCompositorMCP, exclusions);
 

@@ -7,14 +7,17 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.CAN_SHOW;
+import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.CAN_SHOW_SCENE_LAYER;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.COLOR;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.DIVIDER_COLOR;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.HEIGHT;
@@ -38,21 +41,30 @@ import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRule;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.cc.input.OffsetTag;
+import org.chromium.chrome.browser.browser_controls.BottomControlsLayer;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerScrollBehavior;
+import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerType;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerVisibility;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsSizer;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.ui.KeyboardVisibilityDelegate;
+import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.insets.InsetObserver;
+import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
+import org.chromium.ui.modelutil.PropertyObservable;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @RunWith(ParameterizedRobolectricTestRunner.class)
 public class EdgeToEdgeBottomChinMediatorTest {
@@ -71,8 +83,10 @@ public class EdgeToEdgeBottomChinMediatorTest {
     @Mock private LayoutManager mLayoutManager;
     @Mock private EdgeToEdgeController mEdgeToEdgeController;
     @Mock private BottomControlsStacker mBottomControlsStacker;
+    @Mock private BrowserControlsSizer mBrowserControlsSizer;
     @Mock private BrowserControlsStateProvider mBrowserControlsStateProvider;
     @Mock private FullscreenManager mFullscreenManager;
+    @Mock private WindowAndroid mWindowAndroid;
 
     private PropertyModel mModel;
     private EdgeToEdgeBottomChinMediator mMediator;
@@ -472,22 +486,12 @@ public class EdgeToEdgeBottomChinMediatorTest {
     public void testBciv_chinStillCompositedWhenRendererScrollsControlsBackOn() {
         // Bind the model to a real scene layer, as EdgeToEdgeBottomChinCoordinator does, so the
         // assertion is on what is actually submitted in the browser's compositor frame.
-        EdgeToEdgeBottomChinSceneLayer sceneLayer =
-                new EdgeToEdgeBottomChinSceneLayer(null) {
-                    @Override
-                    protected void initializeNative() {}
-                };
-        View androidView = new View(ContextUtils.getApplicationContext());
-        androidView.setLayoutParams(
-                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
-        PropertyModelChangeProcessor.create(
-                mModel,
-                new EdgeToEdgeBottomChinViewBinder.ViewHolder(androidView, sceneLayer),
-                EdgeToEdgeBottomChinViewBinder::bind);
+        EdgeToEdgeBottomChinSceneLayer sceneLayer = bindSceneLayer();
 
         // Chin can show, BCIV is active and controls are fully shown with the bottom bar's color.
         doReturn(LayoutType.BROWSING).when(mLayoutManager).getActiveLayoutType();
         onToEdgeChange(DEFAULT_HEIGHT, /* isDrawingToEdge= */ true, /* isPageOptInToEdge= */ false);
+        doReturn(true).when(mBottomControlsStacker).isLayerVisible(LayerType.BOTTOM_CHIN);
         mModel.set(OFFSET_TAG, OffsetTag.createRandom());
         doReturn(mBrowserControlsStateProvider).when(mBottomControlsStacker).getBrowserControls();
         doReturn(0).when(mBrowserControlsStateProvider).getBottomControlOffset();
@@ -568,6 +572,270 @@ public class EdgeToEdgeBottomChinMediatorTest {
         // When the stacker dispatches the resting offset (0), the chin is visible again.
         mMediator.onBrowserControlsOffsetUpdate(0);
         assertTrue(mModel.get(IS_VISIBLE));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOTTOM_CONTROLS_JANK_IMPROVEMENT)
+    public void testSceneLayerVisibility_hubFollowsStackerVisibility() {
+        EdgeToEdgeBottomChinSceneLayer sceneLayer = bindVisibleSceneLayer();
+        assertTrue(mModel.get(CAN_SHOW));
+
+        // Entering HUB disables CAN_SHOW, but the scene layer stays showing while the stacker
+        // still marks the bottom chin visible (e.g. alongside another visible bottom control).
+        doReturn(LayoutType.HUB).when(mLayoutManager).getActiveLayoutType();
+        mMediator.onStartedShowing(LayoutType.HUB);
+        assertFalse(mModel.get(CAN_SHOW));
+        assertTrue(mModel.get(CAN_SHOW_SCENE_LAYER));
+        assertTrue(sceneLayer.isSceneOverlayTreeShowing());
+
+        // Once the stacker hides the chin, the scene layer stops showing.
+        doReturn(false).when(mBottomControlsStacker).isLayerVisible(LayerType.BOTTOM_CHIN);
+        mMediator.onBrowserControlsOffsetUpdate(DEFAULT_HEIGHT);
+        assertFalse(mModel.get(CAN_SHOW_SCENE_LAYER));
+        assertFalse(sceneLayer.isSceneOverlayTreeShowing());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOTTOM_CONTROLS_JANK_IMPROVEMENT)
+    public void testSceneLayerVisibility_hiddenWhenZeroHeight() {
+        EdgeToEdgeBottomChinSceneLayer sceneLayer = bindVisibleSceneLayer();
+
+        onToEdgeChange(0, /* isDrawingToEdge= */ true, /* isPageOptInToEdge= */ false);
+        assertFalse(mModel.get(CAN_SHOW_SCENE_LAYER));
+        assertFalse(sceneLayer.isSceneOverlayTreeShowing());
+
+        onToEdgeChange(DEFAULT_HEIGHT, /* isDrawingToEdge= */ true, /* isPageOptInToEdge= */ false);
+        assertTrue(mModel.get(CAN_SHOW_SCENE_LAYER));
+        assertTrue(sceneLayer.isSceneOverlayTreeShowing());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOTTOM_CONTROLS_JANK_IMPROVEMENT)
+    public void testSceneLayerVisibility_hiddenWhenNotDrawingToEdge() {
+        EdgeToEdgeBottomChinSceneLayer sceneLayer = bindVisibleSceneLayer();
+
+        onToEdgeChange(
+                DEFAULT_HEIGHT, /* isDrawingToEdge= */ false, /* isPageOptInToEdge= */ false);
+        assertFalse(mModel.get(CAN_SHOW_SCENE_LAYER));
+        assertFalse(sceneLayer.isSceneOverlayTreeShowing());
+
+        onToEdgeChange(DEFAULT_HEIGHT, /* isDrawingToEdge= */ true, /* isPageOptInToEdge= */ false);
+        assertTrue(mModel.get(CAN_SHOW_SCENE_LAYER));
+        assertTrue(sceneLayer.isSceneOverlayTreeShowing());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOTTOM_CONTROLS_JANK_IMPROVEMENT)
+    public void testSceneLayerVisibility_hiddenInPersistentFullscreen() {
+        EdgeToEdgeBottomChinSceneLayer sceneLayer = bindVisibleSceneLayer();
+
+        doReturn(true).when(mFullscreenManager).getPersistentFullscreenMode();
+        mMediator.onEnterFullscreen(null, null);
+        assertFalse(mModel.get(CAN_SHOW_SCENE_LAYER));
+        assertFalse(sceneLayer.isSceneOverlayTreeShowing());
+
+        doReturn(false).when(mFullscreenManager).getPersistentFullscreenMode();
+        mMediator.onExitFullscreen(null);
+        assertTrue(mModel.get(CAN_SHOW_SCENE_LAYER));
+        assertTrue(sceneLayer.isSceneOverlayTreeShowing());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOTTOM_CONTROLS_JANK_IMPROVEMENT)
+    public void testRealStacker_hubKeepsChinCompositedUntilOtherLayerHides() {
+        try (RealStackerFixture fixture = new RealStackerFixture()) {
+            // BROWSING with edge-to-edge active shows both CAN_SHOW and CAN_SHOW_SCENE_LAYER.
+            fixture.mChinMediator.onToEdgeChange(
+                    DEFAULT_HEIGHT, /* isDrawingToEdge= */ true, /* isPageOptInToEdge= */ false);
+            assertTrue(fixture.mChinModel.get(CAN_SHOW));
+            assertTrue(fixture.mChinModel.get(CAN_SHOW_SCENE_LAYER));
+            assertTrue(fixture.mStacker.isLayerVisible(LayerType.BOTTOM_CHIN));
+
+            // Entering HUB disables CAN_SHOW while the other VISIBLE layer keeps the chin visible
+            // in the stacker and composited.
+            doReturn(LayoutType.HUB).when(mLayoutManager).getActiveLayoutType();
+            fixture.mChinMediator.onStartedShowing(LayoutType.HUB);
+            assertFalse(fixture.mChinModel.get(CAN_SHOW));
+            assertTrue(fixture.mStacker.isLayerVisible(LayerType.BOTTOM_CHIN));
+            assertTrue(fixture.mChinModel.get(CAN_SHOW_SCENE_LAYER));
+
+            // Hiding the other layer hides the chin in the stacker and flips CAN_SHOW_SCENE_LAYER
+            // to false.
+            fixture.setOtherLayerVisibility(LayerVisibility.HIDDEN);
+            assertFalse(fixture.mStacker.isLayerVisible(LayerType.BOTTOM_CHIN));
+            assertFalse(fixture.mChinModel.get(CAN_SHOW_SCENE_LAYER));
+
+            // Re-showing the other layer restores stacker visibility and CAN_SHOW_SCENE_LAYER.
+            fixture.setOtherLayerVisibility(LayerVisibility.VISIBLE);
+            assertTrue(fixture.mStacker.isLayerVisible(LayerType.BOTTOM_CHIN));
+            assertTrue(fixture.mChinModel.get(CAN_SHOW_SCENE_LAYER));
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOTTOM_CONTROLS_JANK_IMPROVEMENT)
+    public void testRealStacker_scrollOffsetUpdatesDoNotNotifyCanShowSceneLayer() {
+        try (RealStackerFixture fixture = new RealStackerFixture()) {
+            fixture.mChinMediator.onToEdgeChange(
+                    DEFAULT_HEIGHT, /* isDrawingToEdge= */ true, /* isPageOptInToEdge= */ false);
+            doReturn(LayoutType.HUB).when(mLayoutManager).getActiveLayoutType();
+            fixture.mChinMediator.onStartedShowing(LayoutType.HUB);
+            assertTrue(fixture.mStacker.isLayerVisible(LayerType.BOTTOM_CHIN));
+            assertTrue(fixture.mChinModel.get(CAN_SHOW_SCENE_LAYER));
+
+            // Scroll offset updates emit 0 CAN_SHOW_SCENE_LAYER notifications while visible.
+            fixture.mCanShowSceneLayerNotifications.set(0);
+            fixture.dispatchBottomOffset(20);
+            assertEquals(20, fixture.mChinModel.get(Y_OFFSET));
+            assertTrue(fixture.mChinModel.get(CAN_SHOW_SCENE_LAYER));
+            assertEquals(0, fixture.mCanShowSceneLayerNotifications.get());
+
+            // Hiding the other layer notifies CAN_SHOW_SCENE_LAYER once; subsequent scroll offsets
+            // remain deduped while hidden.
+            fixture.setOtherLayerVisibility(LayerVisibility.HIDDEN);
+            assertFalse(fixture.mStacker.isLayerVisible(LayerType.BOTTOM_CHIN));
+            assertFalse(fixture.mChinModel.get(CAN_SHOW_SCENE_LAYER));
+            assertEquals(1, fixture.mCanShowSceneLayerNotifications.get());
+
+            fixture.dispatchBottomOffset(30);
+            assertFalse(fixture.mChinModel.get(CAN_SHOW_SCENE_LAYER));
+            assertEquals(1, fixture.mCanShowSceneLayerNotifications.get());
+        }
+    }
+
+    private EdgeToEdgeBottomChinSceneLayer bindVisibleSceneLayer() {
+        EdgeToEdgeBottomChinSceneLayer sceneLayer = bindSceneLayer();
+        doReturn(LayoutType.BROWSING).when(mLayoutManager).getActiveLayoutType();
+        onToEdgeChange(DEFAULT_HEIGHT, /* isDrawingToEdge= */ true, /* isPageOptInToEdge= */ false);
+        doReturn(true).when(mBottomControlsStacker).isLayerVisible(LayerType.BOTTOM_CHIN);
+        mMediator.onBrowserControlsOffsetUpdate(0);
+        assertTrue(mModel.get(CAN_SHOW_SCENE_LAYER));
+        assertTrue(sceneLayer.isSceneOverlayTreeShowing());
+        return sceneLayer;
+    }
+
+    private final class RealStackerFixture implements AutoCloseable {
+        final BottomControlsStacker mStacker;
+        final PropertyModel mChinModel;
+        final EdgeToEdgeBottomChinMediator mChinMediator;
+        final AtomicInteger mCanShowSceneLayerNotifications = new AtomicInteger();
+        private @LayerVisibility int mOtherLayerVisibility = LayerVisibility.VISIBLE;
+
+        RealStackerFixture() {
+            mStacker =
+                    new BottomControlsStacker(
+                            mBrowserControlsSizer,
+                            ContextUtils.getApplicationContext(),
+                            mWindowAndroid);
+            final int[] lastHeights = new int[] {0, 0};
+            doAnswer(invocation -> lastHeights[0])
+                    .when(mBrowserControlsSizer)
+                    .getBottomControlsHeight();
+            doAnswer(invocation -> lastHeights[1])
+                    .when(mBrowserControlsSizer)
+                    .getBottomControlsMinHeight();
+            doAnswer(
+                            invocation -> {
+                                int height = invocation.getArgument(0);
+                                int minHeight = invocation.getArgument(1);
+                                if (lastHeights[0] == height && lastHeights[1] == minHeight) {
+                                    return null;
+                                }
+                                lastHeights[0] = height;
+                                lastHeights[1] = minHeight;
+                                mStacker.onBottomControlsHeightChanged(height, minHeight);
+                                return null;
+                            })
+                    .when(mBrowserControlsSizer)
+                    .setBottomControlsHeight(anyInt(), anyInt());
+
+            mStacker.addLayer(
+                    new BottomControlsLayer() {
+                        @Override
+                        public int getType() {
+                            return LayerType.BOTTOM_TOOLBAR;
+                        }
+
+                        @Override
+                        public int getScrollBehavior() {
+                            return LayerScrollBehavior.DEFAULT_SCROLL_OFF;
+                        }
+
+                        @Override
+                        public int getHeight() {
+                            return BOTTOM_BAR_HEIGHT;
+                        }
+
+                        @Override
+                        public @LayerVisibility int getLayerVisibility() {
+                            return mOtherLayerVisibility;
+                        }
+                    });
+
+            mChinModel =
+                    new PropertyModel.Builder(EdgeToEdgeBottomChinProperties.ALL_KEYS)
+                            .with(CAN_SHOW, false)
+                            .with(CAN_SHOW_SCENE_LAYER, false)
+                            .build();
+            PropertyObservable.PropertyObserver<PropertyKey> observer =
+                    (source, propertyKey) -> {
+                        if (propertyKey == CAN_SHOW_SCENE_LAYER) {
+                            mCanShowSceneLayerNotifications.incrementAndGet();
+                        }
+                    };
+            mChinModel.addObserver(observer);
+
+            doReturn(LayoutType.BROWSING).when(mLayoutManager).getActiveLayoutType();
+            mChinMediator =
+                    new EdgeToEdgeBottomChinMediator(
+                            mChinModel,
+                            mKeyboardVisibilityDelegate,
+                            mInsetObserver,
+                            mLayoutManager,
+                            mEdgeToEdgeController,
+                            mStacker,
+                            mFullscreenManager,
+                            !mIsTablet);
+        }
+
+        void setOtherLayerVisibility(@LayerVisibility int visibility) {
+            mOtherLayerVisibility = visibility;
+            mStacker.requestLayerUpdate(/* animate= */ false);
+        }
+
+        void dispatchBottomOffset(int bottomOffset) {
+            mStacker.onControlsOffsetChanged(
+                    /* topOffset= */ 0,
+                    /* topControlsMinHeightOffset= */ 0,
+                    /* topControlsMinHeightChanged= */ false,
+                    bottomOffset,
+                    /* bottomControlsMinHeightOffset= */ 0,
+                    /* bottomControlsMinHeightChanged= */ false,
+                    /* requestNewFrame= */ false,
+                    /* isVisibilityForced= */ true);
+        }
+
+        @Override
+        public void close() {
+            mChinMediator.destroy();
+            mStacker.destroy();
+        }
+    }
+
+    private EdgeToEdgeBottomChinSceneLayer bindSceneLayer() {
+        EdgeToEdgeBottomChinSceneLayer sceneLayer =
+                new EdgeToEdgeBottomChinSceneLayer(null) {
+                    @Override
+                    protected void initializeNative() {}
+                };
+        View androidView = new View(ContextUtils.getApplicationContext());
+        androidView.setLayoutParams(
+                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+        PropertyModelChangeProcessor.create(
+                mModel,
+                new EdgeToEdgeBottomChinViewBinder.ViewHolder(androidView, sceneLayer),
+                EdgeToEdgeBottomChinViewBinder::bind);
+        return sceneLayer;
     }
 
     private void assertLayerVisibility(boolean isTablet) {

@@ -21,6 +21,13 @@ class EdgeToEdgeBottomChinProperties {
     /** Whether the bottom chin component can be shown. */
     static final WritableBooleanPropertyKey CAN_SHOW = new WritableBooleanPropertyKey();
 
+    /**
+     * Whether the bottom chin scene layer can show in the compositor tree (reflecting stacker
+     * visibility, drawing-to-edge, non-zero height, and non-fullscreen state) without flipping
+     * during scroll animations.
+     */
+    static final WritableBooleanPropertyKey CAN_SHOW_SCENE_LAYER = new WritableBooleanPropertyKey();
+
     /** The color of the bottom chin layer. */
     static final WritableIntPropertyKey COLOR = new WritableIntPropertyKey();
 
@@ -42,6 +49,7 @@ class EdgeToEdgeBottomChinProperties {
                 Y_OFFSET,
                 HEIGHT,
                 CAN_SHOW,
+                CAN_SHOW_SCENE_LAYER,
                 COLOR,
                 DIVIDER_COLOR,
                 OFFSET_TAG,
