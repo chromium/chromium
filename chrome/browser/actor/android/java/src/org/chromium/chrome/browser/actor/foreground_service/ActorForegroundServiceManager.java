@@ -32,6 +32,7 @@ import org.chromium.chrome.browser.actor.ActorUtils;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationService;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -121,6 +122,9 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
                     @Override
                     public void onProfileAdded(Profile profile) {
                         if (profile.isOffTheRecord()) return;
+                        if (GlicEnabling.isEnabledForProfile(profile)) {
+                            ActorMetrics.recordStartupNotificationPermissionStateOnce();
+                        }
                         ActorKeyedService service = ActorKeyedServiceFactory.getForProfile(profile);
                         if (service != null) {
                             setKeyedService(service);

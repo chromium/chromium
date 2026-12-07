@@ -32,6 +32,7 @@ import android.os.Looper;
 
 import androidx.core.app.ServiceCompat;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -46,9 +47,11 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
 import org.chromium.chrome.browser.actor.ActorMetrics;
@@ -62,9 +65,12 @@ import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationService;
 import org.chromium.chrome.browser.actor.ui.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.glic.GlicEnabling;
+import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileManagerJni;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
 import org.chromium.components.browser_ui.notifications.MockNotificationManagerProxy;
 import org.chromium.components.browser_ui.notifications.NotificationMetadata;
@@ -91,6 +97,7 @@ public class ActorForegroundServiceManagerTest {
     @Mock private Profile mProfile;
     @Mock private Notification mNotification;
     @Mock private Runnable mCancelCallback;
+    @Mock private GlicEnabling.Natives mGlicEnablingJniMock;
 
     private MockNotificationManagerProxy mMockNotificationManager;
     private ActorForegroundServiceManager mManager;
@@ -106,7 +113,9 @@ public class ActorForegroundServiceManagerTest {
     public void setUp() {
         ActorForegroundServiceController.setInstanceForTesting(mServiceController);
         ActorKeyedServiceFactory.setForTesting(mKeyedService);
+        GlicEnablingJni.setInstanceForTesting(mGlicEnablingJniMock);
         ProfileManager.resetForTesting();
+        ActorMetrics.resetForTesting();
         ActorForegroundServiceManager.setWaitTimeForTesting(0);
         mMockNotificationManager = spy(new MockNotificationManagerProxy());
         BaseNotificationManagerProxyFactory.setInstanceForTesting(mMockNotificationManager);
@@ -171,6 +180,11 @@ public class ActorForegroundServiceManagerTest {
         // Clear setup state and tasks
         shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
         mManager.resetForTesting();
+    }
+
+    @After
+    public void tearDown() {
+        ActorMetrics.resetForTesting();
     }
 
     @Test
@@ -266,6 +280,109 @@ public class ActorForegroundServiceManagerTest {
 
         ProfileManager.onProfileDestroyed(mProfile);
         verify(mKeyedService, atLeastOnce()).removeObserver(mManager);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testOnProfileAdded_EligibleProfile_RecordsStartupPermissionOnce() {
+        when(mGlicEnablingJniMock.isEnabledForProfile(mProfile)).thenReturn(true);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP,
+                                ActorMetrics.ActorNotificationPermissionState.ENABLED)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        ProfileManager.onProfileAdded(mProfile);
+        ProfileManager.onProfileAdded(mProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testInitialize_PreloadedEligibleProfile_RecordsStartupPermissionOnce() {
+        ActorForegroundServiceManager.resetInstanceForTesting();
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+        when(profileManagerJni.getLoadedProfiles()).thenReturn(Collections.singletonList(mProfile));
+        when(mGlicEnablingJniMock.isEnabledForProfile(mProfile)).thenReturn(true);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP,
+                                ActorMetrics.ActorNotificationPermissionState.ENABLED)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        ActorForegroundServiceManager.initialize();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        try {
+            watcher.assertExpected();
+        } finally {
+            ActorForegroundServiceManager.resetInstanceForTesting();
+        }
+    }
+
+    @Test
+    public void testOnProfileAdded_IneligibleThenEligibleProfile_RecordsStartupPermissionOnce() {
+        Profile eligibleProfile = mock(Profile.class);
+        when(eligibleProfile.isOffTheRecord()).thenReturn(false);
+        when(mGlicEnablingJniMock.isEnabledForProfile(mProfile)).thenReturn(false);
+        when(mGlicEnablingJniMock.isEnabledForProfile(eligibleProfile)).thenReturn(true);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP,
+                                ActorMetrics.ActorNotificationPermissionState.ENABLED)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        ProfileManager.onProfileAdded(mProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+        ProfileManager.onProfileAdded(eligibleProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testOnProfileAdded_OffTheRecordProfile_DoesNotRecordStartupPermission() {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        when(mGlicEnablingJniMock.isEnabledForProfile(mProfile)).thenReturn(true);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        ProfileManager.onProfileAdded(mProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testOnProfileAdded_IneligibleProfile_DoesNotRecordStartupPermission() {
+        when(mGlicEnablingJniMock.isEnabledForProfile(mProfile)).thenReturn(false);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        ProfileManager.onProfileAdded(mProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mGlicEnablingJniMock).isEnabledForProfile(mProfile);
+        watcher.assertExpected();
     }
 
     @Test

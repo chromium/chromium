@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.actor;
 
 import android.content.Intent;
+import android.os.Build;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Pair;
@@ -20,6 +21,8 @@ import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServi
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 
@@ -60,6 +63,10 @@ public class ActorMetrics implements ActorKeyedService.Observer {
             "Actor.Notification.FetchConversationId.Status";
     public static final String ACTOR_NOTIFICATION_FETCH_TAB_ID_STATUS =
             "Actor.Notification.FetchTabId.Status";
+    public static final String ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP =
+            "Actor.Notification.PermissionRequestCount.Startup";
+    public static final String ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP =
+            "Actor.Notification.PermissionState.Startup";
     public static final String ACTOR_NOTIFICATION_TIME_BETWEEN_WORKLOG_UPDATES =
             "Actor.Notification.TimeBetweenWorklogUpdates";
     public static final String ACTOR_TASK_STOPPED_REASON_BACKGROUND_ACTUATION =
@@ -126,6 +133,7 @@ public class ActorMetrics implements ActorKeyedService.Observer {
         ActorNotificationPermissionState.OS_DISABLED
     })
     @Retention(RetentionPolicy.SOURCE)
+    @Target(ElementType.TYPE_USE)
     public @interface ActorNotificationPermissionState {
         int ENABLED = 0;
         int CHANNEL_DISABLED = 1;
@@ -194,6 +202,7 @@ public class ActorMetrics implements ActorKeyedService.Observer {
     }
 
     private static @Nullable ActorMetrics sInstance;
+    private static boolean sHasRecordedStartupNotificationPermissionState;
 
     private final Map<@ActorTaskId Integer, LatencyTracker> mTrackers = new HashMap<>();
     private final Map<@ActorTaskId Integer, Integer> mOmniboxClickCounts = new HashMap<>();
@@ -469,6 +478,35 @@ public class ActorMetrics implements ActorKeyedService.Observer {
     }
 
     /**
+     * Records the Actor notification permission state and permission request count once per Chrome
+     * startup for eligible profiles.
+     */
+    public static void recordStartupNotificationPermissionStateOnce() {
+        if (sHasRecordedStartupNotificationPermissionState) return;
+        sHasRecordedStartupNotificationPermissionState = true;
+        ActorUtils.getActorNotificationPermissionState(
+                (state) -> {
+                    RecordHistogram.recordEnumeratedHistogram(
+                            ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP,
+                            state,
+                            ActorNotificationPermissionState.NUM_ENTRIES);
+                    if (state == ActorNotificationPermissionState.OS_DISABLED
+                            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        int requestCount =
+                                ChromeSharedPreferences.getInstance()
+                                        .readInt(
+                                                ChromePreferenceKeys
+                                                        .NOTIFICATION_PERMISSION_REQUEST_COUNT,
+                                                0);
+                        RecordHistogram.recordExactLinearHistogram(
+                                ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP,
+                                requestCount,
+                                50);
+                    }
+                });
+    }
+
+    /**
      * Records the status of fetching and selecting the target tab ID when an Actor notification is
      * clicked.
      */
@@ -716,6 +754,7 @@ public class ActorMetrics implements ActorKeyedService.Observer {
     public static void resetForTesting() {
         sInstance = null;
         sRecordedIntents.clear();
+        sHasRecordedStartupNotificationPermissionState = false;
     }
 
     public void onTaskStateChangedForTesting(

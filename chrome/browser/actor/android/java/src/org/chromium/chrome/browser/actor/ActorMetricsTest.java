@@ -12,7 +12,10 @@ import static org.mockito.Mockito.when;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
+import android.os.Build;
 
 import org.junit.After;
 import org.junit.Before;
@@ -22,10 +25,14 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowNotificationManager;
 import org.robolectric.shadows.ShadowSystemClock;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -36,6 +43,8 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
@@ -43,6 +52,7 @@ import org.chromium.components.browser_ui.notifications.NotificationManagerProxy
 import org.chromium.components.browser_ui.notifications.NotificationProxyUtils;
 
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Unit tests for {@link ActorMetrics}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -590,6 +600,136 @@ public class ActorMetricsTest {
         watcher.assertExpected();
     }
 
+    private static NotificationManager getNotificationManager() {
+        return (NotificationManager)
+                ContextUtils.getApplicationContext().getSystemService(Context.NOTIFICATION_SERVICE);
+    }
+
+    private static ShadowNotificationManager getShadowNotificationManager() {
+        return Shadows.shadowOf(getNotificationManager());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testRecordStartupNotificationPermissionStateOnce_RecordsOnlyOnce() {
+        getShadowNotificationManager().setNotificationsEnabled(true);
+        getNotificationManager()
+                .createNotificationChannel(
+                        new NotificationChannel(
+                                ChromeChannelDefinitions.ChannelId.ACTOR,
+                                "Actor",
+                                NotificationManager.IMPORTANCE_DEFAULT));
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP,
+                                ActorNotificationPermissionState.ENABLED)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        ActorMetrics.recordStartupNotificationPermissionStateOnce();
+        RobolectricUtil.runAllBackgroundAndUi();
+        getShadowNotificationManager().setNotificationsEnabled(false);
+        ActorMetrics.recordStartupNotificationPermissionStateOnce();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testRecordStartupNotificationPermissionStateOnce_NullChannel_RecordsEnabled() {
+        getShadowNotificationManager().setNotificationsEnabled(true);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP,
+                                ActorNotificationPermissionState.ENABLED)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        ActorMetrics.recordStartupNotificationPermissionStateOnce();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S_V2)
+    public void testRecordStartupNotificationPermissionStateOnce_PreTiramisu_SkipsRequestCount() {
+        getShadowNotificationManager().setNotificationsEnabled(false);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NOTIFICATION_PERMISSION_REQUEST_COUNT, 2);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP,
+                                ActorNotificationPermissionState.OS_DISABLED)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        ActorMetrics.recordStartupNotificationPermissionStateOnce();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testRecordStartupNotificationPermissionRequestCount_OsDisabled_RecordedOnce() {
+        getShadowNotificationManager().setNotificationsEnabled(false);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NOTIFICATION_PERMISSION_REQUEST_COUNT, 2);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP,
+                                ActorNotificationPermissionState.OS_DISABLED)
+                        .expectIntRecord(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP, 2)
+                        .build();
+
+        ActorMetrics.recordStartupNotificationPermissionStateOnce();
+        RobolectricUtil.runAllBackgroundAndUi();
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NOTIFICATION_PERMISSION_REQUEST_COUNT, 3);
+        ActorMetrics.recordStartupNotificationPermissionStateOnce();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testRecordStartupNotificationPermissionRequestCount_ChannelDisabled_NotRecorded() {
+        getShadowNotificationManager().setNotificationsEnabled(true);
+        getNotificationManager()
+                .createNotificationChannel(
+                        new NotificationChannel(
+                                ChromeChannelDefinitions.ChannelId.ACTOR,
+                                "Actor",
+                                NotificationManager.IMPORTANCE_NONE));
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NOTIFICATION_PERMISSION_REQUEST_COUNT, 2);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP,
+                                ActorNotificationPermissionState.CHANNEL_DISABLED)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        ActorMetrics.recordStartupNotificationPermissionStateOnce();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        watcher.assertExpected();
+    }
+
     @Test
     public void testOnTaskStarted_RecordsNotificationPermissionStateOnce_Enabled() {
         NotificationProxyUtils.setNotificationEnabledForTest(true);
@@ -702,6 +842,111 @@ public class ActorMetricsTest {
                 ActorNotificationPermissionState.ENABLED,
                 ActorUtils.getActorNotificationPermissionState());
         assertTrue(ActorUtils.areActorNotificationsEnabled());
+    }
+
+    @Test
+    public void testGetActorNotificationPermissionStateAsync_OsDisabled() {
+        getShadowNotificationManager().setNotificationsEnabled(false);
+        AtomicInteger result = new AtomicInteger(-1);
+
+        ActorUtils.getActorNotificationPermissionState(result::set);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(ActorNotificationPermissionState.OS_DISABLED, result.get());
+    }
+
+    @Test
+    public void testGetActorNotificationPermissionStateAsync_ChannelDisabled() {
+        getShadowNotificationManager().setNotificationsEnabled(true);
+        getNotificationManager()
+                .createNotificationChannel(
+                        new NotificationChannel(
+                                ChromeChannelDefinitions.ChannelId.ACTOR,
+                                "Actor",
+                                NotificationManager.IMPORTANCE_NONE));
+        AtomicInteger result = new AtomicInteger(-1);
+
+        ActorUtils.getActorNotificationPermissionState(result::set);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(ActorNotificationPermissionState.CHANNEL_DISABLED, result.get());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void
+            testRecordStartupNotificationPermissionStateOnce_AreNotificationsEnabledThrows_RecordsNothing() {
+        NotificationManager throwingManager = mock(NotificationManager.class);
+        when(throwingManager.areNotificationsEnabled())
+                .thenThrow(new RuntimeException("binder error"));
+        Context originalContext = ContextUtils.getApplicationContext();
+        ContextUtils.initApplicationContextForTests(
+                new ContextWrapper(originalContext) {
+                    @Override
+                    public Object getSystemService(String name) {
+                        if (Context.NOTIFICATION_SERVICE.equals(name)) {
+                            return throwingManager;
+                        }
+                        return super.getSystemService(name);
+                    }
+                });
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        try {
+            ActorMetrics.recordStartupNotificationPermissionStateOnce();
+            RobolectricUtil.runAllBackgroundAndUi();
+            ContextUtils.initApplicationContextForTests(originalContext);
+            ActorMetrics.recordStartupNotificationPermissionStateOnce();
+            RobolectricUtil.runAllBackgroundAndUi();
+        } finally {
+            ContextUtils.initApplicationContextForTests(originalContext);
+        }
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void
+            testRecordStartupNotificationPermissionStateOnce_GetNotificationChannelThrows_RecordsNothing() {
+        NotificationManager throwingChannelManager = mock(NotificationManager.class);
+        when(throwingChannelManager.areNotificationsEnabled()).thenReturn(true);
+        when(throwingChannelManager.getNotificationChannel(
+                        ChromeChannelDefinitions.ChannelId.ACTOR))
+                .thenThrow(new RuntimeException("binder error"));
+        Context originalContext = ContextUtils.getApplicationContext();
+        ContextUtils.initApplicationContextForTests(
+                new ContextWrapper(originalContext) {
+                    @Override
+                    public Object getSystemService(String name) {
+                        if (Context.NOTIFICATION_SERVICE.equals(name)) {
+                            return throwingChannelManager;
+                        }
+                        return super.getSystemService(name);
+                    }
+                });
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP)
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP)
+                        .build();
+
+        try {
+            ActorMetrics.recordStartupNotificationPermissionStateOnce();
+            RobolectricUtil.runAllBackgroundAndUi();
+        } finally {
+            ContextUtils.initApplicationContextForTests(originalContext);
+        }
+
+        watcher.assertExpected();
     }
 
     @Test
