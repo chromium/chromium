@@ -180,6 +180,7 @@ void ReaderModeTabHelper::ActivateReader(ReaderModeAccessPoint access_point) {
     return;
   }
   active_ = true;
+  ++activation_generation_;
 
   // If Reader mode is being activated, lazily create the secondary WebState
   // where the content will be rendered and start distillation.
@@ -276,13 +277,32 @@ void ReaderModeTabHelper::WebStateDestroyed(web::WebState* web_state) {
 
 void ReaderModeTabHelper::ReaderModeContentDidLoadData(
     ReaderModeContentTabHelper* reader_mode_content_tab_helper) {
+  if (!active_ || !web_state_ || web_state_->IsBeingDestroyed()) {
+    return;
+  }
+  CHECK(reader_mode_web_state_);
+  CHECK_EQ(
+      reader_mode_content_tab_helper,
+      ReaderModeContentTabHelper::FromWebState(reader_mode_web_state_.get()));
+  if (!pending_content_load_) {
+    return;
+  }
+  const GURL& loaded_url = reader_mode_web_state_->GetLastCommittedURL();
+  const GURL& host_url = web_state_->GetLastCommittedURL();
+  if (!loaded_url.is_valid() || !host_url.is_valid() ||
+      !loaded_url.EqualsIgnoringRef(host_url)) {
+    // The host URL changed (e.g. via a same-document navigation) while content
+    // was loading; deactivate rather than leaving `active_` stuck true or
+    // presenting mismatched content.
+    DeactivateReader(ReaderModeDeactivationReason::kNavigationDeactivated);
+    return;
+  }
+
+  pending_content_load_ = false;
+
   // The blur overlay will be removed on Reading Mode animation completion,
   // remove the precautionary timeout.
   reader_mode_blur_timer_.Stop();
-
-  if (!active_) {
-    return;
-  }
   metrics_helper_.RecordDataLoadCompleted();
 
   // Create the Reader Mode infobar.
@@ -355,6 +375,25 @@ void ReaderModeTabHelper::ReaderModeContentDidLoadData(
   }
 }
 
+void ReaderModeTabHelper::ReaderModeContentDidFailLoad(
+    ReaderModeContentTabHelper* reader_mode_content_tab_helper) {
+  if (!active_ || !web_state_ || web_state_->IsBeingDestroyed()) {
+    return;
+  }
+  CHECK(reader_mode_web_state_);
+  CHECK_EQ(
+      reader_mode_content_tab_helper,
+      ReaderModeContentTabHelper::FromWebState(reader_mode_web_state_.get()));
+  if (!pending_content_load_) {
+    return;
+  }
+
+  pending_content_load_ = false;
+  RecordDistillationFailure();
+  DeactivateReader(
+      ReaderModeDeactivationReason::kDistillationFailureDeactivated);
+}
+
 void ReaderModeTabHelper::ReaderModeContentDidCancelRequest(
     ReaderModeContentTabHelper* reader_mode_content_tab_helper,
     NSURLRequest* request,
@@ -393,16 +432,27 @@ void ReaderModeTabHelper::SetScrollAnchorScript(std::string script) {
 
 void ReaderModeTabHelper::PageDistillationCompleted(
     ReaderModeAccessPoint access_point,
+    uint64_t activation_generation,
     const GURL& page_url,
     const std::string& html,
     const std::string& title,
     const std::string& csp_nonce) {
+  if (!active_ || activation_generation != activation_generation_) {
+    return;
+  }
+
   // Cancel the distillation timeout request if page distillation completes.
   reader_mode_distillation_timer_.Stop();
 
   // If ExecuteJavaScript completion is run after WebState is destroyed, do
   // not continue metrics collection.
   if (!web_state_ || web_state_->IsBeingDestroyed()) {
+    return;
+  }
+
+  if (!page_url.is_valid() ||
+      !page_url.EqualsIgnoringRef(web_state_->GetLastCommittedURL())) {
+    DeactivateReader(ReaderModeDeactivationReason::kNavigationDeactivated);
     return;
   }
 
@@ -417,6 +467,7 @@ void ReaderModeTabHelper::PageDistillationCompleted(
     NSData* content_data = [NSData dataWithBytes:html.data()
                                           length:html.length()];
     metrics_helper_.RecordDataLoadTriggered();
+    pending_content_load_ = true;
     ReaderModeContentTabHelper::FromWebState(reader_mode_web_state_.get())
         ->LoadContent(page_url, content_data);
   } else {
@@ -461,11 +512,11 @@ void ReaderModeTabHelper::CreateReaderModeContent(
   // Apply a blurring effect to the original web page as part of the translation
   // settings experiment.
   if (reader_mode_handler_) {
-    [reader_mode_handler_
-        showReaderModeBlurOverlay:
-            base::CallbackToBlock(
-                base::BindOnce(&ReaderModeTabHelper::CompleteDistillation,
-                               weak_ptr_factory_.GetWeakPtr(), access_point))];
+    [reader_mode_handler_ showReaderModeBlurOverlay:
+                              base::CallbackToBlock(base::BindOnce(
+                                  &ReaderModeTabHelper::CompleteDistillation,
+                                  weak_ptr_factory_.GetWeakPtr(), access_point,
+                                  activation_generation_))];
     // If Reading Mode distillation has not completed by the expected timeout,
     // remove the blur overlay to avoid blocking the app UI.
     reader_mode_blur_timer_.Start(
@@ -473,12 +524,14 @@ void ReaderModeTabHelper::CreateReaderModeContent(
         base::BindOnce(&ReaderModeTabHelper::HideBlurOverlay,
                        weak_ptr_factory_.GetWeakPtr()));
   } else {
-    CompleteDistillation(access_point);
+    CompleteDistillation(access_point, activation_generation_);
   }
 }
 
 void ReaderModeTabHelper::DestroyReaderModeContent(
     ReaderModeDeactivationReason reason) {
+  ++activation_generation_;
+  pending_content_load_ = false;
   metrics_helper_.Flush(reason);
 
   WebViewProxyTabHelper* tab_helper =
@@ -492,8 +545,12 @@ void ReaderModeTabHelper::DestroyReaderModeContent(
   }
   reader_mode_web_state_content_loaded_ = false;
 
-  // Cancel any ongoing distillation task.
+  // Cancel any ongoing distillation task and content load.
+  reader_mode_distillation_timer_.Stop();
   distiller_viewer_.reset();
+  CHECK(reader_mode_web_state_);
+  ReaderModeContentTabHelper::FromWebState(reader_mode_web_state_.get())
+      ->CancelLoad();
 
   // Remove blur effect on the web page if available.
   reader_mode_blur_timer_.Stop();
@@ -613,7 +670,13 @@ void ReaderModeTabHelper::HideBlurOverlay() {
 }
 
 void ReaderModeTabHelper::CompleteDistillation(
-    ReaderModeAccessPoint access_point) {
+    ReaderModeAccessPoint access_point,
+    uint64_t activation_generation) {
+  if (!active_ || !web_state_ || web_state_->IsBeingDestroyed() ||
+      activation_generation != activation_generation_) {
+    return;
+  }
+
   ChromeIOSTranslateClient* translate_client =
       ChromeIOSTranslateClient::FromWebState(web_state_.get());
   source_translation_state_ =
@@ -641,7 +704,8 @@ void ReaderModeTabHelper::CompleteDistillation(
       reader_mode_web_state_.get(), distiller_service_,
       std::move(distiller_page), web_state_->GetLastCommittedURL(),
       base::BindOnce(&ReaderModeTabHelper::PageDistillationCompleted,
-                     weak_ptr_factory_.GetWeakPtr(), access_point));
+                     weak_ptr_factory_.GetWeakPtr(), access_point,
+                     activation_generation));
 
   reader_mode_distillation_timer_.Start(
       FROM_HERE, ReaderModeDistillationTimeout(),

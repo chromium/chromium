@@ -17,7 +17,9 @@
 #import "components/translate/core/browser/translate_manager.h"
 #import "components/ukm/ios/ukm_url_recorder.h"
 #import "components/ukm/test_ukm_recorder.h"
+#import "components/web_distiller/core/distiller_page.h"
 #import "components/web_distiller/core/eligibility/reader_mode_eligibility.h"
+#import "components/web_distiller/core/proto/distilled_article.pb.h"
 #import "ios/chrome/browser/browser_content/model/edit_menu_tab_helper.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/infobars/model/overlays/fake_infobar_overlay_request_factory.h"
@@ -27,6 +29,7 @@
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
 #import "ios/chrome/browser/reader_mode/model/constants.h"
+#import "ios/chrome/browser/reader_mode/model/reader_mode_content_tab_helper.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_test.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/reader_mode_commands.h"
@@ -99,6 +102,37 @@ class FakeDistillerService : public DistillerService {
                        finished_cb) override {}
 };
 
+// DistillerService that holds the most recent distillation callback so tests
+// can complete distillation deterministically on demand.
+class ManualDistillerService : public DistillerService {
+ public:
+  explicit ManualDistillerService(PrefService* pref_service)
+      : DistillerService(nullptr, pref_service) {}
+  ~ManualDistillerService() override = default;
+
+  void DistillPage(const GURL& url,
+                   std::unique_ptr<web_distiller::DistillerPage> distiller_page,
+                   web_distiller::Distiller::DistillationFinishedCallback
+                       finished_cb) override {
+    pending_callback_ = std::move(finished_cb);
+  }
+
+  bool HasPendingCallback() const { return !pending_callback_.is_null(); }
+
+  void CompleteDistillationWithHtml(const std::string& html) {
+    ASSERT_TRUE(HasPendingCallback());
+    auto article = std::make_unique<web_distiller::DistilledArticleProto>();
+    article->set_title("Title");
+    article->add_pages()->set_html(html);
+    std::move(pending_callback_)
+        .Run(std::move(article),
+             web_distiller::DistillationParseResult::kSuccess);
+  }
+
+ private:
+  web_distiller::Distiller::DistillationFinishedCallback pending_callback_;
+};
+
 class ReaderModeTabHelperTest : public ReaderModeTest {
  public:
   void SetUp() override {
@@ -139,6 +173,66 @@ class ReaderModeTabHelperTest : public ReaderModeTest {
 
   // Destroys the web state to flush all associated Reading Mode metrics.
   void FlushMetrics() { web_state_.reset(); }
+
+  // Loads `url`, configures it as eligible with `content`, and advances past
+  // the heuristic trigger delay.
+  void LoadEligiblePage(const GURL& url,
+                        std::string content = "Article content") {
+    LoadWebpage(web_state(), url);
+    SetReaderModeState(
+        web_state(), url,
+        web_distiller::ReaderModeEligibility::kReaderModeEligible,
+        std::move(content));
+    task_environment()->FastForwardBy(base::Seconds(1));
+    ASSERT_TRUE(reader_mode_tab_helper()->CurrentPageIsEligibleForReaderMode());
+  }
+
+  // Expects `showReaderModeBlurOverlay:` on `reader_mode_handler`, activates
+  // Reader Mode, and returns the captured completion block.
+  ProceduralBlock ActivateReaderCapturingBlurCompletion(
+      id reader_mode_handler) {
+    __block ProceduralBlock blur_completion = nil;
+    OCMExpect([reader_mode_handler
+        showReaderModeBlurOverlay:[OCMArg checkWithBlock:^BOOL(
+                                              ProceduralBlock completion) {
+          blur_completion = [completion copy];
+          return completion != nil;
+        }]]);
+    reader_mode_tab_helper()->ActivateReader(
+        ReaderModeAccessPoint::kContextualChip);
+    EXPECT_OCMOCK_VERIFY(reader_mode_handler);
+    EXPECT_TRUE(blur_completion);
+    return blur_completion;
+  }
+
+  // Replaces `ReaderModeTabHelper` on `web_state()` with one backed by a new
+  // `ManualDistillerService` and returns the service.
+  ManualDistillerService* InstallManualDistillerService() {
+    auto manual_distiller =
+        std::make_unique<ManualDistillerService>(profile()->GetPrefs());
+    ManualDistillerService* distiller_ptr = manual_distiller.get();
+    fake_distiller_service_ = std::move(manual_distiller);
+    ReaderModeTabHelper::RemoveFromWebState(web_state());
+    ReaderModeTabHelper::CreateForWebState(web_state(), distiller_ptr);
+    return distiller_ptr;
+  }
+
+  // Activates, loads, and deactivates Reader Mode once using `distiller` so
+  // tests can obtain the reused Reader Mode content WebState before observing
+  // the scenario under test.
+  web::WebState* PrepareReusedReaderModeWebState(
+      ManualDistillerService* distiller) {
+    reader_mode_tab_helper()->ActivateReader(
+        ReaderModeAccessPoint::kContextualChip);
+    distiller->CompleteDistillationWithHtml("<div>Initial content</div>");
+    EXPECT_TRUE(WaitForAvailableReaderModeContentInWebState(web_state()));
+    web::WebState* reader_mode_web_state =
+        reader_mode_tab_helper()->GetReaderModeWebState();
+    EXPECT_NE(nullptr, reader_mode_web_state);
+    reader_mode_tab_helper()->DeactivateReader(
+        ReaderModeDeactivationReason::kUserDeactivated);
+    return reader_mode_web_state;
+  }
 
  protected:
   // Distiller service must be initialized before web state to avoid
@@ -1170,6 +1264,386 @@ TEST_F(ReaderModeTabHelperTest, UncommittedNavigationDoesNotDeactivateReader) {
       kReaderModeDeactivationReasonHistogram,
       ReaderModeDeactivationReason::kNavigationDeactivated, 2);
   histogram_tester.ExpectTotalCount(kReaderModeTimeSpentHistogram, 1);
+}
+
+// Tests that navigating to a new page and rapidly re-activating Reader Mode
+// ignores stale `LoadData` completions from the previous page's URL, and only
+// presents Reader Mode once the new page's content finishes loading.
+TEST_F(ReaderModeTabHelperTest,
+       IgnoresStaleLoadDataOnRapidCrossPageReactivation) {
+  MockReaderModeTabHelperObserver mock_observer;
+  base::ScopedObservation<ReaderModeTabHelper, ReaderModeTabHelper::Observer>
+      observation(&mock_observer);
+  observation.Observe(reader_mode_tab_helper());
+
+  // Activate Reader Mode on Page 1 so the reused Reader Mode WebState holds
+  // Page 1's URL.
+  const GURL page1_url("https://page1.test/article");
+  LoadEligiblePage(page1_url, "Page 1 content");
+
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateDidLoadContent(reader_mode_tab_helper(), _));
+  reader_mode_tab_helper()->ActivateReader(
+      ReaderModeAccessPoint::kContextualChip);
+  ASSERT_TRUE(WaitForAvailableReaderModeContentInWebState(web_state()));
+  web::WebState* reader_mode_web_state =
+      reader_mode_tab_helper()->GetReaderModeWebState();
+  ASSERT_NE(nullptr, reader_mode_web_state);
+  ASSERT_TRUE(reader_mode_web_state->GetLastCommittedURL().EqualsIgnoringRef(
+      page1_url));
+  ReaderModeContentTabHelper* content_tab_helper =
+      ReaderModeContentTabHelper::FromWebState(reader_mode_web_state);
+  ASSERT_NE(nullptr, content_tab_helper);
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  // Navigate to Page 2, which deactivates Page 1's Reader Mode and cancels any
+  // in-flight load on the reused WebState.
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), reader_mode_web_state,
+                  ReaderModeDeactivationReason::kNavigationDeactivated));
+  const GURL page2_url("https://page2.test/article");
+  LoadEligiblePage(page2_url, "Page 2 content");
+  ASSERT_FALSE(reader_mode_tab_helper()->IsActive());
+  ASSERT_EQ(nullptr, reader_mode_tab_helper()->GetReaderModeWebState());
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  // Activate Reader Mode on Page 2, pausing before Page 2 distills so the
+  // reused Reader Mode WebState still has Page 1's committed URL.
+  id reader_mode_handler = OCMStrictProtocolMock(@protocol(ReaderModeCommands));
+  reader_mode_tab_helper()->SetReaderModeHandler(reader_mode_handler);
+  ProceduralBlock page2_blur_completion =
+      ActivateReaderCapturingBlurCompletion(reader_mode_handler);
+  ASSERT_TRUE(reader_mode_tab_helper()->IsActive());
+  ASSERT_TRUE(reader_mode_web_state->GetLastCommittedURL().EqualsIgnoringRef(
+      page1_url));
+
+  // Simulate Page 1's in-flight `LoadData` completing while Page 2 is active
+  // (both through `ReaderModeContentTabHelper::PageLoaded` and directly on the
+  // delegate). Neither must surface Page 1's content under Page 2's URL.
+  EXPECT_CALL(mock_observer, ReaderModeWebStateDidLoadContent(_, _)).Times(0);
+  content_tab_helper->PageLoaded(reader_mode_web_state,
+                                 web::PageLoadCompletionStatus::SUCCESS);
+  reader_mode_tab_helper()->ReaderModeContentDidLoadData(content_tab_helper);
+  EXPECT_EQ(nullptr, reader_mode_tab_helper()->GetReaderModeWebState());
+  EXPECT_TRUE(reader_mode_tab_helper()->IsActive());
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  // Completing Page 2's distillation loads Page 2's content and notifies
+  // observers.
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateDidLoadContent(reader_mode_tab_helper(),
+                                               reader_mode_web_state));
+  page2_blur_completion();
+  ASSERT_TRUE(WaitForAvailableReaderModeContentInWebState(web_state()));
+  EXPECT_EQ(reader_mode_web_state,
+            reader_mode_tab_helper()->GetReaderModeWebState());
+  EXPECT_TRUE(reader_mode_web_state->GetLastCommittedURL().EqualsIgnoringRef(
+      page2_url));
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  OCMExpect([reader_mode_handler hideReaderModeBlurOverlay]);
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), reader_mode_web_state,
+                  ReaderModeDeactivationReason::kUserDeactivated));
+  reader_mode_tab_helper()->DeactivateReader(
+      ReaderModeDeactivationReason::kUserDeactivated);
+  EXPECT_OCMOCK_VERIFY(reader_mode_handler);
+}
+
+// Tests that rapidly deactivating and reactivating Reader Mode on the same URL
+// ignores stale `LoadData` callbacks from the previous activation.
+TEST_F(ReaderModeTabHelperTest, IgnoresStaleLoadDataOnSameURLReactivation) {
+  MockReaderModeTabHelperObserver mock_observer;
+  base::ScopedObservation<ReaderModeTabHelper, ReaderModeTabHelper::Observer>
+      observation(&mock_observer);
+  observation.Observe(reader_mode_tab_helper());
+
+  const GURL page_url("https://test.url/article");
+  LoadEligiblePage(page_url);
+
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateDidLoadContent(reader_mode_tab_helper(), _));
+  reader_mode_tab_helper()->ActivateReader(
+      ReaderModeAccessPoint::kContextualChip);
+  ASSERT_TRUE(WaitForAvailableReaderModeContentInWebState(web_state()));
+  web::WebState* reader_mode_web_state =
+      reader_mode_tab_helper()->GetReaderModeWebState();
+  ASSERT_NE(nullptr, reader_mode_web_state);
+  ReaderModeContentTabHelper* content_tab_helper =
+      ReaderModeContentTabHelper::FromWebState(reader_mode_web_state);
+  ASSERT_NE(nullptr, content_tab_helper);
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  // Deactivate on the same URL.
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), reader_mode_web_state,
+                  ReaderModeDeactivationReason::kUserDeactivated));
+  reader_mode_tab_helper()->DeactivateReader(
+      ReaderModeDeactivationReason::kUserDeactivated);
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  // Reactivate on the same URL, paused before distillation starts.
+  id reader_mode_handler = OCMStrictProtocolMock(@protocol(ReaderModeCommands));
+  reader_mode_tab_helper()->SetReaderModeHandler(reader_mode_handler);
+  ProceduralBlock blur_completion =
+      ActivateReaderCapturingBlurCompletion(reader_mode_handler);
+  ASSERT_TRUE(reader_mode_tab_helper()->IsActive());
+  ASSERT_TRUE(
+      reader_mode_web_state->GetLastCommittedURL().EqualsIgnoringRef(page_url));
+
+  // Even though both WebStates have the same URL, a stale load callback from
+  // before the new activation started `LoadContent` must be ignored.
+  EXPECT_CALL(mock_observer, ReaderModeWebStateDidLoadContent(_, _)).Times(0);
+  content_tab_helper->PageLoaded(reader_mode_web_state,
+                                 web::PageLoadCompletionStatus::SUCCESS);
+  reader_mode_tab_helper()->ReaderModeContentDidLoadData(content_tab_helper);
+  EXPECT_EQ(nullptr, reader_mode_tab_helper()->GetReaderModeWebState());
+  EXPECT_TRUE(reader_mode_tab_helper()->IsActive());
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  // Completing the new activation loads the content normally.
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateDidLoadContent(reader_mode_tab_helper(),
+                                               reader_mode_web_state));
+  blur_completion();
+  ASSERT_TRUE(WaitForAvailableReaderModeContentInWebState(web_state()));
+  EXPECT_EQ(reader_mode_web_state,
+            reader_mode_tab_helper()->GetReaderModeWebState());
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  OCMExpect([reader_mode_handler hideReaderModeBlurOverlay]);
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), reader_mode_web_state,
+                  ReaderModeDeactivationReason::kUserDeactivated));
+  reader_mode_tab_helper()->DeactivateReader(
+      ReaderModeDeactivationReason::kUserDeactivated);
+  EXPECT_OCMOCK_VERIFY(reader_mode_handler);
+}
+
+// Tests that a stale blur overlay completion from a deactivated activation is
+// ignored after navigating to a new page and reactivating Reader Mode.
+TEST_F(ReaderModeTabHelperTest,
+       IgnoresStaleBlurCompletionAfterCrossPageNavigation) {
+  MockReaderModeTabHelperObserver mock_observer;
+  base::ScopedObservation<ReaderModeTabHelper, ReaderModeTabHelper::Observer>
+      observation(&mock_observer);
+  observation.Observe(reader_mode_tab_helper());
+
+  const GURL page1_url("https://page1.test/article");
+  LoadEligiblePage(page1_url, "Page 1 content");
+
+  id reader_mode_handler = OCMStrictProtocolMock(@protocol(ReaderModeCommands));
+  reader_mode_tab_helper()->SetReaderModeHandler(reader_mode_handler);
+  ProceduralBlock page1_blur_completion =
+      ActivateReaderCapturingBlurCompletion(reader_mode_handler);
+
+  // Navigate to Page 2, which deactivates Page 1 and hides its blur overlay.
+  OCMExpect([reader_mode_handler hideReaderModeBlurOverlay]);
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), _,
+                  ReaderModeDeactivationReason::kNavigationDeactivated));
+  const GURL page2_url("https://page2.test/article");
+  LoadEligiblePage(page2_url, "Page 2 content");
+  EXPECT_OCMOCK_VERIFY(reader_mode_handler);
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  // Activate Reader Mode on Page 2.
+  ProceduralBlock page2_blur_completion =
+      ActivateReaderCapturingBlurCompletion(reader_mode_handler);
+
+  // Firing Page 1's canceled blur completion must not trigger distillation
+  // while Page 2 is waiting on its own blur animation.
+  EXPECT_CALL(mock_observer, ReaderModeWebStateDidLoadContent(_, _)).Times(0);
+  page1_blur_completion();
+  task_environment()->FastForwardBy(base::Milliseconds(100));
+  EXPECT_EQ(nullptr, reader_mode_tab_helper()->GetReaderModeWebState());
+  EXPECT_TRUE(reader_mode_tab_helper()->IsActive());
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  // Firing Page 2's blur completion loads Page 2's content normally.
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateDidLoadContent(reader_mode_tab_helper(), _));
+  page2_blur_completion();
+  ASSERT_TRUE(WaitForAvailableReaderModeContentInWebState(web_state()));
+  web::WebState* reader_mode_web_state =
+      reader_mode_tab_helper()->GetReaderModeWebState();
+  ASSERT_NE(nullptr, reader_mode_web_state);
+  EXPECT_TRUE(reader_mode_web_state->GetLastCommittedURL().EqualsIgnoringRef(
+      page2_url));
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  OCMExpect([reader_mode_handler hideReaderModeBlurOverlay]);
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), reader_mode_web_state,
+                  ReaderModeDeactivationReason::kUserDeactivated));
+  reader_mode_tab_helper()->DeactivateReader(
+      ReaderModeDeactivationReason::kUserDeactivated);
+  EXPECT_OCMOCK_VERIFY(reader_mode_handler);
+}
+
+// Tests that a content load failure deactivates Reader Mode instead of leaving
+// it stuck active.
+TEST_F(ReaderModeTabHelperTest, DeactivatesOnContentLoadFailure) {
+  ManualDistillerService* distiller = InstallManualDistillerService();
+  LoadEligiblePage(GURL("https://test.url/article"));
+  web::WebState* reader_mode_web_state =
+      PrepareReusedReaderModeWebState(distiller);
+  ASSERT_NE(nullptr, reader_mode_web_state);
+  ReaderModeContentTabHelper* content_tab_helper =
+      ReaderModeContentTabHelper::FromWebState(reader_mode_web_state);
+  ASSERT_NE(nullptr, content_tab_helper);
+
+  MockReaderModeTabHelperObserver mock_observer;
+  base::ScopedObservation<ReaderModeTabHelper, ReaderModeTabHelper::Observer>
+      observation(&mock_observer);
+  observation.Observe(reader_mode_tab_helper());
+
+  // Activate and complete distillation so `LoadData` is pending, then simulate
+  // a load failure.
+  reader_mode_tab_helper()->ActivateReader(
+      ReaderModeAccessPoint::kContextualChip);
+  distiller->CompleteDistillationWithHtml("<div>Article content</div>");
+  ASSERT_TRUE(reader_mode_tab_helper()->IsActive());
+
+  EXPECT_CALL(mock_observer, ReaderModeWebStateDidLoadContent(_, _)).Times(0);
+  EXPECT_CALL(mock_observer,
+              ReaderModeDistillationFailed(reader_mode_tab_helper()));
+  EXPECT_CALL(
+      mock_observer,
+      ReaderModeWebStateWillBecomeUnavailable(
+          reader_mode_tab_helper(), reader_mode_web_state,
+          ReaderModeDeactivationReason::kDistillationFailureDeactivated));
+  content_tab_helper->PageLoaded(reader_mode_web_state,
+                                 web::PageLoadCompletionStatus::FAILURE);
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  EXPECT_FALSE(reader_mode_tab_helper()->IsActive());
+  EXPECT_EQ(nullptr, reader_mode_tab_helper()->GetReaderModeWebState());
+  EXPECT_TRUE(reader_mode_tab_helper()->CurrentPageDistillationAlreadyFailed());
+
+  // Simulate that the underlying WebState aborted the failed load, then
+  // navigate to a new eligible page and verify Reader Mode is not stuck and can
+  // activate and load content cleanly.
+  reader_mode_web_state->Stop();
+  const GURL next_url("https://test.url/next-article");
+  LoadEligiblePage(next_url, "Recovered content");
+  EXPECT_FALSE(
+      reader_mode_tab_helper()->CurrentPageDistillationAlreadyFailed());
+
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateDidLoadContent(reader_mode_tab_helper(),
+                                               reader_mode_web_state));
+  reader_mode_tab_helper()->ActivateReader(
+      ReaderModeAccessPoint::kContextualChip);
+  distiller->CompleteDistillationWithHtml("<div>Recovered content</div>");
+  ASSERT_TRUE(WaitForAvailableReaderModeContentInWebState(web_state()));
+  EXPECT_TRUE(reader_mode_tab_helper()->IsActive());
+  EXPECT_TRUE(
+      reader_mode_web_state->GetLastCommittedURL().EqualsIgnoringRef(next_url));
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), reader_mode_web_state,
+                  ReaderModeDeactivationReason::kUserDeactivated));
+  reader_mode_tab_helper()->DeactivateReader(
+      ReaderModeDeactivationReason::kUserDeactivated);
+}
+
+// Tests that if a same-document navigation changes the host URL while Reader
+// Mode content is loading, Reader Mode deactivates rather than presenting
+// mismatched content or staying stuck active.
+TEST_F(ReaderModeTabHelperTest,
+       DeactivatesOnSameDocumentURLChangeDuringLoadData) {
+  ManualDistillerService* distiller = InstallManualDistillerService();
+  LoadEligiblePage(GURL("https://test.url/page-one"), "Page 1 content");
+  web::WebState* reader_mode_web_state =
+      PrepareReusedReaderModeWebState(distiller);
+  ASSERT_NE(nullptr, reader_mode_web_state);
+  ReaderModeContentTabHelper* content_tab_helper =
+      ReaderModeContentTabHelper::FromWebState(reader_mode_web_state);
+  ASSERT_NE(nullptr, content_tab_helper);
+
+  MockReaderModeTabHelperObserver mock_observer;
+  base::ScopedObservation<ReaderModeTabHelper, ReaderModeTabHelper::Observer>
+      observation(&mock_observer);
+  observation.Observe(reader_mode_tab_helper());
+
+  // Enter the pending `LoadData` state for `page-one`.
+  reader_mode_tab_helper()->ActivateReader(
+      ReaderModeAccessPoint::kContextualChip);
+  distiller->CompleteDistillationWithHtml("<div>Page 1 content</div>");
+  ASSERT_TRUE(reader_mode_tab_helper()->IsActive());
+
+  // Perform a same-document navigation (e.g. history.pushState) to a different
+  // path. `DidFinishNavigation` ignores same-document navigations, so Reader
+  // Mode remains active until `PageLoaded` detects the mismatch.
+  const GURL page2_url("https://test.url/page-two");
+  web::FakeNavigationContext same_doc_context;
+  same_doc_context.SetIsSameDocument(true);
+  same_doc_context.SetHasCommitted(true);
+  same_doc_context.SetUrl(page2_url);
+  web_state()->OnNavigationStarted(&same_doc_context);
+  web_state()->SetCurrentURL(page2_url);
+  web_state()->OnNavigationFinished(&same_doc_context);
+  ASSERT_TRUE(reader_mode_tab_helper()->IsActive());
+
+  EXPECT_CALL(mock_observer, ReaderModeWebStateDidLoadContent(_, _)).Times(0);
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), reader_mode_web_state,
+                  ReaderModeDeactivationReason::kNavigationDeactivated));
+  content_tab_helper->PageLoaded(reader_mode_web_state,
+                                 web::PageLoadCompletionStatus::SUCCESS);
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  EXPECT_FALSE(reader_mode_tab_helper()->IsActive());
+  EXPECT_EQ(nullptr, reader_mode_tab_helper()->GetReaderModeWebState());
+}
+
+// Tests that deactivating Reader Mode before distillation completes stops the
+// distillation timeout timer so no spurious timeout or failure is recorded.
+TEST_F(ReaderModeTabHelperTest, DeactivationStopsDistillationTimeoutTimer) {
+  fake_distiller_service_ =
+      std::make_unique<FakeDistillerService>(profile()->GetPrefs());
+  ReaderModeTabHelper::RemoveFromWebState(web_state());
+  ReaderModeTabHelper::CreateForWebState(web_state(),
+                                         fake_distiller_service_.get());
+
+  MockReaderModeTabHelperObserver mock_observer;
+  base::ScopedObservation<ReaderModeTabHelper, ReaderModeTabHelper::Observer>
+      observation(&mock_observer);
+  observation.Observe(reader_mode_tab_helper());
+
+  LoadEligiblePage(GURL("https://test.url/article"));
+
+  reader_mode_tab_helper()->ActivateReader(
+      ReaderModeAccessPoint::kContextualChip);
+  ASSERT_TRUE(reader_mode_tab_helper()->IsActive());
+
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), _,
+                  ReaderModeDeactivationReason::kUserDeactivated));
+  reader_mode_tab_helper()->DeactivateReader(
+      ReaderModeDeactivationReason::kUserDeactivated);
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  // Advancing past the distillation timeout must not fire `CancelDistillation`.
+  EXPECT_CALL(mock_observer, ReaderModeDistillationFailed(_)).Times(0);
+  task_environment()->FastForwardBy(kReaderModeDistillationTimeout +
+                                    base::Seconds(1));
+  EXPECT_FALSE(reader_mode_tab_helper()->IsActive());
+  EXPECT_FALSE(
+      reader_mode_tab_helper()->CurrentPageDistillationAlreadyFailed());
+  histogram_tester_.ExpectBucketCount(
+      kReaderModeStateHistogram, ReaderModeState::kDistillationTimedOut, 0);
 }
 
 INSTANTIATE_TEST_SUITE_P(

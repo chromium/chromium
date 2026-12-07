@@ -50,7 +50,8 @@ void ReaderModeContentTabHelper::SetDelegate(
 
 void ReaderModeContentTabHelper::LoadContent(GURL content_url,
                                              NSData* content_data) {
-  if (!web_state() || web_state()->IsBeingDestroyed()) {
+  if (!web_state() || web_state()->IsBeingDestroyed() ||
+      !content_url.is_valid()) {
     return;
   }
   // Sanitize the URL if it ends with an empty ref e.g. `https://example.org/#`
@@ -61,6 +62,7 @@ void ReaderModeContentTabHelper::LoadContent(GURL content_url,
   }
   content_url_ = content_url;
   content_url_request_allowed_ = false;
+  content_load_pending_ = true;
   web::NavigationManager* const navigation_manager =
       web_state()->GetNavigationManager();
 
@@ -79,6 +81,16 @@ void ReaderModeContentTabHelper::LoadContent(GURL content_url,
   replacements.ClearRef();
   url = url.ReplaceComponents(replacements);
   web_state()->LoadData(content_data, @"text/html", std::move(url));
+}
+
+void ReaderModeContentTabHelper::CancelLoad() {
+  const bool had_pending_load = content_load_pending_;
+  content_load_pending_ = false;
+  content_url_ = GURL();
+  content_url_request_allowed_ = false;
+  if (had_pending_load && web_state() && !web_state()->IsBeingDestroyed()) {
+    web_state()->Stop();
+  }
 }
 
 void ReaderModeContentTabHelper::AttachSupportedTabHelpers(
@@ -133,7 +145,7 @@ void ReaderModeContentTabHelper::ShouldAllowRequest(
     return;
   }
 
-  if (request_url.EqualsIgnoringRef(content_url_) &&
+  if (content_url_.is_valid() && request_url.EqualsIgnoringRef(content_url_) &&
       !content_url_request_allowed_) {
     // If the requested URL is the content and was not already allowed, allow
     // it.
@@ -158,13 +170,20 @@ void ReaderModeContentTabHelper::WebStateDestroyed() {
 void ReaderModeContentTabHelper::PageLoaded(
     web::WebState* web_state,
     web::PageLoadCompletionStatus load_completion_status) {
-  if (!web_state->GetLastCommittedURL().EqualsIgnoringRef(content_url_)) {
-    // If the loaded page does not have the same URL as the one passed into
-    // `LoadContent()`, ignore it.
+  if (!content_url_.is_valid() ||
+      !web_state->GetLastCommittedURL().EqualsIgnoringRef(content_url_)) {
+    // Ignore canceled loads or pages whose URL does not match the one passed
+    // into `LoadContent()`.
     return;
   }
-  if (delegate_) {
+  content_load_pending_ = false;
+  if (!delegate_) {
+    return;
+  }
+  if (load_completion_status == web::PageLoadCompletionStatus::SUCCESS) {
     delegate_->ReaderModeContentDidLoadData(this);
+  } else {
+    delegate_->ReaderModeContentDidFailLoad(this);
   }
 }
 

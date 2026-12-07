@@ -5,6 +5,8 @@
 #ifndef IOS_CHROME_BROWSER_READER_MODE_MODEL_READER_MODE_TAB_HELPER_H_
 #define IOS_CHROME_BROWSER_READER_MODE_MODEL_READER_MODE_TAB_HELPER_H_
 
+#import <cstdint>
+
 #import "base/memory/weak_ptr.h"
 #import "base/observer_list.h"
 #import "base/scoped_observation.h"
@@ -115,6 +117,8 @@ class ReaderModeTabHelper : public web::WebStateObserver,
   // ReaderModeContentDelegate overrides:
   void ReaderModeContentDidLoadData(
       ReaderModeContentTabHelper* reader_mode_content_tab_helper) override;
+  void ReaderModeContentDidFailLoad(
+      ReaderModeContentTabHelper* reader_mode_content_tab_helper) override;
   void ReaderModeContentDidCancelRequest(
       ReaderModeContentTabHelper* reader_mode_content_tab_helper,
       NSURLRequest* request,
@@ -132,6 +136,7 @@ class ReaderModeTabHelper : public web::WebStateObserver,
 
   // Callback for handling completion of the page distillation.
   void PageDistillationCompleted(ReaderModeAccessPoint access_point,
+                                 uint64_t activation_generation,
                                  const GURL& page_url,
                                  const std::string& html,
                                  const std::string& title,
@@ -140,8 +145,8 @@ class ReaderModeTabHelper : public web::WebStateObserver,
   // Creates `reader_mode_web_state_` if necessary, adds a content tab helper
   // and starts distillation.
   void CreateReaderModeContent(ReaderModeAccessPoint access_point);
-  // Destroys the content tab helper in `reader_mode_web_state_` and stops any
-  // ongoing distillation.
+  // Cancels any ongoing distillation or content load in
+  // `reader_mode_web_state_` and makes the Reader mode content unavailable.
   void DestroyReaderModeContent(ReaderModeDeactivationReason reason);
 
   // Cancels any ongoing distillation and destroys the `reader_mode_web_state_`.
@@ -152,7 +157,8 @@ class ReaderModeTabHelper : public web::WebStateObserver,
   void RecordDistillationFailure();
 
   // Completes distillation for the specified `access_point`.
-  void CompleteDistillation(ReaderModeAccessPoint access_point);
+  void CompleteDistillation(ReaderModeAccessPoint access_point,
+                            uint64_t activation_generation);
 
   // Applies the language settings from the original source page.
   void ApplyLanguageSettingsFromSource();
@@ -172,6 +178,12 @@ class ReaderModeTabHelper : public web::WebStateObserver,
   bool active_ = false;
   // Whether the Reader mode WebState content was loaded.
   bool reader_mode_web_state_content_loaded_ = false;
+  // Monotonic generation incremented on activation and deactivation to ignore
+  // stale asynchronous blur overlay and distillation callbacks.
+  uint64_t activation_generation_ = 0;
+  // Whether a content `LoadData` call is currently in flight for the active
+  // session.
+  bool pending_content_load_ = false;
 
   // Whether the distillation failed already in the current navigation.
   bool distillation_already_failed_ = false;

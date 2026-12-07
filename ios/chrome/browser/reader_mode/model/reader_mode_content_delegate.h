@@ -20,6 +20,10 @@ class ReaderModeContentDelegate {
   virtual void ReaderModeContentDidLoadData(
       ReaderModeContentTabHelper* reader_mode_content_tab_helper) = 0;
 
+  // Called when loading Reader Mode data failed.
+  virtual void ReaderModeContentDidFailLoad(
+      ReaderModeContentTabHelper* reader_mode_content_tab_helper) = 0;
+
   // Called when the content just denied a request to navigate away from the
   // current page.
   virtual void ReaderModeContentDidCancelRequest(

@@ -14,6 +14,8 @@
 
 namespace {
 
+using testing::_;
+
 // A delegate that records calls to ReaderModeContentDidCancelRequest.
 class TestReaderModeContentDelegate : public ReaderModeContentDelegate {
  public:
@@ -21,6 +23,10 @@ class TestReaderModeContentDelegate : public ReaderModeContentDelegate {
 
   MOCK_METHOD(void,
               ReaderModeContentDidLoadData,
+              (ReaderModeContentTabHelper * tab_helper),
+              (override));
+  MOCK_METHOD(void,
+              ReaderModeContentDidFailLoad,
               (ReaderModeContentTabHelper * tab_helper),
               (override));
 
@@ -52,6 +58,15 @@ class FakeNavigationManagerWithRestore : public web::FakeNavigationManager {
       std::vector<std::unique_ptr<web::NavigationItem>> items) override {}
 };
 
+// A FakeWebState whose `LoadData` commits the URL without synchronously
+// invoking `OnPageLoaded`, matching asynchronous `WKWebView` load behavior.
+class DeferredLoadDataWebState : public web::FakeWebState {
+ public:
+  void LoadData(NSData* data, NSString* mime_type, const GURL& url) override {
+    SetCurrentURL(url);
+  }
+};
+
 }  // namespace
 
 class ReaderModeContentTabHelperTest : public PlatformTest {
@@ -63,6 +78,16 @@ class ReaderModeContentTabHelperTest : public PlatformTest {
     PlatformTest::SetUp();
     delegate_ = std::make_unique<TestReaderModeContentDelegate>();
     web_state_ = std::make_unique<web::FakeWebState>();
+    web_state_->SetNavigationManager(
+        std::make_unique<FakeNavigationManagerWithRestore>());
+    ReaderModeContentTabHelper::CreateForWebState(web_state_.get());
+    tab_helper_ = ReaderModeContentTabHelper::FromWebState(web_state_.get());
+    tab_helper_->SetDelegate(delegate_.get());
+  }
+
+  void UseDeferredLoadDataWebState() {
+    tab_helper_ = nullptr;
+    web_state_ = std::make_unique<DeferredLoadDataWebState>();
     web_state_->SetNavigationManager(
         std::make_unique<FakeNavigationManagerWithRestore>());
     ReaderModeContentTabHelper::CreateForWebState(web_state_.get());
@@ -200,4 +225,120 @@ TEST_F(ReaderModeContentTabHelperTest, DelegateNotifiedForContentURLOnly) {
   tab_helper()->PageLoaded(web_state_.get(),
                            web::PageLoadCompletionStatus::SUCCESS);
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
+}
+
+// Tests that `CancelLoad()` stops an in-flight load, clears the tracked content
+// URL, and prevents subsequent stale `PageLoaded` or request callbacks from
+// succeeding.
+TEST_F(ReaderModeContentTabHelperTest,
+       CancelLoadStopsInFlightLoadAndResetsState) {
+  UseDeferredLoadDataWebState();
+
+  const GURL content_url("https://test.url/");
+  std::string content = "<div>Hello world</div>";
+  NSData* data = [NSData dataWithBytes:content.data() length:content.length()];
+
+  EXPECT_CALL(*delegate_, ReaderModeContentDidLoadData(_)).Times(0);
+  EXPECT_CALL(*delegate_, ReaderModeContentDidFailLoad(_)).Times(0);
+  tab_helper()->LoadContent(content_url, data);
+  ASSERT_FALSE(web_state_->was_stopped());
+
+  tab_helper()->CancelLoad();
+  EXPECT_TRUE(web_state_->was_stopped());
+
+  // Stale `PageLoaded` callbacks (success or failure) for the previous URL or
+  // an empty URL must be ignored after `CancelLoad()`.
+  web_state_->SetCurrentURL(content_url);
+  tab_helper()->PageLoaded(web_state_.get(),
+                           web::PageLoadCompletionStatus::SUCCESS);
+  tab_helper()->PageLoaded(web_state_.get(),
+                           web::PageLoadCompletionStatus::FAILURE);
+  web_state_->SetCurrentURL(GURL());
+  tab_helper()->PageLoaded(web_state_.get(),
+                           web::PageLoadCompletionStatus::SUCCESS);
+  tab_helper()->PageLoaded(web_state_.get(),
+                           web::PageLoadCompletionStatus::FAILURE);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // Requests for the previous content URL must be canceled after
+  // `CancelLoad()`.
+  NSURLRequest* content_request =
+      [NSURLRequest requestWithURL:net::NSURLWithGURL(content_url)];
+  web::WebStatePolicyDecider::RequestInfo request_info(
+      ui::PAGE_TRANSITION_FIRST, /*target_frame_is_main=*/true, false, false,
+      false, false);
+  std::optional<web::WebStatePolicyDecider::PolicyDecision> policy_decision =
+      GetContentRequestPolicyDecision(content_request, request_info);
+  EXPECT_TRUE(policy_decision && policy_decision->ShouldCancelNavigation());
+}
+
+// Tests that `CancelLoad()` resets tracked state without calling `Stop()` when
+// no content load is pending (avoiding spurious "Stop" user action metrics).
+TEST_F(ReaderModeContentTabHelperTest, CancelLoadDoesNotStopCompletedLoad) {
+  const GURL content_url("https://test.url/");
+  std::string content = "<div>Hello world</div>";
+  NSData* data = [NSData dataWithBytes:content.data() length:content.length()];
+
+  EXPECT_CALL(*delegate_, ReaderModeContentDidLoadData(tab_helper()));
+  tab_helper()->LoadContent(content_url, data);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+  ASSERT_FALSE(web_state_->was_stopped());
+
+  tab_helper()->CancelLoad();
+  EXPECT_FALSE(web_state_->was_stopped());
+
+  // Stale `PageLoaded` callbacks and requests for the previous content URL must
+  // still be ignored/canceled after `CancelLoad()`.
+  EXPECT_CALL(*delegate_, ReaderModeContentDidLoadData(_)).Times(0);
+  EXPECT_CALL(*delegate_, ReaderModeContentDidFailLoad(_)).Times(0);
+  web_state_->SetCurrentURL(content_url);
+  tab_helper()->PageLoaded(web_state_.get(),
+                           web::PageLoadCompletionStatus::SUCCESS);
+  tab_helper()->PageLoaded(web_state_.get(),
+                           web::PageLoadCompletionStatus::FAILURE);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  NSURLRequest* content_request =
+      [NSURLRequest requestWithURL:net::NSURLWithGURL(content_url)];
+  web::WebStatePolicyDecider::RequestInfo request_info(
+      ui::PAGE_TRANSITION_FIRST, /*target_frame_is_main=*/true, false, false,
+      false, false);
+  std::optional<web::WebStatePolicyDecider::PolicyDecision> policy_decision =
+      GetContentRequestPolicyDecision(content_request, request_info);
+  EXPECT_TRUE(policy_decision && policy_decision->ShouldCancelNavigation());
+}
+
+// Tests that a failed page load for the tracked content URL notifies the
+// delegate via `ReaderModeContentDidFailLoad` and clears the pending load
+// state.
+TEST_F(ReaderModeContentTabHelperTest, PageLoadedFailureNotifiesDelegate) {
+  UseDeferredLoadDataWebState();
+
+  const GURL content_url("https://test.url/");
+  std::string content = "<div>Hello world</div>";
+  NSData* data = [NSData dataWithBytes:content.data() length:content.length()];
+
+  tab_helper()->LoadContent(content_url, data);
+
+  // A failure for a non-matching URL is ignored and does not clear the pending
+  // load state.
+  web_state_->SetCurrentURL(GURL("about:blank"));
+  EXPECT_CALL(*delegate_, ReaderModeContentDidLoadData(_)).Times(0);
+  EXPECT_CALL(*delegate_, ReaderModeContentDidFailLoad(_)).Times(0);
+  tab_helper()->PageLoaded(web_state_.get(),
+                           web::PageLoadCompletionStatus::FAILURE);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // A failure for the tracked content URL notifies the delegate via
+  // `ReaderModeContentDidFailLoad`.
+  web_state_->SetCurrentURL(content_url);
+  EXPECT_CALL(*delegate_, ReaderModeContentDidLoadData(_)).Times(0);
+  EXPECT_CALL(*delegate_, ReaderModeContentDidFailLoad(tab_helper()));
+  tab_helper()->PageLoaded(web_state_.get(),
+                           web::PageLoadCompletionStatus::FAILURE);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // The load is no longer pending, so `CancelLoad()` should not call `Stop()`.
+  tab_helper()->CancelLoad();
+  EXPECT_FALSE(web_state_->was_stopped());
 }

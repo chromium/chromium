@@ -29,8 +29,11 @@ class ReaderModeContentTabHelper
   // Sets the delegate. `delegate` can be `nullptr`.
   void SetDelegate(ReaderModeContentDelegate* delegate);
   // Loads the `content_data` in the WebState using `content_url` as URL. Does
-  // nothing if the WebState was destroyed or is being destroyed.
+  // nothing if the WebState was destroyed or is being destroyed, or if
+  // `content_url` is invalid.
   void LoadContent(GURL content_url, NSData* content_data);
+  // Cancels any in-flight content load and resets the tracked content URL.
+  void CancelLoad();
   // Attaches tab helpers that were available in the `original_web_state` to
   // continue supporting a subset of WebState based features.
   void AttachSupportedTabHelpers(web::WebState* web_state);
@@ -57,6 +60,8 @@ class ReaderModeContentTabHelper
   GURL content_url_;
   // Whether request to navigate to content URL was allowed.
   bool content_url_request_allowed_ = false;
+  // Whether a content load initiated by `LoadContent()` is currently in flight.
+  bool content_load_pending_ = false;
   // Delegate.
   raw_ptr<ReaderModeContentDelegate> delegate_ = nullptr;
   base::ScopedObservation<web::WebState, web::WebStateObserver>
