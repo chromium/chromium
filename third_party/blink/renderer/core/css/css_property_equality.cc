@@ -1436,6 +1436,7 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
     case CSSPropertyID::kInternalForcedBorderColor:
     case CSSPropertyID::kInternalForcedColor:
     case CSSPropertyID::kInternalForcedOutlineColor:
+    case CSSPropertyID::kInternalForcedVisitedBackgroundColor:
     case CSSPropertyID::kInternalForcedVisitedColor:
     case CSSPropertyID::kInternalOverscrollContainer:
     case CSSPropertyID::kInternalUnbounded:

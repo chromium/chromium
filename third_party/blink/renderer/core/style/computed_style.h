@@ -135,6 +135,7 @@ class InternalForcedBackgroundColor;
 class InternalForcedBorderColor;
 class InternalForcedColor;
 class InternalForcedOutlineColor;
+class InternalForcedVisitedBackgroundColor;
 class InternalForcedVisitedColor;
 class InternalVisitedBackgroundColor;
 class InternalVisitedBorderBottomColor;
@@ -261,6 +262,7 @@ class ComputedStyle final : public ComputedStyleBase {
   friend class css_longhand::InternalForcedBorderColor;
   friend class css_longhand::InternalForcedColor;
   friend class css_longhand::InternalForcedOutlineColor;
+  friend class css_longhand::InternalForcedVisitedBackgroundColor;
   friend class css_longhand::InternalForcedVisitedColor;
   friend class css_longhand::InternalVisitedBackgroundColor;
   friend class css_longhand::InternalVisitedBorderBottomColor;
@@ -2474,7 +2476,8 @@ class ComputedStyle final : public ComputedStyleBase {
   bool HasBackgroundRelatedColorReferencingCurrentColor() const {
     if (BackgroundColor().IsCurrentColor() ||
         InternalVisitedBackgroundColor().IsCurrentColor() ||
-        InternalForcedBackgroundColor().IsCurrentColor()) {
+        InternalForcedBackgroundColor().IsCurrentColor() ||
+        InternalForcedVisitedBackgroundColor().IsCurrentColor()) {
       return true;
     }
     if (!BoxShadow()) {

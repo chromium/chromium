@@ -35,6 +35,7 @@
 #include "third_party/blink/renderer/core/css/resolver/cascade_priority.h"
 #include "third_party/blink/renderer/core/css/resolver/cascade_resolver.h"
 #include "third_party/blink/renderer/core/css/resolver/scoped_style_resolver.h"
+#include "third_party/blink/renderer/core/css/resolver/style_adjuster.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
@@ -3521,6 +3522,59 @@ TEST_F(StyleCascadeTest, NoMarkHasVariableReferenceWithoutVar) {
   cascade.Apply();
   const auto* style = cascade.TakeStyle();
   EXPECT_FALSE(style->HasVariableReference());
+}
+
+TEST_F(StyleCascadeTest, ForcedVisitedBackgroundColor) {
+  ColorSchemeHelper color_scheme_helper(GetDocument());
+  color_scheme_helper.SetInForcedColors(GetDocument(), true);
+
+  const struct {
+    const char* color;
+    const char* visited_color;
+    const char* expected_background;
+    const char* expected_visited_background;
+  } cases[] = {
+      {"Highlight", "HighlightText", "HighlightText", "Highlight"},
+      {"Canvas", "CanvasText", "CanvasText", "Canvas"},
+      {"MarkText", "red", "Mark", "ButtonFace"},
+      {"red", "MarkText", "ButtonFace", "Mark"},
+  };
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.color);
+    const auto expected_color = [&](const char* background) {
+      TestCascade reference(GetDocument());
+      reference.Add("background-color:" + String(background));
+      reference.Apply();
+      Color color = reference.TakeStyle()->VisitedDependentColor(
+          GetCSSPropertyBackgroundColor());
+      color.SetAlpha(0.5f);
+      return color.Rgb();
+    };
+
+    TestCascade cascade(GetDocument());
+    cascade.State().SetLayoutParentStyle(cascade.State().ParentStyle());
+    cascade.State().StyleBuilder().SetInForcedColorsMode(true);
+    cascade.State().StyleBuilder().SetInsideLink(
+        EInsideLink::kInsideVisitedLink);
+    cascade.Add("-internal-forced-background-color:ButtonFace",
+                {.origin = CascadeOrigin::kUserAgent});
+    cascade.Add("color:" + String(test.color) +
+                ";background-color:rgba(255, 0, 0, 0.5)");
+    cascade.Add(
+        "color:" + String(test.visited_color) + ";background-color:blue",
+        {.link_match_type = CSSSelector::kMatchVisited});
+    cascade.Apply();
+    StyleAdjuster::AdjustComputedStyle(cascade.State(), GetDocument().body());
+    const ComputedStyle* style = cascade.TakeStyle();
+
+    EXPECT_EQ(expected_color(test.expected_background),
+              GetCSSPropertyBackgroundColor()
+                  .ColorIncludingFallback(false, *style, nullptr)
+                  .Rgb());
+    EXPECT_EQ(
+        expected_color(test.expected_visited_background),
+        style->VisitedDependentColor(GetCSSPropertyBackgroundColor()).Rgb());
+  }
 }
 
 TEST_F(StyleCascadeTest, InternalVisitedColorLonghand) {

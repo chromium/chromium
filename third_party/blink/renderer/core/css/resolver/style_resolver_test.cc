@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/resolver/scoped_style_resolver.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
+#include "third_party/blink/renderer/core/css/resolver/style_resolver_stats.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/css/style_scope_data.h"
@@ -5134,6 +5135,64 @@ TEST_F(StyleResolverTest, PreserveParentColorSkipsFastPath) {
   UpdateAllLifecyclePhasesForTest();
   // The parent's used color is forced, not its computed rgb(200, 0, 0).
   EXPECT_EQ(color_of("parent"), color_of("preserve"));
+}
+
+TEST_F(StyleResolverTest, ForcedColorsInheritedColorChange) {
+  ColorSchemeHelper color_scheme_helper(GetDocument());
+  color_scheme_helper.SetInForcedColors(GetDocument(), true);
+  SetBodyInnerHTML(R"HTML(
+    <div id="canvas"
+         style="forced-color-adjust: none; background-color: Canvas"></div>
+    <div id="mark" style="forced-color-adjust: none; background-color: Mark"></div>
+    <div id="button-face"
+         style="forced-color-adjust: none; background-color: ButtonFace"></div>
+    <div id="parent" style="color: red">
+      <div id="target" style="background-color: red"></div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  const auto background_color = [this](const char* id) {
+    return GetElementById(id)->GetComputedStyle()->VisitedDependentColor(
+        GetCSSPropertyBackgroundColor());
+  };
+  const Color canvas = background_color("canvas");
+  const Color mark = background_color("mark");
+  const Color button_face = background_color("button-face");
+  ASSERT_NE(canvas, mark);
+  EXPECT_EQ(canvas, background_color("target"));
+
+  const auto check_color_change = [this, &background_color](
+                                      const char* new_color,
+                                      const Color& expected_background,
+                                      bool expect_propagation,
+                                      const char* context) {
+    SCOPED_TRACE(new_color);
+    GetStyleEngine().SetStatsEnabled(true);
+    GetElementById("parent")->SetInlineStyleProperty(CSSPropertyID::kColor,
+                                                     new_color);
+    GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kInStyleRecalc);
+    GetStyleEngine().RecalcStyle();
+    GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kStyleClean);
+
+    EXPECT_EQ(expected_background, background_color("target"));
+    EXPECT_EQ(expect_propagation ? 1u : 0u,
+              GetStyleEngine().Stats()->independent_inherited_styles_propagated)
+        << context;
+  };
+  check_color_change(/*new_color=*/"MarkText", /*expected_background=*/mark,
+                     /*expect_propagation=*/false,
+                     /*context=*/"Non-system to system color requires recalc");
+  check_color_change(/*new_color=*/"ButtonText",
+                     /*expected_background=*/button_face,
+                     /*expect_propagation=*/false,
+                     /*context=*/"Changing system colors requires recalc");
+  check_color_change(/*new_color=*/"blue", /*expected_background=*/canvas,
+                     /*expect_propagation=*/false,
+                     /*context=*/"System to non-system color requires recalc");
+  check_color_change(
+      /*new_color=*/"green", /*expected_background=*/canvas,
+      /*expect_propagation=*/true,
+      /*context=*/"Non-system to non-system color can propagate");
 }
 
 TEST_F(StyleResolverTest, PrecomputeHover) {

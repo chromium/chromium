@@ -48,6 +48,7 @@ enum CSSSampleId {
     kInternalForcedBorderColor = 0,
     kInternalForcedColor = 0,
     kInternalForcedOutlineColor = 0,
+    kInternalForcedVisitedBackgroundColor = 0,
     kInternalForcedVisitedColor = 0,
     kInternalOverflowBlock = 0,
     kInternalOverflowInline = 0,

@@ -36,6 +36,7 @@
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/css_value_keywords.h"
 #include "third_party/blink/renderer/core/dom/container_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -114,6 +115,69 @@ namespace blink {
 using mojom::blink::FormControlType;
 
 namespace {
+
+// System color pairings:
+// https://drafts.csswg.org/css-color-4/#system-color-pairings
+CSSValueID GetPairedSystemColor(CSSValueID color) {
+  switch (color) {
+    case CSSValueID::kAccentcolor:
+      return CSSValueID::kAccentcolortext;
+    case CSSValueID::kAccentcolortext:
+      return CSSValueID::kAccentcolor;
+
+    case CSSValueID::kActivetext:
+    case CSSValueID::kLinktext:
+    case CSSValueID::kVisitedtext:
+      return CSSValueID::kCanvas;
+
+    case CSSValueID::kButtonborder:
+      // Per spec, ButtonBorder is allowed to be paired with ButtonFace, Canvas,
+      // or Field. Chromium has chosen ButtonFace.
+      return CSSValueID::kButtonface;
+
+    case CSSValueID::kButtonface:
+      return CSSValueID::kButtontext;
+    case CSSValueID::kButtontext:
+      return CSSValueID::kButtonface;
+
+    case CSSValueID::kCanvas:
+      return CSSValueID::kCanvastext;
+    case CSSValueID::kCanvastext:
+      return CSSValueID::kCanvas;
+
+    case CSSValueID::kField:
+      return CSSValueID::kFieldtext;
+    case CSSValueID::kFieldtext:
+      return CSSValueID::kField;
+
+    case CSSValueID::kHighlight:
+      return CSSValueID::kHighlighttext;
+    case CSSValueID::kHighlighttext:
+      return CSSValueID::kHighlight;
+
+    case CSSValueID::kMark:
+      return CSSValueID::kMarktext;
+    case CSSValueID::kMarktext:
+      return CSSValueID::kMark;
+
+    case CSSValueID::kSelecteditem:
+      return CSSValueID::kSelecteditemtext;
+    case CSSValueID::kSelecteditemtext:
+      return CSSValueID::kSelecteditem;
+
+    case CSSValueID::kGraytext:
+    case CSSValueID::kInternalGrammarErrorColor:
+    case CSSValueID::kInternalSpellingErrorColor:
+    case CSSValueID::kInternalSearchColor:
+    case CSSValueID::kInternalSearchTextColor:
+    case CSSValueID::kInternalCurrentSearchColor:
+    case CSSValueID::kInternalCurrentSearchTextColor:
+      return CSSValueID::kInvalid;
+
+    default:
+      NOTREACHED();
+  }
+}
 
 bool IsOverflowClipOrVisible(EOverflow overflow) {
   return overflow == EOverflow::kClip || overflow == EOverflow::kVisible;
@@ -1102,6 +1166,28 @@ void StyleAdjuster::AdjustForForcedColorsMode(ComputedStyleBuilder& builder,
       .can_expose_system_accent_color =
           document.IsInWebAppScope() && document.IsInitialProfile()};
 
+  // If the foreground color is a system color, use the corresponding
+  // system color pair for the background. Note that using
+  // InternalForcedBackgroundColor only modifies the starting value that will be
+  // used if the background color is overridden. Any alpha specified in the
+  // style will still be respected, as well as the case where the style has
+  // specified a system color background color.
+  // https://drafts.csswg.org/css-color-adjust-1/#forced-colors-properties
+  if (builder.Color().IsSystemColor()) {
+    const CSSValueID background =
+        GetPairedSystemColor(builder.Color().GetColorKeyword());
+    if (background != CSSValueID::kInvalid) {
+      builder.SetInternalForcedBackgroundColor(StyleColor(background));
+    }
+  }
+  if (builder.InternalVisitedColor().IsSystemColor()) {
+    const CSSValueID background =
+        GetPairedSystemColor(builder.InternalVisitedColor().GetColorKeyword());
+    if (background != CSSValueID::kInvalid) {
+      builder.SetInternalForcedVisitedBackgroundColor(StyleColor(background));
+    }
+  }
+
   // Re-resolve some internal forced color properties whose initial
   // values are system colors. This is necessary to ensure we get
   // the correct computed value from the color provider for the
@@ -1109,6 +1195,11 @@ void StyleAdjuster::AdjustForForcedColorsMode(ComputedStyleBuilder& builder,
   if (builder.InternalForcedBackgroundColor().IsSystemColor()) {
     builder.SetInternalForcedBackgroundColor(
         builder.InternalForcedBackgroundColor().ResolveSystemColor(theme_info));
+  }
+  if (builder.InternalForcedVisitedBackgroundColor().IsSystemColor()) {
+    builder.SetInternalForcedVisitedBackgroundColor(
+        builder.InternalForcedVisitedBackgroundColor().ResolveSystemColor(
+            theme_info));
   }
   // Per the CSS Color Adjustment specification [1]:
   // In forced-colors mode, if 'font-variant-emoji' computes to 'normal' or

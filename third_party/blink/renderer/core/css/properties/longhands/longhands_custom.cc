@@ -6154,7 +6154,10 @@ const blink::Color InternalForcedBackgroundColor::ColorIncludingFallback(
   }
 
   bool result_is_current_color;
-  blink::Color result = style.InternalForcedBackgroundColor().Resolve(
+  const StyleColor& forced_background_color =
+      visited_link ? style.InternalForcedVisitedBackgroundColor()
+                   : style.InternalForcedBackgroundColor();
+  blink::Color result = forced_background_color.Resolve(
       forced_current_color, style.UsedColorScheme(), &result_is_current_color);
   result.SetAlpha(alpha);
 
@@ -6162,6 +6165,15 @@ const blink::Color InternalForcedBackgroundColor::ColorIncludingFallback(
     *is_current_color = alpha_is_current_color || result_is_current_color;
   }
   return result;
+}
+
+const blink::Color InternalForcedVisitedBackgroundColor::ColorIncludingFallback(
+    bool visited_link,
+    const ComputedStyle& style,
+    bool* is_current_color) const {
+  DCHECK(visited_link);
+  return GetCSSPropertyInternalForcedBackgroundColor().ColorIncludingFallback(
+      true, style, is_current_color);
 }
 
 const CSSValue*

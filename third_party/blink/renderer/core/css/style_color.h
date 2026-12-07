@@ -290,7 +290,7 @@ class CORE_EXPORT StyleColor {
   Color GetColor() const;
 
   CSSValueID GetColorKeyword() const {
-    DCHECK(!IsNumeric());
+    DCHECK(HasColorKeyword());
     return color_keyword_;
   }
   bool HasColorKeyword() const {

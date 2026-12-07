@@ -20,6 +20,7 @@
 #include "third_party/blink/renderer/core/svg/svg_length_context.h"
 #include "third_party/blink/renderer/core/svg/svg_length_functions.h"
 #include "third_party/blink/renderer/core/svg/svg_use_element.h"
+#include "third_party/blink/renderer/core/testing/color_scheme_helper.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -89,6 +90,85 @@ TEST_P(SVGIncrementalStyleTest, IncrementalStyleInternals) {
   EXPECT_EQ(Length::Fixed(30), rect->GetComputedStyle()->X());
   EXPECT_EQ(GetParam() ? 1u : 0u,
             style_engine.Stats()->svg_presentation_attribute_styles_used);
+}
+
+TEST_P(SVGIncrementalStyleTest, IncrementalStyleWithForcedColors) {
+  ColorSchemeHelper color_scheme_helper(GetDocument());
+  color_scheme_helper.SetInForcedColors(GetDocument(), true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      rect { background-color: red; }
+      #stylesheet { color: MarkText; }
+    </style>
+    <div id="mark" style="forced-color-adjust: none; background-color: Mark"></div>
+    <div id="canvas"
+         style="forced-color-adjust: none; background-color: Canvas"></div>
+    <svg style="forced-color-adjust: auto">
+      <rect id="stylesheet" x="10" style="opacity: 0.5"/>
+      <rect id="inline-numeric" x="10" style="color: red"/>
+      <rect id="inline-system" x="10" style="color: MarkText"/>
+      <rect id="presentation-system" x="10" color="MarkText"/>
+    </svg>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  StyleEngine& style_engine = GetDocument().GetStyleEngine();
+  style_engine.SetStatsEnabled(true);
+  ASSERT_TRUE(style_engine.Stats());
+
+  const auto background_color = [this](const char* id) {
+    return GetElementById(id)->GetComputedStyle()->VisitedDependentColor(
+        GetCSSPropertyBackgroundColor());
+  };
+  const Color mark = background_color("mark");
+  const Color canvas = background_color("canvas");
+  ASSERT_NE(mark, canvas);
+
+  const struct {
+    const char* id;
+    const char* mutation;
+    bool incremental;
+    Color initial_background;
+    Color expected_background;
+  } cases[] = {
+      // A stylesheet system foreground must not block an unrelated inline
+      // update when neither reapplied declaration set contains color.
+      {"stylesheet", "style.opacity = '0.75'", true, mark, mark},
+      // Changing a numeric inline foreground to a system color can stay
+      // incremental; style adjustment supplies the paired background.
+      {"inline-numeric", "style.color = 'MarkText'", true, canvas, mark},
+      // Replacing a system inline foreground with a numeric color needs the
+      // full cascade to restore the default forced background.
+      {"inline-system", "style.color = 'red'", false, mark, canvas},
+      // Replacing a system foreground from a presentation attribute also needs
+      // the full cascade to restore the default forced background.
+      {"presentation-system", "setAttribute('color', 'red')", false, mark,
+       canvas},
+  };
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.id);
+    const Element* const element = GetElementById(test.id);
+    ASSERT_TRUE(element->GetComputedStyle()->InForcedColorsMode());
+    ASSERT_EQ(EForcedColorAdjust::kAuto,
+              element->GetComputedStyle()->ForcedColorAdjust());
+    EXPECT_FALSE(element->GetComputedStyle()->HasIncrementalStyleBlocker());
+    EXPECT_EQ(test.initial_background, background_color(test.id));
+    style_engine.Stats()->svg_presentation_attribute_styles_used = 0;
+    ClassicScript::CreateUnspecifiedScript(
+        "document.getElementById('" + String(test.id) + "')." + test.mutation)
+        ->RunScript(GetDocument().domWindow());
+    if (GetParam()) {
+      EXPECT_EQ(kIndependentStyleChange, element->GetStyleChangeType());
+    }
+    GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kInStyleRecalc);
+    style_engine.RecalcStyle();
+    GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kStyleClean);
+
+    EXPECT_EQ(test.expected_background, background_color(test.id));
+    EXPECT_EQ(GetParam() && test.incremental ? 1u : 0u,
+              style_engine.Stats()->svg_presentation_attribute_styles_used);
+  }
+  EXPECT_EQ(0.75f, GetElementById("stylesheet")->GetComputedStyle()->Opacity());
 }
 
 TEST_P(SVGIncrementalStyleTest, IncrementalStyleWithAdjustedInputs) {

@@ -73,6 +73,7 @@
 #include "third_party/blink/renderer/core/ad_tracker/ad_tracker.h"
 #include "third_party/blink/renderer/core/ad_tracker/display_ad_element_monitor.h"
 #include "third_party/blink/renderer/core/animation/animation.h"
+#include "third_party/blink/renderer/core/animation/color_property_functions.h"
 #include "third_party/blink/renderer/core/animation/css/css_animations.h"
 #include "third_party/blink/renderer/core/animation/document_animations.h"
 #include "third_party/blink/renderer/core/animation/document_timeline.h"
@@ -102,6 +103,7 @@
 #include "third_party/blink/renderer/core/css/parser/css_parser.h"
 #include "third_party/blink/renderer/core/css/parser/css_selector_parser.h"
 #include "third_party/blink/renderer/core/css/post_style_update_scope.h"
+#include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/property_set_css_style_declaration.h"
 #include "third_party/blink/renderer/core/css/resolver/css_to_style_map.h"
 #include "third_party/blink/renderer/core/css/resolver/selector_filter_parent_scope.h"
@@ -5987,6 +5989,21 @@ const ComputedStyle* Element::PropagateInheritedProperties() {
   }
   ComputedStyleBuilder builder(*style);
   builder.PropagateIndependentInheritedProperties(*parent_style);
+  if (style->InForcedColorsMode() &&
+      style->ForcedColorAdjust() == EForcedColorAdjust::kAuto) {
+    const auto old_color =
+        ColorPropertyFunctions::GetUnvisitedColor(GetCSSPropertyColor(), *style)
+            .value();
+    const auto new_color = ColorPropertyFunctions::GetUnvisitedColor(
+                               GetCSSPropertyColor(), builder)
+                               .value();
+    if (old_color != new_color &&
+        (old_color.IsSystemColor() || new_color.IsSystemColor())) {
+      // Entering, leaving, or changing a system foreground can change the
+      // forced background, which requires rerunning style adjustment.
+      return nullptr;
+    }
+  }
   INCREMENT_STYLE_STATS_COUNTER(GetDocument().GetStyleEngine(),
                                 independent_inherited_styles_propagated, 1);
   return builder.TakeStyle();
