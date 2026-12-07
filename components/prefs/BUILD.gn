@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni")
+
 component("prefs") {
   sources = [
     "command_line_pref_store.cc",
@@ -71,6 +73,9 @@ component("prefs") {
     ]
     deps += [ "android:jni_headers" ]
   }
+
+  # See //build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni.
+  assert_no_deps = assert_no_deps_on_rust_api_from_cpp
 }
 
 static_library("test_support") {

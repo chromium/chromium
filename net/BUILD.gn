@@ -7,6 +7,7 @@ import("//build/config/cast.gni")
 import("//build/config/compiler/compiler.gni")
 import("//build/config/cronet/config.gni")
 import("//build/config/features.gni")
+import("//build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni")
 import("//build/rust/rust_static_library.gni")
 import("//crypto/features.gni")
 import("//net/features.gni")
@@ -2240,6 +2241,11 @@ source_set("net_deps") {
       public_deps += [ "//third_party/zstd:compress" ]
     }
   }
+
+  # Applied here (not //net) because //net:websocket_extension_parser uses
+  # rust_api_from_cpp when enable_websockets (!is_cronet_build) is true.
+  # See //build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni.
+  assert_no_deps = assert_no_deps_on_rust_api_from_cpp
 }
 
 # Public dependencies for the //net component and for any build targets (e.g.
@@ -2279,6 +2285,9 @@ source_set("net_public_deps") {
   if (chrome_root_store_supported) {
     public_deps += [ "//net/cert:root_store_proto_lite" ]
   }
+
+  # See //build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni.
+  assert_no_deps = assert_no_deps_on_rust_api_from_cpp
 }
 
 grit("net_resources") {

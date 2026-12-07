@@ -29,6 +29,9 @@ Notes:
     that [Cronet](../../../components/cronet/README.md) depends on.
     This is tracked in https://crbug.com/576651451.
     * Note that it is okay to use `cpp_api_from_rust` in those directories.
+    * Note that it is also okay to use `rust_api_from_cpp` in those directories
+      as long as Cronet doesn't depend on those targets (which is enforced by
+      `gn gen` via `assert_no_deps`).
     * Also note that it's fine to use `rust_api_from_cpp` in code that _runs_ on
       Android so long as it doesn't need to be compiled by the Android project.
 

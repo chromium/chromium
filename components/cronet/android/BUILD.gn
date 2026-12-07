@@ -11,6 +11,7 @@ import("//build/config/cronet/config.gni")
 import("//build/config/gclient_args.gni")
 import("//build/config/python.gni")
 import("//build/config/zip.gni")
+import("//build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni")
 import("//build/util/lastchange.gni")
 import("//build/util/process_version.gni")
 import("//chrome/version.gni")
@@ -2423,6 +2424,9 @@ group("gn2bp_production_targets") {
     ":cronet_impl_native_java",
     ":httpengine_combine_proguard_flags",
   ]
+
+  # See //build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni.
+  assert_no_deps = assert_no_deps_on_rust_api_from_cpp
 }
 
 group("gn2bp_test_targets") {
@@ -2439,6 +2443,9 @@ group("gn2bp_test_targets") {
     "//build/rust/tests/test_rust_static_library",
     "//net:net_unittests",
   ]
+
+  # See //build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni.
+  assert_no_deps = assert_no_deps_on_rust_api_from_cpp
 }
 
 action("cronet_gn2bp_aosp_feedback_loop") {

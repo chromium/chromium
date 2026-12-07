@@ -4,6 +4,7 @@
 
 import("//build/config/cronet/config.gni")
 import("//build/config/features.gni")
+import("//build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni")
 import("//testing/test.gni")
 import("//tools/grit/grit_rule.gni")
 
@@ -33,6 +34,9 @@ source_set("library_support") {
     "//base",
     "//third_party/metrics_proto",
   ]
+
+  # See //build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni.
+  assert_no_deps = assert_no_deps_on_rust_api_from_cpp
 }
 
 if (!is_cronet_build && is_android) {

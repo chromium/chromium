@@ -1,0 +1,16 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Label patterns that must not be depended on by targets where
+# `rust_api_from_cpp` (`rs_bindings_from_cc`) is disallowed (e.g. Cronet and
+# its dependencies; see https://crbug.com/576651451 and
+# `//docs/rust/crubit/README.md`).
+#
+# TODO(https://crbug.com/576651451): Remove
+# `assert_no_deps_on_rust_api_from_cpp` once Cronet supports
+# `rs_bindings_from_cc`.
+assert_no_deps_on_rust_api_from_cpp = [
+  "//build/rust/crubit:rust_api_from_cpp_bindings_cpp_deps",
+  "//build/rust/crubit:rust_api_from_cpp_bindings_rs_deps",
+]
