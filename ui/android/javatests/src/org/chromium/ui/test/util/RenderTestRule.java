@@ -298,10 +298,8 @@ public class RenderTestRule extends TestWatcher {
      * //build/android/pylib/local/device/local_device_instrumentation_test_run.py).
      *
      * <p>Must be called off the UI thread.
-     *
-     * @throws IOException if the rendered image cannot be saved to the device.
      */
-    public void render(final View view, String id) throws IOException {
+    public void render(final View view, String id) {
         Assert.assertNotNull(view);
         Assert.assertFalse(
                 "RenderTestRule.render() must be called off the UI thread.",
@@ -348,9 +346,8 @@ public class RenderTestRule extends TestWatcher {
      * <p>Must be called off the UI thread.
      *
      * @see #render(View, String)
-     * @throws IOException if the rendered image cannot be saved to the device.
      */
-    public void render(ViewPresence<?> viewPresence, String id) throws IOException {
+    public void render(ViewPresence<?> viewPresence, String id) {
         Assert.assertNotNull(viewPresence);
         render(viewPresence.getView(), id);
     }
@@ -364,10 +361,8 @@ public class RenderTestRule extends TestWatcher {
      *
      * <p>Tests should prefer {@link RenderTestRule#render(View, String) render} to this if
      * possible.
-     *
-     * @throws IOException if the rendered image cannot be saved to the device.
      */
-    public void compareForResult(Bitmap testBitmap, String id) throws IOException {
+    public void compareForResult(Bitmap testBitmap, String id) {
         Assert.assertTrue("Render Tests must have the RenderTest feature.", mHasRenderTestFeature);
 
         // Save the image and its metadata to a location where it can be pulled by the test runner
@@ -482,19 +477,20 @@ public class RenderTestRule extends TestWatcher {
     }
 
     /** Saves a the given |bitmap| to the |file|. */
-    private static void saveBitmap(Bitmap bitmap, File file) throws IOException {
-        FileOutputStream out = new FileOutputStream(file);
-        try {
+    private static void saveBitmap(Bitmap bitmap, File file) {
+        try (FileOutputStream out = new FileOutputStream(file)) {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            out.close();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
     }
 
     /** Saves the given |string| to the |file|. */
-    private static void saveString(String string, File file) throws IOException {
+    private static void saveString(String string, File file) {
         try (PrintWriter out = new PrintWriter(file)) {
             out.println(string);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
     }
 
@@ -502,15 +498,15 @@ public class RenderTestRule extends TestWatcher {
      * Convenience method to create a File pointing to |filename| in the |subfolder| in
      * |mOutputFolder|.
      */
-    private File createOutputPath(String subfolder, String filename) throws IOException {
+    private File createOutputPath(String subfolder, String filename) {
         return createPath(mOutputFolder + subfolder, filename);
     }
 
-    private static File createPath(String folder, String filename) throws IOException {
+    private static File createPath(String folder, String filename) {
         File path = new File(folder);
         if (!path.exists()) {
             if (!path.mkdirs()) {
-                throw new IOException("Could not create " + path.getAbsolutePath());
+                throw new RuntimeException("Could not create " + path.getAbsolutePath());
             }
         }
         return new File(path + "/" + filename);
