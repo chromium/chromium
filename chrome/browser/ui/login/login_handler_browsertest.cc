@@ -11,7 +11,9 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
@@ -51,6 +53,7 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/network_service_util.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
@@ -73,6 +76,7 @@
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/mojom/clear_data_filter.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
+#include "ui/base/base_window.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -2969,5 +2973,133 @@ IN_PROC_BROWSER_TEST_P(
   ASSERT_TRUE(content::HistoryGoBack(contents_different_site_with_ccns));
   ASSERT_EQ(rfh_different_site_with_ccns.get(),
             contents_different_site_with_ccns->GetPrimaryMainFrame());
+}
+
+// Tests real LoginHandlerViews + PopunderPreventer interaction when a popup
+// tab with an active login prompt is hidden and discarded.
+class LoginHandlerViewsDiscardBrowserTest : public InProcessBrowserTest {
+ public:
+  LoginHandlerViewsDiscardBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(features::kWebContentsDiscard);
+  }
+
+  LoginHandlerViewsDiscardBrowserTest(
+      const LoginHandlerViewsDiscardBrowserTest&) = delete;
+  LoginHandlerViewsDiscardBrowserTest& operator=(
+      const LoginHandlerViewsDiscardBrowserTest&) = delete;
+
+ protected:
+  struct DiscardedPopupSetup {
+    raw_ptr<content::WebContents> opener_contents = nullptr;
+    raw_ptr<content::WebContents> popup_contents = nullptr;
+    raw_ptr<LoginHandler> popup_handler = nullptr;
+  };
+
+  void SetUpDiscardedPopupWithAuthPrompts(DiscardedPopupSetup* out) {
+    ASSERT_TRUE(embedded_test_server()->Start());
+
+    content::WebContents* opener_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), embedded_test_server()->GetURL("/simple.html")));
+
+    ui_test_utils::BrowserCreatedObserver browser_created_observer;
+    ASSERT_TRUE(content::ExecJs(
+        opener_contents,
+        "window.open('/auth-basic/1', '', 'popup,width=400,height=300');"));
+    BrowserWindowInterface* popup_browser = browser_created_observer.Wait();
+    ASSERT_TRUE(popup_browser);
+    ASSERT_EQ(BrowserWindowInterface::Type::TYPE_POPUP,
+              popup_browser->GetType());
+    content::WebContents* popup_contents =
+        popup_browser->GetTabStripModel()->GetActiveWebContents();
+    ASSERT_TRUE(popup_contents);
+
+    // Wait for the popup's HTTP auth prompt to appear.
+    ASSERT_TRUE(base::test::RunUntil([]() {
+      return LoginHandler::GetAllLoginHandlersForTest().size() == 1u;
+    }));
+    ASSERT_EQ(opener_contents,
+              popup_contents->GetFirstWebContentsInLiveOriginalOpenerChain());
+
+    // Ensure the popup is the last active browser so the opener's
+    // LoginHandlerViews PopunderPreventer tracks it.
+    popup_browser->GetWindow()->Activate();
+    ui_test_utils::WaitForBrowserSetLastActive(popup_browser);
+
+    // Trigger a matching HTTP auth prompt in the opener window via a
+    // subresource request so the opener chain stays intact.
+    content::ExecuteScriptAsync(opener_contents, "fetch('/auth-basic/2');");
+    ASSERT_TRUE(base::test::RunUntil([]() {
+      return LoginHandler::GetAllLoginHandlersForTest().size() == 2u;
+    }));
+
+    // Background and discard the popup tab so PopunderPreventer's
+    // ActivateContents() switches back to it via TabStripModel::ActivateTabAt()
+    // and triggers a synchronous reload on all desktop platforms.
+    popup_browser->GetTabStripModel()->AppendWebContents(
+        content::WebContents::Create(
+            content::WebContents::CreateParams(browser()->GetProfile())),
+        /*foreground=*/true);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return popup_contents->GetVisibility() == content::Visibility::HIDDEN;
+    }));
+    popup_contents->Discard(base::DoNothing());
+    ASSERT_TRUE(popup_contents->WasDiscarded());
+    ASSERT_EQ(2u, LoginHandler::GetAllLoginHandlersForTest().size());
+
+    const std::vector<LoginHandler*> handlers =
+        LoginHandler::GetAllLoginHandlersForTest();
+    auto it = std::ranges::find(handlers, popup_contents,
+                                &LoginHandler::web_contents);
+    ASSERT_NE(handlers.end(), it);
+
+    out->opener_contents = opener_contents;
+    out->popup_contents = popup_contents;
+    out->popup_handler = *it;
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(LoginHandlerViewsDiscardBrowserTest,
+                       CancelAuthOnDiscardedPopupWithPopunderPreventer) {
+  DiscardedPopupSetup setup;
+  ASSERT_NO_FATAL_FAILURE(SetUpDiscardedPopupWithAuthPrompts(&setup));
+
+  LoginHandler* popup_handler = setup.popup_handler;
+  setup.popup_handler = nullptr;
+  popup_handler->CancelAuth(/*notify_others=*/true);
+
+  EXPECT_FALSE(
+      LoginTabHelper::FromWebContents(setup.popup_contents)->IsShowingPrompt());
+  EXPECT_TRUE(setup.popup_contents->IsLoading());
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return std::ranges::none_of(
+        LoginHandler::GetAllLoginHandlersForTest(), [&](LoginHandler* handler) {
+          return handler->web_contents() == setup.opener_contents;
+        });
+  }));
+}
+
+IN_PROC_BROWSER_TEST_F(LoginHandlerViewsDiscardBrowserTest,
+                       SetAuthOnDiscardedPopupWithPopunderPreventer) {
+  DiscardedPopupSetup setup;
+  ASSERT_NO_FATAL_FAILURE(SetUpDiscardedPopupWithAuthPrompts(&setup));
+
+  LoginHandler* popup_handler = setup.popup_handler;
+  setup.popup_handler = nullptr;
+  popup_handler->SetAuth(u"basicuser", u"secret");
+
+  EXPECT_FALSE(
+      LoginTabHelper::FromWebContents(setup.popup_contents)->IsShowingPrompt());
+  EXPECT_TRUE(setup.popup_contents->IsLoading());
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return std::ranges::none_of(
+        LoginHandler::GetAllLoginHandlersForTest(), [&](LoginHandler* handler) {
+          return handler->web_contents() == setup.opener_contents;
+        });
+  }));
 }
 }  // namespace
