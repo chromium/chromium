@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>SpellCheckCustomDictionary: addWords / removeWords (manual)</title>
 <link rel="help" href="https://github.com/Igalia/explainers/tree/main/spell-check-dictionary">
-<meta name="assert" content="document.spellCheckCustomDictionary.addWords() suppresses the spelling squiggle for the given words across the whole document and across all enabled spellcheck languages; removeWords() restores it.">
+<meta name="assert" content="document.spellCheckCustomDictionary.addWords() suppresses the spelling squiggle for the given words across the whole document and across all enabled spellcheck languages, matching spellings that differ only in Unicode normalization, invisible characters or character width, but not in case or other compatibility characters; removeWords() restores it.">
 
 <!--
   This is a MANUAL test: the spelling squiggle is rendered by the browser and
@@ -37,6 +37,15 @@
 <div id="env"></div>
 
 <p class="note">
+  <b>Squiggles appear only in fields you have clicked into.</b> To keep pages
+  from probing the user's dictionary, Chrome spell-checks a field only after
+  the user focuses it with a click or a key press, so every field on this page
+  starts without squiggles. Whenever a step asks you to confirm that a word is
+  squiggled, <b>click into its field first</b>. See
+  <a href="https://explainers-by-googlers.github.io/user-dictionary-leaks/">user-dictionary-leaks</a>.
+</p>
+
+<p class="note">
   <b>Note on the difference between add and remove refresh.</b> <code>addWords()</code>
   clears the squiggle for those words across the whole document right away.
   <code>removeWords()</code> does <i>not</i> re-flag every editable from the call
@@ -50,14 +59,17 @@
 </p>
 
 <!-- Test 1: basic add then remove on a single field. Covers both a Latin (LTR)
-     word and a Hebrew (RTL) word: matching is exact/verbatim. -->
+     word and a Hebrew (RTL) word: matching is exact and case-sensitive, up to
+     Unicode normalization (see Tests 5-7). -->
 <fieldset>
   <legend>1. Add suppresses the squiggle, remove restores it (LTR and RTL)</legend>
 
   <p><b>1a. Latin (LTR) word.</b> The misspelled nonsense word
-     <span class="word">wugzz</span> below should have a red spelling squiggle to
-     start with.</p>
-  <div id="field1" class="editable" spellcheck="true" contenteditable>This wugzz is misspelled.</div>
+     <span class="word">wugzz</span> below should have a red spelling squiggle once
+     you click into the field. The field also contains <span class="word">Wugzz</span>, the
+     same word with a capital letter, to check that matching is
+     case-sensitive.</p>
+  <div id="field1" class="editable" spellcheck="true" contenteditable>This wugzz is misspelled, and so is Wugzz.</div>
   <button data-add='["wugzz"]'>addWords(["wugzz"])</button>
   <button data-remove='["wugzz"]'>removeWords(["wugzz"])</button>
 
@@ -67,17 +79,21 @@
      on; with only Latin dictionaries enabled the word below is never flagged
      and there is nothing to observe.</p>
   <p><b>1b. Hebrew (RTL) word.</b> The misspelled Hebrew nonsense word
-     <span class="word">שלוס</span> below should have a red spelling squiggle to
-     start with.</p>
+     <span class="word">שלוס</span> below should have a red spelling squiggle once
+     you click into the field.</p>
   <div id="field1b" class="editable" spellcheck="true" dir="rtl" contenteditable>זה שלוס לא נכון.</div>
   <button data-add='["שלוס"]'>addWords(["שלוס"])</button>
   <button data-remove='["שלוס"]'>removeWords(["שלוס"])</button>
 
   <ol>
-    <li>For <b>each</b> word (<span class="word">wugzz</span> and
-        <span class="word">שלוס</span>), confirm it is underlined as misspelled.</li>
+    <li>For <b>each</b> word (<span class="word">wugzz</span>,
+        <span class="word">Wugzz</span> and <span class="word">שלוס</span>),
+        click into its field and confirm it is underlined as misspelled.</li>
     <li>Click that word's <b>addWords</b> button. Its squiggle should disappear
-        immediately, with no further interaction.</li>
+        immediately, with no further interaction. In field 1a,
+        <span class="word">Wugzz</span> must <b>stay</b> squiggled: matching is
+        case-sensitive, so adding <span class="word">wugzz</span> doesn't cover
+        it. If it clears, FAIL.</li>
     <li>Click that word's <b>removeWords</b> button, then click back into the field.
         The squiggle should come back as soon as you focus the field &mdash;
         <b>without you having to type</b>.</li>
@@ -95,7 +111,8 @@
   <button data-add='["flooble"]'>addWords(["flooble"])</button>
   <button data-remove='["flooble"]'>removeWords(["flooble"])</button>
   <ol>
-    <li>Confirm <span class="word">flooble</span> is squiggled in <b>both</b> regions.</li>
+    <li>Click into <b>each</b> region and confirm <span class="word">flooble</span>
+        is squiggled in <b>both</b>.</li>
     <li>Click <b>addWords</b> once. The squiggle should clear in <b>both</b> regions
         immediately.</li>
     <li>Click <b>removeWords</b>, then click into <b>each</b> region in turn. Each
@@ -119,7 +136,8 @@
   <button data-add='["brilligzzz"]'>addWords(["brilligzzz"])</button>
   <button data-remove='["brilligzzz"]'>removeWords(["brilligzzz"])</button>
   <ol>
-    <li>Enable a second spellcheck language. Confirm <span class="word">brilligzzz</span> is squiggled.</li>
+    <li>Enable a second spellcheck language. Click into the
+        field and confirm <span class="word">brilligzzz</span> is squiggled.</li>
     <li>Click <b>addWords</b>. The squiggle should clear.</li>
     <li>Switch the field's language (change the <code>lang</code> attribute via DevTools,
         or change the dominant language of the typed text), then <b>click into the field</b>
@@ -144,7 +162,8 @@
   <button data-add='["grobnik"]'>page: addWords(["grobnik"])</button>
   <iframe id="frame4" class="subframe" title="Same-origin iframe for Test 4"></iframe>
   <ol>
-    <li>Confirm both words are squiggled in <b>both</b> fields.</li>
+    <li>Click into the page's field and into the iframe's field, and confirm
+        both words are squiggled in <b>both</b>.</li>
     <li>Click <b>page: addWords(["grobnik"])</b>. The squiggle on
         <span class="word">grobnik</span> should clear on the page, and must
         <b>stay</b> in the iframe. Look at the iframe <b>without clicking into
@@ -158,23 +177,181 @@
   <div class="verdict" data-test="frame-isolation"></div>
 </fieldset>
 
-<!-- Test 5: per-document cap: 20000 words, 128 bytes/word.
+<!-- Test 5: Unicode normalization. Words are normalized (ending with NFC)
+     before they are stored and matched, so a word added in one form applies
+     to every canonically equivalent spelling.
+     The two fields spell the same word with a precomposed U+00E9 and with
+     e + U+0301. The fields and buttons use character references for both
+     forms, so a tool that normalizes this file can't merge them. -->
+<fieldset>
+  <legend>5. Canonically equivalent spellings are the same word</legend>
+  <p>Both fields contain <span class="word">blérgzz</span>, and they look
+     identical. Field A spells it with a precomposed
+     <code>é</code> (U+00E9); field B spells it with <code>e</code> followed
+     by a combining acute accent (U+0301), as some keyboards and input methods
+     produce it.</p>
+  <div id="field5a" class="editable" spellcheck="true" contenteditable>A: a bl&#xE9;rgzz, precomposed.</div>
+  <div id="field5b" class="editable" spellcheck="true" contenteditable>B: a ble&#x301;rgzz, decomposed.</div>
+  <button data-add='["bl&#xE9;rgzz"]'>addWords(precomposed)</button>
+  <button data-remove='["ble&#x301;rgzz"]'>removeWords(decomposed)</button>
+  <button data-add='["ble&#x301;rgzz"]'>addWords(decomposed)</button>
+  <button data-remove='["bl&#xE9;rgzz"]'>removeWords(precomposed)</button>
+  <ol>
+    <li>Click into <b>each</b> field and confirm <span class="word">blérgzz</span>
+        is squiggled in <b>both</b>.</li>
+    <li>Click <b>addWords(precomposed)</b>. The squiggle should clear in
+        <b>both</b> fields immediately, including field B, whose spelling
+        differs from the word that was added.</li>
+    <li><b>Re-check.</b> In <b>each</b> field, click right after the word and type a
+        space. Editing makes the spell checker check the word again from
+        scratch (just clicking into a field isn't enough here: after an add,
+        a field that was already checked isn't checked again on focus). The
+        squiggle must <b>stay</b> gone. If it comes back, words in the text
+        are not normalized when they are checked: FAIL.</li>
+    <li>Click <b>removeWords(decomposed)</b>, then click into <b>each</b> field.
+        Both squiggles should return: removing either spelling removes the
+        word.</li>
+    <li>Click <b>addWords(decomposed)</b>. Both squiggles should clear again.</li>
+    <li>Click <b>removeWords(precomposed)</b> to clean up, then click into each
+        field; both squiggles should return.</li>
+    <li>If only the field whose spelling matches the button changes, matching
+        is not normalization-aware: FAIL.</li>
+  </ol>
+  <div class="verdict" data-test="normalization"></div>
+</fieldset>
+
+<!-- Test 6: invisible characters. Default ignorable code points (soft
+     hyphen, word joiner, bidi marks, variation selectors, ...) are removed
+     before matching, other than CGJ, ZWNJ and ZWJ. The fields and buttons use
+     character references, so the invisible characters survive editing. -->
+<fieldset>
+  <legend>6. Invisible characters don't block a match</legend>
+  <p>All three fields contain <span class="word">flimzzle</span> and look
+     identical. Field A spells it plainly. Field B has a <b>soft hyphen</b>
+     (U+00AD) after <code>flim</code>, which is invisible unless the word wraps
+     at that point. Field C has a <b>word joiner</b> (U+2060) and a
+     <b>left-to-right mark</b> (U+200E) inside the word.</p>
+  <div id="field6a" class="editable" spellcheck="true" contenteditable>A: a flimzzle, plain.</div>
+  <div id="field6b" class="editable" spellcheck="true" contenteditable>B: a flim&#xAD;zzle, soft hyphen.</div>
+  <div id="field6c" class="editable" spellcheck="true" contenteditable>C: a fl&#x2060;im&#x200E;zzle, word joiner and left-to-right mark.</div>
+  <button data-add='["flimzzle"]'>addWords(plain)</button>
+  <button data-remove='["flim&#xAD;zzle"]'>removeWords(soft hyphen)</button>
+  <button data-add='["fl&#x2060;im&#x200E;zzle"]'>addWords(word joiner and LRM)</button>
+  <button data-remove='["flimzzle"]'>removeWords(plain)</button>
+  <button data-add='["&#xAD;&#x200B;&#xFE0F;"]'>addWords(only invisible characters)</button>
+  <ol>
+    <li>Click into <b>each</b> field and confirm <span class="word">flimzzle</span>
+        is squiggled in <b>all three</b>, as <b>one</b> word. If field B or C shows the
+        squiggle on only part of the word (e.g. just <code>flim</code>), the
+        spell checker splits words at that character, so the text never
+        presents the whole word: record the field as N/A, not FAIL.</li>
+    <li>Click <b>addWords(plain)</b>. The squiggle should clear in <b>all
+        three</b> fields immediately.</li>
+    <li><b>Re-check.</b> In <b>each</b> field, click right after the word and type a
+        space. Editing makes the spell checker check the word again from
+        scratch (just clicking into a field isn't enough here: after an add,
+        a field that was already checked isn't checked again on focus). The
+        squiggle must <b>stay</b> gone. If it comes back, words in the text
+        are not normalized when they are checked: FAIL.</li>
+    <li>Click <b>removeWords(soft hyphen)</b>, then click into <b>each</b>
+        field. All three squiggles should return: the soft hyphen is ignored
+        on removal too.</li>
+    <li>Click <b>addWords(word joiner and LRM)</b>. All three squiggles should
+        clear again.</li>
+    <li>Click <b>removeWords(plain)</b> to clean up, then click into each field;
+        all three squiggles should return.</li>
+    <li>Click <b>addWords(only invisible characters)</b>. It must not throw, and
+        nothing on the page should change: a word with no visible characters
+        is ignored.</li>
+    <li>If a field only changes when its own spelling is the one added or
+        removed, invisible characters are not being removed: FAIL.</li>
+  </ol>
+  <p class="note">Three invisible characters are <b>not</b> removed. ZWNJ
+     (U+200C) and ZWJ (U+200D) are part of correct spelling in some languages
+     (e.g. Persian &#x645;&#x6CC;&#x200C;&#x62E;&#x648;&#x627;&#x647;&#x645;).
+     CGJ (U+034F COMBINING GRAPHEME JOINER) blocks the reordering of combining
+     marks during normalization, so removing it can change what a word
+     normalizes to. These are covered by unit tests, since observing them
+     needs a Persian dictionary or text with stacked combining marks.</p>
+  <div class="verdict" data-test="invisible-characters"></div>
+</fieldset>
+
+<!-- Test 7: width. Characters whose compatibility decomposition is tagged
+     <wide> or <narrow> are folded to their ordinary form before matching, so
+     full-width Latin matches ordinary Latin. Other compatibility characters,
+     such as ligatures, are not folded. -->
+<fieldset>
+  <legend>7. Full-width and ordinary letters are the same word</legend>
+  <p>Field A contains <span class="word">glorpzz</span> in ordinary Latin
+     letters. Field B contains the same word in <b>full-width</b> letters
+     (U+FF47 &hellip;), as typed with an East Asian input method left in
+     full-width mode.</p>
+  <div id="field7a" class="editable" spellcheck="true" contenteditable>A: a glorpzz, ordinary.</div>
+  <div id="field7b" class="editable" spellcheck="true" contenteditable>B: a &#xFF47;&#xFF4C;&#xFF4F;&#xFF52;&#xFF50;&#xFF5A;&#xFF5A;, full width.</div>
+  <button data-add='["&#xFF47;&#xFF4C;&#xFF4F;&#xFF52;&#xFF50;&#xFF5A;&#xFF5A;"]'>addWords(full width)</button>
+  <button data-remove='["glorpzz"]'>removeWords(ordinary)</button>
+  <button data-add='["glorpzz"]'>addWords(ordinary)</button>
+  <button data-remove='["&#xFF47;&#xFF4C;&#xFF4F;&#xFF52;&#xFF50;&#xFF5A;&#xFF5A;"]'>removeWords(full width)</button>
+  <p>Field C contains <span class="word">florpzz</span> spelled with the
+     <b>fl ligature</b> (U+FB02). Its compatibility decomposition is tagged
+     <code>&lt;compat&gt;</code>, not <code>&lt;wide&gt;</code> or
+     <code>&lt;narrow&gt;</code>, so it is <b>not</b> folded: it is a different
+     word from <span class="word">florpzz</span> in ordinary letters.</p>
+  <div id="field7c" class="editable" spellcheck="true" contenteditable>C: a &#xFB02;orpzz, fl ligature.</div>
+  <button data-add='["florpzz"]'>addWords(["florpzz"])</button>
+  <button data-remove='["florpzz"]'>removeWords(["florpzz"])</button>
+  <ol>
+    <li>Click into fields A and B and confirm the word is squiggled in
+        <b>both</b>. If field B is not flagged at all, the spell checker skips full-width text: record N/A.</li>
+    <li>Click <b>addWords(full width)</b>. The squiggle should clear in
+        <b>both</b> fields immediately.</li>
+    <li><b>Re-check.</b> In fields A and B, click right after the word and type a
+        space. Editing makes the spell checker check the word again from
+        scratch (just clicking into a field isn't enough here: after an add,
+        a field that was already checked isn't checked again on focus). The
+        squiggle must <b>stay</b> gone. If it comes back, words in the text
+        are not normalized when they are checked: FAIL.</li>
+    <li>Click <b>removeWords(ordinary)</b>, then click into <b>each</b> field.
+        Both squiggles should return.</li>
+    <li>Click <b>addWords(ordinary)</b>. Both squiggles should clear again.</li>
+    <li>Click <b>removeWords(full width)</b> to clean up, then click into each
+        field; both squiggles should return.</li>
+    <li>If only the field whose spelling matches the button changes, width is
+        not being folded: FAIL.</li>
+    <li><b>Ligature.</b> Click into field C and confirm the word is squiggled; if it is
+        not, record this step N/A. Click <b>addWords(["florpzz"])</b>. Field
+        C's squiggle must <b>stay</b>, then and after you click right after
+        the word and type a space. If it clears, compatibility characters
+        other than <code>&lt;wide&gt;</code>/<code>&lt;narrow&gt;</code> are
+        being folded: FAIL. Click <b>removeWords(["florpzz"])</b> to clean
+        up.</li>
+  </ol>
+  <p class="note">Half-width katakana is folded the same way
+     (&#xFF76;&#xFF9E;&#xFF72;&#xFF84;&#xFF9E; matches &#x30AC;&#x30A4;&#x30C9;),
+     but browsers don't spell-check Japanese, so that is covered by unit tests
+     only. Hiragana and katakana are deliberately <b>not</b> mapped to each
+     other.</p>
+  <div class="verdict" data-test="width"></div>
+</fieldset>
+
+<!-- Test 8: per-document cap: 20000 words, 128 bytes/word.
      Scriptable enough that we can assert it doesn't throw and stays a no-op
      visually; the cap itself is enforced silently. -->
 <fieldset>
-  <legend>5. Per-document cap is enforced (20000 words / 128 bytes per word)</legend>
+  <legend>8. Per-document cap is enforced (20000 words / 128 bytes per word)</legend>
   <p><b>Run this test last.</b> The per-document word set is shared by every test on
      this page and persists for the document's lifetime, and the bulk step below fills
-     it permanently. If you run Test 5 before Tests 1&ndash;4, their <code>addWords</code>
+     it permanently. If you run Test 8 before Tests 1&ndash;7, their <code>addWords</code>
      calls will be silently rejected (cap full) and those tests will appear to fail.</p>
   <p>The per-document set is capped at 20000 words and 128 bytes per word. Once the
      cap is reached, further additions are <b>silently dropped</b>.</p>
   <p>Field A contains <span class="word">zzzzzqqqqq</span>; field B contains
-     <span class="word">capwordzz</span>. Both start squiggled.</p>
-  <div id="field4" class="editable" spellcheck="true" contenteditable>zzzzzqqqqq is misspelled.</div>
-  <div id="field4b" class="editable" spellcheck="true" contenteditable>capwordzz is misspelled.</div>
+     <span class="word">capwordzz</span>. Click into each field: both words should
+     be squiggled.</p>
+  <div id="field8a" class="editable" spellcheck="true" contenteditable>zzzzzqqqqq is misspelled.</div>
+  <div id="field8b" class="editable" spellcheck="true" contenteditable>capwordzz is misspelled.</div>
   <button data-add='["zzzzzqqqqq"]'>A: addWords(["zzzzzqqqqq"])</button>
-  <button id="bulk-add">Fill cap: addWords(21000 words + 1 over-long word)</button>
+  <button id="bulk-add">Fill cap: addWords(1 over-long word + 21000 words)</button>
   <button data-add='["capwordzz"]'>B: addWords(["capwordzz"])</button>
   <ol>
     <li><b>Below the cap.</b> Click <b>A: addWords(["zzzzzqqqqq"])</b>. Its squiggle
@@ -239,8 +416,12 @@
     bulk.addEventListener('click', () => {
       try {
         const words = [];
+        // Over the 128-byte per-word limit. It goes first so it is rejected for
+        // its length, not dropped because the cap is already full. The rejection
+        // is silent, and Hunspell never flags a word this long, so it can't be
+        // observed here; this only checks that the call doesn't throw.
+        words.push('x'.repeat(200));
         for (let i = 0; i < 21000; i++) words.push('w' + i);
-        words.push('x'.repeat(200));  // over the 128-byte per-word limit
         dict.addWords(words);
         setStatus(bulk, 'addWords(21001) ok — no throw', false);
       } catch (e) {

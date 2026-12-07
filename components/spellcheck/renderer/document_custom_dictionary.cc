@@ -5,6 +5,7 @@
 #include "components/spellcheck/renderer/document_custom_dictionary.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 #include "base/i18n/icubridge/icu_bridge.h"
@@ -39,13 +40,14 @@ enum class WordForm {
 // case of a word that is already normalized can skip full normalization
 // (NormalizeFully()).
 //
-// One pass looks for unpaired surrogates and for code points that step 1 would
-// change. Below U+0300 (ASCII, Latin-1, Latin Extended-A/B, IPA), the only
-// default ignorable code point is U+00AD SOFT HYPHEN, and every code point is
-// in NFC on its own and has combining class 0, so text made only of them is
-// already in NFC: those code units take a quick path, and a word made only of
-// them skips the NFC check. Otherwise, if step 1 would change nothing, the word
-// is normalized exactly when it is already in NFC (step 2).
+// One pass looks for unpaired surrogates and for code points that steps 1 and
+// 2 would change. Below U+0300 (ASCII, Latin-1, Latin Extended-A/B, IPA), no
+// code point has a <wide> or <narrow> decomposition, the only default
+// ignorable code point is U+00AD SOFT HYPHEN, and every code point is in NFC on
+// its own and has combining class 0, so text made only of them is already in
+// NFC: those code units take a quick path, and a word made only of them skips
+// the NFC check. Otherwise, if steps 1 and 2 would change nothing, the word is
+// normalized exactly when it is already in NFC (step 3).
 // FastPathMatchesUnicodeData checks these assumptions against Unicode data.
 WordForm ClassifyWord(std::u16string_view word) {
   bool needs_more_than_nfc = false;
@@ -65,7 +67,8 @@ WordForm ClassifyWord(std::u16string_view word) {
     }
     // Once a change is found, keep scanning only for unpaired surrogates.
     if (!needs_more_than_nfc &&
-        ShouldRemoveCodePoint(static_cast<char32_t>(c))) {
+        (ShouldRemoveCodePoint(static_cast<char32_t>(c)) ||
+         base::i18n::IsUnicodeWidthVariant(c))) {
       needs_more_than_nfc = true;
     }
   }
@@ -101,9 +104,13 @@ std::u16string RemoveIgnorables(std::u16string_view word) {
 // Runs every step of DocumentCustomDictionary::Normalize() on `word`, without
 // first checking whether it is already normalized.
 std::u16string NormalizeFully(std::u16string_view word) {
+  std::u16string result = RemoveIgnorables(word);
+  if (std::optional<std::u16string> folded =
+          base::i18n::FoldToOrdinaryWidth(result)) {
+    result = std::move(*folded);
+  }
   return base::i18n::IcuBridge::GetInstance().normalizer().Normalize(
-      base::i18n::IcuBridge::Normalizer::NormalizationForm::NFC,
-      RemoveIgnorables(word));
+      base::i18n::IcuBridge::Normalizer::NormalizationForm::NFC, result);
 }
 
 // Returns the number of bytes `word` takes in UTF-8, without converting it.

@@ -51,13 +51,14 @@ static const size_t kMaxDocumentCustomDictionaryWordBytes = 128;
 // normalization removes or composes.
 //
 // The factor is how many times longer, in UTF-8, an input may be than the
-// normalized word it becomes. The largest known shrinkage from NFC
-// composition alone is 3.5x (e.g. U+1FBE U+0308 U+0301, 7 bytes, composes to
-// U+0390, 2 bytes). Removing default ignorable code points can shrink it by
-// any amount, since a page can repeat them, so no factor covers every input: 8
-// allows that worst known case for composition with as much again to spare for
-// invisible characters. Longer inputs are skipped even if they would normalize
-// to within the limit; this cap bounds work, not correctness.
+// normalized word it becomes. The largest known shrinkage from width folding
+// and NFC composition alone is 3.5x (e.g. full-width U+FF35 U+0308 U+0304, 7
+// bytes, normalizes to U+01D5, 2 bytes). Removing default ignorable code points
+// can shrink it by any amount, since a page can repeat them, so no factor
+// covers every input: 8 allows that worst known case for folding and
+// composition with as much again to spare for invisible characters. Longer
+// inputs are skipped even if they would normalize to within the limit; this cap
+// bounds work, not correctness.
 inline constexpr size_t kDocumentCustomDictionaryInputExpansionFactor = 8;
 inline constexpr size_t kMaxDocumentCustomDictionaryInputWordBytes =
     kDocumentCustomDictionaryInputExpansionFactor *

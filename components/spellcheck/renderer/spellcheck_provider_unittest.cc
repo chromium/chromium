@@ -1122,6 +1122,24 @@ TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryNormalizesIgnorables) {
   EXPECT_TRUE(client->GetSpellCheckCustomDictionaryWords().empty());
 }
 
+// Verifies that width variants are folded on insert and on removal.
+TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryNormalizesWidths) {
+  // Full-width "Wolvic".
+  const char kFullWidth[] =
+      "\xEF\xBC\xB7\xEF\xBD\x8F\xEF\xBD\x8C\xEF\xBD\x96\xEF\xBD\x89"
+      "\xEF\xBD\x83";
+
+  auto* client = static_cast<blink::WebTextCheckClient*>(&provider_);
+  client->SpellCheckCustomDictionaryChanged({kFullWidth}, {});
+  EXPECT_THAT(
+      base::ToVector(client->GetSpellCheckCustomDictionaryWords(),
+                     [](const blink::WebString& word) { return word.Utf8(); }),
+      testing::ElementsAre("Wolvic"));
+
+  client->SpellCheckCustomDictionaryChanged({}, {kFullWidth});
+  EXPECT_TRUE(client->GetSpellCheckCustomDictionaryWords().empty());
+}
+
 // Verifies that the length limit applies after invisible characters are
 // removed, for an input up to kMaxDocumentCustomDictionaryInputWordBytes.
 TEST_F(SpellCheckProviderTest,
@@ -1156,7 +1174,7 @@ TEST_F(SpellCheckProviderTest,
   auto* client = static_cast<blink::WebTextCheckClient*>(&provider_);
   client->SpellCheckCustomDictionaryChanged(
       {
-          // IDEOGRAPHIC SPACE hidden by ZWSP.
+          // IDEOGRAPHIC SPACE, folded to U+0020, hidden by ZWSP.
           "foo\xE3\x80\x80\xE2\x80\x8B",
           // Ordinary space hidden by ZWSP.
           "foo \xE2\x80\x8B",
@@ -1230,11 +1248,12 @@ TEST_F(SpellCheckProviderTest,
        DocumentCustomDictionaryAddRemovesMarkersUnderEquivalentSpellings) {
   provider_.marker_texts_ = {
       u"Wolvic",
-      u"Wol\u00advic",        // SOFT HYPHEN
-      u"\u200eWolvic\ufe0f",  // LRM and VS16
-      u"wolvic",              // Different case
-      u"Wolvik",              // Different word
-      u"Pikachu\u0301",       // Decomposed
+      u"Wol\u00advic",                          // SOFT HYPHEN
+      u"\uff37\uff4f\uff4c\uff56\uff49\uff43",  // Full width
+      u"\u200eWolvic\ufe0f",                    // LRM and VS16
+      u"wolvic",                                // Different case
+      u"Wolvik",                                // Different word
+      u"Pikachu\u0301",                         // Decomposed
   };
 
   auto* client = static_cast<blink::WebTextCheckClient*>(&provider_);

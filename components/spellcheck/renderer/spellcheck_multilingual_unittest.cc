@@ -512,11 +512,12 @@ TEST_P(MultilingualSpellCheckTest, MultilingualSpellCheckSuggestions) {
 }
 
 // Checks, end to end through the word iterator and Hunspell, that a custom word
-// matches text that spells it with invisible characters: the iterator must keep
-// such a word whole for the match to happen. Also records where the iterator
-// splits words instead, since no matching rule can help there.
+// matches text that spells it with invisible characters or in full width: the
+// iterator must keep such a word whole for the match to happen. Also records
+// where the iterator splits words instead, since no matching rule can help
+// there.
 TEST_P(MultilingualSpellCheckTest,
-       CustomDictionaryMatchesAcrossIgnorablesInParagraph) {
+       CustomDictionaryMatchesAcrossIgnorablesAndWidthsInParagraph) {
   ReinitializeSpellCheck("en-US");
 
   struct Range {
@@ -548,6 +549,8 @@ TEST_P(MultilingualSpellCheckTest,
       {u"a \u200eflimzzle b", {{3, 8}}, true},
       {u"a flimzzle\u00ad b", {{2, 9}}, true},
       {u"a flimzzle\ufe0f b", {{2, 9}}, true},
+      // Full-width letters.
+      {u"a \uff46\uff4c\uff49\uff4d\uff5a\uff5a\uff4c\uff45 b", {{2, 8}}, true},
       // ZERO WIDTH NON-JOINER and COMBINING GRAPHEME JOINER are kept by
       // normalization, so the word is a different spelling and stays flagged.
       {u"a flim\u200czzle b", {{2, 9}}, false},

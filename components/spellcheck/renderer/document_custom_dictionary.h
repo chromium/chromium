@@ -44,7 +44,11 @@ class DocumentCustomDictionary {
   //     U+200D ZERO WIDTH JOINER, which are part of correct spelling in some
   //     scripts, and U+034F COMBINING GRAPHEME JOINER, which keeps combining
   //     marks in an order that NFC would otherwise change (e.g. in Hebrew).
-  //  2. Converts the result to Unicode Normalization Form C.
+  //  2. Replaces every code point whose compatibility decomposition is tagged
+  //     <wide> or <narrow> with that decomposition, so full-width Latin maps to
+  //     ordinary Latin and half-width katakana and Hangul to their ordinary
+  //     forms. No other compatibility mappings are applied.
+  //  3. Converts the result to Unicode Normalization Form C.
   // The result can be empty, e.g. when `word` has only ignorable code points.
   // `word` should be well-formed UTF-16: the normalizer replaces an unpaired
   // surrogate with U+FFFD. Lookups never match such words (see

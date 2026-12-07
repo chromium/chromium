@@ -126,11 +126,16 @@
   <div class="verdict" data-test="remove-restores"></div>
 </fieldset>
 
-<!-- Test 4: verbatim matching, including a non-Latin script if the emulator's
-     spell checker supports one. -->
+<!-- Test 4: exact matching up to Unicode normalization, including a non-Latin
+     script if the emulator's spell checker supports one. -->
 <fieldset>
-  <legend>4. Matching is verbatim, and independent of script</legend>
-  <p>Matching is exact: the stored word must equal the checked word.</p>
+  <legend>4. Matching is exact up to normalization, and independent of script</legend>
+  <p>Matching is exact once both sides are normalized: invisible characters
+     (other than CGJ, ZWNJ and ZWJ) are removed, full-width and half-width
+     forms are folded to their ordinary form (other compatibility characters,
+     such as ligatures, are not), and the result is put in Unicode
+     Normalization Form C. The stored word must equal the checked word, but
+     spellings that differ only in those ways count as the same word.</p>
   <div id="field4a" class="editable" spellcheck="true" contenteditable>A brilligzzz and a Brilligzzz.</div>
   <button data-add='["brilligzzz"]'>addWords(["brilligzzz"])</button>
 
@@ -141,21 +146,110 @@
   <div id="field4b" class="editable" spellcheck="true" dir="rtl" contenteditable>זה שלוס לא נכון.</div>
   <button data-add='["שלוס"]'>addWords(["שלוס"])</button>
 
+  <p><b>4c.</b> Both fields below contain <span class="word">blérgzz</span> and
+     look identical: field A spells it with a precomposed <code>é</code>
+     (U+00E9), field B with <code>e</code> followed by a combining acute accent
+     (U+0301). The fields and buttons spell each form with character
+     references, so a tool that normalizes this file can't merge them.</p>
+  <div id="field4c-a" class="editable" spellcheck="true" contenteditable>A: a bl&#xE9;rgzz, precomposed.</div>
+  <div id="field4c-b" class="editable" spellcheck="true" contenteditable>B: a ble&#x301;rgzz, decomposed.</div>
+  <button data-add='["bl&#xE9;rgzz"]'>addWords(precomposed)</button>
+  <button data-remove='["ble&#x301;rgzz"]'>removeWords(decomposed)</button>
+
   <ol>
     <li>Tap into 4a. Check whether both <span class="word">brilligzzz</span> and
         <span class="word">Brilligzzz</span> are squiggled. If the platform
         checker leaves the capitalised form alone (some treat a capitalised
         word as a proper noun), the case part of this test is not observable on
-        this image &mdash; record it as N/A and skip to Test 5. Gboard on
+        this image &mdash; record it as N/A and move on to 4c. Gboard on
         <code>google_apis</code> does flag it, so it is normally observable.</li>
     <li>Tap <b>addWords(["brilligzzz"])</b>. The lower-case one clears; the
-        capitalised one <b>stays</b> squiggled. The filter is an exact string
-        match on the misspelled word
-        (<code>SpellCheck::CreateTextCheckingResults</code>), so it is verbatim,
-        not case-folded.</li>
+        capitalised one <b>stays</b> squiggled. The filter compares the
+        normalized form of the misspelled word with the stored words
+        (<code>SpellCheck::CreateTextCheckingResults</code>), so it is not
+        case-folded.</li>
     <li>(Optional) Repeat for 4b with the RTL word.</li>
+    <li><b>4c.</b> Tap into field A, then field B, and confirm
+        <span class="word">blérgzz</span> is squiggled in <b>both</b>. If the
+        platform checker does not flag field B, record 4c as N/A.</li>
+    <li>Tap <b>addWords(precomposed)</b>. The squiggle should clear in
+        <b>both</b> fields, including field B, whose spelling differs from the
+        word that was added.</li>
+    <li><b>Re-check.</b> In <b>each</b> field, tap right after the word and type a
+        space, then give the platform checker a second or two. Editing sends
+        the word to the platform checker again, and its answer is filtered
+        against the dictionary on the way back
+        (<code>SpellCheck::CreateTextCheckingResults</code>); just tapping into
+        a field isn't enough, because after an add a field that was already
+        checked isn't checked again on focus. The squiggle must <b>stay</b>
+        gone. If it comes back, fresh results are not normalized before they
+        are filtered: FAIL.</li>
+    <li>Tap <b>removeWords(decomposed)</b>, then tap into each field. Both
+        squiggles should return: removing either spelling removes the word.
+        If only the field whose spelling matches the button changes, matching
+        is not normalization-aware: FAIL.</li>
   </ol>
-  <div class="verdict" data-test="verbatim"></div>
+  <div class="verdict" data-test="case"></div>
+  <div class="verdict" data-test="normalization"></div>
+
+  <p><b>4d. Invisible characters.</b> Both fields contain
+     <span class="word">flimzzle</span> and look identical: field A spells it
+     plainly, field B has a soft hyphen (U+00AD) after <code>flim</code>.</p>
+  <div id="field4d-a" class="editable" spellcheck="true" contenteditable>A: a flimzzle, plain.</div>
+  <div id="field4d-b" class="editable" spellcheck="true" contenteditable>B: a flim&#xAD;zzle, soft hyphen.</div>
+  <button data-add='["flim&#xAD;zzle"]'>addWords(soft hyphen)</button>
+  <button data-remove='["flimzzle"]'>removeWords(plain)</button>
+
+  <p><b>4e. Width.</b> Field A has <span class="word">glorpzz</span> in
+     ordinary letters, field B in full-width letters (U+FF47 &hellip;).</p>
+  <div id="field4e-a" class="editable" spellcheck="true" contenteditable>A: a glorpzz, ordinary.</div>
+  <div id="field4e-b" class="editable" spellcheck="true" contenteditable>B: a &#xFF47;&#xFF4C;&#xFF4F;&#xFF52;&#xFF50;&#xFF5A;&#xFF5A;, full width.</div>
+  <button data-add='["glorpzz"]'>addWords(ordinary)</button>
+  <button data-remove='["&#xFF47;&#xFF4C;&#xFF4F;&#xFF52;&#xFF50;&#xFF5A;&#xFF5A;"]'>removeWords(full width)</button>
+
+  <ol>
+    <li><b>4d and 4e</b> work the same way. Tap into each field and confirm the
+        word is squiggled in <b>both</b>, as one word. If the platform checker
+        doesn't flag field B, or flags only part of the word, record that part
+        as N/A.</li>
+    <li>Tap the <b>addWords</b> button. The squiggle should clear in
+        <b>both</b> fields, even though only one spelling was added.</li>
+    <li><b>Re-check.</b> In <b>each</b> field, tap right after the word and type a
+        space, then give the platform checker a second or two. Editing sends
+        the word to the platform checker again, and its answer is filtered
+        against the dictionary on the way back
+        (<code>SpellCheck::CreateTextCheckingResults</code>); just tapping into
+        a field isn't enough, because after an add a field that was already
+        checked isn't checked again on focus. The squiggle must <b>stay</b>
+        gone. If it comes back, fresh results are not normalized before they
+        are filtered: FAIL.</li>
+    <li>Tap the <b>removeWords</b> button, which uses the other spelling, then
+        tap into each field. Both squiggles should return. If only the field
+        whose spelling matches the button changes: FAIL.</li>
+  </ol>
+  <div class="verdict" data-test="invisible-characters"></div>
+  <div class="verdict" data-test="width"></div>
+
+  <p><b>4f. Ligature (optional).</b> The field below contains
+     <span class="word">florpzz</span> spelled with the <b>fl ligature</b>
+     (U+FB02). Its compatibility decomposition is tagged
+     <code>&lt;compat&gt;</code>, not <code>&lt;wide&gt;</code> or
+     <code>&lt;narrow&gt;</code>, so it is <b>not</b> folded: it is a different
+     word from <span class="word">florpzz</span> in ordinary letters.</p>
+  <div id="field4f" class="editable" spellcheck="true" contenteditable>a &#xFB02;orpzz, fl ligature.</div>
+  <button data-add='["florpzz"]'>addWords(["florpzz"])</button>
+  <button data-remove='["florpzz"]'>removeWords(["florpzz"])</button>
+  <ol>
+    <li>Tap into the field and confirm the word is squiggled. If the platform
+        checker doesn't flag it, record 4f as N/A.</li>
+    <li>Tap <b>addWords(["florpzz"])</b>. The squiggle must <b>stay</b>, then
+        and after you tap right after the word, type a space and wait a second
+        or two. If it clears, compatibility characters other than
+        <code>&lt;wide&gt;</code>/<code>&lt;narrow&gt;</code> are being
+        folded: FAIL.</li>
+    <li>Tap <b>removeWords(["florpzz"])</b> to clean up.</li>
+  </ol>
+  <div class="verdict" data-test="ligature"></div>
 </fieldset>
 
 <!-- Test 5: document scope. WebView instances are reused across loads, so this
@@ -225,7 +319,7 @@
   <div id="field6a" class="editable" spellcheck="true" contenteditable>zzzzzqqqqq is misspelled.</div>
   <div id="field6b" class="editable" spellcheck="true" contenteditable>capwordzz is misspelled.</div>
   <button data-add='["zzzzzqqqqq"]'>A: addWords(["zzzzzqqqqq"])</button>
-  <button id="bulk-add">Fill cap: addWords(21000 words + 1 over-long word)</button>
+  <button id="bulk-add">Fill cap: addWords(1 over-long word + 21000 words)</button>
   <button data-add='["capwordzz"]'>B: addWords(["capwordzz"])</button>
   <ol>
     <li><b>Below the cap.</b> Tap into field A, then tap
@@ -304,8 +398,12 @@
     }
     try {
       const words = [];
+      // Over the 128-byte per-word limit. It goes first so it is rejected for
+      // its length, not dropped because the cap is already full. The rejection
+      // is silent and the word isn't in any field, so it can't be observed
+      // here; this only checks that the call doesn't throw.
+      words.push('x'.repeat(200));
       for (let i = 0; i < 21000; i++) words.push('w' + i);
-      words.push('x'.repeat(200));  // over the 128-byte per-word limit
       dict.addWords(words);
       setStatus(bulk, 'addWords(21001) ok — no throw', false);
     } catch (e) {
@@ -359,30 +457,34 @@
     }
     summary.textContent = lines.join('\n');
   }
-  function showRecorded(v, name, result) {
+  function showRecorded(v, result) {
     v.querySelector('.recorded')?.remove();
     const span = document.createElement('span');
     span.className = 'recorded status';
-    span.textContent = `${name}: ${result}`;
+    span.textContent = `recorded: ${result}`;
     span.style.color = result === 'PASS' ? '#1a6b1a'
                      : result === 'FAIL' ? '#b00020' : '';
     v.appendChild(span);
   }
   for (const v of document.querySelectorAll('.verdict')) {
     const name = v.dataset.test;
+    // Test 4 has several verdicts, so label each one.
+    const label = document.createElement('span');
+    label.textContent = `${name}: `;
+    v.appendChild(label);
     for (const result of ['PASS', 'FAIL', 'N/A']) {
       const b = document.createElement('button');
       b.textContent = result;
       b.addEventListener('click', () => {
         results.set(name, result);
         sessionStorage.setItem(STORE, JSON.stringify([...results]));
-        showRecorded(v, name, result);
+        showRecorded(v, result);
         renderSummary();
       });
       v.appendChild(b);
     }
     if (results.has(name)) {
-      showRecorded(v, name, results.get(name));  // restored across Test 5's reload
+      showRecorded(v, results.get(name));  // restored across Test 5's reload
     }
   }
   renderSummary();

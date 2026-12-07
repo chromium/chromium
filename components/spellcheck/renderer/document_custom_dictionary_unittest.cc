@@ -174,7 +174,12 @@ TEST(DocumentCustomDictionaryNormalizeTest, FastPathMatchesUnicodeData) {
     // Step 1: U+00AD is the only default ignorable code point below U+0300.
     EXPECT_EQ(u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT),
               c == 0x00AD);
-    // Step 2: the code point has NFC_Quick_Check=Yes, so it is in NFC on its
+    // Step 2: no <wide> or <narrow> decomposition.
+    const int decomposition_type =
+        u_getIntPropertyValue(c, UCHAR_DECOMPOSITION_TYPE);
+    EXPECT_NE(decomposition_type, U_DT_WIDE);
+    EXPECT_NE(decomposition_type, U_DT_NARROW);
+    // Step 3: the code point has NFC_Quick_Check=Yes, so it is in NFC on its
     // own and never composes with a preceding code point, and combining class
     // 0, so it never reorders with one. Then any string of such code points is
     // in NFC, since none of them decomposes, composes with the code point
@@ -226,6 +231,107 @@ TEST(DocumentCustomDictionaryNormalizeTest, RemovesDefaultIgnorables) {
   EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\u00ad\u200b\ufe0f"), u"");
 }
 
+// Verifies that Normalize() folds <wide> and <narrow> characters to their
+// ordinary forms, and applies no other compatibility mapping.
+TEST(DocumentCustomDictionaryNormalizeTest, FoldsWidth) {
+  // Full-width Latin and digits map to ordinary Latin.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(
+                u"\uff37\uff4f\uff4c\uff56\uff49\uff43\uff13"),
+            u"Wolvic3");
+  // Half-width katakana maps to ordinary katakana, and the half-width voiced
+  // sound mark composes with the preceding letter: "ｶﾞｲﾄﾞ" -> "ガイド".
+  EXPECT_EQ(
+      DocumentCustomDictionary::Normalize(u"\uff76\uff9e\uff72\uff84\uff9e"),
+      u"\u30ac\u30a4\u30c9");
+  // Half-width Hangul jamo maps to the compatibility jamo, not on to the
+  // conjoining jamo U+1100 as NFKC would.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\uffa1"), u"\u3131");
+  // Full-width signs map to their ordinary forms (U+FFE5 -> U+00A5 YEN SIGN),
+  // and U+FFE3 FULLWIDTH MACRON to U+00AF MACRON, not on to U+0020 U+0304.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\uffe5"), u"\u00a5");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\uffe3"), u"\u00af");
+  // U+3000 IDEOGRAPHIC SPACE maps to U+0020 SPACE.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"a\u3000b"), u"a b");
+  // A full-width letter composes with a following combining mark.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\uff41\u0301"), u"\u00e1");
+  // Other compatibility mappings are not applied: ligatures, superscripts,
+  // circled and mathematical letters, and kana are left alone.
+  for (const char16_t* word : {u"\ufb01", u"x\u00b2", u"\u2460", u"\U0001d400",
+                               u"\u3042", u"\u30a2"}) {
+    EXPECT_EQ(DocumentCustomDictionary::Normalize(word), word);
+  }
+}
+
+// Checks step 2 of Normalize() (base::i18n::FoldToOrdinaryWidth()) against
+// ICU's Unicode data: every code point with a <wide> or <narrow>
+// decomposition, all in the BMP, is folded to a form with none left and the
+// same NFKC form, and every other code point checked normalizes as under NFC
+// alone. For most of the latter, the word is already normalized and
+// Normalize() returns before folding, so this doesn't show that
+// FoldToOrdinaryWidth() leaves each of them alone; base's
+// FoldToOrdinaryWidthTest.MatchesIcu covers that. The FoldsWidth test covers
+// that folding is a single mapping step.
+TEST(DocumentCustomDictionaryNormalizeTest, WidthFoldingMatchesUnicodeData) {
+  const base::i18n::IcuBridge::Normalizer& normalizer =
+      base::i18n::IcuBridge::GetInstance().normalizer();
+  auto is_wide_or_narrow = [](UChar32 c) {
+    const int decomposition_type =
+        u_getIntPropertyValue(c, UCHAR_DECOMPOSITION_TYPE);
+    return decomposition_type == U_DT_WIDE || decomposition_type == U_DT_NARROW;
+  };
+  size_t folded_count = 0;
+  for (UChar32 c = 0; c <= 0xFFFF; ++c) {
+    // The fast path and surrogates are covered elsewhere, and default
+    // ignorables are removed before width folding.
+    if (c < 0x0300 || U_IS_SURROGATE(c) ||
+        u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT)) {
+      continue;
+    }
+    SCOPED_TRACE(base::StringPrintf("U+%04X", c));
+    // A word after "a", so that a folded combining mark has a base.
+    const std::u16string word = u"a" + std::u16string(1, c);
+    const std::u16string normalized = DocumentCustomDictionary::Normalize(word);
+    const std::u16string nfc = normalizer.Normalize(
+        base::i18n::IcuBridge::Normalizer::NormalizationForm::NFC, word);
+    if (!is_wide_or_narrow(c)) {
+      // Not folded: normalization is NFC alone.
+      EXPECT_EQ(normalized, nfc);
+      continue;
+    }
+    ++folded_count;
+    // Folded: the result differs from NFC alone, has no <wide> or <narrow>
+    // code point left, and has the same NFKC form as the word.
+    EXPECT_NE(normalized, nfc);
+    const base::span<const char16_t> normalized_span(normalized);
+    size_t i = 0;
+    while (i < normalized_span.size()) {
+      UChar32 n;
+      U16_NEXT(normalized_span, i, normalized_span.size(), n);
+      EXPECT_FALSE(is_wide_or_narrow(n));
+    }
+    EXPECT_EQ(
+        normalizer.Normalize(
+            base::i18n::IcuBridge::Normalizer::NormalizationForm::NFKC,
+            normalized),
+        normalizer.Normalize(
+            base::i18n::IcuBridge::Normalizer::NormalizationForm::NFKC, word));
+  }
+  // U+3000, the 94 full-width ASCII code points U+FF01..U+FF5E, and the 130
+  // other <wide>/<narrow> code points in U+FF5F..U+FFEE except the default
+  // ignorable U+FFA0.
+  EXPECT_EQ(folded_count, 225u);
+  // No other code point, in any plane, has a <wide> or <narrow> decomposition,
+  // so the loop above, which stops at U+FFFF, misses none. The extra one is
+  // U+FFA0, which is removed before width folding.
+  size_t wide_or_narrow_count = 0;
+  for (UChar32 c = 0; c <= 0x10FFFF; ++c) {
+    if (is_wide_or_narrow(c)) {
+      ++wide_or_narrow_count;
+    }
+  }
+  EXPECT_EQ(wide_or_narrow_count, folded_count + 1);
+}
+
 // Verifies WordsContain() never matches against an empty set, whatever the
 // word, so its early return for documents that never used the
 // SpellCheckCustomDictionary API can't change a lookup result.
@@ -258,6 +364,16 @@ TEST(DocumentCustomDictionaryWordsContainTest, MatchesAcrossIgnorables) {
   EXPECT_FALSE(DocumentCustomDictionary::WordsContain(words, u"\u200b"));
 }
 
+// Verifies that a word matches across widths.
+TEST(DocumentCustomDictionaryWordsContainTest, MatchesAcrossWidths) {
+  const DocumentCustomDictionary::Words words = {u"Wolvic"};
+  EXPECT_TRUE(DocumentCustomDictionary::WordsContain(
+      words, u"\uff37\uff4f\uff4c\uff56\uff49\uff43"));
+  // Case still has to match.
+  EXPECT_FALSE(DocumentCustomDictionary::WordsContain(
+      words, u"\uff57\uff4f\uff4c\uff56\uff49\uff43"));
+}
+
 // Verifies the path in WordsContain() that looks a word up as it is, without
 // normalizing it: it may only be taken for a word that normalization leaves
 // unchanged. With the set holding just the word itself, the lookup matches
@@ -268,8 +384,8 @@ TEST(DocumentCustomDictionaryWordsContainTest, MatchesAcrossIgnorables) {
 TEST(DocumentCustomDictionaryWordsContainTest, LooksUpAsIsOnlyWhenNormalized) {
   const base::i18n::IcuBridge::Normalizer& normalizer =
       base::i18n::IcuBridge::GetInstance().normalizer();
-  // Step 1 of normalization always changes a word it applies to, so a word is
-  // unchanged by normalization exactly when step 1 doesn't apply and NFC
+  // Steps 1 and 2 of normalization always change a word they apply to, so a
+  // word is unchanged by normalization exactly when neither applies and NFC
   // leaves it unchanged.
   auto is_normalized = [&normalizer](const std::u16string& word) {
     const base::span<const char16_t> word_span(word);
@@ -277,8 +393,12 @@ TEST(DocumentCustomDictionaryWordsContainTest, LooksUpAsIsOnlyWhenNormalized) {
     while (i < word_span.size()) {
       UChar32 c;
       U16_NEXT(word_span, i, word_span.size(), c);
-      if (c != 0x034F && c != 0x200C && c != 0x200D &&
-          u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT)) {
+      const int decomposition_type =
+          u_getIntPropertyValue(c, UCHAR_DECOMPOSITION_TYPE);
+      if ((c != 0x034F && c != 0x200C && c != 0x200D &&
+           u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT)) ||
+          decomposition_type == U_DT_WIDE ||
+          decomposition_type == U_DT_NARROW) {
         return false;
       }
     }
@@ -298,14 +418,18 @@ TEST(DocumentCustomDictionaryWordsContainTest, LooksUpAsIsOnlyWhenNormalized) {
     }
     // Skip, to keep the test fast, the code points that can't make it fail:
     // one that is in NFC on its own and never composes with a preceding
-    // character (NFC_Quick_Check=Yes), is never reordered (combining class 0)
-    // and isn't removed by step 1 (not default ignorable) is unchanged by
-    // normalization alone and after "a". That covers most assigned code points,
-    // and all private-use and most unassigned ones. The skip trusts ICU's
-    // Unicode data for those code points.
+    // character (NFC_Quick_Check=Yes), is never reordered (combining class 0),
+    // isn't removed by step 1 (not default ignorable) and isn't folded by step
+    // 2 (no <wide> or <narrow> decomposition) is unchanged by normalization
+    // alone and after "a". That covers most assigned code points, and all
+    // private-use and most unassigned ones. The skip trusts ICU's Unicode data
+    // for those code points.
+    const int decomposition_type =
+        u_getIntPropertyValue(c, UCHAR_DECOMPOSITION_TYPE);
     if (u_getIntPropertyValue(c, UCHAR_NFC_QUICK_CHECK) == UNORM_YES &&
         u_getCombiningClass(c) == 0 &&
-        !u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT)) {
+        !u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT) &&
+        decomposition_type != U_DT_WIDE && decomposition_type != U_DT_NARROW) {
       continue;
     }
     std::u16string code_point;
