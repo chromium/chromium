@@ -159,12 +159,13 @@ void OmniboxPopupLocationBarHost::OnViewBlurred(views::View* observed_view) {
   if (observed_view != content_ || IsViewsFocusInOmnibox()) {
     return;
   }
-  views::Widget* widget = location_bar_view_->GetWidget();
-  const bool is_window_active = widget && widget->IsActive();
+  // Query the top-level widget via `IsBrowserOrPopupActive()`: in macOS
+  // fullscreen, `LocationBarView` lives in a non-activatable overlay widget.
+  const bool is_window_active = IsBrowserOrPopupActive();
   OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, is_window_active,
                                          /*should_keep_popup_open=*/false,
                                          [] {});
-  if (widget && !is_window_active) {
+  if (location_bar_view_->GetWidget() && !is_window_active) {
     // `FocusManager::StoreFocusedView()` stores `content_` after `Blur()`
     // returns. Replace it with `LocationBarView` (the Full WebUI focus proxy),
     // whose `OnFocus()` refocuses the omnibox on reactivation, and which
@@ -188,9 +189,8 @@ bool OmniboxPopupLocationBarHost::IsViewsFocusInOmnibox() const {
 }
 
 void OmniboxPopupLocationBarHost::StoreLocationBarForReactivation() {
-  views::Widget* widget = location_bar_view_->GetWidget();
   views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
-  if (widget && !widget->IsActive() && focus_manager &&
+  if (!IsBrowserOrPopupActive() && focus_manager &&
       focus_manager->GetStoredFocusView() == content_) {
     focus_manager->SetStoredFocusView(&*location_bar_view_);
 #if BUILDFLAG(IS_MAC)

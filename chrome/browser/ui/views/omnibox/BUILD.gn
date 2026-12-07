@@ -497,5 +497,9 @@ if (!is_chromeos_device) {
     if (is_win) {
       deps += [ "//chrome/browser/ui/views/accessibility:uia_test_support" ]
     }
+
+    if (is_mac) {
+      deps += [ "//chrome/browser/ui/immersive:immersive_mode_controller" ]
+    }
   }
 }
