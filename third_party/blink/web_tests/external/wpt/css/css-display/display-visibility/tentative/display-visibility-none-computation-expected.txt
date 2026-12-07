@@ -1,0 +1,47 @@
+This is a testharness.js-based test.
+[FAIL] display-visibility: normal does not affect display
+  assert_equals: expected (string) "normal" but got (undefined) undefined
+[FAIL] display-visibility: none computes display: inline to none
+  assert_equals: expected "none" but got "inline"
+[FAIL] display-visibility: none computes display: block to none
+  assert_equals: expected "none" but got "block"
+[FAIL] display-visibility: none computes display: flow-root to none
+  assert_equals: expected "none" but got "flow-root"
+[FAIL] display-visibility: none computes display: list-item to none
+  assert_equals: expected "none" but got "list-item"
+[FAIL] display-visibility: none computes display: inline-block to none
+  assert_equals: expected "none" but got "inline-block"
+[FAIL] display-visibility: none computes display: table to none
+  assert_equals: expected "none" but got "table"
+[FAIL] display-visibility: none computes display: inline-table to none
+  assert_equals: expected "none" but got "inline-table"
+[FAIL] display-visibility: none computes display: table-cell to none
+  assert_equals: expected "none" but got "table-cell"
+[FAIL] display-visibility: none computes display: flex to none
+  assert_equals: expected "none" but got "flex"
+[FAIL] display-visibility: none computes display: inline-flex to none
+  assert_equals: expected "none" but got "inline-flex"
+[FAIL] display-visibility: none computes display: grid to none
+  assert_equals: expected "none" but got "grid"
+[FAIL] display-visibility: none computes display: inline-grid to none
+  assert_equals: expected "none" but got "inline-grid"
+[FAIL] display-visibility: none computes display: contents to none
+  assert_equals: expected "none" but got "contents"
+[FAIL] display-visibility: none wins over display: block !important
+  assert_equals: expected "none" but got "block"
+[FAIL] display-visibility: none wins over blockification from float/position
+  assert_equals: expected "none" but got "block"
+[FAIL] display-visibility: none applies to elements that default to display: inline
+  assert_equals: expected "none" but got "inline"
+[FAIL] display-visibility: none is not inherited by children
+  assert_equals: expected "none" but got "block"
+[FAIL] display-visibility: none generates no boxes
+  assert_equals: expected "none" but got "block"
+[FAIL] Dynamically toggling display-visibility restores the specified display
+  assert_equals: expected "none" but got "flex"
+[FAIL] Removing a rule that sets display-visibility: none restores display
+  assert_equals: expected "none" but got "block"
+[FAIL] Changing the specified display does not override display-visibility: none
+  assert_equals: expected "none" but got "flex"
+Harness: the test ran to completion.
+

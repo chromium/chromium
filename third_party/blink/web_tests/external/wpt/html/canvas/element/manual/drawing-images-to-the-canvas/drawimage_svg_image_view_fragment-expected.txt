@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] param() in the fragment directive
+  assert_approx_equals: Red channel of the pixel at (125, 50) expected 255 +/- 2 but got 0
+[FAIL] svgView() followed by param() in the fragment directive
+  assert_approx_equals: Red channel of the pixel at (75, 50) expected 255 +/- 2 but got 0
+[FAIL] link-parameters on the <img>
+  assert_approx_equals: Red channel of the pixel at (125, 50) expected 255 +/- 2 but got 0
+Harness: the test ran to completion.
+

@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] Property display-visibility has initial value normal
+  assert_true: display-visibility doesn't seem to be supported in the computed style expected true got false
+[FAIL] Property display-visibility does not inherit
+  assert_true: expected true got false
+Harness: the test ran to completion.
+

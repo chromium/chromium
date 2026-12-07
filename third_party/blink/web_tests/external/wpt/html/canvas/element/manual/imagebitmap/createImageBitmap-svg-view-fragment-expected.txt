@@ -1,0 +1,13 @@
+This is a testharness.js-based test.
+[FAIL] Detached Image()
+  assert_approx_equals: Green channel of the pixel at (75, 50) expected 255 +/- 2 but got 0
+[FAIL] Attached <img>
+  assert_approx_equals: Green channel of the pixel at (75, 50) expected 255 +/- 2 but got 0
+[FAIL] blob: URL
+  assert_approx_equals: Green channel of the pixel at (75, 50) expected 255 +/- 2 but got 0
+[FAIL] link-parameters on the <img>
+  assert_approx_equals: Red channel of the pixel at (125, 50) expected 255 +/- 2 but got 0
+[FAIL] SVG <image> with a relative href
+  assert_approx_equals: Green channel of the pixel at (75, 50) expected 255 +/- 2 but got 0
+Harness: the test ran to completion.
+

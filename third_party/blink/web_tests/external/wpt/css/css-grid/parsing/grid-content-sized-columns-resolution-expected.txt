@@ -9,5 +9,7 @@ This is a testharness.js-based test.
   assert_equals: expected "40px 50px" but got "0px 90px"
 [FAIL] Element 'gridFixedMinContentAndMaxContentUnsorted' grid-template-columns value computes to '30px 50px'
   assert_equals: expected "30px 50px" but got "10px 70px"
+[FAIL] Element 'gridAutoMaxContentUnsorted' grid-template-columns value computes to '40px 50px'
+  assert_equals: expected "40px 50px" but got "0px 90px"
 Harness: the test ran to completion.
 
