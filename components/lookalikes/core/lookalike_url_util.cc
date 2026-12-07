@@ -4,14 +4,16 @@
 
 #include "components/lookalikes/core/lookalike_url_util.h"
 
+#include <stdint.h>
+
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <string_view>
 #include <utility>
 
 #include "base/check.h"
 #include "base/functional/callback.h"
-#include "base/hash/sha1.h"
 #include "base/i18n/char_iterator.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/no_destructor.h"
@@ -28,6 +30,7 @@
 #include "components/url_formatter/spoof_checks/top_domains/top_bucket_domains.h"
 #include "components/url_formatter/spoof_checks/top_domains/top_domain_util.h"
 #include "components/url_formatter/url_formatter.h"
+#include "crypto/obsolete/sha1.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/base/url_util.h"
 #include "third_party/icu/source/common/unicode/uchar.h"
@@ -1439,6 +1442,11 @@ void ResetTopBucketDomainsParamsForTesting() {
   *params = {top_bucket_domains::kTopBucketEditDistanceSkeletons};
 }
 
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForHeuristicCohort(
+    std::string_view hostname) {
+  return crypto::obsolete::Sha1::Hash(hostname);
+}
+
 bool IsHeuristicEnabledForHostname(
     const reputation::SafetyTipsConfig* config_proto,
     const reputation::HeuristicLaunchConfig::Heuristic heuristic,
@@ -1448,8 +1456,8 @@ bool IsHeuristicEnabledForHostname(
   if (!config_proto) {
     return false;
   }
-  base::SHA1Digest hash =
-      base::SHA1Hash(base::as_byte_span(lookalike_etld_plus_one));
+  const std::array<uint8_t, crypto::obsolete::kSha1Size> hash =
+      Sha1ForHeuristicCohort(lookalike_etld_plus_one);
   float cohort = hash[0u] / 2.56;
   for (const reputation::HeuristicLaunchConfig& config :
        config_proto->launch_config()) {

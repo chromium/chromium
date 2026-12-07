@@ -8,3 +8,9 @@ include_rules = [
   "-content",
   "-ios/web",
 ]
+
+specific_include_rules = {
+  "lookalike_url_util\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}

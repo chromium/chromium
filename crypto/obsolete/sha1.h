@@ -111,6 +111,11 @@ namespace kcer::internal {
 std::vector<uint8_t> Sha1ForPkcs11Id(base::span<const uint8_t> data);
 }  // namespace kcer::internal
 
+namespace lookalikes {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForHeuristicCohort(
+    std::string_view hostname);
+}  // namespace lookalikes
+
 namespace media {
 std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForCodecName(
     std::string_view codec_name);
@@ -251,6 +256,8 @@ class CRYPTO_EXPORT Sha1 {
   gpu::gles2::Sha1ForProgramCache(base::span<const uint8_t> data);
   friend std::string image_fetcher::HashUrlToKeyForImageCache(
       std::string_view input);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  lookalikes::Sha1ForHeuristicCohort(std::string_view hostname);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   media::Sha1ForCodecName(std::string_view codec_name);
   friend std::string net::ComputeSecWebSocketAccept(std::string_view key);
