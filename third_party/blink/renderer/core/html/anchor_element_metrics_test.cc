@@ -10,6 +10,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/loader/navigation_predictor.mojom-blink.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
@@ -320,6 +321,107 @@ TEST_F(AnchorElementMetricsTest, AnchorFeatureInIframe) {
   EXPECT_FALSE(metrics3->contains_image);
   EXPECT_TRUE(metrics3->is_same_host);
   EXPECT_TRUE(metrics3->is_url_incremented_by_one);
+}
+
+// Verifies that `CreateAnchorElementMetrics()` refuses to evaluate an anchor
+// whose document has a pending layout-tree/slot-assignment update.
+TEST_F(AnchorElementMetricsTest,
+       ReturnsNullWithoutRecalcWhenDocumentNeedsLayoutTreeUpdate) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <body>
+      <a id="anchor" href="https://example.com/page2">
+        link<span id="host"><b>child</b></span>
+      </a>
+    </body>
+  )HTML");
+
+  auto* anchor_element = To<HTMLAnchorElement>(GetElementById("anchor"));
+  Element* host = GetElementById("host");
+  ShadowRoot& shadow_root =
+      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow_root.SetInnerHTMLWithoutTrustedTypes(R"HTML(<slot></slot>)HTML");
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(CreateAnchorElementMetrics(*anchor_element));
+
+  // Removing the `<slot>` marks slot assignment dirty while `anchor_element`
+  // still retains its previous `LayoutObject` and `ComputedStyle`.
+  shadow_root.firstChild()->remove();
+  ASSERT_TRUE(GetDocument().IsSlotAssignmentDirty());
+  ASSERT_TRUE(GetDocument().NeedsLayoutTreeUpdate());
+
+  EXPECT_FALSE(CreateAnchorElementMetrics(*anchor_element));
+  EXPECT_TRUE(GetDocument().IsSlotAssignmentDirty());
+}
+
+// Verifies that `CreateAnchorElementMetrics()` returns null when layout is
+// dirty (`LocalFrameView::NeedsLayout()`) or when a parent frame's pending
+// style update causes `NeedsLayoutTreeUpdate()` to be true, even while the
+// owning document's `DocumentLifecycle` remains `>= kAfterPerformLayout`.
+//
+// Scenario:
+//
+// - Load a main frame containing a visible anchor and a same-origin iframe
+//   with its own visible anchor, then run a full lifecycle update.
+// - Mark only the main frame's `LocalFrameView` as needing layout and verify
+//   `CreateAnchorElementMetrics()` returns null despite `Lifecycle >=
+//   kAfterPerformLayout` and `!NeedsLayoutTreeUpdate()`.
+// - Clean lifecycle again, then dirty style only on the main frame and verify
+//   `CreateAnchorElementMetrics()` returns null for the iframe anchor while the
+//   iframe's own `DocumentLifecycle` is still `>= kAfterPerformLayout` and
+//   `!NeedsLayout()`.
+TEST_F(AnchorElementMetricsTest, ReturnsNullWhenNeedsLayoutOrParentStyleDirty) {
+  SimRequest main_resource("https://example.com/page1", "text/html");
+  SimRequest iframe_resource("https://example.com/iframe.html", "text/html");
+
+  LoadURL("https://example.com/page1");
+  main_resource.Complete(R"HTML(
+    <body>
+      <a id="main_anchor" href="https://example.com/main">main</a>
+      <iframe id="iframe" src="https://example.com/iframe.html"
+              style="width: 300px; height: 200px;"></iframe>
+    </body>
+  )HTML");
+  iframe_resource.Complete(R"HTML(
+    <body>
+      <a id="subframe_anchor" href="https://example.com/sub">sub</a>
+    </body>
+  )HTML");
+
+  auto* main_anchor = To<HTMLAnchorElement>(GetElementById("main_anchor"));
+  auto* iframe_element = To<HTMLIFrameElement>(GetElementById("iframe"));
+  auto* subframe = To<LocalFrame>(iframe_element->ContentFrame());
+  ASSERT_TRUE(subframe);
+  Document& subframe_doc = *subframe->GetDocument();
+  auto* subframe_anchor = To<HTMLAnchorElement>(
+      subframe_doc.getElementById(AtomicString("subframe_anchor")));
+
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(CreateAnchorElementMetrics(*main_anchor));
+  ASSERT_TRUE(CreateAnchorElementMetrics(*subframe_anchor));
+
+  // Case 1: Only `LocalFrameView::NeedsLayout()` is dirty while lifecycle state
+  // remains `>= kAfterPerformLayout` and `NeedsLayoutTreeUpdate()` is false.
+  GetDocument().View()->SetNeedsLayout();
+  ASSERT_GE(GetDocument().Lifecycle().GetState(),
+            DocumentLifecycle::kAfterPerformLayout);
+  ASSERT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
+  ASSERT_TRUE(GetDocument().View()->NeedsLayout());
+  EXPECT_FALSE(CreateAnchorElementMetrics(*main_anchor));
+
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(CreateAnchorElementMetrics(*subframe_anchor));
+
+  // Case 2: Only the parent frame's style is dirty, so `subframe_doc` has
+  // `NeedsLayoutTreeUpdate() == true` while its own `DocumentLifecycle` stays
+  // `>= kAfterPerformLayout` and `!NeedsLayout()`.
+  GetDocument().body()->SetInlineStyleProperty(CSSPropertyID::kColor, "red");
+  ASSERT_GE(subframe_doc.Lifecycle().GetState(),
+            DocumentLifecycle::kAfterPerformLayout);
+  ASSERT_TRUE(subframe_doc.NeedsLayoutTreeUpdate());
+  ASSERT_FALSE(subframe_doc.View()->NeedsLayout());
+  EXPECT_FALSE(CreateAnchorElementMetrics(*subframe_anchor));
 }
 
 }  // namespace blink

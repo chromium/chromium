@@ -320,6 +320,51 @@ class AnchorElementMetricsSenderTest
     return AddAnchor(GetDocument(), inner_text, height);
   }
 
+  // Loads a main frame containing `#main_anchor` and a same-origin `#sub`
+  // iframe populated with `subframe_html`, flushes initial anchor reports, and
+  // returns the subframe's `Document`.
+  Document* LoadMainFrameWithSameOriginSubframe(
+      const String& subframe_html,
+      size_t expected_initial_anchors) {
+    String source("https://foo.com");
+    SimRequest main_resource(source, "text/html");
+    LoadURL(source);
+    main_resource.Complete(R"html(
+      <body>
+        <iframe id="sub" width="400px" height="400px"></iframe>
+        <a id="main_anchor" href="https://foo.com/main"
+           style="display:block;width:100px;height:40px;">main</a>
+      </body>
+    )html");
+
+    String subframe_source("https://foo.com/iframe");
+    SimRequest subframe_resource(subframe_source, "text/html");
+    frame_test_helpers::LoadFrameDontWait(
+        MainFrame().FirstChild()->ToWebLocalFrame(), KURL(subframe_source));
+    subframe_resource.Complete(subframe_html);
+
+    ProcessEvents(expected_initial_anchors);
+    WebLocalFrameImpl* subframe =
+        To<WebLocalFrameImpl>(MainFrame().FirstChild()->ToWebLocalFrame());
+    return subframe->GetFrame()->GetDocument();
+  }
+
+  // Runs a full main-frame lifecycle update and flushes any queued anchor
+  // metrics to the mock host.
+  [[nodiscard]] testing::AssertionResult RunLifecycleAndFlush() {
+    WebView().MainFrameViewWidget()->UpdateAllLifecyclePhases(
+        DocumentUpdateReason::kBeginMainFrame);
+    auto* metrics_sender = AnchorElementMetricsSender::From(GetDocument());
+    if (!metrics_sender) {
+      return testing::AssertionFailure()
+             << "AnchorElementMetricsSender not found on main document";
+    }
+
+    metrics_sender->FireUpdateTimerForTesting();
+    metrics_sender->FlushMetricsHostForTesting();
+    return testing::AssertionSuccess();
+  }
+
   base::test::ScopedFeatureList feature_list_;
   std::vector<std::unique_ptr<MockAnchorElementMetricsHost>> hosts_;
   ScopedTestingPlatformSupport<TestingPlatformSupport> platform_;
@@ -2068,6 +2113,193 @@ TEST_F(AnchorElementMetricsSenderTest, RegressionTestForCrbug384610894) {
 
   // Wait for delay configured with "post_fcp_observation_delay".
   task_environment().FastForwardBy(base::Milliseconds(200));
+}
+
+// Verifies that anchors in a render-throttled subframe with dirty slot
+// assignments are deferred until the subframe itself finishes a clean lifecycle
+// update.
+//
+// Scenario (crbug.com/581358583):
+//
+// - A same-origin subframe adds a visible anchor containing a shadow host with
+//   a `<slot>` (`slot_anchor`) and a second visible anchor
+//   (`surviving_anchor`).
+// - After laying out the subframe so `slot_anchor` retains a `LayoutObject`,
+//   removing the `<slot>` marks slot assignment dirty and the subframe is
+//   display-lock throttled.
+// - Adding a main-frame anchor and running `UpdateAllLifecyclePhases()` must
+//   report the main-frame anchor without traversing the dirty subframe flat
+//   tree or triggering `SlotAssignment::RecalcAssignment()`.
+// - Once the subframe is unthrottled, its own lifecycle update cleans slot
+//   assignments and reports the deferred `slot_anchor` and `surviving_anchor`.
+TEST_F(AnchorElementMetricsSenderTest,
+       DeferSubframeAnchorsWhileRenderThrottledWithDirtySlotAssignment) {
+  Document* subframe_doc = LoadMainFrameWithSameOriginSubframe(
+      "<body></body>", /*expected_initial_anchors=*/1);
+  ASSERT_TRUE(subframe_doc);
+  ASSERT_EQ(1u, hosts_.size());
+  const auto& mock_host = hosts_[0];
+  EXPECT_EQ(1u, mock_host->elements_.size());
+
+  // Add a visible anchor containing a shadow host with `<slot>` plus a second
+  // subframe anchor, then lay out the subframe without running
+  // `DidFinishLifecycleUpdate()`.
+  HTMLAnchorElement* slot_anchor = AddAnchor(*subframe_doc, "slot link", 40);
+  Element* host = subframe_doc->CreateRawElement(html_names::kSpanTag);
+  host->SetInnerHTMLWithoutTrustedTypes("<b>child</b>");
+  ShadowRoot& shadow_root =
+      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow_root.SetInnerHTMLWithoutTrustedTypes("<slot></slot>");
+  slot_anchor->appendChild(host);
+  HTMLAnchorElement* surviving_anchor =
+      AddAnchor(*subframe_doc, "surviving", 30);
+
+  subframe_doc->UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+
+  // Dirty slot assignment in the subframe and throttle it.
+  shadow_root.firstChild()->remove();
+  ASSERT_TRUE(subframe_doc->IsSlotAssignmentDirty());
+
+  subframe_doc->View()->UpdateRenderThrottlingStatus(
+      /*hidden_for_throttling=*/false, /*subtree_throttled=*/false,
+      /*display_locked=*/true);
+
+  HTMLAnchorElement* main_anchor_2 = AddAnchor("main 2", 30);
+  ASSERT_TRUE(RunLifecycleAndFlush());
+
+  // While the subframe is throttled, its dirty slot assignment must not be
+  // recalculated during `DidFinishLifecycleUpdate()`, and only `main_anchor_2`
+  // is newly reported alongside the initial `main_anchor`.
+  EXPECT_TRUE(subframe_doc->IsSlotAssignmentDirty());
+  EXPECT_EQ(2u, mock_host->elements_.size());
+  EXPECT_TRUE(mock_host->anchor_ids_.contains(AnchorElementId(*main_anchor_2)));
+  EXPECT_FALSE(mock_host->anchor_ids_.contains(AnchorElementId(*slot_anchor)));
+  EXPECT_FALSE(
+      mock_host->anchor_ids_.contains(AnchorElementId(*surviving_anchor)));
+
+  // Once the subframe is unthrottled, its lifecycle update cleans slot
+  // assignments and reports the deferred `slot_anchor` and `surviving_anchor`.
+  subframe_doc->View()->UpdateRenderThrottlingStatus(
+      /*hidden_for_throttling=*/false, /*subtree_throttled=*/false,
+      /*display_locked=*/false);
+  ASSERT_TRUE(RunLifecycleAndFlush());
+
+  EXPECT_FALSE(subframe_doc->IsSlotAssignmentDirty());
+  EXPECT_EQ(4u, mock_host->elements_.size());
+  EXPECT_TRUE(mock_host->anchor_ids_.contains(AnchorElementId(*slot_anchor)));
+  EXPECT_TRUE(
+      mock_host->anchor_ids_.contains(AnchorElementId(*surviving_anchor)));
+  EXPECT_TRUE(mock_host->removed_anchor_ids_.empty());
+}
+
+// Verifies that removing a deferred subframe anchor while the subframe is
+// throttled cancels its pending report without reporting a spurious removal.
+//
+// Scenario:
+//
+// - Throttle a same-origin subframe and insert two visible anchors
+//   (`removed_anchor` and `surviving_anchor`).
+// - Run a main-frame lifecycle update so both subframe anchors are deferred in
+//   `anchor_elements_to_report_`.
+// - Remove `removed_anchor` while the subframe is still throttled, then
+//   unthrottle and flush.
+// - Only `surviving_anchor` is reported, and `removed_anchor_ids_` remains
+//   empty.
+TEST_F(AnchorElementMetricsSenderTest,
+       RemoveDeferredSubframeAnchorWhileThrottledDoesNotReportRemoval) {
+  Document* subframe_doc = LoadMainFrameWithSameOriginSubframe(
+      "<body></body>", /*expected_initial_anchors=*/1);
+  ASSERT_TRUE(subframe_doc);
+  ASSERT_EQ(1u, hosts_.size());
+  const auto& mock_host = hosts_[0];
+
+  subframe_doc->View()->UpdateRenderThrottlingStatus(
+      /*hidden_for_throttling=*/false, /*subtree_throttled=*/false,
+      /*display_locked=*/true);
+
+  HTMLAnchorElement* removed_anchor = AddAnchor(*subframe_doc, "removed", 30);
+  HTMLAnchorElement* surviving_anchor =
+      AddAnchor(*subframe_doc, "surviving", 30);
+
+  // Trigger a main-frame lifecycle update while the subframe is throttled so
+  // both anchors are deferred.
+  AddAnchor("main 2", 30);
+  ASSERT_TRUE(RunLifecycleAndFlush());
+  EXPECT_EQ(2u, mock_host->elements_.size());
+
+  // Removing `removed_anchor` while it is still deferred must drop it without
+  // queuing a removal notification.
+  removed_anchor->remove();
+
+  subframe_doc->View()->UpdateRenderThrottlingStatus(
+      /*hidden_for_throttling=*/false, /*subtree_throttled=*/false,
+      /*display_locked=*/false);
+  ASSERT_TRUE(RunLifecycleAndFlush());
+
+  EXPECT_EQ(3u, mock_host->elements_.size());
+  EXPECT_FALSE(
+      mock_host->anchor_ids_.contains(AnchorElementId(*removed_anchor)));
+  EXPECT_TRUE(
+      mock_host->anchor_ids_.contains(AnchorElementId(*surviving_anchor)));
+  EXPECT_TRUE(mock_host->removed_anchor_ids_.empty());
+}
+
+// Verifies that detaching a throttled subframe with deferred anchors cleans up
+// the deferred anchors without reporting them as added or removed, while still
+// reporting removal for anchors that were already reported prior to throttling.
+//
+// Scenario:
+//
+// - Load a same-origin subframe with an initial visible anchor
+//   (`reported_anchor`) and flush so it is reported.
+// - Throttle the subframe, add a second visible anchor (`deferred_anchor`), and
+//   run a main-frame lifecycle update so `deferred_anchor` is deferred.
+// - Remove the `<iframe>` from the main frame and flush.
+// - `reported_anchor` is reported as removed, while `deferred_anchor` is
+//   neither reported as added nor reported as removed.
+TEST_F(AnchorElementMetricsSenderTest, DetachSubframeWithDeferredAnchors) {
+  Document* subframe_doc = LoadMainFrameWithSameOriginSubframe(
+      R"html(
+        <body>
+          <a id="reported_anchor" href="https://foo.com/reported"
+             style="display:block;width:100px;height:40px;">reported</a>
+        </body>
+      )html",
+      /*expected_initial_anchors=*/2);
+  ASSERT_TRUE(subframe_doc);
+  ASSERT_EQ(1u, hosts_.size());
+  const auto& mock_host = hosts_[0];
+  EXPECT_EQ(2u, mock_host->elements_.size());
+
+  auto* reported_anchor = To<HTMLAnchorElement>(
+      subframe_doc->getElementById(AtomicString("reported_anchor")));
+  ASSERT_TRUE(reported_anchor);
+
+  subframe_doc->View()->UpdateRenderThrottlingStatus(
+      /*hidden_for_throttling=*/false, /*subtree_throttled=*/false,
+      /*display_locked=*/true);
+  HTMLAnchorElement* deferred_anchor = AddAnchor(*subframe_doc, "deferred", 30);
+
+  // Trigger a main-frame lifecycle update while the subframe is throttled so
+  // `deferred_anchor` is deferred.
+  AddAnchor("main 2", 30);
+  ASSERT_TRUE(RunLifecycleAndFlush());
+  EXPECT_EQ(3u, mock_host->elements_.size());
+  EXPECT_FALSE(
+      mock_host->anchor_ids_.contains(AnchorElementId(*deferred_anchor)));
+
+  // Detach the subframe while `deferred_anchor` is still deferred.
+  GetDocument().getElementById(AtomicString("sub"))->remove();
+  ASSERT_TRUE(RunLifecycleAndFlush());
+
+  EXPECT_EQ(3u, mock_host->elements_.size());
+  EXPECT_FALSE(
+      mock_host->anchor_ids_.contains(AnchorElementId(*deferred_anchor)));
+  EXPECT_EQ(1u, mock_host->removed_anchor_ids_.size());
+  EXPECT_TRUE(mock_host->removed_anchor_ids_.contains(
+      AnchorElementId(*reported_anchor)));
+  EXPECT_FALSE(mock_host->removed_anchor_ids_.contains(
+      AnchorElementId(*deferred_anchor)));
 }
 
 }  // namespace blink

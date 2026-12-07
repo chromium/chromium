@@ -10,10 +10,16 @@
 
 namespace blink {
 
+class Document;
 class HTMLAnchorElementBase;
 
 // Exported for testing only.
 CORE_EXPORT uint32_t AnchorElementId(const HTMLAnchorElementBase& element);
+
+// Returns whether `document` is active and has clean style and layout so its
+// anchors can be safely evaluated without triggering flat-tree or layout
+// updates.
+bool IsDocumentReadyForAnchorElementMetrics(const Document& document);
 
 // Returns null if the given element should not be evaluated.
 // Exported for testing only.

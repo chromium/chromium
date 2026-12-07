@@ -43,15 +43,18 @@ class PointerEvent;
 //    is called, and it goes over the collected anchor elements. Elements that
 //    are visible are reported to the browser via ReportNewAnchorElements. We
 //    also may report an element to AnchorElementViewportPositionTracker that
-//    watches for elements entering/leaving the viewport. The anchor elements
-//    collected in AnchorElementMetricsSender are all dropped. In particular,
-//    this drops elements that are not visible. They will never be reported even
-//    if they become visible later, unless the are reinserted into the DOM. This
-//    is not ideal, but simpler, keeps resource usage low, and seems to work
-//    well enough on the sites I've looked at. Also, elements that entered the
-//    viewport will be reported using ReportAnchorElementsEnteredViewport. We
-//    stop observing lifecycle changes until the next anchor being added or
-//    entering/existing the viewport, when we again wait for the next layout.
+//    watches for elements entering/leaving the viewport. Evaluated anchor
+//    elements are dropped, including elements that are not visible (they will
+//    never be reported even if they become visible later, unless they are
+//    reinserted into the DOM; this is not ideal, but simpler, keeps resource
+//    usage low, and seems to work well enough on the sites I've looked at).
+//    Anchors whose owning document still has dirty style/layout or is
+//    render-throttled are deferred and kept in `anchor_elements_to_report_`
+//    until their own `LocalFrameView` finishes a clean lifecycle update. Also,
+//    elements that entered the viewport will be reported using
+//    ReportAnchorElementsEnteredViewport. We stop observing lifecycle changes
+//    on each notified `LocalFrameView` until another anchor is added/deferred
+//    or enters/exits the viewport, when we again wait for the next layout.
 // 3) AnchorElementMetricsSender relies on AnchorElementViewportPositionTracker
 //    to get notified about when anchors enter/leave viewport. Elements that
 //    enter the viewport are collected in entered_viewport_messages_ and will
@@ -146,7 +149,7 @@ class CORE_EXPORT AnchorElementMetricsSender final
 
   base::TimeTicks NavigationStart() const;
 
-  void RegisterForLifecycleNotifications();
+  void RegisterForLifecycleNotifications(LocalFrameView* view = nullptr);
 
   // AnchorElementViewportPositionTracker::Observer overrides
   void ViewportIntersectionUpdate(
@@ -213,8 +216,6 @@ class CORE_EXPORT AnchorElementMetricsSender final
 
   raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
       clock_;
-
-  bool is_registered_for_lifecycle_notifications_ = false;
 
   SEQUENCE_CHECKER(sequence_checker_);
 };

@@ -9,10 +9,13 @@
 #include "base/metrics/histogram_macros.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/loader/navigation_predictor.mojom-blink.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/html/anchor_element_metrics_sender.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
@@ -21,6 +24,7 @@
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/wtf/hash_functions.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
@@ -190,15 +194,31 @@ uint32_t AnchorElementId(const HTMLAnchorElementBase& element) {
   return id;
 }
 
+bool IsDocumentReadyForAnchorElementMetrics(const Document& document) {
+  const LocalFrameView* view = document.View();
+  return document.IsActive() && view &&
+         document.Lifecycle().GetState() >=
+             DocumentLifecycle::kAfterPerformLayout &&
+         !document.NeedsLayoutTreeUpdate() && !view->NeedsLayout();
+}
+
 mojom::blink::AnchorElementMetricsPtr CreateAnchorElementMetrics(
     const HTMLAnchorElementBase& anchor_element) {
+  Document& document = anchor_element.GetDocument();
+  if (!IsDocumentReadyForAnchorElementMetrics(document)) {
+    return nullptr;
+  }
+
+  ScriptForbiddenScope forbid_script;
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(document);
+
   const KURL anchor_href = anchor_element.Href();
   if (!anchor_href.ProtocolIsInHttpFamily()) {
     return nullptr;
   }
 
   // If the anchor doesn't have a valid frame/root document, skip it.
-  LocalFrame* local_frame = anchor_element.GetDocument().GetFrame();
+  LocalFrame* local_frame = document.GetFrame();
   if (!local_frame || !GetTopDocument(anchor_element)) {
     return nullptr;
   }

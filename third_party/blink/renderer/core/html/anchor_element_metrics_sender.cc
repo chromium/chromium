@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/html/anchor_element_metrics_sender.h"
 
+#include <utility>
+
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -30,6 +32,7 @@
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/loader/anchor_element_interaction_tracker.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread.h"
 #include "third_party/blink/renderer/platform/widget/frame_widget.h"
 #include "ui/gfx/geometry/mojom/geometry.mojom-shared.h"
@@ -155,7 +158,7 @@ void AnchorElementMetricsSender::AddAnchorElement(
   // to be able to tell the difference from an anchor that was removed before
   // being reported.
   anchor_elements_to_report_.insert(&element);
-  RegisterForLifecycleNotifications();
+  RegisterForLifecycleNotifications(element.GetDocument().View());
 }
 
 void AnchorElementMetricsSender::RemoveAnchorElement(
@@ -417,68 +420,102 @@ void AnchorElementMetricsSender::EnqueueEnteredViewport(
   entered_viewport_messages_.push_back(std::move(msg));
 }
 
-void AnchorElementMetricsSender::RegisterForLifecycleNotifications() {
-  if (is_registered_for_lifecycle_notifications_) {
+void AnchorElementMetricsSender::RegisterForLifecycleNotifications(
+    LocalFrameView* view) {
+  if (!view) {
+    view = GetSupplementable()->View();
+  }
+
+  if (!view) {
     return;
   }
 
-  if (LocalFrameView* view = GetSupplementable()->View()) {
-    view->RegisterForLifecycleNotifications(this);
-    is_registered_for_lifecycle_notifications_ = true;
-  }
+  view->RegisterForLifecycleNotifications(this);
 }
 
 void AnchorElementMetricsSender::DidFinishLifecycleUpdate(
     const LocalFrameView& local_frame_view) {
   // Check that layout is stable. If it is, we can report pending
-  // AnchorElements.
+  // AnchorElements whose owning documents have clean style and layout.
   Document* document = local_frame_view.GetFrame().GetDocument();
-  if (document->Lifecycle().GetState() <
-      DocumentLifecycle::kAfterPerformLayout) {
+  if (!document || document->Lifecycle().GetState() <
+                       DocumentLifecycle::kAfterPerformLayout) {
     return;
   }
+
   if (!GetSupplementable()->GetFrame()) {
     return;
   }
+
+  // `DidFinishLifecycleUpdate()` receives a const reference, so cast away const
+  // to unregister this observer from the notified view.
+  const_cast<LocalFrameView*>(&local_frame_view)
+      ->UnregisterFromLifecycleNotifications(this);
 
   auto* viewport_position_tracker =
       AnchorElementViewportPositionTracker::MaybeGetOrCreateFor(
           *GetSupplementable());
 
   const int sampling_period = EffectiveSamplingPeriod();
-  for (const auto& member_element : anchor_elements_to_report_) {
-    HTMLAnchorElementBase& anchor_element = *member_element;
+  {
+    ScriptForbiddenScope forbid_script;
+    auto anchors_to_report = std::exchange(anchor_elements_to_report_, {});
 
-    mojom::blink::AnchorElementMetricsPtr anchor_element_metrics =
-        CreateAnchorElementMetrics(anchor_element);
-    if (!anchor_element_metrics) {
-      continue;
-    }
-
-    if (sampling_period == 1 ||
-        base::ShouldRecordSubsampledMetric(1.0 / sampling_period)) {
-      // This anchor element is sampled in.
-      if (viewport_position_tracker) {
-        HTMLAnchorElementBase* anchor_unobserved =
-            viewport_position_tracker->MaybeObserveAnchor(
-                anchor_element, *anchor_element_metrics);
-        if (anchor_unobserved) {
-          EnqueueLeftViewport(*anchor_unobserved);
-        }
+    for (HTMLAnchorElementBase* member_element : anchors_to_report) {
+      HTMLAnchorElementBase& anchor_element = *member_element;
+      if (!anchor_element.isConnected()) {
+        // Already disconnected from the DOM, so there is nothing to report.
+        continue;
       }
-      const auto anchor_id = AnchorElementId(anchor_element);
-      anchor_elements_timing_stats_.insert(anchor_id,
-                                           AnchorElementTimingStats{});
-    }
 
-    metrics_.push_back(std::move(anchor_element_metrics));
+      Document& anchor_doc = anchor_element.GetDocument();
+      LocalFrameView* anchor_view = anchor_doc.View();
+      if (!anchor_doc.IsActive() || !anchor_view) {
+        // The owning document is inactive or has no `LocalFrameView` (e.g. its
+        // frame is detaching/detached) and will not receive future lifecycle
+        // updates, so drop it.
+        continue;
+      }
+
+      // Defer anchors in render-throttled or style/layout-dirty documents (such
+      // as display-locked subframes) until their own `LocalFrameView` finishes
+      // a clean lifecycle update, rather than evaluating dirty flat trees.
+      if (!IsDocumentReadyForAnchorElementMetrics(anchor_doc)) {
+        anchor_elements_to_report_.insert(&anchor_element);
+        RegisterForLifecycleNotifications(anchor_view);
+        continue;
+      }
+
+      mojom::blink::AnchorElementMetricsPtr anchor_element_metrics =
+          CreateAnchorElementMetrics(anchor_element);
+      if (!anchor_element_metrics) {
+        // The owning document is clean, so this anchor was evaluated and did
+        // not qualify for reporting (e.g. non-HTTP href, no `LayoutObject`, or
+        // empty bounding box). Drop it instead of deferring; it will only be
+        // reconsidered if re-inserted into the DOM.
+        continue;
+      }
+
+      if (sampling_period == 1 ||
+          base::ShouldRecordSubsampledMetric(1.0 / sampling_period)) {
+        // This anchor element is sampled in.
+        if (viewport_position_tracker) {
+          HTMLAnchorElementBase* anchor_unobserved =
+              viewport_position_tracker->MaybeObserveAnchor(
+                  anchor_element, *anchor_element_metrics);
+          if (anchor_unobserved) {
+            EnqueueLeftViewport(*anchor_unobserved);
+          }
+        }
+
+        const auto anchor_id = AnchorElementId(anchor_element);
+        anchor_elements_timing_stats_.insert(anchor_id,
+                                             AnchorElementTimingStats{});
+      }
+
+      metrics_.push_back(std::move(anchor_element_metrics));
+    }
   }
-  // Remove all anchors, including the ones that did not qualify. This means
-  // that elements that are inserted in the DOM but have an empty bounding box
-  // (e.g. because they're detached from the DOM, or not currently visible)
-  // during the next layout will never be reported, unless they are re-inserted
-  // into the DOM later or if they enter the viewport.
-  anchor_elements_to_report_.clear();
 
   metrics_removed_anchors_.append_range(removed_anchors_to_report_);
   removed_anchors_to_report_.clear();
@@ -497,11 +534,6 @@ void AnchorElementMetricsSender::DidFinishLifecycleUpdate(
   }
 
   MaybeUpdateMetrics();
-
-  DCHECK_EQ(&local_frame_view, GetSupplementable()->View());
-  DCHECK(is_registered_for_lifecycle_notifications_);
-  GetSupplementable()->View()->UnregisterFromLifecycleNotifications(this);
-  is_registered_for_lifecycle_notifications_ = false;
 }
 
 void AnchorElementMetricsSender::MaybeUpdateMetrics() {
