@@ -2502,6 +2502,33 @@ public class TabUnitTest {
         verify(mObserver, never()).onActivityAttachmentChanged(eq(mTab), notNull());
     }
 
+    @Test
+    public void testGetContextFallbackWhenWindowDestroyedOrContextCleared() {
+        Context themedAppContext = TabImpl.getThemedApplicationContext();
+        assertEquals(themedAppContext, mTab.getContext());
+
+        doReturn(new WeakReference<>(mActivity)).when(mWindowAndroid).getContext();
+        setUpTabWithWebContents();
+        assertFalse(mTab.isDetachedFromActivity());
+        assertEquals(mActivity, mTab.getContext());
+
+        // Simulate the Activity WeakReference being cleared while attached.
+        doReturn(new WeakReference<>(null)).when(mWindowAndroid).getContext();
+        assertEquals(themedAppContext, mTab.getContext());
+
+        // Detached tabs retain their WindowAndroid and live Activity context (e.g. for popups).
+        doReturn(new WeakReference<>(mActivity)).when(mWindowAndroid).getContext();
+        when(mWebContents.getTopLevelNativeWindow()).thenReturn(null);
+        mTab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
+        assertTrue(mTab.isDetachedFromActivity());
+        assertEquals(mActivity, mTab.getContext());
+
+        // Once the retained WindowAndroid is destroyed, fall back to the themed application
+        // context.
+        doReturn(true).when(mWindowAndroid).isDestroyed();
+        assertEquals(themedAppContext, mTab.getContext());
+    }
+
     private TabImpl createThemeColorTestTab(boolean isNativePage) {
         TabImpl tab =
                 new TabImpl(TAB1_ID, mProfile, TabLaunchType.FROM_CHROME_UI) {

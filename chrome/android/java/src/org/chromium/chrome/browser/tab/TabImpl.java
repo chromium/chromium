@@ -469,12 +469,15 @@ class TabImpl implements Tab {
 
     @Override
     public Context getContext() {
-        if (getWindowAndroid() == null) {
+        WindowAndroid window = getWindowAndroid();
+        if (window == null || window.isDestroyed()) {
             return getThemedApplicationContext();
         }
-        Context context = getWindowAndroid().getContext().get();
-        assumeNonNull(context);
-        return context == context.getApplicationContext() ? getThemedApplicationContext() : context;
+        Context context = window.getContext().get();
+        if (context == null || context == context.getApplicationContext()) {
+            return getThemedApplicationContext();
+        }
+        return context;
     }
 
     @Override
