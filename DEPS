@@ -450,7 +450,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.
-  'quiche_revision': '08aba5982b657b06da6f89c291366b68eddf2d90',
+  'quiche_revision': 'f959903aa695064f25d4fce9ec5673eafe132ddb',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling ink
   # and whatever else without interference from each other.

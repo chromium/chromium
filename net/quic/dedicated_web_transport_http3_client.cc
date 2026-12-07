@@ -423,14 +423,22 @@ const char* WebTransportHttp3VersionString(
       return "draft-02";
     case quic::WebTransportHttp3Version::kDraft07:
       return "draft-07";
+    case quic::WebTransportHttp3Version::kDraft17:
+      return "draft-17";
   }
 }
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(NegotiatedWebTransportVersion)
 enum class NegotiatedWebTransportVersion {
   kDraft02 = 0,
   kDraft07 = 1,
-  kMaxValue = kDraft07,
+  kDraft17 = 2,
+  kMaxValue = kDraft17,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/net/enums.xml:NegotiatedWebTransportVersion)
 
 void RecordNegotiatedWebTransportVersion(
     quic::WebTransportHttp3Version version) {
@@ -441,6 +449,9 @@ void RecordNegotiatedWebTransportVersion(
       break;
     case quic::WebTransportHttp3Version::kDraft07:
       negotiated = NegotiatedWebTransportVersion::kDraft07;
+      break;
+    case quic::WebTransportHttp3Version::kDraft17:
+      negotiated = NegotiatedWebTransportVersion::kDraft17;
       break;
   }
   base::UmaHistogramEnumeration(
