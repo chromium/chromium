@@ -14,22 +14,29 @@
 
 #include "normalizer.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <memory>
+#include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
-#include "common.h"
+#include "absl/log/absl_check.h"
+#include "absl/log/absl_log.h"
+#include "absl/numeric/bits.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/strings/match.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
-#include "third_party/darts_clone/darts.h"
+#include "ret_check.h"
+#include "darts.h"
 #include "util.h"
 
 namespace sentencepiece {
 namespace normalizer {
-
-constexpr int Normalizer::kMaxTrieResultsSize;
 
 Normalizer::Normalizer(const NormalizerSpec& spec,
                        const TrainerSpec& trainer_spec)
@@ -44,7 +51,7 @@ Normalizer::Normalizer(const NormalizerSpec& spec)
   Init();
 }
 
-Normalizer::~Normalizer() {}
+Normalizer::~Normalizer() = default;
 
 void Normalizer::Init() {
   absl::string_view index = spec_->precompiled_charsmap();
@@ -89,7 +96,7 @@ absl::Status Normalizer::Normalize(absl::string_view input,
     return absl::OkStatus();
   }
 
-  RETURN_IF_ERROR(status());
+  ABSL_RETURN_IF_ERROR(status());
 
   size_t consumed = 0;
 
@@ -270,9 +277,10 @@ std::string Normalizer::EncodePrecompiledCharsMap(
   blob.append(string_util::EncodePOD<uint32_t>(trie_blob.size()));
   blob.append(trie_blob.data(), trie_blob.size());
 
-  if constexpr (util::is_bigendian()) {
+  if constexpr (absl::endian::native == absl::endian::big) {
     uint32_t* data = reinterpret_cast<uint32_t*>(blob.data());
-    for (int i = 0; i < blob.size() / 4; ++i) data[i] = util::Swap32(data[i]);
+    for (int i = 0; i < blob.size() / 4; ++i)
+      data[i] = absl::byteswap(data[i]);
   }
 
   blob.append(normalized.data(), normalized.size());
@@ -292,8 +300,8 @@ absl::Status Normalizer::DecodePrecompiledCharsMap(
     return absl::InternalError("Blob for normalization rule is broken.");
   }
 
-  if constexpr (util::is_bigendian()) {
-    trie_blob_size = util::Swap32(trie_blob_size);
+  if constexpr (absl::endian::native == absl::endian::big) {
+    trie_blob_size = absl::byteswap(trie_blob_size);
   }
 
   if (trie_blob_size >= blob.size() - sizeof(trie_blob_size)) {
@@ -307,13 +315,13 @@ absl::Status Normalizer::DecodePrecompiledCharsMap(
 
   blob.remove_prefix(sizeof(trie_blob_size));
 
-  if constexpr (util::is_bigendian()) {
+  if constexpr (absl::endian::native == absl::endian::big) {
     RET_CHECK(buffer);
     buffer->assign(blob.data(), trie_blob_size);
     uint32_t* data =
         reinterpret_cast<uint32_t*>(const_cast<char*>(buffer->data()));
     for (int i = 0; i < buffer->size() / 4; ++i)
-      data[i] = util::Swap32(data[i]);
+      data[i] = absl::byteswap(data[i]);
     *trie_blob = absl::string_view(buffer->data(), trie_blob_size);
   } else {
     *trie_blob = absl::string_view(blob.data(), trie_blob_size);
@@ -348,6 +356,11 @@ PrefixMatcher::PrefixMatcher(const std::set<absl::string_view>& dic) {
 }
 
 int PrefixMatcher::PrefixMatch(absl::string_view w, bool* found) const {
+  if (w.empty()) {
+    if (found) *found = false;
+    return 0;
+  }
+
   if (trie_ == nullptr) {
     if (found) *found = false;
     return std::min<int>(w.size(), string_util::OneCharLen(w.data()));

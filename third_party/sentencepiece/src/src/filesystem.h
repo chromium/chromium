@@ -15,23 +15,33 @@
 #ifndef FILESYSTEM_H_
 #define FILESYSTEM_H_
 
-#include <stdio.h>
-
-#include <fstream>
+#include <initializer_list>
 #include <memory>
 #include <string>
 
-#include "common.h"
-#include "sentencepiece_processor.h"
 #include "absl/status/status.h"
+#include "absl/strings/str_join.h"
 #include "absl/strings/string_view.h"
 
 namespace sentencepiece {
 namespace filesystem {
+
+#if defined(_WIN32) && !defined(__CYGWIN__)
+inline constexpr absl::string_view kPathSeparator = "\\";
+#else
+inline constexpr absl::string_view kPathSeparator = "/";
+#endif
+
+template <typename... Args>
+inline std::string JoinPath(const Args&... args) {
+  return absl::StrJoin(
+      std::initializer_list<absl::string_view>{absl::string_view(args)...},
+      kPathSeparator);
+}
+
 class ReadableFile {
  public:
   ReadableFile() = default;
-  explicit ReadableFile(absl::string_view filename, bool is_binary = false) {}
   virtual ~ReadableFile() = default;
 
   virtual absl::Status status() const = 0;
@@ -42,7 +52,6 @@ class ReadableFile {
 class WritableFile {
  public:
   WritableFile() = default;
-  explicit WritableFile(absl::string_view filename, bool is_binary = false) {}
   virtual ~WritableFile() = default;
 
   virtual absl::Status status() const = 0;

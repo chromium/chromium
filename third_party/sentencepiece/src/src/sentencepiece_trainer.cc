@@ -17,19 +17,21 @@
 #include <string>
 #include <vector>
 
-#include "builder.h"
-#include "common.h"
-#include "normalizer.h"
-#include "sentencepiece.pb.h"
-#include "sentencepiece_model.pb.h"
-#include "spec_parser.h"
-#include "absl/flags/flag.h"
+#include "absl/log/absl_check.h"
+#include "absl/log/absl_log.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
+#include "builder.h"
+#include "normalizer.h"
+#include "ret_check.h"
+#include "sentencepiece.pb.h"
+#include "sentencepiece_model.pb.h"
+#include "spec_parser.h"
 #include "trainer_factory.h"
 #include "util.h"
 
@@ -40,12 +42,8 @@ static constexpr char kSerializedNormalizerSpecKey[] =
     "_serialized_normalizer_spec";
 
 static constexpr const char* kNormalizerKeys[] = {
-    "normalization_rule_name",
-    "normalization_rule_tsv",
-    "add_dummy_prefix",
-    "escape_whitespaces",
-    "remove_extra_whitespaces",
-    "name",
+    "normalization_rule_name", "normalization_rule_tsv",   "add_dummy_prefix",
+    "escape_whitespaces",      "remove_extra_whitespaces", "name",
     "precompiled_charsmap",
 };
 
@@ -64,37 +62,83 @@ bool ContainsNormalizerKeys(
 }
 }  // namespace
 
-// static
-absl::Status SentencePieceTrainer::Train(const TrainerSpec& trainer_spec,
-                                         SentenceIterator* sentence_iterator,
-                                         std::string* serialized_model_proto) {
+struct TrainerComponents::Impl {
+  TrainerSpec trainer_spec;
   NormalizerSpec normalizer_spec;
-  return Train(trainer_spec, normalizer_spec, sentence_iterator,
-               serialized_model_proto);
+  NormalizerSpec denormalizer_spec;
+};
+
+TrainerComponents::TrainerComponents() : impl_(std::make_unique<Impl>()) {}
+
+TrainerComponents::~TrainerComponents() = default;
+
+TrainerComponents::TrainerComponents(const TrainerComponents& other)
+    : sentence_iterator(other.sentence_iterator),
+      pretokenizer(other.pretokenizer),
+      allow_inconsistent_pretokenization(
+          other.allow_inconsistent_pretokenization),
+      impl_(other.impl_ ? std::make_unique<Impl>(*other.impl_)
+                        : std::make_unique<Impl>()) {}
+
+TrainerComponents::TrainerComponents(TrainerComponents&& other) noexcept =
+    default;
+
+TrainerComponents& TrainerComponents::operator=(
+    const TrainerComponents& other) {
+  if (this != &other) {
+    if (other.impl_) {
+      if (!impl_) impl_ = std::make_unique<Impl>();
+      *impl_ = *other.impl_;
+    } else {
+      impl_ = std::make_unique<Impl>();
+    }
+    sentence_iterator = other.sentence_iterator;
+    pretokenizer = other.pretokenizer;
+    allow_inconsistent_pretokenization =
+        other.allow_inconsistent_pretokenization;
+  }
+  return *this;
 }
 
-absl::Status SentencePieceTrainer::Train(const TrainerSpec& trainer_spec,
-                                         const NormalizerSpec& normalizer_spec,
-                                         SentenceIterator* sentence_iterator,
-                                         std::string* serialized_model_proto) {
-  NormalizerSpec denormalizer_spec;
-  return Train(trainer_spec, normalizer_spec, denormalizer_spec,
-               sentence_iterator, serialized_model_proto);
+TrainerComponents& TrainerComponents::operator=(
+    TrainerComponents&& other) noexcept = default;
+
+TrainerSpec* TrainerComponents::mutable_trainer_spec() {
+  return &impl_->trainer_spec;
+}
+
+const TrainerSpec& TrainerComponents::trainer_spec() const {
+  return impl_->trainer_spec;
+}
+
+NormalizerSpec* TrainerComponents::mutable_normalizer_spec() {
+  return &impl_->normalizer_spec;
+}
+
+const NormalizerSpec& TrainerComponents::normalizer_spec() const {
+  return impl_->normalizer_spec;
+}
+
+NormalizerSpec* TrainerComponents::mutable_denormalizer_spec() {
+  return &impl_->denormalizer_spec;
+}
+
+const NormalizerSpec& TrainerComponents::denormalizer_spec() const {
+  return impl_->denormalizer_spec;
 }
 
 // static
-absl::Status SentencePieceTrainer::Train(
-    const TrainerSpec& trainer_spec, const NormalizerSpec& normalizer_spec,
-    const NormalizerSpec& denormalizer_spec,
-    SentenceIterator* sentence_iterator, std::string* serialized_model_proto) {
-  auto copied_normalizer_spec = normalizer_spec;
-  RETURN_IF_ERROR(PopulateNormalizerSpec(&copied_normalizer_spec, false));
-  auto copied_denormalizer_spec = denormalizer_spec;
-  RETURN_IF_ERROR(PopulateNormalizerSpec(&copied_denormalizer_spec, true));
-  auto trainer = TrainerFactory::Create(trainer_spec, copied_normalizer_spec,
-                                        copied_denormalizer_spec);
+absl::Status SentencePieceTrainer::Train(const TrainerComponents& components,
+                                         std::string* serialized_model_proto) {
+  auto copied_normalizer_spec = components.normalizer_spec();
+  ABSL_RETURN_IF_ERROR(PopulateNormalizerSpec(&copied_normalizer_spec, false));
+  auto copied_denormalizer_spec = components.denormalizer_spec();
+  ABSL_RETURN_IF_ERROR(PopulateNormalizerSpec(&copied_denormalizer_spec, true));
+  auto trainer =
+      TrainerFactory::Create(components.trainer_spec(), copied_normalizer_spec,
+                             copied_denormalizer_spec);
   std::string info =
-      absl::StrCat(PrintProto(trainer_spec, "trainer_spec"),
+      absl::StrCat(PrintProto(components.trainer_spec(), "trainer_spec"),
                    PrintProto(copied_normalizer_spec, "normalizer_spec"));
   if (!copied_denormalizer_spec.precompiled_charsmap().empty()) {
     info += PrintProto(copied_denormalizer_spec, "denormalizer_spec");
@@ -106,13 +150,84 @@ absl::Status SentencePieceTrainer::Train(
 
   if (serialized_model_proto) {
     ModelProto model_proto;
-    RETURN_IF_ERROR(trainer->Train(sentence_iterator, &model_proto));
+    ABSL_RETURN_IF_ERROR(trainer->Train(components, &model_proto));
     *serialized_model_proto = model_proto.SerializeAsString();
   } else {
-    RETURN_IF_ERROR(trainer->Train(sentence_iterator, nullptr));
+    ABSL_RETURN_IF_ERROR(trainer->Train(components, nullptr));
   }
 
   return absl::OkStatus();
+}
+
+// static
+absl::Status SentencePieceTrainer::Train(absl::string_view args,
+                                         const TrainerComponents& components,
+                                         std::string* serialized_model_proto) {
+  ABSL_LOG(INFO) << "Running command: " << args.data();
+  TrainerComponents copied_components = components;
+  ABSL_RETURN_IF_ERROR(MergeSpecsFromArgs(args, &copied_components));
+  return Train(copied_components, serialized_model_proto);
+}
+
+// static
+absl::Status SentencePieceTrainer::Train(
+    const std::unordered_map<std::string, std::string>& kwargs,
+    const TrainerComponents& components, std::string* serialized_model_proto) {
+  TrainerComponents copied_components = components;
+  ABSL_RETURN_IF_ERROR(MergeSpecsFromArgs(kwargs, &copied_components));
+  return Train(copied_components, serialized_model_proto);
+}
+
+// static
+absl::Status SentencePieceTrainer::Train(const TrainerSpec& trainer_spec,
+                                         SentenceIterator* sentence_iterator,
+                                         std::string* serialized_model_proto) {
+  TrainerComponents components;
+  *components.mutable_trainer_spec() = trainer_spec;
+  components.sentence_iterator = sentence_iterator;
+  return Train(components, serialized_model_proto);
+}
+
+absl::Status SentencePieceTrainer::Train(const TrainerSpec& trainer_spec,
+                                         const NormalizerSpec& normalizer_spec,
+                                         SentenceIterator* sentence_iterator,
+                                         std::string* serialized_model_proto) {
+  TrainerComponents components;
+  *components.mutable_trainer_spec() = trainer_spec;
+  *components.mutable_normalizer_spec() = normalizer_spec;
+  components.sentence_iterator = sentence_iterator;
+  return Train(components, serialized_model_proto);
+}
+
+// static
+absl::Status SentencePieceTrainer::Train(
+    const TrainerSpec& trainer_spec, const NormalizerSpec& normalizer_spec,
+    const NormalizerSpec& denormalizer_spec,
+    SentenceIterator* sentence_iterator, std::string* serialized_model_proto) {
+  TrainerComponents components;
+  *components.mutable_trainer_spec() = trainer_spec;
+  *components.mutable_normalizer_spec() = normalizer_spec;
+  *components.mutable_denormalizer_spec() = denormalizer_spec;
+  components.sentence_iterator = sentence_iterator;
+  return Train(components, serialized_model_proto);
+}
+
+// static
+absl::Status SentencePieceTrainer::Train(absl::string_view args,
+                                         SentenceIterator* sentence_iterator,
+                                         std::string* serialized_model_proto) {
+  TrainerComponents components;
+  components.sentence_iterator = sentence_iterator;
+  return Train(args, components, serialized_model_proto);
+}
+
+// static
+absl::Status SentencePieceTrainer::Train(
+    const std::unordered_map<std::string, std::string>& kwargs,
+    SentenceIterator* sentence_iterator, std::string* serialized_model_proto) {
+  TrainerComponents components;
+  components.sentence_iterator = sentence_iterator;
+  return Train(kwargs, components, serialized_model_proto);
 }
 
 // static
@@ -167,9 +282,9 @@ absl::Status SentencePieceTrainer::MergeSpecsFromArgs(
   if (has_serialized_normalizer) {
     std::string conflicting_key;
     if (ContainsNormalizerKeys(kwargs, &conflicting_key)) {
-      return absl::InvalidArgumentError(absl::StrCat(
-          "Cannot specify both ", kSerializedNormalizerSpecKey,
-          " and normalizer-specific argument: ", conflicting_key));
+      return absl::InvalidArgumentError(
+          absl::StrCat("Cannot specify both ", kSerializedNormalizerSpecKey,
+                       " and normalizer-specific argument: ", conflicting_key));
     }
   }
 
@@ -221,30 +336,22 @@ absl::Status SentencePieceTrainer::MergeSpecsFromArgs(
 }
 
 // static
-absl::Status SentencePieceTrainer::Train(absl::string_view args,
-                                         SentenceIterator* sentence_iterator,
-                                         std::string* serialized_model_proto) {
-  ABSL_LOG(INFO) << "Running command: " << args.data();
-  TrainerSpec trainer_spec;
-  NormalizerSpec normalizer_spec;
-  NormalizerSpec denormalizer_spec;
-  RETURN_IF_ERROR(MergeSpecsFromArgs(args, &trainer_spec, &normalizer_spec,
-                                     &denormalizer_spec));
-  return Train(trainer_spec, normalizer_spec, denormalizer_spec,
-               sentence_iterator, serialized_model_proto);
+absl::Status SentencePieceTrainer::MergeSpecsFromArgs(
+    const std::unordered_map<std::string, std::string>& kwargs,
+    TrainerComponents* components) {
+  RET_CHECK(components) << "`components` must not be null.";
+  return MergeSpecsFromArgs(kwargs, components->mutable_trainer_spec(),
+                            components->mutable_normalizer_spec(),
+                            components->mutable_denormalizer_spec());
 }
 
 // static
-absl::Status SentencePieceTrainer::Train(
-    const std::unordered_map<std::string, std::string>& kwargs,
-    SentenceIterator* sentence_iterator, std::string* serialized_model_proto) {
-  TrainerSpec trainer_spec;
-  NormalizerSpec normalizer_spec;
-  NormalizerSpec denormalizer_spec;
-  RETURN_IF_ERROR(MergeSpecsFromArgs(kwargs, &trainer_spec, &normalizer_spec,
-                                     &denormalizer_spec));
-  return Train(trainer_spec, normalizer_spec, denormalizer_spec,
-               sentence_iterator, serialized_model_proto);
+absl::Status SentencePieceTrainer::MergeSpecsFromArgs(
+    absl::string_view args, TrainerComponents* components) {
+  RET_CHECK(components) << "`components` must not be null.";
+  return MergeSpecsFromArgs(args, components->mutable_trainer_spec(),
+                            components->mutable_normalizer_spec(),
+                            components->mutable_denormalizer_spec());
 }
 
 namespace {
@@ -290,9 +397,9 @@ absl::Status SentencePieceTrainer::PopulateNormalizerSpec(
     RET_CHECK(normalizer_spec->precompiled_charsmap().empty())
         << "precompiled_charsmap is already defined.";
     normalizer::Builder::CharsMap chars_map;
-    RETURN_IF_ERROR(normalizer::Builder::LoadCharsMap(
+    ABSL_RETURN_IF_ERROR(normalizer::Builder::LoadCharsMap(
         normalizer_spec->normalization_rule_tsv(), &chars_map));
-    RETURN_IF_ERROR(normalizer::Builder::CompileCharsMap(
+    ABSL_RETURN_IF_ERROR(normalizer::Builder::CompileCharsMap(
         chars_map, normalizer_spec->mutable_precompiled_charsmap()));
     normalizer_spec->set_name("user_defined");
   } else if (!is_denormalizer) {
@@ -300,7 +407,7 @@ absl::Status SentencePieceTrainer::PopulateNormalizerSpec(
       normalizer_spec->set_name(kDefaultNormalizerName);
     }
     if (normalizer_spec->precompiled_charsmap().empty()) {
-      RETURN_IF_ERROR(normalizer::Builder::GetPrecompiledCharsMap(
+      ABSL_RETURN_IF_ERROR(normalizer::Builder::GetPrecompiledCharsMap(
           normalizer_spec->name(),
           normalizer_spec->mutable_precompiled_charsmap()));
     }
@@ -327,23 +434,6 @@ absl::Status SentencePieceTrainer::PopulateModelTypeFromString(
          << "\"" << type << "\" is not found in TrainerSpec";
 }
 
-namespace {
-const pretokenizer::PretokenizerForTrainingInterface* g_pretokenizer = nullptr;
-}  // namespace
-
-// static
-absl::Status SentencePieceTrainer::SetPretokenizerForTraining(
-    const pretokenizer::PretokenizerForTrainingInterface* pretokenizer) {
-  g_pretokenizer = pretokenizer;
-  return absl::OkStatus();
-}
-
-// static
-const pretokenizer::PretokenizerForTrainingInterface*
-SentencePieceTrainer::GetPretokenizerForTraining() {
-  return g_pretokenizer;
-}
-
 SentencePieceNormalizer::SentencePieceNormalizer()
     : normalizer_spec_(std::make_unique<NormalizerSpec>()) {}
 SentencePieceNormalizer::~SentencePieceNormalizer() {}
@@ -365,7 +455,7 @@ absl::Status SentencePieceNormalizer::Load(
 
 absl::Status SentencePieceNormalizer::Load(absl::string_view filename) {
   auto model_proto = std::make_unique<ModelProto>();
-  RETURN_IF_ERROR(io::LoadModelProto(filename, model_proto.get()));
+  ABSL_RETURN_IF_ERROR(io::LoadModelProto(filename, model_proto.get()));
   return Load(std::move(model_proto));
 }
 
@@ -387,21 +477,23 @@ absl::Status SentencePieceNormalizer::LoadFromRuleTSV(
     absl::string_view filename) {
   auto spec = std::make_unique<NormalizerSpec>();
   spec->set_normalization_rule_tsv(filename.data(), filename.size());
-  RETURN_IF_ERROR(SentencePieceTrainer::PopulateNormalizerSpec(spec.get()));
+  ABSL_RETURN_IF_ERROR(
+      SentencePieceTrainer::PopulateNormalizerSpec(spec.get()));
   return Load(std::move(spec));
 }
 
 absl::Status SentencePieceNormalizer::LoadFromRuleName(absl::string_view name) {
   auto spec = std::make_unique<NormalizerSpec>();
   spec->set_name(name.data(), name.size());
-  RETURN_IF_ERROR(SentencePieceTrainer::PopulateNormalizerSpec(spec.get()));
+  ABSL_RETURN_IF_ERROR(
+      SentencePieceTrainer::PopulateNormalizerSpec(spec.get()));
   return Load(std::move(spec));
 }
 
 absl::Status SentencePieceNormalizer::LoadFromMap(
     absl::Span<const std::pair<std::string, std::string>> norm_map) {
   normalizer::Builder::CharsMap chars_map;
-  for (const auto &[src, trg] : norm_map) {
+  for (const auto& [src, trg] : norm_map) {
     if (!string_util::IsStructurallyValid(src)) {
       return absl::InvalidArgumentError(
           absl::StrCat("Invalid UTF-8 sequence in source: ", src));
@@ -418,21 +510,22 @@ absl::Status SentencePieceNormalizer::LoadFromMap(
     }
   }
   std::string blob;
-  RETURN_IF_ERROR(normalizer::Builder::CompileCharsMap(chars_map, &blob));
+  ABSL_RETURN_IF_ERROR(normalizer::Builder::CompileCharsMap(chars_map, &blob));
   auto spec = std::make_unique<NormalizerSpec>();
   spec->set_precompiled_charsmap(blob);
   return Load(std::move(spec));
 }
 
 absl::Status SentencePieceNormalizer::Decompile(
-    std::vector<std::pair<std::string, std::string>> *norm_map) const {
+    std::vector<std::pair<std::string, std::string>>* norm_map) const {
   RET_CHECK(normalizer_spec_);
-  const auto &blob = normalizer_spec_->precompiled_charsmap();
+  const auto& blob = normalizer_spec_->precompiled_charsmap();
   RET_CHECK(!blob.empty()) << "No precompiled charsmap found in model.";
   normalizer::Builder::CharsMap chars_map;
-  RETURN_IF_ERROR(normalizer::Builder::DecompileCharsMap(blob, &chars_map));
+  ABSL_RETURN_IF_ERROR(
+      normalizer::Builder::DecompileCharsMap(blob, &chars_map));
   norm_map->clear();
-  for (const auto &[key, val] : chars_map) {
+  for (const auto& [key, val] : chars_map) {
     std::string src = string_util::UnicodeTextToUTF8(key);
     std::string trg = string_util::UnicodeTextToUTF8(val);
     norm_map->emplace_back(std::move(src), std::move(trg));
@@ -443,8 +536,7 @@ absl::Status SentencePieceNormalizer::Decompile(
 absl::Status SentencePieceNormalizer::Normalize(absl::string_view input,
                                                 std::string* normalized) const {
   RET_CHECK(normalizer_);
-  std::vector<size_t> norm_to_orig;
-  return normalizer_->Normalize(input, normalized, &norm_to_orig);
+  return normalizer_->Normalize(input, normalized, /*norm_to_orig=*/nullptr);
 }
 
 absl::Status SentencePieceNormalizer::Normalize(
@@ -477,32 +569,16 @@ std::string SentencePieceNormalizer::serialized_normalizer_spec() const {
 
 void ConvertToUnicodeAlignment(absl::string_view orig, absl::string_view norm,
                                std::vector<size_t>* norm_to_orig) {
-  auto utf8_to_unicode_offsets = [](absl::string_view str) {
-    std::vector<int> utf8_to_unicode(str.size() + 1, 0);
-    size_t prev = 0;
-    int ulen = 0;
-    while (!str.empty()) {
-      const size_t mblen =
-          std::min(str.size(), static_cast<size_t>(std::max<int>(
-                                   1, string_util::OneCharLen(str.data()))));
-      for (size_t i = prev; i < prev + mblen; ++i) {
-        utf8_to_unicode[i] = ulen;
-      }
-      ++ulen;
-      prev += mblen;
-      str.remove_prefix(mblen);
-    }
-    utf8_to_unicode[prev] = ulen;
-    return utf8_to_unicode;
-  };
-
-  const auto orig_offsets = utf8_to_unicode_offsets(orig);
-  const auto norm_offsets = utf8_to_unicode_offsets(norm);
+  if (norm_to_orig == nullptr) return;
+  const auto orig_offsets = string_util::UTF8ToUnicodeOffsets(orig);
+  const auto norm_offsets = string_util::UTF8ToUnicodeOffsets(norm);
   if (orig_offsets.empty() || norm_offsets.empty()) return;
 
   std::vector<size_t> result(norm_offsets.back() + 1, 0);
   for (size_t i = 0; i < norm_to_orig->size(); ++i) {
-    result[norm_offsets[i]] = orig_offsets[(*norm_to_orig)[i]];
+    if (i < norm_offsets.size() && (*norm_to_orig)[i] < orig_offsets.size()) {
+      result[norm_offsets[i]] = orig_offsets[(*norm_to_orig)[i]];
+    }
   }
   *norm_to_orig = std::move(result);
 }

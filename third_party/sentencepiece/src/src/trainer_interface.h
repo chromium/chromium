@@ -22,34 +22,24 @@
 #include <utility>
 #include <vector>
 
-#include "common.h"
+#include "absl/container/flat_hash_map.h"
+#include "absl/flags/declare.h"
+#include "absl/flags/flag.h"
+#include "absl/status/status.h"
+#include "absl/strings/string_view.h"
 #include "filesystem.h"
+#include "gtest_prod.h"
 #include "sentencepiece_model.pb.h"
 #include "sentencepiece_processor.h"
 #include "sentencepiece_trainer.h"
-#include "absl/container/flat_hash_map.h"
-#include "absl/status/status.h"
-#include "absl/strings/string_view.h"
 #include "util.h"
 
+ABSL_DECLARE_FLAG(bool, use_sparse_pruning);
+ABSL_DECLARE_FLAG(bool, post_l1_debias);
+ABSL_DECLARE_FLAG(float, seed_piece_length_power);
+ABSL_DECLARE_FLAG(float, min_freq_alpha);
+
 namespace sentencepiece {
-
-template <typename K, typename V>
-std::vector<std::pair<K, V>> Sorted(const std::vector<std::pair<K, V>>& m) {
-  std::vector<std::pair<K, V>> v = m;
-  std::sort(v.begin(), v.end(),
-            [](const std::pair<K, V>& p1, const std::pair<K, V>& p2) {
-              return (p1.second > p2.second ||
-                      (p1.second == p2.second && p1.first < p2.first));
-            });
-  return v;
-}
-
-template <typename K, typename V>
-std::vector<std::pair<K, V>> Sorted(const absl::flat_hash_map<K, V>& m) {
-  std::vector<std::pair<K, V>> v(m.begin(), m.end());
-  return Sorted(v);
-}
 
 class MultiFileSentenceIterator : public SentenceIterator {
  public:
@@ -79,21 +69,21 @@ class TrainerInterface {
 
   static const char32_t kWSChar;
   static const char32_t kUNKChar;
-  static const char32_t kUPPBoundaryChar;
+  static const char32_t kPretokenizationBoundaryChar;
   static const char kWSStr[];
   static const char kUNKStr[];
-  static const char kUPPBoundaryStr[];
+  static const char kPretokenizationBoundaryStr[];
 
   TrainerInterface(TrainerSpec trainer_spec, NormalizerSpec normalizer_spec,
                    NormalizerSpec denormalizer_spec);
 
   virtual ~TrainerInterface();
 
-  // Loads sentence from `sentence_iterator` and stores the model
+  // Loads sentence from `components` and stores the model
   // to `output_model_proto`.
-  virtual absl::Status Train(SentenceIterator* sentence_iterator,
+  virtual absl::Status Train(const TrainerComponents& components,
                              ModelProto* output_model_proto) {
-    sentence_iterator_ = sentence_iterator;
+    components_ = components;
     output_model_proto_ = output_model_proto;
     return Train();
   }
@@ -155,8 +145,8 @@ class TrainerInterface {
   // Detect errors on initialization.
   absl::Status status_;
 
-  // Loads sentences from SentenceIterator if not null.
-  SentenceIterator* sentence_iterator_ = nullptr;
+  // Components passed to Trainer.
+  TrainerComponents components_;
 
   // Emits model to this proto instead of file.
   ModelProto* output_model_proto_ = nullptr;
@@ -164,9 +154,6 @@ class TrainerInterface {
  private:
   // Serialize final_pieces_ to |model_proto|.
   absl::Status Serialize(ModelProto* model_proto) const;
-
-  // Saves the best sentence split with the current model for debugging.
-  absl::Status SaveSplits(absl::string_view filename) const;
 
   // Saves model file.
   absl::Status SaveModel(absl::string_view filename) const;
@@ -176,9 +163,6 @@ class TrainerInterface {
 
   // Initializes `meta_pieces_` from TrainerSpec.
   absl::Status InitMetaPieces();
-
-  // Randomly sampled raw sentences for self-testing.
-  std::vector<std::string> self_test_samples_;
 };
 }  // namespace sentencepiece
 #endif  // TRAINER_INTERFACE_H_

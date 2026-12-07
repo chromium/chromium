@@ -12,28 +12,29 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.!
 
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <string>
 #include <vector>
 
-#include "common.h"
+#include "absl/container/flat_hash_map.h"
+#include "absl/flags/flag.h"
+#include "absl/log/absl_check.h"
+#include "absl/log/absl_log.h"
+#include "absl/strings/str_cat.h"
+#include "absl/strings/str_join.h"
+#include "absl/strings/string_view.h"
 #include "filesystem.h"
 #include "init.h"
 #include "sentencepiece.pb.h"
 #include "sentencepiece_processor.h"
-#include "absl/container/flat_hash_map.h"
-#include "absl/flags/flag.h"
-#include "absl/strings/str_cat.h"
-#include "absl/strings/str_join.h"
-#include "absl/strings/string_view.h"
-#include "trainer_interface.h"
+#include "util.h"
 
 ABSL_FLAG(std::string, model, "", "model file name");
 ABSL_FLAG(
     std::string, output_format, "piece",
-    "choose from piece, id, proto, sample_piece, sample_id, sample_proto, "
-    "nbest_piece, nbest_id, or nbest_proto");
+    "choose from piece, id, sample_piece, sample_id, nbest_piece, or nbest_id");
 ABSL_FLAG(std::string, input, "", "input filename");
 ABSL_FLAG(std::string, output, "", "output filename");
 ABSL_FLAG(std::string, extra_options, "",
@@ -43,18 +44,17 @@ ABSL_FLAG(double, alpha, 0.5, "Smoothing parameter for sampling mode.");
 ABSL_FLAG(uint32_t, random_seed, std::numeric_limits<uint32_t>::max(),
           "Seed value for random generator.");
 
-// Piece restriction with vocabulary file.
-// https://github.com/rsennrich/subword-nmt#best-practice-advice-for-byte-pair-encoding-in-nmt
-ABSL_FLAG(std::string, vocabulary, "",
-          "Restrict the vocabulary. The encoder only emits the "
-          "tokens in \"vocabulary\" file");
-ABSL_FLAG(int32_t, vocabulary_threshold, 0,
-          "Words with frequency < threshold will be treated as OOV");
 ABSL_FLAG(bool, generate_vocabulary, false,
           "Generates vocabulary file instead of segmentation");
 
+// Deprecated flags.
+ABSL_RETIRED_FLAG(std::string, vocabulary, "",
+                  "Restrict the vocabulary. The encoder only emits the "
+                  "tokens in \"vocabulary\" file");
+ABSL_RETIRED_FLAG(int32_t, vocabulary_threshold, 0,
+                  "Words with frequency < threshold will be treated as OOV");
+
 int main(int argc, char* argv[]) {
-  sentencepiece::ScopedResourceDestructor cleaner;
   sentencepiece::ParseCommandLineFlags(argv[0], &argc, &argv, true);
   std::vector<std::string> rest_args;
 
@@ -80,11 +80,6 @@ int main(int argc, char* argv[]) {
   ABSL_QCHECK_OK(sp.Load(absl::GetFlag(FLAGS_model)));
   ABSL_QCHECK_OK(sp.SetEncodeExtraOptions(absl::GetFlag(FLAGS_extra_options)));
 
-  if (!absl::GetFlag(FLAGS_vocabulary).empty()) {
-    ABSL_QCHECK_OK(sp.LoadVocabulary(absl::GetFlag(FLAGS_vocabulary),
-                                absl::GetFlag(FLAGS_vocabulary_threshold)));
-  }
-
   auto output =
       sentencepiece::filesystem::NewWritableFile(absl::GetFlag(FLAGS_output));
   ABSL_QCHECK_OK(output->status());
@@ -96,7 +91,6 @@ int main(int argc, char* argv[]) {
   std::vector<std::vector<int>> nbest_ids;
   absl::flat_hash_map<std::string, int> vocab;
   sentencepiece::SentencePieceText spt;
-  sentencepiece::NBestSentencePieceText nbest_spt;
   std::function<void(absl::string_view line)> process;
 
   const int nbest_size = absl::GetFlag(FLAGS_nbest_size);
@@ -120,8 +114,6 @@ int main(int argc, char* argv[]) {
       ABSL_QCHECK_OK(sp.Encode(line, &ids));
       output->WriteLine(absl::StrJoin(ids, " "));
     };
-  } else if (absl::GetFlag(FLAGS_output_format) == "proto") {
-    process = [&](absl::string_view line) { ABSL_QCHECK_OK(sp.Encode(line, &spt)); };
   } else if (absl::GetFlag(FLAGS_output_format) == "sample_piece") {
     process = [&](absl::string_view line) {
       ABSL_QCHECK_OK(sp.SampleEncode(line, nbest_size, alpha, &sps));
@@ -131,10 +123,6 @@ int main(int argc, char* argv[]) {
     process = [&](absl::string_view line) {
       ABSL_QCHECK_OK(sp.SampleEncode(line, nbest_size, alpha, &ids));
       output->WriteLine(absl::StrJoin(ids, " "));
-    };
-  } else if (absl::GetFlag(FLAGS_output_format) == "sample_proto") {
-    process = [&](absl::string_view line) {
-      ABSL_QCHECK_OK(sp.SampleEncode(line, nbest_size, alpha, &spt));
     };
   } else if (absl::GetFlag(FLAGS_output_format) == "nbest_piece") {
     process = [&](absl::string_view line) {
@@ -149,10 +137,6 @@ int main(int argc, char* argv[]) {
       for (const auto& result : nbest_ids) {
         output->WriteLine(absl::StrJoin(result, " "));
       }
-    };
-  } else if (absl::GetFlag(FLAGS_output_format) == "nbest_proto") {
-    process = [&](absl::string_view line) {
-      ABSL_QCHECK_OK(sp.NBestEncode(line, nbest_size, &nbest_spt));
     };
   } else {
     ABSL_LOG(FATAL) << "Unknown output format: "
@@ -169,8 +153,7 @@ int main(int argc, char* argv[]) {
 
   if (absl::GetFlag(FLAGS_generate_vocabulary)) {
     for (const auto& it : sentencepiece::Sorted(vocab)) {
-      output->WriteLine(it.first + "\t" +
-                        sentencepiece::string_util::SimpleItoa(it.second));
+      output->WriteLine(absl::StrCat(it.first, "\t", it.second));
     }
   }
 

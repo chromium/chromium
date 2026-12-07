@@ -14,8 +14,9 @@
 
 #include "unicode_script.h"
 
-#include "common.h"
-#include "testharness.h"
+#include <gtest/gtest.h>
+
+#include "absl/log/absl_check.h"
 #include "absl/strings/string_view.h"
 #include "util.h"
 

@@ -17,15 +17,17 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
-#include <complex>
-#include <map>
+#include <memory>
 #include <queue>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "absl/container/flat_hash_map.h"
+#include "absl/log/absl_log.h"
 #include "absl/random/random.h"
+#include "absl/strings/str_cat.h"
+#include "absl/strings/str_format.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/clock.h"
@@ -40,7 +42,6 @@ namespace {
 constexpr size_t kPreallocateLatticeNodeSize = 1024;
 
 constexpr float kUnkPenalty = 10.0;
-constexpr float kEpsilon = 1e-7;
 
 // Returns log(exp(x) + exp(y)).
 // if init_mode is true, returns log(exp(y)) == y.
@@ -57,7 +58,7 @@ inline float LogSumExp(float x, float y, bool init_mode) {
   if (vmax > vmin + kMinusLogEpsilon) {
     return vmax;
   } else {
-    return vmax + log(std::exp(static_cast<double>(vmin - vmax)) + 1.0);
+    return vmax + std::log1p(std::exp(static_cast<double>(vmin - vmax)));
   }
 }
 
@@ -79,9 +80,9 @@ inline float GetUserDefinedScore(int length) { return 0.1 * (length - 1); }
 // If U  ~ U[0, 1], -log(-log U) ~ G(0,1)
 inline float Gumbel() {
   const float kEpsilon = 1e-7;
-  auto *mt = random::GetRandomGenerator();
+  auto* mt = random::GetRandomGenerator();
   float noise =
-      -std::log(-(std::log(absl::Uniform(*mt, 0.0f, 1.0f) + kEpsilon)));
+      -std::log(-(std::log(absl::Uniform(*mt, kEpsilon, 1.0f - kEpsilon))));
 
   return noise;
 }
@@ -90,11 +91,11 @@ inline float Gumbel() {
 Lattice::Lattice() : node_allocator_(kPreallocateLatticeNodeSize) {}
 Lattice::~Lattice() {}
 
-const std::vector<Lattice::Node *> &Lattice::begin_nodes(int pos) const {
+const std::vector<Lattice::Node*>& Lattice::begin_nodes(int pos) const {
   return begin_nodes_[pos];
 }
 
-const std::vector<Lattice::Node *> &Lattice::end_nodes(int pos) const {
+const std::vector<Lattice::Node*>& Lattice::end_nodes(int pos) const {
   return end_nodes_[pos];
 }
 
@@ -105,16 +106,16 @@ int Lattice::size() const {
 
 int Lattice::utf8_size() const { return sentence_.size(); }
 
-const char *Lattice::sentence() const { return sentence_.data(); }
+const char* Lattice::sentence() const { return sentence_.data(); }
 
-const char *Lattice::surface(int pos) const { return surface_[pos]; }
+const char* Lattice::surface(int pos) const { return surface_[pos]; }
 
-Lattice::Node *Lattice::bos_node() const { return end_nodes_[0][0]; }
+Lattice::Node* Lattice::bos_node() const { return end_nodes_[0][0]; }
 
-Lattice::Node *Lattice::eos_node() const { return begin_nodes_[size()][0]; }
+Lattice::Node* Lattice::eos_node() const { return begin_nodes_[size()][0]; }
 
-Lattice::Node *Lattice::NewNode() {
-  Node *node = node_allocator_.Allocate();
+Lattice::Node* Lattice::NewNode() {
+  Node* node = node_allocator_.Allocate();
   node->node_id = node_allocator_.size() - 1;
   return node;
 }
@@ -151,19 +152,25 @@ void Lattice::SetSentence(absl::string_view sentence) {
     end_nodes_[i].reserve(kReservedNodeSize);
   }
 
-  Node *bos = NewNode();
+  Node* bos = NewNode();
   bos->id = -1;
   bos->pos = 0;
   end_nodes_[0].push_back(bos);
 
-  Node *eos = NewNode();
+  Node* eos = NewNode();
   eos->id = -1;
   eos->pos = len;
   begin_nodes_[len].push_back(eos);
 }
 
-Lattice::Node *Lattice::Insert(int pos, int length) {
-  Node *node = NewNode();
+Lattice::Node* Lattice::Insert(int pos, int length) {
+  const int len = size();
+  if (pos < 0 || length <= 0 || pos + length > len) {
+    ABSL_LOG(ERROR) << "Invalid node position or length: pos=" << pos
+               << " length=" << length << " size=" << len;
+    return nullptr;
+  }
+  Node* node = NewNode();
   node->pos = pos;
   node->length = length;
   const int utf8_length =
@@ -177,13 +184,14 @@ Lattice::Node *Lattice::Insert(int pos, int length) {
 
 Lattice::LatticePathWithScore Lattice::Viterbi() {
   const size_t len = size();
+  if (len == 0) return {};
 
   for (size_t pos = 0; pos <= len; ++pos) {
-    for (Node *rnode : begin_nodes_[pos]) {
+    for (Node* rnode : begin_nodes_[pos]) {
       rnode->prev = nullptr;
       float best_score = 0.0;
-      Node *best_node = nullptr;
-      for (Node *lnode : end_nodes_[pos]) {
+      Node* best_node = nullptr;
+      for (Node* lnode : end_nodes_[pos]) {
         const float score = lnode->backtrace_score + rnode->score;
         if (best_node == nullptr || score > best_score) {
           best_node = lnode;
@@ -200,11 +208,19 @@ Lattice::LatticePathWithScore Lattice::Viterbi() {
   }
 
   // backtrace
-  std::vector<Node *> results;
-  float score = begin_nodes(len)[0]->backtrace_score;
-  for (Node *node = begin_nodes_[len][0]->prev; node->prev != nullptr;
-       node = node->prev) {
+  std::vector<Node*> results;
+  if (begin_nodes_[len].empty() || begin_nodes_[len][0] == nullptr) {
+    ABSL_LOG(ERROR) << "EOS node is missing in Viterbi.";
+    return {};
+  }
+  float score = begin_nodes_[len][0]->backtrace_score;
+  for (Node* node = begin_nodes_[len][0]->prev;
+       node != nullptr && node->prev != nullptr; node = node->prev) {
     results.push_back(node);
+    if (results.size() > len) {
+      ABSL_LOG(ERROR) << "Detected cycle or infinite loop in Viterbi backtrace.";
+      return {};
+    }
   }
 
   std::reverse(results.begin(), results.end());
@@ -219,8 +235,8 @@ std::vector<float> Lattice::ForwardAlgorithm(float inv_theta) const {
   std::vector<float> alpha(node_allocator_.size(), 0.0);
 
   for (size_t pos = 0; pos <= len; ++pos) {
-    for (Node *rnode : begin_nodes_[pos]) {
-      for (Node *lnode : end_nodes_[pos]) {
+    for (Node* rnode : begin_nodes_[pos]) {
+      for (Node* lnode : end_nodes_[pos]) {
         alpha[rnode->node_id] =
             LogSumExp(alpha[rnode->node_id],
                       inv_theta * lnode->score + alpha[lnode->node_id],
@@ -232,13 +248,13 @@ std::vector<float> Lattice::ForwardAlgorithm(float inv_theta) const {
   return alpha;
 }
 
-std::vector<float> Lattice::BackwardAlgorithm(float inv_theta) const {
+std::vector<float> Lattice::BackwardAlgorithm() const {
   const size_t len = size();
   std::vector<float> beta(node_allocator_.size(), 0.0);
 
   for (int pos = len; pos >= 0; --pos) {
-    for (Node *lnode : end_nodes_[pos]) {
-      for (Node *rnode : begin_nodes_[pos]) {
+    for (Node* lnode : end_nodes_[pos]) {
+      for (Node* rnode : begin_nodes_[pos]) {
         beta[lnode->node_id] =
             LogSumExp(beta[lnode->node_id], rnode->score + beta[rnode->node_id],
                       rnode == begin_nodes_[pos][0]);
@@ -250,7 +266,7 @@ std::vector<float> Lattice::BackwardAlgorithm(float inv_theta) const {
 }
 
 float Lattice::PopulateMarginal(float freq,
-                                std::vector<float> *expected) const {
+                                std::vector<float>* expected) const {
   if (expected == nullptr) return 0.0;
 
   const size_t len = size();
@@ -259,11 +275,11 @@ float Lattice::PopulateMarginal(float freq,
   // the index of alpha/beta is Node::node_id.
 
   const auto alpha = ForwardAlgorithm(1.0);
-  const auto beta = BackwardAlgorithm(1.0);
+  const auto beta = BackwardAlgorithm();
 
   const float Z = alpha[begin_nodes_[len][0]->node_id];
   for (size_t pos = 0; pos < len; ++pos) {
-    for (Node *node : begin_nodes_[pos]) {
+    for (Node* node : begin_nodes_[pos]) {
       if (node->id >= 0) {
         // the index of |expected| is a Node::id, which is a vocabulary id.
         (*expected)[node->id] +=
@@ -277,42 +293,12 @@ float Lattice::PopulateMarginal(float freq,
   return freq * Z;
 }
 
-float Lattice::CalculateEntropy(float inv_theta) const {
-  const size_t len = size();
-
-  // alpha[node_id] is the marginal prob of sequence up to start of node
-  // H is entropy of sequence
-  // the index of alpha/H is Node::node_id.
-  std::vector<float> H(node_allocator_.size(), 0.0);
-
-  // Populate the forward marginals to get the normalising constant
-  const auto alpha = ForwardAlgorithm(inv_theta);
-
-  // Now populate the forward entropies
-  for (size_t pos = 0; pos <= len; ++pos) {
-    for (Node *rnode : begin_nodes_[pos]) {
-      for (Node *lnode : end_nodes_[pos]) {
-        // Contribution each lnode makes = p(lnode) * (H(lnode) + log p(lnode))
-
-        // We have to normalise p(lnode) by the marginal contribution it makes
-        const float lnode_transition_prob =
-            ((inv_theta * lnode->score) + alpha[lnode->node_id] -
-             alpha[rnode->node_id]);
-        H[rnode->node_id] += std::exp(lnode_transition_prob) *
-                             (H[lnode->node_id] + lnode_transition_prob);
-      }
-    }
-  }
-
-  return -H[begin_nodes_[len][0]->node_id];
-}
-
 namespace {
 
 // The node structure to support A* algorithm in Lattice::NBest()
 struct Hypothesis {
-  Lattice::Node *node;
-  Hypothesis *next;
+  Lattice::Node* node;
+  Hypothesis* next;
   float fx;  // the priority to pop a new hypothesis from the priority queue.
   float gx;  // the sum of scores from EOS to the left-most node in x.
 };
@@ -327,12 +313,12 @@ struct Hypothesis {
 // Returns the cloned Hypothesis*. All Hypothesis on its "next" chain are also
 // guaranteed to have been allocated via "allocator", and "clone_map" is updated
 // with all new mappings.
-Hypothesis *CloneHypAndDependents(
-    const Hypothesis *to_clone,
-    absl::flat_hash_map<const Hypothesis *, Hypothesis *> *clone_map,
-    model::FreeList<Hypothesis> *allocator) {
-  Hypothesis *cloned = nullptr;
-  Hypothesis **result_callback = &cloned;
+Hypothesis* CloneHypAndDependents(
+    const Hypothesis* to_clone,
+    absl::flat_hash_map<const Hypothesis*, Hypothesis*>* clone_map,
+    model::FreeList<Hypothesis>* allocator) {
+  Hypothesis* cloned = nullptr;
+  Hypothesis** result_callback = &cloned;
 
   // Iteratively clone "to_clone" and its dependencies.
   // The new pointer will be written back to *result_callback.
@@ -345,7 +331,7 @@ Hypothesis *CloneHypAndDependents(
     }
 
     // Allocate a new Hypothesis and copy the values.
-    Hypothesis *new_hyp = allocator->Allocate();
+    Hypothesis* new_hyp = allocator->Allocate();
     *new_hyp = *to_clone;
     *result_callback = new_hyp;
     clone_map->insert({to_clone, new_hyp});
@@ -366,6 +352,9 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
     ABSL_LOG(WARNING) << "nbest_size >= 1. Returns empty result.";
     return {};
   }
+
+  const size_t len = size();
+  if (len == 0) return {};
 
   if (nbest_size == 1 && !sample) {
     return {Viterbi()};
@@ -388,12 +377,12 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
 
   class HypothesisComparator {
    public:
-    const bool operator()(Hypothesis *h1, Hypothesis *h2) {
+    const bool operator()(Hypothesis* h1, Hypothesis* h2) {
       return (h1->fx < h2->fx);
     }
   };
 
-  using Agenda = std::priority_queue<Hypothesis *, std::vector<Hypothesis *>,
+  using Agenda = std::priority_queue<Hypothesis*, std::vector<Hypothesis*>,
                                      HypothesisComparator>;
   constexpr size_t kPreallocatedHypothesisSize = 512;
   model::FreeList<Hypothesis> hypothesis_allocator(kPreallocatedHypothesisSize);
@@ -401,12 +390,12 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
   Agenda agenda;
   std::vector<Lattice::LatticePathWithScore> results;
 
-  auto *eos = hypothesis_allocator.Allocate();
+  auto* eos = hypothesis_allocator.Allocate();
   eos->node = eos_node();
   eos->next = nullptr;
   eos->gx = 0.0;
 
-  std::vector<float> alpha(node_allocator_.size(), 0.0);
+  std::vector<float> alpha;
 
   if (sample) {
     // Run forwards algorithm to get normalising constants
@@ -420,18 +409,41 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
   }
   agenda.push(eos);
 
-  int shrink_count = 0;  // Number of times agenda has shrunk. For logging only.
-  bool printed_memory_warning = false;  // For logging only.
+  constexpr size_t kMaxAgendaSize = 10000;
+  constexpr size_t kMinAgendaSize = 512;
+  constexpr size_t kMaxHypothesisSize = 100000;
+  constexpr size_t kMaxAllocatorSize = 500000;
+  constexpr int kMaxShrinkCount = 10;
+  const size_t min_agenda_size =
+      std::min<size_t>(kMinAgendaSize, nbest_size * 10);
+  size_t max_hypothesis_size = kMaxHypothesisSize;
+  size_t total_hypotheses = 1;  // Includes EOS hypothesis.
+  int shrink_count = 0;         // Number of times agenda has shrunk.
+  size_t step_count = 0;
   while (!agenda.empty()) {
-    auto *top = agenda.top();
+    if (timeout_ms > 0 && (++step_count & 0xFFF) == 0) {
+      const auto elapsed = absl::ToInt64Milliseconds(absl::Now() - start_time);
+      if (elapsed >= timeout_ms) {
+        ABSL_LOG(WARNING) << "NBest search timed out after " << elapsed << " ms. "
+                     << "Falling back to Viterbi best path.";
+        return {Viterbi()};
+      }
+    }
+
+    auto* top = agenda.top();
     agenda.pop();
-    auto *node = top->node;
+    auto* node = top->node;
 
     // Reaches to BOS
     if (node == bos_node()) {
       results.resize(results.size() + 1);
-      for (auto *n = top->next; n->next != nullptr; n = n->next) {
+      for (auto* n = top->next; n != nullptr && n->next != nullptr;
+           n = n->next) {
         results.back().first.push_back(n->node);
+        if (results.back().first.size() > len) {
+          ABSL_LOG(ERROR) << "Detected cycle in NBest path.";
+          break;
+        }
       }
       results.back().second = top->fx;
       if (results.size() == nbest_size) {
@@ -441,15 +453,17 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
     }
 
     const size_t end_nodes_size = end_nodes(node->pos).size();
-    std::vector<float> probs(end_nodes_size, 0.0);
-    std::vector<float> perturbed_probs(end_nodes_size, 0.0);
-    std::vector<double> adjusted_probs(end_nodes_size, 0.0);
-    const float Z = alpha[node->node_id];
+    std::vector<float> probs;
+    std::vector<double> adjusted_probs;
     if (sample) {
+      probs.resize(end_nodes_size, 0.0);
+      std::vector<float> perturbed_probs(end_nodes_size, 0.0);
+      adjusted_probs.resize(end_nodes_size, 0.0);
+      const float Z = alpha[node->node_id];
       float max_score = -1e8;
       // Calculate the marginal and perturbed scores for stochastic search
-      for (size_t i = 0; i < end_nodes(node->pos).size(); i++) {
-        Node *lnode = end_nodes(node->pos)[i];
+      for (size_t i = 0; i < end_nodes_size; i++) {
+        Node* lnode = end_nodes(node->pos)[i];
         // Calculate backwards transition score
         probs[i] =
             top->gx + alpha[lnode->node_id] + (inv_theta * lnode->score) - Z;
@@ -470,9 +484,9 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
     }
 
     // Expands new node ending at node->pos
-    for (size_t i = 0; i < end_nodes(node->pos).size(); i++) {
-      Node *lnode = end_nodes(node->pos)[i];
-      auto *hyp = hypothesis_allocator.Allocate();
+    for (size_t i = 0; i < end_nodes_size; i++) {
+      Node* lnode = end_nodes(node->pos)[i];
+      auto* hyp = hypothesis_allocator.Allocate();
       hyp->node = lnode;
       if (sample) {
         hyp->gx = probs[i];
@@ -486,21 +500,21 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
       agenda.push(hyp);
     }
 
-    static constexpr int kOneBillion = 1000000000;  // 10^9.
-    if (hypothesis_allocator.size() >= kOneBillion) {
-      if (!printed_memory_warning) {
-        printed_memory_warning = true;
-        ABSL_LOG(WARNING) << "Allocator size exceeds " << kOneBillion
-                     << " with an example of length " << this->size();
-      }
+    total_hypotheses += end_nodes_size;
+    if (total_hypotheses >= kMaxAllocatorSize ||
+        hypothesis_allocator.size() >= kMaxAllocatorSize) {
+      ABSL_LOG(WARNING) << "Allocator size exceeds " << kMaxAllocatorSize
+                   << " with an example of length " << this->size()
+                   << ". Falling back to Viterbi best path.";
+      return {Viterbi()};
     }
 
     // When the input is too long or contains duplicated phrases,
-    // `agenda` will get extremely big. Here we avoid this case by
-    // dynamically shrinking the agenda.
-    constexpr int kMaxAgendaSize = 10000;
-    constexpr int kMinAgendaSize = 512;
-    if (agenda.size() >= kMaxAgendaSize) {
+    // `agenda` or `hypothesis_allocator` will get extremely big. Here we avoid
+    // this case by dynamically shrinking the agenda.
+    if (agenda.size() >= kMaxAgendaSize ||
+        (agenda.size() > min_agenda_size &&
+         hypothesis_allocator.size() >= max_hypothesis_size)) {
       if (timeout_ms > 0) {
         const auto elapsed =
             absl::ToInt64Milliseconds(absl::Now() - start_time);
@@ -510,68 +524,80 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
           return {Viterbi()};
         }
       }
-      // Keeps the top `kMinAgendaSize` hypothesis.
+      if (shrink_count >= kMaxShrinkCount) {
+        ABSL_LOG(WARNING) << "NBest search exceeded max shrink count "
+                     << kMaxShrinkCount
+                     << ". Falling back to Viterbi best path.";
+        return {Viterbi()};
+      }
+      // Keeps the top `min_agenda_size` hypotheses.
       Agenda new_agenda;
       // Keeps the top hypothesis and the ones on their "next" paths.
       model::FreeList<Hypothesis> new_allocator(kPreallocatedHypothesisSize);
       // Map between old Hypothesis* and new Hypothesis*.
-      absl::flat_hash_map<const Hypothesis *, Hypothesis *> clone_map;
+      absl::flat_hash_map<const Hypothesis*, Hypothesis*> clone_map;
 
-      const size_t size = std::min<size_t>(kMinAgendaSize, nbest_size * 10);
+      const size_t size = std::min<size_t>(agenda.size(), min_agenda_size);
       shrink_count++;
       ABSL_LOG(WARNING) << "Too big agenda size " << agenda.size()
-                   << ". Shrinking (round " << shrink_count << ") down to "
+                   << " (allocator size " << hypothesis_allocator.size()
+                   << "). Shrinking (round " << shrink_count << ") down to "
                    << size << ".";
       for (size_t i = 0; i < size; ++i) {
-        const Hypothesis *top_hyp = agenda.top();
-        Hypothesis *cloned_hyp =
+        const Hypothesis* top_hyp = agenda.top();
+        Hypothesis* cloned_hyp =
             CloneHypAndDependents(top_hyp, &clone_map, &new_allocator);
         new_agenda.push(cloned_hyp);
         agenda.pop();
       }
       agenda = std::move(new_agenda);
       hypothesis_allocator = std::move(new_allocator);
+      max_hypothesis_size = hypothesis_allocator.size() + kMaxHypothesisSize;
     }
   }
 
   return results;
 }
 
-std::vector<Lattice::Node *> Lattice::Sample(float inv_theta) {
+std::vector<Lattice::Node*> Lattice::Sample(float inv_theta) {
   const size_t len = size();
   if (len == 0) return {};
 
-  std::vector<float> alpha(node_allocator_.size(), 0.0);
+  const std::vector<float> alpha = ForwardAlgorithm(inv_theta);
 
-  alpha = ForwardAlgorithm(inv_theta);
+  auto* mt = random::GetRandomGenerator();
 
-  auto *mt = random::GetRandomGenerator();
-
-  std::vector<Node *> results;
+  std::vector<Node*> results;
   std::vector<float> probs;
 
   float Z = alpha[eos_node()->node_id];
-  Node *node = eos_node();
+  Node* node = eos_node();
   while (true) {
+    if (end_nodes_[node->pos].empty()) break;
     probs.clear();
-    for (const Node *lnode : end_nodes_[node->pos]) {
+    for (const Node* lnode : end_nodes_[node->pos]) {
       probs.push_back(std::exp(static_cast<double>(
           alpha[lnode->node_id] + inv_theta * lnode->score - Z)));
     }
+    log_domain::SanitizeDiscreteProbs(&probs);
     std::discrete_distribution<int> dist(probs.begin(), probs.end());
     node = end_nodes_[node->pos][dist(*mt)];
     if (node == bos_node()) break;
 
     Z = alpha[node->node_id];
     results.push_back(node);
+    if (results.size() > len) {
+      ABSL_LOG(ERROR) << "Detected cycle or infinite loop in Sample.";
+      break;
+    }
   }
 
   std::reverse(results.begin(), results.end());
   return results;
 }
 
-void Model::PopulateNodes(Lattice *lattice) const {
-  auto get_chars_length = [&lattice](int begin_pos, const char *end) {
+void Model::PopulateNodes(Lattice* lattice) const {
+  auto get_chars_length = [&lattice](int begin_pos, const char* end) {
     int pos = begin_pos;
     while (lattice->surface(pos) < end) ++pos;
     return pos - begin_pos;
@@ -580,14 +606,14 @@ void Model::PopulateNodes(Lattice *lattice) const {
   const float unk_score = min_score() - kUnkPenalty;
 
   const size_t len = lattice->size();
-  const char *end = lattice->sentence() + lattice->utf8_size();
+  const char* end = lattice->sentence() + lattice->utf8_size();
 
   // +1 just in case.
   std::vector<Darts::DoubleArray::result_pair_type> trie_results(
       trie_results_size_ + 1);
 
   for (size_t begin_pos = 0; begin_pos < len; ++begin_pos) {
-    const char *begin = lattice->surface(begin_pos);
+    const char* begin = lattice->surface(begin_pos);
 
     // Finds all pieces which are prefix of surface(begin_pos).
     size_t num_nodes = trie_->commonPrefixSearch(begin, trie_results.data(),
@@ -608,7 +634,9 @@ void Model::PopulateNodes(Lattice *lattice) const {
           get_chars_length(begin_pos, begin + trie_results[k].length);
       const int id = trie_results[k].value;
       if (IsUnusedInlined(id)) continue;
-      Lattice::Node *node = lattice->Insert(begin_pos, length);
+      if (length <= 0) continue;
+      Lattice::Node* node = lattice->Insert(begin_pos, length);
+      if (!node) continue;
       node->id = id;  // the value of Trie stores vocab_id.
       // User defined symbol receives extra bonus to always be selected.
       node->score = IsUserDefinedInlined(id) ? GetUserDefinedScore(length)
@@ -619,9 +647,11 @@ void Model::PopulateNodes(Lattice *lattice) const {
     }
 
     if (!has_single_node) {
-      Lattice::Node *node = lattice->Insert(begin_pos, 1);
-      node->id = unk_id_;  // add UNK node.
-      node->score = unk_score;
+      Lattice::Node* node = lattice->Insert(begin_pos, 1);
+      if (node) {
+        node->id = unk_id_;  // add UNK node.
+        node->score = unk_score;
+      }
     }
   }
 }
@@ -631,12 +661,19 @@ int Model::PieceToId(absl::string_view piece) const {
   if (it != reserved_id_map_.end()) {
     return it->second;
   }
+  // An empty piece has no id and must resolve to <unk>. exactMatchSearch()
+  // treats length 0 as "key is a zero-terminated C string" and scans
+  // piece.data() forward until a NUL, so forwarding piece.size() == 0 reads
+  // past the (empty) view: for a view over non-terminated bytes it runs off
+  // the buffer, and for a zero-length view over live data it spuriously
+  // matches a following key.
+  if (piece.empty()) return unk_id_;
   int id = 0;
   trie_->exactMatchSearch(piece.data(), id, piece.size());
   return id == -1 ? unk_id_ : id;
 }
 
-void Model::BuildTrie(std::vector<std::pair<absl::string_view, int>> *pieces) {
+void Model::BuildTrie(std::vector<std::pair<absl::string_view, int>>* pieces) {
   if (!status().ok()) return;
 
   if (pieces->empty()) {
@@ -649,7 +686,7 @@ void Model::BuildTrie(std::vector<std::pair<absl::string_view, int>> *pieces) {
   sort(pieces->begin(), pieces->end());
 
   // Makes key/value/length set for DoubleArrayTrie.
-  std::vector<const char *> key(pieces->size());
+  std::vector<const char*> key(pieces->size());
   std::vector<size_t> length(pieces->size());
   std::vector<int> value(pieces->size());
   for (size_t i = 0; i < pieces->size(); ++i) {
@@ -659,8 +696,8 @@ void Model::BuildTrie(std::vector<std::pair<absl::string_view, int>> *pieces) {
   }
 
   trie_ = std::make_unique<Darts::DoubleArray>();
-  if (trie_->build(key.size(), const_cast<char **>(&key[0]),
-                   const_cast<size_t *>(&length[0]), &value[0]) != 0) {
+  if (trie_->build(key.size(), const_cast<char**>(&key[0]),
+                   const_cast<size_t*>(&length[0]), &value[0]) != 0) {
     status_ = absl::InternalError("cannot build double-array.");
     return;
   }
@@ -670,7 +707,7 @@ void Model::BuildTrie(std::vector<std::pair<absl::string_view, int>> *pieces) {
   std::vector<Darts::DoubleArray::result_pair_type> results(
       kMaxTrieResultsSize);
   trie_results_size_ = 0;
-  for (const auto &p : *pieces) {
+  for (const auto& p : *pieces) {
     const int num_nodes = trie_->commonPrefixSearch(
         p.first.data(), results.data(), results.size(), p.first.size());
     trie_results_size_ = std::max(trie_results_size_, num_nodes);
@@ -682,13 +719,13 @@ void Model::BuildTrie(std::vector<std::pair<absl::string_view, int>> *pieces) {
     status_ = absl::InternalError("no entry is found in the trie.");
 }
 
-Model::Model(const ModelProto &model_proto) {
+Model::Model(const ModelProto& model_proto) {
   model_proto_ = &model_proto;
 
   InitializePieces(/* use_reserved_id_map= */ true);
 
   min_score_ = FLT_MAX;
-  for (const auto &sp : model_proto_->pieces()) {
+  for (const auto& sp : model_proto_->pieces()) {
     if (std::isnan(sp.score()) || std::isinf(sp.score())) {
       status_ = absl::InternalError("score is NaN or Inf.");
       return;
@@ -699,12 +736,12 @@ Model::Model(const ModelProto &model_proto) {
   }
 
   std::vector<std::pair<absl::string_view, int>> pieces;
-  for (const auto &it : pieces_) pieces.emplace_back(it.first, it.second);
+  for (const auto& it : pieces_) pieces.emplace_back(it.first, it.second);
 
   BuildTrie(&pieces);
 }
 
-Model::~Model() {}
+Model::~Model() = default;
 
 EncodeResult Model::Encode(absl::string_view normalized) const {
   return EncodeOptimized(normalized);
@@ -727,9 +764,9 @@ NBestEncodeResult Model::NBestEncode(absl::string_view normalized,
   PopulateNodes(&lattice);
 
   NBestEncodeResult nbest_results;
-  for (const auto &nbest : lattice.NBest(nbest_size, false, 0.0)) {
+  for (const auto& nbest : lattice.NBest(nbest_size, false, 0.0)) {
     EncodeResult results;
-    for (const auto *node : nbest.first) {
+    for (const auto* node : nbest.first) {
       results.emplace_back(node->piece, node->id);
     }
     nbest_results.emplace_back(results, nbest.second);
@@ -749,167 +786,11 @@ EncodeResult Model::SampleEncode(absl::string_view normalized,
   PopulateNodes(&lattice);
 
   EncodeResult results;
-  for (const auto *node : lattice.Sample(inv_theta)) {
+  for (const auto* node : lattice.Sample(inv_theta)) {
     results.emplace_back(node->piece, node->id);
   }
 
   return results;
-}
-
-NBestEncodeResult Model::SampleEncodeAndScore(absl::string_view normalized,
-                                              float inv_theta, int samples,
-                                              bool wor,
-                                              bool include_best) const {
-  if (!status().ok() || normalized.empty()) {
-    return {};
-  }
-  NBestEncodeResult results;
-  Lattice lattice;
-  lattice.SetSentence(normalized);
-  PopulateNodes(&lattice);
-
-  const std::vector<float> alpha = lattice.ForwardAlgorithm(inv_theta);
-  const float marginal = alpha[lattice.eos_node()->node_id];
-
-  if (include_best) {
-    if (!wor) {
-      ABSL_LOG(ERROR) << "include_best not supported for wor false";
-      return {};
-    }
-    EncodeResult result;
-    const auto best_path = lattice.Viterbi();
-    for (const auto *node : best_path.first) {
-      result.emplace_back(node->piece, node->id);
-    }
-
-    // Inclusion probability if we always include the best is 1.
-    results.emplace_back(result, 0.0);
-  }
-
-  if (wor) {
-    // Draw k+1 samples as we need perturbed score of k+1th element
-    auto nbest_samples = lattice.NBest(samples + 1, true, inv_theta);
-
-    if (include_best) {
-      std::vector<std::vector<Lattice::Node *>> nbest_paths(
-          nbest_samples.size());
-      for (size_t i = 0; i < nbest_samples.size(); i++) {
-        nbest_paths[i] = nbest_samples[i].first;
-      }
-      // Remove the best result from the samples if necessary
-      const auto best_path = lattice.Viterbi();
-
-      const int index_of_best =
-          (std::find(nbest_paths.begin(), nbest_paths.end(), best_path.first) -
-           nbest_paths.begin());
-
-      if (static_cast<size_t>(index_of_best) != nbest_samples.size()) {
-        ABSL_LOG(INFO) << "removing best path from samples";
-        nbest_samples.erase(nbest_samples.begin() + index_of_best);
-      } else {
-        nbest_samples.pop_back();
-      }
-    }
-
-    if (nbest_samples.empty()) {
-      // No additional samples available (e.g. only one unique path exists).
-      // Return the best-path result that was already added above.
-      return results;
-    }
-
-    // We use the perturbed score of the k+1th element to calculate the
-    // inclusion probability.
-    const double kappa = static_cast<double>(nbest_samples.back().second);
-    // Discard the last sample
-    nbest_samples.pop_back();
-    for (const auto &nbest : nbest_samples) {
-      EncodeResult result;
-      float score = 0.0;
-
-      for (const auto *node : nbest.first) {
-        score += (inv_theta * node->score);
-        result.emplace_back(node->piece, node->id);
-      }
-
-      results.emplace_back(result, score - marginal);
-    }
-
-    // Now calculate the inclusion probability
-    for (auto &it : results) {
-      // Only modify non best sample inclusion probabilities.
-      if (it.second != 0.0) {
-        const double x = it.second - kappa;
-        const double y = std::exp(x);
-        double inclusion_prob;
-        if (x <= -10) {
-          // Series expansion of the log Gumbel survival function up to eps.
-          inclusion_prob =
-              x - (y / 2) + (std::pow(y, 2) / 24) - std::pow(y, 4) / 2880;
-        } else {
-          inclusion_prob = std::log(-std::expm1(-y));
-        }
-        it.second = static_cast<float>(inclusion_prob);
-      }
-    }
-  } else {
-    while (results.size() < samples) {
-      Lattice lattice;
-      lattice.SetSentence(normalized);
-      PopulateNodes(&lattice);
-
-      float score = 0.0;
-      EncodeResult result;
-      const std::vector<Lattice::Node *> sample = lattice.Sample(inv_theta);
-      for (const auto *node : sample) {
-        result.emplace_back(node->piece, node->id);
-        score += (inv_theta * node->score);
-      }
-      results.emplace_back(result, score - marginal);
-    }
-  }
-
-  return results;
-}
-
-float Model::CalculateEntropy(absl::string_view normalized,
-                              float inv_theta) const {
-  Lattice lattice;
-  lattice.SetSentence(normalized);
-  PopulateNodes(&lattice);
-
-  return lattice.CalculateEntropy(inv_theta);
-}
-
-bool Model::VerifyOutputsEquivalent(absl::string_view expected,
-                                    absl::string_view actual) const {
-  auto compute_unigram_model_score =
-      [this](std::vector<absl::string_view> output_pieces) {
-        float total_score = 0;
-        const float unk_score = min_score() - kUnkPenalty;
-        for (const auto p : output_pieces) {
-          const auto id = PieceToId(p);
-          if (id == unk_id_) {
-            total_score += unk_score;
-          } else {
-            const int length = p.size();
-            total_score += IsUserDefinedInlined(id)
-                               ? GetUserDefinedScore(length)
-                               : GetScoreInlined(id);
-          }
-        }
-        return total_score;
-      };
-  const auto expected_score =
-      compute_unigram_model_score(absl::StrSplit(expected, ' '));
-  const auto actual_score =
-      compute_unigram_model_score(absl::StrSplit(actual, ' '));
-  if (std::abs(expected_score - actual_score) > kEpsilon) {
-    ABSL_LOG(WARNING) << "Two sentence piece sequences are not equivalent! Left: "
-                 << expected << ", Score: " << expected_score
-                 << ". Right: " << actual << ", Score: " << actual_score << ".";
-    return false;
-  }
-  return true;
 }
 
 EncodeResult Model::EncodeOptimized(absl::string_view normalized) const {
@@ -1012,7 +893,7 @@ EncodeResult Model::EncodeOptimized(absl::string_view normalized) const {
         if (IsUnusedInlined(ret)) continue;
         max_frontier = std::max(max_frontier, key_pos);
         // Update the best path node.
-        auto &target_node = best_path_ends_at[key_pos];
+        auto& target_node = best_path_ends_at[key_pos];
         const auto length = (key_pos - starts_at);
         // User defined symbol receives extra bonus to always be selected.
         const auto score = IsUserDefinedInlined(ret)
@@ -1032,8 +913,9 @@ EncodeResult Model::EncodeOptimized(absl::string_view normalized) const {
       }
     }
     if (!has_single_node) {
-      max_frontier = std::max(max_frontier, starts_at + static_cast<size_t>(mblen));
-      auto &target_node = best_path_ends_at[starts_at + mblen];
+      max_frontier =
+          std::max(max_frontier, starts_at + static_cast<size_t>(mblen));
+      auto& target_node = best_path_ends_at[starts_at + mblen];
       const auto candidate_best_path_score =
           unk_score + best_path_score_till_here;
       if (target_node.starts_at == -1 ||
@@ -1051,7 +933,7 @@ EncodeResult Model::EncodeOptimized(absl::string_view normalized) const {
   results.reserve(size / 4 + 1);
   int ends_at = size;
   while (ends_at > 0) {
-    const auto &node = best_path_ends_at[ends_at];
+    const auto& node = best_path_ends_at[ends_at];
     results.emplace_back(
         normalized.substr(node.starts_at, ends_at - node.starts_at), node.id);
     ends_at = node.starts_at;

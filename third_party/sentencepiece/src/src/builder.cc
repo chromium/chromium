@@ -16,18 +16,31 @@
 
 #include <algorithm>
 #include <functional>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
-#include "filesystem.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
+#include "absl/log/absl_check.h"
+#include "absl/log/absl_log.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
+#include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_join.h"
 #include "absl/strings/str_replace.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
+#include "darts.h"
+#include "filesystem.h"
+#include "normalizer.h"
+#include "ret_check.h"
+#include "util.h"
 
 #ifdef ENABLE_NFKC_COMPILE
 #include <unicode/errorcode.h>
@@ -38,12 +51,6 @@
 #include <unicode/utypes.h>
 #endif  // ENABLE_NFKC_COMPILE
 
-#include <set>
-
-#include "normalizer.h"
-#include "third_party/darts_clone/darts.h"
-#include "util.h"
-
 #ifndef DISABLE_EMBEDDED_DATA
 #include "normalization_rule.h"
 #endif
@@ -51,13 +58,10 @@
 namespace sentencepiece::normalizer {
 namespace {
 
-constexpr int kMaxUnicode = 0x10FFFF;
 // Limit recursion depth to prevent stack overflow on deep or cyclic tries.
 // Must be at namespace scope (not local scope) to avoid MSVC lambda capture
 // bugs (C3493) in DecompileCharsMap.
 constexpr int kMaxDepth = 1000;
-
-constexpr absl::string_view kDefaultNormalizerName = "nfkc";
 
 #ifndef ENABLE_NFKC_COMPILE
 constexpr absl::string_view kCompileError =
@@ -108,11 +112,11 @@ std::vector<Builder::Chars> ExpandUnnormalized(
         norm2orig) {
   ABSL_CHECK(!nfkd.empty());
   std::vector<Builder::Chars> results;
-  for (const auto c : port::FindOrDie(norm2orig, nfkd[0])) {
+  for (const auto c : norm2orig.at(nfkd[0])) {
     results.push_back({c});
   }
   for (size_t i = 1; i < nfkd.size(); ++i) {
-    const auto& orig = port::FindOrDie(norm2orig, nfkd[i]);
+    const auto& orig = norm2orig.at(nfkd[i]);
     std::vector<Builder::Chars> new_results;
     for (const auto& r : results) {
       for (const auto c : orig) {
@@ -208,7 +212,7 @@ absl::Status Builder::CompileCharsMap(const CharsMap& chars_map,
     const std::string utf8_in = string_util::UnicodeTextToUTF8(p.first);
     RET_CHECK(!utf8_in.empty());
     RET_CHECK(string_util::IsStructurallyValid(utf8_in));
-    kv.emplace_back(utf8_in, port::FindOrDie(normalized2pos, p.second));
+    kv.emplace_back(utf8_in, normalized2pos.at(p.second));
   }
 
   std::sort(kv.begin(), kv.end());
@@ -240,7 +244,7 @@ absl::Status Builder::CompileCharsMap(const CharsMap& chars_map,
   absl::string_view trie_blob(static_cast<const char*>(trie.array()),
                               trie.size() * trie.unit_size());
   *output = Normalizer::EncodePrecompiledCharsMap(trie_blob, normalized);
-  RETURN_IF_ERROR(IsValidNormalizerData(*output));
+  ABSL_RETURN_IF_ERROR(IsValidNormalizerData(*output));
 
   ABSL_LOG(INFO) << "Generated normalizer blob. size=" << output->size();
 
@@ -256,15 +260,15 @@ absl::Status Builder::DecompileCharsMap(absl::string_view blob,
   absl::string_view trie_blob;
   absl::string_view normalized;
   std::string buf;
-  RETURN_IF_ERROR(Normalizer::DecodePrecompiledCharsMap(blob, &trie_blob,
-                                                        &normalized, &buf));
+  ABSL_RETURN_IF_ERROR(Normalizer::DecodePrecompiledCharsMap(
+      blob, &trie_blob, &normalized, &buf));
 
   Darts::DoubleArray trie;
   // copy array as try_blob may not be 4-byte aligned.
   trie.copy_array(reinterpret_cast<const char*>(trie_blob.data()),
                   trie_blob.size());
 
-  if (!trie.validate()) {
+  if (!trie.validate(normalized.size())) {
     return absl::InternalError(
         "Trie data contains out-of-bounds node references.");
   }
@@ -298,20 +302,26 @@ absl::Status Builder::DecompileCharsMap(absl::string_view blob,
           if (static_cast<size_t>(result) >= normalized.size()) {
             value_out_of_range = true;
           } else {
-            const absl::string_view value = normalized.data() + result;
-            Chars key_chars;
-            Chars value_chars;
-            const auto key_unicode = string_util::UTF8ToUnicodeText(key);
-            key_chars.reserve(key_unicode.size());
-            for (const auto c : key_unicode) {
-              key_chars.push_back(c);
+            const size_t null_pos = normalized.find('\0', result);
+            if (null_pos == absl::string_view::npos) {
+              value_out_of_range = true;
+            } else {
+              const absl::string_view value =
+                  normalized.substr(result, null_pos - result);
+              Chars key_chars;
+              Chars value_chars;
+              const auto key_unicode = string_util::UTF8ToUnicodeText(key);
+              key_chars.reserve(key_unicode.size());
+              for (const auto c : key_unicode) {
+                key_chars.push_back(c);
+              }
+              const auto value_unicode = string_util::UTF8ToUnicodeText(value);
+              value_chars.reserve(value_unicode.size());
+              for (const auto c : value_unicode) {
+                value_chars.push_back(c);
+              }
+              (*chars_map)[key_chars] = value_chars;
             }
-            const auto value_unicode = string_util::UTF8ToUnicodeText(value);
-            value_chars.reserve(value_unicode.size());
-            for (const auto c : value_unicode) {
-              value_chars.push_back(c);
-            }
-            (*chars_map)[key_chars] = value_chars;
           }
         }
         // Recursively traverse.
@@ -352,8 +362,6 @@ absl::Status Builder::GetPrecompiledCharsMap(absl::string_view name,
            << "Invalid charsmap name " << name;
   }
 
-  std::string result;
-
 #ifndef DISABLE_EMBEDDED_DATA
   for (size_t i = 0; i < kNormalizationRules_size; ++i) {
     const auto* blob = &kNormalizationRules_blob[i];
@@ -365,7 +373,7 @@ absl::Status Builder::GetPrecompiledCharsMap(absl::string_view name,
 #else   // DISABLE_EMBEDDED_DATA
   {
     const std::string filename =
-        absl::StrCat(util::JoinPath(GetDataDir(), name), ".bin");
+        absl::StrCat(filesystem::JoinPath(GetDataDir(), name), ".bin");
     auto input = filesystem::NewReadableFile(filename, true /* is binary */);
     if (input->status().ok()) {
       input->ReadAll(output);
@@ -429,7 +437,7 @@ absl::Status BuildMapInternal(
     }
   }
 
-  RETURN_IF_ERROR(Builder::RemoveRedundantMap(&nfkc_map));
+  ABSL_RETURN_IF_ERROR(Builder::RemoveRedundantMap(&nfkc_map));
   *chars_map = std::move(nfkc_map);
 #endif  // ENABLE_NFKC_COMPILE
   return absl::OkStatus();
@@ -441,23 +449,22 @@ absl::Status BuildMapInternal(
 absl::Status Builder::BuildNFKCMap(CharsMap* chars_map) {
 #ifdef ENABLE_NFKC_COMPILE
   ABSL_LOG(INFO) << "Running BuildNFKCMap";
-  BuildMapInternal(chars_map, ToNFKC, ToNFKD);
+  return BuildMapInternal(chars_map, ToNFKC, ToNFKD);
 #else
   ABSL_LOG(ERROR) << kCompileError;
-#endif
-
   return absl::OkStatus();
+#endif
 }
 
 // static
 absl::Status Builder::BuildNFCMap(CharsMap* chars_map) {
 #ifdef ENABLE_NFKC_COMPILE
   ABSL_LOG(INFO) << "Running BuildNFCMap";
-  BuildMapInternal(chars_map, ToNFC, ToNFD);
+  return BuildMapInternal(chars_map, ToNFC, ToNFD);
 #else
   ABSL_LOG(ERROR) << kCompileError;
-#endif
   return absl::OkStatus();
+#endif
 }
 
 absl::Status Builder::BuildNmtNFKCMap(CharsMap* chars_map) {
@@ -465,9 +472,9 @@ absl::Status Builder::BuildNmtNFKCMap(CharsMap* chars_map) {
   ABSL_LOG(INFO) << "Running BuildNmtNFKCMap";
 
   CharsMap nfkc_map;
-  RETURN_IF_ERROR(BuildNFKCMap(&nfkc_map));
-  RETURN_IF_ERROR(MergeNmtMap(&nfkc_map));
-  RETURN_IF_ERROR(RemoveRedundantMap(&nfkc_map));
+  ABSL_RETURN_IF_ERROR(BuildNFKCMap(&nfkc_map));
+  ABSL_RETURN_IF_ERROR(MergeNmtMap(&nfkc_map));
+  ABSL_RETURN_IF_ERROR(RemoveRedundantMap(&nfkc_map));
 
   *chars_map = std::move(nfkc_map);
 #else
@@ -499,7 +506,7 @@ absl::Status Builder::MergeUnicodeCaseFoldMap(Builder::CharsMap* chars_map) {
     if (trg != cp) (*chars_map)[{cp}] = {trg};
   }
 
-  RETURN_IF_ERROR(RemoveRedundantMap(chars_map));
+  ABSL_RETURN_IF_ERROR(RemoveRedundantMap(chars_map));
 #endif
 
   return absl::OkStatus();
@@ -512,6 +519,7 @@ absl::Status Builder::MergeNmtMap(Builder::CharsMap* chars_map) {
   (*chars_map)[{0x000A}] = {0x20};  // LINE FEED
   (*chars_map)[{0x000C}] = {0x20};  // FORM FEED
   (*chars_map)[{0x000D}] = {0x20};  // CARRIAGE RETURN
+  (*chars_map)[{0x061C}] = {0x20};  // ARABIC LETTER MARK
   (*chars_map)[{0x1680}] = {0x20};  // OGHAM SPACE MARK
   (*chars_map)[{0x200B}] = {0x20};  // ZERO WIDTH SPACE
   (*chars_map)[{0x200E}] = {0x20};  // LEFT-TO-RIGHT MARK
@@ -569,8 +577,8 @@ absl::Status Builder::MergeNmtMap(Builder::CharsMap* chars_map) {
 absl::Status Builder::BuildNFKC_CFMap(CharsMap* chars_map) {
 #ifdef ENABLE_NFKC_COMPILE
   CharsMap nfkc_map;
-  RETURN_IF_ERROR(Builder::BuildNFKCMap(&nfkc_map));
-  RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkc_map));
+  ABSL_RETURN_IF_ERROR(Builder::BuildNFKCMap(&nfkc_map));
+  ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkc_map));
   *chars_map = std::move(nfkc_map);
 #else
   ABSL_LOG(ERROR) << kCompileError;
@@ -583,8 +591,8 @@ absl::Status Builder::BuildNFKC_CFMap(CharsMap* chars_map) {
 absl::Status Builder::BuildNmtNFKC_CFMap(CharsMap* chars_map) {
 #ifdef ENABLE_NFKC_COMPILE
   CharsMap nfkc_map;
-  RETURN_IF_ERROR(Builder::BuildNmtNFKCMap(&nfkc_map));
-  RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkc_map));
+  ABSL_RETURN_IF_ERROR(Builder::BuildNmtNFKCMap(&nfkc_map));
+  ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkc_map));
   *chars_map = std::move(nfkc_map);
 #else
   ABSL_LOG(ERROR) << kCompileError;
@@ -636,8 +644,8 @@ absl::Status Builder::BuildNFDMap(CharsMap* chars_map) {
 absl::Status Builder::BuildNFKD_CFMap(CharsMap* chars_map) {
 #ifdef ENABLE_NFKC_COMPILE
   CharsMap nfkd_map;
-  RETURN_IF_ERROR(Builder::BuildNFKDMap(&nfkd_map));
-  RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkd_map));
+  ABSL_RETURN_IF_ERROR(Builder::BuildNFKDMap(&nfkd_map));
+  ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkd_map));
   *chars_map = std::move(nfkd_map);
 #else
   ABSL_LOG(ERROR) << kCompileError;
@@ -649,8 +657,8 @@ absl::Status Builder::BuildNFKD_CFMap(CharsMap* chars_map) {
 absl::Status Builder::BuildNFC_CFMap(CharsMap* chars_map) {
 #ifdef ENABLE_NFKC_COMPILE
   CharsMap nfc_map;
-  RETURN_IF_ERROR(Builder::BuildNFKDMap(&nfc_map));
-  RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfc_map));
+  ABSL_RETURN_IF_ERROR(Builder::BuildNFCMap(&nfc_map));
+  ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfc_map));
   *chars_map = std::move(nfc_map);
 #else
   ABSL_LOG(ERROR) << kCompileError;
@@ -662,8 +670,8 @@ absl::Status Builder::BuildNFC_CFMap(CharsMap* chars_map) {
 absl::Status Builder::BuildNFD_CFMap(CharsMap* chars_map) {
 #ifdef ENABLE_NFKC_COMPILE
   CharsMap nfd_map;
-  RETURN_IF_ERROR(Builder::BuildNFDMap(&nfd_map));
-  RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfd_map));
+  ABSL_RETURN_IF_ERROR(Builder::BuildNFDMap(&nfd_map));
+  ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfd_map));
   *chars_map = std::move(nfd_map);
 #else
   ABSL_LOG(ERROR) << kCompileError;
@@ -679,14 +687,14 @@ absl::Status Builder::LoadCharsMap(absl::string_view filename,
 
   auto input = filesystem::NewReadableFile(filename);
 
-  RETURN_IF_ERROR(input->status());
+  ABSL_RETURN_IF_ERROR(input->status());
 
   std::string line;
   chars_map->clear();
   while (input->ReadLine(&line)) {
     std::vector<std::string> fields =
         absl::StrSplit(line, '\t', absl::AllowEmpty());
-    ABSL_CHECK_GE(fields.size(), 1);
+    ABSL_CHECK(!fields.empty());
     if (fields.size() == 1) {
       fields.emplace_back("");  // Deletion rule.
     }
@@ -697,14 +705,18 @@ absl::Status Builder::LoadCharsMap(absl::string_view filename,
         continue;
       }
       absl::ConsumePrefix(&s, "U+");
-      src.push_back(string_util::HexToInt<char32_t>(s));
+      uint32_t cp = 0;
+      RET_CHECK(absl::SimpleHexAtoi(s, &cp)) << "Invalid hex codepoint: " << s;
+      src.push_back(static_cast<char32_t>(cp));
     }
     for (auto s : absl::StrSplit(fields[1], ' ')) {
       if (s.empty()) {
         continue;
       }
       absl::ConsumePrefix(&s, "U+");
-      trg.push_back(string_util::HexToInt<char32_t>(s));
+      uint32_t cp = 0;
+      RET_CHECK(absl::SimpleHexAtoi(s, &cp)) << "Invalid hex codepoint: " << s;
+      trg.push_back(static_cast<char32_t>(cp));
     }
     RET_CHECK(!src.empty());
     (*chars_map)[src] = trg;
@@ -717,20 +729,16 @@ absl::Status Builder::LoadCharsMap(absl::string_view filename,
 absl::Status Builder::SaveCharsMap(absl::string_view filename,
                                    const Builder::CharsMap& chars_map) {
   auto output = filesystem::NewWritableFile(filename);
-  RETURN_IF_ERROR(output->status());
+  ABSL_RETURN_IF_ERROR(output->status());
 
   for (const auto& c : chars_map) {
     std::vector<std::string> src;
     std::vector<std::string> trg;
-    string_util::UnicodeText srcu;
-    string_util::UnicodeText trgu;
     for (char32_t v : c.first) {
-      src.push_back(string_util::IntToHex(v));
-      srcu.push_back(v);
+      src.push_back(absl::StrFormat("%X", v));
     }
     for (char32_t v : c.second) {
-      trg.push_back(string_util::IntToHex(v));
-      trgu.push_back(v);
+      trg.push_back(absl::StrFormat("%X", v));
     }
     std::string line = absl::StrJoin(src, " ") + "\t" +
                        absl::StrJoin(trg, " ") + "\t# " +

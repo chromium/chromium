@@ -1,9 +1,10 @@
 upstream {
-  version: "v0.2.2"
+  version: "v0.2.3"
+  not_valid_until: "2026-11-19T02:03:22Z"
   artifacts {
     git {
       repository: "https://github.com/google/sentencepiece"
-      commit: "e0cce7d37b065b5140349dbe12c6bcf6192fdd78"
+      commit: "eafd99cf3b8bfa5101c2c5f42aab2cc39947938d"
     }
   }
 }

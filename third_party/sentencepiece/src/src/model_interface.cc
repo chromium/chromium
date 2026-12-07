@@ -15,18 +15,35 @@
 #include "model_interface.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
 
-#include "sentencepiece_model.pb.h"
+#include "absl/base/no_destructor.h"
+#include "absl/container/flat_hash_map.h"
+#include "absl/log/absl_log.h"
+#include "absl/status/status.h"
+#include "absl/strings/ascii.h"
+#include "absl/strings/match.h"
+#include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
+#include "normalizer.h"
+#include "sentencepiece_model.pb.h"
 #include "util.h"
 
 namespace sentencepiece {
+namespace {
+constexpr absl::string_view kNullPiece("\0", 1);
+}  // namespace
 
 ModelInterface::ModelInterface(const ModelProto& model_proto)
     : model_proto_(&model_proto), status_(absl::OkStatus()) {}
-ModelInterface::~ModelInterface() {}
+ModelInterface::~ModelInterface() = default;
 
 #define RETURN_PIECE(name, default_value)                                \
   if (model_proto_->trainer_spec().name().empty()) return default_value; \
@@ -68,6 +85,8 @@ void ModelInterface::InitializePieces(bool use_reserved_id_map) {
   pieces_.clear();
   reserved_id_map_.clear();
   unk_id_ = -1;
+  has_internal_space_symbol_ = false;
+  constexpr absl::string_view kSpaceSymbol = "\xe2\x96\x81";
 
   std::set<absl::string_view> user_defined_symbols;
   std::vector<bool> byte_found(256, false);
@@ -100,6 +119,10 @@ void ModelInterface::InitializePieces(bool use_reserved_id_map) {
       status_ = absl::InternalError("piece must not be empty.");
       return;
     }
+    if (sp.piece() == kNullPiece &&
+        sp.type() == ModelProto::SentencePiece::UNUSED) {
+      continue;
+    }
     if (sp.piece().find('\0') != absl::string_view::npos) {
       status_ = absl::InternalError("piece must not include null character.");
       return;
@@ -109,16 +132,29 @@ void ModelInterface::InitializePieces(bool use_reserved_id_map) {
           (sp.type() == ModelProto::SentencePiece::NORMAL ||
            sp.type() == ModelProto::SentencePiece::USER_DEFINED ||
            sp.type() == ModelProto::SentencePiece::UNUSED);
-      if (!port::InsertIfNotPresent(
-              is_normal_piece ? &pieces_ : &reserved_id_map_, sp.piece(), i)) {
+      auto* target_map = is_normal_piece ? &pieces_ : &reserved_id_map_;
+      if (!target_map->emplace(sp.piece(), i).second) {
         status_ = absl::InternalError(
             absl::StrCat(sp.piece(), " is already defined."));
         return;
       }
-    } else if (!port::InsertIfNotPresent(&pieces_, sp.piece(), i)) {
+    } else if (!pieces_.emplace(sp.piece(), i).second) {
       status_ =
           absl::InternalError(absl::StrCat(sp.piece(), " is already defined."));
       return;
+    }
+
+    if (!has_internal_space_symbol_ &&
+        sp.type() != ModelProto::SentencePiece::CONTROL &&
+        sp.type() != ModelProto::SentencePiece::UNKNOWN &&
+        sp.type() != ModelProto::SentencePiece::BYTE) {
+      absl::string_view rem = sp.piece();
+      if (absl::StartsWith(rem, kSpaceSymbol)) {
+        rem.remove_prefix(kSpaceSymbol.size());
+      }
+      if (absl::StrContains(rem, kSpaceSymbol)) {
+        has_internal_space_symbol_ = true;
+      }
     }
 
     if (sp.type() == ModelProto::SentencePiece::USER_DEFINED) {
@@ -151,7 +187,7 @@ void ModelInterface::InitializePieces(bool use_reserved_id_map) {
     }
   }
 
-  if (unk_id_ == -1) {
+  if (unk_id_ == -1 && !model_proto_->trainer_spec().byte_fallback()) {
     status_ = absl::InternalError("unk is not defined.");
     return;
   }
@@ -234,25 +270,25 @@ std::vector<absl::string_view> SplitIntoWords(absl::string_view text,
 }
 
 const std::string& ByteToPiece(unsigned char c) {
-  static const std::vector<std::string>* const kBytePieces = [] {
-    auto* v = new std::vector<std::string>(256);
+  static const absl::NoDestructor<std::vector<std::string>> kBytePieces([] {
+    std::vector<std::string> v(256);
     for (int i = 0; i < 256; ++i) {
-      (*v)[i] = absl::StrFormat("<0x%02X>", i);
+      v[i] = absl::StrFormat("<0x%02X>", i);
     }
     return v;
-  }();
+  }());
   return (*kBytePieces)[c];
 }
 
 int PieceToByte(absl::string_view piece) {
   using PieceToByteMap = absl::flat_hash_map<absl::string_view, unsigned char>;
-  static const auto* const kMap = []() -> PieceToByteMap* {
-    auto* m = new PieceToByteMap();
+  static const absl::NoDestructor<PieceToByteMap> kMap([] {
+    PieceToByteMap m;
     for (int i = 0; i < 256; ++i) {
-      (*m)[ByteToPiece(i)] = i;
+      m[ByteToPiece(i)] = i;
     }
     return m;
-  }();
+  }());
 
   if (const auto it = kMap->find(piece); it != kMap->end()) {
     return it->second;

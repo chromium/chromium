@@ -16,21 +16,15 @@
 #define SENTENCEPIECE_PROCESSOR_H_
 
 #include <cstdint>
-#include <cstring>
 #include <functional>
 #include <memory>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "absl/status/status.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
-namespace absl {
-using std::string_view;
-}  // namespace absl
-
-#include "absl/status/status.h"
 
 namespace sentencepiece {
 
@@ -92,7 +86,6 @@ class NBestSentencePieceText;
 class ModelInterface;
 class SentencePieceText;
 class ModelProto;
-class NormalizerSpec;
 
 namespace normalizer {
 class Normalizer;
@@ -144,94 +137,6 @@ namespace util {
 using bytes = std::string;
 }  // namespace util
 
-class NBestSentencePieceText;
-class ModelInterface;
-class SentencePieceText;
-class SentencePieceText_SentencePiece;
-
-// Wrapper class of SentencePieceText
-// This wrapper only allows an immutable access to the proto and
-// hides the actual implementation of protobuf.
-// See sentencepiece.proto for the details of this class.
-class ImmutableSentencePieceText_ImmutableSentencePiece {
- public:
-  ImmutableSentencePieceText_ImmutableSentencePiece();
-  ~ImmutableSentencePieceText_ImmutableSentencePiece() = default;
-
-  [[nodiscard]] const std::string& piece() const;
-  [[nodiscard]] const std::string& surface() const;
-  [[nodiscard]] uint32_t id() const;
-  [[nodiscard]] uint32_t begin() const;
-  [[nodiscard]] uint32_t end() const;
-
-  friend class ImmutableSentencePieceText;
-
- private:
-  explicit ImmutableSentencePieceText_ImmutableSentencePiece(
-      const SentencePieceText_SentencePiece& sp);
-  const SentencePieceText_SentencePiece* sp_ = nullptr;
-};
-
-class ImmutableSentencePieceText {
- public:
-  ImmutableSentencePieceText();
-  virtual ~ImmutableSentencePieceText();
-
-  [[nodiscard]] std::vector<ImmutableSentencePieceText_ImmutableSentencePiece>
-  pieces() const;
-
-  [[nodiscard]] size_t pieces_size() const;
-  [[nodiscard]] ImmutableSentencePieceText_ImmutableSentencePiece pieces(
-      int index) const;
-
-  [[nodiscard]] const std::string& text() const;
-  [[nodiscard]] float score() const;
-
-  [[nodiscard]] util::bytes SerializeAsString() const;
-
-  // Returns the actual mutable proto.
-  // Do not use this outside of SentencePieceProcessor, as
-  // it returns the raw pointer managed by the shared_ptr.
-  SentencePieceText* mutable_proto();
-
-  // Converts the utf8 byte spans into Unicode char span.
-  void ConvertToUnicodeSpans();
-
-  friend class ImmutableNBestSentencePieceText;
-
- private:
-  explicit ImmutableSentencePieceText(const SentencePieceText& spt);
-  const SentencePieceText* spt_ = nullptr;
-  std::shared_ptr<SentencePieceText> rep_;
-};
-
-// Wrapper class of SentencePieceText
-// This wrapper only allows an immutable access to the proto and
-// hides the actual implementation of protobuf.
-// See sentencepiece.proto for the details of this class.
-class ImmutableNBestSentencePieceText {
- public:
-  ImmutableNBestSentencePieceText();
-  virtual ~ImmutableNBestSentencePieceText();
-
-  [[nodiscard]] std::vector<ImmutableSentencePieceText> nbests() const;
-
-  [[nodiscard]] size_t nbests_size() const;
-  [[nodiscard]] ImmutableSentencePieceText nbests(int index) const;
-
-  [[nodiscard]] util::bytes SerializeAsString() const;
-
-  // Returns the actual mutable proto.
-  // Do not use this outside of SentencePieceProcessor, as
-  // it returns the raw pointer managed by the shared_ptr.
-  NBestSentencePieceText* mutable_proto();
-
-  void ConvertToUnicodeSpans();
-
- private:
-  std::shared_ptr<NBestSentencePieceText> rep_;
-};
-
 class SentencePieceProcessor {
  public:
   SentencePieceProcessor();
@@ -267,25 +172,6 @@ class SentencePieceProcessor {
   virtual absl::Status SetDecodeExtraOptions(absl::string_view extra_option);
 
   //////////////////////////////////////////////////////////////
-  // Vocabulary restriction.
-  // Background:
-  // https://github.com/rsennrich/subword-nmt#best-practice-advice-for-byte-pair-encoding-in-nmt
-
-  // Restricts the vocabulary set.
-  // The input sentences are encoded into the tokens in `valid_vocab`.
-  virtual absl::Status SetVocabulary(
-      const std::vector<absl::string_view>& valid_vocab);
-
-  // Reverts the vocabulary restriction.
-  virtual absl::Status ResetVocabulary();
-
-  // Loads the valid vocabulary set from `filename` in TSV format.
-  // Format:  <token> <tab> <freq>.
-  // Any token with frequency < threshold will be treated as OOV.
-  virtual absl::Status LoadVocabulary(absl::string_view filename,
-                                      int threshold);
-
-  //////////////////////////////////////////////////////////////
   // Simple Encode and Decode API.
   //
   // Given a UTF8 input, encodes it into a sequence of sentence pieces.
@@ -307,22 +193,6 @@ class SentencePieceProcessor {
   // Given a sequence of ids, decodes it into a detokenized output.
   virtual absl::Status Decode(absl::Span<const int> ids,
                               std::string* detokenized) const;
-
-  // Backward compatibility overloads for std::vector.
-  virtual absl::Status Decode(const std::vector<std::string>& pieces,
-                              std::string* detokenized) const {
-    return Decode(absl::MakeConstSpan(pieces), detokenized);
-  }
-
-  virtual absl::Status Decode(const std::vector<absl::string_view>& pieces,
-                              std::string* detokenized) const {
-    return Decode(absl::MakeConstSpan(pieces), detokenized);
-  }
-
-  virtual absl::Status Decode(const std::vector<int>& ids,
-                              std::string* detokenized) const {
-    return Decode(absl::MakeConstSpan(ids), detokenized);
-  }
 
   //////////////////////////////////////////////////////////////
   // NBest API.
@@ -365,40 +235,6 @@ class SentencePieceProcessor {
                                     float alpha, std::vector<int>* ids) const;
 
   //////////////////////////////////////////////////////////////
-  // SampleEncodeAndScore API.
-  //
-  // Sample `samples` many tokenisations from the segmentation lattice.
-  // These methods are only available in model_type=unigram.
-  //
-  // `alpha`: smoothing parameter (inverse temperature). The same as `alpha` in
-  // `Sample` method.
-  // 'wor`: If `wor` is true, the samples are taken without replacement, and the
-  // scores are the inclusion probabilities of the elements in the sample;
-  // otherwise the samples are taken with replacement and the scores are the
-  // log-probs of sample elements
-  // `include_best`: If `include_best` is true, the best tokenisation is always
-  // included in the sample, and the remaining elements are sampled excluding
-  // the best.
-  virtual absl::Status SampleEncodeAndScore(
-      absl::string_view input, int num_samples, float alpha, bool wor,
-      bool include_best,
-      std::vector<std::pair<std::vector<std::string>, float>>* pieces) const;
-
-  // Same as above, but returns a sequence of ids.
-  virtual absl::Status SampleEncodeAndScore(
-      absl::string_view input, int num_samples, float alpha, bool wor,
-      bool include_best,
-      std::vector<std::pair<std::vector<int>, float>>* ids) const;
-
-  //////////////////////////////////////////////////////////////
-  // Entropy API.
-  //
-  // This only available in model_type=unigram.
-  // Calculate entropy of possible tokenisations
-  virtual absl::Status CalculateEntropy(absl::string_view input, float alpha,
-                                        float* entropy) const;
-
-  //////////////////////////////////////////////////////////////
   // Advanced API returning SentencePieceText, which manages
   // utf8-byte alignments between user-input/detokenized text
   // and internal sentencepiece sequence.
@@ -406,11 +242,7 @@ class SentencePieceProcessor {
   // Given a UTF8 input, encodes it into SentencePieceText.
   //
   // When using these APIs, sentencepiece.pb.h header files must be included.
-  // We can also use ImmutableSentencePieceText as follows.
-  //
-  // ImmutableSentencePieceText spt;
-  // Encode("hello", spt.mutable_proto()).IgnoreError();
-  // std::cout << spt.pieces_size() << std::endl;
+
   virtual absl::Status Encode(absl::string_view input,
                               SentencePieceText* spt) const;
 
@@ -420,35 +252,11 @@ class SentencePieceProcessor {
   virtual absl::Status SampleEncode(absl::string_view input, int nbest_size,
                                     float alpha, SentencePieceText* spt) const;
 
-  virtual absl::Status SampleEncodeAndScore(
-      absl::string_view input, int num_samples, float alpha, bool wor,
-      bool include_best, NBestSentencePieceText* samples_spt) const;
-
-  // DEPRECATED: Remove this API and use absl::Span<const absl::string_view>
-  virtual absl::Status Decode(absl::Span<const std::string> pieces,
-                              SentencePieceText* spt) const;
-
   virtual absl::Status Decode(absl::Span<const absl::string_view> pieces,
                               SentencePieceText* spt) const;
 
   virtual absl::Status Decode(absl::Span<const int> ids,
                               SentencePieceText* spt) const;
-
-  // Backward compatibility overloads for std::vector.
-  virtual absl::Status Decode(const std::vector<std::string>& pieces,
-                              SentencePieceText* spt) const {
-    return Decode(absl::MakeConstSpan(pieces), spt);
-  }
-
-  virtual absl::Status Decode(const std::vector<absl::string_view>& pieces,
-                              SentencePieceText* spt) const {
-    return Decode(absl::MakeConstSpan(pieces), spt);
-  }
-
-  virtual absl::Status Decode(const std::vector<int>& ids,
-                              SentencePieceText* spt) const {
-    return Decode(absl::MakeConstSpan(ids), spt);
-  }
 
   //////////////////////////////////////////////////////////////
   // API methods for encoding sequences in parallel.
@@ -456,9 +264,6 @@ class SentencePieceProcessor {
 
   // chunk_len controls how long each chunk to be tokenized in parallel is.
   // For best results, set this to ~10000.
-
-  // WARNING: ParallelEncode with SentencePieceText * inputs currently does not
-  // copy the UNK surface form correctly. Use at your own risk!
   virtual absl::Status ParallelEncode(absl::string_view input, int chunk_len,
                                       ThreadPool& thread_pool,
                                       std::vector<std::string>* pieces) const;
@@ -472,16 +277,6 @@ class SentencePieceProcessor {
 #define DEFINE_SPP_DIRECT_FUNC_IMPL(FuncName, OutType, ...) \
   OutType output;                                           \
   const auto status = FuncName(__VA_ARGS__, &output);       \
-  return output;
-
-#define DEFINE_SPP_SERIALIZED_PROTO_IMPL(FuncName, OutType, ...)     \
-  OutType output;                                                    \
-  const auto status = FuncName(__VA_ARGS__, output.mutable_proto()); \
-  return output.SerializeAsString();
-
-#define DEFINE_SPP_IMMUTABLE_PROTO_IMPL(FuncName, OutType, ...)      \
-  OutType output;                                                    \
-  const auto status = FuncName(__VA_ARGS__, output.mutable_proto()); \
   return output;
 
   //////////////////////////////////////////////////////////////
@@ -521,22 +316,6 @@ class SentencePieceProcessor {
                                 nbest_size, alpha);
   }
 
-  [[nodiscard]] virtual std::vector<std::pair<std::vector<std::string>, float>>
-  SampleEncodeAndScoreAsPieces(absl::string_view input, int num_samples,
-                               float alpha, bool wor, bool include_best) const {
-    using _T = std::vector<std::pair<std::vector<std::string>, float>>;
-    DEFINE_SPP_DIRECT_FUNC_IMPL(SampleEncodeAndScore, _T, input, num_samples,
-                                alpha, wor, include_best);
-  }
-
-  [[nodiscard]] virtual std::vector<std::pair<std::vector<int>, float>>
-  SampleEncodeAndScoreAsIds(absl::string_view input, int num_samples,
-                            float alpha, bool wor, bool include_best) const {
-    using _T = std::vector<std::pair<std::vector<int>, float>>;
-    DEFINE_SPP_DIRECT_FUNC_IMPL(SampleEncodeAndScore, _T, input, num_samples,
-                                alpha, wor, include_best);
-  }
-
   virtual std::vector<std::string> ParallelEncodeAsPieces(
       absl::string_view input, int chunk_len, ThreadPool& therad_pool) const {
     DEFINE_SPP_DIRECT_FUNC_IMPL(ParallelEncode, std::vector<std::string>, input,
@@ -550,12 +329,6 @@ class SentencePieceProcessor {
                                 chunk_len, therad_pool);
   }
 
-  // DEPRECATED: Remove this API and use std::vector<std::string_view>
-  [[nodiscard]] virtual std::string DecodePieces(
-      const std::vector<std::string>& pieces) const {
-    DEFINE_SPP_DIRECT_FUNC_IMPL(Decode, std::string, pieces);
-  }
-
   [[nodiscard]] virtual std::string DecodePieces(
       const std::vector<absl::string_view>& pieces) const {
     DEFINE_SPP_DIRECT_FUNC_IMPL(Decode, std::string, pieces);
@@ -566,117 +339,7 @@ class SentencePieceProcessor {
     DEFINE_SPP_DIRECT_FUNC_IMPL(Decode, std::string, ids);
   }
 
-  [[nodiscard]] virtual float CalculateEntropy(absl::string_view text,
-                                               float alpha) const {
-    DEFINE_SPP_DIRECT_FUNC_IMPL(CalculateEntropy, float, text, alpha);
-  }
-
-  //////////////////////////////////////////////////////////////
-  // SerializedProto API. (DEPRECATED). Use ImmutableProto API.
-  // They are used in Python interface. Returns serialized proto.
-  // In python module, we can get access to the full Proto after
-  // deserialzing the returned byte sequence.
-  [[nodiscard]] virtual util::bytes EncodeAsSerializedProto(
-      absl::string_view input) const {
-    DEFINE_SPP_SERIALIZED_PROTO_IMPL(Encode, ImmutableSentencePieceText, input);
-  }
-
-  [[nodiscard]] virtual util::bytes SampleEncodeAsSerializedProto(
-      absl::string_view input, int nbest_size, float alpha) const {
-    DEFINE_SPP_SERIALIZED_PROTO_IMPL(SampleEncode, ImmutableSentencePieceText,
-                                     input, nbest_size, alpha);
-  }
-
-  [[nodiscard]] virtual util::bytes NBestEncodeAsSerializedProto(
-      absl::string_view input, int nbest_size) const {
-    DEFINE_SPP_SERIALIZED_PROTO_IMPL(
-        NBestEncode, ImmutableNBestSentencePieceText, input, nbest_size);
-  }
-
-  [[nodiscard]] virtual util::bytes SampleEncodeAndScoreAsSerializedProto(
-      absl::string_view input, int num_samples, float alpha, bool wor,
-      bool include_best) const {
-    DEFINE_SPP_SERIALIZED_PROTO_IMPL(SampleEncodeAndScore,
-                                     ImmutableNBestSentencePieceText, input,
-                                     num_samples, alpha, wor, include_best);
-  }
-
-  virtual util::bytes ParallelEncodeAsSerializedProto(
-      absl::string_view input, int chunk_len, ThreadPool& thread_pool) const {
-    DEFINE_SPP_SERIALIZED_PROTO_IMPL(ParallelEncode, ImmutableSentencePieceText,
-                                     input, chunk_len, thread_pool);
-  }
-
-  // TODO(taku): Remove this API and use std::vector<std::string_view>
-  [[nodiscard]] virtual util::bytes DecodePiecesAsSerializedProto(
-      const std::vector<std::string>& pieces) const {
-    DEFINE_SPP_SERIALIZED_PROTO_IMPL(Decode, ImmutableSentencePieceText,
-                                     pieces);
-  }
-
-  [[nodiscard]] virtual util::bytes DecodePiecesAsSerializedProto(
-      const std::vector<absl::string_view>& pieces) const {
-    DEFINE_SPP_SERIALIZED_PROTO_IMPL(Decode, ImmutableSentencePieceText,
-                                     pieces);
-  }
-
-  [[nodiscard]] virtual util::bytes DecodeIdsAsSerializedProto(
-      const std::vector<int>& ids) const {
-    DEFINE_SPP_SERIALIZED_PROTO_IMPL(Decode, ImmutableSentencePieceText, ids);
-  }
-
-  //////////////////////////////////////////////////////////////
-  // ImmutableProto API.
-  [[nodiscard]] virtual ImmutableSentencePieceText EncodeAsImmutableProto(
-      absl::string_view input) const {
-    DEFINE_SPP_IMMUTABLE_PROTO_IMPL(Encode, ImmutableSentencePieceText, input);
-  }
-
-  [[nodiscard]] virtual ImmutableSentencePieceText SampleEncodeAsImmutableProto(
-      absl::string_view input, int nbest_size, float alpha) const {
-    DEFINE_SPP_IMMUTABLE_PROTO_IMPL(SampleEncode, ImmutableSentencePieceText,
-                                    input, nbest_size, alpha);
-  }
-
-  [[nodiscard]] virtual ImmutableNBestSentencePieceText NBestEncodeAsImmutableProto(
-      absl::string_view input, int nbest_size) const {
-    DEFINE_SPP_IMMUTABLE_PROTO_IMPL(
-        NBestEncode, ImmutableNBestSentencePieceText, input, nbest_size);
-  }
-
-  [[nodiscard]] virtual ImmutableNBestSentencePieceText SampleEncodeAndScoreAsImmutableProto(
-      absl::string_view input, int num_samples, float alpha, bool wor,
-      bool include_best) const {
-    DEFINE_SPP_IMMUTABLE_PROTO_IMPL(SampleEncodeAndScore,
-                                    ImmutableNBestSentencePieceText, input,
-                                    num_samples, alpha, wor, include_best);
-  }
-
-  virtual ImmutableSentencePieceText ParallelEncodeAsImmutableProto(
-      absl::string_view input, int chunk_len, ThreadPool& thread_pool) const {
-    DEFINE_SPP_IMMUTABLE_PROTO_IMPL(ParallelEncode, ImmutableSentencePieceText,
-                                    input, chunk_len, thread_pool);
-  }
-
-  // TODO(taku): Remove this API and use std::vector<std::string_view>
-  [[nodiscard]] virtual ImmutableSentencePieceText DecodePiecesAsImmutableProto(
-      const std::vector<std::string>& pieces) const {
-    DEFINE_SPP_IMMUTABLE_PROTO_IMPL(Decode, ImmutableSentencePieceText, pieces);
-  }
-
-  [[nodiscard]] virtual ImmutableSentencePieceText DecodePiecesAsImmutableProto(
-      const std::vector<absl::string_view>& pieces) const {
-    DEFINE_SPP_IMMUTABLE_PROTO_IMPL(Decode, ImmutableSentencePieceText, pieces);
-  }
-
-  [[nodiscard]] virtual ImmutableSentencePieceText DecodeIdsAsImmutableProto(
-      const std::vector<int>& ids) const {
-    DEFINE_SPP_IMMUTABLE_PROTO_IMPL(Decode, ImmutableSentencePieceText, ids);
-  }
-
 #undef DEFINE_SPP_DIRECT_FUNC_IMPL
-#undef DEFINE_SPP_SERIALIZED_PROTO_IMPL
-#undef DEFINE_SPP_IMMUTABLE_PROTO_IMPL
 
   //////////////////////////////////////////////////////////////
   // Normalization methods.
@@ -701,7 +364,7 @@ class SentencePieceProcessor {
   [[nodiscard]] virtual int GetPieceSize() const;
 
   // Returns the vocab id of `piece`.
-  // Returns UNK(0) if `piece` is unknown.
+  // Returns `unk_id()` if `piece` is unknown.
   [[nodiscard]] virtual int PieceToId(absl::string_view piece) const;
 
   // Returns the string representation of vocab with `id`.
@@ -738,7 +401,7 @@ class SentencePieceProcessor {
   // than strict special control symbols.
   //
   // Consequently, encoding extra options (like "bos" / "eos") and Python
-  // wrapper flags (like add_bos=True / add_eos=True) will be IGNORED if
+  // wrapper flags (like add_bos=True / add_eos=True) will return an error if
   // the corresponding tokens are not strictly defined as CONTROL tokens.
 
   // Returns unknown (<unk>) id.
@@ -770,11 +433,6 @@ class SentencePieceProcessor {
   // Useful to save the state of this instance via Python's pickle object.
   [[nodiscard]] util::bytes serialized_model_proto() const;
 
-  // Returns mutable normalizer_spec.
-  // Updating the intenral normalization during the encoding/decoding are not
-  // recommended and may result in unexpected behavior. Use at your own risk.
-  [[nodiscard]] NormalizerSpec* mutable_normalizer_spec() const;
-
  private:
   enum ExtraOption { REVERSE, BOS, EOS, UNK_PIECE };
 
@@ -800,7 +458,7 @@ class SentencePieceProcessor {
       absl::Span<const size_t> norm_to_orig,
       const std::vector<std::pair<absl::string_view, int>>& result,
       SentencePieceText* spt, bool skip_surface = false,
-      size_t input_start_offset = 0) const;
+      size_t input_start_offset = 0, bool apply_extra_options = true) const;
 
   absl::Status ParallelEncodeInternal(absl::string_view input, size_t chunk_len,
                                       ThreadPool& thread_pool,

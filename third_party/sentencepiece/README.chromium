@@ -1,9 +1,9 @@
 Name: Sentencepiece
 Short Name: sentencepiece
 URL: https://github.com/google/sentencepiece
-Version: v0.2.2
-Revision: e0cce7d37b065b5140349dbe12c6bcf6192fdd78
-Update Mechanism: Manual
+Version: v0.2.3
+Revision: eafd99cf3b8bfa5101c2c5f42aab2cc39947938d
+Update Mechanism: Autoroll
 Date: 2026-06-18
 License: BSD-3-Clause, Apache-2.0, MIT
 License File: LICENSE
@@ -26,19 +26,14 @@ Making new patches:
 3. Add the new patch to patch.apply in copy.bara.sky
 
 Patches:
-* 0001-Fix-absl-includes.patch - Rewrites absl includes from third_party/absl to
-just absl.
-* 0002-Remove-unused-absl-flags.patch - Removes some usage of absl flags which was not
-needed for chromium.
 * 0003-Update-absl-logging.patch - Prefixes logging statements with ABSL_ to
 avoid conflict with Chrome logging.
 * 0004-Disable-exceptions-in-darts.h-under-DARTS_DISABLE_EX.patch - Disables standard exceptions in darts.h under DARTS_DISABLE_EXCEPTIONS.
-* 0005-Resolve-macro-collision-with-MediaPipe-s-RET_CHECK.patch - Resolves macro collision with MediaPipe's RET_CHECK macro by wrapping the RET_CHECK status return in parentheses.
-* 0006-Remove-internal-absl-base-internal-endian.h-dependen.patch - Removes usage of internal absl headers for endianness and swaps it with standard C++ bit/endian.
-* 0007-Remove-deprecated-attributes-to-fix-Werror.patch - Removes [[deprecated(...)]] attributes from sentencepiece_processor.h to prevent build failures under -Werror=-Wdeprecated-declarations.
+* 0006-Remove-internal-absl-base-internal-endian.h-dependen.patch - Removes usage of internal absl/base/internal/endian.h in util.cc and normalizer.cc and swaps it with public absl/numeric/bits.h (absl::byteswap).
 
-In addition the unused data, python, third_party/absl, and
-third_party/protobuf-lite directories were removed.
+In addition the unused data, lite, python, third_party/absl,
+third_party/libsais, third_party/protobuf-lite, and third_party/rapidhash
+directories were removed.
 
 Rolling:
 * Update commit hashes in crowbar.txtpb, then run from this directory:

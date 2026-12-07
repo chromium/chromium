@@ -44,7 +44,7 @@ message TrainerSpec {
   // <model_prefix>.model and <model_prefix>.vocab are generated.
   optional string model_prefix = 2;
 
-  // Model type. only have UNIGRAM now.
+  // Model type.
   enum ModelType {
     UNIGRAM = 1;  // Unigram language model with dynamic algorithm
     BPE = 2;      // Byte Pair Encoding
@@ -55,23 +55,6 @@ message TrainerSpec {
 
   // Vocabulary size. 8k is the default size.
   optional int32 vocab_size = 4 [default = 8000];
-
-  // List of the languages this model can accept.
-  // Since the model is language-agnostic, this field is used as a reference.
-  repeated string accept_language = 5;
-
-  // Size of self-test samples, which are encoded in the model file.
-  optional int32 self_test_sample_size = 6 [default = 0];
-
-  // Whether to use DP version of sentencepiece. Use it with TSV input format
-  // (requires precomputed word tab counts to work).
-  optional bool enable_differential_privacy = 50 [default = false];
-  // Set these parameters if you need DP version of sentencepiece.
-  // std of noise to add.
-  optional float differential_privacy_noise_level = 51 [default = 0.0];
-  // Clipping threshold to apply after adding noise. All the words with
-  // frequency less than this value are dropped.
-  optional uint64 differential_privacy_clipping_threshold = 52 [default = 0];
 
   ///////////////////////////////////////////////////////////////////
   // Training parameters.
@@ -88,14 +71,6 @@ message TrainerSpec {
   optional uint64 input_sentence_size = 11 [default = 0];
   optional bool shuffle_input_sentence = 19 [default = true];
 
-  // Maximum size of sentences to make seed sentence pieces.
-  // Extended suffix array is constructed to extract frequent
-  // sub-strings from the corpus. This uses 20N working space,
-  // where N is the size of corpus.
-  optional int32 mining_sentence_size = 12 [deprecated = true];
-
-  // Maximum size of sentences to train sentence pieces.
-  optional int32 training_sentence_size = 13 [deprecated = true];
 
   // The size of seed sentencepieces.
   // `seed_sentencepiece_size` must be larger than `vocab_size`.
@@ -158,11 +133,11 @@ message TrainerSpec {
   optional bool split_digits = 25 [default = false];
 
   // Defines the pre-tokenization delimiter.
-  // When specified, no pieces crossing this delimiter is not included
+  // When specified, no pieces crossing this delimiter are included
   // in the vocab. Then the delimiter string is virtually ignored
-  // during the training. This field can allows constraints on the vocabulary
-  // selection. Note that this field is available on unigram mode.
-  optional string pretokenization_delimiter = 53 [ default = ""];
+  // during the training. This field allows constraints on the vocabulary
+  // selection. Note that this field is available on unigram and bpe modes.
+  optional string pretokenization_delimiter = 53 [default = ""];
 
   ///////////////////////////////////////////////////////////////////
   // Vocabulary management
@@ -211,7 +186,7 @@ message TrainerSpec {
   ///////////////////////////////////////////////////////////////////
   // Reserved special meta tokens.
   // * -1 is not used.
-  // * unk_id must not be -1.
+  // * unk_id must not be -1 unless byte_fallback is true.
   // Id must starts with 0 and be contigous.
   optional int32 unk_id = 40 [default = 0];   // <unk>
   optional int32 bos_id = 41 [default = 1];   // <s>
@@ -227,14 +202,28 @@ message TrainerSpec {
   // developer. We can easily figure out that <unk> is emitted.
   optional string unk_surface = 44 [default = " \xE2\x81\x87 "];
 
-  // Increase bit depth to allow unigram model training on large
-  // (>10M sentences) corpora. A Side-effect of enabling this flag
-  // is increased memory usage.
-  optional bool train_extremely_large_corpus = 49 [default = false];
-
- // Path to a seed sentencepieces file, with one tab-separated
+  // Path to a seed sentencepieces file, with one tab-separated
   // seed sentencepiece <tab> frequency per line.
   optional string seed_sentencepieces_file = 54 [default = ""];
+
+  // Automatically determines the allocation between characters and subwords.
+  optional bool auto_character_coverage = 55 [default = false];
+
+  ///////////////////////////////////////////////////////////////////
+  // Deprecated parameters.
+  // These parameters are deprecated and will be removed in the future.
+  repeated string accept_language = 5 [deprecated = true];
+  optional int32 self_test_sample_size = 6 [default = 0, deprecated = true];
+  optional int32 mining_sentence_size = 12 [deprecated = true];
+  optional int32 training_sentence_size = 13 [deprecated = true];
+  optional bool train_extremely_large_corpus = 49
+      [default = false, deprecated = true];
+  optional bool enable_differential_privacy = 50
+      [default = false, deprecated = true];
+  optional float differential_privacy_noise_level = 51
+      [default = 0.0, deprecated = true];
+  optional uint64 differential_privacy_clipping_threshold = 52
+      [default = 0, deprecated = true];
 
   // Customized extensions: the range of field numbers
   // are open to third-party extensions.
@@ -267,19 +256,6 @@ message NormalizerSpec {
   // This field is only used in SentencePieceTrainer::Train() method, which
   // compiles the rule into the binary rule stored in `precompiled_charsmap`.
   optional string normalization_rule_tsv = 6;
-
-  // Customized extensions: the range of field numbers
-  // are open to third-party extensions.
-  extensions 200 to max;
-}
-
-// Proto to store samples for self-testing.
-message SelfTestData {
-  message Sample {
-    optional string input = 1;
-    optional string expected = 2;
-  }
-  repeated Sample samples = 1;
 
   // Customized extensions: the range of field numbers
   // are open to third-party extensions.
@@ -320,11 +296,10 @@ message ModelProto {
   // Spec for text normalization.
   optional NormalizerSpec normalizer_spec = 3;
 
-  // Stores sample input and its expected segmentation to verify the model.
-  optional SelfTestData self_test_data = 4;
-
   // Spec for text de-normalization.
   optional NormalizerSpec denormalizer_spec = 5;
+
+  reserved 4;  // Deprecated self_test_data.
 
   // Customized extensions: the range of field numbers
   // are open to third-party extensions.

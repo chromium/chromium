@@ -12,16 +12,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.!
 
+#include <gtest/gtest.h>
+
 #include <string>
 #include <vector>
 
+#include "absl/log/absl_check.h"
+#include "absl/log/absl_log.h"
+#include "absl/strings/str_cat.h"
 #include "filesystem.h"
 #include "sentencepiece.pb.h"
 #include "sentencepiece_model.pb.h"
 #include "sentencepiece_processor.h"
-#include "testharness.h"
-#include "absl/log/check.h"
-#include "absl/log/log.h"
 #include "util.h"
 
 namespace sentencepiece {
@@ -51,7 +53,7 @@ class SentencePieceProcessorMaxLoops : public SentencePieceProcessor {
 
 std::string LoadTestData(const std::string& filename, int num_lines) {
   auto fs = filesystem::NewReadableFile(
-      util::JoinPath(::testing::SrcDir(), filename));
+      filesystem::JoinPath(::testing::SrcDir(), filename));
   ABSL_CHECK(fs);
   ABSL_CHECK_GT(num_lines, 0);
   std::string test_data, line;
@@ -64,8 +66,8 @@ std::string LoadTestData(const std::string& filename, int num_lines) {
 }
 
 TEST(SentencepieceProcessorTest, ParallelEncodeTestEmptyString) {
-  const std::string test_model_file =
-      util::JoinPath(::testing::SrcDir(), "test_oss_model.model");
+  const std::string test_model_file = filesystem::JoinPath(
+      ::testing::SrcDir(), "botchan_en_unigram_1000.model");
 
   SentencePieceProcessor sp;
   ABSL_CHECK_OK(sp.Load(test_model_file));
@@ -87,8 +89,8 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEmptyString) {
 }
 
 TEST(SentencepieceProcessorTest, ParallelEncodeTestEn) {
-  const std::string test_model_file =
-      util::JoinPath(::testing::SrcDir(), "test_oss_model.model");
+  const std::string test_model_file = filesystem::JoinPath(
+      ::testing::SrcDir(), "botchan_en_unigram_1000.model");
 
   SentencePieceProcessor sp;
   ABSL_CHECK_OK(sp.Load(test_model_file));
@@ -113,7 +115,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEn) {
 TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithUNK) {
   // Check Japanese tokenized correctly in parallel
   const std::string test_model_file =
-      util::JoinPath(::testing::SrcDir(), "botchan_1000_bpe.model");
+      filesystem::JoinPath(::testing::SrcDir(), "botchan_en_bpe_1000.model");
 
   SentencePieceProcessor sp;
   ABSL_CHECK_OK(sp.Load(test_model_file));
@@ -138,8 +140,8 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithUNK) {
 
 TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByte) {
   // Check Japanese tokenized correctly in parallel
-  const std::string test_model_file = util::JoinPath(
-      ::testing::SrcDir(), "wagahaiwa_nekodearu_2000_bpe_byte.model");
+  const std::string test_model_file = filesystem::JoinPath(
+      ::testing::SrcDir(), "wagahaiwa_nekodearu_ja_bpe_byte_2000.model");
 
   SentencePieceProcessor sp;
   ABSL_CHECK_OK(sp.Load(test_model_file));
@@ -164,8 +166,8 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByte) {
 
 TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTZeroLoops) {
   // Check Japanese tokenized correctly in parallel
-  const std::string test_model_file = util::JoinPath(
-      ::testing::SrcDir(), "wagahaiwa_nekodearu_2000_bpe_byte.model");
+  const std::string test_model_file = filesystem::JoinPath(
+      ::testing::SrcDir(), "wagahaiwa_nekodearu_ja_bpe_byte_2000.model");
 
   SentencePieceProcessorMaxLoops sp(0);
   ABSL_CHECK_OK(sp.Load(test_model_file));
@@ -191,8 +193,8 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTZeroLoops) {
 
 TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTOneLoop) {
   // Check Japanese tokenized correctly in parallel
-  const std::string test_model_file = util::JoinPath(
-      ::testing::SrcDir(), "wagahaiwa_nekodearu_2000_bpe_byte.model");
+  const std::string test_model_file = filesystem::JoinPath(
+      ::testing::SrcDir(), "wagahaiwa_nekodearu_ja_bpe_byte_2000.model");
 
   SentencePieceProcessorMaxLoops sp(1);
   ABSL_CHECK_OK(sp.Load(test_model_file));
@@ -216,8 +218,8 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTOneLoop) {
 
 TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPT) {
   // Check Japanese tokenized correctly in parallel
-  std::string test_model_file = util::JoinPath(
-      ::testing::SrcDir(), "wagahaiwa_nekodearu_2000_bpe_byte.model");
+  std::string test_model_file = filesystem::JoinPath(
+      ::testing::SrcDir(), "wagahaiwa_nekodearu_ja_bpe_byte_2000.model");
 
   SentencePieceProcessor sp;
   ABSL_CHECK_OK(sp.Load(test_model_file));
@@ -241,7 +243,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPT) {
 
 TEST(SentencepieceProcessorTest, ParallelEncodeTestBotchan) {
   std::string test_model_file =
-      util::JoinPath(::testing::SrcDir(), "botchan_1000_bpe.model");
+      filesystem::JoinPath(::testing::SrcDir(), "botchan_en_bpe_1000.model");
   SentencePieceProcessor sp;
   ABSL_CHECK_OK(sp.Load(test_model_file));
 
@@ -258,6 +260,56 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestBotchan) {
     ABSL_CHECK_OK(sp.ParallelEncode(test_data, chunk_size, thread_pool,
                                &parallel_encode_spt));
     ExpectSptEqual(sequential_encode_spt, parallel_encode_spt);
+  }
+}
+
+TEST(SentencepieceProcessorTest, ParallelEncodeTestExtraOptions) {
+  const std::string test_model_file =
+      filesystem::JoinPath(::testing::SrcDir(), "botchan_en_bpe_1000.model");
+  SentencePieceProcessor sp;
+  ABSL_CHECK_OK(sp.Load(test_model_file));
+  ABSL_CHECK_OK(sp.SetEncodeExtraOptions("bos:eos:reverse:unk_piece"));
+
+  ThreadPool thread_pool(4);
+  const std::string en_test_data = LoadTestData("botchan.txt", 25);
+  const std::string ja_test_data = LoadTestData("wagahaiwa_nekodearu.txt", 25);
+
+  for (const absl::string_view input :
+       {absl::string_view(""), absl::string_view(en_test_data)}) {
+    std::vector<int> expected_ids;
+    std::vector<std::string> expected_pieces;
+    SentencePieceText expected_spt;
+    ABSL_CHECK_OK(sp.Encode(input, &expected_ids));
+    ABSL_CHECK_OK(sp.Encode(input, &expected_pieces));
+    ABSL_CHECK_OK(sp.Encode(input, &expected_spt));
+
+    for (const int chunk_size : {64, 128, 256}) {
+      std::vector<int> actual_ids;
+      std::vector<std::string> actual_pieces;
+      SentencePieceText actual_spt;
+      ABSL_CHECK_OK(sp.ParallelEncode(input, chunk_size, thread_pool, &actual_ids));
+      ABSL_CHECK_OK(
+          sp.ParallelEncode(input, chunk_size, thread_pool, &actual_pieces));
+      ABSL_CHECK_OK(sp.ParallelEncode(input, chunk_size, thread_pool, &actual_spt));
+      EXPECT_EQ(expected_ids, actual_ids);
+      EXPECT_EQ(expected_pieces, actual_pieces);
+      ExpectSptEqual(expected_spt, actual_spt);
+    }
+  }
+
+  std::vector<int> expected_ja_ids;
+  std::vector<std::string> expected_ja_pieces;
+  ABSL_CHECK_OK(sp.Encode(ja_test_data, &expected_ja_ids));
+  ABSL_CHECK_OK(sp.Encode(ja_test_data, &expected_ja_pieces));
+  for (const int chunk_size : {128, 256}) {
+    std::vector<int> actual_ja_ids;
+    std::vector<std::string> actual_ja_pieces;
+    ABSL_CHECK_OK(sp.ParallelEncode(ja_test_data, chunk_size, thread_pool,
+                               &actual_ja_ids));
+    ABSL_CHECK_OK(sp.ParallelEncode(ja_test_data, chunk_size, thread_pool,
+                               &actual_ja_pieces));
+    EXPECT_EQ(expected_ja_ids, actual_ja_ids);
+    EXPECT_EQ(expected_ja_pieces, actual_ja_pieces);
   }
 }
 

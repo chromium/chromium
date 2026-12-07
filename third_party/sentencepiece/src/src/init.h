@@ -15,17 +15,10 @@
 #ifndef INIT_H_
 #define INIT_H_
 
-#include "common.h"
-
 namespace sentencepiece {
 
-void ShutdownLibrary();
-
-class ScopedResourceDestructor {
- public:
-  ScopedResourceDestructor() {}
-  ~ScopedResourceDestructor() { ShutdownLibrary(); }
-};
+void ParseCommandLineFlags(const char* usage, int* argc, char*** argv,
+                           bool remove_arg = true);
 
 }  // namespace sentencepiece
 

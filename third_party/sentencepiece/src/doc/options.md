@@ -48,11 +48,6 @@ These options control the input/output files, the tokenization algorithm type, a
         *   `char`: Character-level segmentation.
 *   **`vocab_size`** (int32, default: `8000`)
     *   Desired vocabulary size (including special symbols).
-
-*   **`accept_language`** (string or list of strings, default: `""`)
-    *   Comma-separated list of ISO language codes (e.g., `ja,en`).
-    *   *Python Example*: `accept_language=['ja', 'en']`
-    *   *Note*: This option is currently not used by the training logic and does not affect the model behavior. It is kept for backward compatibility and can be used to store language metadata inside the model file.
 *   **`num_threads`** (int32, default: `16`)
     *   Number of threads to use during training.
 *   **`random_seed`** (uint32, default: `4294967295` (max uint32))
@@ -71,14 +66,14 @@ These options control how SentencePiece processes and samples the training corpu
     *   The ratio of characters in the training corpus that must be covered by the vocabulary.
     *   *How it works*: Characters are sorted by frequency. SentencePiece accumulates them until the target ratio is met. Characters outside this limit are excluded from the alphabet and will be mapped to `<unk>` (or byte fallback).
     *   *Recommendation*: Use `1.0` for languages with small alphabets (English, German, etc.). Use `0.9995` (default) for languages with large character sets (Chinese, Japanese, Korean) to prune rare noise characters/emojis.
+*   **`auto_character_coverage`** (bool, default: `false`)
+    *   *(v0.2.3+)* If `true`, eliminates the manual `--character_coverage` threshold and jointly optimizes single characters and multi-character subwords against UTF-8 byte fallback tokens (`--byte_fallback=true` is required; in Unigram mode, `--use_sparse_pruning=true`—currently a `spm_train` CLI-only flag—is also required). Cannot be combined with `--required_chars` or `--required_chars_file`. See [Auto Character Coverage](auto_character_coverage.md) and [Sparse L1 Unigram](sparse_l1_unigram.md) for details.
 *   **`input_sentence_size`** (uint64, default: `0`)
     *   Maximum number of sentences to load from the input corpus. If `0`, the entire corpus is loaded. Setting this is highly recommended for very large datasets to prevent running out of memory.
 *   **`shuffle_input_sentence`** (bool, default: `true`)
     *   If `true`, randomly samples `input_sentence_size` sentences from the corpus. Only effective when `input_sentence_size > 0`.
 *   **`hard_vocab_limit`** (bool, default: `true`)
     *   If `true`, training will fail with an error if the corpus does not contain enough unique subwords to reach the requested `vocab_size`. If `false`, training will succeed and automatically shrink the vocabulary size in the output model to the maximum possible size.
-*   **`train_extremely_large_corpus`** (bool, default: `false`)
-    *   *(Unigram only)* Enables training on massive corpora containing more than 2 billion characters. It switches the internal suffix array index type from 32-bit to 64-bit integers to support the larger memory footprint.
 
 ---
 
@@ -120,7 +115,11 @@ These options apply training-time constraints to control what constitutes a vali
 *   **`split_by_whitespace`** (bool, default: `true`)
     *   Prevents a single subword piece from crossing whitespace boundaries.
 *   **`pretokenization_delimiter`** (string, default: `""`)
-    *   *(Unigram only)* The most general way to introduce arbitrary segmentation boundaries. During training, input is split at this delimiter, and the delimiter itself is removed, preventing subwords from crossing the boundary.
+    *   The most general way to introduce arbitrary segmentation boundaries using a static delimiter string (supported in both Unigram and BPE models). During training, input is split at this delimiter, and the delimiter itself is removed, preventing subwords from crossing the boundary.
+*   **`pretokenizer`** (callable / function pointer, default: `None` / `nullptr`)
+    *   *(Python / C++ API, v0.2.3+)* Dynamic runtime callback (`Callable[[str], List[str]]` in Python or `std::function<vector<string>(string_view)>` in C++) called on normalized text to produce pretokenized token chunks before subword extraction. Supported in both Unigram and BPE. Mutually exclusive with `pretokenization_delimiter`.
+*   **`allow_inconsistent_pretokenization`** (bool, default: `false`)
+    *   *(Python / C++ API, v0.2.3+)* When `false` (default), verifies that concatenating pretokenized chunks (`"".join(chunks)`) exactly matches the input normalized sentence. Set `true` to bypass this check if chunks intentionally drop or modify characters.
 *   **`treat_whitespace_as_suffix`** (bool, default: `false`)
     *   Attaches the whitespace marker `▁` as a suffix instead of a prefix (e.g., `world▁` instead of `▁world`).
 *   **`allow_whitespace_only_pieces`** (bool, default: `false`)
@@ -151,7 +150,7 @@ These options define special symbols (BOS, EOS, PAD, custom control tokens) and 
 *   **`byte_fallback`** (bool, default: `false`)
     *   If `true`, decomposes out-of-vocabulary characters into UTF-8 byte tokens (e.g., `<0xE3>`), completely avoiding `<unk>` tokens. Highly recommended for modern LLMs.
 *   **`unk_id`** (int32, default: `0`), **`bos_id`** (int32, default: `1`), **`eos_id`** (int32, default: `2`), **`pad_id`** (int32, default: `-1`)
-    *   Override default vocabulary IDs for special tokens. Set `-1` to disable the symbol (except for `unk_id` which cannot be disabled).
+    *   Override default vocabulary IDs for special tokens. Set `-1` to disable the symbol (`unk_id=-1` requires `byte_fallback=true` and SentencePiece v0.2.3+ for inference).
 *   **`unk_piece`** (string, default: `"<unk>"`), **`bos_piece`** (string, default: `"<s>"`), **`eos_piece`** (string, default: `"</s>"`), **`pad_piece`** (string, default: `"<pad>"`)
     *   Override the string representations for the default special symbols.
 *   **`unk_surface`** (string, default: `" ⁇ "` (U+2047 double question mark))

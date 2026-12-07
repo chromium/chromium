@@ -1,42 +1,64 @@
-From 4828375b8508ab1ab1817281b68766ea13e1be8c Mon Sep 17 00:00:00 2001
+From 3bd2813effd34b0ff01bc544f516b1cb06e19cc9 Mon Sep 17 00:00:00 2001
 From: Nathan Memmott <memmott@chromium.org>
-Date: Wed, 17 Jun 2026 13:25:36 -0700
-Subject: [PATCH 6/7] Remove internal absl/base/internal/endian.h dependency
+Date: Fri, 4 Dec 2026 07:36:36 +0000
+Subject: [PATCH] Remove internal absl/base/internal/endian.h dependency
 
 ---
- third_party/sentencepiece/src/src/util.h | 10 +++++++---
- 1 file changed, 7 insertions(+), 3 deletions(-)
+ src/src/normalizer.cc | 7 ++++---
+ src/src/util.cc       | 1 -
+ 2 files changed, 4 insertions(+), 4 deletions(-)
 
-diff --git a/src/src/util.h b/src/src/util.h
-index f0af43af82344..f92936703594f 100644
---- a/src/src/util.h
-+++ b/src/src/util.h
-@@ -32,7 +32,7 @@
- #include "common.h"
- #include "config.h"
- #include "sentencepiece_processor.h"
+diff --git a/src/src/normalizer.cc b/src/src/normalizer.cc
+index ea40c55..285fbbf 100644
+--- a/src/src/normalizer.cc
++++ b/src/src/normalizer.cc
+@@ -24,6 +24,7 @@
+ 
+ #include "absl/log/absl_check.h"
+ #include "absl/log/absl_log.h"
++#include "absl/numeric/bits.h"
+ #include "absl/status/status.h"
+ #include "absl/status/status_macros.h"
+ #include "absl/strings/match.h"
+@@ -279,7 +280,7 @@ std::string Normalizer::EncodePrecompiledCharsMap(
+   if constexpr (absl::endian::native == absl::endian::big) {
+     uint32_t* data = reinterpret_cast<uint32_t*>(blob.data());
+     for (int i = 0; i < blob.size() / 4; ++i)
+-      data[i] = absl::gbswap_32(data[i]);
++      data[i] = absl::byteswap(data[i]);
+   }
+ 
+   blob.append(normalized.data(), normalized.size());
+@@ -300,7 +301,7 @@ absl::Status Normalizer::DecodePrecompiledCharsMap(
+   }
+ 
+   if constexpr (absl::endian::native == absl::endian::big) {
+-    trie_blob_size = absl::gbswap_32(trie_blob_size);
++    trie_blob_size = absl::byteswap(trie_blob_size);
+   }
+ 
+   if (trie_blob_size >= blob.size() - sizeof(trie_blob_size)) {
+@@ -320,7 +321,7 @@ absl::Status Normalizer::DecodePrecompiledCharsMap(
+     uint32_t* data =
+         reinterpret_cast<uint32_t*>(const_cast<char*>(buffer->data()));
+     for (int i = 0; i < buffer->size() / 4; ++i)
+-      data[i] = absl::gbswap_32(data[i]);
++      data[i] = absl::byteswap(data[i]);
+     *trie_blob = absl::string_view(buffer->data(), trie_blob_size);
+   } else {
+     *trie_blob = absl::string_view(blob.data(), trie_blob_size);
+diff --git a/src/src/util.cc b/src/src/util.cc
+index d2b7a8f..1d59e4a 100644
+--- a/src/src/util.cc
++++ b/src/src/util.cc
+@@ -28,7 +28,6 @@
+ #include <utility>
+ #include <vector>
+ 
 -#include "absl/base/internal/endian.h"
-+#include "absl/base/config.h"
- #include "absl/base/thread_annotations.h"
- #include "absl/functional/any_invocable.h"
- #include "absl/numeric/bits.h"
-@@ -255,10 +255,14 @@ class ReservoirSampler {
- namespace util {
- 
- constexpr bool is_bigendian() {
--  return absl::endian::native == absl::endian::big;
-+#ifdef ABSL_IS_BIG_ENDIAN
-+  return true;
-+#else
-+  return false;
-+#endif
- }
- 
--inline uint32_t Swap32(uint32_t x) { return absl::gbswap_32(x); }
-+inline uint32_t Swap32(uint32_t x) { return absl::byteswap(x); }
- 
- inline std::string JoinPath(absl::string_view path) {
-   return {path.data(), path.size()};
+ #include "absl/log/absl_check.h"
+ #include "absl/log/globals.h"
+ #include "absl/random/random.h"
 -- 
-2.54.0.1189.g8c84645362-goog
+2.56.1.915.g69d5ec7298-goog
 

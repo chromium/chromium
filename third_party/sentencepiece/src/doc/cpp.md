@@ -1,38 +1,48 @@
-# SentencePieceProcessor C++ API
+# SentencePiece C++ API Reference
 
-## Load SentencePiece model
-To start working with the SentencePiece model, you will want to include the `sentencepiece_processor.h` header file.
-Then instantiate the `sentencepiece::SentencePieceProcessor` class and call the `Load` method to load the model using a file path or `std::istream`.
+This document describes the C++ API for loading models, tokenizing and detokenizing text, normalizing text, inspecting vocabularies, and training new models.
 
-```C++
+For instructions on building SentencePiece and linking it in your project, see:
+- [Building with CMake](cmake.md)
+- [Building with Bazel](bazel.md)
+- [SentencePiece Lite Runtime Guide](../lite/README.md) (zero-dependency FlatBuffer runtime)
+
+---
+
+## 1. Loading a SentencePiece Model
+
+Include `<sentencepiece_processor.h>`, instantiate `sentencepiece::SentencePieceProcessor`, and call `Load()` with a file path or `LoadFromSerializedProto()` with an in-memory binary blob:
+
+```cpp
 #include <sentencepiece_processor.h>
 
 sentencepiece::SentencePieceProcessor processor;
-const auto status = processor.Load("//path/to/model.model");
+const auto status = processor.Load("/path/to/model.model");
 if (!status.ok()) {
-   std::cerr << status.ToString() << std::endl;
-   // error
+  std::cerr << status.ToString() << std::endl;
+  // Handle error
 }
 
-// You can also load a serialized model from std::string.
-// const std::string str = // Load blob contents from a file.
-// auto status = processor.LoadFromSerializedProto(str);
+// Or load directly from an in-memory serialized ModelProto:
+// absl::string_view serialized_blob = ...;
+// const auto status = processor.LoadFromSerializedProto(serialized_blob);
 ```
 
-## Tokenize text (preprocessing)
-Call the `SentencePieceProcessor::Encode` method to tokenize text.
+---
 
-```C++
+## 2. Tokenizing Text (Encoding)
+
+Call `SentencePieceProcessor::Encode` to segment raw UTF-8 text into subword pieces (`std::vector<std::string>`) or vocabulary IDs (`std::vector<int>`).
+
+```cpp
+// Encode into subword pieces
 std::vector<std::string> pieces;
 processor.Encode("This is a test.", &pieces);
 for (const std::string &token : pieces) {
   std::cout << token << std::endl;
 }
-```
 
-You will obtain the sequence of vocabulary IDs as follows:
-
-```C++
+// Encode into vocabulary IDs
 std::vector<int> ids;
 processor.Encode("This is a test.", &ids);
 for (const int id : ids) {
@@ -40,65 +50,175 @@ for (const int id : ids) {
 }
 ```
 
-## Detokenize text (postprocessing)
-Call the `SentencePieceProcessor::Decode` method to detokenize a sequence of pieces or IDs into text. In general, it is guaranteed that the detokenization is an inverse operation of Encode, i.e., `Decode(Encode(Normalize(input))) == Normalize(input)`.
+### Encoding with Byte Offsets (`SentencePieceText`)
 
-```C++
-std::vector<std::string> pieces = { "▁This", "▁is", "▁a", "▁", "te", "st", "." };   // sequence of pieces
+To obtain byte offsets (`begin`, `end`) and surface forms alongside piece strings and IDs, pass a `SentencePieceText` protobuf:
+
+```cpp
+#include "sentencepiece.pb.h"
+
+sentencepiece::SentencePieceText spt;
+processor.Encode("This is a test.", &spt);
+for (const auto &sp : spt.pieces()) {
+  std::cout << "id=" << sp.id()
+            << " piece=" << sp.piece()
+            << " surface=" << sp.surface()
+            << " span=[" << sp.begin() << ", " << sp.end() << ")" << std::endl;
+}
+```
+
+---
+
+## 3. Detokenizing Text (Decoding)
+
+Call `SentencePieceProcessor::Decode` to reconstruct raw text from a sequence of subword pieces (`absl::Span<const std::string>` or `absl::Span<const absl::string_view>`) or vocabulary IDs (`absl::Span<const int>`). In general, detokenization is the exact inverse of encoding on normalized text: `Decode(Encode(Normalize(input))) == Normalize(input)`.
+
+```cpp
+std::vector<std::string> pieces = {"▁This", "▁is", "▁a", "▁", "te", "st", "."};
 std::string text;
 processor.Decode(pieces, &text);
 std::cout << text << std::endl;
 
-std::vector<int> ids = { 451, 26, 20, 3, 158, 128, 12  };   // sequence of ids
+std::vector<int> ids = {451, 26, 20, 3, 158, 128, 12};
 processor.Decode(ids, &text);
 std::cout << text << std::endl;
 ```
 
-## Sampling (subword regularization)
-Call the `SentencePieceProcessor::SampleEncode` method to sample one segmentation.
+You can also pass a `SentencePieceText*` to `Decode` to inspect piece-to-decoded-text byte spans.
 
-```C++
+---
+
+## 4. N-Best Segmentation & Sampling (Subword Regularization)
+
+### N-Best Encoding
+
+Use `NBestEncode` to obtain the top-`nbest_size` segmentations:
+
+```cpp
+std::vector<std::vector<std::string>> nbest_pieces;
+processor.NBestEncode("This is a test.", 5, &nbest_pieces);
+
+std::vector<std::vector<int>> nbest_ids;
+processor.NBestEncode("This is a test.", 5, &nbest_ids);
+```
+
+### Stochastic Sampling (`SampleEncode`)
+
+Use `SampleEncode` for on-the-fly subword regularization (Unigram) or BPE-dropout (BPE):
+
+```cpp
 std::vector<std::string> pieces;
-processor.SampleEncode("This is a test.", &pieces, -1, 0.2);
+processor.SampleEncode("This is a test.", -1, 0.2, &pieces);
 
 std::vector<int> ids;
-processor.SampleEncode("This is a test.", &ids, -1, 0.2);
+processor.SampleEncode("This is a test.", -1, 0.2, &ids);
 ```
-SampleEncode has two sampling parameters, `nbest_size` and `alpha`, which correspond to `l` and `alpha` in the [original paper](https://arxiv.org/abs/1804.10959). When `nbest_size` is -1, one segmentation is sampled from all hypotheses with forward-filtering and backward sampling algorithm.
 
-## Training
-Call the `SentencePieceTrainer::Train` function to train a SentencePiece model.
+`SampleEncode` takes `nbest_size` and `alpha` (corresponding to $l$ and $\alpha$ in the [Subword Regularization paper](https://arxiv.org/abs/1804.10959), or dropout rate $\alpha$ in [BPE-Dropout](https://arxiv.org/abs/1910.13267)). When `nbest_size` is `-1`, a segmentation is sampled from the full lattice.
 
-You can pass training parameters as a single command-line-like string:
+---
 
-```C++
+## 5. Extra Options (BOS, EOS, Reverse)
+
+Use `SetEncodeExtraOptions` and `SetDecodeExtraOptions` with colon-separated options (`"bos"`, `"eos"`, `"reverse"`):
+
+```cpp
+processor.SetEncodeExtraOptions("bos:eos");  // Prepend <s> and append </s>
+```
+
+---
+
+## 6. Vocabulary Management
+
+Use the following methods to query vocabulary metadata and convert between pieces and IDs:
+
+```cpp
+int vocab_size = processor.GetPieceSize();     // Total vocabulary size
+int id = processor.PieceToId("▁foo");          // Vocabulary ID of "▁foo"
+std::string piece = std::string(processor.IdToPiece(10));  // Piece string for ID 10
+float score = processor.GetScore(10);          // Log probability / merge score
+
+bool is_unk = processor.IsUnknown(id);         // True if <unk>
+bool is_ctrl = processor.IsControl(id);        // True if control token (e.g., <s>, </s>)
+bool is_unused = processor.IsUnused(id);       // True if unused token
+bool is_byte = processor.IsByte(id);           // True if byte-fallback token (<0x00>..<0xFF>)
+
+int unk_id = processor.unk_id();
+int bos_id = processor.bos_id();
+int eos_id = processor.eos_id();
+int pad_id = processor.pad_id();
+```
+
+---
+
+## 7. Text Normalization
+
+You can normalize text directly via `SentencePieceProcessor::Normalize`, or use the standalone `normalizer::Normalizer` class:
+
+```cpp
+std::string normalized;
+processor.Normalize("ＡＢＣ　１２３", &normalized);
+
+// With character alignment mapping (normalized byte offset -> original byte offset):
+std::vector<size_t> norm_to_orig;
+processor.Normalize("ＡＢＣ　１２３", &normalized, &norm_to_orig);
+```
+
+---
+
+## 8. Training a Model (`SentencePieceTrainer`)
+
+Include `<sentencepiece_trainer.h>` and call `sentencepiece::SentencePieceTrainer::Train` to train a new model.
+
+### Using a Command-Line Flag String
+
+```cpp
 #include <sentencepiece_trainer.h>
 
-sentencepiece::SentencePieceTrainer::Train("--input=test/botchan.txt --model_prefix=m --vocab_size=1000");
+sentencepiece::TrainerComponents components;
+const auto status = sentencepiece::SentencePieceTrainer::Train(
+    "--input=data/botchan.txt --model_prefix=m --vocab_size=1000",
+    components);
 ```
 
-Alternatively, you can pass parameters as a `std::unordered_map<std::string, std::string>`:
+### Using a Key-Value Map
 
-```C++
+```cpp
 #include <sentencepiece_trainer.h>
 
-sentencepiece::SentencePieceTrainer::Train({
-  {"input", "test/botchan.txt"},
-  {"model_prefix", "m"},
-  {"vocab_size", "1000"}
-});
+sentencepiece::TrainerComponents components;
+const auto status = sentencepiece::SentencePieceTrainer::Train(
+    {
+        {"input", "data/botchan.txt"},
+        {"model_prefix", "m"},
+        {"vocab_size", "1000"},
+        {"model_type", "unigram"},
+    },
+    components);
 ```
 
+### Using `TrainerComponents` (`TrainerSpec`, Pretokenizer, In-Memory Output)
 
+For programmatic control—such as configuring `TrainerSpec` and `NormalizerSpec` directly, streaming sentences via `SentenceIterator`, attaching a custom `pretokenizer` callback (`std::function<std::vector<std::string>(absl::string_view)>`), or writing the trained serialized `ModelProto` directly to memory without creating files on disk—populate `TrainerComponents`:
 
-## Vocabulary management
-Use the following methods to convert between IDs and pieces.
+```cpp
+#include <sentencepiece_trainer.h>
+#include "sentencepiece_model.pb.h"
 
-```C++
-processor.GetPieceSize();   // returns the vocabulary size.
-processor.PieceToId("foo");  // returns the vocab id of "foo"
-processor.IdToPiece(10);     // returns the string representation of id 10.
-processor.IsUnknown(0);      // returns true if the given id is an unknown token. e.g., <unk>
-processor.IsControl(10);     // returns true if the given id is a control token. e.g., <s>, </s>
+sentencepiece::TrainerComponents components;
+
+auto* trainer_spec = components.mutable_trainer_spec();
+trainer_spec->add_input("data/botchan.txt");
+trainer_spec->set_vocab_size(1000);
+trainer_spec->set_model_type(sentencepiece::TrainerSpec::UNIGRAM);
+
+auto* normalizer_spec = components.mutable_normalizer_spec();
+normalizer_spec->set_name("nmt_nfkc");
+
+// Optional: attach a custom pretokenizer callback
+// components.pretokenizer = [](absl::string_view normalized) { ... };
+
+std::string serialized_model_proto;
+const auto status = sentencepiece::SentencePieceTrainer::Train(
+    components, &serialized_model_proto);
 ```
-

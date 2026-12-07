@@ -1,75 +1,79 @@
-From c1ccabb4f7857fc4d81f1fa165a03e8f5150c3c9 Mon Sep 17 00:00:00 2001
+From 187be28eca7d76aecf2a7d94e145468be7705cbb Mon Sep 17 00:00:00 2001
 From: Nathan Memmott <memmott@chromium.org>
-Date: Wed, 17 Jun 2026 11:52:51 -0700
-Subject: [PATCH 3/7] Update absl logging
+Date: Fri, 4 Dec 2026 07:36:28 +0000
+Subject: [PATCH] Update absl logging
 
 ---
- src/bpe_model_trainer.cc                      | 12 +--
- src/bpe_model_trainer.h                       |  8 +-
- src/builder.cc                                | 44 ++++-----
- src/common.h                                  |  4 +-
- src/compile_charsmap_main.cc                  | 10 +-
- src/filesystem.cc                             |  2 +-
- src/model_factory.cc                          |  2 +-
- src/model_interface.h                         | 64 ++++++-------
- src/normalizer.cc                             |  2 +-
- src/normalizer_test.cc                        |  2 +-
- src/sentencepiece_processor.cc                | 16 ++--
- src/sentencepiece_processor.h                 | 10 +-
- ...sentencepiece_processor_benchmarks_test.cc | 14 +--
- src/sentencepiece_processor_parallel_test.cc  | 50 +++++-----
- src/sentencepiece_processor_test.cc           |  4 +-
- src/sentencepiece_trainer.cc                  |  6 +-
- src/sentencepiece_trainer_test.cc             |  2 +-
- src/spm_decode_main.cc                        | 24 ++---
- src/spm_encode_main.cc                        | 34 +++----
- src/spm_export_vocab_main.cc                  |  6 +-
- src/spm_normalize_main.cc                     | 16 ++--
- src/spm_train_main.cc                         | 10 +-
- src/trainer_factory.cc                        |  2 +-
- src/trainer_interface.cc                      | 94 +++++++++----------
- src/unicode_script_test.cc                    |  2 +-
- src/unigram_model.cc                          | 16 ++--
- src/unigram_model_trainer.cc                  | 36 +++----
- src/unigram_model_trainer_test.cc             |  2 +-
- src/util.h                                    |  4 +-
- src/util_test.cc                              |  8 +-
- 30 files changed, 253 insertions(+), 253 deletions(-)
+ src/src/bpe_model_trainer.cc                  | 28 +++----
+ src/src/bpe_model_trainer.h                   |  2 +-
+ src/src/builder.cc                            | 48 ++++++------
+ src/src/builder_test.cc                       |  2 +-
+ src/src/compile_charsmap_main.cc              | 14 ++--
+ src/src/filesystem.cc                         |  4 +-
+ src/src/model_factory.cc                      |  4 +-
+ src/src/model_interface.cc                    |  2 +-
+ src/src/model_interface.h                     | 40 +++++-----
+ src/src/normalizer.cc                         |  6 +-
+ src/src/normalizer_test.cc                    |  4 +-
+ src/src/sentencepiece_processor.cc            | 10 +--
+ src/src/sentencepiece_processor.h             | 10 +--
+ ...sentencepiece_processor_benchmarks_test.cc | 22 +++---
+ .../sentencepiece_processor_parallel_test.cc  | 78 +++++++++----------
+ src/src/sentencepiece_processor_test.cc       |  4 +-
+ src/src/sentencepiece_trainer.cc              | 10 +--
+ src/src/sentencepiece_trainer_test.cc         |  4 +-
+ src/src/spec_parser.h                         |  2 +-
+ src/src/spm_decode_main.cc                    | 24 +++---
+ src/src/spm_encode_main.cc                    | 30 +++----
+ src/src/spm_export_vocab_main.cc              | 10 +--
+ src/src/spm_normalize_main.cc                 | 20 ++---
+ src/src/spm_train_main.cc                     | 14 ++--
+ src/src/trainer_factory.cc                    |  4 +-
+ src/src/trainer_interface.cc                  | 64 +++++++--------
+ src/src/unicode_script_test.cc                |  4 +-
+ src/src/unigram_model.cc                      | 26 +++----
+ src/src/unigram_model_trainer.cc              | 56 ++++++-------
+ src/src/unigram_model_trainer_test.cc         |  2 +-
+ src/src/util.cc                               |  2 +-
+ src/src/util_test.cc                          |  2 +-
+ 32 files changed, 276 insertions(+), 276 deletions(-)
 
 diff --git a/src/src/bpe_model_trainer.cc b/src/src/bpe_model_trainer.cc
-index 3594a66..72515af 100644
+index bb0e252..50668b0 100644
 --- a/src/src/bpe_model_trainer.cc
 +++ b/src/src/bpe_model_trainer.cc
-@@ -42,7 +42,7 @@ std::string Trainer::Symbol::ToString() const {
- 
- Trainer::Symbol* Trainer::GetCharSymbol(char32_t c) {
-   const uint64_t freq = port::FindWithDefault(required_chars_, c, 1);
--  CHECK_GT(freq, 0);
-+  ABSL_CHECK_GT(freq, 0);
+@@ -29,8 +29,8 @@
+ #include "absl/container/flat_hash_set.h"
+ #include "absl/container/inlined_vector.h"
+ #include "absl/hash/hash.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/status/status_macros.h"
+ #include "absl/strings/str_cat.h"
+@@ -105,7 +105,7 @@ Trainer::Symbol* Trainer::GetCharSymbol(char32_t c) {
+   const uint64_t freq = (req_it != required_chars_.end() && req_it->second > 0)
+                             ? req_it->second
+                             : 1;
+-  CHECK_GT(freq, uint64_t{0});
++  ABSL_CHECK_GT(freq, uint64_t{0});
    const auto it = symbols_cache_.find(c);
    if (it != symbols_cache_.end()) {
      return it->second;
-@@ -70,8 +70,8 @@ Trainer::Symbol* Trainer::GetPairSymbol(const Symbol* left,
+@@ -133,8 +133,8 @@ Trainer::Symbol* Trainer::GetPairSymbol(const Symbol* left,
      return it->second;
    }
  
--  CHECK(!left->chars.empty());
--  CHECK(!right->chars.empty());
-+  ABSL_CHECK(!left->chars.empty());
-+  ABSL_CHECK(!right->chars.empty());
-   string_util::UnicodeText ut;
-   for (const char32_t c : left->chars) {
-     ut.push_back(c);
-@@ -231,7 +231,7 @@ absl::Status Trainer::Train() {
-   if ((pretokenizer != nullptr) ||
-       !trainer_spec_.pretokenization_delimiter().empty()) {
-     absl::string_view delimiter = trainer_spec_.pretokenization_delimiter();
--    LOG(INFO) << "Preprocessing with pretokenizer...";
-+    ABSL_LOG(INFO) << "Preprocessing with pretokenizer...";
-     for (auto& w : sentences_) {
-       if (pretokenizer != nullptr) {
-         w.first = absl::StrJoin(pretokenizer->PreTokenize(w.first),
-@@ -302,7 +302,7 @@ absl::Status Trainer::Train() {
+-  CHECK(!left->piece.empty());
+-  CHECK(!right->piece.empty());
++  ABSL_CHECK(!left->piece.empty());
++  ABSL_CHECK(!right->piece.empty());
+   std::string new_piece = absl::StrCat(left->piece, right->piece);
+ 
+   // Do not make an invalid piece.
+@@ -402,7 +402,7 @@ absl::Status Trainer::Train() {
      }
  
      if (best_symbol == nullptr) {
@@ -78,39 +82,83 @@ index 3594a66..72515af 100644
        break;
      }
  
-@@ -318,7 +318,7 @@ absl::Status Trainer::Train() {
-                                -static_cast<float>(final_pieces_.size()));
+@@ -418,7 +418,7 @@ absl::Status Trainer::Train() {
+         {best_symbol->piece, static_cast<int64_t>(best_symbol->freq)});
  
-     if (final_pieces_.size() % 20 == 0) {
--      LOG(INFO) << "Added: freq=" << best_symbol->freq
-+      ABSL_LOG(INFO) << "Added: freq=" << best_symbol->freq
-                 << " size=" << final_pieces_.size()
-                 << " all=" << symbols_cache_.size() << " active=" << pq_.size()
-                 << " piece=" << best_symbol->ToString();
+     if (merge_candidates.size() % 100 == 0) {
+-      LOG(INFO) << "Merged: freq=" << best_symbol->freq
++      ABSL_LOG(INFO) << "Merged: freq=" << best_symbol->freq
+                 << " merges=" << merge_candidates.size()
+                 << " piece=" << best_symbol->piece;
+     }
+@@ -435,7 +435,7 @@ absl::Status Trainer::Train() {
+     pending_queue_.clear();
+   }  // end of main loop
+ 
+-  LOG(INFO) << "Completed " << merge_candidates.size() << " merge steps.";
++  ABSL_LOG(INFO) << "Completed " << merge_candidates.size() << " merge steps.";
+ 
+   if (auto_vocab) {
+     final_pieces_ =
+@@ -519,7 +519,7 @@ std::vector<std::pair<std::string, float>> Trainer::PrunePiecesWithGlobalSearch(
+     char_to_rank[single_char_candidates[i].c] = static_cast<int>(i);
+   }
+ 
+-  LOG(INFO) << "Multi-byte character candidates: " << num_char_candidates;
++  ABSL_LOG(INFO) << "Multi-byte character candidates: " << num_char_candidates;
+ 
+   // 4. Prefix sums for merges: merge_prefix_gain[k] = sum of scores for merges
+   // [0, k)
+@@ -640,15 +640,15 @@ std::vector<std::pair<std::string, float>> Trainer::PrunePiecesWithGlobalSearch(
+     }
+   }
+ 
+-  LOG(INFO) << "Global search pruning:";
+-  LOG(INFO) << " - Selected subwords: " << best_cut.num_subwords
++  ABSL_LOG(INFO) << "Global search pruning:";
++  ABSL_LOG(INFO) << " - Selected subwords: " << best_cut.num_subwords
+             << " (truncated " << (num_candidates - best_cut.num_subwords)
+             << " tail merges)";
+-  LOG(INFO) << " - Subword-covered characters: "
++  ABSL_LOG(INFO) << " - Subword-covered characters: "
+             << selected_subword_chars.size();
+-  LOG(INFO) << " - Standalone multibyte characters: "
++  ABSL_LOG(INFO) << " - Standalone multibyte characters: "
+             << selected_single_chars.size();
+-  LOG(INFO) << " - Total gain: " << best_cut.total_gain;
++  ABSL_LOG(INFO) << " - Total gain: " << best_cut.total_gain;
+ 
+   // Populate final_pieces:
+   std::vector<std::pair<std::string, float>> final_pieces;
 diff --git a/src/src/bpe_model_trainer.h b/src/src/bpe_model_trainer.h
-index b5ca82d..0fa0ad1 100644
+index 3ff71eb..c3424e2 100644
 --- a/src/src/bpe_model_trainer.h
 +++ b/src/src/bpe_model_trainer.h
-@@ -83,10 +83,10 @@ class Trainer : public TrainerInterface {
-   // Encodes sid, left and right bigram index into uint64_t.
-   // Encoded value keeps the order of sid, left and right.
-   static uint64_t EncodePos(int sid, int l, int r) {
--    CHECK_GE(l, 0);
--    CHECK_GE(r, 0);
--    CHECK_LE(l, std::numeric_limits<uint16_t>::max());
--    CHECK_LE(r, std::numeric_limits<uint16_t>::max());
-+    ABSL_CHECK_GE(l, 0);
-+    ABSL_CHECK_GE(r, 0);
-+    ABSL_CHECK_LE(l, std::numeric_limits<uint16_t>::max());
-+    ABSL_CHECK_LE(r, std::numeric_limits<uint16_t>::max());
-     const uint64_t n = (static_cast<uint64_t>(sid) << 32) |
-                        (static_cast<uint64_t>(l) << 16) | r;
-     return n;
+@@ -24,7 +24,7 @@
+ #include <vector>
+ 
+ #include "absl/container/flat_hash_map.h"
+-#include "absl/log/check.h"
++#include "absl/log/absl_check.h"
+ #include "absl/status/status.h"
+ #include "absl/types/span.h"
+ #include "sentencepiece_model.pb.h"
 diff --git a/src/src/builder.cc b/src/src/builder.cc
-index b0e828a..21e4773 100644
+index af9a20d..3e6ed6a 100644
 --- a/src/src/builder.cc
 +++ b/src/src/builder.cc
-@@ -69,14 +69,14 @@ constexpr absl::string_view kCompileError =
+@@ -25,8 +25,8 @@
+ 
+ #include "absl/container/flat_hash_map.h"
+ #include "absl/container/flat_hash_set.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/status/status_macros.h"
+ #include "absl/strings/numbers.h"
+@@ -73,14 +73,14 @@ constexpr absl::string_view kCompileError =
  Builder::Chars UnicodeNormalize(UNormalizationMode mode,
                                  const Builder::Chars& input) {
    const std::string utf8 = string_util::UnicodeTextToUTF8(input);
@@ -127,16 +175,16 @@ index b0e828a..21e4773 100644
    std::string normalized;
    normalized.reserve(dst.length() * 3);
    dst.toUTF8String(normalized);
-@@ -106,7 +106,7 @@ std::vector<Builder::Chars> ExpandUnnormalized(
+@@ -110,7 +110,7 @@ std::vector<Builder::Chars> ExpandUnnormalized(
      const Builder::Chars& nfkd,
      const absl::flat_hash_map<char32_t, absl::flat_hash_set<char32_t>>&
          norm2orig) {
 -  CHECK(!nfkd.empty());
 +  ABSL_CHECK(!nfkd.empty());
    std::vector<Builder::Chars> results;
-   for (const auto c : port::FindOrDie(norm2orig, nfkd[0])) {
+   for (const auto c : norm2orig.at(nfkd[0])) {
      results.push_back({c});
-@@ -122,7 +122,7 @@ std::vector<Builder::Chars> ExpandUnnormalized(
+@@ -126,7 +126,7 @@ std::vector<Builder::Chars> ExpandUnnormalized(
      }
      results = std::move(new_results);
    }
@@ -145,7 +193,7 @@ index b0e828a..21e4773 100644
    return results;
  }
  #endif  // ENABLE_NFKC_COMPILE
-@@ -131,7 +131,7 @@ std::vector<Builder::Chars> ExpandUnnormalized(
+@@ -135,7 +135,7 @@ std::vector<Builder::Chars> ExpandUnnormalized(
  // `max_len` specifies the maximum length of the key in `chars_map`.
  Builder::Chars Normalize(const Builder::CharsMap& chars_map,
                           const Builder::Chars& src, int max_len) {
@@ -154,7 +202,7 @@ index b0e828a..21e4773 100644
    Builder::Chars normalized;
  
    for (size_t i = 0; i < src.size();) {
-@@ -176,7 +176,7 @@ absl::Status Builder::CompileCharsMap(const CharsMap& chars_map,
+@@ -180,7 +180,7 @@ absl::Status Builder::CompileCharsMap(const CharsMap& chars_map,
    RET_CHECK(output);
    RET_CHECK(!chars_map.empty());
  
@@ -163,40 +211,40 @@ index b0e828a..21e4773 100644
  
    for (const auto& p : chars_map) {
      if (p.first.empty()) {
-@@ -242,7 +242,7 @@ absl::Status Builder::CompileCharsMap(const CharsMap& chars_map,
+@@ -246,7 +246,7 @@ absl::Status Builder::CompileCharsMap(const CharsMap& chars_map,
    *output = Normalizer::EncodePrecompiledCharsMap(trie_blob, normalized);
-   RETURN_IF_ERROR(IsValidNormalizerData(*output));
+   ABSL_RETURN_IF_ERROR(IsValidNormalizerData(*output));
  
 -  LOG(INFO) << "Generated normalizer blob. size=" << output->size();
 +  ABSL_LOG(INFO) << "Generated normalizer blob. size=" << output->size();
  
    return absl::OkStatus();
  }
-@@ -440,10 +440,10 @@ absl::Status BuildMapInternal(
+@@ -448,10 +448,10 @@ absl::Status BuildMapInternal(
  // static
  absl::Status Builder::BuildNFKCMap(CharsMap* chars_map) {
  #ifdef ENABLE_NFKC_COMPILE
 -  LOG(INFO) << "Running BuildNFKCMap";
 +  ABSL_LOG(INFO) << "Running BuildNFKCMap";
-   BuildMapInternal(chars_map, ToNFKC, ToNFKD);
+   return BuildMapInternal(chars_map, ToNFKC, ToNFKD);
  #else
 -  LOG(ERROR) << kCompileError;
 +  ABSL_LOG(ERROR) << kCompileError;
- #endif
- 
    return absl::OkStatus();
-@@ -452,17 +452,17 @@ absl::Status Builder::BuildNFKCMap(CharsMap* chars_map) {
+ #endif
+ }
+@@ -459,17 +459,17 @@ absl::Status Builder::BuildNFKCMap(CharsMap* chars_map) {
  // static
  absl::Status Builder::BuildNFCMap(CharsMap* chars_map) {
  #ifdef ENABLE_NFKC_COMPILE
 -  LOG(INFO) << "Running BuildNFCMap";
 +  ABSL_LOG(INFO) << "Running BuildNFCMap";
-   BuildMapInternal(chars_map, ToNFC, ToNFD);
+   return BuildMapInternal(chars_map, ToNFC, ToNFD);
  #else
 -  LOG(ERROR) << kCompileError;
 +  ABSL_LOG(ERROR) << kCompileError;
- #endif
    return absl::OkStatus();
+ #endif
  }
  
  absl::Status Builder::BuildNmtNFKCMap(CharsMap* chars_map) {
@@ -205,8 +253,8 @@ index b0e828a..21e4773 100644
 +  ABSL_LOG(INFO) << "Running BuildNmtNFKCMap";
  
    CharsMap nfkc_map;
-   RETURN_IF_ERROR(BuildNFKCMap(&nfkc_map));
-@@ -471,7 +471,7 @@ absl::Status Builder::BuildNmtNFKCMap(CharsMap* chars_map) {
+   ABSL_RETURN_IF_ERROR(BuildNFKCMap(&nfkc_map));
+@@ -478,7 +478,7 @@ absl::Status Builder::BuildNmtNFKCMap(CharsMap* chars_map) {
  
    *chars_map = std::move(nfkc_map);
  #else
@@ -215,8 +263,8 @@ index b0e828a..21e4773 100644
  #endif
  
    return absl::OkStatus();
-@@ -573,7 +573,7 @@ absl::Status Builder::BuildNFKC_CFMap(CharsMap* chars_map) {
-   RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkc_map));
+@@ -581,7 +581,7 @@ absl::Status Builder::BuildNFKC_CFMap(CharsMap* chars_map) {
+   ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkc_map));
    *chars_map = std::move(nfkc_map);
  #else
 -  LOG(ERROR) << kCompileError;
@@ -224,8 +272,8 @@ index b0e828a..21e4773 100644
  #endif
  
    return absl::OkStatus();
-@@ -587,7 +587,7 @@ absl::Status Builder::BuildNmtNFKC_CFMap(CharsMap* chars_map) {
-   RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkc_map));
+@@ -595,7 +595,7 @@ absl::Status Builder::BuildNmtNFKC_CFMap(CharsMap* chars_map) {
+   ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkc_map));
    *chars_map = std::move(nfkc_map);
  #else
 -  LOG(ERROR) << kCompileError;
@@ -233,7 +281,7 @@ index b0e828a..21e4773 100644
  #endif
  
    return absl::OkStatus();
-@@ -607,7 +607,7 @@ absl::Status Builder::BuildNFKDMap(CharsMap* chars_map) {
+@@ -615,7 +615,7 @@ absl::Status Builder::BuildNFKDMap(CharsMap* chars_map) {
      }
    }
  #else
@@ -242,7 +290,7 @@ index b0e828a..21e4773 100644
  #endif
    return absl::OkStatus();
  }
-@@ -627,7 +627,7 @@ absl::Status Builder::BuildNFDMap(CharsMap* chars_map) {
+@@ -635,7 +635,7 @@ absl::Status Builder::BuildNFDMap(CharsMap* chars_map) {
    }
  
  #else
@@ -251,8 +299,8 @@ index b0e828a..21e4773 100644
  #endif
    return absl::OkStatus();
  }
-@@ -640,7 +640,7 @@ absl::Status Builder::BuildNFKD_CFMap(CharsMap* chars_map) {
-   RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkd_map));
+@@ -648,7 +648,7 @@ absl::Status Builder::BuildNFKD_CFMap(CharsMap* chars_map) {
+   ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfkd_map));
    *chars_map = std::move(nfkd_map);
  #else
 -  LOG(ERROR) << kCompileError;
@@ -260,8 +308,8 @@ index b0e828a..21e4773 100644
  #endif
    return absl::OkStatus();
  }
-@@ -653,7 +653,7 @@ absl::Status Builder::BuildNFC_CFMap(CharsMap* chars_map) {
-   RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfc_map));
+@@ -661,7 +661,7 @@ absl::Status Builder::BuildNFC_CFMap(CharsMap* chars_map) {
+   ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfc_map));
    *chars_map = std::move(nfc_map);
  #else
 -  LOG(ERROR) << kCompileError;
@@ -269,8 +317,8 @@ index b0e828a..21e4773 100644
  #endif
    return absl::OkStatus();
  }
-@@ -666,7 +666,7 @@ absl::Status Builder::BuildNFD_CFMap(CharsMap* chars_map) {
-   RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfd_map));
+@@ -674,7 +674,7 @@ absl::Status Builder::BuildNFD_CFMap(CharsMap* chars_map) {
+   ABSL_RETURN_IF_ERROR(Builder::MergeUnicodeCaseFoldMap(&nfd_map));
    *chars_map = std::move(nfd_map);
  #else
 -  LOG(ERROR) << kCompileError;
@@ -278,7 +326,7 @@ index b0e828a..21e4773 100644
  #endif
    return absl::OkStatus();
  }
-@@ -674,7 +674,7 @@ absl::Status Builder::BuildNFD_CFMap(CharsMap* chars_map) {
+@@ -682,7 +682,7 @@ absl::Status Builder::BuildNFD_CFMap(CharsMap* chars_map) {
  // static
  absl::Status Builder::LoadCharsMap(absl::string_view filename,
                                     CharsMap* chars_map) {
@@ -287,36 +335,44 @@ index b0e828a..21e4773 100644
    RET_CHECK(chars_map);
  
    auto input = filesystem::NewReadableFile(filename);
-@@ -686,7 +686,7 @@ absl::Status Builder::LoadCharsMap(absl::string_view filename,
+@@ -694,7 +694,7 @@ absl::Status Builder::LoadCharsMap(absl::string_view filename,
    while (input->ReadLine(&line)) {
      std::vector<std::string> fields =
          absl::StrSplit(line, '\t', absl::AllowEmpty());
--    CHECK_GE(fields.size(), 1);
-+    ABSL_CHECK_GE(fields.size(), 1);
+-    CHECK(!fields.empty());
++    ABSL_CHECK(!fields.empty());
      if (fields.size() == 1) {
        fields.emplace_back("");  // Deletion rule.
      }
-diff --git a/src/src/common.h b/src/src/common.h
-index 8a251ab..ca5f304 100644
---- a/src/src/common.h
-+++ b/src/src/common.h
-@@ -18,9 +18,9 @@
- #include <cstdint>
- #include <iostream>
+diff --git a/src/src/builder_test.cc b/src/src/builder_test.cc
+index a646ec6..21dc171 100644
+--- a/src/src/builder_test.cc
++++ b/src/src/builder_test.cc
+@@ -17,7 +17,7 @@
+ #include <gtest/gtest.h>
  
+ #include "absl/base/internal/endian.h"
 -#include "absl/log/check.h"
 +#include "absl/log/absl_check.h"
- #include "absl/log/globals.h"
--#include "absl/log/log.h"
-+#include "absl/log/absl_log.h"
- #include "absl/status/status.h"
- #include "absl/status/status_macros.h"
+ #include "absl/strings/str_cat.h"
  #include "absl/strings/string_view.h"
+ #include "filesystem.h"
 diff --git a/src/src/compile_charsmap_main.cc b/src/src/compile_charsmap_main.cc
-index cc744ea..4c7d460 100644
+index ba2b845..4708600 100644
 --- a/src/src/compile_charsmap_main.cc
 +++ b/src/src/compile_charsmap_main.cc
-@@ -133,7 +133,7 @@ struct BinaryBlob {
+@@ -21,8 +21,8 @@
+ #include <vector>
+ 
+ #include "absl/flags/flag.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/strings/str_cat.h"
+ #include "absl/strings/string_view.h"
+@@ -136,7 +136,7 @@ struct BinaryBlob {
          "{\n";
    std::vector<size_t> offset;
    os << ToHexUInt64Array(data, &offset);
@@ -325,7 +381,7 @@ index cc744ea..4c7d460 100644
    os << "};\n\n";
    os << "const BinaryBlob kNormalizationRules_blob[] = {\n";
    for (size_t i = 0; i < data.size(); ++i) {
-@@ -180,14 +180,14 @@ int main(int argc, char** argv) {
+@@ -182,14 +182,14 @@ int main(int argc, char** argv) {
    std::vector<std::pair<std::string, std::string>> data;
    for (const auto& [name, func] : kRuleList) {
      Builder::CharsMap normalized_map;
@@ -343,7 +399,7 @@ index cc744ea..4c7d460 100644
          Builder::SaveCharsMap(absl::StrCat(name, ".tsv"), normalized_map));
  
      // Do not make NFKD map as it is optionally created.
-@@ -203,7 +203,7 @@ int main(int argc, char** argv) {
+@@ -205,7 +205,7 @@ int main(int argc, char** argv) {
      constexpr char kPrecompiledHeaderFileName[] = "normalization_rule.h";
      auto output =
          sentencepiece::filesystem::NewWritableFile(kPrecompiledHeaderFileName);
@@ -353,10 +409,19 @@ index cc744ea..4c7d460 100644
    }
  
 diff --git a/src/src/filesystem.cc b/src/src/filesystem.cc
-index 174b6bf..3698b23 100644
+index 783c738..fca5a58 100644
 --- a/src/src/filesystem.cc
 +++ b/src/src/filesystem.cc
-@@ -58,7 +58,7 @@ class PosixReadableFile : public ReadableFile {
+@@ -20,7 +20,7 @@
+ #include <memory>
+ #include <string>
+ 
+-#include "absl/log/log.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/strings/str_cat.h"
+ #include "absl/strings/string_view.h"
+@@ -76,7 +76,7 @@ class PosixReadableFile : public ReadableFile {
  
    bool ReadAll(std::string* line) override {
      if (is_ == &std::cin) {
@@ -366,23 +431,56 @@ index 174b6bf..3698b23 100644
      }
      line->assign(std::istreambuf_iterator<char>(*is_),
 diff --git a/src/src/model_factory.cc b/src/src/model_factory.cc
-index 5987445..c88d634 100644
+index a58d2db..baae5b9 100644
 --- a/src/src/model_factory.cc
 +++ b/src/src/model_factory.cc
-@@ -40,7 +40,7 @@ std::unique_ptr<ModelInterface> ModelFactory::Create(
+@@ -16,7 +16,7 @@
+ 
+ #include <memory>
+ 
+-#include "absl/log/log.h"
++#include "absl/log/absl_log.h"
+ #include "bpe_model.h"
+ #include "char_model.h"
+ #include "unigram_model.h"
+@@ -39,7 +39,7 @@ std::unique_ptr<ModelInterface> ModelFactory::Create(
+     case TrainerSpec::CHAR:
        return std::make_unique<character::Model>(model_proto);
-       break;
      default:
 -      LOG(ERROR) << "Unknown model_type: " << trainer_spec.model_type();
 +      ABSL_LOG(ERROR) << "Unknown model_type: " << trainer_spec.model_type();
        return nullptr;
-       break;
    }
+ }
+diff --git a/src/src/model_interface.cc b/src/src/model_interface.cc
+index 25f41af..1d6aa42 100644
+--- a/src/src/model_interface.cc
++++ b/src/src/model_interface.cc
+@@ -24,7 +24,7 @@
+ 
+ #include "absl/base/no_destructor.h"
+ #include "absl/container/flat_hash_map.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/strings/ascii.h"
+ #include "absl/strings/match.h"
 diff --git a/src/src/model_interface.h b/src/src/model_interface.h
-index 337b21d..17d27c0 100644
+index 040dba0..7357006 100644
 --- a/src/src/model_interface.h
 +++ b/src/src/model_interface.h
-@@ -88,13 +88,13 @@ class ModelInterface {
+@@ -22,8 +22,8 @@
+ #include <vector>
+ 
+ #include "absl/container/flat_hash_map.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/strings/string_view.h"
+ #include "normalizer.h"
+@@ -87,13 +87,13 @@ class ModelInterface {
    // The same as above, but returns nbest result with score.
    [[nodiscard]] virtual NBestEncodeResult NBestEncode(
        absl::string_view normalized, int nbest_size) const {
@@ -398,25 +496,7 @@ index 337b21d..17d27c0 100644
      return {};
    }
  
-@@ -108,7 +108,7 @@ class ModelInterface {
-   [[nodiscard]] virtual NBestEncodeResult SampleEncodeAndScore(
-       absl::string_view normalized, float alpha, int samples, bool wor,
-       bool include_best) const {
--    LOG(ERROR) << "Not implemented.";
-+    ABSL_LOG(ERROR) << "Not implemented.";
-     return {{EncodeResult(), 0.0}};
-   }
- 
-@@ -116,7 +116,7 @@ class ModelInterface {
-   // `alpha`. Uses a novel dynamic program to calculate the entropy.
-   [[nodiscard]] virtual float CalculateEntropy(absl::string_view normalized,
-                                                float alpha) const {
--    LOG(ERROR) << "Not implemented.";
-+    ABSL_LOG(ERROR) << "Not implemented.";
-     return 0.0;
-   }
- 
-@@ -150,8 +150,8 @@ class ModelInterface {
+@@ -117,8 +117,8 @@ class ModelInterface {
    // Returns the string representation of vocab with `id`.
    // id must be 0 <= id < GetPieceSize().
    [[nodiscard]] virtual const std::string& IdToPiece(int id) const {
@@ -427,16 +507,7 @@ index 337b21d..17d27c0 100644
      return model_proto_->pieces(id).piece();
    }
  
-@@ -168,47 +168,47 @@ class ModelInterface {
-   // Score represents a log probability of the piece.
-   // We can roughly estimate the unigram frequency of the piece.
-   [[nodiscard]] virtual float GetScore(int id) const {
--    DCHECK_GE(id, 0);
--    DCHECK_LT(id, model_proto_->pieces_size());
-+    ABSL_DCHECK_GE(id, 0);
-+    ABSL_DCHECK_LT(id, model_proto_->pieces_size());
-     return model_proto_->pieces(id).score();
-   }
+@@ -140,16 +140,16 @@ class ModelInterface {
  
    // Returns true if `id` is unknown symbol.
    [[nodiscard]] virtual bool IsUnknown(int id) const {
@@ -457,26 +528,7 @@ index 337b21d..17d27c0 100644
      return (model_proto_->pieces(id).type() ==
              ModelProto::SentencePiece::CONTROL);
    }
- 
-   // Returns true if `id` is unused symbol.
-   [[nodiscard]] virtual bool IsUnused(int id) const {
--    DCHECK_GE(id, 0);
--    DCHECK_LT(id, model_proto_->pieces_size());
-+    ABSL_DCHECK_GE(id, 0);
-+    ABSL_DCHECK_LT(id, model_proto_->pieces_size());
-     return (model_proto_->pieces(id).type() ==
-             ModelProto::SentencePiece::UNUSED);
-   }
- 
-   // Returns true if `id` is user defined symbol.
-   [[nodiscard]] virtual bool IsUserDefined(int id) const {
--    DCHECK_GE(id, 0);
--    DCHECK_LT(id, model_proto_->pieces_size());
-+    ABSL_DCHECK_GE(id, 0);
-+    ABSL_DCHECK_LT(id, model_proto_->pieces_size());
-     return (model_proto_->pieces(id).type() ==
-             ModelProto::SentencePiece::USER_DEFINED);
-   }
+@@ -166,8 +166,8 @@ class ModelInterface {
  
    // Returns true if `id` is byte symbol.
    [[nodiscard]] virtual bool IsByte(int id) const {
@@ -487,7 +539,7 @@ index 337b21d..17d27c0 100644
      return (model_proto_->pieces(id).type() == ModelProto::SentencePiece::BYTE);
    }
  
-@@ -237,48 +237,48 @@ class ModelInterface {
+@@ -190,28 +190,28 @@ class ModelInterface {
  
    // Non-virtual (inlined) implementation for faster execution.
    [[nodiscard]] float GetScoreInlined(int id) const {
@@ -496,24 +548,6 @@ index 337b21d..17d27c0 100644
 +    ABSL_DCHECK_GE(id, 0);
 +    ABSL_DCHECK_LT(id, model_proto_->pieces_size());
      return model_proto_->pieces(id).score();
-   }
- 
-   [[nodiscard]] bool IsUnknownInlined(int id) const {
--    DCHECK_GE(id, 0);
--    DCHECK_LT(id, model_proto_->pieces_size());
-+    ABSL_DCHECK_GE(id, 0);
-+    ABSL_DCHECK_LT(id, model_proto_->pieces_size());
-     return (model_proto_->pieces(id).type() ==
-             ModelProto::SentencePiece::UNKNOWN);
-   }
- 
-   [[nodiscard]] bool IsControlInlined(int id) const {
--    DCHECK_GE(id, 0);
--    DCHECK_LT(id, model_proto_->pieces_size());
-+    ABSL_DCHECK_GE(id, 0);
-+    ABSL_DCHECK_LT(id, model_proto_->pieces_size());
-     return (model_proto_->pieces(id).type() ==
-             ModelProto::SentencePiece::CONTROL);
    }
  
    [[nodiscard]] bool IsUnusedInlined(int id) const {
@@ -534,14 +568,6 @@ index 337b21d..17d27c0 100644
              ModelProto::SentencePiece::USER_DEFINED);
    }
  
-   [[nodiscard]] bool IsByteInlined(int id) const {
--    DCHECK_GE(id, 0);
--    DCHECK_LT(id, model_proto_->pieces_size());
-+    ABSL_DCHECK_GE(id, 0);
-+    ABSL_DCHECK_LT(id, model_proto_->pieces_size());
-     return (model_proto_->pieces(id).type() == ModelProto::SentencePiece::BYTE);
-   }
- 
    [[nodiscard]] bool IsReservedId(int id) const {
 -    DCHECK_GE(id, 0);
 -    DCHECK_LT(id, model_proto_->pieces_size());
@@ -551,10 +577,21 @@ index 337b21d..17d27c0 100644
      return (piece.type() != ModelProto::SentencePiece::NORMAL &&
              piece.type() != ModelProto::SentencePiece::USER_DEFINED &&
 diff --git a/src/src/normalizer.cc b/src/src/normalizer.cc
-index 5a36414..16fa391 100644
+index 7a36fcd..ea40c55 100644
 --- a/src/src/normalizer.cc
 +++ b/src/src/normalizer.cc
-@@ -342,7 +342,7 @@ PrefixMatcher::PrefixMatcher(const std::set<absl::string_view>& dic) {
+@@ -22,8 +22,8 @@
+ #include <utility>
+ #include <vector>
+ 
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/status/status_macros.h"
+ #include "absl/strings/match.h"
+@@ -349,7 +349,7 @@ PrefixMatcher::PrefixMatcher(const std::set<absl::string_view>& dic) {
    trie_ = std::make_unique<Darts::DoubleArray>();
    if (trie_->build(key.size(), const_cast<char**>(key.data()),
                     const_cast<size_t*>(lengths.data()), nullptr) != 0) {
@@ -564,10 +601,19 @@ index 5a36414..16fa391 100644
    }
  }
 diff --git a/src/src/normalizer_test.cc b/src/src/normalizer_test.cc
-index 3225826..5ab9226 100644
+index 546935f..98c0503 100644
 --- a/src/src/normalizer_test.cc
 +++ b/src/src/normalizer_test.cc
-@@ -306,7 +306,7 @@ TEST(NormalizerTest, NormalizeFullTest) {
+@@ -20,7 +20,7 @@
+ #include <string>
+ #include <vector>
+ 
+-#include "absl/log/log.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/strings/string_view.h"
+ #include "builder.h"
+@@ -308,7 +308,7 @@ TEST(NormalizerTest, NormalizeFullTest) {
    {
      const std::string input = " I   saw a　 　girl　　";
      EXPECT_TRUE(normalizer.Normalize(input, &output, &n2i).ok());
@@ -577,10 +623,21 @@ index 3225826..5ab9226 100644
      const std::vector<size_t> expected = {1,  1,  1,       // WS (3byte)
                                            1,               // I
 diff --git a/src/src/sentencepiece_processor.cc b/src/src/sentencepiece_processor.cc
-index 6c398ee..e71876b 100644
+index b75b23b..52fb22a 100644
 --- a/src/src/sentencepiece_processor.cc
 +++ b/src/src/sentencepiece_processor.cc
-@@ -242,7 +242,7 @@ absl::Status SentencePieceProcessor::Load(absl::string_view filename) {
+@@ -25,8 +25,8 @@
+ 
+ #include "absl/container/fixed_array.h"
+ #include "absl/functional/function_ref.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/status/status_macros.h"
+ #include "absl/strings/str_cat.h"
+@@ -94,7 +94,7 @@ absl::Status SentencePieceProcessor::Load(absl::string_view filename) {
  }
  
  void SentencePieceProcessor::LoadOrDie(absl::string_view filename) {
@@ -589,51 +646,16 @@ index 6c398ee..e71876b 100644
  }
  
  absl::Status SentencePieceProcessor::Load(const ModelProto& model_proto) {
-@@ -301,13 +301,13 @@ absl::Status SentencePieceProcessor::Load(
-   }
- 
-   if (!errors.empty()) {
--    LOG(INFO) << errors.size() << "/"
-+    ABSL_LOG(INFO) << errors.size() << "/"
-               << model_proto_->self_test_data().samples_size()
-               << " samples did not pass the test.";
-     for (const auto& e : errors) {
--      LOG(INFO) << e;
-+      ABSL_LOG(INFO) << e;
-     }
--    return absl::InternalError("Self-test failures. See LOG(INFO).");
-+    return absl::InternalError("Self-test failures. See ABSL_LOG(INFO).");
-   }
- 
-   return absl::OkStatus();
-@@ -333,7 +333,7 @@ absl::Status SentencePieceProcessor::status() const {
- 
- absl::Status SentencePieceProcessor::SetVocabulary(
-     const std::vector<absl::string_view>& valid_vocab) {
--  LOG(WARNING) << "SetVocabulary will be deprecated in v0.2.3";
-+  ABSL_LOG(WARNING) << "SetVocabulary will be deprecated in v0.2.3";
-   RETURN_IF_ERROR(status());
- 
-   // TODO(taku): supports vocabulary constraint in BPE model.
-@@ -364,7 +364,7 @@ absl::Status SentencePieceProcessor::SetVocabulary(
- }
- 
- absl::Status SentencePieceProcessor::ResetVocabulary() {
--  LOG(WARNING) << "ResetVocabulary will be deprecated in v0.2.3";
-+  ABSL_LOG(WARNING) << "ResetVocabulary will be deprecated in v0.2.3";
-   RETURN_IF_ERROR(status());
-   for (auto& piece : *(model_proto_->mutable_pieces())) {
-     if (piece.type() == ModelProto::SentencePiece::UNUSED)
-@@ -376,7 +376,7 @@ absl::Status SentencePieceProcessor::ResetVocabulary() {
- 
- absl::Status SentencePieceProcessor::LoadVocabulary(absl::string_view filename,
-                                                     int threshold) {
--  LOG(WARNING) << "LoadVocabulary will be deprecated in v0.2.3";
-+  ABSL_LOG(WARNING) << "LoadVocabulary will be deprecated in v0.2.3";
-   auto input = filesystem::NewReadableFile(filename);
-   RETURN_IF_ERROR(input->status());
- 
-@@ -1351,7 +1351,7 @@ absl::Status SentencePieceProcessor::ParallelEncode(
+@@ -127,7 +127,7 @@ absl::Status SentencePieceProcessor::Load(
+     for (int i = 0; i < model_proto_->pieces_size(); ++i) {
+       auto* sp = model_proto_->mutable_pieces(i);
+       if (sp->piece() == kNullPiece) {
+-        LOG(WARNING)
++        ABSL_LOG(WARNING)
+             << "Piece at index " << i
+             << " is a null character (\\0) and byte_fallback is enabled. "
+             << "Treating it as an UNUSED piece.";
+@@ -1088,7 +1088,7 @@ absl::Status SentencePieceProcessor::ParallelEncode(
  
  #define RET_CHECK_OR_RETURN_DEFAULT(value)                                   \
    if (!status().ok()) {                                                      \
@@ -643,10 +665,10 @@ index 6c398ee..e71876b 100644
    }
  
 diff --git a/src/src/sentencepiece_processor.h b/src/src/sentencepiece_processor.h
-index 5b67188..da7e76c 100644
+index 6c23cc7..1065a57 100644
 --- a/src/src/sentencepiece_processor.h
 +++ b/src/src/sentencepiece_processor.h
-@@ -67,10 +67,10 @@ namespace sentencepiece {
+@@ -61,10 +61,10 @@ namespace sentencepiece {
  //
  //   string detok;
  //   sp.Decode(sps, &detok);
@@ -659,7 +681,7 @@ index 5b67188..da7e76c 100644
  //
  //  We can also use SentencePieceText which manages the byte-offsets
  //  between user input (output) and internal sentence pieces.
-@@ -79,12 +79,12 @@ namespace sentencepiece {
+@@ -73,12 +73,12 @@ namespace sentencepiece {
  //   sp.Encode("hello world.", &spt);
  //   // Emits the byte range of each piece.
  //   for (const auto &piece : spt.pieces()) {
@@ -674,7 +696,7 @@ index 5b67188..da7e76c 100644
  //   }
  //
  
-@@ -906,7 +906,7 @@ namespace io {
+@@ -511,7 +511,7 @@ namespace io {
  //  auto model_proto = absl::make_unique<ModelProto>();
  //  io::LoadModelProto("//path/spm.model", model_proto.get());
  //  SentencePieceProcessor sp;
@@ -684,10 +706,19 @@ index 5b67188..da7e76c 100644
  
  // Saves `model_proto` as `filename`.
 diff --git a/src/src/sentencepiece_processor_benchmarks_test.cc b/src/src/sentencepiece_processor_benchmarks_test.cc
-index ebfdbdf..d8ec3ee 100644
+index 9843f67..bc4f467 100644
 --- a/src/src/sentencepiece_processor_benchmarks_test.cc
 +++ b/src/src/sentencepiece_processor_benchmarks_test.cc
-@@ -49,19 +49,19 @@ constexpr int kNumThreads = 16;
+@@ -19,7 +19,7 @@
+ #include <vector>
+ 
+ #include "absl/flags/flag.h"
+-#include "absl/log/check.h"
++#include "absl/log/absl_check.h"
+ #include "absl/log/flags.h"
+ #include "absl/status/status.h"
+ #include "absl/strings/str_split.h"
+@@ -51,19 +51,19 @@ constexpr int kNumThreads = 16;
  
  ModelProto LoadModelProto(absl::string_view filename) {
    auto input = filesystem::NewReadableFile(filename, /*is_binary=*/true);
@@ -712,32 +743,63 @@ index ebfdbdf..d8ec3ee 100644
    return serialized;
  }
  
-@@ -72,7 +72,7 @@ void BM_Encode(benchmark::State& state, absl::string_view model_filename,
-       util::JoinPath(testing::SrcDir(), model_filename);
+@@ -74,7 +74,7 @@ void BM_Encode(benchmark::State& state, absl::string_view model_filename,
+       filesystem::JoinPath(testing::SrcDir(), model_filename);
    const ModelProto model_proto = LoadModelProto(model_fullpath);
    SentencePieceProcessor processor;
 -  CHECK_OK(processor.Load(model_proto));
 +  ABSL_CHECK_OK(processor.Load(model_proto));
  
    const std::string input_fullpath =
-       util::JoinPath(testing::SrcDir(), input_filename);
-@@ -106,7 +106,7 @@ void BM_Encode_ShortLines(benchmark::State& state,
-       util::JoinPath(testing::SrcDir(), model_filename);
+       filesystem::JoinPath(testing::SrcDir(), input_filename);
+@@ -108,7 +108,7 @@ void BM_Encode_ShortLines(benchmark::State& state,
+       filesystem::JoinPath(testing::SrcDir(), model_filename);
    const ModelProto model_proto = LoadModelProto(model_fullpath);
    SentencePieceProcessor processor;
 -  CHECK_OK(processor.Load(model_proto));
 +  ABSL_CHECK_OK(processor.Load(model_proto));
  
    const std::string input_fullpath =
-       util::JoinPath(testing::SrcDir(), input_filename);
+       filesystem::JoinPath(testing::SrcDir(), input_filename);
+@@ -139,7 +139,7 @@ void BM_Decode(benchmark::State& state, absl::string_view model_filename,
+       filesystem::JoinPath(testing::SrcDir(), model_filename);
+   const ModelProto model_proto = LoadModelProto(model_fullpath);
+   SentencePieceProcessor processor;
+-  CHECK_OK(processor.Load(model_proto));
++  ABSL_CHECK_OK(processor.Load(model_proto));
+ 
+   const std::string input_fullpath =
+       filesystem::JoinPath(testing::SrcDir(), input_filename);
+@@ -147,8 +147,8 @@ void BM_Decode(benchmark::State& state, absl::string_view model_filename,
+ 
+   std::vector<int> ids;
+   std::vector<std::string> pieces;
+-  CHECK_OK(processor.Encode(input, &ids));
+-  CHECK_OK(processor.Encode(input, &pieces));
++  ABSL_CHECK_OK(processor.Encode(input, &ids));
++  ABSL_CHECK_OK(processor.Encode(input, &pieces));
+ 
+   std::string detokenized;
+   for (auto s : state) {
 diff --git a/src/src/sentencepiece_processor_parallel_test.cc b/src/src/sentencepiece_processor_parallel_test.cc
-index 6853882..d2a3d4c 100644
+index e458a84..ce36100 100644
 --- a/src/src/sentencepiece_processor_parallel_test.cc
 +++ b/src/src/sentencepiece_processor_parallel_test.cc
-@@ -52,8 +52,8 @@ class SentencePieceProcessorMaxLoops : public SentencePieceProcessor {
+@@ -17,8 +17,8 @@
+ #include <string>
+ #include <vector>
+ 
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/strings/str_cat.h"
+ #include "filesystem.h"
+ #include "sentencepiece.pb.h"
+@@ -54,8 +54,8 @@ class SentencePieceProcessorMaxLoops : public SentencePieceProcessor {
  std::string LoadTestData(const std::string& filename, int num_lines) {
    auto fs = filesystem::NewReadableFile(
-       util::JoinPath(::testing::SrcDir(), filename));
+       filesystem::JoinPath(::testing::SrcDir(), filename));
 -  CHECK(fs);
 -  CHECK_GT(num_lines, 0);
 +  ABSL_CHECK(fs);
@@ -745,8 +807,8 @@ index 6853882..d2a3d4c 100644
    std::string test_data, line;
    for (int i = 0; i < num_lines; ++i) {
      if (!fs->ReadLine(&line)) break;
-@@ -68,7 +68,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEmptyString) {
-       util::JoinPath(::testing::SrcDir(), "test_oss_model.model");
+@@ -70,7 +70,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEmptyString) {
+       ::testing::SrcDir(), "botchan_en_unigram_1000.model");
  
    SentencePieceProcessor sp;
 -  CHECK_OK(sp.Load(test_model_file));
@@ -754,7 +816,7 @@ index 6853882..d2a3d4c 100644
  
    std::vector<int> sequential_encode_ids;
    std::vector<int> parallel_encode_ids;
-@@ -80,7 +80,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEmptyString) {
+@@ -82,7 +82,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEmptyString) {
  
    for (const int chunk_size : {128, 256, 512}) {
      parallel_encode_ids.clear();
@@ -763,8 +825,8 @@ index 6853882..d2a3d4c 100644
          sp.ParallelEncode("", chunk_size, thread_pool, &parallel_encode_ids));
      EXPECT_EQ(sequential_encode_ids, parallel_encode_ids);
    }
-@@ -91,7 +91,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEn) {
-       util::JoinPath(::testing::SrcDir(), "test_oss_model.model");
+@@ -93,7 +93,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEn) {
+       ::testing::SrcDir(), "botchan_en_unigram_1000.model");
  
    SentencePieceProcessor sp;
 -  CHECK_OK(sp.Load(test_model_file));
@@ -772,7 +834,7 @@ index 6853882..d2a3d4c 100644
  
    ThreadPool thread_pool(4);
  
-@@ -100,11 +100,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEn) {
+@@ -102,11 +102,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestEn) {
  
    // Check English tokenized correctly in parallel
    const std::string en_test_data = LoadTestData("botchan.txt", 20);
@@ -786,8 +848,8 @@ index 6853882..d2a3d4c 100644
                                 &parallel_encode_ids));
      EXPECT_EQ(sequential_encode_ids, parallel_encode_ids);
    }
-@@ -116,7 +116,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithUNK) {
-       util::JoinPath(::testing::SrcDir(), "botchan_1000_bpe.model");
+@@ -118,7 +118,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithUNK) {
+       filesystem::JoinPath(::testing::SrcDir(), "botchan_en_bpe_1000.model");
  
    SentencePieceProcessor sp;
 -  CHECK_OK(sp.Load(test_model_file));
@@ -795,7 +857,7 @@ index 6853882..d2a3d4c 100644
  
    ThreadPool thread_pool(4);
  
-@@ -125,11 +125,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithUNK) {
+@@ -127,11 +127,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithUNK) {
    std::vector<int> sequential_encode_ids;
    std::vector<int> parallel_encode_ids;
  
@@ -809,8 +871,8 @@ index 6853882..d2a3d4c 100644
                                 &parallel_encode_ids));
      EXPECT_EQ(parallel_encode_ids.size(), sequential_encode_ids.size());
      EXPECT_EQ(sequential_encode_ids, parallel_encode_ids);
-@@ -142,7 +142,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByte) {
-       ::testing::SrcDir(), "wagahaiwa_nekodearu_2000_bpe_byte.model");
+@@ -144,7 +144,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByte) {
+       ::testing::SrcDir(), "wagahaiwa_nekodearu_ja_bpe_byte_2000.model");
  
    SentencePieceProcessor sp;
 -  CHECK_OK(sp.Load(test_model_file));
@@ -818,7 +880,7 @@ index 6853882..d2a3d4c 100644
  
    ThreadPool thread_pool(4);
  
-@@ -151,11 +151,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByte) {
+@@ -153,11 +153,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByte) {
    std::vector<int> sequential_encode_ids;
    std::vector<int> parallel_encode_ids;
  
@@ -832,8 +894,8 @@ index 6853882..d2a3d4c 100644
                                 &parallel_encode_ids));
      EXPECT_EQ(parallel_encode_ids.size(), sequential_encode_ids.size());
      EXPECT_EQ(sequential_encode_ids, parallel_encode_ids);
-@@ -168,7 +168,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTZeroLoops) {
-       ::testing::SrcDir(), "wagahaiwa_nekodearu_2000_bpe_byte.model");
+@@ -170,7 +170,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTZeroLoops) {
+       ::testing::SrcDir(), "wagahaiwa_nekodearu_ja_bpe_byte_2000.model");
  
    SentencePieceProcessorMaxLoops sp(0);
 -  CHECK_OK(sp.Load(test_model_file));
@@ -841,7 +903,7 @@ index 6853882..d2a3d4c 100644
  
    ThreadPool thread_pool(4);
  
-@@ -177,11 +177,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTZeroLoops) {
+@@ -179,11 +179,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTZeroLoops) {
    SentencePieceText sequential_encode_spt;
    SentencePieceText parallel_encode_spt;
  
@@ -855,8 +917,8 @@ index 6853882..d2a3d4c 100644
                                 &parallel_encode_spt));
      EXPECT_EQ(parallel_encode_spt.pieces_size(),
                sequential_encode_spt.pieces_size());
-@@ -195,7 +195,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTOneLoop) {
-       ::testing::SrcDir(), "wagahaiwa_nekodearu_2000_bpe_byte.model");
+@@ -197,7 +197,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTOneLoop) {
+       ::testing::SrcDir(), "wagahaiwa_nekodearu_ja_bpe_byte_2000.model");
  
    SentencePieceProcessorMaxLoops sp(1);
 -  CHECK_OK(sp.Load(test_model_file));
@@ -864,7 +926,7 @@ index 6853882..d2a3d4c 100644
  
    ThreadPool thread_pool(1);
  
-@@ -204,11 +204,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTOneLoop) {
+@@ -206,11 +206,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPTOneLoop) {
    SentencePieceText sequential_encode_spt;
    SentencePieceText parallel_encode_spt;
  
@@ -878,8 +940,8 @@ index 6853882..d2a3d4c 100644
                                 &parallel_encode_spt));
      ExpectSptEqual(sequential_encode_spt, parallel_encode_spt);
    }
-@@ -220,7 +220,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPT) {
-       ::testing::SrcDir(), "wagahaiwa_nekodearu_2000_bpe_byte.model");
+@@ -222,7 +222,7 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPT) {
+       ::testing::SrcDir(), "wagahaiwa_nekodearu_ja_bpe_byte_2000.model");
  
    SentencePieceProcessor sp;
 -  CHECK_OK(sp.Load(test_model_file));
@@ -887,7 +949,7 @@ index 6853882..d2a3d4c 100644
  
    ThreadPool thread_pool(4);
  
-@@ -229,11 +229,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPT) {
+@@ -231,11 +231,11 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestJaWithByteIntoSPT) {
    SentencePieceText sequential_encode_spt;
    SentencePieceText parallel_encode_spt;
  
@@ -901,9 +963,9 @@ index 6853882..d2a3d4c 100644
                                 &parallel_encode_spt));
      ExpectSptEqual(sequential_encode_spt, parallel_encode_spt);
    }
-@@ -243,19 +243,19 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestBotchan) {
+@@ -245,19 +245,19 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestBotchan) {
    std::string test_model_file =
-       util::JoinPath(::testing::SrcDir(), "botchan_1000_bpe.model");
+       filesystem::JoinPath(::testing::SrcDir(), "botchan_en_bpe_1000.model");
    SentencePieceProcessor sp;
 -  CHECK_OK(sp.Load(test_model_file));
 +  ABSL_CHECK_OK(sp.Load(test_model_file));
@@ -924,11 +986,66 @@ index 6853882..d2a3d4c 100644
                                 &parallel_encode_spt));
      ExpectSptEqual(sequential_encode_spt, parallel_encode_spt);
    }
+@@ -267,8 +267,8 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestExtraOptions) {
+   const std::string test_model_file =
+       filesystem::JoinPath(::testing::SrcDir(), "botchan_en_bpe_1000.model");
+   SentencePieceProcessor sp;
+-  CHECK_OK(sp.Load(test_model_file));
+-  CHECK_OK(sp.SetEncodeExtraOptions("bos:eos:reverse:unk_piece"));
++  ABSL_CHECK_OK(sp.Load(test_model_file));
++  ABSL_CHECK_OK(sp.SetEncodeExtraOptions("bos:eos:reverse:unk_piece"));
+ 
+   ThreadPool thread_pool(4);
+   const std::string en_test_data = LoadTestData("botchan.txt", 25);
+@@ -279,18 +279,18 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestExtraOptions) {
+     std::vector<int> expected_ids;
+     std::vector<std::string> expected_pieces;
+     SentencePieceText expected_spt;
+-    CHECK_OK(sp.Encode(input, &expected_ids));
+-    CHECK_OK(sp.Encode(input, &expected_pieces));
+-    CHECK_OK(sp.Encode(input, &expected_spt));
++    ABSL_CHECK_OK(sp.Encode(input, &expected_ids));
++    ABSL_CHECK_OK(sp.Encode(input, &expected_pieces));
++    ABSL_CHECK_OK(sp.Encode(input, &expected_spt));
+ 
+     for (const int chunk_size : {64, 128, 256}) {
+       std::vector<int> actual_ids;
+       std::vector<std::string> actual_pieces;
+       SentencePieceText actual_spt;
+-      CHECK_OK(sp.ParallelEncode(input, chunk_size, thread_pool, &actual_ids));
+-      CHECK_OK(
++      ABSL_CHECK_OK(sp.ParallelEncode(input, chunk_size, thread_pool, &actual_ids));
++      ABSL_CHECK_OK(
+           sp.ParallelEncode(input, chunk_size, thread_pool, &actual_pieces));
+-      CHECK_OK(sp.ParallelEncode(input, chunk_size, thread_pool, &actual_spt));
++      ABSL_CHECK_OK(sp.ParallelEncode(input, chunk_size, thread_pool, &actual_spt));
+       EXPECT_EQ(expected_ids, actual_ids);
+       EXPECT_EQ(expected_pieces, actual_pieces);
+       ExpectSptEqual(expected_spt, actual_spt);
+@@ -299,14 +299,14 @@ TEST(SentencepieceProcessorTest, ParallelEncodeTestExtraOptions) {
+ 
+   std::vector<int> expected_ja_ids;
+   std::vector<std::string> expected_ja_pieces;
+-  CHECK_OK(sp.Encode(ja_test_data, &expected_ja_ids));
+-  CHECK_OK(sp.Encode(ja_test_data, &expected_ja_pieces));
++  ABSL_CHECK_OK(sp.Encode(ja_test_data, &expected_ja_ids));
++  ABSL_CHECK_OK(sp.Encode(ja_test_data, &expected_ja_pieces));
+   for (const int chunk_size : {128, 256}) {
+     std::vector<int> actual_ja_ids;
+     std::vector<std::string> actual_ja_pieces;
+-    CHECK_OK(sp.ParallelEncode(ja_test_data, chunk_size, thread_pool,
++    ABSL_CHECK_OK(sp.ParallelEncode(ja_test_data, chunk_size, thread_pool,
+                                &actual_ja_ids));
+-    CHECK_OK(sp.ParallelEncode(ja_test_data, chunk_size, thread_pool,
++    ABSL_CHECK_OK(sp.ParallelEncode(ja_test_data, chunk_size, thread_pool,
+                                &actual_ja_pieces));
+     EXPECT_EQ(expected_ja_ids, actual_ja_ids);
+     EXPECT_EQ(expected_ja_pieces, actual_ja_pieces);
 diff --git a/src/src/sentencepiece_processor_test.cc b/src/src/sentencepiece_processor_test.cc
-index d885453..74f255e 100644
+index a5bf653..3736b13 100644
 --- a/src/src/sentencepiece_processor_test.cc
 +++ b/src/src/sentencepiece_processor_test.cc
-@@ -529,7 +529,7 @@ TEST(SentencepieceProcessorTest, SampleEncodeTest) {
+@@ -520,7 +520,7 @@ TEST(SentencepieceProcessorTest, SampleEncodeTest) {
      else if (GetSpVec(nbest_result[1].first) == output)
        freq[1]++;
      else
@@ -937,7 +1054,7 @@ index d885453..74f255e 100644
    }
  
    const float expected_prob =
-@@ -1410,7 +1410,7 @@ TEST(SentencePieceProcessorTest, SkipNormalizationTest) {
+@@ -1385,7 +1385,7 @@ TEST(SentencePieceProcessorTest, SkipNormalizationTest) {
  
    std::vector<std::string> pieces;
    EXPECT_TRUE(sp.Encode("AB<USER>C<uSEr>", &pieces).ok());
@@ -947,10 +1064,21 @@ index d885453..74f255e 100644
                  {WS, "a", "b", "<USER>", "c", "<", "u", "s", "e", "r", ">"}),
              pieces);
 diff --git a/src/src/sentencepiece_trainer.cc b/src/src/sentencepiece_trainer.cc
-index 65ff242..6678f87 100644
+index 8effff4..5830c8a 100644
 --- a/src/src/sentencepiece_trainer.cc
 +++ b/src/src/sentencepiece_trainer.cc
-@@ -102,7 +102,7 @@ absl::Status SentencePieceTrainer::Train(
+@@ -17,8 +17,8 @@
+ #include <string>
+ #include <vector>
+ 
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/status/status_macros.h"
+ #include "absl/strings/numbers.h"
+@@ -146,7 +146,7 @@ absl::Status SentencePieceTrainer::Train(const TrainerComponents& components,
      info += "denormalizer_spec {}";
    }
  
@@ -959,7 +1087,16 @@ index 65ff242..6678f87 100644
  
    if (serialized_model_proto) {
      ModelProto model_proto;
-@@ -119,7 +119,7 @@ absl::Status SentencePieceTrainer::Train(
+@@ -163,7 +163,7 @@ absl::Status SentencePieceTrainer::Train(const TrainerComponents& components,
+ absl::Status SentencePieceTrainer::Train(absl::string_view args,
+                                          const TrainerComponents& components,
+                                          std::string* serialized_model_proto) {
+-  LOG(INFO) << "Running command: " << args.data();
++  ABSL_LOG(INFO) << "Running command: " << args.data();
+   TrainerComponents copied_components = components;
+   ABSL_RETURN_IF_ERROR(MergeSpecsFromArgs(args, &copied_components));
+   return Train(copied_components, serialized_model_proto);
+@@ -234,7 +234,7 @@ absl::Status SentencePieceTrainer::Train(
  NormalizerSpec SentencePieceTrainer::GetNormalizerSpec(absl::string_view name) {
    NormalizerSpec spec;
    spec.set_name(name.data(), name.size());
@@ -968,19 +1105,19 @@ index 65ff242..6678f87 100644
        spec.name(), spec.mutable_precompiled_charsmap()));
    return spec;
  }
-@@ -224,7 +224,7 @@ absl::Status SentencePieceTrainer::MergeSpecsFromArgs(
- absl::Status SentencePieceTrainer::Train(absl::string_view args,
-                                          SentenceIterator* sentence_iterator,
-                                          std::string* serialized_model_proto) {
--  LOG(INFO) << "Running command: " << args.data();
-+  ABSL_LOG(INFO) << "Running command: " << args.data();
-   TrainerSpec trainer_spec;
-   NormalizerSpec normalizer_spec;
-   NormalizerSpec denormalizer_spec;
 diff --git a/src/src/sentencepiece_trainer_test.cc b/src/src/sentencepiece_trainer_test.cc
-index c7d0b19..6edf5f7 100644
+index 07c936a..fb22af2 100644
 --- a/src/src/sentencepiece_trainer_test.cc
 +++ b/src/src/sentencepiece_trainer_test.cc
+@@ -17,7 +17,7 @@
+ #include <gmock/gmock.h>
+ #include <gtest/gtest.h>
+ 
+-#include "absl/log/check.h"
++#include "absl/log/absl_check.h"
+ #include "absl/status/status.h"
+ #include "absl/status/status_matchers.h"
+ #include "absl/strings/str_cat.h"
 @@ -123,7 +123,7 @@ TEST(SentencePieceTrainerTest, TrainFromIterator) {
    std::vector<std::string> sentences;
    {
@@ -990,11 +1127,35 @@ index c7d0b19..6edf5f7 100644
      std::string line;
      while (fs->ReadLine(&line)) sentences.emplace_back(line);
    }
+diff --git a/src/src/spec_parser.h b/src/src/spec_parser.h
+index 3438a58..4ec85be 100644
+--- a/src/src/spec_parser.h
++++ b/src/src/spec_parser.h
+@@ -107,7 +107,7 @@ namespace sentencepiece {
+ 
+ #define PARSE_DEPRECATED(param_name)                               \
+   if (name == #param_name) {                                       \
+-    LOG(WARNING) << "--" << name << " is deprecated and ignored."; \
++    ABSL_LOG(WARNING) << "--" << name << " is deprecated and ignored."; \
+     return absl::OkStatus();                                       \
+   }
+ 
 diff --git a/src/src/spm_decode_main.cc b/src/src/spm_decode_main.cc
-index 97cde99..9491419 100644
+index 10850a0..0a5d645 100644
 --- a/src/src/spm_decode_main.cc
 +++ b/src/src/spm_decode_main.cc
-@@ -49,15 +49,15 @@ int main(int argc, char *argv[]) {
+@@ -16,8 +16,8 @@
+ #include <vector>
+ 
+ #include "absl/flags/flag.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/strings/numbers.h"
+ #include "absl/strings/str_split.h"
+ #include "absl/types/span.h"
+@@ -48,15 +48,15 @@ int main(int argc, char* argv[]) {
    if (rest_args.empty())
      rest_args.push_back("");  // empty means that reading from stdin.
  
@@ -1013,19 +1174,14 @@ index 97cde99..9491419 100644
 +  ABSL_QCHECK_OK(output->status());
  
    std::string detok, line;
-   sentencepiece::SentencePieceText spt;
-@@ -75,38 +75,38 @@ int main(int argc, char *argv[]) {
+   std::function<void(absl::Span<const absl::string_view> pieces)> process;
+@@ -76,30 +76,30 @@ int main(int argc, char* argv[]) {
    if (absl::GetFlag(FLAGS_input_format) == "piece") {
      if (absl::GetFlag(FLAGS_output_format) == "string") {
-       process = [&](const std::vector<std::string> &pieces) {
+       process = [&](absl::Span<const absl::string_view> pieces) {
 -        QCHECK_OK(sp.Decode(pieces, &detok));
 +        ABSL_QCHECK_OK(sp.Decode(pieces, &detok));
          output->WriteLine(detok);
-       };
-     } else if (absl::GetFlag(FLAGS_output_format) == "proto") {
-       process = [&](const std::vector<std::string> &pieces) {
--        QCHECK_OK(sp.Decode(pieces, &spt));
-+        ABSL_QCHECK_OK(sp.Decode(pieces, &spt));
        };
      } else {
 -      LOG(FATAL) << "Unknown output format: "
@@ -1034,15 +1190,10 @@ index 97cde99..9491419 100644
      }
    } else if (absl::GetFlag(FLAGS_input_format) == "id") {
      if (absl::GetFlag(FLAGS_output_format) == "string") {
-       process = [&](const std::vector<std::string> &pieces) {
+       process = [&](absl::Span<const absl::string_view> pieces) {
 -        QCHECK_OK(sp.Decode(ToIds(pieces), &detok));
 +        ABSL_QCHECK_OK(sp.Decode(ToIds(pieces), &detok));
          output->WriteLine(detok);
-       };
-     } else if (absl::GetFlag(FLAGS_output_format) == "proto") {
-       process = [&](const std::vector<std::string> &pieces) {
--        QCHECK_OK(sp.Decode(ToIds(pieces), &spt));
-+        ABSL_QCHECK_OK(sp.Decode(ToIds(pieces), &spt));
        };
      } else {
 -      LOG(FATAL) << "Unknown output format: "
@@ -1054,18 +1205,29 @@ index 97cde99..9491419 100644
 +    ABSL_LOG(FATAL) << "Unknown input format: " << absl::GetFlag(FLAGS_input_format);
    }
  
-   for (const auto &filename : rest_args) {
+   for (const auto& filename : rest_args) {
      auto input = sentencepiece::filesystem::NewReadableFile(filename);
 -    QCHECK_OK(input->status());
 +    ABSL_QCHECK_OK(input->status());
      while (input->ReadLine(&line)) {
-       const auto pieces = absl::StrSplit(line, " ");
+       const std::vector<absl::string_view> pieces = absl::StrSplit(line, " ");
        process(pieces);
 diff --git a/src/src/spm_encode_main.cc b/src/src/spm_encode_main.cc
-index 44328f7..a1b73e5 100644
+index c5376d5..07cb94f 100644
 --- a/src/src/spm_encode_main.cc
 +++ b/src/src/spm_encode_main.cc
-@@ -74,20 +74,20 @@ int main(int argc, char* argv[]) {
+@@ -20,8 +20,8 @@
+ 
+ #include "absl/container/flat_hash_map.h"
+ #include "absl/flags/flag.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/strings/str_cat.h"
+ #include "absl/strings/str_join.h"
+ #include "absl/strings/string_view.h"
+@@ -74,15 +74,15 @@ int main(int argc, char* argv[]) {
    if (rest_args.empty())
      rest_args.push_back("");  // empty means that reading from stdin.
  
@@ -1078,12 +1240,6 @@ index 44328f7..a1b73e5 100644
 +  ABSL_QCHECK_OK(sp.Load(absl::GetFlag(FLAGS_model)));
 +  ABSL_QCHECK_OK(sp.SetEncodeExtraOptions(absl::GetFlag(FLAGS_extra_options)));
  
-   if (!absl::GetFlag(FLAGS_vocabulary).empty()) {
--    QCHECK_OK(sp.LoadVocabulary(absl::GetFlag(FLAGS_vocabulary),
-+    ABSL_QCHECK_OK(sp.LoadVocabulary(absl::GetFlag(FLAGS_vocabulary),
-                                 absl::GetFlag(FLAGS_vocabulary_threshold)));
-   }
- 
    auto output =
        sentencepiece::filesystem::NewWritableFile(absl::GetFlag(FLAGS_output));
 -  QCHECK_OK(output->status());
@@ -1091,7 +1247,7 @@ index 44328f7..a1b73e5 100644
  
    std::string line;
    std::vector<std::string> sps;
-@@ -104,7 +104,7 @@ int main(int argc, char* argv[]) {
+@@ -98,7 +98,7 @@ int main(int argc, char* argv[]) {
  
    if (absl::GetFlag(FLAGS_generate_vocabulary)) {
      process = [&](absl::string_view line) {
@@ -1100,7 +1256,7 @@ index 44328f7..a1b73e5 100644
        for (const auto& piece : spt.pieces()) {
          if (!sp.IsUnknown(piece.id()) && !sp.IsControl(piece.id()))
            vocab[piece.piece()]++;
-@@ -112,56 +112,56 @@ int main(int argc, char* argv[]) {
+@@ -106,46 +106,46 @@ int main(int argc, char* argv[]) {
      };
    } else if (absl::GetFlag(FLAGS_output_format) == "piece") {
      process = [&](absl::string_view line) {
@@ -1114,9 +1270,6 @@ index 44328f7..a1b73e5 100644
 +      ABSL_QCHECK_OK(sp.Encode(line, &ids));
        output->WriteLine(absl::StrJoin(ids, " "));
      };
-   } else if (absl::GetFlag(FLAGS_output_format) == "proto") {
--    process = [&](absl::string_view line) { QCHECK_OK(sp.Encode(line, &spt)); };
-+    process = [&](absl::string_view line) { ABSL_QCHECK_OK(sp.Encode(line, &spt)); };
    } else if (absl::GetFlag(FLAGS_output_format) == "sample_piece") {
      process = [&](absl::string_view line) {
 -      QCHECK_OK(sp.SampleEncode(line, nbest_size, alpha, &sps));
@@ -1128,11 +1281,6 @@ index 44328f7..a1b73e5 100644
 -      QCHECK_OK(sp.SampleEncode(line, nbest_size, alpha, &ids));
 +      ABSL_QCHECK_OK(sp.SampleEncode(line, nbest_size, alpha, &ids));
        output->WriteLine(absl::StrJoin(ids, " "));
-     };
-   } else if (absl::GetFlag(FLAGS_output_format) == "sample_proto") {
-     process = [&](absl::string_view line) {
--      QCHECK_OK(sp.SampleEncode(line, nbest_size, alpha, &spt));
-+      ABSL_QCHECK_OK(sp.SampleEncode(line, nbest_size, alpha, &spt));
      };
    } else if (absl::GetFlag(FLAGS_output_format) == "nbest_piece") {
      process = [&](absl::string_view line) {
@@ -1150,11 +1298,6 @@ index 44328f7..a1b73e5 100644
          output->WriteLine(absl::StrJoin(result, " "));
        }
      };
-   } else if (absl::GetFlag(FLAGS_output_format) == "nbest_proto") {
-     process = [&](absl::string_view line) {
--      QCHECK_OK(sp.NBestEncode(line, nbest_size, &nbest_spt));
-+      ABSL_QCHECK_OK(sp.NBestEncode(line, nbest_size, &nbest_spt));
-     };
    } else {
 -    LOG(FATAL) << "Unknown output format: "
 +    ABSL_LOG(FATAL) << "Unknown output format: "
@@ -1169,10 +1312,21 @@ index 44328f7..a1b73e5 100644
        process(line);
      }
 diff --git a/src/src/spm_export_vocab_main.cc b/src/src/spm_export_vocab_main.cc
-index ed3c577..25db108 100644
+index b2f2b7f..9eed841 100644
 --- a/src/src/spm_export_vocab_main.cc
 +++ b/src/src/spm_export_vocab_main.cc
-@@ -32,11 +32,11 @@ int main(int argc, char *argv[]) {
+@@ -16,8 +16,8 @@
+ #include <string>
+ 
+ #include "absl/flags/flag.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "filesystem.h"
+ #include "init.h"
+ #include "sentencepiece_model.pb.h"
+@@ -33,11 +33,11 @@ int main(int argc, char* argv[]) {
    sentencepiece::ParseCommandLineFlags(argv[0], &argc, &argv, true);
  
    sentencepiece::SentencePieceProcessor sp;
@@ -1185,8 +1339,8 @@ index ed3c577..25db108 100644
 +  ABSL_QCHECK_OK(output->status());
  
    if (absl::GetFlag(FLAGS_output_format) == "vocab") {
-     for (const auto &piece : sp.model_proto().pieces()) {
-@@ -51,7 +51,7 @@ int main(int argc, char *argv[]) {
+     for (const auto& piece : sp.model_proto().pieces()) {
+@@ -52,7 +52,7 @@ int main(int argc, char* argv[]) {
        output->WriteLine(os.str());
      }
    } else {
@@ -1196,12 +1350,23 @@ index ed3c577..25db108 100644
    }
  
 diff --git a/src/src/spm_normalize_main.cc b/src/src/spm_normalize_main.cc
-index e15fa32..d88705c 100644
+index 5fb6e40..7cedc62 100644
 --- a/src/src/spm_normalize_main.cc
 +++ b/src/src/spm_normalize_main.cc
-@@ -63,17 +63,17 @@ int main(int argc, char *argv[]) {
+@@ -15,8 +15,8 @@
+ #include <string>
+ 
+ #include "absl/flags/flag.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "builder.h"
+ #include "filesystem.h"
+ #include "init.h"
+@@ -63,17 +63,17 @@ int main(int argc, char* argv[]) {
+ 
    if (!absl::GetFlag(FLAGS_model).empty()) {
-     ModelProto model_proto;
      SentencePieceProcessor sp;
 -    QCHECK_OK(sp.Load(absl::GetFlag(FLAGS_model)));
 +    ABSL_QCHECK_OK(sp.Load(absl::GetFlag(FLAGS_model)));
@@ -1221,7 +1386,7 @@ index e15fa32..d88705c 100644
                    "normalization_rule_name flag.";
    }
  
-@@ -87,14 +87,14 @@ int main(int argc, char *argv[]) {
+@@ -87,14 +87,14 @@ int main(int argc, char* argv[]) {
  
    if (absl::GetFlag(FLAGS_decompile)) {
      Builder::CharsMap chars_map;
@@ -1239,9 +1404,9 @@ index e15fa32..d88705c 100644
  
      if (rest_args.empty()) {
        rest_args.push_back("");  // empty means that read from stdin.
-@@ -103,7 +103,7 @@ int main(int argc, char *argv[]) {
+@@ -103,7 +103,7 @@ int main(int argc, char* argv[]) {
      std::string line;
-     for (const auto &filename : rest_args) {
+     for (const auto& filename : rest_args) {
        auto input = sentencepiece::filesystem::NewReadableFile(filename);
 -      QCHECK_OK(input->status());
 +      ABSL_QCHECK_OK(input->status());
@@ -1249,10 +1414,21 @@ index e15fa32..d88705c 100644
          output->WriteLine(normalizer.Normalize(line));
        }
 diff --git a/src/src/spm_train_main.cc b/src/src/spm_train_main.cc
-index 7218bbc..f315127 100644
+index 8dae25f..361d63f 100644
 --- a/src/src/spm_train_main.cc
 +++ b/src/src/spm_train_main.cc
-@@ -171,8 +171,8 @@ int main(int argc, char* argv[]) {
+@@ -17,8 +17,8 @@
+ #include <vector>
+ 
+ #include "absl/flags/flag.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/strings/str_join.h"
+ #include "absl/strings/str_split.h"
+ #include "absl/strings/string_view.h"
+@@ -176,8 +176,8 @@ int main(int argc, char* argv[]) {
    sentencepiece::NormalizerSpec normalizer_spec;
    NormalizerSpec denormalizer_spec;
  
@@ -1263,7 +1439,7 @@ index 7218bbc..f315127 100644
  
    if (absl::GetFlag(FLAGS_random_seed) !=
        std::numeric_limits<uint32_t>::max()) {
-@@ -182,7 +182,7 @@ int main(int argc, char* argv[]) {
+@@ -187,7 +187,7 @@ int main(int argc, char* argv[]) {
    auto load_lines = [](absl::string_view filename) {
      std::vector<std::string> lines;
      auto input = sentencepiece::filesystem::NewReadableFile(filename);
@@ -1272,7 +1448,7 @@ index 7218bbc..f315127 100644
      std::string line;
      while (input->ReadLine(&line)) lines.emplace_back(line);
      return lines;
-@@ -279,10 +279,10 @@ int main(int argc, char* argv[]) {
+@@ -277,10 +277,10 @@ int main(int argc, char* argv[]) {
      denormalizer_spec.set_escape_whitespaces(false);
    }
  
@@ -1286,12 +1462,21 @@ index 7218bbc..f315127 100644
  
    return 0;
 diff --git a/src/src/trainer_factory.cc b/src/src/trainer_factory.cc
-index 6fe73c3..757fec0 100644
+index 1b9534b..d62b88d 100644
 --- a/src/src/trainer_factory.cc
 +++ b/src/src/trainer_factory.cc
-@@ -43,7 +43,7 @@ std::unique_ptr<TrainerInterface> TrainerFactory::Create(
+@@ -16,7 +16,7 @@
+ 
+ #include <memory>
+ 
+-#include "absl/log/log.h"
++#include "absl/log/absl_log.h"
+ #include "bpe_model_trainer.h"
+ #include "char_model_trainer.h"
+ #include "unigram_model_trainer.h"
+@@ -42,7 +42,7 @@ std::unique_ptr<TrainerInterface> TrainerFactory::Create(
+       return std::make_unique<character::Trainer>(trainer_spec, normalizer_spec,
                                                    denormalizer_spec);
-       break;
      default:
 -      LOG(FATAL) << "Unknown model_type: " << trainer_spec.model_type();
 +      ABSL_LOG(FATAL) << "Unknown model_type: " << trainer_spec.model_type();
@@ -1299,37 +1484,21 @@ index 6fe73c3..757fec0 100644
    }
  
 diff --git a/src/src/trainer_interface.cc b/src/src/trainer_interface.cc
-index 6570dab..0df1c3c 100644
+index 4633c79..5e6fb7b 100644
 --- a/src/src/trainer_interface.cc
 +++ b/src/src/trainer_interface.cc
-@@ -69,17 +69,17 @@ absl::Status VerifySpec(const TrainerSpec& trainer_spec) {
-         << "seed_sentencepieces_file is only supported for UNIGRAM model.";
-   }
- 
--#define CHECK_RANGE(variable, minval, maxval) \
-+#define ABSL_CHECK_RANGE(variable, minval, maxval) \
-   RET_CHECK(variable >= minval && variable <= maxval)
- 
--  CHECK_RANGE(trainer_spec.character_coverage(), 0.98, 1.0);
--  CHECK_RANGE(trainer_spec.max_sentencepiece_length(), 1, 512);
--  CHECK_RANGE(trainer_spec.num_sub_iterations(), 1, 10);
--  CHECK_RANGE(trainer_spec.num_threads(), 1, 1024);
--  CHECK_RANGE(trainer_spec.self_test_sample_size(), 0, 1000);
--  CHECK_RANGE(trainer_spec.shrinking_factor(), 0.5, 0.95);
--  CHECK_RANGE(trainer_spec.max_sentence_length(), 10, 1073741824);
--#undef CHECK_RANGE
-+  ABSL_CHECK_RANGE(trainer_spec.character_coverage(), 0.98, 1.0);
-+  ABSL_CHECK_RANGE(trainer_spec.max_sentencepiece_length(), 1, 512);
-+  ABSL_CHECK_RANGE(trainer_spec.num_sub_iterations(), 1, 10);
-+  ABSL_CHECK_RANGE(trainer_spec.num_threads(), 1, 1024);
-+  ABSL_CHECK_RANGE(trainer_spec.self_test_sample_size(), 0, 1000);
-+  ABSL_CHECK_RANGE(trainer_spec.shrinking_factor(), 0.5, 0.95);
-+  ABSL_CHECK_RANGE(trainer_spec.max_sentence_length(), 10, 1073741824);
-+#undef ABSL_CHECK_RANGE
- 
-   RET_CHECK(trainer_spec.input_sentence_size() <= 0 ||
-             trainer_spec.input_sentence_size() > 100);
-@@ -118,7 +118,7 @@ class SentenceSelector {
+@@ -24,8 +24,8 @@
+ #include "absl/container/flat_hash_map.h"
+ #include "absl/container/flat_hash_set.h"
+ #include "absl/flags/flag.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/status/status_macros.h"
+ #include "absl/strings/match.h"
+@@ -157,7 +157,7 @@ class SentenceSelector {
          sampler_ = std::make_unique<Sampler>(
              sentences, spec_->input_sentence_size(), kSeed);
        } else {
@@ -1338,7 +1507,7 @@ index 6570dab..0df1c3c 100644
              << "First " << spec_->input_sentence_size()
              << " sentences are selected. Remaining sentences are discarded.";
        }
-@@ -127,12 +127,12 @@ class SentenceSelector {
+@@ -166,12 +166,12 @@ class SentenceSelector {
  
    void Finish() const {
      if (sentences_->size() > kTooBigSentencesSize) {
@@ -1354,7 +1523,7 @@ index 6570dab..0df1c3c 100644
                        "the entire corpus.";
      }
    }
-@@ -152,7 +152,7 @@ class SentenceSelector {
+@@ -191,7 +191,7 @@ class SentenceSelector {
      }
  
      if (total_size() > 0 && total_size() % kTooBigSentencesSize == 0) {
@@ -1363,7 +1532,7 @@ index 6570dab..0df1c3c 100644
      }
  
      return true;
-@@ -190,7 +190,7 @@ void MultiFileSentenceIterator::Next() {
+@@ -229,7 +229,7 @@ void MultiFileSentenceIterator::Next() {
    if (!read_done_ && file_index_ < files_.size()) {
      const auto& filename = files_[file_index_++];
      fp_ = filesystem::NewReadableFile(filename);
@@ -1372,7 +1541,7 @@ index 6570dab..0df1c3c 100644
      if (fp_->status() != absl::OkStatus()) {
        file_index_ = files_.size();
        read_done_ = false;
-@@ -249,7 +249,7 @@ bool TrainerInterface::IsValidSentencePiece(
+@@ -288,7 +288,7 @@ bool TrainerInterface::IsValidSentencePiece(
        return false;
      }
      if (c == 0x0020) {
@@ -1381,16 +1550,16 @@ index 6570dab..0df1c3c 100644
        return false;
      }
      if (!string_util::IsValidCodepoint(c)) {
-@@ -361,7 +361,7 @@ absl::Status TrainerInterface::LoadSentences() {
+@@ -386,7 +386,7 @@ absl::Status TrainerInterface::LoadSentences() {
  
    std::unique_ptr<SentenceIterator> sentence_iterator_impl;
-   if (sentence_iterator_ == nullptr) {
+   if (components_.sentence_iterator == nullptr) {
 -    LOG(INFO) << "SentenceIterator is not specified. Using "
 +    ABSL_LOG(INFO) << "SentenceIterator is not specified. Using "
                   "MultiFileSentenceIterator.";
      sentence_iterator_impl =
          std::make_unique<MultiFileSentenceIterator>(std::vector<std::string>(
-@@ -390,10 +390,10 @@ absl::Status TrainerInterface::LoadSentences() {
+@@ -416,10 +416,10 @@ absl::Status TrainerInterface::LoadSentences() {
      if (static_cast<int>(sentence.size()) >
          trainer_spec_.max_sentence_length()) {
        if (too_long_lines == 0) {
@@ -1404,16 +1573,16 @@ index 6570dab..0df1c3c 100644
                          "--max_sentence_length=<size> flag.";
        }
        ++too_long_lines;
-@@ -401,7 +401,7 @@ absl::Status TrainerInterface::LoadSentences() {
+@@ -427,7 +427,7 @@ absl::Status TrainerInterface::LoadSentences() {
      }
  
-     if (sentence.find(kUNKStr) != std::string::npos) {
+     if (absl::StrContains(sentence, kUNKStr)) {
 -      LOG(INFO) << "Reserved chars are found. Skipped: " << sentence;
 +      ABSL_LOG(INFO) << "Reserved chars are found. Skipped: " << sentence;
        continue;
      }
  
-@@ -419,17 +419,17 @@ END:
+@@ -443,14 +443,14 @@ END:
    selector.Finish();
  
    if (sentences_.size() == selector.total_size()) {
@@ -1429,13 +1598,9 @@ index 6570dab..0df1c3c 100644
 -    LOG(INFO) << "Skipped " << too_long_lines << " too long sentences.";
 +    ABSL_LOG(INFO) << "Skipped " << too_long_lines << " too long sentences.";
    }
-   if (!self_test_samples_.empty()) {
--    LOG(INFO) << "Loaded " << self_test_samples_.size() << " test sentences";
-+    ABSL_LOG(INFO) << "Loaded " << self_test_samples_.size() << " test sentences";
-   }
  
    // Normalize and removes empty string.
-@@ -437,12 +437,12 @@ END:
+@@ -458,12 +458,12 @@ END:
      const normalizer::Normalizer normalizer(normalizer_spec_, trainer_spec_);
      std::set<absl::string_view> meta_pieces_set;
      for (const auto& it : meta_pieces_) {
@@ -1448,88 +1613,57 @@ index 6570dab..0df1c3c 100644
 -    LOG(INFO) << "Normalizing sentences...";
 +    ABSL_LOG(INFO) << "Normalizing sentences...";
      RET_CHECK(!sentences_.empty());
-     {
-       auto pool = std::make_unique<ThreadPool>(trainer_spec_.num_threads());
-@@ -471,17 +471,17 @@ END:
  
-   // If DP is required, add the noise/clip the input.
-   if (trainer_spec_.enable_differential_privacy()) {
--    LOG(WARNING) << "Differential privacy feature will be deprecated in v0.2.3";
-+    ABSL_LOG(WARNING) << "Differential privacy feature will be deprecated in v0.2.3";
-     if (trainer_spec_.input_format() != "tsv") {
--      LOG(ERROR)
-+      ABSL_LOG(ERROR)
-           << "Dp version will not work correctly with text input format.";
-     }
-     if (trainer_spec_.differential_privacy_noise_level() <= 0) {
--      LOG(WARNING) << "Private version with <=0 noise level will give "
-+      ABSL_LOG(WARNING) << "Private version with <=0 noise level will give "
-                       "infinity epsilon guarantees.";
-     }
-     if (trainer_spec_.differential_privacy_clipping_threshold() <= 0) {
--      LOG(WARNING) << "Private version with <=0 clipping threshold will give "
-+      ABSL_LOG(WARNING) << "Private version with <=0 clipping threshold will give "
-                       "infinity epsilon guarantees.";
-     }
- 
-@@ -513,7 +513,7 @@ END:
-     const int num_erased = before_size - new_size;
-     sentences_.erase(it, sentences_.end());
- 
--    LOG(INFO) << "DP noise resulted in " << 1.0 * num_erased / before_size
-+    ABSL_LOG(INFO) << "DP noise resulted in " << 1.0 * num_erased / before_size
-               << " fraction of sentences removed.";
-   }
- 
-@@ -525,7 +525,7 @@ END:
-        string_util::UTF8ToUnicodeText(trainer_spec_.required_chars())) {
-     RET_CHECK(string_util::IsValidCodepoint(c));
-     if (c == 0x0000) {
--      LOG(INFO) << "Found null character. The required_chars field must be "
-+      ABSL_LOG(INFO) << "Found null character. The required_chars field must be "
-                    "encoded in utf-8.";
-       continue;
-     }
-@@ -537,7 +537,7 @@ END:
-         continue;
-       }
+     ThreadPool pool(trainer_spec_.num_threads());
+@@ -519,7 +519,7 @@ END:
+          string_util::UTF8ToUnicodeText(trainer_spec_.required_chars())) {
+       RET_CHECK(string_util::IsValidCodepoint(c));
        if (c == 0x0000) {
--        LOG(INFO)
-+        ABSL_LOG(INFO)
-             << "Found null character. The corpus must be encoded in utf-8.";
+-        LOG(INFO) << "Found null character. The required_chars field must be "
++        ABSL_LOG(INFO) << "Found null character. The required_chars field must be "
+                      "encoded in utf-8.";
          continue;
        }
-@@ -552,7 +552,7 @@ END:
-       all_chars_count += w.second;
+@@ -545,7 +545,7 @@ END:
+                   continue;
+                 }
+                 if (c == 0x0000) {
+-                  LOG(INFO) << "Found null character. The corpus must be "
++                  ABSL_LOG(INFO) << "Found null character. The corpus must be "
+                                "encoded in utf-8.";
+                   continue;
+                 }
+@@ -572,7 +572,7 @@ END:
+         }
+       }
      }
-   }
--  LOG(INFO) << "all chars count=" << all_chars_count;
-+  ABSL_LOG(INFO) << "all chars count=" << all_chars_count;
+-    LOG(INFO) << "all chars count=" << all_chars_count;
++    ABSL_LOG(INFO) << "all chars count=" << all_chars_count;
+     RET_CHECK_GT(all_chars_count, 0);
  
-   // Determines required_chars which must be included in the vocabulary.
-   int64_t accumulated_chars_count = 0;
-@@ -563,7 +563,7 @@ END:
-     const float coverage = 1.0 * accumulated_chars_count / all_chars_count;
-     if (!trainer_spec_.use_all_vocab() &&
-         coverage >= trainer_spec_.character_coverage()) {
--      LOG(INFO) << "Done: " << 100.0 * coverage << "% characters are covered.";
-+      ABSL_LOG(INFO) << "Done: " << 100.0 * coverage << "% characters are covered.";
-       break;
+     // Determines required_chars which must be included in the vocabulary.
+@@ -585,7 +585,7 @@ END:
+       const float coverage = 1.0 * accumulated_chars_count / all_chars_count;
+       if (!trainer_spec_.use_all_vocab() &&
+           coverage >= trainer_spec_.character_coverage()) {
+-        LOG(INFO) << "Done: " << 100.0 * coverage
++        ABSL_LOG(INFO) << "Done: " << 100.0 * coverage
+                   << "% characters are covered.";
+         break;
+       }
+@@ -598,8 +598,8 @@ END:
+       required_chars_.emplace(w.first, w.second.second);
      }
-     accumulated_chars_count += w.second.second;
-@@ -575,8 +575,8 @@ END:
-     required_chars_.emplace(w.first, w.second.second);
-   }
  
--  LOG(INFO) << "Alphabet size=" << required_chars_.size();
--  LOG(INFO) << "Final character coverage="
-+  ABSL_LOG(INFO) << "Alphabet size=" << required_chars_.size();
-+  ABSL_LOG(INFO) << "Final character coverage="
-             << 1.0 * accumulated_chars_count / all_chars_count;
+-    LOG(INFO) << "Alphabet size=" << required_chars_.size();
+-    LOG(INFO) << "Final character coverage="
++    ABSL_LOG(INFO) << "Alphabet size=" << required_chars_.size();
++    ABSL_LOG(INFO) << "Final character coverage="
+               << 1.0 * accumulated_chars_count / all_chars_count;
  
-   RET_CHECK(!port::ContainsKey(required_chars_, kUNKChar));
-@@ -606,13 +606,13 @@ END:
-         << "--character_coverage option.";
+     RET_CHECK(!required_chars_.contains(kUNKChar));
+@@ -652,13 +652,13 @@ END:
+         << trainer_spec_.vocab_size() << " vs " << meta_pieces_.size() << ").";
    }
  
 -  LOG(INFO) << "Done! preprocessed " << sentences_.size() << " sentences.";
@@ -1543,8 +1677,8 @@ index 6570dab..0df1c3c 100644
 +  ABSL_LOG(INFO) << "Tokenizing input sentences with whitespace: "
              << sentences_.size();
    absl::flat_hash_map<std::string, int64_t> tokens;
-   for (const auto& s : sentences_) {
-@@ -623,7 +623,7 @@ void TrainerInterface::SplitSentencesByWhitespace() {
+   if (!sentences_.empty()) {
+@@ -689,7 +689,7 @@ void TrainerInterface::SplitSentencesByWhitespace() {
      }
    }
    sentences_ = Sorted(tokens);
@@ -1553,32 +1687,7 @@ index 6570dab..0df1c3c 100644
  }
  
  absl::Status TrainerInterface::Serialize(ModelProto* model_proto) const {
-@@ -634,7 +634,7 @@ absl::Status TrainerInterface::Serialize(ModelProto* model_proto) const {
- 
-   model_proto->Clear();
- 
--#define CHECK_PIECE(piece)                            \
-+#define ABSL_CHECK_PIECE(piece)                            \
-   RET_CHECK(string_util::IsStructurallyValid(piece)); \
-   RET_CHECK(!piece.empty());                          \
-   RET_CHECK(dup.insert(piece).second) << piece << " is already defined";
-@@ -649,13 +649,13 @@ absl::Status TrainerInterface::Serialize(ModelProto* model_proto) const {
-       sp->set_score(0.0);
-       RET_CHECK_EQ(model_proto->pieces_size() - 1, it->first);
-       RET_CHECK_NE(ModelProto::SentencePiece::NORMAL, sp->type());
--      CHECK_PIECE(sp->piece());
-+      ABSL_CHECK_PIECE(sp->piece());
-     } else if (fid < final_pieces_.size()) {
-       const auto& w = final_pieces_[fid++];
-       auto* sp = model_proto->add_pieces();
-       sp->set_piece(w.first);
-       sp->set_score(w.second);
--      CHECK_PIECE(sp->piece());
-+      ABSL_CHECK_PIECE(sp->piece());
-     }
-   }
- 
-@@ -699,7 +699,7 @@ absl::Status TrainerInterface::Serialize(ModelProto* model_proto) const {
+@@ -752,7 +752,7 @@ absl::Status TrainerInterface::Serialize(ModelProto* model_proto) const {
  }
  
  absl::Status TrainerInterface::SaveModel(absl::string_view filename) const {
@@ -1586,17 +1695,17 @@ index 6570dab..0df1c3c 100644
 +  ABSL_LOG(INFO) << "Saving model: " << filename;
    ModelProto model_proto;
  
-   RETURN_IF_ERROR(Serialize(&model_proto));
-@@ -711,7 +711,7 @@ absl::Status TrainerInterface::SaveModel(absl::string_view filename) const {
+   ABSL_RETURN_IF_ERROR(Serialize(&model_proto));
+@@ -764,7 +764,7 @@ absl::Status TrainerInterface::SaveModel(absl::string_view filename) const {
  }
  
  absl::Status TrainerInterface::SaveVocab(absl::string_view filename) const {
 -  LOG(INFO) << "Saving vocabs: " << filename;
 +  ABSL_LOG(INFO) << "Saving vocabs: " << filename;
    ModelProto model_proto;
-   RETURN_IF_ERROR(Serialize(&model_proto));
+   ABSL_RETURN_IF_ERROR(Serialize(&model_proto));
    auto output = filesystem::NewWritableFile(filename);
-@@ -719,7 +719,7 @@ absl::Status TrainerInterface::SaveVocab(absl::string_view filename) const {
+@@ -772,7 +772,7 @@ absl::Status TrainerInterface::SaveVocab(absl::string_view filename) const {
  
    for (const auto& piece : model_proto.pieces()) {
      if (piece.piece().find_first_of(" \t\r\n") != std::string::npos) {
@@ -1605,11 +1714,29 @@ index 6570dab..0df1c3c 100644
                     << "] contains escaped characters that break the format of "
                     << filename;
      }
+@@ -834,7 +834,7 @@ absl::Status TrainerInterface::InitMetaPieces() {
+   }
+ 
+   if (trainer_spec_.unk_id() == -1) {
+-    LOG(WARNING) << "Setting unk_id = -1 generates a model that cannot be "
++    ABSL_LOG(WARNING) << "Setting unk_id = -1 generates a model that cannot be "
+                     "loaded with SentencePiece <= 0.2.2. Please ensure "
+                     "SentencePiece >= 0.2.3 is used for inference.";
+   }
 diff --git a/src/src/unicode_script_test.cc b/src/src/unicode_script_test.cc
-index 74b0e02..aece0fc 100644
+index 673aa46..c47cc8d 100644
 --- a/src/src/unicode_script_test.cc
 +++ b/src/src/unicode_script_test.cc
-@@ -23,7 +23,7 @@ namespace sentencepiece {
+@@ -16,7 +16,7 @@
+ 
+ #include <gtest/gtest.h>
+ 
+-#include "absl/log/check.h"
++#include "absl/log/absl_check.h"
+ #include "absl/strings/string_view.h"
+ #include "util.h"
+ 
+@@ -24,7 +24,7 @@ namespace sentencepiece {
  namespace unicode_script {
  ScriptType GetScriptType(absl::string_view s) {
    const auto ut = string_util::UTF8ToUnicodeText(s);
@@ -1619,10 +1746,28 @@ index 74b0e02..aece0fc 100644
  }
  
 diff --git a/src/src/unigram_model.cc b/src/src/unigram_model.cc
-index 2cd4829..2ad0d22 100644
+index 81ce067..938a13f 100644
 --- a/src/src/unigram_model.cc
 +++ b/src/src/unigram_model.cc
-@@ -191,7 +191,7 @@ Lattice::LatticePathWithScore Lattice::Viterbi() {
+@@ -24,7 +24,7 @@
+ #include <vector>
+ 
+ #include "absl/container/flat_hash_map.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_log.h"
+ #include "absl/random/random.h"
+ #include "absl/strings/str_cat.h"
+ #include "absl/strings/str_format.h"
+@@ -166,7 +166,7 @@ void Lattice::SetSentence(absl::string_view sentence) {
+ Lattice::Node* Lattice::Insert(int pos, int length) {
+   const int len = size();
+   if (pos < 0 || length <= 0 || pos + length > len) {
+-    LOG(ERROR) << "Invalid node position or length: pos=" << pos
++    ABSL_LOG(ERROR) << "Invalid node position or length: pos=" << pos
+                << " length=" << length << " size=" << len;
+     return nullptr;
+   }
+@@ -199,7 +199,7 @@ Lattice::LatticePathWithScore Lattice::Viterbi() {
          }
        }
        if (best_node == nullptr) {
@@ -1631,7 +1776,25 @@ index 2cd4829..2ad0d22 100644
          return {};
        }
        rnode->prev = best_node;
-@@ -363,7 +363,7 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
+@@ -210,7 +210,7 @@ Lattice::LatticePathWithScore Lattice::Viterbi() {
+   // backtrace
+   std::vector<Node*> results;
+   if (begin_nodes_[len].empty() || begin_nodes_[len][0] == nullptr) {
+-    LOG(ERROR) << "EOS node is missing in Viterbi.";
++    ABSL_LOG(ERROR) << "EOS node is missing in Viterbi.";
+     return {};
+   }
+   float score = begin_nodes_[len][0]->backtrace_score;
+@@ -218,7 +218,7 @@ Lattice::LatticePathWithScore Lattice::Viterbi() {
+        node != nullptr && node->prev != nullptr; node = node->prev) {
+     results.push_back(node);
+     if (results.size() > len) {
+-      LOG(ERROR) << "Detected cycle or infinite loop in Viterbi backtrace.";
++      ABSL_LOG(ERROR) << "Detected cycle or infinite loop in Viterbi backtrace.";
+       return {};
+     }
+   }
+@@ -349,7 +349,7 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
                                                            bool sample,
                                                            float inv_theta) {
    if (nbest_size < 1) {
@@ -1640,16 +1803,34 @@ index 2cd4829..2ad0d22 100644
      return {};
    }
  
-@@ -490,7 +490,7 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
-     if (hypothesis_allocator.size() >= kOneBillion) {
-       if (!printed_memory_warning) {
-         printed_memory_warning = true;
--        LOG(WARNING) << "Allocator size exceeds " << kOneBillion
-+        ABSL_LOG(WARNING) << "Allocator size exceeds " << kOneBillion
-                      << " with an example of length " << this->size();
+@@ -424,7 +424,7 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
+     if (timeout_ms > 0 && (++step_count & 0xFFF) == 0) {
+       const auto elapsed = absl::ToInt64Milliseconds(absl::Now() - start_time);
+       if (elapsed >= timeout_ms) {
+-        LOG(WARNING) << "NBest search timed out after " << elapsed << " ms. "
++        ABSL_LOG(WARNING) << "NBest search timed out after " << elapsed << " ms. "
+                      << "Falling back to Viterbi best path.";
+         return {Viterbi()};
        }
-     }
-@@ -505,7 +505,7 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
+@@ -441,7 +441,7 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
+            n = n->next) {
+         results.back().first.push_back(n->node);
+         if (results.back().first.size() > len) {
+-          LOG(ERROR) << "Detected cycle in NBest path.";
++          ABSL_LOG(ERROR) << "Detected cycle in NBest path.";
+           break;
+         }
+       }
+@@ -503,7 +503,7 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
+     total_hypotheses += end_nodes_size;
+     if (total_hypotheses >= kMaxAllocatorSize ||
+         hypothesis_allocator.size() >= kMaxAllocatorSize) {
+-      LOG(WARNING) << "Allocator size exceeds " << kMaxAllocatorSize
++      ABSL_LOG(WARNING) << "Allocator size exceeds " << kMaxAllocatorSize
+                    << " with an example of length " << this->size()
+                    << ". Falling back to Viterbi best path.";
+       return {Viterbi()};
+@@ -519,13 +519,13 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
          const auto elapsed =
              absl::ToInt64Milliseconds(absl::Now() - start_time);
          if (elapsed >= timeout_ms) {
@@ -1658,130 +1839,159 @@ index 2cd4829..2ad0d22 100644
                         << "Falling back to Viterbi best path.";
            return {Viterbi()};
          }
-@@ -519,7 +519,7 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
+       }
+       if (shrink_count >= kMaxShrinkCount) {
+-        LOG(WARNING) << "NBest search exceeded max shrink count "
++        ABSL_LOG(WARNING) << "NBest search exceeded max shrink count "
+                      << kMaxShrinkCount
+                      << ". Falling back to Viterbi best path.";
+         return {Viterbi()};
+@@ -539,7 +539,7 @@ std::vector<Lattice::LatticePathWithScore> Lattice::NBest(size_t nbest_size,
  
-       const size_t size = std::min<size_t>(kMinAgendaSize, nbest_size * 10);
+       const size_t size = std::min<size_t>(agenda.size(), min_agenda_size);
        shrink_count++;
 -      LOG(WARNING) << "Too big agenda size " << agenda.size()
 +      ABSL_LOG(WARNING) << "Too big agenda size " << agenda.size()
-                    << ". Shrinking (round " << shrink_count << ") down to "
+                    << " (allocator size " << hypothesis_allocator.size()
+                    << "). Shrinking (round " << shrink_count << ") down to "
                     << size << ".";
-       for (size_t i = 0; i < size; ++i) {
-@@ -773,7 +773,7 @@ NBestEncodeResult Model::SampleEncodeAndScore(absl::string_view normalized,
- 
-   if (include_best) {
-     if (!wor) {
--      LOG(ERROR) << "include_best not supported for wor false";
-+      ABSL_LOG(ERROR) << "include_best not supported for wor false";
-       return {};
+@@ -587,7 +587,7 @@ std::vector<Lattice::Node*> Lattice::Sample(float inv_theta) {
+     Z = alpha[node->node_id];
+     results.push_back(node);
+     if (results.size() > len) {
+-      LOG(ERROR) << "Detected cycle or infinite loop in Sample.";
++      ABSL_LOG(ERROR) << "Detected cycle or infinite loop in Sample.";
+       break;
      }
-     EncodeResult result;
-@@ -804,7 +804,7 @@ NBestEncodeResult Model::SampleEncodeAndScore(absl::string_view normalized,
-            nbest_paths.begin());
- 
-       if (static_cast<size_t>(index_of_best) != nbest_samples.size()) {
--        LOG(INFO) << "removing best path from samples";
-+        ABSL_LOG(INFO) << "removing best path from samples";
-         nbest_samples.erase(nbest_samples.begin() + index_of_best);
-       } else {
-         nbest_samples.pop_back();
-@@ -904,7 +904,7 @@ bool Model::VerifyOutputsEquivalent(absl::string_view expected,
-   const auto actual_score =
-       compute_unigram_model_score(absl::StrSplit(actual, ' '));
-   if (std::abs(expected_score - actual_score) > kEpsilon) {
--    LOG(WARNING) << "Two sentence piece sequences are not equivalent! Left: "
-+    ABSL_LOG(WARNING) << "Two sentence piece sequences are not equivalent! Left: "
-                  << expected << ", Score: " << expected_score
-                  << ". Right: " << actual << ", Score: " << actual_score << ".";
-     return false;
+   }
 diff --git a/src/src/unigram_model_trainer.cc b/src/src/unigram_model_trainer.cc
-index 06ed2d1..8673acc 100644
+index 6f793f1..01016df 100644
 --- a/src/src/unigram_model_trainer.cc
 +++ b/src/src/unigram_model_trainer.cc
-@@ -101,7 +101,7 @@ class BoundedPriorityQueue {
+@@ -29,8 +29,8 @@
+ #include "absl/container/flat_hash_map.h"
+ #include "absl/container/flat_hash_set.h"
+ #include "absl/flags/flag.h"
+-#include "absl/log/check.h"
+-#include "absl/log/log.h"
++#include "absl/log/absl_check.h"
++#include "absl/log/absl_log.h"
+ #include "absl/status/status.h"
+ #include "absl/status/status_macros.h"
+ #include "absl/strings/numbers.h"
+@@ -148,7 +148,7 @@ class BoundedPriorityQueue {
+   }
  
-  private:
    void Gc() {
--    LOG(INFO) << "Running GC to shrink the candidate pieces";
-+    ABSL_LOG(INFO) << "Running GC to shrink the candidate pieces";
-     std::vector<std::pair<std::string, int64_t>> tmp;
-     tmp.reserve(data_.size());
-     for (auto& it : data_) tmp.emplace_back(std::move(it));
-@@ -249,12 +249,12 @@ TrainerModel::SentencePieces Trainer::MakeSeedSentencePiecesInternal() {
-     while (seed_sentencepieces_file->ReadLine(&line)) {
-       const std::vector<std::string> fields = absl::StrSplit(line, '\t');
-       if (fields.size() < 2) {
--        LOG(ERROR) << "Format error: must be <piece> <tab> <freq>";
-+        ABSL_LOG(ERROR) << "Format error: must be <piece> <tab> <freq>";
-         return {};
-       }
-       const auto& seed_sentencepiece = fields[0];
-       if (!absl::SimpleAtoi(fields[1], &freq)) {
--        LOG(ERROR) << "Could not parse the frequency; line: " << line;
-+        ABSL_LOG(ERROR) << "Could not parse the frequency; line: " << line;
-         return {};
-       }
-       const UnicodeText uw = string_util::UTF8ToUnicodeText(seed_sentencepiece);
-@@ -265,22 +265,22 @@ TrainerModel::SentencePieces Trainer::MakeSeedSentencePiecesInternal() {
-       // Initialise score of a piece by character coverage.
-       seed_sentencepieces.emplace_back(seed_sentencepiece, freq * uw.size());
-       if (seed_sentencepieces.size() % 1000000 == 0) {
--        LOG(INFO) << "loaded " << seed_sentencepieces.size()
-+        ABSL_LOG(INFO) << "loaded " << seed_sentencepieces.size()
-                   << " seed sentencepieces";
-       }
+-    LOG(INFO) << "Running Score-Based QuickSelect GC (current_size="
++    ABSL_LOG(INFO) << "Running Score-Based QuickSelect GC (current_size="
+               << data_.size() << ", keeping top " << gc_keep_capacity_
+               << " highest-scoring items)...";
+     using MapPair = std::pair<const std::string, uint64_t>;
+@@ -261,12 +261,12 @@ TrainerModel::SentencePieces Trainer::LoadSeedSentencePiecesFromFile(
+   while (seed_sentencepieces_file->ReadLine(&line)) {
+     const std::vector<std::string> fields = absl::StrSplit(line, '\t');
+     if (fields.size() < 2) {
+-      LOG(ERROR) << "Format error: must be <piece> <tab> <freq>";
++      ABSL_LOG(ERROR) << "Format error: must be <piece> <tab> <freq>";
+       return {};
      }
+     const auto& seed_sentencepiece = fields[0];
+     if (!absl::SimpleAtoi(fields[1], &freq) || freq <= 0) {
+-      LOG(ERROR) << "Could not parse the frequency; line: " << line;
++      ABSL_LOG(ERROR) << "Could not parse the frequency; line: " << line;
+       return {};
+     }
+     const UnicodeText uw = string_util::UTF8ToUnicodeText(seed_sentencepiece);
+@@ -277,7 +277,7 @@ TrainerModel::SentencePieces Trainer::LoadSeedSentencePiecesFromFile(
+     }
+     if (seed_sentencepieces.size() >=
+         static_cast<size_t>(trainer_spec_.seed_sentencepiece_size())) {
+-      LOG(WARNING) << "Exceeded seed_sentencepiece_size ("
++      ABSL_LOG(WARNING) << "Exceeded seed_sentencepiece_size ("
+                    << trainer_spec_.seed_sentencepiece_size()
+                    << "); ignoring remaining pieces in file.";
+       break;
+@@ -286,12 +286,12 @@ TrainerModel::SentencePieces Trainer::LoadSeedSentencePiecesFromFile(
+     seed_sentencepieces.emplace_back(seed_sentencepiece, freq * uw.size());
+   }
  
--    LOG(INFO) << "skipped " << skipped_sentencepieces << " seed sentencepieces";
-+    ABSL_LOG(INFO) << "skipped " << skipped_sentencepieces << " seed sentencepieces";
+-  LOG(INFO) << "skipped " << skipped_sentencepieces << " seed sentencepieces";
++  ABSL_LOG(INFO) << "skipped " << skipped_sentencepieces << " seed sentencepieces";
  
-     // Take highest scoring pieces as initial vocab.
-     seed_sentencepieces = Sorted(seed_sentencepieces);
-     seed_sentencepieces.resize(std::min<size_t>(
-         trainer_spec_.seed_sentencepiece_size(), seed_sentencepieces.size()));
+   // Take highest scoring pieces as initial vocab.
+   seed_sentencepieces = Sorted(seed_sentencepieces);
  
--    LOG(INFO) << "Initialized " << seed_sentencepieces.size()
-+    ABSL_LOG(INFO) << "Initialized " << seed_sentencepieces.size()
-               << " seed sentencepieces from file.";
+-  LOG(INFO) << "Initialized " << seed_sentencepieces.size()
++  ABSL_LOG(INFO) << "Initialized " << seed_sentencepieces.size()
+             << " seed sentencepieces from file.";
+ 
+   ToLogProb(seed_sentencepieces.begin(), seed_sentencepieces.end());
+@@ -312,11 +312,11 @@ TrainerModel::SentencePieces Trainer::MakeSeedSentencePiecesFromCorpus(
+   if (effective_seed_size == 0) {
+     const size_t vocab_size = trainer_spec_.vocab_size();
+     effective_seed_size = std::max<size_t>(100000, vocab_size * 8);
+-    LOG(INFO) << "Dynamically scaled seed_sentencepiece_size to "
++    ABSL_LOG(INFO) << "Dynamically scaled seed_sentencepiece_size to "
+               << effective_seed_size << " (8x target_vocab_size=" << vocab_size
+               << ")";
    } else {
--    CHECK_LE(array.size(),
-+    ABSL_CHECK_LE(array.size(),
-              static_cast<size_t>(std::numeric_limits<node_int_type>::max()))
-         << "Input corpus too large, try with train_extremely_large_corpus=true";
-     const node_int_type n = array.size();
-@@ -294,11 +294,11 @@ TrainerModel::SentencePieces Trainer::MakeSeedSentencePiecesInternal() {
-     // more than 2 times in the sentence.
-     constexpr node_int_type kAlphabetSize = 0x110000;  // All UCS4 range.
-     node_int_type node_num = 0;
--    LOG(INFO) << "Making suffix array...";
--    CHECK_EQ(0, esaxx(array.begin(), SA.begin(), L.begin(), R.begin(),
-+    ABSL_LOG(INFO) << "Making suffix array...";
-+    ABSL_CHECK_EQ(0, esaxx(array.begin(), SA.begin(), L.begin(), R.begin(),
-                       D.begin(), n, kAlphabetSize, node_num));
+-    LOG(INFO) << "Using explicit seed_sentencepiece_size="
++    ABSL_LOG(INFO) << "Using explicit seed_sentencepiece_size="
+               << effective_seed_size;
+   }
  
--    LOG(INFO) << "Extracting frequent sub strings... node_num=" << node_num;
-+    ABSL_LOG(INFO) << "Extracting frequent sub strings... node_num=" << node_num;
+@@ -324,10 +324,10 @@ TrainerModel::SentencePieces Trainer::MakeSeedSentencePiecesFromCorpus(
  
-     BoundedPriorityQueue queue(
-         static_cast<size_t>(trainer_spec_.seed_sentencepiece_size()));
-@@ -344,14 +344,14 @@ TrainerModel::SentencePieces Trainer::MakeSeedSentencePiecesInternal() {
-     }
+ #if defined(LIBSAIS_OPENMP)
+   const int num_threads = trainer_spec_.num_threads();
+-  LOG(INFO) << "Extracting seed sentencepieces (libsais_omp, " << num_threads
++  ABSL_LOG(INFO) << "Extracting seed sentencepieces (libsais_omp, " << num_threads
+             << " threads)";
+ #else
+-  LOG(INFO) << "Extracting seed sentencepieces (libsais)";
++  ABSL_LOG(INFO) << "Extracting seed sentencepieces (libsais)";
+ #endif
  
-     for (auto& [w, score] : queue.Get()) {
--      CHECK(!port::ContainsKey(all_chars, w));
-+      ABSL_CHECK(!port::ContainsKey(all_chars, w));
-       seed_sentencepieces.emplace_back(std::move(w), score);
-     }
+   BoundedPriorityQueue queue(effective_seed_size);
+@@ -370,7 +370,7 @@ TrainerModel::SentencePieces Trainer::MakeSeedSentencePiecesFromCorpus(
+         2ULL, static_cast<uint64_t>(alpha * static_cast<float>(n32) /
+                                     std::max(1.0f, k_log_k)));
+ 
+-    LOG(INFO) << "[Chunk #" << chunk_id << "] Start processing " << n32
++    ABSL_LOG(INFO) << "[Chunk #" << chunk_id << "] Start processing " << n32
+               << " bytes (base_min_freq=" << min_freq << ")...";
+ 
+     const uint8_t* u_bytes =
+@@ -495,23 +495,23 @@ TrainerModel::SentencePieces Trainer::MakeSeedSentencePiecesFromCorpus(
+ 
+     queue.MaybeGc();
+ 
+-    LOG(INFO) << "[Chunk #" << chunk_id << "] Finished: Traversed " << node_num
++    ABSL_LOG(INFO) << "[Chunk #" << chunk_id << "] Finished: Traversed " << node_num
+               << " LCP nodes -> total unique candidates in heap="
+               << queue.data().size();
+   }
+ 
+-  LOG(INFO) << "Finished processing all " << chunk_id
++  ABSL_LOG(INFO) << "Finished processing all " << chunk_id
+             << " chunks. Filtering and sorting top candidates into seed "
+                "pieces...";
+ 
+   for (auto& [w, score] : queue.Get()) {
+-    CHECK(!all_chars.contains(w));
++    ABSL_CHECK(!all_chars.contains(w));
+     seed_sentencepieces.emplace_back(std::move(w), score);
    }
  
    ToLogProb(seed_sentencepieces.begin(), seed_sentencepieces.end());
  
--  LOG(INFO) << "Initialized " << seed_sentencepieces.size()
-+  ABSL_LOG(INFO) << "Initialized " << seed_sentencepieces.size()
-             << " seed sentencepieces";
+-  LOG(INFO) << "Initialized " << seed_sentencepieces.size() << " seed pieces";
++  ABSL_LOG(INFO) << "Initialized " << seed_sentencepieces.size() << " seed pieces";
  
    return seed_sentencepieces;
-@@ -383,7 +383,7 @@ std::vector<float> Trainer::RunEStep(const TrainerModel& model, float* obj,
+ }
+@@ -542,7 +542,7 @@ std::vector<float> Trainer::RunEStep(const TrainerModel& model, float* obj,
          model.PopulateNodes(&lattice);
          const float Z = lattice.PopulateMarginal(freq, &expected[n]);
          ntokens[n] += lattice.Viterbi().first.size() * freq;
@@ -1790,7 +2000,7 @@ index 06ed2d1..8673acc 100644
              << "likelihood is NAN. Input sentence may be too long";
          objs[n] -= Z / all_sentence_freq;
        }
-@@ -402,7 +402,7 @@ std::vector<float> Trainer::RunEStep(const TrainerModel& model, float* obj,
+@@ -561,7 +561,7 @@ std::vector<float> Trainer::RunEStep(const TrainerModel& model, float* obj,
  
    *obj = objs[0];
    *num_tokens = ntokens[0];
@@ -1799,7 +2009,7 @@ index 06ed2d1..8673acc 100644
  
    return expected[0];
  }
-@@ -410,7 +410,7 @@ std::vector<float> Trainer::RunEStep(const TrainerModel& model, float* obj,
+@@ -569,7 +569,7 @@ std::vector<float> Trainer::RunEStep(const TrainerModel& model, float* obj,
  TrainerModel::SentencePieces Trainer::RunMStep(
      const TrainerModel& model, const std::vector<float>& expected) const {
    const auto& sentencepieces = model.GetSentencePieces();
@@ -1808,16 +2018,25 @@ index 06ed2d1..8673acc 100644
    TrainerModel::SentencePieces new_sentencepieces;
  
    float sum = 0.0;
-@@ -588,7 +588,7 @@ TrainerModel::SentencePieces Trainer::FinalizeSentencePieces(
+@@ -763,7 +763,7 @@ TrainerModel::SentencePieces Trainer::PruneUnreachableSentencePieces(
+     // unreachable in Viterbi.
+     if (!alt_path.first.empty() && alt_path.second > original_score) {
+       ++unreachable_count;
+-      LOG(INFO) << "Pruned unreachable piece: ID=" << i << " piece='" << w.first
++      ABSL_LOG(INFO) << "Pruned unreachable piece: ID=" << i << " piece='" << w.first
+                 << "' (score=" << original_score
+                 << " vs alt_score=" << alt_path.second << ")";
+       continue;
+@@ -772,7 +772,7 @@ TrainerModel::SentencePieces Trainer::PruneUnreachableSentencePieces(
+     new_sentencepieces.push_back(w);
    }
  
-   const int vocab_size_size = trainer_spec_.vocab_size() - meta_pieces_.size();
--  CHECK_GT(vocab_size_size, 0);
-+  ABSL_CHECK_GT(vocab_size_size, 0);
+-  LOG(INFO) << "PruneUnreachableSentencePieces pruned " << unreachable_count
++  ABSL_LOG(INFO) << "PruneUnreachableSentencePieces pruned " << unreachable_count
+             << " unreachable pieces out of " << sentencepieces.size();
  
-   // Then keeps sentencepieces with higher scores.
-   for (const auto& w : Sorted(sentencepieces)) {
-@@ -625,7 +625,7 @@ absl::Status Trainer::Train() {
+   return new_sentencepieces;
+@@ -851,7 +851,7 @@ absl::Status Trainer::Train() {
      SplitSentencesByWhitespace();
    }
  
@@ -1826,71 +2045,90 @@ index 06ed2d1..8673acc 100644
  
    desired_vocab_size_ = static_cast<size_t>(trainer_spec_.vocab_size() * 1.1);
  
-@@ -641,7 +641,7 @@ absl::Status Trainer::Train() {
-       auto new_sentencepieces = RunMStep(model, expected);
-       RETURN_IF_ERROR(model.SetSentencePieces(std::move(new_sentencepieces)));
+@@ -900,7 +900,7 @@ absl::Status Trainer::TrainDiscretePruning(TrainerModel* model) {
+       ABSL_RETURN_IF_ERROR(
+           model->SetSentencePieces(std::move(new_sentencepieces)));
  
--      LOG(INFO) << "EM sub_iter=" << iter << " size=" << model.GetPieceSize()
-+      ABSL_LOG(INFO) << "EM sub_iter=" << iter << " size=" << model.GetPieceSize()
+-      LOG(INFO) << "EM sub_iter=" << iter << " size=" << model->GetPieceSize()
++      ABSL_LOG(INFO) << "EM sub_iter=" << iter << " size=" << model->GetPieceSize()
                  << " obj=" << objective << " num_tokens=" << num_tokens
-                 << " num_tokens/piece="
-                 << 1.0 * num_tokens / model.GetPieceSize();
+                 << " bytes/tok=" << calc_bytes_per_tok(num_tokens);
+     }  // end of Sub EM iteration
+@@ -928,7 +928,7 @@ absl::Status Trainer::TrainSparsePruning(TrainerModel* model) {
+                         : 0.0f;
+   };
+   float lambda = 0.0f;
+-  LOG(INFO) << "Starting Sparse Pruning (target K=" << desired_vocab_size_
++  ABSL_LOG(INFO) << "Starting Sparse Pruning (target K=" << desired_vocab_size_
+             << ")";
+   int epoch = 0;
+   const size_t target_size = desired_vocab_size_;
+@@ -957,7 +957,7 @@ absl::Status Trainer::TrainSparsePruning(TrainerModel* model) {
+       lambda = std::max(lambda, active_counts[desired_active]);
+     }
+ 
+-    LOG(INFO) << "Sparse epoch=" << epoch << " active=" << expected.size()
++    ABSL_LOG(INFO) << "Sparse epoch=" << epoch << " active=" << expected.size()
+               << " lambda=" << lambda << " obj=" << objective
+               << " |w|=" << num_tokens
+               << " bytes/tok=" << calc_bytes_per_tok(num_tokens);
+@@ -990,7 +990,7 @@ absl::Status Trainer::TrainSparsePruning(TrainerModel* model) {
+   // Digamma.
+   const bool debias = absl::GetFlag(FLAGS_post_l1_debias);
+   if (debias) {
+-    LOG(INFO) << "Post-Lasso Refit...";
++    ABSL_LOG(INFO) << "Post-Lasso Refit...";
+     float post_obj = 0.0;
+     int64_t post_tokens = 0;
+     const auto post_expected = RunEStep(*model, &post_obj, &post_tokens);
+@@ -1002,7 +1002,7 @@ absl::Status Trainer::TrainSparsePruning(TrainerModel* model) {
+     }
+     ToLogProb(refit_pieces.begin(), refit_pieces.end());
+     ABSL_RETURN_IF_ERROR(model->SetSentencePieces(std::move(refit_pieces)));
+-    LOG(INFO) << "Post-Lasso Refit Done: size=" << model->GetPieceSize()
++    ABSL_LOG(INFO) << "Post-Lasso Refit Done: size=" << model->GetPieceSize()
+               << " obj=" << post_obj << " |w|=" << post_tokens
+               << " bytes/tok=" << calc_bytes_per_tok(post_tokens);
+   }
 diff --git a/src/src/unigram_model_trainer_test.cc b/src/src/unigram_model_trainer_test.cc
-index 9093d55..d904a01 100644
+index de32405..a9631c1 100644
 --- a/src/src/unigram_model_trainer_test.cc
 +++ b/src/src/unigram_model_trainer_test.cc
-@@ -190,7 +190,7 @@ TEST(UnigramTrainerTest, EndToEndTest) {
+@@ -195,7 +195,7 @@ TEST(UnigramTrainerTest, EndToEndTest) {
                    .ok());
    // TODO(taku): Temporally disable this test on Windows.
- #ifndef OS_WIN
+ #if !defined(_WIN32) || defined(__CYGWIN__)
 -  LOG(INFO) << "[" << absl::StrJoin(tok, " ") << std::endl;
 +  ABSL_LOG(INFO) << "[" << absl::StrJoin(tok, " ") << std::endl;
    EXPECT_EQ(
        WS
-       " 吾輩 《 わが はい 》 は猫である 。 名前はまだ 無 い 。 どこ で 生 れた "
-diff --git a/src/src/util.h b/src/src/util.h
-index 63b4873..ecaa4ed 100644
---- a/src/src/util.h
-+++ b/src/src/util.h
-@@ -171,7 +171,7 @@ const typename Collection::value_type::second_type& FindOrDie(
-     const typename Collection::value_type::first_type& key) {
-   const auto it = collection.find(key);
-   //  if (it == collection.end()) {
--  //    LOG(FATAL) << "Map key not found: " << key;
-+  //    ABSL_LOG(FATAL) << "Map key not found: " << key;
-   //  }
-   return it->second;
- }
-@@ -206,7 +206,7 @@ template <class Collection>
- void InsertOrDie(Collection* const collection,
-                  const typename Collection::value_type::first_type& key,
-                  const typename Collection::value_type::second_type& data) {
--  CHECK(InsertIfNotPresent(collection, key, data)) << "duplicate key";
-+  ABSL_CHECK(InsertIfNotPresent(collection, key, data)) << "duplicate key";
- }
+       " 吾輩 《 わが はい 》 は猫である 。 名前はまだ 無い 。 どこで 生れ た "
+diff --git a/src/src/util.cc b/src/src/util.cc
+index 0fa7e99..d2b7a8f 100644
+--- a/src/src/util.cc
++++ b/src/src/util.cc
+@@ -29,7 +29,7 @@
+ #include <vector>
  
- }  // namespace port
+ #include "absl/base/internal/endian.h"
+-#include "absl/log/check.h"
++#include "absl/log/absl_check.h"
+ #include "absl/log/globals.h"
+ #include "absl/random/random.h"
+ #include "absl/status/status.h"
 diff --git a/src/src/util_test.cc b/src/src/util_test.cc
-index b901405..82182bd 100644
+index 15989cd..feadcf1 100644
 --- a/src/src/util_test.cc
 +++ b/src/src/util_test.cc
-@@ -32,12 +32,12 @@ constexpr int kMaxUnicode = 0x10FFFF;
- TEST(UtilTest, Hex) {
-   for (char32_t a = 0; a < 100000; ++a) {
-     const std::string s = string_util::IntToHex<char32_t>(a);
--    CHECK_EQ(a, string_util::HexToInt<char32_t>(s));
-+    ABSL_CHECK_EQ(a, string_util::HexToInt<char32_t>(s));
-   }
-   const int n = 151414;
--  CHECK_EQ("24F76", string_util::IntToHex(n));
--  CHECK_EQ(n, string_util::HexToInt<int>("24F76"));
--  CHECK_EQ(n, string_util::HexToInt<int>("0x24F76"));
-+  ABSL_CHECK_EQ("24F76", string_util::IntToHex(n));
-+  ABSL_CHECK_EQ(n, string_util::HexToInt<int>("24F76"));
-+  ABSL_CHECK_EQ(n, string_util::HexToInt<int>("0x24F76"));
- }
+@@ -21,7 +21,7 @@
+ #include <string>
+ #include <vector>
  
- TEST(UtilTest, StringViewTest) {
+-#include "absl/log/check.h"
++#include "absl/log/absl_check.h"
+ #include "absl/status/status.h"
+ #include "absl/strings/str_cat.h"
+ #include "absl/strings/str_format.h"
 -- 
-2.43.0
+2.56.1.915.g69d5ec7298-goog
 
