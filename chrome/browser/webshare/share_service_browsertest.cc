@@ -7,8 +7,6 @@
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/safe_browsing/db/v5_get_hash_protocol_manager_factory.h"
-#include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -16,9 +14,7 @@
 #include "chrome/browser/webshare/share_service_impl.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
-#include "components/safe_browsing/core/browser/db/fake_database_manager.h"
-#include "components/safe_browsing/core/browser/db/v5_get_hash_protocol_manager.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
@@ -30,6 +26,14 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/blink/public/mojom/webshare/webshare.mojom.h"
+
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "chrome/browser/safe_browsing/db/v5_get_hash_protocol_manager_factory.h"
+#include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
+#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
+#include "components/safe_browsing/core/browser/db/fake_database_manager.h"
+#include "components/safe_browsing/core/browser/db/v5_get_hash_protocol_manager.h"
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/sharesheet/sharesheet_types.h"
@@ -182,6 +186,7 @@ IN_PROC_BROWSER_TEST_F(ShareServiceBrowserTest, Fullscreen) {
 }
 #endif  // BUILDFLAG(IS_WIN)
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 namespace {
 
 class V5TestingDatabaseManager
@@ -295,6 +300,7 @@ IN_PROC_BROWSER_TEST_F(SafeBrowsingShareServiceBrowserTest,
                                      SafeBrowsingRequest::CheckResult::kUnsafe,
                                      1);
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 class ShareServicePrerenderBrowserTest : public ShareServiceBrowserTest {
  public:
