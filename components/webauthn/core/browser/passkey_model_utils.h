@@ -19,6 +19,7 @@
 #include "device/fido/attestation_object.h"
 #include "device/fido/authenticator_data.h"
 #include "device/fido/prf_input.h"
+#include "device/fido/public/fido_constants.h"
 
 namespace sync_pb {
 class WebauthnCredentialSpecifics;
@@ -52,7 +53,8 @@ inline constexpr size_t kHmacSecretSize = 32u;
 inline constexpr size_t kLargeBlobMaxCompressedSize = 2048u;
 
 // The maximum allowed uncompressed size (in bytes) of a large blob in GPM.
-inline constexpr size_t kLargeBlobMaxUncompressedSize = 1024u * 1024u;
+inline constexpr size_t kLargeBlobMaxUncompressedSize =
+    device::kMaxLargeBlobReadSize;
 
 // Extension output data for passkey creation and assertion.
 struct ExtensionOutputData {

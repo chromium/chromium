@@ -995,6 +995,96 @@ TEST_F(ResidentKeyAuthenticatorImplTest, GetAssertionLargeBlobExtension) {
   }
 }
 
+TEST_F(ResidentKeyAuthenticatorImplTest,
+       GetAssertionLargeBlobWriteExceedsMaxSize) {
+  device::VirtualCtap2Device::Config config;
+  config.pin_support = true;
+  config.pin_uv_auth_token_support = true;
+  config.resident_key_support = true;
+  config.large_blob_extension_support = true;
+  config.ctap2_versions = {std::begin(device::kCtap2Versions2_1),
+                           std::end(device::kCtap2Versions2_1)};
+  virtual_device_factory_->SetCtap2Config(config);
+
+  const std::vector<uint8_t> cred_id = {4, 3, 2, 1};
+  ASSERT_TRUE(virtual_device_factory_->mutable_state()->InjectResidentKey(
+      cred_id, kTestRelyingPartyId,
+      /*user_id=*/{{1, 2, 3, 4}}, std::nullopt, std::nullopt));
+
+  {
+    // A write at exactly `kMaxLargeBlobWriteSize` is allowed.
+    PublicKeyCredentialRequestOptionsPtr options = get_credential_options();
+    options->allow_credentials = {device::PublicKeyCredentialDescriptor(
+        device::CredentialType::kPublicKey, cred_id)};
+    options->extensions->large_blob_write =
+        std::vector<uint8_t>(blink::mojom::kMaxLargeBlobWriteSize, 0x42);
+    GetAssertionResult result = AuthenticatorGetAssertion(std::move(options));
+    ASSERT_EQ(AuthenticatorStatus::SUCCESS, result.status);
+    EXPECT_TRUE(result.response->extensions->large_blob_written);
+  }
+
+  {
+    // A write exceeding `kMaxLargeBlobWriteSize` is a bad Mojo message.
+    PublicKeyCredentialRequestOptionsPtr options = get_credential_options();
+    options->allow_credentials = {device::PublicKeyCredentialDescriptor(
+        device::CredentialType::kPublicKey, cred_id)};
+    options->extensions->large_blob_write =
+        std::vector<uint8_t>(blink::mojom::kMaxLargeBlobWriteSize + 1, 0x42);
+
+    std::string mojo_error;
+    SetMojoErrorHandler(base::BindLambdaForTesting(
+        [&](const std::string& error) { mojo_error = error; }));
+
+    EXPECT_EQ(AuthenticatorGetAssertion(std::move(options)).status,
+              AuthenticatorStatus::NOT_ALLOWED_ERROR);
+    EXPECT_EQ(mojo_error, "large_blob_write exceeds maximum size");
+  }
+}
+
+TEST_F(ResidentKeyAuthenticatorImplTest,
+       VirtualAuthenticatorLargeBlobReadSizeCap) {
+  VirtualAuthenticator::Options options;
+  options.protocol = device::ProtocolVersion::kCtap2;
+  options.ctap2_version = device::Ctap2Version::kCtap2_1;
+  options.has_resident_key = true;
+  options.has_large_blob = true;
+  VirtualAuthenticator authenticator(options);
+
+  const std::vector<uint8_t> cred_id = {4, 3, 2, 1};
+  const std::vector<uint8_t> private_key =
+      device::VirtualFidoDevice::PrivateKey(
+          device::CoseAlgorithmIdentifier::kEs256)
+          .GetPKCS8PrivateKey();
+  ASSERT_TRUE(authenticator.AddResidentRegistration(
+      cred_id, kTestRelyingPartyId, private_key, /*counter=*/0,
+      /*user_handle=*/{1, 2, 3, 4}, /*user_name=*/std::nullopt,
+      /*user_display_name=*/std::nullopt));
+
+  {
+    const std::vector<uint8_t> max_blob(device::kMaxLargeBlobReadSize, 0x00);
+    base::test::TestFuture<bool> set_future;
+    authenticator.SetLargeBlob(cred_id, max_blob, set_future.GetCallback());
+    ASSERT_TRUE(set_future.Get());
+
+    base::test::TestFuture<std::optional<std::vector<uint8_t>>> get_future;
+    authenticator.GetLargeBlob(cred_id, get_future.GetCallback());
+    EXPECT_EQ(get_future.Get(), max_blob);
+  }
+
+  {
+    const std::vector<uint8_t> oversized_blob(device::kMaxLargeBlobReadSize + 1,
+                                              0x00);
+    base::test::TestFuture<bool> set_future;
+    authenticator.SetLargeBlob(cred_id, oversized_blob,
+                               set_future.GetCallback());
+    ASSERT_TRUE(set_future.Get());
+
+    base::test::TestFuture<std::optional<std::vector<uint8_t>>> get_future;
+    authenticator.GetLargeBlob(cred_id, get_future.GetCallback());
+    EXPECT_FALSE(get_future.Get().has_value());
+  }
+}
+
 static const char* ProtectionPolicyDescription(
     blink::mojom::ProtectionPolicy p) {
   switch (p) {

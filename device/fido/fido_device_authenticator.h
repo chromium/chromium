@@ -261,6 +261,10 @@ class COMPONENT_EXPORT(DEVICE_FIDO) FidoDeviceAuthenticator
       CtapGetAssertionCallback callback,
       CtapDeviceResponseCode status,
       std::optional<std::vector<std::pair<LargeBlobKey, LargeBlob>>> blobs);
+  void InflateNextLargeBlob(
+      std::vector<AuthenticatorGetAssertionResponse> responses,
+      std::vector<std::pair<LargeBlobKey, LargeBlob>> blobs,
+      CtapGetAssertionCallback callback);
   void OnBlobUncompressed(
       std::vector<AuthenticatorGetAssertionResponse> responses,
       std::vector<std::pair<LargeBlobKey, LargeBlob>> blobs,

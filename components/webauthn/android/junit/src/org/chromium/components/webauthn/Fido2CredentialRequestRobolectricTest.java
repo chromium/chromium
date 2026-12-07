@@ -21,6 +21,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.robolectric.Shadows.shadowOf;
 
+import static org.chromium.blink.mojom.AuthenticatorConstants.MAX_LARGE_BLOB_WRITE_SIZE;
+
 import android.app.Activity;
 import android.app.Application;
 import android.app.PendingIntent;
@@ -985,6 +987,43 @@ public class Fido2CredentialRequestRobolectricTest {
 
         verify(mCredManHelperMock, never())
                 .startGetRequest(any(), any(), any(), any(), anyBoolean());
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+    }
+
+    @Test
+    public void testGetCredential_largeBlobWriteAtMaxSize_allowed() {
+        setGetCredentialRequestOptions(/* hasAllowList= */ true);
+        mRequestOptions.publicKey.extensions.largeBlobWrite = new byte[MAX_LARGE_BLOB_WRITE_SIZE];
+
+        handleGetCredentialRequest();
+
+        verify(mFrameHost)
+                .performGetAssertionWebAuthSecurityChecks(
+                        any(String.class),
+                        any(Origin.class),
+                        anyBoolean(),
+                        Mockito.nullable(Origin.class),
+                        Mockito.nullable(String.class),
+                        MockitoHelper.anyCallback());
+    }
+
+    @Test
+    public void testGetCredential_largeBlobWriteExceedsMaxSize_notAllowed() {
+        setGetCredentialRequestOptions(/* hasAllowList= */ true);
+        mRequestOptions.publicKey.extensions.largeBlobWrite =
+                new byte[MAX_LARGE_BLOB_WRITE_SIZE + 1];
+
+        handleGetCredentialRequest();
+
+        verify(mFrameHost, never())
+                .performGetAssertionWebAuthSecurityChecks(
+                        any(String.class),
+                        any(Origin.class),
+                        anyBoolean(),
+                        Mockito.nullable(Origin.class),
+                        Mockito.nullable(String.class),
+                        MockitoHelper.anyCallback());
         assertThat(mCallback.getStatus())
                 .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
     }

@@ -457,6 +457,13 @@ void FidoDeviceAuthenticator::PerformGetAssertionLargeBlobOperation(
       return;
     }
     LargeBlob large_blob(std::move(*responses[0].large_blob_extension));
+    if (large_blob.original_size > kMaxLargeBlobReadSize) {
+      FIDO_LOG(ERROR) << "Large blob original size " << large_blob.original_size
+                      << " exceeds maximum allowed size";
+      std::move(callback).Run(CtapDeviceResponseCode::kSuccess,
+                              std::move(responses));
+      return;
+    }
     data_decoder_.Inflate(
         std::move(large_blob.compressed_data), large_blob.original_size,
         base::BindOnce(
@@ -1164,15 +1171,33 @@ void FidoDeviceAuthenticator::OnReadLargeBlobForGetAssertion(
     return;
   }
 
-  std::pair<LargeBlobKey, LargeBlob> next = std::move(blobs->back());
-  blobs->pop_back();
+  InflateNextLargeBlob(std::move(responses), *std::move(blobs),
+                       std::move(callback));
+}
 
-  data_decoder_.Inflate(
-      std::move(next.second.compressed_data), next.second.original_size,
-      base::BindOnce(&FidoDeviceAuthenticator::OnBlobUncompressed,
-                     weak_factory_.GetWeakPtr(), std::move(responses),
-                     std::move(*blobs), std::move(next.first),
-                     std::move(callback)));
+void FidoDeviceAuthenticator::InflateNextLargeBlob(
+    std::vector<AuthenticatorGetAssertionResponse> responses,
+    std::vector<std::pair<LargeBlobKey, LargeBlob>> blobs,
+    CtapGetAssertionCallback callback) {
+  while (!blobs.empty()) {
+    std::pair<LargeBlobKey, LargeBlob> next = std::move(blobs.back());
+    blobs.pop_back();
+    if (next.second.original_size > kMaxLargeBlobReadSize) {
+      FIDO_LOG(ERROR) << "Large blob original size "
+                      << next.second.original_size
+                      << " exceeds maximum allowed size";
+      continue;
+    }
+    data_decoder_.Inflate(
+        std::move(next.second.compressed_data), next.second.original_size,
+        base::BindOnce(&FidoDeviceAuthenticator::OnBlobUncompressed,
+                       weak_factory_.GetWeakPtr(), std::move(responses),
+                       std::move(blobs), std::move(next.first),
+                       std::move(callback)));
+    return;
+  }
+  std::move(callback).Run(CtapDeviceResponseCode::kSuccess,
+                          std::move(responses));
 }
 
 void FidoDeviceAuthenticator::OnBlobUncompressed(
@@ -1194,19 +1219,8 @@ void FidoDeviceAuthenticator::OnBlobUncompressed(
   } else {
     FIDO_LOG(ERROR) << "Could not uncompress blob: " << result.error();
   }
-  if (blobs.empty()) {
-    std::move(callback).Run(CtapDeviceResponseCode::kSuccess,
-                            std::move(responses));
-    return;
-  }
-  std::pair<LargeBlobKey, LargeBlob> next = std::move(blobs.back());
-  blobs.pop_back();
-  data_decoder_.Inflate(
-      std::move(next.second.compressed_data), next.second.original_size,
-      base::BindOnce(&FidoDeviceAuthenticator::OnBlobUncompressed,
-                     weak_factory_.GetWeakPtr(), std::move(responses),
-                     std::move(blobs), std::move(next.first),
-                     std::move(callback)));
+  InflateNextLargeBlob(std::move(responses), std::move(blobs),
+                       std::move(callback));
 }
 
 void FidoDeviceAuthenticator::OnLargeBlobExtensionUncompressed(

@@ -21,6 +21,9 @@ import "url/mojom/url.mojom";
 // `PublicKeyCredentialRequestOptions.allow_credentials`).
 const uint32 kPublicKeyCredentialDescriptorListMaxSize = 64;
 
+// The maximum allowable uncompressed size in bytes of `large_blob_write`.
+const uint32 kMaxLargeBlobWriteSize = 2048;
+
 enum AuthenticatorStatus {
   SUCCESS,
   PENDING_REQUEST,

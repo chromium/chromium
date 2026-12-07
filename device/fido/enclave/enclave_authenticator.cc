@@ -27,6 +27,7 @@
 #include "device/fido/enclave/types.h"
 #include "device/fido/large_blob.h"
 #include "device/fido/public/features.h"
+#include "device/fido/public/fido_constants.h"
 #include "device/fido/public/public_key_credential_descriptor.h"
 #include "services/data_decoder/public/cpp/data_decoder.h"
 
@@ -503,6 +504,13 @@ void EnclaveAuthenticator::ProcessGetAssertionResponse(
 
   // Large blob 'read' path.
   if (assertion.large_blob_extension) {
+    if (assertion.large_blob_extension->original_size > kMaxLargeBlobReadSize) {
+      FIDO_LOG(ERROR) << "Large blob original size "
+                      << assertion.large_blob_extension->original_size
+                      << " exceeds maximum allowed size";
+      ReturnGetAssertionSuccess(std::move(assertion));
+      return;
+    }
     auto compressed_data = assertion.large_blob_extension->compressed_data;
     auto original_size = assertion.large_blob_extension->original_size;
     data_decoder()->Inflate(

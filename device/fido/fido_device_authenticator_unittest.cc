@@ -314,6 +314,74 @@ TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlobTooLarge) {
   EXPECT_EQ(read.at(0).large_blob, kSmallBlob1);
 }
 
+// Tests that reading a large blob whose declared original size exceeds
+// `kMaxLargeBlobReadSize` is rejected while valid blobs for other credentials
+// in the same response are still decompressed.
+TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExceedsMaxSize) {
+  virtual_device_->mutable_state()->InjectResidentKey(kCredentialId2, kRpId,
+                                                      kUserId2, "luma", "Luma");
+  virtual_device_->mutable_state()
+      ->registrations.at(kCredentialId2)
+      .large_blob_key = {{2}};
+
+  AuthenticatorGetAssertionResponse write =
+      GetAssertionForWrite(kSmallBlob1, kCredentialId1);
+  EXPECT_TRUE(write.large_blob_written);
+
+  virtual_device_->mutable_state()->InjectLargeBlob(
+      &virtual_device_->mutable_state()->registrations.at(kCredentialId2),
+      LargeBlob(/*compressed_data=*/{0x03, 0x00}, kMaxLargeBlobReadSize + 1));
+
+  std::vector<AuthenticatorGetAssertionResponse> read =
+      GetAssertionForRead(/*credential_ids=*/{});
+  ASSERT_EQ(read.size(), 2u);
+  auto first = std::ranges::find_if(read, [&](const auto& response) {
+    return response.credential->id == kCredentialId1;
+  });
+  ASSERT_NE(first, read.end());
+  EXPECT_EQ(first->large_blob, kSmallBlob1);
+
+  auto second = std::ranges::find_if(read, [&](const auto& response) {
+    return response.credential->id == kCredentialId2;
+  });
+  ASSERT_NE(second, read.end());
+  EXPECT_FALSE(second->large_blob.has_value());
+}
+
+// Tests the `kMaxLargeBlobReadSize` boundary on the single-extension largeBlob
+// path.
+TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExtensionSizeCap) {
+  VirtualCtap2Device::Config config;
+  config.pin_support = true;
+  config.resident_key_support = true;
+  config.large_blob_extension_support = true;
+  config.pin_uv_auth_token_support = true;
+  config.ctap2_versions = {Ctap2Version::kCtap2_1};
+  SetUpAuthenticator(std::move(config));
+  virtual_device_->mutable_state()
+      ->registrations.at(kCredentialId1)
+      .large_blob_key.reset();
+
+  const std::vector<uint8_t> max_blob(kMaxLargeBlobReadSize, 0x00);
+  AuthenticatorGetAssertionResponse write = GetAssertionForWrite(max_blob);
+  EXPECT_TRUE(write.large_blob_written);
+
+  {
+    std::vector<AuthenticatorGetAssertionResponse> read = GetAssertionForRead();
+    ASSERT_EQ(read.size(), 1u);
+    EXPECT_EQ(read.at(0).large_blob, max_blob);
+  }
+
+  virtual_device_->mutable_state()
+      ->registrations.at(kCredentialId1)
+      .large_blob->original_size = kMaxLargeBlobReadSize + 1;
+  {
+    std::vector<AuthenticatorGetAssertionResponse> read = GetAssertionForRead();
+    ASSERT_EQ(read.size(), 1u);
+    EXPECT_FALSE(read.at(0).large_blob.has_value());
+  }
+}
+
 // Tests writing a large blob for a credential that does not have a large blob
 // key set.
 TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlobNoLargeBlobKey) {

@@ -251,7 +251,7 @@ void VirtualAuthenticator::GetLargeBlob(const std::vector<uint8_t>& key_handle,
   }
   std::optional<device::LargeBlob> blob =
       state_->GetLargeBlob(registration->second);
-  if (!blob) {
+  if (!blob || blob->original_size > device::kMaxLargeBlobReadSize) {
     std::move(callback).Run(std::nullopt);
     return;
   }

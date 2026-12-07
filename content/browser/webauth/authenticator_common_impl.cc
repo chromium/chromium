@@ -1742,6 +1742,16 @@ void AuthenticatorCommonImpl::GetCredential(
     return;
   }
 
+  if (public_key_options->extensions->large_blob_write &&
+      public_key_options->extensions->large_blob_write->size() >
+          blink::mojom::kMaxLargeBlobWriteSize) {
+    mojo::ReportBadMessage("large_blob_write exceeds maximum size");
+    req_state_->request_outcome = GetAssertionOutcome::kOtherFailure;
+    CompleteGetAssertionRequest(
+        blink::mojom::AuthenticatorStatus::NOT_ALLOWED_ERROR);
+    return;
+  }
+
   if (base::FeatureList::IsEnabled(device::kWebAuthnActorCheck) &&
       GetContentClient()->browser()->ShouldDisallowCredentialRequest(
           WebContents::FromRenderFrameHost(GetRenderFrameHost()))) {

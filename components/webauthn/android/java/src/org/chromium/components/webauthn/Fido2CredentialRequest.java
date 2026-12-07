@@ -4,6 +4,7 @@
 
 package org.chromium.components.webauthn;
 
+import static org.chromium.blink.mojom.AuthenticatorConstants.MAX_LARGE_BLOB_WRITE_SIZE;
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.components.webauthn.WebauthnFeatures.WEBAUTHN_ANDROID_DISALLOW_INCOGNITO_CONDITIONAL_CREATE;
@@ -604,6 +605,16 @@ public class Fido2CredentialRequest implements WebauthnBrowserBridge.Provider {
             returnErrorAndResetCallback(
                     AuthenticatorStatus.NOT_IMPLEMENTED,
                     /* response= */ null,
+                    /* credentialRequestResult= */ null);
+            return;
+        }
+
+        if (publicKeyOptions.extensions.largeBlobWrite != null
+                && publicKeyOptions.extensions.largeBlobWrite.length > MAX_LARGE_BLOB_WRITE_SIZE) {
+            log(TAG, "largeBlobWrite exceeds maximum size");
+            returnErrorAndResetCallback(
+                    AuthenticatorStatus.NOT_ALLOWED_ERROR,
+                    GetAssertionOutcome.OTHER_FAILURE,
                     /* credentialRequestResult= */ null);
             return;
         }
