@@ -30,6 +30,7 @@ namespace policy {
 class UserCloudPolicyManager;
 }
 
+class EnterprisePolicyTestHelper;
 class ProfileKeyedServiceFactoryIOS;
 class RefcountedProfileKeyedServiceFactoryIOS;
 
@@ -205,6 +206,7 @@ class TestProfileIOS final : public ProfileIOS {
 
     // Sets the PrefService to be used by the ProfileIOS.
     Builder& SetPrefService(
+        base::PassKey<EnterprisePolicyTestHelper> pass_key,
         std::unique_ptr<sync_preferences::PrefServiceSyncable> prefs);
 
     Builder& SetPolicyConnector(

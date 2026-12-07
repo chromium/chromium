@@ -10,6 +10,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/types/pass_key.h"
 #include "ios/chrome/browser/shared/model/application_context/application_context.h"
 
 namespace activity_reporter {
@@ -30,6 +31,7 @@ class DeviceParentalControls;
 }  // namespace supervised_user
 
 class DeviceIntegrityService;
+class IOSChromeScopedTestingLocalState;
 class MockPromosManager;
 
 class TestingApplicationContext : public ApplicationContext {
@@ -46,8 +48,10 @@ class TestingApplicationContext : public ApplicationContext {
   // TestingApplicationContext.
   static TestingApplicationContext* GetGlobal();
 
-  // Sets the local state.
-  void SetLocalState(PrefService* local_state);
+  // Sets the local state. Should not be used directly, instead use a member
+  // variable of type IOSChromeScopedTestingLocalState in your test.
+  void SetLocalState(base::PassKey<IOSChromeScopedTestingLocalState> pass_key,
+                     PrefService* local_state);
 
   // Sets the last shutdown "clean" state.
   void SetLastShutdownClean(bool clean);

@@ -7,6 +7,7 @@
 #include "base/check.h"
 #include "base/files/file_util.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/types/pass_key.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -63,7 +64,8 @@ EnterprisePolicyTestHelper::EnterprisePolicyTestHelper(
           /*async=*/false);
 
   TestProfileIOS::Builder builder;
-  builder.SetPrefService(std::move(pref_service));
+  builder.SetPrefService(base::PassKey<EnterprisePolicyTestHelper>{},
+                         std::move(pref_service));
   profile_ = std::move(builder).Build(data_dir);
 }
 

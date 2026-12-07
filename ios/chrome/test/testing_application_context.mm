@@ -69,7 +69,9 @@ TestingApplicationContext* TestingApplicationContext::GetGlobal() {
   return static_cast<TestingApplicationContext*>(GetApplicationContext());
 }
 
-void TestingApplicationContext::SetLocalState(PrefService* local_state) {
+void TestingApplicationContext::SetLocalState(
+    base::PassKey<IOSChromeScopedTestingLocalState>,
+    PrefService* local_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!local_state) {
     // The local state is owned outside of TestingApplicationContext, but
