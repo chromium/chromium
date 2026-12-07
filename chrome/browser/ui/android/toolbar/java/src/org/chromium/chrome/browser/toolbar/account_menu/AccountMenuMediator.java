@@ -80,6 +80,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -644,15 +645,18 @@ public class AccountMenuMediator
 
     /**
      * Adds the "Other Chrome profiles" section with a header, then a row for each profile in {@link
-     * ProfileAttributesStorage} other than the current one, showing its profile name.
+     * ProfileAttributesStorage} other than the current one, showing its name.
      */
     private void addBrowseAsSection() {
         String currentProfileBaseName = mProfile.getBaseName();
         // Only called with AndroidMultiprofile enabled, in which case the storage is observed.
         List<ProfileSummary> summaries =
                 assumeNonNull(mObservedProfileAttributesStorage).getSummariesForAllProfiles();
-        // Native returns the profiles in hash map order, so sort them for a consistent order.
-        summaries.sort(Comparator.comparing(ProfileSummary::getBaseName));
+        // Native returns the profiles in hash map order. Sort them by the name shown, then by
+        // directory for profiles with the same name.
+        summaries.sort(
+                Comparator.comparing(ProfileSummary::getName, Collator.getInstance())
+                        .thenComparing(ProfileSummary::getBaseName));
         List<ListItem> profileRows = new ArrayList<>();
         for (ProfileSummary summary : summaries) {
             if (summary.getBaseName().equals(currentProfileBaseName)) {
@@ -662,7 +666,7 @@ public class AccountMenuMediator
                     new ListItem(
                             ItemType.PROFILE_ROW,
                             ProfileRowProperties.createModel(
-                                    summary.getBaseName(),
+                                    summary.getName(),
                                     v -> {
                                         mDismissCallback.run();
                                         openProfileInNewWindow(summary.getProfileToken());

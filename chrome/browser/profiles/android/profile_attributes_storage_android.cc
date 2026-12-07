@@ -137,6 +137,16 @@ static std::optional<GaiaId> JNI_ProfileAttributesEntry_GetGaiaId(
   return gaia_id;
 }
 
+static std::optional<std::u16string> JNI_ProfileAttributesEntry_GetName(
+    JNIEnv* env,
+    const std::string& profile_path) {
+  ProfileAttributesEntry* entry = GetEntry(profile_path);
+  if (!entry) {
+    return std::nullopt;
+  }
+  return entry->GetName();
+}
+
 static jboolean JNI_ProfileAttributesEntry_IsOmitted(
     JNIEnv* env,
     const std::string& profile_path) {

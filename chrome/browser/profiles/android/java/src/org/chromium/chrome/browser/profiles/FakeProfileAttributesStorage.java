@@ -63,6 +63,11 @@ public class FakeProfileAttributesStorage extends ProfileAttributesStorage {
                         }
 
                         @Override
+                        @Nullable String getName() {
+                            return data.mBaseName;
+                        }
+
+                        @Override
                         boolean isOmitted() {
                             return false;
                         }

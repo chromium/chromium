@@ -52,6 +52,11 @@ class ProfileAttributesEntry {
         return ProfileAttributesEntryJni.get().getGaiaId(mProfilePath);
     }
 
+    /** Returns the name to display for the profile. */
+    @Nullable String getName() {
+        return ProfileAttributesEntryJni.get().getName(mProfilePath);
+    }
+
     /** Returns whether the profile is omitted, false if removed. */
     boolean isOmitted() {
         return ProfileAttributesEntryJni.get().isOmitted(mProfilePath);
@@ -67,6 +72,9 @@ class ProfileAttributesEntry {
 
         @JniType("std::optional<GaiaId>")
         @Nullable GaiaId getGaiaId(@JniType("std::string") String profilePath);
+
+        @JniType("std::optional<std::u16string>")
+        @Nullable String getName(@JniType("std::string") String profilePath);
 
         boolean isOmitted(@JniType("std::string") String profilePath);
     }
