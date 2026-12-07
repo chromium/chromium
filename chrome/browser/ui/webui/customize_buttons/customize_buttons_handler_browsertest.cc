@@ -214,6 +214,46 @@ IN_PROC_BROWSER_TEST_P(CustomizeButtonsHandlerBrowserTest, CloseSidePanel) {
   doc_.FlushForTesting();
 }
 
+// Regression test for crbug.com/589895018: ensure no UAF if OpenSidePanel()
+// synchronously destroys the handler.
+IN_PROC_BROWSER_TEST_P(CustomizeButtonsHandlerBrowserTest,
+                       OpenSidePanelDestroysHandler) {
+  EXPECT_CALL(*mock_controller_, OpenSidePanel(testing::_, testing::_))
+      .WillOnce([&]() {
+        // Prevent dangling `promo_helper_`, which is owned by `handler_`.
+        promo_helper_ = nullptr;
+        handler_.reset();
+      });
+
+  handler_->SetCustomizeChromeSidePanelVisible(
+      /*visible=*/true, CustomizeChromeSection::kUnspecified,
+      customize_buttons::mojom::SidePanelOpenTrigger::kNewTabPage);
+  doc_.FlushForTesting();
+
+  EXPECT_FALSE(handler_);
+  // Should not crash.
+}
+
+// Regression test for crbug.com/589895018: ensure no UAF if CloseSidePanel()
+// synchronously destroys the handler.
+IN_PROC_BROWSER_TEST_P(CustomizeButtonsHandlerBrowserTest,
+                       CloseSidePanelDestroysHandler) {
+  EXPECT_CALL(*mock_controller_, CloseSidePanel()).WillOnce([&]() {
+    // Prevent dangling `promo_helper_`, which is owned by `handler_`.
+    promo_helper_ = nullptr;
+    handler_.reset();
+  });
+
+  // This should not happen, the handler must return before this.
+  EXPECT_CALL(doc_, SetCustomizeChromeSidePanelVisibility).Times(0);
+
+  handler_->SetCustomizeChromeSidePanelVisible(
+      /*visible=*/false, CustomizeChromeSection::kUnspecified,
+      customize_buttons::mojom::SidePanelOpenTrigger::kNewTabPage);
+  doc_.FlushForTesting();
+  EXPECT_FALSE(handler_);
+}
+
 IN_PROC_BROWSER_TEST_P(CustomizeButtonsHandlerBrowserTest,
                        IncrementCustomizeChromeButtonOpenCount) {
   EXPECT_EQ(profile()->GetPrefs()->GetInteger(
