@@ -4,14 +4,19 @@
 
 #include "third_party/blink/renderer/modules/presentation/presentation_availability_state.h"
 
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_presentation_availability.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/modules/presentation/mock_presentation_service.h"
 #include "third_party/blink/renderer/modules/presentation/presentation_availability.h"
 #include "third_party/blink/renderer/modules/presentation/presentation_availability_observer.h"
+#include "third_party/blink/renderer/modules/presentation/presentation_controller.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
@@ -153,6 +158,25 @@ class PresentationAvailabilityStateTestingContext final {
   V8TestingScope testing_scope_;
 };
 
+// Routes PresentationAvailabilityState's service calls to a mock service while
+// the controller's ExecutionContext is alive.
+class TestPresentationController final : public PresentationController {
+ public:
+  TestPresentationController(LocalDOMWindow& window,
+                             mojom::blink::PresentationService* service)
+      : PresentationController(window), service_(service) {}
+  ~TestPresentationController() override = default;
+
+  void ClearService() { service_ = nullptr; }
+
+  mojom::blink::PresentationService* GetPresentationServicePtr() override {
+    return IsContextDestroyed() ? nullptr : service_.get();
+  }
+
+ private:
+  raw_ptr<mojom::blink::PresentationService> service_;
+};
+
 class PresentationAvailabilityStateTest : public testing::Test {
  public:
   PresentationAvailabilityStateTest()
@@ -174,10 +198,14 @@ class PresentationAvailabilityStateTest : public testing::Test {
                 Vector<KURL>({url2_, url3_}))),
         mock_observers_({mock_observer1_, mock_observer2_, mock_observer3_}),
         mock_presentation_service_(),
-        state_(MakeGarbageCollected<PresentationAvailabilityState>(
-            &mock_presentation_service_)) {}
+        controller_(MakeGarbageCollected<TestPresentationController>(
+            *dummy_page_holder_.GetFrame().DomWindow(),
+            &mock_presentation_service_)),
+        state_(
+            MakeGarbageCollected<PresentationAvailabilityState>(*controller_)) {
+  }
 
-  ~PresentationAvailabilityStateTest() override = default;
+  ~PresentationAvailabilityStateTest() override { controller_->ClearService(); }
 
   void ChangeURLState(const KURL& url, ScreenAvailability state) {
     if (state != ScreenAvailability::UNKNOWN) {
@@ -215,6 +243,7 @@ class PresentationAvailabilityStateTest : public testing::Test {
   const KURL url4_;
   const Vector<KURL> urls_;
   test::TaskEnvironment task_environment_;
+  DummyPageHolder dummy_page_holder_;
   Persistent<MockPresentationAvailabilityObserver> mock_observer_all_urls_;
   Persistent<MockPresentationAvailabilityObserver> mock_observer1_;
   Persistent<MockPresentationAvailabilityObserver> mock_observer2_;
@@ -222,6 +251,7 @@ class PresentationAvailabilityStateTest : public testing::Test {
   Vector<Persistent<MockPresentationAvailabilityObserver>> mock_observers_;
 
   MockPresentationService mock_presentation_service_;
+  Persistent<TestPresentationController> controller_;
   Persistent<PresentationAvailabilityState> state_;
 };
 
