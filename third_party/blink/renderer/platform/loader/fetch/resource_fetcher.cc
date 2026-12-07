@@ -1429,7 +1429,7 @@ ukm::MojoUkmRecorder* ResourceFetcher::UkmRecorder() {
 Resource* ResourceFetcher::RequestResource(FetchParameters& params,
                                            const ResourceFactory& factory,
                                            ResourceClient* client) {
-  base::AutoReset<bool> r(&is_in_request_resource_, true);
+  base::AutoReset<bool> r(&is_initiating_request_, true);
 
   // If detached, we do very early return here to skip all processing below.
   if (properties_->IsDetached()) {
@@ -2873,6 +2873,8 @@ bool ResourceFetcher::StartLoad(
   DCHECK(resource);
   DCHECK(resource->StillNeedsLoad());
 
+  base::AutoReset<bool> r(&is_initiating_request_, true);
+
   ResourceLoader* loader = nullptr;
 
   {
@@ -3170,7 +3172,7 @@ void ResourceFetcher::EmulateLoadStartedForInspector(
     mojom::blink::RequestContextType request_context,
     network::mojom::RequestDestination request_destination,
     const AtomicString& initiator_name) {
-  base::AutoReset<bool> r(&is_in_request_resource_, true);
+  base::AutoReset<bool> r(&is_initiating_request_, true);
 
   const KURL& url = resource->Url();
   if (CachedResource(url)) {
