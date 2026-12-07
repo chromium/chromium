@@ -8,19 +8,36 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.app.Activity;
 import android.graphics.Rect;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup.LayoutParams;
+import android.widget.FrameLayout;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.version_info.VersionInfo;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.build.annotations.RequiresNonNull;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.content.WebContentsFactory;
 import org.chromium.chrome.browser.payments.handler.toolbar.PaymentHandlerToolbarCoordinator;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorSupplier;
+import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiContainer;
+import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiController;
+import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiEntry;
+import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiProperties;
+import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiProperties.CloseButtonVisibility;
+import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiScope;
+import org.chromium.components.browser_ui.adaptive_ui.DismissReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
+import org.chromium.components.browser_ui.bottomsheet.UserCriticalFeature;
 import org.chromium.components.embedder_support.delegate.WebContentsDelegateAndroid;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.components.payments.PaymentFeatureList;
@@ -38,6 +55,7 @@ import org.chromium.content_public.browser.selection.SelectionPopupController;
 import org.chromium.ui.base.IntentRequestTracker;
 import org.chromium.ui.base.ViewAndroidDelegate;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.display.DisplayUtil;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -53,6 +71,12 @@ import org.chromium.url.Origin;
  */
 @NullMarked
 public class PaymentHandlerCoordinator {
+    // Matches desktop's kPreferredPaymentHandlerDialogHeight; used when shown in a modal dialog
+    // without a preferred height, since the web view has no intrinsic height of its own.
+    // LINT.IfChange(PreferredPaymentHandlerDialogHeight)
+    @VisibleForTesting public static final int DEFAULT_DIALOG_HEIGHT_DP = 600;
+    // LINT.ThenChange(//chrome/browser/ui/views/payments/payment_request_views_util.h:PreferredPaymentHandlerDialogHeight)
+
     private @Nullable Runnable mHider;
     private @Nullable WebContents mPaymentHandlerWebContents;
     private @Nullable PaymentHandlerToolbarCoordinator mToolbarCoordinator;
@@ -105,12 +129,22 @@ public class PaymentHandlerCoordinator {
         // onProfileDestroyed() may already have fired, so the observer below would never run.
         if (profile == null || profile.shutdownStarted()) return null;
 
-        BottomSheetController bottomSheetController =
-                BottomSheetControllerProvider.from(windowAndroid);
         Tab currentTab = TabModelSelectorSupplier.getCurrentTabFrom(windowAndroid);
-        if (bottomSheetController == null || currentTab == null) {
-            return null;
-        }
+        if (currentTab == null) return null;
+        // Only the legacy half/full sheet is migrated to Adaptive UI. Sheets with a preferred
+        // height (dynamic sizing) are not migrated yet, so leave adaptiveUiController null to fall
+        // back to BottomSheetController when preferredHeightCssPx is set.
+        // TODO(crbug.com/581058945): Once both paths are migrated to Adaptive UI and launched,
+        // remove the BottomSheetController path (PaymentHandlerView, PaymentHandlerViewBinder,
+        // PaymentHandlerProperties, and the BottomSheetObserver callbacks in
+        // PaymentHandlerMediator).
+        @Nullable AdaptiveUiController adaptiveUiController =
+                preferredHeightCssPx == null ? AdaptiveUiController.from(windowAndroid) : null;
+        @Nullable BottomSheetController bottomSheetController =
+                adaptiveUiController == null
+                        ? BottomSheetControllerProvider.from(windowAndroid)
+                        : null;
+        if (adaptiveUiController == null && bottomSheetController == null) return null;
 
         mInputProtector.markShowTime();
         mPaymentHandlerWebContents =
@@ -160,7 +194,6 @@ public class PaymentHandlerCoordinator {
                         windowAndroid.getDisplay(),
                         mInputProtector);
 
-        bottomSheetController.addObserver(mediator);
         mediator.observe(mPaymentHandlerWebContents);
 
         mToolbarCoordinator.setCloseButtonOnClickCallback(mediator::onToolbarCloseButtonClicked);
@@ -191,17 +224,6 @@ public class PaymentHandlerCoordinator {
                 new ThinWebViewAttachParams.Builder()
                         .setWebContentsDelegate(webContentsDelegate)
                         .build());
-        PaymentHandlerView view =
-                new PaymentHandlerView(
-                        activity,
-                        mPaymentHandlerWebContents,
-                        mToolbarCoordinator.getView(),
-                        thinWebView.getView(),
-                        mInputProtector,
-                        /* hasPreferredHeight= */ preferredContentHeightPx != null);
-        assert mToolbarCoordinator.getToolbarHeightPx() == view.getToolbarHeightPx();
-        PropertyModelChangeProcessor changeProcessor =
-                PropertyModelChangeProcessor.create(model, view, PaymentHandlerViewBinder::bind);
         // TODO(crbug.com/584179079): Add an instrumentation test for the profile being
         // destroyed while the payment handler UI is showing.
         ProfileManager.Observer profileObserver =
@@ -214,28 +236,258 @@ public class PaymentHandlerCoordinator {
                         if (destroyedProfile == profile) hide();
                     }
                 };
-        mHider =
-                () -> {
-                    ProfileManager.removeObserver(profileObserver);
-                    changeProcessor.destroy();
-                    bottomSheetController.removeObserver(mediator);
-                    bottomSheetController.hideContent(/* content= */ view, /* animate= */ true);
-                    uiObserver.onPaymentHandlerUiClosed();
-                    mediator.destroy();
-                    assumeNonNull(mToolbarCoordinator);
-                    mToolbarCoordinator.destroy();
-                    thinWebView.destroy();
-                    assumeNonNull(mPaymentHandlerWebContents);
-                    mPaymentHandlerWebContents.destroy();
-                };
         ProfileManager.addObserver(profileObserver);
+        return adaptiveUiController != null
+                ? showWithAdaptiveUi(
+                        adaptiveUiController,
+                        activity,
+                        windowAndroid.getDisplay(),
+                        mediator,
+                        model,
+                        mToolbarCoordinator,
+                        thinWebView,
+                        profileObserver,
+                        uiObserver)
+                : showWithBottomSheet(
+                        assumeNonNull(bottomSheetController),
+                        activity,
+                        mediator,
+                        model,
+                        mToolbarCoordinator,
+                        thinWebView,
+                        profileObserver,
+                        uiObserver,
+                        /* hasPreferredHeight= */ preferredContentHeightPx != null);
+    }
+
+    /**
+     * Shows the UI through {@link BottomSheetController} (legacy path used when Adaptive UI is
+     * disabled or a preferred height is specified).
+     */
+    @RequiresNonNull("mPaymentHandlerWebContents")
+    private @Nullable WebContents showWithBottomSheet(
+            BottomSheetController bottomSheetController,
+            Activity activity,
+            PaymentHandlerMediator mediator,
+            PropertyModel model,
+            PaymentHandlerToolbarCoordinator toolbarCoordinator,
+            ThinWebView thinWebView,
+            ProfileManager.Observer profileObserver,
+            PaymentHandlerUiObserver uiObserver,
+            boolean hasPreferredHeight) {
+        bottomSheetController.addObserver(mediator);
+        PaymentHandlerView view =
+                new PaymentHandlerView(
+                        activity,
+                        mPaymentHandlerWebContents,
+                        toolbarCoordinator.getView(),
+                        thinWebView.getView(),
+                        mInputProtector,
+                        hasPreferredHeight);
+        assert toolbarCoordinator.getToolbarHeightPx() == view.getToolbarHeightPx();
+        PropertyModelChangeProcessor changeProcessor =
+                PropertyModelChangeProcessor.create(model, view, PaymentHandlerViewBinder::bind);
+        mHider =
+                createHider(
+                        profileObserver,
+                        () -> {
+                            changeProcessor.destroy();
+                            bottomSheetController.removeObserver(mediator);
+                            bottomSheetController.hideContent(
+                                    /* content= */ view, /* animate= */ true);
+                        },
+                        uiObserver,
+                        mediator,
+                        thinWebView);
         boolean hasFrameworkCloseButton = bottomSheetController.willShowFrameworkCloseButton(view);
-        mToolbarCoordinator.setCloseButtonVisibility(!hasFrameworkCloseButton);
+        toolbarCoordinator.setCloseButtonVisibility(!hasFrameworkCloseButton);
 
         boolean isShowSuccess = bottomSheetController.requestShowContent(view, /* animate= */ true);
         if (!isShowSuccess) return null;
 
         return mPaymentHandlerWebContents;
+    }
+
+    /**
+     * Shows the UI through Adaptive UI as a half sheet, like the legacy sheet: it opens at the half
+     * height and can be dragged to the full height. The toolbar and the payment app's web view form
+     * the entry's custom view, which keeps its full height and slides with the sheet.
+     *
+     * @return The WebContents of the payment handler when the UI is shown or taking over now; null
+     *     otherwise, in which case the caller should call hide().
+     */
+    @RequiresNonNull("mPaymentHandlerWebContents")
+    private @Nullable WebContents showWithAdaptiveUi(
+            AdaptiveUiController adaptiveUiController,
+            Activity activity,
+            DisplayAndroid display,
+            PaymentHandlerMediator mediator,
+            PropertyModel model,
+            PaymentHandlerToolbarCoordinator toolbarCoordinator,
+            ThinWebView thinWebView,
+            ProfileManager.Observer profileObserver,
+            PaymentHandlerUiObserver uiObserver) {
+        // The sheet does not draw a close button for this entry, so the toolbar keeps its own,
+        // which is covered by the input protector.
+        toolbarCoordinator.setCloseButtonVisibility(/* isVisible= */ true);
+        AdaptiveUiProperties.Delegate delegate =
+                new AdaptiveUiProperties.Delegate() {
+                    @Override
+                    public void onShown(@AdaptiveUiContainer int container) {
+                        uiObserver.onPaymentHandlerUiShown();
+                    }
+
+                    @Override
+                    public void onDismissed(@DismissReason int reason) {
+                        // mHider is null once this component is hiding the UI itself.
+                        if (mHider != null) mediator.onAdaptiveUiDismissed();
+                    }
+                };
+        OnBackPressedCallback backPressHandler =
+                new OnBackPressedCallback(/* enabled= */ true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        model.get(PaymentHandlerProperties.BACK_PRESS_CALLBACK).run();
+                    }
+                };
+        AdaptiveUiEntry entry =
+                createAdaptiveUiEntry(
+                        activity,
+                        createAdaptiveUiBody(activity, display, toolbarCoordinator, thinWebView),
+                        delegate,
+                        backPressHandler);
+        mHider =
+                createHider(
+                        profileObserver,
+                        () ->
+                                adaptiveUiController.dismiss(
+                                        entry, DismissReason.DISMISSED_BY_FEATURE),
+                        uiObserver,
+                        mediator,
+                        thinWebView);
+
+        if (adaptiveUiController.show(entry) == null) return null;
+        return mPaymentHandlerWebContents;
+    }
+
+    /**
+     * Returns the Adaptive UI custom view: the payment app's web view padded by the toolbar height
+     * (without its bottom shadow), with the toolbar overlaid on top so the shadow draws over the
+     * web view like the legacy sheet.
+     */
+    private View createAdaptiveUiBody(
+            Activity activity,
+            DisplayAndroid display,
+            PaymentHandlerToolbarCoordinator toolbarCoordinator,
+            ThinWebView thinWebView) {
+        PaymentHandlerContentFrameLayout contentFrame =
+                (PaymentHandlerContentFrameLayout)
+                        LayoutInflater.from(activity)
+                                .inflate(R.layout.payment_handler_content, /* root= */ null);
+        contentFrame.setInputProtector(mInputProtector);
+        contentFrame.setPadding(
+                /* left= */ 0,
+                /* top= */ toolbarCoordinator.getToolbarHeightPx(),
+                /* right= */ 0,
+                /* bottom= */ 0);
+        contentFrame.addView(
+                thinWebView.getView(),
+                new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        int defaultDialogHeightPx = DisplayUtil.dpToPx(display, DEFAULT_DIALOG_HEIGHT_DP);
+        // A bottom sheet sizes this view with EXACTLY; a modal dialog wraps its content, so fall
+        // back to the default dialog height (clamped to the offered height) there.
+        FrameLayout body =
+                new FrameLayout(activity) {
+                    @Override
+                    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                        int mode = MeasureSpec.getMode(heightMeasureSpec);
+                        if (mode != MeasureSpec.EXACTLY) {
+                            int heightPx =
+                                    mode == MeasureSpec.AT_MOST
+                                            ? Math.min(
+                                                    defaultDialogHeightPx,
+                                                    MeasureSpec.getSize(heightMeasureSpec))
+                                            : defaultDialogHeightPx;
+                            heightMeasureSpec =
+                                    MeasureSpec.makeMeasureSpec(heightPx, MeasureSpec.EXACTLY);
+                        }
+                        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                    }
+                };
+        body.addView(
+                contentFrame,
+                new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        body.addView(
+                toolbarCoordinator.getView(),
+                new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        return body;
+    }
+
+    /**
+     * Returns an Adaptive UI entry: a modal dialog on desktop and a half sheet with the legacy
+     * sheet's heights elsewhere.
+     */
+    private static AdaptiveUiEntry createAdaptiveUiEntry(
+            Activity activity,
+            View body,
+            AdaptiveUiProperties.Delegate delegate,
+            OnBackPressedCallback backPressHandler) {
+        PropertyModel entryModel =
+                new PropertyModel.Builder(AdaptiveUiProperties.ALL_KEYS)
+                        .with(AdaptiveUiProperties.DELEGATE, delegate)
+                        .with(
+                                AdaptiveUiProperties.DIALOG_CONTENT_DESCRIPTION,
+                                activity.getString(R.string.payment_handler_sheet_description))
+                        .with(
+                                AdaptiveUiProperties.SHEET_OPENED_ACCESSIBILITY_STRING_ID,
+                                R.string.payment_handler_sheet_opened_full)
+                        .with(
+                                AdaptiveUiProperties.SHEET_CLOSED_ACCESSIBILITY_STRING_ID,
+                                R.string.payment_handler_sheet_closed)
+                        .with(
+                                AdaptiveUiProperties.SHEET_USER_CRITICAL,
+                                UserCriticalFeature.PAYMENT_HANDLER)
+                        .with(AdaptiveUiProperties.SHOW_SHEET_HANDLEBAR, true)
+                        .with(
+                                AdaptiveUiProperties.CLOSE_BUTTON_VISIBILITY,
+                                CloseButtonVisibility.HIDDEN)
+                        .with(AdaptiveUiProperties.CUSTOM_VIEW, body)
+                        .with(AdaptiveUiProperties.CUSTOM_VIEW_SCROLLS_ITSELF, true)
+                        .with(AdaptiveUiProperties.BACK_PRESS_HANDLER, backPressHandler)
+                        .with(AdaptiveUiProperties.SHEET_INITIAL_STATE, SheetState.HALF)
+                        .with(
+                                AdaptiveUiProperties.SHEET_HALF_HEIGHT_RATIO,
+                                PaymentHandlerMediator.HALF_HEIGHT_RATIO)
+                        .with(
+                                AdaptiveUiProperties.SHEET_FULL_HEIGHT_RATIO,
+                                PaymentHandlerMediator.FULL_HEIGHT_RATIO)
+                        .build();
+        return new AdaptiveUiEntry.Builder(entryModel)
+                .setScope(AdaptiveUiScope.TRANSIENT)
+                .addAllowedContainer(AdaptiveUiContainer.BOTTOM_SHEET)
+                .addAllowedContainer(AdaptiveUiContainer.MODAL_DIALOG)
+                .build();
+    }
+
+    /**
+     * Returns the runnable that tears the UI down: {@code hideContainer} closes the container that
+     * shows it, then the parts both containers share are destroyed.
+     */
+    private Runnable createHider(
+            ProfileManager.Observer profileObserver,
+            Runnable hideContainer,
+            PaymentHandlerUiObserver uiObserver,
+            PaymentHandlerMediator mediator,
+            ThinWebView thinWebView) {
+        return () -> {
+            ProfileManager.removeObserver(profileObserver);
+            hideContainer.run();
+            uiObserver.onPaymentHandlerUiClosed();
+            mediator.destroy();
+            assumeNonNull(mToolbarCoordinator).destroy();
+            thinWebView.destroy();
+            assumeNonNull(mPaymentHandlerWebContents).destroy();
+        };
     }
 
     @RequiresNonNull("mPaymentHandlerWebContents")

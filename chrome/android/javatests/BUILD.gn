@@ -1237,6 +1237,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.payments") {
 
   deps = [
     ":chrome_test_java_helper",
+    "//components/browser_ui/adaptive_ui/android:java",
     "//components/payments/content/android:service_impl_java",
     "//components/payments/content/android:service_java",
   ]

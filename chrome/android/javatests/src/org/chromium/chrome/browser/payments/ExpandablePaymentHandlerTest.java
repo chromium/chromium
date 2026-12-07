@@ -15,6 +15,8 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.hamcrest.Matchers.allOf;
+
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -24,11 +26,13 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
 import org.junit.Assert;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterProvider;
@@ -41,6 +45,7 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.compositor.overlay_panel.OverlayPanel.StateChangeReason;
@@ -52,6 +57,8 @@ import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.payments.PaymentFeatureList;
@@ -65,6 +72,7 @@ import org.chromium.content_public.browser.test.util.TestTouchUtils;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.net.test.ServerCertificate;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.display.DisplayUtil;
 import org.chromium.url.GURL;
 import org.chromium.url.Origin;
 
@@ -76,10 +84,22 @@ import java.util.List;
 @ParameterAnnotations.UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 @DisableFeatures(ChromeFeatureList.BOTTOM_SHEET_ON_DESKTOP_WINDOWING)
 public class ExpandablePaymentHandlerTest {
+    @ParameterAnnotations.ClassParameter
+    private static final List<ParameterSet> sClassParameters =
+            Arrays.asList(
+                    new ParameterSet().value(true).name("AdaptiveUiOn"),
+                    new ParameterSet().value(false).name("AdaptiveUiOff"));
+
     private static final long IGNORED_INPUT_DELAY =
             InputProtector.POTENTIALLY_UNINTENDED_INPUT_THRESHOLD - 100;
     private static final long SAFE_INPUT_DELAY =
             InputProtector.POTENTIALLY_UNINTENDED_INPUT_THRESHOLD;
+
+    private final boolean mIsAdaptiveUiEnabled;
+
+    public ExpandablePaymentHandlerTest(boolean isAdaptiveUiEnabled) {
+        mIsAdaptiveUiEnabled = isAdaptiveUiEnabled;
+    }
 
     @Rule
     public FreshCtaTransitTestRule mRule = ChromeTransitTestRules.freshChromeTabbedActivityRule();
@@ -136,9 +156,20 @@ public class ExpandablePaymentHandlerTest {
 
     @Before
     public void setUp() throws Throwable {
+        // RootUiCoordinator reads sAndroidAdaptiveUiTransitions during activity startup to attach
+        // AdaptiveUiController.
+        FeatureOverrides.overrideFlag(
+                ChromeFeatureList.ANDROID_ADAPTIVE_UI_TRANSITIONS, mIsAdaptiveUiEnabled);
         mStartingPage = mRule.startOnBlankPage();
         mDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         mDefaultActivity = mStartingPage.getActivity();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        Assert.assertEquals(
+                                "Adaptive UI controller must match the flag parameter",
+                                mIsAdaptiveUiEnabled,
+                                AdaptiveUiController.from(mDefaultActivity.getWindowAndroid())
+                                        != null));
         mBottomSheetTestSupport =
                 new BottomSheetTestSupport(
                         mDefaultActivity
@@ -401,10 +432,18 @@ public class ExpandablePaymentHandlerTest {
         startDefaultServer();
         PaymentHandlerFacility<WebPageStation> sheet = createAndShowPaymentHandler();
 
-        onView(withId(R.id.title))
+        onView(allOf(withId(R.id.title), isDisplayed()))
                 .check(matches(isDisplayed()))
                 .check(matches(withText("Max Pay")));
-        onView(withId(R.id.bottom_sheet)).check(matches(isDisplayed()));
+        boolean isModalDialog =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                mDefaultActivity
+                                        .getWindowAndroid()
+                                        .getModalDialogManager()
+                                        .isShowing());
+        int containerId = isModalDialog ? R.id.modal_dialog_view : R.id.bottom_sheet;
+        onView(withId(containerId)).check(matches(isDisplayed()));
         onView(withId(R.id.close))
                 .check(matches(isDisplayed()))
                 .check(matches(withContentDescription("Close")));
@@ -541,6 +580,7 @@ public class ExpandablePaymentHandlerTest {
     @Test
     @SmallTest
     @Feature({"Payments"})
+    @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
     public void testBottomSheetSuppressedFailsShow() {
         startDefaultServer();
         PaymentHandlerCoordinator paymentHandler = new PaymentHandlerCoordinator();
@@ -582,6 +622,46 @@ public class ExpandablePaymentHandlerTest {
                                 + "location.href = '#' + '%20'.repeat(200) + 'paypal.com';",
                         "Spoofed")
                 .hide();
+        waitForUiClosed();
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"Payments"})
+    @Restriction(DeviceFormFactor.DESKTOP)
+    public void testDesktopModalDialogClampedHeight() throws Throwable {
+        Assume.assumeTrue(mIsAdaptiveUiEnabled);
+        startDefaultServer();
+        PaymentHandlerFacility<WebPageStation> dialog = createAndShowPaymentHandler();
+
+        onView(withId(R.id.modal_dialog_view)).check(matches(isDisplayed()));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertEquals(
+                            SheetState.HIDDEN,
+                            mDefaultActivity
+                                    .getRootUiCoordinatorForTesting()
+                                    .getBottomSheetController()
+                                    .getSheetState());
+                    View contentLayout =
+                            mDefaultActivity.findViewById(R.id.payment_handler_content);
+                    Assert.assertNotNull(contentLayout);
+                    View body = (View) contentLayout.getParent();
+                    int maxHeightPx =
+                            DisplayUtil.dpToPx(
+                                    mDefaultActivity.getWindowAndroid().getDisplay(),
+                                    PaymentHandlerCoordinator.DEFAULT_DIALOG_HEIGHT_DP);
+                    Assert.assertTrue("Expected positive dialog body height", body.getHeight() > 0);
+                    Assert.assertTrue(
+                            "Expected dialog body height ("
+                                    + body.getHeight()
+                                    + ") <= 600dp ("
+                                    + maxHeightPx
+                                    + "px)",
+                            body.getHeight() <= maxHeightPx);
+                });
+
+        dialog.hide();
         waitForUiClosed();
     }
 }

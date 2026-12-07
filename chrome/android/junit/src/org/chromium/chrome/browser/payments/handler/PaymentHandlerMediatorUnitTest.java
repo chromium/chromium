@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.payments.handler;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -19,6 +20,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
@@ -380,5 +382,50 @@ public class PaymentHandlerMediatorUnitTest {
         mMediator.onDynamicHeightChanged(450);
 
         assertEquals(PREFERRED_CONTENT_HEIGHT_PX, contentVisibleHeight());
+    }
+
+    private PaymentHandlerMediator createAdaptiveUiMediator() {
+        mModel = new PropertyModel.Builder(PaymentHandlerProperties.ALL_KEYS).build();
+        return new PaymentHandlerMediator(
+                mModel,
+                mHider,
+                mPaymentRequestWebContents,
+                mPaymentHandlerWebContents,
+                mUiObserver,
+                /* bottomSheetController= */ null,
+                TOOLBAR_HEIGHT_PX,
+                /* preferredContentHeightPx= */ null,
+                mActivity,
+                mDisplay,
+                mInputProtector);
+    }
+
+    @Test
+    public void testAdaptiveUiDoesNotSetAHeight() {
+        // The web view fills the sheet's body, so the mediator does not push a height.
+        mMediator = createAdaptiveUiMediator();
+
+        assertEquals(0, contentVisibleHeight());
+    }
+
+    @Test
+    public void testAdaptiveUiDismissedRunsTheHider() {
+        mMediator = createAdaptiveUiMediator();
+
+        mMediator.onAdaptiveUiDismissed();
+        ShadowLooper.runUiThreadTasks();
+
+        verify(mHider).run();
+    }
+
+    @Test
+    public void testAdaptiveUiDismissedAfterDestroyDoesNotRunTheHider() {
+        mMediator = createAdaptiveUiMediator();
+        mMediator.destroy();
+
+        mMediator.onAdaptiveUiDismissed();
+        ShadowLooper.runUiThreadTasks();
+
+        verify(mHider, never()).run();
     }
 }

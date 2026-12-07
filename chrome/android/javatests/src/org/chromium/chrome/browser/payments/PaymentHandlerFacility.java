@@ -4,8 +4,12 @@
 
 package org.chromium.chrome.browser.payments;
 
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anyOf;
 
 import android.widget.TextView;
 
@@ -54,7 +58,12 @@ public class PaymentHandlerFacility<HostStationT extends Station<ChromeTabbedAct
         mExpectedOrigin = expectedOrigin;
         originElement =
                 declareView(
-                        declareView(withId(R.id.sheet_container))
+                        declareView(
+                                        allOf(
+                                                anyOf(
+                                                        withId(R.id.sheet_container),
+                                                        withId(R.id.modal_dialog_view)),
+                                                isDisplayed()))
                                 .descendant(
                                         TextView.class,
                                         withId(R.id.origin),

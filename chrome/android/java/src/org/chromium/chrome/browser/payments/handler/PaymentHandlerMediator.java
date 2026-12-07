@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.payments.handler;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.app.Activity;
 import android.os.Handler;
 
@@ -72,7 +74,8 @@ import java.lang.annotation.RetentionPolicy;
     // Used to postpone execution of a callback to avoid destroy objects (e.g., WebContents) in
     // their own methods.
     private final Handler mHandler = new Handler();
-    private final BottomSheetController mBottomSheetController;
+    // Null when the UI is shown through Adaptive UI, which then owns the sheet.
+    private final @Nullable BottomSheetController mBottomSheetController;
     private final int mToolbarViewHeightPx;
     // The preferred content height in px: the height set by the payment app via
     // PaymentRequestEvent.openWindow(url, {preferredSize}) or window.resizeTo(), or the default
@@ -116,7 +119,9 @@ import java.lang.annotation.RetentionPolicy;
      * @param paymentRequestWebContents The WebContents of the merchant's frame.
      * @param paymentHandlerWebContents The WebContents of the payment handler.
      * @param observer The {@link PaymentHandlerUiObserver} that observes this Payment Handler UI.
-     * @param bottomSheetController The controller of the bottom sheet that shows this UI.
+     * @param bottomSheetController The controller of the bottom sheet that shows this UI, or null
+     *     when the UI is shown through Adaptive UI. Adaptive UI only shows the half/full sheet, and
+     *     {@link #onAdaptiveUiDismissed()} replaces the bottom sheet hidden callback.
      * @param toolbarViewHeightPx The height of the toolbar view in px.
      * @param preferredContentHeightPx The preferred content height in px: the height set by the
      *     payment app, or the default height supplied when it did not set one. Null for the legacy
@@ -131,7 +136,7 @@ import java.lang.annotation.RetentionPolicy;
             WebContents paymentRequestWebContents,
             WebContents paymentHandlerWebContents,
             PaymentHandlerUiObserver observer,
-            BottomSheetController bottomSheetController,
+            @Nullable BottomSheetController bottomSheetController,
             int toolbarViewHeightPx,
             @Nullable Integer preferredContentHeightPx,
             Activity activity,
@@ -139,6 +144,9 @@ import java.lang.annotation.RetentionPolicy;
             InputProtector inputProtector) {
         super(paymentHandlerWebContents);
         assert paymentHandlerWebContents != null;
+        // TODO(crbug.com/581058945): Remove once dynamic sizing is migrated to Adaptive UI.
+        assert bottomSheetController != null || preferredContentHeightPx == null
+                : "Adaptive UI only shows the half/full sheet.";
         mBottomSheetController = bottomSheetController;
         mPaymentRequestWebContents = paymentRequestWebContents;
         mPaymentHandlerWebContents = paymentHandlerWebContents;
@@ -214,6 +222,17 @@ import java.lang.annotation.RetentionPolicy;
         mHandler.removeCallbacksAndMessages(null);
     }
 
+    /**
+     * Called when Adaptive UI closed the UI for a reason other than this component hiding it, e.g.
+     * a swipe, a tap outside or a tab switch. Like a hidden bottom sheet, this counts as the user
+     * closing the UI.
+     */
+    /* package */ void onAdaptiveUiDismissed() {
+        if (mIsDestroyed) return;
+        mCloseReason = CloseReason.USER;
+        mHandler.post(mHider);
+    }
+
     // Implement BottomSheetObserver:
     @Override
     public void onSheetStateChanged(@SheetState int newState, int reason) {
@@ -247,15 +266,18 @@ import java.lang.annotation.RetentionPolicy;
      * @return The height of visible area of the bottom sheet's content part.
      */
     private int contentVisibleHeight() {
+        // TODO(crbug.com/581058945): Remove once the legacy BottomSheetController path is removed.
+        // Only the legacy bottom sheet observer and a preferred height reach here.
+        BottomSheetController bottomSheetController = assumeNonNull(mBottomSheetController);
         if (mPreferredContentHeightPx != null) {
             return computeWrapContentWebViewHeightPx(
                     mPreferredContentHeightPx,
                     mMinContentHeightPx,
                     mToolbarViewHeightPx,
                     mHandlebarHeightPx,
-                    mBottomSheetController.getMaxSheetHeight());
+                    bottomSheetController.getMaxSheetHeight());
         }
-        return mBottomSheetController.getMaxOffset() - mToolbarViewHeightPx;
+        return bottomSheetController.getMaxOffset() - mToolbarViewHeightPx;
     }
 
     /**
@@ -292,11 +314,15 @@ import java.lang.annotation.RetentionPolicy;
         // height. The legacy ServiceTabLauncher path has no preferred height and uses the fixed
         // half/full sheet, so the request is ignored there.
         if (!hasPreferredHeight()) return;
+        // TODO(crbug.com/581058945): Remove once dynamic sizing is migrated to Adaptive UI.
+        // A preferred height means the legacy bottom sheet; Adaptive UI only shows the half/full
+        // sheet.
+        BottomSheetController bottomSheetController = assumeNonNull(mBottomSheetController);
         // Ignore requests that arrive while the sheet is not showing, e.g. after the UI is
         // destroyed, before the sheet opens, or while it animates out.
         if (mIsDestroyed
-                || !mBottomSheetController.isSheetOpen()
-                || mBottomSheetController.isSheetHiding()) {
+                || !bottomSheetController.isSheetOpen()
+                || bottomSheetController.isSheetHiding()) {
             return;
         }
 

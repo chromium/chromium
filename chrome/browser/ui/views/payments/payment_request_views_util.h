@@ -48,7 +48,9 @@ inline constexpr int kDialogHeight = 450;
 
 // Preferred dimensions of the payment handler dialog in pixels.
 inline constexpr int kPreferredPaymentHandlerDialogWidth = 608;
+// LINT.IfChange(PreferredPaymentHandlerDialogHeight)
 inline constexpr int kPreferredPaymentHandlerDialogHeight = 600;
+// LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/payments/handler/PaymentHandlerCoordinator.java:PreferredPaymentHandlerDialogHeight)
 
 // Min/max dimensions of the payment handler dialog in pixels, used when the
 // payment app requests a size through PaymentRequestEvent.openWindow(). The
