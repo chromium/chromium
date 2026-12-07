@@ -115,5 +115,7 @@ BASE_FEATURE(kBusyLoopLessWhenCompositorGesture,
 BASE_FEATURE(kMemoryPurgeResetPressureOnForeground,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kFreezePageOnDefaultTaskQueue, base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace scheduler
 }  // namespace blink

@@ -70,6 +70,11 @@ PLATFORM_EXPORT BASE_DECLARE_FEATURE(kBusyLoopLessWhenCompositorGesture);
 // MEMORY_PRESSURE_LEVEL_CRITICAL.
 PLATFORM_EXPORT BASE_DECLARE_FEATURE(kMemoryPurgeResetPressureOnForeground);
 
+// Kill-switch. When enabled, `PageSchedulerImpl::update_frozen_state_timer_`
+// runs on the observer-notifying default task queue instead of the control task
+// queue.
+PLATFORM_EXPORT BASE_DECLARE_FEATURE(kFreezePageOnDefaultTaskQueue);
+
 }  // namespace scheduler
 }  // namespace blink
 

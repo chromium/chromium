@@ -846,7 +846,9 @@ void PageSchedulerImpl::UpdateFrozenState(
     SetPageFrozenImpl(/* frozen=*/false, policy_updater, called_from);
     if (!freeze_time.is_max()) {
       update_frozen_state_timer_.SetTaskRunner(
-          main_thread_scheduler_->ControlTaskRunner());
+          base::FeatureList::IsEnabled(kFreezePageOnDefaultTaskQueue)
+              ? agent_group_scheduler_->DefaultTaskRunner()
+              : main_thread_scheduler_->ControlTaskRunner());
       update_frozen_state_timer_.Start(
           FROM_HERE, freeze_time - now,
           base::BindOnce(
