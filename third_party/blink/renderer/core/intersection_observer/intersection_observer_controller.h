@@ -84,6 +84,7 @@ class CORE_EXPORT IntersectionObserverController
 
   bool HasActiveObservations() const { return has_active_observations_; }
   bool NeedsOcclusionTracking() const { return needs_occlusion_tracking_; }
+  bool IsComputingIntersections() const { return computing_intersections_; }
 
   void Trace(Visitor*) const override;
   const char* GetHumanReadableName() const override {

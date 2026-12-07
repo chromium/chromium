@@ -322,11 +322,15 @@ void IntersectionObserverController::AddTrackedObservation(
 
 void IntersectionObserverController::RemoveTrackedObservation(
     IntersectionObservation& observation) {
-  CHECK(!computing_intersections_);
   IntersectionObserver* observer = observation.Observer();
   DCHECK(observer);
+  // Check RootIsImplicit() before CHECK(!computing_intersections_) because
+  // Oilpan's IntersectionObserver::ProcessCustomWeakness() calls disconnect()
+  // on explicit-root observers whose root was collected during GC, which may
+  // run while ComputeIntersections() is allocating entries.
   if (!observer->RootIsImplicit())
     return;
+  CHECK(!computing_intersections_);
   auto it = tracked_implicit_root_observations_.find(observer);
   if (it != tracked_implicit_root_observations_.end()) {
     it->value.erase(&observation);
