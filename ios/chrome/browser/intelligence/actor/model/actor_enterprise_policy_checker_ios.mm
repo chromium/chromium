@@ -7,7 +7,13 @@
 #import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/values.h"
+#import "components/policy/core/common/management/management_service.h"
 #import "components/prefs/pref_service.h"
+#import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/identity_manager/account_info.h"
+#import "components/signin/public/identity_manager/identity_manager.h"
+#import "components/signin/public/identity_manager/tribool.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "url/gurl.h"
 
@@ -15,18 +21,24 @@ namespace actor {
 
 namespace {
 
-// Policy integer values for `prefs::kGeminiActOnWebSettings`.
+// Policy integer value for `prefs::kGeminiActOnWebSettings`.
 constexpr int kGeminiActOnWebSettingsEnabled = 0;
 
 }  // namespace
 
 ActorEnterprisePolicyCheckerIOS::ActorEnterprisePolicyCheckerIOS(
-    PrefService* pref_service)
+    PrefService* pref_service,
+    policy::ManagementService* management_service,
+    signin::IdentityManager* identity_manager)
     : pref_service_(pref_service),
+      management_service_(management_service),
+      identity_manager_(identity_manager),
       url_blocklist_manager_(pref_service_,
                              prefs::kGeminiActOnWebBlockedForURLs,
                              prefs::kGeminiActOnWebAllowedForURLs) {
   CHECK(pref_service_);
+  CHECK(management_service_);
+  CHECK(identity_manager_);
 
   pref_change_registrar_.Init(pref_service_);
   pref_change_registrar_.Add(
@@ -42,13 +54,8 @@ ActorEnterprisePolicyCheckerIOS::ActorEnterprisePolicyCheckerIOS(
 ActorEnterprisePolicyCheckerIOS::~ActorEnterprisePolicyCheckerIOS() = default;
 
 bool ActorEnterprisePolicyCheckerIOS::CanActOnWeb() const {
-  if (pref_service_->GetInteger(prefs::kGeminiActOnWebSettings) ==
-      kGeminiActOnWebSettingsEnabled) {
-    return true;
-  }
-  // When disabled by default, actuation is still permitted on allowlisted URLs
-  // if the allowlist is non-empty.
-  return !pref_service_->GetList(prefs::kGeminiActOnWebAllowedForURLs).empty();
+  return IsActuationEnabledBySettings() ||
+         !pref_service_->GetList(prefs::kGeminiActOnWebAllowedForURLs).empty();
 }
 
 EnterprisePolicyUrlBlockReason ActorEnterprisePolicyCheckerIOS::Evaluate(
@@ -64,8 +71,7 @@ EnterprisePolicyUrlBlockReason ActorEnterprisePolicyCheckerIOS::Evaluate(
 
   // If the URL is neither explicitly allowed nor explicitly blocked, fall back
   // to the default `GeminiActOnWebSettings` policy.
-  if (pref_service_->GetInteger(prefs::kGeminiActOnWebSettings) !=
-      kGeminiActOnWebSettingsEnabled) {
+  if (!IsActuationEnabledBySettings()) {
     return EnterprisePolicyUrlBlockReason::kExplicitlyBlocked;
   }
 
@@ -82,6 +88,34 @@ ActorEnterprisePolicyCheckerIOS::AddCanActOnWebChangedCallback(
 
 void ActorEnterprisePolicyCheckerIOS::OnPolicyUpdated() {
   can_act_on_web_callbacks_.Notify(CanActOnWeb());
+}
+
+bool ActorEnterprisePolicyCheckerIOS::IsActuationEnabledBySettings() const {
+  if (pref_service_->GetInteger(prefs::kGeminiActOnWebSettings) !=
+      kGeminiActOnWebSettingsEnabled) {
+    return false;
+  }
+
+  // Non-enterprise users (and enterprise users when enabled by default) do not
+  // require an explicit admin policy.
+  if (!IsEnterpriseManaged() || IsActorEnabledByDefaultForEnterprise()) {
+    return true;
+  }
+
+  // `kGeminiActOnWebSettings` is registered as enabled, so for enterprise users
+  // an unset policy must be told apart from one enabled by an admin.
+  return pref_service_->IsManagedPreference(prefs::kGeminiActOnWebSettings);
+}
+
+bool ActorEnterprisePolicyCheckerIOS::IsEnterpriseManaged() const {
+  if (management_service_->IsManaged()) {
+    return true;
+  }
+
+  const AccountInfo account_info = identity_manager_->FindExtendedAccountInfo(
+      identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin));
+
+  return account_info.IsManaged() == signin::Tribool::kTrue;
 }
 
 }  // namespace actor

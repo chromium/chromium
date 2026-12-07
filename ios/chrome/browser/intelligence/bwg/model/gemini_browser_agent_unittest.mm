@@ -28,9 +28,11 @@
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#import "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/identity_manager/primary_account_change_event.h"
+#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/favicon/model/favicon_service_factory.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/coordinator/fullscreen_coordinator.h"
@@ -51,6 +53,8 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
+#import "ios/chrome/browser/policy/model/browser_management_service.h"
+#import "ios/chrome/browser/policy/model/browser_management_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -116,8 +120,8 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
 // UMA histogram key for Gemini Live dormant reasons.
 constexpr char kLiveDormantReasonHistogram[] = "IOS.Gemini.Live.DormantReason";
 
-// Policy integer value of `prefs::kGeminiActOnWebSettings` that disables
-// actuation.
+// Policy integer values for `prefs::kGeminiActOnWebSettings`.
+constexpr int kGeminiActOnWebSettingsEnabled = 0;
 constexpr int kGeminiActOnWebSettingsDisabled = 1;
 
 // Test web state that allows intercepting TakeSnapshot calls.
@@ -2231,6 +2235,22 @@ TEST_F(GeminiBrowserAgentActuationTest,
 
   profile_->GetPrefs()->ClearPref(prefs::kGeminiActOnWebAllowedForURLs);
   EXPECT_FALSE(IsActuationModeEnabled());
+}
+
+// Tests that browser actuation is disabled for a managed profile until an admin
+// enables the `GeminiActOnWebSettings` policy.
+TEST_F(GeminiBrowserAgentActuationTest,
+       RequiresPolicyEnabledByAdminForManagedProfile) {
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  other_browser_ = CreateBrowserWithGeminiBrowserAgent();
+  EXPECT_FALSE(IsActuationModeEnabled());
+
+  profile_->GetTestingPrefService()->SetManagedPref(
+      prefs::kGeminiActOnWebSettings,
+      base::Value(kGeminiActOnWebSettingsEnabled));
+  EXPECT_TRUE(IsActuationModeEnabled());
 }
 
 // Tests that browser actuation is disabled without the Gemini actor feature,

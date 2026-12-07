@@ -61,6 +61,8 @@
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/origin_gating/model/origin_gating_service_factory.h"
+#import "ios/chrome/browser/policy/model/browser_management_service.h"
+#import "ios/chrome/browser/policy/model/browser_management_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -1653,7 +1655,10 @@ TEST_F(ActorEngineOriginGatingTest, Act_PageActionMissingTabFails) {
 // Tests that `OriginGatingChecker` blocks a URL listed in
 // `GeminiActOnWebBlockedForURLs` with `DecisionSource::kEnterprisePolicy`.
 TEST_F(ActorEngineOriginGatingTest, BlocksUrlBlockedByEnterprisePolicy) {
-  ActorEnterprisePolicyCheckerIOS policy_checker(profile_->GetPrefs());
+  ActorEnterprisePolicyCheckerIOS policy_checker(
+      profile_->GetPrefs(),
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
+      IdentityManagerFactory::GetForProfile(profile_.get()));
   profile_->GetPrefs()->SetList(
       prefs::kGeminiActOnWebBlockedForURLs,
       base::ListValue().Append("blocked.example.com"));
@@ -1699,7 +1704,10 @@ TEST_F(ActorEngineOriginGatingTest,
   actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
                                   mock_rules_json);
 
-  ActorEnterprisePolicyCheckerIOS policy_checker(profile_->GetPrefs());
+  ActorEnterprisePolicyCheckerIOS policy_checker(
+      profile_->GetPrefs(),
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
+      IdentityManagerFactory::GetForProfile(profile_.get()));
   profile_->GetPrefs()->SetList(
       prefs::kGeminiActOnWebAllowedForURLs,
       base::ListValue().Append("internal.example.com"));

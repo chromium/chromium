@@ -15,6 +15,14 @@
 class GURL;
 class PrefService;
 
+namespace policy {
+class ManagementService;
+}  // namespace policy
+
+namespace signin {
+class IdentityManager;
+}  // namespace signin
+
 namespace actor {
 
 // Outcome of evaluating a URL against the Actor enterprise policies.
@@ -36,7 +44,11 @@ class ActorEnterprisePolicyCheckerIOS {
  public:
   using CanActOnWebChangedCallback = base::RepeatingCallback<void(bool)>;
 
-  explicit ActorEnterprisePolicyCheckerIOS(PrefService* pref_service);
+  // `pref_service`, `management_service` and `identity_manager` must be
+  // non-null and outlive this checker.
+  ActorEnterprisePolicyCheckerIOS(PrefService* pref_service,
+                                  policy::ManagementService* management_service,
+                                  signin::IdentityManager* identity_manager);
   ~ActorEnterprisePolicyCheckerIOS();
 
   ActorEnterprisePolicyCheckerIOS(const ActorEnterprisePolicyCheckerIOS&) =
@@ -45,7 +57,8 @@ class ActorEnterprisePolicyCheckerIOS {
       const ActorEnterprisePolicyCheckerIOS&) = delete;
 
   // Returns whether Actor is allowed to act on the web in general (either
-  // enabled by default, or disabled by default with a non-empty URL allowlist).
+  // allowed by `GeminiActOnWebSettings`, or disallowed by settings with a
+  // non-empty URL allowlist).
   bool CanActOnWeb() const;
 
   // Evaluates whether the Actor is allowed or blocked from actuating on `url`
@@ -61,7 +74,18 @@ class ActorEnterprisePolicyCheckerIOS {
   // Notifies subscribers with the current value of `CanActOnWeb()`.
   void OnPolicyUpdated();
 
+  // Returns whether `GeminiActOnWebSettings` allows actuation on URLs that are
+  // on neither URL list. Enterprise users need an admin to enable the policy
+  // unless they are enabled by default.
+  bool IsActuationEnabledBySettings() const;
+
+  // Returns whether the profile is managed or its primary account is an
+  // enterprise account.
+  bool IsEnterpriseManaged() const;
+
   raw_ptr<PrefService> pref_service_ = nullptr;
+  raw_ptr<policy::ManagementService> management_service_ = nullptr;
+  raw_ptr<signin::IdentityManager> identity_manager_ = nullptr;
   PrefChangeRegistrar pref_change_registrar_;
   policy::URLBlocklistManager url_blocklist_manager_;
   base::CallbackListSubscription url_blocklist_subscription_;

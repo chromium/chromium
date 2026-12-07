@@ -22,8 +22,10 @@
 #import "components/origin_gating/core/decision.h"
 #import "components/origin_gating/core/gateable_event.h"
 #import "components/origin_gating/core/origin_gating_checker.h"
+#import "components/policy/core/common/management/management_service.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/testing_pref_service.h"
+#import "components/signin/public/identity_manager/identity_test_environment.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -403,7 +405,10 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
   pref_service.SetList(prefs::kGeminiActOnWebAllowedForURLs,
                        base::ListValue().Append("allowed.example.com"));
 
-  ActorEnterprisePolicyCheckerIOS policy_checker(&pref_service);
+  policy::ManagementService management_service({});
+  signin::IdentityTestEnvironment identity_test_env;
+  ActorEnterprisePolicyCheckerIOS policy_checker(
+      &pref_service, &management_service, identity_test_env.identity_manager());
   ActorOriginGatingCheckerDelegateIOS delegate_with_policy(
       &policy_checker, /*optimization_guide_decider=*/nullptr,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),

@@ -562,6 +562,22 @@ bool ActorDisablesInputDuringActuation() {
   return IsActorEnabled() && kActorDisableInputDuringActuation.Get();
 }
 
+const char kActorToolsEnabledByDefaultForEnterpriseParam[] =
+    "EnabledByDefaultForEnterprise";
+
+// Mirrors the desktop `kGlicActorEnterprisePrefDefault` parameter in
+// chrome/common/chrome_features.cc. Its forced-disabled state is not needed
+// here while `kActorTools` is disabled by default.
+BASE_FEATURE_PARAM(bool,
+                   kActorEnabledByDefaultForEnterprise,
+                   &kActorTools,
+                   kActorToolsEnabledByDefaultForEnterpriseParam,
+                   false);
+
+bool IsActorEnabledByDefaultForEnterprise() {
+  return IsActorEnabled() && kActorEnabledByDefaultForEnterprise.Get();
+}
+
 BASE_FEATURE(kActorSuppressDialogs, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsActorSuppressDialogsEnabled() {

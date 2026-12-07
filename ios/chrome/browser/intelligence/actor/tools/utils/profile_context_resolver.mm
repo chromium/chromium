@@ -9,11 +9,14 @@
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/origin_gating/model/origin_gating_service_factory.h"
+#import "ios/chrome/browser/policy/model/browser_management_service.h"
+#import "ios/chrome/browser/policy/model/browser_management_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
@@ -98,6 +101,17 @@ ProfileContextResolver::GetOriginGatingService() const {
 BrowserList* ProfileContextResolver::GetBrowserList() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return BrowserListFactory::GetForProfile(profile_);
+}
+
+signin::IdentityManager* ProfileContextResolver::GetIdentityManager() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return IdentityManagerFactory::GetForProfile(profile_);
+}
+
+policy::ManagementService* ProfileContextResolver::GetManagementService()
+    const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return policy::BrowserManagementServiceFactory::GetForProfile(profile_);
 }
 
 web::WebState* ProfileContextResolver::GetWebState(

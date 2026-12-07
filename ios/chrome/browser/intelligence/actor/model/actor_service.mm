@@ -144,7 +144,9 @@ ActorService::ActorService(ProfileIOS* profile)
           std::make_unique<ProfileContextResolver>(profile)),
       journal_(std::make_unique<AggregatedJournal>()),
       policy_checker_(std::make_unique<ActorEnterprisePolicyCheckerIOS>(
-          profile ? profile->GetPrefs() : nullptr)),
+          profile ? profile->GetPrefs() : nullptr,
+          profile_context_resolver_->GetManagementService(),
+          profile_context_resolver_->GetIdentityManager())),
       lifecycle_observers_([[PostedObserverList alloc]
           initWithProtocol:@protocol(ActorTaskLifecycleObserver)]) {
   CHECK(tool_factory_);

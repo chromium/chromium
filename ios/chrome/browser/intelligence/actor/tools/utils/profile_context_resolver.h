@@ -26,6 +26,14 @@ namespace origin_gating {
 class OriginGatingService;
 }  // namespace origin_gating
 
+namespace policy {
+class ManagementService;
+}  // namespace policy
+
+namespace signin {
+class IdentityManager;
+}  // namespace signin
+
 namespace web {
 class WebState;
 class WebStateID;
@@ -74,6 +82,12 @@ class ProfileContextResolver {
 
   // Returns the `PrefService` associated with the profile.
   PrefService* GetPrefs() const;
+
+  // Returns the `IdentityManager` associated with the profile.
+  signin::IdentityManager* GetIdentityManager() const;
+
+  // Returns the `ManagementService` reporting whether the profile is managed.
+  policy::ManagementService* GetManagementService() const;
 
   // Returns the WebState with the given `web_state_id`, or nullptr if no such
   // tab exists. Incognito tabs are only returned if `include_incognito` is

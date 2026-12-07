@@ -253,6 +253,15 @@ extern const char kActorToolsDisableInputDuringActuationParam[];
 // and tablet shortcut bar) should be suppressed during Actor actuation.
 bool ActorDisablesInputDuringActuation();
 
+// Feature parameter for `kActorTools` controlling whether enterprise users can
+// act on the web when the `GeminiActOnWebSettings` policy is unset.
+extern const char kActorToolsEnabledByDefaultForEnterpriseParam[];
+
+// Returns whether enterprise users can act on the web when the
+// `GeminiActOnWebSettings` policy is unset. Does not affect non-enterprise
+// users.
+bool IsActorEnabledByDefaultForEnterprise();
+
 // Feature flag controlling Actor origin gating.
 BASE_DECLARE_FEATURE(kActorOriginGating);
 
