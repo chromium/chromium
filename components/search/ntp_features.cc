@@ -74,7 +74,7 @@ BASE_FEATURE(kRealboxCr23Theming,
 // If enabled, the NTP realbox uses virtual focus for keyboard navigation,
 // allowing users to tab through suggestions and their actions while DOM focus
 // stays on the input.
-BASE_FEATURE(kRealboxVirtualFocusNavigation, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kRealboxVirtualFocusNavigation, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // If enabled, alpha NTP backgrounds will show in Customize Chrome.
 // This is a development switch. Keep indefinitely.
