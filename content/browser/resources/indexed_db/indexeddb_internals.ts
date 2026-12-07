@@ -68,7 +68,7 @@ class BucketElement extends HTMLElement {
 
   constructor() {
     super();
-    this.getNode(`.control.download`).addEventListener('click', () => {
+    this.getNode('.control.download').addEventListener('click', () => {
       // Show loading
       this.progressNode.style.display = 'inline';
 
@@ -78,7 +78,7 @@ class BucketElement extends HTMLElement {
           .catch(errorMsg => console.error(errorMsg));
     });
 
-    this.getNode(`.control.force-close`).addEventListener('click', () => {
+    this.getNode('.control.force-close').addEventListener('click', () => {
       // Show loading
       this.progressNode.style.display = 'inline';
 
@@ -88,9 +88,9 @@ class BucketElement extends HTMLElement {
           .catch(errorMsg => console.error(errorMsg));
     });
 
-    this.getNode(`.control.start-record`).addEventListener('click', () => {
-      this.getNode(`.control.stop-record`).hidden = false;
-      this.getNode(`.control.start-record`).hidden = true;
+    this.getNode('.control.start-record').addEventListener('click', () => {
+      this.getNode('.control.stop-record').hidden = false;
+      this.getNode('.control.start-record').hidden = true;
 
       IdbInternalsHandler.getRemote()
           .startMetadataRecording(this.idbBucketId)
@@ -101,11 +101,11 @@ class BucketElement extends HTMLElement {
         this.setRecordingSnapshot(null);
       }
     });
-    this.getNode(`.control.stop-record`).addEventListener('click', () => {
+    this.getNode('.control.stop-record').addEventListener('click', () => {
       // Show loading
       this.progressNode.style.display = 'inline';
-      this.getNode(`.control.start-record`).hidden = false;
-      this.getNode(`.control.stop-record`).hidden = true;
+      this.getNode('.control.start-record').hidden = false;
+      this.getNode('.control.stop-record').hidden = true;
 
       new IdbInternalsRemote()
           .stopMetadataRecording(this.idbBucketId)

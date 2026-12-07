@@ -110,10 +110,10 @@ export class CrAutoImgElement extends HTMLImageElement {
 
     this.src = `chrome://image?url=${encodeURIComponent(url.href)}`;
     if (this.hasAttribute(IS_GOOGLE_PHOTOS)) {
-      this.src += `&isGooglePhotos=true`;
+      this.src += '&isGooglePhotos=true';
     }
     if (this.hasAttribute(STATIC_ENCODE)) {
-      this.src += `&staticEncode=true`;
+      this.src += '&staticEncode=true';
     }
     if (this.hasAttribute(ENCODE_TYPE)) {
       this.src += `&encodeType=${this.getAttribute(ENCODE_TYPE)}`;

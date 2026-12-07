@@ -163,7 +163,7 @@ export class CrTabsElement extends CrLitElement {
   private onIndicatorTransitionEnd_(event: Event) {
     const indicator = event.target as HTMLElement;
     indicator.classList.replace('expand', 'contract');
-    indicator.style.transform = `translateX(0) scaleX(1)`;
+    indicator.style.transform = 'translateX(0) scaleX(1)';
   }
 
   protected onTabClick_(e: Event) {

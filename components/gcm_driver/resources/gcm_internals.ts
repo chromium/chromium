@@ -59,7 +59,7 @@ function setRegisteredAppIdsIfExists(
 
   const list = [];
   for (const [registeredAppId, count] of registeredAppIds.entries()) {
-    list.push(registeredAppId + (count > 1 ? ` (x${count})` : ``));
+    list.push(registeredAppId + (count > 1 ? ` (x${count})` : ''));
   }
 
   element.textContent = list.join(', ');

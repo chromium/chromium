@@ -95,7 +95,7 @@ async function renderGlobalUsage() {
       `${formatBytes(Number(result.usage))} (${
           formatBytes(Number(result.unlimitedUsage))} by unlimited origins)`;
   const globalUsage =
-      document.body.querySelector(`.global-and-unlimited-usage`);
+      document.body.querySelector('.global-and-unlimited-usage');
   if (globalUsage) {
     globalUsage.textContent = formattedResultString;
   }

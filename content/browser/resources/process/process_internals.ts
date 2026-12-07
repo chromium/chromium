@@ -150,9 +150,9 @@ function frameToTreeItem(frame: FrameInfo, parentProcessId: number = -1):
   const prefix = isCrossProcessFrame ? 'OOPIF' : 'Frame';
   let itemLabel = `${prefix}[${frame.processId}:${frame.routingId}]:`;
   if (frame.type === FrameInfo_Type.kBackForwardCache) {
-    itemLabel += ` bfcached`;
+    itemLabel += ' bfcached';
   } else if (frame.type === FrameInfo_Type.kPrerender) {
-    itemLabel += ` prerender`;
+    itemLabel += ' prerender';
   }
 
   itemLabel += ` SI:${frame.siteInstance.id}`;

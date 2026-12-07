@@ -38,7 +38,7 @@ function getLottieWorkerURL(): TrustedScriptURL {
         window.trustedTypes!.createPolicy('lottie-worker-script-loader', {
           createScriptURL: (_ignore: string) => {
             const script =
-                `import 'chrome://resources/lottie/lottie_worker.min.js';`;
+                'import \'chrome://resources/lottie/lottie_worker.min.js\';';
             // CORS blocks loading worker script from a different origin, even
             // if chrome://resources/ is added in the 'worker-src' CSP header.
             // (see https://crbug.com/1385477). Loading scripts as blob and then

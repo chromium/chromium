@@ -57,7 +57,7 @@ export class IndexedDbTransactionTable extends CustomElement {
   set transactions(transactions: IdbTransactionMetadata[]) {
     const transactionTableBodyElement = this.$a('.transaction-list tbody');
     const transactionRowTemplateElement =
-        this.$a<HTMLTemplateElement>(`#transaction-row`);
+        this.$a<HTMLTemplateElement>('#transaction-row');
 
     transactionTableBodyElement.textContent = '';
     for (const transaction of transactions) {

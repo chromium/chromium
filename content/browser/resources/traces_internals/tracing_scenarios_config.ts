@@ -173,7 +173,7 @@ export class TracingScenariosConfigElement extends CrLitElement {
       Promise<void> {
     const files = e.target.files;
     if (!files) {
-      this.toastMessage_ = `Failed to open config file.`;
+      this.toastMessage_ = 'Failed to open config file.';
       this.$.toast.show();
       return;
     }

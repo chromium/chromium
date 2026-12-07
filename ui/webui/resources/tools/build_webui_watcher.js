@@ -102,7 +102,7 @@ async function main() {
 
   // Step 3: Listen for file changes.
   console.info(`[Watcher] Watching files in ${gnFolder}...`);
-  console.info(`[Watcher] Press Ctrl/Cmd+C to exit.`);
+  console.info('[Watcher] Press Ctrl/Cmd+C to exit.');
 
   async function processChange(filename) {
     console.info(`[Watcher] Detected file change: ${filename}`);

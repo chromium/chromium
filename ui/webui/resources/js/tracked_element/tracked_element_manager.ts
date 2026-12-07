@@ -814,8 +814,8 @@ export class TrackedElementManager {
                 TrackedElementManager.idToString_(
                     TrackedElementManager.elementToIdentifier_(
                         trackedElement))} was no longer right after the ` +
-            `element. See "Anchored dialogs and focus traversal" in ` +
-            `tracked_element_manager.ts.`);
+            'element. See "Anchored dialogs and focus traversal" in ' +
+            'tracked_element_manager.ts.');
         element.after(dialogSentinel);
       }
     }
@@ -885,7 +885,7 @@ export class TrackedElementManager {
     console.info(
         `TrackedElementManager: Element ${
             TrackedElementManager.idToString_(id)} is disabled, ` +
-        `waiting...`);
+        'waiting...');
 
     return new Promise((resolve) => {
       const observer = new MutationObserver(() => {
@@ -894,7 +894,7 @@ export class TrackedElementManager {
           console.info(
               `TrackedElementManager: Element ${
                   TrackedElementManager.idToString_(id)} is no ` +
-              `longer disabled.`);
+              'longer disabled.');
           resolve();
         }
       });

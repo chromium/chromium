@@ -57,6 +57,6 @@ export async function loadTestModule(): Promise<boolean> {
 }
 
 export async function loadMochaAdapter(): Promise<boolean> {
-  await loadScript(`//webui-test/mocha_adapter_simple.js`);
+  await loadScript('//webui-test/mocha_adapter_simple.js');
   return true;
 }
