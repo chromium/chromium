@@ -1805,19 +1805,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="History.TopSites.QueryFromHistoryTime" units="ms"
-    expires_after="2025-06-08">
-  <owner>mahmadi@chromium.org</owner>
-  <owner>chrome-omnibox-team@google.com</owner>
-  <summary>
-    The amount of time it takes to asynchronously query the most visited URLs
-    and the most repeated queries, if applicable, from the history service.
-    Excludes the case where local HistoryDatabase db_ is unavailable, i.e. where
-    the query doesn't really happen. Emitted on NTP load and on omnibox popup
-    shown on Android where the Most Visited tiles are shown.
-  </summary>
-</histogram>
-
 <histogram name="History.URLTableCount" units="URLs" expires_after="2027-05-23">
   <owner>mpearson@chromium.org</owner>
   <owner>sky@chromium.org</owner>

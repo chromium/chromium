@@ -136,7 +136,6 @@ struct SitesAndQueriesRequest
 
   std::optional<MostVisitedURLList> sites;
   std::optional<KeywordSearchTermVisitList> queries;
-  base::TimeTicks begin_time{base::TimeTicks::Now()};
 
  private:
   friend class base::RefCounted<SitesAndQueriesRequest>;
@@ -526,8 +525,6 @@ void TopSitesImpl::SetTopSitesFromHistory(
   DCHECK(thread_checker_.CalledOnValidThread());
 
   DCHECK(request->request_is_complete());
-  base::UmaHistogramTimes("History.TopSites.QueryFromHistoryTime",
-                          base::TimeTicks::Now() - request->begin_time);
 
   // Generate the final list of the most repeated queries in descending order of
   // their scores. Ensure the correct search results page URLs are set.

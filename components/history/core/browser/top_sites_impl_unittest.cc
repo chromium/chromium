@@ -440,8 +440,6 @@ TEST_F(TopSitesImplTest, GetMostVisitedURLsAndQueries) {
     ASSERT_NO_FATAL_FAILURE(ContainsPrepopulatePages(querier, 1));
     EXPECT_EQ(news, querier.urls()[0].url);
 
-    histogram_tester.ExpectTotalCount("History.TopSites.QueryFromHistoryTime",
-                                      1);
     histogram_tester.ExpectTotalCount("History.QueryMostRepeatedQueriesTimeV2",
                                       0);
     histogram_tester.ExpectTotalCount(
@@ -474,8 +472,6 @@ TEST_F(TopSitesImplTest, GetMostVisitedURLsAndQueries) {
     EXPECT_EQ(srp_1, querier.urls()[1].url);
     EXPECT_EQ(srp_2, querier.urls()[2].url);
 
-    histogram_tester.ExpectTotalCount("History.TopSites.QueryFromHistoryTime",
-                                      1);
     histogram_tester.ExpectTotalCount("History.QueryMostRepeatedQueriesTimeV2",
                                       1);
     histogram_tester.ExpectTotalCount(
@@ -508,8 +504,6 @@ TEST_F(TopSitesImplTest, GetMostVisitedURLsAndQueries) {
     EXPECT_EQ(srp_2, querier.urls()[1].url);
     EXPECT_EQ(news, querier.urls()[2].url);
 
-    histogram_tester.ExpectTotalCount("History.TopSites.QueryFromHistoryTime",
-                                      1);
     histogram_tester.ExpectTotalCount("History.QueryMostRepeatedQueriesTimeV2",
                                       1);
     histogram_tester.ExpectTotalCount(
@@ -542,8 +536,6 @@ TEST_F(TopSitesImplTest, GetMostVisitedURLsAndQueries) {
     EXPECT_EQ(srp_1, querier.urls()[0].url);
     EXPECT_EQ(news, querier.urls()[1].url);
 
-    histogram_tester.ExpectTotalCount("History.TopSites.QueryFromHistoryTime",
-                                      1);
     histogram_tester.ExpectTotalCount("History.QueryMostRepeatedQueriesTimeV2",
                                       1);
     histogram_tester.ExpectTotalCount(
