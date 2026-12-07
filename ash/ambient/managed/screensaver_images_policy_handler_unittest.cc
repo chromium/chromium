@@ -16,7 +16,6 @@
 #include "ash/public/cpp/ambient/ambient_prefs.h"
 #include "ash/public/cpp/ash_prefs.h"
 #include "ash/session/session_controller_impl.h"
-#include "ash/session/test_session_controller_client.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_helper.h"
@@ -165,7 +164,6 @@ TEST_F(ScreensaverImagesPolicyHandlerTest, FactoryFunctionTestUser) {
 }
 TEST_F(ScreensaverImagesPolicyHandlerTest, FactoryFunctionTestManagedGuest) {
   // Managed Guest
-  GetSessionControllerClient()->RequestSignOut();
   SimulateUserLogin({.account_id = AccountId::FromUserEmail(kUserEmail),
                      .user_type = user_manager::UserType::kPublicAccount});
   auto handler = ScreensaverImagesPolicyHandler::Create(

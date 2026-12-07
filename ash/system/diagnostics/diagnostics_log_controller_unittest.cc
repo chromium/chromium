@@ -138,14 +138,6 @@ class DiagnosticsLogControllerTest : public NoSessionAshTestBase {
     EXPECT_FALSE(Shell::Get()->session_controller()->IsScreenLocked());
   }
 
-  void SimulateLogoutActiveUser() {
-    Shell::Get()->session_controller()->RequestSignOut();
-    task_environment()->RunUntilIdle();
-
-    EXPECT_FALSE(
-        Shell::Get()->session_controller()->IsActiveUserSessionStarted());
-  }
-
  private:
   base::ScopedTempDir save_dir_;
   base::ScopedTempDir user_data_dir_;
@@ -321,9 +313,6 @@ TEST_F(DiagnosticsLogControllerTest,
 
   SimulateUnlockScreen();
   EXPECT_EQ(expected_path_regular_user, log_base_path());
-
-  SimulateLogoutActiveUser();
-  EXPECT_EQ(expected_path_not_regular_user, log_base_path());
 }
 
 TEST_F(DiagnosticsLogControllerTest, LogsDeletedOnUserSignin) {

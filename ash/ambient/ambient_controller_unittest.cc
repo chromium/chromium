@@ -1932,7 +1932,6 @@ class AmbientControllerForManagedScreensaverLoginScreenTest
   }
 
   void TriggerScreensaverOnLoginScreen() {
-    GetSessionControllerClient()->RequestSignOut();
     // The login screen can't be shown without a wallpaper.
     Shell::Get()->wallpaper_controller()->ShowDefaultWallpaperForTesting();
     Shell::Get()->login_screen_controller()->ShowLoginScreen();

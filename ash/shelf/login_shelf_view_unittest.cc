@@ -519,9 +519,9 @@ TEST_F(LoginShelfViewTest, ClickSignOutButton) {
             Shell::Get()->session_controller()->GetSessionState());
 
   NotifySessionStateChanged(SessionState::LOCKED);
+  EXPECT_EQ(0, GetSessionControllerClient()->request_sign_out_count());
   Click(LoginShelfView::kSignOut);
-  EXPECT_EQ(session_manager::SessionState::LOGIN_PRIMARY,
-            Shell::Get()->session_controller()->GetSessionState());
+  EXPECT_EQ(1, GetSessionControllerClient()->request_sign_out_count());
 }
 
 TEST_F(LoginShelfViewTest, ClickCancelButton) {
