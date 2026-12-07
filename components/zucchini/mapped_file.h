@@ -24,7 +24,7 @@ class MappedFileReader {
   // available via HasError() and error().
   explicit MappedFileReader(base::File file);
   MappedFileReader(const MappedFileReader&) = delete;
-  const MappedFileReader& operator=(const MappedFileReader&) = delete;
+  MappedFileReader& operator=(const MappedFileReader&) = delete;
 
   zucchini::ConstBufferView region() const { return buffer_.bytes(); }
 
@@ -47,7 +47,7 @@ class MappedFileWriter {
                    base::File file,
                    size_t length);
   MappedFileWriter(const MappedFileWriter&) = delete;
-  const MappedFileWriter& operator=(const MappedFileWriter&) = delete;
+  MappedFileWriter& operator=(const MappedFileWriter&) = delete;
   ~MappedFileWriter();
 
   zucchini::MutableBufferView region() { return buffer_.mutable_bytes(); }

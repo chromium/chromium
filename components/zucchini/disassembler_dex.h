@@ -120,7 +120,7 @@ class DisassemblerDex : public Disassembler {
 
   DisassemblerDex();
   DisassemblerDex(const DisassemblerDex&) = delete;
-  const DisassemblerDex& operator=(const DisassemblerDex&) = delete;
+  DisassemblerDex& operator=(const DisassemblerDex&) = delete;
   ~DisassemblerDex() override;
 
   // Applies quick checks to determine if |image| *may* point to the start of an

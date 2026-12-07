@@ -29,7 +29,7 @@ class EnsembleMatcher {
  public:
   EnsembleMatcher();
   EnsembleMatcher(const EnsembleMatcher&) = delete;
-  const EnsembleMatcher& operator=(const EnsembleMatcher&) = delete;
+  EnsembleMatcher& operator=(const EnsembleMatcher&) = delete;
   virtual ~EnsembleMatcher();
 
   // Interface to main matching feature. Returns whether match was successful.

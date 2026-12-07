@@ -674,7 +674,7 @@ class CachedItemListReferenceReader : public ReferenceReader {
       --cur_it_;
   }
   CachedItemListReferenceReader(const CachedItemListReferenceReader&) = delete;
-  const CachedItemListReferenceReader& operator=(
+  CachedItemListReferenceReader& operator=(
       const CachedItemListReferenceReader&) = delete;
 
   // ReferenceReader:

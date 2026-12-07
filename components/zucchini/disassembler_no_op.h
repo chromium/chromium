@@ -22,7 +22,7 @@ class DisassemblerNoOp : public Disassembler {
 
   DisassemblerNoOp();
   DisassemblerNoOp(const DisassemblerNoOp&) = delete;
-  const DisassemblerNoOp& operator=(const DisassemblerNoOp&) = delete;
+  DisassemblerNoOp& operator=(const DisassemblerNoOp&) = delete;
   ~DisassemblerNoOp() override;
 
   // Disassembler:

@@ -49,7 +49,7 @@ class LimitedOutputStream : public std::ostream {
  public:
   LimitedOutputStream(std::ostream& os, int limit);
   LimitedOutputStream(const LimitedOutputStream&) = delete;
-  const LimitedOutputStream& operator=(const LimitedOutputStream&) = delete;
+  LimitedOutputStream& operator=(const LimitedOutputStream&) = delete;
   bool full() const { return buf_.full(); }
 
  private:
@@ -96,7 +96,7 @@ class PrefixSep {
  public:
   explicit PrefixSep(const std::string& sep_str) : sep_str_(sep_str) {}
   PrefixSep(const PrefixSep&) = delete;
-  const PrefixSep& operator=(const PrefixSep&) = delete;
+  PrefixSep& operator=(const PrefixSep&) = delete;
 
   friend std::ostream& operator<<(std::ostream& ostr, PrefixSep& obj);
 
@@ -111,7 +111,7 @@ class EatChar {
  public:
   explicit EatChar(char ch) : ch_(ch) {}
   EatChar(const EatChar&) = delete;
-  const EatChar& operator=(const EatChar&) = delete;
+  EatChar& operator=(const EatChar&) = delete;
 
   friend inline std::istream& operator>>(std::istream& istr,
                                          const EatChar& obj) {

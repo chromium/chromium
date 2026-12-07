@@ -24,8 +24,7 @@ class HeuristicEnsembleMatcher : public EnsembleMatcher {
  public:
   HeuristicEnsembleMatcher(offset_t start_scan_at, std::ostream* out);
   HeuristicEnsembleMatcher(const HeuristicEnsembleMatcher&) = delete;
-  const HeuristicEnsembleMatcher& operator=(const HeuristicEnsembleMatcher&) =
-      delete;
+  HeuristicEnsembleMatcher& operator=(const HeuristicEnsembleMatcher&) = delete;
   ~HeuristicEnsembleMatcher() override;
 
   // EnsembleMatcher:

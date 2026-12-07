@@ -50,7 +50,7 @@ class Abs32GapFinder {
                  const std::deque<offset_t>& abs32_locations,
                  size_t abs32_width);
   Abs32GapFinder(const Abs32GapFinder&) = delete;
-  const Abs32GapFinder& operator=(const Abs32GapFinder&) = delete;
+  Abs32GapFinder& operator=(const Abs32GapFinder&) = delete;
   ~Abs32GapFinder();
 
   // Searches for the next available gap, and returns successfulness.
@@ -90,7 +90,7 @@ class Rel32Finder {
  public:
   Rel32Finder(ConstBufferView image, const AddressTranslator& translator);
   Rel32Finder(const Rel32Finder&) = delete;
-  const Rel32Finder& operator=(const Rel32Finder&) = delete;
+  Rel32Finder& operator=(const Rel32Finder&) = delete;
   virtual ~Rel32Finder();
 
   // Assigns the scan |region| for rel32 references to enable FindNext() use.
@@ -142,7 +142,7 @@ class Rel32Finder {
 class Rel32FinderIntel : public Rel32Finder {
  public:
   Rel32FinderIntel(const Rel32FinderIntel&) = delete;
-  const Rel32FinderIntel& operator=(const Rel32FinderIntel&) = delete;
+  Rel32FinderIntel& operator=(const Rel32FinderIntel&) = delete;
 
   // Struct to store GetRel32() results.
   struct Result {
@@ -179,7 +179,7 @@ class Rel32FinderX86 : public Rel32FinderIntel {
   using Rel32FinderIntel::Rel32FinderIntel;
 
   Rel32FinderX86(const Rel32FinderX86&) = delete;
-  const Rel32FinderX86& operator=(const Rel32FinderX86&) = delete;
+  Rel32FinderX86& operator=(const Rel32FinderX86&) = delete;
 
  private:
   // Rel32Finder:
@@ -192,7 +192,7 @@ class Rel32FinderX64 : public Rel32FinderIntel {
   using Rel32FinderIntel::Rel32FinderIntel;
 
   Rel32FinderX64(const Rel32FinderX64&) = delete;
-  const Rel32FinderX64& operator=(const Rel32FinderX64&) = delete;
+  Rel32FinderX64& operator=(const Rel32FinderX64&) = delete;
 
  private:
   // Rel32Finder:
@@ -217,7 +217,7 @@ class Rel32FinderArm : public Rel32Finder {
 
   Rel32FinderArm(ConstBufferView image, const AddressTranslator& translator);
   Rel32FinderArm(const Rel32FinderArm&) = delete;
-  const Rel32FinderArm& operator=(const Rel32FinderArm&) = delete;
+  Rel32FinderArm& operator=(const Rel32FinderArm&) = delete;
   ~Rel32FinderArm() override;
 
   // Helper for Scan*() that also assigns |rel32_|.
@@ -241,7 +241,7 @@ class Rel32FinderAArch32
                      const AddressTranslator& translator,
                      bool is_thumb2);
   Rel32FinderAArch32(const Rel32FinderAArch32&) = delete;
-  const Rel32FinderAArch32& operator=(const Rel32FinderAArch32&) = delete;
+  Rel32FinderAArch32& operator=(const Rel32FinderAArch32&) = delete;
   ~Rel32FinderAArch32() override;
 
   const Result& GetRel32() const { return rel32_; }
@@ -269,7 +269,7 @@ class Rel32FinderAArch64
   Rel32FinderAArch64(ConstBufferView image,
                      const AddressTranslator& translator);
   Rel32FinderAArch64(const Rel32FinderAArch64&) = delete;
-  const Rel32FinderAArch64& operator=(const Rel32FinderAArch64&) = delete;
+  Rel32FinderAArch64& operator=(const Rel32FinderAArch64&) = delete;
   ~Rel32FinderAArch64() override;
 
   const Result& GetRel32() const { return rel32_; }

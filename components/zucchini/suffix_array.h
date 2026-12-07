@@ -433,7 +433,7 @@ class InducedSuffixSort {
 
     Implementation() = delete;
     Implementation(const Implementation&) = delete;
-    const Implementation& operator=(const Implementation&) = delete;
+    Implementation& operator=(const Implementation&) = delete;
   };
 };
 

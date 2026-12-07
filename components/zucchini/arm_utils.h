@@ -151,8 +151,7 @@ class AArch32Rel32Translator {
 
   AArch32Rel32Translator();
   AArch32Rel32Translator(const AArch32Rel32Translator&) = delete;
-  const AArch32Rel32Translator& operator=(const AArch32Rel32Translator&) =
-      delete;
+  AArch32Rel32Translator& operator=(const AArch32Rel32Translator&) = delete;
 
   // Fetches the 32-bit ARM instruction |code| at |view[idx]|.
   static inline uint32_t FetchArmCode32(ConstBufferView view, offset_t idx) {
@@ -347,8 +346,7 @@ class AArch64Rel32Translator {
   // bold assumption that for ELF images that RVA will stay nicely in 32-bit!
   AArch64Rel32Translator();
   AArch64Rel32Translator(const AArch64Rel32Translator&) = delete;
-  const AArch64Rel32Translator& operator=(const AArch64Rel32Translator&) =
-      delete;
+  AArch64Rel32Translator& operator=(const AArch64Rel32Translator&) = delete;
 
   static inline uint32_t FetchCode32(ConstBufferView view, offset_t idx) {
     return view.read<uint32_t>(idx);

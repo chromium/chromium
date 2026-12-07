@@ -88,10 +88,10 @@ std::ostream& operator<<(std::ostream& stream, const Element& elt) {
 class MatchingInfoOut {
  protected:
   MatchingInfoOut() = default;
-  MatchingInfoOut(const MatchingInfoOut&) = delete;
-  const MatchingInfoOut& operator=(const MatchingInfoOut&) = delete;
 
  public:
+  MatchingInfoOut(const MatchingInfoOut&) = delete;
+  MatchingInfoOut& operator=(const MatchingInfoOut&) = delete;
   virtual ~MatchingInfoOut() = default;
   virtual void InitSizes(size_t old_size, size_t new_size) {}
   virtual void DeclareTypeMismatch(int iold, int inew) {}
@@ -124,7 +124,7 @@ class MatchingInfoOutTerse : public MatchingInfoOut {
  public:
   MatchingInfoOutTerse() = default;
   MatchingInfoOutTerse(const MatchingInfoOutTerse&) = delete;
-  const MatchingInfoOutTerse& operator=(const MatchingInfoOutTerse&) = delete;
+  MatchingInfoOutTerse& operator=(const MatchingInfoOutTerse&) = delete;
   ~MatchingInfoOutTerse() override = default;
 
   void OutputScores(const std::string& stats) override {
@@ -141,8 +141,7 @@ class MatchingInfoOutVerbose : public MatchingInfoOut {
  public:
   explicit MatchingInfoOutVerbose(std::ostream& out) : out_(out) {}
   MatchingInfoOutVerbose(const MatchingInfoOutVerbose&) = delete;
-  const MatchingInfoOutVerbose& operator=(const MatchingInfoOutVerbose&) =
-      delete;
+  MatchingInfoOutVerbose& operator=(const MatchingInfoOutVerbose&) = delete;
   ~MatchingInfoOutVerbose() override = default;
 
   // Outputs sizes and initializes |text_grid_|.

@@ -136,7 +136,7 @@ class EncodedView {
   // remain valid for the lifetime of the object.
   explicit EncodedView(const ImageIndex& image_index);
   EncodedView(const EncodedView&) = delete;
-  const EncodedView& operator=(const EncodedView&) = delete;
+  EncodedView& operator=(const EncodedView&) = delete;
   ~EncodedView();
 
   // Projects |location| to a scalar value that describes the content at a

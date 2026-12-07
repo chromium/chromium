@@ -34,7 +34,7 @@ class ImposedMatchParser {
 
   ImposedMatchParser();
   ImposedMatchParser(const ImposedMatchParser&) = delete;
-  const ImposedMatchParser& operator=(const ImposedMatchParser&) = delete;
+  ImposedMatchParser& operator=(const ImposedMatchParser&) = delete;
   ~ImposedMatchParser();
 
   // Parses |imposed_matches| and writes the results to member variables.
@@ -67,8 +67,7 @@ class ImposedEnsembleMatcher : public EnsembleMatcher {
   // Validation is performed in RunMatch().
   explicit ImposedEnsembleMatcher(const std::string& imposed_matches);
   ImposedEnsembleMatcher(const ImposedEnsembleMatcher&) = delete;
-  const ImposedEnsembleMatcher& operator=(const ImposedEnsembleMatcher&) =
-      delete;
+  ImposedEnsembleMatcher& operator=(const ImposedEnsembleMatcher&) = delete;
   ~ImposedEnsembleMatcher() override;
 
   // EnsembleMatcher:

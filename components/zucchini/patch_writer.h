@@ -237,7 +237,7 @@ class EnsemblePatchWriter {
   explicit EnsemblePatchWriter(const PatchHeader& header);
   EnsemblePatchWriter(ConstBufferView old_image, ConstBufferView new_image);
   EnsemblePatchWriter(const EnsemblePatchWriter&) = delete;
-  const EnsemblePatchWriter& operator=(const EnsemblePatchWriter&) = delete;
+  EnsemblePatchWriter& operator=(const EnsemblePatchWriter&) = delete;
   ~EnsemblePatchWriter();
 
   // Reserves space for |count| patch elements.

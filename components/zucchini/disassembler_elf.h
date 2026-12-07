@@ -163,7 +163,7 @@ class DisassemblerElf : public Disassembler {
   static bool QuickDetect(ConstBufferView image);
 
   DisassemblerElf(const DisassemblerElf&) = delete;
-  const DisassemblerElf& operator=(const DisassemblerElf&) = delete;
+  DisassemblerElf& operator=(const DisassemblerElf&) = delete;
   ~DisassemblerElf() override;
 
   // Disassembler:
@@ -260,7 +260,7 @@ class DisassemblerElfIntel : public DisassemblerElf<TRAITS> {
 
   DisassemblerElfIntel();
   DisassemblerElfIntel(const DisassemblerElfIntel&) = delete;
-  const DisassemblerElfIntel& operator=(const DisassemblerElfIntel&) = delete;
+  DisassemblerElfIntel& operator=(const DisassemblerElfIntel&) = delete;
   ~DisassemblerElfIntel() override;
 
   // Disassembler:
@@ -292,7 +292,7 @@ class DisassemblerElfArm : public DisassemblerElf<TRAITS> {
   using Traits = TRAITS;
   DisassemblerElfArm();
   DisassemblerElfArm(const DisassemblerElfArm&) = delete;
-  const DisassemblerElfArm& operator=(const DisassemblerElfArm&) = delete;
+  DisassemblerElfArm& operator=(const DisassemblerElfArm&) = delete;
   ~DisassemblerElfArm() override;
 
   // Creates an architecture-specific Rel32Finder for ParseExecSection.
@@ -333,8 +333,7 @@ class DisassemblerElfAArch32 : public DisassemblerElfArm<ElfAArch32Traits> {
  public:
   DisassemblerElfAArch32();
   DisassemblerElfAArch32(const DisassemblerElfAArch32&) = delete;
-  const DisassemblerElfAArch32& operator=(const DisassemblerElfAArch32&) =
-      delete;
+  DisassemblerElfAArch32& operator=(const DisassemblerElfAArch32&) = delete;
   ~DisassemblerElfAArch32() override;
 
   // Disassembler:
@@ -355,8 +354,7 @@ class DisassemblerElfAArch64 : public DisassemblerElfArm<ElfAArch64Traits> {
  public:
   DisassemblerElfAArch64();
   DisassemblerElfAArch64(const DisassemblerElfAArch64&) = delete;
-  const DisassemblerElfAArch64& operator=(const DisassemblerElfAArch64&) =
-      delete;
+  DisassemblerElfAArch64& operator=(const DisassemblerElfAArch64&) = delete;
   ~DisassemblerElfAArch64() override;
 
   // Disassembler:

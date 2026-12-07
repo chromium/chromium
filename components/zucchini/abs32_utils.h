@@ -94,7 +94,7 @@ class Abs32ReaderWin32 : public ReferenceReader {
   Abs32ReaderWin32(Abs32RvaExtractorWin32&& abs32_rva_extractor,
                    const AddressTranslator& translator);
   Abs32ReaderWin32(const Abs32ReaderWin32&) = delete;
-  const Abs32ReaderWin32& operator=(const Abs32ReaderWin32&) = delete;
+  Abs32ReaderWin32& operator=(const Abs32ReaderWin32&) = delete;
   ~Abs32ReaderWin32() override;
 
   // ReferenceReader:
@@ -113,7 +113,7 @@ class Abs32WriterWin32 : public ReferenceWriter {
                    AbsoluteAddress&& addr,
                    const AddressTranslator& translator);
   Abs32WriterWin32(const Abs32WriterWin32&) = delete;
-  const Abs32WriterWin32& operator=(const Abs32WriterWin32&) = delete;
+  Abs32WriterWin32& operator=(const Abs32WriterWin32&) = delete;
   ~Abs32WriterWin32() override;
 
   // ReferenceWriter:

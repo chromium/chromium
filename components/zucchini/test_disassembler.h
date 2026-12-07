@@ -29,7 +29,7 @@ class TestDisassembler : public Disassembler {
                    const ReferenceTypeTraits& traits3,
                    const std::vector<Reference>& refs3);
   TestDisassembler(const TestDisassembler&) = delete;
-  const TestDisassembler& operator=(const TestDisassembler&) = delete;
+  TestDisassembler& operator=(const TestDisassembler&) = delete;
   ~TestDisassembler() override;
 
   // Disassembler:

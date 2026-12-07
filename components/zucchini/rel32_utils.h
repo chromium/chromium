@@ -36,7 +36,7 @@ class Rel32ReaderX86 : public ReferenceReader {
                  const std::deque<offset_t>* locations,
                  const AddressTranslator& translator);
   Rel32ReaderX86(const Rel32ReaderX86&) = delete;
-  const Rel32ReaderX86& operator=(const Rel32ReaderX86&) = delete;
+  Rel32ReaderX86& operator=(const Rel32ReaderX86&) = delete;
   ~Rel32ReaderX86() override;
 
   // Returns the next reference, or std::nullopt if exhausted.
@@ -60,7 +60,7 @@ class Rel32WriterX86 : public ReferenceWriter {
   // translation, and therefore must outlive |*this|.
   Rel32WriterX86(MutableBufferView image, const AddressTranslator& translator);
   Rel32WriterX86(const Rel32WriterX86&) = delete;
-  const Rel32WriterX86& operator=(const Rel32WriterX86&) = delete;
+  Rel32WriterX86& operator=(const Rel32WriterX86&) = delete;
   ~Rel32WriterX86() override;
 
   void PutNext(Reference ref) override;
@@ -93,7 +93,7 @@ class Rel32ReaderArm : public ReferenceReader {
   }
 
   Rel32ReaderArm(const Rel32ReaderArm&) = delete;
-  const Rel32ReaderArm& operator=(const Rel32ReaderArm&) = delete;
+  Rel32ReaderArm& operator=(const Rel32ReaderArm&) = delete;
 
   std::optional<Reference> GetNext() override {
     while (cur_it_ < rel32_end_ && *cur_it_ < hi_) {
@@ -130,7 +130,7 @@ class Rel32WriterArm : public ReferenceWriter {
       : mutable_view_(mutable_view), offset_to_rva_(translator) {}
 
   Rel32WriterArm(const Rel32WriterArm&) = delete;
-  const Rel32WriterArm& operator=(const Rel32WriterArm&) = delete;
+  Rel32WriterArm& operator=(const Rel32WriterArm&) = delete;
 
   void PutNext(Reference ref) override {
     CODE_T code = ADDR_TRAITS::Fetch(mutable_view_, ref.location);

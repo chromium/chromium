@@ -54,7 +54,7 @@ class Disassembler {
   }
 
   Disassembler(const Disassembler&) = delete;
-  const Disassembler& operator=(const Disassembler&) = delete;
+  Disassembler& operator=(const Disassembler&) = delete;
   virtual ~Disassembler();
 
   // Returns the type of executable handled by the Disassembler.

@@ -67,7 +67,7 @@ class DisassemblerWin32 : public Disassembler {
 
   DisassemblerWin32();
   DisassemblerWin32(const DisassemblerWin32&) = delete;
-  const DisassemblerWin32& operator=(const DisassemblerWin32&) = delete;
+  DisassemblerWin32& operator=(const DisassemblerWin32&) = delete;
   ~DisassemblerWin32() override;
 
   // Disassembler:

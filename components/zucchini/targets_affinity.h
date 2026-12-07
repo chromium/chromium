@@ -23,7 +23,7 @@ class TargetsAffinity {
  public:
   TargetsAffinity();
   TargetsAffinity(const TargetsAffinity&) = delete;
-  const TargetsAffinity& operator=(const TargetsAffinity&) = delete;
+  TargetsAffinity& operator=(const TargetsAffinity&) = delete;
   ~TargetsAffinity();
 
   // Infers affinity between |old_targets| and |new_targets| using similarities

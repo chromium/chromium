@@ -24,7 +24,7 @@ class OutlierDetector {
  public:
   OutlierDetector();
   OutlierDetector(const OutlierDetector&) = delete;
-  const OutlierDetector& operator=(const OutlierDetector&) = delete;
+  OutlierDetector& operator=(const OutlierDetector&) = delete;
   ~OutlierDetector();
 
   // Incorporates |sample| into mean and standard deviation.
@@ -58,7 +58,7 @@ class BinaryDataHistogram {
  public:
   BinaryDataHistogram();
   BinaryDataHistogram(const BinaryDataHistogram&) = delete;
-  const BinaryDataHistogram& operator=(const BinaryDataHistogram&) = delete;
+  BinaryDataHistogram& operator=(const BinaryDataHistogram&) = delete;
   ~BinaryDataHistogram();
 
   // Attempts to compute the histogram, returns true iff successful.

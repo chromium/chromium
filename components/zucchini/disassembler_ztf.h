@@ -81,7 +81,7 @@ class ZtfTranslator {
  public:
   ZtfTranslator();
   ZtfTranslator(const ZtfTranslator&) = delete;
-  const ZtfTranslator& operator=(const ZtfTranslator&) = delete;
+  ZtfTranslator& operator=(const ZtfTranslator&) = delete;
   ~ZtfTranslator();
 
   // Initializes |line_starts_| with the contents of |image|.
@@ -166,7 +166,7 @@ class DisassemblerZtf : public Disassembler {
 
   DisassemblerZtf();
   DisassemblerZtf(const DisassemblerZtf&) = delete;
-  const DisassemblerZtf& operator=(const DisassemblerZtf&) = delete;
+  DisassemblerZtf& operator=(const DisassemblerZtf&) = delete;
   ~DisassemblerZtf() override;
 
   // Applies quick checks to determine if |image| *may* point to the start of a
