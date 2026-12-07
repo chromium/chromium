@@ -30,6 +30,8 @@ class UnexportableKeyService;
 
 namespace net::device_bound_sessions {
 
+struct SessionKey;
+
 // Client-side storage of Identity Provider pre-provisioned keys for DBSC-SSO,
 // handed to Relying Party registrations, and generation of Relying Party keys
 // on Secure-Session-GenerateKey certified with the IdP's attestation key (AIK).
@@ -66,10 +68,11 @@ class NET_EXPORT SingleSignOnKeyManager {
   // Dropping the returned callback without running it fails the request with
   // `kSigningKeyGenerationError`. Keeping it alive without running it leaves
   // the request (and any generated RP key) pending until keygen fails, `this`
-  // is destroyed, the RP's site data is cleared, or keygen finishes after
-  // cancellation. Running the returned callback after the request has finished
-  // or `this` has been destroyed is a no-op. If the AIK is already available,
-  // run the returned callback right away.
+  // is destroyed, the RP's site data is cleared, the IdP session is deleted
+  // (`StopGenerateKeyRequests()`), or keygen finishes after cancellation.
+  // Running the returned callback after the request has finished or `this` has
+  // been destroyed is a no-op. If the AIK is already available, run the
+  // returned callback right away.
   //
   // `callback` receives the serialized binding statement or an error, and
   // never runs before `GenerateKey()` returns (or synchronously from the
@@ -124,6 +127,12 @@ class NET_EXPORT SingleSignOnKeyManager {
   void ClearPreProvisionedKeys(
       const SessionService::OriginAndSiteMatcher& matcher);
 
+  // Stops the in-flight `GenerateKey()` requests of the IdP session
+  // `idp_session_key`. Call when that session is deleted, so no binding
+  // statement certified with its AIK is handed out afterwards. The requests
+  // fail and delete their key. Their callbacks still run asynchronously.
+  void StopGenerateKeyRequests(const SessionKey& idp_session_key);
+
   // Returns whether any pre-provisioned key is stored.
   bool HasPreProvisionedKeysForTesting() const {
     return !pre_provisioned_keys_.empty();
@@ -158,7 +167,7 @@ class NET_EXPORT SingleSignOnKeyManager {
                        SessionErrorOr<std::string> result);
 
   // Called once `request` has finished. Stores the generated key unless the
-  // request's callback was cancelled, `request`'s site data was cleared or
+  // request's callback was cancelled, `request` was stopped or
   // `AddPreProvisionedKey()` rejects it. Destroys `request` and passes the
   // binding statement or an error to the request's callback.
   void OnGenerateKeyDone(GenerateKeyRequest* request,

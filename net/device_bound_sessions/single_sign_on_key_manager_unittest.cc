@@ -48,6 +48,7 @@
 #include "net/device_bound_sessions/jwk_utils.h"
 #include "net/device_bound_sessions/session.h"
 #include "net/device_bound_sessions/session_error.h"
+#include "net/device_bound_sessions/session_key.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -988,6 +989,49 @@ TEST_F(SingleSignOnKeyManagerGenerateKeyTest, OtherSiteDataClearedStoresKey) {
       [](const url::Origin& origin, const SchemefulSite& site) {
         return origin.host() == "other-rp.test";
       }));
+
+  EXPECT_THAT(future.Take(), HasValue());
+  EXPECT_THAT(FindGeneratedKey(generated.Get()), ValueIs(generated.Get().id));
+}
+
+TEST_F(SingleSignOnKeyManagerGenerateKeyTest,
+       IdpSessionDeletedDeletesKeyAndReturnsError) {
+  TestFuture<CapturedRpKey> generated;
+  ExpectRpKeyGenerated(generated);
+  // The request stops before the slow certify call.
+  EXPECT_CALL(mock_key_service(), CertifySlowlyAsync).Times(0);
+  TestFuture<void> deleted;
+  ExpectRpKeyDeleted(deleted);
+
+  TestFuture<SessionErrorOr<std::string>> future;
+  GenerateKeyParam param = CreateGenerateKeyParam();
+  SessionKey idp_session_key(SchemefulSite(ProviderOrigin()),
+                             param.provider_session_id);
+  manager()
+      .GenerateKey(std::move(param), ProviderOrigin(), future.GetCallback())
+      .Run(aik_id());
+  manager().StopGenerateKeyRequests(idp_session_key);
+  // The callback still runs asynchronously.
+  EXPECT_FALSE(future.IsReady());
+
+  EXPECT_THAT(future.Take(), ErrorIs(SessionError::kSigningKeyGenerationError));
+  EXPECT_TRUE(deleted.Wait());
+  EXPECT_THAT(FindGeneratedKey(generated.Get()),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+}
+
+TEST_F(SingleSignOnKeyManagerGenerateKeyTest, OtherIdpSessionDeletedStoresKey) {
+  TestFuture<CapturedRpKey> generated;
+  ExpectRpKeyGenerated(generated);
+
+  TestFuture<SessionErrorOr<std::string>> future;
+  manager()
+      .GenerateKey(CreateGenerateKeyParam(), ProviderOrigin(),
+                   future.GetCallback())
+      .Run(aik_id());
+  // Same IdP site, another session.
+  manager().StopGenerateKeyRequests(
+      SessionKey(SchemefulSite(ProviderOrigin()), Session::Id("OtherSession")));
 
   EXPECT_THAT(future.Take(), HasValue());
   EXPECT_THAT(FindGeneratedKey(generated.Get()), ValueIs(generated.Get().id));

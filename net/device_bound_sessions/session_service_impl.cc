@@ -1381,6 +1381,10 @@ void SessionServiceImpl::AddSessionAndNotify(
         session_store_->DeleteSession(session_key);
       }
 
+      // The replaced session's attestation key is gone with it, like in
+      // `DeleteSessionAndNotifyInternal()`.
+      sso_key_manager_.StopGenerateKeyRequests(session_key);
+
       NotifySessionAccess(base::NullCallback(),
                           SessionAccess::AccessType::kTermination, session_key,
                           *node.mapped());
@@ -1495,6 +1499,10 @@ void SessionServiceImpl::DeleteSessionAndNotifyInternal(
     session_store_->DeleteSession(session_key);
   }
 
+  // A binding statement certified with the deleted session's attestation key
+  // must not reach the IdP anymore.
+  sso_key_manager_.StopGenerateKeyRequests(session_key);
+
   UnblockWaitingRequests(session_key, RefreshResult::kFatalError,
                          std::move(fetch_error));
 
@@ -1534,6 +1542,9 @@ void SessionServiceImpl::NotifySessionAccess(
     }
   }
 
+  // TODO(crbug.com/582810779): `per_request_callback` may delete `session`,
+  // which the observer loop below and several callers still use afterwards.
+  // Either make that safe or forbid changing sessions from access callbacks.
   if (per_request_callback) {
     per_request_callback.Run(access);
   }
@@ -2256,8 +2267,6 @@ bool SessionServiceImpl::HandleGenerateKeyHeader(
   // the key.
   const Session::MaybeAttestationKeyIdOrError& aik_or_error =
       idp_session->maybe_unexportable_attestation_key_id();
-  // Copied here because `NotifySessionAccess()` below runs a callback, after
-  // which references into the session must not be used.
   const std::optional<unexportable_keys::UnexportableAttestationKeyId>
       loaded_aik = aik_or_error.value_or(std::nullopt);
   const bool needs_restore =
@@ -2277,9 +2286,6 @@ bool SessionServiceImpl::HandleGenerateKeyHeader(
     return false;
   }
 
-  NotifySessionAccess(request.device_bound_session_access_callback(),
-                      SessionAccess::AccessType::kUpdate, idp_session_key,
-                      *idp_session);
   SingleSignOnKeyManager::AttestationKeyCallback deliver_aik =
       sso_key_manager_.GenerateKey(std::move(param), std::move(provider_origin),
                                    std::move(callback));
@@ -2296,6 +2302,13 @@ bool SessionServiceImpl::HandleGenerateKeyHeader(
   } else {
     std::move(deliver_aik).Run(*loaded_aik);
   }
+
+  // Notify last: the access callback may delete the session. Deleting it
+  // stops the request started above, and a pending restore fails when it
+  // doesn't find the session.
+  NotifySessionAccess(request.device_bound_session_access_callback(),
+                      SessionAccess::AccessType::kUpdate, idp_session_key,
+                      *idp_session);
   return true;
 }
 

@@ -8505,6 +8505,108 @@ TEST_F(SessionServiceImplPreProvisionedKeyTest,
 }
 
 TEST_F(SessionServiceImplPreProvisionedKeyTest,
+       HandleGenerateKeyHeader_AccessCallbackDeletesSession) {
+  AddProviderSessionWithAttestationKey();
+
+  std::unique_ptr<URLRequest> request =
+      CreateAllowedRequest(context(), GURL("https://provider.test/auth"));
+  request->SetDeviceBoundSessionAccessCallback(
+      base::BindLambdaForTesting([this](const SessionAccess& access) {
+        service().DeleteSessionAndNotify(
+            DeletionReason::kClearBrowsingData, access.session_key,
+            /*per_request_callback=*/base::NullCallback());
+      }));
+  DbscRequest dbsc_request(request.get());
+
+  base::test::TestFuture<SessionErrorOr<std::string>> key_binding_future;
+  ASSERT_TRUE(service().HandleGenerateKeyHeader(
+      dbsc_request, *CreateGenerateKeyHeaders("SessionWithAik"),
+      key_binding_future.GetCallback()));
+  EXPECT_FALSE(service().GetSession(
+      SessionKey(SchemefulSite(GURL(kIdentityProviderOrigin)),
+                 Session::Id("SessionWithAik"))));
+  // Deleting the session stops the request.
+  EXPECT_THAT(key_binding_future.Take(),
+              ErrorIs(SessionError::kSigningKeyGenerationError));
+  EXPECT_FALSE(HasPreProvisionedKeys());
+}
+
+TEST_F(SessionServiceImplPreProvisionedKeyTest,
+       HandleGenerateKeyHeader_SessionDeletedStoresNoKey) {
+  AddProviderSessionWithAttestationKey();
+
+  std::unique_ptr<URLRequest> request =
+      CreateAllowedRequest(context(), GURL("https://provider.test/auth"));
+  DbscRequest dbsc_request(request.get());
+  base::test::TestFuture<SessionErrorOr<std::string>> key_binding_future;
+  ASSERT_TRUE(service().HandleGenerateKeyHeader(
+      dbsc_request, *CreateGenerateKeyHeaders("SessionWithAik"),
+      key_binding_future.GetCallback()));
+
+  service().DeleteSessionAndNotify(
+      DeletionReason::kExpired,
+      SessionKey(SchemefulSite(GURL(kIdentityProviderOrigin)),
+                 Session::Id("SessionWithAik")),
+      /*per_request_callback=*/base::NullCallback());
+
+  EXPECT_THAT(key_binding_future.Take(),
+              ErrorIs(SessionError::kSigningKeyGenerationError));
+  EXPECT_FALSE(HasPreProvisionedKeys());
+}
+
+TEST_F(SessionServiceImplPreProvisionedKeyTest,
+       HandleGenerateKeyHeader_ProviderSiteDataClearedStoresNoKey) {
+  AddProviderSessionWithAttestationKey();
+
+  std::unique_ptr<URLRequest> request =
+      CreateAllowedRequest(context(), GURL("https://provider.test/auth"));
+  DbscRequest dbsc_request(request.get());
+  base::test::TestFuture<SessionErrorOr<std::string>> key_binding_future;
+  ASSERT_TRUE(service().HandleGenerateKeyHeader(
+      dbsc_request, *CreateGenerateKeyHeaders("SessionWithAik"),
+      key_binding_future.GetCallback()));
+
+  // Clears the IdP's data only. The RP, whose key is being generated, doesn't
+  // match.
+  service().DeleteAllSessions(
+      DeletionReason::kClearBrowsingData,
+      /*created_after_time=*/std::nullopt,
+      /*created_before_time=*/std::nullopt,
+      base::BindRepeating([](const url::Origin& origin, const SchemefulSite&) {
+        return origin == url::Origin::Create(GURL(kIdentityProviderOrigin));
+      }),
+      base::DoNothing());
+
+  EXPECT_THAT(key_binding_future.Take(),
+              ErrorIs(SessionError::kSigningKeyGenerationError));
+  EXPECT_FALSE(HasPreProvisionedKeys());
+}
+
+TEST_F(SessionServiceImplPreProvisionedKeyTest,
+       HandleGenerateKeyHeader_SessionReplacedStoresNoKey) {
+  AddProviderSessionWithAttestationKey();
+
+  std::unique_ptr<URLRequest> request =
+      CreateAllowedRequest(context(), GURL("https://provider.test/auth"));
+  DbscRequest dbsc_request(request.get());
+  base::test::TestFuture<SessionErrorOr<std::string>> key_binding_future;
+  ASSERT_TRUE(service().HandleGenerateKeyHeader(
+      dbsc_request, *CreateGenerateKeyHeaders("SessionWithAik"),
+      key_binding_future.GetCallback()));
+
+  // Registers another session with the same session key. Unlike
+  // `AddProviderSessionWithAttestationKey()` this runs no tasks, so the
+  // request is still in flight when the session is replaced.
+  AddSessionsForTesting({{"SessionWithAik", "https://provider.test/refresh",
+                          kIdentityProviderOrigin}});
+  EXPECT_FALSE(key_binding_future.IsReady());
+
+  EXPECT_THAT(key_binding_future.Take(),
+              ErrorIs(SessionError::kSigningKeyGenerationError));
+  EXPECT_FALSE(HasPreProvisionedKeys());
+}
+
+TEST_F(SessionServiceImplPreProvisionedKeyTest,
        HandleGenerateKeyHeader_Success) {
   AddProviderSessionWithAttestationKey();
 

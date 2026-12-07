@@ -38,6 +38,7 @@
 #include "net/device_bound_sessions/jwk_utils.h"
 #include "net/device_bound_sessions/session_binding_utils.h"
 #include "net/device_bound_sessions/session_error.h"
+#include "net/device_bound_sessions/session_key.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "url/origin.h"
 
@@ -110,21 +111,28 @@ class SingleSignOnKeyManager::GenerateKeyRequest {
 
   const url::Origin& provider_origin() const { return provider_origin_; }
   const url::Origin& rp_origin() const { return param_.target_origin; }
+  // Returns the key of the IdP session whose AIK certifies the RP key.
+  SessionKey IdpSessionKey() const {
+    return SessionKey(SchemefulSite(provider_origin_),
+                      param_.provider_session_id);
+  }
 
-  // Records that the RP's site data was cleared while the request was running,
-  // so its key must not be stored, and fails the request now (asynchronously
-  // via `Finish()`). Keeps `site_data_cleared_` set in case a success result is
-  // already posted.
-  void OnSiteDataCleared() {
-    site_data_cleared_ = true;
+  // Stops the request, because the RP's site data was cleared or the IdP
+  // session was deleted while it was running, so its key must not be stored,
+  // and fails the request now (asynchronously via `Finish()`). Keeps `stopped_`
+  // set in case a success result is already posted.
+  //
+  // TODO(crbug.com/575710508): Make `Stop()` take the error to report from the
+  // caller, so a cleared site and a deleted IdP session get their own histogram
+  // values instead of `kSigningKeyGenerationError`.
+  void Stop() {
+    stopped_ = true;
     Finish(base::unexpected(SessionError::kSigningKeyGenerationError));
   }
 
   // Returns true once the key must not be stored, because the caller cancelled
-  // its callback or the RP's site data was cleared.
-  bool ShouldStop() const {
-    return callback_.IsCancelled() || site_data_cleared_;
-  }
+  // its callback or `Stop()` was called.
+  bool ShouldStop() const { return callback_.IsCancelled() || stopped_; }
 
   // Hands the caller's callback to the manager. Afterwards `ShouldStop()` must
   // not be called.
@@ -284,7 +292,7 @@ class SingleSignOnKeyManager::GenerateKeyRequest {
   std::optional<unexportable_keys::UnexportableSigningKeyId> rp_key_id_;
   // JWK thumbprint of `rp_key_id_`, set right after keygen.
   std::string thumbprint_;
-  bool site_data_cleared_ = false;
+  bool stopped_ = false;
   base::WeakPtrFactory<GenerateKeyRequest> weak_factory_{this};
 };
 
@@ -426,7 +434,16 @@ void SingleSignOnKeyManager::ClearPreProvisionedKeys(
   // asynchronously, so nothing re-enters the caller.
   for (const auto& request : generate_key_requests_) {
     if (matches_rp(request->rp_origin())) {
-      request->OnSiteDataCleared();
+      request->Stop();
+    }
+  }
+}
+
+void SingleSignOnKeyManager::StopGenerateKeyRequests(
+    const SessionKey& idp_session_key) {
+  for (const auto& request : generate_key_requests_) {
+    if (request->IdpSessionKey() == idp_session_key) {
+      request->Stop();
     }
   }
 }
@@ -451,9 +468,9 @@ void SingleSignOnKeyManager::OnGenerateKeyDone(
             !AddPreProvisionedKey(request->rp_origin(), key.thumbprint,
                                   request->provider_origin(), key.id)) {
           DeleteSigningKeys(*key_service_, {key.id});
-          // TODO(crbug.com/575710508): Report a cleared site and a rejected
-          // store with their own errors, e.g. `kPreProvisionedKeyCleared` and
-          // `kPreProvisionedKeyStoreRejected`.
+          // TODO(crbug.com/575710508): Report a cleared site, a deleted IdP
+          // session and a rejected store with their own errors, e.g.
+          // `kPreProvisionedKeyCleared` and `kPreProvisionedKeyStoreRejected`.
           return base::unexpected(SessionError::kSigningKeyGenerationError);
         }
         return std::move(key.binding_statement);
