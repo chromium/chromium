@@ -7,8 +7,20 @@ source_set("context_menu_presenter") {
     "context_menu_presenter.h",
     "context_menu_presenter.mm",
   ]
+  frameworks = [ "UIKit.framework" ]
 }
 
 source_set("constants") {
   sources = [ "constants.h" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "context_menu_presenter_unittest.mm" ]
+  deps = [
+    ":context_menu_presenter",
+    "//ios/chrome/test/app:test_support",
+    "//testing/gtest",
+  ]
+  frameworks = [ "UIKit.framework" ]
 }

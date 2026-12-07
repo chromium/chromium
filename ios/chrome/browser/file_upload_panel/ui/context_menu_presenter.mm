@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/file_upload_panel/ui/context_menu_presenter.h"
 
+#import <algorithm>
+#import <cmath>
+
 @interface ContextMenuPresenterButton : UIButton
 @property(nonatomic, weak) id<UIContextMenuInteractionDelegate>
     contextMenuInteractionDelegate;
@@ -100,6 +103,23 @@
 - (void)presentAtLocationInRootView:(CGPoint)locationInRootView {
   if (!_rootView.window) {
     return;
+  }
+  const CGRect bounds = CGRectStandardize(_rootView.bounds);
+  const CGFloat minX = CGRectGetMinX(bounds);
+  const CGFloat maxX = CGRectGetMaxX(bounds);
+  const CGFloat minY = CGRectGetMinY(bounds);
+  const CGFloat maxY = CGRectGetMaxY(bounds);
+  if (!std::isfinite(minX) || !std::isfinite(maxX) || !std::isfinite(minY) ||
+      !std::isfinite(maxY)) {
+    return;
+  }
+  if (!std::isfinite(locationInRootView.x) ||
+      !std::isfinite(locationInRootView.y)) {
+    locationInRootView =
+        CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds));
+  } else {
+    locationInRootView.x = std::clamp(locationInRootView.x, minX, maxX);
+    locationInRootView.y = std::clamp(locationInRootView.y, minY, maxY);
   }
   _button.frame = CGRectMake(locationInRootView.x, locationInRootView.y, 0, 0);
   if (!_button.superview) {
