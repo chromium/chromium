@@ -1,9 +1,12 @@
 include_rules = [
   # keep-sorted start
+  "+components/collaboration/public",
   "+components/data_sharing/public",
   "+components/saved_tab_groups/public",
+  "+ios/chrome/browser/collaboration/model",
   "+ios/chrome/browser/data_sharing/model",
   "+ios/chrome/browser/share_kit/model",
   "+ios/chrome/browser/signin/model",
+  "+ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_constants.h",
   # keep-sorted end
 ]

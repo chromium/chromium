@@ -39,6 +39,10 @@ source_set("last_tab_in_shared_group_alerts") {
   ]
 }
 
+source_set("tab_group_action_type") {
+  sources = [ "tab_group_action_type.h" ]
+}
+
 source_set("utils") {
   sources = [
     "tab_group_utils.h",

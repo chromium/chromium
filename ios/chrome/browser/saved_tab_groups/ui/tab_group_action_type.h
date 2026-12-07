@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_TAB_SWITCHER_UI_BUNDLED_TAB_GROUP_ACTION_TYPE_H_
-#define IOS_CHROME_BROWSER_TAB_SWITCHER_UI_BUNDLED_TAB_GROUP_ACTION_TYPE_H_
+#ifndef IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_UI_TAB_GROUP_ACTION_TYPE_H_
+#define IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_UI_TAB_GROUP_ACTION_TYPE_H_
 
 // Enum to represent an action that a tab group is going to take.
 enum class TabGroupActionType {
@@ -13,4 +13,4 @@ enum class TabGroupActionType {
   kDeleteSharedTabGroup,
 };
 
-#endif  // IOS_CHROME_BROWSER_TAB_SWITCHER_UI_BUNDLED_TAB_GROUP_ACTION_TYPE_H_
+#endif  // IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_UI_TAB_GROUP_ACTION_TYPE_H_

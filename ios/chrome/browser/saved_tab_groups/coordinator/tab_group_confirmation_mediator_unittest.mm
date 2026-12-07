@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_confirmation_mediator.h"
+#import "ios/chrome/browser/saved_tab_groups/coordinator/tab_group_confirmation_mediator.h"
 
 #import <memory>
 #import <optional>
