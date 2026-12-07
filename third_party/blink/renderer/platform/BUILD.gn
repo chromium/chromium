@@ -2590,6 +2590,7 @@ source_set("blink_platform_unittests_sources") {
     "//media/webrtc",
     "//mojo/core/embedder",
     "//mojo/public/cpp/bindings/tests:for_blink_tests",
+    "//mojo/public/cpp/bindings/tests:test_unverified_mojom_blink",
     "//mojo/public/cpp/test_support:test_utils",
     "//mojo/public/interfaces/bindings/tests:test_interfaces_blink",
     "//net/traffic_annotation:test_support",

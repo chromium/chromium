@@ -80,7 +80,10 @@ class HeapMojoRemoteSet {
   Iterator end() { return wrapper_->remote_set().end(); }
   Iterator end() const { return wrapper_->remote_set().end(); }
 
-  Interface* Get(mojo::RemoteSetElementId id) {
+  // Returns an `Interface::Proxy_*` for the given ID, or `nullptr` if not
+  // found. Deduced via `auto*` so `HeapMojoRemoteSet` can be declared with a
+  // forward-declared `Interface`.
+  auto* Get(mojo::RemoteSetElementId id) {
     return wrapper_->remote_set().Get(id);
   }
 
