@@ -5,6 +5,7 @@
 #include "gpu/command_buffer/service/shared_image/gl_texture_image_backing_factory.h"
 
 #include <thread>
+#include <vector>
 
 #include "base/command_line.h"
 #include "build/build_config.h"
@@ -34,10 +35,19 @@
 #include "third_party/skia/include/private/chromium/GrPromiseImageTexture.h"
 #include "ui/gfx/color_space.h"
 #include "ui/gfx/gpu_memory_buffer_handle.h"
+#include "ui/gl/gl_context.h"
 #include "ui/gl/gl_implementation.h"
+#include "ui/gl/gl_surface_egl.h"
+#include "ui/gl/gl_utils.h"
 #include "ui/gl/gl_version_info.h"
 #include "ui/gl/progress_reporter.h"
 #include "ui/gl/scoped_restore_texture.h"
+
+#if BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
+#include <dawn/native/DawnNative.h>
+#include <dawn/native/OpenGLBackend.h>
+#include <dawn/webgpu_cpp.h>
+#endif  // BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
 
 using testing::AtLeast;
 
@@ -841,6 +851,160 @@ INSTANTIATE_TEST_SUITE_P(,
                          GLTextureImageBackingFactoryUncompressedFormatTest,
                          ::testing::ValuesIn(viz::SinglePlaneFormat::kAll),
                          TestParamToString);
+
+#if BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
+class GLTextureImageBackingFactoryDawnTest
+    : public GLTextureImageBackingFactoryTestBase {
+ protected:
+  static constexpr wgpu::FeatureName kRequiredFeatures[] = {
+      wgpu::FeatureName::DawnInternalUsages,
+      wgpu::FeatureName::ANGLETextureSharing,
+  };
+
+  gl::GLContextAttribs GetGLContextAttribs() const override {
+    gl::GLContextAttribs attribs;
+    attribs.global_texture_share_group = true;
+    return attribs;
+  }
+
+  void SetUp() override {
+    gl::GLDisplayEGL* egl_display = gl::GetDefaultDisplayEGL();
+    if (!egl_display ||
+        !egl_display->ext->b_EGL_ANGLE_display_texture_share_group) {
+      GTEST_SKIP() << "EGL_ANGLE_display_texture_share_group not supported";
+    }
+
+    GLTextureImageBackingFactoryTestBase::SetUp();
+  }
+
+  std::unique_ptr<SharedImageRepresentationFactoryRef> CreateSharedImage(
+      SharedImageUsageSet usage,
+      const gfx::Size& size = gfx::Size(4, 4),
+      viz::SharedImageFormat format = viz::SinglePlaneFormat::kRGBA_8888,
+      const gfx::ColorSpace& color_space = gfx::ColorSpace::CreateSRGB()) {
+    auto backing = backing_factory_->CreateSharedImage(
+        Mailbox::Generate(),
+        {format, size, color_space, kTopLeft_GrSurfaceOrigin,
+         kPremul_SkAlphaType, usage, "TestLabel"},
+        kNullSurfaceHandle, /*is_thread_safe=*/false);
+    if (!backing) {
+      return nullptr;
+    }
+    return shared_image_manager_.Register(std::move(backing),
+                                          &memory_type_tracker_);
+  }
+
+  wgpu::Device CreateDawnOpenGLESDevice() {
+    gl::GLDisplayEGL* egl_display = gl::GetDefaultDisplayEGL();
+    if (!egl_display) {
+      return nullptr;
+    }
+
+    dawn::native::Instance instance;
+    wgpu::RequestAdapterOptions adapter_options;
+    adapter_options.backendType = wgpu::BackendType::OpenGLES;
+    adapter_options.featureLevel = wgpu::FeatureLevel::Compatibility;
+    dawn::native::opengl::RequestAdapterOptionsGetGLProc get_gl_proc = {};
+    get_gl_proc.getProc = gl::GetGLProcAddress;
+    get_gl_proc.display = egl_display->GetDisplay();
+    adapter_options.nextInChain = &get_gl_proc;
+    std::vector<dawn::native::Adapter> adapters =
+        instance.EnumerateAdapters(&adapter_options);
+    if (adapters.empty()) {
+      return nullptr;
+    }
+
+    wgpu::Adapter adapter(adapters[0].Get());
+    if (!adapter.HasFeature(wgpu::FeatureName::ANGLETextureSharing)) {
+      return nullptr;
+    }
+
+    wgpu::DeviceDescriptor device_descriptor;
+    device_descriptor.requiredFeatureCount = std::size(kRequiredFeatures);
+    device_descriptor.requiredFeatures = kRequiredFeatures;
+    wgpu::Device device =
+        wgpu::Device::Acquire(adapters[0].CreateDevice(&device_descriptor));
+    EXPECT_TRUE(
+        context_state_->MakeCurrent(gl_surface_.get(), /*needs_gl=*/true));
+    return device;
+  }
+
+  void WriteTexture(const wgpu::Device& device,
+                    const wgpu::Texture& texture,
+                    const gfx::Size& size,
+                    uint8_t fill_byte = 0x41) {
+    const uint32_t bytes_per_row = static_cast<uint32_t>(size.width()) * 4;
+    std::vector<uint8_t> write_data(bytes_per_row * size.height(), fill_byte);
+    wgpu::TexelCopyTextureInfo dst = {
+        .texture = texture,
+    };
+    wgpu::TexelCopyBufferLayout data_layout = {
+        .bytesPerRow = bytes_per_row,
+        .rowsPerImage = static_cast<uint32_t>(size.height()),
+    };
+    wgpu::Extent3D write_size = {static_cast<uint32_t>(size.width()),
+                                 static_cast<uint32_t>(size.height()), 1};
+    device.GetQueue().WriteTexture(&dst, write_data.data(), write_data.size(),
+                                   &data_layout, &write_size);
+  }
+
+  void ExpectSkiaReadRejected(const Mailbox& mailbox) {
+    ASSERT_TRUE(
+        context_state_->MakeCurrent(gl_surface_.get(), /*needs_gl=*/true));
+    auto skia_representation = shared_image_representation_factory_.ProduceSkia(
+        mailbox, context_state_.get());
+    ASSERT_TRUE(skia_representation);
+    std::vector<GrBackendSemaphore> begin_semaphores;
+    std::vector<GrBackendSemaphore> end_semaphores;
+    EXPECT_FALSE(skia_representation->BeginScopedReadAccess(&begin_semaphores,
+                                                            &end_semaphores));
+  }
+};
+
+// Regression test for crbug.com/583618355: queue.WriteTexture() sets Dawn's
+// subresource initialized bit eagerly while deferring the GL upload. Destroying
+// the device before EndAccess() drops the upload and must leave an
+// uninitialized SharedImage uncleared.
+TEST_F(GLTextureImageBackingFactoryDawnTest,
+       DawnWriteTextureDestroyBeforeEndAccess_LeavesUncleared) {
+  wgpu::Device device = CreateDawnOpenGLESDevice();
+  if (!device) {
+    GTEST_SKIP() << "Failed to create Dawn OpenGLES device";
+  }
+
+  const gfx::Size size(4, 4);
+  std::unique_ptr<SharedImageRepresentationFactoryRef> shared_image =
+      CreateSharedImage(SHARED_IMAGE_USAGE_WEBGPU_READ |
+                            SHARED_IMAGE_USAGE_WEBGPU_WRITE |
+                            SHARED_IMAGE_USAGE_RASTER_READ,
+                        size);
+  ASSERT_TRUE(shared_image);
+  ASSERT_FALSE(shared_image->IsCleared());
+
+  auto dawn_representation = shared_image_representation_factory_.ProduceDawn(
+      shared_image->mailbox(), device, wgpu::BackendType::OpenGLES, {},
+      context_state_);
+  ASSERT_TRUE(dawn_representation);
+
+  auto dawn_access = dawn_representation->BeginScopedAccess(
+      wgpu::TextureUsage::CopyDst,
+      SharedImageRepresentation::AllowUnclearedAccess::kYes);
+  ASSERT_TRUE(dawn_access);
+
+  WriteTexture(device, dawn_access->texture(), size);
+  EXPECT_TRUE(dawn::native::IsTextureSubresourceInitialized(
+      dawn_access->texture().Get(), 0, 1, 0, 1));
+
+  device.Destroy();
+  EXPECT_TRUE(dawn::native::IsDeviceLost(device.Get()));
+
+  dawn_access.reset();
+  dawn_representation.reset();
+
+  EXPECT_FALSE(shared_image->IsCleared());
+  ExpectSkiaReadRejected(shared_image->mailbox());
+}
+#endif  // BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
 
 }  // anonymous namespace
 }  // namespace gpu
