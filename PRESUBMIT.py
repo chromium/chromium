@@ -5282,7 +5282,6 @@ def CheckSpamLogging(input_api, output_api):
             r'^content/app/aperitif_mac\.cc$',
             # TODO(peter): Remove exception. https://crbug.com/534537
             r'^content/browser/notifications/notification_event_dispatcher_impl\.cc$',
-            r'^content/common/gpu/client/gl_helper_benchmark\.cc$',
             r'^courgette/courgette_minimal_tool\.cc$',
             r'^courgette/courgette_tool\.cc$',
             r'^extensions/renderer/logging_native_handler\.cc$',

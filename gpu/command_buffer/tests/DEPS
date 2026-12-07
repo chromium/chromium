@@ -6,10 +6,4 @@ specific_include_rules = {
   "gl_tests_main.cc": [
     "+mojo/core/embedder",
   ],
-  "gl_helper_benchmark.cc" : [
-    "+third_party/skia/include/core/SkBitmap.h",
-  ],
-  "gl_helper_unittest.cc" : [
-    "+third_party/skia/include/core/SkBitmap.h",
-  ],
 }
