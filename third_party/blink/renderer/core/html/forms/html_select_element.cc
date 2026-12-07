@@ -1217,6 +1217,9 @@ void HTMLSelectElement::SelectOptionFromPopoverPickerOrListbox(
       }
     }
     SetNeedsValidityCheck();
+    if (UsesMenuList()) {
+      last_on_change_option_ = SelectedOption();
+    }
     DispatchInputEvent();
     DispatchChangeEvent();
     if (!IsMultiple()) {
@@ -1652,17 +1655,19 @@ void HTMLSelectElement::SelectOptionByAccessKey(HTMLOptionElement* option) {
   if (!option || option->OwnerSelectElement() != this)
     return;
   EventQueueScope scope;
-  // If this index is already selected, unselect. otherwise update the
-  // selected index.
-  SelectOptionFlags flags = kDispatchInputAndChangeEventFlag |
-                            (IsMultiple() ? 0 : kDeselectOtherOptionsFlag);
-  if (option->Selected()) {
-    if (UsesMenuList())
-      SelectOption(nullptr, flags);
-    else
+  // https://html.spec.whatwg.org/multipage/interactive-elements.html#option-command
+  // Toggle the option in a select with multiple, otherwise pick it.
+  if (IsMultiple() && UsesMenuList()) {
+    SelectOptionFromPopoverPickerOrListbox(option);
+  } else if (IsMultiple()) {
+    if (option->Selected()) {
       option->SetSelectedState(false);
+    } else {
+      SelectOption(option, kDispatchInputAndChangeEventFlag);
+    }
   } else {
-    SelectOption(option, flags);
+    SelectOption(option,
+                 kDispatchInputAndChangeEventFlag | kDeselectOtherOptionsFlag);
   }
   option->SetDirty(true);
 

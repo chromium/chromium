@@ -4,8 +4,12 @@
 <script src="../../../resources/testharnessreport.js"></script>
 <div id=log></div>
 <select onchange="handleChange();">
-<option accesskey=1 selcted>o1
+<option accesskey=1 selected>o1
 <option accesskey=2>o2
+</select>
+<select multiple size=1 onchange="handleChange();">
+<option accesskey=3 selected>o3
+<option accesskey=4>o4
 </select>
 
 <script>
@@ -19,17 +23,34 @@ function handleChange() {
 test(function() {
     changeEventCounter = 0;
     assert_equals(select1.selectedIndex, 0);
-    eventSender.keyDown('1', 'accessKey');
-    assert_equals(select1.selectedIndex, -1);
+    eventSender.keyDown('2', 'accessKey');
+    assert_equals(select1.selectedIndex, 1);
     assert_equals(changeEventCounter, 1);
-}, 'Change event should be dsiaptched after deselecting the selected OPTION by accesskey.');
+}, 'Change event should be dispatched after selecting an OPTION by accesskey.');
 
 test(function() {
     changeEventCounter = 0;
-    assert_equals(select1.selectedIndex, -1);
-    eventSender.keyDown('1', 'accessKey');
-    assert_equals(select1.selectedIndex, 0);
+    assert_equals(select1.selectedIndex, 1);
+    eventSender.keyDown('2', 'accessKey');
+    assert_equals(select1.selectedIndex, 1);
+    assert_equals(changeEventCounter, 0);
+}, 'Accesskey of the selected OPTION should keep it selected without a change event.');
+
+test(function() {
+    var select2 = document.querySelectorAll('select')[1];
+    var selectedness = () => Array.from(select2.options, o => o.selected);
+    changeEventCounter = 0;
+    eventSender.keyDown('4', 'accessKey');
+    assert_array_equals(selectedness(), [true, true]);
     assert_equals(changeEventCounter, 1);
-}, 'Change event should be dsiaptched after selecting the selected OPTION by accesskey again.');
+    eventSender.keyDown('3', 'accessKey');
+    assert_array_equals(selectedness(), [false, true]);
+    assert_equals(changeEventCounter, 2);
+    select2.blur();
+    assert_equals(changeEventCounter, 2);
+    eventSender.keyDown('3', 'accessKey');
+    assert_array_equals(selectedness(), [true, true]);
+    assert_equals(changeEventCounter, 3);
+}, 'Accesskey should toggle an OPTION with a change event in a multiple select with size=1.');
 </script>
 </body>
