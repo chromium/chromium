@@ -70,7 +70,7 @@ export class SettingsGoogleServicesPageElement extends
 
     // Don't show this page if the user is syncing.
     if (!this.shouldShowPageContents_()) {
-      Router.getInstance().navigateTo(routes.PEOPLE);
+      Router.getInstance().navigateTo(routes.GOOGLE_SERVICES.parent!);
     }
   }
 

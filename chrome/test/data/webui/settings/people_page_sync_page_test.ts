@@ -13,7 +13,7 @@ import type {CrDialogElement} from 'chrome://settings/lazy_load.js';
 import type {CrCollapseElement} from 'chrome://settings/lazy_load.js';
 import type {CrButtonElement, CrRadioButtonElement, CrRadioGroupElement} from 'chrome://settings/settings.js';
 import {MetricsBrowserProxyImpl} from 'chrome://settings/settings.js';
-import {loadTimeData, OpenWindowProxyImpl, PageStatus, PrefService, PrefsBrowserProxy, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
+import {loadTimeData, OpenWindowProxyImpl, PageStatus, PrefService, PrefsBrowserProxy, resetRouterForTesting, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 import {isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -24,7 +24,6 @@ import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 
 import {simulateStoredAccounts} from './sync_test_util.js';
-
 // </if>
 
 import {getSyncAllPrefs} from './sync_test_util.js';
@@ -115,6 +114,9 @@ suite('SyncSettings', function() {
   });
 
   setup(async function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    resetRouterForTesting();
+
     browserProxy = new TestSyncBrowserProxy();
     browserProxy.testSyncStatus = {
       signedInState: SignedInState.SYNCING,
@@ -141,6 +143,8 @@ suite('SyncSettings', function() {
 
   teardown(function() {
     syncPage.remove();
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    resetRouterForTesting();
   });
 
   // #######################
@@ -829,6 +833,38 @@ suite('SyncSettings', function() {
     });
     await microtasksFinished();
     assertEquals(routes.PEOPLE, Router.getInstance().getCurrentRoute());
+  });
+
+  test('DontShowPageWhenNotSyncing_SettingsRefresh2026', async function() {
+    loadTimeData.overrideValues({settingsRefresh2026: 'settings-refresh-2026'});
+    resetRouterForTesting();
+    await setupSyncPage();
+
+    // Redirect from onSyncStatusChanged_.
+    webUIListenerCallback('sync-status-changed', {
+      signedInState: SignedInState.SIGNED_IN,
+      statusAction: StatusAction.NO_ACTION,
+    });
+    await microtasksFinished();
+    assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
+
+    // Redirect from currentRouteChanged.
+    Router.getInstance().navigateTo(routes.SYNC);
+    await microtasksFinished();
+    assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
+
+    // Redirect from PageStatus.DONE.
+    webUIListenerCallback('sync-status-changed', {
+      signedInState: SignedInState.SYNCING,
+      statusAction: StatusAction.NO_ACTION,
+    });
+    Router.getInstance().navigateTo(routes.SYNC);
+    await microtasksFinished();
+    assertEquals(routes.SYNC, Router.getInstance().getCurrentRoute());
+
+    webUIListenerCallback('page-status-changed', PageStatus.DONE);
+    await microtasksFinished();
+    assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
   });
 });
 

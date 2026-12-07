@@ -11,3 +11,7 @@
 #importDataRow {
   min-height: 64px;
 }
+
+#sync-setup {
+  --cr-secondary-text-color: var(--settings-error-color);
+}

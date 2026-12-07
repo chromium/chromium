@@ -6,7 +6,7 @@ import 'chrome://settings/lazy_load.js';
 
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import type {SettingsGoogleServicesPageElement} from 'chrome://settings/lazy_load.js';
-import {Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
+import {loadTimeData, resetRouterForTesting, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -18,6 +18,8 @@ suite('GoogleServicesPage', function() {
   let testSyncBrowserProxy: TestSyncBrowserProxy;
 
   setup(async function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    resetRouterForTesting();
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     testSyncBrowserProxy = new TestSyncBrowserProxy();
@@ -33,6 +35,12 @@ suite('GoogleServicesPage', function() {
     Router.getInstance().navigateTo(routes.GOOGLE_SERVICES);
 
     await microtasksFinished();
+  });
+
+  teardown(function() {
+    googleServicesPage.remove();
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    resetRouterForTesting();
   });
 
   // Tests that all elements are visible.
@@ -53,5 +61,22 @@ suite('GoogleServicesPage', function() {
     await microtasksFinished();
 
     assertEquals(routes.PEOPLE, Router.getInstance().getCurrentRoute());
+  });
+
+  // Tests that we navigate back to the home page if the user is syncing when
+  // SettingsRefresh2026 is enabled.
+  test('RedirectToHomeRoute_SettingsRefresh2026', async function() {
+    loadTimeData.overrideValues({settingsRefresh2026: 'settings-refresh-2026'});
+    resetRouterForTesting();
+    Router.getInstance().navigateTo(routes.GOOGLE_SERVICES);
+    await microtasksFinished();
+
+    webUIListenerCallback('sync-status-changed', {
+      signedInState: SignedInState.SYNCING,
+      statusAction: StatusAction.NO_ACTION,
+    });
+    await microtasksFinished();
+
+    assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
   });
 });

@@ -287,7 +287,7 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
     if (Router.getInstance().getCurrentRoute() === routes.SYNC &&
         !this.shouldShowSyncPage_()) {
       this.onNavigateAwayFromPage_();
-      Router.getInstance().navigateTo(routes.PEOPLE);
+      Router.getInstance().navigateTo(routes.SYNC.parent!);
     }
   }
 
@@ -362,7 +362,7 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
       if (!this.shouldShowSyncPage_()) {
         this.onNavigateAwayFromPage_();
         if (router.getCurrentRoute() === router.getRoutes().SYNC) {
-          Router.getInstance().navigateTo(routes.PEOPLE);
+          Router.getInstance().navigateTo(routes.SYNC.parent!);
         }
         return;
       }
@@ -609,7 +609,7 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
         return;
       case PageStatus.DONE:
         if (router.getCurrentRoute() === router.getRoutes().SYNC) {
-          router.navigateTo(router.getRoutes().PEOPLE);
+          router.navigateTo(router.getRoutes().SYNC.parent!);
         }
         return;
       case PageStatus.PASSPHRASE_FAILED:

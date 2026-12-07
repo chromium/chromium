@@ -13,6 +13,20 @@ export function getHtml(this: SettingsHomePageIndexElement) {
   <settings-home-page slot="view" id="parent"
       route-path="${this.routes_.BASIC.path}">
   </settings-home-page>
+
+  <settings-sync-page slot="view" id="sync" data-parent-view-id="parent"
+      route-path="${this.routes_.SYNC.path}">
+  </settings-sync-page>
+
+  <settings-sync-controls-page slot="view" id="syncControls"
+      data-parent-view-id="parent"
+      route-path="${this.routes_.SYNC_ADVANCED.path}">
+  </settings-sync-controls-page>
+
+  <settings-google-services-page slot="view" id="googleServices"
+      data-parent-view-id="parent"
+      route-path="${this.routes_.GOOGLE_SERVICES.path}">
+  </settings-google-services-page>
 </cr-view-manager>
 <!--_html_template_end_-->`;
 }

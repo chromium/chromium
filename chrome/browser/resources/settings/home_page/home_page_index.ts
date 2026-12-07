@@ -59,6 +59,22 @@ export class SettingsHomePageIndexElement extends
           this.$.viewManager.switchView(
               'parent', 'no-animation', 'no-animation');
           break;
+        case routes.SYNC:
+          this.$.viewManager.switchView('sync', 'no-animation', 'no-animation');
+          break;
+        case routes.SYNC_ADVANCED:
+          this.$.viewManager.switchView(
+              'syncControls', 'no-animation', 'no-animation');
+          break;
+        case routes.ACCOUNT:
+          // Temporary fallback until <settings-account-page> is added.
+          this.$.viewManager.switchView(
+              'parent', 'no-animation', 'no-animation');
+          break;
+        case routes.GOOGLE_SERVICES:
+          this.$.viewManager.switchView(
+              'googleServices', 'no-animation', 'no-animation');
+          break;
         // <if expr="not is_chromeos">
         case routes.IMPORT_DATA:
           // Switch to settings-home-page since this dialog resides

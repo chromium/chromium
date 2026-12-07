@@ -2,22 +2,31 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 // <if expr="not is_chromeos">
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 // </if>
 import '../settings_page/settings_section.js';
 
+import type {SyncBrowserProxy, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
+import {SignedInState, SyncBrowserProxyImpl} from '/shared/settings/people_page/sync_browser_proxy.js';
 // <if expr="not is_chromeos">
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
+// </if>
+import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+// <if expr="not is_chromeos">
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 // </if>
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-// <if expr="not is_chromeos">
 import {routes} from '../route.js';
+// <if expr="not is_chromeos">
 import type {Route} from '../router.js';
-import {Router} from '../router.js';
 // </if>
+import {Router} from '../router.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
 import {getCss} from './home_page.css.js';
@@ -27,11 +36,13 @@ import {getHtml} from './home_page.html.js';
 export interface SettingsHomePageElement {
   $: {
     importDataDialogTrigger: CrButtonElement,
+    toast: CrToastElement,
   };
 }
 // </if>
 
-const SettingsHomePageElementBase = SettingsViewMixinLit(CrLitElement);
+const SettingsHomePageElementBase =
+    SettingsViewMixinLit(WebUiListenerMixinLit(CrLitElement));
 
 export class SettingsHomePageElement extends SettingsHomePageElementBase {
   static get is() {
@@ -46,22 +57,68 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
     return getHtml.bind(this)();
   }
 
-  // <if expr="not is_chromeos">
   static override get properties() {
     return {
+      /**
+       * The current sync status, supplied by SyncBrowserProxy.
+       */
+      syncStatus_: {type: Object},
+
+      // <if expr="not is_chromeos">
       showImportDataDialog_: {type: Boolean},
+      // </if>
     };
   }
 
+  private accessor syncStatus_: SyncStatus|null = null;
+  // <if expr="not is_chromeos">
   protected accessor showImportDataDialog_: boolean = false;
+  // </if>
 
+  private syncBrowserProxy_: SyncBrowserProxy =
+      SyncBrowserProxyImpl.getInstance();
+
+  override connectedCallback() {
+    super.connectedCallback();
+
+    this.syncBrowserProxy_.getSyncStatus().then(
+        this.handleSyncStatus_.bind(this));
+    this.addWebUiListener(
+        'sync-status-changed', this.handleSyncStatus_.bind(this));
+
+    // <if expr="not is_chromeos">
+    this.addWebUiListener('sync-settings-saved', () => {
+      this.$.toast.show();
+    });
+    // </if>
+  }
+
+  // <if expr="not is_chromeos">
   override currentRouteChanged(newRoute: Route, oldRoute?: Route) {
     super.currentRouteChanged(newRoute, oldRoute);
 
     this.showImportDataDialog_ =
         Router.getInstance().getCurrentRoute() === routes.IMPORT_DATA;
   }
+  // </if>
 
+  /**
+   * Handler for when the sync state is pushed from the browser.
+   */
+  private handleSyncStatus_(syncStatus: SyncStatus) {
+    this.syncStatus_ = syncStatus;
+  }
+
+  protected onSyncClick_() {
+    // Users can go to sync subpage regardless of sync status.
+    Router.getInstance().navigateTo(routes.SYNC);
+  }
+
+  protected onGoogleServicesClick_() {
+    Router.getInstance().navigateTo(routes.GOOGLE_SERVICES);
+  }
+
+  // <if expr="not is_chromeos">
   protected onImportDataClick_() {
     Router.getInstance().navigateTo(routes.IMPORT_DATA);
   }
@@ -71,6 +128,51 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
     focusWithoutInk(this.$.importDataDialogTrigger);
   }
   // </if>
+
+  protected isSyncing_(): boolean {
+    return !!this.syncStatus_ &&
+        this.syncStatus_.signedInState === SignedInState.SYNCING;
+  }
+
+  protected getSyncAndNonPersonalizedServicesSubtext_(): string {
+    // <if expr="is_chromeos">
+    if (this.syncStatus_ && this.syncStatus_.hasError &&
+        this.syncStatus_.statusText) {
+      return this.syncStatus_.statusText;
+    }
+    // </if>
+    return '';
+  }
+
+  // SettingsViewMixin implementation.
+  override getFocusConfig() {
+    return new Map([
+      [routes.SYNC.path, '#sync-setup'],
+      [routes.GOOGLE_SERVICES.path, '#google-services'],
+    ]);
+  }
+
+  // SettingsViewMixin implementation.
+  override getAssociatedControlFor(childViewId: string): HTMLElement {
+    let triggerId: string;
+    switch (childViewId) {
+      case 'sync':
+      case 'syncControls':
+        triggerId = 'sync-setup';
+        break;
+      case 'googleServices':
+        triggerId = 'google-services';
+        break;
+      default:
+        assertNotReached();
+    }
+
+    const control = this.shadowRoot.querySelector<HTMLElement>(`#${triggerId}`);
+    assert(
+        control,
+        `Failed to find associated control for child '${childViewId}'`);
+    return control;
+  }
 }
 
 declare global {

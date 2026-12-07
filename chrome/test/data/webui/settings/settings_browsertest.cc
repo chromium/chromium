@@ -300,6 +300,10 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, HelpPage) {
   RunTest("settings/help_page_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsTest, HomePage) {
+  RunTest("settings/home_page_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsTest, HomePageIndex) {
   RunTest("settings/home_page_index_test.js", "mocha.run()");
 }
@@ -309,10 +313,6 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, HomeUrlInput) {
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(SettingsTest, HomePage) {
-  RunTest("settings/home_page_test.js", "mocha.run()");
-}
-
 IN_PROC_BROWSER_TEST_F(SettingsTest, ImportDataDialog) {
   RunTest("settings/import_data_dialog_test.js", "mocha.run()");
 }
