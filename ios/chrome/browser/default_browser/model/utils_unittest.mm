@@ -4,8 +4,6 @@
 
 #import "ios/chrome/browser/default_browser/model/utils.h"
 
-#import <limits>
-
 #import "base/ios/ios_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -44,17 +42,6 @@ constexpr base::TimeDelta kMoreThan1Year = base::Days(365) + base::Days(1);
 // avoid manual errors. Test key for recording the last time a http link
 // was opened via Chrome, which indicates that it's set as default browser.
 NSString* const kLastHTTPURLOpenTime = @"lastHTTPURLOpenTime";
-
-// Histogram names for fullscreen default browser video promo opportunity
-// telemetry.
-constexpr char kOpportunityFirstTime[] =
-    "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity2.FirstTime";
-constexpr char kOpportunityRegular[] =
-    "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity2.Regular";
-constexpr char kOpportunityScoreFirstTime[] =
-    "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore2.FirstTime";
-constexpr char kOpportunityScoreRegular[] =
-    "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore2.Regular";
 
 class DefaultBrowserUtilsTest : public PlatformTest {
  public:
@@ -608,9 +595,8 @@ TEST_F(DefaultBrowserUtilsTest, TestMaybeShowContextualDefaultBrowserPromo) {
   EXPECT_OCMOCK_VERIFY(mock_handler);
 }
 
-// Tests that `LogDefaultBrowserFullscreenPromoOpportunity()` records
-// `FirstTime` and `Regular` histograms across score buckets, cohort updates,
-// and model failures.
+// Tests LogDefaultBrowserFullscreenPromoOpportunity records FirstTime and
+// Regular histograms correctly across different score buckets and fail-open.
 TEST_F(DefaultBrowserUtilsTest, LogDefaultBrowserFullscreenPromoOpportunity) {
   base::HistogramTester histogram_tester;
 
@@ -618,39 +604,44 @@ TEST_F(DefaultBrowserUtilsTest, LogDefaultBrowserFullscreenPromoOpportunity) {
   LogDefaultBrowserFullscreenPromoOpportunity(0.05f);
 
   histogram_tester.ExpectUniqueSample(
-      kOpportunityFirstTime,
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.FirstTime",
       IOSDefaultBrowserVideoPromoOpportunity::kScoreUnder0_1, 1);
-  histogram_tester.ExpectUniqueSample(kOpportunityScoreFirstTime, 5, 1);
   histogram_tester.ExpectUniqueSample(
-      kOpportunityRegular,
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore.FirstTime", 5,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.Regular",
       IOSDefaultBrowserVideoPromoOpportunity::kScoreUnder0_1, 1);
-  histogram_tester.ExpectUniqueSample(kOpportunityScoreRegular, 5, 1);
+  histogram_tester.ExpectUniqueSample(
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore.Regular", 5, 1);
 
   // 2. Second eligible opportunity with score 0.35 (bucket 0.2 - 0.4).
   // FirstTime histograms should NOT be re-recorded.
   LogDefaultBrowserFullscreenPromoOpportunity(0.35f);
 
-  histogram_tester.ExpectTotalCount(kOpportunityFirstTime, 1);
-  histogram_tester.ExpectTotalCount(kOpportunityScoreFirstTime, 1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.FirstTime", 1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore.FirstTime", 1);
   histogram_tester.ExpectBucketCount(
-      kOpportunityRegular,
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.Regular",
       IOSDefaultBrowserVideoPromoOpportunity::kScore0_2To0_4, 1);
-  histogram_tester.ExpectBucketCount(kOpportunityScoreRegular, 35, 1);
+  histogram_tester.ExpectBucketCount(
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore.Regular", 35,
+      1);
 
-  // 3. Third eligible opportunity with model failure (`std::nullopt`).
-  // Records `kModelExecutionFailed` only in `Opportunity2.Regular`.
+  // 3. Third eligible opportunity with model failure (nullopt).
+  // Should fail-open to top bucket (kScore0_6AndAbove) and 100%.
   LogDefaultBrowserFullscreenPromoOpportunity(std::nullopt);
 
-  histogram_tester.ExpectTotalCount(kOpportunityFirstTime, 1);
-  histogram_tester.ExpectTotalCount(kOpportunityScoreFirstTime, 1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.FirstTime", 1);
   histogram_tester.ExpectBucketCount(
-      kOpportunityRegular,
-      IOSDefaultBrowserVideoPromoOpportunity::kModelExecutionFailed, 1);
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.Regular",
+      IOSDefaultBrowserVideoPromoOpportunity::kScore0_6AndAbove, 1);
   histogram_tester.ExpectBucketCount(
-      kOpportunityRegular,
-      IOSDefaultBrowserVideoPromoOpportunity::kScore0_6AndAbove, 0);
-  histogram_tester.ExpectTotalCount(kOpportunityScoreRegular, 2);
-  histogram_tester.ExpectBucketCount(kOpportunityScoreRegular, 100, 0);
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore.Regular", 100,
+      1);
 
   // 4. Fourth opportunity with a new Finch experiment cohort (cohort 2).
   // FirstTime histograms should record again for the new cohort.
@@ -661,59 +652,13 @@ TEST_F(DefaultBrowserUtilsTest, LogDefaultBrowserFullscreenPromoOpportunity) {
 
   LogDefaultBrowserFullscreenPromoOpportunity(0.15f);
 
-  histogram_tester.ExpectTotalCount(kOpportunityFirstTime, 2);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.FirstTime", 2);
   histogram_tester.ExpectBucketCount(
-      kOpportunityFirstTime,
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.FirstTime",
       IOSDefaultBrowserVideoPromoOpportunity::kScore0_1To0_2, 1);
-  histogram_tester.ExpectBucketCount(kOpportunityScoreFirstTime, 15, 1);
-}
-
-// Tests that model failures (`std::nullopt` or non-finite scores) do not log
-// `FirstTime` or `OpportunityScore2.*` histograms, do not lock the `FirstTime`
-// cohort pref, and allow a subsequent valid score to record `FirstTime`.
-TEST_F(DefaultBrowserUtilsTest,
-       DoesNotLockFirstTimeCohortOrLogScoreOnModelFailure) {
-  base::HistogramTester histogram_tester;
-
-  LogDefaultBrowserFullscreenPromoOpportunity(std::nullopt);
-  LogDefaultBrowserFullscreenPromoOpportunity(
-      std::numeric_limits<float>::quiet_NaN());
-  LogDefaultBrowserFullscreenPromoOpportunity(
-      std::numeric_limits<float>::infinity());
-  LogDefaultBrowserFullscreenPromoOpportunity(
-      -std::numeric_limits<float>::infinity());
-
-  EXPECT_EQ(local_state_->GetInteger(
-                prefs::kIosDefaultBrowserPromoOpportunityFirstTimeCohort),
-            0);
-  histogram_tester.ExpectTotalCount(kOpportunityFirstTime, 0);
-  histogram_tester.ExpectTotalCount(kOpportunityScoreFirstTime, 0);
-  histogram_tester.ExpectTotalCount(kOpportunityScoreRegular, 0);
-  histogram_tester.ExpectUniqueSample(
-      kOpportunityRegular,
-      IOSDefaultBrowserVideoPromoOpportunity::kModelExecutionFailed, 4);
-
-  // A subsequent valid evaluation records `FirstTime` and locks the cohort.
-  LogDefaultBrowserFullscreenPromoOpportunity(0.25f);
-  EXPECT_EQ(local_state_->GetInteger(
-                prefs::kIosDefaultBrowserPromoOpportunityFirstTimeCohort),
-            1);
-  LogDefaultBrowserFullscreenPromoOpportunity(0.75f);
-
-  histogram_tester.ExpectUniqueSample(
-      kOpportunityFirstTime,
-      IOSDefaultBrowserVideoPromoOpportunity::kScore0_2To0_4, 1);
-  histogram_tester.ExpectUniqueSample(kOpportunityScoreFirstTime, 25, 1);
-  histogram_tester.ExpectTotalCount(kOpportunityRegular, 6);
   histogram_tester.ExpectBucketCount(
-      kOpportunityRegular,
-      IOSDefaultBrowserVideoPromoOpportunity::kScore0_2To0_4, 1);
-  histogram_tester.ExpectBucketCount(
-      kOpportunityRegular,
-      IOSDefaultBrowserVideoPromoOpportunity::kScore0_6AndAbove, 1);
-  histogram_tester.ExpectTotalCount(kOpportunityScoreRegular, 2);
-  histogram_tester.ExpectBucketCount(kOpportunityScoreRegular, 25, 1);
-  histogram_tester.ExpectBucketCount(kOpportunityScoreRegular, 75, 1);
-  histogram_tester.ExpectBucketCount(kOpportunityScoreRegular, 100, 0);
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore.FirstTime", 15,
+      1);
 }
 }  // namespace

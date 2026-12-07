@@ -6,8 +6,6 @@
 
 #import <UIKit/UIKit.h>
 
-#import <cmath>
-
 #import "base/apple/foundation_util.h"
 #import "base/command_line.h"
 #import "base/ios/ios_util.h"
@@ -52,17 +50,6 @@ NSString* kDefaultAppsSettingsInstructionsVideo =
 // The video file to use for the picture-in-picture default browser video
 // instructions with text.
 NSString* kTextInstructionsVideo = @"text_instructions_video";
-
-// Histogram names for fullscreen default browser video promo opportunity
-// telemetry.
-constexpr char kFullscreenPromoOpportunityFirstTimeHistogram[] =
-    "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity2.FirstTime";
-constexpr char kFullscreenPromoOpportunityRegularHistogram[] =
-    "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity2.Regular";
-constexpr char kFullscreenPromoOpportunityScoreFirstTimeHistogram[] =
-    "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore2.FirstTime";
-constexpr char kFullscreenPromoOpportunityScoreRegularHistogram[] =
-    "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore2.Regular";
 
 // Time threshold for the last URL open before no URL opens likely indicates
 // Chrome is no longer the default browser.
@@ -472,44 +459,50 @@ void LogDefaultBrowserPromoHistogramForAction(
 }
 
 void LogDefaultBrowserFullscreenPromoOpportunity(std::optional<float> score) {
-  if (!score.has_value() || !std::isfinite(*score)) {
-    // Record model unavailability or execution failures separately without
-    // polluting `OpportunityScore2.*` or locking the `FirstTime` cohort.
-    base::UmaHistogramEnumeration(
-        kFullscreenPromoOpportunityRegularHistogram,
-        IOSDefaultBrowserVideoPromoOpportunity::kModelExecutionFailed);
-    return;
-  }
-
-  const float score_value = *score;
-  const int opportunity_score = base::ClampRound(score_value * 100.0f);
   IOSDefaultBrowserVideoPromoOpportunity opportunity_bucket;
-  if (score_value < 0.1f) {
-    opportunity_bucket = IOSDefaultBrowserVideoPromoOpportunity::kScoreUnder0_1;
-  } else if (score_value < 0.2f) {
-    opportunity_bucket = IOSDefaultBrowserVideoPromoOpportunity::kScore0_1To0_2;
-  } else if (score_value < 0.4f) {
-    opportunity_bucket = IOSDefaultBrowserVideoPromoOpportunity::kScore0_2To0_4;
-  } else if (score_value < 0.6f) {
-    opportunity_bucket = IOSDefaultBrowserVideoPromoOpportunity::kScore0_4To0_6;
+  int opportunity_score = 0;
+
+  if (score.has_value()) {
+    float score_value = score.value();
+    opportunity_score = base::ClampRound(score_value * 100.0f);
+
+    if (score_value < 0.1f) {
+      opportunity_bucket =
+          IOSDefaultBrowserVideoPromoOpportunity::kScoreUnder0_1;
+    } else if (score_value < 0.2f) {
+      opportunity_bucket =
+          IOSDefaultBrowserVideoPromoOpportunity::kScore0_1To0_2;
+    } else if (score_value < 0.4f) {
+      opportunity_bucket =
+          IOSDefaultBrowserVideoPromoOpportunity::kScore0_2To0_4;
+    } else if (score_value < 0.6f) {
+      opportunity_bucket =
+          IOSDefaultBrowserVideoPromoOpportunity::kScore0_4To0_6;
+    } else {
+      opportunity_bucket =
+          IOSDefaultBrowserVideoPromoOpportunity::kScore0_6AndAbove;
+    }
   } else {
+    // Fail-open: on model error, default to top bucket so promo can show.
     opportunity_bucket =
         IOSDefaultBrowserVideoPromoOpportunity::kScore0_6AndAbove;
+    opportunity_score = 100;
   }
 
   PrefService* local_state = GetApplicationContext()->GetLocalState();
   if (local_state) {
-    const int current_cohort =
+    int current_cohort =
         segmentation_platform::features::
             kDefaultBrowserPromoPropensityModelExperimentCohort.Get();
-    const int logged_cohort = local_state->GetInteger(
+    int logged_cohort = local_state->GetInteger(
         prefs::kIosDefaultBrowserPromoOpportunityFirstTimeCohort);
     // Log first-time opportunity metrics once per client per experiment cohort.
     if (logged_cohort != current_cohort) {
       base::UmaHistogramEnumeration(
-          kFullscreenPromoOpportunityFirstTimeHistogram, opportunity_bucket);
+          "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.FirstTime",
+          opportunity_bucket);
       base::UmaHistogramPercentage(
-          kFullscreenPromoOpportunityScoreFirstTimeHistogram,
+          "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore.FirstTime",
           opportunity_score);
       local_state->SetInteger(
           prefs::kIosDefaultBrowserPromoOpportunityFirstTimeCohort,
@@ -517,10 +510,12 @@ void LogDefaultBrowserFullscreenPromoOpportunity(std::optional<float> score) {
     }
   }
 
-  base::UmaHistogramEnumeration(kFullscreenPromoOpportunityRegularHistogram,
-                                opportunity_bucket);
-  base::UmaHistogramPercentage(kFullscreenPromoOpportunityScoreRegularHistogram,
-                               opportunity_score);
+  base::UmaHistogramEnumeration(
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.Regular",
+      opportunity_bucket);
+  base::UmaHistogramPercentage(
+      "IOS.DefaultBrowserVideoPromo.Fullscreen.OpportunityScore.Regular",
+      opportunity_score);
 }
 
 const base::Feature& GetFeatureForPromoReason(
