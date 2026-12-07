@@ -227,7 +227,7 @@ class CORE_EXPORT SVGSMILElement : public SVGElement {
   // <animate begin="otherElement.begin + 8s; button.click" ... />
   class Condition final : public GarbageCollected<Condition> {
    public:
-    enum Type { kEventBase, kSyncBase, kAccessKey };
+    enum Type { kEventBase, kSyncBase };
 
     Condition(Type,
               BeginOrEnd,

@@ -647,6 +647,11 @@ bool SVGSMILElement::ParseCondition(const StringView& value,
   }
   if (condition_string.empty())
     return false;
+  // Ignore 'accesskey(...)' like Gecko and WebKit.
+  if (EqualIgnoringAsciiCase(condition_string.substr(0, 10), "accesskey(") &&
+      condition_string.ends_with(')')) {
+    return false;
+  }
   wtf_size_t dot_index = FindUnescapedDot(condition_string);
 
   StringView base_id;
@@ -683,9 +688,6 @@ bool SVGSMILElement::ParseCondition(const StringView& value,
     UseCounter::Count(&GetDocument(),
                       WebFeature::kSVGSMILBeginOrEndSyncbaseValue);
     type = Condition::kSyncBase;
-  } else if (name_string.starts_with("accesskey(")) {
-    // FIXME: accesskey() support.
-    type = Condition::kAccessKey;
   } else {
     UseCounter::Count(&GetDocument(), WebFeature::kSVGSMILBeginOrEndEventValue);
     type = Condition::kEventBase;
@@ -697,8 +699,7 @@ bool SVGSMILElement::ParseCondition(const StringView& value,
 
   if (begin_or_end == kEnd) {
     has_end_attribute_specified_ = true;
-    if (type == Condition::kEventBase || type == Condition::kAccessKey ||
-        repeat != -1) {
+    if (type == Condition::kEventBase || repeat != -1) {
       has_end_event_conditions_ = true;
     }
   }
