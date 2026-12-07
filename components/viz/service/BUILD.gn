@@ -12,9 +12,6 @@ import("//skia/features.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
-config("viz_service_implementation") {
-}
-
 source_set("viz_service_export") {
   sources = [ "viz_service_export.h" ]
 
