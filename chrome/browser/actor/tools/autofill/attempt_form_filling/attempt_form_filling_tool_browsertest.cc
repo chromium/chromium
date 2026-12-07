@@ -21,6 +21,7 @@
 #include "chrome/browser/actor/tools/autofill/attempt_form_filling/attempt_form_filling_tool_metrics.h"
 #include "chrome/browser/actor/tools/autofill/attempt_form_filling/attempt_form_filling_tool_request.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
+#include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -381,6 +382,72 @@ IN_PROC_BROWSER_TEST_F(AttemptFormFillingToolTest,
   EXPECT_EQ(action_result.tool_result.deprecated_action_result()->message,
             expected_info);
 }
+
+// Filling payment data taints the page before anything is filled, so that
+// model-provided scripts can't read it back.
+IN_PROC_BROWSER_TEST_F(AttemptFormFillingToolTest, CreditCardFillTaintsPage) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/autofill/autofill_test_form.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  WaitForTabObservation();
+  std::optional<DomNode> trigger_field =
+      GetDomNodeOnPage(*main_frame(), "#ADDRESS_HOME_LINE1");
+  ASSERT_TRUE(trigger_field);
+
+  autofill::ActorFormFillingRequest request;
+  request.requested_data = RequestedData::kCreditCard;
+  autofill::ActorSuggestion suggestion;
+  suggestion.id = autofill::ActorSuggestionId(123);
+  request.suggestions.push_back(suggestion);
+  EXPECT_CALL(mock_form_filling_service(), GetSuggestions)
+      .WillOnce(RunOnceCallback<2>(
+          std::vector<autofill::ActorFormFillingRequest>{request}));
+  EXPECT_CALL(mock_form_filling_service(), FillSuggestions)
+      .WillOnce(DoAll([this] { EXPECT_TRUE(IsDocumentTainted(*main_frame())); },
+                      RunOnceCallback<2>("")));
+
+  std::unique_ptr<ToolRequest> action = MakeAttemptFormFillingRequest(
+      *active_tab(), {CreateFormFillingRequest(RequestedData::kCreditCard,
+                                               {PageTarget(*trigger_field)})});
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+  EXPECT_TRUE(IsDocumentTainted(*main_frame()));
+}
+
+// Filling addresses also taints the page before anything is filled, since
+// address and contact fields contain user PII.
+IN_PROC_BROWSER_TEST_F(AttemptFormFillingToolTest, AddressFillTaintsPage) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/autofill/autofill_test_form.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  WaitForTabObservation();
+  std::optional<DomNode> address_home_line1 =
+      GetDomNodeOnPage(*main_frame(), "#ADDRESS_HOME_LINE1");
+  ASSERT_TRUE(address_home_line1);
+
+  autofill::ActorFormFillingRequest request;
+  request.requested_data = RequestedData::kShippingAddress;
+  autofill::ActorSuggestion suggestion;
+  suggestion.id = autofill::ActorSuggestionId(123);
+  request.suggestions.push_back(suggestion);
+  EXPECT_CALL(mock_form_filling_service(), GetSuggestions)
+      .WillOnce(RunOnceCallback<2>(
+          std::vector<autofill::ActorFormFillingRequest>{request}));
+  EXPECT_CALL(mock_form_filling_service(), FillSuggestions)
+      .WillOnce(DoAll([this] { EXPECT_TRUE(IsDocumentTainted(*main_frame())); },
+                      RunOnceCallback<2>("")));
+
+  std::unique_ptr<ToolRequest> action = MakeAttemptFormFillingRequest(
+      *active_tab(),
+      {CreateFormFillingRequest(RequestedData::kShippingAddress,
+                                {PageTarget(*address_home_line1)})});
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+  EXPECT_TRUE(IsDocumentTainted(*main_frame()));
+}
+
 // Test that dialog events are forwarded to the form filling service.
 IN_PROC_BROWSER_TEST_F(AttemptFormFillingToolTest, DialogEventsForwarding) {
   base::HistogramTester histogram_tester;

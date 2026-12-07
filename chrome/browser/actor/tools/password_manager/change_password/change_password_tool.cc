@@ -16,6 +16,7 @@
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/page_target_util.h"
+#include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/password_manager/chrome_password_change_service.h"
@@ -167,11 +168,23 @@ mojom::ActionResultPtr ChangePasswordTool::TimeOfUseValidation(
   if (!validation_result.IsOk()) {
     return ToErrorResult(validation_result);
   }
+  target_document_ = rfh->GetWeakDocumentPtr();
 
   return MakeOkResult();
 }
 
 void ChangePasswordTool::Invoke(DeprecatedToolCallback callback) {
+  // Filling is scoped to the validated driver's document.
+  content::RenderFrameHost* rfh = target_document_.AsRenderFrameHostIfValid();
+  if (!rfh || !rfh->IsActive()) {
+    PostResponseTask(
+        std::move(callback),
+        MakeResult(mojom::ActionResultCode::kFrameWentAway,
+                   /*requires_page_stabilization=*/false,
+                   "Target frame or password manager driver is unavailable."));
+    return;
+  }
+  TaintDocument(*rfh);
   filling_helper_.FillChangePasswordForm(
       base::BindOnce(&ChangePasswordTool::OnChangePasswordFormFilled,
                      weak_factory_.GetWeakPtr(), std::move(callback)));

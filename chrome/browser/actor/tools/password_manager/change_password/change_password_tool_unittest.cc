@@ -13,10 +13,12 @@
 
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/password_manager/chrome_password_change_service.h"
 #include "chrome/browser/password_manager/mock_chrome_password_change_service.h"
@@ -289,6 +291,48 @@ TEST_F(ChangePasswordToolTest, TimeOfUseValidation_Succeeds) {
 
   mojom::ActionResultPtr result = tool.TimeOfUseValidation(&observation);
   ExpectOkResult(*result);
+}
+
+// `Invoke()` taints the target document before sending the passwords to it.
+TEST_F(ChangePasswordToolTest, Invoke_TaintsTargetDocument) {
+  AddFormManager({MakeFormField(10), MakeFormField(20), MakeFormField(30)});
+  std::string doc_token = GetMainFrameDocToken();
+  ChangePasswordTool tool(
+      TaskId(1), delegate(), actor_surface(),
+      PageTarget(DomNode{.node_id = 10, .document_identifier = doc_token}),
+      PageTarget(DomNode{.node_id = 20, .document_identifier = doc_token}),
+      PageTarget(DomNode{.node_id = 30, .document_identifier = doc_token}),
+      /*confirm_button=*/std::nullopt);
+  AnnotatedPageContent observation =
+      CreateObservationWithFieldIds(doc_token, {10, 20, 30});
+  ExpectOkResult(*tool.TimeOfUseValidation(&observation));
+  EXPECT_FALSE(IsDocumentTainted(*web_contents()->GetPrimaryMainFrame()));
+
+  tool.Invoke(base::DoNothing());
+
+  EXPECT_TRUE(IsDocumentTainted(*web_contents()->GetPrimaryMainFrame()));
+}
+
+TEST_F(ChangePasswordToolTest, Invoke_NavigatedAfterValidation_FrameWentAway) {
+  AddFormManager({MakeFormField(10), MakeFormField(20), MakeFormField(30)});
+  std::string doc_token = GetMainFrameDocToken();
+  ChangePasswordTool tool(
+      TaskId(1), delegate(), actor_surface(),
+      PageTarget(DomNode{.node_id = 10, .document_identifier = doc_token}),
+      PageTarget(DomNode{.node_id = 20, .document_identifier = doc_token}),
+      PageTarget(DomNode{.node_id = 30, .document_identifier = doc_token}),
+      /*confirm_button=*/std::nullopt);
+  AnnotatedPageContent observation =
+      CreateObservationWithFieldIds(doc_token, {10, 20, 30});
+  ExpectOkResult(*tool.TimeOfUseValidation(&observation));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://example.com/other"));
+
+  TestFuture<mojom::ActionResultPtr> future;
+  tool.Invoke(future.GetCallback());
+  EXPECT_EQ(future.Get()->code, mojom::ActionResultCode::kFrameWentAway);
+  EXPECT_FALSE(IsDocumentTainted(*web_contents()->GetPrimaryMainFrame()));
 }
 
 TEST_F(ChangePasswordToolTest, TimeOfUseValidation_TabWentAway) {

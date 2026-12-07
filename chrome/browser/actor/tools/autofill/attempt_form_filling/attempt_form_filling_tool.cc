@@ -16,6 +16,7 @@
 #include "chrome/browser/actor/tools/autofill/attempt_form_filling/attempt_form_filling_tool_request.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/page_target_util.h"
+#include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/actor_webui.mojom.h"
@@ -67,6 +68,17 @@ mojom::ActionResultPtr FromServiceError(ActorFormFillingError error) {
           "An unknown error occurred in the form filling service.");
   }
   NOTREACHED();
+}
+
+// Taints all documents in the page of `actor_surface_handle` before filling
+// form data (payment details, addresses, or contact information). Autofill can
+// fill frames other than those of the trigger fields, so the whole page is
+// tainted.
+void TaintPageForFormFilling(ActorSurfaceHandle actor_surface_handle) {
+  if (ActorSurface* actor_surface = actor_surface_handle.Get()) {
+    TaintAllDocumentsInPage(
+        *actor_surface->GetWebContents()->GetPrimaryMainFrame());
+  }
 }
 
 }  // namespace
@@ -307,6 +319,7 @@ void AttemptFormFillingTool::DirectlyFillSuggestions(
     return;
   }
 
+  TaintPageForFormFilling(actor_surface_handle_);
   // Follow the Chat UI behavior of filling each form section one at a time.
   for (size_t i = 0; i < suggestion_ids.size(); ++i) {
     tool_delegate().GetActorFormFillingService().FillForm(
@@ -367,6 +380,7 @@ void AttemptFormFillingTool::OnSuggestionsSelected(
         .Run(MakeResult(mojom::ActionResultCode::kTabWentAway));
     return;
   }
+  TaintPageForFormFilling(actor_surface_handle_);
   tool_delegate().GetActorFormFillingService().FillSuggestions(
       *client, std::move(selection_response),
       base::BindOnce([](base::expected<
@@ -442,6 +456,7 @@ bool AttemptFormFillingTool::OnFormConfirmed(
   form_fill_metrics::RecordOnSuggestionConfirmedMetrics(
       /*is_last=*/request_index == service_fill_requests_.size() - 1,
       service_fill_requests_[request_index].requested_data);
+  TaintPageForFormFilling(actor_surface_handle_);
   ActorFormFillingSelection selection;
   selection.selected_suggestion_id = ActorSuggestionId(id);
   tool_delegate().GetActorFormFillingService().FillForm(

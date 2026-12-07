@@ -14,13 +14,18 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
+#include "chrome/browser/actor/tools/execute_js_tool_host.h"
 #include "chrome/browser/actor/tools/execute_js_tool_request.h"
+#include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/common/actor.mojom.h"
@@ -34,6 +39,9 @@
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/site_instance.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -150,6 +158,20 @@ class ActorToolsExecuteJsTest : public ActorToolsTest {
     return std::make_unique<ExecuteJsToolRequest>(
         ActorSurfaceHandle::From(active_tab()->GetHandle()), document_id,
         script_code, timeout_ms);
+  }
+
+  // Returns a request to run `script_code` in the current document of the main
+  // frame of `tab`, which needn't be the active tab.
+  std::unique_ptr<ToolRequest> MakeRequestForTab(
+      tabs::TabInterface& tab,
+      const std::string& script_code) {
+    base::UnguessableToken document_id =
+        optimization_guide::DocumentIdentifierUserData::
+            GetOrCreateForCurrentDocument(
+                tab.GetContents()->GetPrimaryMainFrame())
+                ->token();
+    return std::make_unique<ExecuteJsToolRequest>(
+        ActorSurfaceHandle::From(tab.GetHandle()), document_id, script_code);
   }
 
   // Runs `request` and returns its result, or null if there isn't exactly one.
@@ -813,6 +835,176 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest, SubframeDocumentRejected) {
   ASSERT_TRUE(result);
   EXPECT_EQ(result->code,
             mojom::ActionResultCode::kExecuteJsTargetNotMainFrame);
+}
+
+// Scripts don't run at all in a document that an actor tool filled sensitive
+// data into.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest, TaintedDocumentBlocksScript) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  TaintDocument(*main_frame());
+
+  mojom::ActionResultPtr result = RunExecuteJsTool("window.scriptRan = true;");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kExecuteJsDocumentTainted);
+  EXPECT_EQ(false, content::EvalJs(web_contents(), "!!window.scriptRan",
+                                   content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                                   ISOLATED_WORLD_ID_ACTOR));
+}
+
+// Even if `TimeOfUseValidation()` passed before a taint occurred, `Invoke()`
+// re-checks and refuses to run the script.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest,
+                       TaintedAfterTimeOfUseValidationBlocksInvoke) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  base::UnguessableToken document_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_frame())
+              ->token();
+  ExecuteJsToolHost host(actor_task().id(), actor_task().GetExecutionEngine(),
+                         ActorSurfaceHandle::From(active_tab()->GetHandle()),
+                         document_id, "window.scriptRan = true;",
+                         /*timeout_ms=*/5000);
+  mojom::ActionResultPtr validation_result =
+      host.TimeOfUseValidation(/*last_observation=*/nullptr);
+  ASSERT_TRUE(validation_result);
+  ASSERT_EQ(validation_result->code, mojom::ActionResultCode::kOk);
+
+  TaintDocument(*main_frame());
+
+  base::test::TestFuture<mojom::ActionResultPtr> invoke_result;
+  host.Invoke(invoke_result.GetCallback());
+  ASSERT_TRUE(invoke_result.Get());
+  EXPECT_EQ(invoke_result.Get()->code,
+            mojom::ActionResultCode::kExecuteJsDocumentTainted);
+  EXPECT_EQ(false, content::EvalJs(web_contents(), "!!window.scriptRan",
+                                   content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                                   ISOLATED_WORLD_ID_ACTOR));
+}
+
+// If a reachable document becomes tainted while an async script is pending,
+// `ExecuteJsToolHost` actively cancels the script in the renderer and returns
+// `kExecuteJsDocumentTainted` without waiting for the promise to resolve.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest,
+                       TaintedWhileAsyncScriptRunningCancelsScript) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  SaveActorConsoleMethods(web_contents());
+  base::UnguessableToken document_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_frame())
+              ->token();
+  ExecuteJsToolHost host(actor_task().id(), actor_task().GetExecutionEngine(),
+                         ActorSurfaceHandle::From(active_tab()->GetHandle()),
+                         document_id,
+                         "document.title = 'running'; new Promise(() => {})",
+                         /*timeout_ms=*/kMaxTimeoutMs);
+  mojom::ActionResultPtr validation_result =
+      host.TimeOfUseValidation(/*last_observation=*/nullptr);
+  ASSERT_TRUE(validation_result);
+  ASSERT_EQ(validation_result->code, mojom::ActionResultCode::kOk);
+
+  content::TitleWatcher title_watcher(web_contents(), u"running");
+  base::test::TestFuture<mojom::ActionResultPtr> invoke_result;
+  host.Invoke(invoke_result.GetCallback());
+  ASSERT_EQ(title_watcher.WaitAndGetTitle(), u"running");
+
+  TaintDocument(*main_frame());
+
+  ASSERT_TRUE(invoke_result.Get());
+  EXPECT_EQ(invoke_result.Get()->code,
+            mojom::ActionResultCode::kExecuteJsDocumentTainted);
+  EXPECT_TRUE(AreActorConsoleMethodsRestored(web_contents()));
+  EXPECT_EQ(2, content::EvalJs(web_contents(), "1 + 1"));
+}
+
+// The taint lasts as long as the document: same-document navigations keep it,
+// while cross-document navigations clear it.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest,
+                       TaintLastsUntilCrossDocumentNavigation) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  TaintDocument(*main_frame());
+
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              "history.pushState({}, '', 'pushed.html');"));
+  mojom::ActionResultPtr same_document_result = RunExecuteJsTool("2 + 2");
+  ASSERT_TRUE(same_document_result);
+  EXPECT_EQ(same_document_result->code,
+            mojom::ActionResultCode::kExecuteJsDocumentTainted);
+
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetTestPageUrl("/title2.html")));
+  mojom::ActionResultPtr cross_document_result = RunExecuteJsTool("2 + 2");
+  ASSERT_TRUE(cross_document_result);
+  EXPECT_EQ(GetResponse(*cross_document_result), "4");
+}
+
+// Scripts can reach frames throughout their page, so a tainted subframe blocks
+// them until it navigates to another document.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest, TaintedSubframeBlocksScript) {
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetTestPageUrl("/iframe.html")));
+  content::RenderFrameHost* child_frame =
+      content::ChildFrameAt(main_frame(), 0);
+  ASSERT_TRUE(child_frame);
+  TaintDocument(*child_frame);
+
+  mojom::ActionResultPtr blocked_result = RunExecuteJsTool("2 + 2");
+  ASSERT_TRUE(blocked_result);
+  EXPECT_EQ(blocked_result->code,
+            mojom::ActionResultCode::kExecuteJsDocumentTainted);
+
+  ASSERT_TRUE(content::NavigateIframeToURL(web_contents(), "test",
+                                           GetTestPageUrl("/title2.html")));
+  mojom::ActionResultPtr result = RunExecuteJsTool("2 + 2");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(GetResponse(*result), "4");
+}
+
+// Scripts can reach same-origin windows of their browsing context group, so a
+// tainted popup blocks them in its opener.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest,
+                       TaintedPopupBlocksScriptInOpener) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  tabs::TabInterface* opener_tab = active_tab();
+
+  content::WebContentsAddedObserver popup_observer;
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(), content::JsReplace("void window.open($1);",
+                                         GetTestPageUrl("/title2.html"))));
+  content::WebContents* popup = popup_observer.GetWebContents();
+  ASSERT_TRUE(content::WaitForLoadStop(popup));
+  ASSERT_TRUE(
+      popup->GetPrimaryMainFrame()->GetSiteInstance()->IsRelatedSiteInstance(
+          opener_tab->GetContents()->GetPrimaryMainFrame()->GetSiteInstance()));
+  TaintDocument(*popup->GetPrimaryMainFrame());
+
+  mojom::ActionResultPtr blocked_result =
+      Run(MakeRequestForTab(*opener_tab, "2 + 2"));
+  ASSERT_TRUE(blocked_result);
+  EXPECT_EQ(blocked_result->code,
+            mojom::ActionResultCode::kExecuteJsDocumentTainted);
+
+  ASSERT_TRUE(content::NavigateToURL(popup, GetTestPageUrl("/title3.html")));
+  mojom::ActionResultPtr result = Run(MakeRequestForTab(*opener_tab, "2 + 2"));
+  ASSERT_TRUE(result);
+  EXPECT_EQ(GetResponse(*result), "4");
+}
+
+// Windows in different browsing context groups can't script each other, so a
+// tainted document in an unrelated tab doesn't block scripts.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest,
+                       TaintedUnrelatedTabDoesNotBlockScript) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  tabs::TabInterface* tab = active_tab();
+
+  ASSERT_NO_FATAL_FAILURE(OpenForegroundTab(GetTestPageUrl("/title2.html")));
+  ASSERT_NE(active_tab(), tab);
+  ASSERT_FALSE(main_frame()->GetSiteInstance()->IsRelatedSiteInstance(
+      tab->GetContents()->GetPrimaryMainFrame()->GetSiteInstance()));
+  TaintDocument(*main_frame());
+
+  mojom::ActionResultPtr result = Run(MakeRequestForTab(*tab, "2 + 2"));
+  ASSERT_TRUE(result);
+  EXPECT_EQ(GetResponse(*result), "4");
 }
 
 // Pages can't stop the script with their Content Security Policy.

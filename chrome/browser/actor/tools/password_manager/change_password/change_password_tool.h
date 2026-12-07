@@ -17,6 +17,7 @@
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/shared_types.h"
 #include "components/password_manager/core/browser/password_change/change_password_filling_helper.h"
+#include "content/public/browser/weak_document_ptr.h"
 
 namespace actor {
 
@@ -57,6 +58,10 @@ class ChangePasswordTool : public Tool {
   std::optional<PageTarget> confirm_button_;
 
   password_manager::ChangePasswordFillingHelper filling_helper_;
+
+  // The document validated by `TimeOfUseValidation()`, which `filling_helper_`
+  // fills. Tainted in `Invoke()` before filling.
+  content::WeakDocumentPtr target_document_;
 
   base::WeakPtrFactory<ChangePasswordTool> weak_factory_{this};
 };

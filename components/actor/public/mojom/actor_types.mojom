@@ -661,6 +661,12 @@ enum ActionResultCode {
   // runs in the main frame.
   kExecuteJsTargetNotMainFrame = 2303,
 
+  // An actor tool filled credentials, a one-time password, payment details, or
+  // personal information into the target document, or into another document
+  // that its script could access. ExecuteJs is blocked until those documents
+  // are navigated away.
+  kExecuteJsDocumentTainted = 2304,
+
   ///////////////////////////////////////////////////////////////////////
   // Codes 2400-2499: Errors for undo close tab.
 
