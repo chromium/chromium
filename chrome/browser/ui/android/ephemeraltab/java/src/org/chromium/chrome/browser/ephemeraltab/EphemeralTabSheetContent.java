@@ -77,6 +77,7 @@ public class EphemeralTabSheetContent implements BottomSheetContent {
 
     private ViewGroup mToolbarView;
     private ViewGroup mSheetContentView;
+    private int mMaxViewHeight;
 
     private @Nullable WebContents mWebContents;
     private @Nullable ContentView mWebContentView;
@@ -112,9 +113,10 @@ public class EphemeralTabSheetContent implements BottomSheetContent {
         mCloseButtonCallback = closeButtonCallback;
         mOnToolbarCreatedCallback = onToolbarCreatedCallback;
         mContextMenuPopulatorFactory = contextMenuPopulatorFactory;
+        mMaxViewHeight = maxViewHeight;
 
-        createThinWebView(getMaxSheetHeight(maxViewHeight), intentRequestTracker);
-        createToolbarView(maxViewHeight);
+        createThinWebView(intentRequestTracker);
+        createToolbarView();
     }
 
     /**
@@ -157,7 +159,7 @@ public class EphemeralTabSheetContent implements BottomSheetContent {
      * bottom sheet.
      */
     @EnsuresNonNull({"mThinWebView", "mSheetContentView"})
-    private void createThinWebView(int maxSheetHeight, IntentRequestTracker intentRequestTracker) {
+    private void createThinWebView(IntentRequestTracker intentRequestTracker) {
         mThinWebView =
                 ThinWebViewFactory.create(
                         mContext,
@@ -165,16 +167,35 @@ public class EphemeralTabSheetContent implements BottomSheetContent {
                         intentRequestTracker,
                         /* enablePermissionRequests= */ false);
 
-        mSheetContentView = new FrameLayout(mContext);
+        // Clamp to the parent's height bound so ThinWebView shrinks rather than clipping at the
+        // bottom when BottomSheetCoordinator caps available height (e.g. for the built-in
+        // handlebar or bottom insets in constrained windows).
+        mSheetContentView =
+                new FrameLayout(mContext) {
+                    @Override
+                    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                        int desiredHeight = getMaxSheetHeight(mMaxViewHeight);
+                        int targetHeight =
+                                MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED
+                                        ? desiredHeight
+                                        : Math.min(
+                                                desiredHeight,
+                                                MeasureSpec.getSize(heightMeasureSpec));
+                        super.onMeasure(
+                                widthMeasureSpec,
+                                MeasureSpec.makeMeasureSpec(targetHeight, MeasureSpec.EXACTLY));
+                    }
+                };
         mThinWebView
                 .getView()
                 .setLayoutParams(
                         new FrameLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT, maxSheetHeight));
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT));
         mSheetContentView.addView(mThinWebView.getView());
     }
 
-    private void createToolbarView(int maxViewHeight) {
+    private void createToolbarView() {
         mToolbarView =
                 (ViewGroup) LayoutInflater.from(mContext).inflate(R.layout.sheet_tab_toolbar, null);
         mShadow = mToolbarView.findViewById(R.id.shadow);
@@ -183,9 +204,6 @@ public class EphemeralTabSheetContent implements BottomSheetContent {
         openInNewTabButton.setOnClickListener(view -> mOpenNewTabCallback.run());
 
         mToolbarView.setOnClickListener(view -> mToolbarClickCallback.run());
-
-        View dragHandlebar = mToolbarView.findViewById(R.id.drag_handlebar);
-        dragHandlebar.setOnClickListener(view -> mToolbarClickCallback.run());
 
         View closeButton = mToolbarView.findViewById(R.id.close);
         closeButton.setOnClickListener(view -> mCloseButtonCallback.run());
@@ -202,7 +220,7 @@ public class EphemeralTabSheetContent implements BottomSheetContent {
                         // Once the toolbar layout is completed, reflect the change in height
                         // to the content view.
                         mToolbarView.getViewTreeObserver().removeOnPreDrawListener(this);
-                        updateContentHeight(maxViewHeight);
+                        updateContentHeight(mMaxViewHeight);
                         return true;
                     }
                 });
@@ -215,10 +233,8 @@ public class EphemeralTabSheetContent implements BottomSheetContent {
     void updateContentHeight(int maxViewHeight) {
         if (maxViewHeight == 0) return;
 
-        ViewGroup.LayoutParams layoutParams = mThinWebView.getView().getLayoutParams();
-        int toolbarHeight = getToolbarHeight();
-        layoutParams.height = getMaxSheetHeight(maxViewHeight) - toolbarHeight;
-        mSheetContentView.setPadding(0, toolbarHeight, 0, 0);
+        mMaxViewHeight = maxViewHeight;
+        mSheetContentView.setPadding(0, getToolbarHeight(), 0, 0);
         ViewUtils.requestLayout(mSheetContentView, "EphemeralTabSheetContent.updateContentHeight");
     }
 
@@ -349,6 +365,11 @@ public class EphemeralTabSheetContent implements BottomSheetContent {
 
     @Override
     public boolean swipeToDismissEnabled() {
+        return true;
+    }
+
+    @Override
+    public boolean showHandlebar() {
         return true;
     }
 

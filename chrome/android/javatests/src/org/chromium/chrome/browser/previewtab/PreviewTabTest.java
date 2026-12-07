@@ -4,7 +4,9 @@
 
 package org.chromium.chrome.browser.previewtab;
 
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewGroup.MarginLayoutParams;
 
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -42,6 +44,7 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.browser.contextmenu.ContextMenuUtils;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
@@ -108,11 +111,9 @@ public class PreviewTabTest {
         public final CallbackHelper onToolbarCreatedCallback = new CallbackHelper();
         public final CallbackHelper onNavigationStartedCallback = new CallbackHelper();
         public final CallbackHelper onTitleSetCallback = new CallbackHelper();
-        public ViewGroup mToolbarView;
 
         @Override
         public void onToolbarCreated(ViewGroup toolbarView) {
-            mToolbarView = toolbarView;
             onToolbarCreatedCallback.notifyCalled();
         }
 
@@ -412,14 +413,15 @@ public class PreviewTabTest {
         closePreviewTab();
     }
 
-    /** Test that the drag handlebar is focusable, clickable, and expands/collapses the sheet. */
+    /**
+     * Test that the built-in drag handlebar is visible, focusable, clickable, offsets the sheet
+     * containers, clamps constrained content height without clipping ThinWebView, and handles
+     * clicks.
+     */
     @Test
     @MediumTest
     @Feature({"PreviewTab"})
     public void testDragHandlebarFocusAndClick() throws Throwable {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> mEphemeralTabCoordinator.addObserver(mEphemeralTabObserver));
-
         // Open Preview Tab.
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
@@ -434,17 +436,6 @@ public class PreviewTabTest {
                                 /* additionalNavigationParams= */ null,
                                 () -> {}));
         endAnimations();
-        mEphemeralTabObserver.onToolbarCreatedCallback.waitForCallback(0, 1);
-
-        ViewGroup toolbar = mEphemeralTabObserver.mToolbarView;
-        Assert.assertNotNull("Toolbar should not be null", toolbar);
-
-        android.view.View dragHandlebar = toolbar.findViewById(R.id.drag_handlebar);
-        Assert.assertNotNull("Drag handlebar should not be null", dragHandlebar);
-
-        // Verify focusability and clickability for keyboard/accessibility users
-        Assert.assertTrue("Drag handlebar should be focusable", dragHandlebar.isFocusable());
-        Assert.assertTrue("Drag handlebar should be clickable", dragHandlebar.isClickable());
 
         BottomSheetController controller =
                 mActivityTestRule
@@ -452,15 +443,100 @@ public class PreviewTabTest {
                         .getRootUiCoordinatorForTesting()
                         .getBottomSheetController();
 
-        // Ephemeral Tab opens directly in FULL state as it does not support PEEK/HALF
+        // Ephemeral Tab opens directly in FULL state as it does not support PEEK/HALF.
         CriteriaHelper.pollUiThread(
-                () -> controller.getSheetState() == SheetState.FULL,
-                "Preview Tab did not reach FULL state");
+                () -> {
+                    BottomSheetContent content = controller.getCurrentSheetContent();
+                    return controller.getSheetState() == SheetState.FULL
+                            && content != null
+                            && content.getContentView().getPaddingTop() > 0;
+                },
+                "Preview Tab did not reach FULL state with toolbar padding applied");
 
-        // Perform click on drag handlebar on the UI thread.
+        View handlebar =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            BottomSheetContent content = controller.getCurrentSheetContent();
+                            Assert.assertNotNull("Sheet content should not be null", content);
+                            Assert.assertTrue(
+                                    "Sheet content should enable built-in handlebar",
+                                    content.showHandlebar());
+
+                            View bottomSheet =
+                                    mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+                            View builtInHandlebar = bottomSheet.findViewById(R.id.handlebar);
+                            Assert.assertNotNull(
+                                    "Built-in handlebar should not be null", builtInHandlebar);
+                            Assert.assertEquals(
+                                    "Built-in handlebar should be visible",
+                                    View.VISIBLE,
+                                    builtInHandlebar.getVisibility());
+                            int handlebarHeight = builtInHandlebar.getMeasuredHeight();
+                            Assert.assertTrue(
+                                    "Built-in handlebar height should be positive",
+                                    handlebarHeight > 0);
+
+                            View contentContainer =
+                                    bottomSheet.findViewById(R.id.bottom_sheet_content);
+                            MarginLayoutParams contentParams =
+                                    (MarginLayoutParams) contentContainer.getLayoutParams();
+                            Assert.assertEquals(
+                                    "Content container top margin should match handlebar height",
+                                    handlebarHeight,
+                                    contentParams.topMargin);
+
+                            View toolbarContainer =
+                                    bottomSheet.findViewById(R.id.bottom_sheet_toolbar_container);
+                            MarginLayoutParams toolbarParams =
+                                    (MarginLayoutParams) toolbarContainer.getLayoutParams();
+                            Assert.assertEquals(
+                                    "Toolbar container top margin should match handlebar height",
+                                    handlebarHeight,
+                                    toolbarParams.topMargin);
+
+                            // Verify focusability and clickability for keyboard users.
+                            Assert.assertTrue(
+                                    "Built-in handlebar should be focusable",
+                                    builtInHandlebar.isFocusable());
+                            Assert.assertTrue(
+                                    "Built-in handlebar should be clickable",
+                                    builtInHandlebar.isClickable());
+
+                            // Verify constrained AT_MOST measurement shrinks ThinWebView to fit
+                            // instead of clipping its bottom.
+                            ViewGroup contentView = (ViewGroup) content.getContentView();
+                            int widthSpec =
+                                    View.MeasureSpec.makeMeasureSpec(
+                                            contentView.getWidth(), View.MeasureSpec.EXACTLY);
+                            int originalHeight = contentView.getMeasuredHeight();
+                            int toolbarPadding = contentView.getPaddingTop();
+                            int constrainedHeight = originalHeight - 50;
+                            Assert.assertTrue(
+                                    "Constrained height should exceed toolbar padding",
+                                    constrainedHeight > toolbarPadding);
+                            contentView.measure(
+                                    widthSpec,
+                                    View.MeasureSpec.makeMeasureSpec(
+                                            constrainedHeight, View.MeasureSpec.AT_MOST));
+                            Assert.assertEquals(
+                                    "Content view should clamp to AT_MOST bound",
+                                    constrainedHeight,
+                                    contentView.getMeasuredHeight());
+                            Assert.assertEquals(
+                                    "ThinWebView should shrink to fit within clamped content view",
+                                    constrainedHeight - toolbarPadding,
+                                    contentView.getChildAt(0).getMeasuredHeight());
+                            contentView.measure(
+                                    widthSpec,
+                                    View.MeasureSpec.makeMeasureSpec(
+                                            originalHeight, View.MeasureSpec.EXACTLY));
+                            return builtInHandlebar;
+                        });
+
+        // Perform click on the built-in handlebar on the UI thread.
         // It should be actionable (no crash) and remain in FULL state since collapse is not
         // supported.
-        ThreadUtils.runOnUiThreadBlocking(() -> dragHandlebar.performClick());
+        ThreadUtils.runOnUiThreadBlocking(() -> handlebar.performClick());
         endAnimations();
         CriteriaHelper.pollUiThread(
                 () -> controller.getSheetState() == SheetState.FULL,

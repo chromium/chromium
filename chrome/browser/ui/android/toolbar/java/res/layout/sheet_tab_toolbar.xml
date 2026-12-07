@@ -37,18 +37,6 @@ found in the LICENSE file.
             android:importantForAccessibility="no" />
 
         <ImageView
-            android:id="@+id/drag_handlebar"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal|top"
-            android:layout_marginTop="4dp"
-            android:layout_centerHorizontal="true"
-            android:focusable="true"
-            android:clickable="true"
-            android:contentDescription="@string/accessibility_custom_tab_drag_handle"
-            android:src="@drawable/drag_handlebar" />
-
-        <ImageView
             android:id="@+id/close"
             android:layout_width="48dp"
             android:layout_height="48dp"

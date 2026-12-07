@@ -171,9 +171,6 @@ public class MerchantTrustBottomSheetCoordinatorTest {
     public void testBuiltInHandlebar() {
         MerchantTrustBottomSheetContent sheetContent = mSheetContentCaptor.getValue();
         assertTrue(sheetContent.showHandlebar());
-        View legacyHandlebar = sheetContent.getToolbarView().findViewById(R.id.drag_handlebar);
-        assertNotNull(legacyHandlebar);
-        assertEquals(View.GONE, legacyHandlebar.getVisibility());
     }
 
     @Test
