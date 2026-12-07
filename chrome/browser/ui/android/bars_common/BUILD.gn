@@ -51,6 +51,7 @@ robolectric_library("junit") {
     "//base:base_junit_test_support",
     "//build/android:build_java",
     "//chrome/browser/ui/android/theme:java",
+    "//chrome/test/android:empty_attribute_set_resources",
     "//components/browser_ui/theme/android:java_resources",
     "//third_party/junit",
   ]

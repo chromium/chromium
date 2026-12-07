@@ -64,11 +64,7 @@ public class FloatingPillViewTest {
 
     @Test
     public void testXmlAttributesOverrideTheDefaultLook() {
-        AttributeSet attrs =
-                Robolectric.buildAttributeSet()
-                        .addAttribute(android.R.attr.minHeight, "40dp")
-                        .addAttribute(android.R.attr.paddingStart, "4dp")
-                        .build();
+        AttributeSet attrs = Robolectric.getAttributeSetFromXml(R.xml.floating_pill_test_attrs);
         FloatingPillView pill = new FloatingPillView(mActivity, attrs);
 
         float density = mResources.getDisplayMetrics().density;

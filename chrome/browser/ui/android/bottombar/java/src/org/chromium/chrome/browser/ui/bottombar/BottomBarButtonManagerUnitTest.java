@@ -75,7 +75,7 @@ public class BottomBarButtonManagerUnitTest {
     @Before
     public void setUp() {
         Context context = ApplicationProvider.getApplicationContext();
-        AttributeSet attrs = Robolectric.buildAttributeSet().build();
+        AttributeSet attrs = Robolectric.getAttributeSetFromXml(R.xml.empty_attribute_set);
         mContainerHome = new BottomBarButtonContainer(context, attrs);
         mContainerExtra = new BottomBarButtonContainer(context, attrs);
         mContainerNewTab = new BottomBarButtonContainer(context, attrs);

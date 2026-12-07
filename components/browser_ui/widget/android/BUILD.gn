@@ -511,6 +511,7 @@ android_resources("java_test_resources") {
     "test/java/res/layout/touch_tracking_list_view_test_item.xml",
     "test/java/res/layout/two_line_chip_view_test_item.xml",
     "test/java/res/values/strings.xml",
+    "test/java/res/xml/floating_pill_test_attrs.xml",
     "test/java/res/xml/test_settings_custom_preference_screen.xml",
   ]
   deps = [

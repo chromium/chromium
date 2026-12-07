@@ -132,6 +132,11 @@ java_group("chrome_java_unit_test_support") {
   public_deps = [ ":chrome_java_test_support_common" ]
 }
 
+android_resources("empty_attribute_set_resources") {
+  testonly = true
+  sources = [ "res/xml/empty_attribute_set.xml" ]
+}
+
 android_library("chrome_java_transit") {
   testonly = true
   resources_package = "org.chromium.chrome"

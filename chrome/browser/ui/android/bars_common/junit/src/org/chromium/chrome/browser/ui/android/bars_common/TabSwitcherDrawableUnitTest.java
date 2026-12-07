@@ -50,7 +50,8 @@ public class TabSwitcherDrawableUnitTest {
     @Test
     public void testLabelsCenteredInButtonView() {
         TabSwitcherButtonView button =
-                new TabSwitcherButtonView(mActivity, Robolectric.buildAttributeSet().build());
+                new TabSwitcherButtonView(
+                        mActivity, Robolectric.getAttributeSetFromXml(R.xml.empty_attribute_set));
         button.setBackground(null);
         button.setPadding(0, 0, 0, 0);
         button.setScaleType(ImageView.ScaleType.CENTER);

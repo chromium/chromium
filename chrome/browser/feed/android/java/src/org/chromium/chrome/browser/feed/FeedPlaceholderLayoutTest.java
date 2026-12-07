@@ -37,7 +37,7 @@ public class FeedPlaceholderLayoutTest {
         boolean mVisible;
 
         TestFeedPlaceholderLayout(Context context) {
-            super(context, Robolectric.buildAttributeSet().build());
+            super(context, Robolectric.getAttributeSetFromXml(R.xml.empty_attribute_set));
         }
 
         @Override

@@ -31,7 +31,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.user_education.IphCommand;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
-import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.feature_engagement.FeatureConstants;
 
 /** Unit tests for {@link TabListEditorIphController}. */
@@ -60,7 +59,8 @@ public class TabListEditorIphControllerUnitTest {
 
         mFirstTabView = mCardView;
         TabListEditorLayout layout =
-                new TabListEditorLayout(activity, Robolectric.buildAttributeSet().build()) {
+                new TabListEditorLayout(
+                        activity, Robolectric.getAttributeSetFromXml(R.xml.empty_attribute_set)) {
                     @Override
                     void runOnFirstTabViewAvailable(Callback<@Nullable View> callback) {
                         callback.onResult(mFirstTabView);

@@ -29,11 +29,11 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.tasks.tab_management.R;
 import org.chromium.chrome.browser.tasks.tab_management.TabListModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties.UiType;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabListProperties.RailCollapseState;
-import org.chromium.chrome.tab_ui.R;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -56,7 +56,7 @@ public class VerticalPinnedTabListRecyclerViewUnitTest {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         mRecyclerView =
                 new VerticalPinnedTabListRecyclerView(
-                        mActivity, Robolectric.buildAttributeSet().build());
+                        mActivity, Robolectric.getAttributeSetFromXml(R.xml.empty_attribute_set));
         mRecyclerView.setLayoutManager(new GridLayoutManager(mActivity, SPAN_COUNT));
         mDecoration = VerticalPinnedTabListRecyclerView.createItemDecoration();
         mRecyclerView.addItemDecoration(mDecoration);
@@ -354,7 +354,7 @@ public class VerticalPinnedTabListRecyclerViewUnitTest {
     private VerticalPinnedTabListRecyclerView createInitializedRecyclerView() {
         VerticalPinnedTabListRecyclerView recyclerView =
                 new VerticalPinnedTabListRecyclerView(
-                        mActivity, Robolectric.buildAttributeSet().build());
+                        mActivity, Robolectric.getAttributeSetFromXml(R.xml.empty_attribute_set));
         mPinnedTabsModelList = new TabListModel();
         recyclerView.initialize(mPinnedTabsModelList, RailCollapseState.EXPANDED);
         return recyclerView;
