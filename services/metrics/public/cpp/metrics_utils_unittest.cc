@@ -4,7 +4,18 @@
 
 #include "services/metrics/public/cpp/metrics_utils.h"
 
+#include <stdint.h>
+
+#include <limits>
+
 #include "testing/gtest/include/gtest/gtest.h"
+
+namespace {
+
+constexpr int64_t kInt64Min = std::numeric_limits<int64_t>::min();
+constexpr int64_t kInt64Max = std::numeric_limits<int64_t>::max();
+
+}  // namespace
 
 TEST(MetricsUtilsTest, GetLinearBucketMin) {
   struct {
@@ -25,8 +36,15 @@ TEST(MetricsUtilsTest, GetLinearBucketMin) {
       // Zero samples.
       {0, 0, 1},
       {0, 0, 10},
+      // Samples at the `int64_t` limits. The bucket saturates when its lower
+      // end is below the `int64_t` min.
+      {kInt64Max - 7, kInt64Max, 10},
+      {kInt64Min + 8, kInt64Min + 8, 10},
+      {kInt64Min, kInt64Min + 7, 10},
+      {kInt64Min, kInt64Min, 10},
   };
 
+  constexpr double kInfinity = std::numeric_limits<double>::infinity();
   struct {
     int64_t expected_result;
     double sample;
@@ -43,6 +61,13 @@ TEST(MetricsUtilsTest, GetLinearBucketMin) {
       {-42, -40.8, 2},
       // Test that a double close to the next bucker never rounds up.
       {5, 9.95, 5},
+      // Samples outside of the `int64_t` range saturate.
+      {kInt64Max - 7, 1.0e30, 10},
+      {kInt64Max - 7, kInfinity, 10},
+      {kInt64Min, -1.0e30, 10},
+      {kInt64Min, -kInfinity, 10},
+      // NaN is treated as 0.
+      {0, std::numeric_limits<double>::quiet_NaN(), 10},
   };
 
   // Test int64_t sample cases.
@@ -90,7 +115,31 @@ TEST(MetricsUtilsTest, GetExponentialBucketMinForUserTiming) {
   }
 }
 
+TEST(MetricsUtilsTest, GetExponentialBucketMinNearInt64Max) {
+  // Samples this large are rounded up to 2^63 when they are converted to
+  // `double`. Depending on floating point rounding they land in the last bucket
+  // that fits in an `int64_t` or in one that saturates, but the result must not
+  // overflow into a negative value.
+  constexpr int64_t kLastBucketMin = int64_t{1} << 62;
+  EXPECT_GE(ukm::GetExponentialBucketMinForUserTiming(kInt64Max - 1024),
+            kLastBucketMin);
+  EXPECT_GE(ukm::GetExponentialBucketMinForUserTiming(kInt64Max),
+            kLastBucketMin);
+
+  constexpr double kOtherBucketSpacings[] = {1.05, 1.15, 1.3, 1.5};
+  for (double bucket_spacing : kOtherBucketSpacings) {
+    EXPECT_GT(ukm::GetExponentialBucketMin(kInt64Max, bucket_spacing), 0)
+        << "For bucket_spacing: " << bucket_spacing;
+  }
+}
+
 TEST(MetricsUtilsTest, GetSemanticBucketMinForDurationTiming) {
+  // Durations that are not positive.
+  EXPECT_EQ(0, ukm::GetSemanticBucketMinForDurationTiming(0));
+  EXPECT_EQ(0, ukm::GetSemanticBucketMinForDurationTiming(-1));
+  EXPECT_EQ(0, ukm::GetSemanticBucketMinForDurationTiming(-86400001));
+  EXPECT_EQ(0, ukm::GetSemanticBucketMinForDurationTiming(kInt64Min));
+
   // Per-ms bucketing (until 10ms)
   EXPECT_EQ(3, ukm::GetSemanticBucketMinForDurationTiming(3));
   EXPECT_EQ(9, ukm::GetSemanticBucketMinForDurationTiming(9));

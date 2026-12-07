@@ -13,7 +13,8 @@ namespace ukm {
 
 // Calculates the exponential bucket |sample| falls in and returns the lower
 // threshold of that bucket. |bucket_spacing| is the exponential spacing factor
-// from one bucket to the next. Only returns a non-negative value.
+// from one bucket to the next, and must be greater than 1. Only returns a
+// non-negative value, which saturates at the `int64_t` max.
 int64_t METRICS_EXPORT GetExponentialBucketMin(int64_t sample,
                                                double bucket_spacing);
 
@@ -38,7 +39,8 @@ int64_t METRICS_EXPORT GetExponentialBucketMinForBytesUnder1KB(int64_t sample);
 // threshold of that bucket (i.e., rounding down to the nearest multiple of
 // |bucket_size|). Negative sample values will be rounded down as well (away
 // from zero). |bucket_size| is the size of each bucket, and must be a non-zero
-// positive integer.
+// positive integer. The result saturates at the `int64_t` limits, and a NaN
+// `sample` is treated as 0.
 int64_t METRICS_EXPORT GetLinearBucketMin(int64_t sample, int32_t bucket_size);
 int64_t METRICS_EXPORT GetLinearBucketMin(double sample, int32_t bucket_size);
 
@@ -49,7 +51,7 @@ int64_t METRICS_EXPORT GetLinearBucketMin(double sample, int32_t bucket_size);
 // seconds, at the ten second level up to one minute, at the minute level up to
 // 10 minutes, at the hour level up to 1 day. Once days are reached the sample
 // will be bucketed exponentially by day.
-// |sample| should be a positive value in milliseconds.
+// `sample` should be a positive value in milliseconds. Returns 0 if it is not.
 int64_t METRICS_EXPORT GetSemanticBucketMinForDurationTiming(int64_t sample);
 
 }  // namespace ukm

@@ -6,19 +6,25 @@
 
 #include <cmath>
 
-#include "base/check.h"
+#include "base/check_op.h"
+#include "base/numerics/clamped_math.h"
 #include "base/numerics/safe_conversions.h"
 
 namespace ukm {
 
 int64_t GetExponentialBucketMin(int64_t sample, double bucket_spacing) {
+  DCHECK_GT(bucket_spacing, 1.0);
   if (sample <= 0) {
     return 0;
   }
   // This is similar to the bucketing methodology used in histograms, but
   // instead of iteratively calculating each bucket, this calculates the lower
   // end of the specific bucket for network and cached bytes.
-  return std::ceil(std::pow(
+  //
+  // `sample` is rounded when it is converted to `double`, so a sample close to
+  // the `int64_t` max can land in a bucket whose lower end is 2^63.
+  // `base::ClampCeil()` saturates that to the `int64_t` max.
+  return base::ClampCeil<int64_t>(std::pow(
       bucket_spacing, std::floor(std::log(sample) / std::log(bucket_spacing))));
 }
 
@@ -43,27 +49,28 @@ int64_t GetExponentialBucketMinForBytesUnder1KB(int64_t sample) {
 }
 
 int64_t GetLinearBucketMin(int64_t sample, int32_t bucket_size) {
-  DCHECK(bucket_size > 0);
+  DCHECK_GT(bucket_size, 0);
   // Round down to the nearest multiple of |bucket_size| (for negative samples,
   // this rounds away from zero).
   int64_t remainder = sample % bucket_size;
-  if (remainder < 0)
-    return sample - (remainder + bucket_size);
-  return sample - remainder;
+  if (remainder < 0) {
+    remainder += bucket_size;
+  }
+  // The lower end of the bucket is not representable for samples that are less
+  // than `bucket_size` above the `int64_t` min, so the subtraction saturates.
+  return base::ClampSub(sample, remainder);
 }
 
 int64_t GetLinearBucketMin(double sample, int32_t bucket_size) {
-  int64_t val = GetLinearBucketMin(
-      base::saturated_cast<int64_t>(std::floor(sample)), bucket_size);
-  // Ensure that |sample| can't get put into a bucket higher than itself.
-  DCHECK(val <= sample);
-  return val;
+  // `base::ClampFloor()` maps NaN to 0 and saturates samples that are outside
+  // of the `int64_t` range.
+  return GetLinearBucketMin(base::ClampFloor<int64_t>(sample), bucket_size);
 }
 
 int64_t METRICS_EXPORT GetSemanticBucketMinForDurationTiming(int64_t sample) {
-  if (sample == 0)
+  if (sample <= 0) {
     return 0;
-  DCHECK(sample > 0);
+  }
   const int64_t kMillisecondsPerMinute = 60 * 1000;
   const int64_t kMillisecondsPerTenMinutes = 10 * kMillisecondsPerMinute;
   const int64_t kMillisecondsPerHour = 60 * kMillisecondsPerMinute;
