@@ -16,6 +16,7 @@
 #import "base/memory/raw_ptr.h"
 #import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
+#import "components/policy/core/common/policy_pref_names.h"
 #import "components/policy/core/common/policy_service.h"
 #import "components/prefs/pref_change_registrar.h"
 #import "components/signin/public/base/consent_level.h"
@@ -90,6 +91,8 @@ class ProfileObserver : public signin::IdentityManager::Observer,
     pref_change_registrar_.Add(prefs::kGeminiSparkSettings, on_change_);
     pref_change_registrar_.Add(prefs::kGeminiEnabledByPolicy, on_change_);
     pref_change_registrar_.Add(prefs::kGeminiActOnWebSettings, on_change_);
+    pref_change_registrar_.Add(policy::policy_prefs::kIncognitoModeAvailability,
+                               on_change_);
 
     if (signin::IdentityManager* identity_manager =
             IdentityManagerFactory::GetForProfile(profile)) {

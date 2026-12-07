@@ -17,6 +17,7 @@
 #import "base/values.h"
 #import "components/policy/core/common/cloud/cloud_policy_constants.h"
 #import "components/policy/core/common/cloud/mock_cloud_policy_store.h"
+#import "components/policy/core/common/policy_pref_names.h"
 #import "components/policy/core/common/policy_service_impl.h"
 #import "components/policy/core/common/schema_registry.h"
 #import "components/policy/proto/device_management_backend.pb.h"
@@ -29,6 +30,7 @@
 #import "ios/chrome/app/application_delegate/fake_startup_information.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_policy_test_util.h"
+#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/policy/model/profile_policy_connector_mock.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -345,6 +347,34 @@ TEST_F(RemoteActorAppAgentTest, ExcludesProfileBlockedByPolicy) {
   ExpectStoredGaiaIDHashes({});
 
   prefs->RemoveManagedPref(prefs::kGeminiActOnWebSettings);
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
+}
+
+// Tests that changes to `kIncognitoModeAvailability` refresh the advertised
+// GAIA ID hashes.
+TEST_F(RemoteActorAppAgentTest,
+       RefreshesHashesWhenForcedIncognitoPolicyPrefChanges) {
+  FakeSystemIdentity* identity = AddAndSignInFakeIdentity();
+  StartAgent();
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
+
+  sync_preferences::TestingPrefServiceSyncable* prefs =
+      profile_->GetTestingPrefService();
+  prefs->SetManagedPref(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      base::Value(static_cast<int>(IncognitoModePrefs::kForced)));
+  ExpectStoredGaiaIDHashes({});
+
+  prefs->RemoveManagedPref(policy::policy_prefs::kIncognitoModeAvailability);
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
+
+  prefs->SetSupervisedUserPref(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      base::Value(static_cast<int>(IncognitoModePrefs::kForced)));
+  ExpectStoredGaiaIDHashes({});
+
+  prefs->RemoveSupervisedUserPref(
+      policy::policy_prefs::kIncognitoModeAvailability);
   ExpectStoredGaiaIDHashes({identity.gaiaId});
 }
 

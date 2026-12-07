@@ -73,6 +73,7 @@ source_set("app_agent") {
     ":remote_actor",
     "//base",
     "//components/policy/core/common",
+    "//components/policy/core/common:common_constants",
     "//components/prefs",
     "//components/signin/public/base",
     "//components/signin/public/identity_manager",
