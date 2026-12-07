@@ -428,7 +428,7 @@ Frame* CreateNewWindow(LocalFrame& opener_frame,
       features.split_size = std::nullopt;
     }
     probe::WindowOpen(&opener_window, url, frame_name, features,
-                      LocalFrame::HasTransientUserActivation(&opener_frame));
+                      request.GetResourceRequest().HasUserGesture());
   }
 
   int min_size = kMinimumWindowSize;
