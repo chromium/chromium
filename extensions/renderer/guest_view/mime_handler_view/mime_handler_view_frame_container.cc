@@ -55,11 +55,13 @@ blink::WebFrame* MimeHandlerViewFrameContainer::GetContentFrame() const {
 }
 
 bool MimeHandlerViewFrameContainer::AreFramesAlive() {
-  if (!GetContentFrame() || !GetContentFrame()->FirstChild()) {
-    container_manager_->RemoveFrameContainer(this, false /* retain_manager */);
+  blink::WebFrame* content_frame = GetContentFrame();
+  if (!content_frame || !content_frame->FirstChild()) {
     return false;
   }
-  return true;
+  blink::WebLocalFrame* source_frame = GetSourceFrame();
+  return plugin_element_.GetDocument() == source_frame->GetDocument() &&
+         content_frame->Parent() == source_frame;
 }
 
 void MimeHandlerViewFrameContainer::SetFrameTokens(
@@ -74,9 +76,8 @@ void MimeHandlerViewFrameContainer::SetFrameTokens(
 }
 
 bool MimeHandlerViewFrameContainer::AreFramesValid() {
-  if (!AreFramesAlive())
-    return false;
-  if (content_frame_token_ == GetContentFrame()->GetFrameToken() &&
+  if (AreFramesAlive() &&
+      content_frame_token_ == GetContentFrame()->GetFrameToken() &&
       guest_frame_token_ == GetContentFrame()->FirstChild()->GetFrameToken()) {
     return true;
   }

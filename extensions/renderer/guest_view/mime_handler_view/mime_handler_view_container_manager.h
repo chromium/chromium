@@ -97,6 +97,8 @@ class MimeHandlerViewContainerManager
   PostMessageSupport* GetPostMessageSupport();
 
   // content::RenderFrameObserver.
+  // Note: Calling this function may delete `this` if not serving a full-page
+  // MimeHandlerView.
   void ReadyToCommitNavigation(
       blink::WebDocumentLoader* document_loader) override;
   void OnDestruct() override;
@@ -141,7 +143,8 @@ class MimeHandlerViewContainerManager
   // is no web-accessible scriptable object exposed.
   std::unique_ptr<PostMessageSupport> post_message_support_;
 
-  // Contains all the MimeHandlerViewFrameContainers under |render-frame()|.
+  // Contains all the MimeHandlerViewFrameContainers under `render_frame()`'s
+  // current document. Cleared when a new document commits in `render_frame()`.
   std::vector<std::unique_ptr<MimeHandlerViewFrameContainer>> frame_containers_;
 
   // Used to match against plugin elements that request a scriptable object. The

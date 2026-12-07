@@ -141,12 +141,15 @@ MimeHandlerViewContainerManager::~MimeHandlerViewContainerManager() = default;
 void MimeHandlerViewContainerManager::ReadyToCommitNavigation(
     blink::WebDocumentLoader* document_loader) {
   // At this point the <embed> element is not yet attached to the DOM and the
-  // |post_message_support_|, if any, had been created for a previous page. Note
-  // that this scenario comes up when a same-process navigation between two PDF
-  // files happens in the same RenderFrame (e.g., some of
+  // `post_message_support_` and `frame_containers_`, if any, had been created
+  // for a previous page. Note that this scenario comes up when a same-process
+  // navigation reuses the same RenderFrame (e.g., navigating away from an
+  // initial empty document, or between two PDF files in some
   // PDFExtensionLoadTest tests).
   post_message_support_.reset();
   plugin_element_ = blink::WebElement();
+  frame_containers_.clear();
+  SelfDeleteIfNecessary();
 }
 
 void MimeHandlerViewContainerManager::OnDestruct() {
@@ -199,27 +202,34 @@ void MimeHandlerViewContainerManager::DidLoad(int32_t element_instance_id,
     post_message_support_->SetActive();
     return;
   }
-  for (auto& frame_container : frame_containers_) {
-    if (frame_container->post_message_support()->is_active())
+  for (auto it = frame_containers_.begin(); it != frame_containers_.end();) {
+    MimeHandlerViewFrameContainer* frame_container = it->get();
+    if (frame_container->post_message_support()->is_active()) {
+      ++it;
       continue;
-    if (frame_container->resource_url() != resource_url)
+    }
+    if (frame_container->resource_url() != resource_url) {
+      ++it;
       continue;
+    }
     // To ensure the postMessages will be sent to the right target frame, we
     // double check with the browser if the target frame's Routing ID makes
     // sense.
     if (!frame_container->AreFramesAlive()) {
-      // At this point we expect a content frame inside the |plugin_element|
+      // At this point we expect a content frame inside the `plugin_element`
       // as well as a first child corresponding to the <iframe> used to attach
-      // MimeHandlerViewGuest.
-      return;
+      // MimeHandlerViewGuest, still owned by this frame's current document.
+      // Remove the stale container and continue searching so a subsequent
+      // valid container with the same URL can still be activated.
+      it = frame_containers_.erase(it);
+      continue;
     }
 
     frame_container->set_element_instance_id(element_instance_id);
     auto* content_frame = frame_container->GetContentFrame();
     blink::FrameToken content_frame_token = content_frame->GetFrameToken();
-    blink::FrameToken guest_frame_token;
-    if (content_frame->FirstChild())
-      guest_frame_token = content_frame->FirstChild()->GetFrameToken();
+    blink::FrameToken guest_frame_token =
+        content_frame->FirstChild()->GetFrameToken();
     // TODO(ekaramad); The FrameTokens here might have changed since the plugin
     // has been navigated to load MimeHandlerView. We should double check these
     // with the browser first (https://crbug.com/40624996).
@@ -230,6 +240,7 @@ void MimeHandlerViewContainerManager::DidLoad(int32_t element_instance_id,
 
     return;
   }
+  SelfDeleteIfNecessary();
 }
 
 MimeHandlerViewFrameContainer*
