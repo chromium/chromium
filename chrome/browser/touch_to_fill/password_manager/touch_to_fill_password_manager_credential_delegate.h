@@ -186,6 +186,9 @@ class TouchToFillPasswordManagerCredentialDelegate
   ShowHybridOption should_show_hybrid_option_ = ShowHybridOption(false);
 
   ukm::SourceId source_id_ = ukm::kInvalidSourceId;
+
+  base::WeakPtrFactory<TouchToFillPasswordManagerCredentialDelegate>
+      weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_TOUCH_TO_FILL_PASSWORD_MANAGER_TOUCH_TO_FILL_PASSWORD_MANAGER_CREDENTIAL_DELEGATE_H_

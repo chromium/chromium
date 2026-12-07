@@ -7,8 +7,12 @@
 
 #include <jni.h>
 
+#include <memory>
+
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/types/pass_key.h"
 #include "components/device_reauth/device_authenticator.h"
 
 class Profile;
@@ -21,6 +25,10 @@ class ReauthenticatorBridge {
                         const base::android::JavaRef<jobject>& activity,
                         Profile* profile,
                         int32_t requester);
+  // Test-only constructor that injects a custom `DeviceAuthenticator`.
+  ReauthenticatorBridge(
+      base::PassKey<class ReauthenticatorBridgeTest>,
+      std::unique_ptr<device_reauth::DeviceAuthenticator> authenticator);
   ~ReauthenticatorBridge();
 
   ReauthenticatorBridge(const ReauthenticatorBridge&) = delete;
@@ -43,10 +51,12 @@ class ReauthenticatorBridge {
   // The corresponding java object.
   base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
 
-  raw_ptr<Profile> profile_;
+  raw_ptr<Profile> profile_ = nullptr;
 
   // The authenticator used to trigger a biometric re-auth.
   std::unique_ptr<device_reauth::DeviceAuthenticator> authenticator_;
+
+  base::WeakPtrFactory<ReauthenticatorBridge> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_DEVICE_REAUTH_ANDROID_REAUTHENTICATOR_BRIDGE_H_

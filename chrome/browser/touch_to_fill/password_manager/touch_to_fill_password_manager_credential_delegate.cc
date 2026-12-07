@@ -105,6 +105,9 @@ TouchToFillPasswordManagerCredentialDelegate::
 
 TouchToFillPasswordManagerCredentialDelegate::
     ~TouchToFillPasswordManagerCredentialDelegate() {
+  // Invalidate weak pointers before canceling because `Cancel()` may
+  // synchronously invoke the authentication callback.
+  weak_ptr_factory_.InvalidateWeakPtrs();
   if (authenticator_) {
     // This is a noop if no auth triggered by Touch To Fill is in progress.
     authenticator_->Cancel();
@@ -149,14 +152,11 @@ void TouchToFillPasswordManagerCredentialDelegate::OnCredentialSelected(
 
   if (should_reauth) {
     CHECK(authenticator_);
-    // `this` notifies the authenticator when it is destructed, resulting in
-    // the callback being reset by the authenticator. Therefore, it is safe
-    // to use base::Unretained.
     authenticator_->AuthenticateWithMessage(
         u"",
         base::BindOnce(
             &TouchToFillPasswordManagerCredentialDelegate::OnReauthCompleted,
-            base::Unretained(this), credential));
+            weak_ptr_factory_.GetWeakPtr(), credential));
     return;
   }
 

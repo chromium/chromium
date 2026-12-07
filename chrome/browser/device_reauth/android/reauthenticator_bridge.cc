@@ -6,9 +6,13 @@
 
 #include <jni.h>
 
+#include <memory>
+#include <utility>
+
 #include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/device_reauth/chrome_device_authenticator_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/device_reauth/device_authenticator.h"
@@ -42,7 +46,15 @@ ReauthenticatorBridge::ReauthenticatorBridge(
       profile, activity, params);
 }
 
+ReauthenticatorBridge::ReauthenticatorBridge(
+    base::PassKey<class ReauthenticatorBridgeTest>,
+    std::unique_ptr<device_reauth::DeviceAuthenticator> authenticator)
+    : authenticator_(std::move(authenticator)) {}
+
 ReauthenticatorBridge::~ReauthenticatorBridge() {
+  // Invalidate weak pointers before canceling because `Cancel()` may
+  // synchronously invoke the authentication callback.
+  weak_ptr_factory_.InvalidateWeakPtrs();
   if (authenticator_) {
     authenticator_->Cancel();
   }
@@ -60,12 +72,9 @@ void ReauthenticatorBridge::Reauthenticate(JNIEnv* env) {
     return;
   }
 
-  // `this` notifies the authenticator when it is destructed, resulting in
-  // the callback being reset by the authenticator. Therefore, it is safe
-  // to use base::Unretained.
   authenticator_->AuthenticateWithMessage(
       u"", base::BindOnce(&ReauthenticatorBridge::OnReauthenticationCompleted,
-                          base::Unretained(this)));
+                          weak_ptr_factory_.GetWeakPtr()));
 }
 
 void ReauthenticatorBridge::OnReauthenticationCompleted(bool auth_succeeded) {

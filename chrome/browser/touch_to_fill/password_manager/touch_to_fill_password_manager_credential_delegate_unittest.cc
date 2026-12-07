@@ -5,7 +5,9 @@
 #include "chrome/browser/touch_to_fill/password_manager/touch_to_fill_password_manager_credential_delegate.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/base64.h"
@@ -13,6 +15,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
@@ -29,6 +32,7 @@
 #include "chrome/browser/touch_to_fill/password_manager/touch_to_fill_password_manager_view.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "components/device_reauth/device_authenticator.h"
 #include "components/device_reauth/mock_device_auth_availability_checker.h"
 #include "components/device_reauth/mock_device_authenticator.h"
 #include "components/password_manager/content/browser/mock_keyboard_replacing_surface_visibility_controller.h"
@@ -203,6 +207,14 @@ class TouchToFillControllerAutofillTest
     return *touch_to_fill_controller_;
   }
 
+  void ResetController() {
+    mock_view_ = nullptr;
+    authenticator_ = nullptr;
+    weak_filler_ = nullptr;
+    grouped_credential_sheet_helper_.reset();
+    touch_to_fill_controller_.reset();
+  }
+
   std::unique_ptr<TouchToFillPasswordManagerCredentialDelegate>
   MakeTouchToFillPasswordManagerDelegate(
       SubmissionReadinessState submission_readiness,
@@ -239,7 +251,7 @@ class TouchToFillControllerAutofillTest
 
   AcknowledgeGroupedCredentialSheetControllerTestHelper&
   acknowledge_grouped_credential_sheet_helper() {
-    return grouped_credential_sheet_helper_;
+    return *grouped_credential_sheet_helper_;
   }
 
   void SetUp() override {
@@ -249,10 +261,11 @@ class TouchToFillControllerAutofillTest
     mock_view_ = mock_view.get();
     visibility_controller_ = std::make_unique<
         password_manager::MockKeyboardReplacingSurfaceVisibilityController>();
+    grouped_credential_sheet_helper_.emplace();
     touch_to_fill_controller_ =
         std::make_unique<TouchToFillPasswordManagerController>(
             profile(), visibility_controller_->AsWeakPtr(),
-            grouped_credential_sheet_helper_.CreateController());
+            grouped_credential_sheet_helper_->CreateController());
     touch_to_fill_controller().set_view(std::move(mock_view));
     form_to_fill_.password_element_renderer_id = autofill::FieldRendererId(1);
     form_to_fill_.username_element_renderer_id = autofill::FieldRendererId(2);
@@ -275,7 +288,7 @@ class TouchToFillControllerAutofillTest
       password_manager::features::kBiometricTouchToFill};
   raw_ptr<MockPasswordCredentialFiller> weak_filler_;
   password_manager::PasswordForm form_to_fill_;
-  AcknowledgeGroupedCredentialSheetControllerTestHelper
+  std::optional<AcknowledgeGroupedCredentialSheetControllerTestHelper>
       grouped_credential_sheet_helper_;
   std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting>
       window_android_ = ui::WindowAndroid::CreateForTesting();
@@ -536,8 +549,14 @@ TEST_P(TouchToFillControllerAutofillReauthTest,
       1);
 }
 
+// Verifies that destroying the controller while reauthentication is in progress
+// cancels authentication and ignores the authentication callback when
+// `Cancel()` invokes it synchronously.
 TEST_P(TouchToFillControllerAutofillReauthTest, DestroyedWhileAuthRunning) {
-  auto credential =
+  std::unique_ptr<MockPasswordCredentialFiller> filler = CreateMockFiller();
+  EXPECT_CALL(*filler, FillUsernameAndPassword).Times(0);
+
+  UiCredential credential =
       MakeUiCredential({.username = "alice", .password = "p4ssw0rd"});
   Credential credentials[] = {credential};
 
@@ -546,7 +565,7 @@ TEST_P(TouchToFillControllerAutofillReauthTest, DestroyedWhileAuthRunning) {
                            TouchToFillPasswordManagerView::kNone));
   Show(credentials,
        MakeTouchToFillPasswordManagerDelegate(
-           SubmissionReadinessState::kNoInformation, CreateMockFiller(),
+           SubmissionReadinessState::kNoInformation, std::move(filler),
            form_to_fill(), form_to_fill()->password_element_renderer_id,
            TouchToFillPasswordManagerCredentialDelegate::ShowHybridOption(
                false)),
@@ -559,10 +578,23 @@ TEST_P(TouchToFillControllerAutofillReauthTest, DestroyedWhileAuthRunning) {
       .Times(is_refactor_enabled() ? 1 : 0);
   EXPECT_CALL(client(), IsReauthBeforeFillingRequiredLegacy)
       .Times(is_refactor_enabled() ? 0 : 1);
-  EXPECT_CALL(*authenticator(), AuthenticateWithMessage);
-  touch_to_fill_controller().OnCredentialSelected(credential);
+  EXPECT_CALL(client(), MarkSharedCredentialsAsNotified).Times(0);
 
-  EXPECT_CALL(*authenticator(), Cancel());
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  EXPECT_CALL(*authenticator(), AuthenticateWithMessage)
+      .WillOnce(MoveArg<1>(&auth_callback));
+
+  touch_to_fill_controller().OnCredentialSelected(credential);
+  ASSERT_TRUE(auth_callback);
+
+  testing::Mock::VerifyAndClearExpectations(authenticator());
+  EXPECT_CALL(*authenticator(), Cancel()).WillOnce([&auth_callback]() {
+    EXPECT_TRUE(auth_callback.IsCancelled());
+    std::move(auth_callback).Run(/*success=*/false);
+  });
+
+  ResetController();
+  histogram_tester().ExpectTotalCount("PasswordManager.TouchToFill.Outcome", 0);
 }
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(

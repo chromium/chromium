@@ -12,6 +12,7 @@
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/touch_to_fill/password_manager/touch_to_fill_password_manager_delegate.h"
 #include "chrome/browser/touch_to_fill/password_manager/touch_to_fill_password_manager_view.h"
 #include "chrome/browser/webauthn/shared_types.h"
@@ -107,6 +108,9 @@ class TouchToFillPasswordManagerWebAuthnDelegate
 
   bool should_show_hybrid_option_;
   bool is_immediate_;
+
+  base::WeakPtrFactory<TouchToFillPasswordManagerWebAuthnDelegate>
+      weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_TOUCH_TO_FILL_PASSWORD_MANAGER_TOUCH_TO_FILL_PASSWORD_MANAGER_WEBAUTHN_DELEGATE_H_

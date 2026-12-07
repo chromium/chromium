@@ -44,6 +44,9 @@ TouchToFillPasswordManagerWebAuthnDelegate::
 
 TouchToFillPasswordManagerWebAuthnDelegate::
     ~TouchToFillPasswordManagerWebAuthnDelegate() {
+  // Invalidate weak pointers before canceling because `Cancel()` may
+  // synchronously invoke the authentication callback.
+  weak_ptr_factory_.InvalidateWeakPtrs();
   if (authenticator_) {
     // This is a noop if no auth triggered by Touch To Fill is in progress.
     authenticator_->Cancel();
@@ -85,13 +88,10 @@ void TouchToFillPasswordManagerWebAuthnDelegate::OnCredentialSelected(
                          : std::move(authenticator);
     CHECK(authenticator_);
     action_complete_ = std::move(action_complete);
-    // `this` notifies the authenticator when it is destructed, resulting in
-    // the callback being reset by the authenticator. Therefore, it is safe
-    // to use base::Unretained.
     authenticator_->AuthenticateWithMessage(
         u"", base::BindOnce(
                  &TouchToFillPasswordManagerWebAuthnDelegate::OnReauthCompleted,
-                 base::Unretained(this), credential));
+                 weak_ptr_factory_.GetWeakPtr(), credential));
     return;
   }
 

@@ -44,6 +44,9 @@ CredManController::CredManController(
       authenticator_(password_client->GetDeviceAuthenticator()) {}
 
 CredManController::~CredManController() {
+  // Invalidate weak pointers before canceling because `Cancel()` may
+  // synchronously invoke the authentication callback.
+  weak_ptr_factory_.InvalidateWeakPtrs();
   if (visibility_controller_) {
     visibility_controller_->Reset();
   }
@@ -114,8 +117,9 @@ void CredManController::TriggerFilling(const std::u16string& username,
     }
     CHECK(authenticator_);
     authenticator_->AuthenticateWithMessage(
-        u"", base::BindOnce(&CredManController::OnReauthCompleted,
-                            base::Unretained(this), username, password));
+        u"",
+        base::BindOnce(&CredManController::OnReauthCompleted,
+                       weak_ptr_factory_.GetWeakPtr(), username, password));
     return;
   }
   // CredMan re-authenticates the user based on the "re-auth before filling"

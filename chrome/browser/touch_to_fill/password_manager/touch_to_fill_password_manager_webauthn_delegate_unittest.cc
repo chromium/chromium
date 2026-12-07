@@ -7,9 +7,12 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
+#include "base/functional/callback.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/with_feature_override.h"
 #include "base/time/time.h"
 #include "base/types/pass_key.h"
@@ -522,9 +525,12 @@ TEST_P(TouchToFillPasswordManagerWebAuthnDelegateReauthTest,
   touch_to_fill_controller().OnCredentialSelected(password_credential);
 }
 
+// Verifies that closing the sheet while reauthentication is in progress cancels
+// authentication and ignores the authentication callback when `Cancel()`
+// invokes it synchronously, without declining the request a second time.
 TEST_P(TouchToFillPasswordManagerWebAuthnDelegateReauthTest,
        ReauthCancelledOnDestruction) {
-  auto password_credential = CreatePasswordCredential();
+  UiCredential password_credential = CreatePasswordCredential();
   std::vector<Credential> credentials({CreatePasskey(), password_credential});
 
   Show(credentials, MakeTouchToFillPasswordManagerControllerDelegate(
@@ -542,15 +548,16 @@ TEST_P(TouchToFillPasswordManagerWebAuthnDelegateReauthTest,
       .Times(is_refactor_enabled() ? 0 : 1);
   base::OnceCallback<void(bool)> auth_callback;
   EXPECT_CALL(*authenticator(), AuthenticateWithMessage)
-      .WillOnce([&auth_callback](const std::u16string& message,
-                                 base::OnceCallback<void(bool)> callback) {
-        auth_callback = std::move(callback);
-      });
+      .WillOnce(MoveArg<1>(&auth_callback));
   EXPECT_CALL(*authenticator(), Cancel).WillOnce([&auth_callback]() {
-    std::move(auth_callback).Run(false);
+    EXPECT_TRUE(auth_callback.IsCancelled());
+    std::move(auth_callback).Run(/*success=*/false);
   });
+  EXPECT_CALL(request_delegate(), OnPasswordCredentialSelected).Times(0);
+  EXPECT_CALL(request_delegate(), OnCredentialSelectionDeclined()).Times(1);
 
   touch_to_fill_controller().OnCredentialSelected(password_credential);
+  ASSERT_TRUE(auth_callback);
   touch_to_fill_controller().Close();
 }
 

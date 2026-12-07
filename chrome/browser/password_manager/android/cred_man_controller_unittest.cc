@@ -5,15 +5,19 @@
 #include "chrome/browser/password_manager/android/cred_man_controller.h"
 
 #include <memory>
+#include <string>
+#include <utility>
 
 #include "base/android/device_info.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
+#include "components/device_reauth/device_authenticator.h"
 #include "components/device_reauth/mock_device_auth_availability_checker.h"
 #include "components/device_reauth/mock_device_authenticator.h"
 #include "components/password_manager/content/browser/mock_keyboard_replacing_surface_visibility_controller.h"
@@ -96,6 +100,12 @@ class CredManControllerTest : public testing::Test {
   MockPasswordManagerClient* password_client() { return &password_client_; }
   device_reauth::MockDeviceAuthenticator* device_authenticator() {
     return device_authenticator_;
+  }
+
+  void ResetController() {
+    last_filler_ = nullptr;
+    device_authenticator_ = nullptr;
+    controller_.reset();
   }
 
  private:
@@ -329,6 +339,44 @@ TEST_P(CredManControllerReauthTest, ReauthsOnAutomotive) {
   EXPECT_CALL(last_filler(), FillUsernameAndPassword(kUsername, kPassword, _));
 
   web_authn_cred_man_delegate()->FillUsernameAndPassword(kUsername, kPassword);
+}
+
+// Verifies that destroying the controller while reauthentication is in progress
+// cancels authentication and ignores the authentication callback when
+// `Cancel()` invokes it synchronously.
+TEST_P(CredManControllerReauthTest,
+       DoesNotInvokeAuthCallbackWhenCanceledDuringDestruction) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kSkipChromeReauthForCredMan);
+  const std::u16string kUsername = u"test_user";
+  const std::u16string kPassword = u"38kAy5Er1Sp0r38";
+
+  std::unique_ptr<MockPasswordCredentialFiller> filler = PrepareFiller();
+
+  base::MockCallback<base::RepeatingCallback<void(bool)>>
+      mock_full_assertion_request;
+  web_authn_cred_man_delegate()->OnCredManConditionalRequestPending(
+      /*has_results=*/true, mock_full_assertion_request.Get());
+
+  ASSERT_TRUE(controller().Show(
+      web_authn_cred_man_delegate(), std::move(filler),
+      /*frame_driver=*/nullptr,
+      /*is_webauthn_form=*/true, CredManController::PasskeyDelayCallback()));
+
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  EXPECT_CALL(*device_authenticator(), AuthenticateWithMessage)
+      .WillOnce(MoveArg<1>(&auth_callback));
+
+  web_authn_cred_man_delegate()->FillUsernameAndPassword(kUsername, kPassword);
+  ASSERT_TRUE(auth_callback);
+
+  testing::Mock::VerifyAndClearExpectations(device_authenticator());
+  EXPECT_CALL(*device_authenticator(), Cancel()).WillOnce([&auth_callback]() {
+    EXPECT_TRUE(auth_callback.IsCancelled());
+    std::move(auth_callback).Run(/*success=*/false);
+  });
+
+  ResetController();
 }
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(CredManControllerReauthTest);
