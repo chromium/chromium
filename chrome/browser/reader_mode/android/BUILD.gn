@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//build/config/android/rules.gni")
+import("//third_party/jni_zero/jni_zero.gni")
 
 android_resources("java_resources") {
   sources = [
@@ -35,4 +36,78 @@ android_resources("java_resources") {
     "//third_party/androidx:androidx_constraintlayout_constraintlayout_java",
     "//ui/android:ui_java_resources",
   ]
+}
+
+generate_jni("jni_headers") {
+  sources = [
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeServiceFactory.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeTabUtils.java",
+  ]
+}
+
+android_library("java") {
+  sources = [
+    "java/src/org/chromium/chrome/browser/reader_mode/DistilledPagePrefsView.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeActionRateLimiter.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetCoordinator.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetManager.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetProperties.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetView.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetViewBinder.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeIphController.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeManager.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeMetrics.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModePrefsView.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeServiceFactory.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeTabUtils.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeToolbarButtonController.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/TabDistillabilityProvider.java",
+  ]
+
+  srcjar_deps = [ ":jni_headers" ]
+
+  deps = [
+    ":java_resources",
+    "//base:base_java",
+    "//base:tristate_java",
+    "//build/android:build_java",
+    "//chrome/browser/actor/android:java",
+    "//chrome/browser/android/intents:java",
+    "//chrome/browser/browser_controls/android:java",
+    "//chrome/browser/flags:java",
+    "//chrome/browser/fullscreen/android:java",
+    "//chrome/browser/preferences:java",
+    "//chrome/browser/preferences:pref_service_java",
+    "//chrome/browser/profiles/android:java",
+    "//chrome/browser/tab:java",
+    "//chrome/browser/ui/android/appmenu:java",
+    "//chrome/browser/ui/android/night_mode:java",
+    "//chrome/browser/ui/android/omnibox:java",
+    "//chrome/browser/ui/android/theme:java",
+    "//chrome/browser/ui/android/toolbar:adaptive_features_java",
+    "//chrome/browser/ui/android/toolbar:optional_button_java",
+    "//chrome/browser/ui/messages/android:java",
+    "//chrome/browser/user_education:java",
+    "//components/browser_ui/bottomsheet/android:java",
+    "//components/feature_engagement/public:public_java",
+    "//components/messages/android:java",
+    "//components/navigation_interception/android:navigation_interception_java",
+    "//components/prefs/android:java",
+    "//components/ukm/android:java",
+    "//components/user_prefs/android:java",
+    "//components/web_distiller/content/browser/android:web_distiller_content_java",
+    "//components/web_distiller/core/android:web_distiller_core_java",
+    "//components/web_distiller/core/mojom:mojom_java",
+    "//content/public/android:content_full_java",
+    "//third_party/android_deps:material_design_java",
+    "//third_party/androidx:androidx_annotation_annotation_java",
+    "//third_party/androidx:androidx_appcompat_appcompat_java",
+    "//third_party/androidx:androidx_appcompat_appcompat_resources_java",
+    "//third_party/androidx:androidx_core_core_java",
+    "//third_party/jni_zero:jni_zero_java",
+    "//ui/android:ui_java",
+    "//url:url_java",
+  ]
+
+  resources_package = "org.chromium.chrome.browser.reader_mode"
 }

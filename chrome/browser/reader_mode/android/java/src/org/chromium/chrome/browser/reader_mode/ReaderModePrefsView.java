@@ -33,7 +33,6 @@ import com.google.android.material.slider.Slider;
 import org.chromium.base.MathUtils;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.components.web_distiller.core.DistilledPagePrefs;
 import org.chromium.ui.base.DeviceFormFactor;

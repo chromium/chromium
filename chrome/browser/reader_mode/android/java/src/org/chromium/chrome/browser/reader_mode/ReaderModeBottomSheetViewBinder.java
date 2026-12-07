@@ -13,7 +13,6 @@ import android.widget.TextView;
 import com.google.android.material.button.MaterialButton;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.R;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 

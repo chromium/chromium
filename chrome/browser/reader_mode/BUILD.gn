@@ -55,8 +55,8 @@ source_set("impl") {
       "tab_utils_android.cc",
     ]
     deps += [
-      "//chrome/android:chrome_jni_headers",
       "//chrome/browser/android:tabs_public",
+      "//chrome/browser/reader_mode/android:jni_headers",
       "//components/navigation_interception",
       "//components/optimization_guide/core:hints",
       "//components/optimization_guide/proto:optimization_guide_proto",

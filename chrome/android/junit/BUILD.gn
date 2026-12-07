@@ -178,6 +178,7 @@ if (is_android) {
       "//chrome/browser/profiles/android:test_support_java",
       "//chrome/browser/quick_delete:java",
       "//chrome/browser/readaloud/android:java",
+      "//chrome/browser/reader_mode/android:java",
       "//chrome/browser/recent_tabs:java",
       "//chrome/browser/regional_capabilities/android:java",
       "//chrome/browser/safety_check/android:java",

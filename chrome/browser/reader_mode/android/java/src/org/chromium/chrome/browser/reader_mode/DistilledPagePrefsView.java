@@ -26,7 +26,6 @@ import android.widget.TextView;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.R;
 import org.chromium.components.web_distiller.core.DistilledPagePrefs;
 import org.chromium.web_distiller.mojom.FontFamily;
 import org.chromium.web_distiller.mojom.Theme;
@@ -104,7 +103,7 @@ public class DistilledPagePrefsView extends LinearLayout
         assert distilledPagePrefs != null;
         mDistilledPagePrefs = distilledPagePrefs;
 
-        var button = mColorModeButtons.get(mDistilledPagePrefs.getTheme());
+        RadioButton button = mColorModeButtons.get(mDistilledPagePrefs.getTheme());
         assumeNonNull(button).setChecked(true);
         initFontFamilySpinner();
 
@@ -224,7 +223,7 @@ public class DistilledPagePrefsView extends LinearLayout
     @Override
     public void onChangeTheme(int theme) {
         Theme.validate(theme);
-        var button = mColorModeButtons.get(theme);
+        RadioButton button = mColorModeButtons.get(theme);
         assumeNonNull(button).setChecked(true);
     }
 

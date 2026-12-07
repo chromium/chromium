@@ -10,7 +10,6 @@ import android.view.View;
 import android.widget.LinearLayout;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.R;
 
 /** The view for the reader mode bottom sheet. */
 @NullMarked

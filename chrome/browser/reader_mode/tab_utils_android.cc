@@ -21,7 +21,7 @@
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
-#include "chrome/android/chrome_jni_headers/ReaderModeTabUtils_jni.h"
+#include "chrome/browser/reader_mode/android/jni_headers/ReaderModeTabUtils_jni.h"
 
 using base::android::JavaRef;
 using base::android::ScopedJavaLocalRef;
