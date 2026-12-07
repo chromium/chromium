@@ -22,6 +22,7 @@ static_library("test_support") {
     "//chrome/browser/ash/app_list/arc:test_support",
     "//chrome/browser/ash/arc/input_overlay/db/proto",
     "//chrome/test:test_support_unit",
+    "//chrome/test/base:chrome_ash_test_base",
   ]
 
   deps = [
@@ -31,7 +32,7 @@ static_library("test_support") {
     "//chrome/browser/ash/arc/input_overlay",
     "//chrome/browser/ash/arc/input_overlay/actions",
     "//chrome/browser/ash/arc/input_overlay/ui",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/experiences/arc",
     "//chromeos/ash/experiences/arc:arc_test_support",
     "//chromeos/resources:strings",

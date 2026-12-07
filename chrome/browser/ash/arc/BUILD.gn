@@ -143,7 +143,7 @@ source_set("unit_tests") {
     "//chrome/browser/consent_auditor:test_support",
     "//chrome/browser/ui/ash/login:test_support",
     "//chrome/browser/ui/webui/ash/login",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/geolocation",
     "//chromeos/ash/components/install_attributes",
     "//chromeos/ash/experiences/arc",
@@ -212,7 +212,6 @@ if (is_chromeos_device && is_chrome_branded) {
     deps = [
       ":arc",
       "//chrome/browser/ash/login/test:test_support",
-      "//chrome/test:test_support",
       "//chrome/test/base/chromeos/crosier:ash_test_support",
       "//chrome/test/base/chromeos/crosier:test_support",
       "//chromeos/ui/base",

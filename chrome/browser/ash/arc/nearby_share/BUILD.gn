@@ -61,7 +61,7 @@ source_set("unit_tests") {
     "//chrome/browser/ash/arc/fileapi",
     "//chrome/browser/ash/browser_delegate:impl",
     "//chrome/browser/ui/ash/shelf",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/experiences/arc",
     "//chromeos/ash/experiences/arc:arc_test_support",
     "//chromeos/ash/experiences/arc/mojom",
@@ -75,6 +75,7 @@ source_set("unit_tests") {
     "//ui/aura:test_support",
 
     # Gather unit tests from subdirectories.
+    "//ash/public/cpp",
     "//chrome/browser/ash/arc/nearby_share/ui:unit_tests",
   ]
 }

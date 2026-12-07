@@ -36,7 +36,7 @@ source_set("unit_tests") {
 
   deps = [
     ":pip",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/experiences/arc",
     "//chromeos/ash/experiences/arc:arc_test_support",
     "//content/test:test_support",

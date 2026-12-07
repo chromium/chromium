@@ -54,6 +54,7 @@ source_set("unit_tests") {
   deps = [
     ":input_method_manager",
     "//ash",
+    "//ash:test_support",
     "//ash/constants",
     "//ash/public/cpp",
     "//base",
@@ -61,7 +62,7 @@ source_set("unit_tests") {
     "//chrome/browser/ash/arc/input_overlay/db/proto",
     "//chrome/browser/ui/ash/keyboard:ash_test_support",
     "//chrome/common",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/experiences/arc",
     "//chromeos/ash/services/ime/public/cpp:structs",
     "//chromeos/ui/base",
@@ -73,6 +74,7 @@ source_set("unit_tests") {
     "//ui/aura",
     "//ui/aura:test_support",
     "//ui/base",
+    "//ui/base:test_support",
     "//ui/display:test_support",
     "//ui/views",
   ]

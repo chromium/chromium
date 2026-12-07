@@ -33,7 +33,6 @@ source_set("unit_tests") {
   deps = [
     ":file_system_watcher",
     "//base",
-    "//chrome/test:test_support",
     "//chromeos/ash/experiences/arc",
     "//chromeos/ash/experiences/arc:arc_test_support",
     "//content/test:test_support",
