@@ -43,10 +43,10 @@ bool IsWellKnownChangePasswordUrl(
     const GURL& url,
     std::optional<bool> scheme_is_http_or_https = std::nullopt);
 
-// Creates a change password URL from `url`. In case the WellKnownChangePassword
-// feature is active this returns the origin + `WellKnownChangePasswordPath`,
-// otherwise it returns just the origin.
-GURL CreateChangePasswordUrl(const GURL& url);
+// Creates a change password URL from the origin of `url` with
+// `kWellKnownChangePasswordPath` as its path. Returns `std::nullopt` if `url`
+// is invalid or does not use an HTTP or HTTPS scheme.
+std::optional<GURL> CreateChangePasswordUrl(const GURL& url);
 
 // Creates a GURL for a given origin with |kWellKnownNotExistingResourcePath| as
 // path.

@@ -4,6 +4,8 @@
 
 #include "components/password_manager/core/browser/well_known_change_password/well_known_change_password_util.h"
 
+#include <optional>
+
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -28,8 +30,21 @@ TEST(WellKnownChangePasswordUtilTest, IsWellKnownChangePasswordUrl) {
 }
 
 TEST(WellKnownChangePasswordUtilTest, CreateChangePasswordUrl) {
-  EXPECT_EQ((GURL("https://example.com/.well-known/change-password")),
-            CreateChangePasswordUrl(GURL("https://example.com/some-path")));
+  EXPECT_EQ(CreateChangePasswordUrl(GURL("https://example.com/some-path")),
+            GURL("https://example.com/.well-known/change-password"));
+  EXPECT_EQ(CreateChangePasswordUrl(GURL("http://example.com/some-path")),
+            GURL("http://example.com/.well-known/change-password"));
+  EXPECT_EQ(CreateChangePasswordUrl(GURL("chrome://flags/")), std::nullopt);
+  EXPECT_EQ(CreateChangePasswordUrl(GURL("ftp://example.com/")), std::nullopt);
+  EXPECT_EQ(CreateChangePasswordUrl(GURL("file:///etc/passwd")), std::nullopt);
+  EXPECT_EQ(CreateChangePasswordUrl(GURL("javascript:alert(1)")), std::nullopt);
+  EXPECT_EQ(CreateChangePasswordUrl(
+                GURL("filesystem:https://example.com/temporary/foo")),
+            std::nullopt);
+  EXPECT_EQ(CreateChangePasswordUrl(GURL("blob:https://example.com/uuid")),
+            std::nullopt);
+  EXPECT_EQ(CreateChangePasswordUrl(GURL("invalid")), std::nullopt);
+  EXPECT_EQ(CreateChangePasswordUrl(GURL()), std::nullopt);
 }
 
 TEST(WellKnownChangePasswordUtilTest, CreateWellKnownNonExistingResourceURL) {

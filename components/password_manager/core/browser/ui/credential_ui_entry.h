@@ -238,7 +238,9 @@ struct CredentialUIEntry {
   GURL GetURL() const;
 
   // Returns the URL which allows to change the password of compromised
-  // credentials. Can be null for Android credentials.
+  // credentials, or `std::nullopt` if the credential has no valid HTTP or HTTPS
+  // origin (for example, an Android credential without an affiliated web
+  // realm).
   std::optional<GURL> GetChangePasswordURL() const;
 
   // Returns a vector of pairs, where the first element is formatted string

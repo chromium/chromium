@@ -4,6 +4,7 @@
 
 #include "components/password_manager/core/browser/well_known_change_password/well_known_change_password_util.h"
 
+#include <optional>
 #include <string_view>
 
 #include "base/check.h"
@@ -41,9 +42,9 @@ bool IsWellKnownChangePasswordUrl(const GURL& url,
   return path == kWellKnownChangePasswordPath;
 }
 
-GURL CreateChangePasswordUrl(const GURL& url) {
-  if (!url.is_valid()) {
-    return url;
+std::optional<GURL> CreateChangePasswordUrl(const GURL& url) {
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+    return std::nullopt;
   }
   GURL::Replacements replacements;
   replacements.SetPathStr(password_manager::kWellKnownChangePasswordPath);

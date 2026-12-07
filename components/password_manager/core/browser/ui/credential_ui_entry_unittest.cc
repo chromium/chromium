@@ -316,6 +316,37 @@ TEST(CredentialUIEntryTest, TestGetChangeURLWebForm) {
   EXPECT_EQ(entry.GetChangePasswordURL(), GURL(kTestComChangePassword));
 }
 
+TEST(CredentialUIEntryTest, TestGetChangeURLWebFormHttp) {
+  PasswordForm web_form;
+  web_form.url = GURL("http://test.com/login");
+  CredentialUIEntry entry = CredentialUIEntry(web_form);
+  EXPECT_EQ(entry.GetChangePasswordURL(),
+            GURL("http://test.com/.well-known/change-password"));
+}
+
+TEST(CredentialUIEntryTest, TestGetChangeURLWebFormNonHttpScheme) {
+  PasswordForm web_form;
+  web_form.url = GURL("chrome://flags/");
+  CredentialUIEntry entry = CredentialUIEntry(web_form);
+  EXPECT_EQ(entry.GetChangePasswordURL(), std::nullopt);
+}
+
+TEST(CredentialUIEntryTest, TestGetChangeURLAndroidNonHttpAffiliatedWebRealm) {
+  PasswordForm android_form;
+  android_form.signon_realm = kAndroidSignonRealm;
+  android_form.affiliated_web_realm = "chrome://flags/";
+  CredentialUIEntry entry = CredentialUIEntry(android_form);
+  EXPECT_EQ(entry.GetChangePasswordURL(), std::nullopt);
+}
+
+TEST(CredentialUIEntryTest, TestGetChangeURLAndroidInvalidAffiliatedWebRealm) {
+  PasswordForm android_form;
+  android_form.signon_realm = kAndroidSignonRealm;
+  android_form.affiliated_web_realm = "invalid";
+  CredentialUIEntry entry = CredentialUIEntry(android_form);
+  EXPECT_EQ(entry.GetChangePasswordURL(), std::nullopt);
+}
+
 TEST(CredentialUIEntryTest, EntriesDifferingByStoreShouldMapToSameKey) {
   PasswordForm account_form;
   account_form.signon_realm = "https://g.com/";

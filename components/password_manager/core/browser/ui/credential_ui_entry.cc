@@ -290,20 +290,12 @@ GURL CredentialUIEntry::GetURL() const {
 }
 
 std::optional<GURL> CredentialUIEntry::GetChangePasswordURL() const {
-  GURL change_password_origin;
-  auto facetUri = FacetURI::FromPotentiallyInvalidSpec(GetFirstSignonRealm());
-
-  if (facetUri.IsValidAndroidFacetURI()) {
-    // Change url needs special handling for Android. Here we use
-    // affiliation information instead of the origin.
-    if (!GetAffiliatedWebRealm().empty()) {
-      return CreateChangePasswordUrl(GURL(GetAffiliatedWebRealm()));
-    }
-  } else if (GetURL().is_valid()) {
-    return CreateChangePasswordUrl(GetURL());
-  }
-
-  return std::nullopt;
+  // Change URL needs special handling for Android. Here we use affiliation
+  // information instead of the origin.
+  const GURL url = affiliations::IsValidAndroidFacetURI(GetFirstSignonRealm())
+                       ? GURL(GetAffiliatedWebRealm())
+                       : GetURL();
+  return CreateChangePasswordUrl(url);
 }
 
 std::vector<CredentialUIEntry::DomainInfo>
