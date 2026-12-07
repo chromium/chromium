@@ -6,21 +6,97 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
+
+#include "base/memory/scoped_refptr.h"
+#include "base/strings/utf_string_conversions.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_set.h"
+#include "extensions/common/manifest_handlers/manifest_url_handlers.h"
 
 namespace agents {
 
-AgentService::AgentService() = default;
+namespace {
+
+Agent CreateAgent(const extensions::Extension& extension) {
+  Agent agent(extension.id());
+  agent.title = base::UTF8ToUTF16(extension.short_name());
+  agent.website_url =
+      extensions::ManifestURL::GetManifestHomePageURL(&extension);
+  return agent;
+}
+
+}  // namespace
+
+AgentService::AgentService(content::BrowserContext* context) {
+  extensions::ExtensionRegistry* registry =
+      extensions::ExtensionRegistry::Get(context);
+  registry_observation_.Observe(registry);
+  for (const scoped_refptr<const extensions::Extension>& extension :
+       registry->enabled_extensions()) {
+    if (extensions::AgentInfo::IsAgent(*extension)) {
+      AddAgent(*extension);
+    }
+  }
+}
 
 AgentService::~AgentService() = default;
-
-void AgentService::SetAgents(std::vector<Agent> agents) {
-  agents_ = std::move(agents);
-}
 
 const Agent* AgentService::GetAgent(
     const extensions::ExtensionId& extension_id) const {
   auto it = std::ranges::find(agents_, extension_id, &Agent::extension_id);
-  return it != agents_.end() ? &*it : nullptr;
+  return it == agents_.end() ? nullptr : &*it;
+}
+
+void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
+  std::ranges::sort(agents, {}, &Agent::extension_id);
+  agents_ = std::move(agents);
+  observers_.Notify(&Observer::OnAgentsChanged);
+}
+
+void AgentService::AddObserver(Observer* observer) {
+  observers_.AddObserver(observer);
+}
+
+void AgentService::RemoveObserver(Observer* observer) {
+  observers_.RemoveObserver(observer);
+}
+
+void AgentService::AddAgent(const extensions::Extension& extension) {
+  agents_.insert(std::ranges::lower_bound(agents_, extension.id(), {},
+                                          &Agent::extension_id),
+                 CreateAgent(extension));
+}
+
+void AgentService::Shutdown() {
+  registry_observation_.Reset();
+}
+
+void AgentService::OnExtensionLoaded(content::BrowserContext* browser_context,
+                                     const extensions::Extension* extension) {
+  if (!extensions::AgentInfo::IsAgent(*extension)) {
+    return;
+  }
+  // If the service is created lazily while ExtensionRegistry is notifying
+  // observers of this load, the constructor already added `extension` from
+  // `enabled_extensions()`.
+  if (GetAgent(extension->id())) {
+    return;
+  }
+  AddAgent(*extension);
+  observers_.Notify(&Observer::OnAgentsChanged);
+}
+
+void AgentService::OnExtensionUnloaded(
+    content::BrowserContext* browser_context,
+    const extensions::Extension* extension,
+    extensions::UnloadedExtensionReason reason) {
+  if (std::erase_if(agents_, [extension](const Agent& agent) {
+        return agent.extension_id == extension->id();
+      }) > 0) {
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
 }
 
 }  // namespace agents

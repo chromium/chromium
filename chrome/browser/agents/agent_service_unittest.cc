@@ -4,44 +4,85 @@
 
 #include "chrome/browser/agents/agent_service.h"
 
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/memory/scoped_refptr.h"
+#include "base/scoped_observation.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/time/time.h"
+#include "base/values.h"
+#include "base/version_info/channel.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/browser/unloaded_extension_reason.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
+#include "extensions/common/extension_urls.h"
+#include "extensions/common/features/feature_channel.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
 namespace agents {
 namespace {
 
-class AgentServiceTest : public testing::Test {
- protected:
-  content::BrowserTaskEnvironment task_environment_;
+class TestObserver : public AgentService::Observer {
+ public:
+  void OnAgentsChanged() override { ++change_count_; }
+
+  int change_count() const { return change_count_; }
+
+ private:
+  int change_count_ = 0;
 };
 
-TEST_F(AgentServiceTest, FactoryReturnsNullWhenFeatureDisabled) {
+class AgentServiceTest : public testing::Test {
+ protected:
+  AgentServiceTest() {
+    feature_list_.InitWithFeatures(
+        {features::kAgents, extensions_features::kApiAgent}, {});
+  }
+
+  void LoadExtension(
+      const scoped_refptr<const extensions::Extension>& extension) {
+    auto* registry = extensions::ExtensionRegistry::Get(&profile_);
+    registry->AddEnabled(extension);
+    registry->TriggerOnLoaded(extension.get());
+  }
+
+  void UnloadExtension(
+      const scoped_refptr<const extensions::Extension>& extension) {
+    auto* registry = extensions::ExtensionRegistry::Get(&profile_);
+    registry->RemoveEnabled(extension->id());
+    registry->TriggerOnUnloaded(extension.get(),
+                                extensions::UnloadedExtensionReason::DISABLE);
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  // The `agent` manifest key is restricted to canary.
+  extensions::ScopedCurrentChannel current_channel_{
+      version_info::Channel::CANARY};
+  content::BrowserTaskEnvironment task_environment_;
+  TestingProfile profile_;
+};
+
+TEST(AgentServiceFactoryTest, FactoryReturnsNullWhenFeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(features::kAgents);
-
+  content::BrowserTaskEnvironment task_environment;
   TestingProfile profile;
+
   EXPECT_EQ(nullptr, AgentServiceFactory::GetForProfile(&profile));
 }
 
 TEST_F(AgentServiceTest, FactoryReturnsServiceWhenFeatureEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kAgents);
-
-  TestingProfile profile;
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile);
-  ASSERT_NE(nullptr, service);
-  // TODO(andreaorru): Update once filler agents are removed.
-  EXPECT_FALSE(service->agents().empty());
+  EXPECT_NE(nullptr, AgentServiceFactory::GetForProfile(&profile_));
 }
 
 TEST_F(AgentServiceTest, AgentDefaultsToPlaceholderIcon) {
@@ -54,49 +95,163 @@ TEST_F(AgentServiceTest, AgentDefaultsToPlaceholderIcon) {
   EXPECT_TRUE(agent.shortcuts.empty());
 }
 
-TEST_F(AgentServiceTest, SetAgentsStoresAgents) {
-  Agent agent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-  agent.title = u"Agent";
-  agent.website_url = GURL("https://example.com/");
+TEST_F(AgentServiceTest, PopulatesFromEnabledAgentExtensions) {
+  auto* registry = extensions::ExtensionRegistry::Get(&profile_);
 
-  Agent::Conversation conversation;
-  conversation.date = base::Time::UnixEpoch();
-  conversation.title = u"Title";
-  conversation.subtitle = u"Subtitle";
-  conversation.status = Agent::Conversation::Status::kNeedsHumanInput;
-  agent.conversations.push_back(conversation);
+  scoped_refptr<const extensions::Extension> detailed_agent =
+      extensions::ExtensionBuilder("Full Agent Name")
+          .SetManifestKey("agent", base::DictValue())
+          .SetManifestKey("short_name", "Short Agent")
+          .SetManifestKey("homepage_url", "https://example.com/")
+          .Build();
+  // Set a Web Store update_url to check website_url does not fall back to the
+  // Web Store listing when homepage_url is omitted.
+  scoped_refptr<const extensions::Extension> minimal_agent =
+      extensions::ExtensionBuilder("Minimal Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .SetManifestKey("update_url",
+                          extension_urls::kChromeWebstoreUpdateURL)
+          .Build();
+  scoped_refptr<const extensions::Extension> disabled_agent =
+      extensions::ExtensionBuilder("Disabled Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  scoped_refptr<const extensions::Extension> non_agent =
+      extensions::ExtensionBuilder("Regular Extension").Build();
 
-  Agent::Shortcut shortcut;
-  shortcut.title = u"Shortcut";
-  agent.shortcuts.push_back(shortcut);
+  registry->AddEnabled(detailed_agent);
+  registry->AddEnabled(minimal_agent);
+  registry->AddDisabled(disabled_agent);
+  registry->AddEnabled(non_agent);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  EXPECT_THAT(service->agents(),
+              testing::UnorderedElementsAre(
+                  testing::AllOf(testing::Field(&Agent::extension_id,
+                                                detailed_agent->id()),
+                                 testing::Field(&Agent::title, u"Short Agent"),
+                                 testing::Field(&Agent::website_url,
+                                                GURL("https://example.com/"))),
+                  testing::AllOf(
+                      testing::Field(&Agent::extension_id, minimal_agent->id()),
+                      testing::Field(&Agent::title, u"Minimal Agent"),
+                      testing::Field(&Agent::website_url, GURL()))));
+}
+
+TEST_F(AgentServiceTest, UpdatesAndNotifiesOnLoadAndUnload) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  EXPECT_TRUE(service->agents().empty());
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  scoped_refptr<const extensions::Extension> non_agent =
+      extensions::ExtensionBuilder("Regular Extension").Build();
+  LoadExtension(non_agent);
+  EXPECT_TRUE(service->agents().empty());
+  EXPECT_EQ(0, observer.change_count());
+
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_extension);
+  ASSERT_EQ(1u, service->agents().size());
+  EXPECT_EQ(agent_extension->id(), service->agents()[0].extension_id);
+  EXPECT_EQ(1, observer.change_count());
+
+  UnloadExtension(non_agent);
+  ASSERT_EQ(1u, service->agents().size());
+  EXPECT_EQ(1, observer.change_count());
+
+  UnloadExtension(agent_extension);
+  EXPECT_TRUE(service->agents().empty());
+  EXPECT_EQ(2, observer.change_count());
+}
+
+TEST_F(AgentServiceTest, IgnoresDuplicateOnExtensionLoaded) {
+  auto* registry = extensions::ExtensionRegistry::Get(&profile_);
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  registry->AddEnabled(agent_extension);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  ASSERT_EQ(1u, service->agents().size());
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  registry->TriggerOnLoaded(agent_extension.get());
+  ASSERT_EQ(1u, service->agents().size());
+  EXPECT_EQ(agent_extension->id(), service->agents()[0].extension_id);
+  EXPECT_EQ(0, observer.change_count());
+}
+
+TEST_F(AgentServiceTest, SortsAgentsByExtensionId) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  // Load the agents out of order.
+  for (char c : {'b', 'c', 'a'}) {
+    LoadExtension(extensions::ExtensionBuilder("Test Agent")
+                      .SetID(std::string(32, c))
+                      .SetManifestKey("agent", base::DictValue())
+                      .Build());
+  }
+
+  EXPECT_THAT(service->agents(),
+              testing::ElementsAre(
+                  testing::Field(&Agent::extension_id, std::string(32, 'a')),
+                  testing::Field(&Agent::extension_id, std::string(32, 'b')),
+                  testing::Field(&Agent::extension_id, std::string(32, 'c'))));
+}
+
+TEST_F(AgentServiceTest, GetAgent) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  scoped_refptr<const extensions::Extension> non_agent =
+      extensions::ExtensionBuilder("Regular Extension").Build();
+  LoadExtension(agent_extension);
+  LoadExtension(non_agent);
+
+  ASSERT_EQ(1u, service->agents().size());
+  EXPECT_EQ(&service->agents()[0], service->GetAgent(agent_extension->id()));
+  EXPECT_EQ(nullptr, service->GetAgent(non_agent->id()));
+}
+
+TEST_F(AgentServiceTest, SetAgentsForTesting) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
 
   std::vector<Agent> agents;
-  agents.push_back(std::move(agent));
-  agents.emplace_back("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+  agents.emplace_back(std::string(32, 'b'));
+  agents.emplace_back(std::string(32, 'a'));
+  service->SetAgentsForTesting(std::move(agents));
 
-  AgentService service;
-  EXPECT_TRUE(service.agents().empty());
-  service.SetAgents(std::move(agents));
-
-  ASSERT_EQ(2u, service.agents().size());
-  const Agent& first = service.agents()[0];
-  EXPECT_EQ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", first.extension_id);
-  EXPECT_EQ(u"Agent", first.title);
-  EXPECT_EQ(GURL("https://example.com/"), first.website_url);
-  ASSERT_EQ(1u, first.conversations.size());
-  EXPECT_EQ(base::Time::UnixEpoch(), first.conversations[0].date);
-  EXPECT_EQ(u"Title", first.conversations[0].title);
-  EXPECT_EQ(u"Subtitle", first.conversations[0].subtitle);
-  EXPECT_EQ(Agent::Conversation::Status::kNeedsHumanInput,
-            first.conversations[0].status);
-  ASSERT_EQ(1u, first.shortcuts.size());
-  EXPECT_EQ(u"Shortcut", first.shortcuts[0].title);
-  EXPECT_EQ("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-            service.agents()[1].extension_id);
-
-  EXPECT_EQ(&service.agents()[1],
-            service.GetAgent("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
-  EXPECT_EQ(nullptr, service.GetAgent("cccccccccccccccccccccccccccccccc"));
+  EXPECT_THAT(service->agents(),
+              testing::ElementsAre(
+                  testing::Field(&Agent::extension_id, std::string(32, 'a')),
+                  testing::Field(&Agent::extension_id, std::string(32, 'b'))));
+  EXPECT_EQ(1, observer.change_count());
 }
 
 }  // namespace

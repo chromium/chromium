@@ -7,29 +7,73 @@
 
 #include <vector>
 
+#include "base/observer_list.h"
+#include "base/observer_list_types.h"
+#include "base/scoped_observation.h"
 #include "chrome/browser/agents/agent.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_registry_observer.h"
 #include "extensions/common/extension_id.h"
+
+namespace content {
+class BrowserContext;
+}  // namespace content
 
 namespace agents {
 
-// Profile-scoped service that owns the list of agents.
-class AgentService : public KeyedService {
+// Profile-scoped service that tracks enabled extensions declaring the `agent`
+// manifest key, exposing one `Agent` per extension and notifying observers when
+// agents are added or removed. Disabled, blocked, and uninstalled extensions
+// are omitted.
+class AgentService : public KeyedService,
+                     public extensions::ExtensionRegistryObserver {
  public:
-  AgentService();
+  class Observer : public base::CheckedObserver {
+   public:
+    // Called when an agent is added or removed.
+    virtual void OnAgentsChanged() = 0;
+  };
+
+  explicit AgentService(content::BrowserContext* context);
   AgentService(const AgentService&) = delete;
   AgentService& operator=(const AgentService&) = delete;
   ~AgentService() override;
 
+  // Returns the agents, sorted by extension ID.
   const std::vector<Agent>& agents() const { return agents_; }
-  void SetAgents(std::vector<Agent> agents);
 
   // Returns the agent backed by `extension_id`, or nullptr if there is none.
-  // The returned pointer is invalidated by SetAgents().
+  // The returned pointer is invalidated when an agent is added or removed.
   const Agent* GetAgent(const extensions::ExtensionId& extension_id) const;
 
+  // Replaces the agents and notifies observers. Extensions loaded or unloaded
+  // afterwards still add and remove agents.
+  void SetAgentsForTesting(std::vector<Agent> agents);
+
+  void AddObserver(Observer* observer);
+  void RemoveObserver(Observer* observer);
+
  private:
+  // Adds an agent for `extension`, keeping `agents_` sorted.
+  void AddAgent(const extensions::Extension& extension);
+
+  // KeyedService:
+  void Shutdown() override;
+
+  // extensions::ExtensionRegistryObserver:
+  void OnExtensionLoaded(content::BrowserContext* browser_context,
+                         const extensions::Extension* extension) override;
+  void OnExtensionUnloaded(content::BrowserContext* browser_context,
+                           const extensions::Extension* extension,
+                           extensions::UnloadedExtensionReason reason) override;
+
+  // Sorted by extension ID.
   std::vector<Agent> agents_;
+  base::ObserverList<Observer> observers_;
+  base::ScopedObservation<extensions::ExtensionRegistry,
+                          extensions::ExtensionRegistryObserver>
+      registry_observation_{this};
 };
 
 }  // namespace agents

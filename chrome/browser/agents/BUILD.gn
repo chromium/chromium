@@ -18,6 +18,7 @@ source_set("agents") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/core",
+    "//extensions/browser",
     "//extensions/common",
     "//ui/base",
     "//url",
@@ -30,8 +31,6 @@ source_set("impl") {
     "agent_permissions_manager.cc",
     "agent_service.cc",
     "agent_service_factory.cc",
-    "filler_agents.cc",
-    "filler_agents.h",
   ]
 
   deps = [
@@ -39,8 +38,11 @@ source_set("impl") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/common:chrome_features",
+    "//chrome/common/extensions",
     "//components/keyed_service/core",
     "//components/vector_icons",
+    "//extensions/browser",
+    "//extensions/common",
     "//ui/color:color_headers",
   ]
 }
@@ -99,6 +101,9 @@ source_set("unit_tests") {
     "//chrome/test:test_support",
     "//components/tabs:test_support",
     "//content/test:test_support",
+    "//extensions/browser",
+    "//extensions/common",
+    "//testing/gmock",
     "//testing/gtest",
     "//url",
   ]
@@ -109,7 +114,6 @@ source_set("unit_tests") {
       ":window_controller",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//content/public/browser",
-      "//testing/gmock",
       "//ui/base",
       "//ui/base/mojom",
     ]

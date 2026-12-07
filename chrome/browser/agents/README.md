@@ -8,5 +8,14 @@ Browser-side scaffolding for agents in Chrome, gated behind
   flyout menu shortcuts (`Agent::Shortcut`).
 - `AgentPermissionsManager` (`agent_permissions_manager.h`): Tracks the
   WebDriver BiDi sessions of a single agent and evaluates their ACL requests.
-- `AgentService` (`agent_service.h`): Profile-scoped `KeyedService` that owns
-  the list of agents.
+- `AgentService` (`agent_service.h`): Profile-scoped `KeyedService` that tracks
+  enabled extensions declaring the `agent` manifest key, exposing one `Agent`
+  per extension and notifying observers when the list changes.
+
+## Trying it out
+
+Agents come from extensions. Run Chrome with
+`--enable-features=Agents,ApiAgent` and load an unpacked Manifest V3 extension
+whose manifest declares `"agent": {}`. The `agent` key is limited to Canary and
+to unbranded Chromium builds. Other channels also need
+`--enable-experimental-extension-apis`.

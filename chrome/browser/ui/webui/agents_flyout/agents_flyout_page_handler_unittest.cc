@@ -65,7 +65,7 @@ TEST_F(AgentsFlyoutPageHandlerTest, ConvertsAgents) {
   agent.shortcuts.push_back(shortcut);
   std::vector<agents::Agent> agents;
   agents.push_back(std::move(agent));
-  agents::AgentServiceFactory::GetForProfile(&profile)->SetAgents(
+  agents::AgentServiceFactory::GetForProfile(&profile)->SetAgentsForTesting(
       std::move(agents));
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
@@ -100,7 +100,7 @@ TEST_F(AgentsFlyoutPageHandlerTest, OmitsInvalidDates) {
   agent.conversations.push_back(max_date);
   std::vector<agents::Agent> agents;
   agents.push_back(std::move(agent));
-  agents::AgentServiceFactory::GetForProfile(&profile)->SetAgents(
+  agents::AgentServiceFactory::GetForProfile(&profile)->SetAgentsForTesting(
       std::move(agents));
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
