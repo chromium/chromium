@@ -6,7 +6,9 @@ package org.chromium.content_public.browser;
 
 import androidx.annotation.AnyThread;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.url.GURL;
 
 /**
@@ -51,4 +53,11 @@ public interface Page {
     /** Returns the most recent {@link PageState}. */
     @AnyThread
     PageState getMostRecentPageState();
+
+    /**
+     * Fetches the canonical URL for the page's main document, or invokes {@code callback} with
+     * {@code null} if none is defined, the URL is invalid or non-HTTP(S), or the page has been
+     * destroyed.
+     */
+    void getCanonicalUrl(Callback<@Nullable GURL> callback);
 }

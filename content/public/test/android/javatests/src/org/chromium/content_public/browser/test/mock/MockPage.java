@@ -6,7 +6,9 @@ package org.chromium.content_public.browser.test.mock;
 
 import androidx.annotation.AnyThread;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.content_public.browser.Page;
 import org.chromium.content_public.browser.PageState;
 import org.chromium.url.GURL;
@@ -50,6 +52,11 @@ public class MockPage implements Page {
     @AnyThread
     public PageState getMostRecentPageState() {
         return mMostRecentPageState;
+    }
+
+    @Override
+    public void getCanonicalUrl(Callback<@Nullable GURL> callback) {
+        callback.onResult(null);
     }
 
     /** Take a snapshot of the current state of Page */

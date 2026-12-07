@@ -10,7 +10,13 @@ import androidx.annotation.AnyThread;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
+import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
+import org.jni_zero.NativeMethods;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content_public.browser.Page;
@@ -25,6 +31,9 @@ import org.chromium.url.GURL;
 @JNINamespace("content")
 @NullMarked
 public class PageImpl implements Page {
+    @JniType("::content::PageProxy")
+    public interface NativePageProxy extends JniTypeToken {}
+
     // Using ScopedJavaGlobalRef in the owning C++ object to keep the Java object alive consumes an
     // entry per instance in the finite global ref table. This scales poorly with a large number of
     // WebContents. As a workaround, an entry is kept in a static map keyed by a Java-assigned peer
@@ -35,6 +44,7 @@ public class PageImpl implements Page {
     private boolean mIsPrerendering;
     private GURL mUrl = GURL.emptyGURL();
     private final long mPeerId;
+    private @Nullable JniRawPtr<NativePageProxy> mNativePageProxy;
 
     private @Nullable PageDeletionListener mListener;
 
@@ -46,17 +56,26 @@ public class PageImpl implements Page {
         mListener = listener;
     }
 
-    public PageImpl(long peerId, boolean isPrerendering) {
+    /**
+     * @param nativePageProxy Pointer to the native {@code PageProxy}. Should only be {@code null}
+     *     in tests.
+     */
+    public PageImpl(
+            long peerId,
+            @Nullable JniRawPtr<NativePageProxy> nativePageProxy,
+            boolean isPrerendering) {
         mPeerId = peerId;
+        mNativePageProxy = nativePageProxy;
         mIsPrerendering = isPrerendering;
 
         takePageSnapshot();
     }
 
     @CalledByNative
-    private static long createAndGetPeerId(boolean isPrerendering) {
+    private static long createAndGetPeerId(
+            JniRawPtr<NativePageProxy> nativePageProxy, boolean isPrerendering) {
         long peerId = sNextPeerId++;
-        PageImpl page = new PageImpl(peerId, isPrerendering);
+        PageImpl page = new PageImpl(peerId, nativePageProxy, isPrerendering);
         assert sPages.get(peerId) == null;
         sPages.put(peerId, page);
         return peerId;
@@ -74,6 +93,10 @@ public class PageImpl implements Page {
     @CalledByNative
     private void destroy() {
         assert mPeerId != 0;
+        if (mNativePageProxy != null) {
+            mNativePageProxy.release();
+            mNativePageProxy = null;
+        }
         var removedValue = sPages.get(mPeerId);
         sPages.remove(mPeerId);
         assert removedValue == this;
@@ -111,8 +134,25 @@ public class PageImpl implements Page {
         return mMostRecentPageState;
     }
 
+    @Override
+    public void getCanonicalUrl(Callback<@Nullable GURL> callback) {
+        if (mNativePageProxy == null) {
+            callback.onResult(null);
+            return;
+        }
+        PageImplJni.get().getCanonicalUrl(mNativePageProxy, callback);
+    }
+
     /** Take a snapshot of the current state of Page */
     private void takePageSnapshot() {
         mMostRecentPageState = new PageState(this, mUrl);
+    }
+
+    @NativeMethods
+    interface Natives {
+        void getCanonicalUrl(
+                JniPtr<NativePageProxy> self,
+                @JniType("base::OnceCallback<void(const std::optional<GURL>&)>")
+                        Callback<@Nullable GURL> callback);
     }
 }

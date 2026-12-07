@@ -592,4 +592,7 @@ public class Features {
     // WebDownload.saveTo
     // WebDownload.cancel
     public static final String DOWNLOAD_HANDLER = "DOWNLOAD_HANDLER";
+
+    // Page.getCanonicalUrl
+    public static final String PAGE_GET_CANONICAL_URL = "PAGE_GET_CANONICAL_URL";
 }

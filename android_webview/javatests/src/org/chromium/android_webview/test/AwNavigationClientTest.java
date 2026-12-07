@@ -25,6 +25,7 @@ import org.junit.runners.Parameterized.UseParametersRunnerFactory;
 
 import org.chromium.android_webview.AwContents;
 import org.chromium.android_webview.AwPage;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DoNotBatch;
@@ -34,6 +35,7 @@ import org.chromium.net.test.util.TestWebServer;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Tests for the AwNavigationClient class. */
 @RunWith(Parameterized.class)
@@ -421,6 +423,130 @@ public class AwNavigationClientTest extends AwParameterizedTest {
 
         // Verify the page URL is the fragment URL
         Assert.assertEquals(fragmentUrl, page.getUrl());
+    }
+
+    private String getCanonicalUrlSync(AwPage page) throws Exception {
+        CallbackHelper helper = new CallbackHelper();
+        AtomicReference<String> result = new AtomicReference<>();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        page.getCanonicalUrl(
+                                canonicalUrl -> {
+                                    result.set(canonicalUrl);
+                                    helper.notifyCalled();
+                                }));
+        helper.waitForOnly();
+        return result.get();
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testPageGetCanonicalUrl() throws Throwable {
+        String canonicalUrl = "https://example.com/canonical";
+        String html =
+                "<html><head><link rel=\"canonical\" href=\""
+                        + canonicalUrl
+                        + "\"></head><body>Hello</body></html>";
+        String url = mWebServer.setResponse("/canonical.html", html, null);
+
+        mActivityTestRule.loadUrlSync(
+                mTestContainerView.getAwContents(), mContentsClient.getOnPageFinishedHelper(), url);
+
+        AwPage page = mNavigationListener.getLastPageWithLoadEventFired();
+        Assert.assertNotNull(page);
+        // Covers HTTP -> HTTPS upgrade as well as cross-domain canonical URLs.
+        Assert.assertEquals(canonicalUrl, getCanonicalUrlSync(page));
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testPageGetCanonicalUrlNone() throws Throwable {
+        String url = mWebServer.setResponse("/no-canonical.html", SIMPLE_PAGE_HTML, null);
+
+        mActivityTestRule.loadUrlSync(
+                mTestContainerView.getAwContents(), mContentsClient.getOnPageFinishedHelper(), url);
+
+        AwPage page = mNavigationListener.getLastPageWithLoadEventFired();
+        Assert.assertNotNull(page);
+        Assert.assertNull(getCanonicalUrlSync(page));
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testPageGetCanonicalUrlInvalidAndNonHttpSchemes() throws Throwable {
+        List<String> rejectedHrefs =
+                List.of(
+                        "javascript:alert(1)",
+                        "ftp://example.com/file",
+                        "about:blank",
+                        "http://:invalid");
+        for (String href : rejectedHrefs) {
+            String html =
+                    "<html><head><link rel=\"canonical\" href=\""
+                            + href
+                            + "\"></head><body>Hello</body></html>";
+            String url = mWebServer.setResponse("/rejected.html", html, null);
+
+            mActivityTestRule.loadUrlSync(
+                    mTestContainerView.getAwContents(),
+                    mContentsClient.getOnPageFinishedHelper(),
+                    url);
+
+            AwPage page = mNavigationListener.getLastPageWithLoadEventFired();
+            Assert.assertNotNull(page);
+            Assert.assertNull(
+                    "Expected null canonical URL for href: " + href, getCanonicalUrlSync(page));
+        }
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testPageGetCanonicalUrlPreservesFragment() throws Throwable {
+        String canonicalUrl = "https://example.com/canonical";
+        String html =
+                "<html><head><link rel=\"canonical\" href=\""
+                        + canonicalUrl
+                        + "\"></head><body>Hello</body></html>";
+        String url = mWebServer.setResponse("/fragment.html", html, null);
+
+        mActivityTestRule.loadUrlSync(
+                mTestContainerView.getAwContents(),
+                mContentsClient.getOnPageFinishedHelper(),
+                url + "#section");
+
+        AwPage page = mNavigationListener.getLastPageWithLoadEventFired();
+        Assert.assertNotNull(page);
+        Assert.assertEquals(canonicalUrl + "#section", getCanonicalUrlSync(page));
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testPageGetCanonicalUrlAfterPageDeleted() throws Throwable {
+        String html =
+                "<html><head><link rel=\"canonical\""
+                        + " href=\"https://example.com/page1\"></head><body>Page 1</body></html>";
+        String url1 = mWebServer.setResponse("/page1.html", html, null);
+        String url2 = mWebServer.setResponse("/page2.html", SIMPLE_PAGE_HTML, null);
+
+        mActivityTestRule.loadUrlSync(
+                mTestContainerView.getAwContents(),
+                mContentsClient.getOnPageFinishedHelper(),
+                url1);
+        AwPage page1 = mNavigationListener.getLastPageWithLoadEventFired();
+        Assert.assertNotNull(page1);
+
+        // Navigate away so page1 is deleted.
+        mActivityTestRule.loadUrlSync(
+                mTestContainerView.getAwContents(),
+                mContentsClient.getOnPageFinishedHelper(),
+                url2);
+        Assert.assertEquals(page1, mNavigationListener.getLastDeletedPage());
+        Assert.assertNull(getCanonicalUrlSync(page1));
     }
 
     @Test

@@ -177,6 +177,7 @@ public class SupportLibWebViewChromiumFactory
                 Features.SERIALIZE_STATE + Features.DEV_SUFFIX,
                 Features.WEBVIEW_NAVIGATE_REFERRER,
                 Features.DOWNLOAD_HANDLER,
+                Features.PAGE_GET_CANONICAL_URL + Features.DEV_SUFFIX,
                 // Add new features above. New features must include `+ Features.DEV_SUFFIX`
                 // when they're initially added (this can be removed in a future CL). The one
                 // exception is when adding a new method to an interface that extends from
@@ -462,6 +463,7 @@ public class SupportLibWebViewChromiumFactory
         ApiCall.WEB_DOWNLOAD_IS_EXPLICIT_DOWNLOAD,
         ApiCall.WEB_DOWNLOAD_IS_FOR_MAIN_FRAME,
         ApiCall.WEB_DOWNLOAD_HAS_GESTURE,
+        ApiCall.PAGE_GET_CANONICAL_URL,
         // Add new constants above. The final constant should have a trailing comma for cleaner
         // diffs.
         ApiCall.COUNT, // Added to suppress WrongConstant in #recordApiCall
@@ -731,9 +733,10 @@ public class SupportLibWebViewChromiumFactory
         int WEB_DOWNLOAD_IS_EXPLICIT_DOWNLOAD = 257;
         int WEB_DOWNLOAD_IS_FOR_MAIN_FRAME = 258;
         int WEB_DOWNLOAD_HAS_GESTURE = 259;
+        int PAGE_GET_CANONICAL_URL = 260;
 
         // Remember to update AndroidXWebkitApiCall in enums.xml when adding new values here
-        int COUNT = 260;
+        int COUNT = 261;
     }
 
     // LINT.ThenChange(/tools/metrics/histograms/metadata/android/enums.xml:AndroidXWebkitApiCall)

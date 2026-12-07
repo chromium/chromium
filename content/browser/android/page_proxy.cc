@@ -4,12 +4,21 @@
 
 #include "content/browser/android/page_proxy.h"
 
+#include <optional>
+#include <utility>
+
+#include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/functional/callback.h"
 #include "content/browser/renderer_host/page_impl.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/content_browser_client.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "third_party/jni_zero/jni_zero.h"
+#include "url/android/gurl_android.h"
+#include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/PageImpl_jni.h"
@@ -20,10 +29,12 @@ using base::android::ScopedJavaLocalRef;
 
 namespace content {
 
-PageProxy::PageProxy(PageImpl* cpp_page)
-    : java_peer_id_(Java_PageImpl_createAndGetPeerId(
+PageProxy::PageProxy(PageImpl& cpp_page)
+    : cpp_page_(cpp_page),
+      java_peer_id_(Java_PageImpl_createAndGetPeerId(
           AttachCurrentThread(),
-          cpp_page->GetMainDocument().lifecycle_state() ==
+          jni_zero::MakeRaw(this),
+          cpp_page_->GetMainDocument().lifecycle_state() ==
               RenderFrameHostLifecycleStateImpl::kPrerendering)) {}
 
 PageProxy::~PageProxy() {
@@ -46,6 +57,13 @@ void PageProxy::WillDeletePage(bool is_prerendering) {
 base::android::ScopedJavaLocalRef<jobject> PageProxy::GetJavaPage() const {
   JNIEnv* env = AttachCurrentThread();
   return Java_PageImpl_getJavaObject(env, java_peer_id_);
+}
+
+void PageProxy::GetCanonicalUrl(
+    base::OnceCallback<void(const std::optional<GURL>&)> callback) const {
+  cpp_page_->GetMainDocument().GetCanonicalUrl(
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback),
+                                                  std::nullopt));
 }
 
 }  // namespace content

@@ -5,8 +5,11 @@
 package org.chromium.support_lib_boundary;
 
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationHandler;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 
 /** Boundary interface for WebViewPage. */
 @NullMarked
@@ -14,4 +17,6 @@ public interface WebViewPageBoundaryInterface extends IsomorphicObjectBoundaryIn
     String getUrl();
 
     /* WebViewPageState */ InvocationHandler snapshotState();
+
+    void getCanonicalUrl(Executor executor, Consumer<@Nullable String> callback);
 }

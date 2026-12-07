@@ -1231,6 +1231,7 @@ chromium-metrics-reviews@google.com.
   <int value="257" label="WebDownload.isExplicitDownload"/>
   <int value="258" label="WebDownload.isForMainFrame"/>
   <int value="259" label="WebDownload.hasGesture"/>
+  <int value="260" label="Page.getCanonicalUrl"/>
 <!-- LINT.ThenChange(/android_webview/support_library/java/src/org/chromium/support_lib_glue/SupportLibWebViewChromiumFactory.java:ApiCall) -->
 
 </enum>
