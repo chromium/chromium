@@ -22,6 +22,7 @@ import org.junit.rules.RuleChain;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.OptionalViewElement;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.R;
@@ -33,7 +34,6 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.BottomBarTestUtils;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
@@ -86,37 +86,22 @@ public final class ShareButtonControllerTest {
     @Test
     @MediumTest
     public void testShareButtonInToolbarIsDisabledOnStartNTP() {
-        mInitialPage.loadPageProgrammatically(
-                getOriginalNativeNtpUrl(), RegularNewTabPageStation.newNativeNtpBuilder());
+        RegularNewTabPageStation ntp =
+                mInitialPage.loadPageProgrammatically(
+                        getOriginalNativeNtpUrl(), RegularNewTabPageStation.newNativeNtpBuilder());
 
-        View experimentalButton =
-                BottomBarTestUtils.findOptionalButton(mActivityTestRule.getActivity());
-        if (experimentalButton != null) {
-            String shareString =
-                    mActivityTestRule.getActivity().getResources().getString(R.string.share);
-            assertTrue(
-                    "Share button isnt showing",
-                    (View.GONE == experimentalButton.getVisibility()
-                            || !shareString.equals(experimentalButton.getContentDescription())));
-        }
+        ntp.getToolbar().optionalToolbarShareButtonElement.checkAbsent();
     }
 
     @Test
     @MediumTest
     public void testShareButtonInToolbarIsEnabledOnBlankPage() {
-        View experimentalButton =
-                BottomBarTestUtils.findOptionalButton(mActivityTestRule.getActivity());
-
-        if (!mButtonExpected) {
-            assertTrue(
-                    experimentalButton == null || View.GONE == experimentalButton.getVisibility());
+        OptionalViewElement<View> shareButton =
+                mInitialPage.getToolbar().optionalToolbarShareButtonElement;
+        if (mButtonExpected) {
+            shareButton.checkPresent();
         } else {
-            assertNotNull("experimental button not found", experimentalButton);
-            assertEquals(View.VISIBLE, experimentalButton.getVisibility());
-            String shareString =
-                    mActivityTestRule.getActivity().getResources().getString(R.string.share);
-
-            assertEquals(shareString, experimentalButton.getContentDescription());
+            shareButton.checkAbsent();
         }
     }
 
@@ -125,7 +110,9 @@ public final class ShareButtonControllerTest {
     @DisabledTest(message = "crbug.com/40876865")
     public void testShareButtonInToolbarIsDisabledOnUpdate() {
         View experimentalButton =
-                BottomBarTestUtils.findOptionalButton(mActivityTestRule.getActivity());
+                mButtonExpected
+                        ? mInitialPage.getToolbar().optionalToolbarShareButtonElement.checkPresent()
+                        : null;
 
         ModalDialogProperties.Controller controller =
                 new ModalDialogProperties.Controller() {
@@ -152,8 +139,7 @@ public final class ShareButtonControllerTest {
                 });
 
         if (!mButtonExpected) {
-            assertTrue(
-                    experimentalButton == null || View.GONE == experimentalButton.getVisibility());
+            mInitialPage.getToolbar().optionalToolbarShareButtonElement.checkAbsent();
         } else {
             assertNotNull("experimental button not found", experimentalButton);
             assertEquals(View.VISIBLE, experimentalButton.getVisibility());
@@ -171,8 +157,7 @@ public final class ShareButtonControllerTest {
                             .dismissDialog(dialogModel, DialogDismissalCause.UNKNOWN);
                 });
         if (!mButtonExpected) {
-            assertTrue(
-                    experimentalButton == null || View.GONE == experimentalButton.getVisibility());
+            mInitialPage.getToolbar().optionalToolbarShareButtonElement.checkAbsent();
         } else {
             assertNotNull("experimental button not found", experimentalButton);
             assertEquals(View.VISIBLE, experimentalButton.getVisibility());

@@ -5,9 +5,12 @@
 package org.chromium.chrome.test.transit.toolbar;
 
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
 import static org.hamcrest.CoreMatchers.allOf;
+
+import static org.chromium.base.test.transit.ViewSpec.viewSpec;
 
 import android.view.View;
 import android.widget.ImageView;
@@ -32,6 +35,7 @@ public class ToolbarFacility extends Facility<CtaPageStation> {
     public final ViewElement<View> menuButtonElement;
     public final OptionalViewElement<View> homeButtonElement;
     public final OptionalViewElement<View> optionalToolbarMicButtonElement;
+    public final OptionalViewElement<View> optionalToolbarShareButtonElement;
     public final OptionalViewElement<View> signinButtonElement;
 
     public ToolbarFacility() {
@@ -68,6 +72,11 @@ public class ToolbarFacility extends Facility<CtaPageStation> {
 
         // The optional toolbar mic button specifically.
         optionalToolbarMicButtonElement = declareOptionalView(CtaPageStation.TOOLBAR_MIC_BUTTON);
+        optionalToolbarShareButtonElement =
+                declareOptionalView(
+                        viewSpec(
+                                withId(R.id.optional_toolbar_button),
+                                withContentDescription(R.string.share)));
 
         // The sign-in button only appears when the toolbar sign-in button feature is enabled.
         signinButtonElement =

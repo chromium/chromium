@@ -54,7 +54,6 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.BottomBarTestUtils;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
@@ -164,11 +163,8 @@ public final class VoiceToolbarButtonControllerTest {
     @Test
     @MediumTest
     public void testVoiceButtonInToolbarIsDisabledDuringModal() {
-        // Ensure the button starts visible.
-        waitForView(withId(R.id.optional_toolbar_button), withContentDescription(mButtonString));
-
         // Get a reference to the button before the modal is opened as it's harder to get after.
-        View button = BottomBarTestUtils.findOptionalButton(mActivityTestRule.getActivity());
+        View button = mPage.getToolbar().optionalToolbarMicButtonElement.checkPresent();
 
         ModalDialogProperties.Controller controller =
                 new ModalDialogProperties.Controller() {
