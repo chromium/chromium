@@ -172,6 +172,12 @@ class ConditionalMeasureInfo final : public ConditionalUserTimingInfo {
 class AnimationFrameTimingInfo final
     : public GarbageCollected<AnimationFrameTimingInfo> {
  public:
+  struct OriginScriptCount {
+    scoped_refptr<const SecurityOrigin> security_origin;
+    uint32_t count = 0;
+  };
+  using OriginScriptCounts = Vector<OriginScriptCount, 1>;
+
   explicit AnimationFrameTimingInfo(base::TimeTicks start_time)
       : frame_start_time(start_time) {}
   void SetRenderStartTime(base::TimeTicks time) { render_start_time = time; }
@@ -282,8 +288,10 @@ class AnimationFrameTimingInfo final
   void SetDidPause() { did_pause_ = true; }
   bool DidPause() const { return did_pause_; }
 
-  uint32_t ScriptCount() const { return script_count_; }
-  void SetScriptCount(uint32_t count) { script_count_ = count; }
+  const OriginScriptCounts& ScriptCounts() const { return script_counts_; }
+  void SetScriptCounts(OriginScriptCounts counts) {
+    script_counts_ = std::move(counts);
+  }
 
   uint64_t GetTraceId() const;
 
@@ -334,8 +342,8 @@ class AnimationFrameTimingInfo final
   // Whether the LoAF included sync XHR or alerts (pause).
   bool did_pause_ = false;
 
-  // Number of JS entry points observed within this entry's interval.
-  uint32_t script_count_ = 0;
+  // Number of JS entry points observed per origin within this entry's interval.
+  OriginScriptCounts script_counts_;
 
   // Unique ID used to tie together trace events for this animation frame.
   mutable uint64_t trace_id_ = 0;

@@ -79,7 +79,6 @@ PerformanceLongAnimationFrameTiming::PerformanceLongAnimationFrameTiming(
                        startTime,
                        source,
                        navigation_id),
-      script_count_(info->ScriptCount()),
       render_start_(Performance::MonotonicTimeToDOMHighResTimeStamp(
           time_origin,
           info->RenderStartTime(),
@@ -116,6 +115,14 @@ PerformanceLongAnimationFrameTiming::PerformanceLongAnimationFrameTiming(
       CoarsenedIntervalsDuration(info->LayoutIntervals(),
                                  cross_origin_isolated_capability) -
       style_during_layout;
+
+  for (const auto& entry : info->ScriptCounts()) {
+    if (!observer_security_origin ||
+        observer_security_origin->CanAccess(entry.security_origin.get())) {
+      script_count_ += entry.count;
+    }
+  }
+
   for (ScriptTimingInfo* script : info->Scripts()) {
     if (!observer_security_origin ||
         observer_security_origin->CanAccess(script->GetSecurityOrigin())) {

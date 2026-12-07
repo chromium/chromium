@@ -216,7 +216,11 @@ AnimationFrameTimingMonitor::RecordRenderingUpdateEndTime(
   did_pause_ = false;
 
   current_frame_timing_info_->SetScripts(std::move(current_scripts_));
-  current_frame_timing_info_->SetScriptCount(script_count_);
+  if (!script_counts_.empty()) {
+    CHECK(RuntimeEnabledFeatures::LongAnimationFrameWorkerEnabled());
+    current_frame_timing_info_->SetScriptCounts(std::move(script_counts_));
+    script_counts_.clear();
+  }
 
   if (!conditional_marks_.empty()) {
     CHECK(RuntimeEnabledFeatures::ConditionalTracingLoAFEnabled());
@@ -256,7 +260,7 @@ AnimationFrameTimingMonitor::RecordRenderingUpdateEndTime(
   first_ui_event_origin_.reset();
   current_frame_timing_info_.Clear();
   current_scripts_.clear();
-  script_count_ = 0;
+  script_counts_.clear();
   task_intervals_.clear();
   render_style_intervals_.clear();
   render_layout_intervals_.clear();
@@ -294,8 +298,35 @@ void AnimationFrameTimingMonitor::DidProcessTask(
   OnWorkerTaskCompleted(start_time, end_time, desired_execution_time);
 }
 
+namespace {
+
+bool IsSameOriginAccessClass(const SecurityOrigin* a, const SecurityOrigin* b) {
+  return a == b || (a->IsSameOriginWith(b) && a->CanAccess(b));
+}
+
+void AddOriginScriptCount(AnimationFrameTimingInfo::OriginScriptCounts& counts,
+                          const SecurityOrigin* origin,
+                          uint32_t delta = 1) {
+  if (!origin || delta == 0) {
+    return;
+  }
+  for (auto& entry : counts) {
+    if (IsSameOriginAccessClass(entry.security_origin.get(), origin)) {
+      entry.count += delta;
+      return;
+    }
+  }
+  counts.push_back(AnimationFrameTimingInfo::OriginScriptCount{
+      scoped_refptr<const SecurityOrigin>(origin), delta});
+}
+
+}  // namespace
+
 void AnimationFrameTimingMonitor::AccumulateCurrentTaskScripts() {
-  congestion_script_count_ += script_count_;
+  for (const auto& entry : script_counts_) {
+    AddOriginScriptCount(congestion_script_counts_, entry.security_origin.get(),
+                         entry.count);
+  }
   congestion_scripts_.Append(current_scripts_.begin(), current_scripts_.end());
 }
 
@@ -354,7 +385,7 @@ void AnimationFrameTimingMonitor::OnWorkerTaskCompleted(
   // This task's script state has been consumed (folded above, or the task is
   // not part of a congested moment); clear it so it does not leak into the
   // next task.
-  script_count_ = 0;
+  script_counts_.clear();
   current_scripts_.clear();
   prev_scheduled_start_ = scheduled;
   prev_task_start_ = start_time;
@@ -373,12 +404,12 @@ void AnimationFrameTimingMonitor::FinalizeCongestedMoment() {
   // worker-internal/native tasks that carry no JS attribution, so it is not
   // actionable and is not reported.
   base::TimeDelta span = congestion_run_end_ - congestion_run_start_;
-  if (span >= kCongestionThreshold && congestion_script_count_ > 0) {
+  if (span >= kCongestionThreshold && !congestion_script_counts_.empty()) {
     AnimationFrameTimingInfo* info =
         MakeGarbageCollected<AnimationFrameTimingInfo>(congestion_run_start_);
     info->SetRenderEndTime(congestion_run_end_);
     info->SetScripts(std::move(congestion_scripts_));
-    info->SetScriptCount(congestion_script_count_);
+    info->SetScriptCounts(std::move(congestion_script_counts_));
     info->SetTaskIntervals(
         {TimingInterval(congestion_run_start_, congestion_run_end_)});
     info->SetBlockingDurationThreshold(kCongestionThreshold);
@@ -387,7 +418,7 @@ void AnimationFrameTimingMonitor::FinalizeCongestedMoment() {
 
   congestion_run_start_ = base::TimeTicks();
   congestion_run_end_ = base::TimeTicks();
-  congestion_script_count_ = 0;
+  congestion_script_counts_.clear();
   congestion_scripts_.clear();
 }
 
@@ -479,8 +510,11 @@ void AnimationFrameTimingMonitor::OnMainThreadTaskCompleted(
 
   std::swap(scripts, current_scripts_);
   current_scripts_.clear();
-  uint32_t script_count = script_count_;
-  script_count_ = 0;
+  AnimationFrameTimingInfo::OriginScriptCounts script_counts;
+  if (!script_counts_.empty()) {
+    CHECK(RuntimeEnabledFeatures::LongAnimationFrameWorkerEnabled());
+    std::swap(script_counts, script_counts_);
+  }
 
   HeapVector<Member<ConditionalMarkInfo>> conditional_marks;
   if (!conditional_marks_.empty()) {
@@ -511,7 +545,10 @@ void AnimationFrameTimingMonitor::OnMainThreadTaskCompleted(
       MakeGarbageCollected<AnimationFrameTimingInfo>(start_time);
   timing_info->SetRenderEndTime(end_time);
   timing_info->SetScripts(std::move(scripts));
-  timing_info->SetScriptCount(script_count);
+  if (!script_counts.empty()) {
+    CHECK(RuntimeEnabledFeatures::LongAnimationFrameWorkerEnabled());
+    timing_info->SetScriptCounts(std::move(script_counts));
+  }
   timing_info->SetTaskIntervals({TimingInterval(start_time, end_time)});
   timing_info->SetBeginFrameId(current_begin_frame_id_);
 
@@ -882,9 +919,11 @@ ScriptTimingInfo* AnimationFrameTimingMonitor::PopScriptEntryPointInternal(
   }
 
   // A top-level script entry point of the current reporting interval (a window
-  // LoAF or a congested moment). Count it for scriptCount regardless of its
-  // duration.
-  ++script_count_;
+  // LoAF or a congested moment). Count it per origin for scriptCount regardless
+  // of its duration when LongAnimationFrameWorker is enabled.
+  if (RuntimeEnabledFeatures::LongAnimationFrameWorkerEnabled()) {
+    AddOriginScriptCount(script_counts_, context->GetSecurityOrigin());
+  }
 
   // Scripts shorter than kLongScriptDuration do not get a ScriptTimingInfo, so
   // they are not included/reported in the entry's scripts[] list (they were
