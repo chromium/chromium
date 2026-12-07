@@ -8,6 +8,8 @@ import static android.content.res.Configuration.ORIENTATION_LANDSCAPE;
 
 import static org.chromium.ui.base.DeviceFormFactor.PHONE;
 
+import android.view.View;
+
 import androidx.test.filters.MediumTest;
 
 import org.junit.Before;
@@ -355,8 +357,8 @@ public class TabSwitcherSearchRenderTest {
         searchStation.typeInOmnibox("test");
         searchStation.findSuggestion(/* index= */ 0, /* title= */ "   Test", /* text= */ null);
 
-        mRenderTestRule.render(
-                searchStation.getActivity().findViewById(android.R.id.content),
-                "hub_search_typed_tab_group_match_no_urls");
+        View contentView = searchStation.getActivity().findViewById(android.R.id.content);
+        ChromeRenderTestRule.sanitize(contentView);
+        mRenderTestRule.render(contentView, "hub_search_typed_tab_group_match_no_urls");
     }
 }
