@@ -1006,6 +1006,15 @@ void LineBreaker::NextLine(LineInfo* line_info) {
   if (!results.empty() && results.back().IsRubyColumn()) {
     ruby_break_token_ = results.back().ruby_column->end_ruby_break_token;
   }
+#if DCHECK_IS_ON()
+  if (RuntimeEnabledFeatures::RubyHandleOverflowBreakTokenEnabled() &&
+      !results.empty()) {
+    for (wtf_size_t i = 0; i < results.size() - 1; ++i) {
+      DCHECK(!results[i].IsRubyColumn() ||
+             !results[i].ruby_column->end_ruby_break_token);
+    }
+  }
+#endif
   if (mode_ == LineBreakerMode::kContent) {
     line_info->SetBreakToken(CreateBreakToken(*line_info));
   }
@@ -4318,6 +4327,11 @@ void LineBreaker::HandleOverflow(LineInfo* line_info) {
         const auto& rewound_ruby_column = *item_result->ruby_column;
         const LineInfo& base_line = rewound_ruby_column.base_line;
         Rewind(i, line_info);
+        if (RuntimeEnabledFeatures::RubyHandleOverflowBreakTokenEnabled()) {
+          // `Rewind(i)` discards any items after `i`, so an earlier recorded
+          // `break_before` is now stale.
+          break_before = 0;
+        }
         HandleRuby(line_info, base_line.Width());
         const LineInfo& new_base_line =
             line_info->Results().back().ruby_column->base_line;
@@ -4402,6 +4416,17 @@ void LineBreaker::HandleOverflow(LineInfo* line_info) {
   // If there was a break opportunity, the overflow should stop there.
   if (break_before) {
     RewindOverflow(break_before, line_info);
+    return;
+  }
+
+  // If the loop above broke a ruby column at `i > 0` without shortening it and
+  // found no earlier break opportunity, `current_` points into the middle of
+  // the ruby base. Finish the line here so BreakLine() does not continue from
+  // the middle of the base and drop `end_ruby_break_token` in NextLine().
+  if (RuntimeEnabledFeatures::RubyHandleOverflowBreakTokenEnabled() &&
+      !item_results->empty() && item_results->back().IsRubyColumn() &&
+      item_results->back().ruby_column->end_ruby_break_token) {
+    state_ = LineBreakState::kDone;
     return;
   }
 
