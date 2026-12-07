@@ -1281,7 +1281,11 @@ public class TabPersistentStoreTest {
         ThreadUtils.runOnUiThreadBlocking(() -> store.addObserver(mockObserver));
         store.waitForMigrationToFinish();
 
-        assertNotNull(store.getPrefetchTabStateActiveTabTaskForTesting());
+        AsyncTask<@Nullable TabState> prefetchTask =
+                store.getPrefetchTabStateActiveTabTaskForTesting();
+        assertNotNull(prefetchTask);
+        CriteriaHelper.pollInstrumentationThread(
+                () -> prefetchTask.getStatus() == AsyncTask.Status.FINISHED);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -1292,12 +1296,10 @@ public class TabPersistentStoreTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    // Confirm that the pre-fetched active tab state was used, must be done here on
-                    // the
-                    // UI thread as the message to finish the task is posted here.
-                    assertEquals(
-                            AsyncTask.Status.FINISHED,
-                            store.getPrefetchTabStateActiveTabTaskForTesting().getStatus());
+                    // Confirm that the pre-fetched active tab state was used and cleared.
+                    assertEquals(AsyncTask.Status.FINISHED, prefetchTask.getStatus());
+                    assertFalse(prefetchTask.isCancelled());
+                    assertNull(store.getPrefetchTabStateActiveTabTaskForTesting());
 
                     // Confirm that the correct active tab ID is updated when saving state.
                     mPreferences.writeInt(ChromePreferenceKeys.TABMODEL_ACTIVE_TAB_ID, -1);

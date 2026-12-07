@@ -628,6 +628,13 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
             mTabRestoreStartTime = INVALID_TIME;
         }
 
+        if (mPrefetchTabStateActiveTabTask != null
+                && (mLoadInProgress
+                        ? !mTabIdsToRestore.contains(mPrefetchedActiveTabId)
+                        : getTabToRestoreById(mPrefetchedActiveTabId) == null)) {
+            cancelPrefetchActiveTabTask();
+        }
+
         mPersistencePolicy.notifyStateLoaded(mTabsToRestore.size());
         for (TabPersistentStoreObserver observer : mObservers) {
             observer.onInitialized(mTabsToRestore.size());
@@ -783,11 +790,20 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
     private @Nullable TabState maybeRestoreTabState(TabRestoreDetails tabToRestore)
             throws InterruptedException, ExecutionException {
         // If the Tab being restored is the Active Tab and the corresponding TabState prefetch
-        // was initiated, use the prefetch result.
+        // was initiated, use the prefetch result if already finished.
         if (mPrefetchTabStateActiveTabTask != null
                 && shouldAccessActiveTabPrefs()
                 && mPrefetchedActiveTabId == tabToRestore.id) {
-            return mPrefetchTabStateActiveTabTask.get();
+            AsyncTask<@Nullable TabState> prefetchTask = mPrefetchTabStateActiveTabTask;
+            mPrefetchTabStateActiveTabTask = null;
+            mPrefetchedActiveTabId = Tab.INVALID_TAB_ID;
+            if (prefetchTask.getStatus() == AsyncTask.Status.FINISHED
+                    && !prefetchTask.isCancelled()) {
+                return prefetchTask.get();
+            }
+            // Avoid blocking the UI thread on a queued or lower-priority pre-native worker, and
+            // avoid cancel(true) which can ANR via FileChannel NativeThreadSet.signalAndWait.
+            prefetchTask.cancel(/* mayInterruptIfRunning= */ false);
         }
         // Necessary to do on the UI thread as a last resort.
         return TabStateFileManager.restoreTabState(
@@ -1186,6 +1202,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
             mMigrateTabTask.cancelOrWait();
             mMigrateTabTask = null;
         }
+        cancelPrefetchActiveTabTask();
         // Same reason as mTabBatchLoader: SaveListTask writes via FileChannel.
         // If callbacks are waiting on the in-flight save, let it finish writing its already
         // extracted metadata before SaveListTask#onPostExecute() runs them, so the source window's
@@ -1200,6 +1217,14 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         TabStateFileManager.deleteAsync(getStateDirectory(), id, incognito);
         // No need to forward that event to the tab content manager as this is already
         // done as part of the standard tab removal process.
+    }
+
+    private void cancelPrefetchActiveTabTask() {
+        if (mPrefetchTabStateActiveTabTask != null) {
+            mPrefetchTabStateActiveTabTask.cancel(/* mayInterruptIfRunning= */ false);
+            mPrefetchTabStateActiveTabTask = null;
+        }
+        mPrefetchedActiveTabId = Tab.INVALID_TAB_ID;
     }
 
     private boolean shouldAccessActiveTabPrefs() {
@@ -1725,6 +1750,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         if (mTabBatchLoader != null) return;
 
         if (mTabsToRestore.isEmpty()) {
+            cancelPrefetchActiveTabTask();
             restoreRemainingBackgroundTabs();
             mNormalTabsRestored = null;
             mIncognitoTabsRestored = null;
@@ -2119,6 +2145,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
                 new BackgroundOnlyAsyncTask<@Nullable TabState>() {
                     @Override
                     protected @Nullable TabState doInBackground() {
+                        if (isCancelled()) return null;
                         return TabStateFileManager.restoreTabState(
                                 getStateDirectory(), activeTabId, mCipherFactory, TriState.NOT_SET);
                     }

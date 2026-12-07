@@ -49,6 +49,7 @@ import org.robolectric.Shadows;
 import org.chromium.base.TriState;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.task.AsyncTask;
 import org.chromium.base.task.BackgroundOnlyAsyncTask;
 import org.chromium.base.task.SequencedTaskRunner;
 import org.chromium.base.task.TaskRunner;
@@ -2442,6 +2443,191 @@ public class TabPersistentStoreUnitTest {
         verify(mNormalTabCreator)
                 .createFrozenTab(
                         eq(prefetchedTabState), eq(42), eq(0), eq(TabLaunchType.FROM_RESTORE));
+        assertNull(mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting());
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    @EnableFeatures(ChromeFeatureList.ANDROID_TAB_PERSISTENT_STORE_ACTIVE_TAB_PREFS)
+    public void testRestoreTabs_unfinishedPrefetchTask_fallsBackToDirectRestoreAndCancels() {
+        AsyncTask<@Nullable TabState> prefetchTask =
+                setupActiveTabRestoreWithPrefetch(/* prefetchedTabId= */ 42);
+        assertEquals(AsyncTask.Status.RUNNING, prefetchTask.getStatus());
+
+        mPersistentStore.restoreTabs(/* setActiveTab= */ true);
+
+        verify(mNormalTabCreator)
+                .createFrozenTab(
+                        argThat(state -> REGULAR_TAB_STRING_1.equals(state.url.getSpec())),
+                        eq(42),
+                        eq(0),
+                        eq(TabLaunchType.FROM_RESTORE));
+        assertTrue(prefetchTask.isCancelled());
+        assertNull(mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting());
+
+        RobolectricUtil.runAllBackgroundAndUi();
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    @EnableFeatures(ChromeFeatureList.ANDROID_TAB_PERSISTENT_STORE_ACTIVE_TAB_PREFS)
+    public void testRestoreTabs_cancelledPrefetchTask_fallsBackWithoutException() {
+        AsyncTask<@Nullable TabState> prefetchTask =
+                setupActiveTabRestoreWithPrefetch(/* prefetchedTabId= */ 42);
+        prefetchTask.cancel(/* mayInterruptIfRunning= */ false);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(AsyncTask.Status.FINISHED, prefetchTask.getStatus());
+        assertTrue(prefetchTask.isCancelled());
+
+        mPersistentStore.restoreTabs(/* setActiveTab= */ true);
+
+        verify(mNormalTabCreator)
+                .createFrozenTab(
+                        argThat(state -> REGULAR_TAB_STRING_1.equals(state.url.getSpec())),
+                        eq(42),
+                        eq(0),
+                        eq(TabLaunchType.FROM_RESTORE));
+        assertNull(mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting());
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    @EnableFeatures(ChromeFeatureList.ANDROID_TAB_PERSISTENT_STORE_ACTIVE_TAB_PREFS)
+    public void testDestroy_cancelsAndClearsPrefetchActiveTabTask() {
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.TABMODEL_ACTIVE_TAB_ID, 42);
+        mPersistentStore = createAuthoritativeTabbedStore();
+
+        AsyncTask<@Nullable TabState> prefetchTask =
+                mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting();
+        assertNotNull(prefetchTask);
+
+        mPersistentStore.destroy();
+
+        assertTrue(prefetchTask.isCancelled());
+        assertNull(mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting());
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    @EnableFeatures(ChromeFeatureList.ANDROID_TAB_PERSISTENT_STORE_ACTIVE_TAB_PREFS)
+    public void testLoadNextTabs_unconsumedPrefetchTask_cancelledAndClearedOnCompletion() {
+        AsyncTask<@Nullable TabState> prefetchTask =
+                setupActiveTabRestoreWithPrefetch(/* prefetchedTabId= */ 999);
+
+        mPersistentStore.restoreTabs(/* setActiveTab= */ true);
+
+        assertTrue(prefetchTask.isCancelled());
+        assertNull(mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting());
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    @EnableFeatures(ChromeFeatureList.ANDROID_TAB_PERSISTENT_STORE_ACTIVE_TAB_PREFS)
+    public void testLoadState_cancelsPrefetchTaskOnlyWhenActiveTabMissingFromMetadata()
+            throws Exception {
+        TabModelSelectorMetadata metadata =
+                new TabModelSelectorMetadata(
+                        new TabMetadataFileManager.TabModelMetadata(0),
+                        new TabMetadataFileManager.TabModelMetadata(TabModel.INVALID_TAB_INDEX));
+        metadata.normalModelMetadata.ids.add(42);
+        metadata.normalModelMetadata.urls.add(REGULAR_TAB_STRING_1);
+
+        File stateFile =
+                new File(
+                        mTemporaryFolder.getRoot(),
+                        TabMetadataFileManager.SAVED_METADATA_FILE_PREFIX + "state_files_yay");
+        TabMetadataFileManager.saveListToFile(stateFile, metadata);
+
+        // When the prefetched active tab ID is present in metadata, loadState() retains the task.
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.TABMODEL_ACTIVE_TAB_ID, 42);
+        mPersistentStore = createAuthoritativeTabbedStore();
+        AsyncTask<@Nullable TabState> retainedTask =
+                mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting();
+        assertNotNull(retainedTask);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        mPersistentStore.loadState(
+                /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
+
+        assertFalse(retainedTask.isCancelled());
+        assertEquals(retainedTask, mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting());
+        mPersistentStore.destroy();
+
+        // When the prefetched active tab ID is missing from metadata, loadState() cancels and
+        // clears the task immediately without waiting for restoreTabs().
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.TABMODEL_ACTIVE_TAB_ID, 999);
+        mPersistentStore = createAuthoritativeTabbedStore();
+        AsyncTask<@Nullable TabState> staleTask =
+                mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting();
+        assertNotNull(staleTask);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        mPersistentStore.loadState(
+                /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
+
+        assertTrue(staleTask.isCancelled());
+        assertNull(mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting());
+    }
+
+    private TabPersistentStoreImpl createAuthoritativeTabbedStore() {
+        return new TabPersistentStoreImpl(
+                TabOrchestratorType.TABBED,
+                mPersistencePolicy,
+                mTabModelSelector,
+                mTabCreatorManager,
+                mTabWindowManager,
+                mCipherFactory,
+                /* isAuthoritative= */ true,
+                /* recordLegacyTabCountMetrics= */ true);
+    }
+
+    private AsyncTask<@Nullable TabState> setupActiveTabRestoreWithPrefetch(
+            @TabId int prefetchedTabId) {
+        setupTabStateForActiveTabRestore(/* tabId= */ 42, REGULAR_TAB_STRING_1);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.TABMODEL_ACTIVE_TAB_ID, prefetchedTabId);
+
+        mPersistentStore = createAuthoritativeTabbedStore();
+        mPersistentStore.initializeRestoreVars(
+                /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
+        mPersistentStore.addTabToRestoreForTesting(
+                new TabRestoreDetails(42, 0, TriState.FALSE, REGULAR_TAB_STRING_1, false));
+
+        AsyncTask<@Nullable TabState> prefetchTask =
+                mPersistentStore.getPrefetchTabStateActiveTabTaskForTesting();
+        assertNotNull(prefetchTask);
+        return prefetchTask;
+    }
+
+    private void setupTabStateForActiveTabRestore(@TabId int tabId, String url) {
+        TabState state = new TabState();
+        state.contentsState =
+                new WebContentsState(
+                        ByteBuffer.allocateDirect(4),
+                        WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+        state.url = new GURL(url);
+        TabStateFileManager.saveStateInternal(
+                TabStateFileManager.getTabStateFile(
+                        mTemporaryFolder.getRoot(),
+                        tabId,
+                        /* encrypted= */ false,
+                        /* isFlatbuffer= */ true),
+                state,
+                /* encrypted= */ false,
+                mCipherFactory);
+
+        Tab restoredTab = mock(Tab.class);
+        when(restoredTab.getId()).thenReturn(tabId);
+        when(restoredTab.getUrl()).thenReturn(new GURL(url));
+        when(mNormalTabCreator.createFrozenTab(
+                        any(TabState.class), eq(tabId), eq(0), eq(TabLaunchType.FROM_RESTORE)))
+                .thenReturn(restoredTab);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mNormalTabModel);
+        when(mNormalTabModel.getTabById(tabId)).thenReturn(restoredTab);
+        when(mNormalTabModel.indexOf(restoredTab)).thenReturn(0);
     }
 
     @Test
