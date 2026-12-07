@@ -78,6 +78,7 @@ static constexpr LanguageRegion kSupportedSpellCheckerLanguages[] = {
     {"lv", "lv-LV"},
     {"nb", "nb-NO"},
     {"nl", "nl-NL"},
+    {"nn", "nn-NO"},
     {"pl", "pl-PL"},
     {"pt", "pt-BR"}, // based on kAliasMap from ui/base/l10n/l10n_util.cc
     {"pt-BR", "pt-BR"},
@@ -163,11 +164,16 @@ base::FilePath GetVersionedFileName(std::string_view input_language,
       {"de-DE", "-3-1"},
       {"fr-FR", "-3-1"},
       {"hu-HU", "-3-1"},
-      {"nb-NO", "-3-1"},
       {"nl-NL", "-3-1"},
       {"pt-BR", "-3-1"},
       {"ro-RO", "-3-1"},
       {"ta-IN", "-3-1"},
+
+      // Nov 2026: Initial check-in of Norwegian Nynorsk.
+      {"nn-NO", "-1-0"},
+
+      // Nov 2026: Update Norwegian Bokmål, update wordlist from new upstream.
+      {"nb-NO", "-4-0"},
   };
 
   // Generate the bdict file name using default version string or special
