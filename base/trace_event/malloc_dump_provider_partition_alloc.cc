@@ -92,9 +92,11 @@ void ReportPartitionAllocThreadCacheStats(
 #endif  // PA_CONFIG(THREAD_CACHE_ALLOC_STATS)
 }
 
-void ReportPartitionAllocSchedulerLoopQuarantineStats(
-    MemoryAllocatorDump* dump,
-    const partition_alloc::SchedulerLoopQuarantineStats& stats) {
+// Both quarantines, the scheduler loop one and the Extreme LUD, report the
+// same stats in different types.
+template <typename QuarantineStats>
+void ReportQuarantineStats(MemoryAllocatorDump* dump,
+                           const QuarantineStats& stats) {
   dump->AddScalar("count", MemoryAllocatorDump::kUnitsObjects, stats.count);
   dump->AddScalar("size_in_bytes", MemoryAllocatorDump::kUnitsBytes,
                   stats.size_in_bytes);
@@ -105,22 +107,6 @@ void ReportPartitionAllocSchedulerLoopQuarantineStats(
   dump->AddScalar("quarantine_miss_count", MemoryAllocatorDump::kUnitsObjects,
                   stats.quarantine_miss_count);
 }
-
-#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
-void ReportExtremeLightweightDetectorQuarantineStats(
-    MemoryAllocatorDump* dump,
-    const MallocDumpProvider::ExtremeLUDStats& stats) {
-  dump->AddScalar("count", MemoryAllocatorDump::kUnitsObjects, stats.count);
-  dump->AddScalar("size_in_bytes", MemoryAllocatorDump::kUnitsBytes,
-                  stats.size_in_bytes);
-  dump->AddScalar("cumulative_count", MemoryAllocatorDump::kUnitsObjects,
-                  stats.cumulative_count);
-  dump->AddScalar("cumulative_size_in_bytes", MemoryAllocatorDump::kUnitsBytes,
-                  stats.cumulative_size_in_bytes);
-  dump->AddScalar("quarantine_miss_count", MemoryAllocatorDump::kUnitsObjects,
-                  stats.quarantine_miss_count);
-}
-#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
 }  // namespace
 
@@ -241,26 +227,6 @@ void MallocDumpProvider::ReportPerMinuteStats(
     ProcessMemoryDump* pmd,
     MemoryAllocatorDump* malloc_dump,
     const internal::PartitionAllocReport& report) {
-  MemoryAllocatorDump* elud_dump_for_small_objects = nullptr;
-  ExtremeLUDStats elud_stats_for_small_objects;
-  MemoryAllocatorDump* elud_dump_for_large_objects = nullptr;
-  ExtremeLUDStats elud_stats_for_large_objects;
-  auto& extreme_lud_get_stats_callback = GetExtremeLUDGetStatsCallback();
-  if (!extreme_lud_get_stats_callback.is_null()) {
-    // The Extreme LUD is enabled.
-    elud_dump_for_small_objects =
-        pmd->CreateAllocatorDump("malloc/extreme_lud/small_objects");
-    elud_dump_for_large_objects =
-        pmd->CreateAllocatorDump("malloc/extreme_lud/large_objects");
-    const auto elud_stats_set = extreme_lud_get_stats_callback.Run();
-    elud_stats_for_small_objects = elud_stats_set.for_small_objects;
-    elud_stats_for_large_objects = elud_stats_set.for_large_objects;
-    ReportExtremeLightweightDetectorQuarantineStats(
-        elud_dump_for_small_objects, elud_stats_for_small_objects);
-    ReportExtremeLightweightDetectorQuarantineStats(
-        elud_dump_for_large_objects, elud_stats_for_large_objects);
-  }
-
   uint64_t new_syscalls = report.syscall_count - last_syscall_count_;
   size_t new_brp_quarantined_bytes = report.cumulative_brp_quarantined_size -
                                      last_cumulative_brp_quarantined_bytes_;
@@ -285,11 +251,12 @@ void MallocDumpProvider::ReportPerMinuteStats(
                                     brp_quarantined_count_per_minute);
   }
 
-  auto report_elud_per_minute_stats =
-      [time_since_last_dump, seconds_since_last_dump](
-          const ExtremeLUDStats& elud_stats,
-          CumulativeEludStats& last_cumulative_elud_stats,
-          MemoryAllocatorDump* elud_dump) {
+  auto report_extreme_lud =
+      [pmd, time_since_last_dump, seconds_since_last_dump](
+          const char* dump_name, const ExtremeLUDStats& elud_stats,
+          CumulativeEludStats& last_cumulative_elud_stats) {
+        MemoryAllocatorDump* elud_dump = pmd->CreateAllocatorDump(dump_name);
+        ReportQuarantineStats(elud_dump, elud_stats);
         size_t bytes = elud_stats.cumulative_size_in_bytes -
                        last_cumulative_elud_stats.quarantined_bytes;
         size_t count = elud_stats.cumulative_count -
@@ -337,15 +304,16 @@ void MallocDumpProvider::ReportPerMinuteStats(
         last_cumulative_elud_stats.miss_count =
             elud_stats.quarantine_miss_count;
       };
-  if (elud_dump_for_small_objects) {
-    report_elud_per_minute_stats(elud_stats_for_small_objects,
-                                 last_cumulative_elud_stats_for_small_objects_,
-                                 elud_dump_for_small_objects);
-  }
-  if (elud_dump_for_large_objects) {
-    report_elud_per_minute_stats(elud_stats_for_large_objects,
-                                 last_cumulative_elud_stats_for_large_objects_,
-                                 elud_dump_for_large_objects);
+  auto& extreme_lud_get_stats_callback = GetExtremeLUDGetStatsCallback();
+  if (!extreme_lud_get_stats_callback.is_null()) {
+    // The Extreme LUD is enabled.
+    const auto elud_stats_set = extreme_lud_get_stats_callback.Run();
+    report_extreme_lud("malloc/extreme_lud/small_objects",
+                       elud_stats_set.for_small_objects,
+                       last_cumulative_elud_stats_for_small_objects_);
+    report_extreme_lud("malloc/extreme_lud/large_objects",
+                       elud_stats_set.for_large_objects,
+                       last_cumulative_elud_stats_for_large_objects_);
   }
 
   last_memory_dump_time_ = base::TimeTicks::Now();
@@ -473,9 +441,8 @@ void MemoryDumpPartitionStatsDumper::PartitionDumpTotals(
     MemoryAllocatorDump* quarantine_dump_total =
         memory_dump_->CreateAllocatorDump(dump_name +
                                           "/scheduler_loop_quarantine");
-    ReportPartitionAllocSchedulerLoopQuarantineStats(
-        quarantine_dump_total,
-        memory_stats->scheduler_loop_quarantine_stats_total);
+    ReportQuarantineStats(quarantine_dump_total,
+                          memory_stats->scheduler_loop_quarantine_stats_total);
   }
 
   allocator_dump->AddScalar("intended_leak_size",
