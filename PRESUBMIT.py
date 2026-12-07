@@ -801,7 +801,7 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
             'instead of random, if called at a specific time during startup.',
         ),
         True,
-        (),
+        [_THIRD_PARTY_EXCEPT_BLINK],  # Not an error in third_party folders.
     ),
     BanRule(
         r'/\bstd::aligned_(storage|union)\b',

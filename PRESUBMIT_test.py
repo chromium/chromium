@@ -3787,6 +3787,25 @@ class BannedTypeCheckTest(unittest.TestCase):
                 all('third_party/ok/file.cc' not in r.message
                     for r in results))
 
+    def testBannedCppRand(self):
+        input_api = MockInputApi()
+        input_api.files = [
+            MockFile('some/cpp/problematic/file.cc', ['int x = rand();']),
+            MockFile(
+                'third_party/blink/problematic/file.cc', ['int x = rand();']
+            ),
+            MockFile('third_party/ok/file.h', ['  and rand() is awful.']),
+        ]
+        results = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
+        self.assertEqual(2, len(results))
+        self.assertIn('some/cpp/problematic/file.cc', results[0].message)
+        self.assertIn(
+            'third_party/blink/problematic/file.cc', results[1].message
+        )
+        self.assertTrue(
+            all('third_party/ok/file.h' not in r.message for r in results)
+        )
+
     def testBannedIcuLocaleGetDefault(self):
         input_api = MockInputApi()
         input_api.files = [
