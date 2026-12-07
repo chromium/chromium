@@ -8,6 +8,25 @@
  * #include=settings-shared-lit
  * #css_wrapper_metadata_end */
 
+#canBeDefaultBrowser,
+#isDefault,
+#isSecondaryInstall,
+#isUnknownError,
+#importDataLabel,
+cr-link-row {
+  color: var(--cr-primary-text-color);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+#makeDefaultLabel {
+  color: var(--cr-secondary-text-color);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
 #importDataRow {
   min-height: 64px;
 }

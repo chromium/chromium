@@ -3,54 +3,13 @@
 // found in the LICENSE file.
 
 // clang-format off
-import type {DefaultBrowserBrowserProxy, DefaultBrowserInfo, SettingsDefaultBrowserPageElement} from 'chrome://settings/settings.js';
+import type {SettingsDefaultBrowserPageElement} from 'chrome://settings/settings.js';
 import {DefaultBrowserBrowserProxyImpl, loadTimeData} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+
+import {TestDefaultBrowserBrowserProxy} from './test_default_browser_browser_proxy.js';
 // clang-format on
-
-/**
- * A test version of DefaultBrowserBrowserProxy. Provides helper methods
- * for allowing tests to know when a method was called, as well as
- * specifying mock responses.
- */
-class TestDefaultBrowserBrowserProxy extends TestBrowserProxy implements
-    DefaultBrowserBrowserProxy {
-  private defaultBrowserInfo_: DefaultBrowserInfo;
-
-  constructor() {
-    super([
-      'requestDefaultBrowserState',
-      'setAsDefaultBrowser',
-    ]);
-
-    this.defaultBrowserInfo_ = {
-      canBeDefault: true,
-      canPin: false,
-      isDefault: false,
-      isDisabledByPolicy: false,
-      isUnknownError: false,
-    };
-  }
-
-  requestDefaultBrowserState() {
-    this.methodCalled('requestDefaultBrowserState');
-    return Promise.resolve(this.defaultBrowserInfo_);
-  }
-
-  setAsDefaultBrowser(pin: boolean) {
-    this.methodCalled('setAsDefaultBrowser', pin);
-  }
-
-  /**
-   * Sets the response to be returned by |requestDefaultBrowserState|.
-   * @param info Fake info for testing.
-   */
-  setDefaultBrowserInfo(info: DefaultBrowserInfo) {
-    this.defaultBrowserInfo_ = info;
-  }
-}
 
 suite('DefaultBrowserPageTest', function() {
   let page: SettingsDefaultBrowserPageElement;

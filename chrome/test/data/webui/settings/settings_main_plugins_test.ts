@@ -17,7 +17,8 @@ suite('SettingsMain', function() {
   let searchManager: TestSearchManager;
   let settingsMain: SettingsMainElement;
 
-  function createSettingsMain(overrides?: Record<string, unknown>) {
+  function createSettingsMain(
+      overrides?: Record<string, unknown>, getInitialRoute?: () => Route) {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     loadTimeData.overrideValues(Object.assign(
@@ -33,7 +34,8 @@ suite('SettingsMain', function() {
 
     searchManager = new TestSearchManager();
     setSearchManagerForTesting(searchManager);
-    Router.getInstance().navigateTo(routes.BASIC);
+    Router.getInstance().navigateTo(
+        getInitialRoute ? getInitialRoute() : routes.BASIC);
     settingsMain = document.createElement('settings-main');
     settingsMain.toolbarSpinnerActive = false;
     document.body.appendChild(settingsMain);
@@ -42,6 +44,14 @@ suite('SettingsMain', function() {
   setup(function() {
     createSettingsMain();
     return settingsMain.whenViewSwitchingDone();
+  });
+
+  teardown(function() {
+    settingsMain.remove();
+    loadTimeData.overrideValues(
+        {settingsRefresh2026: initialSettingsRefresh2026});
+    resetPageVisibilityForTesting();
+    resetRouterForTesting();
   });
 
   test('UpdatesActiveViewWhenRouteChanges', async function() {
@@ -297,6 +307,18 @@ suite('SettingsMain', function() {
     assertFalse(!!queryView('home'));
     assertFalse(!!queryView('people'));
     assertFalse(!!queryView('general'));
+  });
+
+  test('DoesNotRenderHomeAcrossSections_SettingsRefresh2026', async function() {
+    createSettingsMain(
+        {isGuest: false, settingsRefresh2026: 'settings-refresh-2026'},
+        () => routes.PRIVACY);
+    await settingsMain.whenViewSwitchingDone();
+
+    assertTrue(
+        !!settingsMain.shadowRoot.querySelector('settings-privacy-page-index'));
+    assertFalse(
+        !!settingsMain.shadowRoot.querySelector('settings-home-page-index'));
   });
 
   test('ResetProfileBannerShown', function() {

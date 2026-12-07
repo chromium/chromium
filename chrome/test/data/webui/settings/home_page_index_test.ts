@@ -2,20 +2,34 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+// clang-format off
 import 'chrome://settings/settings.js';
 import 'chrome://settings/lazy_load.js';
 
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
+// <if expr="not is_chromeos">
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
+// </if>
 import type {SettingsHomePageIndexElement} from 'chrome://settings/settings.js';
+// <if expr="not is_chromeos">
+import {DefaultBrowserBrowserProxyImpl} from 'chrome://settings/settings.js';
+// </if>
 import {loadTimeData, PrefService, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
+// <if expr="not is_chromeos">
+import {TestDefaultBrowserBrowserProxy} from './test_default_browser_browser_proxy.js';
+// </if>
 import {TestSyncBrowserProxy} from './test_sync_browser_proxy.js';
+// clang-format on
 
 suite('HomePageIndex', function() {
   let index: SettingsHomePageIndexElement;
   let browserProxy: TestSyncBrowserProxy;
+  // <if expr="not is_chromeos">
+  let defaultBrowserProxy: TestDefaultBrowserBrowserProxy;
+  // </if>
 
   setup(async function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -24,6 +38,11 @@ suite('HomePageIndex', function() {
     });
     resetPageVisibilityForTesting();
     resetRouterForTesting();
+
+    // <if expr="not is_chromeos">
+    defaultBrowserProxy = new TestDefaultBrowserBrowserProxy();
+    DefaultBrowserBrowserProxyImpl.setInstance(defaultBrowserProxy);
+    // </if>
 
     browserProxy = new TestSyncBrowserProxy();
     SyncBrowserProxyImpl.setInstance(browserProxy);
@@ -36,6 +55,9 @@ suite('HomePageIndex', function() {
     Router.getInstance().navigateTo(routes.BASIC);
     index = document.createElement('settings-home-page-index');
     document.body.appendChild(index);
+    // <if expr="not is_chromeos">
+    await defaultBrowserProxy.whenCalled('requestDefaultBrowserState');
+    // </if>
     return microtasksFinished();
   });
 
@@ -126,4 +148,50 @@ suite('HomePageIndex', function() {
     assertTrue(
         !!index.$.viewManager.querySelector('#parent:not([hidden-by-search])'));
   });
+
+  // <if expr="not is_chromeos">
+  test('SearchDefaultBrowserFromNonHomeRoute', async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    defaultBrowserProxy.reset();
+    const stateResolver = new PromiseResolver<void>();
+    const requestDefaultBrowserState =
+        defaultBrowserProxy.requestDefaultBrowserState.bind(
+            defaultBrowserProxy);
+    defaultBrowserProxy.requestDefaultBrowserState = () => {
+      const result = requestDefaultBrowserState();
+      return stateResolver.promise.then(() => result);
+    };
+
+    Router.getInstance().navigateTo(routes.PRIVACY);
+    index = document.createElement('settings-home-page-index');
+    document.body.appendChild(index);
+    await microtasksFinished();
+    assertEquals(
+        0, defaultBrowserProxy.getCallCount('requestDefaultBrowserState'));
+
+    let searchResolved = false;
+    const searchPromise = index.searchContents('Make default').then(result => {
+      searchResolved = true;
+      return result;
+    });
+    await defaultBrowserProxy.whenCalled('requestDefaultBrowserState');
+    await new Promise(resolve => requestIdleCallback(resolve));
+    assertFalse(searchResolved);
+
+    stateResolver.resolve();
+    const result = await searchPromise;
+    assertEquals(
+        1, defaultBrowserProxy.getCallCount('requestDefaultBrowserState'));
+    assertFalse(result.canceled);
+    assertTrue(result.matchCount >= 1);
+    assertFalse(result.wasClearSearch);
+    assertTrue(
+        !!index.$.viewManager.querySelector('#parent:not([hidden-by-search])'));
+
+    Router.getInstance().navigateTo(routes.BASIC);
+    await microtasksFinished();
+    assertEquals(
+        1, defaultBrowserProxy.getCallCount('requestDefaultBrowserState'));
+  });
+  // </if>
 });

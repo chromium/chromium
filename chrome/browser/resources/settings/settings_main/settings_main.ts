@@ -142,7 +142,8 @@ export class SettingsMainElement extends SettingsMainElementBase {
       this.hasSearched_ ||= this.inSearchMode_;
     }
     if (changedPrivateProperties.has('lastRoute_') && this.lastRoute_) {
-      for (let r: Route|null = this.lastRoute_; r !== null; r = r.parent) {
+      for (let r: Route|null = this.lastRoute_;
+           r !== null && r.section === this.lastRoute_.section; r = r.parent) {
         this.renderedRoutes_.add(r);
       }
     }

@@ -6,11 +6,21 @@ import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
 import './home_page.js';
 
 import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
+// clang-format off
+// <if expr="not is_chromeos">
+import {assert} from 'chrome://resources/js/assert.js';
+// </if>
+// clang-format on
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {routes} from '../route.js';
 import type {Route, SettingsRoutes} from '../router.js';
 import {RouteObserverMixinLit} from '../router.js';
+// clang-format off
+// <if expr="not is_chromeos">
+import type {SearchResult} from '../search_settings.js';
+// </if>
+// clang-format on
 import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
 import {SearchableViewContainerMixinLit} from '../settings_page/searchable_view_container_mixin_lit.js';
 
@@ -47,6 +57,9 @@ export class SettingsHomePageIndexElement extends
   }
 
   protected accessor routes_: SettingsRoutes = routes;
+  // <if expr="not is_chromeos">
+  private currentQuery_: string = '';
+  // </if>
 
   override currentRouteChanged(newRoute: Route, oldRoute?: Route) {
     super.currentRouteChanged(newRoute, oldRoute);
@@ -90,6 +103,26 @@ export class SettingsHomePageIndexElement extends
       }
     });
   }
+
+  // <if expr="not is_chromeos">
+  override async searchContents(query: string): Promise<SearchResult> {
+    this.currentQuery_ = query;
+    if (query !== '') {
+      await this.updateComplete;
+      const homePage = this.$.viewManager.querySelector('settings-home-page');
+      assert(homePage);
+      await homePage.ensureDefaultBrowserState();
+      if (query !== this.currentQuery_) {
+        return {
+          canceled: true,
+          matchCount: 0,
+          wasClearSearch: false,
+        };
+      }
+    }
+    return super.searchContents(query);
+  }
+  // </if>
 }
 
 declare global {

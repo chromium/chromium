@@ -22,6 +22,13 @@ import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 // </if>
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+// clang-format off
+// <if expr="not is_chromeos">
+import type {DefaultBrowserBrowserProxy, DefaultBrowserInfo} from '../default_browser_page/default_browser_browser_proxy.js';
+import {DefaultBrowserBrowserProxyImpl} from '../default_browser_page/default_browser_browser_proxy.js';
+import {loadTimeData} from '../i18n_setup.js';
+// </if>
+// clang-format on
 import {routes} from '../route.js';
 // <if expr="not is_chromeos">
 import type {Route} from '../router.js';
@@ -65,6 +72,11 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
       syncStatus_: {type: Object},
 
       // <if expr="not is_chromeos">
+      canPin_: {type: Boolean},
+      isDefault_: {type: Boolean},
+      isSecondaryInstall_: {type: Boolean},
+      isUnknownError_: {type: Boolean},
+      maySetDefaultBrowser_: {type: Boolean},
       showImportDataDialog_: {type: Boolean},
       // </if>
     };
@@ -72,7 +84,16 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
 
   private accessor syncStatus_: SyncStatus|null = null;
   // <if expr="not is_chromeos">
+  private accessor canPin_: boolean = false;
+  protected accessor isDefault_: boolean = false;
+  protected accessor isSecondaryInstall_: boolean = false;
+  protected accessor isUnknownError_: boolean = false;
+  protected accessor maySetDefaultBrowser_: boolean = false;
   protected accessor showImportDataDialog_: boolean = false;
+
+  private defaultBrowserProxy_: DefaultBrowserBrowserProxy =
+      DefaultBrowserBrowserProxyImpl.getInstance();
+  private defaultBrowserStatePromise_: Promise<void>|null = null;
   // </if>
 
   private syncBrowserProxy_: SyncBrowserProxy =
@@ -90,6 +111,10 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
     this.addWebUiListener('sync-settings-saved', () => {
       this.$.toast.show();
     });
+
+    this.addWebUiListener(
+        'browser-default-state-changed',
+        this.updateDefaultBrowserState_.bind(this));
     // </if>
   }
 
@@ -99,6 +124,52 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
 
     this.showImportDataDialog_ =
         Router.getInstance().getCurrentRoute() === routes.IMPORT_DATA;
+
+    if (newRoute === routes.BASIC || newRoute === routes.IMPORT_DATA) {
+      this.ensureDefaultBrowserState();
+    }
+  }
+
+  async ensureDefaultBrowserState(): Promise<void> {
+    if (!this.defaultBrowserStatePromise_) {
+      this.defaultBrowserStatePromise_ =
+          this.defaultBrowserProxy_.requestDefaultBrowserState().then(
+              defaultBrowserState => {
+                this.updateDefaultBrowserState_(defaultBrowserState);
+              });
+    }
+    await this.defaultBrowserStatePromise_;
+    await this.updateComplete;
+  }
+
+  private updateDefaultBrowserState_(defaultBrowserState: DefaultBrowserInfo) {
+    this.canPin_ = defaultBrowserState.canPin;
+    this.isDefault_ = false;
+    this.isSecondaryInstall_ = false;
+    this.isUnknownError_ = false;
+    this.maySetDefaultBrowser_ = false;
+
+    if (defaultBrowserState.isDefault) {
+      this.isDefault_ = true;
+    } else if (!defaultBrowserState.canBeDefault) {
+      this.isSecondaryInstall_ = true;
+    } else if (
+        !defaultBrowserState.isDisabledByPolicy &&
+        !defaultBrowserState.isUnknownError) {
+      this.maySetDefaultBrowser_ = true;
+    } else {
+      this.isUnknownError_ = true;
+    }
+  }
+
+  protected getMakeDefaultLabel_(): string {
+    return loadTimeData.getString(
+        this.canPin_ ? 'defaultBrowserMakeDefaultAndPin' :
+                       'defaultBrowserMakeDefault');
+  }
+
+  protected onSetDefaultBrowserClick_() {
+    this.defaultBrowserProxy_.setAsDefaultBrowser(this.canPin_);
   }
   // </if>
 

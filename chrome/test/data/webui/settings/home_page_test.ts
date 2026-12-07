@@ -5,6 +5,8 @@
 // clang-format off
 // <if expr="not is_chromeos">
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
+import type {DefaultBrowserInfo} from 'chrome://settings/settings.js';
+import {DefaultBrowserBrowserProxyImpl} from 'chrome://settings/settings.js';
 // </if>
 import type {CrLinkRowElement, SettingsHomePageElement} from 'chrome://settings/settings.js';
 import {loadTimeData, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
@@ -12,12 +14,28 @@ import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_as
 import {isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {simulateSyncStatus} from './sync_test_util.js';
+// <if expr="not is_chromeos">
+import {TestDefaultBrowserBrowserProxy} from './test_default_browser_browser_proxy.js';
+// </if>
 import {TestSyncBrowserProxy} from './test_sync_browser_proxy.js';
 // clang-format on
+
+// <if expr="not is_chromeos">
+const defaultBrowserInfo: DefaultBrowserInfo = {
+  canBeDefault: true,
+  canPin: false,
+  isDefault: false,
+  isDisabledByPolicy: false,
+  isUnknownError: false,
+};
+// </if>
 
 suite('HomePage', function() {
   let homePage: SettingsHomePageElement;
   let syncBrowserProxy: TestSyncBrowserProxy;
+  // <if expr="not is_chromeos">
+  let defaultBrowserProxy: TestDefaultBrowserBrowserProxy;
+  // </if>
 
   setup(async function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -27,6 +45,11 @@ suite('HomePage', function() {
     document.documentElement.toggleAttribute('settings-refresh-2026', true);
     resetPageVisibilityForTesting();
     resetRouterForTesting();
+
+    // <if expr="not is_chromeos">
+    defaultBrowserProxy = new TestDefaultBrowserBrowserProxy();
+    DefaultBrowserBrowserProxyImpl.setInstance(defaultBrowserProxy);
+    // </if>
 
     syncBrowserProxy = new TestSyncBrowserProxy();
     syncBrowserProxy.testSyncStatus = {
@@ -40,6 +63,9 @@ suite('HomePage', function() {
     document.body.appendChild(homePage);
 
     await syncBrowserProxy.whenCalled('getSyncStatus');
+    // <if expr="not is_chromeos">
+    await defaultBrowserProxy.whenCalled('requestDefaultBrowserState');
+    // </if>
     await microtasksFinished();
   });
 
@@ -100,6 +126,77 @@ suite('HomePage', function() {
   // </if>
 
   // <if expr="not is_chromeos">
+  test('DefaultBrowserRow', async function() {
+    const section = homePage.shadowRoot.querySelector('settings-section');
+    const defaultBrowserRow =
+        homePage.shadowRoot.querySelector('#defaultBrowserRow');
+    assertTrue(!!section);
+    assertTrue(!!defaultBrowserRow);
+    assertEquals(defaultBrowserRow, section.firstElementChild);
+
+    assertTrue(isChildVisible(homePage, '#canBeDefaultBrowser'));
+    const makeDefaultLabel =
+        homePage.shadowRoot.querySelector('#makeDefaultLabel');
+    const button =
+        homePage.shadowRoot.querySelector<HTMLElement>('#setAsDefaultButton');
+    assertTrue(!!makeDefaultLabel);
+    assertTrue(!!button);
+    assertEquals(
+        loadTimeData.getString('defaultBrowserMakeDefault'),
+        makeDefaultLabel.textContent.trim());
+    button.click();
+    assertFalse(await defaultBrowserProxy.whenCalled('setAsDefaultBrowser'));
+
+    defaultBrowserProxy.resetResolver('setAsDefaultBrowser');
+    webUIListenerCallback(
+        'browser-default-state-changed', {...defaultBrowserInfo, canPin: true});
+    await microtasksFinished();
+    assertEquals(
+        loadTimeData.getString('defaultBrowserMakeDefaultAndPin'),
+        makeDefaultLabel.textContent.trim());
+    button.click();
+    assertTrue(await defaultBrowserProxy.whenCalled('setAsDefaultBrowser'));
+
+    const states: Array<[Partial<DefaultBrowserInfo>, string]> = [
+      [{isDefault: true}, '#isDefault'],
+      [{canBeDefault: false}, '#isSecondaryInstall'],
+      [{isDisabledByPolicy: true}, '#isUnknownError'],
+      [{isUnknownError: true}, '#isUnknownError'],
+    ];
+    for (const [override, visibleId] of states) {
+      webUIListenerCallback(
+          'browser-default-state-changed',
+          {...defaultBrowserInfo, ...override});
+      await microtasksFinished();
+      assertFalse(isChildVisible(homePage, '#canBeDefaultBrowser'));
+      for (const id
+               of ['#isDefault', '#isSecondaryInstall', '#isUnknownError']) {
+        assertEquals(id === visibleId, isChildVisible(homePage, id));
+      }
+    }
+  });
+
+  test('RequestsDefaultBrowserStateOnlyOnHomeRoutes', async function() {
+    homePage.remove();
+    defaultBrowserProxy.reset();
+    Router.getInstance().navigateTo(routes.GOOGLE_SERVICES);
+    homePage = document.createElement('settings-home-page');
+    document.body.appendChild(homePage);
+    await microtasksFinished();
+    assertEquals(
+        0, defaultBrowserProxy.getCallCount('requestDefaultBrowserState'));
+
+    Router.getInstance().navigateTo(routes.BASIC);
+    await defaultBrowserProxy.whenCalled('requestDefaultBrowserState');
+    assertEquals(
+        1, defaultBrowserProxy.getCallCount('requestDefaultBrowserState'));
+
+    Router.getInstance().navigateTo(routes.IMPORT_DATA);
+    await microtasksFinished();
+    assertEquals(
+        1, defaultBrowserProxy.getCallCount('requestDefaultBrowserState'));
+  });
+
   test('ImportDataButton', async function() {
     assertTrue(isChildVisible(homePage, '#importDataDialogTrigger'));
     const importDataRow =
