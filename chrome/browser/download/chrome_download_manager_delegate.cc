@@ -92,6 +92,7 @@
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/service_process_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/buildflags.h"
 #include "content/public/common/origin_util.h"
 #include "extensions/buildflags/buildflags.h"
@@ -1398,7 +1399,7 @@ void ChromeDownloadManagerDelegate::ChooseSavePath(
   base::OnceCallback<void(bool)> confirm_callback =
       base::BindOnce(&ChromeDownloadManagerDelegate::
                          RequestIncognitoSavePackageConfirmationDone,
-                     weak_ptr_factory_.GetWeakPtr(), web_contents,
+                     weak_ptr_factory_.GetWeakPtr(), web_contents->GetWeakPtr(),
                      suggested_path, std::move(callback));
   if (profile_->IsOffTheRecord()) {
     RequestIncognitoWarningConfirmation(web_contents,
@@ -2842,7 +2843,7 @@ void ChromeDownloadManagerDelegate::CancelAllEphemeralWarnings() {
 
 #if BUILDFLAG(IS_ANDROID)
 void ChromeDownloadManagerDelegate::RequestIncognitoSavePackageConfirmationDone(
-    content::WebContents* web_contents,
+    base::WeakPtr<content::WebContents> web_contents,
     const base::FilePath& suggested_path,
     content::SavePackagePathPickedCallback callback,
     bool accept) {
@@ -2854,7 +2855,7 @@ void ChromeDownloadManagerDelegate::RequestIncognitoSavePackageConfirmationDone(
   if (is_save_as_enabled) {
     base::FilePath mhtml_path = suggested_path.ReplaceExtension("mhtml");
     ShowDownloadDialog(
-        web_contents, 0 /* total_bytes */,
+        web_contents.get(), 0 /* total_bytes */,
         DownloadLocationDialogType::FORCE_PROMPT, mhtml_path,
         base::BindOnce(&OnSavePackageDownloadDialogClosed,
                        web_contents->GetURL(), std::move(callback)));
@@ -2865,8 +2866,7 @@ void ChromeDownloadManagerDelegate::RequestIncognitoSavePackageConfirmationDone(
       web_contents->GetURL(), suggested_path,
       base::BindOnce(
           &ChromeDownloadManagerDelegate::OnDetermineSavePackagePathDone,
-          weak_ptr_factory_.GetWeakPtr(), web_contents->GetWeakPtr(),
-          std::move(callback)));
+          weak_ptr_factory_.GetWeakPtr(), web_contents, std::move(callback)));
 }
 
 void ChromeDownloadManagerDelegate::OnDetermineSavePackagePathDone(

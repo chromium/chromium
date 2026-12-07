@@ -3920,6 +3920,63 @@ TEST_F(ChromeDownloadManagerDelegateTest, ChooseSavePath_AndroidDesktop) {
               dialog_bridge->GetDialogType());
   }
 }
+
+TEST_F(ChromeDownloadManagerDelegateTest,
+       ChooseSavePath_IncognitoWebContentsDestroyedBeforeConfirmation) {
+  class TestIncognitoDownloadManagerDelegate
+      : public TestChromeDownloadManagerDelegate {
+   public:
+    explicit TestIncognitoDownloadManagerDelegate(Profile* profile)
+        : TestChromeDownloadManagerDelegate(profile) {}
+    ~TestIncognitoDownloadManagerDelegate() override { Shutdown(); }
+
+    void RequestIncognitoWarningConfirmation(
+        content::WebContents* web_contents,
+        IncognitoWarningConfirmationCallback callback) override {
+      incognito_confirmation_callback_ = std::move(callback);
+    }
+
+    IncognitoWarningConfirmationCallback TakeIncognitoConfirmationCallback() {
+      return std::move(incognito_confirmation_callback_);
+    }
+
+   private:
+    IncognitoWarningConfirmationCallback incognito_confirmation_callback_;
+  };
+
+  base::test::ScopedFeatureList scoped_list;
+  scoped_list.InitAndDisableFeature(
+      download::features::kEnableDownloadSaveAsSystemFileDialog);
+
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  TestIncognitoDownloadManagerDelegate otr_delegate(otr_profile);
+  otr_delegate.SetDownloadManager(download_manager());
+
+  std::unique_ptr<content::WebContents> otr_web_contents =
+      content::WebContentsTester::CreateTestWebContents(otr_profile, nullptr);
+  base::FilePath suggested_path =
+      GetPathInDownloadDir(FILE_PATH_LITERAL("test_page.html"));
+
+  base::test::TestFuture<content::SavePackagePathPickedParams,
+                         content::SavePackageDownloadCreatedCallback>
+      future;
+  otr_delegate.ChooseSavePath(
+      otr_web_contents.get(), suggested_path, FILE_PATH_LITERAL("html"),
+      /*can_save_as_complete=*/true, future.GetCallback());
+
+  ChromeDownloadManagerDelegate::IncognitoWarningConfirmationCallback
+      confirm_callback = otr_delegate.TakeIncognitoConfirmationCallback();
+  ASSERT_TRUE(confirm_callback);
+
+  // Destroy the `WebContents` before the user confirms the incognito prompt.
+  otr_web_contents.reset();
+
+  // Running the callback after `WebContents` destruction should safely no-op.
+  std::move(confirm_callback).Run(/*accepted=*/true);
+
+  EXPECT_FALSE(future.IsReady());
+}
 #endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeDownloadManagerDelegateTest,
