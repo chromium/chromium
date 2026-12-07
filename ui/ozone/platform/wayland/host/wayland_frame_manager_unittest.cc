@@ -1008,10 +1008,9 @@ TEST_F(WaylandFrameManagerTest,
   frame_manager_->ClearStates();
 }
 
-// Regression test for crbug.com/582622866: hiding when multiple GPU frames are
-// queued in `pending_frames_` with an empty `submitted_frames_` queue must ack
-// all moved frames in submission order without hitting
-// `CHECK((*iter)->submission_acked)`.
+// Regression test for crbug.com/582622866: hiding a shown-but-unconfigured
+// window after multiple GPU swaps have been committed queues >=2 unacked
+// frames in `pending_frames_` and acks them in order on `Hide()`.
 TEST_F(WaylandFrameManagerTest, HideWithMultipleUnconfiguredPendingFrames) {
   InitBufferManager();
   {
@@ -1019,10 +1018,15 @@ TEST_F(WaylandFrameManagerTest, HideWithMultipleUnconfiguredPendingFrames) {
                                     window_->GetWidget());
     PostToServerAndWait([] {});
 
-    // Put `window_` into the unconfigured state so `RecordFrame()` keeps frames
-    // in `pending_frames_` without populating `submitted_frames_`.
+    // Put `window_` into the shown-but-unconfigured state, where frames pile
+    // up in `pending_frames_` until the initial configure.
     window_->Hide();
+    window_->Show(/*inactive=*/false);
+    ASSERT_TRUE(window_->IsVisible());
     ASSERT_FALSE(window_->received_configure_event());
+    // The fixture's frame manager is not the one owned by `window_`, so mirror
+    // the visibility notification the window sends to its own manager.
+    frame_manager_->OnWindowVisibilityChanged();
     ASSERT_EQ(0u, NumPendingFrames());
     ASSERT_EQ(0u, NumSubmittedFrames());
 
@@ -1076,6 +1080,118 @@ TEST_F(WaylandFrameManagerTest, HideWithMultipleUnconfiguredPendingFrames) {
     EXPECT_TRUE(LastSubmittedFrameAcked());
     Mock::VerifyAndClearExpectations(&mock_surface_gpu);
   }
+  PostToServerAndWait([] {});
+}
+
+// Regression test for crbug.com/479458083: a hidden window has no shell role,
+// so no configure event or frame callback will ever arrive for it. Its swaps
+// must be acked without committing to Wayland; holding them stalls the swap
+// ack forever, viz treats the unacked swap as a busy GPU, frame production
+// freezes, and the renderer never reaches its first meaningful layout. That
+// deadlocks embedders that wait for the first paint of a hidden window before
+// showing it (e.g. Electron's show:false + ready-to-show).
+TEST_F(WaylandFrameManagerTest, AckSwapWithoutCommit_HiddenUnmappedWindow) {
+  // Enable wp_presentation so ProcessOldSubmittedFrame()'s fake-feedback
+  // fallback does not mask the explicit SetFakeFeedback() on the
+  // ack-without-commit path.
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    ASSERT_TRUE(server->EnsureAndGetWpPresentation());
+  });
+  InitBufferManager();
+  ASSERT_TRUE(connection_->presentation());
+
+  // Put `window_` into the hidden, unmapped state with no shell role.
+  window_->Hide();
+  ASSERT_FALSE(window_->received_configure_event());
+  ASSERT_FALSE(window_->IsVisible());
+  // The fixture's frame manager is not the one owned by `window_`, so mirror
+  // the visibility notification the window sends to its own manager.
+  frame_manager_->OnWindowVisibilityChanged();
+
+  const uint32_t surface_id = window_->root_surface()->get_surface_id();
+  {
+    MockSurfaceGpu mock_surface_gpu(buffer_manager_gpu_.get(),
+                                    window_->GetWidget());
+    // The hidden window must never commit to Wayland; its swaps are acked
+    // without attaching a buffer or requesting a frame callback.
+    PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
+      auto* mock_surface = server->GetObject<wl::MockSurface>(surface_id);
+      ASSERT_TRUE(mock_surface);
+      EXPECT_CALL(*mock_surface, Attach(_, _, _)).Times(0);
+      EXPECT_CALL(*mock_surface, Frame(_)).Times(0);
+      EXPECT_CALL(*mock_surface, Commit()).Times(0);
+    });
+
+    auto commit_frame = [&](uint32_t id) {
+      buffer_manager_gpu_->CreateShmBasedBuffer(MakeFD(), kLength, kBufferSize,
+                                                id);
+      PostToServerAndWait([] {});
+      wl::WaylandOverlayConfig config;
+      config.buffer_id = id;
+      config.bounds_rect = {0, 0, kWidth, kHeight};
+      frame_manager_->RecordFrame(std::make_unique<WaylandFrame>(
+          id, gfx::FrameData(), window_->root_surface(), std::move(config)));
+    };
+
+    // Swaps on the hidden window are acked without commit as they arrive, so
+    // frame production never stalls.
+    for (uint32_t id = 1; id <= 3; ++id) {
+      base::RunLoop loop;
+      EXPECT_CALL(mock_surface_gpu,
+                  OnSubmission(id, gfx::SwapResult::SWAP_ACK, _));
+      EXPECT_CALL(mock_surface_gpu,
+                  OnPresentation(
+                      id, Property(&gfx::PresentationFeedback::failed, false)))
+          .WillOnce(InvokeWithoutArgs(&loop, &base::RunLoop::Quit));
+      commit_frame(id);
+      loop.Run();
+      Mock::VerifyAndClearExpectations(&mock_surface_gpu);
+    }
+    EXPECT_EQ(0u, NumPendingFrames());
+
+    // Nothing has committed to Wayland while the window stayed hidden.
+    PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
+      Mock::VerifyAndClearExpectations(
+          server->GetObject<wl::MockSurface>(surface_id));
+    });
+
+    // Showing the window gives it a shell role again and clears the
+    // ack-without-commit state, so the next frame waits in `pending_frames_`
+    // for the initial configure instead of being acked without commit.
+    window_->Show(/*inactive=*/false);
+    ASSERT_TRUE(window_->IsVisible());
+    ASSERT_FALSE(window_->received_configure_event());
+    // The fixture's frame manager is not the one owned by `window_`, so mirror
+    // the visibility notification the window sends to its own manager.
+    frame_manager_->OnWindowVisibilityChanged();
+    PostToServerAndWait([] {});
+
+    EXPECT_CALL(mock_surface_gpu, OnSubmission(_, _, _)).Times(0);
+    EXPECT_CALL(mock_surface_gpu, OnPresentation(_, _)).Times(0);
+    commit_frame(4u);
+    PostToServerAndWait([] {});
+    EXPECT_EQ(1u, NumPendingFrames());
+    Mock::VerifyAndClearExpectations(&mock_surface_gpu);
+
+    // Hiding again drains the held frame (failed feedback) and returns to
+    // acking swaps without commit.
+    {
+      base::RunLoop loop;
+      EXPECT_CALL(mock_surface_gpu, OnSubmission(4u, _, _));
+      EXPECT_CALL(mock_surface_gpu, OnPresentation(4u, _))
+          .WillOnce(InvokeWithoutArgs(&loop, &base::RunLoop::Quit));
+      frame_manager_->Hide();
+      loop.Run();
+      Mock::VerifyAndClearExpectations(&mock_surface_gpu);
+    }
+    EXPECT_EQ(0u, NumPendingFrames());
+  }
+
+  // Fire the presentation flush timer and flush the mojo pipe so no task
+  // (e.g. the surface unregistration posted by `~MockSurfaceGpu`) outlives
+  // `buffer_manager_gpu_`.
+  task_environment_.FastForwardBy(
+      WaylandFrameManager::GetPresentationFlushTimerDurationForTesting());
   PostToServerAndWait([] {});
 }
 
@@ -1196,9 +1312,10 @@ TEST_F(WaylandFrameManagerTest,
   Mock::VerifyAndClearExpectations(&delegate_);
 }
 
-// Tests that a never-shown (unmapped) toplevel window with active video capture
-// acks swaps immediately without committing to Wayland, and unblocks frames
-// queued before capture started.
+// Tests that a never-shown (unmapped) toplevel window acks swaps immediately
+// without committing to Wayland, with or without video capture
+// (crbug.com/479458083): toggling capture does not change the hidden-window
+// behavior.
 TEST_F(WaylandFrameManagerTest,
        AckSwapWithoutCommit_NeverShownWindowVideoCapturing) {
   InitBufferManager();
@@ -1237,30 +1354,7 @@ TEST_F(WaylandFrameManagerTest,
           gfx::RoundedCornersF(), /*surface_scale_factor=*/1.0f, kBounds);
     };
 
-    // Without video capture, frames on an unconfigured hidden window wait.
-    EXPECT_CALL(mock_surface_gpu, OnSubmission(_, _, _)).Times(0);
-    EXPECT_CALL(mock_surface_gpu, OnPresentation(_, _)).Times(0);
-    commit_frame(1u);
-    PostToServerAndWait([] {});
-    Mock::VerifyAndClearExpectations(&mock_surface_gpu);
-
-    // Enabling video capture immediately acks the pending frame without commit.
-    {
-      base::RunLoop loop;
-      EXPECT_CALL(mock_surface_gpu,
-                  OnSubmission(1u, gfx::SwapResult::SWAP_ACK, _));
-      EXPECT_CALL(mock_surface_gpu,
-                  OnPresentation(
-                      1u, Property(&gfx::PresentationFeedback::failed, false)))
-          .WillOnce(InvokeWithoutArgs(&loop, &base::RunLoop::Quit));
-      hidden_window->SetVideoCapture();
-      loop.Run();
-      Mock::VerifyAndClearExpectations(&mock_surface_gpu);
-    }
-
-    // Subsequent frames while hidden and captured are also acked without
-    // committing to Wayland.
-    for (uint32_t id = 2; id <= 3; ++id) {
+    auto expect_acked = [&](uint32_t id) {
       base::RunLoop loop;
       EXPECT_CALL(mock_surface_gpu,
                   OnSubmission(id, gfx::SwapResult::SWAP_ACK, _));
@@ -1271,15 +1365,20 @@ TEST_F(WaylandFrameManagerTest,
       commit_frame(id);
       loop.Run();
       Mock::VerifyAndClearExpectations(&mock_surface_gpu);
-    }
+    };
 
-    // Releasing video capture stops acking swaps on the hidden window.
+    // Even without video capture, a frame on a never-shown window is acked
+    // without commit; its configure event can never arrive.
+    expect_acked(1u);
+
+    // Frames while hidden and captured are acked the same way.
+    hidden_window->SetVideoCapture();
+    expect_acked(2u);
+    expect_acked(3u);
+
+    // Releasing capture changes nothing while the window stays hidden.
     hidden_window->ReleaseVideoCapture();
-    EXPECT_CALL(mock_surface_gpu, OnSubmission(_, _, _)).Times(0);
-    EXPECT_CALL(mock_surface_gpu, OnPresentation(_, _)).Times(0);
-    commit_frame(4u);
-    PostToServerAndWait([] {});
-    Mock::VerifyAndClearExpectations(&mock_surface_gpu);
+    expect_acked(4u);
 
     PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
       Mock::VerifyAndClearExpectations(

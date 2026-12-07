@@ -1284,7 +1284,19 @@ void WaylandFrameManager::EvaluateShouldAckSwapWithoutCommit() {
   // not hidden ones, matching WebContentsImpl.
   const bool ack_for_occluded =
       suspended && !hidden && IsBackgroundingOccludedWindowsDisabled();
-  should_ack_swap_without_commit_ = ack_for_capture || ack_for_occluded;
+  // A hidden window has no shell role: Hide() unmaps it and clears
+  // received_configure_event_, so no configure event and no frame callback
+  // will arrive while it stays hidden. Holding its frames would stall the
+  // swap ack forever and freeze frame production (viz treats an unacked swap
+  // as a busy GPU), deadlocking embedders that wait for the first paint of a
+  // hidden window before showing it. Ack those swaps without committing so
+  // viz keeps advancing, matching X11 which acks swaps while hidden. The
+  // configure check excludes a deferred hide, which keeps the window mapped
+  // and committing until its activation token is used.
+  const bool ack_for_no_shell_role =
+      hidden && !window_->received_configure_event();
+  should_ack_swap_without_commit_ =
+      ack_for_capture || ack_for_occluded || ack_for_no_shell_role;
   if (begin_frame_source_) {
     // Frames acked without commit still feed the video capturer or an
     // unthrottled occluded window, so keep producing them while suspended.

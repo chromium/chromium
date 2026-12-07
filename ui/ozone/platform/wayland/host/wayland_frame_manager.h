@@ -166,10 +166,11 @@ class WaylandFrameManager {
   // Checks if ACKs for swaps should be sent immediately instead of sending
   // frames to wayland.
   // This is done when window is SUSPENDED or hidden (unmapped) during video
-  // capture, or when a visible window is SUSPENDED with
-  // --disable-backgrounding-occluded-windows, to ensure rendering continues
-  // when compositors throttle occluded windows or the surface has no shell
-  // role.
+  // capture, when a visible window is SUSPENDED with
+  // --disable-backgrounding-occluded-windows, or when a hidden window has no
+  // shell role (so no configure event can arrive), to ensure rendering
+  // continues when compositors throttle occluded windows or the surface can
+  // never commit.
   void EvaluateShouldAckSwapWithoutCommit();
 
   // Checks if frames should be sent without setting frame callbacks. This is

@@ -1198,6 +1198,11 @@ bool WaylandWindow::Initialize(PlatformWindowInitProperties properties) {
 
   connection_->Flush();
 
+  // The window starts hidden with no shell role; evaluate swap acking once so
+  // frames recorded before the first Show() are not held for a configure
+  // event that cannot arrive. Not done in the ctor: IsVisible() is virtual.
+  frame_manager_->OnWindowVisibilityChanged();
+
   return true;
 }
 
