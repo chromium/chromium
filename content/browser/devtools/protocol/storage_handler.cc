@@ -280,7 +280,7 @@ class StorageHandler::IndexedDBObserver
  private:
   void ReconnectObserver() {
     DCHECK(!receiver_.is_bound());
-    if (!owner_) {
+    if (!owner_ || !owner_->storage_partition_) {
       return;
     }
 
@@ -291,6 +291,7 @@ class StorageHandler::IndexedDBObserver
         [](IndexedDBObserver* observer) {
           // If this observer disconnects because IndexedDB or the storage
           // service goes away, reconnect again.
+          observer->receiver_.reset();
           observer->ReconnectObserver();
         },
         this));
@@ -391,6 +392,15 @@ void StorageHandler::SetRenderer(int process_host_id,
   RenderProcessHost* process = RenderProcessHost::FromID(process_host_id);
   StoragePartition* new_storage_partition =
       process ? process->GetStoragePartition() : nullptr;
+  if (storage_partition_ != new_storage_partition) {
+    // The observers and quota override handle are bound to the previous
+    // storage partition, which may go away independently of this handler, so
+    // drop them along with it.
+    cache_storage_observer_.reset();
+    indexed_db_observer_.reset();
+    quota_override_handle_.reset();
+    quota_manager_observer_.reset();
+  }
   storage_partition_ = new_storage_partition;
   frame_host_ = frame_host;
 }
@@ -1051,6 +1061,9 @@ DispatchResponse StorageHandler::SetStorageBucketTracking(
 
 DispatchResponse StorageHandler::DeleteStorageBucket(
     std::unique_ptr<protocol::Storage::StorageBucket> bucket) {
+  if (!storage_partition_) {
+    return Response::InternalError();
+  }
   storage::QuotaManagerProxy* manager = GetQuotaManagerProxy();
   DCHECK(manager);
 

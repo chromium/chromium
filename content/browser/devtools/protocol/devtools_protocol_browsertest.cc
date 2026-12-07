@@ -3914,6 +3914,102 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, ReconnectPreservesState) {
   WaitForNotification("Runtime.executionContextsCleared");
 }
 
+// Commands that need the storage partition of the target must fail cleanly
+// on the browser target, which has no storage partition of its own.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       StorageDeleteStorageBucketOnBrowserTarget) {
+  AttachToBrowserTarget();
+  EXPECT_FALSE(SendCommandSync(
+      "Storage.deleteStorageBucket",
+      base::DictValue().Set(
+          "bucket",
+          base::DictValue().Set("storageKey", "x").Set("name", "y"))));
+  EXPECT_TRUE(error());
+}
+
+// Commands that need the storage partition of the target must fail cleanly
+// once the target has been disconnected from its WebContents.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, StorageOnDisconnectedTarget) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL test_url = embedded_test_server()->GetURL("/devtools/navigation.html");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), test_url, 1);
+  const std::string origin = url::Origin::Create(test_url).Serialize();
+
+  Attach();
+  ASSERT_TRUE(SendCommandSync("Storage.trackIndexedDBForOrigin",
+                              base::DictValue().Set("origin", origin)));
+
+  agent_host_->DisconnectWebContents();
+
+  EXPECT_FALSE(SendCommandSync(
+      "Storage.deleteStorageBucket",
+      base::DictValue().Set(
+          "bucket",
+          base::DictValue().Set("storageKey", origin + "/").Set("name", "y"))));
+  EXPECT_TRUE(error());
+  EXPECT_FALSE(SendCommandSync("Storage.trackIndexedDBForOrigin",
+                               base::DictValue().Set("origin", origin)));
+  EXPECT_TRUE(error());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       ServiceWorkerOnDisconnectedTarget) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL test_url = embedded_test_server()->GetURL("/devtools/navigation.html");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), test_url, 1);
+  const std::string origin = url::Origin::Create(test_url).Serialize();
+
+  Attach();
+  ASSERT_TRUE(SendCommandSync("ServiceWorker.enable"));
+
+  agent_host_->DisconnectWebContents();
+
+  EXPECT_FALSE(SendCommandSync("ServiceWorker.dispatchSyncEvent",
+                               base::DictValue()
+                                   .Set("origin", origin)
+                                   .Set("registrationId", "1")
+                                   .Set("tag", "t")
+                                   .Set("lastChance", false)));
+  EXPECT_TRUE(error());
+  EXPECT_FALSE(SendCommandSync("ServiceWorker.dispatchPeriodicSyncEvent",
+                               base::DictValue()
+                                   .Set("origin", origin)
+                                   .Set("registrationId", "1")
+                                   .Set("tag", "t")));
+  EXPECT_TRUE(error());
+  EXPECT_FALSE(SendCommandSync("ServiceWorker.deliverPushMessage",
+                               base::DictValue()
+                                   .Set("origin", origin)
+                                   .Set("registrationId", "1")
+                                   .Set("data", "d")));
+  EXPECT_TRUE(error());
+  EXPECT_TRUE(SendCommandSync("ServiceWorker.disable"));
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       BackgroundServiceOnDisconnectedTarget) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL test_url = embedded_test_server()->GetURL("/devtools/navigation.html");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), test_url, 1);
+
+  Attach();
+  agent_host_->DisconnectWebContents();
+
+  EXPECT_FALSE(
+      SendCommandSync("BackgroundService.clearEvents",
+                      base::DictValue().Set("service", "backgroundFetch")));
+  EXPECT_TRUE(error());
+  EXPECT_FALSE(SendCommandSync("BackgroundService.setRecording",
+                               base::DictValue()
+                                   .Set("shouldRecord", true)
+                                   .Set("service", "backgroundFetch")));
+  EXPECT_TRUE(error());
+  EXPECT_FALSE(
+      SendCommandSync("BackgroundService.startObserving",
+                      base::DictValue().Set("service", "backgroundFetch")));
+  EXPECT_TRUE(error());
+}
+
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, CrossSitePauseInBeforeUnload) {
   content::SetupCrossSiteRedirector(embedded_test_server());
   ASSERT_TRUE(embedded_test_server()->Start());

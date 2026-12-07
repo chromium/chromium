@@ -17,6 +17,9 @@ namespace protocol {
 
 namespace {
 
+constexpr char kNoContextError[] =
+    "Background services are not available for this target";
+
 devtools::proto::BackgroundService ServiceNameToEnum(
     const std::string& service_name) {
   if (service_name == BackgroundService::ServiceNameEnum::BackgroundFetch) {
@@ -153,7 +156,10 @@ Response BackgroundServiceHandler::Disable() {
 void BackgroundServiceHandler::StartObserving(
     const std::string& service,
     std::unique_ptr<StartObservingCallback> callback) {
-  CHECK(devtools_context_, base::NotFatalUntil::M159);
+  if (!devtools_context_) {
+    callback->sendFailure(Response::ServerError(kNoContextError));
+    return;
+  }
 
   auto service_enum = ServiceNameToEnum(service);
   if (service_enum == devtools::proto::BackgroundService::UNKNOWN) {
@@ -213,7 +219,9 @@ void BackgroundServiceHandler::DidGetLoggedEvents(
 
 Response BackgroundServiceHandler::SetRecording(bool should_record,
                                                 const std::string& service) {
-  CHECK(devtools_context_, base::NotFatalUntil::M159);
+  if (!devtools_context_) {
+    return Response::ServerError(kNoContextError);
+  }
 
   auto service_enum = ServiceNameToEnum(service);
   if (service_enum == devtools::proto::BackgroundService::UNKNOWN)
@@ -229,7 +237,9 @@ Response BackgroundServiceHandler::SetRecording(bool should_record,
 }
 
 Response BackgroundServiceHandler::ClearEvents(const std::string& service) {
-  CHECK(devtools_context_, base::NotFatalUntil::M159);
+  if (!devtools_context_) {
+    return Response::ServerError(kNoContextError);
+  }
 
   auto service_enum = ServiceNameToEnum(service);
   if (service_enum == devtools::proto::BackgroundService::UNKNOWN)

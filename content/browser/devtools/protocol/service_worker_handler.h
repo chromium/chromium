@@ -72,6 +72,8 @@ class ServiceWorkerHandler : public DevToolsDomainHandler,
                        int64_t version_id,
                        const ServiceWorkerContextObserver::ErrorInfo& info);
 
+  void StartContextWatcher();
+  void StopContextWatcher();
   void ClearForceUpdate();
 
   scoped_refptr<ServiceWorkerContextWrapper> context_;

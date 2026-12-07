@@ -135,6 +135,7 @@
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chrome/test/base/mixin_based_in_process_browser_test.h"
+#include "chrome/test/base/profile_destruction_waiter.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/guest_view/browser/guest_view_base.h"
 #include "components/guest_view/browser/guest_view_manager_delegate.h"
@@ -146,6 +147,7 @@
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/devtools_manager_delegate.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_utils.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -1196,6 +1198,65 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, CreateListDisposeBrowserContext) {
 }
 
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID)
+// The Storage domain of a page target that has been disconnected from its
+// WebContents must not retain or touch the storage partition of its former
+// browser context when that context goes away.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       StorageTrackingOnDisconnectedTargetAfterContextDispose) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  content::TestDevToolsProtocolClient browser_client;
+  browser_client.AttachToBrowserTarget();
+
+  const base::DictValue* result =
+      browser_client.SendCommandSync("Target.createBrowserContext");
+  ASSERT_TRUE(result);
+  const std::string context_id(*result->FindStr("browserContextId"));
+  result = browser_client.SendCommandSync(
+      "Target.createTarget", base::DictValue()
+                                 .Set("url", url.spec())
+                                 .Set("browserContextId", context_id));
+  ASSERT_TRUE(result);
+  scoped_refptr<content::DevToolsAgentHost> page_host =
+      content::DevToolsAgentHost::GetForId(
+          std::string(*result->FindStr("targetId")));
+  ASSERT_TRUE(page_host);
+  content::WebContents* page_contents = page_host->GetWebContents();
+  ASSERT_TRUE(page_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(page_contents));
+
+  // Use an untrusted client, which still gets the Storage domain, but not the
+  // Chrome-specific domains that keep pointers to profile keyed services.
+  SetIsTrusted(false);
+  AttachToWebContents(page_contents);
+  const std::string origin = url::Origin::Create(url).Serialize();
+  ASSERT_TRUE(SendCommandSync("Storage.trackIndexedDBForOrigin",
+                              base::DictValue().Set("origin", origin)));
+  ASSERT_TRUE(SendCommandSync("Storage.trackCacheStorageForOrigin",
+                              base::DictValue().Set("origin", origin)));
+  ASSERT_TRUE(SendCommandSync(
+      "Storage.overrideQuotaForOrigin",
+      base::DictValue().Set("origin", origin).Set("quotaSize", 1024)));
+
+  page_host->DisconnectWebContents();
+  ProfileDestructionWaiter profile_destruction_waiter(
+      Profile::FromBrowserContext(page_contents->GetBrowserContext()));
+  ASSERT_TRUE(browser_client.SendCommandSync(
+      "Target.disposeBrowserContext",
+      base::DictValue().Set("browserContextId", context_id)));
+  profile_destruction_waiter.Wait();
+  // Let the storage backends of the destroyed storage partition shut down and
+  // disconnect their observers.
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(SendCommandSync("Storage.trackIndexedDBForOrigin",
+                               base::DictValue().Set("origin", origin)));
+  browser_client.DetachProtocolClient();
+}
+
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
                        NoInputEventsSentToBrowserWhenDisallowed) {

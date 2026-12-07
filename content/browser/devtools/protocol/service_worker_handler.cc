@@ -267,19 +267,29 @@ void ServiceWorkerHandler::Wire(UberDispatcher* dispatcher) {
 void ServiceWorkerHandler::SetRenderer(int process_host_id,
                                        RenderFrameHostImpl* frame_host) {
   RenderProcessHost* process_host = RenderProcessHost::FromID(process_host_id);
-  // Do not call UpdateHosts yet, wait for load to commit.
-  if (!process_host) {
-    ClearForceUpdate();
-    context_ = nullptr;
-    return;
+  StoragePartitionImpl* new_storage_partition = nullptr;
+  BrowserContext* new_browser_context = nullptr;
+  scoped_refptr<ServiceWorkerContextWrapper> new_context;
+  if (process_host) {
+    new_storage_partition =
+        static_cast<StoragePartitionImpl*>(process_host->GetStoragePartition());
+    CHECK(new_storage_partition, base::NotFatalUntil::M159);
+    new_browser_context = process_host->GetBrowserContext();
+    new_context = static_cast<ServiceWorkerContextWrapper*>(
+        new_storage_partition->GetServiceWorkerContext());
   }
 
-  storage_partition_ =
-      static_cast<StoragePartitionImpl*>(process_host->GetStoragePartition());
-  CHECK(storage_partition_, base::NotFatalUntil::M159);
-  browser_context_ = process_host->GetBrowserContext();
-  context_ = static_cast<ServiceWorkerContextWrapper*>(
-      storage_partition_->GetServiceWorkerContext());
+  // Do not call UpdateHosts yet, wait for load to commit.
+  if (storage_partition_ != new_storage_partition) {
+    ClearForceUpdate();
+    StopContextWatcher();
+    storage_partition_ = new_storage_partition;
+    browser_context_ = new_browser_context;
+    context_ = std::move(new_context);
+    if (enabled_ && context_) {
+      StartContextWatcher();
+    }
+  }
 }
 
 Response ServiceWorkerHandler::Enable() {
@@ -289,15 +299,7 @@ Response ServiceWorkerHandler::Enable() {
     return CreateContextErrorResponse();
   enabled_ = true;
 
-  context_watcher_ = base::MakeRefCounted<ServiceWorkerContextWatcher>(
-      context_,
-      base::BindRepeating(&ServiceWorkerHandler::OnWorkerRegistrationUpdated,
-                          weak_factory_.GetWeakPtr()),
-      base::BindRepeating(&ServiceWorkerHandler::OnWorkerVersionUpdated,
-                          weak_factory_.GetWeakPtr()),
-      base::BindRepeating(&ServiceWorkerHandler::OnErrorReported,
-                          weak_factory_.GetWeakPtr()));
-  context_watcher_->Start();
+  StartContextWatcher();
 
   return Response::Success();
 }
@@ -308,9 +310,7 @@ Response ServiceWorkerHandler::Disable() {
   enabled_ = false;
 
   ClearForceUpdate();
-  CHECK(context_watcher_, base::NotFatalUntil::M159);
-  context_watcher_->Stop();
-  context_watcher_ = nullptr;
+  StopContextWatcher();
   return Response::Success();
 }
 
@@ -428,8 +428,9 @@ Response ServiceWorkerHandler::DispatchSyncEvent(
     bool last_chance) {
   if (!enabled_)
     return CreateDomainNotEnabledErrorResponse();
-  if (!storage_partition_)
+  if (!storage_partition_ || !context_) {
     return CreateContextErrorResponse();
+  }
   int64_t id = 0;
   if (!base::StringToInt64(registration_id, &id))
     return CreateInvalidVersionIdErrorResponse();
@@ -452,8 +453,9 @@ Response ServiceWorkerHandler::DispatchPeriodicSyncEvent(
     const std::string& tag) {
   if (!enabled_)
     return CreateDomainNotEnabledErrorResponse();
-  if (!storage_partition_)
+  if (!storage_partition_ || !context_) {
     return CreateContextErrorResponse();
+  }
   int64_t id = 0;
   if (!base::StringToInt64(registration_id, &id))
     return CreateInvalidVersionIdErrorResponse();
@@ -556,6 +558,27 @@ void ServiceWorkerHandler::OnErrorReported(
           .SetLineNumber(info.line_number)
           .SetColumnNumber(info.column_number)
           .Build());
+}
+
+void ServiceWorkerHandler::StartContextWatcher() {
+  DCHECK(context_);
+  DCHECK(!context_watcher_);
+  context_watcher_ = base::MakeRefCounted<ServiceWorkerContextWatcher>(
+      context_,
+      base::BindRepeating(&ServiceWorkerHandler::OnWorkerRegistrationUpdated,
+                          weak_factory_.GetWeakPtr()),
+      base::BindRepeating(&ServiceWorkerHandler::OnWorkerVersionUpdated,
+                          weak_factory_.GetWeakPtr()),
+      base::BindRepeating(&ServiceWorkerHandler::OnErrorReported,
+                          weak_factory_.GetWeakPtr()));
+  context_watcher_->Start();
+}
+
+void ServiceWorkerHandler::StopContextWatcher() {
+  if (context_watcher_) {
+    context_watcher_->Stop();
+    context_watcher_ = nullptr;
+  }
 }
 
 void ServiceWorkerHandler::ClearForceUpdate() {
