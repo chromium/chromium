@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
 
+#include <optional>
+
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/browser_process.h"
@@ -178,7 +180,8 @@ void SavedTabGroupWebContentsListener::PerformNavigation(const GURL& url) {
   // Start loading the URL. Mark the navigation as sync initiated to avoid ping
   // pong issues.
   content::NavigationController::LoadURLParams params(url);
-  auto navigation_ui_data = std::make_unique<ChromeNavigationUIData>();
+  auto navigation_ui_data = std::make_unique<ChromeNavigationUIData>(
+      /*navigation_initiator=*/std::nullopt);
   navigation_ui_data->set_navigation_initiated_from_sync(true);
   params.navigation_ui_data = std::move(navigation_ui_data);
 

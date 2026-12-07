@@ -19,6 +19,7 @@
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/preloading/prefetch/no_state_prefetch/no_state_prefetch_manager_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
@@ -57,7 +58,8 @@ using ChromeNavigationUIDataTest = ChromeRenderViewHostTestHarness;
 // start.
 TEST_F(ChromeNavigationUIDataTest, UnboundUntilPopulateFromNavigationHandle) {
   constexpr int64_t kBookmarkId = 42;
-  auto upfront_ui_data = std::make_unique<ChromeNavigationUIData>();
+  auto upfront_ui_data = std::make_unique<ChromeNavigationUIData>(
+      /*navigation_initiator=*/std::nullopt);
   upfront_ui_data->set_bookmark_id(kBookmarkId);
   upfront_ui_data->set_is_using_https_as_default_scheme(true);
   upfront_ui_data->set_force_no_https_upgrade(true);
@@ -97,9 +99,9 @@ TEST_F(ChromeNavigationUIDataTest, UnboundUntilPopulateFromNavigationHandle) {
 }
 
 // Verifies `Clone()` copies all fields while
-// `MaybeCreateForRedispatchedNavigation()` only carries over allowlisted
-// cross-navigation fields (or returns `nullptr` when no allowlisted field is
-// set) and strips `EnvironmentData` and `offline_page_data_`.
+// `MaybeCreateForRedispatchedNavigation()` carries over only
+// `RedispatchCarriedData` (or returns `nullptr` when all carried fields are at
+// their defaults) and strips `EnvironmentData` and `offline_page_data_`.
 TEST_F(ChromeNavigationUIDataTest,
        CloneVsMaybeCreateForRedispatchedNavigation) {
   constexpr int64_t kBookmarkId = 99;
@@ -107,12 +109,27 @@ TEST_F(ChromeNavigationUIDataTest,
   constexpr int64_t kTwaLaunchToken = 555;
 #endif
 
-  ChromeNavigationUIData no_allowlisted_fields;
-  no_allowlisted_fields.set_bookmark_id(kBookmarkId);
-  no_allowlisted_fields.set_is_using_https_as_default_scheme(true);
-  no_allowlisted_fields.set_force_no_https_upgrade(true);
-  EXPECT_EQ(nullptr,
-            no_allowlisted_fields.MaybeCreateForRedispatchedNavigation());
+  // No carried field set: re-dispatch yields `nullptr` even if other
+  // caller-set fields are set.
+  ChromeNavigationUIData no_carried_fields(
+      /*navigation_initiator=*/std::nullopt);
+  no_carried_fields.set_bookmark_id(kBookmarkId);
+  no_carried_fields.set_is_using_https_as_default_scheme(true);
+  no_carried_fields.set_force_no_https_upgrade(true);
+  EXPECT_EQ(nullptr, no_carried_fields.MaybeCreateForRedispatchedNavigation());
+
+  // Only the initiator set: re-dispatch carries it over.
+  ChromeNavigationUIData initiator_only(
+      chrome_navigation_initiator::kOmniboxDirectUrlInput);
+  std::unique_ptr<content::NavigationUIData> initiator_only_redispatch =
+      initiator_only.MaybeCreateForRedispatchedNavigation();
+  ASSERT_NE(nullptr, initiator_only_redispatch);
+  const auto* initiator_only_chrome =
+      static_cast<const ChromeNavigationUIData*>(
+          initiator_only_redispatch.get());
+  EXPECT_FALSE(initiator_only_chrome->navigation_initiated_from_sync());
+  EXPECT_EQ(chrome_navigation_initiator::kOmniboxDirectUrlInput,
+            initiator_only_chrome->navigation_initiator());
 
   actor::ActorKeyedServiceFactory::GetInstance()->SetTestingFactory(
       profile(), base::BindRepeating([](content::BrowserContext* context)
@@ -134,7 +151,8 @@ TEST_F(ChromeNavigationUIDataTest,
   ASSERT_NE(actor::TaskId(), expected_task_id);
   actor::AddTabToTask(tab_state.tab, *actor_service->GetTask(expected_task_id));
 
-  auto upfront_ui_data = std::make_unique<ChromeNavigationUIData>();
+  auto upfront_ui_data = std::make_unique<ChromeNavigationUIData>(
+      chrome_navigation_initiator::kOmniboxDirectUrlInput);
   upfront_ui_data->set_bookmark_id(kBookmarkId);
   upfront_ui_data->set_is_using_https_as_default_scheme(true);
   upfront_ui_data->set_force_no_https_upgrade(true);
@@ -163,6 +181,7 @@ TEST_F(ChromeNavigationUIDataTest,
   ASSERT_TRUE(nav1_ui_data->is_bound_for_testing());
   EXPECT_EQ(expected_task_id, nav1_ui_data->actor_task_id());
 
+  // Same-navigation copy: copies all fields, including `EnvironmentData`.
   std::unique_ptr<content::NavigationUIData> intra_nav_clone =
       nav1_ui_data->Clone();
   const auto* cloned_bound =
@@ -172,6 +191,8 @@ TEST_F(ChromeNavigationUIDataTest,
   EXPECT_TRUE(cloned_bound->is_using_https_as_default_scheme());
   EXPECT_TRUE(cloned_bound->force_no_https_upgrade());
   EXPECT_TRUE(cloned_bound->navigation_initiated_from_sync());
+  EXPECT_EQ(chrome_navigation_initiator::kOmniboxDirectUrlInput,
+            cloned_bound->navigation_initiator());
   EXPECT_EQ(expected_task_id, cloned_bound->actor_task_id());
 #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
   ASSERT_NE(nullptr, cloned_bound->GetOfflinePageNavigationUIData());
@@ -189,31 +210,36 @@ TEST_F(ChromeNavigationUIDataTest,
             cloned_bound->GetExtensionNavigationUIData()->frame_tree_node_id());
 #endif
 
-  std::unique_ptr<content::NavigationUIData> cross_nav_clone =
+  // Re-dispatch: keeps only `RedispatchCarriedData` and drops the rest.
+  std::unique_ptr<content::NavigationUIData> redispatched =
       nav1_ui_data->MaybeCreateForRedispatchedNavigation();
-  ASSERT_NE(nullptr, cross_nav_clone);
-  const auto* cloned_unbound =
-      static_cast<const ChromeNavigationUIData*>(cross_nav_clone.get());
-  EXPECT_FALSE(cloned_unbound->is_bound_for_testing());
-  EXPECT_EQ(std::nullopt, cloned_unbound->bookmark_id());
-  EXPECT_FALSE(cloned_unbound->is_using_https_as_default_scheme());
-  EXPECT_FALSE(cloned_unbound->force_no_https_upgrade());
-  EXPECT_TRUE(cloned_unbound->navigation_initiated_from_sync());
-  EXPECT_EQ(actor::TaskId(), cloned_unbound->actor_task_id());
+  ASSERT_NE(nullptr, redispatched);
+  const auto* redispatched_unbound =
+      static_cast<const ChromeNavigationUIData*>(redispatched.get());
+  EXPECT_FALSE(redispatched_unbound->is_bound_for_testing());
+  EXPECT_EQ(std::nullopt, redispatched_unbound->bookmark_id());
+  EXPECT_FALSE(redispatched_unbound->is_using_https_as_default_scheme());
+  EXPECT_FALSE(redispatched_unbound->force_no_https_upgrade());
+  EXPECT_TRUE(redispatched_unbound->navigation_initiated_from_sync());
+  EXPECT_EQ(chrome_navigation_initiator::kOmniboxDirectUrlInput,
+            redispatched_unbound->navigation_initiator());
+  EXPECT_EQ(actor::TaskId(), redispatched_unbound->actor_task_id());
 #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
-  ASSERT_NE(nullptr, cloned_unbound->GetOfflinePageNavigationUIData());
+  ASSERT_NE(nullptr, redispatched_unbound->GetOfflinePageNavigationUIData());
   EXPECT_NE(nav1_ui_data->GetOfflinePageNavigationUIData(),
-            cloned_unbound->GetOfflinePageNavigationUIData());
-  EXPECT_FALSE(
-      cloned_unbound->GetOfflinePageNavigationUIData()->is_offline_page());
+            redispatched_unbound->GetOfflinePageNavigationUIData());
+  EXPECT_FALSE(redispatched_unbound->GetOfflinePageNavigationUIData()
+                   ->is_offline_page());
 #endif
 #if BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(std::nullopt, cloned_unbound->twa_launch_token());
+  EXPECT_EQ(std::nullopt, redispatched_unbound->twa_launch_token());
 #endif
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  EXPECT_EQ(nullptr, cloned_unbound->GetExtensionNavigationUIData());
+  EXPECT_EQ(nullptr, redispatched_unbound->GetExtensionNavigationUIData());
 #endif
 
+  // Binding the re-dispatched instance to a new navigation snapshots fresh
+  // `EnvironmentData` while preserving carried fields.
   std::unique_ptr<content::WebContents> second_web_contents =
       content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
   ASSERT_NE(main_rfh()->GetFrameTreeNodeId(),
@@ -221,7 +247,7 @@ TEST_F(ChromeNavigationUIDataTest,
 
   const GURL kUrl2("http://example.com/fallback");
   content::NavigationController::LoadURLParams load_params_2(kUrl2);
-  load_params_2.navigation_ui_data = std::move(cross_nav_clone);
+  load_params_2.navigation_ui_data = std::move(redispatched);
 
   second_web_contents->GetController().LoadURLWithParams(load_params_2);
   auto nav2 = content::NavigationSimulator::CreateFromPending(
@@ -236,6 +262,8 @@ TEST_F(ChromeNavigationUIDataTest,
   EXPECT_EQ(std::nullopt, nav2_ui_data->bookmark_id());
   EXPECT_FALSE(nav2_ui_data->is_using_https_as_default_scheme());
   EXPECT_TRUE(nav2_ui_data->navigation_initiated_from_sync());
+  EXPECT_EQ(chrome_navigation_initiator::kOmniboxDirectUrlInput,
+            nav2_ui_data->navigation_initiator());
   EXPECT_EQ(actor::TaskId(), nav2_ui_data->actor_task_id());
 #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
   ASSERT_NE(nullptr, nav2_ui_data->GetOfflinePageNavigationUIData());
@@ -275,8 +303,10 @@ TEST_F(ChromeNavigationUIDataTest, CloneUnboundOrNew) {
   ASSERT_NE(nullptr, from_null);
   EXPECT_FALSE(from_null->is_bound_for_testing());
   EXPECT_EQ(std::nullopt, from_null->bookmark_id());
+  EXPECT_EQ(std::nullopt, from_null->navigation_initiator());
 
-  auto source = std::make_unique<ChromeNavigationUIData>();
+  auto source = std::make_unique<ChromeNavigationUIData>(
+      chrome_navigation_initiator::kBookmarkBar);
   source->set_bookmark_id(kBookmarkId);
   source->set_is_using_https_as_default_scheme(true);
   source->set_force_no_https_upgrade(true);
@@ -291,6 +321,8 @@ TEST_F(ChromeNavigationUIDataTest, CloneUnboundOrNew) {
   EXPECT_TRUE(cloned_unbound->is_using_https_as_default_scheme());
   EXPECT_TRUE(cloned_unbound->force_no_https_upgrade());
   EXPECT_TRUE(cloned_unbound->navigation_initiated_from_sync());
+  EXPECT_EQ(chrome_navigation_initiator::kBookmarkBar,
+            cloned_unbound->navigation_initiator());
 
   auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
       GURL("https://example.com/"), web_contents());
@@ -302,7 +334,7 @@ TEST_F(ChromeNavigationUIDataTest, CloneUnboundOrNew) {
   EXPECT_CHECK_DEATH(ChromeNavigationUIData::CloneUnboundOrNew(&bound_source));
 
 #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
-  ChromeNavigationUIData offline_source;
+  ChromeNavigationUIData offline_source(/*navigation_initiator=*/std::nullopt);
   offline_source.SetOfflinePageNavigationUIData(
       offline_pages::OfflinePageNavigationUIData(/*is_offline_page=*/true));
   EXPECT_CHECK_DEATH(

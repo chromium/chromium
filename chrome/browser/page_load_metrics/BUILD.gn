@@ -144,6 +144,7 @@ source_set("impl") {
     "//chrome/browser/optimization_guide",
     "//chrome/browser/predictors",
     "//chrome/browser/preloading/prefetch/no_state_prefetch",
+    "//chrome/browser/renderer_host",
     "//chrome/browser/search",
     "//chrome/browser/search_engines",
     "//chrome/browser/signin",
@@ -287,6 +288,7 @@ source_set("unit_tests") {
       "page_load_metrics_initialize_unittest.cc",
     ]
     deps += [
+      "//chrome/browser/renderer_host",
       "//chrome/browser/ui:test_support",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/tabs:test_support",

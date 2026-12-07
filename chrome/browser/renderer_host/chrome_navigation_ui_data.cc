@@ -5,6 +5,7 @@
 #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -14,6 +15,7 @@
 #include "chrome/browser/preloading/prefetch/no_state_prefetch/chrome_no_state_prefetch_contents_delegate.h"
 #include "components/actor/core/task_id.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_contents.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/buildflags/buildflags.h"
@@ -48,10 +50,16 @@ ChromeNavigationUIData::EnvironmentData&
 ChromeNavigationUIData::EnvironmentData::operator=(EnvironmentData&&) noexcept =
     default;
 
-ChromeNavigationUIData::ChromeNavigationUIData() = default;
+ChromeNavigationUIData::ChromeNavigationUIData(
+    std::optional<page_load_metrics::NavigationInitiator> navigation_initiator)
+    : carried_{.navigation_initiator = navigation_initiator} {}
 
 ChromeNavigationUIData::ChromeNavigationUIData(const ChromeNavigationUIData&) =
     default;
+
+ChromeNavigationUIData::ChromeNavigationUIData(
+    const RedispatchCarriedData& carried)
+    : carried_(carried) {}
 
 ChromeNavigationUIData::ChromeNavigationUIData(
     content::NavigationHandle* navigation_handle) {
@@ -106,7 +114,8 @@ std::unique_ptr<ChromeNavigationUIData>
 ChromeNavigationUIData::CloneUnboundOrNew(
     const ChromeNavigationUIData* navigation_ui_data) {
   if (!navigation_ui_data) {
-    return std::make_unique<ChromeNavigationUIData>();
+    return std::make_unique<ChromeNavigationUIData>(
+        /*navigation_initiator=*/std::nullopt);
   }
 
   CHECK(!navigation_ui_data->env_.has_value());
@@ -123,13 +132,10 @@ std::unique_ptr<content::NavigationUIData> ChromeNavigationUIData::Clone() {
 
 std::unique_ptr<content::NavigationUIData>
 ChromeNavigationUIData::MaybeCreateForRedispatchedNavigation() {
-  if (!navigation_initiated_from_sync_) {
+  // All carried fields at their defaults: equivalent to no upfront data.
+  if (carried_ == RedispatchCarriedData()) {
     return nullptr;
   }
-  // Carry `navigation_initiated_from_sync_` so throttles that re-dispatch a
-  // sync-initiated navigation via `OpenURLParams::FromNavigationHandle()` do
-  // not echo the re-issued navigation back to sync (preventing ping-pong).
-  auto copy = std::make_unique<ChromeNavigationUIData>();
-  copy->navigation_initiated_from_sync_ = true;
-  return copy;
+
+  return base::WrapUnique(new ChromeNavigationUIData(carried_));
 }

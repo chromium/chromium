@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator_browsertest.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/compiler_specific.h"
 #include "base/strings/strcat.h"
@@ -3175,11 +3176,11 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
 // `OpenURLParams::FromNavigationHandle()` and `WebContents::OpenURL()` (which
 // populates an explicit primary main frame `FrameTreeNodeId` and routes
 // through `Navigate()` -> `LoadURLParamsFromNavigateParams()`) preserves
-// allowlisted `ChromeNavigationUIData` fields while resetting single-attempt
+// carried `ChromeNavigationUIData` fields while resetting single-attempt
 // caller-supplied fields.
 IN_PROC_BROWSER_TEST_F(
     BrowserNavigatorTest,
-    ReissuedMainFrameNavigationCarriesAllowlistedNavigationUIData) {
+    ReissuedMainFrameNavigationPreservesCarriedNavigationUIData) {
   constexpr int64_t kBookmarkId = 42;
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL initial_url = embedded_test_server()->GetURL("/title1.html");
@@ -3194,8 +3195,8 @@ IN_PROC_BROWSER_TEST_F(
   NavigateParams initial_params(MakeNavigateParams());
   initial_params.url = initial_url;
   initial_params.disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
-  initial_params.navigation_ui_data =
-      std::make_unique<ChromeNavigationUIData>();
+  initial_params.navigation_ui_data = std::make_unique<ChromeNavigationUIData>(
+      /*navigation_initiator=*/std::nullopt);
   initial_params.navigation_ui_data->set_bookmark_id(kBookmarkId);
   initial_params.navigation_ui_data->set_force_no_https_upgrade(true);
 #if !BUILDFLAG(IS_ANDROID)

@@ -17,7 +17,8 @@ static int64_t JNI_ChromeNavigationUiData_Create(
     std::optional<int64_t> bookmark_id,
     std::optional<int64_t> twa_launch_token,
     bool force_no_https_upgrade) {
-  ChromeNavigationUIData* ui_data = new ChromeNavigationUIData();
+  ChromeNavigationUIData* ui_data =
+      new ChromeNavigationUIData(/*navigation_initiator=*/std::nullopt);
   ui_data->set_bookmark_id(bookmark_id);
   ui_data->set_twa_launch_token(twa_launch_token);
   ui_data->set_force_no_https_upgrade(force_no_https_upgrade);

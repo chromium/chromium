@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -240,7 +241,8 @@ TEST_F(BrowserNavigatorParamsUtilsTest,
   content::OpenURLParams open_url_params(
       GURL(kUrl3), content::Referrer(), WindowOpenDisposition::kCurrentTab,
       ui::PAGE_TRANSITION_TYPED, /*is_renderer_initiated=*/false);
-  auto upfront_ui_data = std::make_unique<ChromeNavigationUIData>();
+  auto upfront_ui_data = std::make_unique<ChromeNavigationUIData>(
+      /*navigation_initiator=*/std::nullopt);
   upfront_ui_data->set_bookmark_id(kBookmarkId);
   upfront_ui_data->set_is_using_https_as_default_scheme(true);
   upfront_ui_data->set_force_no_https_upgrade(true);
@@ -294,7 +296,8 @@ TEST_F(BrowserNavigatorParamsUtilsTest,
   constexpr int64_t kOverlayBookmarkId = 456;
 
   NavigateParams overlay_params = NavigateParamsForTest(GURL(kUrl3));
-  auto bookmark_only = std::make_unique<ChromeNavigationUIData>();
+  auto bookmark_only = std::make_unique<ChromeNavigationUIData>(
+      /*navigation_initiator=*/std::nullopt);
   bookmark_only->set_bookmark_id(kOverlayBookmarkId);
   overlay_params.navigation_ui_data = std::move(bookmark_only);
   overlay_params.is_using_https_as_default_scheme = true;
@@ -318,14 +321,15 @@ TEST_F(BrowserNavigatorParamsUtilsTest,
 
 // Verifies re-issued main-frame navigations carrying an explicit primary main
 // frame `FrameTreeNodeId` and `MaybeCreateForRedispatchedNavigation()` output
-// (as produced by `OpenURLParams::FromNavigationHandle()`) forward allowlisted
+// (as produced by `OpenURLParams::FromNavigationHandle()`) forward carried
 // fields through `FillNavigateParamsFromOpenURLParams()` and
 // `LoadURLParamsFromNavigateParams()`.
 TEST_F(BrowserNavigatorParamsUtilsTest,
        ForwardsClonedNavigationUIDataOnPrimaryMainFrameFallback) {
   constexpr int64_t kBookmarkId = 123;
 
-  auto original_ui_data = std::make_unique<ChromeNavigationUIData>();
+  auto original_ui_data = std::make_unique<ChromeNavigationUIData>(
+      /*navigation_initiator=*/std::nullopt);
   original_ui_data->set_bookmark_id(kBookmarkId);
   original_ui_data->set_is_using_https_as_default_scheme(true);
   original_ui_data->set_navigation_initiated_from_sync(true);

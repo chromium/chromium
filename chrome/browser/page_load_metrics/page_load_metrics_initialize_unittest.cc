@@ -5,6 +5,7 @@
 #include "chrome/browser/page_load_metrics/page_load_metrics_initialize.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,6 +16,8 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/global_features_test_support.h"
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
+#include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/test/fake_global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -24,13 +27,20 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/observers/core/largest_contentful_paint_handler.h"
 #include "components/page_load_metrics/browser/observers/core/uma_page_load_metrics_observer.h"
 #include "components/page_load_metrics/common/test/page_load_metrics_test_util.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/navigation_simulator.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/base/test/mock_base_window.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "url/gurl.h"
@@ -51,6 +61,28 @@ class GlobalFeaturesFake : public GlobalFeatures {
 std::unique_ptr<GlobalFeatures> CreateGlobalFeatures() {
   return std::make_unique<GlobalFeaturesFake>();
 }
+
+// Records `page_load_metrics::GetNavigationInitiator()` at each
+// `DidStartNavigation()`.
+class DidStartInitiatorRecorder : public content::WebContentsObserver {
+ public:
+  explicit DidStartInitiatorRecorder(content::WebContents* web_contents)
+      : content::WebContentsObserver(web_contents) {}
+
+  void DidStartNavigation(
+      content::NavigationHandle* navigation_handle) override {
+    initiators_.push_back(
+        page_load_metrics::GetNavigationInitiator(*navigation_handle));
+  }
+
+  const std::vector<page_load_metrics::NavigationInitiator>& initiators()
+      const {
+    return initiators_;
+  }
+
+ private:
+  std::vector<page_load_metrics::NavigationInitiator> initiators_;
+};
 
 }  // namespace
 
@@ -400,4 +432,71 @@ TEST_F(PageLoadMetricsInitializeTest, SameWindowDiscardedTabClassification) {
   // NewWindow suffix histograms should not be logged.
   histogram_tester.ExpectTotalCount(
       "PageLoad.PaintTiming.NavigationToFirstContentfulPaint.NewWindow", 0);
+}
+
+// A navigation started with a `NavigationInitiator` on its upfront
+// `ChromeNavigationUIData` reports that initiator at `DidStartNavigation()`.
+TEST_F(PageLoadMetricsInitializeTest,
+       NavigationWithInitiatorReportsItAtDidStartNavigation) {
+  std::unique_ptr<content::WebContents> web_contents = CreateTestWebContents();
+  AttachMockTab(web_contents.get(), mock_browser_window_interface_.get());
+  InitializePageLoadMetricsForWebContents(web_contents.get());
+  DidStartInitiatorRecorder recorder(web_contents.get());
+
+  content::NavigationController::LoadURLParams load_params(
+      GURL("https://example.com/"));
+  load_params.transition_type = ui::PAGE_TRANSITION_TYPED;
+  load_params.navigation_ui_data = std::make_unique<ChromeNavigationUIData>(
+      chrome_navigation_initiator::kOmniboxDirectUrlInput);
+
+  web_contents->GetController().LoadURLWithParams(load_params);
+  auto nav = content::NavigationSimulator::CreateFromPending(
+      web_contents->GetController());
+  ASSERT_NE(nullptr, nav->GetNavigationHandle());
+  EXPECT_THAT(recorder.initiators(),
+              testing::ElementsAre(
+                  chrome_navigation_initiator::kOmniboxDirectUrlInput));
+}
+
+// A navigation re-dispatched via `OpenURLParams::FromNavigationHandle()` (e.g.
+// an HTTP fallback by a throttle) reports the original navigation's
+// `NavigationInitiator`.
+TEST_F(PageLoadMetricsInitializeTest, RedispatchedNavigationKeepsInitiator) {
+  std::unique_ptr<content::WebContents> web_contents = CreateTestWebContents();
+  AttachMockTab(web_contents.get(), mock_browser_window_interface_.get());
+  InitializePageLoadMetricsForWebContents(web_contents.get());
+  DidStartInitiatorRecorder recorder(web_contents.get());
+
+  content::NavigationController::LoadURLParams load_params_1(
+      GURL("https://example.com/"));
+  load_params_1.transition_type = ui::PAGE_TRANSITION_TYPED;
+  load_params_1.navigation_ui_data = std::make_unique<ChromeNavigationUIData>(
+      chrome_navigation_initiator::kOmniboxDirectUrlInput);
+
+  web_contents->GetController().LoadURLWithParams(load_params_1);
+  auto nav_1 = content::NavigationSimulator::CreateFromPending(
+      web_contents->GetController());
+  ASSERT_NE(nullptr, nav_1->GetNavigationHandle());
+
+  const GURL kFallbackHttpUrl("http://example.com/");
+  content::OpenURLParams fallback_open_params =
+      content::OpenURLParams::FromNavigationHandle(
+          nav_1->GetNavigationHandle());
+  fallback_open_params.url = kFallbackHttpUrl;
+  // Re-dispatch in the same frame (keeping `frame_tree_node_id`), matching
+  // throttles such as `TypedNavigationUpgradeThrottle`.
+  ASSERT_EQ(web_contents->GetPrimaryMainFrame()->GetFrameTreeNodeId(),
+            fallback_open_params.frame_tree_node_id);
+
+  content::NavigationController::LoadURLParams load_params_2(
+      fallback_open_params);
+  web_contents->GetController().LoadURLWithParams(load_params_2);
+  auto nav_2 = content::NavigationSimulator::CreateFromPending(
+      web_contents->GetController());
+  ASSERT_NE(nullptr, nav_2->GetNavigationHandle());
+  EXPECT_EQ(kFallbackHttpUrl, nav_2->GetNavigationHandle()->GetURL());
+  EXPECT_THAT(recorder.initiators(),
+              testing::ElementsAre(
+                  chrome_navigation_initiator::kOmniboxDirectUrlInput,
+                  chrome_navigation_initiator::kOmniboxDirectUrlInput));
 }

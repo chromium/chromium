@@ -6,6 +6,7 @@
 
 #include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -87,7 +88,7 @@ TEST_F(AndroidBookmarkBarActionAdapterTest,
   const bookmarks::BookmarkNode* url = model_->AddURL(
       model_->bookmark_bar_node(), 0, u"A", GURL("https://a.test"));
 
-  ChromeNavigationUIData ui_data;
+  ChromeNavigationUIData ui_data(/*navigation_initiator=*/std::nullopt);
   testing::NiceMock<content::MockNavigationHandle> handle;
   ON_CALL(handle, GetNavigationUIData()).WillByDefault(Return(&ui_data));
   EXPECT_CALL(browser_,
