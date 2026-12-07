@@ -189,11 +189,13 @@ void QuickSettingsMediaView::ShowItem(
 }
 
 void QuickSettingsMediaView::HideItem(const std::string& id) {
-  if (!items_.contains(id)) {
+  auto it = items_.find(id);
+  if (it == items_.end()) {
     return;
   }
-  media_scroll_view_->contents()->RemoveChildViewT(items_[id]);
-  items_.erase(id);
+  auto* item = it->second.get();
+  items_.erase(it);
+  media_scroll_view_->contents()->RemoveChildViewT(item);
 
   controller_->pagination_model()->SetTotalPages(items_.size());
   PreferredSizeChanged();

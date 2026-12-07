@@ -61,9 +61,9 @@ class ASH_EXPORT QuickSettingsMediaView : public views::View {
   // media items, the height needs to be larger to display the pagination view.
   int GetMediaViewHeight() const;
 
-  std::map<const std::string,
-           raw_ptr<global_media_controls::MediaItemUIView, DanglingUntriaged>>
-  items_for_testing() {
+  const std::map<const std::string,
+                 raw_ptr<global_media_controls::MediaItemUIView>>&
+  items_for_testing() const {
     return items_;
   }
 
@@ -78,8 +78,7 @@ class ASH_EXPORT QuickSettingsMediaView : public views::View {
 
   raw_ptr<PaginationView> pagination_view_ = nullptr;
 
-  std::map<const std::string,
-           raw_ptr<global_media_controls::MediaItemUIView, DanglingUntriaged>>
+  std::map<const std::string, raw_ptr<global_media_controls::MediaItemUIView>>
       items_;
 
   base::WeakPtrFactory<QuickSettingsMediaView> weak_factory_{this};
