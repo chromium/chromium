@@ -274,12 +274,6 @@ const base::FeatureParam<std::string> kADPFSocManufacturerAllowlist{
 // ADPF(Android Dynamic Performance Framework) hint session.
 BASE_FEATURE(kEnableADPFRendererMain, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// If enabled, Chrome puts Renderer Main threads into a separate
-// ADPF(Android Dynamic Performance Framework) hint session, and does not
-// report any timing hints from this session.
-BASE_FEATURE(kEnableADPFSeparateRendererMainSession,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // If enabled, Chrome uses notifyWorkloadReset method on viz wakeup instead of
 // sending a timing report with a fake actual duration > target duration.
 // Supported only on Android >= 16.

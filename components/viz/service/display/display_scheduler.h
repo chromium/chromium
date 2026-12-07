@@ -7,7 +7,6 @@
 
 #include <memory>
 #include <optional>
-#include <vector>
 
 #include "base/callback_list.h"
 #include "base/cancelable_callback.h"
@@ -62,8 +61,7 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
   void OutputSurfaceLost() override;
   void ReportFrameTime(
       base::TimeDelta frame_time,
-      base::flat_set<base::PlatformThreadId> animation_thread_ids,
-      base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+      base::flat_set<base::PlatformThreadId> thread_ids,
       base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids,
       base::TimeTicks draw_start,
       HintSession::BoostType boost_type) override;
@@ -163,9 +161,8 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
   void DidFinishFrame(BeginFrameId frame_id, DisplaySchedulerDrawResult result);
   // Updates |has_pending_surfaces_| and returns whether its value changed.
   bool UpdateHasPendingSurfaces();
-  void MaybeCreateHintSessions(
-      base::flat_set<base::PlatformThreadId> animation_thread_ids,
-      base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+  void MaybeCreateHintSession(
+      base::flat_set<base::PlatformThreadId> thread_ids,
       base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids);
   void OnAdpfWakeUp();
 
@@ -201,6 +198,9 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
   base::TimeTicks last_targeted_latch_time_;
 
   const raw_ptr<HintSessionFactory> hint_session_factory_;
+  base::flat_set<base::PlatformThreadId> current_thread_ids_;
+  std::unique_ptr<HintSession> hint_session_;
+  bool create_session_for_current_thread_ids_failed_ = false;
   // Renderer main threads excluded during a scroll that should be restored to
   // the ADPF session on `WakeUp()`.
   base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids_;
@@ -208,17 +208,6 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
 
   raw_ptr<const base::TickClock> tick_clock_;
 
-  struct AdpfSessionState {
-    base::flat_set<base::PlatformThreadId> thread_ids;
-    std::unique_ptr<HintSession> hint_session;
-    bool create_session_for_current_thread_ids_failed = false;
-    HintSession::SessionType type;
-
-    explicit AdpfSessionState(HintSession::SessionType type);
-    AdpfSessionState(AdpfSessionState&&);
-    ~AdpfSessionState();
-  };
-  std::vector<AdpfSessionState> session_states_;
   base::CallbackListSubscription wake_up_subscription_;
 
   FrameDeadlineDecider decider_;

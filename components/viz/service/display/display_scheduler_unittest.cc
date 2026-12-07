@@ -2071,8 +2071,7 @@ class FakeHintSessionFactory : public HintSessionFactory {
  public:
   std::unique_ptr<HintSession> CreateSession(
       base::flat_set<base::PlatformThreadId> transient_thread_ids,
-      base::TimeDelta target_duration,
-      HintSession::SessionType type) override {
+      base::TimeDelta target_duration) override {
     auto session = std::make_unique<FakeHintSession>(
         std::move(transient_thread_ids),
         base::BindOnce(&FakeHintSessionFactory::OnSessionDestroyed,
@@ -2091,8 +2090,7 @@ class FakeHintSessionFactory : public HintSessionFactory {
   void NotifyWorkloadIncrease() override {}
 
   base::flat_set<base::PlatformThreadId> GetSessionThreadIds(
-      base::flat_set<base::PlatformThreadId> transient_thread_ids,
-      HintSession::SessionType type) override {
+      base::flat_set<base::PlatformThreadId> transient_thread_ids) override {
     return transient_thread_ids;
   }
 
@@ -2110,12 +2108,6 @@ TEST_F(DisplaySchedulerTest, AdpfRestoreExcludedRendererMainOnWakeUp) {
     GTEST_SKIP() << "SetThreads requires Android U+";
   }
 
-  // TODO(crbug.com/593427664): Remove once
-  // kEnableADPFSeparateRendererMainSession is deleted.
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      features::kEnableADPFSeparateRendererMainSession);
-
   FakeHintSessionFactory factory;
   DisplayScheduler scheduler(&fake_begin_frame_source_, task_runner_.get(),
                              PendingSwapParams(kMaxPendingSwaps), &factory,
@@ -2128,8 +2120,8 @@ TEST_F(DisplaySchedulerTest, AdpfRestoreExcludedRendererMainOnWakeUp) {
       base::PlatformThreadId::ForTest(200);
 
   // Initial non-scroll frame creates the session with both threads.
-  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid},
-                            {kRendererMainTid}, {}, now_src().NowTicks(),
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid, kRendererMainTid},
+                            {}, now_src().NowTicks(),
                             HintSession::BoostType::kDefault);
   ASSERT_NE(factory.last_session(), nullptr);
   EXPECT_EQ(
@@ -2139,7 +2131,7 @@ TEST_F(DisplaySchedulerTest, AdpfRestoreExcludedRendererMainOnWakeUp) {
 
   // Scroll frame excludes kRendererMainTid and records it for wake-up restore.
   const base::TimeTicks pre_wake_up_draw = now_src().NowTicks();
-  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid}, {},
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid},
                             {kRendererMainTid}, pre_wake_up_draw,
                             HintSession::BoostType::kDefault);
   EXPECT_EQ(factory.last_session()->current_threads(),
@@ -2160,7 +2152,7 @@ TEST_F(DisplaySchedulerTest, AdpfRestoreExcludedRendererMainOnWakeUp) {
 
   // An in-flight scroll frame drawn before WakeUp() whose swap completes
   // afterward should not re-exclude kRendererMainTid.
-  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid}, {},
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid},
                             {kRendererMainTid}, pre_wake_up_draw,
                             HintSession::BoostType::kDefault);
   EXPECT_EQ(
@@ -2170,15 +2162,15 @@ TEST_F(DisplaySchedulerTest, AdpfRestoreExcludedRendererMainOnWakeUp) {
 
   // A subsequent non-scroll frame should not issue a redundant SetThreads.
   now_src().Advance(base::Milliseconds(16));
-  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid},
-                            {kRendererMainTid}, {}, now_src().NowTicks(),
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid, kRendererMainTid},
+                            {}, now_src().NowTicks(),
                             HintSession::BoostType::kDefault);
   EXPECT_EQ(factory.last_session()->set_threads_count(), 2);
 
   // If the touch started a new scroll drawn after WakeUp(), kRendererMainTid
   // is excluded again.
   now_src().Advance(base::Milliseconds(16));
-  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid}, {},
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid},
                             {kRendererMainTid}, now_src().NowTicks(),
                             HintSession::BoostType::kDefault);
   EXPECT_EQ(factory.last_session()->current_threads(),

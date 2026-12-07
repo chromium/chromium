@@ -116,14 +116,12 @@ class TestDisplayScheduler : public DisplayScheduler {
 
   void ReportFrameTime(
       base::TimeDelta frame_time,
-      base::flat_set<base::PlatformThreadId> animation_thread_ids,
-      base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+      base::flat_set<base::PlatformThreadId> thread_ids,
       base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids,
       base::TimeTicks draw_start,
       HintSession::BoostType boost_type) override {
     ++report_frame_time_count_;
-    last_animation_thread_ids_ = std::move(animation_thread_ids);
-    last_renderer_main_thread_ids_ = std::move(renderer_main_thread_ids);
+    last_thread_ids_ = std::move(thread_ids);
     last_excluded_renderer_main_thread_ids_ =
         std::move(excluded_renderer_main_thread_ids);
     if (report_frame_time_closure_) {
@@ -141,13 +139,8 @@ class TestDisplayScheduler : public DisplayScheduler {
   bool swapped() const { return swapped_; }
   void reset_swapped_for_test() { swapped_ = false; }
   int report_frame_time_count() const { return report_frame_time_count_; }
-  const base::flat_set<base::PlatformThreadId>& last_animation_thread_ids()
-      const {
-    return last_animation_thread_ids_;
-  }
-  const base::flat_set<base::PlatformThreadId>& last_renderer_main_thread_ids()
-      const {
-    return last_renderer_main_thread_ids_;
+  const base::flat_set<base::PlatformThreadId>& last_thread_ids() const {
+    return last_thread_ids_;
   }
   const base::flat_set<base::PlatformThreadId>&
   last_excluded_renderer_main_thread_ids() const {
@@ -158,8 +151,7 @@ class TestDisplayScheduler : public DisplayScheduler {
   bool damaged_ = false;
   bool swapped_ = false;
   int report_frame_time_count_ = 0;
-  base::flat_set<base::PlatformThreadId> last_animation_thread_ids_;
-  base::flat_set<base::PlatformThreadId> last_renderer_main_thread_ids_;
+  base::flat_set<base::PlatformThreadId> last_thread_ids_;
   base::flat_set<base::PlatformThreadId>
       last_excluded_renderer_main_thread_ids_;
   base::OnceClosure report_frame_time_closure_;
@@ -2712,18 +2704,18 @@ void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main,
   // Non-scroll frame includes the renderer main thread.
   submit_and_draw(/*is_scroll=*/false, /*is_main_thread_scroll=*/false);
   EXPECT_EQ(scheduler_->report_frame_time_count(), 1);
-  EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(),
-              testing::UnorderedElementsAre(kRendererMainId));
+  EXPECT_THAT(scheduler_->last_thread_ids(),
+              testing::UnorderedElementsAre(
+                  kBrowserMainId, kRendererCompositorId, kRendererMainId));
   EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
               testing::IsEmpty());
-  EXPECT_THAT(
-      scheduler_->last_animation_thread_ids(),
-      testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
 
   // Compositor scroll excludes the renderer main thread.
   submit_and_draw(/*is_scroll=*/true, /*is_main_thread_scroll=*/false);
   EXPECT_EQ(scheduler_->report_frame_time_count(), 2);
-  EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(), testing::IsEmpty());
+  EXPECT_THAT(
+      scheduler_->last_thread_ids(),
+      testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
   if (restore_on_wake_up) {
     EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
                 testing::UnorderedElementsAre(kRendererMainId));
@@ -2731,22 +2723,21 @@ void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main,
     EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
                 testing::IsEmpty());
   }
-  EXPECT_THAT(
-      scheduler_->last_animation_thread_ids(),
-      testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
 
   // Main-thread scroll keeps the renderer main thread only when
   // kADPFScrollNoRendererMainUnlessScrollsOnMain is true.
   submit_and_draw(/*is_scroll=*/true, /*is_main_thread_scroll=*/true);
   EXPECT_EQ(scheduler_->report_frame_time_count(), 3);
   if (unless_scrolls_on_main) {
-    EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(),
-                testing::UnorderedElementsAre(kRendererMainId));
+    EXPECT_THAT(scheduler_->last_thread_ids(),
+                testing::UnorderedElementsAre(
+                    kBrowserMainId, kRendererCompositorId, kRendererMainId));
     EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
                 testing::IsEmpty());
   } else {
-    EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(),
-                testing::IsEmpty());
+    EXPECT_THAT(
+        scheduler_->last_thread_ids(),
+        testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
     if (restore_on_wake_up) {
       EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
                   testing::UnorderedElementsAre(kRendererMainId));
@@ -2755,9 +2746,6 @@ void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main,
                   testing::IsEmpty());
     }
   }
-  EXPECT_THAT(
-      scheduler_->last_animation_thread_ids(),
-      testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
 }
 
 TEST_F(DisplayTest, AdpfScrollNoRendererMainExcludesRendererMain) {

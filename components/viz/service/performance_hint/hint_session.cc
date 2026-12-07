@@ -145,8 +145,7 @@ class AdpfHintSession : public HintSession {
  public:
   AdpfHintSession(APerformanceHintSession* session,
                   HintSessionFactoryImpl* factory,
-                  base::TimeDelta target_duration,
-                  SessionType type);
+                  base::TimeDelta target_duration);
   ~AdpfHintSession() override;
 
   void UpdateTargetDuration(base::TimeDelta target_duration) override;
@@ -167,7 +166,6 @@ class AdpfHintSession : public HintSession {
   const raw_ptr<APerformanceHintSession> hint_session_;
   const raw_ptr<HintSessionFactoryImpl> factory_;
   base::TimeDelta target_duration_;
-  const SessionType type_;
   BoostManager boost_manager_;
 
   // Task runner for making heavier calls to the ADPF API off the Viz thread.
@@ -183,15 +181,13 @@ class HintSessionFactoryImpl : public HintSessionFactory {
 
   std::unique_ptr<HintSession> CreateSession(
       base::flat_set<base::PlatformThreadId> transient_thread_ids,
-      base::TimeDelta target_duration,
-      HintSession::SessionType type) override;
+      base::TimeDelta target_duration) override;
   void WakeUp() override;
   base::CallbackListSubscription AddWakeUpCallback(
       base::RepeatingClosure callback) override;
   void NotifyWorkloadIncrease() override;
   base::flat_set<base::PlatformThreadId> GetSessionThreadIds(
-      base::flat_set<base::PlatformThreadId> transient_thread_ids,
-      HintSession::SessionType type) override;
+      base::flat_set<base::PlatformThreadId> transient_thread_ids) override;
 
  private:
   friend class AdpfHintSession;
@@ -213,12 +209,10 @@ bool IsAsyncSetThreadsEnabled() {
 
 AdpfHintSession::AdpfHintSession(APerformanceHintSession* session,
                                  HintSessionFactoryImpl* factory,
-                                 base::TimeDelta target_duration,
-                                 SessionType type)
+                                 base::TimeDelta target_duration)
     : hint_session_(session),
       factory_(factory),
-      target_duration_(target_duration),
-      type_(type) {
+      target_duration_(target_duration) {
   DCHECK_CALLED_ON_VALID_THREAD(factory_->thread_checker_);
   factory_->hint_sessions_.insert(this);
   if (IsAsyncSetThreadsEnabled()) {
@@ -257,8 +251,7 @@ void AdpfHintSession::UpdateTargetDuration(base::TimeDelta target_duration) {
     return;
   target_duration_ = target_duration;
   TRACE_EVENT_INSTANT("android.adpf", "UpdateTargetDuration",
-                      "target_duration_ms", target_duration.InMillisecondsF(),
-                      "type", type_);
+                      "target_duration_ms", target_duration.InMillisecondsF());
   AdpfMethods::Get().APerformanceHint_updateTargetWorkDurationFn(
       hint_session_, target_duration.InNanoseconds());
 }
@@ -267,13 +260,6 @@ void AdpfHintSession::ReportCpuCompletionTime(base::TimeDelta actual_duration,
                                               base::TimeTicks draw_start,
                                               BoostType preferable_boost_type) {
   DCHECK_CALLED_ON_VALID_THREAD(factory_->thread_checker_);
-
-  // At the moment, we don't have a good way to distinguish repeating animation
-  // work from other workloads on CrRendererMain, so we don't report any timing
-  // durations.
-  if (type_ == SessionType::kRendererMain) {
-    return;
-  }
 
   base::TimeDelta frame_duration = boost_manager_.GetFrameDuration(
       target_duration_, actual_duration, draw_start, preferable_boost_type);
@@ -298,8 +284,7 @@ void AdpfHintSession::SetThreads(
   // Passing an empty list of threads to the underlying API can cause a process
   // crash. So we have to return early.
   if (thread_ids.empty()) {
-    TRACE_EVENT_INSTANT("android.adpf", "SkipSetThreadsNoThreads", "type",
-                        type_);
+    TRACE_EVENT_INSTANT("android.adpf", "SkipSetThreadsNoThreads");
     return;
   }
   std::vector<int32_t> tids;
@@ -360,11 +345,9 @@ HintSessionFactoryImpl::~HintSessionFactoryImpl() {
 
 std::unique_ptr<HintSession> HintSessionFactoryImpl::CreateSession(
     base::flat_set<base::PlatformThreadId> transient_thread_ids,
-    base::TimeDelta target_duration,
-    HintSession::SessionType type) {
+    base::TimeDelta target_duration) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  const auto combined_thread_ids =
-      GetSessionThreadIds(transient_thread_ids, type);
+  const auto combined_thread_ids = GetSessionThreadIds(transient_thread_ids);
   std::vector<int32_t> thread_ids;
   thread_ids.reserve(combined_thread_ids.size());
   std::transform(combined_thread_ids.begin(), combined_thread_ids.end(),
@@ -373,8 +356,7 @@ std::unique_ptr<HintSession> HintSessionFactoryImpl::CreateSession(
   // Passing an empty list of threads to the underlying API can cause a process
   // crash. So we have to return early.
   if (thread_ids.empty()) {
-    TRACE_EVENT_INSTANT("android.adpf", "SkipCreateSessionNoThreads", "type",
-                        type);
+    TRACE_EVENT_INSTANT("android.adpf", "SkipCreateSessionNoThreads");
     return nullptr;
   }
   APerformanceHintSession* hint_session =
@@ -382,16 +364,13 @@ std::unique_ptr<HintSession> HintSessionFactoryImpl::CreateSession(
           manager_, thread_ids.data(), thread_ids.size(),
           target_duration.InNanoseconds());
   if (!hint_session) {
-    TRACE_EVENT_INSTANT("android.adpf", "FailedToCreateSession", "type", type);
+    TRACE_EVENT_INSTANT("android.adpf", "FailedToCreateSession");
     return nullptr;
   }
   TRACE_EVENT_INSTANT("android.adpf", "CreateSession", "thread_ids", thread_ids,
-                      "target_duration_ms", target_duration.InMillisecondsF(),
-                      "type", type);
-  return std::make_unique<AdpfHintSession>(hint_session, this, target_duration,
-                                           type);
+                      "target_duration_ms", target_duration.InMillisecondsF());
+  return std::make_unique<AdpfHintSession>(hint_session, this, target_duration);
 }
-
 
 void HintSessionFactoryImpl::WakeUp() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
@@ -421,12 +400,9 @@ void HintSessionFactoryImpl::NotifyWorkloadIncrease() {
 
 base::flat_set<base::PlatformThreadId>
 HintSessionFactoryImpl::GetSessionThreadIds(
-    base::flat_set<base::PlatformThreadId> transient_thread_ids,
-    HintSession::SessionType type) {
-  if (type == HintSession::SessionType::kAnimation) {
-    transient_thread_ids.insert(permanent_thread_ids_.cbegin(),
-                                permanent_thread_ids_.cend());
-  }
+    base::flat_set<base::PlatformThreadId> transient_thread_ids) {
+  transient_thread_ids.insert(permanent_thread_ids_.cbegin(),
+                              permanent_thread_ids_.cend());
   return transient_thread_ids;
 }
 
@@ -474,8 +450,7 @@ std::unique_ptr<HintSessionFactory> HintSessionFactory::Create(
   // CreateSession is allowed to return null on unsupported device. Detect this
   // at run time to avoid polluting any experiments with unsupported devices.
   {
-    auto session = factory->CreateSession({}, base::Milliseconds(10),
-                                          HintSession::SessionType::kAnimation);
+    auto session = factory->CreateSession({}, base::Milliseconds(10));
     if (!session)
       return nullptr;
   }

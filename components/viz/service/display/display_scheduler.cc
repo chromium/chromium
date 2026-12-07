@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <optional>
 #include <utility>
-#include <vector>
 
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
@@ -109,11 +108,6 @@ DisplayScheduler::DisplayScheduler(BeginFrameSource* begin_frame_source,
   begin_frame_deadline_timer_.SetTaskRunner(task_runner);
   begin_frame_deadline_closure_ = base::BindRepeating(
       &DisplayScheduler::OnBeginFrameDeadline, weak_ptr_factory_.GetWeakPtr());
-  session_states_.emplace_back(HintSession::SessionType::kAnimation);
-  if (base::FeatureList::IsEnabled(
-          features::kEnableADPFSeparateRendererMainSession)) {
-    session_states_.emplace_back(HintSession::SessionType::kRendererMain);
-  }
   if (hint_session_factory_) {
     wake_up_subscription_ =
         hint_session_factory_->AddWakeUpCallback(base::BindRepeating(
@@ -137,13 +131,6 @@ void DisplayScheduler::SetTickClockForTesting(  // IN-TEST
 base::TimeTicks DisplayScheduler::NowTicks() const {
   return tick_clock_->NowTicks();
 }
-
-DisplayScheduler::AdpfSessionState::AdpfSessionState(
-    HintSession::SessionType type)
-    : type(type) {}
-DisplayScheduler::AdpfSessionState::AdpfSessionState(AdpfSessionState&&) =
-    default;
-DisplayScheduler::AdpfSessionState::~AdpfSessionState() = default;
 
 void DisplayScheduler::SetDamageTracker(DisplayDamageTracker* damage_tracker) {
   DisplaySchedulerBase::SetDamageTracker(damage_tracker);
@@ -236,9 +223,8 @@ void DisplayScheduler::OutputSurfaceLost() {
   ScheduleBeginFrameDeadline();
 }
 
-void DisplayScheduler::MaybeCreateHintSessions(
-    base::flat_set<base::PlatformThreadId> animation_thread_ids,
-    base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+void DisplayScheduler::MaybeCreateHintSession(
+    base::flat_set<base::PlatformThreadId> thread_ids,
     base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids) {
   if (!hint_session_factory_)
     return;
@@ -246,40 +232,24 @@ void DisplayScheduler::MaybeCreateHintSessions(
   excluded_renderer_main_thread_ids_ =
       std::move(excluded_renderer_main_thread_ids);
 
-  if (!renderer_main_thread_ids.empty() &&
-      !base::FeatureList::IsEnabled(
-          features::kEnableADPFSeparateRendererMainSession)) {
-    animation_thread_ids.insert(renderer_main_thread_ids.begin(),
-                                renderer_main_thread_ids.end());
-    renderer_main_thread_ids.clear();
+  // Use SetThreads whenever possible - it's cheaper than recreating the
+  // session.
+  if (hint_session_ && current_thread_ids_ != thread_ids &&
+      AdpfCanUseSetThreads()) {
+    current_thread_ids_ = std::move(thread_ids);
+    hint_session_->SetThreads(
+        hint_session_factory_->GetSessionThreadIds(current_thread_ids_));
+    return;
   }
-
-  const auto adpf_target = ComputeAdpfTarget(current_begin_frame_args_);
-  for (auto& state : session_states_) {
-    auto thread_ids = state.type == HintSession::SessionType::kAnimation
-                          ? animation_thread_ids
-                          : renderer_main_thread_ids;
-
-    // Use SetThreads whenever possible - it's cheaper than recreating the
-    // session.
-    if (state.hint_session && state.thread_ids != thread_ids &&
-        AdpfCanUseSetThreads()) {
-      state.thread_ids = std::move(thread_ids);
-      state.hint_session->SetThreads(hint_session_factory_->GetSessionThreadIds(
-          state.thread_ids, state.type));
-      continue;
-    }
-    // If SetThreads cannot be used, (re)create the ADPF session - this is a
-    // more a expensive operation.
-    if ((!state.create_session_for_current_thread_ids_failed &&
-         !state.hint_session) ||
-        state.thread_ids != thread_ids) {
-      state.hint_session.reset();
-      state.thread_ids = std::move(thread_ids);
-      state.hint_session = hint_session_factory_->CreateSession(
-          state.thread_ids, adpf_target, state.type);
-      state.create_session_for_current_thread_ids_failed = !state.hint_session;
-    }
+  // If SetThreads cannot be used, (re)create the ADPF session - this is a
+  // more expensive operation.
+  if ((!create_session_for_current_thread_ids_failed_ && !hint_session_) ||
+      current_thread_ids_ != thread_ids) {
+    hint_session_.reset();
+    current_thread_ids_ = std::move(thread_ids);
+    hint_session_ = hint_session_factory_->CreateSession(
+        current_thread_ids_, ComputeAdpfTarget(current_begin_frame_args_));
+    create_session_for_current_thread_ids_failed_ = !hint_session_;
   }
 }
 
@@ -294,23 +264,14 @@ void DisplayScheduler::OnAdpfWakeUp() {
     return;
   }
 
-  const HintSession::SessionType target_type =
-      base::FeatureList::IsEnabled(
-          features::kEnableADPFSeparateRendererMainSession)
-          ? HintSession::SessionType::kRendererMain
-          : HintSession::SessionType::kAnimation;
-
-  for (auto& state : session_states_) {
-    if (state.type != target_type || !state.hint_session) {
-      continue;
-    }
-    auto new_thread_ids = state.thread_ids;
+  if (hint_session_) {
+    auto new_thread_ids = current_thread_ids_;
     new_thread_ids.insert(excluded_renderer_main_thread_ids_.begin(),
                           excluded_renderer_main_thread_ids_.end());
-    if (new_thread_ids != state.thread_ids) {
-      state.thread_ids = std::move(new_thread_ids);
-      state.hint_session->SetThreads(hint_session_factory_->GetSessionThreadIds(
-          state.thread_ids, state.type));
+    if (new_thread_ids != current_thread_ids_) {
+      current_thread_ids_ = std::move(new_thread_ids);
+      hint_session_->SetThreads(
+          hint_session_factory_->GetSessionThreadIds(current_thread_ids_));
     }
   }
   excluded_renderer_main_thread_ids_.clear();
@@ -318,8 +279,7 @@ void DisplayScheduler::OnAdpfWakeUp() {
 
 void DisplayScheduler::ReportFrameTime(
     base::TimeDelta frame_time,
-    base::flat_set<base::PlatformThreadId> animation_thread_ids,
-    base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+    base::flat_set<base::PlatformThreadId> thread_ids,
     base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids,
     base::TimeTicks draw_start,
     HintSession::BoostType boost_type) {
@@ -328,18 +288,14 @@ void DisplayScheduler::ReportFrameTime(
   // `WakeUp()` just restored.
   if (!excluded_renderer_main_thread_ids.empty() &&
       draw_start < last_wake_up_time_) {
-    renderer_main_thread_ids.insert(excluded_renderer_main_thread_ids.begin(),
-                                    excluded_renderer_main_thread_ids.end());
+    thread_ids.insert(excluded_renderer_main_thread_ids.begin(),
+                      excluded_renderer_main_thread_ids.end());
     excluded_renderer_main_thread_ids.clear();
   }
-  MaybeCreateHintSessions(std::move(animation_thread_ids),
-                          std::move(renderer_main_thread_ids),
-                          std::move(excluded_renderer_main_thread_ids));
-  for (const auto& state : session_states_) {
-    if (state.hint_session) {
-      state.hint_session->ReportCpuCompletionTime(frame_time, draw_start,
-                                                  boost_type);
-    }
+  MaybeCreateHintSession(std::move(thread_ids),
+                         std::move(excluded_renderer_main_thread_ids));
+  if (hint_session_) {
+    hint_session_->ReportCpuCompletionTime(frame_time, draw_start, boost_type);
   }
 }
 
@@ -528,11 +484,8 @@ void DisplayScheduler::OnBeginFrameContinuation(const BeginFrameArgs& args) {
 
   // Schedule the deadline.
   current_begin_frame_args_ = args;
-  const auto adpf_target = ComputeAdpfTarget(args);
-  for (auto& state : session_states_) {
-    if (state.hint_session) {
-      state.hint_session->UpdateTargetDuration(adpf_target);
-    }
+  if (hint_session_) {
+    hint_session_->UpdateTargetDuration(ComputeAdpfTarget(args));
   }
 
   current_begin_frame_args_.deadline -=

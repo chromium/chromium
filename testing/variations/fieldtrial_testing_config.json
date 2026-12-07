@@ -8375,22 +8375,6 @@
             ]
         }
     ],
-    "EnableADPFSeparateRendererMainSession": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "EnableADPFSeparateRendererMainSession"
-                    ]
-                }
-            ]
-        }
-    ],
     "EnableADPFWorkloadReset": [
         {
             "platforms": [

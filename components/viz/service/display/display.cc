@@ -212,8 +212,7 @@ void Display::PresentationGroupTiming::OnDraw(
     base::TimeTicks frame_time,
     base::TimeDelta interval,
     base::TimeTicks draw_start_timestamp,
-    base::flat_set<base::PlatformThreadId> animation_thread_ids,
-    base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+    base::flat_set<base::PlatformThreadId> thread_ids,
     base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids,
     HintSession::BoostType boost_type,
     int64_t choreographer_vsync_id,
@@ -222,8 +221,7 @@ void Display::PresentationGroupTiming::OnDraw(
   frame_time_ = frame_time;
   interval_ = interval;
   draw_start_timestamp_ = draw_start_timestamp;
-  animation_thread_ids_ = std::move(animation_thread_ids);
-  renderer_main_thread_ids_ = std::move(renderer_main_thread_ids);
+  thread_ids_ = std::move(thread_ids);
   excluded_renderer_main_thread_ids_ =
       std::move(excluded_renderer_main_thread_ids);
   boost_type_ = boost_type;
@@ -247,8 +245,7 @@ void Display::PresentationGroupTiming::OnSwap(gfx::SwapTimings timings,
   }
   // Can be nullptr in unittests.
   if (scheduler) {
-    scheduler->ReportFrameTime(frame_latency, std::move(animation_thread_ids_),
-                               std::move(renderer_main_thread_ids_),
+    scheduler->ReportFrameTime(frame_latency, std::move(thread_ids_),
                                std::move(excluded_renderer_main_thread_ids_),
                                draw_start_timestamp_, boost_type_);
   }
@@ -1002,8 +999,7 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
         exclude_renderer_main_for_scrolls &&
         features::kADPFScrollNoRendererMainRestoreOnWakeUp.Get();
 
-    base::flat_set<base::PlatformThreadId> animation_thread_ids;
-    base::flat_set<base::PlatformThreadId> renderer_main_thread_ids;
+    base::flat_set<base::PlatformThreadId> thread_ids;
     base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids;
     for (const auto& surface_id : aggregator_->previous_contained_surfaces()) {
       surface = surface_manager_->GetSurfaceForId(surface_id);
@@ -1041,12 +1037,12 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
           if (thread.type == Thread::Type::kMain &&
               surface_id != current_surface_id_) {
             if (include_renderer_main) {
-              renderer_main_thread_ids.insert(thread.id);
+              thread_ids.insert(thread.id);
             } else if (restore_renderer_main_on_wake_up) {
               excluded_renderer_main_thread_ids.insert(thread.id);
             }
           } else {
-            animation_thread_ids.insert(thread.id);
+            thread_ids.insert(thread.id);
           }
         }
       }
@@ -1058,14 +1054,12 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
     if (pending_renderer_main_threads_callback_) {
       const base::flat_set<base::PlatformThreadId> pending_threads =
           pending_renderer_main_threads_callback_.Run();
-      renderer_main_thread_ids.insert(pending_threads.begin(),
-                                      pending_threads.end());
+      thread_ids.insert(pending_threads.begin(), pending_threads.end());
     }
 
     presentation_group_timing.OnDraw(
         params.begin_frame_args.frame_time, params.begin_frame_args.interval,
-        draw_timer->start_time(), std::move(animation_thread_ids),
-        std::move(renderer_main_thread_ids),
+        draw_timer->start_time(), std::move(thread_ids),
         std::move(excluded_renderer_main_thread_ids),
         /*boost_type=*/HintSession::BoostType::kDefault,
         params.choreographer_vsync_id.value_or(0), display_trace_id,

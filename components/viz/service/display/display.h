@@ -264,8 +264,7 @@ class VIZ_SERVICE_EXPORT Display : public DisplaySchedulerClient,
     void OnDraw(base::TimeTicks frame_time,
                 base::TimeDelta interval,
                 base::TimeTicks draw_start_timestamp,
-                base::flat_set<base::PlatformThreadId> animation_thread_ids,
-                base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+                base::flat_set<base::PlatformThreadId> thread_ids,
                 base::flat_set<base::PlatformThreadId>
                     excluded_renderer_main_thread_ids,
                 HintSession::BoostType boost_type,
@@ -292,8 +291,7 @@ class VIZ_SERVICE_EXPORT Display : public DisplaySchedulerClient,
     base::TimeTicks frame_time_;
     base::TimeDelta interval_;
     base::TimeTicks draw_start_timestamp_;
-    base::flat_set<base::PlatformThreadId> animation_thread_ids_;
-    base::flat_set<base::PlatformThreadId> renderer_main_thread_ids_;
+    base::flat_set<base::PlatformThreadId> thread_ids_;
     base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids_;
     gfx::SwapTimings swap_timings_;
     std::vector<std::unique_ptr<Surface::PresentationHelper>>
