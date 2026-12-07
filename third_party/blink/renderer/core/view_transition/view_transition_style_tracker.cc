@@ -436,7 +436,7 @@ ViewTransitionStyleTracker::ViewTransitionStyleTracker(
     Element& element,
     const blink::ViewTransitionToken& transition_token)
     : document_(element.GetDocument()),
-      element_(element),
+      element_(element.IsDocumentElement() ? nullptr : &element),
       transition_token_(transition_token),
       device_pixel_ratio_(DevicePixelRatioFromDocument(element.GetDocument())) {
 }
@@ -900,10 +900,11 @@ bool ViewTransitionStyleTracker::HasContainmentBoundary(
   // There are several discrepancies between the element hierarchy and
   // layout hierarchy that need to be taken into account to ensure that we
   // properly scan the correct range.
+  const Element* scope_element = OriginatingElement();
   Node* root_node = root_object.GetNode();
   while (node != root_node) {
     if (Element* element = DynamicTo<Element>(node)) {
-      if (element != element_ &&
+      if (element != scope_element &&
           element->GetComputedStyle()->ViewTransitionScope() ==
               EViewTransitionScope::kAll) {
         return true;
@@ -2252,14 +2253,11 @@ void ViewTransitionStyleTracker::InvalidatePseudoStyle() {
 }
 
 void ViewTransitionStyleTracker::InvalidateStyleAndCompositing() {
-  auto* originating_element = OriginatingElement();
-  if (!originating_element) {
-    return;
+  if (auto* originating_element = OriginatingElement()) {
+    originating_element->SetNeedsStyleRecalc(
+        kLocalStyleChange, StyleChangeReasonForTracing::Create(
+                               style_change_reason::kViewTransition));
   }
-
-  originating_element->SetNeedsStyleRecalc(
-      kLocalStyleChange, StyleChangeReasonForTracing::Create(
-                             style_change_reason::kViewTransition));
 
   InvalidatePseudoStyle();
 
