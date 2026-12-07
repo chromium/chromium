@@ -10,6 +10,7 @@
 #import <optional>
 
 #import "base/apple/foundation_util.h"
+#import "base/auto_reset.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/time/time.h"
@@ -708,6 +709,28 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
   _updatingInsets = NO;
 }
 
+// Advances `_scrollViewProxy.contentOffset.y` so the bottom of the page rests
+// just above the expanded bottom chrome. Assumes viewport insets and frame
+// updates for the transition have already been applied.
+- (void)scrollToBottom {
+  if (!_scrollViewProxy) {
+    return;
+  }
+  CGFloat scrollViewHeight = CGRectGetHeight(_scrollViewProxy.frame);
+  if (_scrollViewProxy.contentSize.height <= 0.0 || scrollViewHeight <= 0.0) {
+    return;
+  }
+  CGFloat bottomOffset = _scrollViewProxy.contentSize.height -
+                         scrollViewHeight +
+                         _scrollViewProxy.contentInset.bottom;
+  CGPoint offset = _scrollViewProxy.contentOffset;
+  if (bottomOffset > offset.y) {
+    base::AutoReset<BOOL> updatingInsets(&_updatingInsets, YES);
+    offset.y = bottomOffset;
+    _scrollViewProxy.contentOffset = offset;
+  }
+}
+
 // Snaps the fullscreen progress to 0.0 or 1.0.
 - (void)snap {
   if (!_browserAgent->IsEnabled() || _browserAgent->IsForceFullscreen()) {
@@ -720,12 +743,16 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
 
   // Show the toolbars if the user started dragging at the bottom of the page
   // and finished dragging while still at the bottom with the toolbars fully
-  // collapsed.
+  // collapsed. Advance `contentOffset.y` alongside the expanding bottom chrome
+  // so the bottom of the page rests just above it.
   if (_startedDragAtBottom && [self isScrolledToBottom] &&
       _browserAgent->State() != FullscreenState::kUIExpanded) {
+    __weak __typeof(self) weakSelf = self;
     _browserAgent->ExitFullscreen(
         PassKey(), FullscreenModeTransitionTrigger::kBottomReached,
-        /*animated=*/true);
+        /*animated=*/true, ^{
+          [weakSelf scrollToBottom];
+        });
     return;
   }
 

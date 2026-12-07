@@ -1615,6 +1615,14 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 - (void)testEmpty {
 }
 
+// Tests that exiting fullscreen on bottom reached also keeps the page scrolled
+// to the bottom so the bottom of the page rests above the expanded App Bar.
+- (void)testExitFullscreenOnBottomReached {
+  [super testExitFullscreenOnBottomReached];
+  GREYAssertTrue([FullscreenAppInterface isScrolledToBottom],
+                 @"Bottom of page should remain above the expanded App Bar.");
+}
+
 // Tests that starting the app in landscape mode does not cause a crash.
 - (void)testStartInLandscape {
   // Load a webpage first, so that it is restored on relaunch.

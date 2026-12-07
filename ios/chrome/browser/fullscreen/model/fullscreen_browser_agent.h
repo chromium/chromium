@@ -10,6 +10,7 @@
 #import <optional>
 
 #import "base/containers/enum_set.h"
+#import "base/ios/block_types.h"
 #import "base/memory/weak_ptr.h"
 #import "base/observer_list.h"
 #import "base/time/time.h"
@@ -121,10 +122,13 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
                        FullscreenModeTransitionTrigger trigger,
                        bool animated);
 
-  // Exits fullscreen mode.
+  // Exits fullscreen mode. If `animate_alongside` is non-nil and a transition
+  // occurs, it is invoked synchronously after observers update state (inside
+  // the UIKit animation block when `animated` is true).
   void ExitFullscreen(PassKey,
                       FullscreenModeTransitionTrigger trigger,
-                      bool animated);
+                      bool animated,
+                      ProceduralBlock animate_alongside = nil);
 
   // Increments the disabled counter and exits fullscreen mode.
   void IncrementDisabledCounter(PassKey, bool animated);
@@ -172,13 +176,15 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
   // Updates the progress and broadcasts the change to observers.
   void UpdateProgressAndBroadcast(FullscreenTransition transition,
                                   FullscreenModeTransitionTrigger trigger,
-                                  bool animated);
+                                  bool animated,
+                                  ProceduralBlock animate_alongside = nil);
 
   // Internal helper that records exit metrics/timing and broadcasts an exit
   // transition regardless of whether forced fullscreen is active (used by
   // disablers, which take precedence over forced fullscreen).
   void ExitFullscreenInternal(FullscreenModeTransitionTrigger trigger,
-                              bool animated);
+                              bool animated,
+                              ProceduralBlock animate_alongside = nil);
 
   // Queues a state update for all observers and drains the queue. Requests
   // made by observers while a broadcast is in flight are replayed once it

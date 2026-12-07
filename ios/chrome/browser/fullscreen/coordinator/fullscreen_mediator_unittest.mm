@@ -1315,3 +1315,77 @@ TEST_F(FullscreenMediatorTest, DoesNotAccumulateScrollTotalWhileDisabled) {
                              willDecelerate:NO];
   EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
 }
+
+// Tests that exiting fullscreen on `kBottomReached` advances `contentOffset.y`
+// so the bottom of the page rests above the expanded bottom inset (preserving
+// `contentOffset.x`), and is a no-op when a taller keyboard inset already
+// covers the bottom bar.
+TEST_F(FullscreenMediatorTest,
+       ExitFullscreenOnBottomReachedScrollsAboveBottomInset) {
+  constexpr CGFloat kBottomBarHeight = 60.0;
+  constexpr CGFloat kHorizontalOffset = 25.0;
+
+  observer_.set_max_bottom_inset(kBottomBarHeight);
+  agent_->InvalidateInsetRange();
+
+  ScrollViewSetup setup = SetUpActiveWebStateWithScrollView();
+  FullscreenTestScrollView* scroll_view = setup.scroll_view;
+  CRWWebViewScrollViewProxy* scroll_view_proxy = setup.scroll_view_proxy;
+  // Make the content wider than the frame so `UIScrollView` does not clamp
+  // `kHorizontalOffset` back to 0 when `contentInset` updates.
+  scroll_view.contentSize = CGSizeMake(CGRectGetWidth(scroll_view.frame) * 2,
+                                       scroll_view.contentSize.height);
+  const CGRect initial_frame = scroll_view.frame;
+  if (!@available(iOS 26, *)) {
+    // Below iOS 26, `CRWWebViewContentView` shrinks the scroll view's frame by
+    // `obscuredInsets`. Mirror that frame resize on the mock proxy.
+    id<CRWWebViewProxy> web_view_proxy =
+        WebViewProxyTabHelper::FromWebState(
+            browser_->GetWebStateList()->GetActiveWebState())
+            ->GetWebViewProxy();
+    OCMStub([web_view_proxy setObscuredInsets:UIEdgeInsetsZero
+                              initialVelocity:0.0])
+        .ignoringNonObjectArgs()
+        .andDo(^(NSInvocation* invocation) {
+          UIEdgeInsets insets;
+          [invocation getArgument:&insets atIndex:2];
+          scroll_view.frame = UIEdgeInsetsInsetRect(initial_frame, insets);
+        });
+  }
+
+  id<CRWWebViewScrollViewProxyObserver> observer =
+      static_cast<id<CRWWebViewScrollViewProxyObserver>>(mediator_);
+
+  auto drag_at_collapsed_bottom = [&]() -> CGFloat {
+    [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                              kUserControlled
+                                 animated:NO];
+    EXPECT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+    const CGFloat bottom_offset = scroll_view.contentSize.height -
+                                  CGRectGetHeight(scroll_view.frame) +
+                                  scroll_view.contentInset.bottom;
+    scroll_view.contentOffset = CGPointMake(kHorizontalOffset, bottom_offset);
+    scroll_view.isDraggingOverride = YES;
+    [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
+    scroll_view.isDraggingOverride = NO;
+    [observer webViewScrollViewDidEndDragging:scroll_view_proxy
+                               willDecelerate:NO];
+    return bottom_offset;
+  };
+
+  // Bottom-reached exit advances `contentOffset.y` by `kBottomBarHeight` while
+  // preserving `contentOffset.x`.
+  const CGFloat collapsed_bottom_offset = drag_at_collapsed_bottom();
+  EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+  EXPECT_EQ(scroll_view.contentOffset.x, kHorizontalOffset);
+  EXPECT_EQ(scroll_view.contentOffset.y,
+            collapsed_bottom_offset + kBottomBarHeight);
+  EXPECT_TRUE([mediator_ isScrolledToBottomForTesting]);
+
+  // When a taller keyboard inset already covers the bottom bar, exiting on
+  // `kBottomReached` does not advance `contentOffset.y` further.
+  agent_->SetKeyboardObscuredInset(300.0);
+  const CGFloat keyboard_bottom_offset = drag_at_collapsed_bottom();
+  EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+  EXPECT_EQ(scroll_view.contentOffset.y, keyboard_bottom_offset);
+}
