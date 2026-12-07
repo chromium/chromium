@@ -56,6 +56,7 @@
 #include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_bubble_controller.h"
 #include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/browser/ui/webui/test_support/webui_interactive_test_mixin.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
@@ -71,6 +72,7 @@
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/remote_device_info.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/download_test_observer.h"
@@ -658,12 +660,28 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
 
   // Toolbar Split View opens an NTP 2nd pane; exiting without populating it
   // routes to the exit branch (`JourneyResult::kAbandoned`).
-  RunTestSequence(WaitForShow(kToolbarSplitTabsToolbarButtonElementId),
-                  PressButton(kToolbarSplitTabsToolbarButtonElementId),
-                  PressButton(kToolbarSplitTabsToolbarButtonElementId),
-                  WaitForShow(SplitTabMenuModel::kExitSplitMenuItem),
-                  SelectMenuItem(SplitTabMenuModel::kExitSplitMenuItem),
-                  WaitForHide(SplitTabMenuModel::kExitSplitMenuItem));
+  RunTestSequence(
+      WaitForShow(kToolbarSplitTabsToolbarButtonElementId),
+      PressButton(kToolbarSplitTabsToolbarButtonElementId),
+      PollUntil(
+          [this]() {
+            tabs::TabInterface* const tab =
+                browser()->GetTabStripModel()->GetActiveTab();
+            return tab && tab->IsSplit();
+          },
+          "Wait for the active tab to be split."),
+      // The WebUI split tabs button opens its menu only once it has received
+      // the split state; pressing it earlier requests another split instead.
+      Check(
+          [this]() {
+            return !GetWebUIToolbarWebView(browser()) ||
+                   FlushWebUIToolbarPipes(browser());
+          },
+          "Flush the WebUI toolbar state."),
+      PressButton(kToolbarSplitTabsToolbarButtonElementId),
+      WaitForShow(SplitTabMenuModel::kExitSplitMenuItem),
+      SelectMenuItem(SplitTabMenuModel::kExitSplitMenuItem),
+      WaitForHide(SplitTabMenuModel::kExitSplitMenuItem));
 
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return histograms.GetBucketCount(
