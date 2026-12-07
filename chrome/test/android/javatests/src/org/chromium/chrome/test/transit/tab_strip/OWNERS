@@ -1,0 +1,6 @@
+file://chrome/browser/ui/android/desktop_windowing/OWNERS
+
+agazal@google.com
+zheliooo@google.com
+
+per-file *ContextMenu*=eleanorlee@google.com,jhimawan@google.com
