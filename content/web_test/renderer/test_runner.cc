@@ -367,7 +367,8 @@ class TestRunnerBindings final : public gin::Wrappable<TestRunnerBindings> {
   void SetMockSpellCheckerEnabled(bool enabled);
   void SetIsolatedWorldInfo(int world_id,
                             v8::Local<v8::Value> security_origin,
-                            v8::Local<v8::Value> content_security_policy);
+                            v8::Local<v8::Value> content_security_policy,
+                            gin::Arguments* args);
   void SetJavaScriptCanAccessClipboard(bool can_access);
   void SetMockScreenSize(int width, int height);
   void SetMockScreenOrientation(const std::string& orientation);
@@ -1285,7 +1286,8 @@ void TestRunnerBindings::EvaluateScriptInOwnTask(
 void TestRunnerBindings::SetIsolatedWorldInfo(
     int world_id,
     v8::Local<v8::Value> security_origin,
-    v8::Local<v8::Value> content_security_policy) {
+    v8::Local<v8::Value> content_security_policy,
+    gin::Arguments* args) {
   if (!frame_) {
     return;
   }
@@ -1325,8 +1327,18 @@ void TestRunnerBindings::SetIsolatedWorldInfo(
         content_security_policy.As<v8::String>());
   }
 
+  // The optional fourth argument makes the world restricted. See
+  // blink::WebIsolatedWorldInfo::is_restricted.
+  if (!args->PeekNext().IsEmpty()) {
+    ConvertAndSet(args, &info.is_restricted);
+  }
+
   // Clear the document->isolated world CSP mapping.
   GetWebFrame()->ClearIsolatedWorldCSPForTesting(world_id);
+
+  // Lift any restriction from an earlier call, which SetIsolatedWorldInfo()
+  // doesn't, so that tests can reuse the world.
+  blink::ClearIsolatedWorldRestrictionForTesting(world_id);
 
   blink::SetIsolatedWorldInfo(world_id, info);
 }

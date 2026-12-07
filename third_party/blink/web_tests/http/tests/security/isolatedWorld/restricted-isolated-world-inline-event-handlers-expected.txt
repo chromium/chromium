@@ -1,0 +1,22 @@
+CONSOLE MESSAGE: PASS: Main world, setAttribute(): the handler ran.
+CONSOLE ERROR: Blocked adding an inline event handler to a <button> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE MESSAGE: PASS: Restricted world, setAttribute(): the handler did not run.
+CONSOLE ERROR: Blocked adding an inline event handler to a <button> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE MESSAGE: PASS: Restricted world, innerHTML: the handler did not run.
+CONSOLE ERROR: Blocked adding an inline event handler to a <button> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE ERROR: Blocked adding an inline event handler to a <button> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE MESSAGE: PASS: Restricted world, template and importNode(): the handler did not run.
+CONSOLE ERROR: Blocked adding an inline event handler to a <button> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE ERROR: Blocked adding an inline event handler to a <button> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE MESSAGE: PASS: Restricted world, DOMParser and importNode(): the handler did not run.
+CONSOLE ERROR: Blocked adding an inline event handler to a <button> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE MESSAGE: PASS: Restricted world, DOMParser and direct adoption: the handler did not run.
+CONSOLE ERROR: Blocked adding an inline event handler to a <button> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE MESSAGE: PASS: Restricted world, cloneNode(): the handler did not run.
+CONSOLE ERROR: Blocked adding an inline event handler to a <body> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE MESSAGE: PASS: Restricted world, window-reflecting attribute (onload): the handler did not run.
+CONSOLE ERROR: Blocked adding an inline event handler to a <button> element from a restricted isolated world. Use addEventListener() instead.
+CONSOLE MESSAGE: PASS: Restricted world whose policy allows inline script, setAttribute(): the handler did not run.
+CONSOLE MESSAGE: PASS: Unrestricted world whose policy blocks inline script, setAttribute(): the handler ran.
+CONSOLE MESSAGE: PASS: Unrestricted world with script-src 'self', setAttribute(): the handler ran.
+Tests that script in a restricted isolated world can't add inline event handlers, which would run in the main world, in any way and whatever the world's Content Security Policy.

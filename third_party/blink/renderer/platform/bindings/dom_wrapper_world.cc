@@ -42,6 +42,7 @@
 #include "third_party/blink/renderer/platform/heap/disallow_new_wrapper.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
+#include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/hash_traits.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_hash.h"
 #include "third_party/blink/renderer/platform/wtf/thread_specific.h"
@@ -226,6 +227,40 @@ void DOMWrapperWorld::SetIsolatedWorldSecurityOrigin(
     IsolatedWorldSecurityOrigins().Set(world_id, std::move(security_origin));
   else
     IsolatedWorldSecurityOrigins().erase(world_id);
+}
+
+using RestrictedIsolatedWorldIdSet = HashSet<int>;
+static RestrictedIsolatedWorldIdSet& RestrictedIsolatedWorldIds() {
+  DCHECK(IsMainThread());
+  static base::NoDestructor<RestrictedIsolatedWorldIdSet> set;
+  return *set;
+}
+
+bool DOMWrapperWorld::IsRestrictedIsolatedWorld() const {
+  return IsIsolatedWorld() &&
+         RestrictedIsolatedWorldIds().Contains(GetWorldId());
+}
+
+// static
+void DOMWrapperWorld::RestrictIsolatedWorld(int32_t world_id) {
+  DCHECK(IsIsolatedWorldId(world_id));
+  RestrictedIsolatedWorldIds().insert(world_id);
+}
+
+// static
+void DOMWrapperWorld::ClearIsolatedWorldRestrictionForTesting(
+    int32_t world_id) {
+  DCHECK(IsIsolatedWorldId(world_id));
+  RestrictedIsolatedWorldIds().erase(world_id);
+}
+
+// static
+bool DOMWrapperWorld::IsInRestrictedIsolatedWorld(v8::Isolate* isolate) {
+  if (RestrictedIsolatedWorldIds().empty() || !isolate->InContext()) {
+    return false;
+  }
+  v8::HandleScope handle_scope(isolate);
+  return Current(isolate).IsRestrictedIsolatedWorld();
 }
 
 typedef HashMap<int, String> IsolatedWorldStableIdMap;

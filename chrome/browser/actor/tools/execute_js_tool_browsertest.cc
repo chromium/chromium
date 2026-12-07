@@ -2486,6 +2486,34 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest, InjectedScriptDoesNotRun) {
                 "document.getElementById('injected-script').textContent"));
 }
 
+// The actor's world is also restricted, so its script can't add inline event
+// handlers, which would run in the main world.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest, InlineEventHandlerBlocked) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  constexpr char kAddButtonScript[] =
+      "{"
+      "  const button = document.createElement('button');"
+      "  button.id = $1;"
+      "  button.setAttribute('onclick', 'window.handlersRan.push(this.id);');"
+      "  document.body.append(button);"
+      "}";
+  ASSERT_TRUE(content::ExecJs(web_contents(), "window.handlersRan = [];"));
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              content::JsReplace(kAddButtonScript, "main")));
+
+  mojom::ActionResultPtr result =
+      RunExecuteJsTool(content::JsReplace(kAddButtonScript, "actor"));
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);
+
+  // Only the handler that the page added runs when the page clicks both
+  // buttons.
+  EXPECT_EQ("main", content::EvalJs(web_contents(),
+                                    "document.getElementById('main').click();"
+                                    "document.getElementById('actor').click();"
+                                    "window.handlersRan.join()"));
+}
+
 IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest, MainWorldUnaffected) {
   ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
   // Run a script in the actor's world first, so that the world and its policy

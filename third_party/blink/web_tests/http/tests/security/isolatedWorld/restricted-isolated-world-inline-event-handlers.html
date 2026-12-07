@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  /* Keeps the buttons out of the text dump. */
+  button { display: none; }
+</style>
+</head>
+<body>
+<p>
+  Tests that script in a restricted isolated world can't add inline event
+  handlers, which would run in the main world, in any way and whatever the
+  world's Content Security Policy.
+</p>
+<button id="original" onclick="handlerRan(this.id)"></button>
+<script>
+// Inline event handlers run in the main world, where they call this.
+const handlersThatRan = new Set();
+function handlerRan(id) {
+  handlersThatRan.add(id);
+}
+
+// Ways to add a button with id |id| and an inline click handler.
+function addWithSetAttribute(id) {
+  const button = document.createElement('button');
+  button.id = id;
+  button.setAttribute('onclick', 'handlerRan(this.id)');
+  document.body.append(button);
+}
+
+function addWithInnerHTML(id) {
+  const div = document.createElement('div');
+  div.innerHTML = `<button id="${id}" onclick="handlerRan(this.id)"></button>`;
+  document.body.append(div);
+}
+
+function addWithTemplate(id) {
+  const template = document.createElement('template');
+  template.innerHTML =
+      `<button id="${id}" onclick="handlerRan(this.id)"></button>`;
+  document.body.append(document.importNode(template.content, true));
+}
+
+function addWithDOMParser(id) {
+  const doc = new DOMParser().parseFromString(
+      `<button id="${id}" onclick="handlerRan(this.id)"></button>`,
+      'text/html');
+  document.body.append(document.importNode(doc.getElementById(id), true));
+}
+
+function addWithDOMParserAdopt(id) {
+  const doc = new DOMParser().parseFromString(
+      `<button id="${id}" onclick="handlerRan(this.id)"></button>`,
+      'text/html');
+  document.body.append(doc.getElementById(id));
+}
+
+function addWithCloneNode(id) {
+  const button = document.getElementById('original').cloneNode();
+  button.id = id;
+  document.body.append(button);
+}
+
+function addBodyOnload(id) {
+  document.body.setAttribute('onload', `handlerRan(${JSON.stringify(id)})`);
+}
+
+const isolatedWorldId = 1;
+
+// Adds a button with |add| (or sets an attribute), in the isolated world unless
+// |inMainWorld|, then triggers the handler (by clicking the button by default)
+// from the main world.
+function test(description, add, id, expectRan, inMainWorld = false,
+              trigger = () => document.getElementById(id).click()) {
+  if (inMainWorld) {
+    add(id);
+  } else {
+    testRunner.evaluateScriptInIsolatedWorld(
+        isolatedWorldId, `(${add})(${JSON.stringify(id)});`);
+  }
+  trigger();
+  const ran = handlersThatRan.has(id);
+  console.log(`${ran == expectRan ? 'PASS' : 'FAIL'}: ${description}: ` +
+              `the handler ${ran ? 'ran' : 'did not run'}.`);
+}
+
+if (window.testRunner) {
+  testRunner.dumpAsText();
+
+  test('Main world, setAttribute()', addWithSetAttribute, 'main', true,
+       /*inMainWorld=*/true);
+
+  // The fourth argument makes the world restricted. The world has no Content
+  // Security Policy, so only the restriction blocks the handlers.
+  testRunner.setIsolatedWorldInfo(
+      isolatedWorldId, null, null, /*restricted=*/true);
+  test('Restricted world, setAttribute()', addWithSetAttribute,
+       'restricted-set-attribute', false);
+  test('Restricted world, innerHTML', addWithInnerHTML,
+       'restricted-inner-html', false);
+  test('Restricted world, template and importNode()', addWithTemplate,
+       'restricted-template', false);
+  test('Restricted world, DOMParser and importNode()', addWithDOMParser,
+       'restricted-dom-parser', false);
+  test('Restricted world, DOMParser and direct adoption',
+       addWithDOMParserAdopt, 'restricted-dom-parser-adopt', false);
+  test('Restricted world, cloneNode()', addWithCloneNode,
+       'restricted-clone-node', false);
+  test('Restricted world, window-reflecting attribute (onload)',
+       addBodyOnload, 'restricted-body-onload', false,
+       /*inMainWorld=*/false,
+       () => window.dispatchEvent(new Event('load')));
+
+  // The restriction doesn't depend on the world's policy, even one that allows
+  // inline script. 'null' gives the world an opaque origin, like the actor
+  // framework's world has.
+  testRunner.setIsolatedWorldInfo(
+      isolatedWorldId, 'null', 'script-src \'unsafe-inline\'',
+      /*restricted=*/true);
+  test('Restricted world whose policy allows inline script, setAttribute()',
+       addWithSetAttribute, 'restricted-unsafe-inline', false);
+
+  // Other isolated worlds, e.g. those of extensions or DevTools, are
+  // unaffected, whatever their policy: inline event handlers that they add are
+  // only subject to the page's policy, and this page has none.
+  testRunner.setIsolatedWorldInfo(
+      isolatedWorldId, 'null', 'script-src \'none\'');
+  test('Unrestricted world whose policy blocks inline script, setAttribute()',
+       addWithSetAttribute, 'unrestricted-script-src-none', true);
+  testRunner.setIsolatedWorldInfo(
+      isolatedWorldId, 'https://extension.test', 'script-src \'self\'');
+  test('Unrestricted world with script-src \'self\', setAttribute()',
+       addWithSetAttribute, 'unrestricted-self', true);
+
+  testRunner.setIsolatedWorldInfo(isolatedWorldId, null, null);
+}
+</script>
+</body>
+</html>

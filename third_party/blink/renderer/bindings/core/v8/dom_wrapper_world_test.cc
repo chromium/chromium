@@ -11,6 +11,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
+#include "third_party/blink/public/platform/web_isolated_world_info.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_initializer.h"
 #include "third_party/blink/renderer/core/workers/worker_backing_thread.h"
@@ -135,6 +136,35 @@ TEST(DOMWrapperWorldTest, ExplicitDispose) {
   ThreadState::Current()->CollectAllGarbageForTesting(
       ThreadState::StackState::kNoHeapPointers);
   EXPECT_EQ(NumberOfWorlds(isolate), initial_worlds->size());
+}
+
+// A restricted world stays restricted: setting its info again without the
+// restriction doesn't lift it. Only tests can, so that they can reuse the
+// world.
+TEST(DOMWrapperWorldTest, RestrictedIsolatedWorldStaysRestricted) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  v8::Isolate* isolate = scope.GetIsolate();
+
+  const auto [initial_worlds, used_isolated_world_id] =
+      CollectInitialWorlds(isolate);
+  const int32_t world_id = used_isolated_world_id + 1;
+  ASSERT_TRUE(DOMWrapperWorld::IsIsolatedWorldId(world_id));
+  ASSERT_LT(world_id, DOMWrapperWorld::kDOMWrapperWorldEmbedderWorldIdLimit);
+  const auto* world = DOMWrapperWorld::EnsureIsolatedWorld(isolate, world_id);
+  EXPECT_FALSE(world->IsRestrictedIsolatedWorld());
+
+  WebIsolatedWorldInfo info;
+  info.is_restricted = true;
+  SetIsolatedWorldInfo(world_id, info);
+  EXPECT_TRUE(world->IsRestrictedIsolatedWorld());
+
+  info.is_restricted = false;
+  SetIsolatedWorldInfo(world_id, info);
+  EXPECT_TRUE(world->IsRestrictedIsolatedWorld());
+
+  ClearIsolatedWorldRestrictionForTesting(world_id);
+  EXPECT_FALSE(world->IsRestrictedIsolatedWorld());
 }
 
 namespace {

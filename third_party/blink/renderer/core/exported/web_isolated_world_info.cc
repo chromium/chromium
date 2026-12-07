@@ -25,8 +25,15 @@ void SetIsolatedWorldInfo(int32_t world_id, const WebIsolatedWorldInfo& info) {
                                                     info.human_readable_name);
   DOMWrapperWorld::SetNonMainWorldEmbedderWorldId(world_id,
                                                   info.embedder_world_id);
+  if (info.is_restricted) {
+    DOMWrapperWorld::RestrictIsolatedWorld(world_id);
+  }
   IsolatedWorldCSP::Get().SetContentSecurityPolicy(
       world_id, info.content_security_policy, security_origin);
+}
+
+void ClearIsolatedWorldRestrictionForTesting(int32_t world_id) {
+  DOMWrapperWorld::ClearIsolatedWorldRestrictionForTesting(world_id);
 }
 
 bool IsEqualOrExceedEmbedderWorldIdLimit(int world_id) {

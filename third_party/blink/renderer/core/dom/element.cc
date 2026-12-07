@@ -189,6 +189,7 @@
 #include "third_party/blink/renderer/core/events/interest_event.h"
 #include "third_party/blink/renderer/core/events/keyboard_event.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/csp/content_security_policy.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -702,6 +703,31 @@ inline bool ShouldBlockInlineScriptAttributeSet(
     Element* target,
     const EventListener* listener,
     Element::AttributeModificationReason reason) {
+  // |listener| is null if the attribute was removed, or if script can't run in
+  // the element's ExecutionContext, e.g. because it has none. No handler is
+  // added then, so there's nothing to block.
+  if (!listener) {
+    return false;
+  }
+
+  // Script in a restricted isolated world can't add inline event handlers,
+  // which would run in the main world. Unlike the CSP check below, this applies
+  // whatever the reason for the modification and whether or not the document
+  // has a window, so that the script can't add one by cloning an element or by
+  // parsing markup into a document without a window and adopting or importing
+  // the result either. See WebIsolatedWorldInfo::is_restricted.
+  ExecutionContext* context = target->GetExecutionContext();
+  if (DOMWrapperWorld::IsInRestrictedIsolatedWorld(context->GetIsolate())) {
+    context->AddConsoleMessage(MakeGarbageCollected<ConsoleMessage>(
+        mojom::blink::ConsoleMessageSource::kSecurity,
+        mojom::blink::ConsoleMessageLevel::kError,
+        StrCat({"Blocked adding an inline event handler to a <",
+                target->TagQName().ToString(),
+                "> element from a restricted isolated world. Use "
+                "addEventListener() instead."})));
+    return true;
+  }
+
   if (!RuntimeEnabledFeatures::CheckCSPOnInlineScriptAttributeSetEnabled()) {
     return false;
   }
@@ -721,7 +747,7 @@ inline bool ShouldBlockInlineScriptAttributeSet(
   // Check the CSP list of the element's node document, which is held by the
   // document's window.
   ContentSecurityPolicy* csp = window->GetContentSecurityPolicy();
-  return listener && modified_by_author && csp &&
+  return modified_by_author && csp &&
          !csp->AllowInline(ContentSecurityPolicy::InlineType::kScriptAttribute,
                            target, listener->ScriptBody(), String(),
                            window->Url().GetString(),
