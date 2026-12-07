@@ -1686,7 +1686,6 @@ public class FirstRunIntegrationTest {
 
     @Test
     @SmallTest
-    @Features.DisableFeatures({ChromeFeatureList.EDGE_TO_EDGE_EVERYWHERE})
     // TODO(crbug.com/437958472): Top content is blocked by system UI on B+.
     @DisabledTest(message = "crbug.com/437958472")
     public void testLargeContentLayout() {
