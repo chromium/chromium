@@ -143,6 +143,20 @@ public class RegularNewTabPageStation extends CtaPageStation {
     }
 
     /**
+     * Builder for the NTP with the Omnibox focused: enters {@link #omnibox} and doesn't check the
+     * logo, which phones scroll out of view while focused.
+     */
+    public static Builder<RegularNewTabPageStation> newOmniboxFocusedBuilder() {
+        return new Builder<>(
+                c ->
+                        new RegularNewTabPageStation(
+                                c,
+                                /* nativeNtp= */ !UrlOverrideUtils.isWebUiNtpOverrideEnabled(),
+                                Logo.NOT_CHECKED,
+                                /* omniboxFocused= */ true));
+    }
+
+    /**
      * Outcome: the NTP opened in a new tab from Chrome UI, e.g. the "New tab" menu item.
      *
      * <p>With {@link ChromeFeatureList#ANDROID_OMNIBOX_FOCUSED_NEW_TAB_PAGE}, the native NTP
@@ -157,18 +171,8 @@ public class RegularNewTabPageStation extends CtaPageStation {
                         && ChromeFeatureList.isEnabled(
                                 ChromeFeatureList.ANDROID_OMNIBOX_FOCUSED_NEW_TAB_PAGE);
         Outcome<RegularNewTabPageStation> outcome =
-                new Builder<>(
-                                c ->
-                                        new RegularNewTabPageStation(
-                                                c,
-                                                nativeNtp,
-                                                omniboxFocused ? Logo.NOT_CHECKED : Logo.SHOWN,
-                                                omniboxFocused))
-                        .inNewTab();
-        if (omniboxFocused && !origin.getActivity().isTablet()) {
-            outcome = outcome.withoutDefaultChild(ntp -> ntp.getDefaultToolbar());
-        }
-        return outcome;
+                (omniboxFocused ? newOmniboxFocusedBuilder() : newBuilder()).inNewTab();
+        return omniboxFocused ? withOmniboxFocused(outcome, origin.getActivity()) : outcome;
     }
 
     /** Opens the app menu by pressing the toolbar "..." button */

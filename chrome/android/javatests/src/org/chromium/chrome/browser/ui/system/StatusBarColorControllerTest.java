@@ -40,8 +40,6 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.ChromeActivity;
-import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
-import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.logo.LogoUtils;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -242,7 +240,7 @@ public class StatusBarColorControllerTest {
                         .getActivity()
                         .getRootUiCoordinatorForTesting()
                         .getStatusBarColorController();
-        loadUrlInNewTabAndWaitForShowing("about:blank", /* incognito= */ false);
+        mPage = mPage.openWebPageInNewTab("about:blank");
 
         mOmniboxUtils.requestFocus();
         final @ColorInt int focusedColor =
@@ -256,9 +254,7 @@ public class StatusBarColorControllerTest {
         statusBarColorController.onSuggestionDropdownOverscrolledToTop();
         waitForStatusBarColor(activity, focusedColor);
 
-        TabModelSelector tabModelSelector = activity.getTabModelSelectorSupplier().get();
-        ThreadUtils.runOnUiThread(() -> tabModelSelector.selectModel(/* incognito= */ true));
-        loadUrlInNewTabAndWaitForShowing("about:blank", /* incognito= */ true);
+        mPage = mPage.openNewIncognitoTabFast().loadAboutBlank();
 
         mOmniboxUtils.requestFocus();
         final @ColorInt int focusedIncognitoColor =
@@ -288,7 +284,7 @@ public class StatusBarColorControllerTest {
                 mActivityTestRule
                         .getTestServer()
                         .getURL("/chrome/test/data/android/theme_color_test.html");
-        loadUrlAndWaitForShowing(pageWithBrandColorUrl);
+        mPage = mPage.loadWebPageProgrammatically(pageWithBrandColorUrl);
         ThemeTestUtils.waitForThemeColor(activity, Color.RED);
         waitForStatusBarColor(activity, Color.RED);
 
@@ -530,24 +526,6 @@ public class StatusBarColorControllerTest {
 
         // Toolbar layout view should show.
         waitForView(withId(R.id.toolbar));
-    }
-
-    private void loadUrlAndWaitForShowing(String url) {
-        mActivityTestRule.loadUrl(url);
-        waitForShowing();
-    }
-
-    private void loadUrlInNewTabAndWaitForShowing(String url, boolean incognito) {
-        mActivityTestRule.loadUrlInNewTab(url, incognito);
-        waitForShowing();
-    }
-
-    private void waitForShowing() {
-        // At least for now, StaticLayout requests focus when it's doneShowing(). When exactly this
-        // happens is quite racy and can cause flakes, as it removes focus from the omnibox. See
-        // crbug.com/342539152. Unclear if we even want this, see crbug.com/40249125.
-        LayoutManagerImpl lmi = mActivityTestRule.getActivity().getLayoutManagerSupplier().get();
-        LayoutTestUtils.waitForLayout(lmi, LayoutType.BROWSING);
     }
 
     private void updateCurrentScrimColor(

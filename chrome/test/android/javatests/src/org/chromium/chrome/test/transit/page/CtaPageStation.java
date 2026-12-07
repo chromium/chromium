@@ -385,6 +385,25 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
     }
 
     /**
+     * Another existing tab is selected and restores its Omnibox input, so the Omnibox is focused.
+     * |pageBuilder| should expect the Omnibox focused, e.g. with an {@link OmniboxFacility}.
+     */
+    public <T extends CtaPageStation> Outcome<T> tabSelectedWithOmniboxFocused(
+            Builder<T> pageBuilder) {
+        return withOmniboxFocused(
+                pageBuilder.withIncognito(mIsIncognito).inSelectedTab(), getActivity());
+    }
+
+    /**
+     * |page| is reached with the Omnibox focused. Phones hide the toolbar buttons while focused, so
+     * {@link #getDefaultToolbar()} is skipped there.
+     */
+    protected static <T extends CtaPageStation> Outcome<T> withOmniboxFocused(
+            Outcome<T> page, ChromeTabbedActivity activity) {
+        return activity.isTablet() ? page : page.withoutDefaultChild(p -> p.getDefaultToolbar());
+    }
+
+    /**
      * Closes the current tab programmatically, without undo, and arrives at the tab selected next
      * in the same TabModel.
      *
