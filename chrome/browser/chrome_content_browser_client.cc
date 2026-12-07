@@ -1102,10 +1102,8 @@ blink::mojom::AutoplayPolicy DetermineWebContentsAutoplayPolicy(
   // as received-video-call rings occurring before the user interacted with the
   // page. If there is no content_settings, we cannot provide autoplay (e.g.
   // System profile).
-  const HostContentSettingsMap* const content_settings =
-      HostContentSettingsMapFactory::GetForProfile(profile);
-  if (content_settings &&
-      base::FeatureList::IsEnabled(media::kAutoplayBypassForMicCamera)) {
+  if (const HostContentSettingsMap* const content_settings =
+          HostContentSettingsMapFactory::GetForProfile(profile)) {
     const GURL& url = web_contents->GetLastCommittedURL();
 
     if (content_settings->GetContentSetting(

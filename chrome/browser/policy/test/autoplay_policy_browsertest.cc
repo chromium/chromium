@@ -317,19 +317,8 @@ IN_PROC_BROWSER_TEST_F(AutoplayPolicyTest,
   EXPECT_TRUE(TryAutoplay(GetChildFrame()));
 }
 
-class AutoplayPolicyBypassTest : public AutoplayPolicyTest,
-                                 public testing::WithParamInterface<bool> {
+class AutoplayPolicyBypassTest : public AutoplayPolicyTest {
  public:
-  AutoplayPolicyBypassTest() {
-    if (GetParam()) {
-      scoped_feature_list_.InitAndEnableFeature(
-          media::kAutoplayBypassForMicCamera);
-    } else {
-      scoped_feature_list_.InitAndDisableFeature(
-          media::kAutoplayBypassForMicCamera);
-    }
-  }
-
   void GrantPermission(ContentSettingsType type) {
     HostContentSettingsMapFactory::GetForProfile(
         chrome_test_utils::GetProfile(this))
@@ -349,12 +338,9 @@ class AutoplayPolicyBypassTest : public AutoplayPolicyTest,
     EXPECT_EQ(expected, TryAutoplay(GetPrimaryMainFrame()));
     EXPECT_EQ(expected, TryAutoplay(GetChildFrame()));
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(AutoplayPolicyBypassTest,
+IN_PROC_BROWSER_TEST_F(AutoplayPolicyBypassTest,
                        AutoplayAllowedByCameraPermission) {
   NavigateToTestPage();
   ExpectAutoplay(false);
@@ -362,10 +348,10 @@ IN_PROC_BROWSER_TEST_P(AutoplayPolicyBypassTest,
   GrantPermission(ContentSettingsType::MEDIASTREAM_CAMERA);
 
   NavigateToTestPage();
-  ExpectAutoplay(GetParam());
+  ExpectAutoplay(true);
 }
 
-IN_PROC_BROWSER_TEST_P(AutoplayPolicyBypassTest,
+IN_PROC_BROWSER_TEST_F(AutoplayPolicyBypassTest,
                        AutoplayAllowedByMicrophonePermission) {
   NavigateToTestPage();
   ExpectAutoplay(false);
@@ -373,10 +359,10 @@ IN_PROC_BROWSER_TEST_P(AutoplayPolicyBypassTest,
   GrantPermission(ContentSettingsType::MEDIASTREAM_MIC);
 
   NavigateToTestPage();
-  ExpectAutoplay(GetParam());
+  ExpectAutoplay(true);
 }
 
-IN_PROC_BROWSER_TEST_P(AutoplayPolicyBypassTest,
+IN_PROC_BROWSER_TEST_F(AutoplayPolicyBypassTest,
                        AutoplayAllowedByPolicyDespiteNoMicCameraPermission) {
   NavigateToTestPage();
   ExpectAutoplay(false);
@@ -386,8 +372,5 @@ IN_PROC_BROWSER_TEST_P(AutoplayPolicyBypassTest,
   NavigateToTestPage();
   ExpectAutoplay(true);
 }
-
-// this `Bool()` is whether the `media::kAutoplayBypassForMicCamera` is enabled.
-INSTANTIATE_TEST_SUITE_P(All, AutoplayPolicyBypassTest, testing::Bool());
 
 }  // namespace policy
