@@ -109,19 +109,37 @@ WebGPUBlocklistReason GetWebGPUAdapterBlocklistReason(
   constexpr uint32_t kQualcommVendorID = 0x5143;
   constexpr uint32_t kIntelVendorID = 0x8086;
   constexpr uint32_t kImgTecVendorID = 0x1010;
+  constexpr uint32_t kSamsungVendorID = 0x144D;
+  constexpr uint32_t kHuaweiVendorID = 0x19E5;
 
   switch (info.vendorID) {
     case kARMVendorID:
-    case kQualcommVendorID:
-    case kIntelVendorID:
-      // ARM, Qualcomm, and Intel GPUs are supported on Android 12+ on Vulkan
+      // ARM GPUs are supported on Android 12+ on Vulkan
       if (info.backendType == wgpu::BackendType::Vulkan &&
           (base::android::android_info::sdk_int() <
            base::android::android_info::SDK_VERSION_S)) {
-        reason = reason | WebGPUBlocklistReason::AndroidLimitedSupport;
+        reason |= WebGPUBlocklistReason::AndroidARMOldOS;
       }
       // and Android 10+ on OpenGLES (currently Chrome's minimum, so no version
       // check here)
+      break;
+
+    case kQualcommVendorID:
+      // Qualcomm GPUs are supported on Android 12+ on Vulkan
+      if (info.backendType == wgpu::BackendType::Vulkan &&
+          (base::android::android_info::sdk_int() <
+           base::android::android_info::SDK_VERSION_S)) {
+        reason |= WebGPUBlocklistReason::AndroidQualcommOldOS;
+      }
+      break;
+
+    case kIntelVendorID:
+      // Intel GPUs are supported on Android 12+ on Vulkan
+      if (info.backendType == wgpu::BackendType::Vulkan &&
+          (base::android::android_info::sdk_int() <
+           base::android::android_info::SDK_VERSION_S)) {
+        reason |= WebGPUBlocklistReason::AndroidIntelOldOS;
+      }
       break;
 
     case kImgTecVendorID:
@@ -129,20 +147,30 @@ WebGPUBlocklistReason GetWebGPUAdapterBlocklistReason(
       if (info.backendType == wgpu::BackendType::Vulkan &&
           (base::android::android_info::sdk_int() <
            base::android::android_info::SDK_VERSION_BAKLAVA)) {
-        reason = reason | WebGPUBlocklistReason::AndroidLimitedSupport;
+        reason |= WebGPUBlocklistReason::AndroidImgTecOldOS;
       }
       // and Android 13+ on OpenGLES
       if (info.backendType == wgpu::BackendType::OpenGLES &&
           (base::android::android_info::sdk_int() <
            base::android::android_info::SDK_VERSION_T)) {
-        reason = reason | WebGPUBlocklistReason::AndroidLimitedSupport;
+        reason |= WebGPUBlocklistReason::AndroidImgTecOldOS;
       }
+      break;
+
+    case kSamsungVendorID:
+      // Samsung Xclipse GPUs are not yet supported on Android.
+      reason |= WebGPUBlocklistReason::AndroidSamsungXclipse;
+      break;
+
+    case kHuaweiVendorID:
+      // Huawei Maleoon GPUs are not yet supported on Android.
+      reason |= WebGPUBlocklistReason::AndroidHuawei;
       break;
 
     default:
       // Other OS versions/GPU vendor combinations may be fine, but have not had
       // sufficient testing yet.
-      reason = reason | WebGPUBlocklistReason::AndroidLimitedSupport;
+      reason |= WebGPUBlocklistReason::AndroidOtherVendor;
       break;
   }
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -253,7 +281,7 @@ std::string BlocklistReasonToString(WebGPUBlocklistReason reason) {
   std::string result;
   bool first = true;
   static constexpr std::array<
-      std::pair<WebGPUBlocklistReason, std::string_view>, 12>
+      std::pair<WebGPUBlocklistReason, std::string_view>, 17>
       kKnownReasons = {{
           {WebGPUBlocklistReason::Consteval22ndBit,
            "crbug.com/42250788: Invalid consteval interpretation of 22nd bit "
@@ -265,7 +293,25 @@ std::string BlocklistReasonToString(WebGPUBlocklistReason reason) {
           {WebGPUBlocklistReason::AMDMissingDrmFormatModifier,
            "b/331922614: AMD driver doesn't support "
            "VK_EXT_image_drm_format_modifier."},
-          {WebGPUBlocklistReason::AndroidLimitedSupport,
+          {WebGPUBlocklistReason::AndroidSamsungXclipse,
+           "crbug.com/481364093: Limited support / testing currently "
+           "available on Samsung Xclipse on Android."},
+          {WebGPUBlocklistReason::AndroidHuawei,
+           "crbug.com/40643150: Limited support / testing currently "
+           "available on Huawei GPUs on Android."},
+          {WebGPUBlocklistReason::AndroidImgTecOldOS,
+           "crbug.com/40643150: Limited support / testing currently "
+           "available on Imagination GPUs on this Android version."},
+          {WebGPUBlocklistReason::AndroidARMOldOS,
+           "crbug.com/40643150: Limited support / testing currently "
+           "available on ARM GPUs on this Android version."},
+          {WebGPUBlocklistReason::AndroidQualcommOldOS,
+           "crbug.com/40643150: Limited support / testing currently "
+           "available on Qualcomm GPUs on this Android version."},
+          {WebGPUBlocklistReason::AndroidIntelOldOS,
+           "crbug.com/40643150: Limited support / testing currently "
+           "available on Intel GPUs on this Android version."},
+          {WebGPUBlocklistReason::AndroidOtherVendor,
            "crbug.com/40643150: Limited support / testing currently "
            "available on Android."},
           {WebGPUBlocklistReason::WindowsLimitedSupport,
@@ -334,8 +380,11 @@ WebGPUBlocklistResultImpl IsWebGPUAdapterBlocklisted(
   if (!blocked) {
     return {.blocked = false, .reason = ""};
   }
-  return {.blocked = blocked,
-          .reason = detail::BlocklistReasonToString(blocklistReason)};
+  return {
+      .blocked = blocked,
+      .reason = detail::BlocklistReasonToString(blocklistReason),
+      .reason_flags = blocklistReason,
+  };
 #else
   return {.blocked = true, .reason = std::string(kNotUseDawn)};
 #endif
