@@ -1537,7 +1537,6 @@ if (!is_android) {
       "//chrome/test/v8:browser_tests",
       "//components/offline_items_collection/core/test_support",
       "//components/origin_trials/test",
-      "//components/record_replay/content/renderer:browser_tests",
     ]
 
     # Runtime dependencies

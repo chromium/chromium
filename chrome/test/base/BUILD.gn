@@ -662,7 +662,6 @@ source_set("chrome_render_view_test") {
     "//chrome/renderer",
     "//components/autofill/content/renderer:test_support",
     "//components/input",
-    "//components/record_replay/core/common",
     "//components/spellcheck:buildflags",
     "//components/spellcheck/renderer",
     "//extensions/buildflags",
@@ -683,10 +682,7 @@ source_set("chrome_render_view_test") {
     ]
   }
   if (!is_android) {
-    deps += [
-      "//chrome/renderer:process_state",
-      "//components/record_replay/content/renderer",
-    ]
+    deps += [ "//chrome/renderer:process_state" ]
   }
 }
 

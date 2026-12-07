@@ -206,8 +206,6 @@
 #include "chrome/renderer/indigo/onboarding_agent.h"
 #include "chrome/renderer/password_manager/remote_actor_credential_sharing_extension.h"
 #include "chrome/renderer/webui/webui_bundled_code_cache_map.h"
-#include "components/record_replay/content/renderer/record_replay_agent.h"
-#include "components/record_replay/core/common/record_replay_features.h"
 #endif
 
 #if BUILDFLAG(ENABLE_SPEECH_SERVICE)
@@ -799,10 +797,6 @@ void ChromeContentRendererClient::RenderFrameCreated(
   }
 
 #if !BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(
-          record_replay::features::kRecordReplayBase)) {
-    new record_replay::RecordReplayAgent(render_frame, associated_interfaces);
-  }
   indigo::IndigoAgent::MaybeCreate(render_frame, associated_interfaces);
   indigo::OnboardingAgent::MaybeCreate(render_frame, associated_interfaces);
 #endif
