@@ -22,6 +22,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.url.GURL;
 
@@ -94,6 +95,21 @@ public class PdfTabHelperUnitTest {
     public void testIsSamePdf_NullPdfUrl() {
         PdfTabHelper helper = PdfTabHelper.from(mTab);
         assertFalse("Should return false when mPdfUrl is null", helper.isSamePdf(FILE_URL));
+    }
+
+    @Test
+    public void testIsSamePdf_DoesNotRecordDecodeHistogram() {
+        PdfTabHelper helper = PdfTabHelper.from(mTab);
+        helper.setPdfUrl(ENCODED_FILE_URL);
+
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.Pdf.DownloadUrlDecoded")
+                        .build();
+
+        assertTrue(helper.isSamePdf(FILE_URL));
+        assertFalse(helper.isSamePdf(ENCODED_FILE_URL_PREFIX_MATCH));
+        histogramWatcher.assertExpected();
     }
 
     @Test

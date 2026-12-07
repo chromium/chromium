@@ -1012,6 +1012,19 @@ public class PdfUtilsUnitTest {
     }
 
     @Test
+    public void testGetPageNumberFromUrl_DoesNotRecordDecodeHistogram() {
+        String encodedWithPage = PdfUtils.encodePdfPageUrl(PDF_LINK + "#page=3");
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.Pdf.DownloadUrlDecoded")
+                        .build();
+
+        Assert.assertEquals(0, PdfUtils.getPageNumberFromUrl(PDF_LINK_ENCODED));
+        Assert.assertEquals(3, PdfUtils.getPageNumberFromUrl(encodedWithPage));
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
     public void testGetPdfInfo_PreservesInitiatorOrigin() {
         Origin initiatorOrigin = JUnitTestOrigins.createTuple("https", "initiator.example", 443);
         doReturn(true).when(mNativePage).isPdf();

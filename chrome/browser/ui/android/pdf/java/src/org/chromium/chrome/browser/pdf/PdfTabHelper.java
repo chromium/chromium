@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.pdf;
 
-import android.text.TextUtils;
-
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.UserData;
@@ -79,16 +77,7 @@ public class PdfTabHelper implements TabObserver, UserData {
 
     @VisibleForTesting
     boolean isSamePdf(String newUrl) {
-        if (mPdfUrl == null) return false;
-        if (TextUtils.equals(newUrl, mPdfUrl)) return true;
-
-        String newDecoded = PdfUtils.decodePdfPageUrl(newUrl);
-        String currentDecoded = PdfUtils.decodePdfPageUrl(mPdfUrl);
-
-        String newPdfUrl = newDecoded != null ? newDecoded : newUrl;
-        String currentPdfUrl = currentDecoded != null ? currentDecoded : mPdfUrl;
-
-        return TextUtils.equals(newPdfUrl, currentPdfUrl);
+        return PdfUtils.isPdfUrlMatch(newUrl, mPdfUrl);
     }
 
     @Override

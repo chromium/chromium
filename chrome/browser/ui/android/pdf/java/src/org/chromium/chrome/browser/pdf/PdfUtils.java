@@ -536,7 +536,7 @@ public class PdfUtils {
         // download url.
         int pageNumber = parsePageNumberFromFragment(url);
         if (pageNumber == 0) {
-            String decodedUrl = decodePdfPageUrl(url);
+            String decodedUrl = decodePdfPageUrlInternal(url);
             if (decodedUrl != null) {
                 pageNumber = parsePageNumberFromFragment(decodedUrl);
             }
@@ -663,6 +663,9 @@ public class PdfUtils {
     public static boolean isPdfUrlMatch(@Nullable String url1, @Nullable String url2) {
         if (url1 == null || url2 == null) {
             return false;
+        }
+        if (TextUtils.equals(url1, url2)) {
+            return true;
         }
 
         String decodedUrl1 = decodePdfPageUrlInternal(url1);
