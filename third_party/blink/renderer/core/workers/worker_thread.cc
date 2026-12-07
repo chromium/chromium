@@ -809,6 +809,10 @@ void WorkerThread::PrepareForShutdownOnWorkerThread() {
             WorkerThreadDebugger::From(GetIsolate())) {
       debugger->WorkerThreadDestroyed(this);
     }
+    // Don't wait for the interrupted script to finish, which may take until
+    // the forcible termination. It stops at the first stack check after the
+    // interrupt returns.
+    GetIsolate()->TerminateExecution();
     return;
   }
   {
