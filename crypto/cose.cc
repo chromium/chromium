@@ -20,6 +20,7 @@ namespace crypto {
 namespace {
 
 constexpr size_t kEcP256FieldElementLength = 32;
+constexpr size_t kEcP384FieldElementLength = 48;
 
 // Enumerates the keys in a COSE Key structure. See
 // https://tools.ietf.org/html/rfc8152#section-7.1
@@ -48,6 +49,7 @@ enum class CoseKeyTypes : int {
 // https://tools.ietf.org/html/rfc8152#section-13.1
 enum class CoseCurves : int {
   kP256 = 1,
+  kP384 = 2,
   kEd25519 = 6,
 };
 
@@ -57,6 +59,7 @@ enum class CoseCurves : int {
 enum class CoseAlgorithmIdentifier : int {
   kEs256 = -7,
   kEdDSA = -8,
+  kEs384 = -35,
   kMlDsa44 = -48,
   kMlDsa65 = -49,
   kMlDsa87 = -50,
@@ -94,21 +97,36 @@ std::vector<uint8_t> RsaToCoseKey(const EVP_PKEY* key) {
   return std::move(cbor_bytes).value();
 }
 
-std::vector<uint8_t> EcP256ToCoseKey(const keypair::PublicKey& key) {
+std::vector<uint8_t> EcToCoseKey(const keypair::PublicKey& key) {
+  size_t field_element_length;
+  CoseAlgorithmIdentifier alg;
+  CoseCurves curve;
+  if (key.IsEcP256()) {
+    field_element_length = kEcP256FieldElementLength;
+    alg = CoseAlgorithmIdentifier::kEs256;
+    curve = CoseCurves::kP256;
+  } else if (key.IsEcP384()) {
+    field_element_length = kEcP384FieldElementLength;
+    alg = CoseAlgorithmIdentifier::kEs384;
+    curve = CoseCurves::kP384;
+  } else {
+    NOTREACHED();
+  }
+
   // COSE's non-standard public key encoding is the x and y halves of the
   // standard X9.62 uncompressed encoding: 04 || x || y.
   std::vector<uint8_t> uncompressed = key.ToUncompressedX962Point();
-  CHECK_EQ(uncompressed.size(), 1 + 2 * kEcP256FieldElementLength);
+  CHECK_EQ(uncompressed.size(), 1 + 2 * field_element_length);
   auto [x, y] =
-      base::span(uncompressed).subspan(1u).split_at(kEcP256FieldElementLength);
+      base::span(uncompressed).subspan(1u).split_at(field_element_length);
 
   cbor::Value::MapValue map;
   map.emplace(static_cast<int64_t>(CoseKeyKey::kKty),
               static_cast<int64_t>(CoseKeyTypes::kEC2));
   map.emplace(static_cast<int64_t>(CoseKeyKey::kAlg),
-              static_cast<int64_t>(CoseAlgorithmIdentifier::kEs256));
+              static_cast<int64_t>(alg));
   map.emplace(static_cast<int64_t>(CoseKeyKey::kEllipticCurve),
-              static_cast<int64_t>(CoseCurves::kP256));
+              static_cast<int64_t>(curve));
   map.emplace(static_cast<int64_t>(CoseKeyKey::kEllipticX), std::move(x));
   map.emplace(static_cast<int64_t>(CoseKeyKey::kEllipticY), std::move(y));
 
@@ -159,8 +177,8 @@ std::vector<uint8_t> MldsaToCoseKey(std::vector<uint8_t> pub_bytes,
 std::vector<uint8_t> PublicKeyToCoseKey(const keypair::PublicKey& key) {
   if (key.IsRsa()) {
     return RsaToCoseKey(key.key());
-  } else if (key.IsEcP256()) {
-    return EcP256ToCoseKey(key);
+  } else if (key.IsEc()) {
+    return EcToCoseKey(key);
   } else if (key.IsEd25519()) {
     return Ed25519ToCoseKey(key);
   } else if (key.IsMldsa44()) {

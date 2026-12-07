@@ -11,11 +11,10 @@
 
 namespace crypto {
 
-// Converts a PublicKey in |key| to a COSE_Key structure, returning the
-// serialized CBOR bytes. Currently, we support keys using the RSA, EC-P256,
-// Ed25519, and ML-DSA algorithms.
-std::vector<uint8_t> PublicKeyToCoseKey(
-    const keypair::PublicKey& key);
+// Convert a PublicKey in |key| to a COSE_Key structure, returning the
+// serialized CBOR bytes. Supported key types: RSA, EC (P-256, P-384),
+// Ed25519, and ML-DSA.
+std::vector<uint8_t> PublicKeyToCoseKey(const keypair::PublicKey& key);
 
 }  // namespace crypto
 

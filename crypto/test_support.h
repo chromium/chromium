@@ -26,6 +26,10 @@ PrivateKey FixedEcP256PrivateKeyForTesting();
 PublicKey FixedEcP256PublicKeyForTesting();
 const base::span<const uint8_t> FixedEcP256PublicKeyAsCoseForTesting();
 
+PrivateKey FixedEcP384PrivateKeyForTesting();
+PublicKey FixedEcP384PublicKeyForTesting();
+const base::span<const uint8_t> FixedEcP384PublicKeyAsCoseForTesting();
+
 PrivateKey FixedMldsa44PrivateKeyForTesting();
 PublicKey FixedMldsa44PublicKeyForTesting();
 const base::span<const uint8_t> FixedMldsa44PublicKeyAsCoseForTesting();

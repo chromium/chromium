@@ -21,6 +21,8 @@ namespace {
 using crypto::keypair::PrivateKey;
 using crypto::keypair::PublicKey;
 
+using crypto::test::FixedEcP384PrivateKeyForTesting;
+using crypto::test::FixedEcP384PublicKeyForTesting;
 using crypto::test::FixedRsa2048PrivateKeyForTesting;
 using crypto::test::FixedRsa4096PrivateKeyForTesting;
 
@@ -38,6 +40,8 @@ TEST(Keypair, GenerateAndRoundtripPrivateKey) {
     EXPECT_EQ(key.ToPrivateKeyInfo(), k->ToPrivateKeyInfo());
     EXPECT_EQ(key.IsRsa(), k->IsRsa());
     EXPECT_EQ(key.IsEc(), k->IsEc());
+    EXPECT_EQ(key.IsEcP256(), k->IsEcP256());
+    EXPECT_EQ(key.IsEcP384(), k->IsEcP384());
     EXPECT_EQ(key.IsEd25519(), k->IsEd25519());
     EXPECT_EQ(key.IsX25519(), k->IsX25519());
     EXPECT_EQ(key.IsMldsa44(), k->IsMldsa44());
@@ -153,6 +157,8 @@ TEST(Keypair, ExportPublicKey) {
                 FixedRsa2048PublicKeyForTesting());
   expect_export(FixedRsa4096PrivateKeyForTesting(),
                 FixedRsa4096PublicKeyForTesting());
+  expect_export(FixedEcP384PrivateKeyForTesting(),
+                FixedEcP384PublicKeyForTesting());
 }
 
 TEST(Keypair, ImportWithTrailingJunkFails) {

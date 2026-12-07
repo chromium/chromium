@@ -15,6 +15,8 @@ using keypair::PrivateKey;
 using keypair::PublicKey;
 using test::FixedEcP256PublicKeyAsCoseForTesting;
 using test::FixedEcP256PublicKeyForTesting;
+using test::FixedEcP384PublicKeyAsCoseForTesting;
+using test::FixedEcP384PublicKeyForTesting;
 using test::FixedEd25519PublicKeyAsCoseForTesting;
 using test::FixedEd25519PublicKeyForTesting;
 using test::FixedMldsa44PublicKeyAsCoseForTesting;
@@ -57,8 +59,13 @@ TEST(CoseTest, Mldsa87) {
 }
 
 TEST(CoseTest, EcP384) {
+  EXPECT_EQ(PublicKeyToCoseKey(FixedEcP384PublicKeyForTesting()),
+            FixedEcP384PublicKeyAsCoseForTesting());
+}
+
+TEST(CoseTest, X25519) {
   EXPECT_NOTREACHED_DEATH(PublicKeyToCoseKey(
-      PublicKey::FromPrivateKey(PrivateKey::GenerateEcP384())));
+      PublicKey::FromPrivateKey(PrivateKey::GenerateX25519())));
 }
 
 }  // namespace crypto
