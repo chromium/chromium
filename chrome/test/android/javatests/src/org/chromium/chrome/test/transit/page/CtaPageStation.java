@@ -469,6 +469,15 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
         return loadPageProgrammatically(ntpUrl, RegularNewTabPageStation.newBuilder());
     }
 
+    /**
+     * Loads the native NTP in the same tab and waits to transition, even with the WebUI NTP
+     * override.
+     */
+    public RegularNewTabPageStation loadNativeNtp() {
+        return loadPageProgrammatically(
+                getOriginalNativeNtpUrl(), RegularNewTabPageStation.newNativeNtpBuilder());
+    }
+
     public WebPageStation loadAboutBlank() {
         return loadWebPageProgrammatically("about:blank");
     }

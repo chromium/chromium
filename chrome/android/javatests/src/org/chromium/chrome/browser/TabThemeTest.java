@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser;
 
-import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
-
 import android.graphics.Color;
 
 import androidx.test.filters.MediumTest;
@@ -37,9 +35,8 @@ import org.chromium.chrome.browser.ui.native_page.FrozenNativePage;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
-import org.chromium.chrome.test.util.NewTabPageTestUtils;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.browser_ui.styles.ChromeColors;
-import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -76,9 +73,11 @@ public class TabThemeTest {
         }
     }
 
+    private WebPageStation mPage;
+
     @Before
     public void setUp() throws InterruptedException {
-        mActivityTestRule.startOnBlankPage();
+        mPage = mActivityTestRule.startOnBlankPage();
     }
 
     /** AssertEquals two colors as strings so the text output shows their hex value. */
@@ -253,11 +252,7 @@ public class TabThemeTest {
         ThreadUtils.runOnUiThreadBlocking(() -> colorProvider.addThemeColorObserver(colorObserver));
 
         try {
-            // Load the ntp.
-            ThreadUtils.runOnUiThreadBlocking(
-                    () -> tab.loadUrl(new LoadUrlParams(getOriginalNativeNtpUrl())));
-
-            NewTabPageTestUtils.waitForNtpLoaded(tab);
+            mPage.loadNativeNtp();
 
             // Load a second tab so we can freeze the first.
             mActivityTestRule.loadUrlInNewTab(testServer.getURL(THEMED_TEST_PAGE));

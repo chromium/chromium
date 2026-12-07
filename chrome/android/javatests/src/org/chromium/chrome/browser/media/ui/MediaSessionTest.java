@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.media.ui;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
-import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
 
 import android.content.Intent;
 
@@ -32,12 +31,11 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
-import org.chromium.chrome.test.util.NewTabPageTestUtils;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.util.browser.TabLoadObserver;
 import org.chromium.components.browser_ui.media.AudioBecomingNoisyReceiver;
 import org.chromium.components.browser_ui.media.MediaFeatureList;
@@ -125,13 +123,8 @@ public class MediaSessionTest {
     @Test
     @LargeTest
     public void mediaSessionUrlUpdatedAfterNativePageNavigation() throws Exception {
-        mActivityTestRule.startOnBlankPage();
-
-        Tab tab = mActivityTestRule.getActivityTab();
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        NewTabPageTestUtils.waitForNativeNtpLoaded(tab);
-
-        Assert.assertTrue(tab.getNativePage() instanceof NewTabPage);
+        RegularNewTabPageStation ntp = mActivityTestRule.startOnBlankPage().loadNativeNtp();
+        Tab tab = ntp.getTab();
 
         String videoPageUrl = mTestServer.getURL(TEST_PATH);
         new TabLoadObserver(tab).fullyLoadUrl(videoPageUrl);
