@@ -7370,10 +7370,6 @@
       status: "stable",
     },
     {
-      name: "SvgUseNestedResourceDocumentsDelayLoad",
-      status: "stable",
-    },
-    {
       name: "SyncCrossDocumentAnimationTiming",
       status: "stable",
     },

@@ -636,8 +636,7 @@ void SVGUseElement::ResourceNotifyFinished(
   // Don't keep delaying the 'load' event if this is within an isolated
   // document, because we don't know when it will have its shadow trees
   // rebuilt, so this could block them from loading.
-  if (RuntimeEnabledFeatures::SvgUseNestedResourceDocumentsDelayLoadEnabled() &&
-      InActiveDocument() && !SVGImage::IsInSVGImage(this)) {
+  if (InActiveDocument() && !SVGImage::IsInSVGImage(this)) {
     attach_load_event_delayer_ = std::move(load_event_delayer);
   }
   InvalidateShadowTree();
