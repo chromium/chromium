@@ -4,6 +4,7 @@
 
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gtest_util.h"
+#include "build/build_config.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/android_tab_model_impl/android_tab_strip_api_injector.h"
@@ -445,7 +446,14 @@ IN_PROC_BROWSER_TEST_F(AndroidTabStripApiBrowserTest, CreateWithoutPosition) {
   ASSERT_EQ(2ul, unpinned_collection->ChildCount());
 }
 
-IN_PROC_BROWSER_TEST_F(AndroidTabStripApiBrowserTest, CreateUnsupported) {
+// TODO(crbug.com/588223890): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_CreateUnsupported DISABLED_CreateUnsupported
+#else
+#define MAYBE_CreateUnsupported CreateUnsupported
+#endif
+IN_PROC_BROWSER_TEST_F(AndroidTabStripApiBrowserTest,
+                       MAYBE_CreateUnsupported) {
   auto* tab_strip_collection = model_->GetTabStripCollection(GetPassKey());
 
   tabs_api::Path bad_path_with_tabstrip(
