@@ -735,7 +735,7 @@ bool ServiceWorkerVersion::OnRequestTermination(
 }
 
 void ServiceWorkerVersion::ScheduleUpdate() {
-  if (!context_) {
+  if (!context_ || in_dtor_) {
     return;
   }
   if (update_timer_.IsRunning()) {
@@ -866,8 +866,8 @@ ServiceWorkerExternalRequestResult ServiceWorkerVersion::StartExternalRequest(
           : base::TimeDelta::Max();
   int request_id = StartRequestWithCustomTimeout(
       ServiceWorkerMetrics::EventType::EXTERNAL_REQUEST,
-      base::BindOnce(&ServiceWorkerVersion::CleanUpExternalRequest, this,
-                     request_uuid),
+      base::BindOnce(&ServiceWorkerVersion::CleanUpExternalRequest,
+                     weak_factory_.GetWeakPtr(), request_uuid),
       request_timeout, CONTINUE_ON_TIMEOUT);
   external_request_uuid_to_request_id_[request_uuid] = request_id;
 
@@ -893,6 +893,14 @@ bool ServiceWorkerVersion::FinishRequestWithFetchCount(int request_id,
   if (!request) {
     return false;
   }
+  // Protect `this` because removing `request_id` from `inflight_requests_`
+  // destroys the request's `error_callback`, which may hold the final
+  // reference to `this`, and `OnNoWorkInBrowser()` may also drop references.
+  scoped_refptr<ServiceWorkerVersion> protect;
+  if (!in_dtor_) {
+    protect = this;
+  }
+
   ServiceWorkerMetrics::RecordEventDuration(
       request->event_type, tick_clock_->NowTicks() - request->start_time_ticks,
       was_handled, fetch_count);
@@ -917,10 +925,14 @@ bool ServiceWorkerVersion::FinishRequestWithFetchCount(int request_id,
     // Equivalent to the previous, non-optional iterator behavior. Maybe unsafe.
     request_timeouts_.erase(request->timeout_iter.value_or({}));
   }
+  // Move `error_callback` to the stack before erasing so its destructor cannot
+  // run while `inflight_requests_` is mid-removal.
+  StatusCallback error_callback = std::move(request->error_callback);
   inflight_requests_.Remove(request_id);
   // TODO(crbug.com/40864997): remove the following DCHECK when the cause
   // identified.
   DCHECK_EQ(request_timeouts_.size(), inflight_requests_.size());
+  error_callback.Reset();
 
   if (!HasWorkInBrowser()) {
     OnNoWorkInBrowser();
@@ -3508,6 +3520,9 @@ void ServiceWorkerVersion::CleanUpExternalRequest(
 
 void ServiceWorkerVersion::OnNoWorkInBrowser() {
   DCHECK(!HasWorkInBrowser());
+  if (in_dtor_) {
+    return;
+  }
   // StartExternalRequest() calls AddKeepAlive(), which cancels the renderer's
   // idle timer. Once all browser requests finish, notify the renderer once to
   // reschedule its idle timer for the external keepalive.
