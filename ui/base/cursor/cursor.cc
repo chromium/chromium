@@ -5,6 +5,7 @@
 #include "ui/base/cursor/cursor.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "base/check_op.h"
@@ -92,7 +93,10 @@ bool Cursor::operator==(const Cursor& cursor) const {
 // static
 bool Cursor::AreDimensionsValidForWeb(const gfx::Size& size,
                                       float scale_factor) {
-  if (scale_factor == 0) {
+  static constexpr float kMinimumScaleFactor = 0.01f;
+  static constexpr float kMaximumScaleFactor = 1000.0f;
+  if (!std::isfinite(scale_factor) || scale_factor < kMinimumScaleFactor ||
+      scale_factor > kMaximumScaleFactor) {
     return false;
   }
 

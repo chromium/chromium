@@ -4,10 +4,13 @@
 
 #include "ui/base/cursor/cursor.h"
 
+#include <limits>
+
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/skia_util.h"
 
@@ -68,6 +71,33 @@ TEST(CursorTest, ClampHotspot) {
   const Cursor cursor =
       Cursor::NewCustom(gfx::test::CreateBitmap(5, 7), gfx::Point(100, 100));
   EXPECT_EQ(gfx::Point(4, 6), cursor.custom_hotspot());
+}
+
+TEST(CursorTest, AreDimensionsValidForWebRejectsInvalidScaleFactor) {
+  constexpr gfx::Size kSize(32, 32);
+  EXPECT_TRUE(Cursor::AreDimensionsValidForWeb(kSize, 1.0f));
+  EXPECT_TRUE(Cursor::AreDimensionsValidForWeb(kSize, 2.0f));
+  EXPECT_TRUE(Cursor::AreDimensionsValidForWeb(gfx::Size(), 0.525f));
+  EXPECT_TRUE(Cursor::AreDimensionsValidForWeb(gfx::Size(), 10.0f));
+  EXPECT_TRUE(Cursor::AreDimensionsValidForWeb(gfx::Size(1, 1), 0.01f));
+  EXPECT_TRUE(Cursor::AreDimensionsValidForWeb(kSize, 1000.0f));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(gfx::Size(1, 1), 0.0099f));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(kSize, 1000.01f));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(kSize, 0.0f));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(kSize, -1.0f));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(
+      gfx::Size(), std::numeric_limits<float>::denorm_min()));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(kSize, 0.001f));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(kSize, 1001.0f));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(kSize, 1e10f));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(
+      kSize, std::numeric_limits<float>::max()));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(
+      kSize, -std::numeric_limits<float>::infinity()));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(
+      kSize, std::numeric_limits<float>::infinity()));
+  EXPECT_FALSE(Cursor::AreDimensionsValidForWeb(
+      kSize, std::numeric_limits<float>::quiet_NaN()));
 }
 
 }  // namespace
