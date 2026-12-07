@@ -8,6 +8,7 @@
 #import <string>
 #import <string_view>
 #import <utility>
+#import <vector>
 
 #import "base/check.h"
 #import "base/metrics/histogram_functions.h"
@@ -72,22 +73,38 @@ void SuspiciousSiteTabHelper::SetDelegate(
 
 void SuspiciousSiteTabHelper::OnSuspiciousSiteWarningTriggered(
     const security_interstitials::UnsafeResource& resource) {
-  if (!resource.url.is_valid()) {
-    // Ignore malformed resources with an invalid URL.
+  if (!resource.url.is_valid() || !resource.url.has_host()) {
+    // Ignore malformed resources with an invalid or hostless URL.
+    return;
+  }
+
+  SafeBrowsingTabHelper* sb_tab_helper =
+      SafeBrowsingTabHelper::FromWebState(web_state_);
+  if (sb_tab_helper &&
+      !sb_tab_helper->IsUrlInCurrentOrPendingNavigation(resource.url)) {
+    // Ignore stale triggers from cancelled or superseded navigations without
+    // disrupting any currently active warning.
     return;
   }
 
   if (has_shown_warning_) {
-    RecordUserInteraction(
-        safe_browsing::SuspiciousSiteWarningUserInteraction::kManualNavigation);
-    RecordWarningOutcome(safe_browsing::SuspiciousSiteWarningOutcome::kAdhered);
-    if (is_warning_visible_) {
-      [delegate_ dismissSuspiciousSiteWarning];
+    // Ignore duplicate/late triggers while a warning is already active for the
+    // committed navigation. If a new navigation is already in flight, queue the
+    // URL without tearing down the active warning yet; `DidFinishNavigation`
+    // will dismiss the active warning and evaluate `pending_suspicious_urls_`
+    // when the new navigation commits.
+    if (!sb_tab_helper ||
+        (has_committed_navigation_ &&
+         !sb_tab_helper->HasPendingMainFrameChecks() &&
+         std::ranges::contains(sb_tab_helper->GetRedirectChain(),
+                               resource.url.GetWithoutRef()))) {
+      return;
     }
-    ResetWarningState();
   }
 
-  pending_suspicious_url_ = resource.url;
+  if (!std::ranges::contains(pending_suspicious_urls_, resource.url)) {
+    pending_suspicious_urls_.push_back(resource.url);
+  }
   MaybeShowWarning();
 }
 
@@ -132,9 +149,8 @@ void SuspiciousSiteTabHelper::OnMarkAsSafeClicked() {
     return;
   }
 
-  const GURL& committed_url = web_state_->GetLastCommittedURL();
-  if (committed_url.is_valid() && committed_url.has_host()) {
-    allowlist_.AllowSiteForHost(std::string(committed_url.host()));
+  if (active_suspicious_url_.is_valid() && active_suspicious_url_.has_host()) {
+    allowlist_.AllowSiteForHost(std::string(active_suspicious_url_.host()));
   }
 
   RecordUserInteraction(
@@ -201,7 +217,9 @@ void SuspiciousSiteTabHelper::DidFinishNavigation(
     if (is_warning_visible_) {
       [delegate_ dismissSuspiciousSiteWarning];
     }
-    ResetWarningState();
+    active_suspicious_url_ = GURL();
+    has_shown_warning_ = false;
+    is_warning_visible_ = false;
   }
 
   if (navigation_context->GetError() != nil) {
@@ -259,19 +277,33 @@ void SuspiciousSiteTabHelper::SafeBrowsingQueryManagerDestroyed(
 #pragma mark - Private
 
 void SuspiciousSiteTabHelper::MaybeShowWarning() {
-  if (!pending_suspicious_url_.is_valid() || is_warning_visible_) {
+  if (is_warning_visible_) {
+    return;
+  }
+
+  if (has_shown_warning_) {
+    if (!active_suspicious_url_.is_valid() || !has_committed_navigation_ ||
+        !web_state_->IsVisible() || !delegate_) {
+      return;
+    }
+    if (![delegate_ showSuspiciousSiteWarning]) {
+      return;
+    }
+    is_warning_visible_ = true;
+    return;
+  }
+
+  if (pending_suspicious_urls_.empty()) {
     return;
   }
 
   SafeBrowsingTabHelper* sb_tab_helper =
       SafeBrowsingTabHelper::FromWebState(web_state_);
-  if (!has_shown_warning_ && sb_tab_helper) {
-    if (!sb_tab_helper->IsUrlInCurrentOrPendingNavigation(
-            pending_suspicious_url_)) {
-      // The navigation that triggered the warning was cancelled (for example,
-      // by a blocking Safe Browsing interstitial) or superseded by another
-      // navigation before the warning could be shown.
-      ResetWarningState();
+  if (sb_tab_helper) {
+    std::erase_if(pending_suspicious_urls_, [sb_tab_helper](const GURL& url) {
+      return !sb_tab_helper->IsUrlInCurrentOrPendingNavigation(url);
+    });
+    if (pending_suspicious_urls_.empty()) {
       return;
     }
     if (sb_tab_helper->HasPendingMainFrameChecks()) {
@@ -286,20 +318,46 @@ void SuspiciousSiteTabHelper::MaybeShowWarning() {
     return;
   }
 
-  if (sb_tab_helper &&
-      !std::ranges::contains(sb_tab_helper->GetRedirectChain(),
-                             pending_suspicious_url_.GetWithoutRef())) {
-    // The redirect chain containing `pending_suspicious_url_` has not committed
-    // yet.
-    return;
-  }
-
   const GURL& committed_url = web_state_->GetLastCommittedURL();
   if (!committed_url.is_valid() || !committed_url.has_host()) {
     return;
   }
 
-  if (allowlist_.IsSiteAllowedForHost(std::string(committed_url.host()))) {
+  GURL matched_url;
+  if (sb_tab_helper) {
+    const std::vector<GURL> redirect_chain = sb_tab_helper->GetRedirectChain();
+    bool any_in_committed_chain = false;
+    for (const GURL& url : pending_suspicious_urls_) {
+      if (std::ranges::contains(redirect_chain, url.GetWithoutRef())) {
+        any_in_committed_chain = true;
+        if (url.has_host() && url.host() == committed_url.host()) {
+          matched_url = url;
+          break;
+        }
+      }
+    }
+    if (!any_in_committed_chain) {
+      // None of the pending flagged URLs belong to the committed redirect chain
+      // yet.
+      return;
+    }
+  } else {
+    for (const GURL& url : pending_suspicious_urls_) {
+      if (url.has_host() && url.host() == committed_url.host()) {
+        matched_url = url;
+        break;
+      }
+    }
+  }
+
+  if (!matched_url.is_valid()) {
+    // Suppress and clear the warning if the navigation redirected across hosts
+    // from flagged hop(s) to a different destination host.
+    ResetWarningState();
+    return;
+  }
+
+  if (allowlist_.IsSiteAllowedForHost(std::string(matched_url.host()))) {
     ResetWarningState();
     return;
   }
@@ -312,16 +370,17 @@ void SuspiciousSiteTabHelper::MaybeShowWarning() {
     return;
   }
 
+  active_suspicious_url_ = matched_url;
+  pending_suspicious_urls_.clear();
   is_warning_visible_ = true;
-  if (!has_shown_warning_) {
-    has_shown_warning_ = true;
-    RecordUserInteraction(
-        safe_browsing::SuspiciousSiteWarningUserInteraction::kShown);
-  }
+  has_shown_warning_ = true;
+  RecordUserInteraction(
+      safe_browsing::SuspiciousSiteWarningUserInteraction::kShown);
 }
 
 void SuspiciousSiteTabHelper::ResetWarningState() {
-  pending_suspicious_url_ = GURL();
+  pending_suspicious_urls_.clear();
+  active_suspicious_url_ = GURL();
   has_shown_warning_ = false;
   is_warning_visible_ = false;
 }

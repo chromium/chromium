@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
@@ -79,6 +80,10 @@ class SuspiciousSiteControllerDesktopTest
   }
 
   void TearDown() override {
+    SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+        base::NullCallback());
+    SuspiciousSiteControllerDesktop::SetBubbleDestroyedCallbackForTesting(
+        base::NullCallback());
     DeleteContents();
     TestingBrowserProcess::GetGlobal()->SetSafeBrowsingService(nullptr);
     sb_service_.reset();
@@ -86,11 +91,17 @@ class SuspiciousSiteControllerDesktopTest
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
-  SuspiciousSiteControllerDesktop* MakeController(int64_t navigation_id = 1) {
+  SuspiciousSiteControllerDesktop* MakeController(
+      int64_t navigation_id = 1,
+      const GURL& flagged_url = GURL()) {
     security_interstitials::UnsafeResource resource;
-    resource.url = web_contents()->GetLastCommittedURL().is_valid()
-                       ? web_contents()->GetLastCommittedURL()
-                       : GURL("https://suspicious.example.com");
+    if (flagged_url.is_valid()) {
+      resource.url = flagged_url;
+    } else {
+      resource.url = web_contents()->GetLastCommittedURL().is_valid()
+                         ? web_contents()->GetLastCommittedURL()
+                         : GURL("https://suspicious.example.com");
+    }
     resource.threat_type =
         SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE;
     resource.threat_source = safe_browsing::ThreatSource::URL_REAL_TIME_CHECK;
@@ -766,6 +777,143 @@ TEST_F(SuspiciousSiteControllerDesktopTest,
   // survey.
   EXPECT_CALL(*mock_hats_service, LaunchSurveyForWebContents).Times(0);
   controller->OnMarkAsSafeClicked();
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       SuppressesWarningOnCrossHostRedirect) {
+  SetSafeBrowsingState(profile()->GetPrefs(),
+                       SafeBrowsingState::ENHANCED_PROTECTION);
+  base::HistogramTester histogram_tester;
+
+  bool shown = false;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &shown));
+
+  const GURL flagged_url("https://suspicious.example.com/lure");
+  const GURL clean_url("https://clean.example.com/landing");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      flagged_url, web_contents());
+  navigation->Start();
+
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), flagged_url);
+  ASSERT_NE(controller, nullptr);
+
+  navigation->Redirect(clean_url);
+  navigation->Commit();
+
+  EXPECT_FALSE(shown);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  EXPECT_TRUE(test_ui_manager()->GetThreatDetails()->empty());
+
+  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
+  EXPECT_FALSE(test_ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+      clean_url, web_contents()->GetController().GetLastCommittedEntry(),
+      web_contents(), /*allowlist_only=*/false, &threat_type));
+
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction", 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       ShowsWarningOnSameHostSchemeRedirect) {
+  bool shown = false;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &shown));
+
+  const GURL flagged_url("http://suspicious.example.com/lure");
+  const GURL upgraded_url("https://suspicious.example.com/landing");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      flagged_url, web_contents());
+  navigation->Start();
+
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), flagged_url);
+  ASSERT_NE(controller, nullptr);
+
+  navigation->Redirect(upgraded_url);
+  navigation->Commit();
+
+  EXPECT_TRUE(shown);
+  EXPECT_TRUE(HasShown(controller));
+
+  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
+  EXPECT_TRUE(test_ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+      upgraded_url, web_contents()->GetController().GetLastCommittedEntry(),
+      web_contents(), /*allowlist_only=*/false, &threat_type));
+  EXPECT_EQ(threat_type, SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       SuppressesWarningOnCrossHostRedirectPostCommitAsyncVerdict) {
+  SetSafeBrowsingState(profile()->GetPrefs(),
+                       SafeBrowsingState::ENHANCED_PROTECTION);
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+  base::HistogramTester histogram_tester;
+
+  bool shown = false;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &shown));
+
+  const GURL flagged_url("https://suspicious.example.com/lure");
+  const GURL clean_url("https://clean.example.com/landing");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      flagged_url, web_contents());
+  navigation->Start();
+  const int64_t navigation_id =
+      navigation->GetNavigationHandle()->GetNavigationId();
+  navigation->Redirect(clean_url);
+  navigation->Commit();
+
+  SuspiciousSiteControllerDesktop* controller =
+      MakeController(navigation_id, flagged_url);
+  EXPECT_EQ(controller, nullptr);
+  EXPECT_FALSE(shown);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  EXPECT_TRUE(test_ui_manager()->GetThreatDetails()->empty());
+
+  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
+  EXPECT_FALSE(test_ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+      clean_url, web_contents()->GetController().GetLastCommittedEntry(),
+      web_contents(), /*allowlist_only=*/false, &threat_type));
+
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction", 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       ShowsWarningOnCleanToFlaggedCrossHostRedirect) {
+  bool shown = false;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &shown));
+
+  const GURL clean_url("https://clean.example.com/start");
+  const GURL flagged_url("https://suspicious.example.com/landing");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      clean_url, web_contents());
+  navigation->Start();
+  navigation->Redirect(flagged_url);
+
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), flagged_url);
+  ASSERT_NE(controller, nullptr);
+
+  navigation->Commit();
+
+  EXPECT_TRUE(shown);
+  EXPECT_TRUE(HasShown(controller));
+
+  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
+  EXPECT_TRUE(test_ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+      flagged_url, web_contents()->GetController().GetLastCommittedEntry(),
+      web_contents(), /*allowlist_only=*/false, &threat_type));
+  EXPECT_EQ(threat_type, SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
 }
 
 }  // namespace safe_browsing

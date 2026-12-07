@@ -5,6 +5,8 @@
 #ifndef IOS_CHROME_BROWSER_SAFE_BROWSING_MODEL_SUSPICIOUS_SITE_TAB_HELPER_H_
 #define IOS_CHROME_BROWSER_SAFE_BROWSING_MODEL_SUSPICIOUS_SITE_TAB_HELPER_H_
 
+#import <vector>
+
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/scoped_observation.h"
@@ -50,7 +52,7 @@ class SuspiciousSiteTabHelper
   void OnBackToSafetyClicked();
 
   // Called when the user selects the secondary "Mark as safe" action on the
-  // warning alert. Adds the committed host to the 30-day local allowlist.
+  // warning alert. Adds the flagged host to the 30-day local allowlist.
   void OnMarkAsSafeClicked();
 
   // Called when the warning alert is dismissed externally by the system without
@@ -94,8 +96,12 @@ class SuspiciousSiteTabHelper
   safe_browsing::SuspiciousSiteWarningAllowlist allowlist_;
   __weak id<SuspiciousSiteTabHelperDelegate> delegate_ = nil;
 
-  // The URL from `UnsafeResource` that triggered the pending or active warning.
-  GURL pending_suspicious_url_;
+  // Flagged URLs from `UnsafeResource`s for the current or pending navigation,
+  // tracked as a list because iOS runs async checks concurrently across
+  // redirect hops and verdicts can arrive out of order.
+  std::vector<GURL> pending_suspicious_urls_;
+  // The flagged URL associated with the currently active/shown warning.
+  GURL active_suspicious_url_;
   // Whether the current main-frame navigation has committed without error.
   bool has_committed_navigation_ = false;
   // Whether the warning alert has been presented at least once for the current

@@ -681,4 +681,43 @@ IN_PROC_BROWSER_TEST_F(SuspiciousSiteDesktopBrowserTest,
       SuspiciousSiteWarningOutcome::kBypassed, 1);
 }
 
+// Regression test for crbug.com/553253227.
+IN_PROC_BROWSER_TEST_F(SuspiciousSiteDesktopBrowserTest,
+                       CrossHostRedirectSuppressesWarning) {
+  base::HistogramTester histogram_tester;
+  GURL clean_url = embedded_test_server()->GetURL("clean.test", "/title1.html");
+  GURL redirect_url = embedded_test_server()->GetURL(
+      "suspicious.test", "/server-redirect?" + clean_url.spec());
+  SetURLThreatType(redirect_url,
+                   SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+
+  base::test::TestFuture<void> shown_future;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      shown_future.GetCallback());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), redirect_url));
+  EXPECT_EQ(GetActiveWebContents()->GetLastCommittedURL(), clean_url);
+
+  EXPECT_FALSE(shown_future.IsReady());
+  EXPECT_FALSE(GetPageInfoBubbleForTesting());
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(GetActiveWebContents()));
+
+  auto security_state =
+      chrome_security_state::GetVisibleSecurityState(GetActiveWebContents());
+  ASSERT_TRUE(security_state);
+  EXPECT_NE(security_state->malicious_content_status,
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+
+  HostContentSettingsMap* hcsm =
+      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
+  EXPECT_FALSE(SuspiciousSiteWarningAllowlist(hcsm).IsSiteAllowedForHost(
+      std::string(clean_url.host())));
+
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction", 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
+}
+
 }  // namespace safe_browsing

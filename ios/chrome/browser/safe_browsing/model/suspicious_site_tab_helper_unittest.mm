@@ -613,3 +613,229 @@ TEST_F(SuspiciousSiteTabHelperTest,
       kUserInteractionHistogram,
       safe_browsing::SuspiciousSiteWarningUserInteraction::kShown, 1);
 }
+
+// Tests that a suspicious site warning triggered on an intermediate hop is
+// suppressed when the navigation redirects to a different host
+// (crbug.com/553253227).
+TEST_F(SuspiciousSiteTabHelperTest, SuppressesWarningOnCrossHostRedirect) {
+  base::HistogramTester histogram_tester;
+  const GURL flagged_url(kSuspiciousUrl);
+  const GURL clean_url(kSafeUrl);
+
+  StartMainFrameNavigation(flagged_url);
+  tab_helper()->OnSuspiciousSiteWarningTriggered(
+      MakeSuspiciousResource(flagged_url));
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+
+  // Simulate a server-side redirect from `flagged_url` to `clean_url`.
+  // In `WKWebView`, `ShouldAllowRequest` runs for the redirect target before
+  // `DidRedirectNavigation`.
+  const web::WebStatePolicyDecider::RequestInfo request_info(
+      ui::PageTransition::PAGE_TRANSITION_TYPED,
+      /*target_frame_is_main=*/true,
+      /*target_frame_is_cross_origin=*/true,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+  web_state_->ShouldAllowRequest(
+      [NSURLRequest requestWithURL:net::NSURLWithGURL(clean_url)], request_info,
+      decision_future.GetCallback());
+  EXPECT_TRUE(decision_future.Wait());
+  web::FakeNavigationContext redirect_context;
+  redirect_context.SetUrl(clean_url);
+  web_state_->OnNavigationRedirected(&redirect_context);
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+
+  CommitMainFrameNavigation(clean_url);
+
+  ASSERT_EQ(SafeBrowsingTabHelper::FromWebState(web_state_.get())
+                ->GetRedirectChain()
+                .size(),
+            2u);
+  EXPECT_EQ(delegate_.showCount, 0u);
+  EXPECT_FALSE(delegate_.warningVisible);
+  histogram_tester.ExpectTotalCount(kUserInteractionHistogram, 0);
+  histogram_tester.ExpectTotalCount(kWarningOutcomeHistogram, 0);
+  EXPECT_FALSE(
+      safe_browsing::SuspiciousSiteWarningAllowlist(host_content_settings_map())
+          .IsSiteAllowedForHost(std::string(clean_url.host())));
+}
+
+// Tests that a suspicious site warning still displays when a flagged URL
+// redirects to the same host (e.g., an HTTP-to-HTTPS upgrade).
+TEST_F(SuspiciousSiteTabHelperTest, ShowsWarningOnSameHostSchemeRedirect) {
+  base::HistogramTester histogram_tester;
+  const GURL flagged_url("http://suspicious.chromium.test/lure");
+  const GURL upgraded_url("https://suspicious.chromium.test/landing");
+
+  StartMainFrameNavigation(flagged_url);
+  tab_helper()->OnSuspiciousSiteWarningTriggered(
+      MakeSuspiciousResource(flagged_url));
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+
+  const web::WebStatePolicyDecider::RequestInfo request_info(
+      ui::PageTransition::PAGE_TRANSITION_TYPED,
+      /*target_frame_is_main=*/true,
+      /*target_frame_is_cross_origin=*/true,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+  web_state_->ShouldAllowRequest(
+      [NSURLRequest requestWithURL:net::NSURLWithGURL(upgraded_url)],
+      request_info, decision_future.GetCallback());
+  EXPECT_TRUE(decision_future.Wait());
+  web::FakeNavigationContext redirect_context;
+  redirect_context.SetUrl(upgraded_url);
+  web_state_->OnNavigationRedirected(&redirect_context);
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+
+  CommitMainFrameNavigation(upgraded_url);
+
+  ASSERT_EQ(SafeBrowsingTabHelper::FromWebState(web_state_.get())
+                ->GetRedirectChain()
+                .size(),
+            2u);
+  EXPECT_EQ(delegate_.showCount, 1u);
+  EXPECT_TRUE(delegate_.warningVisible);
+  histogram_tester.ExpectUniqueSample(
+      kUserInteractionHistogram,
+      safe_browsing::SuspiciousSiteWarningUserInteraction::kShown, 1);
+}
+
+// Tests that when both hops of a cross-host redirect are flagged and their
+// async checks complete out of order (destination first, earlier hop second),
+// the warning still shows for the flagged committed host and "Mark as safe"
+// allowlists only the committed host.
+TEST_F(SuspiciousSiteTabHelperTest,
+       ShowsWarningOnOutOfOrderConcurrentFlaggedRedirectHops) {
+  base::HistogramTester histogram_tester;
+  const GURL hop1_url("https://hop1.suspicious.chromium.test/lure");
+  const GURL hop2_url("https://hop2.suspicious.chromium.test/landing");
+
+  StartMainFrameNavigation(hop1_url);
+
+  const web::WebStatePolicyDecider::RequestInfo request_info(
+      ui::PageTransition::PAGE_TRANSITION_TYPED,
+      /*target_frame_is_main=*/true,
+      /*target_frame_is_cross_origin=*/true,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+  web_state_->ShouldAllowRequest(
+      [NSURLRequest requestWithURL:net::NSURLWithGURL(hop2_url)], request_info,
+      decision_future.GetCallback());
+  EXPECT_TRUE(decision_future.Wait());
+  web::FakeNavigationContext redirect_context;
+  redirect_context.SetUrl(hop2_url);
+  web_state_->OnNavigationRedirected(&redirect_context);
+
+  // Sync checks finish and the navigation commits while both async checks are
+  // still in flight.
+  client_.run_sync_callbacks();
+  CommitMainFrameNavigation(hop2_url);
+  ASSERT_EQ(SafeBrowsingTabHelper::FromWebState(web_state_.get())
+                ->GetRedirectChain()
+                .size(),
+            2u);
+
+  // Destination hop's verdict arrives first (deferred while hop1's async check
+  // is still pending), followed by hop1's verdict arriving second.
+  tab_helper()->OnSuspiciousSiteWarningTriggered(
+      MakeSuspiciousResource(hop2_url));
+  EXPECT_EQ(delegate_.showCount, 0u);
+  tab_helper()->OnSuspiciousSiteWarningTriggered(
+      MakeSuspiciousResource(hop1_url));
+  EXPECT_EQ(delegate_.showCount, 0u);
+
+  client_.run_async_callbacks();
+
+  EXPECT_EQ(delegate_.showCount, 1u);
+  EXPECT_TRUE(delegate_.warningVisible);
+  histogram_tester.ExpectUniqueSample(
+      kUserInteractionHistogram,
+      safe_browsing::SuspiciousSiteWarningUserInteraction::kShown, 1);
+
+  tab_helper()->OnMarkAsSafeClicked();
+  safe_browsing::SuspiciousSiteWarningAllowlist allowlist(
+      host_content_settings_map());
+  EXPECT_TRUE(allowlist.IsSiteAllowedForHost(std::string(hop2_url.host())));
+  EXPECT_FALSE(allowlist.IsSiteAllowedForHost(std::string(hop1_url.host())));
+}
+
+// Tests that a clean-to-flagged cross-host redirect still presents the warning
+// for the flagged destination host.
+TEST_F(SuspiciousSiteTabHelperTest,
+       ShowsWarningOnCleanToFlaggedCrossHostRedirect) {
+  base::HistogramTester histogram_tester;
+  const GURL clean_url(kSafeUrl);
+  const GURL flagged_url(kSuspiciousUrl);
+
+  StartMainFrameNavigation(clean_url);
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+
+  const web::WebStatePolicyDecider::RequestInfo request_info(
+      ui::PageTransition::PAGE_TRANSITION_TYPED,
+      /*target_frame_is_main=*/true,
+      /*target_frame_is_cross_origin=*/true,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+  web_state_->ShouldAllowRequest(
+      [NSURLRequest requestWithURL:net::NSURLWithGURL(flagged_url)],
+      request_info, decision_future.GetCallback());
+  EXPECT_TRUE(decision_future.Wait());
+  web::FakeNavigationContext redirect_context;
+  redirect_context.SetUrl(flagged_url);
+  web_state_->OnNavigationRedirected(&redirect_context);
+  tab_helper()->OnSuspiciousSiteWarningTriggered(
+      MakeSuspiciousResource(flagged_url));
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+
+  CommitMainFrameNavigation(flagged_url);
+
+  ASSERT_EQ(SafeBrowsingTabHelper::FromWebState(web_state_.get())
+                ->GetRedirectChain()
+                .size(),
+            2u);
+  EXPECT_EQ(delegate_.showCount, 1u);
+  EXPECT_TRUE(delegate_.warningVisible);
+  histogram_tester.ExpectUniqueSample(
+      kUserInteractionHistogram,
+      safe_browsing::SuspiciousSiteWarningUserInteraction::kShown, 1);
+}
+
+// Tests that a stale trigger from an unrelated/cancelled navigation does not
+// dismiss an already-shown warning or record spurious metrics.
+TEST_F(SuspiciousSiteTabHelperTest, IgnoresStaleTriggerWhileWarningIsShown) {
+  base::HistogramTester histogram_tester;
+  const GURL url(kSuspiciousUrl);
+
+  StartMainFrameNavigation(url);
+  tab_helper()->OnSuspiciousSiteWarningTriggered(MakeSuspiciousResource(url));
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+  CommitMainFrameNavigation(url);
+
+  ASSERT_EQ(delegate_.showCount, 1u);
+  ASSERT_TRUE(delegate_.warningVisible);
+
+  tab_helper()->OnSuspiciousSiteWarningTriggered(
+      MakeSuspiciousResource(GURL("https://stale.chromium.test/old")));
+
+  EXPECT_EQ(delegate_.dismissCount, 0u);
+  EXPECT_TRUE(delegate_.warningVisible);
+  histogram_tester.ExpectUniqueSample(
+      kUserInteractionHistogram,
+      safe_browsing::SuspiciousSiteWarningUserInteraction::kShown, 1);
+  histogram_tester.ExpectTotalCount(kWarningOutcomeHistogram, 0);
+}

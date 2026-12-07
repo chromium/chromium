@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
@@ -27,6 +28,7 @@
 #include "components/history/core/test/test_history_database.h"
 #include "components/safe_browsing/content/browser/interstitials/base_ui_manager.h"
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
+#include "components/safe_browsing/content/browser/url_checker/async_check_tracker.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "content/public/browser/navigation_controller.h"
@@ -110,6 +112,10 @@ class SuspiciousSiteControllerAndroidTest
   }
 
   void TearDown() override {
+    SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+        base::NullCallback());
+    SuspiciousSiteControllerAndroid::SetDialogDismissedCallbackForTesting(
+        base::NullCallback());
     TestingBrowserProcess::GetGlobal()->SetSafeBrowsingService(nullptr);
     sb_service_.reset();
     test_ui_manager_.reset();
@@ -120,11 +126,17 @@ class SuspiciousSiteControllerAndroidTest
     return test_ui_manager_.get();
   }
 
-  SuspiciousSiteControllerAndroid* MakeController(int64_t navigation_id = 1) {
+  SuspiciousSiteControllerAndroid* MakeController(
+      int64_t navigation_id = 1,
+      const GURL& flagged_url = GURL()) {
     security_interstitials::UnsafeResource resource;
-    resource.url = web_contents()->GetLastCommittedURL().is_valid()
-                       ? web_contents()->GetLastCommittedURL()
-                       : GURL("https://suspicious.example.com");
+    if (flagged_url.is_valid()) {
+      resource.url = flagged_url;
+    } else {
+      resource.url = web_contents()->GetLastCommittedURL().is_valid()
+                         ? web_contents()->GetLastCommittedURL()
+                         : GURL("https://suspicious.example.com");
+    }
     resource.threat_type =
         SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE;
     resource.threat_source = safe_browsing::ThreatSource::URL_REAL_TIME_CHECK;
@@ -940,6 +952,159 @@ TEST_F(SuspiciousSiteControllerAndroidTest,
       SuspiciousSiteControllerAndroid::WarningOutcome::kAdhered, 1);
   EXPECT_FALSE(
       SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       SuppressesWarningOnCrossHostRedirect) {
+  SetSafeBrowsingState(profile()->GetPrefs(),
+                       SafeBrowsingState::ENHANCED_PROTECTION);
+  base::HistogramTester histogram_tester;
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  bool shown = false;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &shown));
+
+  const GURL flagged_url("https://suspicious.example.com/lure");
+  const GURL clean_url("https://clean.example.com/landing");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      flagged_url, web_contents());
+  navigation->Start();
+
+  SuspiciousSiteControllerAndroid* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), flagged_url);
+  ASSERT_NE(controller, nullptr);
+
+  navigation->Redirect(clean_url);
+  navigation->Commit();
+
+  EXPECT_FALSE(shown);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+  EXPECT_TRUE(test_ui_manager()->GetThreatDetails()->empty());
+
+  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
+  EXPECT_FALSE(test_ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+      clean_url, web_contents()->GetController().GetLastCommittedEntry(),
+      web_contents(), /*allowlist_only=*/false, &threat_type));
+
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction", 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       ShowsWarningOnSameHostSchemeRedirect) {
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  bool shown = false;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &shown));
+
+  const GURL flagged_url("http://suspicious.example.com/lure");
+  const GURL upgraded_url("https://suspicious.example.com/landing");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      flagged_url, web_contents());
+  navigation->Start();
+
+  SuspiciousSiteControllerAndroid* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), flagged_url);
+  ASSERT_NE(controller, nullptr);
+
+  navigation->Redirect(upgraded_url);
+  navigation->Commit();
+
+  EXPECT_TRUE(shown);
+  EXPECT_TRUE(SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+
+  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
+  EXPECT_TRUE(test_ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+      upgraded_url, web_contents()->GetController().GetLastCommittedEntry(),
+      web_contents(), /*allowlist_only=*/false, &threat_type));
+  EXPECT_EQ(threat_type, SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       SuppressesWarningOnCrossHostRedirectPostCommitAsyncVerdict) {
+  SetSafeBrowsingState(profile()->GetPrefs(),
+                       SafeBrowsingState::ENHANCED_PROTECTION);
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+  base::HistogramTester histogram_tester;
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  bool shown = false;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &shown));
+
+  const GURL flagged_url("https://suspicious.example.com/lure");
+  const GURL clean_url("https://clean.example.com/landing");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      flagged_url, web_contents());
+  navigation->Start();
+  const int64_t navigation_id =
+      navigation->GetNavigationHandle()->GetNavigationId();
+  navigation->Redirect(clean_url);
+  navigation->Commit();
+
+  SuspiciousSiteControllerAndroid* controller =
+      MakeController(navigation_id, flagged_url);
+  EXPECT_EQ(controller, nullptr);
+  EXPECT_FALSE(shown);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+  EXPECT_TRUE(test_ui_manager()->GetThreatDetails()->empty());
+
+  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
+  EXPECT_FALSE(test_ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+      clean_url, web_contents()->GetController().GetLastCommittedEntry(),
+      web_contents(), /*allowlist_only=*/false, &threat_type));
+
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction", 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       ShowsWarningOnCleanToFlaggedCrossHostRedirect) {
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  bool shown = false;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &shown));
+
+  const GURL clean_url("https://clean.example.com/start");
+  const GURL flagged_url("https://suspicious.example.com/landing");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      clean_url, web_contents());
+  navigation->Start();
+  navigation->Redirect(flagged_url);
+
+  SuspiciousSiteControllerAndroid* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), flagged_url);
+  ASSERT_NE(controller, nullptr);
+
+  navigation->Commit();
+
+  EXPECT_TRUE(shown);
+  EXPECT_TRUE(SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+
+  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
+  EXPECT_TRUE(test_ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+      flagged_url, web_contents()->GetController().GetLastCommittedEntry(),
+      web_contents(), /*allowlist_only=*/false, &threat_type));
+  EXPECT_EQ(threat_type, SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
 }
 
 }  // namespace safe_browsing

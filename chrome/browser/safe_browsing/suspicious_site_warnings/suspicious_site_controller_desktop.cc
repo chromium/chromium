@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -201,23 +202,34 @@ void SuspiciousSiteControllerDesktop::MaybeShowBubble() {
     }
   }
 
-  // 4. Suppress and clean up if the site has been allowlisted by the user.
+  // 4. Suppress and clean up if the committed host differs from the flagged
+  // URL's host (e.g., a cross-host redirect from a flagged hop to a clean
+  // destination).
+  const GURL& committed_url = web_contents()->GetLastCommittedURL();
+  if (!resource_.has_value() || !resource_->url.is_valid() ||
+      !resource_->url.has_host() || !committed_url.is_valid() ||
+      !committed_url.has_host() ||
+      committed_url.host() != resource_->url.host()) {
+    web_contents()->RemoveUserData(UserDataKey());
+    return;
+  }
+
+  // 5. Suppress and clean up if the site has been allowlisted by the user.
   if (web_contents()->GetBrowserContext()) {
     Profile* profile =
         Profile::FromBrowserContext(web_contents()->GetBrowserContext());
     if (profile) {
       HostContentSettingsMap* hcsm =
           HostContentSettingsMapFactory::GetForProfile(profile);
-      if (hcsm &&
-          SuspiciousSiteWarningAllowlist(hcsm).IsSiteAllowedForHost(
-              std::string(web_contents()->GetLastCommittedURL().host()))) {
+      if (hcsm && SuspiciousSiteWarningAllowlist(hcsm).IsSiteAllowedForHost(
+                      std::string(resource_->url.host()))) {
         web_contents()->RemoveUserData(UserDataKey());
         return;
       }
     }
   }
 
-  // 5. Defer if web contents is hidden.
+  // 6. Defer if web contents is hidden.
   if (web_contents()->GetVisibility() != content::Visibility::VISIBLE) {
     is_suspended_ = true;
     return;
@@ -245,7 +257,8 @@ void SuspiciousSiteControllerDesktop::ShowBubble() {
     }
   }
 
-  current_suspicious_url_ = web_contents()->GetLastCommittedURL();
+  CHECK(resource_.has_value() && resource_->url.is_valid());
+  current_suspicious_url_ = resource_->url;
   if (auto* entry = web_contents()->GetController().GetLastCommittedEntry()) {
     current_referrer_url_ = entry->GetReferrer().url;
   }
@@ -302,9 +315,10 @@ void SuspiciousSiteControllerDesktop::OnMarkAsSafeClicked() {
     if (profile) {
       HostContentSettingsMap* hcsm =
           HostContentSettingsMapFactory::GetForProfile(profile);
-      if (hcsm) {
+      if (hcsm && resource_.has_value() && resource_->url.is_valid() &&
+          resource_->url.has_host()) {
         SuspiciousSiteWarningAllowlist(hcsm).AllowSiteForHost(
-            std::string(web_contents()->GetLastCommittedURL().host()));
+            std::string(resource_->url.host()));
       }
     }
   }

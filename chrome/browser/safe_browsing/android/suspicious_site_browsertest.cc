@@ -11,14 +11,17 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/safe_browsing/android/suspicious_site_controller_android.h"
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
+#include "chrome/browser/ssl/chrome_security_state_util.h"
 #include "chrome/test/base/android/android_browser_test.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/browser/db/fake_database_manager.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
+#include "components/safe_browsing/core/browser/suspicious_site_warning_allowlist.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/security_state/core/security_state.h"
 #include "content/public/browser/navigation_entry.h"
@@ -320,6 +323,43 @@ IN_PROC_BROWSER_TEST_F(SuspiciousSiteBrowserTest,
   EXPECT_TRUE(shown_future.Wait());
   EXPECT_TRUE(safe_browsing::SuspiciousSiteControllerAndroid::FromWebContents(
       GetActiveWebContents()));
+}
+
+// Regression test for crbug.com/553253227.
+IN_PROC_BROWSER_TEST_F(SuspiciousSiteBrowserTest,
+                       CrossHostRedirectSuppressesWarning) {
+  GURL clean_url = embedded_test_server()->GetURL("clean.test", "/title1.html");
+  GURL redirect_url = embedded_test_server()->GetURL(
+      "suspicious.test", "/server-redirect?" + clean_url.spec());
+
+  SetURLThreatType(redirect_url,
+                   SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+
+  base::test::TestFuture<void> shown_future;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      shown_future.GetCallback());
+
+  content::NavigateToURLBlockUntilNavigationsComplete(
+      GetActiveWebContents(), redirect_url,
+      /* number_of_navigations= */ 1);
+
+  EXPECT_EQ(GetActiveWebContents()->GetLastCommittedURL(), clean_url);
+  EXPECT_FALSE(shown_future.IsReady());
+  EXPECT_FALSE(safe_browsing::SuspiciousSiteControllerAndroid::FromWebContents(
+      GetActiveWebContents()));
+
+  auto security_state =
+      chrome_security_state::GetVisibleSecurityState(GetActiveWebContents());
+  ASSERT_TRUE(security_state);
+  EXPECT_NE(security_state->malicious_content_status,
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+
+  Profile* profile =
+      Profile::FromBrowserContext(GetActiveWebContents()->GetBrowserContext());
+  HostContentSettingsMap* hcsm =
+      HostContentSettingsMapFactory::GetForProfile(profile);
+  EXPECT_FALSE(SuspiciousSiteWarningAllowlist(hcsm).IsSiteAllowedForHost(
+      std::string(clean_url.host())));
 }
 
 IN_PROC_BROWSER_TEST_F(SuspiciousSiteBrowserTest, ErrorPageDismissesWarning) {
