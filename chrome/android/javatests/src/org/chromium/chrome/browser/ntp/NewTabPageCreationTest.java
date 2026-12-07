@@ -9,8 +9,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
-import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
-
 import androidx.test.filters.MediumTest;
 
 import org.junit.Before;
@@ -27,7 +25,7 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
+import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.OmniboxTestUtils;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -80,10 +78,9 @@ public class NewTabPageCreationTest {
     @MediumTest
     @EnableFeatures(ChromeFeatureList.ANDROID_OMNIBOX_FOCUSED_NEW_TAB_PAGE)
     public void testCreateNTPInExistingTab() {
-        WebPageStation page = mActivityTestRule.startOnTestServerUrl(TEST_URL);
+        CtaPageStation page = mActivityTestRule.startOnTestServerUrl(TEST_URL);
 
-        page.loadPageProgrammatically(
-                getOriginalNativeNtpUrl(), RegularNewTabPageStation.newNativeNtpBuilder());
+        page = page.loadNativeNtp();
 
         verify(mTestState, never()).didAddTab();
         verify(mTestState).onNtpLoaded(any(NewTabPageManager.class));

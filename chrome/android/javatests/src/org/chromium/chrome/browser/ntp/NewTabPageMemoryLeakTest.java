@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.ntp;
 
-import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
-
 import androidx.test.filters.MediumTest;
 
 import org.junit.Assert;
@@ -31,7 +29,6 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.NewTabPageTestUtils;
@@ -82,9 +79,7 @@ public class NewTabPageMemoryLeakTest {
         mostVisitedSites.setTileSuggestions(siteSuggestions);
         mSuggestionsDeps.getFactory().mostVisitedSites = mostVisitedSites;
 
-        mPage =
-                blankPage.loadPageProgrammatically(
-                        getOriginalNativeNtpUrl(), RegularNewTabPageStation.newNativeNtpBuilder());
+        mPage = blankPage.loadNativeNtp();
         Tab tab = mPage.getTab();
 
         Assert.assertTrue(tab.getNativePage() instanceof NewTabPage);
