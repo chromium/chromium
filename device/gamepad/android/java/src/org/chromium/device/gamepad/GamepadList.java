@@ -124,30 +124,6 @@ public class GamepadList {
         }
     }
 
-    /**
-     * Notifies the GamepadList that the view or window containing web contents has gained or lost
-     * input focus; both window-level and view-level focus changes feed through here. On focus loss
-     * InputDispatcher cancels held gamepad buttons and synthesizes an ACTION_CANCEL for live
-     * joystick streams, but that cancel carries the last axis values rather than neutral ones;
-     * {@link GamepadDevice#handleMotionEvent} zeroes the axes on ACTION_CANCEL at the source. This
-     * path remains as a backstop for devices or streams that never produce a cancel, so cached axis
-     * values don't stay stale until the next physical movement.
-     */
-    public static void onFocusChanged(boolean hasFocus) {
-        getInstance().focusChanged(hasFocus);
-    }
-
-    private void focusChanged(boolean hasFocus) {
-        if (hasFocus) return;
-        synchronized (mLock) {
-            for (int i = 0; i < MAX_GAMEPADS; i++) {
-                GamepadDevice device = getDevice(i);
-                if (device == null) continue;
-                device.clearData();
-            }
-        }
-    }
-
     // ------------------------------------------------------------
 
     private void onInputDeviceChangedImpl(int deviceId) {

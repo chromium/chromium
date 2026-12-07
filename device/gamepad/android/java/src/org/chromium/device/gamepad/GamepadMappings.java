@@ -172,14 +172,6 @@ abstract class GamepadMappings {
     public abstract void mapToStandardGamepad(
             float[] mappedAxes, float[] mappedButtons, float[] rawAxes, float[] rawButtons);
 
-    /**
-     * Resets any sticky mapping state and seeds raw axes with neutral values. Called by {@link
-     * GamepadDevice} when raw inputs are reset so the next mapping output matches a released
-     * gamepad. The default implementation is a no-op; mappings whose output depends on prior raw
-     * values (e.g. triggers that idle at -1 after first activation) override this.
-     */
-    public void resetState(float[] rawAxes, float[] rawButtons) {}
-
     private static void mapCommonXYABButtons(float[] mappedButtons, float[] rawButtons) {
         float a = rawButtons[KeyEvent.KEYCODE_BUTTON_A];
         float b = rawButtons[KeyEvent.KEYCODE_BUTTON_B];
@@ -399,18 +391,9 @@ abstract class GamepadMappings {
         private boolean mLeftTriggerActivated;
         private boolean mRightTriggerActivated;
 
-        @Override
-        public void resetState(float[] rawAxes, float[] rawButtons) {
-            // The next mapToStandardGamepad() call must not treat the zeroed
-            // trigger axes as the post-activation idle value (which would map
-            // to 0.5).
-            mLeftTriggerActivated = false;
-            mRightTriggerActivated = false;
-        }
-
         /**
-         * Method for mapping Xbox One S controller (in Bluetooth mode) to standard gamepad button
-         * and axes values.
+         * Method for mapping Xbox One S controller (in Bluetooth mode) to
+         * standard gamepad button and axes values.
          */
         @Override
         public void mapToStandardGamepad(
@@ -552,14 +535,6 @@ abstract class GamepadMappings {
         // Scale input from [-1, 1] to [0, 1] uniformly.
         private static float scaleRxRy(float input) {
             return 1.f - ((1.f - input) / 2.f);
-        }
-
-        @Override
-        public void resetState(float[] rawAxes, float[] rawButtons) {
-            // Trigger axes idle at -1; zero maps to 0.5. Seed the released
-            // value so the next mapping output is 0 until real input arrives.
-            rawAxes[MotionEvent.AXIS_RX] = -1.f;
-            rawAxes[MotionEvent.AXIS_RY] = -1.f;
         }
 
         /**

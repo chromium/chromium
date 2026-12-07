@@ -309,7 +309,6 @@ class GamepadDevice {
         Arrays.fill(mRawAxes, 0);
         Arrays.fill(mButtonsValues, 0);
         Arrays.fill(mRawButtons, 0);
-        mMappings.resetState(mRawAxes, mRawButtons);
     }
 
     /**
@@ -349,16 +348,6 @@ class GamepadDevice {
     public boolean handleMotionEvent(MotionEvent event) {
         // Ignore event if it is not a standard gamepad motion event.
         if (!GamepadList.isGamepadEvent(event)) return false;
-        // On focus loss InputDispatcher synthesizes an ACTION_CANCEL that
-        // carries the last axis values rather than neutral ones. Treat it
-        // like the ACTION_UP cancel path for buttons and zero the axes so
-        // we don't latch stale deflection.
-        if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-            Arrays.fill(mRawAxes, 0);
-            mMappings.resetState(mRawAxes, mRawButtons);
-            mTimestamp = event.getEventTime();
-            return true;
-        }
         // Update axes values.
         for (int i = 0; i < mAxes.length; i++) {
             int axis = mAxes[i];
