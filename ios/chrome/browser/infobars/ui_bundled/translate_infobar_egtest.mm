@@ -95,6 +95,7 @@ const char kFrenchText[] =
 // Various HTML tags.
 const char kHtmlAttribute[] = "<html>";
 const char kHtmlAttributeWithDeLang[] = "<html lang=\"de\">";
+const char kHtmlAttributeWithFrLang[] = "<html lang=\"fr\">";
 const char kMetaNotranslateContent[] =
     "<meta name=\"google\" content=\"notranslate\">";
 const char kMetaNotranslateValue[] =
@@ -240,7 +241,11 @@ class TestResponseProvider {
           some_language_url.spec().c_str()));
       return response;
     } else if (url.GetPath() == kFrenchPagePath) {
-      response->set_content(GetFrenchPageHtml(kHtmlAttribute, ""));
+      // Declare the page language so that the Translate infobar is offered
+      // even if retrieving the page text for language detection times out on
+      // slow bots, which would otherwise resolve the page language to
+      // "und".
+      response->set_content(GetFrenchPageHtml(kHtmlAttributeWithFrLang, ""));
       return response;
     } else if (url.GetPath() == kFrenchPageDistillablePath) {
       response->set_content(GetFrenchPageDistillableHtml());
@@ -1076,10 +1081,13 @@ TAG_SMOKE_TEST(TranslateInfobarTestCase, testInfobarTranslateRevert);
                                               UIAccessibilityTraitButton),
                                           nil)] performAction:grey_tap()];
 
-  // Wait for the modal to dismiss before tapping the translate badge.
+  // Wait for the modal to dismiss before tapping the translate badge. The
+  // dismissal animation can take longer than the default timeout on iPad
+  // simulators.
   [ChromeEarlGrey
       waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
-                                                 kInfobarModalCancelButton)];
+                                                 kInfobarModalCancelButton)
+                                     timeout:kWaitForUIElement3xTimeout];
   GREYAssertTrue([self isTranslateBadgeVisible],
                  @"Translate badge was not found.");
 
