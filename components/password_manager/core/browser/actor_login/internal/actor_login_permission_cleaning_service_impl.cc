@@ -30,6 +30,7 @@ ActorLoginPermissionCleaningServiceImpl::
 
 void ActorLoginPermissionCleaningServiceImpl::Shutdown() {
   // Clear any active cleaners immediately (implicitly cancelling ongoing jobs).
+  weak_ptr_factory_.InvalidateWeakPtrs();
   active_cleaners_.clear();
 }
 
@@ -44,7 +45,7 @@ void ActorLoginPermissionCleaningServiceImpl::ClearConflictingPermissions(
 
   auto removal_callback =
       base::BindOnce(&ActorLoginPermissionCleaningServiceImpl::OnCleanerDone,
-                     base::Unretained(this), raw_cleaner);
+                     weak_ptr_factory_.GetWeakPtr(), raw_cleaner);
 
   active_cleaners_.insert(std::move(cleaner));
 

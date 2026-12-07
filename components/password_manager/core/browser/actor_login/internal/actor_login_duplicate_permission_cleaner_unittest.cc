@@ -8,7 +8,9 @@
 #include <string>
 
 #include "base/functional/callback_helpers.h"
+#include "base/metrics/statistics_recorder.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -65,7 +67,23 @@ class ActorLoginDuplicatePermissionCleanerTest : public testing::Test {
   }
 
   ~ActorLoginDuplicatePermissionCleanerTest() override {
-    store_->ShutdownOnUIThread();
+    if (store_) {
+      store_->ShutdownOnUIThread();
+    }
+  }
+
+  // Mirrors `DependencyManager::PerformInterlockedTwoPhaseShutdown()` for
+  // `ActorLoginPermissionCleaningServiceFactory` (which depends on
+  // `ProfilePasswordStoreFactory`).
+  void ShutdownAndDestroyServices() {
+    if (service_) {
+      service_->Shutdown();
+    }
+    if (store_) {
+      store_->ShutdownOnUIThread();
+    }
+    service_.reset();
+    store_.reset();
   }
 
   affiliations::MockAffiliationService& mock_affiliation_service() {
@@ -100,7 +118,7 @@ class ActorLoginDuplicatePermissionCleanerTest : public testing::Test {
 #endif
   }
 
-  base::test::TaskEnvironment& task_environmenft() { return task_environment_; }
+  base::test::TaskEnvironment& task_environment() { return task_environment_; }
 
  private:
   base::test::TaskEnvironment task_environment_;
@@ -484,6 +502,124 @@ TEST_F(ActorLoginDuplicatePermissionCleanerTest,
   EXPECT_TRUE(GetAllLoginsSync(store())
                   .at("https://grouped.com/")[0]
                   .actor_login_approved);
+}
+
+// Profile two-phase `KeyedService` shutdown while
+// `PasswordStore::UpdateLogins()` is in flight must cancel the pending cleaner
+// and not invoke `done_callback` or `OnCleanerDone()` on the destroyed
+// `ActorLoginPermissionCleaningServiceImpl`.
+TEST_F(ActorLoginDuplicatePermissionCleanerTest,
+       ServiceDestroyedWhileUpdateLoginsInFlight) {
+  const GURL kUrl("https://example.com/login");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  const std::string kSignonRealm = kOrigin.GetURL().spec();
+
+  password_manager::PasswordForm form1;
+  form1.url = kUrl;
+  form1.signon_realm = kSignonRealm;
+  form1.username_value = u"user1@gmail.com";
+  form1.password_value = password_manager::PasswordString(u"pass1");
+  form1.actor_login_approved = true;
+  form1.match_type = affiliations::MatchType::kExact;
+  store()->AddLogin(password_manager::FromPasswordForm(form1));
+
+  password_manager::PasswordForm form2;
+  form2.url = kUrl;
+  form2.signon_realm = kSignonRealm;
+  form2.username_value = u"user2@gmail.com";
+  form2.password_value = password_manager::PasswordString(u"pass2");
+  form2.actor_login_approved = true;
+  form2.match_type = affiliations::MatchType::kExact;
+  store()->AddLogin(password_manager::FromPasswordForm(form2));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return GetAllLoginsSync(store()).count(kSignonRealm) > 0 &&
+           GetAllLoginsSync(store()).at(kSignonRealm).size() == 2;
+  }));
+
+  Credential credential;
+  credential.request_origin = kOrigin;
+  credential.username = u"user1@gmail.com";
+  credential.type = CredentialType::kPassword;
+  credential.signon_realm = kSignonRealm;
+
+  // Pause right after `ClearPasswordPermissions()` logs PasswordsDeleted and
+  // queues `PasswordStore::UpdateLogins()`, before the async `UpdateLogin()`
+  // reply runs on the UI sequence.
+  base::RunLoop update_queued_loop;
+  base::StatisticsRecorder::ScopedHistogramSampleObserver histogram_observer(
+      "PasswordManager.ActorLogin.DuplicatePermissionCleaner.PasswordsDeleted",
+      update_queued_loop.QuitClosure());
+
+  bool done_callback_ran = false;
+  cleaning_service()->ClearConflictingPermissions(
+      credential, /*check_federated_credentials=*/false,
+      base::BindLambdaForTesting([&]() { done_callback_ran = true; }));
+
+  update_queued_loop.Run();
+
+  // Simulate multi-profile `Profile` destruction (two-phase `KeyedService`
+  // shutdown) while the browser UI message loop keeps running.
+  ShutdownAndDestroyServices();
+
+  // Flush the queued `UpdateLogin()` task and its main-sequence reply.
+  task_environment().RunUntilIdle();
+
+  EXPECT_FALSE(done_callback_ran);
+}
+
+// Profile two-phase `KeyedService` shutdown while `DeletePermission()` is in
+// flight must cancel the pending cleaner and not invoke `done_callback` or
+// `OnCleanerDone()` on the destroyed
+// `ActorLoginPermissionCleaningServiceImpl`.
+TEST_F(ActorLoginDuplicatePermissionCleanerTest,
+       ServiceDestroyedWhileDeletePermissionInFlight) {
+  const GURL kUrl("https://example.com/login");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  const std::string kSignonRealm = kOrigin.GetURL().spec();
+
+  EXPECT_CALL(*permission_service(), ListPermissions(kOrigin, _))
+      .WillOnce([&](const url::Origin&, ListPermissionsResult callback) {
+        FederatedPermission conflicting_perm;
+        conflicting_perm.chosen_account_email = "other@example.com";
+        conflicting_perm.chosen_account_id = "other_id";
+        conflicting_perm.rp_embedder_origin = kOrigin;
+        std::move(callback).Run({conflicting_perm});
+      });
+
+  DeletePermissionResult delete_callback;
+  EXPECT_CALL(*permission_service(),
+              DeletePermission(kOrigin, "other@example.com", _))
+      .WillOnce([&](const url::Origin&, const std::string&,
+                    DeletePermissionResult callback) {
+        delete_callback = std::move(callback);
+      });
+
+  Credential credential;
+  credential.request_origin = kOrigin;
+  credential.username = u"user1@gmail.com";
+  credential.type = CredentialType::kPassword;
+  credential.signon_realm = kSignonRealm;
+
+  bool done_callback_ran = false;
+  cleaning_service()->ClearConflictingPermissions(
+      credential, /*check_federated_credentials=*/true,
+      base::BindLambdaForTesting([&]() { done_callback_ran = true; }));
+
+  // Flush the password store fetch so only the federated `DeletePermission()`
+  // callback remains pending.
+  task_environment().RunUntilIdle();
+  ASSERT_TRUE(delete_callback);
+  EXPECT_FALSE(done_callback_ran);
+
+  ShutdownAndDestroyServices();
+
+  // Completing the in-flight `DeletePermission()` after service destruction
+  // must be a no-op.
+  std::move(delete_callback).Run(true);
+  task_environment().RunUntilIdle();
+
+  EXPECT_FALSE(done_callback_ran);
 }
 
 }  // namespace actor_login

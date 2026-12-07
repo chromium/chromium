@@ -81,10 +81,8 @@ void ActorLoginDuplicatePermissionCleaner::Start(
   base::UmaHistogramBoolean(
       "PasswordManager.ActorLogin.DuplicatePermissionCleaner.Invocations",
       true);
-  done_callback_ = std::move(done_callback);
-
   base::RepeatingClosure overall_barrier =
-      base::BarrierClosure(2, std::move(done_callback_));
+      base::BarrierClosure(2, std::move(done_callback));
   passwords_done_callback_ = overall_barrier;
   federated_done_callback_ = overall_barrier;
 
@@ -103,7 +101,7 @@ void ActorLoginDuplicatePermissionCleaner::Start(
     pending_password_fetches_++;
   }
   if (pending_password_fetches_ == 0) {
-    passwords_done_callback_.Run();
+    OnPasswordsCleared();
   }
 
   if (check_federated_credentials) {
@@ -113,7 +111,7 @@ void ActorLoginDuplicatePermissionCleaner::Start(
             &ActorLoginDuplicatePermissionCleaner::OnFederatedPermissionsListed,
             weak_ptr_factory_.GetWeakPtr()));
   } else {
-    federated_done_callback_.Run();
+    OnFederatedPermissionsCleared();
   }
 }
 
@@ -171,25 +169,21 @@ void ActorLoginDuplicatePermissionCleaner::ClearPasswordPermissions() {
   size_t pending_updates =
       (account_updates.empty() ? 0 : 1) + (profile_updates.empty() ? 0 : 1);
   if (pending_updates == 0) {
-    passwords_done_callback_.Run();
+    OnPasswordsCleared();
     return;
   }
 
-  base::RepeatingClosure barrier =
-      base::BarrierClosure(pending_updates, passwords_done_callback_);
+  base::RepeatingClosure barrier = base::BarrierClosure(
+      pending_updates,
+      base::BindOnce(&ActorLoginDuplicatePermissionCleaner::OnPasswordsCleared,
+                     weak_ptr_factory_.GetWeakPtr()));
 
   if (!account_updates.empty()) {
-    account_store_->UpdateLogins(
-        std::move(account_updates),
-        base::BindOnce([](base::RepeatingClosure closure) { closure.Run(); },
-                       barrier));
+    account_store_->UpdateLogins(std::move(account_updates), barrier);
   }
 
   if (!profile_updates.empty()) {
-    profile_store_->UpdateLogins(
-        std::move(profile_updates),
-        base::BindOnce([](base::RepeatingClosure closure) { closure.Run(); },
-                       barrier));
+    profile_store_->UpdateLogins(std::move(profile_updates), barrier);
   }
 }
 
@@ -222,7 +216,17 @@ void ActorLoginDuplicatePermissionCleaner::OnFederatedPermissionsListed(
       deleted_count);
 
   std::move(concurrent)
-      .Done(base::IgnoreArgs<std::vector<bool>>(federated_done_callback_));
+      .Done(base::IgnoreArgs<std::vector<bool>>(base::BindOnce(
+          &ActorLoginDuplicatePermissionCleaner::OnFederatedPermissionsCleared,
+          weak_ptr_factory_.GetWeakPtr())));
+}
+
+void ActorLoginDuplicatePermissionCleaner::OnPasswordsCleared() {
+  std::move(passwords_done_callback_).Run();
+}
+
+void ActorLoginDuplicatePermissionCleaner::OnFederatedPermissionsCleared() {
+  std::move(federated_done_callback_).Run();
 }
 
 }  // namespace actor_login

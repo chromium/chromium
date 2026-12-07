@@ -13,6 +13,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_permission_cleaning_service.h"
 #include "url/origin.h"
 
@@ -58,6 +59,9 @@ class ActorLoginPermissionCleaningServiceImpl
   std::set<std::unique_ptr<ActorLoginDuplicatePermissionCleaner>,
            base::UniquePtrComparator>
       active_cleaners_;
+
+  base::WeakPtrFactory<ActorLoginPermissionCleaningServiceImpl>
+      weak_ptr_factory_{this};
 };
 
 }  // namespace actor_login

@@ -47,6 +47,8 @@ class ActorLoginDuplicatePermissionCleaner
   void OnFederatedPermissionsListed(
       std::vector<FederatedPermission> permissions);
   void ClearPasswordPermissions();
+  void OnPasswordsCleared();
+  void OnFederatedPermissionsCleared();
 
   // Credential for which the new permission was saved. Its permission
   // should not be removed.
@@ -56,12 +58,9 @@ class ActorLoginDuplicatePermissionCleaner
   scoped_refptr<password_manager::PasswordStoreInterface> account_store_;
   raw_ptr<ActorLoginPermissionService> permission_service_ = nullptr;
 
-  // Called when all deletions have been scheduled.
-  base::OnceClosure done_callback_;
-
-  // Callbacks for when the password and federated fetches are complete.
-  base::RepeatingClosure passwords_done_callback_;
-  base::RepeatingClosure federated_done_callback_;
+  // Callbacks for when the password and federated cleanups are complete.
+  base::OnceClosure passwords_done_callback_;
+  base::OnceClosure federated_done_callback_;
 
   int pending_password_fetches_ = 0;
   std::vector<password_manager::PasswordForm> pending_matches_;
