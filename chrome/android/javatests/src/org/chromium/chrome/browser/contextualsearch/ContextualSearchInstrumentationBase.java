@@ -22,6 +22,7 @@ import android.graphics.Point;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.LinearLayout;
@@ -38,6 +39,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.PackageManagerWrapper;
@@ -923,8 +925,35 @@ public class ContextualSearchInstrumentationBase {
     protected void clickWordNode(String nodeId) throws TimeoutException {
         int lastPeekSequence =
                 ThreadUtils.runOnUiThreadBlocking(() -> mPanel.getLastPeekSequence());
+        waitForPageHitTestReady(mActivityTestRule.getWebContents(), nodeId);
         clickNode(nodeId);
         waitForPanelToFreshlyPeek(lastPeekSequence);
+    }
+
+    private void waitForPageHitTestReady(WebContents webContents, String nodeId)
+            throws TimeoutException {
+        Assert.assertNotNull(webContents);
+        ThreadUtils.runOnUiThreadBlocking(() -> Assert.assertFalse(webContents.isDestroyed()));
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(
+                            webContents.getMainFrame().hasHitTestDataForTesting(),
+                            Matchers.is(true));
+                    if (mPanel != null) {
+                        Criteria.checkThat(mPanel.isHeightAnimationRunning(), Matchers.is(false));
+                    }
+                },
+                TEST_TIMEOUT,
+                DEFAULT_POLLING_INTERVAL);
+        DOMUtils.waitForNonZeroNodeBounds(webContents, nodeId);
+        DOMUtils.scrollNodeIntoView(webContents, nodeId);
+        CallbackHelper framePresented = new CallbackHelper();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        webContents
+                                .getMainFrame()
+                                .insertVisualStateCallback(r -> framePresented.notifyCalled()));
+        framePresented.waitForNext();
     }
 
     /**
@@ -1293,26 +1322,48 @@ public class ContextualSearchInstrumentationBase {
 
     /** Taps the base page near the top. */
     protected void tapBasePageToClosePanel() {
-        // TODO(donnd): This is not reliable. Find a better approach.
-        // This taps on the panel in an area that will be selected if the "intelligence" node has
-        // been tap-selected, and that will cause it to be long-press selected.
-        // We use the far right side to prevent simulating a tap on top of an
-        // existing long-press selection (the pins are a tap target). This might not work on RTL.
-        // We are using y == 0.35f because otherwise it will fail for long press cases.
-        // It might be better to get the position of the Panel and tap just about outside
-        // the Panel. I suspect some Flaky tests are caused by this problem (ones involving
-        // long press and trying to close with the bar peeking, with a long press selection
-        // established).
-        tapBasePage(0.95f, 0.35f);
+        ThreadUtils.runOnUiThreadBlocking(this::tapBasePageAbovePanel);
         waitForPanelToClose();
     }
 
-    /** Taps the base page at the given x, y position. */
-    private void tapBasePage(float x, float y) {
-        View root = mActivityTestRule.getActivity().getWindow().getDecorView().getRootView();
-        x *= root.getWidth();
-        y *= root.getHeight();
-        TouchCommon.singleClickView(root, (int) x, (int) y);
+    /**
+     * Computes a tap target inside the visible base-page region above {@link #mPanel} on the UI
+     * thread and dispatches a synchronized single-tap {@link MotionEvent} pair so it cannot be
+     * preempted into a long press.
+     */
+    private void tapBasePageAbovePanel() {
+        ChromeActivity activity = mActivityTestRule.getActivity();
+        View targetView = activity.getCompositorViewHolderForTesting();
+        if (targetView == null) {
+            targetView = activity.getWindow().getDecorView().getRootView();
+        }
+        float panelTopPx = mPanel.getOffsetY() * mDpToPx;
+        float topBoundPx = Math.max(0f, activity.getBrowserControlsManager().getContentOffset());
+        float tapY = topBoundPx < panelTopPx ? (topBoundPx + panelTopPx) * 0.5f : panelTopPx * 0.5f;
+        int[] windowXY = new int[2];
+        targetView.getLocationInWindow(windowXY);
+        float windowX = windowXY[0] + targetView.getWidth() * 0.95f;
+        float windowY = windowXY[1] + tapY;
+        long downTime = SystemClock.uptimeMillis();
+        MotionEvent down =
+                MotionEvent.obtain(
+                        downTime, downTime, MotionEvent.ACTION_DOWN, windowX, windowY, 0);
+        MotionEvent up =
+                MotionEvent.obtain(
+                        downTime,
+                        SystemClock.uptimeMillis(),
+                        MotionEvent.ACTION_UP,
+                        windowX,
+                        windowY,
+                        0);
+        try {
+            View root = targetView.getRootView();
+            root.dispatchTouchEvent(down);
+            root.dispatchTouchEvent(up);
+        } finally {
+            down.recycle();
+            up.recycle();
+        }
     }
 
     /** Expands the panel by directly asking the panel to expand. */
