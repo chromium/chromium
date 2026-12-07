@@ -189,6 +189,10 @@ class ToolDelegate {
   // to act on it. Must not block or alter the action.
   virtual void OnActionTargetFrameResolved(
       content::RenderFrameHost& target_frame) = 0;
+
+  // Returns true if the current platform and configuration support provisioning
+  // offscreen tabs when no visible browser activity is active.
+  virtual bool SupportsOffscreenTabCreation() const = 0;
 };
 
 }  // namespace actor

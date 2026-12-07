@@ -41,6 +41,7 @@
 #include "base/types/expected.h"
 #include "base/types/optional_ref.h"
 #include "base/types/pass_key.h"
+#include "build/build_config.h"
 #include "chrome/browser/actor/action_tracker_for_metrics.h"
 #include "chrome/browser/actor/actor_critical_action_logger.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -122,6 +123,11 @@
 #include "ui/event_dispatcher.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/jni_android.h"
+#include "chrome/browser/actor/android/jni_headers/ActorUtils_jni.h"
+#endif
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
@@ -2391,6 +2397,15 @@ void ExecutionEngine::RemoveActorSurface(
 base::WeakPtr<actor_login::ActionSequenceDelegate>
 ExecutionEngine::GetActionSequenceDelegate() {
   return GetActSequenceWeakPtr();
+}
+
+bool ExecutionEngine::SupportsOffscreenTabCreation() const {
+#if BUILDFLAG(IS_ANDROID)
+  return Java_ActorUtils_isBackgroundActuationEnabled(
+      base::android::AttachCurrentThread());
+#else
+  return false;
+#endif
 }
 
 void ExecutionEngine::OnActionTargetFrameResolved(

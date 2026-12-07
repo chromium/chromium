@@ -9,6 +9,7 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "build/build_config.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/site_policy.h"
 #include "chrome/browser/actor/tools/navigate_tool_request.h"
@@ -19,6 +20,7 @@
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/validate_url_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/core/actor_features.h"
@@ -34,6 +36,10 @@
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/application_status_listener.h"
+#endif
 
 using content::NavigationHandle;
 using content::WebContents;
@@ -65,7 +71,20 @@ void NavigateTool::Validate(DeprecatedToolCallback callback) {
 mojom::ActionResultPtr NavigateTool::TimeOfUseValidation(
     const optimization_guide::proto::AnnotatedPageContent* last_observation) {
   if (window_id_.has_value()) {
-    return ValidateWindowId(*window_id_);
+    BrowserWindowInterface* browser = FindBrowserWindow(*window_id_);
+#if BUILDFLAG(IS_ANDROID)
+    // TODO(b/594325323): Remove once `NavigateTool` no longer creates new tabs.
+    if (!base::android::ApplicationStatusListener::HasVisibleActivities() &&
+        tool_delegate().SupportsOffscreenTabCreation()) {
+      if (browser && browser->GetProfile() != &tool_delegate().GetProfile()) {
+        return MakeResult(mojom::ActionResultCode::kActionTargetCrossProfile,
+                          /*requires_page_stabilization=*/false,
+                          "The target window belongs to a different profile.");
+      }
+      return MakeOkResult();
+    }
+#endif
+    return ValidateBrowserWindow(browser);
   }
   return MakeOkResult();
 }

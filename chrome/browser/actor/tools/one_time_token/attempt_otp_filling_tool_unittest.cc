@@ -231,6 +231,7 @@ class FakeToolDelegate : public ToolDelegate {
   }
   void OnActionTargetFrameResolved(
       content::RenderFrameHost& target_frame) override {}
+  bool SupportsOffscreenTabCreation() const override { return false; }
 
  private:
   raw_ptr<Profile> profile_;

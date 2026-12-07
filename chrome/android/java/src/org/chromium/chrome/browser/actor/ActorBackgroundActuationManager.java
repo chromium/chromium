@@ -50,6 +50,7 @@ public class ActorBackgroundActuationManager {
     private final OffscreenTabProvisioner mTabProvisioner = new OffscreenTabProvisioner();
     // Set of tab IDs originally provisioned via FCM background triggering.
     private final Set<Integer> mFcmInitiatedTabIds = new HashSet<>();
+    private boolean mIsDestroyed;
 
     /** Returns the list of currently active background sessions. */
     public List<BackgroundSession> getBackgroundSessions() {
@@ -160,6 +161,21 @@ public class ActorBackgroundActuationManager {
                                         .TASK_INIT_BY_CHROME_FAILURE);
                         OffscreenRenderingManager.getInstance().stopOffscreenRendering(tab);
                         tab.destroy();
+                        callback.onResult(null);
+                        return;
+                    }
+                    if (mIsDestroyed) {
+                        OffscreenRenderingManager.getInstance().stopOffscreenRendering(preparedTab);
+                        preparedTab.destroy();
+                        callback.onResult(null);
+                        return;
+                    }
+                    ActorKeyedService actorService =
+                            ActorKeyedServiceFactory.getForProfile(profile);
+                    ActorTask task = actorService != null ? actorService.getTask(taskId) : null;
+                    if (task == null || !task.isUnderActorControl()) {
+                        OffscreenRenderingManager.getInstance().stopOffscreenRendering(preparedTab);
+                        preparedTab.destroy();
                         callback.onResult(null);
                         return;
                     }
@@ -394,6 +410,7 @@ public class ActorBackgroundActuationManager {
     /** Destroys all active background sessions. */
     public void destroy() {
         ThreadUtils.assertOnUiThread();
+        mIsDestroyed = true;
         mTabProvisioner.destroyPendingTabs();
         mFcmInitiatedTabIds.clear();
 

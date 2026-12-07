@@ -291,6 +291,7 @@ class ExecutionEngine : public ToolDelegate,
       override;
   void OnActionTargetFrameResolved(
       content::RenderFrameHost& target_frame) override;
+  bool SupportsOffscreenTabCreation() const override;
 
   // actor_login::ActionSequenceDelegate:
   base::CallbackListSubscription RegisterActionSequenceEnded(

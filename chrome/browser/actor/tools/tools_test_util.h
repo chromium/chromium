@@ -129,6 +129,7 @@ class MockToolDelegate : public ToolDelegate {
               OnActionTargetFrameResolved,
               (content::RenderFrameHost&),
               (override));
+  MOCK_METHOD(bool, SupportsOffscreenTabCreation, (), (const, override));
 };
 
 actor_login::Credential MakeTestCredential(const std::u16string& username,
@@ -264,6 +265,25 @@ class ActorToolsTest : public PlatformBrowserTest {
 
 gfx::RectF GetBoundingClientRect(content::RenderFrameHost& rfh,
                                  std::string_view query);
+
+#if BUILDFLAG(IS_ANDROID)
+// Simulates Chrome having no visible activities on Android for the lifetime of
+// this guard and cleans up provisioned background sessions upon destruction.
+class ScopedAndroidBackgroundStateForTesting {
+ public:
+  ScopedAndroidBackgroundStateForTesting();
+  ~ScopedAndroidBackgroundStateForTesting();
+
+  ScopedAndroidBackgroundStateForTesting(
+      const ScopedAndroidBackgroundStateForTesting&) = delete;
+  ScopedAndroidBackgroundStateForTesting& operator=(
+      const ScopedAndroidBackgroundStateForTesting&) = delete;
+};
+
+// Returns true if `tab` is non-null and currently attached to Android offscreen
+// rendering. Returns false if `tab` is nullptr. Does not retain `tab`.
+bool IsAndroidOffscreenTab(const tabs::TabInterface* tab);
+#endif
 
 }  // namespace actor
 

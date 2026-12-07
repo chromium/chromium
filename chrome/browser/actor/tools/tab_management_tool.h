@@ -43,6 +43,9 @@ class TabManagementTool : public Tool, public TabListInterfaceObserver {
 
   // actor::Tool:
   void Validate(DeprecatedToolCallback callback) override;
+  mojom::ActionResultPtr TimeOfUseValidation(
+      const optimization_guide::proto::AnnotatedPageContent* last_observation)
+      override;
   void Invoke(ToolResultCallback callback) override;
   std::string DebugString() const override;
   std::string JournalEvent() const override;
@@ -68,9 +71,15 @@ class TabManagementTool : public Tool, public TabListInterfaceObserver {
   void OnTabListDestroyed(TabListInterface& tab_list) final;
 
  private:
+  bool ShouldCreateOffscreenTab();
+  mojom::ActionResultPtr ValidateWindowForCreateTab();
+
   void CreateTab(TabListInterface* tab_list);
   void ActivateTab(TabListInterface* tab_list);
   void CloseTab(TabListInterface* tab_list);
+
+  void CreateOffscreenTab();
+  void OnOffscreenTabCreated(tabs::TabInterface* tab);
 
   // Called when the browser with `window_id_` has closed.
   void OnBrowserDidClose(BrowserWindowInterface* browser);

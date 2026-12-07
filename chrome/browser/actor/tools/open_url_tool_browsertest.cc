@@ -30,6 +30,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#endif
+
 namespace actor {
 
 namespace {
@@ -340,6 +344,100 @@ INSTANTIATE_TEST_SUITE_P(All,
                          ActorOpenUrlToolImplicitGrantBrowserTest,
                          testing::Bool(),
                          &OpenUrlModeName);
+
+#if BUILDFLAG(IS_ANDROID)
+class ActorOpenUrlToolAndroidBackgroundBrowserTest : public ActorToolsTest {
+ public:
+  ActorOpenUrlToolAndroidBackgroundBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        kGlicCrossOriginNavigationGating,
+        {{kGlicConfirmNavigationToNewOrigins.name, "true"}});
+  }
+  ~ActorOpenUrlToolAndroidBackgroundBrowserTest() override = default;
+
+  void SetUpOnMainThread() override {
+    ActorToolsTest::SetUpOnMainThread();
+    ASSERT_TRUE(embedded_test_server()->Start());
+    ASSERT_TRUE(embedded_https_test_server().Start());
+    StubNavigationConfirmationRequest(/*permission_granted=*/true);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Verifies that `OpenUrlToolRequest` (`open_in_new_tab=true`) provisions
+// offscreen tabs on Android when Chrome has no visible activities, both when
+// starting from a tab in a stopped browser window and when starting from an
+// offscreen tab that has no `BrowserWindowInterface`.
+IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolAndroidBackgroundBrowserTest,
+                       OpenUrlInNewTab_InBackgroundAndFromOffscreenSourceTab) {
+  if (base::android::device_info::is_desktop()) {
+    GTEST_SKIP() << "Offscreen background tab provisioning is not used on "
+                    "Desktop Android.";
+  }
+  const GURL url_start = embedded_https_test_server().GetURL(
+      "example.com", "/actor/blank.html?start");
+  const GURL url_first = embedded_https_test_server().GetURL(
+      "example.com", "/actor/blank.html?first");
+  const GURL url_second = embedded_https_test_server().GetURL(
+      "example.com", "/actor/blank.html?second");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  const int initial_tab_count = tab_list()->GetTabCount();
+  tabs::TabInterface* source_tab = active_tab();
+
+  {
+    ScopedAndroidBackgroundStateForTesting background_state;
+
+    std::unique_ptr<ToolRequest> first_action =
+        std::make_unique<OpenUrlToolRequest>(
+            ActorSurfaceHandle::From(source_tab->GetHandle()), url_first,
+            /*open_in_new_tab=*/true);
+    ActResultFuture first_result;
+    actor_task().Act(ToRequestList(first_action), first_result.GetCallback());
+    ExpectOkResult(first_result);
+
+    EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+    ASSERT_EQ(actor_task().GetTabs().size(), 2u);
+    EXPECT_TRUE(actor_task().HasTab(source_tab->GetHandle()));
+    tabs::TabHandle first_handle;
+    for (const tabs::TabHandle& handle : actor_task().GetTabs()) {
+      if (handle != source_tab->GetHandle()) {
+        first_handle = handle;
+      }
+    }
+    tabs::TabInterface* first_offscreen_tab = first_handle.Get();
+    ASSERT_TRUE(first_offscreen_tab);
+    EXPECT_TRUE(IsAndroidOffscreenTab(first_offscreen_tab));
+    EXPECT_EQ(first_offscreen_tab->GetBrowserWindowInterface(), nullptr);
+    EXPECT_EQ(first_offscreen_tab->GetContents()->GetLastCommittedURL(),
+              url_first);
+
+    // Open a second new tab starting from `first_offscreen_tab`, whose
+    // `GetBrowserWindowInterface()` is null.
+    std::unique_ptr<ToolRequest> second_action =
+        std::make_unique<OpenUrlToolRequest>(
+            ActorSurfaceHandle::From(first_handle), url_second,
+            /*open_in_new_tab=*/true);
+    ActResultFuture second_result;
+    actor_task().Act(ToRequestList(second_action), second_result.GetCallback());
+    ExpectOkResult(second_result);
+
+    ASSERT_EQ(actor_task().GetTabs().size(), 3u);
+    tabs::TabInterface* second_offscreen_tab = nullptr;
+    for (const tabs::TabHandle& handle : actor_task().GetTabs()) {
+      if (handle != source_tab->GetHandle() && handle != first_handle) {
+        second_offscreen_tab = handle.Get();
+      }
+    }
+    ASSERT_TRUE(second_offscreen_tab);
+    EXPECT_TRUE(IsAndroidOffscreenTab(second_offscreen_tab));
+    EXPECT_EQ(second_offscreen_tab->GetBrowserWindowInterface(), nullptr);
+    EXPECT_EQ(second_offscreen_tab->GetContents()->GetLastCommittedURL(),
+              url_second);
+  }
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 

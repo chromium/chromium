@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/tools_test_util.h"
 
+#include "base/check.h"
 #include "base/containers/to_vector.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -44,7 +45,12 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/actor/ui/actor_task_unload_handler.h"
 #else
+#include "base/android/application_status_listener.h"
+#include "base/android/jni_android.h"
+// Must come after all headers that specialize `FromJniType()` / `ToJniType()`.
+#include "chrome/browser/actor/android/jni_headers/ActorUtils_jni.h"
 #include "chrome/browser/actor/android/ui/actor_ui_tab_controller_android.h"
+#include "chrome/browser/android/tab_android.h"
 #include "chrome/test/base/android/android_ui_test_utils.h"
 #include "content/public/common/content_switches.h"
 #endif
@@ -458,5 +464,26 @@ void ActorToolsTest::StubNavigationConfirmationRequest(
                     permission_granted)));
       });
 }
+
+#if BUILDFLAG(IS_ANDROID)
+ScopedAndroidBackgroundStateForTesting::
+    ScopedAndroidBackgroundStateForTesting() {
+  Java_ActorUtils_setActivitiesStoppedForTesting(
+      base::android::AttachCurrentThread(), true);
+  CHECK(!base::android::ApplicationStatusListener::HasVisibleActivities());
+}
+
+ScopedAndroidBackgroundStateForTesting::
+    ~ScopedAndroidBackgroundStateForTesting() {
+  Java_ActorUtils_setActivitiesStoppedForTesting(
+      base::android::AttachCurrentThread(), false);
+  CHECK(base::android::ApplicationStatusListener::HasVisibleActivities());
+}
+
+bool IsAndroidOffscreenTab(const tabs::TabInterface* tab) {
+  const TabAndroid* tab_android = TabAndroid::FromTabInterface(tab);
+  return tab_android && tab_android->IsOffscreenRendering();
+}
+#endif
 
 }  // namespace actor

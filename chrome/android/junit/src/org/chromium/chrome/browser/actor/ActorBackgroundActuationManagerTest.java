@@ -660,6 +660,9 @@ public class ActorBackgroundActuationManagerTest {
 
     @Test
     public void testProvisionBackgroundTabForTask_Success() {
+        ActorTask task = mock(ActorTask.class);
+        when(task.isUnderActorControl()).thenReturn(true);
+        when(mActorKeyedService.getTask(123)).thenReturn(task);
         var watcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         ActorMetrics.ACTOR_BACKGROUND_ACTUATION_TAB_CREATED_IN_BACKGROUND,
@@ -702,6 +705,7 @@ public class ActorBackgroundActuationManagerTest {
         when(task.isUnderActorControl()).thenReturn(true);
         when(task.getTabs()).thenReturn(Collections.singleton(100));
         when(mActorKeyedService.getActiveTasks()).thenReturn(Collections.singletonList(task));
+        when(mActorKeyedService.getTask(123)).thenReturn(task);
 
         when(mTabModel.getTabCreator()).thenReturn(mTabCreator);
         mManager.transitionActiveTasksToBackground(mTabModelSelector);
@@ -768,6 +772,57 @@ public class ActorBackgroundActuationManagerTest {
         verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
         verify(mTab).destroy();
         verify(callback).onResult(null);
+    }
+
+    @Test
+    public void
+            testProvisionBackgroundTabForTask_TaskNotUnderActorControlWhileInFlight_DestroysTab() {
+        ActorTask task = mock(ActorTask.class);
+        when(task.isUnderActorControl()).thenReturn(false);
+        when(mActorKeyedService.getTask(123)).thenReturn(task);
+
+        @SuppressWarnings("unchecked")
+        Callback<Tab> callback = mock(Callback.class);
+        mManager.provisionBackgroundTabForTask(mProfile, 123, callback);
+        triggerPageLoadFinished();
+
+        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
+        verify(mTab).destroy();
+        verify(callback).onResult(null);
+        assertFalse(mManager.hasBackgroundSessionForTask(123));
+    }
+
+    @Test
+    public void testProvisionBackgroundTabForTask_ManagerDestroyedWhileInFlight_DestroysTab() {
+        ActorTask task = mock(ActorTask.class);
+        when(task.isUnderActorControl()).thenReturn(true);
+        when(mActorKeyedService.getTask(123)).thenReturn(task);
+
+        @SuppressWarnings("unchecked")
+        Callback<Tab> callback = mock(Callback.class);
+        mManager.provisionBackgroundTabForTask(mProfile, 123, callback);
+        mManager.destroy();
+        triggerPageLoadFinished();
+
+        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
+        verify(mTab).destroy();
+        verify(callback).onResult(null);
+        assertFalse(mManager.hasBackgroundSessionForTask(123));
+    }
+
+    @Test
+    public void testProvisionBackgroundTabForTask_TaskRemovedWhileInFlight_DestroysTab() {
+        when(mActorKeyedService.getTask(123)).thenReturn(null);
+
+        @SuppressWarnings("unchecked")
+        Callback<Tab> callback = mock(Callback.class);
+        mManager.provisionBackgroundTabForTask(mProfile, 123, callback);
+        triggerPageLoadFinished();
+
+        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
+        verify(mTab).destroy();
+        verify(callback).onResult(null);
+        assertFalse(mManager.hasBackgroundSessionForTask(123));
     }
 
     @Test
@@ -957,6 +1012,9 @@ public class ActorBackgroundActuationManagerTest {
 
     @Test
     public void testHasBackgroundSessionForTask_TaskScopedSession() {
+        ActorTask task = mock(ActorTask.class);
+        when(task.isUnderActorControl()).thenReturn(true);
+        when(mActorKeyedService.getTask(500)).thenReturn(task);
         @SuppressWarnings("unchecked")
         Callback<Tab> callback = mock(Callback.class);
         mManager.provisionBackgroundTabForTask(mProfile, 500, callback);
@@ -1266,6 +1324,9 @@ public class ActorBackgroundActuationManagerTest {
 
     @Test
     public void testProvisionBackgroundTabForTask_RecordsBackgroundExecutionDuration() {
+        ActorTask task = mock(ActorTask.class);
+        when(task.isUnderActorControl()).thenReturn(true);
+        when(mActorKeyedService.getTask(500)).thenReturn(task);
         ActorForegroundServiceController controller = mock(ActorForegroundServiceController.class);
         when(controller.hasBackgroundSessionForTask(anyInt()))
                 .thenAnswer(inv -> mManager.hasBackgroundSessionForTask(inv.getArgument(0)));

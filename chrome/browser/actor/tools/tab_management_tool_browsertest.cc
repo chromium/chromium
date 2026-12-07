@@ -28,6 +28,13 @@
 #include "content/public/test/browser_test_utils.h"
 #include "ui/base/base_window.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#include "chrome/browser/actor/tools/navigate_tool.h"
+#include "chrome/browser/actor/tools/navigate_tool_request.h"
+#include "chrome/common/actor/action_result.h"
+#endif
+
 using base::test::TestFuture;
 
 namespace actor {
@@ -378,6 +385,131 @@ IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
                 .virtual_url(),
             closed_url);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(
+    ActorTabManagementToolBrowserTest,
+    TabManagementTool_CreateTabInBackgroundProvisionsOffscreenTab) {
+  if (base::android::device_info::is_desktop()) {
+    GTEST_SKIP() << "Offscreen background tab provisioning is not used on "
+                    "Desktop Android.";
+  }
+  const GURL start_tab_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_tab_url));
+  const int initial_tab_count = tab_list()->GetTabCount();
+
+  tabs::TabHandle created_tab_handle;
+  {
+    ScopedAndroidBackgroundStateForTesting background_state;
+
+    std::unique_ptr<ToolRequest> action = MakeCreateTabRequest(
+        browser_window()->GetSessionID(), /*foreground=*/true);
+    ActResultFuture act_result;
+    actor_task().Act(ToRequestList(action), act_result.GetCallback());
+    ExpectOkResult(act_result);
+
+    EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+    ASSERT_EQ(actor_task().GetTabs().size(), 1u);
+    created_tab_handle = *actor_task().GetTabs().begin();
+    tabs::TabInterface* offscreen_tab = created_tab_handle.Get();
+    ASSERT_TRUE(offscreen_tab);
+    EXPECT_TRUE(IsAndroidOffscreenTab(offscreen_tab));
+    EXPECT_EQ(offscreen_tab->GetBrowserWindowInterface(), nullptr);
+
+    TestFuture<ActorKeyedService::TabObservationResult> future;
+    actor_keyed_service().RequestTabObservation(
+        *offscreen_tab, actor_task().id(), std::nullopt, future.GetCallback());
+    const ActorKeyedService::TabObservationResult& observation_result =
+        future.Get();
+    ASSERT_TRUE(observation_result.has_value());
+    EXPECT_TRUE(observation_result.value()->screenshot_result.has_value());
+  }
+
+  EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count + 1);
+  EXPECT_FALSE(IsAndroidOffscreenTab(created_tab_handle.Get()));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ActorTabManagementToolBrowserTest,
+    TabManagementTool_CreateTabInBackgroundWithoutBrowserWindow) {
+  if (base::android::device_info::is_desktop()) {
+    GTEST_SKIP() << "Offscreen background tab provisioning is not used on "
+                    "Desktop Android.";
+  }
+  const int initial_tab_count = tab_list()->GetTabCount();
+
+  {
+    ScopedAndroidBackgroundStateForTesting background_state;
+
+    std::unique_ptr<ToolRequest> action =
+        MakeCreateTabRequest(SessionID::InvalidValue(), /*foreground=*/true);
+    ActResultFuture act_result;
+    actor_task().Act(ToRequestList(action), act_result.GetCallback());
+    ExpectOkResult(act_result);
+
+    EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+    ASSERT_EQ(actor_task().GetTabs().size(), 1u);
+    tabs::TabInterface* offscreen_tab = actor_task().GetTabs().begin()->Get();
+    ASSERT_TRUE(offscreen_tab);
+    EXPECT_TRUE(IsAndroidOffscreenTab(offscreen_tab));
+  }
+}
+
+// Simulates a cold-start `NavigateToolRequest` (`open_in_new_tab=true`) when no
+// tabbed browser window exists (`GetActiveWindowId()` returns an invalid ID).
+class InvalidWindowNavigateToolRequest : public NavigateToolRequest {
+ public:
+  explicit InvalidWindowNavigateToolRequest(const GURL& url)
+      : NavigateToolRequest(ActorSurfaceHandle::Null(),
+                            url,
+                            /*open_in_new_tab=*/true) {}
+
+  CreateToolResult CreateTool(TaskId task_id,
+                              ToolDelegate& tool_delegate) const override {
+    return {std::make_unique<NavigateTool>(task_id, tool_delegate,
+                                           SessionID::InvalidValue(), url()),
+            MakeOkResult()};
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ActorTabManagementToolBrowserTest,
+    NavigateTool_OpenInNewTab_ColdStartInvalidWindowProvisionsOffscreenTab) {
+  if (base::android::device_info::is_desktop()) {
+    GTEST_SKIP() << "Offscreen background tab provisioning is not used on "
+                    "Desktop Android.";
+  }
+  StubNavigationConfirmationRequest(/*permission_granted=*/true);
+  const GURL url_target = embedded_https_test_server().GetURL(
+      "example.com", "/actor/blank.html?cold");
+
+  {
+    ScopedAndroidBackgroundStateForTesting background_state;
+
+    std::unique_ptr<ToolRequest> action =
+        std::make_unique<InvalidWindowNavigateToolRequest>(url_target);
+    ActResultFuture result_success;
+    actor_task().Act(ToRequestList(action), result_success.GetCallback());
+    ExpectOkResult(result_success);
+
+    ASSERT_EQ(actor_task().GetTabs().size(), 1u);
+    tabs::TabInterface* new_tab = actor_task().GetTabs().begin()->Get();
+    ASSERT_TRUE(new_tab);
+    EXPECT_TRUE(IsAndroidOffscreenTab(new_tab));
+    EXPECT_EQ(new_tab->GetBrowserWindowInterface(), nullptr);
+    EXPECT_EQ(new_tab->GetContents()->GetLastCommittedURL(), url_target);
+
+    TestFuture<ActorKeyedService::TabObservationResult> future;
+    actor_keyed_service().RequestTabObservation(
+        *new_tab, actor_task().id(), std::nullopt, future.GetCallback());
+    const ActorKeyedService::TabObservationResult& observation_result =
+        future.Get();
+    ASSERT_TRUE(observation_result.has_value());
+    EXPECT_TRUE(observation_result.value()->screenshot_result.has_value());
+  }
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace actor

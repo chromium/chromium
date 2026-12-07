@@ -113,11 +113,16 @@ android_library("java") {
 }
 
 generate_jni("jni_headers") {
-  visibility = [ ":*" ]
+  visibility = [
+    ":*",
+    "//chrome/browser/actor:impl",
+    "//chrome/browser/actor:tools_test_support",
+  ]
   sources = [
     "java/src/org/chromium/chrome/browser/actor/ActorKeyedService.java",
     "java/src/org/chromium/chrome/browser/actor/ActorKeyedServiceFactory.java",
     "java/src/org/chromium/chrome/browser/actor/ActorTask.java",
+    "java/src/org/chromium/chrome/browser/actor/ActorUtils.java",
     "java/src/org/chromium/chrome/browser/actor/background_tabs/OffscreenRenderingManager.java",
     "java/src/org/chromium/chrome/browser/actor/ui/ActorUiTabController.java",
   ]
