@@ -455,10 +455,20 @@ void ContextualSearchboxScreenshareController::OnCachedRegionDisplayCaptured(
 void ContextualSearchboxScreenshareController::FinishCachedRegionCapture() {
   CHECK(pending_cached_region_capture_);
   auto state = std::move(pending_cached_region_capture_);
-  if (state->screenshots.empty() || !delegate_) {
+  if (!delegate_) {
     is_capturing_ = false;
     NotifyScreensharePickerClosed();
     std::move(state->callback).Run(std::nullopt);
+    return;
+  }
+
+  if (state->screenshots.empty()) {
+    // Every cached display failed to produce a frame (and has been evicted).
+    // Fall back to the native picker once within the same request while
+    // keeping the host popup hidden (`is_picker_open_notified_` stays true).
+    is_capturing_ = false;
+    OpenNativePicker(/*prefer_entire_screen=*/true,
+                     /*is_region_capture=*/true, std::move(state->callback));
     return;
   }
 
