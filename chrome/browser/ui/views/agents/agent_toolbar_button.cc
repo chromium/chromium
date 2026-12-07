@@ -1,0 +1,100 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
+
+#include "base/functional/bind.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_window_controller.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
+#include "skia/ext/image_operations.h"
+#include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_operations.h"
+#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/widget/widget.h"
+
+namespace agents {
+
+AgentToolbarButton::AgentToolbarButton(BrowserWindowInterface* browser,
+                                       const Agent& agent,
+                                       AgentToolbarButtonsContainer& container)
+    : ToolbarButton(base::BindRepeating(&AgentToolbarButton::ButtonPressed,
+                                        base::Unretained(this))),
+      browser_(browser),
+      extension_id_(agent.extension_id),
+      icon_(agent.icon),
+      container_(container) {
+  SetTooltipText(agent.title);
+  GetViewAccessibility().SetName(agent.title);
+  // ToolbarButton flips its canvas in RTL for directional icons, but agent
+  // icons are brand icons and must not be mirrored.
+  SetFlipCanvasOnPaintForRTLUI(false);
+  // The icon is set in UpdateIcon(), which ToolbarButton calls from
+  // OnThemeChanged() once a ColorProvider is available.
+}
+
+AgentToolbarButton::~AgentToolbarButton() = default;
+
+void AgentToolbarButton::UpdateIcon() {
+  if (!GetColorProvider()) {
+    return;
+  }
+  // Vector icons are recolored and resized to match other toolbar buttons.
+  if (icon_.IsVectorIcon()) {
+    UpdateIconsWithStandardColors(*icon_.GetVectorIcon().vector_icon());
+    return;
+  }
+  // Raster icons, e.g. from an extension, are scaled to the toolbar icon size.
+  const gfx::Size icon_size(GetIconSize(), GetIconSize());
+  gfx::ImageSkia image = icon_.Rasterize(GetColorProvider());
+  if (!image.isNull() && image.size() != icon_size) {
+    image = gfx::ImageSkiaOperations::CreateResizedImage(
+        image, skia::ImageOperations::RESIZE_BEST, icon_size);
+  }
+  // Set every state, since a previous vector icon set images for all of them.
+  const ui::ImageModel image_model = ui::ImageModel::FromImageSkia(image);
+  for (auto state : {ButtonState::STATE_NORMAL, ButtonState::STATE_HOVERED,
+                     ButtonState::STATE_PRESSED, ButtonState::STATE_DISABLED}) {
+    SetImageModel(state, image_model);
+  }
+}
+
+void AgentToolbarButton::OnMouseEntered(const ui::MouseEvent& event) {
+  ToolbarButton::OnMouseEntered(event);
+  // Only show the flyout if the pointer rests on the button in the active
+  // window, so that brushing past the button or hovering over an inactive
+  // window doesn't pop it up.
+  if (!GetWidget() || !GetWidget()->IsActive()) {
+    return;
+  }
+  // TODO(erikchen): Close the flyout when the mouse leaves both the button and
+  // the flyout.
+  show_flyout_timer_.Start(FROM_HERE, kHoverDelay, this,
+                           &AgentToolbarButton::ShowFlyout);
+}
+
+void AgentToolbarButton::OnMouseExited(const ui::MouseEvent& event) {
+  ToolbarButton::OnMouseExited(event);
+  show_flyout_timer_.Stop();
+}
+
+void AgentToolbarButton::ButtonPressed() {
+  show_flyout_timer_.Stop();
+  container_->CloseFlyout();
+  if (AgentWindowController* controller =
+          AgentWindowController::From(browser_)) {
+    controller->OpenAgentWebsite(extension_id_);
+  }
+}
+
+void AgentToolbarButton::ShowFlyout() {
+  container_->ShowFlyout(this);
+}
+
+BEGIN_METADATA(AgentToolbarButton)
+END_METADATA
+
+}  // namespace agents

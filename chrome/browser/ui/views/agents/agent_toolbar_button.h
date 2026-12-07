@@ -1,0 +1,65 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTON_H_
+#define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTON_H_
+
+#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_button.h"
+#include "extensions/common/extension_id.h"
+#include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/base/models/image_model.h"
+
+class BrowserWindowInterface;
+
+namespace agents {
+
+struct Agent;
+class AgentToolbarButtonsContainer;
+
+// Toolbar entry point for a single agent. Clicking opens the agent's website
+// in a new tab; hovering shows the agent's flyout.
+class AgentToolbarButton : public ToolbarButton {
+  METADATA_HEADER(AgentToolbarButton, ToolbarButton)
+
+ public:
+  // How long the pointer must rest on the button before the flyout shows.
+  static constexpr base::TimeDelta kHoverDelay = base::Milliseconds(300);
+
+  // `container` owns this button and the window's agent flyout.
+  AgentToolbarButton(BrowserWindowInterface* browser,
+                     const Agent& agent,
+                     AgentToolbarButtonsContainer& container);
+  AgentToolbarButton(const AgentToolbarButton&) = delete;
+  AgentToolbarButton& operator=(const AgentToolbarButton&) = delete;
+  ~AgentToolbarButton() override;
+
+  const extensions::ExtensionId& extension_id() const { return extension_id_; }
+
+  // ToolbarButton:
+  void UpdateIcon() override;
+  void OnMouseEntered(const ui::MouseEvent& event) override;
+  void OnMouseExited(const ui::MouseEvent& event) override;
+
+  bool IsShowFlyoutTimerRunningForTesting() const {
+    return show_flyout_timer_.IsRunning();
+  }
+
+ private:
+  void ButtonPressed();
+  void ShowFlyout();
+
+  const raw_ptr<BrowserWindowInterface> browser_;
+  const extensions::ExtensionId extension_id_;
+  const ui::ImageModel icon_;
+  const raw_ref<AgentToolbarButtonsContainer> container_;
+  base::OneShotTimer show_flyout_timer_;
+};
+
+}  // namespace agents
+
+#endif  // CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTON_H_

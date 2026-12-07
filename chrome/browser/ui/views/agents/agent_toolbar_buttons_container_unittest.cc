@@ -1,0 +1,163 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
+
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_window_controller.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
+#include "chrome/test/base/testing_profile.h"
+#include "chrome/test/views/chrome_views_test_base.h"
+#include "content/public/browser/page_navigator.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/models/image_model.h"
+#include "ui/events/event_utils.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_unittest_util.h"
+#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/test/button_test_api.h"
+#include "ui/views/widget/widget.h"
+#include "url/gurl.h"
+
+namespace agents {
+namespace {
+
+using ::testing::_;
+
+constexpr char kExtensionIdA[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+constexpr char kExtensionIdB[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
+ protected:
+  void SetUp() override {
+    ChromeViewsTestBase::SetUp();
+    profile_ = std::make_unique<TestingProfile>();
+    service_ = std::make_unique<AgentService>(profile_.get());
+    Agent agent_a(kExtensionIdA);
+    agent_a.title = u"Agent A";
+    agent_a.website_url = GURL("https://a.example/");
+    agent_a.icon = Agent::GetPlaceholderIcon();
+    Agent agent_b(kExtensionIdB);
+    agent_b.title = u"Agent B";
+    // A raster icon larger than the toolbar icon size.
+    agent_b.icon =
+        ui::ImageModel::FromImageSkia(gfx::test::CreateImageSkia(128));
+    std::vector<Agent> agents;
+    agents.push_back(std::move(agent_a));
+    agents.push_back(std::move(agent_b));
+    service_->SetAgentsForTesting(std::move(agents));
+  }
+
+  void TearDown() override {
+    widget_.reset();
+    service_.reset();
+    profile_.reset();
+    ChromeViewsTestBase::TearDown();
+  }
+
+  // Hosts a container in a widget, so that theming and layout run.
+  AgentToolbarButtonsContainer* CreateContainerInWidget() {
+    widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    auto* container = widget_->SetContentsView(
+        std::make_unique<AgentToolbarButtonsContainer>(&browser_, *service_));
+    widget_->Show();
+    widget_->LayoutRootViewIfNecessary();
+    return container;
+  }
+
+  AgentToolbarButton* GetButton(AgentToolbarButtonsContainer* container,
+                                size_t index) {
+    return static_cast<AgentToolbarButton*>(container->children()[index]);
+  }
+
+  std::unique_ptr<TestingProfile> profile_;
+  std::unique_ptr<AgentService> service_;
+  testing::NiceMock<MockBrowserWindowInterface> browser_;
+  std::unique_ptr<views::Widget> widget_;
+};
+
+TEST_F(AgentToolbarButtonsContainerTest, CreatesOneButtonPerAgent) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+
+  ASSERT_EQ(2u, container->children().size());
+  AgentToolbarButton* button_a = GetButton(container, 0);
+  AgentToolbarButton* button_b = GetButton(container, 1);
+  EXPECT_EQ(kExtensionIdA, button_a->extension_id());
+  EXPECT_EQ(u"Agent A", button_a->GetTooltipText());
+  EXPECT_EQ(u"Agent A", button_a->GetViewAccessibility().GetCachedName());
+  EXPECT_EQ(kExtensionIdB, button_b->extension_id());
+  EXPECT_EQ(u"Agent B", button_b->GetTooltipText());
+  EXPECT_EQ(u"Agent B", button_b->GetViewAccessibility().GetCachedName());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, NoAgents) {
+  service_->SetAgentsForTesting({});
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_TRUE(container->children().empty());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, SetsIcons) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentToolbarButton* button_a = GetButton(container, 0);
+  AgentToolbarButton* button_b = GetButton(container, 1);
+  // Vector icons are drawn at the toolbar icon size.
+  const gfx::Size icon_size =
+      button_a->GetImage(views::Button::STATE_NORMAL).size();
+  EXPECT_FALSE(icon_size.IsEmpty());
+  // The raster icon is scaled down to the same size.
+  EXPECT_EQ(icon_size, button_b->GetImage(views::Button::STATE_NORMAL).size());
+  EXPECT_EQ(icon_size, button_b->GetImage(views::Button::STATE_HOVERED).size());
+
+  // Agent icons are brand icons, so they aren't mirrored in RTL.
+  EXPECT_FALSE(button_a->GetFlipCanvasOnPaintForRTLUI());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, SpacesButtons) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_EQ(
+      GetLayoutConstant(LayoutConstant::kToolbarIconDefaultMargin),
+      GetButton(container, 1)->x() - GetButton(container, 0)->bounds().right());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, ClickOpensAgentWebsite) {
+  AgentWindowController window_controller(browser_, *service_);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+
+  EXPECT_CALL(browser_, OpenURL(testing::Field(&content::OpenURLParams::url,
+                                               GURL("https://a.example/")),
+                                _));
+  views::test::ButtonTestApi(GetButton(container, 0))
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(), 0, 0));
+  EXPECT_FALSE(container->flyout_for_testing().IsShowing());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, HoverStartsAndExitStopsFlyoutTimer) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentToolbarButton* button = GetButton(container, 0);
+  if (!widget_->IsActive()) {
+    GTEST_SKIP() << "The test widget isn't active on this platform.";
+  }
+
+  button->OnMouseEntered(ui::MouseEvent(ui::EventType::kMouseEntered,
+                                        gfx::Point(), gfx::Point(),
+                                        ui::EventTimeForNow(), 0, 0));
+  EXPECT_TRUE(button->IsShowFlyoutTimerRunningForTesting());
+
+  button->OnMouseExited(ui::MouseEvent(ui::EventType::kMouseExited,
+                                       gfx::Point(), gfx::Point(),
+                                       ui::EventTimeForNow(), 0, 0));
+  EXPECT_FALSE(button->IsShowFlyoutTimerRunningForTesting());
+}
+
+}  // namespace
+}  // namespace agents

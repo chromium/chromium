@@ -1,0 +1,48 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTONS_CONTAINER_H_
+#define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTONS_CONTAINER_H_
+
+#include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
+#include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/views/view.h"
+
+class BrowserWindowInterface;
+
+namespace agents {
+
+class AgentService;
+class AgentToolbarButton;
+
+// Holds one AgentToolbarButton per agent, and the window's agent flyout so
+// that at most one flyout is open or loading at a time. Self-contained so that
+// it can be placed anywhere in the browser chrome.
+class AgentToolbarButtonsContainer : public views::View {
+  METADATA_HEADER(AgentToolbarButtonsContainer, views::View)
+
+ public:
+  AgentToolbarButtonsContainer(BrowserWindowInterface* browser,
+                               const AgentService& agent_service);
+  AgentToolbarButtonsContainer(const AgentToolbarButtonsContainer&) = delete;
+  AgentToolbarButtonsContainer& operator=(const AgentToolbarButtonsContainer&) =
+      delete;
+  ~AgentToolbarButtonsContainer() override;
+
+  // Shows the flyout for `button`'s agent, anchored to `button`, replacing any
+  // other agent's flyout.
+  void ShowFlyout(AgentToolbarButton* button);
+
+  // Closes the flyout if it is showing.
+  void CloseFlyout();
+
+  AgentFlyoutBubbleController& flyout_for_testing() { return flyout_; }
+
+ private:
+  AgentFlyoutBubbleController flyout_;
+};
+
+}  // namespace agents
+
+#endif  // CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTONS_CONTAINER_H_

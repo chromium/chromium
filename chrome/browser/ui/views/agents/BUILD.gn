@@ -8,21 +8,57 @@ source_set("agents") {
   sources = [
     "agent_flyout_bubble_controller.cc",
     "agent_flyout_bubble_controller.h",
+    "agent_toolbar_button.cc",
+    "agent_toolbar_button.h",
+    "agent_toolbar_buttons_container.cc",
+    "agent_toolbar_buttons_container.h",
   ]
 
   public_deps = [
     "//base",
+    "//chrome/browser/ui/views/toolbar:toolbar_button",
     "//extensions/common",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/views",
   ]
 
   deps = [
     "//chrome/app:generated_resources",
+    "//chrome/browser/agents",
+    "//chrome/browser/agents:window_controller",
+    "//chrome/browser/ui:layout_constants",
     "//chrome/browser/ui/views/bubble",
     "//chrome/browser/ui/webui/agents_flyout",
     "//chrome/common",
     "//content/public/common",
     "//net",
+    "//skia",
+    "//ui/gfx",
+    "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "agent_toolbar_buttons_container_unittest.cc" ]
+  deps = [
+    ":agents",
+    "//chrome/browser/agents",
+    "//chrome/browser/agents:window_controller",
+    "//chrome/browser/ui:layout_constants",
+    "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/test:test_support",
+    "//content/public/browser",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//ui/base",
+    "//ui/base/mojom",
+    "//ui/events",
+    "//ui/gfx",
+    "//ui/gfx:test_support",
     "//ui/views",
+    "//ui/views:test_support",
     "//url",
   ]
 }
