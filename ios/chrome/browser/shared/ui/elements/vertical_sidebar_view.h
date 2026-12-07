@@ -10,8 +10,8 @@
 // A full-height column of glass pills, drawn in the system vertical bar column
 // (iPhone Duo folded). Each group of views is drawn as one pill; the views are
 // laid out as fixed-size cells, top to bottom. A 1pt separator runs along
-// the inner edge, facing the content. Only the pills receive touches. Sized by
-// its frame only.
+// the inner edge, facing the content. Unless `takesAllTouches`, only the pills
+// receive touches. Sized by its frame only.
 @interface VerticalSidebarView : UIView
 
 // The column's outer edge, i.e. the screen edge it's on: `UIRectEdgeLeft` or
@@ -19,6 +19,12 @@
 // placed the column. The pills sit on the system's bar axis next to this edge,
 // and the separator runs along the opposite one.
 @property(nonatomic, assign) UIRectEdge outerEdge;
+
+// Whether the whole column takes touches, for an owner that covers content that
+// mustn't get touches through it (e.g. web content under the column). Defaults
+// to NO: touches outside the pills go to the views under the column (e.g. the
+// tab grid's scroll view).
+@property(nonatomic, assign) BOOL takesAllTouches;
 
 - (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
 

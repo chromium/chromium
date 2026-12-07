@@ -89,6 +89,11 @@ class ScopedVerticalBarColumnFrameForTesting {
   const std::optional<CGRect> previous_frame_for_testing_;
 };
 
+// Returns the left and right insets that keep content in `bounds` out of a
+// vertical bar column at `column`, in the same coordinates. Returns
+// `UIEdgeInsetsZero` when `column` is `CGRectNull`.
+UIEdgeInsets VerticalBarColumnInsetsForFrame(CGRect bounds, CGRect column);
+
 // Asks UIKit to re-query `view_controller`'s vertical bar preference after a
 // change that affects it. No-op when the vertical bar API is unavailable.
 void UpdateVerticalBarConfiguration(UIViewController* view_controller);

@@ -131,6 +131,11 @@ struct BrowserViewControllerDependencies {
 @property(nonatomic, assign) const BrowserViewVisibilityStateChangedCallback&
     browserViewVisibilityStateChangedCallback;
 
+// Left and right insets of the vertical sidebar (iPhone Duo folded), which the
+// web content spans while laying its pages out beside it. Zero unless the
+// sidebar is active.
+@property(nonatomic, readonly) UIEdgeInsets verticalSidebarInsets;
+
 // Opens a new tab as if originating from `originPoint` and `focusOmnibox`.
 - (void)openNewTabFromOriginPoint:(CGPoint)originPoint
                      focusOmnibox:(BOOL)focusOmnibox

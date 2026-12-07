@@ -9,6 +9,7 @@
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/disabled_buttons_tap_gesture_recognizer.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -107,11 +108,14 @@ class VerticalSidebarViewControllerTest : public PlatformTest {
 };
 
 // Tests that the sidebar shows its five buttons, visible whatever the size
-// class.
+// class, and takes all touches, as it covers the browser content.
 TEST_F(VerticalSidebarViewControllerTest, ShowsButtons) {
   ShowInCompactHeightWindow();
   EXPECT_NSEQ(kVerticalSidebarIdentifier,
               view_controller_.view.accessibilityIdentifier);
+  EXPECT_TRUE(
+      base::apple::ObjCCastStrict<VerticalSidebarView>(view_controller_.view)
+          .takesAllTouches);
   for (NSString* identifier in @[
          kToolbarBackButtonIdentifier, kToolbarForwardButtonIdentifier,
          kToolbarOpenNewTabButtonIdentifier, kToolbarTabGridButtonIdentifier,

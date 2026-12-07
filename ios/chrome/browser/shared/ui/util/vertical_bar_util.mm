@@ -126,6 +126,19 @@ void ScopedVerticalBarColumnFrameForTesting::SetFrame(CGRect frame) {
   g_vertical_bar_column_frame_for_testing = frame;
 }
 
+UIEdgeInsets VerticalBarColumnInsetsForFrame(CGRect bounds, CGRect column) {
+  UIEdgeInsets insets = UIEdgeInsetsZero;
+  if (CGRectIsNull(column)) {
+    return insets;
+  }
+  if (CGRectGetMinX(column) > CGRectGetMinX(bounds)) {
+    insets.right = CGRectGetWidth(column);
+  } else {
+    insets.left = CGRectGetWidth(column);
+  }
+  return insets;
+}
+
 void UpdateVerticalBarConfiguration(UIViewController* view_controller) {
 #if defined(__IPHONE_27_1) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_27_1
   if (@available(iOS 27.1, *)) {

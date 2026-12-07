@@ -298,6 +298,10 @@ bool IsFullscreenNextIAEnabled() {
   // once they're all done, as safe area insets and traits go through
   // transient values during them (e.g. when folding).
   int _verticalSidebarSizeTransitionCount;
+  // Horizontal constraints of the content area guide, offset by
+  // `verticalSidebarInsets`.
+  NSLayoutConstraint* _contentAreaGuideLeftConstraint;
+  NSLayoutConstraint* _contentAreaGuideRightConstraint;
 }
 
 // Activates/deactivates the object. This will enable/disable the ability for
@@ -313,6 +317,9 @@ bool IsFullscreenNextIAEnabled() {
 @property(nonatomic, assign) BrowserViewVisibilityState visibilityState;
 // Whether the controller should broadcast its UI.
 @property(nonatomic, assign, getter=isBroadcasting) BOOL broadcasting;
+// Redeclared readwrite: the toolbars and the content area guide stay out of the
+// vertical sidebar, which is reported as obscured insets.
+@property(nonatomic, assign, readwrite) UIEdgeInsets verticalSidebarInsets;
 // A view to obscure incognito content when the user isn't authorized to
 // see it.
 @property(nonatomic, strong) IncognitoReauthView* blockingView;
@@ -1460,28 +1467,47 @@ bool IsFullscreenNextIAEnabled() {
 }
 
 // Updates the physical left and right constraints of the toolbar based on the
-// App Bar position. Since `kLeft` and `kRight` correspond to physical screen
-// boundaries regardless of layout direction, left and right offsets are
-// updated directly.
+// App Bar position and the system vertical bar column. Since `kLeft` and
+// `kRight` correspond to physical screen boundaries regardless of layout
+// direction, left and right offsets are updated directly.
 - (void)updateToolbarConstraints {
-  if (!IsFullscreenNextIAEnabled()) {
-    return;
+  CGFloat left = self.verticalSidebarInsets.left;
+  CGFloat right = self.verticalSidebarInsets.right;
+  if (IsFullscreenNextIAEnabled()) {
+    switch (self.layoutState.appBarPosition) {
+      case AppBarPosition::kLeft:
+        left += AppBarHeightLandscape();
+        break;
+      case AppBarPosition::kRight:
+        right += AppBarHeightLandscape();
+        break;
+      case AppBarPosition::kNone:
+      case AppBarPosition::kBottom:
+        break;
+    }
   }
-  AppBarPosition position = self.layoutState.appBarPosition;
-  switch (position) {
-    case AppBarPosition::kLeft:
-      _toolbarLeftConstraint.constant = AppBarHeightLandscape();
-      _toolbarRightConstraint.constant = 0;
-      break;
-    case AppBarPosition::kRight:
-      _toolbarLeftConstraint.constant = 0;
-      _toolbarRightConstraint.constant = -AppBarHeightLandscape();
-      break;
-    default:
-      _toolbarLeftConstraint.constant = 0;
-      _toolbarRightConstraint.constant = 0;
-      break;
+  _toolbarLeftConstraint.constant = left;
+  _toolbarRightConstraint.constant = -right;
+}
+
+// Sets `verticalSidebarInsets` from the vertical sidebar's current frame, or to
+// zero when the sidebar isn't active, and moves the toolbars and the content
+// area guide beside it. Using the sidebar rather than the system column keeps
+// the insets and the sidebar in sync (e.g. while folding). Returns whether the
+// insets changed, so the caller can invalidate the obscured insets once.
+- (BOOL)updateVerticalSidebarInsets {
+  UIEdgeInsets insets = _verticalSidebarActive
+                            ? VerticalBarColumnInsetsForFrame(
+                                  self.view.bounds, _verticalSidebar.frame)
+                            : UIEdgeInsetsZero;
+  if (UIEdgeInsetsEqualToEdgeInsets(insets, self.verticalSidebarInsets)) {
+    return NO;
   }
+  self.verticalSidebarInsets = insets;
+  [self updateToolbarConstraints];
+  _contentAreaGuideLeftConstraint.constant = insets.left;
+  _contentAreaGuideRightConstraint.constant = -insets.right;
+  return YES;
 }
 
 // Cleans up the toolbar constraints.
@@ -1597,7 +1623,6 @@ bool IsFullscreenNextIAEnabled() {
         constraintEqualToAnchor:primaryToolbarView.bottomAnchor]
         .active = YES;
 
-    LayoutSides contentSides = LayoutSides::kHorizontal;
     // If there's a bottom toolbar, the content area guide is constrained to
     // its top.
     UIView* secondaryToolbarView =
@@ -1607,7 +1632,15 @@ bool IsFullscreenNextIAEnabled() {
         constraintEqualToAnchor:secondaryToolbarView.topAnchor]
         .active = YES;
 
-    AddSameConstraintsToSides(self.view, contentAreaGuide, contentSides);
+    _contentAreaGuideLeftConstraint = [contentAreaGuide.leftAnchor
+        constraintEqualToAnchor:self.view.leftAnchor
+                       constant:self.verticalSidebarInsets.left];
+    _contentAreaGuideRightConstraint = [contentAreaGuide.rightAnchor
+        constraintEqualToAnchor:self.view.rightAnchor
+                       constant:-self.verticalSidebarInsets.right];
+    [NSLayoutConstraint activateConstraints:@[
+      _contentAreaGuideLeftConstraint, _contentAreaGuideRightConstraint
+    ]];
   }
 
 }
@@ -1693,6 +1726,15 @@ bool IsFullscreenNextIAEnabled() {
 // Calls `callback` for each edge that has a safe area inset.
 - (void)getSafeAreaInsets:(void (^)(UIRectEdge edge, CGFloat amount))callback {
   callback(UIRectEdgeTop, [self topInset]);
+  // The vertical sidebar covers the system vertical bar column (iPhone Duo
+  // folded), which doesn't collapse in fullscreen.
+  UIEdgeInsets sidebarInsets = self.verticalSidebarInsets;
+  if (sidebarInsets.left > 0) {
+    callback(UIRectEdgeLeft, sidebarInsets.left);
+  }
+  if (sidebarInsets.right > 0) {
+    callback(UIRectEdgeRight, sidebarInsets.right);
+  }
   CGFloat bottomInset = self.rootSafeAreaInsets.bottom;
   if (bottomInset <= 0) {
     return;
@@ -1778,8 +1820,9 @@ bool IsFullscreenNextIAEnabled() {
 
 // Shows the vertical sidebar over the system vertical bar column, with the
 // toolbar buttons, while the column is active (iPhone Duo folded), and
-// hides it otherwise. Runs on layout, since the column's safe area inset
-// appears after UIKit re-queries the window root's vertical bar preference.
+// hides it otherwise, keeping the content out of it. Runs on layout, since the
+// column's safe area inset appears after UIKit re-queries the window root's
+// vertical bar preference.
 - (void)updateVerticalSidebar {
   if (_isShutdown) {
     // The toolbar coordinator, which owns the sidebar, is gone.
@@ -1798,6 +1841,9 @@ bool IsFullscreenNextIAEnabled() {
   if (_verticalSidebarSizeTransitionCount > 0) {
     if (shouldShowSidebar && _verticalSidebarActive) {
       [self setVerticalSidebarFrame:verticalBarFrame];
+    }
+    if ([self updateVerticalSidebarInsets]) {
+      [self invalidateFullscreenInsetRange];
     }
     return;
   }
@@ -1820,16 +1866,23 @@ bool IsFullscreenNextIAEnabled() {
     }
     [self setVerticalSidebarFrame:verticalBarFrame];
   }
-  if (shouldShowSidebar == _verticalSidebarActive) {
-    return;
+  BOOL activeChanged = shouldShowSidebar != _verticalSidebarActive;
+  if (activeChanged) {
+    _verticalSidebarActive = shouldShowSidebar;
+    _verticalSidebar.hidden = !shouldShowSidebar;
   }
-  _verticalSidebarActive = shouldShowSidebar;
-  _verticalSidebar.hidden = !shouldShowSidebar;
-  // The bottom toolbar loses or regains its button row, and reports its new
-  // height through `-toolbarsHeightChanged`. The bottom obscured inset range
-  // changes with it.
-  [toolbarCoordinator setVerticalSidebarActive:shouldShowSidebar];
-  [self invalidateFullscreenInsetRange];
+  // Before anything invalidates the obscured insets, which can lay the view out
+  // again (and so call this again) while fullscreen notifies its observers.
+  BOOL insetsChanged = [self updateVerticalSidebarInsets];
+  if (activeChanged) {
+    // The bottom toolbar loses or regains its button row, and reports its new
+    // height through `-toolbarsHeightChanged`. The bottom obscured inset range
+    // changes with it.
+    [toolbarCoordinator setVerticalSidebarActive:shouldShowSidebar];
+  }
+  if (activeChanged || insetsChanged) {
+    [self invalidateFullscreenInsetRange];
+  }
 }
 
 // Updates the safe area insets for the NTP view controller to account for
@@ -2794,10 +2847,17 @@ bool IsFullscreenNextIAEnabled() {
   }
 
   // Add animations only if the tab strip isn't shown.
-  UIView* snapshotView = [self.view snapshotViewAfterScreenUpdates:NO];
+  // Animate beside the vertical sidebar (iPhone Duo folded), which stays put:
+  // the content area spans the column under it.
+  CGRect contentFrame =
+      UIEdgeInsetsInsetRect(self.view.bounds, self.verticalSidebarInsets);
+  UIView* snapshotView =
+      [self.view resizableSnapshotViewFromRect:contentFrame
+                            afterScreenUpdates:NO
+                                 withCapInsets:UIEdgeInsetsZero];
 
   SwipeView* swipeView = [[SwipeView alloc]
-      initWithFrame:self.contentArea.frame
+      initWithFrame:CGRect{CGPointZero, contentFrame.size}
           topMargin:[self snapshotEdgeInsetsForWebState:webState].top
        bottomMargin:[self snapshotEdgeInsetsForWebState:webState].bottom];
 
@@ -2815,7 +2875,10 @@ bool IsFullscreenNextIAEnabled() {
       });
 
   SwitchToTabAnimationView* animationView =
-      [[SwitchToTabAnimationView alloc] initWithFrame:self.view.bounds];
+      [[SwitchToTabAnimationView alloc] initWithFrame:contentFrame];
+  // The snapshots slide out of `contentFrame`, which mustn't draw them over
+  // the vertical sidebar.
+  animationView.clipsToBounds = YES;
   [self.view addSubview:animationView];
 
   [animationView animateFromCurrentView:snapshotView
@@ -2927,6 +2990,12 @@ bool IsFullscreenNextIAEnabled() {
       insets.bottom = [self secondaryToolbarHeightWithInset];
     }
   }
+  // The NTP is also laid out beside the vertical sidebar (iPhone Duo folded),
+  // while web pages span it and lay out beside it through the obscured insets.
+  if (isNTP) {
+    insets.left += self.verticalSidebarInsets.left;
+    insets.right += self.verticalSidebarInsets.right;
+  }
   CGRect frameInView = UIEdgeInsetsInsetRect(self.view.bounds, insets);
   return [self.contentArea convertRect:frameInView fromView:self.view];
 }
@@ -3001,8 +3070,11 @@ bool IsFullscreenNextIAEnabled() {
         self.toolbarCoordinator.primaryToolbarViewController;
     toolbarSnapshot =
         [toolbarViewController.view snapshotViewAfterScreenUpdates:NO];
-    toolbarSnapshot.frame = [self.contentArea convertRect:toolbarSnapshot.frame
-                                                 fromView:self.view];
+    // A snapshot's frame starts at the origin, so use the toolbar's, which is
+    // offset by the vertical sidebar or the landscape App Bar.
+    toolbarSnapshot.frame =
+        [self.contentArea convertRect:toolbarViewController.view.frame
+                             fromView:self.view];
     [self.contentArea addSubview:toolbarSnapshot];
     // `newPage` takes the full screen and the corner radius should be the same
     // as the device's.
@@ -3225,6 +3297,10 @@ bool IsFullscreenNextIAEnabled() {
   return self.view;
 }
 
+// TODO(crbug.com/591980423): Keep the iPhone toolbar tab swipe's cards beside
+// the vertical sidebar (iPhone Duo folded). They span the content area, which
+// spans the system vertical bar column under the sidebar, so they cover the
+// sidebar and stretch the snapshots cropped by `verticalSidebarInsets`.
 - (UIView*)sideSwipeContentView {
   return self.contentArea;
 }

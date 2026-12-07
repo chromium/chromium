@@ -2509,6 +2509,12 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     // the WebState view is laid out fullscreen and should be inset by the
     // viewport insets.
     if (IsFullscreenRefactoringEnabled()) {
+      // The WebState's view spans the vertical sidebar (iPhone Duo folded), but
+      // lays its page out beside it, so crop the sidebar's column, unlike the
+      // side safe areas.
+      UIEdgeInsets sidebarInsets = self.viewController.verticalSidebarInsets;
+      viewportInsets.left = sidebarInsets.left;
+      viewportInsets.right = sidebarInsets.right;
       return viewportInsets;
     } else {
       return _fullscreenController->ResizesScrollView() ? UIEdgeInsetsZero

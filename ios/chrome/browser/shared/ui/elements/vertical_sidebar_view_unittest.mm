@@ -21,6 +21,9 @@ constexpr CGFloat kLandscapeColumnHeight = 466;
 // System bar region of the column on the right in folded portrait, measured on
 // the simulator.
 constexpr CGRect kPortraitBarRegion = {{12, 174}, {48, 470}};
+// X coordinate of the pills' centers, in the middle of `kPortraitBarRegion`.
+constexpr CGFloat kPillsCenterX =
+    kPortraitBarRegion.origin.x + kPortraitBarRegion.size.width / 2;
 
 // Size of the placeholder buttons, larger than a sidebar item.
 constexpr CGFloat kButtonSize = 44;
@@ -123,13 +126,13 @@ TEST_F(VerticalSidebarViewTest, FollowsPortraitBarRegion) {
   // Buttons keep their own size, centered in their cells on the region's axis.
   EXPECT_DOUBLE_EQ(kButtonSize, top[0].bounds.size.width);
   CGPoint first = CenterInSidebar(top[0], sidebar_);
-  EXPECT_DOUBLE_EQ(36, first.x);
+  EXPECT_DOUBLE_EQ(kPillsCenterX, first.x);
   EXPECT_DOUBLE_EQ(174 + kFirstCellCenter, first.y);
   // Cells within a pill are on a 52pt pitch.
   EXPECT_DOUBLE_EQ(first.y + kCellPitch, CenterInSidebar(top[1], sidebar_).y);
 
   CGPoint last = CenterInSidebar(overflow[0], sidebar_);
-  EXPECT_DOUBLE_EQ(36, last.x);
+  EXPECT_DOUBLE_EQ(kPillsCenterX, last.x);
   EXPECT_DOUBLE_EQ(644 + kPillOverhangBelowRegion - kFirstCellCenter, last.y);
   EXPECT_DOUBLE_EQ(kColumnHeight - kColumnEndMargin - kFirstCellCenter, last.y);
   // Bottom pills are 28pt apart: the cell centers are separated by half a
@@ -202,7 +205,7 @@ TEST_F(VerticalSidebarViewTest, FollowsOuterEdge) {
   sidebar_.outerEdge = UIRectEdgeRight;
   SetBarRegion(sidebar_, kPortraitBarRegion);
   [sidebar_ layoutIfNeeded];
-  EXPECT_DOUBLE_EQ(36, CenterInSidebar(top[0], sidebar_).x);
+  EXPECT_DOUBLE_EQ(kPillsCenterX, CenterInSidebar(top[0], sidebar_).x);
   EXPECT_DOUBLE_EQ(0, Separator(sidebar_).frame.origin.x);
 }
 
@@ -242,14 +245,34 @@ TEST_F(VerticalSidebarViewTest, PassesThroughTouchesOutsidePills) {
   EXPECT_EQ(top[0], [sidebar_ hitTest:CenterInSidebar(top[0], sidebar_)
                             withEvent:nil]);
   // On the separator, and in the pills' column below the pill.
-  EXPECT_FALSE([sidebar_ hitTest:CGPointMake(0.5, kColumnHeight / 2)
+  EXPECT_FALSE([sidebar_ hitTest:CenterInSidebar(Separator(sidebar_), sidebar_)
                        withEvent:nil]);
-  EXPECT_FALSE([sidebar_ hitTest:CGPointMake(36, kColumnHeight / 2)
+  EXPECT_FALSE([sidebar_ hitTest:CGPointMake(kPillsCenterX, kColumnHeight / 2)
                        withEvent:nil]);
   // In the gap between two pills of a group.
   CGFloat gap_center = CenterInSidebar(overflow[0], sidebar_).y -
                        kFirstCellCenter - kPillGap / 2;
-  EXPECT_FALSE([sidebar_ hitTest:CGPointMake(36, gap_center) withEvent:nil]);
+  EXPECT_FALSE([sidebar_ hitTest:CGPointMake(kPillsCenterX, gap_center)
+                       withEvent:nil]);
+}
+
+// Tests that with `takesAllTouches`, the column takes the touches outside the
+// pills, while the pills keep theirs.
+TEST_F(VerticalSidebarViewTest, TakesAllTouches) {
+  NSArray<UIView*>* top = Buttons(1);
+  [sidebar_ setTopGroups:@[ top ] bottomGroups:@[]];
+  sidebar_.takesAllTouches = YES;
+  [sidebar_ layoutIfNeeded];
+
+  EXPECT_EQ(top[0], [sidebar_ hitTest:CenterInSidebar(top[0], sidebar_)
+                            withEvent:nil]);
+  // On the separator, and in the pills' column below the pill.
+  EXPECT_EQ(Separator(sidebar_),
+            [sidebar_ hitTest:CenterInSidebar(Separator(sidebar_), sidebar_)
+                    withEvent:nil]);
+  EXPECT_EQ(sidebar_,
+            [sidebar_ hitTest:CGPointMake(kPillsCenterX, kColumnHeight / 2)
+                    withEvent:nil]);
 }
 
 // Tests that touches anywhere in a view's share of the pill go to that view,

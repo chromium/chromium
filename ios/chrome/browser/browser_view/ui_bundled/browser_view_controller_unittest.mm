@@ -88,6 +88,7 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
+#import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
@@ -109,6 +110,7 @@
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_state_update_browser_agent.h"
 #import "ios/chrome/browser/web_state_list/model/web_usage_enabler/web_usage_enabler_browser_agent.h"
+#import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/block_cleanup_test.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -876,6 +878,16 @@ class BrowserViewControllerVerticalBarColumnTest
   explicit BrowserViewControllerVerticalBarColumnTest(TestedIa ia)
       : IaFeatureState(ia) {}
 
+  void SetUp() override {
+    BrowserViewControllerTest::SetUp();
+    // With `kFullscreenRefactoring`, the BVC's view uses Auto Layout, and in
+    // the app, its container sizes it. Pins it to the test window the same way,
+    // so that it has the window's size, which the column frames depend on.
+    if (!bvc_.view.translatesAutoresizingMaskIntoConstraints) {
+      AddSameConstraints(window_, bvc_.view);
+    }
+  }
+
   // Sets the frame of the vertical bar column, `CGRectNull` when it isn't
   // active, and lays out the BVC's view for it.
   void SetVerticalBarColumnFrame(CGRect frame) {
@@ -921,6 +933,131 @@ TEST_F(BrowserViewControllerVerticalSidebarTest, VerticalSidebarFollowsColumn) {
 
   SetVerticalBarColumnFrame(CGRectNull);
   EXPECT_TRUE(sidebar.hidden);
+}
+
+// Tests that while the vertical bar column is active, on either edge, the
+// content area spans it, under the vertical sidebar, while its layout guide and
+// the primary toolbar stay out of it, and the BVC reports it to fullscreen as
+// an obscured inset that doesn't collapse. Nothing is reported once it goes
+// away.
+TEST_F(BrowserViewControllerVerticalSidebarTest, ColumnIsObscuredInset) {
+  // Lays the view out at the window's size, so that `bounds` is final.
+  SetVerticalBarColumnFrame(CGRectNull);
+  UIView* view = bvc_.view;
+  const CGRect bounds = view.bounds;
+  constexpr CGFloat kColumnWidth = 84;
+  const CGRect right_column =
+      CGRectMake(CGRectGetMaxX(bounds) - kColumnWidth, CGRectGetMinY(bounds),
+                 kColumnWidth, CGRectGetHeight(bounds));
+  const CGRect left_column =
+      CGRectMake(CGRectGetMinX(bounds), CGRectGetMinY(bounds), kColumnWidth,
+                 CGRectGetHeight(bounds));
+  UIView* primary_toolbar =
+      [toolbar_coordinator_ primaryToolbarViewController].view;
+  UILayoutGuide* content_area_guide =
+      [NamedGuide guideWithName:kContentAreaGuide view:view];
+  UIView* content_area = [bvc_ containerView];
+  FullscreenBrowserAgent* fullscreen_agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_TRUE(fullscreen_agent);
+
+  SetVerticalBarColumnFrame(right_column);
+  EXPECT_TRUE(CGRectEqualToRect(bounds, content_area.frame));
+  EXPECT_EQ(CGRectGetMinX(right_column),
+            CGRectGetMaxX(content_area_guide.layoutFrame));
+  EXPECT_EQ(CGRectGetMinX(right_column), CGRectGetMaxX(primary_toolbar.frame));
+  EXPECT_EQ(kColumnWidth, fullscreen_agent->min_insets().right);
+  EXPECT_EQ(kColumnWidth, fullscreen_agent->max_insets().right);
+  EXPECT_EQ(0, fullscreen_agent->max_insets().left);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      UIEdgeInsetsMake(0, 0, 0, kColumnWidth), bvc_.verticalSidebarInsets));
+
+  SetVerticalBarColumnFrame(left_column);
+  EXPECT_TRUE(CGRectEqualToRect(bounds, content_area.frame));
+  EXPECT_EQ(CGRectGetMaxX(left_column),
+            CGRectGetMinX(content_area_guide.layoutFrame));
+  EXPECT_EQ(CGRectGetMaxX(left_column), CGRectGetMinX(primary_toolbar.frame));
+  EXPECT_EQ(kColumnWidth, fullscreen_agent->min_insets().left);
+  EXPECT_EQ(kColumnWidth, fullscreen_agent->max_insets().left);
+  EXPECT_EQ(0, fullscreen_agent->max_insets().right);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      UIEdgeInsetsMake(0, kColumnWidth, 0, 0), bvc_.verticalSidebarInsets));
+
+  SetVerticalBarColumnFrame(CGRectNull);
+  EXPECT_TRUE(CGRectEqualToRect(bounds, content_area.frame));
+  EXPECT_EQ(CGRectGetMinX(bounds), CGRectGetMinX(primary_toolbar.frame));
+  EXPECT_EQ(CGRectGetMaxX(bounds), CGRectGetMaxX(primary_toolbar.frame));
+  EXPECT_EQ(0, fullscreen_agent->max_insets().left);
+  EXPECT_EQ(0, fullscreen_agent->max_insets().right);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsZero,
+                                            bvc_.verticalSidebarInsets));
+}
+
+// Tests that the insets follow the vertical sidebar, which waits for size
+// transitions (e.g. folding) to end, rather than the column, whose safe area
+// goes through transient values during them.
+TEST_F(BrowserViewControllerVerticalSidebarTest, InsetsWaitForSizeTransitions) {
+  using Completion = void (^)(id<UIViewControllerTransitionCoordinatorContext>);
+  SetVerticalBarColumnFrame(CGRectNull);
+  // All the completions of the transition, which end it once they've all run.
+  NSMutableArray<Completion>* completions = [NSMutableArray array];
+  id<UIViewControllerTransitionCoordinator> transition_coordinator =
+      OCMProtocolMock(@protocol(UIViewControllerTransitionCoordinator));
+  OCMStub([transition_coordinator
+              animateAlongsideTransition:[OCMArg any]
+                              completion:[OCMArg checkWithBlock:^BOOL(
+                                                     Completion completion) {
+                                if (completion) {
+                                  [completions addObject:[completion copy]];
+                                }
+                                return YES;
+                              }]])
+      .andReturn(YES);
+  [bvc_ viewWillTransitionToSize:bvc_.view.bounds.size
+       withTransitionCoordinator:transition_coordinator];
+  ASSERT_GT(completions.count, 0u);
+
+  SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsZero,
+                                            bvc_.verticalSidebarInsets));
+
+  for (Completion completion in completions) {
+    completion(nil);
+  }
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      UIEdgeInsetsMake(0, 0, 0, CGRectGetWidth(kRightVerticalBarColumnFrame)),
+      bvc_.verticalSidebarInsets));
+}
+
+// Test fixture for a vertical bar column on devices without the vertical
+// sidebar (other than iPhone Duo), in the Legacy IA, where the BVC lays out
+// without an App Bar.
+class BrowserViewControllerColumnWithoutSidebarTest
+    : private IaFeatureState,
+      public BrowserViewControllerTest {
+ protected:
+  BrowserViewControllerColumnWithoutSidebarTest()
+      : IaFeatureState(TestedIa::kLegacy) {}
+};
+
+// Tests that a vertical bar column without the vertical sidebar gets no insets,
+// as nothing draws over it.
+TEST_F(BrowserViewControllerColumnWithoutSidebarTest, NoInsets) {
+  if (IsDuoVerticalBarSupported()) {
+    GTEST_SKIP() << "Requires a non-Duo simulator.";
+  }
+  ScopedVerticalBarColumnFrameForTesting column_frame(
+      kRightVerticalBarColumnFrame);
+  ASSERT_FALSE(toolbar_coordinator_.verticalSidebarViewController);
+  [bvc_.view setNeedsLayout];
+  [bvc_.view layoutIfNeeded];
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsZero,
+                                            bvc_.verticalSidebarInsets));
+  FullscreenBrowserAgent* fullscreen_agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_TRUE(fullscreen_agent);
+  EXPECT_EQ(0, fullscreen_agent->max_insets().left);
+  EXPECT_EQ(0, fullscreen_agent->max_insets().right);
 }
 
 // Tests that the vertical sidebar also shows when the toolbar isn't split

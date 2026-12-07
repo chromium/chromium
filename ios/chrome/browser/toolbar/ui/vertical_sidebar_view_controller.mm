@@ -80,6 +80,9 @@
       [[VerticalSidebarView alloc] initWithFrame:CGRectZero];
   view.accessibilityIdentifier = kVerticalSidebarIdentifier;
   view.backgroundColor = [UIColor colorNamed:kBackgroundColor];
+  // The browser content spans the column under the sidebar, and mustn't get
+  // touches through it.
+  view.takesAllTouches = YES;
   self.view = view;
 
   _backButton = [_buttonFactory makeBackButton];

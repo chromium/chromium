@@ -215,6 +215,9 @@ void SetPillGroups(UIStackView* stack, NSArray<NSArray<UIView*>*>* groups) {
 
 - (UIView*)hitTest:(CGPoint)point withEvent:(UIEvent*)event {
   UIView* hit = [super hitTest:point withEvent:event];
+  if (self.takesAllTouches) {
+    return hit;
+  }
   // Only the pills (and the views inside them) take touches, so that the views
   // under the column (e.g. the tab grid's scroll view) get the others.
   return hit == self || hit == _separator ? nil : hit;
