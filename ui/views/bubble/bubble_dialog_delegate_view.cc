@@ -240,9 +240,7 @@ class BubbleDialogDelegate::AnchorViewObserver : public ViewObserver {
   AnchorViewObserver(const AnchorViewObserver&) = delete;
   AnchorViewObserver& operator=(const AnchorViewObserver&) = delete;
 
-  ~AnchorViewObserver() override {
-    RemoveFromAnchorVector();
-  }
+  ~AnchorViewObserver() override { RemoveFromAnchorVector(); }
 
   View* anchor_view() const { return anchor_view_; }
 
@@ -595,6 +593,40 @@ Widget* BubbleDialogDelegate::CreateBubbleDeprecated(
     std::unique_ptr<BubbleDialogDelegate> bubble_delegate_unique,
     Widget::InitParams::Ownership ownership) {
   return CreateBubbleDeprecated(bubble_delegate_unique.release(), ownership);
+}
+
+// static
+ScopedWidget BubbleDialogDelegate::CreateScopedBubble(
+    std::unique_ptr<BubbleDialogDelegate> delegate,
+    ScopedWidget::OnCloseCallback on_close) {
+  CHECK(delegate);
+  CHECK(!delegate->owned_by_widget())
+      << "BubbleDialogDelegate is already owned by Widget.";
+
+  if (delegate->AsView(WidgetDelegate::AsViewPassKey())) {
+    // The bubble widget's View tree takes ownership of View-derived delegates.
+    return CreateScopedBubbleWithUnownedDelegate(delegate.release(),
+                                                 std::move(on_close));
+  }
+
+  std::unique_ptr<Widget> widget = base::WrapUnique(CreateBubbleInternal(
+      delegate.get(), Widget::InitParams::CLIENT_OWNS_WIDGET));
+
+  return ScopedWidget::Adopt(ScopedWidget::AdoptPassKey(), std::move(widget),
+                             std::move(delegate), std::move(on_close));
+}
+
+// static
+ScopedWidget BubbleDialogDelegate::CreateScopedBubbleWithUnownedDelegate(
+    BubbleDialogDelegate* delegate,
+    ScopedWidget::OnCloseCallback on_close) {
+  CHECK(delegate);
+
+  std::unique_ptr<Widget> widget = base::WrapUnique(
+      CreateBubbleInternal(delegate, Widget::InitParams::CLIENT_OWNS_WIDGET));
+
+  return ScopedWidget::AdoptWithUnownedDelegate(
+      ScopedWidget::AdoptPassKey(), std::move(widget), std::move(on_close));
 }
 
 // static

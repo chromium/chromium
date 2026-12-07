@@ -21,6 +21,9 @@
 #include "base/test/bind.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/models/dialog_model.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
@@ -157,6 +160,18 @@ class ReentrantObserver : public WidgetObserver {
  private:
   base::OnceClosure on_destroying_;
   base::ScopedObservation<Widget, WidgetObserver> observation_{this};
+};
+
+class TrackingBubbleDelegate : public BubbleDialogDelegate {
+ public:
+  TrackingBubbleDelegate(View* anchor_view, base::OnceClosure on_destroyed)
+      : BubbleDialogDelegate(anchor_view, BubbleBorder::TOP_LEFT),
+        on_destroyed_(std::move(on_destroyed)) {}
+
+  ~TrackingBubbleDelegate() override { std::move(on_destroyed_).Run(); }
+
+ private:
+  base::OnceClosure on_destroyed_;
 };
 
 }  // namespace
@@ -625,6 +640,62 @@ TEST_F(ScopedWidgetTest, OwnSelfUntilClosedReapsAlreadyClosedWidget) {
 
   FlushCurrentTaskRunner();
   EXPECT_FALSE(weak_widget);
+}
+
+TEST_F(ScopedWidgetTest, BubbleDialogDelegateCreateScopedBubble) {
+  ScopedWidget anchor_widget =
+      ScopedWidget::Create(CreateWindowParams(), nullptr);
+  std::vector<std::string> events;
+  std::optional<Widget::ClosedReason> received_reason;
+  base::RunLoop run_loop;
+  ScopedWidget bubble = BubbleDialogDelegate::CreateScopedBubble(
+      std::make_unique<TrackingBubbleDelegate>(
+          anchor_widget->GetContentsView(), base::BindLambdaForTesting([&]() {
+            events.push_back("bubble_delegate_destroyed");
+            run_loop.Quit();
+          })),
+      base::BindLambdaForTesting([&](Widget::ClosedReason reason) {
+        received_reason = reason;
+        events.push_back("bubble_closed");
+      }));
+  ASSERT_TRUE(bubble);
+  DestructionRecordingObserver observer(bubble.get(), &events);
+
+  bubble->CloseWithReason(Widget::ClosedReason::kEscKeyPressed);
+  EXPECT_EQ(received_reason, Widget::ClosedReason::kEscKeyPressed);
+  EXPECT_FALSE(bubble);
+
+  run_loop.Run();
+  EXPECT_THAT(events,
+              ElementsAre("bubble_closed", "widget_destroying",
+                          "widget_destroyed", "bubble_delegate_destroyed"));
+}
+
+TEST_F(ScopedWidgetTest, BubbleDialogModelHostCreateScopedBubbleAndSelfClose) {
+  ScopedWidget anchor_widget =
+      ScopedWidget::Create(CreateWindowParams(), nullptr);
+  bool dialog_destroying_called = false;
+  auto model = ui::DialogModel::Builder()
+                   .SetTitle(u"Test Bubble")
+                   .SetDialogDestroyingCallback(base::BindLambdaForTesting(
+                       [&]() { dialog_destroying_called = true; }))
+                   .Build();
+  ui::DialogModel* raw_model = model.get();
+
+  bool on_close_called = false;
+  ScopedWidget bubble = BubbleDialogModelHost::CreateScopedBubble(
+      std::move(model), BubbleAnchor(anchor_widget->GetContentsView()),
+      BubbleBorder::TOP_RIGHT,
+      base::BindLambdaForTesting(
+          [&](Widget::ClosedReason) { on_close_called = true; }));
+  ASSERT_TRUE(bubble);
+  EXPECT_FALSE(bubble->widget_delegate()->owned_by_widget());
+
+  raw_model->host()->Close();
+  EXPECT_TRUE(on_close_called);
+  EXPECT_TRUE(dialog_destroying_called);
+  EXPECT_FALSE(bubble);
+  FlushCurrentTaskRunner();
 }
 
 }  // namespace views

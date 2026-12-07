@@ -109,6 +109,16 @@ class VIEWS_EXPORT BubbleDialogModelHost : public BubbleDialogDelegate,
 
   ~BubbleDialogModelHost() override;
 
+  // Preferred factory for anchored `ui::DialogModel` bubbles. Constructs a
+  // `BubbleDialogModelHost` with `owned_by_widget = false` and transfers both
+  // the bubble Widget and host to the returned `ScopedWidget`.
+  static ScopedWidget CreateScopedBubble(
+      std::unique_ptr<ui::DialogModel> model,
+      views::BubbleAnchor anchor,
+      BubbleBorder::Arrow arrow,
+      ScopedWidget::OnCloseCallback on_close = base::DoNothing(),
+      bool autosize = true);
+
   // If |owned_by_widget| is true, the client *must* pass ownership of the
   // BubbleDialogModelHost to the Widget; If it is set to false, the client
   // must retain ownership of the BubbleDialogModelHost and ensure that it

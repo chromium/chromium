@@ -2562,4 +2562,21 @@ TEST_F(BubbleDialogDelegateViewTest, AsViewDistinguishesBubbleDelegateView) {
             bubble_view.get());
 }
 
+TEST_F(BubbleDialogDelegateViewTest, CreateScopedBubbleAcceptsDelegateView) {
+  std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  auto bubble_view = std::make_unique<TestBubbleDialogDelegateView>(
+      anchor_widget->GetContentsView());
+  ViewTracker tracker(bubble_view.get());
+
+  ScopedWidget bubble =
+      BubbleDialogDelegate::CreateScopedBubble(std::move(bubble_view));
+  ASSERT_TRUE(bubble);
+  EXPECT_TRUE(tracker.view());
+
+  bubble->CloseWithReason(Widget::ClosedReason::kEscKeyPressed);
+  EXPECT_FALSE(bubble);
+  EXPECT_FALSE(tracker.view());
+}
+
 }  // namespace views

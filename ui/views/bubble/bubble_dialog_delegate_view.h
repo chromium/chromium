@@ -38,6 +38,7 @@
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/scoped_widget.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 #include "ui/views/window/dialog_delegate.h"
@@ -262,15 +263,22 @@ class VIEWS_EXPORT BubbleDialogDelegate
       BubbleDialogDelegate* bubble_delegate,
       Widget::InitParams::Ownership ownership);
 
-  // Preferred alternative; defaults to CLIENT_OWNS_WIDGET. `on_close` is
-  // invoked synchronously when the bubble is closed; note that the callback is
-  // responsible for deleting the widget. When `on_close` is not provided, the
-  // caller is responsible to call MakeCloseSynchronous(..) and set the callback
-  // to handle the close event.
-  //
+  // Preferred factory for bubbles. Creates a `CLIENT_OWNS_WIDGET` bubble
+  // wrapped in a `ScopedWidget` owning `delegate`, or transfers View-derived
+  // delegates to the bubble's View tree. For `ui::DialogModel` bubbles, prefer
+  // `BubbleDialogModelHost::CreateScopedBubble`.
+  static ScopedWidget CreateScopedBubble(
+      std::unique_ptr<BubbleDialogDelegate> delegate,
+      ScopedWidget::OnCloseCallback on_close = base::DoNothing());
+
+  // Creates a bubble whose `delegate` is owned by the caller and outlives the
+  // returned `ScopedWidget`.
+  static ScopedWidget CreateScopedBubbleWithUnownedDelegate(
+      BubbleDialogDelegate* delegate,
+      ScopedWidget::OnCloseCallback on_close = base::DoNothing());
+
+  // Legacy CLIENT_OWNS_WIDGET factory. Prefer `CreateScopedBubble` above.
   // `delegate` MUST outlive the returned `Widget`.
-  // TODO(https://crbug.com/510617577): Explore the possibility that the Widget
-  // should own the delegate.
   static std::unique_ptr<Widget> CreateBubble(
       BubbleDialogDelegate* delegate,
       Widget::ClosedCallback on_close = base::NullCallback());

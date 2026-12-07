@@ -363,6 +363,7 @@ class VIEWS_EXPORT WidgetDelegate {
 
   class AsViewPassKey {
    private:
+    friend class BubbleDialogDelegate;
     friend class ScopedWidget;
     FRIEND_TEST_ALL_PREFIXES(WidgetDelegateAsViewTest,
                              AsViewReturnsNullForPlainDelegate);

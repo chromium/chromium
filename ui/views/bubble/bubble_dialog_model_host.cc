@@ -1090,6 +1090,20 @@ BubbleDialogModelHost::~BubbleDialogModelHost() {
   }
 }
 
+// static
+ScopedWidget BubbleDialogModelHost::CreateScopedBubble(
+    std::unique_ptr<ui::DialogModel> model,
+    views::BubbleAnchor anchor,
+    BubbleBorder::Arrow arrow,
+    ScopedWidget::OnCloseCallback on_close,
+    bool autosize) {
+  auto host = std::make_unique<BubbleDialogModelHost>(
+      std::move(model), anchor, arrow, autosize, /*owned_by_widget=*/false);
+
+  return BubbleDialogDelegate::CreateScopedBubble(std::move(host),
+                                                  std::move(on_close));
+}
+
 std::unique_ptr<BubbleDialogModelHost> BubbleDialogModelHost::CreateModal(
     std::unique_ptr<ui::DialogModel> model,
     ui::mojom::ModalType modal_type,

@@ -19,6 +19,8 @@
 
 namespace views {
 
+class BubbleDialogDelegate;
+
 // Owns a `CLIENT_OWNS_WIDGET` `Widget`, and optionally its `WidgetDelegate`,
 // destroying both when the window closes.
 //
@@ -42,6 +44,7 @@ class VIEWS_EXPORT ScopedWidget {
 
   class AdoptPassKey {
    private:
+    friend class BubbleDialogDelegate;
     friend class ScopedWidget;
     friend class ScopedWidgetTest;
 
