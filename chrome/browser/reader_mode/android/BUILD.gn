@@ -176,3 +176,21 @@ robolectric_library("junit") {
     "//url:url_java",
   ]
 }
+
+android_library("javatests") {
+  testonly = true
+
+  sources = [
+    "javatests/src/org/chromium/chrome/browser/reader_mode/DistillabilityServiceTest.java",
+    "javatests/src/org/chromium/chrome/browser/reader_mode/DistilledPagePrefsTest.java",
+    "javatests/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetRenderTest.java",
+    "javatests/src/org/chromium/chrome/browser/reader_mode/ReaderModeEligibilityTest.java",
+    "javatests/src/org/chromium/chrome/browser/reader_mode/ReaderModePrefsRenderTest.java",
+    "javatests/src/org/chromium/chrome/browser/reader_mode/ReaderModeTest.java",
+  ]
+
+  deps = [
+    ":java",
+    "//chrome/android/javatests:chrome_test_java_helper",
+  ]
+}
