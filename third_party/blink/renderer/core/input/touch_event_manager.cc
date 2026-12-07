@@ -10,6 +10,7 @@
 #include "third_party/blink/public/common/input/web_coalesced_input_event.h"
 #include "third_party/blink/public/common/input/web_touch_event.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/events/touch_event.h"
@@ -23,6 +24,7 @@
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/platform/instrumentation/histogram.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
 
 namespace blink {
@@ -165,10 +167,45 @@ void TouchEventManager::Trace(Visitor* visitor) const {
   visitor->Trace(touch_attribute_map_);
 }
 
+// static
+void TouchEventManager::RecordShadowHosts(TouchPointAttributes* attributes) {
+  attributes->shadow_hosts_.clear();
+  if (!attributes->target_) {
+    return;
+  }
+  for (Element* host = attributes->target_->OwnerShadowHost(); host;
+       host = host->OwnerShadowHost()) {
+    attributes->shadow_hosts_.push_back(host);
+  }
+}
+
+// static
+Node* TouchEventManager::ResolveValidTarget(
+    const TouchPointAttributes* point_attr) {
+  Node* target = point_attr->target_;
+  if (!target || !RuntimeEnabledFeatures::RetargetTouchEventListsEnabled() ||
+      point_attr->shadow_hosts_.empty()) {
+    return target;
+  }
+
+  // Walk from outermost recorded shadow host inward. If any node left its
+  // recorded shadow host (e.g. removed from a closed or UA shadow root and
+  // adopted into Document), fall back to that host so inner shadow nodes are
+  // never leaked to outer scopes.
+  for (wtf_size_t i = point_attr->shadow_hosts_.size(); i > 0; --i) {
+    Element* host = point_attr->shadow_hosts_[i - 1];
+    Node* inner = (i == 1) ? target : point_attr->shadow_hosts_[i - 2].Get();
+    if (inner->OwnerShadowHost() != host) {
+      return host;
+    }
+  }
+  return target;
+}
+
 Touch* TouchEventManager::CreateDomTouch(
     const TouchEventManager::TouchPointAttributes* point_attr,
     bool* known_target) {
-  Node* touch_node = point_attr->target_;
+  Node* touch_node = ResolveValidTarget(point_attr);
   *known_target = false;
 
   LocalFrame* target_frame = nullptr;
@@ -558,6 +595,9 @@ void TouchEventManager::UpdateTouchAttributeMapsForPointerDown(
 
   TouchPointAttributes* attributes = touch_attribute_map_.at(event.id);
   attributes->target_ = touch_node;
+  if (RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
+    RecordShadowHosts(attributes);
+  }
 
   should_enforce_vertical_scroll_ =
       touch_sequence_document_->IsVerticalScrollEnforced();
@@ -682,6 +722,9 @@ void TouchEventManager::HandlePseudoElementRemoval(PseudoElement& pseudo) {
     if (entry.value->target_ && entry.value->target_->IsPseudoElement() &&
         pseudo.IsShadowIncludingInclusiveAncestorOf(*entry.value->target_)) {
       entry.value->target_ = parent;
+      if (RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
+        RecordShadowHosts(entry.value);
+      }
     }
   }
 }
@@ -693,7 +736,7 @@ bool TouchEventManager::IsAnyTouchActive() const {
 Element* TouchEventManager::CurrentTouchDownElement() {
   if (touch_attribute_map_.empty() || touch_attribute_map_.size() > 1)
     return nullptr;
-  Node* touch_node = touch_attribute_map_.begin()->value->target_;
+  Node* touch_node = ResolveValidTarget(touch_attribute_map_.begin()->value);
   return touch_node ? DynamicTo<Element>(*touch_node) : nullptr;
 }
 
