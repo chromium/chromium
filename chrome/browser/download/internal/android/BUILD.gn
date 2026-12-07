@@ -338,6 +338,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/download/home/list/ShareUtilsTest.java",
     "java/src/org/chromium/chrome/browser/download/home/list/UiUtilsTest.java",
     "java/src/org/chromium/chrome/browser/download/home/list/holder/OfflineItemViewHolderUnitTest.java",
+    "java/src/org/chromium/chrome/browser/download/home/rename/RenameDialogCustomViewUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/home/rename/RenameDialogManagerUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/home/rename/RenameExtensionDialogCoordinatorUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/interstitial/DownloadInterstitialMediatorUnitTest.java",
