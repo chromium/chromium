@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">เปิดอีกครั้งเพื่ออัปเดต Chrome</translation>
 <translation id="1289911795790071537">เปิดการค้นหาด้วย Chrome</translation>
 <translation id="1290883685122687410">ข้อผิดพลาดในการตั้งค่า: <ph name="METAINSTALLER_EXIT_CODE" /> <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">หากต้องการใช้โปรไฟล์นี้กับฟีเจอร์ค้นหาด้วย Chrome ให้เปิด Chrome แล้วลงชื่อเข้าใช้</translation>
 <translation id="1330562121671411446">ตรวจหาภาษา</translation>
 <translation id="1333654552732143316">เริ่มต้นใช้งาน Chrome</translation>
 <translation id="1341711321000856656">คุณสามารถสลับเพื่อดูรหัสผ่านจากโปรไฟล์ Chrome อื่นได้</translation>
@@ -225,6 +226,7 @@
 <translation id="3100998948628680988">ตั้งชื่อโปรไฟล์ Chrome ของคุณ</translation>
 <translation id="310459126943037700">ทำให้งานสิ้นสุดไม่สำเร็จ</translation>
 <translation id="3112458742631356345">Chrome บล็อกการดาวน์โหลดนี้เนื่องจากไฟล์ไม่ได้มีการดาวน์โหลดกันโดยทั่วไปและอาจเป็นอันตราย</translation>
+<translation id="3119234755690025886">แสดงทางลัดของเว็บไซต์ใน Chrome</translation>
 <translation id="3119573284443908657">Chrome บล็อกการดาวน์โหลดนี้เนื่องจากไฟล์ที่เก็บถาวรมีไฟล์อื่นๆ ที่อาจซ่อนมัลแวร์ไว้</translation>
 <translation id="3124332159330678621">ปรับแต่ง Chrome เพื่อสร้างรูปลักษณ์ใหม่ๆ ให้เบราว์เซอร์</translation>
 <translation id="3125851611828811913">ค้นหาและถามคำถามได้จากทุกที่ แม้จะย่อ Chrome อยู่ อนุญาตให้ Chrome ทำงานในเบื้องหลัง</translation>

@@ -33,6 +33,7 @@
 <translation id="1278833599417554002">ხელახლა გაშვება &amp;Chrome-ის გასაახლებლად</translation>
 <translation id="1289911795790071537">Chrome-ით ძიების გახსნა</translation>
 <translation id="1290883685122687410">დაყენების შეცდომა: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">ამ პროფილის Chrome-ით ძიებასთან გამოსაყენებლად გახსენით Chrome და შედით ანგარიშში</translation>
 <translation id="1330562121671411446">ენის ამოცნობა</translation>
 <translation id="1333654552732143316">Chrome-ის ჩართვა</translation>
 <translation id="1341711321000856656">ახლა შეგიძლიათ გადართვა, პაროლები სხვა Chrome პროფილიდან რომ ნახოთ</translation>
@@ -229,6 +230,7 @@
 <translation id="3100998948628680988">დაასათაურეთ თქვენი Chrome პროფილი</translation>
 <translation id="310459126943037700">ამოცანა(ები) ვერ დასრულდა.</translation>
 <translation id="3112458742631356345">Chrome-მა დაბლოკა ეს ჩამოტვირთვა, რადგან ამ ფაილს, როგორც წესი, არ ტვირთავენ ხოლმე და ის, შესაძლოა, სახიფათო იყოს</translation>
+<translation id="3119234755690025886">საიტებისთვის Chrome-ის მალსახმობების ჩვენება</translation>
 <translation id="3119573284443908657">Chrome-მა დაბლოკა ეს ჩამოტვირთვა, რადგან არქივის ფაილი შეიცავს სხვა ფაილებს, რომლებშიც, შესაძლოა, მავნე პროგრამა იმალებოდეს</translation>
 <translation id="3124332159330678621">მოირგეთ Chrome — შესძინეთ მას ახალი იერი</translation>
 <translation id="3125851611828811913">მოიძიეთ ინფორმაცია და დასვით კითხვები ნებისმიერი ადგილიდან, მაშინაც კი, როცა Chrome ჩაკეცილია. საშუალებას აძლევს Chrome-ს, იმუშაოს ფონურ რეჟიმში.</translation>

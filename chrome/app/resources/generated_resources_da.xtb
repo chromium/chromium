@@ -732,6 +732,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1798726622311813209">Betalingskort</translation>
 <translation id="1802687198411089702">Siden svarer ikke. Du kan vente på den eller afslutte.</translation>
 <translation id="1803287124763873748">Vil du logge ind på telefonen?</translation>
+<translation id="1803357771926359311">Din chathistorik eller dine indstillinger kan blive påvirket.</translation>
 <translation id="1803531841600994172">Sprog, der skal oversættes til</translation>
 <translation id="1803703903842028149">Kredit- og debetkort samt IBAN-numre</translation>
 <translation id="180441032496361123">Klik for at aktivere <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1715,6 +1716,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2871029453856004998">Denne app er muligvis farlig og er blevet blokeret af Google</translation>
 <translation id="2871733351037274014">Forudindlæs sider</translation>
 <translation id="2871813825302180988">Denne konto anvendes allerede på denne enhed.</translation>
+<translation id="2872736500963950098">Din organisation har opdateret sine politikker for Gemini Enterprise i Chrome</translation>
 <translation id="2874939134665556319">Forrige nummer</translation>
 <translation id="2875698561019555027">(Chrome-fejlsider)</translation>
 <translation id="2876369937070532032">Sender webadresser på nogle sider, som du besøger, til Google, når din sikkerhed er truet</translation>
@@ -3337,6 +3339,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4593021220803146968">&amp;Gå til <ph name="URL" /></translation>
 <translation id="4593962599442730215">Skift dine præferencer</translation>
 <translation id="4595560905247879544">Apps og udvidelser kan kun ændres af administratoren (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Din chathistorik eller dine indstillinger kan blive påvirket</translation>
 <translation id="4598345735110653698">Administrer adgangsnøgler</translation>
 <translation id="4600978165652322776">Der opstod en netværksfejl. Tjek din internetforbindelse og dine netværksindstillinger.</translation>
 <translation id="4601095002996233687">Grundige scanninger efter mistænkelige downloads.</translation>
@@ -3455,6 +3458,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4715631922189108923">Rediger brugernavn</translation>
 <translation id="47158868804223727">Klik på gruppenavnet for at udvide eller skjule det</translation>
 <translation id="471759229191973607">Skift tema</translation>
+<translation id="4721436080211542611">Din organisation har opdateret sine politikker for Gemini Enterprise i Chrome og kræver, at du genstarter din browser for at fortsætte.</translation>
 <translation id="4722332387043141878">Websites bruger normalt din enheds bevægelses- og lyssensorer til funktioner som f.eks. virtual reality eller registrering af motion</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Slet gruppe}one{Slet gruppe}other{Slet grupper}}</translation>
 <translation id="4722735765955348426">Adgangskode til <ph name="USERNAME" /></translation>
@@ -4575,6 +4579,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5990386583461751448">Oversat</translation>
 <translation id="5991039386730545918">Det valgte farvetema for siden bruges kun, når Høj kontrast er aktiveret for systemet</translation>
 <translation id="5992652489368666106">Ingen kant</translation>
+<translation id="599463189994396731">Filer, du åbner, eller som deles med dig, vises her</translation>
 <translation id="5996490984199062729">Din profil er ikke blevet konfigureret</translation>
 <translation id="5997337190805127100">Få flere oplysninger om websiteadgang</translation>
 <translation id="5997562608469198702">Vis oplysninger om <ph name="MODEL_CATEGORY" /></translation>
@@ -6479,6 +6484,7 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8053390638574070785">Genindlæs denne side</translation>
 <translation id="8054517699425078995">Denne type fil kan beskadige din enhed. Vil du beholde <ph name="FILE_NAME" /> alligevel?</translation>
 <translation id="8054883179223321715">Tilgængelig for bestemte videowebsites</translation>
+<translation id="8056380829138945153">Vis Google Lens og AI-tilstand</translation>
 <translation id="8058655154417507695">Udløbsår</translation>
 <translation id="8058859727260002063">Du har skiftet til <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Ryster</translation>
@@ -7422,6 +7428,7 @@ Dette kan omfatte oplysninger om installeret software, filer, din browser, enhed
 <translation id="9084064520949870008">Åbn som vindue</translation>
 <translation id="9084383457260170045">Isolerede webapps kan anmode om at styre chipkortlæsere</translation>
 <translation id="9085256200913095638">Dupliker den valgte fane</translation>
+<translation id="9087278630667466898">Der er ingen filer endnu</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> er blokeret af en virksomhedspolitik</translation>
 <translation id="90885733430013283">SSID for Wi-Fi</translation>
 <translation id="9088578317174654338">Gemini-feltet i bunden er lukket.</translation>

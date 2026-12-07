@@ -33,6 +33,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="1278833599417554002">Znova zaženite, če želite posodobiti &amp;Chrome</translation>
 <translation id="1289911795790071537">Odpiranje iskanja s Chromom</translation>
 <translation id="1290883685122687410">Napaka pri nastavitvi: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Če želite ta profil uporabljati s funkcijo Iskanje s Chromom, odprite Chrome in se prijavite</translation>
 <translation id="1330562121671411446">Zaznaj jezik</translation>
 <translation id="1333654552732143316">Zaženi Chrome</translation>
 <translation id="1341711321000856656">Če si želite ogledati gesla v drugem profilu za Chromium, lahko preklopite</translation>
@@ -229,6 +230,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="3100998948628680988">Poimenujte profil v Chromu</translation>
 <translation id="310459126943037700">Opravil ni bilo mogoče končati.</translation>
 <translation id="3112458742631356345">Chrome je blokiral ta prenos, ker se datoteka ne prenaša pogosto in je morda nevarna</translation>
+<translation id="3119234755690025886">Prikaz bližnjic do spletnih mest v Chromu</translation>
 <translation id="3119573284443908657">Chrome je blokiral ta prenos, ker arhivska datoteka vsebuje druge datoteke, ki morda skrivajo zlonamerno programsko opremo</translation>
 <translation id="3124332159330678621">Prilagodite Chrome, da bo brskalnik videti drugače.</translation>
 <translation id="3125851611828811913">Iščite in postavljajte vprašanja kjer koli, tudi če je Chrome pomanjšan. Omogoča izvajanje Chroma v ozadju.</translation>

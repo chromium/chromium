@@ -723,6 +723,7 @@
 <translation id="1798726622311813209">บัตรเครดิตและบัตรเดบิต</translation>
 <translation id="1802687198411089702">หน้านี้ไม่ตอบสนอง คุณจะรอหรือออกก็ได้</translation>
 <translation id="1803287124763873748">ลงชื่อเข้าใช้ในโทรศัพท์ใช่ไหม</translation>
+<translation id="1803357771926359311">ประวัติการแชทหรือการตั้งค่าต่างๆ อาจได้รับผลกระทบ</translation>
 <translation id="1803531841600994172">ภาษาปลายทาง</translation>
 <translation id="1803703903842028149">บัตรเครดิต บัตรเดบิต และ IBAN</translation>
 <translation id="180441032496361123">คลิกเพื่อเปิดใช้งาน <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1701,6 +1702,7 @@
 <translation id="2871029453856004998">แอปนี้อาจเป็นอันตรายและถูก Google บล็อกแล้ว</translation>
 <translation id="2871733351037274014">โหลดหน้าเว็บล่วงหน้า</translation>
 <translation id="2871813825302180988">มีการใช้บัญชีนี้กับอุปกรณ์นี้อยู่แล้ว</translation>
+<translation id="2872736500963950098">องค์กรของคุณได้อัปเดตนโยบายสำหรับ Gemini Enterprise ใน Chrome</translation>
 <translation id="2874939134665556319">แทร็กก่อนหน้า</translation>
 <translation id="2875698561019555027">(หน้าข้อผิดพลาดของ Chrome)</translation>
 <translation id="2876369937070532032">ส่ง URL ของหน้าบางส่วนที่คุณเข้าชมไปให้ Google เมื่อการรักษาความปลอดภัยมีความเสี่ยง</translation>
@@ -3321,6 +3323,7 @@
 <translation id="4593021220803146968">&amp;ไปที่ <ph name="URL" /></translation>
 <translation id="4593962599442730215">เปลี่ยนค่ากำหนดของคุณ</translation>
 <translation id="4595560905247879544">แอปและส่วนขยายสามารถแก้ไขได้โดยผู้จัดการ (<ph name="CUSTODIAN_NAME" />) เท่านั้น</translation>
+<translation id="4595827772758283031">ประวัติการแชทหรือการตั้งค่าต่างๆ อาจได้รับผลกระทบ</translation>
 <translation id="4598345735110653698">จัดการพาสคีย์</translation>
 <translation id="4600978165652322776">เกิดข้อผิดพลาดเกี่ยวกับเครือข่าย ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตและการตั้งค่าเครือข่าย</translation>
 <translation id="4601095002996233687">การสแกนเชิงลึกสำหรับการดาวน์โหลดที่น่าสงสัย</translation>
@@ -3439,6 +3442,7 @@
 <translation id="4715631922189108923">แก้ไขชื่อผู้ใช้</translation>
 <translation id="47158868804223727">คลิกชื่อกลุ่มเพื่อขยายหรือยุบ</translation>
 <translation id="471759229191973607">เปลี่ยนธีม</translation>
+<translation id="4721436080211542611">องค์กรของคุณได้อัปเดตนโยบายสำหรับ Gemini Enterprise ใน Chrome และกำหนดให้คุณต้องเปิดเบราว์เซอร์อีกครั้งเพื่อดำเนินการต่อ</translation>
 <translation id="4722332387043141878">โดยปกติแล้วเว็บไซต์จะใช้เซ็นเซอร์จับการเคลื่อนไหวและแสงของอุปกรณ์เพื่อดำเนินการตามฟีเจอร์ต่างๆ เช่น เทคโนโลยีความจริงเสมือน (VR) หรือการติดตามการเคลื่อนไหว</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{ลบกลุ่ม}other{ลบกลุ่ม}}</translation>
 <translation id="4722735765955348426">รหัสผ่านของ <ph name="USERNAME" /></translation>
@@ -4554,6 +4558,7 @@
 <translation id="5990386583461751448">แปลแล้ว</translation>
 <translation id="5991039386730545918">ระบบจะใช้ธีมสีของหน้าที่คุณเลือกเฉพาะเมื่อเปิดคอนทราสต์สูงของระบบเท่านั้น</translation>
 <translation id="5992652489368666106">ไม่มีเส้นขอบ</translation>
+<translation id="599463189994396731">ไฟล์ที่คุณเปิดหรือไฟล์ที่แชร์กับคุณจะปรากฏที่นี่</translation>
 <translation id="5996490984199062729">ยังไม่ได้ตั้งค่าโปรไฟล์</translation>
 <translation id="5997337190805127100">ดูข้อมูลเพิ่มเติมเกี่ยวกับการเข้าถึงเว็บไซต์</translation>
 <translation id="5997562608469198702">แสดงรายละเอียดของ <ph name="MODEL_CATEGORY" /></translation>
@@ -6456,6 +6461,7 @@
 <translation id="8053390638574070785">โหลดหน้านี้ใหม่</translation>
 <translation id="8054517699425078995">ไฟล์ประเภทนี้อาจเป็นอันตรายต่ออุปกรณ์ของคุณ คุณยังต้องการเก็บไฟล์ <ph name="FILE_NAME" /> ไว้ไหม</translation>
 <translation id="8054883179223321715">พร้อมใช้งานสำหรับเว็บไซต์วิดีโอบางเว็บไซต์</translation>
+<translation id="8056380829138945153">แสดง Google Lens และโหมด AI</translation>
 <translation id="8058655154417507695">ปีที่หมดอายุ</translation>
 <translation id="8058859727260002063">เปลี่ยนเป็น <ph name="USER_EMAIL" /> แล้ว</translation>
 <translation id="8058986560951482265">กระตุก</translation>
@@ -7398,6 +7404,7 @@
 <translation id="9084064520949870008">เปิดเป็นหน้าต่าง</translation>
 <translation id="9084383457260170045">Isolated Web App จะขอควบคุมเครื่องอ่านสมาร์ทการ์ดได้</translation>
 <translation id="9085256200913095638">ทำซ้ำแท็บที่เลือก</translation>
+<translation id="9087278630667466898">ยังไม่มีไฟล์</translation>
 <translation id="9088234649737575428">นโยบายองค์กรบล็อก <ph name="PLUGIN_NAME" /> ไว้</translation>
 <translation id="90885733430013283">SSID ของ Wi-Fi</translation>
 <translation id="9088578317174654338">ปิด Bottom Sheet ของ Gemini แล้ว</translation>

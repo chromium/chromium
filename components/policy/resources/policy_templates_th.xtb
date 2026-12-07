@@ -6681,6 +6681,13 @@ https://chromeenterprise.google/policies/url-patterns/ * ไม่ใช่ค�
 
 หากปิดใช้นโยบายนี้ ระบบจะปิดใช้ฟีเจอร์เครื่องมือสร้างคิวอาร์โค้ด</translation>
 <translation id="5170018694841697392">ไม่บังคับใช้ฟีเจอร์ค้นหาปลอดภัยใน Google Search</translation>
+<translation id="5171392554778260359">นโยบายนี้ให้ผู้ดูแลระบบกำหนดค่าสีธีมของ <ph name="PRODUCT_NAME" /> สตริงอินพุตควรเป็นสตริงรหัสสีแบบเลขฐาน 16 ที่ถูกต้องซึ่งตรงกับรูปแบบ "#RRGGBB"
+
+      การตั้งค่านโยบายเป็นรหัสสีแบบเลขฐาน 16 ที่ถูกต้องจะทำให้ระบบสร้างธีมตามสีดังกล่าวและนำไปใช้กับเบราว์เซอร์โดยอัตโนมัติ ผู้ใช้จะเปลี่ยนธีมที่นโยบายกำหนดไว้ไม่ได้
+
+      การไม่ตั้งค่านโยบายจะทำให้ผู้ใช้เปลี่ยนธีมของเบราว์เซอร์ได้ตามที่ต้องการ
+
+      หมายเหตุ: ใน Android นโยบายจะมีผลกับเบราว์เซอร์หลังจากรีสตาร์ทเท่านั้น</translation>
 <translation id="5172109919208094208">นโยบายนี้แสดงรายการเว็บไซต์ที่ผู้ใช้ค้นหาได้อย่างรวดเร็วโดยใช้ทางลัดในแถบที่อยู่ ผู้ใช้เริ่มการค้นหาได้โดยการพิมพ์ทางลัดหรือ @ทางลัด (เช่น @งาน) ตามด้วยการกด Space หรือ Tab ในแถบที่อยู่
 
 ต้องระบุข้อมูลในช่องต่อไปนี้สำหรับแต่ละเว็บไซต์: <ph name="NAME_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="SHORTCUT_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="URL_SITE_SEARCH_SETTINGS_FIELD" />
@@ -8642,25 +8649,6 @@ Salt ต้องเป็นสตริงที่ยาว 8 ถึง 32 �
 <translation id="6383774771168138899">กําหนดค่าการทำงานของ <ph name="CLOUD_UPLOAD_NAME" /> สําหรับ <ph name="MICROSOFT_ONE_DRIVE_NAME" /> และ <ph name="MICROSOFT_365_NAME" /></translation>
 <translation id="6384542789059421431">เปิดใช้การแสดงหน้าผลการค้นหาของเครื่องมือค้นหาเริ่มต้นในแผงด้านข้างของเบราว์เซอร์</translation>
 <translation id="6389240462871677239">อนุญาตให้ต้นทางของ Isolated Web App ใช้ Controlled Frame</translation>
-<translation id="6393598243777822017">นโยบายนี้ควบคุมฟีเจอร์การแชร์แท็บอัจฉริยะของ <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> ผ่านแผงด้านข้างหรือแท็บของ <ph name="PRODUCT_NAME" />
-
-โปรดทราบว่านโยบายนี้ไม่มีผลต่อ <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> บนเว็บ โดยจะควบคุมเฉพาะวิธีที่ผู้ใช้แชร์ข้อมูลกับแอปเมื่อใช้ <ph name="PRODUCT_NAME" />
-
-0 = ผู้ใช้แชร์เนื้อหาในหน้าหรือไฟล์กับ <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> ได้
-
-1 = ผู้ใช้แชร์เนื้อหาในหน้าหรือไฟล์กับ <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> ไม่ได้ จุดแรกเข้าสำหรับการแชร์บริบทและแผงด้านข้างจะถูกปิดใช้หรือซ่อนไว้
-
-ระบบจะไม่สนใจนโยบายนี้เมื่อ <ph name="GOOGLE_SEARCH_PRODUCT_NAME" /> ไม่ใช่เครื่องมือค้นหาเริ่มต้นของผู้ใช้ เนื่องจากฟีเจอร์นี้ปิดใช้อยู่
-
-นโยบายนี้ไม่ขึ้นอยู่กับนโยบาย <ph name="AI_MODE_SETTINGS_POLICY_NAME" /> นโยบาย <ph name="AI_MODE_SETTINGS_POLICY_NAME" /> จะควบคุมเฉพาะจุดแรกเข้าในแถบอเนกประสงค์หรือช่องค้นหาใน NTP ขณะที่นโยบายนี้ควบคุมการแชร์บริบทผ่านแผงด้านข้างหรือแท็บ
-
-นโยบายนี้ยังไม่ได้ควบคุมการผสานรวม <ph name="GOOGLE_GEMINI_PRODUCT_NAME" /> ซึ่ง <ph name="GEMINI_SETTINGS_POLICY_NAME" /> สามารถปิดใช้ได้
-
-โปรดทราบว่าหากปิดใช้ <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> นโยบายนี้จะไม่มีผล
-
-หากไม่ได้ตั้งค่านโยบายนี้ ลักษณะการทำงานจะกำหนดโดยนโยบาย <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" />
-
-ดูข้อมูลเพิ่มเติมเกี่ยวกับการจัดการข้อมูลสำหรับฟีเจอร์ Generative AI ได้ที่ https://support.google.com/chrome/a?p=generative_ai_settings</translation>
 <translation id="6394350458541421998">นโยบายนี้ได้ถูกยกเลิกไปตั้งแต่ <ph name="PRODUCT_OS_NAME" /> เวอร์ชัน 29 โปรดใช้นโยบาย PresentationScreenDimDelayScale แทน</translation>
 <translation id="6397588391180665797">รายงานการกำหนดค่าเครือข่ายของผู้ใช้ในอุปกรณ์ที่ลงทะเบียนไว้
 

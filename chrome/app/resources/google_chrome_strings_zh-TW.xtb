@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">重新啟動以更新 &amp;Chrome</translation>
 <translation id="1289911795790071537">開啟「使用 Chrome 搜尋」</translation>
 <translation id="1290883685122687410">設定錯誤：<ph name="METAINSTALLER_EXIT_CODE" />。<ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">如要將這個設定檔與「使用 Chrome 搜尋」搭配使用，請開啟 Chrome 並登入帳戶</translation>
 <translation id="1330562121671411446">偵測語言</translation>
 <translation id="1333654552732143316">啟動 Chrome</translation>
 <translation id="1341711321000856656">你可以切換查看其他 Chrome 設定檔的密碼</translation>
@@ -223,6 +224,7 @@
 <translation id="3100998948628680988">為 Chrome 設定檔命名</translation>
 <translation id="310459126943037700">無法結束工作。</translation>
 <translation id="3112458742631356345">這不是其他人經常下載的檔案，可能有危險，因此 Chrome 已禁止下載</translation>
+<translation id="3119234755690025886">顯示 Chrome 網站捷徑</translation>
 <translation id="3119573284443908657">這個封存檔案內含可能藏有惡意軟體的其他檔案，因此 Chrome 已禁止下載</translation>
 <translation id="3124332159330678621">根據自己的需求更新 Chrome 瀏覽器外觀</translation>
 <translation id="3125851611828811913">即使 Chrome 最小化，也能立即搜尋及提問。開啟之後，Chrome 會在背景執行。</translation>
