@@ -82,8 +82,9 @@ void BlockedInterceptionUI::HandleCommand(SecurityInterstitialCommand command) {
   switch (command) {
     case CMD_PROCEED: {
       controller_->metrics_helper()->RecordUserDecision(MetricsHelper::PROCEED);
-      controller_->Proceed();
+      // `Proceed()` may synchronously destroy `this`.
       user_made_decision_ = true;
+      controller_->Proceed();
       break;
     }
 
@@ -132,6 +133,8 @@ void BlockedInterceptionUI::HandleCommand(SecurityInterstitialCommand command) {
       // Commands are for testing.
       break;
   }
+  // Do not access `this` here; command handlers above (such as `Proceed()`) may
+  // synchronously destroy `this`.
 }
 
 }  // namespace security_interstitials

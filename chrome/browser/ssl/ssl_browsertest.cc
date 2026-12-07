@@ -73,7 +73,11 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/webui/certificate_viewer/certificate_viewer_webui.h"
+#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
+#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
@@ -122,6 +126,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
+#include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -207,6 +212,8 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/views/widget/any_widget_observer.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
@@ -7792,3 +7799,115 @@ INSTANTIATE_TEST_SUITE_P(QUIC,
                          ::testing::Values(std::optional(128),
                                            std::optional(0),
                                            std::nullopt));
+
+class SSLUITestWithWebAppReparenting : public CertVerifierBrowserTest {
+ public:
+  void RunProceedInWebAppTargetWindowClosedOnShow(
+      net::CertStatus cert_status,
+      net::Error cert_error,
+      bool expect_blocked_interception,
+      std::string_view decision_histogram) {
+    ASSERT_TRUE(embedded_https_test_server().Start());
+
+    // Serve the test cert with the requested SSL error.
+    net::CertVerifyResult verify_result;
+    verify_result.verified_cert = embedded_https_test_server().GetCertificate();
+    verify_result.cert_status = cert_status;
+    mock_cert_verifier()->AddResultForCert(
+        embedded_https_test_server().GetCertificate(), verify_result,
+        cert_error);
+
+    const GURL app_url =
+        embedded_https_test_server().GetURL("/ssl/google.html");
+
+    Profile* profile = browser()->GetProfile();
+    // Keep an OTR window open so closing the other windows doesn't exit Chrome.
+    BrowserWindowInterface* keep_alive_browser =
+        CreateIncognitoBrowser(profile);
+    ASSERT_TRUE(keep_alive_browser);
+
+    // Open the web app and close the initial tabbed browser so `OpenInChrome()`
+    // creates and shows a new one.
+    webapps::AppId app_id =
+        web_app::test::InstallDummyWebApp(profile, "Sample App", app_url);
+    BrowserWindowInterface* app_browser =
+        web_app::LaunchWebAppBrowserAndWait(profile, app_id);
+    ASSERT_TRUE(app_browser);
+    CloseBrowserSynchronously(browser());
+
+    content::WebContents* app_tab =
+        app_browser->GetTabStripModel()->GetActiveWebContents();
+    ASSERT_TRUE(app_tab);
+    if (expect_blocked_interception) {
+      ASSERT_TRUE(chrome_browser_interstitials::
+                      IsShowingBlockedInterceptionInterstitial(app_tab));
+    } else {
+      ASSERT_TRUE(
+          chrome_browser_interstitials::IsShowingSSLInterstitial(app_tab));
+    }
+    content::StoragePartition* storage_partition =
+        app_tab->GetPrimaryMainFrame()->GetStoragePartition();
+
+    // Set up an observer to synchronously close the target browser on show.
+    bool closed_target_widget = false;
+    views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+    observer.set_shown_callback(base::BindLambdaForTesting(
+        [profile, &closed_target_widget](views::Widget* widget) {
+          BrowserView* browser_view =
+              BrowserView::GetBrowserViewForNativeWindow(
+                  widget->GetNativeWindow());
+          if (browser_view &&
+              browser_view->browser()->GetProfile() == profile &&
+              browser_view->browser()->GetType() ==
+                  BrowserWindowInterface::TYPE_NORMAL) {
+            closed_target_widget = true;
+            widget->CloseNow();
+          }
+        }));
+
+    // Proceed through the interstitial and wait for the reparented tab to
+    // close.
+    base::HistogramTester histograms;
+    content::WebContentsDestroyedWatcher destroyed_watcher(app_tab);
+    content::ExecuteScriptAsync(
+        app_tab, "window.certificateErrorPageController.proceed();");
+    destroyed_watcher.Wait();
+
+    // Verify the target window closed without recording a certificate exception
+    // or a spurious `DONT_PROCEED` decision.
+    EXPECT_TRUE(closed_target_widget);
+
+    content::SSLHostStateDelegate* ssl_state =
+        profile->GetSSLHostStateDelegate();
+    ASSERT_TRUE(ssl_state);
+    EXPECT_FALSE(
+        ssl_state->HasAllowException(app_url.GetHost(), storage_partition));
+
+    histograms.ExpectBucketCount(
+        decision_histogram, security_interstitials::MetricsHelper::PROCEED, 1);
+    histograms.ExpectBucketCount(
+        decision_histogram, security_interstitials::MetricsHelper::DONT_PROCEED,
+        0);
+  }
+
+ private:
+  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
+};
+
+IN_PROC_BROWSER_TEST_F(SSLUITestWithWebAppReparenting,
+                       ProceedInWebAppSSLErrorTargetWindowClosedOnShow) {
+  RunProceedInWebAppTargetWindowClosedOnShow(
+      net::CERT_STATUS_DATE_INVALID, net::ERR_CERT_DATE_INVALID,
+      /*expect_blocked_interception=*/false,
+      "interstitial.ssl_overridable.decision");
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SSLUITestWithWebAppReparenting,
+    ProceedInWebAppBlockedInterceptionTargetWindowClosedOnShow) {
+  RunProceedInWebAppTargetWindowClosedOnShow(
+      net::CERT_STATUS_KNOWN_INTERCEPTION_BLOCKED | net::CERT_STATUS_REVOKED,
+      net::ERR_CERT_KNOWN_INTERCEPTION_BLOCKED,
+      /*expect_blocked_interception=*/true,
+      "interstitial.blocked_interception.decision");
+}
