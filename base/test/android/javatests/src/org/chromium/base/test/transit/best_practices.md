@@ -16,15 +16,31 @@ See [Structure and Layers](README.md#layers) for what belongs in each layer.
   `station.getActivity()` instead of querying the test rule. Do not add a new
   accessor unless the Element is accessed often; otherwise read the
   `public final` Element field directly.
-* **Check for existing Transit Layer code to reuse**: before adding a new
-  `Station`, `Facility`, `Condition`, transition, trigger, or
-  [`Outcome`](#outcomes), check whether one already exists to reuse or extend.
-* **Put reusable transitions, triggers, and `Outcome`s in the Transit Layer**:
-  model shared transitions and triggers (`*To()`) on the starting `Station` or
-  `Facility` (or `ChromeTriggers`), and shared [`Outcome`s](#outcomes) on the
-  relevant `Station`/`Facility` or `Journeys`. A transition specific to one test
-  class can stay there, using `TripBuilder` (e.g.
-  `page.runOnUiThreadTo(...).enterFacility(...)`) instead of manual waits.
+* **Aim to simplify and shrink tests**: migrating a test to Public Transit
+  should make it simpler and generally reduce (or avoid bloating) test code —
+  judge by code volume and complexity rather than wrapped line count. Drop
+  redundant waits and assertions that the entered `Station`/`Facility` already
+  guarantees, keep Trip trigger lambdas small (only the triggering action, not
+  assertions or unrelated setup), and avoid `void` wrappers that discard the
+  returned `Station`. If a migration adds significant boilerplate, look for an
+  existing helper or a missing Transit Layer abstraction.
+* **Reuse existing Transit Layer code**: before adding a new `Station`,
+  `Facility`, `Condition`, transition, trigger, or [`Outcome`](#outcomes), check
+  whether one already exists to reuse or extend. Prefer high-level helpers
+  (`Journeys.*`, `CtaPageStation` helpers like `loadAboutBlank()` / `loadNtp()`
+  / `openWebPageInNewTab()`, and `Outcome`s like
+  `WebPageStation.at(url).inSameTab(...)`) over raw `TripBuilder` chains.
+* **Provide composable building blocks in the Transit Layer, and full
+  transition methods for common flows**: expose reusable Triggers (`*To()`),
+  [`Outcome`s](#outcomes), `Condition`s, and `ConditionalState`s (`Station`,
+  `Facility`, `State`) from the Transit Layer (`Station`/`Facility`,
+  `ChromeTriggers`, `Journeys`) so tests can compose uncommon or test-specific
+  transitions directly (e.g. `page.runOnUiThreadTo(...).enterFacility(...)`)
+  instead of adding single-caller specialized twin methods to shared `Station`s.
+  When a transition is common, provide a full transition method in the Transit
+  Layer rather than repeating the composition across tests or hiding general
+  browser actions (e.g. opening a background tab or switching user agent) in
+  private test helpers.
 * **Return concrete types**: transition methods must return the concrete
   destination `Station` or `Facility` so routes are discoverable via
   auto-complete. When the destination depends on form factor, return a concrete

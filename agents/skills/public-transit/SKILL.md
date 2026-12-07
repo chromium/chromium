@@ -19,12 +19,14 @@ files relevant to the task before making or reviewing changes:
   `Element`, `Condition`, `Transition`, `ViewFinder`, batching rules, and
   hopping on/off.
 - **[`best_practices.md`](/base/test/android/javatests/src/org/chromium/base/test/transit/best_practices.md)**:
-  read when authoring, migrating, or reviewing tests and Transit Layer code —
-  layer separation, naming, `Outcome`, element scoping, `WebPageFacility`,
-  `inNewTask()`, `*Fast()` helpers, `ViewFinder`, and hop-on test-util
-  conversions. When reviewing, check surrounding callers and parent `Station` /
-  `Facility` classes as well, and avoid pushing unnecessary boilerplate (such as
-  `Outcome` on single-trigger trips or getters for rarely read elements).
+  **mandatory read** when authoring, migrating, or reviewing tests and Transit
+  Layer code — layer separation, simplifying/shrinking tests, reusing and
+  growing composable Transit Layer building blocks vs. common transition
+  methods, naming, `Outcome`, element scoping, `WebPageFacility`, `inNewTask()`,
+  `*Fast()` helpers, `ViewFinder`, and hop-on test-util conversions. When
+  reviewing, check surrounding callers and parent `Station` / `Facility` classes
+  as well, and avoid pushing unnecessary boilerplate (such as `Outcome` on
+  single-trigger trips or getters for rarely read elements).
 - **[`debugging.md`](/base/test/android/javatests/src/org/chromium/base/test/transit/debugging.md)**:
   read before changing a timeout or debugging a failing or flaky test —
   `ViewPrinter`, `PublicTransitConfig`, `ConditionWaiter` timeout defaults,
