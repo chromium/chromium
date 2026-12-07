@@ -4,16 +4,19 @@
 
 #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"
 
+#include <array>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "base/containers/fixed_flat_set.h"
 #include "base/containers/flat_map.h"
+#include "base/functional/bind.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/strings/strcat.h"
-#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -31,8 +34,10 @@
 #include "ipc/constants.mojom.h"
 #include "net/base/url_util.h"
 #include "net/cookies/site_for_cookies.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
@@ -43,6 +48,7 @@
 #include "ui/gfx/codec/webp_codec.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
+#include "url/url_constants.h"
 #include "url/url_util.h"
 
 namespace {
@@ -72,14 +78,44 @@ base::flat_map<std::string_view, std::string> ParseParams(
 }
 
 bool IsGooglePhotosUrl(const GURL& url) {
-  static const char* const kGooglePhotosHostSuffixes[] = {
-      ".ggpht.com",
-      ".google.com",
-      ".googleusercontent.com",
-  };
+  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) || url.has_port() ||
+      url.has_username() || url.has_password()) {
+    return false;
+  }
 
-  for (const char* const suffix : kGooglePhotosHostSuffixes) {
-    if (base::EndsWith(url.host(), suffix)) {
+  const std::string_view host = url.host();
+  if (host.starts_with('.')) {
+    return false;
+  }
+
+  static constexpr auto kGooglePhotosHosts =
+      base::MakeFixedFlatSet<std::string_view>({
+          "lh3.ggpht.com",
+          "lh3.google.com",
+          "lh3.googleusercontent.com",
+          "lh4.ggpht.com",
+          "lh4.google.com",
+          "lh4.googleusercontent.com",
+          "lh5.ggpht.com",
+          "lh5.google.com",
+          "lh5.googleusercontent.com",
+          "lh6.ggpht.com",
+          "lh6.google.com",
+          "lh6.googleusercontent.com",
+          "photos.google.com",
+      });
+  if (kGooglePhotosHosts.contains(host)) {
+    return true;
+  }
+
+  static constexpr auto kGooglePhotosHostSuffixes =
+      std::to_array<std::string_view>({
+          ".fife.usercontent.google.com",
+          ".photos.google.com",
+      });
+
+  for (const std::string_view suffix : kGooglePhotosHostSuffixes) {
+    if (host.ends_with(suffix)) {
       return true;
     }
   }
@@ -321,6 +357,13 @@ void SanitizedImageSource::StartImageDownload(
         })"));
   }
   auto* loader_ptr = loader.get();
+  loader_ptr->SetOnRedirectCallback(base::BindRepeating(
+      [](const GURL& url_before_redirect,
+         const net::RedirectInfo& redirect_info,
+         const network::mojom::URLResponseHead& response_head,
+         std::vector<std::string>* removed_headers) {
+        removed_headers->push_back(net::HttpRequestHeaders::kAuthorization);
+      }));
   // Take the factory before `request_attributes` is moved into the callback.
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory =
       request_attributes.url_loader_factory;
