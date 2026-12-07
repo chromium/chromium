@@ -152,20 +152,42 @@ void PictureInPictureControllerImpl::EnterPictureInPictureInternal(
     HTMLVideoElement* video_element,
     bool request_immersive,
     ScriptPromiseResolver<PictureInPictureWindow>* resolver) {
-  if (!video_element->GetWebMediaPlayer()) {
-    if (resolver) {
+  auto reject_invalid_state = [&resolver]() {
+    if (auto* pending_resolver = std::exchange(resolver, nullptr)) {
       // TODO(crbug.com/1293949): Add an error message.
-      resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
-                                       "");
+      pending_resolver->RejectWithDOMException(
+          DOMExceptionCode::kInvalidStateError, "");
+    }
+  };
+
+  // Bail out if the media player has been torn down before entering
+  // Picture-in-Picture.
+  if (!video_element->GetWebMediaPlayer()) {
+    reject_invalid_state();
+    return;
+  }
+
+  // Non-JS entry points (such as the video context menu) bypass
+  // `IsElementAllowed()` or may observe element state changing while the menu
+  // is open, so re-validate eligibility here.
+  if (IsElementAllowedInternal(*video_element, request_immersive,
+                               /*report_failure=*/true) != Status::kEnabled) {
+    reject_invalid_state();
+    return;
+  }
+
+  if (picture_in_picture_element_ == video_element) {
+    if (resolver) {
+      resolver->Resolve(picture_in_picture_window_);
     }
 
     return;
   }
 
-  if (picture_in_picture_element_ == video_element) {
-    if (resolver)
-      resolver->Resolve(picture_in_picture_window_);
-
+  // Prevent a 0x0 `natural_size` from being sent over Mojo to the browser
+  // process, where an empty aspect ratio cannot size the PiP overlay window.
+  if (video_element->GetWebMediaPlayer()->NaturalSize().IsEmpty()) {
+    reject_invalid_state();
     return;
   }
 

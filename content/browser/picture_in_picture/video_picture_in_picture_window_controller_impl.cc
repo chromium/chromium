@@ -178,7 +178,9 @@ void VideoPictureInPictureWindowControllerImpl::EmbedSurface(
   // enters Picture-in-Picture mode.
   UpdatePlaybackState();
 
-  window_->UpdateNaturalSize(natural_size);
+  if (!natural_size.IsEmpty()) {
+    window_->UpdateNaturalSize(natural_size);
+  }
   window_->SetSurfaceId(surface_id_);
 }
 

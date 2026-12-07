@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "media/mojo/mojom/media_player.mojom-blink.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -19,6 +20,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_document_picture_in_picture_options.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_picture_in_picture_window.h"
 #include "third_party/blink/renderer/core/buildflags.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
@@ -41,6 +43,7 @@
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
+#include "ui/gfx/geometry/size.h"
 
 using ::testing::_;
 
@@ -246,14 +249,21 @@ class PictureInPictureControllerPlayer final : public EmptyWebMediaPlayer {
   }
   ReadyState GetReadyState() const override { return kReadyStateHaveMetadata; }
   bool HasVideo() const override { return true; }
+  gfx::Size NaturalSize() const override { return natural_size_; }
   void OnRequestPictureInPicture() override { surface_id_ = TestSurfaceId(); }
   std::optional<viz::SurfaceId> GetSurfaceId() override { return surface_id_; }
 
   void set_infinity_duration(bool value) { infinity_duration_ = value; }
+  void SetNaturalSize(gfx::Size size) { natural_size_ = size; }
+  base::WeakPtr<PictureInPictureControllerPlayer> GetWeakPtr() {
+    return weak_factory_.GetWeakPtr();
+  }
 
  private:
   bool infinity_duration_ = false;
+  gfx::Size natural_size_{300, 150};
   std::optional<viz::SurfaceId> surface_id_;
+  base::WeakPtrFactory<PictureInPictureControllerPlayer> weak_factory_{this};
 };
 
 class PictureInPictureTestWebFrameClient
@@ -287,8 +297,10 @@ class PictureInPictureTestWebFrameClient
 class PictureInPictureControllerTestWithWidget : public RenderingTest {
  public:
   void SetUp() override {
-    client_ = std::make_unique<PictureInPictureTestWebFrameClient>(
-        std::make_unique<PictureInPictureControllerPlayer>());
+    auto player = std::make_unique<PictureInPictureControllerPlayer>();
+    player_ = player->GetWeakPtr();
+    client_ =
+        std::make_unique<PictureInPictureTestWebFrameClient>(std::move(player));
 
     helper_.Initialize(client_.get());
 
@@ -324,6 +336,7 @@ class PictureInPictureControllerTestWithWidget : public RenderingTest {
   }
 
   HTMLVideoElement* Video() const { return video_.Get(); }
+  PictureInPictureControllerPlayer* Player() { return player_.get(); }
   MockPictureInPictureService& Service() { return mock_service_; }
 
   LocalFrame& GetFrame() const { return *helper_.LocalMainFrame()->GetFrame(); }
@@ -341,8 +354,31 @@ class PictureInPictureControllerTestWithWidget : public RenderingTest {
     Video()->ResetMediaPlayerAndMediaSource();
   }
 
+  void SetReadyState(HTMLMediaElement::ReadyState state) {
+    Video()->SetReadyState(state);
+  }
+
+  void ExpectEnterPictureInPictureRejectedWithInvalidState() {
+    V8TestingScope scope;
+    auto* resolver =
+        MakeGarbageCollected<ScriptPromiseResolver<PictureInPictureWindow>>(
+            scope.GetScriptState());
+    auto promise = resolver->Promise();
+    PictureInPictureControllerImpl::From(GetDocument())
+        .EnterPictureInPicture(Video(), resolver);
+
+    EXPECT_EQ(v8::Promise::kRejected, promise.V8Promise()->State());
+    auto* dom_exception = V8DOMException::ToWrappable(
+        scope.GetIsolate(), promise.V8Promise()->Result());
+    ASSERT_NE(dom_exception, nullptr);
+    EXPECT_EQ(static_cast<int>(DOMExceptionCode::kInvalidStateError),
+              dom_exception->code());
+    test::RunPendingTasks();
+  }
+
  private:
   Persistent<HTMLVideoElement> video_;
+  base::WeakPtr<PictureInPictureControllerPlayer> player_;
   std::unique_ptr<frame_test_helpers::TestWebFrameClient> client_;
   testing::NiceMock<MockPictureInPictureService> mock_service_;
   scoped_refptr<cc::Layer> layer_;
@@ -530,28 +566,59 @@ TEST_F(PictureInPictureControllerTestWithWidget, PerformMediaPlayerAction) {
 
 TEST_F(PictureInPictureControllerTestWithWidget,
        EnterPictureInPictureAfterResettingWMP) {
-  V8TestingScope scope;
-
   EXPECT_NE(nullptr, Video()->GetWebMediaPlayer());
 
   // Reset web media player.
   ResetMediaPlayerAndMediaSource();
   EXPECT_EQ(nullptr, Video()->GetWebMediaPlayer());
 
+  // Verify rejected with DOMExceptionCode::kInvalidStateError.
+  ExpectEnterPictureInPictureRejectedWithInvalidState();
+}
+
+// Regression test for crbug.com/586834982.
+TEST_F(PictureInPictureControllerTestWithWidget,
+       EnterPictureInPictureWithoutMetadataDoesNotStartSession) {
+  SetReadyState(HTMLMediaElement::ReadyState::kHaveNothing);
+  EXPECT_CALL(Service(), StartSession(_, _, _, _, _, _, _, _, _, _)).Times(0);
+  ExpectEnterPictureInPictureRejectedWithInvalidState();
+}
+
+// Regression test for crbug.com/586834982 and crbug.com/586834802.
+TEST_F(PictureInPictureControllerTestWithWidget,
+       EnterPictureInPictureWithEmptyNaturalSizeDoesNotStartSession) {
+  ASSERT_NE(Player(), nullptr);
+  Player()->SetNaturalSize(gfx::Size());
+  EXPECT_CALL(Service(), StartSession(_, _, _, _, _, _, _, _, _, _)).Times(0);
+  ExpectEnterPictureInPictureRejectedWithInvalidState();
+}
+
+TEST_F(PictureInPictureControllerTestWithWidget,
+       ReenterPictureInPictureWithEmptyNaturalSizeResolvesExistingWindow) {
+  auto& controller = PictureInPictureControllerImpl::From(GetDocument());
+  controller.EnterPictureInPicture(Video(), /*resolver=*/nullptr);
+  MakeGarbageCollected<WaitForEvent>(Video(),
+                                     event_type_names::kEnterpictureinpicture);
+  ASSERT_EQ(Video(), controller.PictureInPictureElement());
+  PictureInPictureWindow* existing_window = controller.pictureInPictureWindow();
+  ASSERT_NE(nullptr, existing_window);
+
+  ASSERT_NE(Player(), nullptr);
+  Player()->SetNaturalSize(gfx::Size());
+  EXPECT_CALL(Service(), StartSession(_, _, _, _, _, _, _, _, _, _)).Times(0);
+
+  V8TestingScope scope;
   auto* resolver =
       MakeGarbageCollected<ScriptPromiseResolver<PictureInPictureWindow>>(
           scope.GetScriptState());
   auto promise = resolver->Promise();
-  PictureInPictureControllerImpl::From(GetDocument())
-      .EnterPictureInPicture(Video(), resolver);
+  controller.EnterPictureInPicture(Video(), resolver);
+  test::RunPendingTasks();
 
-  // Verify rejected with DOMExceptionCode::kInvalidStateError.
-  EXPECT_EQ(v8::Promise::kRejected, promise.V8Promise()->State());
-  DOMException* dom_exception = V8DOMException::ToWrappable(
-      scope.GetIsolate(), promise.V8Promise()->Result());
-  ASSERT_NE(dom_exception, nullptr);
-  EXPECT_EQ(static_cast<int>(DOMExceptionCode::kInvalidStateError),
-            dom_exception->code());
+  EXPECT_EQ(v8::Promise::kFulfilled, promise.V8Promise()->State());
+  EXPECT_EQ(existing_window,
+            V8PictureInPictureWindow::ToWrappable(
+                scope.GetIsolate(), promise.V8Promise()->Result()));
 }
 
 TEST_F(PictureInPictureControllerTestWithWidget,

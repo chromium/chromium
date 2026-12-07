@@ -140,7 +140,10 @@ class TestOverlayWindow : public VideoOverlayWindow {
   void SetSourceTitle(const std::u16string& source_title) override {}
   void SetFaviconImages(
       const std::vector<media_session::MediaImage>& images) override {}
-  void SetSurfaceId(const viz::SurfaceId& surface_id) override {}
+  void SetSurfaceId(const viz::SurfaceId& surface_id) override {
+    surface_id_ = surface_id;
+  }
+  const viz::SurfaceId& surface_id() const { return surface_id_; }
   void SetPlaybackControlsVisibility(bool is_visible) override {}
   MOCK_METHOD(void,
               SetImmersiveVideoOptions,
@@ -149,6 +152,7 @@ class TestOverlayWindow : public VideoOverlayWindow {
 
  private:
   gfx::Size size_;
+  viz::SurfaceId surface_id_;
 };
 
 class PictureInPictureTestBrowserClient : public TestContentBrowserClient {
@@ -242,6 +246,7 @@ class PictureInPictureServiceImplTest : public RenderViewHostImplTestHarness {
   void TearDown() override {
     service_impl_ = nullptr;
     service_remote_.reset();
+    session_observer_receiver_.reset();
     RenderViewHostImplTestHarness::TearDown();
   }
 
@@ -266,6 +271,12 @@ class PictureInPictureServiceImplTest : public RenderViewHostImplTestHarness {
   mojo::PendingAssociatedRemote<media::mojom::MediaPlayer>
   BindMediaPlayerReceiverAndPassRemote() {
     return media_player_receiver_.BindMediaPlayerReceiverAndPassRemote();
+  }
+
+  mojo::PendingRemote<blink::mojom::PictureInPictureSessionObserver>
+  BindSessionObserverAndPassRemote() {
+    session_observer_receiver_.reset();
+    return session_observer_receiver_.BindNewPipeAndPassRemote();
   }
 
   void ResetMediaPlayerReceiver() { media_player_receiver_.receiver().reset(); }
@@ -370,6 +381,9 @@ class PictureInPictureServiceImplTest : public RenderViewHostImplTestHarness {
   raw_ptr<PictureInPictureServiceImpl> service_impl_;
   // Required to pass a valid PendingRemote to StartSession() in the tests.
   PictureInPictureMediaPlayerReceiver media_player_receiver_;
+  DummyPictureInPictureSessionObserver session_observer_;
+  mojo::Receiver<blink::mojom::PictureInPictureSessionObserver>
+      session_observer_receiver_{&session_observer_};
   viz::SurfaceId surface_id_;
   media::VideoSpatialFormat spatial_format_;
   ImmersiveOptions default_immersive_options_;
@@ -1251,6 +1265,77 @@ TEST_F(PictureInPictureServiceImplTest,
     controller->Close(/*should_pause_video=*/false);
   });
   pip_contents.reset();
+}
+
+// Regression test for crbug.com/586834982 and crbug.com/586834802.
+TEST_F(PictureInPictureServiceImplTest, StartSessionWithEmptyNaturalSizeFails) {
+  auto* controller = GetController();
+
+  ON_CALL(delegate(), IsPictureInPictureEnabled())
+      .WillByDefault(testing::Return(true));
+  EXPECT_CALL(delegate(), EnterPictureInPicture(_)).Times(0);
+
+  mojo::Remote<blink::mojom::PictureInPictureSession> session_remote_out;
+  gfx::Size window_size_out(100, 100);
+  service().StartSession(player_id(), BindMediaPlayerReceiverAndPassRemote(),
+                         surface_id(), gfx::Size(), show_play_pause_button(),
+                         BindSessionObserverAndPassRemote(), source_bounds(),
+                         /*request_immersive=*/false, spatial_format(),
+                         BindSession(session_remote_out, window_size_out));
+
+  EXPECT_FALSE(session_remote_out);
+  EXPECT_TRUE(window_size_out.IsEmpty());
+  EXPECT_FALSE(controller->active_session_for_testing());
+}
+
+// Regression test for crbug.com/586834982 and crbug.com/576771786.
+TEST_F(PictureInPictureServiceImplTest,
+       UpdateWithEmptyNaturalSizePreservesWindowSize) {
+  auto* controller = GetController();
+
+  EXPECT_CALL(delegate(), IsPictureInPictureEnabled())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(delegate(), EnterPictureInPicture(contents()))
+      .WillRepeatedly(testing::Return(PictureInPictureResult::kSuccess));
+
+  mojo::Remote<blink::mojom::PictureInPictureSession> session_remote;
+  gfx::Size window_size_out;
+  service().StartSession(player_id(), BindMediaPlayerReceiverAndPassRemote(),
+                         surface_id(), window_size(), show_play_pause_button(),
+                         BindSessionObserverAndPassRemote(), source_bounds(),
+                         /*request_immersive=*/false, spatial_format(),
+                         BindSession(session_remote, window_size_out));
+  ASSERT_TRUE(session_remote);
+  ASSERT_EQ(window_size(), controller->GetSize());
+
+  auto* test_window =
+      static_cast<TestOverlayWindow*>(controller->GetWindowForTesting());
+  ASSERT_NE(nullptr, test_window);
+  ASSERT_EQ(surface_id(), test_window->surface_id());
+
+  const viz::SurfaceId updated_surface_id(
+      viz::FrameSinkId(1, 1),
+      viz::LocalSurfaceId(
+          12, base::UnguessableToken::CreateForTesting(0x222222, 0)));
+  PictureInPictureMediaPlayerReceiver updated_player_receiver;
+  session_remote->Update(
+      player_id() + 1,
+      updated_player_receiver.BindMediaPlayerReceiverAndPassRemoteForPipe(),
+      updated_surface_id, gfx::Size(), show_play_pause_button());
+  session_remote.FlushForTesting();
+
+  EXPECT_EQ(window_size(), controller->GetSize());
+  EXPECT_EQ(updated_surface_id, test_window->surface_id());
+
+  // Direct `EmbedSurface()` with an empty natural size must also preserve the
+  // existing window size while still updating the embedded surface id.
+  const viz::SurfaceId direct_surface_id(
+      viz::FrameSinkId(1, 1),
+      viz::LocalSurfaceId(
+          13, base::UnguessableToken::CreateForTesting(0x333333, 0)));
+  controller->EmbedSurface(direct_surface_id, gfx::Size());
+  EXPECT_EQ(window_size(), controller->GetSize());
+  EXPECT_EQ(direct_surface_id, test_window->surface_id());
 }
 
 }  // namespace content

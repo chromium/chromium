@@ -498,6 +498,20 @@ TEST_F(VideoOverlayWindowViewsTest, UpdateNaturalSizeDoesNotMoveWindow) {
   EXPECT_EQ(gfx::Rect(100, 100, 600, 300), overlay_window().GetBounds());
 }
 
+// Regression test for crbug.com/576771786 and crbug.com/586834982.
+TEST_F(VideoOverlayWindowViewsTest, IgnoreEmptyNaturalSize) {
+  overlay_window().UpdateNaturalSize({400, 200});
+  overlay_window().ShowInactive();
+  const gfx::Rect initial_bounds = overlay_window().GetBounds();
+
+  overlay_window().UpdateNaturalSize({0, 0});
+  overlay_window().UpdateNaturalSize({0, 200});
+  overlay_window().UpdateNaturalSize({400, 0});
+
+  EXPECT_EQ(gfx::Size(400, 200), overlay_window().GetNaturalSize());
+  EXPECT_EQ(initial_bounds, overlay_window().GetBounds());
+}
+
 // Tests that the OverlayWindowFrameView does not accept events so they can
 // propagate to the overlay.
 TEST_F(VideoOverlayWindowViewsTest, HitTestFrameView) {

@@ -85,6 +85,14 @@ void PictureInPictureServiceImpl::StartSession(
   // and will be destroyed when the controller releases or runs the callback.
   immersive_confirmation_weak_factory_.InvalidateWeakPtrs();
 
+  // Reject sessions with an empty natural size before creating a PiP session or
+  // window, matching the other early-return failure paths by dropping the
+  // pending remotes and returning a null session via `callback`.
+  if (natural_size.IsEmpty()) {
+    std::move(callback).Run(mojo::NullRemote(), gfx::Size());
+    return;
+  }
+
   auto pending_session = std::make_unique<PendingSession>(
       player_id, std::move(player_remote), surface_id, natural_size,
       show_play_pause_button, std::move(observer), source_bounds,
