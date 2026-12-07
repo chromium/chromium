@@ -6,7 +6,9 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/devtools/devtools_ui_bindings.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
+#include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/glic/glic_selection_observer.h"
 #include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/public/features.h"
@@ -40,6 +42,9 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
+#include "extensions/test/test_extension_dir.h"
 #include "printing/buildflags/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -1195,6 +1200,92 @@ IN_PROC_BROWSER_TEST_F(GlicInternalContextMenuBrowserTest,
   DevToolsWindow* window = observer.devtools_window();
   EXPECT_TRUE(window);
   observer.CloseAllSync();
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicInternalContextMenuBrowserTest,
+    GuestContextMenuInspectElementDoesNotLoadDevToolsExtensions) {
+  extensions::TestExtensionDir extension_dir;
+  extension_dir.WriteManifest(R"({
+    "name": "DevTools Extension",
+    "version": "1",
+    "manifest_version": 3,
+    "devtools_page": "devtools.html"
+  })");
+  extension_dir.WriteFile(FILE_PATH_LITERAL("devtools.html"),
+                          "<!doctype html>");
+
+  extensions::ChromeTestExtensionLoader loader(GetProfile());
+  scoped_refptr<const extensions::Extension> extension =
+      loader.LoadExtension(extension_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  auto has_extension_frame = [&](content::WebContents* devtools_contents) {
+    bool found = false;
+    devtools_contents->GetPrimaryMainFrame()->ForEachRenderFrameHost(
+        [&](content::RenderFrameHost* rfh) {
+          if (rfh->GetLastCommittedURL().SchemeIs(
+                  extensions::kExtensionScheme) &&
+              rfh->GetLastCommittedURL().host() == extension->id()) {
+            found = true;
+          }
+        });
+    return found;
+  };
+
+  // Inspect the Glic guest and verify the DevTools extension is never loaded.
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+  ASSERT_TRUE(guest_contents->IsPrivileged());
+
+  content::ContextMenuParams params;
+  params.page_url = guest_contents->GetVisibleURL();
+  auto menu = std::make_unique<TestRenderViewContextMenu>(
+      *guest_contents->GetPrimaryMainFrame(), params);
+  menu->Init();
+  ASSERT_TRUE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_INSPECTELEMENT));
+
+  DevToolsWindowCreationObserver observer;
+  menu->ExecuteCommand(IDC_CONTENT_CONTEXT_INSPECTELEMENT, 0);
+  observer.WaitForLoad();
+  DevToolsWindow* glic_devtools = observer.devtools_window();
+  ASSERT_TRUE(glic_devtools);
+
+  content::WebContents* glic_devtools_contents =
+      glic_devtools->GetDevToolsWebContents();
+  ASSERT_TRUE(glic_devtools_contents);
+  DevToolsUIBindings* glic_bindings =
+      DevToolsUIBindings::ForWebContents(glic_devtools_contents);
+  ASSERT_TRUE(glic_bindings);
+  EXPECT_TRUE(glic_bindings->GetDevToolsExtensionIdsForTesting().empty());
+  // Flush the DevTools frontend IPC queue and confirm no extension frame
+  // exists.
+  ASSERT_TRUE(content::ExecJs(glic_devtools_contents, "true"));
+  EXPECT_FALSE(has_extension_frame(glic_devtools_contents));
+  observer.CloseAllSync();
+
+  // Control: the same extension loads when DevTools inspects a normal tab.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(PlatformBrowserTest::browser(),
+                                           GetSimpleTestUrl()));
+  content::WebContents* normal_tab =
+      PlatformBrowserTest::browser()->tab_strip_model()->GetActiveWebContents();
+  DevToolsWindow* normal_devtools =
+      DevToolsWindowTesting::OpenDevToolsWindowSync(normal_tab,
+                                                    /*is_docked=*/false);
+  ASSERT_TRUE(normal_devtools);
+  content::WebContents* normal_devtools_contents =
+      normal_devtools->GetDevToolsWebContents();
+  ASSERT_TRUE(normal_devtools_contents);
+  DevToolsUIBindings* normal_bindings =
+      DevToolsUIBindings::ForWebContents(normal_devtools_contents);
+  ASSERT_TRUE(normal_bindings);
+  EXPECT_TRUE(normal_bindings->GetDevToolsExtensionIdsForTesting().contains(
+      extension->id()));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return has_extension_frame(normal_devtools_contents); }));
+  DevToolsWindowTesting::CloseDevToolsWindowSync(normal_devtools);
 }
 
 // Runs with the native loading placeholder disabled and enabled. With the

@@ -2749,6 +2749,236 @@ TEST_F(DevToolsUIBindingsExtensionsTest, DoesNotAddExtensionsToRemoteFrontend) {
           extension_->url()));
 }
 
+TEST_F(DevToolsUIBindingsExtensionsTest,
+       DoesNotAddExtensionsForPrivilegedWebContents) {
+  content::WebContents::CreateParams params(profile_.get());
+  params.privileged_params.emplace();
+  std::unique_ptr<content::WebContents> privileged_contents(
+      content::WebContentsTester::CreateTestWebContents(params));
+  ASSERT_TRUE(privileged_contents->IsPrivileged());
+
+  bindings_->SetDelegate(
+      new MockDevToolsUIBindingsDelegate(privileged_contents.get()));
+
+  EXPECT_CALL(*bindings_, CallClientMethodImpl(
+                              "DevToolsAPI", "setOriginsForbiddenForExtensions",
+                              _, _, _, _))
+      .Times(0);
+  EXPECT_CALL(*bindings_,
+              CallClientMethodImpl("DevToolsAPI", "addExtensions", _, _, _, _))
+      .Times(0);
+
+  content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  content::MockNavigationHandle handle(
+      GURL("devtools://devtools/bundled/devtools_app.html"),
+      web_contents_->GetPrimaryMainFrame());
+  handle.set_is_in_primary_main_frame(true);
+  handle.set_is_renderer_initiated(false);
+  bindings_->ReadyToCommitNavigationForTesting(&handle);
+  ASSERT_TRUE(bindings_->IsTrustedLocalFrontend());
+
+  static_cast<DevToolsEmbedderMessageDispatcher::Delegate*>(bindings_.get())
+      ->LoadCompleted();
+
+  EXPECT_FALSE(
+      content::ChildProcessSecurityPolicy::GetInstance()->CanRequestURL(
+          web_contents_->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID(),
+          extension_->url()));
+
+  // The privileged gate stays latched even if the inspected WebContents
+  // pointer later becomes null.
+  bindings_->SetDelegate(new MockDevToolsUIBindingsDelegate(nullptr));
+  bindings_->RegisterExtensionsAPIForTesting("chrome-extension://abcdef",
+                                             "extensionAPI");
+  EXPECT_TRUE(bindings_->GetExtensionsAPIForTesting().empty());
+}
+
+TEST_F(DevToolsUIBindingsExtensionsTest,
+       DoesNotAddExtensionsWhenAttachedToPrivilegedAgentHost) {
+  content::WebContents::CreateParams params(profile_.get());
+  params.privileged_params.emplace();
+  std::unique_ptr<content::WebContents> privileged_contents(
+      content::WebContentsTester::CreateTestWebContents(params));
+  ASSERT_TRUE(privileged_contents->IsPrivileged());
+
+  // Simulate frame/worker inspection where the delegate has no inspected
+  // WebContents and the privileged target is only known via the agent host.
+  bindings_->SetDelegate(new MockDevToolsUIBindingsDelegate(nullptr));
+  scoped_refptr<content::DevToolsAgentHost> agent_host =
+      content::DevToolsAgentHost::GetOrCreateFor(privileged_contents.get());
+  bindings_->AttachTo(agent_host);
+
+  EXPECT_CALL(*bindings_, CallClientMethodImpl(
+                              "DevToolsAPI", "setOriginsForbiddenForExtensions",
+                              _, _, _, _))
+      .Times(0);
+  EXPECT_CALL(*bindings_,
+              CallClientMethodImpl("DevToolsAPI", "addExtensions", _, _, _, _))
+      .Times(0);
+
+  content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  content::MockNavigationHandle handle(
+      GURL("devtools://devtools/bundled/devtools_app.html"),
+      web_contents_->GetPrimaryMainFrame());
+  handle.set_is_in_primary_main_frame(true);
+  handle.set_is_renderer_initiated(false);
+  bindings_->ReadyToCommitNavigationForTesting(&handle);
+  ASSERT_TRUE(bindings_->IsTrustedLocalFrontend());
+
+  static_cast<DevToolsEmbedderMessageDispatcher::Delegate*>(bindings_.get())
+      ->LoadCompleted();
+
+  EXPECT_FALSE(
+      content::ChildProcessSecurityPolicy::GetInstance()->CanRequestURL(
+          web_contents_->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID(),
+          extension_->url()));
+  bindings_->Detach();
+}
+
+namespace {
+
+class FakeWorkerDevToolsAgentHost : public content::DevToolsAgentHost {
+ public:
+  explicit FakeWorkerDevToolsAgentHost(content::RenderProcessHost* process_host)
+      : process_host_(process_host) {}
+
+  std::string CreateIOStreamFromData(
+      scoped_refptr<base::RefCountedMemory>) override {
+    return "";
+  }
+  bool AttachClient(content::DevToolsAgentHostClient* client) override {
+    return true;
+  }
+  bool DetachClient(content::DevToolsAgentHostClient* client) override {
+    return true;
+  }
+  bool IsAttached() override { return false; }
+  void DispatchProtocolMessage(content::DevToolsAgentHostClient* client,
+                               base::span<const uint8_t> message) override {}
+  void InspectElement(content::RenderFrameHost* frame_host,
+                      int x,
+                      int y) override {}
+  std::string GetId() override { return "fake-worker-id"; }
+  std::string GetParentId() override { return ""; }
+  std::string GetOpenerId() override { return ""; }
+  bool CanAccessOpener() override { return false; }
+  std::string GetOpenerFrameId() override { return ""; }
+  std::string GetParentFrameId() override { return ""; }
+  content::WebContents* GetWebContents() override { return nullptr; }
+  content::BrowserContext* GetBrowserContext() override {
+    return process_host_ ? process_host_->GetBrowserContext() : nullptr;
+  }
+  void DisconnectWebContents() override {}
+  void ConnectWebContents(content::WebContents* web_contents) override {}
+  std::string GetType() override { return kTypeServiceWorker; }
+  std::string GetTitle() override { return ""; }
+  std::string GetDescription() override { return ""; }
+  GURL GetURL() override { return GURL(); }
+  GURL GetFaviconURL() override { return GURL(); }
+  std::string GetFrontendURL() override { return ""; }
+  bool Activate() override { return false; }
+  void Reload() override {}
+  bool Close() override { return false; }
+  base::TimeTicks GetLastActivityTime() override { return base::TimeTicks(); }
+  void ForceDetachAllSessions() override {}
+  content::RenderProcessHost* GetProcessHost() override {
+    return process_host_;
+  }
+  content::StoragePartition* GetStoragePartition() override { return nullptr; }
+
+ protected:
+  ~FakeWorkerDevToolsAgentHost() override = default;
+
+ private:
+  raw_ptr<content::RenderProcessHost> process_host_;
+};
+
+}  // namespace
+
+TEST_F(DevToolsUIBindingsExtensionsTest,
+       DoesNotAddExtensionsWhenAttachedViaBrowserTargetToPrivilegedProcess) {
+  content::WebContents::CreateParams params(profile_.get());
+  params.privileged_params.emplace();
+  std::unique_ptr<content::WebContents> privileged_contents(
+      content::WebContentsTester::CreateTestWebContents(params));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      privileged_contents.get(), GURL("https://example.com"));
+  content::RenderProcessHost* privileged_process =
+      privileged_contents->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(privileged_process->IsPrivileged());
+
+  // Simulate worker inspection via AttachViaBrowserTarget() where
+  // GetWebContents() is null and only GetProcessHost()->IsPrivileged() is true.
+  bindings_->SetDelegate(new MockDevToolsUIBindingsDelegate(nullptr));
+  auto worker_host =
+      base::MakeRefCounted<FakeWorkerDevToolsAgentHost>(privileged_process);
+  bindings_->AttachViaBrowserTarget(worker_host);
+
+  EXPECT_CALL(*bindings_, CallClientMethodImpl(
+                              "DevToolsAPI", "setOriginsForbiddenForExtensions",
+                              _, _, _, _))
+      .Times(0);
+  EXPECT_CALL(*bindings_,
+              CallClientMethodImpl("DevToolsAPI", "addExtensions", _, _, _, _))
+      .Times(0);
+
+  content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  content::MockNavigationHandle handle(
+      GURL("devtools://devtools/bundled/devtools_app.html"),
+      web_contents_->GetPrimaryMainFrame());
+  handle.set_is_in_primary_main_frame(true);
+  handle.set_is_renderer_initiated(false);
+  bindings_->ReadyToCommitNavigationForTesting(&handle);
+  ASSERT_TRUE(bindings_->IsTrustedLocalFrontend());
+
+  static_cast<DevToolsEmbedderMessageDispatcher::Delegate*>(bindings_.get())
+      ->LoadCompleted();
+
+  EXPECT_FALSE(
+      content::ChildProcessSecurityPolicy::GetInstance()->CanRequestURL(
+          web_contents_->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID(),
+          extension_->url()));
+  bindings_->Detach();
+}
+
+TEST_F(DevToolsUIBindingsExtensionsTest,
+       PreservesPrivilegedLatchAcrossConstructorAndTransferDelegate) {
+  content::WebContents::CreateParams params(profile_.get());
+  params.privileged_params.emplace();
+  std::unique_ptr<content::WebContents> privileged_contents(
+      content::WebContentsTester::CreateTestWebContents(params));
+  ASSERT_TRUE(privileged_contents->IsPrivileged());
+
+  bindings_->SetDelegate(
+      new MockDevToolsUIBindingsDelegate(privileged_contents.get()));
+  // Clear the delegate's WebContents pointer so only the latch remains set.
+  bindings_->SetDelegate(new MockDevToolsUIBindingsDelegate(nullptr));
+
+  // A new DevToolsUIBindings constructed for the same WebContents inherits the
+  // privileged latch.
+  auto replacement_bindings =
+      std::make_unique<testing::NiceMock<TestDevToolsUIBindings>>(
+          web_contents_);
+  replacement_bindings->RegisterExtensionsAPIForTesting(
+      "chrome-extension://abcdef", "extensionAPI");
+  EXPECT_TRUE(replacement_bindings->GetExtensionsAPIForTesting().empty());
+
+  // TransferDelegate() also propagates the privileged latch to a bindings
+  // instance created on a separate WebContents.
+  content::WebContents* other_web_contents =
+      web_contents_factory_.CreateWebContents(profile_.get());
+  auto transferred_bindings =
+      std::make_unique<testing::NiceMock<TestDevToolsUIBindings>>(
+          other_web_contents);
+  bindings_->TransferDelegate(*transferred_bindings);
+  transferred_bindings->RegisterExtensionsAPIForTesting(
+      "chrome-extension://abcdef", "extensionAPI");
+  EXPECT_TRUE(transferred_bindings->GetExtensionsAPIForTesting().empty());
+}
+
 TEST_F(DevToolsUIBindingsExtensionsTest, AddsExtensionsToLocalFrontend) {
   EXPECT_CALL(*bindings_, CallClientMethodImpl(
                               "DevToolsAPI", "setOriginsForbiddenForExtensions",
