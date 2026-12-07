@@ -262,6 +262,7 @@ source_set("browser_tests") {
     "//content/public/browser",
     "//content/test:test_support",
     "//extensions/common",
+    "//mojo/public/cpp/test_support:test_utils",
     "//testing/gtest",
     "//third_party/blink/public/common",
     "//ui/base",

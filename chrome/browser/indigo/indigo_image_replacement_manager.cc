@@ -4,6 +4,8 @@
 
 #include "chrome/browser/indigo/indigo_image_replacement_manager.h"
 
+#include <string_view>
+
 #include "base/check.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
@@ -268,6 +270,19 @@ IndigoImageReplacementManager::GetTrackedReplacementIds() const {
 void IndigoImageReplacementManager::ReplacementFrameAttached(
     const blink::LocalFrameToken& replacement_frame_token,
     blink::mojom::ReplacementDataPtr replacement_data) {
+  auto& image_replacement = receivers_.current_context();
+  if (image_replacement.frame_tree_node_id()) {
+    ReportBadMessage("Replacement frame already attached!");
+    return;
+  }
+
+  // The original image is shown in the extension frame, and the primary's is
+  // also used for generating.
+  if (replacement_data->original_image->webp_bytes.size() == 0) {
+    ReportBadMessage("Replacement has no original image!");
+    return;
+  }
+
   content::RenderFrameHost* image_replacement_subframe =
       content::RenderFrameHost::FromFrameToken(
           content::GlobalRenderFrameHostToken(
@@ -282,25 +297,17 @@ void IndigoImageReplacementManager::ReplacementFrameAttached(
   }
 
   if (image_replacement_subframe->GetParent() != &page().GetMainDocument()) {
-    receivers_.ReportBadMessage(
-        "Frame is not a child of the current document!");
-    return;
-  }
-
-  auto& image_replacement = receivers_.current_context();
-  if (image_replacement.frame_tree_node_id()) {
-    receivers_.ReportBadMessage("Replacement frame already attached!");
+    ReportBadMessage("Frame is not a child of the current document!");
     return;
   }
 
   content::FrameTreeNodeId frame_tree_node_id =
       image_replacement_subframe->GetFrameTreeNodeId();
+  // Read the shared memory only once.
   std::vector<uint8_t> image_bytes_copy;
-  if (replacement_data->original_image) {
-    image_bytes_copy.assign_range(replacement_data->original_image->webp_bytes);
-  }
+  image_bytes_copy.assign_range(replacement_data->original_image->webp_bytes);
   image_replacement.ReplacementFrameAttached(
-      frame_tree_node_id, std::move(image_bytes_copy),
+      frame_tree_node_id, image_bytes_copy,
       replacement_data->tracked_element_id, replacement_data->object_fit);
 
   content::WebContents* web_contents =
@@ -344,10 +351,7 @@ void IndigoImageReplacementManager::ReplacementFrameAttached(
 
   // Cache a copy of the primary replacement's original image bytes to use for
   // regeneration.
-  if (replacement_data->original_image) {
-    primary_original_image_webp_bytes_.assign_range(
-        replacement_data->original_image->webp_bytes);
-  }
+  primary_original_image_webp_bytes_ = std::move(image_bytes_copy);
 
   if (HasCachedImage()) {
     const auto input_hash =
@@ -466,19 +470,29 @@ void IndigoImageReplacementManager::CancelActiveRequest() {
 }
 
 void IndigoImageReplacementManager::OnReceiverDisconnected() {
-  if (receivers_.current_receiver() == primary_receiver_id_) {
+  OnReplacementDisconnected(receivers_.current_context().is_primary());
+}
+
+void IndigoImageReplacementManager::OnReplacementDisconnected(bool is_primary) {
+  if (is_primary) {
     primary_receiver_id_ = std::nullopt;
   }
-  IndigoImageReplacement& replacement = receivers_.current_context();
   // If the primary replacement is disconnected prior to receiving the generated
   // image, we reset all replacements.
-  if (replacement.is_primary() &&
+  if (is_primary &&
       (state_ == State::kWaitingForPrimary || state_ == State::kGenerating)) {
     DVLOG(1) << "Primary image replacement disconnected before receiving "
                 "generated image";
     Reset(ResetType::kResetReplacementsAndContentScript);
     ShowErrorToast(IndigoTransformationResult::kPrimaryImageDisconnected);
   }
+}
+
+void IndigoImageReplacementManager::ReportBadMessage(std::string_view error) {
+  // Removing the receiver destroys its context, so read it first.
+  const bool is_primary = receivers_.current_context().is_primary();
+  receivers_.ReportBadMessage(error);
+  OnReplacementDisconnected(is_primary);
 }
 
 void IndigoImageReplacementManager::Reset(ResetType reset_type) {
