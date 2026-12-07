@@ -1,11 +1,13 @@
 // Copyright 2025 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+
 package org.chromium.chrome.browser.educational_tip;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,25 +17,25 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.CallbackController;
-import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.educational_tip.cards.HistorySyncPromoCoordinator;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.setup_list.SetupListManager;
-import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncCoordinator;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.identitymanager.PrimaryAccountChangeEvent;
@@ -48,6 +50,7 @@ import java.util.Set;
 @EnableFeatures(SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT)
 public class HistorySyncPromoCoordinatorUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+
     @Mock private Runnable mOnModuleClickedCallback;
     @Mock private Runnable mRemoveModuleCallback;
     @Mock private EducationTipModuleActionDelegate mActionDelegate;
@@ -57,16 +60,19 @@ public class HistorySyncPromoCoordinatorUnitTest {
     @Mock private SyncService mSyncService;
     @Mock private SetupListManager mSetupListManager;
     @Mock private BottomSheetSigninAndHistorySyncCoordinator mSignInCoordinator;
-    private NonNullObservableSupplier<Profile> mProfileSupplier;
 
+    @Captor
+    private ArgumentCaptor<BottomSheetSigninAndHistorySyncCoordinator.Delegate>
+            mSignInDelegateCaptor;
+
+    private CallbackController mCallbackController;
     private HistorySyncPromoCoordinator mHistorySyncPromoCoordinator;
 
     @Before
     public void setUp() {
-        mProfileSupplier = ObservableSuppliers.createNonNull(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
-        when(mActionDelegate.getProfileSupplier()).thenReturn(mProfileSupplier);
+        when(mActionDelegate.getProfileSupplier())
+                .thenReturn(ObservableSuppliers.createNonNull(mProfile));
         IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
         when(mIdentityServicesProvider.getIdentityManager(mProfile)).thenReturn(mIdentityManager);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
@@ -75,10 +81,11 @@ public class HistorySyncPromoCoordinatorUnitTest {
                         any(), eq(SigninAccessPoint.HISTORY_SYNC_EDUCATIONAL_TIP)))
                 .thenReturn(mSignInCoordinator);
 
+        mCallbackController = new CallbackController();
         mHistorySyncPromoCoordinator =
                 new HistorySyncPromoCoordinator(
                         mOnModuleClickedCallback,
-                        new CallbackController(),
+                        mCallbackController,
                         mActionDelegate,
                         mRemoveModuleCallback);
     }
@@ -121,11 +128,23 @@ public class HistorySyncPromoCoordinatorUnitTest {
 
         mHistorySyncPromoCoordinator.syncStateChanged();
 
-        // Should call remove, NOT mark complete.
         verify(mRemoveModuleCallback).run();
-        String expectedKey =
-                SetupListModuleUtils.getCompletionKeyForModule(ModuleType.HISTORY_SYNC_PROMO);
-        assertFalse(ChromeSharedPreferences.getInstance().readBoolean(expectedKey, false));
+        verify(mSetupListManager, never()).setModuleCompleted(anyInt(), anyBoolean());
+    }
+
+    @Test
+    public void testSyncStateChanged_IncompleteSyncTypes_DoesNotRemoveModule() {
+        when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.BOOKMARKS));
+        mHistorySyncPromoCoordinator.syncStateChanged();
+
+        when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.HISTORY));
+        mHistorySyncPromoCoordinator.syncStateChanged();
+
+        when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.TABS));
+        mHistorySyncPromoCoordinator.syncStateChanged();
+
+        verify(mRemoveModuleCallback, never()).run();
+        verify(mSetupListManager, never()).setModuleCompleted(anyInt(), anyBoolean());
     }
 
     @Test
@@ -137,32 +156,22 @@ public class HistorySyncPromoCoordinatorUnitTest {
     }
 
     @Test
-    public void testCardRemovedOnWhenHistorySyncUpdated() {
-        when(mSyncService.getSelectedTypes())
-                .thenReturn(Set.of(UserSelectableType.HISTORY, UserSelectableType.TABS));
-
-        mHistorySyncPromoCoordinator.syncStateChanged();
-
-        verify(mRemoveModuleCallback).run();
-    }
-
-    @Test
-    public void testCardNotRemovedOnWhenOtherSyncTypeUpdated() {
-        when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.BOOKMARKS));
-
-        mHistorySyncPromoCoordinator.syncStateChanged();
+    public void testOnPrimaryAccountChanged_AccountSet_DoesNotRemoveModule() {
+        mHistorySyncPromoCoordinator.onPrimaryAccountChanged(
+                new PrimaryAccountChangeEvent(PrimaryAccountChangeEvent.Type.SET));
 
         verify(mRemoveModuleCallback, never()).run();
     }
 
     @Test
     @DisableFeatures(SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT)
-    public void testOnCardClicked_legacy() {
+    public void testOnCardClicked_Legacy() {
         mHistorySyncPromoCoordinator.onCardClicked();
 
-        verify(mActionDelegate).showHistorySyncOptInLegacy(eq(mRemoveModuleCallback));
+        verify(mActionDelegate).showHistorySyncOptInLegacy(mRemoveModuleCallback);
         verify(mOnModuleClickedCallback).run();
-        verify(mSignInCoordinator, never()).startSigninFlow(any());
+        verify(mActionDelegate, never())
+                .createBottomSheetSigninAndHistorySyncCoordinator(any(), anyInt());
     }
 
     @Test
@@ -173,5 +182,41 @@ public class HistorySyncPromoCoordinatorUnitTest {
         verify(mSignInCoordinator).startSigninFlow(any());
         verify(mOnModuleClickedCallback).run();
         verify(mActionDelegate, never()).showHistorySyncOptInLegacy(any());
+    }
+
+    @Test
+    public void testOnFlowComplete_RemovesModule() {
+        verify(mActionDelegate)
+                .createBottomSheetSigninAndHistorySyncCoordinator(
+                        mSignInDelegateCaptor.capture(),
+                        eq(SigninAccessPoint.HISTORY_SYNC_EDUCATIONAL_TIP));
+
+        mSignInDelegateCaptor
+                .getValue()
+                .onFlowComplete(SigninAndHistorySyncCoordinator.Result.aborted());
+        verify(mRemoveModuleCallback).run();
+    }
+
+    @Test
+    public void testDestroy_UnregistersObserversAndCancelsCallbacks() {
+        verify(mActionDelegate)
+                .createBottomSheetSigninAndHistorySyncCoordinator(
+                        mSignInDelegateCaptor.capture(),
+                        eq(SigninAccessPoint.HISTORY_SYNC_EDUCATIONAL_TIP));
+
+        mHistorySyncPromoCoordinator.destroy();
+        mCallbackController.destroy();
+
+        verify(mIdentityManager).removeObserver(mHistorySyncPromoCoordinator);
+        verify(mSyncService).removeSyncStateChangedListener(mHistorySyncPromoCoordinator);
+        verify(mSignInCoordinator).destroy();
+
+        mHistorySyncPromoCoordinator.onCardClicked();
+        mSignInDelegateCaptor
+                .getValue()
+                .onFlowComplete(SigninAndHistorySyncCoordinator.Result.aborted());
+        verify(mSignInCoordinator, never()).startSigninFlow(any());
+        verify(mOnModuleClickedCallback, never()).run();
+        verify(mRemoveModuleCallback, never()).run();
     }
 }
