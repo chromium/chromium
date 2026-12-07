@@ -9,6 +9,7 @@
 #include <optional>
 #include <string_view>
 
+#include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/thread_checker.h"
@@ -43,6 +44,11 @@ class Muxer;
 }  // namespace media
 
 namespace blink {
+
+// Kill switch for coarsening encoded frame timestamps with the dedicated media
+// `TimeClamper`.
+MODULES_EXPORT BASE_DECLARE_FEATURE(
+    kMediaRecorderDedicatedMediaTimestampClamper);
 
 class MediaRecorder;
 class MediaStreamDescriptor;
@@ -188,10 +194,17 @@ class MODULES_EXPORT MediaRecorderHandler final
       base::TimeTicks timestamp);
   void WriteData(base::span<const uint8_t> data);
 
-  // Coarsens `timestamp` to the resolution of `performance.now()` in the
-  // recorder's execution context. All timestamps reaching the muxer must pass
-  // through this, since the muxed bytes are exposed to the page.
+  // Coarsens a trusted clock reading (e.g. `base::TimeTicks::Now()`) to the
+  // resolution of `performance.now()` in the recorder's execution context,
+  // using the same clamper as `performance.now()`.
+  // Every timestamp reaching the muxer must pass through either this function
+  // or `CoarsenMediaTimestamp()`, since the muxed bytes are exposed to the
+  // page.
   base::TimeTicks CoarsenTimestamp(base::TimeTicks timestamp) const;
+
+  // Coarsens an encoded frame `timestamp` to the resolution of
+  // `performance.now()`, using the dedicated media clamper.
+  base::TimeTicks CoarsenMediaTimestamp(base::TimeTicks timestamp) const;
 
   // Updates recorded tracks live and enabled.
   void UpdateTracksLiveAndEnabled();
@@ -213,6 +226,9 @@ class MODULES_EXPORT MediaRecorderHandler final
 
   // Selects the resolution keyframe request timestamps are coarsened to.
   const bool cross_origin_isolated_capability_;
+
+  // Cached value of `kMediaRecorderDedicatedMediaTimestampClamper`.
+  const bool should_use_dedicated_media_clamper_;
 
   const scoped_refptr<base::SingleThreadTaskRunner> main_thread_task_runner_;
 

@@ -52,6 +52,7 @@
 #include "third_party/blink/renderer/modules/mediarecorder/media_recorder.h"
 #include "third_party/blink/renderer/modules/mediarecorder/video_track_recorder.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_video_track.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -74,6 +75,8 @@ using base::TimeTicks;
 namespace blink {
 
 BASE_FEATURE(kMediaRecorderSeekableWebm, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kMediaRecorderDedicatedMediaTimestampClamper,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -216,6 +219,8 @@ MediaRecorderHandler::MediaRecorderHandler(
     bool cross_origin_isolated_capability)
     : key_frame_config_(key_frame_config),
       cross_origin_isolated_capability_(cross_origin_isolated_capability),
+      should_use_dedicated_media_clamper_(base::FeatureList::IsEnabled(
+          kMediaRecorderDedicatedMediaTimestampClamper)),
       main_thread_task_runner_(std::move(main_thread_task_runner)),
       media_stream_observer_(std::make_unique<MediaStreamObserver>(this)) {}
 
@@ -1027,7 +1032,7 @@ void MediaRecorderHandler::HandleEncodedVideo(
   }
   if (!muxer_adapter_->OnEncodedVideo(params, std::move(encoded_data),
                                       std::move(codec_description),
-                                      CoarsenTimestamp(timestamp))) {
+                                      CoarsenMediaTimestamp(timestamp))) {
     recorder_->OnError(DOMExceptionCode::kUnknownError,
                        "Error muxing video data");
   }
@@ -1045,7 +1050,7 @@ void MediaRecorderHandler::OnEncodedAudio(
   }
   if (!muxer_adapter_->OnEncodedAudio(params, std::move(encoded_data),
                                       std::move(codec_description),
-                                      CoarsenTimestamp(timestamp))) {
+                                      CoarsenMediaTimestamp(timestamp))) {
     recorder_->OnError(DOMExceptionCode::kUnknownError,
                        "Error muxing audio data");
   }
@@ -1055,12 +1060,16 @@ base::TimeTicks MediaRecorderHandler::CoarsenTimestamp(
     base::TimeTicks timestamp) const {
   // The muxer serializes timestamps into the recorded bytes at a resolution
   // that can be finer than what `performance.now()` exposes (e.g. 30 kHz for
-  // MP4 video), and the bytes are handed to the page. Apply the same clamping
-  // as `performance.now()` so that recordings can't be used as a
-  // high-resolution timer. Clamping absolute time keeps the same grid as
-  // `Performance::MonotonicTimeToDOMHighResTimeStamp()`, and using the
-  // clamper backing `performance.now()` avoids exposing a second, differently
-  // jittered clock that could be combined with it.
+  // MP4 video), and the bytes are handed to the page. Coarsen them so that
+  // recordings cannot be used as a high-resolution timer. Clamping absolute
+  // time keeps the same grid as
+  // `Performance::MonotonicTimeToDOMHighResTimeStamp()`.
+  //
+  // This function is for trusted clock readings (the `Now()` values taken in
+  // `Pause()` and `Resume()`). They use the clamper backing
+  // `performance.now()`, so that the page does not get a second, differently
+  // jittered view of the same clock. Encoded frame timestamps use
+  // `CoarsenMediaTimestamp()`.
   if (timestamp.is_null()) {
     return timestamp;
   }
@@ -1069,6 +1078,21 @@ base::TimeTicks MediaRecorderHandler::CoarsenTimestamp(
   return base::TimeTicks() +
          base::Microseconds(
              std::round(clamped_ms * base::Time::kMicrosecondsPerMillisecond));
+}
+
+base::TimeTicks MediaRecorderHandler::CoarsenMediaTimestamp(
+    base::TimeTicks timestamp) const {
+  if (!should_use_dedicated_media_clamper_) {
+    return CoarsenTimestamp(timestamp);
+  }
+  if (timestamp.is_null()) {
+    return base::TimeTicks();
+  }
+  // Frame timestamps must not share clamping state with `performance.now()`,
+  // so they use the dedicated media clamper, like media timestamps elsewhere.
+  return base::TimeTicks() +
+         ClampMediaTimeResolutionAsTimeDelta(timestamp.since_origin(),
+                                             cross_origin_isolated_capability_);
 }
 
 void MediaRecorderHandler::OnAudioEncodingError(

@@ -15,6 +15,7 @@
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "media/audio/simple_sources.h"
 #include "media/base/audio_bus.h"
@@ -31,11 +32,13 @@
 #include "third_party/blink/public/web/web_heap.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/core/testing/scoped_mock_overlay_scrollbars.h"
+#include "third_party/blink/renderer/core/timing/time_clamper.h"
 #include "third_party/blink/renderer/modules/mediarecorder/audio_track_recorder.h"
 #include "third_party/blink/renderer/modules/mediarecorder/fake_encoded_video_frame.h"
 #include "third_party/blink/renderer/modules/mediarecorder/media_recorder.h"
 #include "third_party/blink/renderer/modules/mediarecorder/video_track_recorder.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_track_impl.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/modules/mediastream/mock_media_stream_registry.h"
 #include "third_party/blink/renderer/modules/mediastream/mock_media_stream_video_source.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
@@ -269,6 +272,12 @@ class MediaRecorderHandlerFixture : public ScopedMockOverlayScrollbars {
   static base::TimeTicks CoarsenTimestamp(const MediaRecorderHandler& handler,
                                           base::TimeTicks timestamp) {
     return handler.CoarsenTimestamp(timestamp);
+  }
+
+  static base::TimeTicks CoarsenMediaTimestamp(
+      const MediaRecorderHandler& handler,
+      base::TimeTicks timestamp) {
+    return handler.CoarsenMediaTimestamp(timestamp);
   }
 
   void OnAudioBusForTesting(const media::AudioBus& audio_bus) {
@@ -1368,6 +1377,55 @@ TEST_F(MediaRecorderHandlerAudioVideoTest,
   EXPECT_EQ(delta % base::Microseconds(5), base::TimeDelta());
   EXPECT_GE(delta, base::Microseconds(25));
   EXPECT_LE(delta, base::Microseconds(40));
+  media_recorder_handler_ = nullptr;
+}
+
+TEST_F(MediaRecorderHandlerAudioVideoTest,
+       CoarsenMediaTimestampUsesDedicatedMediaClamper) {
+  auto* handler = MakeGarbageCollected<MediaRecorderHandler>(
+      scheduler::GetSingleThreadTaskRunnerForTesting(),
+      KeyFrameRequestProcessor::Configuration(),
+      /*cross_origin_isolated_capability=*/false);
+  EXPECT_TRUE(CoarsenMediaTimestamp(*handler, base::TimeTicks()).is_null());
+
+  constexpr base::TimeDelta kResolution =
+      base::Microseconds(TimeClamper::kCoarseResolutionMicroseconds);
+  int diff_count = 0;
+  for (int i = 0; i < 64; ++i) {
+    const base::TimeDelta offset =
+        base::Seconds(10) + i * kResolution + kResolution / 2;
+    const base::TimeTicks timestamp = base::TimeTicks() + offset;
+    const base::TimeTicks coarsened =
+        CoarsenMediaTimestamp(*handler, timestamp);
+    EXPECT_EQ(coarsened.since_origin(),
+              ClampMediaTimeResolutionAsTimeDelta(offset, false));
+    if (coarsened != CoarsenTimestamp(*handler, timestamp)) {
+      ++diff_count;
+    }
+  }
+  EXPECT_GT(diff_count, 0);
+  media_recorder_handler_ = nullptr;
+}
+
+TEST_F(MediaRecorderHandlerAudioVideoTest,
+       CoarsenMediaTimestampMatchesCoarsenTimestampWhenFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      kMediaRecorderDedicatedMediaTimestampClamper);
+  auto* handler = MakeGarbageCollected<MediaRecorderHandler>(
+      scheduler::GetSingleThreadTaskRunnerForTesting(),
+      KeyFrameRequestProcessor::Configuration(),
+      /*cross_origin_isolated_capability=*/false);
+  EXPECT_TRUE(CoarsenMediaTimestamp(*handler, base::TimeTicks()).is_null());
+
+  constexpr base::TimeDelta kResolution =
+      base::Microseconds(TimeClamper::kCoarseResolutionMicroseconds);
+  for (int i = 0; i < 64; ++i) {
+    const base::TimeTicks timestamp = base::TimeTicks() + base::Seconds(10) +
+                                      i * kResolution + kResolution / 2;
+    EXPECT_EQ(CoarsenMediaTimestamp(*handler, timestamp),
+              CoarsenTimestamp(*handler, timestamp));
+  }
   media_recorder_handler_ = nullptr;
 }
 
