@@ -11,7 +11,7 @@
 import("//buildtools/deps_revisions.gni")
 
 assert(
-    libcxx_revision == "e5ef221cfdeef79aa417e98792d61df33671eab3",
+    libcxx_revision == "70601fd5b8dcb9f0ebf02fa290998c04484c40c7",
     "libcxx_headers.gni and third_party/libc++ are out of sync.$0x0A$0x0AIf you were messing around with the libc++ repository, run:$0x0A`buildtools/third_party/libc++/generate_libcxx_headers.py`$0x0A$0x0AIf the script doesn't resolve the error, file a bug to msta@ with reproduction details.$0x0A")
 
 libcxx_headers = [
@@ -710,7 +710,7 @@ libcxx_headers = [
   "//third_party/libc++/src/include/__ostream/put_character_sequence.h",
   "//third_party/libc++/src/include/__pstl/backend.h",
   "//third_party/libc++/src/include/__pstl/backend_fwd.h",
-  "//third_party/libc++/src/include/__pstl/backends/default.h",
+  "//third_party/libc++/src/include/__pstl/backends/composition.h",
   "//third_party/libc++/src/include/__pstl/backends/serial.h",
   "//third_party/libc++/src/include/__pstl/backends/statpart.h",
   "//third_party/libc++/src/include/__pstl/backends/statpart/any_of.h",
