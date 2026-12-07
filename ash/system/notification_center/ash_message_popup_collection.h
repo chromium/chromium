@@ -148,8 +148,10 @@ class ASH_EXPORT AshMessagePopupCollection
     void OnTrayBubbleBoundsChanged(TrayBubbleView* tray_bubble) override;
 
    private:
-    // Handles bubble visibility or bounds changes.
-    void HandleBubbleVisibilityOrBoundsChanged();
+    // Handles bubble visibility or bounds changes. `bubble_opened` is true when
+    // a corner-anchored status area bubble on this display has just become
+    // visible.
+    void HandleBubbleVisibilityOrBoundsChanged(bool bubble_opened);
 
     // Calculates the baseline offset applied when the hotseat is extended in
     // tablet mode and a corner anchored shelf pod bubble is not open.
@@ -184,8 +186,10 @@ class ASH_EXPORT AshMessagePopupCollection
     NotifierCollisionSurfaceType surface_type_ =
         NotifierCollisionSurfaceType::kNone;
 
-    // True if bubble changes are being handled in
-    // `HandleBubbleVisibilityOrBoundsChanged()`.
+    // True while bubble or popup collection collision changes are being
+    // handled, preventing mutual re-entrancy between
+    // `HandleBubbleVisibilityOrBoundsChanged()` and
+    // `OnPopupCollectionHeightChanged()`.
     bool is_handling_bubble_change_ = false;
 
     display::ScopedDisplayObserver display_observer_{this};
