@@ -816,6 +816,30 @@ public class MainSettingsFragmentTest {
                         any(Integer.class));
     }
 
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testSignInRowNotShownWhenNoAccountsAndAddingBlocked() {
+        mSyncTestRule.getSigninTestRule().setAddingAccountsAllowed(false);
+
+        startSettings();
+
+        assertNull(mMainSettings.findPreference(MainSettings.PREF_SIGN_IN));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testSignInRowShownWhenAccountOnDeviceAndAddingBlocked() {
+        final SigninTestRule signinTestRule = mSyncTestRule.getSigninTestRule();
+        signinTestRule.setAddingAccountsAllowed(false);
+        signinTestRule.addAccount(TestAccounts.ACCOUNT1);
+
+        startSettings();
+
+        assertSettingsExists(MainSettings.PREF_SIGN_IN, /* settingsFragmentClass= */ null);
+    }
+
     // Tests that no alert icon is visible if there are no identity errors.
     @Test
     @SmallTest

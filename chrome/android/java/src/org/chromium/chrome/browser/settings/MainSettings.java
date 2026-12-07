@@ -249,9 +249,9 @@ public class MainSettings extends ChromeBaseSettingsFragment
 
         SigninManager signinManager = IdentityServicesProvider.get().getSigninManager(getProfile());
         assumeNonNull(signinManager);
-        if (signinManager.isSigninSupported(/* requireUpdatedPlayServices= */ false)) {
-            signinManager.addSignInStateObserver(this);
-        }
+        // The observer is always added and removed, because isSigninSupported() can change while
+        // this page is open, so checking it in onDestroy() could skip the removal.
+        signinManager.addSignInStateObserver(this);
     }
 
     @Override
@@ -326,9 +326,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
 
         SigninManager signinManager = IdentityServicesProvider.get().getSigninManager(getProfile());
         assumeNonNull(signinManager);
-        if (signinManager.isSigninSupported(/* requireUpdatedPlayServices= */ false)) {
-            signinManager.removeSignInStateObserver(this);
-        }
+        signinManager.removeSignInStateObserver(this);
         if (mSigninCoordinator != null) {
             mSigninCoordinator.destroy();
             mSigninCoordinator = null;
