@@ -93,12 +93,21 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
 
     /** Use the CtaPageStation's subclass |newBuilder()|. */
     protected CtaPageStation(Config config) {
+        this(config, new ToolbarFacility());
+    }
+
+    /**
+     * Use the CtaPageStation's subclass |newBuilder()|.
+     *
+     * @param defaultToolbar the ToolbarFacility entered by default with this Station.
+     */
+    protected CtaPageStation(Config config, ToolbarFacility defaultToolbar) {
         super(ChromeTabbedActivity.class, config);
 
         declareEnterCondition(
                 new LayoutTypeVisibleCondition(mActivityElement, LayoutType.BROWSING));
 
-        mToolbar = declareDefaultChild(new ToolbarFacility());
+        mToolbar = declareDefaultChild(defaultToolbar);
     }
 
     /** Returns the ACTIVE toolbar of this Station. */

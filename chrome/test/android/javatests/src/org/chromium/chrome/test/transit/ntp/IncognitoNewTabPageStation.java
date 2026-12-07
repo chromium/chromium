@@ -18,21 +18,21 @@ import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ntp.IncognitoNewTabPage;
-import org.chromium.chrome.browser.omnibox.UrlBar;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.NativePageCondition;
+import org.chromium.chrome.test.transit.toolbar.ToolbarWithUrlBarFacility;
 
 /** The Incognito New Tab Page screen, with text about Incognito mode. */
 public class IncognitoNewTabPageStation extends CtaPageStation {
-    public ViewElement<UrlBar> urlBarElement;
     public ViewElement<View> iconElement;
     public ViewElement<View> goneIncognitoTextElement;
     public Element<IncognitoNewTabPage> nativePageElement;
 
     public IncognitoNewTabPageStation(Config config) {
-        super(config.withIncognito(true).withExpectedUrlSubstring(getOriginalNativeNtpUrl()));
+        super(
+                config.withIncognito(true).withExpectedUrlSubstring(getOriginalNativeNtpUrl()),
+                new ToolbarWithUrlBarFacility());
 
-        urlBarElement = declareView(URL_BAR);
         iconElement = declareView(withId(R.id.new_tab_incognito_icon));
         goneIncognitoTextElement = declareView(withText("You’ve gone Incognito"));
         nativePageElement =
@@ -59,6 +59,8 @@ public class IncognitoNewTabPageStation extends CtaPageStation {
 
     @Override
     protected TripBuilder clickUrlBarOrSearchBarTo() {
-        return urlBarElement.clickTo();
+        ToolbarWithUrlBarFacility toolbar = getActiveFacility(ToolbarWithUrlBarFacility.class);
+        assert toolbar != null : getName() + " has no active ToolbarWithUrlBarFacility";
+        return toolbar.urlBarElement.clickTo();
     }
 }

@@ -39,7 +39,7 @@ public class ToolbarFacility extends Facility<CtaPageStation> {
     public final OptionalViewElement<View> signinButtonElement;
 
     public ToolbarFacility() {
-        super("ToolbarFacility");
+        super();
 
         // TODO(crbug.com/41497463): These should be scoped, but for now they need to be unscoped
         // since they unintentionally still exist in the non-Hub tab switcher. They are mostly

@@ -46,6 +46,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -581,9 +582,13 @@ public class ToolbarTest {
         // 6. Exit the tab switcher.
         LayoutTestUtils.startShowingAndWaitForLayout(
                 mActivity.getLayoutManager(), LayoutType.BROWSING, false);
-        // TODO(crbug.com/428022848): Hop on with NewTabPageTestUtils once the NTP Stations handle
-        // bottom controls after exiting the Hub, where the toolbar view stays invisible.
-        ChromeTabUtils.waitForNtpLoaded(incognitoNtpTab);
+        IncognitoNewTabPageStation incognitoNtp =
+                IncognitoNewTabPageStation.newBuilder()
+                        .withTabAlreadySelected(incognitoNtpTab)
+                        .build();
+        Outcome.hopOnAt(mActivity, incognitoNtp)
+                .withoutDefaultChild(incognitoNtp.getDefaultToolbar())
+                .await();
 
         // 7. Verify accessibility order is restored.
         verifyBottomControlsAccessibilityOrder(toolbarPhone, incognitoNtpTab.getView());
