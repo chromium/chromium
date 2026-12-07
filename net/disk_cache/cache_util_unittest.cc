@@ -173,10 +173,10 @@ TEST_F(CacheUtilTest,
 
   // Make a child directory inaccessible so asynchronous recursive deletion
   // cannot remove it, while renaming `cache_dir_` itself still succeeds on all
-  // POSIX platforms (on macOS < 26, `rename(2)` returns EACCES if `cache_dir_`
-  // itself has mode 0).
+  // POSIX platforms (on Apple platforms, `rename(2)` can return EACCES if
+  // `cache_dir_` itself has mode 0).
   ASSERT_TRUE(base::SetPosixFilePermissions(dir1_, /*mode=*/0));
-#if !BUILDFLAG(IS_MAC)
+#if !BUILDFLAG(IS_APPLE)
   ASSERT_TRUE(base::SetPosixFilePermissions(cache_dir_, /*mode=*/0));
 #endif
   disk_cache::CleanupDirectory(cache_dir_,
