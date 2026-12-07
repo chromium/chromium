@@ -304,8 +304,7 @@ SceneState* GetSceneStateForScene(UIScene* scene) {
   }
 
   ChangeProfileReason reason;
-  if (IsGoogleOneDeepLinkEnabled() &&
-      IsGoogleOneDeepLinkURL(net::GURLWithNSURL(gaiaTask.URL), nullptr)) {
+  if (IsGoogleOneDeepLinkURL(net::GURLWithNSURL(gaiaTask.URL), nullptr)) {
     reason = ChangeProfileReason::kForGoogleOneSettings;
   } else if (gaiaTask.isFromShareExtension) {
     reason = ChangeProfileReason::kSwitchAccountsFromShareExtension;

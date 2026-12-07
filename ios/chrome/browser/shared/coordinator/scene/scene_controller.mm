@@ -1594,7 +1594,6 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   ChangeProfileReason reason;
   if (IsGoogleOneDeepLinkURL(net::GURLWithNSURL(context.context.URL),
                              nullptr)) {
-    CHECK(IsGoogleOneDeepLinkEnabled());
     reason = ChangeProfileReason::kForGoogleOneSettings;
   } else if ([self shareExtensionURLEligibleForAccountChange:context.context
                                                                  .URL]) {
@@ -1626,8 +1625,7 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
       accountChanges++;
     } else {
       GURL googleOneGURL;
-      if (IsGoogleOneDeepLinkEnabled() &&
-          IsGoogleOneDeepLinkURL(net::GURLWithNSURL(context.URL),
+      if (IsGoogleOneDeepLinkURL(net::GURLWithNSURL(context.URL),
                                  &googleOneGURL)) {
         if (GoogleOneAccountFromURL(googleOneGURL).length > 0) {
           accountChanges++;
@@ -1658,8 +1656,7 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
         [self shareExtensionURLEligibleForAccountChange:context.URL];
     GURL contextGURL = net::GURLWithNSURL(context.URL);
     GURL googleOneGURL;
-    BOOL isGoogleOne = IsGoogleOneDeepLinkEnabled() &&
-                       IsGoogleOneDeepLinkURL(contextGURL, &googleOneGURL);
+    BOOL isGoogleOne = IsGoogleOneDeepLinkURL(contextGURL, &googleOneGURL);
     if (!(isWidgetOrShare || isGoogleOne)) {
       continue;
     }

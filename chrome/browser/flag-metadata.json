@@ -9224,11 +9224,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "support-google-one-deep-link",
-    "owners": [ "olivierrobin@chromium.org", "qpubert@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "suppress-appkit-frame-adjustments-during-move-loop",
     "owners": [ "dpenning@chromium.org" ],
     "expiry_milestone": 160

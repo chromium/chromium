@@ -849,12 +849,6 @@ BASE_DECLARE_FEATURE(kIOSPhishGuardPasteShortcutAllTargets);
 // Returns true if `kIOSPhishGuardPasteShortcutAllTargets` is enabled.
 bool IsIOSPhishGuardPasteShortcutAllTargetsEnabled();
 
-// Enables Google One deep link support on startup.
-BASE_DECLARE_FEATURE(kSupportGoogleOneDeepLink);
-
-// Returns true if SupportGoogleOneDeepLink is enabled.
-bool IsGoogleOneDeepLinkEnabled();
-
 // Feature to enable Discover feed background refresh.
 BASE_DECLARE_FEATURE(kEnableDiscoverBackgroundRefresh);
 

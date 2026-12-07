@@ -39,7 +39,6 @@
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/google_one_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "net/base/apple/url_conversions.h"
 #import "url/gurl.h"
@@ -70,9 +69,8 @@ GURL ReplaceCustomSchemeWithHTTP(const GURL& url) {
   return url.ReplaceComponents(replacements);
 }
 
-// If `url` is a handled Google One deep link URL and the feature is enabled,
-// populates `out_url` (if non-null) with the normalized HTTPS GURL and returns
-// true.
+// If `url` is a handled Google One deep link URL, populates `out_url` (if
+// non-null) with the normalized HTTPS GURL and returns true.
 bool GetGoogleOneDeepLinkURL(NSURL* url, GURL* out_url) {
   if (!url) {
     return false;
@@ -82,15 +80,7 @@ bool GetGoogleOneDeepLinkURL(NSURL* url, GURL* out_url) {
       !IsCustomSchemeURL(external_gurl)) {
     return false;
   }
-  GURL candidate_url;
-  if (!IsGoogleOneDeepLinkURL(external_gurl, &candidate_url) ||
-      !IsGoogleOneDeepLinkEnabled()) {
-    return false;
-  }
-  if (out_url) {
-    *out_url = std::move(candidate_url);
-  }
-  return true;
+  return IsGoogleOneDeepLinkURL(external_gurl, out_url);
 }
 
 // Presents the Google One screen for `url` on the current browser of
@@ -193,8 +183,7 @@ BOOL ShouldFetchAppSwitcherParam(NSString* source_app_id, PrefService* prefs) {
     [self notifyURLOpenedWithSceneState:sceneState
                   openedViaChromeScheme:openedViaCustomScheme];
     GURL googleOneURL;
-    if (IsGoogleOneDeepLinkEnabled() &&
-        IsGoogleOneDeepLinkURL(externalGURL, &googleOneURL)) {
+    if (IsGoogleOneDeepLinkURL(externalGURL, &googleOneURL)) {
       externalGURL = GURL();
       __weak SceneState* weakSceneState = sceneState;
       postOpeningCompletion =

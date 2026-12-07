@@ -330,8 +330,7 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
     }
     GURL urlToOpen = externalURL;
     GURL googleOneURL;
-    BOOL isGoogleOneDeepLink = IsGoogleOneDeepLinkEnabled() &&
-                               IsGoogleOneDeepLinkURL(parsedURL, &googleOneURL);
+    BOOL isGoogleOneDeepLink = IsGoogleOneDeepLinkURL(parsedURL, &googleOneURL);
     if (isGoogleOneDeepLink) {
       urlToOpen = GURL();
       completeURL = net::NSURLWithGURL(googleOneURL);

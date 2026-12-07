@@ -831,16 +831,9 @@ TEST_F(TaskOrchestratorTest, TestClearTasksForSceneDuringProfileSwitch) {
   [change_profile_handler shutdown];
 }
 
-namespace {
-
-// Google One deep link opened by the task requiring an account switch.
-NSString* const kGoogleOneDeepLinkURL = @"https://one.google.com/deeplink";
-
-// Adds a Google One deep link task requiring an account switch to
-// `orchestrator`, then reaches `TaskExecutionUIReady`. Returns the handler that
-// received the resulting `ChangeProfileCommands` call.
-FakeChangeProfileCommands* SwitchProfileForGoogleOneDeepLinkTask(
-    TaskOrchestrator* orchestrator) {
+// Tests that a Google One deep link task requiring an account switch triggers
+// `ChangeProfileCommands` with `ChangeProfileReason::kForGoogleOneSettings`.
+TEST_F(TaskOrchestratorTest, TestProfileSwitchForGoogleOneDeepLink) {
   IOSChromeScopedTestingLocalState scoped_testing_local_state;
   TestProfileManagerIOS profile_manager;
 
@@ -877,44 +870,16 @@ FakeChangeProfileCommands* SwitchProfileForGoogleOneDeepLinkTask(
   TaskRequest* task = [TaskRequest
       taskForTestingWithScene:scene_state.scene
                        gaiaID:identity.gaiaId.ToNSString()
-                          URL:[NSURL URLWithString:kGoogleOneDeepLinkURL]];
+                          URL:[NSURL URLWithString:
+                                         @"https://one.google.com/deeplink"]];
   task.minimumStage = TaskExecutionStage::TaskExecutionUIReady;
 
-  [orchestrator addTaskRequest:task];
-  [orchestrator updateToStage:TaskExecutionStage::TaskExecutionUIReady
-                     forScene:scene_state];
-
-  return change_profile_handler;
-}
-
-}  // namespace
-
-// Tests that a Google One deep link task requiring an account switch triggers
-// `ChangeProfileCommands` with `ChangeProfileReason::kForGoogleOneSettings`.
-TEST_F(TaskOrchestratorTest, TestProfileSwitchForGoogleOneDeepLink) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kSupportGoogleOneDeepLink);
-
-  FakeChangeProfileCommands* change_profile_handler =
-      SwitchProfileForGoogleOneDeepLinkTask(orchestrator_);
+  [orchestrator_ addTaskRequest:task];
+  [orchestrator_ updateToStage:TaskExecutionStage::TaskExecutionUIReady
+                      forScene:scene_state];
 
   ASSERT_TRUE(change_profile_handler.lastChangeProfileParams.has_value());
   EXPECT_EQ(ChangeProfileReason::kForGoogleOneSettings,
-            change_profile_handler.lastChangeProfileParams->reason);
-  [change_profile_handler shutdown];
-}
-
-// Tests that a task with a Google One deep link URL and a `gaiaID` does not use
-// `ChangeProfileReason::kForGoogleOneSettings` when the feature is disabled.
-TEST_F(TaskOrchestratorTest, TestProfileSwitchForGoogleOneDeepLinkDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kSupportGoogleOneDeepLink);
-
-  FakeChangeProfileCommands* change_profile_handler =
-      SwitchProfileForGoogleOneDeepLinkTask(orchestrator_);
-
-  ASSERT_TRUE(change_profile_handler.lastChangeProfileParams.has_value());
-  EXPECT_EQ(ChangeProfileReason::kSwitchAccountsFromWidget,
             change_profile_handler.lastChangeProfileParams->reason);
   [change_profile_handler shutdown];
 }

@@ -1979,11 +1979,6 @@ inline constexpr char kStartSurfaceUserSettingName[] =
 inline constexpr char kStartSurfaceUserSettingDescription[] =
     "Enables the user setting toggle to control the Start Surface.";
 
-inline constexpr char kSupportGoogleOneDeepLinkName[] =
-    "Support Google One Deep Link";
-inline constexpr char kSupportGoogleOneDeepLinkDescription[] =
-    "Enables deep linking to Google One management screen on startup.";
-
 inline constexpr char kSuspiciousSiteWarningsName[] =
     "Suspicious Site Warnings";
 inline constexpr char kSuspiciousSiteWarningsDescription[] =

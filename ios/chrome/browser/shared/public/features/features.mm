@@ -1056,12 +1056,6 @@ bool IsIOSPhishGuardPasteShortcutAllTargetsEnabled() {
   return base::FeatureList::IsEnabled(kIOSPhishGuardPasteShortcutAllTargets);
 }
 
-BASE_FEATURE(kSupportGoogleOneDeepLink, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsGoogleOneDeepLinkEnabled() {
-  return base::FeatureList::IsEnabled(kSupportGoogleOneDeepLink);
-}
-
 BASE_FEATURE(kEnableDiscoverBackgroundRefresh,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
