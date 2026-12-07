@@ -20,6 +20,8 @@ CallbackInterfaceBase::CallbackInterfaceBase(
 
   incumbent_script_state_ =
       ScriptState::From(isolate, isolate->GetIncumbentContext());
+  script_ancestry_ = CallbackScriptAncestry::MaybeCapture(
+      callback_object, *incumbent_script_state_);
   is_callback_object_callable_ = callback_object->IsCallable();
 
   // Set |callback_relevant_script_state_| iff the creation context and the

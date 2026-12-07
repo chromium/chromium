@@ -7,7 +7,6 @@
 #include "base/check.h"
 #include "base/trace_event/trace_id_helper.h"
 #include "base/trace_event/typed_macros.h"
-#include "third_party/blink/renderer/core/ad_tracker/script_ancestry_tracker.h"
 #include "third_party/blink/renderer/core/ad_tracker/script_initiation_monitor.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/platform/bindings/thread_debugger.h"
@@ -49,16 +48,6 @@ void AsyncTaskContext::Cancel() {
   if (ThreadDebugger* debugger = ThreadDebugger::From(isolate_))
     debugger->AsyncTaskCanceled(Id());
   isolate_ = nullptr;  // No need to cancel the task a second time.
-}
-
-void AsyncTaskContext::SetMarkedScript(ScriptAncestryTrackerType type,
-                                       V8ScriptId script_id) {
-  marked_scripts_.at(static_cast<size_t>(type)) = script_id;
-}
-
-std::optional<V8ScriptId> AsyncTaskContext::GetMarkedScript(
-    ScriptAncestryTrackerType type) const {
-  return marked_scripts_.at(static_cast<size_t>(type));
 }
 
 void* AsyncTaskContext::Id() const {

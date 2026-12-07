@@ -48,6 +48,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_local_compile_hints_producer.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
+#include "third_party/blink/renderer/core/ad_tracker/script_initiation_monitor.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -798,7 +799,8 @@ v8::MaybeLocal<v8::Value> V8ScriptRunner::CallAsConstructor(
     v8::Local<v8::Object> constructor,
     ExecutionContext* context,
     int argc,
-    v8::Local<v8::Value> argv[]) {
+    v8::Local<v8::Value> argv[],
+    const ScriptAncestryData* script_ancestry) {
   TRACE_EVENT("v8", "v8.callAsConstructor", [&](perfetto::EventContext ctx) {
     AddFunctionWorldAnnotations(ctx, isolate, constructor);
   });
@@ -827,6 +829,8 @@ v8::MaybeLocal<v8::Value> V8ScriptRunner::CallAsConstructor(
   V8RunMicrotasksScope microtasks_scope(context);
   probe::CallFunction probe(context, isolate->GetCurrentContext(), function,
                             depth);
+  ScriptInitiationMonitor::ScopedCallbackScriptAncestry ancestry_scope(
+      context, script_ancestry);
 
   if (!depth) {
     TRACE_EVENT_BEGIN("devtools.timeline", "FunctionCall", "data",
@@ -852,7 +856,8 @@ v8::MaybeLocal<v8::Value> V8ScriptRunner::CallFunction(
     v8::Local<v8::Value> receiver,
     int argc,
     v8::Local<v8::Value> argv[],
-    v8::Isolate* isolate) {
+    v8::Isolate* isolate,
+    const ScriptAncestryData* script_ancestry) {
   LocalDOMWindow* window = DynamicTo<LocalDOMWindow>(context);
   TRACE_EVENT("v8", "v8.callFunction", [&](perfetto::EventContext ctx) {
     ctx.AddDebugAnnotation("scriptId", function->ScriptId());
@@ -893,6 +898,8 @@ v8::MaybeLocal<v8::Value> V8ScriptRunner::CallFunction(
 
   probe::CallFunction probe(context, isolate->GetCurrentContext(), function,
                             depth);
+  ScriptInitiationMonitor::ScopedCallbackScriptAncestry ancestry_scope(
+      context, script_ancestry);
   v8::MaybeLocal<v8::Value> result = function->Call(
       isolate, isolate->GetCurrentContext(), receiver, argc, argv);
   CHECK(!isolate->IsDead());

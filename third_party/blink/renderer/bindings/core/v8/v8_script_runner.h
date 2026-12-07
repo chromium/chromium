@@ -42,6 +42,7 @@ class ExecutionContext;
 class ModuleScript;
 class ModuleScriptCreationParams;
 class ReferrerScriptInfo;
+class ScriptAncestryData;
 class ScriptEvaluationResult;
 class ScriptState;
 
@@ -128,13 +129,16 @@ class CORE_EXPORT V8ScriptRunner final {
       v8::Local<v8::Object>,
       ExecutionContext*,
       int argc = 0,
-      v8::Local<v8::Value> argv[] = nullptr);
-  static v8::MaybeLocal<v8::Value> CallFunction(v8::Local<v8::Function>,
-                                                ExecutionContext*,
-                                                v8::Local<v8::Value> receiver,
-                                                int argc,
-                                                v8::Local<v8::Value> argv[],
-                                                v8::Isolate*);
+      v8::Local<v8::Value> argv[] = nullptr,
+      const ScriptAncestryData* script_ancestry = nullptr);
+  static v8::MaybeLocal<v8::Value> CallFunction(
+      v8::Local<v8::Function>,
+      ExecutionContext*,
+      v8::Local<v8::Value> receiver,
+      int argc,
+      v8::Local<v8::Value> argv[],
+      v8::Isolate*,
+      const ScriptAncestryData* script_ancestry = nullptr);
 
   // https://html.spec.whatwg.org/C/#run-a-module-script
   // Callers must enter a v8::HandleScope before calling.

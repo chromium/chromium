@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_BINDINGS_CALLBACK_INTERFACE_BASE_H_
 
 #include "third_party/blink/public/common/scheduler/task_attribution_id.h"
+#include "third_party/blink/renderer/platform/bindings/callback_script_ancestry.h"
 #include "third_party/blink/renderer/platform/bindings/name_client.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/trace_wrapper_v8_reference.h"
@@ -75,6 +76,8 @@ class PLATFORM_EXPORT CallbackInterfaceBase
 
   DOMWrapperWorld& GetWorld() const { return incumbent_script_state_->World(); }
 
+  const ScriptAncestryData& ScriptAncestry() const { return script_ancestry_; }
+
  protected:
   explicit CallbackInterfaceBase(v8::Local<v8::Object> callback_object);
 
@@ -90,6 +93,10 @@ class PLATFORM_EXPORT CallbackInterfaceBase
   // converted to an IDL value.
   // https://webidl.spec.whatwg.org/#dfn-callback-context
   Member<ScriptState> incumbent_script_state_;
+  // Captured script ancestry for non-user-JS callables (e.g., native or bound
+  // native functions, callable Proxies, or non-callable objects). Empty in the
+  // common case of ordinary JS functions.
+  ScriptAncestryData script_ancestry_;
 };
 
 }  // namespace blink

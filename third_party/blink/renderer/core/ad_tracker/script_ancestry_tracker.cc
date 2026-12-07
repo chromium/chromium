@@ -116,7 +116,8 @@ void ScriptAncestryTracker::DidCompileModuleScript(
   RegisterScriptWithUrl(execution_context, script_id, script_url, is_inline,
                         stack_trace);
   if (task_context && IsMarkedScript(script_id)) {
-    task_context->SetMarkedScript(GetTrackerType(), script_id);
+    task_context->script_ancestry().SetMarkedScript(GetTrackerType(),
+                                                    script_id);
   }
 }
 
@@ -176,20 +177,30 @@ void ScriptAncestryTracker::DidCreateAsyncTask(
 
   if (std::optional<V8ScriptId> script_id =
           GetMarkedScriptInStack(stack_trace)) {
-    task_context->SetMarkedScript(GetTrackerType(), *script_id);
+    task_context->script_ancestry().SetMarkedScript(GetTrackerType(),
+                                                    *script_id);
+  }
+}
+
+void ScriptAncestryTracker::DidCreateCallback(ScriptAncestryData& ancestry,
+                                              LazyStackTrace& stack_trace) {
+  if (script_metadata_.empty() && !HasMarkedFrames()) {
+    return;
+  }
+
+  if (std::optional<V8ScriptId> script_id =
+          GetMarkedScriptInStack(stack_trace)) {
+    ancestry.SetMarkedScript(GetTrackerType(), *script_id);
   }
 }
 
 void ScriptAncestryTracker::DidStartAsyncTask(
-    probe::AsyncTaskContext* task_context) {
-  DCHECK(task_context);
-  async_script_stack_.emplace_back(
-      task_context->GetMarkedScript(GetTrackerType()));
+    const ScriptAncestryData& ancestry) {
+  async_script_stack_.emplace_back(ancestry.GetMarkedScript(GetTrackerType()));
 }
 
-void ScriptAncestryTracker::DidFinishAsyncTask(
-    probe::AsyncTaskContext* task_context) {
-  DCHECK(task_context);
+void ScriptAncestryTracker::DidFinishAsyncTask() {
+  CHECK(!async_script_stack_.empty());
   async_script_stack_.pop_back();
 }
 

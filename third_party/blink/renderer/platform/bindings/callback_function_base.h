@@ -7,6 +7,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "third_party/blink/public/common/scheduler/task_attribution_id.h"
+#include "third_party/blink/renderer/platform/bindings/callback_script_ancestry.h"
 #include "third_party/blink/renderer/platform/bindings/name_client.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/trace_wrapper_v8_reference.h"
@@ -75,6 +76,8 @@ class PLATFORM_EXPORT CallbackFunctionBase
 
   DOMWrapperWorld& GetWorld() const { return incumbent_script_state_->World(); }
 
+  const ScriptAncestryData& ScriptAncestry() const { return script_ancestry_; }
+
   // Returns true if the ES function has a [[Construct]] internal method.
   bool IsConstructor() const { return CallbackFunction()->IsConstructor(); }
 
@@ -117,6 +120,10 @@ class PLATFORM_EXPORT CallbackFunctionBase
   // converted to an IDL value.
   // https://webidl.spec.whatwg.org/#dfn-callback-context
   Member<ScriptState> incumbent_script_state_;
+  // Captured script ancestry for non-user-JS callables (e.g., native or bound
+  // native functions, callable Proxies). Empty in the common case of ordinary
+  // JS functions.
+  ScriptAncestryData script_ancestry_;
 };
 
 // CallbackFunctionWithTaskAttributionBase is the common base class of callback

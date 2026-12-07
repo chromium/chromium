@@ -10,11 +10,30 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_initiator_info.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "v8/include/v8.h"
 
 namespace blink {
+
+// static
+void ScriptInitiationMonitor::Init() {
+  CallbackScriptAncestry::SetCaptureFunction(&CaptureCallbackScriptAncestry);
+}
+
+// static
+ScriptAncestryData ScriptInitiationMonitor::CaptureCallbackScriptAncestry(
+    ScriptState& incumbent_script_state) {
+  ExecutionContext* execution_context =
+      ExecutionContext::From(&incumbent_script_state);
+  ScriptInitiationMonitor* monitor =
+      ScriptInitiationMonitor::FromExecutionContext(execution_context);
+  if (!monitor) {
+    return ScriptAncestryData();
+  }
+  return monitor->CaptureCallbackAncestry();
+}
 
 // static
 ScriptInitiationMonitor* ScriptInitiationMonitor::FromExecutionContext(
@@ -123,18 +142,29 @@ void ScriptInitiationMonitor::DidCreateAsyncTask(
 
 void ScriptInitiationMonitor::DidStartAsyncTask(
     probe::AsyncTaskContext* task_context) {
-  for (auto& observer : observers_) {
-    if (observer) {
-      observer->DidStartAsyncTask(task_context);
-    }
-  }
+  CHECK(task_context);
+  DidStartAsyncTask(task_context->script_ancestry());
 }
 
 void ScriptInitiationMonitor::DidFinishAsyncTask(
     probe::AsyncTaskContext* task_context) {
+  CHECK(task_context);
+  DidFinishAsyncTask();
+}
+
+void ScriptInitiationMonitor::DidStartAsyncTask(
+    const ScriptAncestryData& ancestry) {
   for (auto& observer : observers_) {
     if (observer) {
-      observer->DidFinishAsyncTask(task_context);
+      observer->DidStartAsyncTask(ancestry);
+    }
+  }
+}
+
+void ScriptInitiationMonitor::DidFinishAsyncTask() {
+  for (auto& observer : observers_) {
+    if (observer) {
+      observer->DidFinishAsyncTask();
     }
   }
 }
@@ -182,6 +212,35 @@ void ScriptInitiationMonitor::DidSwapLocalFrame(LocalFrame* old_frame,
       observer->DidSwapFrame(old_frame, new_frame);
     }
   }
+}
+
+ScriptAncestryData ScriptInitiationMonitor::CaptureCallbackAncestry() {
+  ScriptAncestryData ancestry;
+  if (observers_.empty()) {
+    return ancestry;
+  }
+  v8::Isolate* isolate = GetIsolate();
+  LazyStackTrace stack_trace(isolate);
+  for (auto& observer : observers_) {
+    if (observer) {
+      observer->DidCreateCallback(ancestry, stack_trace);
+    }
+  }
+  return ancestry;
+}
+
+void ScriptInitiationMonitor::ScopedCallbackScriptAncestry::Enter(
+    ExecutionContext* execution_context,
+    const ScriptAncestryData& ancestry) {
+  monitor_ = ScriptInitiationMonitor::FromExecutionContext(execution_context);
+  if (!monitor_) {
+    return;
+  }
+  monitor_->DidStartAsyncTask(ancestry);
+}
+
+void ScriptInitiationMonitor::ScopedCallbackScriptAncestry::Exit() {
+  monitor_->DidFinishAsyncTask();
 }
 
 void ScriptInitiationMonitor::Trace(Visitor* visitor) const {

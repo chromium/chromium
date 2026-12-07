@@ -99,8 +99,9 @@ void JSEventListener::InvokeInternal(EventTarget& current_target,
     v8::Local<v8::Value> argv[1] = {js_event};
     probe::InvokeCallback probe_scope(*script_state, "EventListener",
                                       /*callback=*/nullptr, function);
-    std::ignore = V8ScriptRunner::CallFunction(function, execution_context,
-                                               receiver, 1, argv, GetIsolate());
+    std::ignore = V8ScriptRunner::CallFunction(
+        function, execution_context, receiver, 1, argv, GetIsolate(),
+        &event_listener_->ScriptAncestry());
     return;
   }
 

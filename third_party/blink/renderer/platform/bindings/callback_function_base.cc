@@ -22,6 +22,8 @@ CallbackFunctionBase::CallbackFunctionBase(
 
   incumbent_script_state_ =
       ScriptState::From(isolate, isolate->GetIncumbentContext());
+  script_ancestry_ = CallbackScriptAncestry::MaybeCapture(
+      callback_function, *incumbent_script_state_);
 
   // Set |callback_relevant_script_state_| iff the creation context and the
   // incumbent context are the same origin-domain. Otherwise, leave it as

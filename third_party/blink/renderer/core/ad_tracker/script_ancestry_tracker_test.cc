@@ -141,6 +141,38 @@ class ScriptAncestryTrackerTest : public SimTest {
     }));
   }
 
+  void RunScriptAndVerifyInlineDescendant(const char* script_filename,
+                                          const char* script_body,
+                                          bool expect_marked,
+                                          bool trigger_frame = false) {
+    SimSubresourceRequest initial_script(
+        String("https://example.com/") + script_filename, "text/javascript");
+    main_resource_->Complete(String("<body><script src=\"") + script_filename +
+                             "\"></script></body>");
+    test::RunPendingTasks();
+
+    initial_script.Complete(script_body);
+    test::RunPendingTasks();
+    if (trigger_frame) {
+      Compositor().BeginFrame();
+      test::RunPendingTasks();
+    }
+
+    V8ScriptId initial_id =
+        test_observer_->WaitAndFindScriptIdByUrl(script_filename);
+    V8ScriptId inline_id = test_observer_->WaitAndFindScriptIdByUrl("{ id ");
+
+    EXPECT_NE(V8ScriptId(), initial_id);
+    EXPECT_NE(V8ScriptId(), inline_id);
+    EXPECT_EQ(expect_marked, test_observer_->IsMarkedScript(initial_id));
+
+    const auto* info = test_observer_->GetRegisteredScript(inline_id);
+    ASSERT_TRUE(info);
+    EXPECT_EQ(expect_marked ? initial_id : V8ScriptId(),
+              info->marked_script_id);
+    EXPECT_EQ(expect_marked, test_observer_->IsMarkedScript(inline_id));
+  }
+
   void SetUp() override {
     SimTest::SetUp();
     main_resource_ = std::make_unique<SimRequest>(
@@ -1556,6 +1588,277 @@ TEST_F(ScriptAncestryTrackerTest, UnmarkedInlineModuleStaticImport_NotMarked) {
   const auto* sub_info = test_observer_->GetRegisteredScript(sub_id);
   ASSERT_TRUE(sub_info);
   EXPECT_EQ(V8ScriptId(), sub_info->marked_script_id);
+}
+
+TEST_F(ScriptAncestryTrackerTest,
+       RequestAnimationFrameWithBoundNativeFunction) {
+  RunScriptAndVerifyInlineDescendant(
+      "initial_marked_script.js",
+      "var s = document.createElement('script');"
+      "s.text = 'console.log(\"raf_native_inline\");';"
+      "requestAnimationFrame("
+      "    document.body.appendChild.bind(document.body, s));",
+      /*expect_marked=*/true,
+      /*trigger_frame=*/true);
+}
+
+TEST_F(ScriptAncestryTrackerTest, SchedulerPostTaskWithBoundEval) {
+  RunScriptAndVerifyInlineDescendant(
+      "initial_marked_script.js",
+      "scheduler.postTask(eval.bind(null, 'console.log(\"post_task\");'));",
+      /*expect_marked=*/true);
+}
+
+TEST_F(ScriptAncestryTrackerTest, SchedulerPostTaskWithBoundEval_NotMarked) {
+  RunScriptAndVerifyInlineDescendant(
+      "initial_script.js",
+      "scheduler.postTask(eval.bind(null, 'console.log(\"post_task\");'));",
+      /*expect_marked=*/false);
+}
+
+TEST_F(ScriptAncestryTrackerTest, MessageChannelWithBoundNativeFunction) {
+  // Exercises JSEventListener's callable function fast path with a bound native
+  // function dispatched asynchronously via MessageChannel.
+  RunScriptAndVerifyInlineDescendant(
+      "initial_marked_script.js",
+      "var s = document.createElement('script');"
+      "s.text = 'console.log(\"message_channel_native_inline\");';"
+      "var ch = new MessageChannel();"
+      "ch.port1.addEventListener("
+      "    'message', document.body.appendChild.bind(document.body, s));"
+      "ch.port1.start();"
+      "ch.port2.postMessage('');",
+      /*expect_marked=*/true);
+}
+
+TEST_F(ScriptAncestryTrackerTest, EventListenerObjectWithBoundNativeFunction) {
+  // Exercises CallbackInterfaceBase with a non-callable `{ handleEvent }`
+  // listener object whose handleEvent is a bound native function.
+  RunScriptAndVerifyInlineDescendant(
+      "initial_marked_script.js",
+      "var s = document.createElement('script');"
+      "s.text = 'console.log(\"handle_event_native_inline\");';"
+      "var ch = new MessageChannel();"
+      "ch.port1.addEventListener("
+      "    'message', { handleEvent: document.body.appendChild.bind("
+      "        document.body, s) });"
+      "ch.port1.start();"
+      "ch.port2.postMessage('');",
+      /*expect_marked=*/true);
+}
+
+TEST_F(ScriptAncestryTrackerTest, CallableProxyWithBoundNativeFunction) {
+  RunScriptAndVerifyInlineDescendant(
+      "initial_marked_script.js",
+      "var s = document.createElement('script');"
+      "s.text = 'console.log(\"proxy_native_inline\");';"
+      "var p = new Proxy(document.body.appendChild.bind(document.body, s), {});"
+      "scheduler.postTask(p);",
+      /*expect_marked=*/true);
+}
+
+TEST_F(ScriptAncestryTrackerTest,
+       RepeatedInvocationOfBoundNativeEventListener) {
+  SimSubresourceRequest initial_script(
+      "https://example.com/initial_marked_script.js", "text/javascript");
+  main_resource_->Complete(
+      "<body><script src=\"initial_marked_script.js\"></script></body>");
+  test::RunPendingTasks();
+
+  // Fire the same captured bound native EventListener twice asynchronously via
+  // MessageChannel, verifying `script_ancestry_` is reusable and
+  // `async_script_stack_` remains balanced.
+  initial_script.Complete(
+      "var ch = new MessageChannel();"
+      "ch.port1.addEventListener("
+      "    'message', eval.bind(null, 'console.log(\"repeat\");'));"
+      "ch.port1.start();"
+      "ch.port2.postMessage('');"
+      "ch.port2.postMessage('');");
+  test::RunPendingTasks();
+
+  V8ScriptId initial_id =
+      test_observer_->WaitAndFindScriptIdByUrl("initial_marked_script.js");
+  Vector<V8ScriptId> eval_ids =
+      test_observer_->WaitAndFindAllScriptIdsByUrl("{ id ", 2);
+
+  ASSERT_EQ(2u, eval_ids.size());
+  for (V8ScriptId eval_id : eval_ids) {
+    const auto* info = test_observer_->GetRegisteredScript(eval_id);
+    ASSERT_TRUE(info);
+    EXPECT_EQ(initial_id, info->marked_script_id);
+    EXPECT_TRUE(test_observer_->IsMarkedScript(eval_id));
+  }
+
+  // Subsequent unmarked execution should not inherit stale async ancestry.
+  MainFrame().ExecuteScript(
+      WebScriptSource("var s = document.createElement('script');"
+                      "s.text = 'console.log(\"after_repeat\");';"
+                      "document.body.appendChild(s);"));
+  test::RunPendingTasks();
+
+  Vector<V8ScriptId> all_inline_ids =
+      test_observer_->WaitAndFindAllScriptIdsByUrl("{ id ", 4);
+  int unmarked_count = 0;
+  for (V8ScriptId id : all_inline_ids) {
+    if (!test_observer_->IsMarkedScript(id)) {
+      unmarked_count++;
+    }
+  }
+  EXPECT_EQ(2, unmarked_count);
+}
+
+TEST_F(ScriptAncestryTrackerTest, NestedCapturedCallbacks) {
+  SimSubresourceRequest inner_script("https://example.com/marked_inner.js",
+                                     "text/javascript");
+  SimSubresourceRequest outer_script("https://example.com/marked_outer.js",
+                                     "text/javascript");
+  main_resource_->Complete(R"HTML(
+    <body>
+      <script src="marked_inner.js"></script>
+      <script src="marked_outer.js"></script>
+    </body>
+  )HTML");
+  test::RunPendingTasks();
+
+  // `marked_inner.js` creates an EventTarget and attaches a bound native
+  // listener that runs `eval`. `marked_outer.js` then queues a bound native
+  // `dispatchEvent` callback. When the microtask runs, the outer captured
+  // callback synchronously invokes the inner captured callback.
+  inner_script.Complete(
+      "window.nestedTarget = new EventTarget();"
+      "window.nestedTarget.addEventListener("
+      "    'go', eval.bind(null, 'console.log(\"nested_inner\");'));");
+  test::RunPendingTasks();
+
+  outer_script.Complete(
+      "scheduler.postTask(window.nestedTarget.dispatchEvent.bind("
+      "    window.nestedTarget, new Event('go')));");
+  test::RunPendingTasks();
+
+  V8ScriptId outer_id =
+      test_observer_->WaitAndFindScriptIdByUrl("marked_outer.js");
+  V8ScriptId inner_id =
+      test_observer_->WaitAndFindScriptIdByUrl("marked_inner.js");
+  V8ScriptId eval_id = test_observer_->WaitAndFindScriptIdByUrl("{ id ");
+
+  ASSERT_NE(V8ScriptId(), outer_id);
+  ASSERT_NE(V8ScriptId(), inner_id);
+  ASSERT_NE(V8ScriptId(), eval_id);
+
+  // Inner callback's captured ancestry should take precedence over outer's.
+  const auto* info = test_observer_->GetRegisteredScript(eval_id);
+  ASSERT_TRUE(info);
+  EXPECT_EQ(inner_id, info->marked_script_id);
+  EXPECT_TRUE(test_observer_->IsMarkedScript(eval_id));
+
+  // Verify the async stack unwound cleanly after nested callbacks finished.
+  MainFrame().ExecuteScript(WebScriptSource("console.log('after_nested');"));
+  test::RunPendingTasks();
+
+  Vector<V8ScriptId> all_inline_ids =
+      test_observer_->WaitAndFindAllScriptIdsByUrl("{ id ", 2);
+  int unmarked_count = 0;
+  for (V8ScriptId id : all_inline_ids) {
+    if (!test_observer_->IsMarkedScript(id)) {
+      unmarked_count++;
+    }
+  }
+  EXPECT_EQ(1, unmarked_count);
+}
+
+TEST_F(ScriptAncestryTrackerTest, BoundUnmarkedUserFunctionNotMisattributed) {
+  SimSubresourceRequest vanilla_script("https://example.com/vanilla_script.js",
+                                       "text/javascript");
+  SimSubresourceRequest marked_script("https://example.com/marked_script.js",
+                                      "text/javascript");
+  main_resource_->Complete(R"HTML(
+    <body>
+      <script src="vanilla_script.js"></script>
+      <script src="marked_script.js"></script>
+    </body>
+  )HTML");
+  test::RunPendingTasks();
+
+  // An unmarked user JS function is bound by a marked script and passed to
+  // scheduler.postTask. The fast path should recognize the underlying user JS
+  // function and not capture the marked script's ancestry.
+  vanilla_script.Complete(
+      "window.vanillaFn = function() {"
+      "  var s = document.createElement('script');"
+      "  s.text = 'console.log(\"vanilla_bound_inline\");';"
+      "  document.body.appendChild(s);"
+      "};");
+  marked_script.Complete("scheduler.postTask(window.vanillaFn.bind(null));");
+  test::RunPendingTasks();
+
+  V8ScriptId vanilla_id =
+      test_observer_->WaitAndFindScriptIdByUrl("vanilla_script.js");
+  V8ScriptId marked_id =
+      test_observer_->WaitAndFindScriptIdByUrl("marked_script.js");
+  V8ScriptId inline_id = test_observer_->WaitAndFindScriptIdByUrl("{ id ");
+
+  EXPECT_NE(V8ScriptId(), vanilla_id);
+  EXPECT_NE(V8ScriptId(), marked_id);
+  EXPECT_NE(V8ScriptId(), inline_id);
+  EXPECT_FALSE(test_observer_->IsMarkedScript(vanilla_id));
+  EXPECT_TRUE(test_observer_->IsMarkedScript(marked_id));
+
+  const auto* info = test_observer_->GetRegisteredScript(inline_id);
+  ASSERT_TRUE(info);
+  EXPECT_EQ(V8ScriptId(), info->marked_script_id);
+  EXPECT_FALSE(test_observer_->IsMarkedScript(inline_id));
+}
+
+TEST_F(ScriptAncestryTrackerTest, EventListenerObjectWithBoundNativeGetter) {
+  RunScriptAndVerifyInlineDescendant(
+      "initial_marked_script.js",
+      "var s = document.createElement('script');"
+      "s.text = 'console.log(\"getter_native_inline\");';"
+      "var obj = {};"
+      "Object.defineProperty(obj, 'handleEvent', {"
+      "  get: document.body.appendChild.bind(document.body, s)"
+      "});"
+      "var ch = new MessageChannel();"
+      "ch.port1.addEventListener('message', obj);"
+      "ch.port1.start();"
+      "ch.port2.postMessage('');",
+      /*expect_marked=*/true);
+}
+
+TEST_F(ScriptAncestryTrackerTest,
+       BoundNativeCallbackDoesNotLeakAncestryIntoMicrotaskCheckpoint) {
+  SimSubresourceRequest vanilla_script("https://example.com/vanilla_script.js",
+                                       "text/javascript");
+  SimSubresourceRequest marked_script("https://example.com/marked_script.js",
+                                      "text/javascript");
+  main_resource_->Complete(R"HTML(
+    <body>
+      <script src="vanilla_script.js"></script>
+      <script src="marked_script.js"></script>
+    </body>
+  )HTML");
+  test::RunPendingTasks();
+
+  vanilla_script.Complete(
+      "window.target = new EventTarget();"
+      "window.target.addEventListener('go', () => {"
+      "  var s = document.createElement('script');"
+      "  s.text = 'console.log(\"unmarked_microtask\");';"
+      "  queueMicrotask(document.body.appendChild.bind(document.body, s));"
+      "});");
+  marked_script.Complete(
+      "var ch = new MessageChannel();"
+      "ch.port1.addEventListener("
+      "    'message',"
+      "    window.target.dispatchEvent.bind(window.target, new Event('go')));"
+      "ch.port1.start();"
+      "ch.port2.postMessage('');");
+  test::RunPendingTasks();
+
+  V8ScriptId inline_id = test_observer_->WaitAndFindScriptIdByUrl("{ id ");
+  ASSERT_NE(V8ScriptId(), inline_id);
+  EXPECT_FALSE(test_observer_->IsMarkedScript(inline_id));
 }
 
 }  // namespace blink

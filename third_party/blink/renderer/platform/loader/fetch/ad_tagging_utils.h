@@ -8,27 +8,10 @@
 #include <optional>
 #include <variant>
 
-#include "base/types/strong_alias.h"
 #include "components/subresource_filter/core/common/scoped_rule.h"
-#include "third_party/blink/renderer/platform/wtf/hash_functions.h"
-#include "third_party/blink/renderer/platform/wtf/hash_traits.h"
+#include "third_party/blink/renderer/platform/bindings/callback_script_ancestry.h"
 
 namespace blink {
-
-using V8ScriptId = base::StrongAlias<class V8ScriptIdTag, int>;
-
-template <>
-struct HashTraits<V8ScriptId> : GenericHashTraits<V8ScriptId> {
-  static uint32_t GetHash(const V8ScriptId& value) {
-    return blink::HashInt(value.value());
-  }
-  static constexpr bool kEmptyValueIsZero = true;
-  static V8ScriptId EmptyValue() { return V8ScriptId(0); }
-  static void ConstructDeletedValue(V8ScriptId& slot) { slot = V8ScriptId(-1); }
-  static bool IsDeletedValue(const V8ScriptId& value) {
-    return value == V8ScriptId(-1);
-  }
-};
 
 struct NoProvenance {};
 

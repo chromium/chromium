@@ -6,6 +6,7 @@
 
 #include "base/trace_event/trace_event.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_script_runner.h"
+#include "third_party/blink/renderer/core/ad_tracker/script_initiation_monitor.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/core_probes_inl.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -64,11 +65,16 @@ bool CallbackInvokeHelper<CallbackBase, mode, return_type_is_promise>::
           callback_->CallbackRelevantScriptState());
 
       v8::Local<v8::Value> value;
-      if (!callback_->CallbackObject()
-               ->Get(callback_->CallbackRelevantScriptState()->GetContext(),
-                     V8String(isolate, property_name_))
-               .ToLocal(&value)) {
-        return Abort();
+      {
+        ScriptInitiationMonitor::ScopedCallbackScriptAncestry ancestry_scope(
+            ExecutionContext::From(callback_->CallbackRelevantScriptState()),
+            &callback_->ScriptAncestry());
+        if (!callback_->CallbackObject()
+                 ->Get(callback_->CallbackRelevantScriptState()->GetContext(),
+                       V8String(isolate, property_name_))
+                 .ToLocal(&value)) {
+          return Abort();
+        }
       }
       if (!value->IsFunction()) {
         V8ThrowException::ThrowTypeError(
@@ -111,18 +117,31 @@ bool CallbackInvokeHelper<CallbackBase, mode, return_type_is_promise>::
   probe::InvokeCallback probe_scope(*script_state, class_like_name_,
                                     /*callback=*/nullptr, function_);
 
+  const ScriptAncestryData* script_ancestry = &callback_->ScriptAncestry();
+  if constexpr (std::is_same<CallbackBase, CallbackInterfaceBase>::value) {
+    // For non-callable callback interface objects (e.g., `{ handleEvent }`),
+    // drop the registration-time ancestry if the resolved function is a user JS
+    // function, as the top of the stack is preferred.
+    if (script_ancestry->HasAnyMarkedScript() &&
+        !callback_->IsCallbackObjectCallable() &&
+        !CallbackScriptAncestry::NeedsCapture(function_)) {
+      script_ancestry = nullptr;
+    }
+  }
+
   if constexpr (mode == CallbackInvokeHelperMode::kConstructorCall) {
     // step 10. Let callResult be Construct(F, esArgs).
     return V8ScriptRunner::CallAsConstructor(callback_->GetIsolate(), function_,
-                                             execution_context, argc, argv)
+                                             execution_context, argc, argv,
+                                             script_ancestry)
         .ToLocal(&result_);
   } else {
     // step 12. Let callResult be Call(X, thisArg, esArgs).
     // or
     // step 11. Let callResult be Call(F, thisArg, esArgs).
-    return V8ScriptRunner::CallFunction(function_, execution_context,
-                                        callback_this_, argc, argv,
-                                        callback_->GetIsolate())
+    return V8ScriptRunner::CallFunction(
+               function_, execution_context, callback_this_, argc, argv,
+               callback_->GetIsolate(), script_ancestry)
         .ToLocal(&result_);
   }
 }

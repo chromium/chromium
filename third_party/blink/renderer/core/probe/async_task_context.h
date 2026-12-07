@@ -5,13 +5,9 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_PROBE_ASYNC_TASK_CONTEXT_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_PROBE_ASYNC_TASK_CONTEXT_H_
 
-#include <array>
-#include <optional>
-
 #include "base/memory/raw_ptr.h"
-#include "third_party/blink/renderer/core/ad_tracker/script_ancestry_tracker.h"
 #include "third_party/blink/renderer/core/core_export.h"
-#include "third_party/blink/renderer/platform/loader/fetch/ad_tagging_utils.h"
+#include "third_party/blink/renderer/platform/bindings/callback_script_ancestry.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
 
 namespace v8 {
@@ -55,12 +51,9 @@ class CORE_EXPORT AsyncTaskContext {
   // this context after `Cancel` was called.
   void Cancel();
 
-  // Associates a marked script id with this async task for a given tracker
-  // type.
-  void SetMarkedScript(ScriptAncestryTrackerType type, V8ScriptId script_id);
-
-  std::optional<V8ScriptId> GetMarkedScript(
-      ScriptAncestryTrackerType type) const;
+  // Per-tracker marked script provenance associated with this async task.
+  ScriptAncestryData& script_ancestry() { return script_ancestry_; }
+  const ScriptAncestryData& script_ancestry() const { return script_ancestry_; }
 
   // The Id uniquely identifies this task with the V8 debugger. The Id is
   // calculated based on the address of `AsyncTaskContext`.
@@ -69,9 +62,7 @@ class CORE_EXPORT AsyncTaskContext {
  private:
   friend class AsyncTask;
 
-  static constexpr size_t kNumTrackerTypes =
-      static_cast<size_t>(ScriptAncestryTrackerType::kMaxValue) + 1;
-  std::array<std::optional<V8ScriptId>, kNumTrackerTypes> marked_scripts_;
+  ScriptAncestryData script_ancestry_;
 
   raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_ =
       nullptr;

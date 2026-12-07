@@ -51,12 +51,10 @@ class MockObserver final : public GarbageCollected<MockObserver>,
                           LazyStackTrace& stack_trace) override {
     did_create_async_task_called_ = true;
   }
-  void DidStartAsyncTask(probe::AsyncTaskContext* task_context) override {
+  void DidStartAsyncTask(const ScriptAncestryData& ancestry) override {
     did_start_async_task_called_ = true;
   }
-  void DidFinishAsyncTask(probe::AsyncTaskContext* task_context) override {
-    did_finish_async_task_called_ = true;
-  }
+  void DidFinishAsyncTask() override { did_finish_async_task_called_ = true; }
   void DidRegisterDynamicScript(V8ScriptId script_id,
                                 LazyStackTrace& stack_trace) override {
     did_register_dynamic_script_called_ = true;
