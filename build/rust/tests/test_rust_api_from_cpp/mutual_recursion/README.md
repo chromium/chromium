@@ -53,9 +53,8 @@ rust_static_library("is_odd") {
   cpp_api_from_rust = {
     target_name = "is_odd_cpp_api"
     cpp_namespace = "is_odd"
-    visibility = [ ":*" ]
   }
-  visibility = [ ":*" ]
+  visibility = [ ":*" ]  # Inherited by `:is_odd_cpp_api` by default.
 }
 ```
 

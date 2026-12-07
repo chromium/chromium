@@ -18,6 +18,12 @@ rust_static_library("athm_ffi") {
   cpp_api_from_rust = {
     target_name = "athm_ffi_bindings"
     cpp_namespace = "private_verification_tokens"
+    visibility = [
+      ":*",
+      "//chrome/browser/private_verification_tokens:browser_tests",
+      "//chrome/browser/private_verification_tokens:unit_tests",
+      "//components/private_verification_tokens/common:*",
+    ]
   }
   deps = [ "//third_party/anonymous_tokens:athm" ]
   visibility = [

@@ -156,8 +156,8 @@ import("//build/rust/gni_impl/rust_target.gni")
 #
 #       visibility (optional)
 #         `visibility` of the C++ `source_set` that provides the bindings (see
-#         `target_name` above).  This is independent from the `visibility` of
-#         the Rust crate.
+#         `target_name` above).  If omitted, defaults to the `visibility` of
+#         the Rust target.
 #
 #   allow_circular_includes_from (optional)
 #     If cxx_bindings is present, this will allow the generated cxx bindings to
