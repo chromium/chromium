@@ -48,6 +48,7 @@
 #include "chrome/browser/ui/profiles/profile_view_utils.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/chrome_labs/chrome_labs_utils.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -1555,6 +1556,11 @@ void BrowserCommandController::UpdateCommandsForLockedFullscreenMode() {
     // other windows.
     if (auto* ttc_service = ttc::TtcKeyedService::Get(profile())) {
       ttc_service->EndSession();
+    }
+    if (auto* organizer_panel_controller =
+            OrganizerPanelController::From(browser_)) {
+      organizer_panel_controller->SetOrganizerVisible(false,
+                                                      /*immediate=*/true);
     }
   } else {
     // Do an init call to re-initialize command state after the

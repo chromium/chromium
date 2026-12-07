@@ -39,6 +39,7 @@ source_set("impl") {
     "//chrome/browser/ui/actions:actions_headers",
     "//chrome/browser/ui/actions:actions_util",
     "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/fullscreen",
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:features",
     "//chrome/browser/ui/user_education",
@@ -74,5 +75,6 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
+    "//ui/gfx",
   ]
 }

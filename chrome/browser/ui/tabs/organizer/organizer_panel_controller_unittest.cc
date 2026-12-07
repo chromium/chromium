@@ -33,6 +33,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/expect_call_in_scope.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_test_api.h"
 
 namespace {
 
@@ -409,6 +411,33 @@ TEST_F(OrganizerPanelControllerTest, TracksDisplayedDurationPerOpenSession) {
   controller()->SetOrganizerVisible(true);
   task_environment_.FastForwardBy(base::Milliseconds(100));
   EXPECT_EQ(base::Milliseconds(100), controller()->GetDisplayedDuration());
+}
+
+TEST_F(OrganizerPanelControllerTest,
+       SnapHideAnimationDoesNotNotifyStateChanged) {
+  auto enable_rich_animation =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  controller()->SetOrganizerVisible(true, /*immediate=*/true);
+
+  UNCALLED_MOCK_CALLBACK(OrganizerPanelController::StateChangedCallback,
+                         callback);
+  const auto subscription =
+      controller()->RegisterOnStateChanged(callback.Get());
+
+  EXPECT_CALL_IN_SCOPE(callback, Run, controller()->SetOrganizerVisible(false));
+  EXPECT_TRUE(animation_controller_->IsAnimating(
+      OrganizerPanelAnimations::kOrganizerPanel));
+
+  // Snapping an already-hidden panel finishes the hide animation without
+  // re-notifying state-change observers.
+  controller()->SetOrganizerVisible(false, /*immediate=*/true);
+  EXPECT_FALSE(animation_controller_->IsAnimating(
+      OrganizerPanelAnimations::kOrganizerPanel));
+  EXPECT_EQ(std::optional<double>(0.0),
+            animation_controller_->GetCurrentValue(
+                OrganizerPanelAnimations::kOrganizerPanel,
+                OrganizerPanelAnimations::kVisibleWidth));
 }
 
 // Test suite that ensures that the panel gets parented to the tray and the
