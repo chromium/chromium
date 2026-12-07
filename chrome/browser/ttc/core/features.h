@@ -86,6 +86,8 @@ BASE_DECLARE_FEATURE(kTtcHoldToSpeak);
 
 // Finch-configurable time the hold-to-speak shortcut must be held before the
 // microphone turns on, so that brief or accidental presses are ignored.
+// Desktop only: on Android the shortcut is push to talk, and turns the
+// microphone on as soon as it is pressed.
 inline constexpr base::FeatureParam<base::TimeDelta> kTtcHoldToSpeakThreshold{
     &kTtcHoldToSpeak, "hold_threshold", base::Milliseconds(250)};
 

@@ -12,10 +12,8 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
-#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/prefs.h"
 #include "chrome/browser/ttc/core/shortcut.h"
 #include "components/prefs/pref_service.h"
@@ -132,7 +130,7 @@ bool TtcShortcutHandlerAndroid::AcceleratorPressed(
     if (!holding_) {
       return false;
     }
-    EndHold();
+    StopHolding();
     return true;
   }
   if (accelerator == keyboard_shortcut_) {
@@ -155,7 +153,7 @@ bool TtcShortcutHandlerAndroid::CanHandleAccelerators() const {
 void TtcShortcutHandlerAndroid::UpdateRegistrations() {
   if (holding_) {
     // The hold ends with the shortcut it was started with.
-    EndHold();
+    StopHolding();
   }
   UnregisterAll();
   PrefService* prefs = pref_registrar_.prefs();
@@ -206,16 +204,11 @@ void TtcShortcutHandlerAndroid::StartHolding() {
       break;
     }
   }
-  // `base::Unretained()` is safe: `this` owns `hold_threshold_timer_`.
-  hold_threshold_timer_.Start(
-      FROM_HERE, kTtcHoldToSpeakThreshold.Get(),
-      base::BindOnce(&TtcShortcutHandlerAndroid::OnHoldThresholdReached,
-                     base::Unretained(this)));
+  delegate_->OnHoldToSpeakStarted();
 }
 
 void TtcShortcutHandlerAndroid::StopHolding() {
   holding_ = false;
-  hold_threshold_timer_.Stop();
   std::erase_if(registered_, [&](const ui::Accelerator& accelerator) {
     if (accelerator.key_state() != ui::Accelerator::KeyState::RELEASED) {
       return false;
@@ -223,20 +216,7 @@ void TtcShortcutHandlerAndroid::StopHolding() {
     registry_->Unregister(accelerator, this);
     return true;
   });
-}
-
-void TtcShortcutHandlerAndroid::EndHold() {
-  // A press shorter than the threshold never started a hold, so it does
-  // nothing.
-  const bool started = !hold_threshold_timer_.IsRunning();
-  StopHolding();
-  if (started) {
-    delegate_->OnHoldToSpeakEnded();
-  }
-}
-
-void TtcShortcutHandlerAndroid::OnHoldThresholdReached() {
-  delegate_->OnHoldToSpeakStarted();
+  delegate_->OnHoldToSpeakEnded();
 }
 
 static int64_t JNI_TtcShortcutHandler_Init(

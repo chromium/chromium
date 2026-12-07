@@ -28,8 +28,8 @@ class TtcShortcutHandler {
         void onKeyboardShortcut();
 
         /**
-         * The hold to speak shortcut has been held down long enough to start a hold. Shorter
-         * presses are ignored, so that brief or accidental presses do nothing.
+         * The hold to speak shortcut was pressed. This is reported right away, with no hold
+         * threshold.
          */
         void onHoldToSpeakStarted();
 

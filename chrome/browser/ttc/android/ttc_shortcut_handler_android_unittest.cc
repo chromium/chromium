@@ -8,9 +8,6 @@
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
-#include "base/test/task_environment.h"
-#include "base/time/time.h"
-#include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/prefs.h"
 #include "components/prefs/testing_pref_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -100,15 +97,6 @@ class TtcShortcutHandlerAndroidTest : public testing::Test {
     prefs_.SetString(prefs::kTtcHoldToSpeakShortcut, value);
   }
 
-  // Advances the mock time by `delay`.
-  void FastForwardBy(base::TimeDelta delay) {
-    task_environment_.FastForwardBy(delay);
-  }
-  // Holds the hold to speak shortcut down long enough for the hold to start.
-  void WaitForHoldThreshold() { FastForwardBy(kTtcHoldToSpeakThreshold.Get()); }
-
-  base::test::TaskEnvironment task_environment_{
-      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   TestingPrefServiceSimple prefs_;
   ui::AcceleratorManager manager_;
   std::unique_ptr<TtcShortcutHandlerAndroid> handler_;
@@ -129,29 +117,19 @@ TEST_F(TtcShortcutHandlerAndroidTest, HoldToSpeak) {
     EXPECT_CALL(*delegate_, OnHoldToSpeakEnded());
   }
   EXPECT_TRUE(Send(kAltShiftSpace));
-  WaitForHoldThreshold();
   EXPECT_TRUE(Send(Released(ui::VKEY_SPACE, kAltShift)));
 }
 
-TEST_F(TtcShortcutHandlerAndroidTest, HoldToSpeakStartsAfterThreshold) {
-  EXPECT_TRUE(Send(kAltShiftSpace));
-  FastForwardBy(kTtcHoldToSpeakThreshold.Get() - base::Milliseconds(1));
-  testing::Mock::VerifyAndClearExpectations(delegate_);
-
+TEST_F(TtcShortcutHandlerAndroidTest, HoldToSpeakStartsOnPress) {
+  // The hold starts as soon as the shortcut is pressed, with no hold threshold.
   EXPECT_CALL(*delegate_, OnHoldToSpeakStarted());
-  FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(Send(kAltShiftSpace));
   testing::Mock::VerifyAndClearExpectations(delegate_);
 
+  // And ends as soon as it is released.
   EXPECT_CALL(*delegate_, OnHoldToSpeakEnded());
   EXPECT_TRUE(Send(Released(ui::VKEY_SPACE, kAltShift)));
-}
-
-TEST_F(TtcShortcutHandlerAndroidTest, HoldToSpeakTapDoesNothing) {
-  // The delegate is a StrictMock, so it hears nothing of a short press.
-  EXPECT_TRUE(Send(kAltShiftSpace));
-  FastForwardBy(kTtcHoldToSpeakThreshold.Get() / 2);
-  EXPECT_TRUE(Send(Released(ui::VKEY_SPACE, kAltShift)));
-  WaitForHoldThreshold();
+  testing::Mock::VerifyAndClearExpectations(delegate_);
 
   EXPECT_FALSE(manager_.IsRegistered(Released(ui::VKEY_SPACE, kAltShift)));
   EXPECT_FALSE(Send(Released(ui::VKEY_SPACE, kAltShift)));
@@ -166,7 +144,6 @@ TEST_F(TtcShortcutHandlerAndroidTest, HoldToSpeakReleaseOnlyHandledWhileHeld) {
   EXPECT_CALL(*delegate_, OnHoldToSpeakStarted());
   EXPECT_CALL(*delegate_, OnHoldToSpeakEnded());
   Send(kAltShiftSpace);
-  WaitForHoldThreshold();
   Send(Released(ui::VKEY_SPACE, kAltShift));
 
   EXPECT_FALSE(manager_.IsRegistered(Released(ui::VKEY_SPACE, 0)));
@@ -179,7 +156,6 @@ TEST_F(TtcShortcutHandlerAndroidTest, HoldToSpeakModifiersReleasedFirst) {
     SCOPED_TRACE(modifiers);
     EXPECT_CALL(*delegate_, OnHoldToSpeakStarted());
     EXPECT_TRUE(Send(kAltShiftSpace));
-    WaitForHoldThreshold();
     testing::Mock::VerifyAndClearExpectations(delegate_);
 
     EXPECT_CALL(*delegate_, OnHoldToSpeakEnded());
@@ -189,16 +165,11 @@ TEST_F(TtcShortcutHandlerAndroidTest, HoldToSpeakModifiersReleasedFirst) {
 }
 
 TEST_F(TtcShortcutHandlerAndroidTest, HoldToSpeakPressedAgainWhileHeld) {
-  EXPECT_TRUE(Send(kAltShiftSpace));
-  FastForwardBy(kTtcHoldToSpeakThreshold.Get() / 2);
-  // Already held, so this is still the same hold, and its threshold isn't
-  // restarted.
-  EXPECT_TRUE(Send(kAltShiftSpace));
   EXPECT_CALL(*delegate_, OnHoldToSpeakStarted());
-  FastForwardBy(kTtcHoldToSpeakThreshold.Get() -
-                kTtcHoldToSpeakThreshold.Get() / 2);
+  EXPECT_TRUE(Send(kAltShiftSpace));
   testing::Mock::VerifyAndClearExpectations(delegate_);
 
+  // Already held, so this is still the same hold.
   EXPECT_TRUE(Send(kAltShiftSpace));
   testing::Mock::VerifyAndClearExpectations(delegate_);
 
@@ -221,14 +192,12 @@ TEST_F(TtcShortcutHandlerAndroidTest, FollowsPrefChanges) {
     EXPECT_CALL(*delegate_, OnHoldToSpeakEnded());
   }
   EXPECT_TRUE(Send(kAltShiftK));
-  WaitForHoldThreshold();
   EXPECT_TRUE(Send(Released(ui::VKEY_K, ui::EF_ALT_DOWN)));
 }
 
 TEST_F(TtcShortcutHandlerAndroidTest, PrefChangeEndsHold) {
   EXPECT_CALL(*delegate_, OnHoldToSpeakStarted());
   Send(kAltShiftSpace);
-  WaitForHoldThreshold();
   testing::Mock::VerifyAndClearExpectations(delegate_);
 
   EXPECT_CALL(*delegate_, OnHoldToSpeakEnded());
@@ -239,13 +208,6 @@ TEST_F(TtcShortcutHandlerAndroidTest, PrefChangeEndsHold) {
   EXPECT_FALSE(Send(Released(ui::VKEY_SPACE, kAltShift)));
   EXPECT_FALSE(Send(Released(ui::VKEY_SPACE, 0)));
   EXPECT_FALSE(Send(kAltShiftSpace));
-}
-
-TEST_F(TtcShortcutHandlerAndroidTest, PrefChangeBeforeThresholdDoesNothing) {
-  Send(kAltShiftSpace);
-  SetHoldToSpeakShortcut("Ctrl+Shift+Y");
-  // The hold never started, so it doesn't start or end now.
-  WaitForHoldThreshold();
 }
 
 TEST_F(TtcShortcutHandlerAndroidTest, ClearedShortcuts) {
@@ -270,13 +232,12 @@ TEST_F(TtcShortcutHandlerAndroidTest, SameShortcutForBothIsKeyboardShortcut) {
 }
 
 TEST_F(TtcShortcutHandlerAndroidTest, DestroyUnregistersShortcuts) {
+  EXPECT_CALL(*delegate_, OnHoldToSpeakStarted());
   Send(kAltShiftSpace);
   EXPECT_FALSE(manager_.IsEmpty());
 
   DestroyHandler();
   EXPECT_TRUE(manager_.IsEmpty());
-  // The hold threshold went with the handler.
-  WaitForHoldThreshold();
 }
 
 }  // namespace

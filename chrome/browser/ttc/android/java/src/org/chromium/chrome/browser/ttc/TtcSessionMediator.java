@@ -242,10 +242,10 @@ class TtcSessionMediator
     }
 
     /**
-     * Push to talk, as on desktop: holding the shortcut unmutes the live session's microphone, and
-     * releasing it mutes the microphone. Presses shorter than the hold threshold do nothing (see
-     * TtcShortcutHandlerAndroid). The shortcut never starts or ends a session, and does nothing
-     * unless the session is live.
+     * Push to talk: pressing the shortcut unmutes the live session's microphone right away, and
+     * releasing it mutes the microphone right away. Unlike on desktop, there is no hold threshold,
+     * so even a brief press unmutes and then mutes the microphone. The shortcut never starts or
+     * ends a session, and does nothing unless the session is live.
      */
     @Override
     public void onHoldToSpeakStarted() {
