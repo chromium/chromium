@@ -7,12 +7,14 @@
 #include <memory>
 #include <variant>
 
+#include "base/functional/function_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/mock_tab_group.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/pinned_tab_collection.h"
+#include "components/tabs/public/split_tab_collection.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
@@ -1128,6 +1130,212 @@ TEST_F(TabCollectionObserverTest, MoveTabToPinnedOnlyNotifiesMoveInTabstrip) {
 
   // 3. Action: Move the tab at index 0 to index 0, but set `is_pinned` to true.
   collection->MoveTabRecursive(0, 0, std::nullopt, true);
+}
+
+namespace {
+
+struct DeferredSplitSetup {
+  split_tabs::SplitTabId split_id;
+  TabCollectionHandle split_handle;
+  TabHandle first_tab;
+};
+
+// Inserts a split with `tab_count` tabs whose GetParentCollection dynamically
+// tracks the split or unpinned collection, and flushes setup notifications.
+DeferredSplitSetup SetupDeferredSplit(TabStripCollection& collection,
+                                      int tab_count) {
+  split_tabs::SplitTabId split_id = split_tabs::SplitTabId::GenerateNew();
+  auto split_collection = std::make_unique<SplitTabCollection>(
+      split_id, split_tabs::SplitTabVisualData(
+                    split_tabs::SplitTabLayout::kSideBySide, 0.5));
+  TabCollectionHandle split_handle = split_collection->GetHandle();
+
+  TabHandle first_tab;
+  for (int i = 0; i < tab_count; ++i) {
+    auto tab = std::make_unique<MockTabInterface>();
+    MockTabInterface* tab_ptr = tab.get();
+    if (i == 0) {
+      first_tab = tab_ptr->GetHandle();
+    }
+    EXPECT_CALL(*tab_ptr, GetParentCollection(testing::_))
+        .WillRepeatedly(
+            [&collection, split_handle, tab_ptr]() -> TabCollection* {
+              if (collection.unpinned_collection()->GetIndexOfTab(tab_ptr)) {
+                return collection.unpinned_collection();
+              }
+              return split_handle.Get();
+            });
+    split_collection->AddTab(std::move(tab), i);
+  }
+
+  collection.InsertTabCollectionAt(std::move(split_collection), 0, false,
+                                   std::nullopt);
+  collection.DispatchPendingNotifications();
+  return {split_id, split_handle, first_tab};
+}
+
+void ExpectSplitRemoved(MockTabCollectionObserver& observer,
+                        TabCollectionHandle split_handle,
+                        bool& notified_removed,
+                        auto on_notified) {
+  EXPECT_CALL(observer, OnChildrenRemoved(
+                            testing::_,
+                            testing::Eq(tabs::TabCollectionNodes{split_handle}),
+                            testing::Eq(false)))
+      .WillOnce([&notified_removed, split_handle,
+                 on_notified = std::move(on_notified)]() mutable {
+        notified_removed = true;
+        EXPECT_NE(split_handle.Get(), nullptr);
+        on_notified();
+      });
+}
+
+void VerifySplitLivesUntilNotificationsDispatched(
+    TabStripCollection& collection,
+    MockTabCollectionObserver& observer,
+    TabCollectionHandle split_handle,
+    base::FunctionRef<void()> remove_operation) {
+  // Mirror TabCollectionNode holding a non-dangling raw_ptr until
+  // OnChildrenRemoved fires.
+  raw_ptr<const TabCollection> observed_split = split_handle.Get();
+  bool notified_removed = false;
+  ExpectSplitRemoved(observer, split_handle, notified_removed,
+                     [&]() { observed_split = nullptr; });
+
+  remove_operation();
+
+  EXPECT_FALSE(notified_removed);
+  EXPECT_NE(split_handle.Get(), nullptr);
+
+  collection.DispatchPendingNotifications();
+
+  EXPECT_TRUE(notified_removed);
+  EXPECT_EQ(split_handle.Get(), nullptr);
+}
+
+}  // namespace
+
+TEST_F(TabCollectionObserverTest,
+       DeferredUnsplitKeepsSplitAliveUntilNotificationsDispatched) {
+  TabStripCollection collection(/*send_notifications_immediately=*/false);
+  testing::NiceMock<MockTabCollectionObserver> observer;
+  collection.AddObserver(&observer);
+
+  DeferredSplitSetup setup = SetupDeferredSplit(collection, /*tab_count=*/2);
+  VerifySplitLivesUntilNotificationsDispatched(
+      collection, observer, setup.split_handle,
+      [&]() { collection.Unsplit(setup.split_id); });
+
+  collection.RemoveObserver(&observer);
+}
+
+TEST_F(
+    TabCollectionObserverTest,
+    DeferredRemoveLastTabInSplitKeepsSplitAliveUntilNotificationsDispatched) {
+  TabStripCollection collection(/*send_notifications_immediately=*/false);
+  testing::NiceMock<MockTabCollectionObserver> observer;
+  collection.AddObserver(&observer);
+
+  DeferredSplitSetup setup = SetupDeferredSplit(collection, /*tab_count=*/1);
+  ScopedTab removed_tab;
+  VerifySplitLivesUntilNotificationsDispatched(
+      collection, observer, setup.split_handle,
+      [&]() { removed_tab = collection.RemoveTab(setup.first_tab.Get()); });
+  EXPECT_TRUE(removed_tab);
+
+  collection.RemoveObserver(&observer);
+}
+
+TEST_F(TabCollectionObserverTest,
+       DeferredMoveEmptyingSplitKeepsSplitAliveUntilNotificationsDispatched) {
+  TabStripCollection collection(/*send_notifications_immediately=*/false);
+  testing::NiceMock<MockTabCollectionObserver> observer;
+  collection.AddObserver(&observer);
+
+  DeferredSplitSetup setup = SetupDeferredSplit(collection, /*tab_count=*/2);
+  VerifySplitLivesUntilNotificationsDispatched(
+      collection, observer, setup.split_handle, [&]() {
+        collection.MoveTabsRecursive({0, 1}, 0, std::nullopt, false, {});
+      });
+
+  collection.RemoveObserver(&observer);
+}
+
+TEST_F(TabCollectionObserverTest,
+       DeferredReentrantDispatchAndQueuedUnsplitKeepSplitsAlive) {
+  TabStripCollection collection(/*send_notifications_immediately=*/false);
+  testing::NiceMock<MockTabCollectionObserver> observer;
+  collection.AddObserver(&observer);
+
+  DeferredSplitSetup first_split =
+      SetupDeferredSplit(collection, /*tab_count=*/2);
+  DeferredSplitSetup second_split =
+      SetupDeferredSplit(collection, /*tab_count=*/2);
+  DeferredSplitSetup third_split =
+      SetupDeferredSplit(collection, /*tab_count=*/2);
+
+  bool first_notified = false;
+  bool second_notified = false;
+  bool third_notified = false;
+
+  ExpectSplitRemoved(observer, first_split.split_handle, first_notified, [&]() {
+    EXPECT_NE(second_split.split_handle.Get(), nullptr);
+    // Re-entering DispatchPendingNotifications() while the outer batch is
+    // still dispatching must not destroy `second_split` prematurely.
+    collection.DispatchPendingNotifications();
+    EXPECT_NE(second_split.split_handle.Get(), nullptr);
+  });
+  ExpectSplitRemoved(observer, second_split.split_handle, second_notified,
+                     [&]() {
+                       // Unsplitting inside a callback must keep `third_split`
+                       // alive until the subsequent dispatch runs.
+                       collection.Unsplit(third_split.split_id);
+                     });
+  ExpectSplitRemoved(observer, third_split.split_handle, third_notified,
+                     []() {});
+
+  collection.Unsplit(first_split.split_id);
+  collection.Unsplit(second_split.split_id);
+
+  collection.DispatchPendingNotifications();
+
+  EXPECT_TRUE(first_notified);
+  EXPECT_TRUE(second_notified);
+  EXPECT_FALSE(third_notified);
+  EXPECT_EQ(first_split.split_handle.Get(), nullptr);
+  EXPECT_EQ(second_split.split_handle.Get(), nullptr);
+  EXPECT_NE(third_split.split_handle.Get(), nullptr);
+
+  collection.DispatchPendingNotifications();
+
+  EXPECT_TRUE(third_notified);
+  EXPECT_EQ(third_split.split_handle.Get(), nullptr);
+
+  collection.RemoveObserver(&observer);
+}
+
+TEST_F(TabCollectionObserverTest,
+       DestructorFlushesPendingNotificationsWithRemovedSplitAlive) {
+  testing::NiceMock<MockTabCollectionObserver> observer;
+  auto collection = std::make_unique<TabStripCollection>(
+      /*send_notifications_immediately=*/false);
+  TabStripCollection* raw_collection = collection.get();
+  raw_collection->AddObserver(&observer);
+
+  DeferredSplitSetup setup =
+      SetupDeferredSplit(*raw_collection, /*tab_count=*/2);
+  bool notified_removed = false;
+  ExpectSplitRemoved(observer, setup.split_handle, notified_removed,
+                     [&]() { raw_collection->RemoveObserver(&observer); });
+
+  raw_collection->Unsplit(setup.split_id);
+  EXPECT_FALSE(notified_removed);
+  EXPECT_NE(setup.split_handle.Get(), nullptr);
+
+  collection.reset();
+
+  EXPECT_TRUE(notified_removed);
+  EXPECT_EQ(setup.split_handle.Get(), nullptr);
 }
 
 }  // namespace tabs

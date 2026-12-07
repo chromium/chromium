@@ -69,7 +69,9 @@ class TabStripCollection : public TabCollection {
   // Removes `tab` from the tab collection hierarchy, notifies observers, and
   // returns the `ScopedTab`. `remove_for_detach` is true when the tab is
   // removed to be moved to another window rather than closed. If `tab` is null
-  // or has no parent collection due to bad input then CHECK.
+  // or has no parent collection due to bad input then CHECK. When deferred
+  // notifications are enabled, callers must keep the returned `ScopedTab` alive
+  // until `DispatchPendingNotifications()` completes.
   ScopedTab RemoveTab(TabInterface* tab, bool remove_for_detach = false);
 
   // TabCollection:
@@ -86,7 +88,9 @@ class TabStripCollection : public TabCollection {
       std::optional<tab_groups::TabGroupId> parent_group);
 
   // Removes a tab collection so that it can be moved to another window, and
-  // send the appropriate notifications.
+  // send the appropriate notifications. When deferred notifications are
+  // enabled, callers must keep the returned collection alive until
+  // `DispatchPendingNotifications()` completes.
   // TODO(crbug.com/585180639): Consolidate naming conventions between
   // TabStripModel, here, and TabCollectionNode.
   std::unique_ptr<TabCollection> RemoveTabCollection(TabCollection* collection);
@@ -128,6 +132,9 @@ class TabStripCollection : public TabCollection {
   std::optional<const tab_groups::TabGroupId> FindGroupIdFor(
       const tabs::TabCollection::Handle& collection_handle,
       base::PassKey<TabStripModel>) const;
+
+  // TabCollection:
+  void DispatchPendingNotifications() override;
 
  private:
   // Removes the group collection with `group_id` from
@@ -171,11 +178,16 @@ class TabStripCollection : public TabCollection {
   void AddTabCollectionImpl(std::unique_ptr<TabCollection> collection,
                             const TabCollection::Position& position);
 
+  // Defers destruction of `collection` while `notify_immediately()` is false
+  // so observers can inspect or release removed collections during
+  // `OnChildrenRemoved`; otherwise destroys it immediately.
+  void MaybeDeferCollectionDeletion(std::unique_ptr<TabCollection> collection);
+
   // Removes a collection from the tab collection hierarchy.
   // This is the final step for collection removal, responsible for:
   // 1. Removing the collection from its parent collection.
   // 2. Notifying observers that the collection has been removed.
-  std::unique_ptr<TabCollection> RemoveTabCollectionImpl(
+  [[nodiscard]] std::unique_ptr<TabCollection> RemoveTabCollectionImpl(
       TabCollection* collection,
       bool remove_for_detach = false);
 
@@ -232,6 +244,10 @@ class TabStripCollection : public TabCollection {
   // allow for group_model_ updates and observation methods.
   std::vector<std::unique_ptr<tabs::TabGroupTabCollection>>
       detached_group_collections_;
+
+  // Collections removed without detaching while notifications are deferred,
+  // destroyed once `DispatchPendingNotifications()` completes.
+  std::vector<std::unique_ptr<TabCollection>> pending_collection_deletions_;
 };
 
 }  // namespace tabs

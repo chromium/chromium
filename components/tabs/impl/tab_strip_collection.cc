@@ -68,7 +68,19 @@ TabStripCollection::TabStripCollection(bool send_notifications_immediately)
       AddCollection(std::make_unique<UnpinnedTabCollection>(), 1);
 }
 
-TabStripCollection::~TabStripCollection() = default;
+TabStripCollection::~TabStripCollection() {
+  // Flush notifications while `pending_collection_deletions_` is still intact.
+  TabStripCollection::DispatchPendingNotifications();
+}
+
+void TabStripCollection::DispatchPendingNotifications() {
+  // Swap before dispatching so re-entrant calls or un-flushed mutations during
+  // callbacks cannot prematurely destroy collections whose notifications are
+  // still pending.
+  std::vector<std::unique_ptr<TabCollection>> to_delete;
+  to_delete.swap(pending_collection_deletions_);
+  TabCollection::DispatchPendingNotifications();
+}
 
 size_t TabStripCollection::IndexOfFirstNonPinnedTab() const {
   return pinned_collection_->TabCountRecursive();
@@ -167,7 +179,8 @@ void TabStripCollection::MoveTabsRecursive(
     if (src_parent_collection != unpinned_collection_ &&
         src_parent_collection != pinned_collection_ &&
         src_parent_collection->TabCountRecursive() == 0) {
-      RemoveTabCollectionImpl(src_parent_collection);
+      MaybeDeferCollectionDeletion(
+          RemoveTabCollectionImpl(src_parent_collection));
     }
 
     // Update the move position to right after where the previous node is.
@@ -320,8 +333,11 @@ ScopedTab TabStripCollection::RemoveTab(TabInterface* tab,
   if (parent_collection != unpinned_collection_ &&
       parent_collection != pinned_collection_ &&
       parent_collection->TabCountRecursive() == 1) {
-    RemoveTabCollectionImpl(parent_collection);
-    return parent_collection->MaybeRemoveTab(tab);
+    std::unique_ptr<TabCollection> removed_collection =
+        RemoveTabCollectionImpl(parent_collection);
+    ScopedTab removed_tab = parent_collection->MaybeRemoveTab(tab);
+    MaybeDeferCollectionDeletion(std::move(removed_collection));
+    return removed_tab;
   }
 
   TabCollection::Position position = {
@@ -480,7 +496,17 @@ void TabStripCollection::Unsplit(split_tabs::SplitTabId split_id) {
     move_index += 1;
   }
 
-  RemoveTabCollectionImpl(split);
+  MaybeDeferCollectionDeletion(RemoveTabCollectionImpl(split));
+}
+
+void TabStripCollection::MaybeDeferCollectionDeletion(
+    std::unique_ptr<TabCollection> collection) {
+  if (!collection) {
+    return;
+  }
+  if (!notify_immediately()) {
+    pending_collection_deletions_.push_back(std::move(collection));
+  }
 }
 
 std::set<split_tabs::SplitTabId> TabStripCollection::ListSplits() const {

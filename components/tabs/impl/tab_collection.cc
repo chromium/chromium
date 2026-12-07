@@ -521,11 +521,11 @@ void TabCollection::NotifyOnChildMoved(base::PassKey<TabCollection> pass_key,
 }
 
 void TabCollection::DispatchPendingNotifications() {
-  for (auto& notification : pending_notifications_) {
+  std::vector<base::OnceClosure> pending_notifications;
+  pending_notifications.swap(pending_notifications_);
+  for (auto& notification : pending_notifications) {
     std::move(notification).Run();
   }
-
-  pending_notifications_.clear();
 }
 
 TabInterface* TabCollection::AddTab(ScopedTab tab, size_t index) {

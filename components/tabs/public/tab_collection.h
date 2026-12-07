@@ -320,13 +320,15 @@ class TabCollection : public SupportsHandles<TabCollectionHandleFactory> {
                           const Position& dst_position,
                           TabCollection* stop_notification_root);
 
-  void DispatchPendingNotifications();
+  virtual void DispatchPendingNotifications();
 
  protected:
   explicit TabCollection(Type type,
                          TypeEnumSet supported_child_collections,
                          bool supports_tabs,
                          bool send_notifications_immediately = true);
+
+  bool notify_immediately() const { return notify_immediately_; }
 
   // Returns the pass key to be used by derived classes as operations such as
   // setting the parent of a tab can only be performed by a `TabCollection`.
