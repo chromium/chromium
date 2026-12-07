@@ -79,6 +79,7 @@ swift_source_set("credential_import_manager_swift") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "credential_exchange_passkey_unittest.mm",
     "credential_exporter_unittest.mm",
     "credential_importer_unittest.mm",
   ]

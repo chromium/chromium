@@ -60,7 +60,7 @@
           [self.largeBlob isEqual:other.largeBlob]) &&
          (self.largeBlobUncompressedSize == other.largeBlobUncompressedSize ||
           [self.largeBlobUncompressedSize
-              isEqualToNumber:other.largeBlobUncompressedSize]);
+              isEqual:other.largeBlobUncompressedSize]);
 }
 
 - (NSUInteger)hash {
