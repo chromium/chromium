@@ -7,10 +7,12 @@
 #import <UIKit/UIKit.h>
 
 #import <memory>
+#import <string>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/test/bind.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "base/version.h"
@@ -27,20 +29,31 @@
 #import "components/sync/service/sync_user_settings.h"
 #import "components/sync_preferences/pref_service_mock_factory.h"
 #import "components/sync_preferences/pref_service_syncable.h"
+#import "ios/chrome/app/application_delegate/app_state.h"
+#import "ios/chrome/app/change_profile_commands.h"
+#import "ios/chrome/app/profile/profile_state.h"
+#import "ios/chrome/app/test/fake_change_profile_commands.h"
 #import "ios/chrome/browser/authentication/signin/fullscreen_promo/public/features.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
+#import "ios/chrome/browser/shared/model/browser/browser_list.h"
+#import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
+#import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
+#import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
+#import "ios/chrome/browser/signin/model/signin_test_util.h"
 #import "ios/chrome/browser/signin/model/signin_util.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
@@ -587,6 +600,74 @@ TEST_F(SigninUtilsTest, TestWillNotShowIfSignedInWithHistoryOptIn) {
   sync_user_settings->SetSelectedType(syncer::UserSelectableType::kTabs, true);
 
   EXPECT_FALSE(signin::ShouldPresentUserSigninUpgrade(profile_, version_1_0));
+}
+
+// Tests that signing out of a non-personal profile via
+// `MultiProfileSignOutForProfile()` and `ProfileSignoutRequest` switches to the
+// personal profile even when the primary identity's managed status is unknown.
+TEST_F(SigninUtilsTest,
+       TestSignOutSwitchesToPersonalProfileWhenManagedStatusUnknown) {
+  FakeSystemIdentity* managed_identity =
+      [FakeSystemIdentity fakeManagedIdentity];
+  // `managed_identity` must be registered before overriding
+  // `GetHostedDomain()`, so that `AccountProfileMapper` synchronously assigns
+  // it to a managed profile.
+  fake_system_identity_manager()->AddIdentity(managed_identity);
+  // Hosted domain fetches never complete while this override is active.
+  base::ScopedClosureRunner reset_hosted_domain_override =
+      fake_system_identity_manager()->OverrideGetHostedDomainImplementation(
+          base::DoNothing());
+  TestProfileIOS* managed_profile =
+      AddManagedProfileWithBuilder(profile_manager_, managed_identity);
+  AuthenticationService* authentication_service =
+      AuthenticationServiceFactory::GetForProfile(managed_profile);
+  ASSERT_TRUE(authentication_service->HasPrimaryIdentity());
+  // Even though the identity is managed, its managed status is unknown because
+  // the hosted domain was never fetched. This is the case where
+  // `HasPrimaryIdentityManaged()` used to prevent the switch to the personal
+  // profile.
+  ASSERT_FALSE(authentication_service->HasPrimaryIdentityManaged());
+
+  AppState* app_state = [[AppState alloc] initWithStartupInformation:nil];
+  ProfileState* managed_profile_state =
+      [[ProfileState alloc] initWithAppState:app_state];
+  SceneState* managed_scene_state = [[SceneState alloc] init];
+  managed_scene_state.profileState = managed_profile_state;
+  auto managed_browser =
+      std::make_unique<TestBrowser>(managed_profile, managed_scene_state);
+  BrowserList* browser_list =
+      BrowserListFactory::GetForProfile(managed_profile);
+  browser_list->AddBrowser(managed_browser.get());
+  base::ScopedClosureRunner remove_browser(base::BindLambdaForTesting(
+      [&] { browser_list->RemoveBrowser(managed_browser.get()); }));
+
+  FakeChangeProfileCommands* change_profile_handler =
+      [[FakeChangeProfileCommands alloc] init];
+  [app_state.appCommandDispatcher
+      startDispatchingToTarget:change_profile_handler
+                   forProtocol:@protocol(ChangeProfileCommands)];
+  const ChangeProfileParams expected_params{
+      profile_->GetProfileName(), managed_scene_state,
+      ChangeProfileReason::kManagedAccountSignOut};
+
+  signin::MultiProfileSignOutForProfile(
+      managed_profile, /*trigger_scene_session_id=*/std::string(),
+      signin_metrics::ProfileSignout::kAccountRemovedFromDevice,
+      base::DoNothing());
+  EXPECT_EQ([change_profile_handler waitForChangeProfile], expected_params);
+
+  bool will_change_profile_callback = false;
+  signin::ProfileSignoutRequest(
+      signin_metrics::ProfileSignout::kUserClickedSignoutSettings)
+      .SetPrepareCallback(
+          base::BindLambdaForTesting([&](bool will_change_profile) {
+            will_change_profile_callback = will_change_profile;
+          }))
+      .Run(managed_browser.get());
+  EXPECT_TRUE(will_change_profile_callback);
+  EXPECT_EQ([change_profile_handler waitForChangeProfile], expected_params);
+
+  [change_profile_handler shutdown];
 }
 
 }  // namespace

@@ -113,14 +113,6 @@ bool IsStrictSubset(NSArray<NSString*>* recorded_gaia_ids,
          ![recorded_gaia_ids_set isEqualToSet:identities_on_device_gaia_ids];
 }
 
-// Returns true if profile separation is enabled and the current profile is not
-// the personal one (a managed profile).
-bool ShouldSwitchProfileAtSignout(AuthenticationService* authentication_service,
-                                  ProfileIOS* profile) {
-  bool is_work_profile = !IsPersonalProfile(profile);
-  return authentication_service->HasPrimaryIdentityManaged() && is_work_profile;
-}
-
 // Post an asynchronous request to switch to `profile`, running `continuation`
 // when the change completes.
 void SwitchToProfile(SceneState* scene_state,
@@ -479,8 +471,6 @@ void ProfileSignoutRequest::Run(Browser* browser) && {
           std::move(snackbar_message_builder_),
           std::move(completion_callback_));
   ProfileIOS* profile = browser->GetProfile();
-  AuthenticationService* authentication_service =
-      AuthenticationServiceFactory::GetForProfile(profile);
 
   if (source_ == signin_metrics::ProfileSignout::kPrefChanged) {
     ChangeProfileContinuation postSignoutContinuation =
@@ -489,7 +479,7 @@ void ProfileSignoutRequest::Run(Browser* browser) && {
         std::move(continuation), std::move(postSignoutContinuation));
   }
 
-  if (!ShouldSwitchProfileAtSignout(authentication_service, profile)) {
+  if (IsPersonalProfile(profile)) {
     std::move(prepare_callback_).Run(/*will_change_profile=*/false);
     std::move(continuation).Run(scene_state, base::DoNothing());
     return;
@@ -514,9 +504,7 @@ void MultiProfileSignOutForProfile(
     signin_metrics::ProfileSignout signout_source,
     SignoutCompletion signout_completion_closure) {
   // Simply sign out if no profile switching is needed.
-  AuthenticationService* authentication_service =
-      AuthenticationServiceFactory::GetForProfile(profile);
-  if (!ShouldSwitchProfileAtSignout(authentication_service, profile)) {
+  if (IsPersonalProfile(profile)) {
     SceneState* trigger_scene_state = nullptr;
     for (Browser* browser :
          BrowserListFactory::GetForProfile(profile)->BrowsersOfType(
@@ -526,6 +514,8 @@ void MultiProfileSignOutForProfile(
         break;
       }
     }
+    AuthenticationService* authentication_service =
+        AuthenticationServiceFactory::GetForProfile(profile);
     authentication_service->SignOut(signout_source);
     if (signout_completion_closure) {
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
