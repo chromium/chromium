@@ -38,6 +38,15 @@ chromium-metrics-reviews@google.com.
       summary="time predictionFromFeatures took when calling dispatch()."/>
 </variants>
 
+<variants name="WebNNLiteRTActions">
+  <variant name="GraphBuild"
+      summary="time to build the LiteRT flatbuffer from the WebNN graph."/>
+  <variant name="Inference" summary="time to inference."/>
+  <variant name="ModelLoad"
+      summary="time to verify the flatbuffer, create the LiteRT environment
+               and create the compiled model."/>
+</variants>
+
 <variants name="WebNNOrtActions">
   <variant name="Compilation" summary="time to compile the graph."/>
   <variant name="CreateEnvironment"
@@ -136,6 +145,17 @@ chromium-metrics-reviews@google.com.
     <variant name="GPU" summary="GPU device"/>
     <variant name="NPU" summary="NPU device"/>
   </token>
+</histogram>
+
+<histogram name="WebNN.LiteRT.TimingMs.{WebNNLiteRTActions}" units="ms"
+    expires_after="2027-06-27">
+  <owner>reillyg@chromium.org</owner>
+  <owner>src/services/webnn/OWNERS</owner>
+  <summary>
+    The time taken to perform a WebNN LiteRT action. This includes
+    {WebNNLiteRTActions}
+  </summary>
+  <token key="WebNNLiteRTActions" variants="WebNNLiteRTActions"/>
 </histogram>
 
 <histogram name="WebNN.MLTensor.TimingMs.Read" units="ms"

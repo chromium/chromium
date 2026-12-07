@@ -12,6 +12,7 @@
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/metrics/histogram_macros.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
@@ -400,6 +401,8 @@ class GraphImplLiteRt::ComputeResources {
       const base::flat_map<std::string, scoped_refptr<WebNNTensorImpl>>&
           named_outputs,
       ScopedTrace& scoped_trace) {
+    SCOPED_UMA_HISTOGRAM_TIMER("WebNN.LiteRT.TimingMs.Inference");
+
     scoped_trace.AddStep("Set up input and output buffers");
 
     // The caller guarantees that all expected tensors have been provided.
@@ -627,6 +630,8 @@ GraphImplLiteRt::BuildGraphOnBackgroundThread(
     base::flat_map<OperandId, OperationId> operand_to_producing_operation,
     base::File weights_file,
     mojo::SharedRemote<mojom::WeightsFileSession> shared_session) {
+  SCOPED_UMA_HISTOGRAM_TIMER("WebNN.LiteRT.TimingMs.GraphBuild");
+
   ASSIGN_OR_RETURN(tflite::GraphBuilderTflite::Result result,
                    tflite::GraphBuilderTflite::CreateAndBuild(
                        context_properties, context_device, *graph_info,
@@ -753,6 +758,8 @@ GraphImplLiteRt::CreateComputeResources(
     bool is_xnnpack_enabled,
     scoped_refptr<SharedWebGpuResources> webgpu_resources,
     tflite::GraphBuilderTflite::Result result) {
+  SCOPED_UMA_HISTOGRAM_TIMER("WebNN.LiteRT.TimingMs.ModelLoad");
+
   ASSIGN_OR_RETURN(
       std::unique_ptr<ComputeResources> compute_resources,
       ComputeResources::Create(context_device, is_xnnpack_enabled,
