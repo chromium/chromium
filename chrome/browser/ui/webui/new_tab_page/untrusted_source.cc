@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/new_tab_page/untrusted_source.h"
 
+#include <map>
 #include <numeric>
 #include <optional>
 #include <string>
@@ -179,6 +180,10 @@ void UntrustedSource::StartDataRequest(
       base::Base64Decode(query_params, &query_params);
       if (!query_params.empty() && query_params.starts_with("&")) {
         params = ExtractQueryParams(query_params.substr(1));
+        // Limit which keys the frame can add to the credentialed request.
+        std::erase_if(params, [](const auto& param) {
+          return param.first != "async" && param.first != "hl";
+        });
       }
     }
 
