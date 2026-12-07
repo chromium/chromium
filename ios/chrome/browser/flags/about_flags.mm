@@ -3208,6 +3208,9 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      FEATURE_WITH_PARAMS_VALUE_TYPE(kActorOriginGating,
                                     kActorOriginGatingVariations,
                                     "ActorOriginGating")},
+    {"back-to-opener", flag_descriptions::kBackToOpenerName,
+     flag_descriptions::kBackToOpenerDescription, flags_ui::kOsIos,
+     FEATURE_VALUE_TYPE(kBackToOpener)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

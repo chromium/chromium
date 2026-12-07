@@ -421,6 +421,11 @@ inline constexpr char kBWGPromoConsentDescription[] =
     "Whether the promo consent flow is composed of a single or a double screen "
     "view.";
 
+inline constexpr char kBackToOpenerName[] = "Back to opener tab";
+inline constexpr char kBackToOpenerDescription[] =
+    "Enables the Back button on newly opened tabs to close the new tab and "
+    "return to its opener tab.";
+
 inline constexpr char kBestFeaturesScreenInFirstRunName[] =
     "Display Best Features screen in the FRE";
 inline constexpr char kBestFeaturesScreenInFirstRunDescription[] =

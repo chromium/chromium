@@ -1263,3 +1263,9 @@ BASE_FEATURE_PARAM(double,
 bool IsMagicStackSurfaceAwareRankingEnabled() {
   return base::FeatureList::IsEnabled(kMagicStackSurfaceAwareRanking);
 }
+
+BASE_FEATURE(kBackToOpener, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsBackToOpenerEnabled() {
+  return base::FeatureList::IsEnabled(kBackToOpener);
+}

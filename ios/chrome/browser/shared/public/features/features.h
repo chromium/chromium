@@ -1047,4 +1047,10 @@ BASE_DECLARE_FEATURE_PARAM(double, kMagicStackNTPAccelerateBoost);
 // Returns true if `kMagicStackSurfaceAwareRanking` is enabled.
 bool IsMagicStackSurfaceAwareRankingEnabled();
 
+// Enables the BackToOpener feature.
+BASE_DECLARE_FEATURE(kBackToOpener);
+
+// Returns true if the BackToOpener feature is enabled.
+bool IsBackToOpenerEnabled();
+
 #endif  // IOS_CHROME_BROWSER_SHARED_PUBLIC_FEATURES_FEATURES_H_
