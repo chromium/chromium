@@ -167,16 +167,13 @@ void ContentAnalysisDelegate::Data::AddClipboardData(
     text.emplace_back(ui::ClipboardFormatType::HtmlType(),
                       base::UTF16ToUTF8(clipboard_paste_data.html));
   }
-  if (!clipboard_paste_data.svg.empty()) {
-    text.emplace_back(ui::ClipboardFormatType::SvgType(),
-                      base::UTF16ToUTF8(clipboard_paste_data.svg));
-  }
   if (!clipboard_paste_data.rtf.empty()) {
     text.emplace_back(ui::ClipboardFormatType::RtfType(),
                       clipboard_paste_data.rtf);
   }
-  // `png` (populated on paste) and `bitmap` (populated on copy) are mutually
-  // exclusive and do not coexist in `clipboard_paste_data`.
+  // Each `ClipboardPasteData` passed here represents a clipboard read or
+  // write of a single format, so at most one of `png` (populated on paste),
+  // `bitmap` (populated on copy), or `svg` is set.
   if (!clipboard_paste_data.png.empty()) {
     image.emplace(ui::ClipboardFormatType::PngType(),
                   std::string(clipboard_paste_data.png.begin(),
@@ -187,6 +184,9 @@ void ContentAnalysisDelegate::Data::AddClipboardData(
             clipboard_paste_data.bitmap);
     image.emplace(ui::ClipboardFormatType::PngType(),
                   std::string(png_bytes.begin(), png_bytes.end()));
+  } else if (!clipboard_paste_data.svg.empty()) {
+    image.emplace(ui::ClipboardFormatType::SvgType(),
+                  base::UTF16ToUTF8(clipboard_paste_data.svg));
   }
   if (!clipboard_paste_data.custom_data.empty()) {
     for (const auto& entry : clipboard_paste_data.custom_data) {

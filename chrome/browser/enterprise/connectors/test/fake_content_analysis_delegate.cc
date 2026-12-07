@@ -18,6 +18,7 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_request.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/clipboard_request_handler.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/deep_scanning_utils.h"
+#include "components/enterprise/connectors/core/common.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/enterprise/connectors/analysis/page_print_request_handler.h"
@@ -355,8 +356,7 @@ void FakeContentAnalysisDelegate::FakeUploadClipboardDataForDeepScanning(
       base::BindOnce(&FakeContentAnalysisDelegate::Response,
                      weakptr_factory_.GetWeakPtr(), data.contents,
                      base::FilePath(), std::move(request), std::nullopt,
-                     format_type == ui::ClipboardFormatType::PngType() ||
-                         format_type == ui::ClipboardFormatType::BitmapType()),
+                     IsImageClipboardFormat(format_type)),
       response_delay);
 }
 

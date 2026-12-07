@@ -126,8 +126,7 @@ class PasteboardContentHandlerIOSTest : public PlatformTest {
       std::string data,
       ClipboardRequestHandler::CompletionCallback callback,
       BinaryUploadRequest::BrowserPolicyConnectorGetter policy_getter) {
-    bool is_text = format_type != ui::ClipboardFormatType::PngType() &&
-                   format_type != ui::ClipboardFormatType::BitmapType();
+    bool is_text = !IsImageClipboardFormat(format_type);
     auto handler = std::make_unique<FakeClipboardRequestHandler>(
         content_analysis_info, upload_service, router, std::move(url),
         std::move(format_type), access_point, std::move(clipboard_source),

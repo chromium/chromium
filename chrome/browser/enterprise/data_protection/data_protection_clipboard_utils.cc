@@ -231,7 +231,8 @@ void HandleStringData(
                 base::FeatureList::IsEnabled(
                     enterprise_connectors::kDlpScanPastedImages)) {
               image_blocked = (!clipboard_paste_data.png.empty() ||
-                               !clipboard_paste_data.bitmap.empty()) &&
+                               !clipboard_paste_data.bitmap.empty() ||
+                               !clipboard_paste_data.svg.empty()) &&
                               !result.image_result;
             }
 
@@ -362,7 +363,8 @@ void OnCopyDeepScanComplete(
     enterprise_connectors::ContentAnalysisDelegate::Result& result) {
   bool text_blocked = !result.text_results.empty() && !result.text_results[0];
   bool image_blocked = (!clipboard_paste_data.png.empty() ||
-                        !clipboard_paste_data.bitmap.empty()) &&
+                        !clipboard_paste_data.bitmap.empty() ||
+                        !clipboard_paste_data.svg.empty()) &&
                        !result.image_result;
 
   if (text_blocked || image_blocked) {

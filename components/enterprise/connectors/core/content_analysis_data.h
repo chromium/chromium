@@ -57,8 +57,8 @@ struct ContentAnalysisData {
   // entry is tagged with the clipboard format it was obtained from.
   std::vector<FormattedData> text;
 
-  // Binary image data to scan along with its clipboard format (here we assume
-  // the data struct holds one image only).
+  // Image data to scan along with its clipboard format (here we assume the data
+  // struct holds one image only).
   std::optional<FormattedData> image;
 
   // List of files to scan.

@@ -104,8 +104,7 @@ void ClipboardRequestHandler::ReportWarningBypass(
 }
 
 bool ClipboardRequestHandler::IsImage() const {
-  return format_type_ == ui::ClipboardFormatType::PngType() ||
-         format_type_ == ui::ClipboardFormatType::BitmapType();
+  return IsImageClipboardFormat(format_type_);
 }
 
 DataTransferEventTrigger ClipboardRequestHandler::data_transfer_trigger()

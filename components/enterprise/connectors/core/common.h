@@ -385,6 +385,10 @@ std::string GetFailedUploadDurationUmaMetricName(
 std::string GetMimeTypeForClipboardFormat(
     const ui::ClipboardFormatType& clipboard_format);
 
+// Returns true if `clipboard_format` represents image data that should be
+// scanned as an image rather than text.
+bool IsImageClipboardFormat(const ui::ClipboardFormatType& clipboard_format);
+
 // Access points used to record UMA metrics and specify which code location is
 // initiating a deep scan. Any new caller of
 // ContentAnalysisDelegate::CreateForWebContents should add an access point

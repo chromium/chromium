@@ -24,8 +24,8 @@ class ClipboardRequestHandler : public RequestHandlerBase {
  public:
   using CompletionCallback = base::OnceCallback<void(RequestHandlerResult)>;
 
-  // `format_type` is the clipboard format of `data`. PNG and bitmap data is
-  // scanned as an image, and every other format is scanned as text.
+  // `format_type` is the clipboard format of `data`. PNG, bitmap, and SVG data
+  // is scanned as an image, and every other format is scanned as text.
   static std::unique_ptr<ClipboardRequestHandler> Create(
       ContentAnalysisInfoBase* content_analysis_info,
       BinaryUploadService* upload_service,

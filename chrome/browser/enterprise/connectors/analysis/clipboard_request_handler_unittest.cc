@@ -446,6 +446,102 @@ TEST_F(ClipboardRequestHandlerTest, Image) {
   run_loop_bypass.Run();
 }
 
+TEST_F(ClipboardRequestHandlerTest, SvgImage) {
+  TestContentAnalysisInfo info(cloud_settings());
+
+  auto handler = ClipboardRequestHandler::Create(
+      &info, &binary_upload_service_,
+      ReportingEventRouterFactory::GetForBrowserContext(profile_.get()),
+      GURL(kUrl), ui::ClipboardFormatType::SvgType(),
+      DeepScanAccessPoint::PASTE, GetSource(), kSourceEmail,
+      kContentTransferMethodFilePaste, CreateTestData(kMaxSize),
+      base::BindOnce([](RequestHandlerResult result) {
+        EXPECT_EQ(result.final_result, FinalContentAnalysisResult::FAILURE);
+        EXPECT_EQ(result.complies, false);
+        EXPECT_EQ(result.custom_rule_message.message_segments_size(), 1);
+        EXPECT_EQ(result.custom_rule_message.message_segments(0).text(),
+                  kMessage);
+        EXPECT_EQ(result.tag, "dlp");
+      }),
+      base::BindRepeating(&GetBrowserPolicyConnector));
+
+  base::RunLoop run_loop;
+  auto validator = helper_->CreateValidator();
+  validator.SetDoneClosure(run_loop.QuitClosure());
+
+  chrome::cros::reporting::proto::DlpSensitiveDataEvent expected_event;
+
+  expected_event.set_url(kUrl);
+  expected_event.set_tab_url(kUrl);
+  expected_event.set_source(kSourceUrl);
+  expected_event.set_destination(kUrl);
+  expected_event.set_file_name("Image data");
+  expected_event.set_content_type("image/svg+xml");
+  expected_event.set_content_size(kMaxSize);
+  expected_event.set_scan_id("");
+  expected_event.set_event_result(
+      chrome::cros::reporting::proto::EventResult::EVENT_RESULT_BLOCKED);
+  expected_event.set_clicked_through(false);
+  expected_event.set_content_transfer_method(
+      chrome::cros::reporting::proto::CONTENT_TRANSFER_METHOD_FILE_PASTE);
+  expected_event.set_source_web_app_signed_in_account(kSourceEmail);
+  expected_event.set_trigger(chrome::cros::reporting::proto::
+                                 DataTransferEventTrigger::WEB_CONTENT_UPLOAD);
+
+  chrome::cros::reporting::proto::TriggeredRuleInfo triggered_rule;
+  triggered_rule.set_action(
+      chrome::cros::reporting::proto::TriggeredRuleInfo::BLOCK);
+  triggered_rule.set_rule_name("clipboard_rule_name");
+
+  *expected_event.add_triggered_rule_info() = triggered_rule;
+
+  expected_event.set_profile_identifier(profile_->GetPath().AsUTF8Unsafe());
+  expected_event.set_profile_user_name("test-user@chromium.org");
+
+  validator.ExpectSensitiveDataEvent(std::move(expected_event));
+
+  EXPECT_TRUE(handler->UploadData());
+  run_loop.Run();
+
+  base::RunLoop run_loop_bypass;
+  auto validator_bypass = helper_->CreateValidator();
+  validator_bypass.SetDoneClosure(run_loop_bypass.QuitClosure());
+
+  chrome::cros::reporting::proto::DlpSensitiveDataEvent expected_bypass_event;
+
+  expected_bypass_event.set_url(kUrl);
+  expected_bypass_event.set_tab_url(kUrl);
+  expected_bypass_event.set_source(kSourceUrl);
+  expected_bypass_event.set_destination(kUrl);
+  expected_bypass_event.set_file_name("Image data");
+  expected_bypass_event.set_content_type("image/svg+xml");
+  expected_bypass_event.set_content_size(kMaxSize);
+  expected_bypass_event.set_scan_id("");
+  expected_bypass_event.set_event_result(
+      chrome::cros::reporting::proto::EventResult::EVENT_RESULT_BYPASSED);
+  expected_bypass_event.set_clicked_through(true);
+  expected_bypass_event.set_trigger(
+      chrome::cros::reporting::proto::DataTransferEventTrigger::
+          WEB_CONTENT_UPLOAD);
+  expected_bypass_event.set_user_justification("justification");
+
+  chrome::cros::reporting::proto::TriggeredRuleInfo triggered_bypass_rule;
+  triggered_bypass_rule.set_action(
+      chrome::cros::reporting::proto::TriggeredRuleInfo::BLOCK);
+  triggered_bypass_rule.set_rule_name("clipboard_rule_name");
+  *expected_bypass_event.add_triggered_rule_info() = triggered_bypass_rule;
+  expected_bypass_event.set_content_transfer_method(
+      chrome::cros::reporting::proto::CONTENT_TRANSFER_METHOD_FILE_PASTE);
+
+  expected_bypass_event.set_profile_identifier(
+      profile_->GetPath().AsUTF8Unsafe());
+  expected_bypass_event.set_profile_user_name("test-user@chromium.org");
+
+  validator_bypass.ExpectSensitiveDataEvent(std::move(expected_bypass_event));
+  handler->ReportWarningBypass(kJustification);
+  run_loop_bypass.Run();
+}
+
 TEST_F(ClipboardRequestHandlerTest, CancelledByUser) {
   TestContentAnalysisInfo info(cloud_settings());
 

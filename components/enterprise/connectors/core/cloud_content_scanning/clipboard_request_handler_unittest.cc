@@ -193,6 +193,75 @@ TEST_F(ClipboardRequestHandlerTest, ImagePasteRequest) {
   EXPECT_EQ(callback_result.final_result, FinalContentAnalysisResult::SUCCESS);
 }
 
+// Tests that an SVG paste request is treated as an image paste (so it uses the
+// resumable upload protocol) and sets the image/svg+xml content type.
+TEST_F(ClipboardRequestHandlerTest, SvgPasteRequest) {
+  GURL url(kTestUrl);
+  base::test::TestFuture<RequestHandlerResult> future;
+
+  auto handler = std::make_unique<TestClipboardRequestHandler>(
+      &content_analysis_info_, /*upload_service=*/nullptr,
+      /*router=*/nullptr, url, ui::ClipboardFormatType::SvgType(),
+      DeepScanAccessPoint::PASTE, ContentMetaData::CopiedTextSource(),
+      /*source_content_area_email=*/"",
+      /*content_transfer_method=*/"paste",
+      /*data=*/"<svg></svg>", future.GetCallback(),
+      base::BindRepeating(
+          []() -> policy::BrowserPolicyConnector* { return nullptr; }));
+
+  EXPECT_CALL(content_analysis_info_, settings())
+      .WillRepeatedly(testing::ReturnRef(settings_));
+  EXPECT_CALL(content_analysis_info_, InitializeRequest(testing::_, testing::_))
+      .Times(1);
+
+  EXPECT_TRUE(handler->UploadData());
+
+  ASSERT_TRUE(handler->analysis_request_);
+  auto* request = handler->analysis_request_.get();
+
+  EXPECT_EQ(request->analysis_connector(), BULK_DATA_ENTRY);
+  EXPECT_TRUE(request->image_paste());
+
+  const auto& analysis_request = request->content_analysis_request();
+  EXPECT_EQ(analysis_request.request_data().content_type(), "image/svg+xml");
+  EXPECT_FALSE(analysis_request.request_data().has_destination());
+  EXPECT_FALSE(analysis_request.request_data().has_source());
+}
+
+// Tests that an SVG copy request uses the DATA_COPIED connector, sets
+// image_paste so it uses the resumable upload protocol, and sets the
+// image/svg+xml content type.
+TEST_F(ClipboardRequestHandlerTest, SvgCopyRequest) {
+  GURL url(kTestUrl);
+  base::test::TestFuture<RequestHandlerResult> future;
+
+  auto handler = std::make_unique<TestClipboardRequestHandler>(
+      &content_analysis_info_, /*upload_service=*/nullptr,
+      /*router=*/nullptr, url, ui::ClipboardFormatType::SvgType(),
+      DeepScanAccessPoint::COPY, ContentMetaData::CopiedTextSource(),
+      /*source_content_area_email=*/"",
+      /*content_transfer_method=*/"",
+      /*data=*/"<svg></svg>", future.GetCallback(),
+      base::BindRepeating(
+          []() -> policy::BrowserPolicyConnector* { return nullptr; }));
+
+  EXPECT_CALL(content_analysis_info_, settings())
+      .WillRepeatedly(testing::ReturnRef(settings_));
+  EXPECT_CALL(content_analysis_info_, InitializeRequest(testing::_, testing::_))
+      .Times(1);
+
+  EXPECT_TRUE(handler->UploadData());
+
+  ASSERT_TRUE(handler->analysis_request_);
+  auto* request = handler->analysis_request_.get();
+  EXPECT_EQ(request->analysis_connector(), DATA_COPIED);
+  EXPECT_TRUE(request->image_paste());
+  EXPECT_EQ(request->content_type(), "image/svg+xml");
+  const auto& analysis_request = request->content_analysis_request();
+  EXPECT_FALSE(analysis_request.request_data().has_destination());
+  EXPECT_FALSE(analysis_request.request_data().has_source());
+}
+
 // Tests that a text copy request uses the DATA_COPIED connector and sets an
 // explicit content type.
 TEST_F(ClipboardRequestHandlerTest, TextCopyRequestSetsContentType) {

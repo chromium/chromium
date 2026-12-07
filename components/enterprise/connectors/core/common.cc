@@ -502,6 +502,12 @@ std::string GetMimeTypeForClipboardFormat(
   return "";
 }
 
+bool IsImageClipboardFormat(const ui::ClipboardFormatType& clipboard_format) {
+  return clipboard_format == ui::ClipboardFormatType::PngType() ||
+         clipboard_format == ui::ClipboardFormatType::BitmapType() ||
+         clipboard_format == ui::ClipboardFormatType::SvgType();
+}
+
 // LINT.IfChange(EnterpriseConnector)
 std::string DeepScanAccessPointToString(DeepScanAccessPoint access_point) {
   switch (access_point) {

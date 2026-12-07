@@ -2188,7 +2188,6 @@ TEST(ContentAnalysisDelegateDataTest, AddClipboardDataTagsTextFormats) {
   content::ClipboardPasteData clipboard_paste_data;
   clipboard_paste_data.text = u"text";
   clipboard_paste_data.html = u"<b>html</b>";
-  clipboard_paste_data.svg = u"<svg></svg>";
   clipboard_paste_data.rtf = "{\\rtf1 rtf}";
   clipboard_paste_data.custom_data[u"custom/type"] = u"custom";
 
@@ -2199,11 +2198,23 @@ TEST(ContentAnalysisDelegateDataTest, AddClipboardDataTagsTextFormats) {
             (std::vector<ContentAnalysisData::FormattedData>{
                 {ui::ClipboardFormatType::PlainTextType(), "text"},
                 {ui::ClipboardFormatType::HtmlType(), "<b>html</b>"},
-                {ui::ClipboardFormatType::SvgType(), "<svg></svg>"},
                 {ui::ClipboardFormatType::RtfType(), "{\\rtf1 rtf}"},
                 {ui::ClipboardFormatType::DataTransferCustomType(), "custom"},
             }));
   EXPECT_FALSE(data.image);
+}
+
+TEST(ContentAnalysisDelegateDataTest, AddClipboardDataTagsSvgImage) {
+  content::ClipboardPasteData clipboard_paste_data;
+  clipboard_paste_data.svg = u"<svg></svg>";
+
+  ContentAnalysisDelegate::Data data;
+  data.AddClipboardData(clipboard_paste_data);
+
+  EXPECT_TRUE(data.text.empty());
+  ASSERT_TRUE(data.image);
+  EXPECT_EQ(data.image->format_type, ui::ClipboardFormatType::SvgType());
+  EXPECT_EQ(data.image->data, "<svg></svg>");
 }
 
 TEST(ContentAnalysisDelegateDataTest, AddClipboardDataTagsPngImage) {
