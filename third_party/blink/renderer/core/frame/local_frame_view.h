@@ -1117,6 +1117,7 @@ class CORE_EXPORT LocalFrameView final
   static bool CollectDraggableRegions(LayoutObject&,
                                       Vector<DraggableRegionValue>&);
 
+  void ForAllPlugins(base::FunctionRef<void(WebPluginContainerImpl&)>);
   void ForAllChildViewsAndPlugins(
       base::FunctionRef<void(EmbeddedContentView&)>);
 
@@ -1269,6 +1270,7 @@ class CORE_EXPORT LocalFrameView final
 #endif
 
   PluginSet plugins_;
+  int plugins_iteration_count_ = 0;
   HeapHashSet<Member<Scrollbar>> scrollbars_;
 
   // TODO(bokan): This is unneeded when root-layer-scrolls is turned on.
