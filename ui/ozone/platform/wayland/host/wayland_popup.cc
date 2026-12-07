@@ -18,6 +18,7 @@
 #include "ui/gfx/geometry/transform.h"
 #include "ui/ozone/platform/wayland/common/wayland_object.h"
 #include "ui/ozone/platform/wayland/common/wayland_util.h"
+#include "ui/ozone/platform/wayland/host/wayland_bubble.h"
 #include "ui/ozone/platform/wayland/host/wayland_buffer_manager_host.h"
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
 #include "ui/ozone/platform/wayland/host/wayland_output.h"
@@ -73,8 +74,10 @@ bool WaylandPopup::CreateShellPopup() {
   // Use `xdg_parent_window` and do appropriate origin transformations when
   // sending requests through Wayland.
   // Use `parent_window()` in all other cases.
+  // The xdg parent can be hidden even when `parent_window()` is a visible
+  // bubble, since hiding a popup doesn't hide its child bubbles.
   auto* xdg_parent_window = GetXdgParentWindow();
-  if (!xdg_parent_window) {
+  if (!xdg_parent_window || !xdg_parent_window->IsVisible()) {
     return false;
   }
 
@@ -176,6 +179,12 @@ void WaylandPopup::Show(bool inactive) {
     return;
   }
 
+  // Dismiss the popup instead of letting it cover a security surface.
+  if (ObscuresSecuritySurface(GetBoundsInDIP())) {
+    OnCloseRequest();
+    return;
+  }
+
   // Map parent window as WaylandPopup cannot become a visible child of a
   // window that is not mapped.
   CHECK(parent_window(), base::NotFatalUntil::M163);
@@ -184,6 +193,11 @@ void WaylandPopup::Show(bool inactive) {
     parent_window()->Show(false);
   }
   if (!weak_this) {
+    return;
+  }
+  if (!parent_window() || !parent_window()->IsVisible() ||
+      ObscuresSecuritySurface(GetBoundsInDIP())) {
+    OnCloseRequest();
     return;
   }
 
@@ -273,6 +287,11 @@ void WaylandPopup::SetBoundsInDIP(const gfx::Rect& bounds_dip) {
   // The shell popup can be null if bounds are being fixed during
   // the initialization. See WaylandPopup::CreateShellPopup.
   if (xdg_popup_ && old_bounds_dip != bounds_dip) {
+    CloseIfObscuringSecuritySurface();
+    if (!weak_this || !xdg_popup_) {
+      return;
+    }
+
     auto bounds_dip_in_parent =
         wl::TranslateWindowBoundsToParentDIP(this, xdg_parent_window) -
         xdg_parent_window->GetWindowGeometryOffsetInDIP();
@@ -382,6 +401,22 @@ void WaylandPopup::HandlePopupConfigure(const gfx::Rect& geometry_dip) {
 }
 
 void WaylandPopup::HandleSurfaceConfigure(uint32_t serial) {
+  // The compositor may have positioned the popup over a security surface, e.g.
+  // when xdg_positioner constraints flipped it. Dismiss it before applying or
+  // acknowledging the configure so it never maps there.
+  const gfx::Rect pending_bounds_dip =
+      pending_configure_state_.bounds_dip.value_or(
+          GetLatestRequestedState().bounds_dip);
+  if (xdg_popup_ && ObscuresSecuritySurface(pending_bounds_dip)) {
+    pending_configure_state_ = PendingConfigureState();
+    auto weak_this = AsWeakPtr();
+    Hide();
+    if (weak_this) {
+      OnCloseRequest();
+    }
+    return;
+  }
+
   if (schedule_redraw_) {
     auto weak_this = AsWeakPtr();
     delegate()->OnDamageRect(gfx::Rect{applied_state().size_px});
@@ -391,6 +426,44 @@ void WaylandPopup::HandleSurfaceConfigure(uint32_t serial) {
     schedule_redraw_ = false;
   }
   ProcessPendingConfigureState(serial);
+}
+
+void WaylandPopup::CloseIfObscuringSecuritySurface() {
+  if (!xdg_popup_ ||
+      (!ObscuresSecuritySurface(GetBoundsInDIP()) &&
+       !ObscuresSecuritySurface(GetLatestRequestedState().bounds_dip))) {
+    return;
+  }
+  auto weak_this = AsWeakPtr();
+  Hide();
+  if (weak_this) {
+    OnCloseRequest();
+  }
+}
+
+bool WaylandPopup::ObscuresSecuritySurface(const gfx::Rect& bounds_dip) const {
+  const WaylandWindow* root = GetRootParentWindow();
+  if (!root || root == this) {
+    return false;
+  }
+  for (const WaylandBubble* bubble : root->child_bubbles()) {
+    if (!bubble->is_security_surface() || !bubble->IsVisible() ||
+        !bubble->GetBoundsInDIP().Intersects(bounds_dip)) {
+      continue;
+    }
+    bool is_descendant = false;
+    for (const WaylandWindow* window = parent_window(); window;
+         window = window->parent_window()) {
+      if (window == bubble) {
+        is_descendant = true;
+        break;
+      }
+    }
+    if (!is_descendant) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void WaylandPopup::OnSequencePoint(int64_t seq) {

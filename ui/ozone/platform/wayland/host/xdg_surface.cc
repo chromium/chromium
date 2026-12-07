@@ -76,11 +76,11 @@ void XdgSurface::OnConfigure(void* data,
   CHECK(self, base::NotFatalUntil::M163);
 
   // Calls to HandleSurfaceConfigure() might end up hiding the enclosing
-  // toplevel window, and deleting this object.
+  // window, and deleting this object.
   auto weak_window = self->wayland_window_->AsWeakPtr();
   weak_window->HandleSurfaceConfigure(serial);
 
-  if (!weak_window) {
+  if (!weak_window || !weak_window->IsVisible()) {
     return;
   }
 

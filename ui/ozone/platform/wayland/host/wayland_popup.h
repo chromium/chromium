@@ -47,7 +47,19 @@ class WaylandPopup final : public WaylandWindow {
   bool IsVisible() const override;
   void SetBoundsInDIP(const gfx::Rect& bounds) override;
 
+  // Hides this popup and requests it to be closed, as if the compositor had
+  // dismissed it, if it is visible and covers a security surface (see
+  // ObscuresSecuritySurface()).
+  void CloseIfObscuringSecuritySurface();
+
  private:
+  // Returns true if this popup at `bounds_dip` would cover a visible
+  // security-surface bubble (e.g. the fullscreen exit instructions) that is a
+  // direct child of the root parent window. Compositors stack xdg_popups above
+  // all wl_subsurfaces of their parent toplevel, so such a bubble can't be
+  // restacked above the popup. Popups descended from the bubble are allowed.
+  bool ObscuresSecuritySurface(const gfx::Rect& bounds_dip) const;
+
   // Creates a popup window, which is visible as a menu window.
   bool CreateShellPopup();
 

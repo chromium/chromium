@@ -12,6 +12,7 @@
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
 #include "ui/ozone/platform/wayland/host/wayland_data_drag_controller.h"
 #include "ui/ozone/platform/wayland/host/wayland_frame_manager.h"
+#include "ui/ozone/platform/wayland/host/wayland_popup.h"
 #include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window_manager.h"
@@ -64,6 +65,10 @@ void WaylandBubble::Show(bool inactive) {
     return;
   }
   WaylandWindow::Show(inactive);
+  if (!weak_this) {
+    return;
+  }
+  CloseObscuringPopups();
 }
 
 void WaylandBubble::Hide() {
@@ -114,6 +119,27 @@ void WaylandBubble::SetBoundsInDIP(const gfx::Rect& bounds_dip) {
   // immediately, so send their position now.
   if (subsurface_) {
     UpdateSubsurfacePosition(/*sync_with_frame=*/false);
+    CloseObscuringPopups();
+  }
+}
+
+void WaylandBubble::CloseObscuringPopups() {
+  // Only security surfaces that are direct children of the root parent window
+  // are honored, see `WaylandWindow::HasVisibleSecuritySurfaceBubble()`.
+  WaylandWindow* root = GetRootParentWindow();
+  if (!is_security_surface_ || !subsurface_ || parent_window() != root) {
+    return;
+  }
+  auto weak_this = AsWeakPtr();
+  for (const auto& window :
+       connection()->window_manager()->GetAllWindowsAsWeakPtr()) {
+    if (!weak_this) {
+      return;
+    }
+    if (window && window->AsWaylandPopup() &&
+        window->GetRootParentWindow() == root) {
+      window->AsWaylandPopup()->CloseIfObscuringSecuritySurface();
+    }
   }
 }
 

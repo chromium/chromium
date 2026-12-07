@@ -2020,6 +2020,49 @@ TEST_F(RenderWidgetHostViewAuraTest,
   parent_pin.reset();
 }
 
+// Verify that destroying a popup's native aura::Window externally (e.g. when
+// the OS or compositor closes the hosting window) shuts down the popup's
+// RenderWidgetHostImpl and disconnects its PopupWidgetHost pipe so the
+// renderer does not keep the popup open.
+TEST_F(RenderWidgetHostViewAuraTest,
+       PopupWindowDestroyedShutsDownHostAndDisconnectsPipe) {
+  parent_view_->SetBounds(gfx::Rect(10, 10, 400, 400));
+  parent_view_->Focus();
+  InitViewForPopup(parent_view_, gfx::Rect(10, 10, 100, 100));
+
+  mojo::AssociatedRemote<blink::mojom::PopupWidgetHost> popup_host_remote;
+  widget_host_->BindPopupWidgetInterface(
+      popup_host_remote.BindNewEndpointAndPassDedicatedReceiver());
+  bool disconnected = false;
+  base::RunLoop disconnect_loop;
+  popup_host_remote.set_disconnect_handler(base::BindLambdaForTesting([&]() {
+    disconnected = true;
+    disconnect_loop.Quit();
+  }));
+
+  base::WeakPtr<RenderWidgetHostViewBase> popup_weak = view_->GetWeakPtr();
+  base::WeakPtr<RenderWidgetHostImpl> popup_host_weak =
+      widget_host_->GetWeakPtr();
+  aura::Window* popup_window = view_->GetNativeView();
+  ASSERT_TRUE(popup_window);
+
+  // Clear fixture pointers before deleting the popup window, which tears down
+  // both the view and its host.
+  widget_host_ = nullptr;
+  view_ = nullptr;
+  aura::Env::GetInstance()->gesture_recognizer()->CancelActiveTouches(
+      popup_window);
+  aura::Env::GetInstance()->gesture_recognizer()->CleanupStateForConsumer(
+      popup_window);
+  delete popup_window;
+
+  disconnect_loop.Run();
+  EXPECT_TRUE(disconnected);
+  EXPECT_FALSE(popup_weak);
+  EXPECT_FALSE(popup_host_weak);
+  EXPECT_EQ(nullptr, popup_child_host_view(parent_view_));
+}
+
 // Checks that IME-composition-event state is maintained correctly.
 TEST_F(RenderWidgetHostViewAuraTest, SetCompositionText) {
   InitViewForFrame(nullptr);

@@ -2673,6 +2673,14 @@ void RenderWidgetHostViewAura::OnWindowDestroyed(aura::Window* window) {
   if (destroy_pending()) {
     return;
   }
+  if (widget_type_ == WidgetType::kPopup && !in_shutdown_ && host()) {
+    // Popup widgets are self-owned by their RenderWidgetHostImpl. If the native
+    // window is closed externally (e.g. by the OS or compositor), shut down the
+    // host so the renderer's PopupWidgetHost pipe disconnects and the popup is
+    // torn down cleanly instead of leaking the host.
+    Shutdown();
+    return;
+  }
   DestroyOrDefer();
 }
 
