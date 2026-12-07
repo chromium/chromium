@@ -315,11 +315,11 @@ public class StripLayoutHelperManager
         }
 
         @Override
-        public void onUpOrCancel() {
+        public void onUpOrCancel(long eventTimeMs) {
             if (mTrailingButtonsCoordinator.onUpOrCancel()) {
                 return;
             }
-            getActiveStripLayoutHelper().onUpOrCancel();
+            getActiveStripLayoutHelper().onUpOrCancel(eventTimeMs);
         }
 
         @Override
@@ -332,16 +332,15 @@ public class StripLayoutHelperManager
         }
 
         @Override
-        public void click(float x, float y, int buttons, int modifiers) {
+        public void click(float x, float y, int buttons, int modifiers, long eventTimeMs) {
             // Keep getClickedViewForTesting() in sync.
             if (DragDropGlobalState.hasValue()) {
                 return;
             }
-            long time = time();
-            if (mTrailingButtonsCoordinator.click(time, x, y, buttons, modifiers)) {
+            if (mTrailingButtonsCoordinator.click(eventTimeMs, x, y, buttons, modifiers)) {
                 return;
             }
-            getActiveStripLayoutHelper().click(time(), x, y, buttons, modifiers);
+            getActiveStripLayoutHelper().click(eventTimeMs, x, y, buttons, modifiers);
         }
 
         @Override
@@ -973,7 +972,7 @@ public class StripLayoutHelperManager
 
     @VisibleForTesting
     public void simulateClick(float x, float y, int buttons, int modifiers) {
-        mTabStripEventHandler.click(x, y, buttons, modifiers);
+        mTabStripEventHandler.click(x, y, buttons, modifiers, /* eventTimeMs= */ 0L);
     }
 
     @VisibleForTesting

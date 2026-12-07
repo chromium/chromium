@@ -148,7 +148,8 @@ public class MotionEventFilter extends EventFilter {
                                     e.getX() * pxToDp,
                                     e.getY() * pxToDp,
                                     mButtons,
-                                    e.getMetaState());
+                                    e.getMetaState(),
+                                    e.getEventTime());
                         }
                         return true;
                     }
@@ -291,7 +292,7 @@ public class MotionEventFilter extends EventFilter {
 
         // Propagate the up event after any gesture events.
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            mHandler.onUpOrCancel();
+            mHandler.onUpOrCancel(e.getEventTime());
         }
         return true;
     }

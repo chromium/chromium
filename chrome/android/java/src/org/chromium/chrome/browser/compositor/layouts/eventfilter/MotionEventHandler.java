@@ -18,8 +18,13 @@ public interface MotionEventHandler {
      */
     void onDown(float x, float y, int buttons);
 
-    /** Called on up or cancel touch event. */
-    void onUpOrCancel();
+    /**
+     * Called on up or cancel touch event.
+     *
+     * @param eventTimeMs The {@link android.view.MotionEvent#getEventTime()} timestamp in {@link
+     *     android.os.SystemClock#uptimeMillis()} timebase, or 0 if unavailable.
+     */
+    void onUpOrCancel(long eventTimeMs);
 
     /**
      * Called on drag/scroll touch event
@@ -40,8 +45,10 @@ public interface MotionEventHandler {
      * @param y The Y position of the event in the host view space in dp.
      * @param buttons State of all buttons that were pressed when onDown was invoked.
      * @param modifiers State of all Meta/Modifier keys that are pressed.
+     * @param eventTimeMs The {@link android.view.MotionEvent#getEventTime()} timestamp in {@link
+     *     android.os.SystemClock#uptimeMillis()} timebase, or 0 if unavailable.
      */
-    void click(float x, float y, int buttons, int modifiers);
+    void click(float x, float y, int buttons, int modifiers, long eventTimeMs);
 
     /**
      * Called on fling touch event.

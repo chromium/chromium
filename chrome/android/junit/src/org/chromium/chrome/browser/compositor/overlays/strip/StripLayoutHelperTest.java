@@ -2634,7 +2634,7 @@ public class StripLayoutHelperTest {
         verify(tabs[1]).setClosePressed(eq(true), eq(MotionEvent.BUTTON_PRIMARY));
 
         // Release.
-        mStripLayoutHelper.onUpOrCancel();
+        mStripLayoutHelper.onUpOrCancel(TIMESTAMP);
 
         // Verify it is reset.
         verify(tabs[1]).setClosePressed(eq(false), eq(MotionEventUtils.MOTION_EVENT_BUTTON_NONE));
@@ -2998,7 +2998,7 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.onDown(LONG_PRESS_X, LONG_PRESS_Y, 0);
         when(mController.isVerticalTabsIphShowing()).thenReturn(false);
         // Sets mWasVerticalTabsIphShowingOnDown = false;
-        mStripLayoutHelper.onUpOrCancel();
+        mStripLayoutHelper.onUpOrCancel(TIMESTAMP);
         // Does not call onDown.
         mStripLayoutHelper.click(TIMESTAMP, 10f, 0f, MotionEvent.BUTTON_SECONDARY, 0);
         verify(mTabContextMenuCoordinator).showMenu(any(), any(), eq(false));

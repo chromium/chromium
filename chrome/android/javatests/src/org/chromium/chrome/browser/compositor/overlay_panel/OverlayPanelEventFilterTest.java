@@ -243,7 +243,7 @@ public class OverlayPanelEventFilterTest {
         public void onDown(float x, float y, int buttons) {}
 
         @Override
-        public void onUpOrCancel() {}
+        public void onUpOrCancel(long eventTimeMs) {}
 
         @Override
         public void drag(float x, float y, float dx, float dy, float tx, float ty) {
@@ -251,7 +251,7 @@ public class OverlayPanelEventFilterTest {
         }
 
         @Override
-        public void click(float x, float y, int buttons, int modifiers) {
+        public void click(float x, float y, int buttons, int modifiers, long eventTimeMs) {
             mWasTapDetectedOnPanel = true;
         }
 

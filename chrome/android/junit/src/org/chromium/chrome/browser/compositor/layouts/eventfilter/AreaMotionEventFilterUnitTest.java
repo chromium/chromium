@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.compositor.layouts.eventfilter;
 
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -248,7 +249,7 @@ public class AreaMotionEventFilterUnitTest {
                 createMotionEvent(MotionEvent.ACTION_UP, 51f, 50f, 0, InputDevice.SOURCE_MOUSE);
         consumed = mEventFilter.onTouchEvent(upEvent);
         Assert.assertTrue("Secondary click up event should be consumed.", consumed);
-        verify(mHandler, never()).click(anyFloat(), anyFloat(), anyInt(), anyInt());
+        verify(mHandler, never()).click(anyFloat(), anyFloat(), anyInt(), anyInt(), anyLong());
     }
 
     private static MotionEvent createMotionEvent(

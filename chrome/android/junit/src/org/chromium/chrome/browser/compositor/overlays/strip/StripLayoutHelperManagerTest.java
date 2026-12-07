@@ -52,6 +52,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadows.ShadowSystemClock;
 
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.DeviceInfo;
@@ -150,6 +151,7 @@ import org.chromium.ui.dragdrop.DragAndDropDelegate;
 import org.chromium.ui.resources.ResourceManager;
 
 import java.lang.ref.WeakReference;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -1883,23 +1885,65 @@ public class StripLayoutHelperManagerTest {
         TabCreator tabCreator = mock(TabCreator.class);
         when(mTabCreatorManager.getTabCreator(false)).thenReturn(tabCreator);
         initializeTest();
+        mStripLayoutHelperManager.onSizeChanged(
+                SCREEN_WIDTH, SCREEN_HEIGHT, VISIBLE_VIEWPORT_Y, ORIENTATION);
 
         ArgumentCaptor<TabModelObserver> observerCaptor =
                 ArgumentCaptor.forClass(TabModelObserver.class);
         verify(mTabModelSelector).addObserverToAllModels(observerCaptor.capture());
         TabModelObserver observer = observerCaptor.getValue();
 
-        mStripLayoutHelperManager
-                .getActiveStripLayoutHelper()
-                .onClick(
-                        TimeUtils.uptimeMillis(),
-                        mStripLayoutHelperManager.getNewTabButton(),
-                        /* motionEventButtonState= */ 0,
-                        /* modifiers= */ 0);
+        RectF ntbBounds = mStripLayoutHelperManager.getNewTabButton().getTouchTargetBounds();
+        float density = mActivity.getResources().getDisplayMetrics().density;
+        float xPx = ntbBounds.centerX() * density;
+        float yPx = ntbBounds.centerY() * density;
+
+        // Simulate input queueing delay between the MotionEvent timestamp and dispatch on the UI
+        // thread to verify the histogram measures from MotionEvent.getEventTime().
+        ShadowSystemClock.advanceBy(Duration.ofMillis(100));
+        long eventTimeMs = TimeUtils.uptimeMillis();
+        ShadowSystemClock.advanceBy(Duration.ofMillis(42));
+        MotionEvent downEvent =
+                MotionEvent.obtain(
+                        eventTimeMs - 10L, eventTimeMs - 10L, MotionEvent.ACTION_DOWN, xPx, yPx, 0);
+        MotionEvent upEvent =
+                MotionEvent.obtain(
+                        eventTimeMs - 10L, eventTimeMs, MotionEvent.ACTION_UP, xPx, yPx, 0);
+        mStripLayoutHelperManager.getEventFilter().onTouchEvent(downEvent);
+        mStripLayoutHelperManager.getEventFilter().onTouchEvent(upEvent);
 
         try (HistogramWatcher watcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Android.TabStrip.NewTabButton.InteractionToNewTab")) {
+                        "Android.TabStrip.NewTabButton.InteractionToNewTab", 42)) {
+            observer.didAddTab(
+                    mSelectedTab,
+                    TabLaunchType.FROM_CHROME_UI,
+                    TabCreationState.LIVE_IN_FOREGROUND,
+                    /* markedForSelection= */ true);
+        }
+
+        // Press followed by onUpOrCancel also uses the provided event timestamp.
+        long upEventTimeMs = TimeUtils.uptimeMillis();
+        ShadowSystemClock.advanceBy(Duration.ofMillis(15));
+        StripLayoutHelper activeHelper = mStripLayoutHelperManager.getActiveStripLayoutHelper();
+        activeHelper.onDown(ntbBounds.centerX(), ntbBounds.centerY(), 0);
+        activeHelper.onUpOrCancel(upEventTimeMs);
+        try (HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.TabStrip.NewTabButton.InteractionToNewTab", 15)) {
+            observer.didAddTab(
+                    mSelectedTab,
+                    TabLaunchType.FROM_CHROME_UI,
+                    TabCreationState.LIVE_IN_FOREGROUND,
+                    /* markedForSelection= */ true);
+        }
+
+        // Activations without a valid event timestamp do not record the metric.
+        mStripLayoutHelperManager.simulateClick(ntbBounds.centerX(), ntbBounds.centerY(), 0, 0);
+        try (HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.TabStrip.NewTabButton.InteractionToNewTab")
+                        .build()) {
             observer.didAddTab(
                     mSelectedTab,
                     TabLaunchType.FROM_CHROME_UI,
