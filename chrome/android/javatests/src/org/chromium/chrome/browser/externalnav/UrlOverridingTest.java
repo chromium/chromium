@@ -1684,7 +1684,7 @@ public class UrlOverridingTest {
                 });
 
         // Click link to go to second page and wait for its load to settle before navigating back.
-        TouchCommon.singleClickView(tab.getView());
+        DOMUtils.clickNode(tab.getWebContents(), "link");
         finishCallback.waitForCallback(0);
         pageLoadCallback.waitForCallback(0);
 
