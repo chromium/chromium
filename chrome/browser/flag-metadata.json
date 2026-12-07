@@ -6433,8 +6433,8 @@
   },
   {
     "name": "ios-default-browser-promo-propensity-model",
-    "owners": [ "thegreenfrog@google.com", "bling-mony-pod@google.com" ],
-    "expiry_milestone": 152
+    "owners": [ "joemerramos@google.com", "bling-mony-pod@google.com" ],
+    "expiry_milestone": 165
   },
   {
     "name": "ios-device-trust-connector",
