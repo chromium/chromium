@@ -4,14 +4,20 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
 import android.content.Context;
 import android.content.res.Resources;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewTreeObserver.OnWindowFocusChangeListener;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 
+import org.chromium.base.ui.KeyboardUtils;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.components.bookmarks.BookmarkId;
+import org.chromium.ui.base.KeyNavigationUtil;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
@@ -24,8 +30,6 @@ public class BookmarkAddNewFolderCoordinator {
     private final Context mContext;
     private final ModalDialogManager mModalDialogManager;
     private final BookmarkModel mBookmarkModel;
-
-    private @Nullable PropertyModel mModel;
 
     /**
      * @param context The android context from which this is being called.
@@ -46,8 +50,21 @@ public class BookmarkAddNewFolderCoordinator {
     public void show(BookmarkId parent) {
         View customView =
                 LayoutInflater.from(mContext)
-                        .inflate(R.layout.bookmark_add_new_folder_input_layout, null);
+                        .inflate(R.layout.bookmark_add_new_folder_input_layout, /* root= */ null);
         BookmarkTextInputLayout folderTitle = customView.findViewById(R.id.folder_title);
+        EditText folderTitleEditText = assertNonNull(folderTitle.getEditText());
+        OnWindowFocusChangeListener windowFocusChangeListener =
+                new OnWindowFocusChangeListener() {
+                    @Override
+                    public void onWindowFocusChanged(boolean hasFocus) {
+                        if (!hasFocus) return;
+                        folderTitleEditText.requestFocus();
+                        KeyboardUtils.showKeyboard(folderTitleEditText);
+                        folderTitleEditText
+                                .getViewTreeObserver()
+                                .removeOnWindowFocusChangeListener(this);
+                    }
+                };
 
         ModalDialogProperties.Controller dialogController =
                 new ModalDialogProperties.Controller() {
@@ -67,15 +84,19 @@ public class BookmarkAddNewFolderCoordinator {
                             cause = DialogDismissalCause.NEGATIVE_BUTTON_CLICKED;
                         }
 
-                        mModalDialogManager.dismissDialog(mModel, cause);
+                        mModalDialogManager.dismissDialog(model, cause);
                     }
 
                     @Override
-                    public void onDismiss(PropertyModel model, int dismissalCause) {}
+                    public void onDismiss(PropertyModel model, int dismissalCause) {
+                        folderTitleEditText
+                                .getViewTreeObserver()
+                                .removeOnWindowFocusChangeListener(windowFocusChangeListener);
+                    }
                 };
 
         Resources res = mContext.getResources();
-        mModel =
+        PropertyModel model =
                 new PropertyModel.Builder(ModalDialogProperties.ALL_KEYS)
                         .with(ModalDialogProperties.CONTROLLER, dialogController)
                         .with(
@@ -90,7 +111,38 @@ public class BookmarkAddNewFolderCoordinator {
                                 ModalDialogProperties.ButtonStyles.PRIMARY_FILLED_NEGATIVE_OUTLINE)
                         .with(ModalDialogProperties.CUSTOM_VIEW, customView)
                         .build();
-        mModalDialogManager.showDialog(mModel, ModalDialogType.APP);
+
+        // On Android 17+, physical Enter dispatches IME_ACTION_DONE with a non-null KeyEvent on
+        // both ACTION_DOWN and ACTION_UP; submit only on ACTION_DOWN and consume ACTION_UP.
+        folderTitleEditText.setOnEditorActionListener(
+                (view, actionId, event) -> {
+                    if (event == null) {
+                        if (actionId == EditorInfo.IME_ACTION_DONE) {
+                            dialogController.onClick(
+                                    model, ModalDialogProperties.ButtonType.POSITIVE);
+                            return true;
+                        }
+                        return false;
+                    }
+                    if (KeyNavigationUtil.isEnter(event) && event.hasNoModifiers()) {
+                        if (KeyNavigationUtil.isActionDown(event)) {
+                            dialogController.onClick(
+                                    model, ModalDialogProperties.ButtonType.POSITIVE);
+                        }
+                        return true;
+                    }
+                    return false;
+                });
+
+        mModalDialogManager.showDialog(model, ModalDialogType.APP);
+        folderTitleEditText.requestFocus();
+        if (folderTitleEditText.hasWindowFocus()) {
+            KeyboardUtils.showKeyboard(folderTitleEditText);
+        } else {
+            folderTitleEditText
+                    .getViewTreeObserver()
+                    .addOnWindowFocusChangeListener(windowFocusChangeListener);
+        }
     }
 
     private void addFolder(BookmarkId parent, String title) {
@@ -98,7 +150,7 @@ public class BookmarkAddNewFolderCoordinator {
                 parent.equals(mBookmarkModel.getRootFolderId())
                         ? mBookmarkModel.getOtherFolderId()
                         : parent,
-                0,
+                /* index= */ 0,
                 title);
     }
 }
