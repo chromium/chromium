@@ -31,7 +31,7 @@ class NavigationItemImpl final : public web::NavigationItem {
  public:
   // Creates a default NavigationItemImpl.
   NavigationItemImpl();
-  ~NavigationItemImpl() override;
+  ~NavigationItemImpl() final;
 
   // Creates a NavigationItemImpl from serialized representation.
   explicit NavigationItemImpl(const proto::NavigationItemStorage& storage);
@@ -43,40 +43,39 @@ class NavigationItemImpl final : public web::NavigationItem {
   std::unique_ptr<NavigationItemImpl> Clone();
 
   // NavigationItem implementation:
-  int GetUniqueID() const override;
-  void SetOriginalRequestURL(const GURL& url) override;
-  const GURL& GetOriginalRequestURL() const override;
-  void SetURL(const GURL& url) override;
-  const GURL& GetURL() const override;
-  void SetReferrer(const web::Referrer& referrer) override;
-  const web::Referrer& GetReferrer() const override;
-  void SetVirtualURL(const GURL& url) override;
-  const GURL& GetVirtualURL() const override;
-  void SetTitle(const std::u16string& title) override;
-  const std::u16string& GetTitle() const override;
+  int GetUniqueID() const final;
+  void SetOriginalRequestURL(const GURL& url) final;
+  const GURL& GetOriginalRequestURL() const final;
+  void SetURL(const GURL& url) final;
+  const GURL& GetURL() const final;
+  void SetReferrer(const web::Referrer& referrer) final;
+  const web::Referrer& GetReferrer() const final;
+  void SetVirtualURL(const GURL& url) final;
+  const GURL& GetVirtualURL() const final;
+  void SetTitle(const std::u16string& title) final;
+  const std::u16string& GetTitle() const final;
   void SetInternalScrollToTextFragment(
-      const std::optional<std::string>& internal_scroll_to_text_fragment)
-      override;
+      const std::optional<std::string>& internal_scroll_to_text_fragment) final;
   const std::optional<std::string>& GetInternalScrollToTextFragment()
-      const override;
-  const std::u16string& GetTitleForDisplay() const override;
-  void SetTransitionType(ui::PageTransition transition_type) override;
-  ui::PageTransition GetTransitionType() const override;
-  const FaviconStatus& GetFaviconStatus() const override;
-  void SetFaviconStatus(const FaviconStatus& favicon_status) override;
-  const SSLStatus& GetSSL() const override;
-  SSLStatus& GetSSL() override;
-  void SetTimestamp(base::Time timestamp) override;
-  base::Time GetTimestamp() const override;
-  void SetUserAgentType(UserAgentType type) override;
-  UserAgentType GetUserAgentType() const override;
-  void SetSecurityScopedFileResource(NSData* data) override;
-  NSData* GetSecurityScopedFileResource() override;
-  bool HasPostData() const override;
-  HttpRequestHeaders* GetHttpRequestHeaders() const override;
-  void AddHttpRequestHeaders(HttpRequestHeaders* additional_headers) override;
-  void SetHttpsUpgradeType(HttpsUpgradeType https_upgrade_type) override;
-  HttpsUpgradeType GetHttpsUpgradeType() const override;
+      const final;
+  const std::u16string& GetTitleForDisplay() const final;
+  void SetTransitionType(ui::PageTransition transition_type) final;
+  ui::PageTransition GetTransitionType() const final;
+  const FaviconStatus& GetFaviconStatus() const final;
+  void SetFaviconStatus(const FaviconStatus& favicon_status) final;
+  const SSLStatus& GetSSL() const final;
+  SSLStatus& GetSSL() final;
+  void SetTimestamp(base::Time timestamp) final;
+  base::Time GetTimestamp() const final;
+  void SetUserAgentType(UserAgentType type) final;
+  UserAgentType GetUserAgentType() const final;
+  void SetSecurityScopedFileResource(NSData* data) final;
+  NSData* GetSecurityScopedFileResource() final;
+  bool HasPostData() const final;
+  HttpRequestHeaders* GetHttpRequestHeaders() const final;
+  void AddHttpRequestHeaders(HttpRequestHeaders* additional_headers) final;
+  void SetHttpsUpgradeType(HttpsUpgradeType https_upgrade_type) final;
+  HttpsUpgradeType GetHttpsUpgradeType() const final;
 
   // Serialized representation of the state object that was used in conjunction
   // with a JavaScript window.history.pushState() or

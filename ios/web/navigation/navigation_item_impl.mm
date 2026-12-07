@@ -85,12 +85,6 @@ NavigationItemImpl::NavigationItemImpl(
   SetURL(GURL(storage.url()));
   original_request_url_ = url_;
 
-  if (!storage.security_scoped_file_resource().empty()) {
-    const std::string& bytes = storage.security_scoped_file_resource();
-    security_scoped_file_resource_ = [NSData dataWithBytes:bytes.data()
-                                                    length:bytes.size()];
-  }
-
   // Restore the `virtual_url`. An item persisted without a valid `url` is
   // restored from its `virtual_url` instead (`virtual_url` is never persisted
   // when equal to `url`).
@@ -101,6 +95,12 @@ NavigationItemImpl::NavigationItemImpl(
     } else {
       SetVirtualURL(virtual_url);
     }
+  }
+
+  if (!storage.security_scoped_file_resource().empty()) {
+    const std::string& bytes = storage.security_scoped_file_resource();
+    security_scoped_file_resource_ = [NSData dataWithBytes:bytes.data()
+                                                    length:bytes.size()];
   }
 }
 
