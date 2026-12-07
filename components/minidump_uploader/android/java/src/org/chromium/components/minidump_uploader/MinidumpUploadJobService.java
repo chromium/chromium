@@ -12,7 +12,6 @@ import android.os.PersistableBundle;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
-import org.chromium.base.TimeUtils;
 import org.chromium.build.NullUtil;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
@@ -43,9 +42,6 @@ public abstract class MinidumpUploadJobService extends JobService
 
     @GuardedBy("mLock")
     private @Nullable JobParameters mActiveJobParams;
-
-    @GuardedBy("mLock")
-    private long mActiveJobStartTime;
 
     @GuardedBy("mLock")
     private boolean mShouldReschedule;
@@ -92,7 +88,6 @@ public abstract class MinidumpUploadJobService extends JobService
 
             mActiveJob = createMinidumpUploadJob(params.getExtras());
             mActiveJobParams = params;
-            mActiveJobStartTime = TimeUtils.uptimeMillis();
             mActiveJob.uploadAllMinidumps(this);
         }
         return true; // true = processing work on a separate thread, false = done already.
@@ -116,20 +111,14 @@ public abstract class MinidumpUploadJobService extends JobService
         }
 
         JobParameters jobParams;
-        long startTime;
         synchronized (mLock) {
             jobParams = mActiveJobParams;
-            startTime = mActiveJobStartTime;
             reschedule = reschedule || mShouldReschedule;
             mActiveJob = null;
             mActiveJobParams = null;
         }
         jobFinished(jobParams, reschedule);
-        recordMinidumpUploadingTime(TimeUtils.uptimeMillis() - startTime);
     }
-
-    /** Records minidump uploading time. */
-    protected void recordMinidumpUploadingTime(long taskDurationMs) {}
 
     /**
      * Create a MinidumpUploadJob instance that implements required logic for uploading minidumps

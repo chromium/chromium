@@ -26,8 +26,6 @@ public class UmaUtilsTest {
             "Android.BackgroundRestrictions.StandbyBucket";
     private static final String HISTOGRAM_STANDBY_BUCKET_WITH_USER_RESTRICTION =
             "Android.BackgroundRestrictions.StandbyBucket.WithUserRestriction";
-    private static final String HISTOGRAM_MINIDUMP_UPLOADING_TIME =
-            "Stability.Android.MinidumpUploadingTime";
 
     private ShadowActivityManager mShadowActivityManager;
     private ShadowUsageStatsManager mShadowUsageStatsManager;

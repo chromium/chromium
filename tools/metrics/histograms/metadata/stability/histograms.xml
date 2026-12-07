@@ -371,16 +371,6 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="Stability.Android.MinidumpUploadingTime" units="ms"
-    expires_after="2023-12-24">
-  <owner>shaktisahu@chromium.org</owner>
-  <owner>src/components/minidump_uploader/OWNERS</owner>
-  <summary>
-    Records the time (uptimeMillis) taken by a minidump uploading task to
-    complete. Recorded when the task finished callback is invoked.
-  </summary>
-</histogram>
-
 <histogram name="Stability.Android.ProcessedCrashCounts"
     enum="AndroidProcessedCrashCounts" expires_after="never">
 <!-- expires-never: Critical stability metric that includes OOM rate. -->

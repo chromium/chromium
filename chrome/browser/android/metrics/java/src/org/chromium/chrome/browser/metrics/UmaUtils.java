@@ -9,7 +9,6 @@ import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.os.Process;
 import android.os.SystemClock;
-import android.text.format.DateUtils;
 
 import androidx.annotation.IntDef;
 
@@ -190,16 +189,6 @@ public class UmaUtils {
                     standbyBucketUma,
                     StandbyBucketStatus.COUNT);
         }
-    }
-
-    /** Record minidump uploading time split by background restriction status. */
-    public static void recordMinidumpUploadingTime(long taskDurationMs) {
-        RecordHistogram.recordCustomTimesHistogram(
-                "Stability.Android.MinidumpUploadingTime",
-                taskDurationMs,
-                1,
-                DateUtils.DAY_IN_MILLIS,
-                50);
     }
 
     private static @StandbyBucketStatus int getStandbyBucket(Context context) {

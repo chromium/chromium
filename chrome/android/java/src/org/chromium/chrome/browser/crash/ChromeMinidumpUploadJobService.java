@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.crash;
 import org.chromium.build.annotations.IdentifierNameString;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.base.SplitCompatMinidumpUploadJobService;
-import org.chromium.chrome.browser.metrics.UmaUtils;
 
 /** See {@link ChromeMinidumpUploadJobServiceImpl}. */
 @NullMarked
@@ -18,10 +17,5 @@ public class ChromeMinidumpUploadJobService extends SplitCompatMinidumpUploadJob
 
     public ChromeMinidumpUploadJobService() {
         super(sImplClassName);
-    }
-
-    @Override
-    protected void recordMinidumpUploadingTime(long taskDurationMs) {
-        UmaUtils.recordMinidumpUploadingTime(taskDurationMs);
     }
 }
