@@ -7,13 +7,16 @@
 #include <memory>
 #include <optional>
 
+#include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "chrome/browser/ui/views/chrome_constrained_window_views_client.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/constrained_window/constrained_window_views_client.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -532,6 +535,30 @@ TEST_F(ChromeWebUIDialogTest, InitiallyFocusedViewIsWebView) {
 
   EXPECT_EQ(widget->widget_delegate()->GetInitiallyFocusedView(),
             delegate->web_view());
+}
+
+TEST_F(ChromeWebUIDialogTest, CloseUIReapsWidgetAndDefersDelegateDestruction) {
+  WebDialogSpec spec;
+  spec.min_size = gfx::Size(kMinSize, kMinSize);
+  spec.max_size = gfx::Size(kMaxSize, kMaxSize);
+
+  views::ScopedWidget widget = CreateDialogWidget(spec);
+  ASSERT_TRUE(widget);
+
+  auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
+  base::WeakPtr<content::WebContents> web_contents =
+      delegate->web_view()->GetWebContents()->GetWeakPtr();
+  ASSERT_TRUE(web_contents);
+
+  delegate->CloseUI();
+
+  // ScopedWidget reaps the Widget synchronously without a custom close
+  // callback and defers ChromeWebUIDialog and WebContents teardown by one
+  // task via DeleteSoon.
+  EXPECT_FALSE(widget);
+  EXPECT_TRUE(web_contents);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !web_contents; }));
 }
 
 }  // namespace

@@ -15,7 +15,7 @@ Instead of writing a custom `DialogDelegate` for every new feature, you can use 
 *   Hosting the `views::WebView`.
 *   Auto-resizing the native window based on the web content's size without messy IPC sizing handshakes.
 *   Applying rounded corners to prevent web content from bleeding over the native frame.
-*   Safe, asynchronous memory teardown via `views::WidgetObserver`.
+*   Safe, asynchronous delegate teardown enforced by `views::ScopedWidget`.
 
 ### `WebDialogSpec`
 
@@ -34,7 +34,7 @@ A declarative configuration struct used to customize the behavior of the dialog.
 
 ## Teardown ordering
 
-The delegate deletes itself with `DeleteSoon()` when its widget is destroyed, and the hosted `WebContents` dies with the delegate. So the WebContents, and your WebUI controller, outlive the widget by at least one task. During shutdown that task can run after the Browser and everything it owns are gone. Two obligations follow:
+`ChromeWebUIDialog::Show()` transfers ownership of both the `Widget` and the `ChromeWebUIDialog` delegate to the returned `views::ScopedWidget`, which destroys the delegate asynchronously one task after `~Widget()` via `DeleteSoon()`. Because the hosted `WebContents` dies with the delegate, your `WebContents` and WebUI controller outlive the widget by at least one task. During shutdown that task can run after the Browser and everything it owns are gone. Two obligations follow:
 
 *   If your WebUI controller holds a pointer back to a browser-scoped object (a delegate, a controller), sever it before the object dies clear it when the dialog closes *and* in the owner's destructor, so every teardown path is covered. `DataSharingBubbleController` is the worked example.
 *   Never bind browser-scoped objects into `add_new_contents_callback` with `base::Unretained()`. Prefer a stateless callback that derives what it needs from the `source` WebContents at call time, `Navigate()` with `NEW_WINDOW` needs only `initiating_profile`, which `source->GetBrowserContext()` provides.
@@ -43,10 +43,13 @@ The delegate deletes itself with `DeleteSoon()` when its widget is destroyed, an
 
 Historically, dialogs managed their own lifecycles (`NATIVE_WIDGET_OWNS_WIDGET`), which frequently led to memory leaks or use-after-free errors during teardown.
 
-To guarantee memory safety, `ChromeWebUIDialog` uses the modern **`CLIENT_OWNS_WIDGET`** ownership model.
-When you call `ChromeWebUIDialog::Show()`, it returns a `std::unique_ptr<views::Widget>`. **You (the caller) own this widget.**
-*   When the `unique_ptr` goes out of scope, or you explicitly call `.reset()`, the dialog is immediately closed and safely destroyed.
-*   If you need the dialog to stay open indefinitely, you must store the returned `unique_ptr` in a persistent class member.
+To guarantee memory safety, `ChromeWebUIDialog` uses **`CLIENT_OWNS_WIDGET`** wrapped in **`views::ScopedWidget`**.
+When you call `ChromeWebUIDialog::Show()`, it returns a `views::ScopedWidget`. **You (the caller) own this handle.**
+*   Close interception is installed automatically: widget-initiated closes (ESC, close button, `CloseUI()`, or `TabDialogManager` teardown) invoke your optional `on_close` callback with the `views::Widget::ClosedReason` and reap the widget automatically—no manual `MakeCloseSynchronous()` required.
+*   To dismiss the dialog while the owner stays alive, call `Close()` (or `Close(reason, /*call_callback=*/false)` when tearing down from inside a Mojo IPC or observer frame).
+*   When the `ScopedWidget` is destroyed (e.g. in `~Owner()`), close interception is cleared first without invoking `on_close`, the widget is destroyed, and the delegate is deleted on the next task.
+*   For ownerless / fire-and-forget dialogs, hand the returned handle to `views::ScopedWidget::OwnSelfUntilClosed()`.
+*   If you need the dialog to stay open indefinitely, store the returned `views::ScopedWidget` in a persistent class member.
 
 ## How to Use
 
@@ -79,11 +82,12 @@ spec.modal_type = ui::mojom::ModalType::kChild;
 spec.parent_web_contents = browser->tab_strip_model()->GetActiveTab()->GetWeakPtr();
 
 // 3. Show the dialog.
-// The caller takes ownership of the returned Widget. It will close automatically
-// when my_widget_ptr is destroyed.
-std::unique_ptr<views::Widget> my_widget_ptr =
-    webui_dialog::ChromeWebUIDialog::Show(
-        parent_native_window, std::move(contents_wrapper), spec);
+// The caller owns the returned ScopedWidget. Widget-initiated closes invoke
+// `on_close` and reap the Widget automatically. Destroying `my_widget` closes
+// the dialog without invoking `on_close`.
+views::ScopedWidget my_widget = webui_dialog::ChromeWebUIDialog::Show(
+    parent_native_window, std::move(contents_wrapper), spec,
+    base::BindOnce(&MyController::OnDialogClosed, base::Unretained(this)));
 ```
 
 ## Best Practices
