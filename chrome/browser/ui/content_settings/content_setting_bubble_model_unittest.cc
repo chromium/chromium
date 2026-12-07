@@ -137,7 +137,7 @@ class ContentSettingBubbleModelTest : public ChromeRenderViewHostTestHarness {
         HistoryServiceFactory::GetDefaultFactory()}};
   }
 
- private:
+ protected:
 #if BUILDFLAG(IS_MAC)
   // Installs itself as the system media permission source on construction and
   // uninstalls on destruction, so the stubbing is scoped to each test.
@@ -2250,5 +2250,70 @@ TEST_F(ContentSettingBubbleModelTest,
   EXPECT_EQ(content.done_button_text,
             l10n_util::GetStringUTF16(IDS_OPEN_SETTINGS_LINK));
   EXPECT_TRUE(content.cancel_button_text.empty());
+}
+
+TEST_F(ContentSettingBubbleModelTest, MediastreamPartialSystemPermissionDenied) {
+  MediaCaptureDevicesDispatcher::GetInstance()
+      ->DisableDeviceEnumerationForTesting();
+
+  WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://www.example.com"));
+  PageSpecificContentSettings* content_settings =
+      PageSpecificContentSettings::GetForFrame(
+          web_contents()->GetPrimaryMainFrame());
+  content_settings->OnMediaStreamPermissionSet(
+      GURL("https://www.example.com"),
+      {PageSpecificContentSettings::kMicrophoneAccessed,
+       PageSpecificContentSettings::kCameraAccessed});
+
+  // Both camera and microphone denied on macOS.
+  {
+    system_media_permissions_.SetCameraStatus(/*denied=*/true);
+    system_media_permissions_.SetMicStatus(/*denied=*/true);
+    ContentSettingMediaStreamBubbleModel model(nullptr, page());
+    const ContentSettingBubbleModel::BubbleContent& content =
+        model.bubble_content();
+    EXPECT_EQ(content.title,
+              l10n_util::GetStringUTF16(IDS_CAMERA_MIC_TURNED_OFF_IN_MACOS));
+    ASSERT_EQ(content.list_items.size(), 2U);
+    EXPECT_EQ(content.list_items[0].title,
+              l10n_util::GetStringUTF16(IDS_CAMERA));
+    EXPECT_EQ(content.list_items[0].description,
+              l10n_util::GetStringUTF16(IDS_TURNED_OFF));
+    EXPECT_EQ(content.list_items[1].title, l10n_util::GetStringUTF16(IDS_MIC));
+    EXPECT_EQ(content.list_items[1].description,
+              l10n_util::GetStringUTF16(IDS_TURNED_OFF));
+  }
+
+  // Only camera denied on macOS (microphone allowed).
+  {
+    system_media_permissions_.SetCameraStatus(/*denied=*/true);
+    system_media_permissions_.SetMicStatus(/*denied=*/false);
+    ContentSettingMediaStreamBubbleModel model(nullptr, page());
+    const ContentSettingBubbleModel::BubbleContent& content =
+        model.bubble_content();
+    EXPECT_EQ(content.title,
+              l10n_util::GetStringUTF16(IDS_CAMERA_TURNED_OFF_IN_MACOS));
+    ASSERT_EQ(content.list_items.size(), 1U);
+    EXPECT_EQ(content.list_items[0].title,
+              l10n_util::GetStringUTF16(IDS_CAMERA));
+    EXPECT_EQ(content.list_items[0].description,
+              l10n_util::GetStringUTF16(IDS_TURNED_OFF));
+  }
+
+  // Only microphone denied on macOS (camera allowed).
+  {
+    system_media_permissions_.SetCameraStatus(/*denied=*/false);
+    system_media_permissions_.SetMicStatus(/*denied=*/true);
+    ContentSettingMediaStreamBubbleModel model(nullptr, page());
+    const ContentSettingBubbleModel::BubbleContent& content =
+        model.bubble_content();
+    EXPECT_EQ(content.title,
+              l10n_util::GetStringUTF16(IDS_MIC_TURNED_OFF_IN_MACOS));
+    ASSERT_EQ(content.list_items.size(), 1U);
+    EXPECT_EQ(content.list_items[0].title, l10n_util::GetStringUTF16(IDS_MIC));
+    EXPECT_EQ(content.list_items[0].description,
+              l10n_util::GetStringUTF16(IDS_TURNED_OFF));
+  }
 }
 #endif  // BUILDFLAG(IS_MAC)

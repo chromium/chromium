@@ -223,4 +223,44 @@ TEST_F(ContentSettingMediaImageModelTest, MediaUpdate) {
   }
 }
 
+TEST_F(ContentSettingMediaImageModelTest, MediaUpdatePartialSystemBlock) {
+  auto* content_settings = PageSpecificContentSettings::GetForFrame(
+      web_contents()->GetPrimaryMainFrame());
+  const GURL kTestOrigin("https://www.example.com");
+  auto content_setting_image_model =
+      ContentSettingImageModel::CreateForContentType(
+          ContentSettingImageModel::ImageType::kMediaStream);
+
+  content_settings->OnMediaStreamPermissionSet(
+      kTestOrigin, {PageSpecificContentSettings::kMicrophoneAccessed,
+                    PageSpecificContentSettings::kCameraAccessed});
+
+  // Only camera denied on macOS (microphone allowed).
+  auth_wrapper_.SetMockMediaPermissionStatus(AVAuthorizationStatusDenied,
+                                             AVAuthorizationStatusAuthorized);
+  content_setting_image_model->Update(web_contents());
+  ExpectImageModelState(
+      *content_setting_image_model, /*is_visible=*/true, /*has_icon=*/true,
+      l10n_util::GetStringUTF16(IDS_CAMERA_TURNED_OFF_IN_MACOS),
+      IDS_CAMERA_TURNED_OFF, &gfx::VectorIcon::EmptyIcon());
+  EXPECT_TRUE(content_setting_image_model->blocked_on_system_level());
+  EXPECT_EQ(content_setting_image_model->AccessibilityAnnouncementStringId(),
+            IDS_CAMERA_TURNED_OFF_IN_MACOS);
+  const gfx::VectorIcon* const camera_blocked_icon =
+      content_setting_image_model->icon();
+
+  // Only microphone denied on macOS (camera allowed).
+  auth_wrapper_.SetMockMediaPermissionStatus(AVAuthorizationStatusAuthorized,
+                                             AVAuthorizationStatusDenied);
+  content_setting_image_model->Update(web_contents());
+  ExpectImageModelState(
+      *content_setting_image_model, /*is_visible=*/true, /*has_icon=*/true,
+      l10n_util::GetStringUTF16(IDS_MIC_TURNED_OFF_IN_MACOS),
+      IDS_MIC_TURNED_OFF, &gfx::VectorIcon::EmptyIcon());
+  EXPECT_TRUE(content_setting_image_model->blocked_on_system_level());
+  EXPECT_EQ(content_setting_image_model->AccessibilityAnnouncementStringId(),
+            IDS_MIC_TURNED_OFF_IN_MACOS);
+  EXPECT_NE(content_setting_image_model->icon(), camera_blocked_icon);
+}
+
 }  // namespace

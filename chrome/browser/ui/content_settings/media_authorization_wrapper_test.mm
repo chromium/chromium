@@ -6,11 +6,25 @@
 
 void MediaAuthorizationWrapperTest::SetMockMediaPermissionStatus(
     AVAuthorizationStatus status) {
-  permission_status_ = status;
+  video_permission_status_ = status;
+  audio_permission_status_ = status;
+}
+
+void MediaAuthorizationWrapperTest::SetMockMediaPermissionStatus(
+    AVAuthorizationStatus video_status,
+    AVAuthorizationStatus audio_status) {
+  video_permission_status_ = video_status;
+  audio_permission_status_ = audio_status;
 }
 
 AVAuthorizationStatus
 MediaAuthorizationWrapperTest::AuthorizationStatusForMediaType(
     NSString* media_type) {
-  return permission_status_;
+  if ([media_type isEqualToString:AVMediaTypeVideo]) {
+    return video_permission_status_;
+  }
+  if ([media_type isEqualToString:AVMediaTypeAudio]) {
+    return audio_permission_status_;
+  }
+  return AVAuthorizationStatusNotDetermined;
 }

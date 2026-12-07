@@ -428,6 +428,9 @@ class ContentSettingMediaStreamBubbleModel : public ContentSettingBubbleModel {
   void UpdateSettings(ContentSetting setting);
 
 #if BUILDFLAG(IS_MAC)
+  bool IsCameraAccessedButBlockedOnSystemLevel() const;
+  bool IsMicrophoneAccessedButBlockedOnSystemLevel() const;
+
   // Initialize the bubble with the elements specific to the scenario when
   // camera or mic are disabled in a system (OS) level.
   void InitializeSystemMediaPermissionBubble();

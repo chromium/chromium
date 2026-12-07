@@ -21,6 +21,8 @@ class MediaAuthorizationWrapperTest final
 
   ~MediaAuthorizationWrapperTest() override = default;
   void SetMockMediaPermissionStatus(AVAuthorizationStatus status);
+  void SetMockMediaPermissionStatus(AVAuthorizationStatus video_status,
+                                    AVAuthorizationStatus audio_status);
 
   // MediaAuthorizationWrapper:
   AVAuthorizationStatus AuthorizationStatusForMediaType(
@@ -29,7 +31,10 @@ class MediaAuthorizationWrapperTest final
                                  base::OnceClosure callback) override {}
 
  private:
-  AVAuthorizationStatus permission_status_ = AVAuthorizationStatusNotDetermined;
+  AVAuthorizationStatus video_permission_status_ =
+      AVAuthorizationStatusNotDetermined;
+  AVAuthorizationStatus audio_permission_status_ =
+      AVAuthorizationStatusNotDetermined;
 };
 
 #endif  // CHROME_BROWSER_UI_CONTENT_SETTINGS_MEDIA_AUTHORIZATION_WRAPPER_TEST_H_
