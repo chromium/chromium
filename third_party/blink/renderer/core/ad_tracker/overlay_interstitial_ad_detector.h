@@ -6,8 +6,8 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_AD_TRACKER_OVERLAY_INTERSTITIAL_AD_DETECTOR_H_
 
 #include "base/time/time.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/renderer/core/core_export.h"
-#include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace blink {
@@ -91,7 +91,7 @@ class CORE_EXPORT OverlayInterstitialAdDetector {
   base::Time last_detection_time_;
   gfx::Size last_detection_outermost_main_frame_size_;
 
-  DOMNodeId candidate_id_ = kInvalidDOMNodeId;
+  DOMNodeIdType candidate_id_;
   bool candidate_is_ad_ = false;
 
   // The following members are valid only when |candidate_id_| is valid.
@@ -113,7 +113,7 @@ class CORE_EXPORT OverlayInterstitialAdDetector {
   // Another advantage is this saves some computation cost. e.g. if an ad was
   // unqualified because it didn't have a viewport constraint position, then we
   // can skip it on its next occurrence without computing the style again.
-  DOMNodeId last_unqualified_element_id_ = kInvalidDOMNodeId;
+  DOMNodeIdType last_unqualified_element_id_;
 
   bool popup_detected_ = false;
   bool popup_ad_detected_ = false;
