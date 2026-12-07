@@ -865,6 +865,42 @@ TEST_F(NewTabPageCoordinatorTest, NTPShortcutsMetricLogging) {
   [coordinator_ stop];
 }
 
+// Tests that tapping the standalone AIM module logs only the standalone module
+// home action and a single AIM entrypoint user action, without double-logging
+// the quick action AIM click.
+TEST_F(NewTabPageCoordinatorTest, StandaloneAIMModuleMetricLogging) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kAimButtonRefactor,
+      {{kAimButtonRefactorArmParam, base::NumberToString(static_cast<int>(
+                                        AimButtonRefactorArm::kAimAsModule))}});
+
+  CreateCoordinator(/*off_the_record=*/false);
+  SetupCommandHandlerMocks();
+  [coordinator_ start];
+  [coordinator_ didNavigateToNTPInWebState:active_web_state()];
+
+  OCMStub([application_handler_mock_ openURLInNewTab:[OCMArg any]]);
+
+  base::UserActionTester user_action_tester;
+  id<NewTabPageActionsDelegate> actions_delegate =
+      static_cast<id<NewTabPageActionsDelegate>>(coordinator_);
+  [actions_delegate standaloneAIMModuleOpened];
+
+  histogram_tester_->ExpectBucketCount(
+      "IOS.NTP.Click", IOSHomeActionType::kStandaloneAIMModule, 1);
+  histogram_tester_->ExpectBucketCount(
+      "IOS.Home.Click", IOSHomeActionType::kStandaloneAIMModule, 1);
+  histogram_tester_->ExpectBucketCount("IOS.NTP.Click",
+                                       IOSHomeActionType::kQuickActionAIM, 0);
+  histogram_tester_->ExpectBucketCount("IOS.Home.Click",
+                                       IOSHomeActionType::kQuickActionAIM, 0);
+  EXPECT_EQ(1,
+            user_action_tester.GetActionCount(kNTPMIAEntryPointTappedAction));
+
+  [coordinator_ stop];
+}
+
 TEST_F(NewTabPageCoordinatorTest, ActivityReporting) {
   CreateCoordinator(/*off_the_record=*/false);
   SetupCommandHandlerMocks();

@@ -1823,6 +1823,7 @@
   RecordHomeAction(IOSHomeActionType::kStandaloneAIMModule,
                    [self isStartSurface]);
   [self.NTPMetricsRecorder recordAIMButtonTapped];
+  [self launchAIM];
 }
 
 - (void)shortcutTileOpened {
@@ -2070,6 +2071,19 @@
   feature_engagement::Tracker* tracker =
       feature_engagement::TrackerFactory::GetForProfile(self.profile);
   MaybeShowContextualDefaultBrowserPromo(tracker, promoHandler);
+}
+
+// Opens the AIM experience via composebox if eligible, otherwise via web.
+- (void)launchAIM {
+  if ([self canFocusComposeboxForAIM]) {
+    ComposeboxFocusParams* params = [[ComposeboxFocusParams alloc]
+        initWithEntrypoint:ComposeboxEntrypoint::kNTPAIMButton];
+
+    ShowComposebox(self.browser, params);
+    return;
+  }
+
+  [self openAIMWeb];
 }
 
 // Opens the AIM web page.
@@ -2678,16 +2692,7 @@
 - (void)openAIM {
   RecordHomeAction(IOSHomeActionType::kQuickActionAIM, [self isStartSurface]);
   [self.NTPMetricsRecorder recordAIMButtonTapped];
-
-  if ([self canFocusComposeboxForAIM]) {
-    ComposeboxFocusParams* params = [[ComposeboxFocusParams alloc]
-        initWithEntrypoint:ComposeboxEntrypoint::kNTPAIMButton];
-
-    ShowComposebox(self.browser, params);
-    return;
-  }
-
-  [self openAIMWeb];
+  [self launchAIM];
 }
 
 - (void)openAIMImageGeneration {
