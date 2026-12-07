@@ -19,14 +19,15 @@ struct WidgetLayoutItem {
 
 // Snapshot of the user's NTP widget platform state pushed to WebUI.
 struct WidgetPlatformState {
-  // Active preset ID, or null until the user selects a preset (used to drive
-  // onboarding/discovery UI).
+  // Active preset ID, or null if no active preset is stored.
   string? active_preset_id;
   // Built-in preset IDs available for selection.
   array<string> presets;
-  // Ordered layout for the active preset, or empty when `active_preset_id` is
-  // null (indicates the UI should render onboarding instead of widgets).
+  // Ordered layout for the active preset; empty if `active_preset_id` is null.
   array<WidgetLayoutItem> layout;
+  // Whether the active preset is an onboarding preview the user has not kept.
+  // Layout edits are ignored while true.
+  bool previewing;
 };
 
 // Used by WebUI pages to create a `PageHandler`.
@@ -37,9 +38,14 @@ interface PageHandlerFactory {
 
 // Browser-side handler for NTP and Customize Chrome widget platform requests.
 interface PageHandler {
-  // Initializes the pref with built-in presets if not yet populated (leaving
-  // `active_preset_id` unset) and triggers `Page.SetWidgetPlatformState()`.
+  // Initializes missing built-in presets, starts previewing `classic` if no
+  // preset is active, and triggers `Page.SetWidgetPlatformState()`. Ends the
+  // preview if the onboarding impression count is already at the cap.
   UpdateWidgetPlatformState();
+
+  // Counts one onboarding impression; called when the onboarding banner is
+  // shown. Ignored unless previewing with the count below the cap.
+  RecordOnboardingImpression();
 
   // Resizes `module_id` in place inside the active preset.
   SetWidgetSize(string module_id, WidgetSize new_size);
@@ -48,8 +54,9 @@ interface PageHandler {
   // active preset (or appends to the end when null).
   SetWidgetPosition(string module_id, string? insert_before_module_id);
 
-  // Switches the active preset (persists `active_preset_id`).
-  SetActiveWidgetPreset(string preset_id);
+  // Switches the active preset (persists `active_preset_id` and `previewing`).
+  // `previewing` is true only when trying a preset from onboarding.
+  SetActiveWidgetPreset(string preset_id, bool previewing);
 
   // Sets whether Focus Mode is enabled on the NTP.
   SetFocusModeEnabled(bool enabled);

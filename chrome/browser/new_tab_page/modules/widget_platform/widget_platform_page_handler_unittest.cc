@@ -18,7 +18,7 @@
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
-#include "components/prefs/pref_registry_simple.h"
+#include "chrome/browser/new_tab_page/prefs/ntp_prefs.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search/ntp_features.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -39,6 +39,8 @@ using ::testing::ElementsAre;
 using ::testing::Field;
 using ::testing::IsEmpty;
 using ::testing::Pointee;
+
+constexpr int kExpectedImpressionCap = 30;
 
 class MockPage : public ntp::widget_platform::mojom::Page {
  public:
@@ -99,10 +101,7 @@ base::DictValue MakePresetsPref(std::optional<std::string_view> active_id,
 class WidgetPlatformPageHandlerTest : public testing::Test {
  protected:
   void SetUp() override {
-    prefs_.registry()->RegisterDictionaryPref(
-        ntp_prefs::kNtpWidgetPlatformPresets);
-    prefs_.registry()->RegisterBooleanPref(ntp_prefs::kNtpFocusModeEnabled,
-                                           false);
+    ntp_prefs::RegisterProfilePrefs(prefs_.registry());
     module_id_details_ = {
         ntp::ModuleIdDetail(ntp_modules::kGoogleCalendarModuleId, 0),
         ntp::ModuleIdDetail(ntp_modules::kDriveModuleId, 0),
@@ -122,14 +121,19 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
         mock_page_->BindAndGetRemote(), &prefs_, module_id_details_);
   }
 
-  WidgetPlatformStatePtr CaptureUpdateState() {
+  template <typename Action>
+  WidgetPlatformStatePtr CapturePush(Action action) {
     WidgetPlatformStatePtr state;
     EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
         .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
-    handler_->UpdateWidgetPlatformState();
+    action();
     task_environment_.RunUntilIdle();
     testing::Mock::VerifyAndClearExpectations(mock_page_.get());
     return state;
+  }
+
+  WidgetPlatformStatePtr CaptureUpdateState() {
+    return CapturePush([&] { handler_->UpdateWidgetPlatformState(); });
   }
 
   const base::ListValue* GetSavedPresetLayout(std::string_view preset_id) {
@@ -146,6 +150,14 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
     return preset->FindList(ntp::kWidgetPresetLayoutKey);
   }
 
+  const base::DictValue& presets_pref() const {
+    return prefs_.GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  }
+
+  int impression_count() const {
+    return prefs_.GetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount);
+  }
+
   base::test::SingleThreadTaskEnvironment task_environment_;
   TestingPrefServiceSimple prefs_;
   std::vector<ntp::ModuleIdDetail> module_id_details_;
@@ -155,21 +167,21 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
 };
 
 TEST_F(WidgetPlatformPageHandlerTest,
-       UpdateInitializesBuiltInPresetsOnceWithUnsetActivePreset) {
+       UpdateInitializesBuiltInPresetsOnceAndPreviewsClassic) {
   // First call initializes built-in presets (`presets.classic.layout` to `[]`
-  // and `presets.productivity.layout` to its default enabled widgets) while
-  // leaving `active_preset_id` unset for onboarding, and sends exactly ONE
-  // push.
+  // and `presets.productivity.layout` to its default enabled widgets), starts
+  // previewing `classic`, and sends exactly ONE push.
   WidgetPlatformStatePtr state = CaptureUpdateState();
   ASSERT_TRUE(state);
-  EXPECT_EQ(state->active_preset_id, std::nullopt);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
   EXPECT_THAT(state->presets, ElementsAre(ntp::kClassicWidgetPresetId,
                                           ntp::kProductivityWidgetPresetId));
   EXPECT_THAT(state->layout, IsEmpty());
+  EXPECT_TRUE(state->previewing);
 
   const base::DictValue& root =
       prefs_.GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
-  EXPECT_EQ(root.FindString(ntp::kWidgetPlatformActivePresetIdKey), nullptr);
+  EXPECT_EQ(root.FindBool(ntp::kWidgetPlatformPreviewingKey), true);
   const base::ListValue* saved_classic =
       GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
   ASSERT_TRUE(saved_classic);
@@ -186,34 +198,37 @@ TEST_F(WidgetPlatformPageHandlerTest,
   EXPECT_EQ((*saved_productivity)[2].GetDict(),
             MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 1, 1, true));
 
-  // Subsequent calls also send exactly one push without duplicating writes.
+  // A second update still sends exactly one state snapshot.
   WidgetPlatformStatePtr second_state = CaptureUpdateState();
   ASSERT_TRUE(second_state);
-  EXPECT_EQ(second_state->active_preset_id, std::nullopt);
+  EXPECT_EQ(second_state->active_preset_id, ntp::kClassicWidgetPresetId);
   EXPECT_THAT(second_state->presets,
               ElementsAre(ntp::kClassicWidgetPresetId,
                           ntp::kProductivityWidgetPresetId));
+  EXPECT_TRUE(second_state->previewing);
 }
 
-TEST_F(WidgetPlatformPageHandlerTest, OmitsLayoutWhenActivePresetIsUnset) {
+TEST_F(WidgetPlatformPageHandlerTest, OmitsLayoutUntilUpdateSelectsClassic) {
   base::ListValue stored;
   stored.Append(MakeLayoutEntry(ntp_modules::kDriveModuleId, 2, 1, true));
-  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
-  prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
-                 MakePresetsPref(std::nullopt, ntp::kClassicWidgetPresetId,
-                                 std::move(stored)));
-  task_environment_.RunUntilIdle();
-  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
 
-  // While `active_preset_id` is unset, `layout` is omitted (empty) so the UI
-  // renders onboarding instead of widgets.
-  WidgetPlatformStatePtr onboarding_state = CaptureUpdateState();
-  ASSERT_TRUE(onboarding_state);
-  EXPECT_EQ(onboarding_state->active_preset_id, std::nullopt);
-  EXPECT_THAT(onboarding_state->presets,
-              ElementsAre(ntp::kClassicWidgetPresetId,
-                          ntp::kProductivityWidgetPresetId));
-  EXPECT_THAT(onboarding_state->layout, IsEmpty());
+  // While `active_preset_id` is unset, `layout` is omitted (empty).
+  WidgetPlatformStatePtr unset_state = CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
+                   MakePresetsPref(std::nullopt, ntp::kClassicWidgetPresetId,
+                                   std::move(stored)));
+  });
+  ASSERT_TRUE(unset_state);
+  EXPECT_EQ(unset_state->active_preset_id, std::nullopt);
+  EXPECT_THAT(unset_state->layout, IsEmpty());
+
+  // Updating selects `classic` and pushes its stored layout.
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_TRUE(state->previewing);
+  EXPECT_THAT(state->layout, ElementsAre(MatchesLayoutItem(
+                                 ntp_modules::kDriveModuleId, 2, 1, true)));
 }
 
 TEST_F(WidgetPlatformPageHandlerTest, SanitizesCorruptedEntriesOnRead) {
@@ -293,8 +308,8 @@ TEST_F(WidgetPlatformPageHandlerTest, EmptyModulesList) {
 
 TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPreset) {
   // Invalid/unknown preset IDs are ignored and leave pref empty.
-  handler_->SetActiveWidgetPreset("unknown_preset");
-  handler_->SetActiveWidgetPreset("");
+  handler_->SetActiveWidgetPreset("unknown_preset", false);
+  handler_->SetActiveWidgetPreset("", false);
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(prefs_.GetDict(ntp_prefs::kNtpWidgetPlatformPresets).empty());
 
@@ -303,7 +318,7 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPreset) {
   WidgetPlatformStatePtr state;
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
       .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
-  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId);
+  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
   task_environment_.RunUntilIdle();
   testing::Mock::VerifyAndClearExpectations(mock_page_.get());
 
@@ -314,8 +329,8 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPreset) {
   ASSERT_TRUE(saved);
   EXPECT_TRUE(saved->empty());
 
-  // Repeating the same preset is a no-op (no pref update or push).
-  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId);
+  // Repeating the same preset ID and previewing value sends no update.
+  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
   task_environment_.RunUntilIdle();
 }
 
@@ -338,7 +353,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
   WidgetPlatformStatePtr state;
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
       .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
-  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId);
+  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
   task_environment_.RunUntilIdle();
 
   ASSERT_TRUE(state);
@@ -357,7 +372,7 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetToProductivity) {
   WidgetPlatformStatePtr state;
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
       .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
-  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId);
+  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
   task_environment_.RunUntilIdle();
   testing::Mock::VerifyAndClearExpectations(mock_page_.get());
 
@@ -381,7 +396,7 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetToProductivity) {
 
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
       .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
-  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId);
+  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
   task_environment_.RunUntilIdle();
   testing::Mock::VerifyAndClearExpectations(mock_page_.get());
 
@@ -391,7 +406,7 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetToProductivity) {
 
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
       .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
-  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId);
+  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
   task_environment_.RunUntilIdle();
 
   ASSERT_TRUE(state);
@@ -415,7 +430,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
   WidgetPlatformStatePtr state;
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
       .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
-  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId);
+  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
   task_environment_.RunUntilIdle();
 
   ASSERT_TRUE(state);
@@ -487,10 +502,10 @@ TEST_F(WidgetPlatformPageHandlerTest, SetWidgetSizeUpdatesAndPreservesEnabled) {
       MakeLayoutEntry(ntp_modules::kGoogleCalendarModuleId, 1, 1, false));
   stored.Append(MakeLayoutEntry(ntp_modules::kDriveModuleId, 1, 1, true));
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
-  prefs_.SetDict(
-      ntp_prefs::kNtpWidgetPlatformPresets,
-      MakePresetsPref(ntp::kClassicWidgetPresetId, ntp::kClassicWidgetPresetId,
-                      std::move(stored)));
+  prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
+                 MakePresetsPref(ntp::kClassicWidgetPresetId,
+                                 ntp::kClassicWidgetPresetId, std::move(stored))
+                     .Set(ntp::kWidgetPlatformPreviewingKey, false));
   task_environment_.RunUntilIdle();
   testing::Mock::VerifyAndClearExpectations(mock_page_.get());
 
@@ -537,10 +552,10 @@ TEST_F(WidgetPlatformPageHandlerTest,
   stored.Append(MakeLayoutEntry(ntp_modules::kTabGroupsModuleId, 3, 2, true));
 
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
-  prefs_.SetDict(
-      ntp_prefs::kNtpWidgetPlatformPresets,
-      MakePresetsPref(ntp::kClassicWidgetPresetId, ntp::kClassicWidgetPresetId,
-                      std::move(stored)));
+  prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
+                 MakePresetsPref(ntp::kClassicWidgetPresetId,
+                                 ntp::kClassicWidgetPresetId, std::move(stored))
+                     .Set(ntp::kWidgetPlatformPreviewingKey, false));
   task_environment_.RunUntilIdle();
   testing::Mock::VerifyAndClearExpectations(mock_page_.get());
 
@@ -622,10 +637,10 @@ TEST_F(WidgetPlatformPageHandlerTest, InvalidAndNoOpEditsDoNotWritePref) {
       MakeLayoutEntry(ntp_modules::kGoogleCalendarModuleId, 1, 1, true));
   stored.Append(MakeLayoutEntry(ntp_modules::kDriveModuleId, 1, 1, true));
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
-  prefs_.SetDict(
-      ntp_prefs::kNtpWidgetPlatformPresets,
-      MakePresetsPref(ntp::kClassicWidgetPresetId, ntp::kClassicWidgetPresetId,
-                      std::move(stored)));
+  prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
+                 MakePresetsPref(ntp::kClassicWidgetPresetId,
+                                 ntp::kClassicWidgetPresetId, std::move(stored))
+                     .Set(ntp::kWidgetPlatformPreviewingKey, false));
   task_environment_.RunUntilIdle();
   testing::Mock::VerifyAndClearExpectations(mock_page_.get());
 
@@ -648,6 +663,7 @@ TEST_F(WidgetPlatformPageHandlerTest, EditsPreserveOtherStoredPresets) {
 
   base::DictValue root;
   root.Set(ntp::kWidgetPlatformActivePresetIdKey, ntp::kClassicWidgetPresetId);
+  root.Set(ntp::kWidgetPlatformPreviewingKey, false);
   root.Set(ntp::kWidgetPlatformPresetsKey,
            base::DictValue()
                .Set(ntp::kClassicWidgetPresetId,
@@ -669,6 +685,9 @@ TEST_F(WidgetPlatformPageHandlerTest, EditsPreserveOtherStoredPresets) {
   handler_->SetWidgetSize(ntp_modules::kDriveModuleId, WidgetSize::New(2, 1));
   task_environment_.RunUntilIdle();
 
+  const base::DictValue& saved_root =
+      prefs_.GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  EXPECT_EQ(saved_root.FindBool(ntp::kWidgetPlatformPreviewingKey), false);
   const base::ListValue* other_saved = GetSavedPresetLayout("other_preset");
   ASSERT_TRUE(other_saved);
   ASSERT_EQ(other_saved->size(), 1u);
@@ -688,10 +707,10 @@ TEST_F(WidgetPlatformPageHandlerTest, SyncsChangesAcrossMultipleHandlers) {
       MakeLayoutEntry(ntp_modules::kGoogleCalendarModuleId, 1, 1, true));
   stored.Append(MakeLayoutEntry(ntp_modules::kDriveModuleId, 1, 1, true));
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
-  prefs_.SetDict(
-      ntp_prefs::kNtpWidgetPlatformPresets,
-      MakePresetsPref(ntp::kClassicWidgetPresetId, ntp::kClassicWidgetPresetId,
-                      std::move(stored)));
+  prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
+                 MakePresetsPref(ntp::kClassicWidgetPresetId,
+                                 ntp::kClassicWidgetPresetId, std::move(stored))
+                     .Set(ntp::kWidgetPlatformPreviewingKey, false));
   task_environment_.RunUntilIdle();
   testing::Mock::VerifyAndClearExpectations(mock_page_.get());
 
@@ -720,6 +739,172 @@ TEST_F(WidgetPlatformPageHandlerTest, SyncsChangesAcrossMultipleHandlers) {
       ElementsAre(
           MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
           MatchesLayoutItem(ntp_modules::kDriveModuleId, 2, 2, true)));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       RecordOnboardingImpressionCountsOnlyWhilePreviewing) {
+  // Nothing is previewed before the first update.
+  handler_->RecordOnboardingImpression();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(impression_count(), 0);
+
+  // Updating starts previewing `classic` without counting an impression.
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_TRUE(state->previewing);
+  EXPECT_EQ(impression_count(), 0);
+
+  handler_->RecordOnboardingImpression();
+  handler_->RecordOnboardingImpression();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(impression_count(), 2);
+
+  // Keeping the preset ends the preview, so impressions stop counting.
+  ASSERT_TRUE(CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
+  }));
+  handler_->RecordOnboardingImpression();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(impression_count(), 2);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       RecordOnboardingImpressionCountsNegativeCountFromZero) {
+  ASSERT_TRUE(CaptureUpdateState());
+  prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount, -5);
+  handler_->RecordOnboardingImpression();
+  EXPECT_EQ(impression_count(), 1);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest, UpdateStopsPreviewingAtImpressionCap) {
+  prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount,
+                    kExpectedImpressionCap - 1);
+  // Stored directly: `SetActiveWidgetPreset()` rejects non-built-in presets.
+  base::DictValue stored =
+      MakePresetsPref("other_preset", "other_preset", base::ListValue());
+  stored.Set(ntp::kWidgetPlatformPreviewingKey, true);
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(stored));
+  }));
+
+  // Updating below the cap keeps the preview and counts nothing.
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_TRUE(state->previewing);
+  EXPECT_EQ(impression_count(), kExpectedImpressionCap - 1);
+
+  // Reaching the cap leaves the preview on; later impressions are ignored.
+  handler_->RecordOnboardingImpression();
+  handler_->RecordOnboardingImpression();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(impression_count(), kExpectedImpressionCap);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), true);
+
+  // The next update ends the preview but keeps the previewed preset active.
+  state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, "other_preset");
+  EXPECT_FALSE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
+  EXPECT_EQ(impression_count(), kExpectedImpressionCap);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       UpdateSkipsPreviewWhenImpressionCapAlreadyReached) {
+  prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount,
+                    kExpectedImpressionCap);
+
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_FALSE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
+  EXPECT_EQ(impression_count(), kExpectedImpressionCap);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetTogglesPreviewing) {
+  // Trying a preset from onboarding previews it.
+  WidgetPlatformStatePtr state = CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, true);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_TRUE(state->previewing);
+
+  prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount,
+                    kExpectedImpressionCap);
+
+  // Keeping the previewed preset ends the preview.
+  state = CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_FALSE(state->previewing);
+
+  // Undoing the keep resumes the preview.
+  state = CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, true);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_TRUE(state->previewing);
+  EXPECT_EQ(impression_count(), kExpectedImpressionCap);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest, IgnoresLayoutEditsWhilePreviewing) {
+  base::ListValue layout;
+  layout.Append(
+      MakeLayoutEntry(ntp_modules::kGoogleCalendarModuleId, 1, 1, true));
+  layout.Append(MakeLayoutEntry(ntp_modules::kDriveModuleId, 1, 1, true));
+  base::DictValue unset =
+      MakePresetsPref(ntp::kClassicWidgetPresetId, ntp::kClassicWidgetPresetId,
+                      std::move(layout));
+  base::DictValue previewing = unset.Clone();
+  previewing.Set(ntp::kWidgetPlatformPreviewingKey, true);
+
+  // Both an unset and a true `previewing` block layout edits.
+  for (const base::DictValue* stored : {&unset, &previewing}) {
+    SCOPED_TRACE(stored->DebugString());
+    ASSERT_TRUE(CapturePush([&] {
+      prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, stored->Clone());
+    }));
+
+    handler_->SetWidgetSize(ntp_modules::kDriveModuleId, WidgetSize::New(2, 2));
+    handler_->SetWidgetPosition(ntp_modules::kDriveModuleId,
+                                ntp_modules::kGoogleCalendarModuleId);
+    task_environment_.RunUntilIdle();
+    EXPECT_EQ(presets_pref(), *stored);
+  }
+}
+
+TEST_F(WidgetPlatformPageHandlerTest, TreatsMissingPreviewingAsPreviewing) {
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(
+        ntp_prefs::kNtpWidgetPlatformPresets,
+        MakePresetsPref(ntp::kClassicWidgetPresetId,
+                        ntp::kClassicWidgetPresetId, base::ListValue()));
+  }));
+
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_TRUE(state->previewing);
+  handler_->RecordOnboardingImpression();
+  EXPECT_EQ(impression_count(), 1);
+
+  // Trying the active preset again changes nothing.
+  const base::DictValue stored = presets_pref().Clone();
+  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, true);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(presets_pref(), stored);
+
+  // Keeping it stores `previewing` as false.
+  state = CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_FALSE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
 }
 
 TEST_F(WidgetPlatformPageHandlerTest,

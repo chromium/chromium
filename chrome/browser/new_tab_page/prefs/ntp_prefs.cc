@@ -21,6 +21,7 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(kNtpAnimatedDoodlesEnabled, true);
   registry->RegisterBooleanPref(kNtpDoodleMuralsEnabled, true);
   registry->RegisterDictionaryPref(kNtpWidgetPlatformPresets);
+  registry->RegisterIntegerPref(kNtpWidgetOnboardingImpressionCount, 0);
   registry->RegisterBooleanPref(kNtpFocusModeEnabled, false);
 }
 
@@ -31,6 +32,7 @@ void ResetProfilePrefs(PrefService* prefs) {
   prefs->SetBoolean(kNtpAnimatedDoodlesEnabled, true);
   prefs->SetBoolean(kNtpDoodleMuralsEnabled, true);
   prefs->SetDict(kNtpWidgetPlatformPresets, base::DictValue());
+  prefs->SetInteger(kNtpWidgetOnboardingImpressionCount, 0);
   prefs->SetBoolean(kNtpFocusModeEnabled, false);
   prefs->SetDict(prefs::kContextMenuAnimationState, base::DictValue());
 }

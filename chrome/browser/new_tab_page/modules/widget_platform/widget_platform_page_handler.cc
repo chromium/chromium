@@ -134,6 +134,14 @@ std::optional<std::string> GetStoredActivePresetId(
   return *active_id;
 }
 
+// The onboarding preview ends once this many impressions are recorded.
+constexpr int kWidgetOnboardingMaxImpressionCount = 30;
+
+// A missing or non-bool `previewing` means onboarding has not finished.
+bool IsPreviewing(const base::DictValue& root) {
+  return root.FindBool(ntp::kWidgetPlatformPreviewingKey).value_or(true);
+}
+
 void SavePresetLayout(PrefService* pref_service,
                       std::string_view preset_id,
                       const std::vector<WidgetLayoutItemPtr>& items) {
@@ -191,7 +199,26 @@ void WidgetPlatformPageHandler::UpdateWidgetPlatformState() {
   const base::DictValue& current =
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
   base::DictValue updated = current.Clone();
-  if (PopulateMissingBuiltInPresets(updated)) {
+  bool modified = PopulateMissingBuiltInPresets(updated);
+
+  // Without an active preset, onboarding starts by previewing `classic`.
+  if (!GetStoredActivePresetId(updated).has_value()) {
+    updated.Set(ntp::kWidgetPlatformActivePresetIdKey,
+                ntp::kClassicWidgetPresetId);
+    updated.Set(ntp::kWidgetPlatformPreviewingKey, true);
+    modified = true;
+  }
+
+  // The impression cap ends the preview; the previewed preset stays active.
+  if (IsPreviewing(updated) &&
+      pref_service_->GetInteger(
+          ntp_prefs::kNtpWidgetOnboardingImpressionCount) >=
+          kWidgetOnboardingMaxImpressionCount) {
+    updated.Set(ntp::kWidgetPlatformPreviewingKey, false);
+    modified = true;
+  }
+
+  if (modified) {
     pref_service_->SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
                            std::move(updated));
     // Writing to `kNtpWidgetPlatformPresets` already notifies
@@ -201,13 +228,30 @@ void WidgetPlatformPageHandler::UpdateWidgetPlatformState() {
   PushWidgetPlatformState();
 }
 
+void WidgetPlatformPageHandler::RecordOnboardingImpression() {
+  const base::DictValue& root =
+      pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  if (!GetStoredActivePresetId(root).has_value() || !IsPreviewing(root)) {
+    return;
+  }
+  const int count =
+      pref_service_->GetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount);
+  // Reaching the cap does not end the preview here; the next
+  // `UpdateWidgetPlatformState()` does, so the open page keeps its banner.
+  if (count >= kWidgetOnboardingMaxImpressionCount) {
+    return;
+  }
+  pref_service_->SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount,
+                            std::max(0, count) + 1);
+}
+
 void WidgetPlatformPageHandler::SetWidgetSize(const std::string& module_id,
                                               WidgetSizePtr new_size) {
   const base::DictValue& root =
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
   const std::optional<std::string> active_preset_id =
       GetStoredActivePresetId(root);
-  if (!active_preset_id.has_value()) {
+  if (!active_preset_id.has_value() || IsPreviewing(root)) {
     return;
   }
   std::vector<WidgetLayoutItemPtr> items =
@@ -234,7 +278,7 @@ void WidgetPlatformPageHandler::SetWidgetPosition(
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
   const std::optional<std::string> active_preset_id =
       GetStoredActivePresetId(root);
-  if (!active_preset_id.has_value()) {
+  if (!active_preset_id.has_value() || IsPreviewing(root)) {
     return;
   }
   std::vector<WidgetLayoutItemPtr> items =
@@ -261,7 +305,8 @@ void WidgetPlatformPageHandler::SetWidgetPosition(
 }
 
 void WidgetPlatformPageHandler::SetActiveWidgetPreset(
-    const std::string& preset_id) {
+    const std::string& preset_id,
+    bool previewing) {
   if (!std::ranges::contains(kBuiltInPresetIds, preset_id)) {
     return;
   }
@@ -269,13 +314,15 @@ void WidgetPlatformPageHandler::SetActiveWidgetPreset(
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
   const std::string* stored_active_id =
       current.FindString(ntp::kWidgetPlatformActivePresetIdKey);
-  if (stored_active_id && *stored_active_id == preset_id) {
+  if (stored_active_id && *stored_active_id == preset_id &&
+      IsPreviewing(current) == previewing) {
     return;
   }
 
   base::DictValue root = current.Clone();
   PopulateMissingBuiltInPresets(root);
   root.Set(ntp::kWidgetPlatformActivePresetIdKey, preset_id);
+  root.Set(ntp::kWidgetPlatformPreviewingKey, previewing);
   pref_service_->SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(root));
 }
 
@@ -299,6 +346,7 @@ void WidgetPlatformPageHandler::PushWidgetPlatformState() {
   for (std::string_view id : kBuiltInPresetIds) {
     state->presets.emplace_back(id);
   }
+  state->previewing = IsPreviewing(root);
 
   if (state->active_preset_id.has_value()) {
     std::vector<WidgetLayoutItemPtr> stored =

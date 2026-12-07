@@ -2029,7 +2029,8 @@ export class AppElement extends AppElementBase {
   }
 
   protected onPresetSelected_(e: CustomEvent<{presetId: string}>) {
-    this.widgetPlatformHandler_?.setActiveWidgetPreset(e.detail.presetId);
+    this.widgetPlatformHandler_?.setActiveWidgetPreset(
+        e.detail.presetId, /*previewing=*/ false);
   }
 
   protected async onFocusModeChanged_(e: CustomEvent<{focusMode: boolean}>) {

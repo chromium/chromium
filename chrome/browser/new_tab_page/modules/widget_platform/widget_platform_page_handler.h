@@ -37,6 +37,7 @@ inline constexpr uint8_t kDefaultWidgetRowSpan = 1;
 
 // Dictionary keys inside `ntp_prefs::kNtpWidgetPlatformPresets`.
 inline constexpr char kWidgetPlatformActivePresetIdKey[] = "active_preset_id";
+inline constexpr char kWidgetPlatformPreviewingKey[] = "previewing";
 inline constexpr char kWidgetPlatformPresetsKey[] = "presets";
 inline constexpr char kWidgetPresetLayoutKey[] = "layout";
 inline constexpr char kWidgetIdKey[] = "widget_id";
@@ -69,13 +70,15 @@ class WidgetPlatformPageHandler
 
   // ntp::widget_platform::mojom::PageHandler:
   void UpdateWidgetPlatformState() override;
+  void RecordOnboardingImpression() override;
   void SetWidgetSize(
       const std::string& module_id,
       ntp::widget_platform::mojom::WidgetSizePtr new_size) override;
   void SetWidgetPosition(
       const std::string& module_id,
       const std::optional<std::string>& insert_before_module_id) override;
-  void SetActiveWidgetPreset(const std::string& preset_id) override;
+  void SetActiveWidgetPreset(const std::string& preset_id,
+                             bool previewing) override;
   void SetFocusModeEnabled(bool enabled) override;
   void UpdateFocusModeEnabled() override;
 

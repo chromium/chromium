@@ -6875,6 +6875,7 @@ suite('NewTabPageAppTest', () => {
             activePresetId: 'classic',
             presets: ['classic', 'deep_work'],
             layout: [],
+            previewing: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
@@ -6902,6 +6903,7 @@ suite('NewTabPageAppTest', () => {
         activePresetId: null,
         presets: ['classic'],
         layout: [],
+        previewing: false,
       });
       await widgetPlatformCallbackRouterRemote.$.flushForTesting();
       await microtasksFinished();
@@ -6926,6 +6928,7 @@ suite('NewTabPageAppTest', () => {
             activePresetId: 'classic',
             presets: ['classic', 'zen'],
             layout: [],
+            previewing: true,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
@@ -6947,14 +6950,15 @@ suite('NewTabPageAppTest', () => {
           rows[1]!.click();
           await microtasksFinished();
 
-          assertEquals(
-              'zen',
+          assertDeepEquals(
+              ['zen', false],
               await widgetPlatformHandler.whenCalled('setActiveWidgetPreset'));
 
           widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
             activePresetId: 'zen',
             presets: ['classic', 'zen'],
             layout: [],
+            previewing: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
