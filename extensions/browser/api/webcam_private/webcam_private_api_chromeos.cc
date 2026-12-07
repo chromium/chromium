@@ -5,6 +5,7 @@
 #include "extensions/browser/api/webcam_private/webcam_private_api.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
@@ -19,7 +20,6 @@
 #include "extensions/browser/process_manager.h"
 #include "extensions/browser/process_manager_factory.h"
 #include "extensions/common/extension_id.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "url/origin.h"
 
@@ -57,6 +57,8 @@ WebcamPrivateAPI::WebcamPrivateAPI(content::BrowserContext* context)
 }
 
 WebcamPrivateAPI::~WebcamPrivateAPI() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  std::exchange(pending_serial_webcams_, {}).clear();
 }
 
 void WebcamPrivateAPI::OnGotDeviceIdOnUIThread(
@@ -152,40 +154,37 @@ void WebcamPrivateAPI::GetDeviceIdOnUIThread(
                      security_origin, webcam_id, std::move(got_device_cb)));
 }
 
-void WebcamPrivateAPI::OpenSerialWebcam(
-    const ExtensionId& extension_id,
-    const std::string& device_path,
-    const base::RepeatingCallback<void(const std::string&,
-                                       OpenSerialWebcamResult)>& callback) {
+void WebcamPrivateAPI::OpenSerialWebcam(const ExtensionId& extension_id,
+                                        const std::string& device_path,
+                                        OpenSerialWebcamCallback callback) {
   GetWebcamId(extension_id, device_path,
               base::BindOnce(&WebcamPrivateAPI::GotWebcamId,
                              weak_ptr_factory_.GetWeakPtr(), extension_id,
-                             device_path, callback));
+                             device_path, std::move(callback)));
 }
 
-void WebcamPrivateAPI::GotWebcamId(
-    const ExtensionId& extension_id,
-    const std::string& device_path,
-    const base::RepeatingCallback<void(const std::string&,
-                                       OpenSerialWebcamResult)>& callback,
-    const std::string& webcam_id) {
+void WebcamPrivateAPI::GotWebcamId(const ExtensionId& extension_id,
+                                   const std::string& device_path,
+                                   OpenSerialWebcamCallback callback,
+                                   const std::string& webcam_id) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  WebcamResource* webcam_resource = FindWebcamResource(extension_id, webcam_id);
-  if (webcam_resource) {
-    callback.Run("", OpenSerialWebcamResult::kInUse);
+  const auto pending_key = std::make_pair(extension_id, webcam_id);
+  if (FindWebcamResource(extension_id, webcam_id) ||
+      pending_serial_webcams_.contains(pending_key)) {
+    std::move(callback).Run("", OpenSerialWebcamResult::kInUse);
     return;
   }
 
-  mojo::PendingRemote<device::mojom::SerialPort> port;
   auto* port_manager = api::SerialPortManager::Get(browser_context_);
   DCHECK(port_manager);
 
   auto visca_webcam = base::MakeRefCounted<ViscaWebcam>();
+  pending_serial_webcams_.emplace(pending_key, visca_webcam);
   visca_webcam->Open(
       extension_id, port_manager, device_path,
-      base::BindRepeating(&WebcamPrivateAPI::OnOpenSerialWebcam,
-                          weak_ptr_factory_.GetWeakPtr(), webcam_id,
-                          extension_id, device_path, visca_webcam, callback));
+      base::BindOnce(&WebcamPrivateAPI::OnOpenSerialWebcam,
+                     weak_ptr_factory_.GetWeakPtr(), webcam_id, extension_id,
+                     device_path, std::move(callback)));
 }
 
 bool WebcamPrivateAPI::CloseWebcam(const ExtensionId& extension_id,
@@ -197,20 +196,31 @@ bool WebcamPrivateAPI::CloseWebcam(const ExtensionId& extension_id,
   return false;
 }
 
-void WebcamPrivateAPI::OnOpenSerialWebcam(
-    const std::string& webcam_id,
-    const ExtensionId& extension_id,
-    const std::string& device_path,
-    scoped_refptr<Webcam> webcam,
-    const base::RepeatingCallback<void(const std::string&,
-                                       OpenSerialWebcamResult)>& callback,
-    bool success) {
+void WebcamPrivateAPI::OnOpenSerialWebcam(const std::string& webcam_id,
+                                          const ExtensionId& extension_id,
+                                          const std::string& device_path,
+                                          OpenSerialWebcamCallback callback,
+                                          bool success) {
+  auto it =
+      pending_serial_webcams_.find(std::make_pair(extension_id, webcam_id));
+  if (it == pending_serial_webcams_.end()) {
+    std::move(callback).Run("", OpenSerialWebcamResult::kError);
+    return;
+  }
+  scoped_refptr<Webcam> webcam = std::move(it->second);
+  pending_serial_webcams_.erase(it);
   if (success) {
+    if (FindWebcamResource(extension_id, webcam_id)) {
+      webcam.reset();
+      std::move(callback).Run("", OpenSerialWebcamResult::kInUse);
+      return;
+    }
     webcam_resource_manager_->Add(
         new WebcamResource(extension_id, webcam.get(), webcam_id));
-    callback.Run(webcam_id, OpenSerialWebcamResult::kSuccess);
+    std::move(callback).Run(webcam_id, OpenSerialWebcamResult::kSuccess);
   } else {
-    callback.Run("", OpenSerialWebcamResult::kError);
+    webcam.reset();
+    std::move(callback).Run("", OpenSerialWebcamResult::kError);
   }
 }
 
@@ -303,10 +313,9 @@ ExtensionFunction::ResponseAction WebcamPrivateOpenSerialWebcamFunction::Run() {
   WebcamPrivateAPI::Get(browser_context())
       ->OpenSerialWebcam(
           extension_id(), params->path,
-          base::BindRepeating(
-              &WebcamPrivateOpenSerialWebcamFunction::OnOpenWebcam, this));
-  // OpenSerialWebcam responds asynchronously.
-  return RespondLater();
+          base::BindOnce(&WebcamPrivateOpenSerialWebcamFunction::OnOpenWebcam,
+                         this));
+  return did_respond() ? AlreadyResponded() : RespondLater();
 }
 
 void WebcamPrivateOpenSerialWebcamFunction::OnOpenWebcam(

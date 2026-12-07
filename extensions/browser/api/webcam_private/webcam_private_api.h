@@ -5,10 +5,14 @@
 #ifndef EXTENSIONS_BROWSER_API_WEBCAM_PRIVATE_WEBCAM_PRIVATE_API_H_
 #define EXTENSIONS_BROWSER_API_WEBCAM_PRIVATE_WEBCAM_PRIVATE_API_H_
 
-#include <map>
 #include <memory>
+#include <string>
+#include <utility>
 
+#include "base/containers/flat_map.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "build/chromeos_buildflags.h"
 #include "extensions/browser/api/api_resource_manager.h"
 #include "extensions/browser/api/webcam_private/webcam.h"
@@ -40,11 +44,11 @@ class WebcamPrivateAPI : public BrowserContextKeyedAPI {
                  base::OnceCallback<void(Webcam*)> callback);
 
   enum class OpenSerialWebcamResult { kSuccess, kInUse, kError };
-  void OpenSerialWebcam(
-      const ExtensionId& extension_id,
-      const std::string& device_path,
-      const base::RepeatingCallback<void(const std::string&,
-                                         OpenSerialWebcamResult)>& callback);
+  using OpenSerialWebcamCallback =
+      base::OnceCallback<void(const std::string&, OpenSerialWebcamResult)>;
+  void OpenSerialWebcam(const ExtensionId& extension_id,
+                        const std::string& device_path,
+                        OpenSerialWebcamCallback callback);
   bool CloseWebcam(const ExtensionId& extension_id,
                    const std::string& device_id);
 
@@ -68,19 +72,14 @@ class WebcamPrivateAPI : public BrowserContextKeyedAPI {
                              base::OnceCallback<void(Webcam*)> webcam_callback,
                              const std::string& salt);
 
-  void OnOpenSerialWebcam(
-      const std::string& webcam_id,
-      const ExtensionId& extension_id,
-      const std::string& device_path,
-      scoped_refptr<Webcam> webcam,
-      const base::RepeatingCallback<void(const std::string&,
-                                         OpenSerialWebcamResult)>& callback,
-      bool success);
+  void OnOpenSerialWebcam(const std::string& webcam_id,
+                          const ExtensionId& extension_id,
+                          const std::string& device_path,
+                          OpenSerialWebcamCallback callback,
+                          bool success);
   void GotWebcamId(const ExtensionId& extension_id,
                    const std::string& device_path,
-                   const base::RepeatingCallback<void(const std::string&,
-                                                      OpenSerialWebcamResult)>&
-                       open_serial_webcam_callback,
+                   OpenSerialWebcamCallback open_serial_webcam_callback,
                    const std::string& webcam_id);
 
   void GetWebcamId(const ExtensionId& extension_id,
@@ -106,6 +105,12 @@ class WebcamPrivateAPI : public BrowserContextKeyedAPI {
 
   const raw_ptr<content::BrowserContext> browser_context_;
   std::unique_ptr<ApiResourceManager<WebcamResource>> webcam_resource_manager_;
+
+  // Serial webcams currently being opened, keyed by `(extension_id,
+  // webcam_id)`, so the open callback does not hold a strong reference back to
+  // the webcam and concurrent duplicate opens are rejected.
+  base::flat_map<std::pair<ExtensionId, std::string>, scoped_refptr<Webcam>>
+      pending_serial_webcams_;
 
   base::WeakPtrFactory<WebcamPrivateAPI> weak_ptr_factory_{this};
 };

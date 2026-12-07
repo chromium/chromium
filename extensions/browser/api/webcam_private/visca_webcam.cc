@@ -8,9 +8,12 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <memory>
+#include <utility>
 
+#include "base/barrier_callback.h"
 #include "base/functional/bind.h"
 #include "extensions/common/extension_id.h"
 
@@ -159,12 +162,32 @@ namespace extensions {
 
 ViscaWebcam::ViscaWebcam() = default;
 
-ViscaWebcam::~ViscaWebcam() = default;
+ViscaWebcam::~ViscaWebcam() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  serial_connection_.reset();
+  command_in_flight_ = false;
+  waiting_for_response_ = false;
+
+  // Complete any in-flight or queued commands with failure so callers do not
+  // wait indefinitely when the webcam is closed.
+  CommandCompleteCallback current_callback =
+      std::move(current_command_callback_);
+  auto pending_commands = std::move(commands_);
+
+  if (current_callback) {
+    std::move(current_callback).Run(false, {});
+  }
+  for (auto& [command, callback] : pending_commands) {
+    if (callback) {
+      std::move(callback).Run(false, {});
+    }
+  }
+}
 
 void ViscaWebcam::Open(const ExtensionId& extension_id,
                        api::SerialPortManager* port_manager,
                        const std::string& path,
-                       const OpenCompleteCallback& open_callback) {
+                       OpenCompleteCallback open_callback) {
   api::serial::ConnectionOptions options;
 
   // Set the receive buffer size to receive the response data 1 by 1.
@@ -182,79 +205,78 @@ void ViscaWebcam::Open(const ExtensionId& extension_id,
   serial_connection_ = std::make_unique<SerialConnection>(extension_id);
   serial_connection_->Open(
       port_manager, path, options,
-      base::BindOnce(&ViscaWebcam::OnConnected, base::Unretained(this),
-                     open_callback));
+      base::BindOnce(&ViscaWebcam::OnConnected, weak_ptr_factory_.GetWeakPtr(),
+                     std::move(open_callback)));
 }
 
-void ViscaWebcam::OnConnected(const OpenCompleteCallback& open_callback,
+void ViscaWebcam::OnConnected(OpenCompleteCallback open_callback,
                               bool success) {
   if (!success) {
-    open_callback.Run(success);
+    std::move(open_callback).Run(false);
     return;
   }
 
-  Send(ToVector(kSetAddressCommand),
-       base::BindRepeating(&ViscaWebcam::OnAddressSetCompleted,
-                           base::Unretained(this), open_callback));
+  Send(
+      ToVector(kSetAddressCommand),
+      base::BindOnce(&ViscaWebcam::OnAddressSetCompleted,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(open_callback)));
 }
 
-void ViscaWebcam::OnAddressSetCompleted(
-    const OpenCompleteCallback& open_callback,
-    bool success,
-    const std::vector<char>& response) {
-  commands_.pop_front();
-  if (!success) {
-    open_callback.Run(success);
+// static
+void ViscaWebcam::OnAddressSetCompleted(base::WeakPtr<ViscaWebcam> weak_this,
+                                        OpenCompleteCallback open_callback,
+                                        bool success,
+                                        const std::vector<char>& response) {
+  if (!success || !weak_this) {
+    std::move(open_callback).Run(false);
     return;
   }
 
-  Send(ToVector(kClearAllCommand),
-       base::BindRepeating(&ViscaWebcam::OnClearAllCompleted,
-                           base::Unretained(this), open_callback));
+  weak_this->Send(ToVector(kClearAllCommand),
+                  base::BindOnce(&ViscaWebcam::OnClearAllCompleted,
+                                 std::move(open_callback)));
 }
 
-void ViscaWebcam::OnClearAllCompleted(const OpenCompleteCallback& open_callback,
+// static
+void ViscaWebcam::OnClearAllCompleted(OpenCompleteCallback open_callback,
                                       bool success,
                                       const std::vector<char>& response) {
-  commands_.pop_front();
-  open_callback.Run(success);
+  std::move(open_callback).Run(success);
 }
 
 void ViscaWebcam::Send(const std::vector<char>& command,
-                       const CommandCompleteCallback& callback) {
-  commands_.push_back(std::make_pair(command, callback));
-  // If this is the only command in the queue, send it now.
-  if (commands_.size() == 1) {
-    serial_connection_->Send(
-        std::vector<uint8_t>(command.begin(), command.end()),
-        base::BindOnce(&ViscaWebcam::OnSendCompleted, base::Unretained(this),
-                       callback));
-  }
+                       CommandCompleteCallback callback) {
+  commands_.emplace_back(command, std::move(callback));
+  ProcessNextCommand();
 }
 
-void ViscaWebcam::OnSendCompleted(const CommandCompleteCallback& callback,
-                                  uint32_t bytes_sent,
+void ViscaWebcam::OnSendCompleted(uint32_t bytes_sent,
                                   api::serial::SendError error) {
   // TODO(xdai): Check |bytes_sent|?
   if (error == api::serial::SendError::kNone) {
+    waiting_for_response_ = true;
     serial_connection_->StartPolling(base::BindRepeating(
-        &ViscaWebcam::OnReceiveEvent, base::Unretained(this), callback));
+        &ViscaWebcam::OnReceiveEvent, weak_ptr_factory_.GetWeakPtr()));
   } else {
-    callback.Run(false, std::vector<char>());
+    CompleteCurrentCommand(false, {});
   }
 }
 
-void ViscaWebcam::OnReceiveEvent(const CommandCompleteCallback& callback,
-                                 std::vector<uint8_t> data,
+void ViscaWebcam::OnReceiveEvent(std::vector<uint8_t> data,
                                  api::serial::ReceiveError error) {
+  if (!waiting_for_response_ || !current_command_callback_) {
+    return;
+  }
+
   data_buffer_.insert(data_buffer_.end(), data.begin(), data.end());
 
   if (error != api::serial::ReceiveError::kNone || data_buffer_.empty()) {
     // Clear |data_buffer_|.
     std::vector<char> response;
     response.swap(data_buffer_);
+    waiting_for_response_ = false;
     serial_connection_->SetPaused(true);
-    callback.Run(false, response);
+    CompleteCurrentCommand(false, response);
     return;
   }
 
@@ -270,31 +292,49 @@ void ViscaWebcam::OnReceiveEvent(const CommandCompleteCallback& callback,
 
   if (response.size() < 2 ||
       (static_cast<int>(response[1]) & 0xF0) == kViscaResponseError) {
+    waiting_for_response_ = false;
     serial_connection_->SetPaused(true);
-    callback.Run(false, response);
+    CompleteCurrentCommand(false, response);
   } else if ((static_cast<int>(response[1]) & 0xF0) != kViscaResponseAck &&
              (static_cast<int>(response[1]) & 0xFF) !=
                  kViscaResponseNetworkChange) {
+    waiting_for_response_ = false;
     serial_connection_->SetPaused(true);
-    callback.Run(true, response);
+    CompleteCurrentCommand(true, response);
   }
 }
 
+void ViscaWebcam::CompleteCurrentCommand(bool success,
+                                         const std::vector<char>& response) {
+  if (!current_command_callback_) {
+    return;
+  }
+  base::WeakPtr<ViscaWebcam> weak_this = weak_ptr_factory_.GetWeakPtr();
+  std::move(current_command_callback_).Run(success, response);
+  // The completion callback may synchronously destroy `this`.
+  if (!weak_this) {
+    return;
+  }
+  command_in_flight_ = false;
+  ProcessNextCommand();
+}
+
+// static
 void ViscaWebcam::OnCommandCompleted(const SetPTZCompleteCallback& callback,
                                      bool success,
                                      const std::vector<char>& response) {
   // TODO(xdai): Error handling according to |response|.
   callback.Run(success);
-  ProcessNextCommand();
 }
 
-void ViscaWebcam::OnInquiryCompleted(InquiryType type,
+// static
+void ViscaWebcam::OnInquiryCompleted(base::WeakPtr<ViscaWebcam> weak_this,
+                                     InquiryType type,
                                      const GetPTZCompleteCallback& callback,
                                      bool success,
                                      const std::vector<char>& response) {
   if (!success) {
     callback.Run(false, 0 /* value */, 0 /* min_value */, 0 /* max_value */);
-    ProcessNextCommand();
     return;
   }
 
@@ -315,22 +355,29 @@ void ViscaWebcam::OnInquiryCompleted(InquiryType type,
   }
   if (!is_valid_response) {
     callback.Run(false, 0 /* value */, 0 /* min_value */, 0 /* max_value */);
-    ProcessNextCommand();
     return;
   }
 
   int value = 0;
   switch (type) {
-    case INQUIRY_PAN:
+    case INQUIRY_PAN: {
       // See kGetPanTiltCommand for the format of response.
-      pan_ = BuildResponseInt(response, 2);
-      value = GetPositiveValue(pan_);
+      int pan = BuildResponseInt(response, 2);
+      if (weak_this) {
+        weak_this->pan_ = pan;
+      }
+      value = GetPositiveValue(pan);
       break;
-    case INQUIRY_TILT:
+    }
+    case INQUIRY_TILT: {
       // See kGetPanTiltCommand for the format of response.
-      tilt_ = BuildResponseInt(response, 6);
-      value = GetPositiveValue(tilt_);
+      int tilt = BuildResponseInt(response, 6);
+      if (weak_this) {
+        weak_this->tilt_ = tilt;
+      }
+      value = GetPositiveValue(tilt);
       break;
+    }
     case INQUIRY_ZOOM:
       // See kGetZoomCommand for the format of response.
       value = BuildResponseInt(response, 2);
@@ -342,46 +389,46 @@ void ViscaWebcam::OnInquiryCompleted(InquiryType type,
   }
   // TODO(pbos): Add support for valid ranges.
   callback.Run(true, value, 0, 0);
-  ProcessNextCommand();
 }
 
 void ViscaWebcam::ProcessNextCommand() {
-  commands_.pop_front();
-
-  if (commands_.empty())
+  if (command_in_flight_ || commands_.empty() || !serial_connection_) {
     return;
+  }
 
   // If there are pending commands, process the next one.
-  const std::vector<char> next_command = commands_.front().first;
-  const CommandCompleteCallback next_callback = commands_.front().second;
+  auto [next_command, next_callback] = std::move(commands_.front());
+  commands_.pop_front();
+  command_in_flight_ = true;
+  current_command_callback_ = std::move(next_callback);
   serial_connection_->Send(
       std::vector<uint8_t>(next_command.begin(), next_command.end()),
-      base::BindOnce(&ViscaWebcam::OnSendCompleted, base::Unretained(this),
-                     next_callback));
+      base::BindOnce(&ViscaWebcam::OnSendCompleted,
+                     weak_ptr_factory_.GetWeakPtr()));
 }
 
 void ViscaWebcam::GetPan(const GetPTZCompleteCallback& callback) {
   Send(ToVector(kGetPanTiltCommand),
-       base::BindRepeating(&ViscaWebcam::OnInquiryCompleted,
-                           base::Unretained(this), INQUIRY_PAN, callback));
+       base::BindOnce(&ViscaWebcam::OnInquiryCompleted,
+                      weak_ptr_factory_.GetWeakPtr(), INQUIRY_PAN, callback));
 }
 
 void ViscaWebcam::GetTilt(const GetPTZCompleteCallback& callback) {
   Send(ToVector(kGetPanTiltCommand),
-       base::BindRepeating(&ViscaWebcam::OnInquiryCompleted,
-                           base::Unretained(this), INQUIRY_TILT, callback));
+       base::BindOnce(&ViscaWebcam::OnInquiryCompleted,
+                      weak_ptr_factory_.GetWeakPtr(), INQUIRY_TILT, callback));
 }
 
 void ViscaWebcam::GetZoom(const GetPTZCompleteCallback& callback) {
   Send(ToVector(kGetZoomCommand),
-       base::BindRepeating(&ViscaWebcam::OnInquiryCompleted,
-                           base::Unretained(this), INQUIRY_ZOOM, callback));
+       base::BindOnce(&ViscaWebcam::OnInquiryCompleted,
+                      weak_ptr_factory_.GetWeakPtr(), INQUIRY_ZOOM, callback));
 }
 
 void ViscaWebcam::GetFocus(const GetPTZCompleteCallback& callback) {
   Send(ToVector(kGetFocusCommand),
-       base::BindRepeating(&ViscaWebcam::OnInquiryCompleted,
-                           base::Unretained(this), INQUIRY_FOCUS, callback));
+       base::BindOnce(&ViscaWebcam::OnInquiryCompleted,
+                      weak_ptr_factory_.GetWeakPtr(), INQUIRY_FOCUS, callback));
 }
 
 void ViscaWebcam::SetPan(int value,
@@ -396,8 +443,7 @@ void ViscaWebcam::SetPan(int value,
   command[5] |= kDefaultTiltSpeed;
   ResponseToCommand(&command, 6, static_cast<uint16_t>(pan_));
   ResponseToCommand(&command, 10, static_cast<uint16_t>(tilt_));
-  Send(command, base::BindRepeating(&ViscaWebcam::OnCommandCompleted,
-                                    base::Unretained(this), callback));
+  Send(command, base::BindOnce(&ViscaWebcam::OnCommandCompleted, callback));
 }
 
 void ViscaWebcam::SetTilt(int value,
@@ -412,24 +458,21 @@ void ViscaWebcam::SetTilt(int value,
   command[5] |= actual_tilt_speed;
   ResponseToCommand(&command, 6, static_cast<uint16_t>(pan_));
   ResponseToCommand(&command, 10, static_cast<uint16_t>(tilt_));
-  Send(command, base::BindRepeating(&ViscaWebcam::OnCommandCompleted,
-                                    base::Unretained(this), callback));
+  Send(command, base::BindOnce(&ViscaWebcam::OnCommandCompleted, callback));
 }
 
 void ViscaWebcam::SetZoom(int value, const SetPTZCompleteCallback& callback) {
   int actual_value = std::max(value, 0);
   std::vector<char> command = ToVector(kSetZoomCommand);
   ResponseToCommand(&command, 4, actual_value);
-  Send(command, base::BindRepeating(&ViscaWebcam::OnCommandCompleted,
-                                    base::Unretained(this), callback));
+  Send(command, base::BindOnce(&ViscaWebcam::OnCommandCompleted, callback));
 }
 
 void ViscaWebcam::SetFocus(int value, const SetPTZCompleteCallback& callback) {
   int actual_value = std::max(value, 0);
   std::vector<char> command = ToVector(kSetFocusCommand);
   ResponseToCommand(&command, 4, actual_value);
-  Send(command, base::BindRepeating(&ViscaWebcam::OnCommandCompleted,
-                                    base::Unretained(this), callback));
+  Send(command, base::BindOnce(&ViscaWebcam::OnCommandCompleted, callback));
 }
 
 void ViscaWebcam::SetAutofocusState(AutofocusState state,
@@ -440,8 +483,7 @@ void ViscaWebcam::SetAutofocusState(AutofocusState state,
   } else {
     command = ToVector(kSetManualFocusCommand);
   }
-  Send(command, base::BindRepeating(&ViscaWebcam::OnCommandCompleted,
-                                    base::Unretained(this), callback));
+  Send(command, base::BindOnce(&ViscaWebcam::OnCommandCompleted, callback));
 }
 
 void ViscaWebcam::SetPanDirection(PanDirection direction,
@@ -465,8 +507,7 @@ void ViscaWebcam::SetPanDirection(PanDirection direction,
       command[5] |= kDefaultTiltSpeed;
       break;
   }
-  Send(command, base::BindRepeating(&ViscaWebcam::OnCommandCompleted,
-                                    base::Unretained(this), callback));
+  Send(command, base::BindOnce(&ViscaWebcam::OnCommandCompleted, callback));
 }
 
 void ViscaWebcam::SetTiltDirection(TiltDirection direction,
@@ -490,8 +531,7 @@ void ViscaWebcam::SetTiltDirection(TiltDirection direction,
       command[5] |= actual_tilt_speed;
       break;
   }
-  Send(command, base::BindRepeating(&ViscaWebcam::OnCommandCompleted,
-                                    base::Unretained(this), callback));
+  Send(command, base::BindOnce(&ViscaWebcam::OnCommandCompleted, callback));
 }
 
 void ViscaWebcam::Reset(bool pan,
@@ -499,15 +539,23 @@ void ViscaWebcam::Reset(bool pan,
                         bool zoom,
                         const SetPTZCompleteCallback& callback) {
   // pan and tilt are always reset together in Visca Webcams.
-  if (pan || tilt) {
+  const bool reset_pan_tilt = pan || tilt;
+  const size_t num_commands = (reset_pan_tilt ? 1 : 0) + (zoom ? 1 : 0);
+  auto barrier = base::BarrierCallback<bool>(
+      num_commands,
+      base::BindOnce(
+          [](const SetPTZCompleteCallback& cb, std::vector<bool> results) {
+            cb.Run(std::ranges::all_of(results, std::identity{}));
+          },
+          callback));
+  if (reset_pan_tilt) {
     Send(ToVector(kResetPanTiltCommand),
-         base::BindRepeating(&ViscaWebcam::OnCommandCompleted,
-                             base::Unretained(this), callback));
+         base::BindOnce(&ViscaWebcam::OnCommandCompleted, barrier));
   }
   if (zoom) {
     // Set the default zoom value to 100 to be consistent with V4l2 webcam.
     const int kDefaultZoom = 100;
-    SetZoom(kDefaultZoom, callback);
+    SetZoom(kDefaultZoom, barrier);
   }
 }
 

@@ -12,6 +12,7 @@
 
 #include "base/containers/circular_deque.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "extensions/browser/api/serial/serial_connection.h"
 #include "extensions/browser/api/webcam_private/webcam.h"
 #include "extensions/common/api/serial.h"
@@ -26,16 +27,17 @@ class ViscaWebcam : public Webcam {
   ViscaWebcam(const ViscaWebcam&) = delete;
   ViscaWebcam& operator=(const ViscaWebcam&) = delete;
 
-  using OpenCompleteCallback = base::RepeatingCallback<void(bool)>;
+  using OpenCompleteCallback = base::OnceCallback<void(bool)>;
 
   // Open and initialize the web camera. This is done by the following three
   // steps (in order): 1. Open the serial port; 2. Request address; 3. Clear the
-  // command buffer. After these three steps completes, `open_callback` will be
-  // called.
+  // command buffer. After these three steps complete, `open_callback` will be
+  // invoked once. It is the caller's responsibility to keep this ViscaWebcam
+  // alive until `open_callback` runs.
   void Open(const ExtensionId& extension_id,
             api::SerialPortManager* port_manager,
             const std::string& path,
-            const OpenCompleteCallback& open_callback);
+            OpenCompleteCallback open_callback);
 
  private:
   friend class ViscaWebcamTest;
@@ -48,48 +50,46 @@ class ViscaWebcam : public Webcam {
   };
 
   using CommandCompleteCallback =
-      base::RepeatingCallback<void(bool, const std::vector<char>&)>;
+      base::OnceCallback<void(bool, const std::vector<char>&)>;
 
-  // Private because WebCam is base::RefCounted.
+  // Private because Webcam is base::RefCounted.
   ~ViscaWebcam() override;
 
-  // Callback function that will be called after the serial connection has been
-  // opened successfully.
-  void OnConnected(const OpenCompleteCallback& open_callback, bool success);
+  // Callback function that will be called after the serial connection open
+  // attempt completes.
+  void OnConnected(OpenCompleteCallback open_callback, bool success);
 
-  // Callback function that will be called after the address has been set
-  // successfully.
-  void OnAddressSetCompleted(const OpenCompleteCallback& open_callback,
-                             bool success,
-                             const std::vector<char>& response);
+  // Callback function that will be called after the address has been set.
+  static void OnAddressSetCompleted(base::WeakPtr<ViscaWebcam> weak_this,
+                                    OpenCompleteCallback open_callback,
+                                    bool success,
+                                    const std::vector<char>& response);
 
   // Callback function that will be called after the command buffer has been
-  // cleared successfully.
-  void OnClearAllCompleted(const OpenCompleteCallback& open_callback,
-                           bool success,
-                           const std::vector<char>& response);
+  // cleared.
+  static void OnClearAllCompleted(OpenCompleteCallback open_callback,
+                                  bool success,
+                                  const std::vector<char>& response);
 
   // Send or queue a command and wait for the camera's response.
-  void Send(const std::vector<char>& command,
-            const CommandCompleteCallback& callback);
-  void OnSendCompleted(const CommandCompleteCallback& callback,
-                       uint32_t bytes_sent,
-                       api::serial::SendError error);
-  void OnReceiveEvent(const CommandCompleteCallback& callback,
-                      std::vector<uint8_t> data,
+  void Send(const std::vector<char>& command, CommandCompleteCallback callback);
+  void OnSendCompleted(uint32_t bytes_sent, api::serial::SendError error);
+  void OnReceiveEvent(std::vector<uint8_t> data,
                       api::serial::ReceiveError error);
+  void CompleteCurrentCommand(bool success, const std::vector<char>& response);
 
   // Callback function that will be called after the send and reply of a command
   // are both completed.
-  void OnCommandCompleted(const SetPTZCompleteCallback& callback,
-                          bool success,
-                          const std::vector<char>& response);
+  static void OnCommandCompleted(const SetPTZCompleteCallback& callback,
+                                 bool success,
+                                 const std::vector<char>& response);
   // Callback function that will be called after the send and reply of an
   // inquiry are both completed.
-  void OnInquiryCompleted(InquiryType type,
-                          const GetPTZCompleteCallback& callback,
-                          bool success,
-                          const std::vector<char>& response);
+  static void OnInquiryCompleted(base::WeakPtr<ViscaWebcam> weak_this,
+                                 InquiryType type,
+                                 const GetPTZCompleteCallback& callback,
+                                 bool success,
+                                 const std::vector<char>& response);
 
   void ProcessNextCommand();
 
@@ -136,6 +136,16 @@ class ViscaWebcam : public Webcam {
   // Stores the response for the current command.
   std::vector<char> data_buffer_;
 
+  // True while a command is being sent, awaiting a response, or completing.
+  bool command_in_flight_ = false;
+
+  // True only after StartPolling() has been called for the current command and
+  // before a terminal response or error pauses polling.
+  bool waiting_for_response_ = false;
+
+  // Callback for the currently in-flight command, if any.
+  CommandCompleteCallback current_command_callback_;
+
   // Queues commands till the current command completes.
   base::circular_deque<std::pair<std::vector<char>, CommandCompleteCallback>>
       commands_;
@@ -144,6 +154,8 @@ class ViscaWebcam : public Webcam {
   // store the current value of pan and tilt positions.
   int pan_ = 0;
   int tilt_ = 0;
+
+  base::WeakPtrFactory<ViscaWebcam> weak_ptr_factory_{this};
 };
 
 }  // namespace extensions
