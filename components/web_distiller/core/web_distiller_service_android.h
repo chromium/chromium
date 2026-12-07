@@ -19,6 +19,7 @@ class WebDistillerServiceAndroid {
  public:
   WebDistillerServiceAndroid(WebDistillerService* service);
   virtual ~WebDistillerServiceAndroid();
+  void Destroy(JNIEnv* env);
   // Returns native pointer to native DistilledPagePrefs registered with
   // WebDistillerService.
   int64_t GetDistilledPagePrefsPtr(JNIEnv* env);

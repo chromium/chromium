@@ -34,3 +34,15 @@ android_library("web_distiller_core_java") {
     "java/src/org/chromium/components/web_distiller/core/WebDistillerUrlUtils.java",
   ]
 }
+
+robolectric_library("junit") {
+  sources = [ "junit/src/org/chromium/components/web_distiller/core/WebDistillerServiceTest.java" ]
+  deps = [
+    ":web_distiller_core_java",
+    "//base:base_junit_test_support",
+    "//components/web_distiller/core/mojom:mojom_java",
+    "//third_party/jni_zero:jni_zero_java",
+    "//third_party/junit",
+    "//third_party/mockito:mockito_java",
+  ]
+}

@@ -25,6 +25,10 @@ DistilledPagePrefsAndroid::DistilledPagePrefsAndroid(
 
 DistilledPagePrefsAndroid::~DistilledPagePrefsAndroid() = default;
 
+void DistilledPagePrefsAndroid::Destroy(JNIEnv* env) {
+  delete this;
+}
+
 void DistilledPagePrefsAndroid::SetFontFamily(JNIEnv* env,
                                               int32_t font_family) {
   distilled_page_prefs_->SetFontFamily(

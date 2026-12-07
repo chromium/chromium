@@ -23,9 +23,7 @@ import org.chromium.components.web_distiller.core.WebDistillerService;
 @NullMarked
 public class ReaderModeServiceFactory {
     private static final ProfileKeyedMap<WebDistillerService> sServiceMap =
-            new ProfileKeyedMap<>(
-                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
-                    ProfileKeyedMap.noRequiredCleanupAction());
+            ProfileKeyedMap.createMapOfDestroyables(ProfileKeyedMap.ProfileSelection.OWN_INSTANCE);
 
     /** Returns Java WebDistillerService for given Profile. */
     public static WebDistillerService getForProfile(Profile profile) {
@@ -35,6 +33,10 @@ public class ReaderModeServiceFactory {
 
     private static WebDistillerService buildForProfile(Profile profile) {
         return ReaderModeServiceFactoryJni.get().getForProfile(profile);
+    }
+
+    static void resetForTesting() {
+        sServiceMap.destroy();
     }
 
     @NativeMethods

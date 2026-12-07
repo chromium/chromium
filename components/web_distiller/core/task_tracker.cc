@@ -132,6 +132,9 @@ void TaskTracker::MaybeCancel() {
   }
 
   CancelPendingSources();
+  blob_fetcher_running_ = false;
+  content_store_ = nullptr;
+  weak_ptr_factory_.InvalidateWeakPtrs();
 
   base::AutoReset<bool> dont_delete_this_in_callback(&destruction_allowed_,
                                                      false);
@@ -153,6 +156,17 @@ void TaskTracker::OnDistillerFinished(
     bool use_cache,
     std::unique_ptr<DistilledArticleProto> distilled_article,
     DistillationParseResult result) {
+  // 'distiller_ != null' is used as a signal that distillation is in progress,
+  // so it needs to be released so that we know distillation is done. Defer
+  // deletion via `DeleteSoon` because `DistillerImpl` disallows synchronous
+  // destruction while `OnPageDistillationFinished` is on the stack (having
+  // already reset its `DistillerPage`), and release `distiller_` before
+  // notifying viewers in case a viewer resets its `ViewerHandle` synchronously.
+  if (distiller_) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
+        FROM_HERE, distiller_.release());
+  }
+
   // If content is already ready (e.g. loaded from the BlobFetcher), we ignore
   // the distiller's failure since we already have the successful result.
   if (content_ready_) {
@@ -161,32 +175,20 @@ void TaskTracker::OnDistillerFinished(
 
   if (result != DistillationParseResult::kSuccess) {
     // We notify viewers of the specific failure reason, but we do not return
-    // early here. We must proceed to clean up the `distiller_` and call
-    // `ContentSourceFinished()` to notify legacy viewers of the failure
-    // (via an empty article).
+    // early here. We must proceed to call `ContentSourceFinished()` to notify
+    // legacy viewers of the failure (via an empty article).
     for (auto& viewer : viewers_) {
       viewer.OnDistillationFailed(result);
     }
   }
 
-  DistilledArticleReady(std::move(distilled_article));
-  if (content_ready_ && use_cache) {
-    AddDistilledContentToStore(*distilled_article_);
-  }
-
-  // 'distiller_ != null' is used as a signal that distillation is in progress,
-  // so it needs to be released so that we know distillation is done.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
-      FROM_HERE, distiller_.release());
+  DistilledArticleReady(std::move(distilled_article), use_cache);
 
   ContentSourceFinished();
 }
 
 void TaskTracker::CancelPendingSources() {
-  if (distiller_) {
-    base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
-        FROM_HERE, distiller_.release());
-  }
+  distiller_.reset();
 }
 
 void TaskTracker::OnBlobFetched(
@@ -198,7 +200,7 @@ void TaskTracker::OnBlobFetched(
     return;
   }
 
-  DistilledArticleReady(std::move(distilled_article));
+  DistilledArticleReady(std::move(distilled_article), /*save_to_store=*/false);
 
   ContentSourceFinished();
 }
@@ -217,7 +219,8 @@ void TaskTracker::ContentSourceFinished() {
 }
 
 void TaskTracker::DistilledArticleReady(
-    std::unique_ptr<DistilledArticleProto> distilled_article) {
+    std::unique_ptr<DistilledArticleProto> distilled_article,
+    bool save_to_store) {
   DCHECK(!content_ready_);
 
   if (distilled_article->pages().empty()) {
@@ -231,6 +234,10 @@ void TaskTracker::DistilledArticleReady(
   entry_.pages.clear();
   for (const auto& page : distilled_article_->pages()) {
     entry_.pages.push_back(GURL(page.url()));
+  }
+
+  if (save_to_store) {
+    AddDistilledContentToStore(*distilled_article_);
   }
 
   NotifyViewersAndCallbacks();

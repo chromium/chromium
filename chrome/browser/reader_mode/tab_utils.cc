@@ -104,6 +104,7 @@ void SelfDeletingRequestDelegate::DeleteSelf() {
     return;
   }
   deleting_ = true;
+  Observe(nullptr);
 
   // Ensure the callback is executed if the delegate is deleted before the
   // article distillation finishes (e.g. the user navigates away). The callback
@@ -111,6 +112,7 @@ void SelfDeletingRequestDelegate::DeleteSelf() {
   if (callback_ && !callback_->is_null()) {
     std::move(callback_.value()).Run(false);
   }
+  viewer_handle_.reset();
   base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
                                                                 this);
 }

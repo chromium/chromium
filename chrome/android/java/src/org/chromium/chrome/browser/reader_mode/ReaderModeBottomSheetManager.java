@@ -118,13 +118,19 @@ public class ReaderModeBottomSheetManager implements Destroyable {
         mTabSupplier.removeObserver(mActivityTabTabObserver);
         removeTabObservers();
         mActiveTab = null;
-        hide();
+        cancelDelayedBottomSheetPeekTask();
+        destroyCoordinator();
     }
 
     private void onActivityTabChanged(@Nullable Tab tab) {
         // Remove the tab observers for the previous tab before continuing.
         removeTabObservers();
         mActiveTab = tab;
+
+        if (mCoordinator != null
+                && (mActiveTab == null || mActiveTab.getProfile() != mCoordinator.getProfile())) {
+            destroyCoordinator();
+        }
 
         if (mActiveTab != null) {
             addTabObservers();
@@ -216,6 +222,9 @@ public class ReaderModeBottomSheetManager implements Destroyable {
                 return;
             }
         }
+        if (mCoordinator != null && mCoordinator.getProfile() != tab.getProfile()) {
+            destroyCoordinator();
+        }
         if (mCoordinator == null) {
             mCoordinator =
                     new ReaderModeBottomSheetCoordinator(
@@ -227,11 +236,20 @@ public class ReaderModeBottomSheetManager implements Destroyable {
         mCoordinator.show(tab);
     }
 
-    // Destroys the reader mode bottom sheet.
+    // Hides the reader mode bottom sheet.
     private void hide() {
         cancelDelayedBottomSheetPeekTask();
         if (mCoordinator != null) {
             mCoordinator.hide();
+        }
+    }
+
+    // Hides and destroys the reader mode bottom sheet coordinator.
+    private void destroyCoordinator() {
+        if (mCoordinator != null) {
+            mCoordinator.hide();
+            mCoordinator.destroy();
+            mCoordinator = null;
         }
     }
 

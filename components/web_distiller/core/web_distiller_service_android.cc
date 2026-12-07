@@ -32,6 +32,10 @@ WebDistillerServiceAndroid::WebDistillerServiceAndroid(
 
 WebDistillerServiceAndroid::~WebDistillerServiceAndroid() = default;
 
+void WebDistillerServiceAndroid::Destroy(JNIEnv* env) {
+  delete this;
+}
+
 int64_t WebDistillerServiceAndroid::GetDistilledPagePrefsPtr(JNIEnv* env) {
   return reinterpret_cast<intptr_t>(service_->GetDistilledPagePrefs());
 }

@@ -34,6 +34,7 @@ import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 @NullMarked
 public class ReaderModeBottomSheetCoordinator {
     private final Context mContext;
+    private final Profile mProfile;
     private final PropertyModel mPropertyModel;
     private final PropertyModelChangeProcessor<
                     PropertyModel, ReaderModeBottomSheetView, PropertyKey>
@@ -60,6 +61,7 @@ public class ReaderModeBottomSheetCoordinator {
             BottomSheetController bottomSheetController,
             ThemeColorProvider themeColorProvider) {
         mContext = context;
+        mProfile = profile;
         mBottomSheetController = bottomSheetController;
         mDestroyChecker = new DestroyChecker();
         WebDistillerService service = ReaderModeServiceFactory.getForProfile(profile);
@@ -133,9 +135,15 @@ public class ReaderModeBottomSheetCoordinator {
     /** Destroys the coordinator. */
     public void destroy() {
         mDestroyChecker.destroy();
+        mReaderModeBottomSheetView.setOnClickListener(null);
         mChangeProcessor.destroy();
         mThemeColorProvider.removeThemeColorObserver(mThemeColorObserver);
         mThemeColorProvider.removeTintObserver(mThemeTintObserver);
+        mTab = null;
+    }
+
+    Profile getProfile() {
+        return mProfile;
     }
 
     private class ReaderModeBottomSheetContent implements BottomSheetContent {

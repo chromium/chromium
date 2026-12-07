@@ -5,12 +5,7 @@
 #ifndef CHROME_BROWSER_READER_MODE_READER_MODE_UI_HANDLE_ANDROID_H_
 #define CHROME_BROWSER_READER_MODE_READER_MODE_UI_HANDLE_ANDROID_H_
 
-#include "base/memory/raw_ptr.h"
 #include "components/web_distiller/core/distiller_ui_handle.h"
-
-namespace content {
-class RenderFrameHost;
-}
 
 namespace reader_mode::android {
 
@@ -24,13 +19,7 @@ class ReaderModeUIHandleAndroid : public web_distiller::DistillerUIHandle {
 
   ~ReaderModeUIHandleAndroid() override = default;
 
-  void set_render_frame_host(content::RenderFrameHost* host) {
-    render_frame_host_ = host;
-  }
   void OpenSettings() override;
-
- private:
-  raw_ptr<content::RenderFrameHost> render_frame_host_ = nullptr;
 };
 
 }  // namespace reader_mode::android

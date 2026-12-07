@@ -5,8 +5,11 @@
 package org.chromium.chrome.browser.reader_mode;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -49,6 +52,7 @@ import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.url.GURL;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link ReaderModeBottomSheetManager}. */
@@ -59,21 +63,32 @@ public class ReaderModeBottomSheetManagerTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Profile mProfile;
+    @Mock private Profile mIncognitoProfile;
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private BrowserControlsVisibilityManager mBrowserControlsVisibilityManager;
     @Mock private Tab mTab;
+    @Mock private Tab mSecondRegularTab;
+    @Mock private Tab mIncognitoTab;
     @Mock private WebContents mWebContents;
     @Mock private NavigationHandle mNavigationHandle;
     @Mock private WebDistillerUrlUtilsJni mWebDistillerUrlUtilsJni;
     @Mock private ReaderModeServiceFactoryJni mReaderModeServiceFactoryJni;
     @Mock private DistilledPagePrefs mDistilledPagePrefs;
+    @Mock private DistilledPagePrefs mIncognitoDistilledPagePrefs;
     @Mock private WebDistillerService mWebDistillerService;
+    @Mock private WebDistillerService mIncognitoWebDistillerService;
     @Mock private ThemeColorProvider mThemeColorProvider;
 
     @Captor private ArgumentCaptor<TabObserver> mTabObserverCaptor;
 
     @Captor
     private ArgumentCaptor<BrowserControlsStateProvider.Observer> mBrowserControlsObserverCaptor;
+
+    @Captor private ArgumentCaptor<ThemeColorProvider.ThemeColorObserver> mThemeColorObserverCaptor;
+
+    @Captor private ArgumentCaptor<ThemeColorProvider.TintObserver> mThemeTintObserverCaptor;
+
+    @Captor private ArgumentCaptor<BottomSheetContent> mBottomSheetContentCaptor;
 
     private final SettableNullableObservableSupplier<Tab> mActivityTabSupplier =
             ObservableSuppliers.createNullable();
@@ -83,6 +98,7 @@ public class ReaderModeBottomSheetManagerTest {
 
     @Before
     public void setUp() {
+        ReaderModeServiceFactory.resetForTesting();
         ReaderModeBottomSheetManager.setBottomSheetPeekDelayForTesting(0);
         mActivity = Robolectric.buildActivity(Activity.class).create().get();
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
@@ -90,15 +106,24 @@ public class ReaderModeBottomSheetManagerTest {
 
         mGurl = new GURL(DISTILLED_URL);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mIncognitoProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
         when(mTab.getProfile()).thenReturn(mProfile);
         when(mTab.getUrl()).thenReturn(mGurl);
         when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mIncognitoTab.getProfile()).thenReturn(mIncognitoProfile);
+        when(mIncognitoTab.getUrl()).thenReturn(mGurl);
+        when(mIncognitoTab.getWebContents()).thenReturn(mWebContents);
         when(mNavigationHandle.hasCommitted()).thenReturn(true);
         when(mNavigationHandle.isInPrimaryMainFrame()).thenReturn(true);
 
         ReaderModeServiceFactoryJni.setInstanceForTesting(mReaderModeServiceFactoryJni);
         when(mWebDistillerService.getDistilledPagePrefs()).thenReturn(mDistilledPagePrefs);
-        when(mReaderModeServiceFactoryJni.getForProfile(any())).thenReturn(mWebDistillerService);
+        when(mIncognitoWebDistillerService.getDistilledPagePrefs())
+                .thenReturn(mIncognitoDistilledPagePrefs);
+        when(mReaderModeServiceFactoryJni.getForProfile(mProfile)).thenReturn(mWebDistillerService);
+        when(mReaderModeServiceFactoryJni.getForProfile(mIncognitoProfile))
+                .thenReturn(mIncognitoWebDistillerService);
 
         WebDistillerUrlUtilsJni.setInstanceForTesting(mWebDistillerUrlUtilsJni);
         when(mWebDistillerUrlUtilsJni.isDistilledPage(DISTILLED_URL)).thenReturn(true);
@@ -111,6 +136,7 @@ public class ReaderModeBottomSheetManagerTest {
             mManager.destroy();
             mManager = null;
         }
+        ReaderModeServiceFactory.resetForTesting();
     }
 
     private void createManagerAndGetTabObserver() {
@@ -360,6 +386,69 @@ public class ReaderModeBottomSheetManagerTest {
 
         // Since it's not COBROWSE, requestShowContent should be called again (times = 2).
         verify(mBottomSheetController, times(2)).requestShowContent(any(), anyBoolean());
+    }
+
+    @Test
+    public void testCoordinatorDestroyedAndObserversRemovedOnDestroy() {
+        createManagerAndGetTabObserver();
+        verify(mThemeColorProvider).addThemeColorObserver(mThemeColorObserverCaptor.capture());
+        verify(mThemeColorProvider).addTintObserver(mThemeTintObserverCaptor.capture());
+
+        mManager.destroy();
+        mManager = null;
+
+        verify(mThemeColorProvider).removeThemeColorObserver(mThemeColorObserverCaptor.getValue());
+        verify(mThemeColorProvider).removeTintObserver(mThemeTintObserverCaptor.getValue());
+    }
+
+    @Test
+    public void testRecreatesCoordinatorAcrossRegularAndIncognitoTabSwitches() {
+        createManagerAndGetTabObserver();
+        verify(mThemeColorProvider, times(1)).addThemeColorObserver(any());
+        verify(mThemeColorProvider, times(1)).addTintObserver(any());
+
+        // Switching to another regular tab with the same profile reuses the coordinator.
+        when(mSecondRegularTab.getProfile()).thenReturn(mProfile);
+        when(mSecondRegularTab.getUrl()).thenReturn(mGurl);
+        when(mSecondRegularTab.getWebContents()).thenReturn(mWebContents);
+        mActivityTabSupplier.set(mSecondRegularTab);
+        verify(mThemeColorProvider, times(1)).addThemeColorObserver(any());
+        verify(mThemeColorProvider, never()).removeThemeColorObserver(any());
+
+        // Switching to an Incognito tab destroys the regular coordinator and creates an OTR one.
+        mActivityTabSupplier.set(mIncognitoTab);
+        verify(mThemeColorProvider, times(1)).removeThemeColorObserver(any());
+        verify(mThemeColorProvider, times(1)).removeTintObserver(any());
+        verify(mThemeColorProvider, times(2)).addThemeColorObserver(any());
+        verify(mThemeColorProvider, times(2)).addTintObserver(any());
+        verify(mReaderModeServiceFactoryJni).getForProfile(mIncognitoProfile);
+        verify(mIncognitoDistilledPagePrefs).getTheme();
+
+        verify(mBottomSheetController, times(3))
+                .requestShowContent(mBottomSheetContentCaptor.capture(), anyBoolean());
+        List<BottomSheetContent> contents = mBottomSheetContentCaptor.getAllValues();
+        assertSame(contents.get(0), contents.get(1));
+        assertNotSame(contents.get(0), contents.get(2));
+        verify(mBottomSheetController).hideContent(eq(contents.get(0)), anyBoolean());
+    }
+
+    @Test
+    public void testDestroysCoordinatorWhenLastTabClosed() {
+        mActivityTabSupplier.set(mIncognitoTab);
+        mManager =
+                new ReaderModeBottomSheetManager(
+                        mActivity,
+                        mBottomSheetController,
+                        mActivityTabSupplier,
+                        mBrowserControlsVisibilityManager,
+                        mThemeColorProvider);
+        verify(mThemeColorProvider).addThemeColorObserver(mThemeColorObserverCaptor.capture());
+        verify(mThemeColorProvider).addTintObserver(mThemeTintObserverCaptor.capture());
+
+        // Closing the last tab sets the active tab to null and must tear down the coordinator.
+        mActivityTabSupplier.set(null);
+        verify(mThemeColorProvider).removeThemeColorObserver(mThemeColorObserverCaptor.getValue());
+        verify(mThemeColorProvider).removeTintObserver(mThemeTintObserverCaptor.getValue());
     }
 
     private void updateUrl(String url) {

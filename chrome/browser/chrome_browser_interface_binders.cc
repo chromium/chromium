@@ -112,7 +112,6 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/facilitated_payments/payment_link_handler_binder.h"
 #include "chrome/browser/offline_pages/android/offline_page_auto_fetcher.h"
-#include "chrome/browser/reader_mode/reader_mode_ui_handle_android.h"
 #include "chrome/common/offline_page_auto_fetcher.mojom.h"
 #include "components/web_distiller/core/web_distiller_features.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
@@ -302,11 +301,6 @@ void BindDistillerJavaScriptService(
   if (!web_distiller_service) {
     return;
   }
-#if BUILDFLAG(IS_ANDROID)
-  static_cast<reader_mode::android::ReaderModeUIHandleAndroid*>(
-      web_distiller_service->GetDistillerUIHandle())
-      ->set_render_frame_host(frame_host);
-#endif
   CreateDistillerJavaScriptService(
       *frame_host, web_distiller_service->GetWeakPtr(), std::move(receiver));
 }

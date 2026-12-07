@@ -18,6 +18,8 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Feature;
+import org.chromium.chrome.browser.profiles.OtrProfileId;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.components.web_distiller.core.DistilledPagePrefs;
@@ -254,6 +256,97 @@ public class DistilledPagePrefsTest {
         // Check that links enabled can be correctly set.
         setLinksEnabled(false);
         Assert.assertFalse(getLinksEnabled());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"DomDistiller"})
+    public void testIncognitoPrefsIsolatedAndTornDown() throws InterruptedException {
+        setUserPrefTheme(Theme.SEPIA);
+        setFontFamily(FontFamily.SERIF);
+
+        TestingObserver otrObserver = new TestingObserver();
+        Profile otrProfile =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Profile regularProfile = ProfileManager.getLastUsedRegularProfile();
+                            OtrProfileId otrProfileId =
+                                    OtrProfileId.createUnique("DistilledPagePrefsTest");
+                            return regularProfile.getOrCreateOffTheRecordProfile(otrProfileId);
+                        });
+
+        DistilledPagePrefs otrPrefs = null;
+        boolean otrDestroyed = false;
+        try {
+            otrPrefs =
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> {
+                                Profile regularProfile = ProfileManager.getLastUsedRegularProfile();
+                                WebDistillerService regularService =
+                                        ReaderModeServiceFactory.getForProfile(regularProfile);
+                                WebDistillerService otrService =
+                                        ReaderModeServiceFactory.getForProfile(otrProfile);
+                                Assert.assertNotSame(regularService, otrService);
+                                DistilledPagePrefs prefs = otrService.getDistilledPagePrefs();
+                                Assert.assertNotSame(mDistilledPagePrefs, prefs);
+                                return prefs;
+                            });
+            final DistilledPagePrefs finalOtrPrefs = otrPrefs;
+
+            // OTR prefs inherit current values from the regular profile before diverging.
+            Assert.assertEquals(
+                    Theme.SEPIA,
+                    (int) ThreadUtils.runOnUiThreadBlocking(() -> finalOtrPrefs.getTheme()));
+            Assert.assertEquals(
+                    FontFamily.SERIF,
+                    (int) ThreadUtils.runOnUiThreadBlocking(() -> finalOtrPrefs.getFontFamily()));
+
+            Assert.assertTrue(
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> finalOtrPrefs.addObserver(otrObserver)));
+
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        finalOtrPrefs.setUserPrefTheme(Theme.DARK);
+                        finalOtrPrefs.setFontFamily(FontFamily.MONOSPACE);
+                        finalOtrPrefs.setFontScaling(/* scaling= */ 1.5f);
+                        finalOtrPrefs.setLinksEnabled(/* enabled= */ false);
+                    });
+
+            Assert.assertEquals(Theme.DARK, otrObserver.getThemeAfterWaiting());
+            Assert.assertEquals(FontFamily.MONOSPACE, otrObserver.getFontFamilyAfterWaiting());
+            Assert.assertEquals(1.5, otrObserver.getFontScalingAfterWaiting(), EPSILON);
+            Assert.assertFalse(
+                    ThreadUtils.runOnUiThreadBlocking(() -> finalOtrPrefs.getLinksEnabled()));
+
+            // Regular profile prefs must remain untouched by OTR writes.
+            Assert.assertEquals(Theme.SEPIA, getTheme());
+            Assert.assertEquals(FontFamily.SERIF, getFontFamily());
+            Assert.assertEquals(1.0, getFontScaling(), EPSILON);
+            Assert.assertTrue(getLinksEnabled());
+
+            // Destroying the OTR profile tears down its JNI wrappers and observer native peers,
+            // and leaves late post-destroy calls safe no-ops.
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> ProfileManager.destroyWhenAppropriate(otrProfile));
+            otrDestroyed = true;
+
+            Assert.assertFalse(
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> finalOtrPrefs.removeObserver(otrObserver)));
+            ThreadUtils.runOnUiThreadBlocking(() -> finalOtrPrefs.setUserPrefTheme(Theme.LIGHT));
+        } finally {
+            if (!otrDestroyed) {
+                final DistilledPagePrefs prefsToCleanUp = otrPrefs;
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            if (prefsToCleanUp != null) {
+                                prefsToCleanUp.removeObserver(otrObserver);
+                            }
+                            ProfileManager.destroyWhenAppropriate(otrProfile);
+                        });
+            }
+        }
     }
 
     private static class TestingObserver implements DistilledPagePrefs.Observer {

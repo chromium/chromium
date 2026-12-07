@@ -27,6 +27,7 @@ class DistilledPagePrefsAndroid {
       delete;
 
   virtual ~DistilledPagePrefsAndroid();
+  void Destroy(JNIEnv* env);
   void SetFontFamily(JNIEnv* env, int32_t font_family);
   int32_t GetFontFamily(JNIEnv* env);
   void SetUserPrefTheme(JNIEnv* env, int32_t theme);

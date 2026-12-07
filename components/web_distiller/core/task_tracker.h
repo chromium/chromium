@@ -121,7 +121,8 @@ class TaskTracker {
   void RemoveViewer(ViewRequestDelegate* delegate);
 
   void DistilledArticleReady(
-      std::unique_ptr<DistilledArticleProto> distilled_article);
+      std::unique_ptr<DistilledArticleProto> distilled_article,
+      bool save_to_store);
 
   // Posts a task to run DoSaveCallbacks with |distillation_succeeded|.
   void ScheduleSaveCallbacks(bool distillation_succeeded);

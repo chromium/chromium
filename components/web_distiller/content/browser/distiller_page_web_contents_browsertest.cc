@@ -35,6 +35,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/browser/webid/federated_identity_permission_context_delegate.h"
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/content_browser_test.h"
@@ -48,6 +49,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 using content::ContentBrowserTest;
 using testing::ContainsRegex;
@@ -148,6 +150,29 @@ std::unique_ptr<net::test_server::HttpResponse> HandleTestRequests(
         "tacimates est ex, ad movet iracundia mei, delicata iracundia "
         "laboramus ei eos. Illud principes complectitur te nec, ius alienum "
         "insolens ea, cu quo oratio omnesque.</p>"
+        "<p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani "
+        "labore an vel. Sed an nemore minimum accusata. Sint inermis "
+        "tacimates est ex, ad movet iracundia mei, delicata iracundia "
+        "laboramus ei eos. Illud principes complectitur te nec, ius alienum "
+        "insolens ea, cu quo oratio omnesque.</p>"
+        "</div></body></html>");
+    return http_response;
+  }
+  if (request.GetURL().path() == "/set-login-article") {
+    auto http_response =
+        std::make_unique<net::test_server::BasicHttpResponse>();
+    http_response->set_code(net::HTTP_OK);
+    http_response->set_content_type("text/html");
+    http_response->AddCustomHeader("Set-Login", "logged-in");
+    http_response->set_content(
+        "<!doctype html><html><head><title>Original Article Title</title>"
+        "<script>if (navigator.login) {"
+        " navigator.login.setStatus('logged-in'); }</script></head><body><div>"
+        "<p>Original article paragraph text. Lorem ipsum dolor sit amet, at "
+        "alia aliquip vel. Quas inani labore an vel. Sed an nemore minimum "
+        "accusata. Sint inermis tacimates est ex, ad movet iracundia mei, "
+        "delicata iracundia laboramus ei eos. Illud principes complectitur te "
+        "nec, ius alienum insolens ea, cu quo oratio omnesque.</p>"
         "<p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani "
         "labore an vel. Sed an nemore minimum accusata. Sint inermis "
         "tacimates est ex, ad movet iracundia mei, delicata iracundia "
@@ -350,6 +375,10 @@ class TestDistillerPageWebContents : public DistillerPageWebContents {
   }
 
   bool new_web_contents_created() { return new_web_contents_created_; }
+
+  content::WebContents* source_web_contents() {
+    return source_page_handle_ ? source_page_handle_->web_contents() : nullptr;
+  }
 
  protected:
   void DistillPageImpl(const GURL& url, const std::string& script) override {
@@ -1121,6 +1150,40 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
     EXPECT_THAT(html, Not(HasSubstr("same_scheme_relative.png")));
     EXPECT_THAT(html, Not(HasSubstr("mixed_relative.png")));
   }
+}
+
+IN_PROC_BROWSER_TEST_F(
+    DistillerPageWebContentsTest,
+    OwnedWebContentsIsNeverCompositedAndBlocksFedCmSetLogin) {
+  content::BrowserContext* browser_context =
+      shell()->web_contents()->GetBrowserContext();
+  const GURL article_url = embedded_test_server()->GetURL("/set-login-article");
+  const url::Origin article_origin = url::Origin::Create(article_url);
+
+  TestDistillerPageWebContents distiller_page(
+      browser_context, shell()->web_contents()->GetContainerBounds().size(),
+      /*optional_web_contents_handle=*/nullptr,
+      /*expect_new_web_contents=*/true);
+  base::AutoReset<decltype(distiller_page_)> resetter{&distiller_page_,
+                                                      &distiller_page};
+
+  base::RunLoop run_loop;
+  DistillPage(run_loop.QuitClosure(), "/set-login-article");
+  run_loop.Run();
+
+  EXPECT_TRUE(distiller_page.new_web_contents_created());
+  ASSERT_NE(distiller_page.source_web_contents(), nullptr);
+  EXPECT_TRUE(distiller_page.source_web_contents()->IsNeverComposited());
+
+  content::FederatedIdentityPermissionContextDelegate* fedcm_delegate =
+      browser_context->GetFederatedIdentityPermissionContext();
+  ASSERT_NE(fedcm_delegate, nullptr);
+  EXPECT_FALSE(
+      fedcm_delegate->GetIdpSigninStatus(article_origin).value_or(false));
+
+  EXPECT_EQ("Original Article Title", distiller_result_->title());
+  EXPECT_THAT(distiller_result_->html(),
+              HasSubstr("Original article paragraph text"));
 }
 
 }  // namespace web_distiller

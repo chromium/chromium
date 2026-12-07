@@ -56,16 +56,14 @@ ReaderModeContextKeyedService* ReaderModeServiceFactory::GetForBrowserContext(
 ReaderModeServiceFactory::ReaderModeServiceFactory()
     : ProfileKeyedServiceFactory(
           "DomDistillerService",
-          // Makes normal profile and off-the-record profile use same service
-          // instance.
           ProfileSelections::Builder()
-              .WithRegular(ProfileSelection::kRedirectedToOriginal)
+              .WithRegular(ProfileSelection::kOwnInstance)
               // TODO(crbug.com/40257657): Check if this service is needed in
               // Guest mode.
-              .WithGuest(ProfileSelection::kRedirectedToOriginal)
+              .WithGuest(ProfileSelection::kOwnInstance)
               // TODO(crbug.com/41488885): Check if this service is needed for
               // Ash Internals.
-              .WithAshInternals(ProfileSelection::kRedirectedToOriginal)
+              .WithAshInternals(ProfileSelection::kOwnInstance)
               .Build()) {}
 
 ReaderModeServiceFactory::~ReaderModeServiceFactory() = default;
@@ -89,14 +87,17 @@ ReaderModeServiceFactory::BuildServiceInstanceForBrowserContext(
 
   std::unique_ptr<web_distiller::DistilledPagePrefs> distilled_page_prefs =
       std::make_unique<web_distiller::DistilledPagePrefs>(profile->GetPrefs());
-  distilled_page_prefs->SetDefaultFontScaling(
-      profile->GetZoomLevelPrefs()->GetDefaultZoomFactor());
-  base::CallbackListSubscription distilled_page_prefs_subscription =
-      profile->GetZoomLevelPrefs()->RegisterDefaultZoomLevelCallback(
-          base::BindRepeating(&ReaderModeServiceFactory::
-                                  UpdateDistilledPagePrefsDefaultFontScaling,
-                              weak_ptr_factory_.GetWeakPtr(),
-                              base::Unretained(context)));
+  base::CallbackListSubscription distilled_page_prefs_subscription;
+  if (ChromeZoomLevelPrefs* zoom_level_prefs =
+          profile->GetOriginalProfile()->GetZoomLevelPrefs()) {
+    distilled_page_prefs->SetDefaultFontScaling(
+        zoom_level_prefs->GetDefaultZoomFactor());
+    distilled_page_prefs_subscription =
+        zoom_level_prefs->RegisterDefaultZoomLevelCallback(base::BindRepeating(
+            &ReaderModeServiceFactory::
+                UpdateDistilledPagePrefsDefaultFontScaling,
+            weak_ptr_factory_.GetWeakPtr(), base::Unretained(context)));
+  }
   std::unique_ptr<web_distiller::DistillerUIHandle> distiller_ui_handle;
 
 #if BUILDFLAG(IS_ANDROID)
@@ -119,8 +120,11 @@ void ReaderModeServiceFactory::UpdateDistilledPagePrefsDefaultFontScaling(
       service->GetDistilledPagePrefs();
 
   Profile* profile = Profile::FromBrowserContext(context);
-  distilled_page_prefs->SetDefaultFontScaling(
-      profile->GetZoomLevelPrefs()->GetDefaultZoomFactor());
+  if (ChromeZoomLevelPrefs* zoom_level_prefs =
+          profile->GetOriginalProfile()->GetZoomLevelPrefs()) {
+    distilled_page_prefs->SetDefaultFontScaling(
+        zoom_level_prefs->GetDefaultZoomFactor());
+  }
 }
 
 }  // namespace reader_mode

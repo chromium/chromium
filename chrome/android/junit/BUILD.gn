@@ -1820,6 +1820,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/reader_mode/ReaderModeManagerTest.java",
       "src/org/chromium/chrome/browser/reader_mode/ReaderModeMetricsTest.java",
       "src/org/chromium/chrome/browser/reader_mode/ReaderModePrefsViewUnitTest.java",
+      "src/org/chromium/chrome/browser/reader_mode/ReaderModeServiceFactoryUnitTest.java",
       "src/org/chromium/chrome/browser/reader_mode/ReaderModeToolbarButtonControllerTest.java",
       "src/org/chromium/chrome/browser/reader_mode/TabDistillabilityProviderTest.java",
       "src/org/chromium/chrome/browser/reengagement/ReengagementNotificationControllerTest.java",

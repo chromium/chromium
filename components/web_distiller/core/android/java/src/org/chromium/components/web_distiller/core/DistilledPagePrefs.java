@@ -25,8 +25,8 @@ import java.util.Map;
 @NullMarked
 public class DistilledPagePrefs {
 
-    private final long mDistilledPagePrefsAndroid;
     private final Map<Observer, DistilledPagePrefsObserverWrapper> mObserverMap;
+    private long mDistilledPagePrefsAndroid;
 
     /** Observer interface for observing DistilledPagePrefs changes. */
     public interface Observer {
@@ -94,12 +94,25 @@ public class DistilledPagePrefs {
         mObserverMap = new HashMap<Observer, DistilledPagePrefsObserverWrapper>();
     }
 
+    void destroy() {
+        if (mDistilledPagePrefsAndroid == 0) return;
+        long ptr = mDistilledPagePrefsAndroid;
+        mDistilledPagePrefsAndroid = 0;
+        for (DistilledPagePrefsObserverWrapper wrappedObserver : mObserverMap.values()) {
+            DistilledPagePrefsJni.get().removeObserver(ptr, wrappedObserver.getNativePtr());
+            wrappedObserver.destroy();
+        }
+        mObserverMap.clear();
+        DistilledPagePrefsJni.get().destroy(ptr);
+    }
+
     /**
      * Adds the observer to listen to changes in DistilledPagePrefs.
      *
      * @return whether the observerMap was changed as a result of the call.
      */
     public boolean addObserver(Observer obs) {
+        if (mDistilledPagePrefsAndroid == 0) return false;
         if (mObserverMap.containsKey(obs)) return false;
         DistilledPagePrefsObserverWrapper wrappedObserver =
                 new DistilledPagePrefsObserverWrapper(obs);
@@ -116,6 +129,7 @@ public class DistilledPagePrefs {
      * @return whether the observer was removed as a result of the call.
      */
     public boolean removeObserver(Observer obs) {
+        if (mDistilledPagePrefsAndroid == 0) return false;
         DistilledPagePrefsObserverWrapper wrappedObserver = mObserverMap.remove(obs);
         if (wrappedObserver == null) return false;
         DistilledPagePrefsJni.get()
@@ -127,45 +141,56 @@ public class DistilledPagePrefs {
 
     public void setFontFamily(int fontFamily) {
         FontFamily.validate(fontFamily);
+        if (mDistilledPagePrefsAndroid == 0) return;
         DistilledPagePrefsJni.get().setFontFamily(mDistilledPagePrefsAndroid, fontFamily);
     }
 
     public int getFontFamily() {
+        if (mDistilledPagePrefsAndroid == 0) return FontFamily.SANS_SERIF;
         return DistilledPagePrefsJni.get().getFontFamily(mDistilledPagePrefsAndroid);
     }
 
     public void setUserPrefTheme(int theme) {
         Theme.validate(theme);
+        if (mDistilledPagePrefsAndroid == 0) return;
         DistilledPagePrefsJni.get().setUserPrefTheme(mDistilledPagePrefsAndroid, theme);
     }
 
     public void setDefaultTheme(int theme) {
+        if (mDistilledPagePrefsAndroid == 0) return;
         DistilledPagePrefsJni.get().setDefaultTheme(mDistilledPagePrefsAndroid, theme);
     }
 
     public int getTheme() {
+        if (mDistilledPagePrefsAndroid == 0) return Theme.LIGHT;
         return DistilledPagePrefsJni.get().getTheme(mDistilledPagePrefsAndroid);
     }
 
     public void setFontScaling(float scaling) {
+        if (mDistilledPagePrefsAndroid == 0) return;
         DistilledPagePrefsJni.get().setUserPrefFontScaling(mDistilledPagePrefsAndroid, scaling);
     }
 
     public float getFontScaling() {
+        if (mDistilledPagePrefsAndroid == 0) return 1.0f;
         return DistilledPagePrefsJni.get().getFontScaling(mDistilledPagePrefsAndroid);
     }
 
     public void setLinksEnabled(boolean enabled) {
+        if (mDistilledPagePrefsAndroid == 0) return;
         DistilledPagePrefsJni.get().setLinksEnabled(mDistilledPagePrefsAndroid, enabled);
     }
 
     public boolean getLinksEnabled() {
+        if (mDistilledPagePrefsAndroid == 0) return true;
         return DistilledPagePrefsJni.get().getLinksEnabled(mDistilledPagePrefsAndroid);
     }
 
     @NativeMethods
     interface Natives {
         long init(DistilledPagePrefs self, long distilledPagePrefPtr);
+
+        void destroy(long nativeDistilledPagePrefsAndroid);
 
         void setFontFamily(long nativeDistilledPagePrefsAndroid, int fontFamily);
 

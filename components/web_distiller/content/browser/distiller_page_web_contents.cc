@@ -135,7 +135,13 @@ DistillerPageWebContents::DistillerPageWebContents(
   }
 }
 
-DistillerPageWebContents::~DistillerPageWebContents() = default;
+DistillerPageWebContents::~DistillerPageWebContents() {
+  content::WebContentsObserver::Observe(nullptr);
+  if (source_page_handle_ && source_page_handle_->owned() &&
+      source_page_handle_->web_contents()) {
+    source_page_handle_->web_contents()->SetDelegate(nullptr);
+  }
+}
 
 void DistillerPageWebContents::DistillPageImpl(const GURL& url,
                                                const std::string& script) {
@@ -179,6 +185,7 @@ void DistillerPageWebContents::CreateNewWebContents(const GURL& url) {
   // Create new WebContents to use for distilling the content.
   content::WebContents::CreateParams create_params(browser_context_);
   create_params.initially_hidden = true;
+  create_params.is_never_composited = true;
   std::unique_ptr<content::WebContents> web_contents =
       content::WebContents::Create(create_params);
   DCHECK(web_contents);
