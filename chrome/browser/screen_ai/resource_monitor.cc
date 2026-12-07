@@ -7,7 +7,7 @@
 #include <algorithm>
 
 #include "base/memory/ptr_util.h"
-#include "base/strings/utf_string_conversions.h"
+#include "base/process/process.h"
 #include "components/performance_manager/public/resource_attribution/query_results.h"
 #include "content/public/browser/browser_child_process_host.h"
 #include "content/public/browser/browser_child_process_host_iterator.h"
@@ -24,12 +24,14 @@ namespace screen_ai {
 
 // static
 std::unique_ptr<ResourceMonitor> ResourceMonitor::CreateForProcess(
-    std::string_view process_name) {
-  std::u16string u16name = base::UTF8ToUTF16(process_name);
+    base::ProcessId pid) {
+  // Look for the process by its id. Its name is not enough, as the services of
+  // different profiles run in processes with the same name.
   content::BrowserChildProcessHost* process_host = nullptr;
   content::BrowserChildProcessHostIterator iter(content::PROCESS_TYPE_UTILITY);
   while (!iter.Done()) {
-    if (iter.GetData().name == u16name) {
+    const base::Process& process = iter.GetProcess();
+    if (process.IsValid() && process.Pid() == pid) {
       process_host = content::BrowserChildProcessHost::FromID(
           iter.GetData().GetChildProcessId());
       break;
@@ -49,8 +51,9 @@ std::unique_ptr<ResourceMonitor> ResourceMonitor::CreateForProcess(
 }
 
 ResourceMonitor::ResourceMonitor(
-    resource_attribution::ProcessContext& process_context)
-    : scoped_query_(resource_attribution::QueryBuilder()
+    const resource_attribution::ProcessContext& process_context)
+    : process_context_(process_context),
+      scoped_query_(resource_attribution::QueryBuilder()
                         .AddResourceType(
                             resource_attribution::ResourceType::kMemorySummary)
                         .AddResourceContext(process_context)

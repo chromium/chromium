@@ -348,7 +348,7 @@ void ScreenAIServiceHandlerBase::LaunchIfNotRunning() {
 #endif  // BUILDFLAG(IS_WIN)
           .WithProcessCallback(
               base::BindOnce(&ScreenAIServiceHandlerBase::OnServiceLaunched,
-                             weak_ptr_factory_.GetWeakPtr(), process_name))
+                             weak_ptr_factory_.GetWeakPtr()))
           .Pass());
 
   shutdown_handler_data_.shutdown_message_received = false;
@@ -361,19 +361,17 @@ void ScreenAIServiceHandlerBase::LaunchIfNotRunning() {
 }
 
 void ScreenAIServiceHandlerBase::OnServiceLaunched(
-    const std::string& process_name,
     const base::Process& process) {
   // Post task to ensure that `resource_monitor_` is created after the service
   // process host is registered.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&ScreenAIServiceHandlerBase::CreateResourceMonitor,
-                     weak_ptr_factory_.GetWeakPtr(), process_name));
+                     weak_ptr_factory_.GetWeakPtr(), process.Pid()));
   service_start_time_ = base::TimeTicks::Now();
 }
 
-void ScreenAIServiceHandlerBase::CreateResourceMonitor(
-    const std::string& process_name) {
+void ScreenAIServiceHandlerBase::CreateResourceMonitor(base::ProcessId pid) {
   CHECK(!resource_monitor_);
 
   // Resource monitor is created with a delay after service is launched. Do not
@@ -381,10 +379,10 @@ void ScreenAIServiceHandlerBase::CreateResourceMonitor(
   if (!screen_ai_service_factory_.is_bound()) {
     return;
   }
-  // Resource monitor creation may [rarely] fail if the process name is not
-  // found in process registry. It is only used for metrics and does not affect
-  // user experience.
-  resource_monitor_ = ResourceMonitor::CreateForProcess(process_name);
+  // Resource monitor creation may [rarely] fail if the process is not found in
+  // process registry. It is only used for metrics and does not affect user
+  // experience.
+  resource_monitor_ = ResourceMonitor::CreateForProcess(pid);
 }
 
 void ScreenAIServiceHandlerBase::InitializeServiceIfNeeded() {

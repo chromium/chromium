@@ -13,6 +13,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
@@ -22,6 +23,7 @@
 #include "chrome/browser/screen_ai/ocr_service_handler.h"
 #include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/pref_names.h"
+#include "chrome/browser/screen_ai/resource_monitor.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
 #include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -438,5 +440,61 @@ INSTANTIATE_TEST_SUITE_P(
           std::get<1>(info.param) ? "Enabled" : "Disabled",
           std::get<2>(info.param) ? "Enabled" : "Disabled");
     });
+
+#if BUILDFLAG(ENABLE_SCREEN_AI_BROWSERTESTS)
+
+// A browser where the library is available and OCR is enabled.
+class ScreenAIResourceMonitorTest : public InProcessBrowserTest {
+ public:
+  ScreenAIResourceMonitorTest() {
+    feature_list_.InitWithFeatures({ax::mojom::features::kScreenAIOCREnabled,
+                                    ::features::kScreenAITestMode},
+                                   {});
+  }
+
+  // InProcessBrowserTest:
+  void SetUpOnMainThread() override {
+    base::FilePath library_path = GetComponentBinaryPath();
+    CHECK(!library_path.empty());
+    CHECK(base::PathExists(library_path));
+    ScreenAIInstallState::GetInstance()->SetComponentFolder(
+        library_path.DirName());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Tests that the resource monitor of each service measures the process of its
+// own service. The OCR services of a profile and of its off-the-record profile
+// run in two processes with the same name.
+IN_PROC_BROWSER_TEST_F(ScreenAIResourceMonitorTest,
+                       ResourceMonitorsMeasureTheirOwnProcess) {
+  Profile* profile = browser()->GetProfile();
+  OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(profile);
+  OcrServiceHandler* off_the_record_handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(
+          profile->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+  ASSERT_NE(handler, off_the_record_handler);
+
+  // Both services are started at once. A service that is not used shuts down
+  // a few seconds after it is ready, so both have to run at the same time.
+  handler->GetServiceStateAsync(base::DoNothing());
+  off_the_record_handler->GetServiceStateAsync(base::DoNothing());
+
+  // A monitor is created in a task that is posted when its process starts,
+  // before its service is ready.
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return handler->GetResourceMonitorForTesting() &&
+           off_the_record_handler->GetResourceMonitorForTesting();
+  }));
+  EXPECT_NE(
+      handler->GetResourceMonitorForTesting()->GetProcessContextForTesting(),
+      off_the_record_handler->GetResourceMonitorForTesting()
+          ->GetProcessContextForTesting());
+}
+
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_BROWSERTESTS)
 
 }  // namespace screen_ai

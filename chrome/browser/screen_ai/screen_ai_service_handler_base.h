@@ -18,6 +18,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/process/process_handle.h"
 #include "base/time/time.h"
 #include "chrome/browser/screen_ai/resource_monitor.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -66,6 +67,12 @@ class ScreenAIServiceHandlerBase
   // Returns true if sandboxed process is running.
   bool IsProcessRunningForTesting();
 
+  // Returns the monitor of the service process, or null if the service is not
+  // running or if its process could not be found.
+  ResourceMonitor* GetResourceMonitorForTesting() {
+    return resource_monitor_.get();
+  }
+
  protected:
   // Only the service handlers can create this class, as it is allowed to load
   // the library before the sandbox is set up. `library_provider` must not be
@@ -92,11 +99,11 @@ class ScreenAIServiceHandlerBase
   void LaunchIfNotRunning();
 
   // Called after service is launched.
-  void OnServiceLaunched(const std::string& process_name,
-                         const base::Process& process);
+  void OnServiceLaunched(const base::Process& process);
 
-  // Creates resource monitor to track CPU and memory load.
-  void CreateResourceMonitor(const std::string& process_name);
+  // Creates resource monitor to track memory load of the service process,
+  // which has the id `pid`.
+  void CreateResourceMonitor(base::ProcessId pid);
 
   // True if service is already initialized, false if it is disabled, and
   // nullopt if not known.
