@@ -2703,8 +2703,8 @@ DrawImageRectOp::~DrawImageRectOp() = default;
 
 DrawRecordOp::DrawRecordOp(PaintRecord record, bool local_ctm)
     : PaintOpBaseInternal(kType),
-      record(std::move(record)),
-      local_ctm(local_ctm) {}
+      local_ctm(local_ctm),
+      record(std::move(record)) {}
 
 DrawRecordOp::~DrawRecordOp() = default;
 
