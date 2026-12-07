@@ -9,8 +9,8 @@
 #include "base/check_deref.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/regional_capabilities/regional_capabilities_service_client.h"
 #include "components/regional_capabilities/regional_capabilities_service.h"
+#include "components/regional_capabilities/regional_capabilities_service_client_base.h"
 #include "components/variations/service/variations_service.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -40,7 +40,7 @@ CreateRegionalCapabilitiesServiceClient() {
   return std::make_unique<RegionalCapabilitiesServiceClientLinux>(
       g_browser_process->variations_service());
 #else
-  return std::make_unique<RegionalCapabilitiesServiceClient>(
+  return std::make_unique<RegionalCapabilitiesServiceClientBase>(
       g_browser_process->variations_service());
 #endif
 }

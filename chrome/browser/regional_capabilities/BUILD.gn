@@ -9,8 +9,6 @@ assert(is_win || is_mac || is_linux || is_chromeos || is_android)
 source_set("regional_capabilities") {
   sources = [
     "regional_capabilities_metrics_provider.h",
-    "regional_capabilities_service_client.cc",
-    "regional_capabilities_service_client.h",
     "regional_capabilities_service_factory.cc",
     "regional_capabilities_service_factory.h",
   ]
@@ -22,6 +20,7 @@ source_set("regional_capabilities") {
     "//components/country_codes",
     "//components/metrics",
     "//components/regional_capabilities",
+    "//components/regional_capabilities:service_client",
     "//components/variations/service",
   ]
 
@@ -84,6 +83,7 @@ source_set("unit_tests") {
     "//components/metrics:test_support",
     "//components/prefs:test_support",
     "//components/regional_capabilities",
+    "//components/regional_capabilities:service_client",
     "//components/regional_capabilities:test_support",
     "//components/search_engines:search_engines_switches",
     "//components/sync_preferences:test_support",

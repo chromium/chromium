@@ -20,5 +20,8 @@ specific_include_rules = {
   ],
   ".*regional_capabilities_internals_data_holder\\.cc": [
     "+components/webui/regional_capabilities_internals/constants.h",
-  ]
+  ],
+  ".*regional_capabilities_service_client_base\\.cc": [
+    "+components/variations/service/variations_service.h",
+  ],
 }

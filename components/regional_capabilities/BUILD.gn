@@ -50,6 +50,21 @@ static_library("regional_capabilities") {
   }
 }
 
+source_set("service_client") {
+  sources = [
+    "regional_capabilities_service_client_base.cc",
+    "regional_capabilities_service_client_base.h",
+  ]
+
+  public_deps = [ ":regional_capabilities" ]
+
+  deps = [
+    "//base",
+    "//components/country_codes",
+    "//components/variations/service",
+  ]
+}
+
 source_set("country_access_reason") {
   visibility = [
     ":*",

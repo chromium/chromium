@@ -1,11 +1,10 @@
-// Copyright 2025 The Chromium Authors
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_H_
-#define CHROME_BROWSER_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_H_
+#ifndef COMPONENTS_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_BASE_H_
+#define COMPONENTS_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_BASE_H_
 
-#include "base/functional/callback_forward.h"
 #include "components/country_codes/country_codes.h"
 #include "components/regional_capabilities/regional_capabilities_service.h"
 
@@ -15,21 +14,19 @@ class VariationsService;
 
 namespace regional_capabilities {
 
-// Helper that is responsible for providing the `RegionalCapabilitiesService`
-// with country data that could be coming from platform-specific or //chrome
-// layer sources.
-class RegionalCapabilitiesServiceClient
+// Base implementation of `RegionalCapabilitiesService::Client` shared across
+// `//chrome` and `//ios`.
+class RegionalCapabilitiesServiceClientBase
     : public RegionalCapabilitiesService::Client {
  public:
-  explicit RegionalCapabilitiesServiceClient(
+  explicit RegionalCapabilitiesServiceClientBase(
       variations::VariationsService* variations_service);
 
-  ~RegionalCapabilitiesServiceClient() override;
+  ~RegionalCapabilitiesServiceClientBase() override;
 
+  // RegionalCapabilitiesService::Client:
   country_codes::CountryId GetVariationsLatestCountryId() override;
-
   country_codes::CountryId GetFallbackCountryId() override;
-
   void FetchCountryId(CountryIdCallback country_id_fetched_callback) override;
 
  private:
@@ -38,4 +35,4 @@ class RegionalCapabilitiesServiceClient
 
 }  // namespace regional_capabilities
 
-#endif  // CHROME_BROWSER_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_H_
+#endif  // COMPONENTS_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_BASE_H_

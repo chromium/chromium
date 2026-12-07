@@ -20,6 +20,7 @@ source_set("model") {
     "//components/prefs",
     "//components/regional_capabilities",
     "//components/regional_capabilities:data",
+    "//components/regional_capabilities:service_client",
     "//components/variations/service",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/profile",

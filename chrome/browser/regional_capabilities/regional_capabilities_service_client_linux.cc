@@ -8,8 +8,8 @@
 
 #include "base/functional/callback.h"
 #include "base/strings/string_util.h"
-#include "chrome/browser/regional_capabilities/regional_capabilities_service_client.h"
 #include "components/country_codes/country_codes.h"
+#include "components/regional_capabilities/regional_capabilities_service_client_base.h"
 #include "components/variations/service/variations_service.h"
 
 using ::country_codes::CountryId;
@@ -18,7 +18,7 @@ namespace regional_capabilities {
 
 RegionalCapabilitiesServiceClientLinux::RegionalCapabilitiesServiceClientLinux(
     variations::VariationsService* variations_service)
-    : RegionalCapabilitiesServiceClient(variations_service),
+    : RegionalCapabilitiesServiceClientBase(variations_service),
       variations_permanent_country_id_(
           variations_service
               ? CountryId(base::ToUpperASCII(

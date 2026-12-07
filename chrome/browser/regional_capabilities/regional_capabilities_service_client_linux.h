@@ -6,7 +6,7 @@
 #define CHROME_BROWSER_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_LINUX_H_
 
 #include "base/functional/callback_forward.h"
-#include "chrome/browser/regional_capabilities/regional_capabilities_service_client.h"
+#include "components/regional_capabilities/regional_capabilities_service_client_base.h"
 
 namespace variations {
 class VariationsService;
@@ -18,7 +18,7 @@ namespace regional_capabilities {
 // with country data that could be coming from Linux platform or //chrome
 // layer sources.
 class RegionalCapabilitiesServiceClientLinux
-    : public RegionalCapabilitiesServiceClient {
+    : public RegionalCapabilitiesServiceClientBase {
  public:
   explicit RegionalCapabilitiesServiceClientLinux(
       variations::VariationsService* variations_service);

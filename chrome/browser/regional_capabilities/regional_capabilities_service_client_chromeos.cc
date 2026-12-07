@@ -7,9 +7,9 @@
 #include "base/functional/callback.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
-#include "chrome/browser/regional_capabilities/regional_capabilities_service_client.h"
 #include "chromeos/ash/components/system/statistics_provider.h"
 #include "components/country_codes/country_codes.h"
+#include "components/regional_capabilities/regional_capabilities_service_client_base.h"
 #include "components/variations/service/variations_service.h"
 
 using ::country_codes::CountryId;
@@ -81,7 +81,7 @@ std::optional<CountryId> GetVpdCountry() {
 RegionalCapabilitiesServiceClientChromeOS::
     RegionalCapabilitiesServiceClientChromeOS(
         variations::VariationsService* variations_service)
-    : RegionalCapabilitiesServiceClient(variations_service),
+    : RegionalCapabilitiesServiceClientBase(variations_service),
       variations_permanent_country_id_(
           variations_service
               ? CountryId(base::ToUpperASCII(

@@ -9,10 +9,10 @@
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
 #include "base/strings/string_util.h"
-#include "chrome/browser/regional_capabilities/regional_capabilities_service_client.h"
 #include "components/country_codes/country_codes.h"
-#include "components/variations/service/variations_service.h"
 #include "components/regional_capabilities/regional_capabilities_service.h"
+#include "components/regional_capabilities/regional_capabilities_service_client_base.h"
+#include "components/variations/service/variations_service.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/regional_capabilities/android/jni_headers/RegionalCapabilitiesServiceClientAndroid_jni.h"
@@ -24,7 +24,7 @@ namespace regional_capabilities {
 RegionalCapabilitiesServiceClientAndroid::
     RegionalCapabilitiesServiceClientAndroid(
         variations::VariationsService* variations_service)
-    : RegionalCapabilitiesServiceClient(variations_service) {}
+    : RegionalCapabilitiesServiceClientBase(variations_service) {}
 
 RegionalCapabilitiesServiceClientAndroid::
     ~RegionalCapabilitiesServiceClientAndroid() = default;

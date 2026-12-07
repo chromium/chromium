@@ -6,9 +6,9 @@
 #define CHROME_BROWSER_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_CHROMEOS_H_
 
 #include "base/functional/callback_forward.h"
-#include "chrome/browser/regional_capabilities/regional_capabilities_service_client.h"
 #include "components/country_codes/country_codes.h"
 #include "components/regional_capabilities/regional_capabilities_service.h"
+#include "components/regional_capabilities/regional_capabilities_service_client_base.h"
 
 namespace variations {
 class VariationsService;
@@ -39,7 +39,7 @@ enum class ChromeOSFallbackCountry {
 // with country data that could be coming from ChromeOS platform or //chrome
 // layer sources.
 class RegionalCapabilitiesServiceClientChromeOS
-    : public RegionalCapabilitiesServiceClient {
+    : public RegionalCapabilitiesServiceClientBase {
  public:
   explicit RegionalCapabilitiesServiceClientChromeOS(
       variations::VariationsService* variations_service);
