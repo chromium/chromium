@@ -166,7 +166,8 @@ public class NestedLayoutDelegateUnitTest {
         int index = mDelegate.onTabAdded(mTab1);
 
         assertEquals(1, index);
-        verify(mMediator).addTabInfoToModelForGroup(mTab1, TAB_GROUP_ID, 0);
+        verify(mMediator)
+                .addTabInfoToModelForGroup(mTab1, TAB_GROUP_ID, 0, /* isCollapsed= */ false);
         verify(mMediator).updateTabGroupTitle(TAB_GROUP_ID);
         verify(mMediator).addTabInfoToModelForTab(mTab1, 1);
     }
@@ -181,7 +182,8 @@ public class NestedLayoutDelegateUnitTest {
         int index = mDelegate.onTabAdded(mTab1);
 
         assertEquals(1, index);
-        verify(mMediator).addTabInfoToModelForGroup(mTab1, TAB_GROUP_ID, 0);
+        verify(mMediator)
+                .addTabInfoToModelForGroup(mTab1, TAB_GROUP_ID, 0, /* isCollapsed= */ true);
         verify(mMediator).updateTabGroupTitle(TAB_GROUP_ID);
         verify(mMediator, never()).addTabInfoToModelForTab(any(), anyInt());
     }
@@ -197,7 +199,7 @@ public class NestedLayoutDelegateUnitTest {
         int index = mDelegate.onTabAdded(mTab2);
 
         assertEquals(TabModel.INVALID_TAB_INDEX, index);
-        verify(mMediator, never()).addTabInfoToModelForGroup(any(), any(), anyInt());
+        verify(mMediator, never()).addTabInfoToModelForGroup(any(), any(), anyInt(), anyBoolean());
         verify(mMediator).updateTabGroupTitle(TAB_GROUP_ID);
         verify(mMediator, never()).addTabInfoToModelForTab(any(), anyInt());
     }
@@ -665,7 +667,8 @@ public class NestedLayoutDelegateUnitTest {
         verify(mMediator)
                 .updateTabGroupProperties(
                         tab2Model, TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
-        verify(mMediator).addTabInfoToModelForGroup(mTab1, TAB_GROUP_ID, 0);
+        verify(mMediator)
+                .addTabInfoToModelForGroup(mTab1, TAB_GROUP_ID, 0, /* isCollapsed= */ false);
         verify(mMediator, times(2)).updateTabGroupTitle(TAB_GROUP_ID);
     }
 
@@ -821,7 +824,8 @@ public class NestedLayoutDelegateUnitTest {
         boolean created = mDelegate.ensureGroupHeaderExists(mTab1, TAB_GROUP_ID, 0);
 
         assertTrue(created);
-        verify(mMediator).addTabInfoToModelForGroup(mTab1, TAB_GROUP_ID, 0);
+        verify(mMediator)
+                .addTabInfoToModelForGroup(mTab1, TAB_GROUP_ID, 0, /* isCollapsed= */ false);
     }
 
     @Test
@@ -831,14 +835,14 @@ public class NestedLayoutDelegateUnitTest {
         boolean created = mDelegate.ensureGroupHeaderExists(mTab1, TAB_GROUP_ID, 0);
 
         assertFalse(created);
-        verify(mMediator, never()).addTabInfoToModelForGroup(any(), any(), anyInt());
+        verify(mMediator, never()).addTabInfoToModelForGroup(any(), any(), anyInt(), anyBoolean());
     }
 
     @Test
     public void testEnsureGroupHeaderExists_InvalidInputs() {
         assertFalse(
                 mDelegate.ensureGroupHeaderExists(mTab1, TAB_GROUP_ID, TabModel.INVALID_TAB_INDEX));
-        verify(mMediator, never()).addTabInfoToModelForGroup(any(), any(), anyInt());
+        verify(mMediator, never()).addTabInfoToModelForGroup(any(), any(), anyInt(), anyBoolean());
     }
 
     @Test

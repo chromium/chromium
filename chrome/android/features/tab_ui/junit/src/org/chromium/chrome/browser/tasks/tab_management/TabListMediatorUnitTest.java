@@ -8652,6 +8652,43 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
+    public void testDataProvider_OnDataReset_NestedGroup_UsesItemCollapsedState() {
+        setUpProviderMediator(TabListLayoutType.NESTED, /* supportsModifierMultiSelect= */ false);
+        Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
+        Tab tab4 = prepareTab(TAB4_ID, TAB4_TITLE, TAB4_URL);
+        createTabGroup(List.of(tab3, tab4), TAB_GROUP_ID);
+        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(false);
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1, tab3, tab4), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+
+        mDataObserver.onDataReset(
+                List.of(
+                        createTabItem(TAB1_ID),
+                        new TabGroupItem(
+                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)));
+
+        // The card follows the provider's item, not the TabModel.
+        assertTrue(mModelList.get(1).model.get(TabProperties.IS_COLLAPSED));
+    }
+
+    @Test
+    public void testDataProvider_OnDataReset_UnchangedItems_UpdatesGroupCollapsedState() {
+        TabGroupItem groupItem =
+                setupGroupCardInProviderMediator(
+                        TabListLayoutType.NESTED, /* isCollapsed= */ false);
+        PropertyModel groupModel = mModelList.get(1).model;
+        assertFalse(groupModel.get(TabProperties.IS_COLLAPSED));
+
+        mDataObserver.onDataReset(
+                List.of(createTabItem(TAB1_ID), groupItem.withCollapsed(/* isCollapsed= */ true)));
+
+        // The matching card is refreshed in place and takes the item's collapsed state.
+        assertSame(groupModel, mModelList.get(1).model);
+        assertTrue(groupModel.get(TabProperties.IS_COLLAPSED));
+    }
+
+    @Test
     public void testDataProvider_OnItemsInserted_NotTracking_Ignored() {
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
 

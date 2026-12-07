@@ -595,6 +595,7 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
      *
      * @param tabGroupId The {@link Token} identifying the tab group.
      */
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     boolean isGroupCollapsed(Token tabGroupId) {
         return true;
     }

@@ -645,8 +645,7 @@ public class TabListMediator implements TabListNotificationHandler {
         }
         mObserverManager = new TabListObserverManager(mTabListLayoutDelegate);
 
-        // TODO(crbug.com/562590772): Remove mTabModelObserver once all surfaces use
-        // TabListDataProvider.
+        // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
         mTabModelObserver =
                 new TabModelObserver() {
                     @Override
@@ -1188,7 +1187,7 @@ public class TabListMediator implements TabListNotificationHandler {
         return tabIds;
     }
 
-    // TODO(crbug.com/562590772): Remove once Virtualization is enabled by default.
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private boolean areTabsUnchanged(@Nullable List<Tab> tabs) {
         int tabsCount = 0;
         for (int i = 0; i < mModelList.size(); i++) {
@@ -1258,8 +1257,8 @@ public class TabListMediator implements TabListNotificationHandler {
 
         // TODO(crbug.com/562590772): Remove the legacy TabModel-backed tab/group path
         // (addObservers, areTabsUnchanged, addTabCardToModel, insertChildTabs,
-        // mTabModelObserver, mTabGroupModelFilterObserver) once Flat, Grouped, and Nested
-        // use TabListDataProvider; only tabGroupSyncIds (saved tab groups) will remain.
+        // mTabModelObserver, mTabGroupModelFilterObserver) once all surfaces use
+        // TabListDataProvider. Saved tab groups (tabGroupSyncIds) move with archived tabs.
         if (tabs != null) {
             assert tabModel != null;
             addObservers(tabModel, tabs);
@@ -1898,12 +1897,14 @@ public class TabListMediator implements TabListNotificationHandler {
      * @param tab The {@link Tab} to add to the model list.
      * @param index The UI index in {@link #mModelList} where the card should be inserted.
      */
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     void addTabCardToModel(Tab tab, int index) {
         boolean isTabGroup = isTabInTabGroup(tab) && mTabListConfig.supportsTabGroups;
         if (isTabGroup) {
             Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
             assumeNonNull(tabGroupId);
-            addTabInfoToModelForGroup(tab, tabGroupId, index);
+            addTabInfoToModelForGroup(
+                    tab, tabGroupId, index, mTabListLayoutDelegate.isGroupCollapsed(tabGroupId));
         } else {
             addTabInfoToModelForTab(tab, index);
         }
@@ -2007,14 +2008,13 @@ public class TabListMediator implements TabListNotificationHandler {
      * @param tab A {@link Tab} in the group.
      * @param tabGroupId The {@link Token} identifying the tab group.
      * @param index The target UI index where the group card or header will be inserted.
+     * @param isCollapsed Whether the group is collapsed.
      */
-    void addTabInfoToModelForGroup(Tab tab, Token tabGroupId, int index) {
+    void addTabInfoToModelForGroup(Tab tab, Token tabGroupId, int index, boolean isCollapsed) {
         assert index != TabModel.INVALID_TAB_INDEX;
         TabModel tabModel = getCurrentTabModelChecked();
         TabGroupId groupId = TabGroupId.fromRawToken(tabGroupId);
         @TabGroupColorId int colorId = tabModel.getTabGroupColorWithFallback(groupId);
-
-        boolean isCollapsed = mTabListLayoutDelegate.isGroupCollapsed(tabGroupId);
 
         int cardType = mTabListLayoutDelegate.getGroupCardType();
         PropertyModel groupInfo = addTabInfoToModel(tab, index, cardType, tabGroupId);
@@ -3062,10 +3062,12 @@ public class TabListMediator implements TabListNotificationHandler {
             List<Tab> groupTabs = tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
             if (groupTabs.isEmpty()) return false;
             Tab firstTab = groupTabs.get(0);
+            boolean isCollapsed = groupItem.isCollapsed();
             if (updateInPlace) {
+                mModelList.get(cardIndex).model.set(TabProperties.IS_COLLAPSED, isCollapsed);
                 updateTabInPlace(cardIndex, firstTab, quickMode);
             } else {
-                addTabInfoToModelForGroup(firstTab, tabGroupId, cardIndex);
+                addTabInfoToModelForGroup(firstTab, tabGroupId, cardIndex, isCollapsed);
             }
             // Observe member tabs only when the group card stands in for them (GROUPED). NESTED
             // group headers don't show member tab state.

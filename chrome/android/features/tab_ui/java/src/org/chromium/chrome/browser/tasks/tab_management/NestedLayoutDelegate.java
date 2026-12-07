@@ -294,11 +294,13 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
      * @param targetUiIndex The UI index where the header should be inserted if missing.
      * @return {@code true} if a header was created and inserted, {@code false} otherwise.
      */
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     boolean ensureGroupHeaderExists(Tab tab, Token tabGroupId, int targetUiIndex) {
         if (targetUiIndex == TabModel.INVALID_TAB_INDEX) return false;
 
         if (mModelList.indexFromTabGroupId(tabGroupId) == TabModel.INVALID_TAB_INDEX) {
-            mMediator.addTabInfoToModelForGroup(tab, tabGroupId, targetUiIndex);
+            mMediator.addTabInfoToModelForGroup(
+                    tab, tabGroupId, targetUiIndex, isGroupCollapsed(tabGroupId));
             return true;
         }
 
