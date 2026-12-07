@@ -246,10 +246,6 @@ class WaylandEventSource : public PlatformEventSource,
   // The fling velocity is computed the same way as in libgestures.
   gfx::Vector2dF ComputeFlingVelocity();
 
-  // Wrap up method to support async pointer down/up event processing.
-  void OnPointerButtonEventInternal(base::WeakPtr<WaylandWindow> window,
-                                    EventType type);
-
   // Wrap up method to support async touch release processing.
   void OnTouchReleaseInternal(PointerId id);
   // Makes the cursor position fall back to the last pointer location once no
@@ -315,6 +311,10 @@ class WaylandEventSource : public PlatformEventSource,
   // the next frame event, unless focus is regained (e.g. moving between Chrome
   // surfaces like a window and its context menu popup).
   bool pending_focus_loss_release_ = false;
+  // The window that lost pointer focus, kept so the deferred release in
+  // OnPointerFrameEvent() still has a dispatch target after kImmediate focus
+  // loss clears the current pointer-focused window.
+  base::WeakPtr<WaylandWindow> pending_focus_loss_window_;
 
   // Status of fling.
   bool is_fling_active_ = false;
