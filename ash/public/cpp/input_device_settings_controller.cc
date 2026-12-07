@@ -4,6 +4,8 @@
 
 #include "ash/public/cpp/input_device_settings_controller.h"
 
+#include "base/check_op.h"
+
 namespace ash {
 
 namespace {

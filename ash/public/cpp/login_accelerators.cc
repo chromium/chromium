@@ -4,7 +4,12 @@
 
 #include "ash/public/cpp/login_accelerators.h"
 
+#include <stddef.h>
+
 #include <array>
+
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 
 namespace ash {
 

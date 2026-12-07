@@ -424,6 +424,7 @@ component("cpp") {
     "//mojo/public/cpp/bindings",
     "//net/traffic_annotation",
     "//services/data_decoder/public/cpp",
+    "//services/data_decoder/public/mojom",
     "//services/network/public/cpp",
     "//skia",
     "//skia/public/mojom",

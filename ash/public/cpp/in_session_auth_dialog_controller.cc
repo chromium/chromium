@@ -4,6 +4,8 @@
 
 #include "ash/public/cpp/in_session_auth_dialog_controller.h"
 
+#include "base/check.h"
+
 namespace ash {
 
 namespace {

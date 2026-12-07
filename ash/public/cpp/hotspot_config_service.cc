@@ -4,6 +4,8 @@
 
 #include "ash/public/cpp/hotspot_config_service.h"
 
+#include <utility>
+
 #include "chromeos/ash/services/hotspot_config/in_process_instance.h"
 
 namespace ash {

@@ -5,9 +5,12 @@
 #include "ash/public/cpp/kiosk_app_menu.h"
 
 #include <optional>
+#include <string>
+#include <utility>
 
-#include "base/check.h"
 #include "base/check_op.h"
+#include "components/account_id/account_id.h"
+#include "ui/gfx/image/image_skia.h"
 
 namespace ash {
 
