@@ -430,8 +430,13 @@ void BrowserAccessibilityStateImplAndroid::OnAnimatorDurationScaleChanged() {
   // so ensure that we setup the notification on the correct thread.
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
 
+  const bool previous_prefers_reduced_motion =
+      gfx::Animation::PrefersReducedMotion();
   gfx::Animation::UpdatePrefersReducedMotion();
-  NotifyWebContentsPreferencesChanged();
+  if (gfx::Animation::PrefersReducedMotion() !=
+      previous_prefers_reduced_motion) {
+    NotifyWebContentsPreferencesChanged();
+  }
 }
 
 // On Android, platform accessibility modes are scoped per `WebContents` rather
