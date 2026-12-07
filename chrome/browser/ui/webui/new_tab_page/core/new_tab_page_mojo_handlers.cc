@@ -19,6 +19,7 @@
 #include "chrome/browser/new_tab_page/modules/file_suggestion/drive_suggestion_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/google_calendar_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption_page_handler.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/page_image_service/image_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -176,6 +177,15 @@ void NewTabPageMojoHandlers::Bind(
     browser_command_factory_receiver_.reset();
   }
   browser_command_factory_receiver_.Bind(std::move(pending_receiver));
+}
+
+void NewTabPageMojoHandlers::Bind(
+    mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandlerFactory>
+        pending_receiver) {
+  if (widget_platform_page_factory_receiver_.is_bound()) {
+    widget_platform_page_factory_receiver_.reset();
+  }
+  widget_platform_page_factory_receiver_.Bind(std::move(pending_receiver));
 }
 
 void NewTabPageMojoHandlers::Bind(
@@ -429,4 +439,13 @@ void NewTabPageMojoHandlers::CreateBrowserCommandHandler(
   promo_browser_command_handler_ = std::make_unique<BrowserCommandHandler>(
       std::move(pending_handler), profile_, supported_commands, web_contents_);
 #endif
+}
+
+void NewTabPageMojoHandlers::CreatePageHandler(
+    mojo::PendingRemote<ntp::widget_platform::mojom::Page> pending_page,
+    mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
+        pending_page_handler) {
+  widget_platform_page_handler_ = std::make_unique<WidgetPlatformPageHandler>(
+      std::move(pending_page_handler), std::move(pending_page),
+      profile_->GetPrefs(), module_id_details_);
 }
