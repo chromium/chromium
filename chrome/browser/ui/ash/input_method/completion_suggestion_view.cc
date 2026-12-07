@@ -16,17 +16,15 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
-#include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/box_layout.h"
-#include "ui/views/widget/widget.h"
 
 namespace ui {
 namespace ime {
@@ -40,7 +38,10 @@ const int kDownIconSize = 16;
 const int kEnterKeyHorizontalPadding = 2;
 
 std::unique_ptr<views::ImageView> CreateDownIcon() {
-  auto icon = std::make_unique<views::ImageView>();
+  auto icon = std::make_unique<views::ImageView>(ui::ImageModel::FromVectorIcon(
+      features::IsRoundedIconsEnabled() ? kKeyboardArrowDownIcon
+                                        : kKeyboardArrowDownOldIcon,
+      ui::kColorIcon, kDownIconSize));
   icon->SetBorder(views::CreateEmptyBorder(gfx::Insets::TLBR(
       0, kDownIconHorizontalPadding, 0, kDownIconHorizontalPadding)));
   return icon;
@@ -129,9 +130,10 @@ CompletionSuggestionView::CreateDownAndEnterAnnotationLabel() {
       ->SetLayoutManager(std::make_unique<views::BoxLayout>(
           views::BoxLayout::Orientation::kHorizontal))
       ->set_between_child_spacing(kAnnotationLabelChildSpacing);
-  down_icon_ =
-      label->AddChildView(CreateKeyContainer())->AddChildView(CreateDownIcon());
-  arrow_icon_ = label->AddChildView(std::make_unique<views::ImageView>());
+  label->AddChildView(CreateKeyContainer())->AddChildView(CreateDownIcon());
+  label->AddChildView(
+      std::make_unique<views::ImageView>(ui::ImageModel::FromVectorIcon(
+          ash::kKeyboardArrowRightIcon, ui::kColorIcon, kArrowIconSize)));
   label->AddChildView(CreateKeyContainer())->AddChildView(CreateEnterLabel());
   return label;
 }
@@ -188,16 +190,6 @@ void CompletionSuggestionView::SetHighlighted(bool highlighted) {
     SetBackground(nullptr);
   }
   SchedulePaint();
-}
-
-void CompletionSuggestionView::OnThemeChanged() {
-  down_icon_->SetImage(ui::ImageModel::FromVectorIcon(
-      features::IsRoundedIconsEnabled() ? kKeyboardArrowDownIcon
-                                        : kKeyboardArrowDownOldIcon,
-      ui::kColorIcon, kDownIconSize));
-  arrow_icon_->SetImage(ui::ImageModel::FromVectorIcon(
-      ash::kKeyboardArrowRightIcon, ui::kColorIcon, kArrowIconSize));
-  views::View::OnThemeChanged();
 }
 
 void CompletionSuggestionView::Layout(PassKey) {

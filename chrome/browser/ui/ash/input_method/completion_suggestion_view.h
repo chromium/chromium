@@ -19,10 +19,6 @@
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 
-namespace views {
-class ImageView;
-}  // namespace views
-
 namespace ui {
 namespace ime {
 
@@ -76,7 +72,6 @@ class UI_CHROMEOS_EXPORT CompletionSuggestionView : public views::Button {
   void Layout(PassKey) override;
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
-  void OnThemeChanged() override;
 
   std::unique_ptr<views::View> CreateAnnotationContainer();
   std::unique_ptr<views::View> CreateDownAndEnterAnnotationLabel();
@@ -94,8 +89,6 @@ class UI_CHROMEOS_EXPORT CompletionSuggestionView : public views::Button {
   raw_ptr<views::View> annotation_container_ = nullptr;
   raw_ptr<views::View> down_and_enter_annotation_label_ = nullptr;
   raw_ptr<views::View> tab_annotation_label_ = nullptr;
-  raw_ptr<views::ImageView> down_icon_ = nullptr;
-  raw_ptr<views::ImageView> arrow_icon_ = nullptr;
 
   int suggestion_width_ = 0;
   int min_width_ = 0;
