@@ -7,9 +7,11 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "base/supports_user_data.h"
 #include "build/build_config.h"
@@ -26,6 +28,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_process_host_observer.h"
 #include "content/public/browser/weak_document_ptr.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -42,6 +45,7 @@
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom-forward.h"
 #include "third_party/blink/public/mojom/broadcastchannel/broadcast_channel.mojom.h"
+#include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "third_party/blink/public/mojom/frame/back_forward_cache_controller.mojom.h"
 #include "third_party/blink/public/mojom/hid/hid.mojom-forward.h"
 #include "third_party/blink/public/mojom/idle/idle_manager.mojom-forward.h"
@@ -225,6 +229,12 @@ class CONTENT_EXPORT DedicatedWorkerHost final
 
   void ReportNoBinderForInterface(const std::string& error);
 
+  // Marks script load as started for unit tests that construct
+  // `DedicatedWorkerHost` directly without running `DidStartScriptLoad()`;
+  // `policy_container_host_` and `worker_client_security_state_` remain
+  // unpopulated.
+  void MarkScriptLoadStartedForTesting() { script_load_started_ = true; }
+
   const net::NetworkIsolationKey& GetNetworkIsolationKey() const {
     return isolation_info_.network_isolation_key();
   }
@@ -308,6 +318,31 @@ class CONTENT_EXPORT DedicatedWorkerHost final
 
  private:
   friend class DedicatedWorkerServiceImplTest;
+
+  // BrowserInterfaceBroker wrapper that gates all interface binding requests on
+  // `VerifyScriptLoadStarted()` before delegating to
+  // `BrowserInterfaceBrokerImpl`.
+  class DedicatedWorkerInterfaceBroker final
+      : public blink::mojom::BrowserInterfaceBroker {
+   public:
+    explicit DedicatedWorkerInterfaceBroker(DedicatedWorkerHost& host);
+    ~DedicatedWorkerInterfaceBroker() override;
+
+    void GetInterface(mojo::GenericPendingReceiver receiver) override;
+
+   private:
+    const raw_ref<DedicatedWorkerHost> host_;
+    BrowserInterfaceBrokerImpl<DedicatedWorkerHost, const url::Origin&> impl_;
+  };
+
+  // Verifies that `DidStartScriptLoad()` has succeeded before binding
+  // worker-scoped interfaces over `BrowserInterfaceBroker`. Returns true when
+  // `script_load_started_` is true, or when `bypass_killswitch` is false and
+  // `features::kVerifyScriptLoadStartedForDedicatedWorkerBinders` is disabled.
+  // Otherwise returns false, reporting a bad Mojo message when
+  // `broker_receiver_.is_bound()` and `mojo::IsInMessageDispatch()`.
+  bool VerifyScriptLoadStarted(std::string_view interface_name,
+                               bool bypass_killswitch);
 
   // RenderProcessHostObserver:
   void RenderProcessExited(RenderProcessHost* render_process_host,
@@ -448,8 +483,7 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   // The interfaces that can be requested from this broker are defined in the
   // content/browser/browser_interface_binders.cc file, in the functions which
   // take a `DedicatedWorkerHost*` parameter.
-  BrowserInterfaceBrokerImpl<DedicatedWorkerHost, const url::Origin&> broker_{
-      this};
+  DedicatedWorkerInterfaceBroker broker_{*this};
   mojo::Receiver<blink::mojom::BrowserInterfaceBroker> broker_receiver_{
       &broker_};
   mojo::Receiver<blink::mojom::DedicatedWorkerHost> host_receiver_;
@@ -458,6 +492,11 @@ class CONTENT_EXPORT DedicatedWorkerHost final
 
   // Indicates if subresource loaders of this worker support file URLs.
   bool file_url_support_ = false;
+
+  // Set to true once `DidStartScriptLoad()` has passed all checks (including
+  // `CheckCOEP()`) and is ready to notify the renderer via
+  // `OnScriptLoadStarted()`.
+  bool script_load_started_ = false;
 
   // For observing Network Service connection errors only.
   mojo::Remote<network::mojom::URLLoaderFactory>
