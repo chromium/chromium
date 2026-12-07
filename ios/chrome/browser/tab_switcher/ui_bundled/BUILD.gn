@@ -59,13 +59,23 @@ source_set("tab_group_confirmation") {
     "tab_group_action_type.h",
     "tab_group_confirmation_coordinator.h",
     "tab_group_confirmation_coordinator.mm",
+    "tab_group_confirmation_mediator.h",
+    "tab_group_confirmation_mediator.mm",
   ]
 
-  public_deps = [ "//ios/chrome/browser/shared/coordinator/chrome_coordinator" ]
+  public_deps = [
+    "//components/saved_tab_groups/public",
+    "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
+  ]
   deps = [
     "//base",
+    "//components/collaboration/public",
     "//components/strings",
+    "//components/tab_groups",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/collaboration/model",
+    "//ios/chrome/browser/collaboration/model:collaboration_delegate",
+    "//ios/chrome/browser/saved_tab_groups/model",
     "//ios/chrome/browser/shared/coordinator/alert",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/profile",
@@ -107,25 +117,43 @@ source_set("utils") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "tab_group_confirmation_coordinator_unittest.mm",
+    "tab_group_confirmation_mediator_unittest.mm",
     "tab_snapshot_and_favicon_configurator_unittest.mm",
     "tab_utils_unittest.mm",
   ]
   deps = [
     ":items",
+    ":tab_group_confirmation",
     ":utils",
     "//base/test:test_config",
     "//base/test:test_support",
+    "//components/collaboration:test_support",
+    "//components/collaboration/public",
+    "//components/saved_tab_groups/public",
+    "//components/saved_tab_groups/test_support",
+    "//components/tab_groups",
+    "//ios/chrome/browser/collaboration/model",
     "//ios/chrome/browser/favicon/model",
     "//ios/chrome/browser/favicon/model:test_support",
+    "//ios/chrome/browser/saved_tab_groups/model",
+    "//ios/chrome/browser/shared/coordinator/alert",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/chrome/browser/signin/model:authentication_service_factory",
     "//ios/chrome/browser/snapshots/model",
     "//ios/chrome/browser/snapshots/model:snapshot_source",
+    "//ios/chrome/browser/sync/model",
+    "//ios/chrome/browser/sync/model:test_support",
     "//ios/chrome/browser/tab_switcher/ui_bundled:items",
     "//ios/chrome/common/ui/favicon",
+    "//ios/chrome/test:test_support",
     "//ios/web/public/test",
+    "//ios/web/public/test/fakes",
+    "//testing/gmock",
     "//testing/gtest",
+    "//third_party/ocmock",
   ]
 }

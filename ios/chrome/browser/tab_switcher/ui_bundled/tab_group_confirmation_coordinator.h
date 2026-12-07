@@ -7,36 +7,40 @@
 
 #import <UIKit/UIKit.h>
 
+#import "components/saved_tab_groups/public/types.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 #import "ios/chrome/browser/shared/public/commands/tab_group_confirmation_commands.h"
 
 class Browser;
 enum class TabGroupActionType;
 
-// An action block type that takes no argument and returns nothing. A tab group
-// is modified inside the block.
+// Block modifying a tab group.
 typedef void (^TabGroupActionBlock)();
 
-// Coordinator for displaying an action sheet to confirm the action to a tab
-// group.
+// Called when the flow ends. `confirmed` is YES if the user confirmed and the
+// action was performed or, for shared groups, requested.
+typedef void (^TabGroupConfirmationCompletionBlock)(BOOL confirmed);
+
+// Confirms and runs an ungroup, delete, leave shared or delete shared action on
+// a tab group. Shared group actions go through `CollaborationService`.
 @interface TabGroupConfirmationCoordinator
     : ChromeCoordinator <TabGroupConfirmationCommands>
 
-// The action that a tab group is going to take.
-@property(nonatomic, strong) TabGroupActionBlock primaryAction;
+// Called when the flow ends, unless `-stop` is called before the user
+// confirms. Once confirmed, it is called even if `-stop` is called while the
+// action runs.
+@property(nonatomic, copy) TabGroupConfirmationCompletionBlock completion;
 
-// The name of the tab group.
-@property(nonatomic, copy) NSString* tabGroupName;
+// Runs a confirmed ungroup or delete. Required for those actions only.
+// TODO(crbug.com/545566706): Remove once the coordinator runs them.
+@property(nonatomic, copy) TabGroupActionBlock primaryAction;
 
-// The action to execute when dismissing the confirmation coordinator. Can be
-// `nil`.
-@property(nonatomic, strong) TabGroupActionBlock dismissAction;
-
-// Designated initializer with a parameter for anchoring the popover to a
-// UIView.
+// `groupID` is a local `TabGroupId` or a synced `Uuid`. `sourceView` anchors
+// the popover on iPad.
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser
                                 actionType:(TabGroupActionType)actionType
+                                   groupID:(tab_groups::EitherGroupID)groupID
                                 sourceView:(UIView*)sourceView
     NS_DESIGNATED_INITIALIZER;
 

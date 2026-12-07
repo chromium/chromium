@@ -18,12 +18,16 @@
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
 #import "ios/chrome/browser/share_kit/model/share_kit_service_factory.h"
 #import "ios/chrome/browser/share_kit/model/test_share_kit_service.h"
+#import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_grid_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
+#import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/disabled_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_container_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_toolbars_mutator.h"
@@ -105,6 +109,11 @@ class TabGroupsPanelCoordinatorTest : public PlatformTest {
  protected:
   TabGroupsPanelCoordinatorTest() {
     TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
     builder.AddTestingFactory(
         tab_groups::TabGroupSyncServiceFactory::GetInstance(),
         base::BindOnce(
@@ -296,31 +305,53 @@ TEST_F(TabGroupsPanelCoordinatorTest,
   EXPECT_EQ(nil, base_view_controller_.presentedViewController);
 }
 
-// Tests that the primary action of the delete confirmation, run after the
-// request returned, deletes the requested group.
-TEST_F(TabGroupsPanelCoordinatorTest, DeleteConfirmationDeletesGroup) {
+// Tests that requesting a delete action presents the confirmation sheet and
+// deletes the requested group when confirmed.
+TEST_F(TabGroupsPanelCoordinatorTest, RequestDeleteStartsConfirmation) {
   [coordinator_ start];
 
-  id confirmation_class_mock =
-      OCMClassMock([TabGroupConfirmationCoordinator class]);
-  TabGroupConfirmationCoordinator* confirmation_mock = confirmation_class_mock;
-  OCMStub([confirmation_class_mock alloc]).andReturn(confirmation_class_mock);
-  OCMStub([[confirmation_class_mock ignoringNonObjectArgs]
-              initWithBaseViewController:base_view_controller_
-                                 browser:browser_.get()
-                              actionType:TabGroupActionType::kDeleteTabGroup
-                              sourceView:[OCMArg any]])
-      .andReturn(confirmation_class_mock);
-  __block TabGroupActionBlock primary_action = nil;
-  OCMExpect([confirmation_mock
-      setPrimaryAction:[OCMArg checkWithBlock:^BOOL(id action) {
-        primary_action = action;
-        return YES;
-      }]]);
-  OCMExpect([confirmation_mock start]);
+  id action_sheet_class_mock = OCMClassMock([ActionSheetCoordinator class]);
+  ActionSheetCoordinator* action_sheet_mock = action_sheet_class_mock;
+  OCMStub([action_sheet_class_mock alloc]).andReturn(action_sheet_class_mock);
+  OCMStub([[action_sheet_class_mock ignoringNonObjectArgs]
+              initWithBaseViewController:[OCMArg any]
+                                 browser:nullptr
+                                   title:[OCMArg any]
+                                 message:[OCMArg any]
+                                    rect:CGRectZero
+                                    view:[OCMArg any]])
+      .andReturn(action_sheet_class_mock);
+  OCMStub([action_sheet_class_mock alertController])
+      .andReturn([UIAlertController
+          alertControllerWithTitle:nil
+                           message:nil
+                    preferredStyle:UIAlertControllerStyleActionSheet]);
+  __block ProceduralBlock destructive_action = nil;
+  OCMStub([action_sheet_class_mock
+              addItemWithTitle:[OCMArg any]
+                        action:[OCMArg any]
+                         style:UIAlertActionStyleDestructive])
+      .andDo(^(NSInvocation* invocation) {
+        void* raw_block = nullptr;
+        [invocation getArgument:&raw_block atIndex:3];
+        destructive_action = [(__bridge ProceduralBlock)raw_block copy];
+      });
+  OCMStub([action_sheet_class_mock addItemWithTitle:[OCMArg any]
+                                             action:[OCMArg any]
+                                              style:UIAlertActionStyleCancel]);
+  OCMExpect([action_sheet_mock start]);
+  OCMStub([action_sheet_mock stop]);
 
   tab_groups::SavedTabGroup group = tab_groups::test::CreateTestSavedTabGroup();
   const base::Uuid sync_id = group.saved_guid();
+  tab_groups::MockTabGroupSyncService* tab_group_sync_service =
+      static_cast<tab_groups::MockTabGroupSyncService*>(
+          tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+              profile_.get()));
+  EXPECT_CALL(*tab_group_sync_service,
+              GetGroup(::testing::Matcher<const base::Uuid&>(sync_id)))
+      .WillRepeatedly(::testing::Return(group));
+
   TabGroupsPanelItem* item = [[TabGroupsPanelItem alloc]
       initWithSavedTabGroupID:sync_id
                  sharingState:tab_groups::SharingState::kNotShared];
@@ -329,19 +360,12 @@ TEST_F(TabGroupsPanelCoordinatorTest, DeleteConfirmationDeletesGroup) {
                        item:item
                  sourceView:[[UIView alloc] init]];
   item = nil;
-  EXPECT_OCMOCK_VERIFY(confirmation_class_mock);
-  ASSERT_NE(nil, primary_action);
+  EXPECT_OCMOCK_VERIFY(action_sheet_class_mock);
+  ASSERT_NE(nil, destructive_action);
 
-  tab_groups::MockTabGroupSyncService* tab_group_sync_service =
-      static_cast<tab_groups::MockTabGroupSyncService*>(
-          tab_groups::TabGroupSyncServiceFactory::GetForProfile(
-              profile_.get()));
-  EXPECT_CALL(*tab_group_sync_service,
-              GetGroup(::testing::Matcher<const base::Uuid&>(sync_id)))
-      .WillOnce(::testing::Return(group));
   EXPECT_CALL(*tab_group_sync_service,
               RemoveGroup(::testing::Matcher<const base::Uuid&>(sync_id)));
-  primary_action();
+  destructive_action();
 
-  [confirmation_class_mock stopMocking];
+  [action_sheet_class_mock stopMocking];
 }

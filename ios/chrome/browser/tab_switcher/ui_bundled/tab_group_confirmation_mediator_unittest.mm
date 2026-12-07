@@ -1,0 +1,165 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_confirmation_mediator.h"
+
+#import <memory>
+#import <optional>
+
+#import "base/memory/raw_ptr.h"
+#import "base/uuid.h"
+#import "components/saved_tab_groups/public/saved_tab_group.h"
+#import "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
+#import "components/saved_tab_groups/test_support/saved_tab_group_test_utils.h"
+#import "components/tab_groups/tab_group_id.h"
+#import "components/tab_groups/tab_group_visual_data.h"
+#import "ios/chrome/browser/shared/model/browser/browser_list.h"
+#import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
+#import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
+#import "testing/platform_test.h"
+
+using tab_groups::FakeTabGroupSyncService;
+using tab_groups::TabGroupId;
+
+class TabGroupConfirmationMediatorTest : public PlatformTest {
+ protected:
+  void SetUp() override {
+    PlatformTest::SetUp();
+    profile_ = TestProfileIOS::Builder().Build();
+    browser_.emplace(profile_.get());
+    other_browser_.emplace(profile_.get());
+    browser_list_ = BrowserListFactory::GetForProfile(profile_.get());
+    browser_list_->AddBrowser(&*browser_);
+    browser_list_->AddBrowser(&*other_browser_);
+  }
+
+  void TearDown() override {
+    [mediator_ disconnect];
+    mediator_ = nil;
+    browser_list_->RemoveBrowser(&*other_browser_);
+    browser_list_->RemoveBrowser(&*browser_);
+    otr_browser_.reset();
+    other_browser_.reset();
+    browser_.reset();
+    PlatformTest::TearDown();
+  }
+
+  // Creates `mediator_` for `browser`, defaulting to `browser_`.
+  void CreateMediator(Browser* browser = nullptr,
+                      tab_groups::TabGroupSyncService* sync_service = nullptr,
+                      bool incognito = false) {
+    Browser* target_browser = browser ? browser : &*browser_;
+    mediator_ = [[TabGroupConfirmationMediator alloc]
+        initWithWebStateList:target_browser->GetWebStateList()
+                 browserList:browser_list_
+         tabGroupSyncService:sync_service
+                   incognito:incognito];
+  }
+
+  // Adds a tab and creates a 1-tab group titled `title` in `browser`.
+  const TabGroup* AddGroupToBrowser(Browser* browser,
+                                    const std::u16string& title = u"Group") {
+    WebStateList* web_state_list = browser->GetWebStateList();
+    int index = web_state_list->InsertWebState(
+        std::make_unique<web::FakeWebState>(),
+        WebStateList::InsertionParams::Automatic().Activate());
+    tab_groups::TabGroupVisualData visual_data(
+        title, tab_groups::TabGroupColorId::kBlue);
+    return web_state_list->CreateGroup({index}, visual_data,
+                                       TabGroupId::GenerateNew());
+  }
+
+  web::WebTaskEnvironment task_environment_;
+  std::unique_ptr<TestProfileIOS> profile_;
+  std::optional<TestBrowser> browser_;
+  std::optional<TestBrowser> other_browser_;
+  // Incognito browser, reset in `TearDown` after `mediator_` is disconnected.
+  std::optional<TestBrowser> otr_browser_;
+  raw_ptr<BrowserList> browser_list_;
+  FakeTabGroupSyncService sync_service_;
+  TabGroupConfirmationMediator* mediator_;
+};
+
+// Tests that a local group of the mediator's browser is found with its title.
+TEST_F(TabGroupConfirmationMediatorTest, FindsLocalGroupInOwnBrowser) {
+  const TabGroup* group = AddGroupToBrowser(&*browser_, u"Own");
+  CreateMediator();
+
+  EXPECT_TRUE([mediator_ hasGroupWithID:group->tab_group_id()]);
+  EXPECT_NSEQ(@"Own", [mediator_ titleForGroupWithID:group->tab_group_id()]);
+}
+
+// Tests that a local group of another browser window is found with its title.
+TEST_F(TabGroupConfirmationMediatorTest, FindsLocalGroupInAnotherBrowser) {
+  const TabGroup* group = AddGroupToBrowser(&*other_browser_, u"Other");
+  CreateMediator();
+
+  EXPECT_TRUE([mediator_ hasGroupWithID:group->tab_group_id()]);
+  EXPECT_NSEQ(@"Other", [mediator_ titleForGroupWithID:group->tab_group_id()]);
+}
+
+// Tests that an incognito mediator finds groups of its own incognito browser
+// without a sync service, but not groups of regular browsers.
+TEST_F(TabGroupConfirmationMediatorTest, IncognitoLookup) {
+  otr_browser_.emplace(profile_->GetOffTheRecordProfile());
+  const TabGroup* otr_group = AddGroupToBrowser(&*otr_browser_, u"Incognito");
+  const TabGroup* regular_group = AddGroupToBrowser(&*other_browser_);
+  CreateMediator(&*otr_browser_, /*sync_service=*/nullptr, /*incognito=*/true);
+
+  EXPECT_TRUE([mediator_ hasGroupWithID:otr_group->tab_group_id()]);
+  EXPECT_NSEQ(@"Incognito",
+              [mediator_ titleForGroupWithID:otr_group->tab_group_id()]);
+  EXPECT_FALSE([mediator_ hasGroupWithID:regular_group->tab_group_id()]);
+}
+
+// Tests that a synced group is found with its title through the sync service.
+TEST_F(TabGroupConfirmationMediatorTest, FindsSyncedGroup) {
+  tab_groups::SavedTabGroup saved_group =
+      tab_groups::test::CreateTestSavedTabGroup();
+  saved_group.SetTitle(u"Synced");
+  sync_service_.AddGroup(saved_group);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  EXPECT_TRUE([mediator_ hasGroupWithID:saved_group.saved_guid()]);
+  EXPECT_NSEQ(@"Synced",
+              [mediator_ titleForGroupWithID:saved_group.saved_guid()]);
+}
+
+// Tests that missing groups are not found, including synced groups when there
+// is no sync service.
+TEST_F(TabGroupConfirmationMediatorTest, MissingGroups) {
+  tab_groups::SavedTabGroup saved_group =
+      tab_groups::test::CreateTestSavedTabGroup();
+  sync_service_.AddGroup(saved_group);
+  CreateMediator();
+
+  EXPECT_FALSE([mediator_ hasGroupWithID:TabGroupId::GenerateNew()]);
+  EXPECT_EQ(nil, [mediator_ titleForGroupWithID:TabGroupId::GenerateNew()]);
+  EXPECT_FALSE([mediator_ hasGroupWithID:saved_group.saved_guid()]);
+  EXPECT_EQ(nil, [mediator_ titleForGroupWithID:saved_group.saved_guid()]);
+
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+  EXPECT_FALSE([mediator_ hasGroupWithID:base::Uuid::GenerateRandomV4()]);
+}
+
+// Tests that a disconnected mediator no longer finds groups.
+TEST_F(TabGroupConfirmationMediatorTest, DisconnectedMediatorFindsNothing) {
+  const TabGroup* group = AddGroupToBrowser(&*browser_);
+  tab_groups::SavedTabGroup saved_group =
+      tab_groups::test::CreateTestSavedTabGroup();
+  sync_service_.AddGroup(saved_group);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  [mediator_ disconnect];
+
+  EXPECT_FALSE([mediator_ hasGroupWithID:group->tab_group_id()]);
+  EXPECT_FALSE([mediator_ hasGroupWithID:saved_group.saved_guid()]);
+}

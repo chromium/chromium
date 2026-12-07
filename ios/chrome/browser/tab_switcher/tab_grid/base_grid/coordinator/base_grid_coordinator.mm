@@ -5,15 +5,11 @@
 #import "ios/chrome/browser/tab_switcher/tab_grid/base_grid/coordinator/base_grid_coordinator.h"
 
 #import "base/check.h"
-#import "base/functional/callback_helpers.h"
+#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
-#import "components/collaboration/public/collaboration_flow_type.h"
-#import "components/collaboration/public/collaboration_service.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/strings/grit/components_strings.h"
-#import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
-#import "ios/chrome/browser/collaboration/model/ios_collaboration_controller_delegate.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/menu/ui_bundled/tab_context_menu_delegate.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -46,18 +42,7 @@
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/strings/grit/ui_strings.h"
 
-using collaboration::FlowType;
-using collaboration::IOSCollaborationControllerDelegate;
-using ResultCallback =
-    collaboration::CollaborationControllerDelegate::ResultCallback;
-using collaboration::CollaborationControllerDelegate;
-
 @interface BaseGridCoordinator () <TabGroupsCommands>
-
-// Callback invoked upon confirming leaving or deleting a shared group.
-@property(nonatomic, copy) void (^leaveOrDeleteCompletion)
-    (CollaborationControllerDelegate::Outcome);
-
 @end
 
 @implementation BaseGridCoordinator {
@@ -185,8 +170,7 @@ using collaboration::CollaborationControllerDelegate;
 }
 
 - (void)stopChildCoordinators {
-  [_tabGroupConfirmationCoordinator stop];
-  _tabGroupConfirmationCoordinator = nil;
+  [self stopTabGroupConfirmationCoordinator];
   [_tabGroupRecentActivityCoordinator stop];
   _tabGroupRecentActivityCoordinator = nil;
   [self hideTabGroupCreationAnimated:NO];
@@ -209,7 +193,6 @@ using collaboration::CollaborationControllerDelegate;
 }
 
 - (void)stopBrowserDependentChildren {
-  [self clearLeaveOrDeleteCompletion];
   [self stopChildCoordinators];
   if (_tabGroupCoordinator) {
     [self hideTabGroup];
@@ -249,20 +232,26 @@ using collaboration::CollaborationControllerDelegate;
 - (void)requestTabGroupAction:(TabGroupActionType)actionType
                         group:(base::WeakPtr<const TabGroup>)group
                    sourceView:(UIView*)sourceView {
-  switch (actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
-    case TabGroupActionType::kDeleteTabGroup:
-      [self showTabGroupConfirmationForAction:actionType
-                                        group:group
-                                   sourceView:sourceView];
-      break;
-    case TabGroupActionType::kLeaveSharedTabGroup:
-    case TabGroupActionType::kDeleteSharedTabGroup:
-      [self startLeaveOrDeleteSharedGroup:group
-                                forAction:actionType
-                               sourceView:sourceView];
-      break;
+  if (!group) {
+    return;
   }
+  [self stopTabGroupConfirmationCoordinator];
+  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
+      initWithBaseViewController:self.baseViewController
+                         browser:self.browser
+                      actionType:actionType
+                         groupID:group->tab_group_id()
+                      sourceView:sourceView];
+  __weak BaseGridCoordinator* weakSelf = self;
+  _tabGroupConfirmationCoordinator.primaryAction = ^{
+    [weakSelf executeNonSharedActionType:actionType group:group];
+  };
+  _tabGroupConfirmationCoordinator.completion = ^(BOOL confirmed) {
+    [weakSelf handleTabGroupConfirmationCompleted:confirmed];
+  };
+  [_tabGroupConfirmationCoordinator start];
+  self.gridViewController.tabGroupConfirmationHandler =
+      _tabGroupConfirmationCoordinator;
 }
 
 #pragma mark - TabGroupsCommands
@@ -422,57 +411,40 @@ using collaboration::CollaborationControllerDelegate;
 
 #pragma mark - Private
 
-// Displays a confirmation dialog anchored to `sourceView` to confirm that
-// `tabGroup` is going to take an `actionType`.
-- (void)showTabGroupConfirmationForAction:(TabGroupActionType)actionType
-                                    group:
-                                        (base::WeakPtr<const TabGroup>)tabGroup
-                               sourceView:(UIView*)sourceView {
-  if (!tabGroup) {
+// Executes the confirmed non-shared `actionType` on `group`.
+// TODO(crbug.com/545566706): Remove once `TabGroupConfirmationCoordinator`
+// executes non-shared actions.
+- (void)executeNonSharedActionType:(TabGroupActionType)actionType
+                             group:(base::WeakPtr<const TabGroup>)group {
+  if (!group) {
     return;
   }
-  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
-      initWithBaseViewController:self.baseViewController
-                         browser:self.browser
-                      actionType:actionType
-                      sourceView:sourceView];
-  __weak BaseGridCoordinator* weakSelf = self;
-  _tabGroupConfirmationCoordinator.primaryAction = ^{
-    [weakSelf takeActionForActionType:actionType weakGroup:tabGroup];
-  };
-  _tabGroupConfirmationCoordinator.dismissAction = ^{
-    [weakSelf clearLeaveOrDeleteCompletion];
-  };
-
-  _tabGroupConfirmationCoordinator.tabGroupName = tabGroup->GetTitle();
-  [_tabGroupConfirmationCoordinator start];
-  self.gridViewController.tabGroupConfirmationHandler =
-      _tabGroupConfirmationCoordinator;
+  switch (actionType) {
+    case TabGroupActionType::kUngroupTabGroup:
+      [self.mediator ungroupTabGroup:group.get()];
+      break;
+    case TabGroupActionType::kDeleteTabGroup:
+      [self.mediator closeTabGroup:group.get() andDeleteGroup:YES];
+      break;
+    case TabGroupActionType::kLeaveSharedTabGroup:
+    case TabGroupActionType::kDeleteSharedTabGroup:
+      NOTREACHED();
+  }
 }
 
-// Starts the `CollaborationService` flow to leave or delete the shared
-// `group`, confirming it with a dialog anchored to `sourceView`.
-- (void)startLeaveOrDeleteSharedGroup:(base::WeakPtr<const TabGroup>)group
-                            forAction:(TabGroupActionType)actionType
-                           sourceView:(UIView*)sourceView {
-  __weak __typeof(self) weakSelf = self;
-  base::OnceCallback<void(ResultCallback)> completionCallback =
-      base::BindOnce(^(ResultCallback resultCallback) {
-        BaseGridCoordinator* strongSelf = weakSelf;
-        if (!strongSelf) {
-          std::move(resultCallback)
-              .Run(CollaborationControllerDelegate::Outcome::kCancel);
-          return;
-        }
-        strongSelf.leaveOrDeleteCompletion =
-            base::CallbackToBlock(std::move(resultCallback));
+// Handles completion of `_tabGroupConfirmationCoordinator`.
+- (void)handleTabGroupConfirmationCompleted:(BOOL)confirmed {
+  if (confirmed && _tabGroupCoordinator) {
+    [self hideTabGroup];
+  }
+  [self stopTabGroupConfirmationCoordinator];
+}
 
-        [strongSelf showTabGroupConfirmationForAction:actionType
-                                                group:group
-                                           sourceView:sourceView];
-      });
-  [self startLeaveOrDeleteSharedGroup:group
-                   completionCallback:std::move(completionCallback)];
+// Stops `_tabGroupConfirmationCoordinator`.
+- (void)stopTabGroupConfirmationCoordinator {
+  [_tabGroupConfirmationCoordinator stop];
+  _tabGroupConfirmationCoordinator = nil;
+  self.gridViewController.tabGroupConfirmationHandler = nil;
 }
 
 // Shows the `tabGroup` with animations for `tabGridOpening` or not.
@@ -502,83 +474,6 @@ using collaboration::CollaborationControllerDelegate;
 
   [_tabGroupCoordinator start];
   self.mediator.baseDelegate = _tabGroupCoordinator;
-}
-
-
-// Helper method to execute a corresponded action to `actionType` and dismiss
-// the confirmation coordinator.
-- (void)takeActionForActionType:(TabGroupActionType)actionType
-                      weakGroup:(base::WeakPtr<const TabGroup>)weakGroup {
-  switch (actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
-      if (weakGroup) {
-        [self.mediator ungroupTabGroup:weakGroup.get()];
-      }
-      break;
-    case TabGroupActionType::kDeleteTabGroup:
-      if (weakGroup) {
-        [self.mediator closeTabGroup:weakGroup.get() andDeleteGroup:YES];
-      }
-      break;
-    case TabGroupActionType::kLeaveSharedTabGroup:
-      [self runLeaveOrDeleteCompletion];
-      break;
-    case TabGroupActionType::kDeleteSharedTabGroup:
-      [self runLeaveOrDeleteCompletion];
-      break;
-  }
-
-  if (_tabGroupCoordinator) {
-    [self hideTabGroup];
-  }
-  [_tabGroupConfirmationCoordinator stop];
-  _tabGroupConfirmationCoordinator = nil;
-}
-
-// Clears `leaveOrDeleteCompletion`. If not nil, calls it with `kCancel`.
-- (void)clearLeaveOrDeleteCompletion {
-  if (self.leaveOrDeleteCompletion) {
-    self.leaveOrDeleteCompletion(
-        CollaborationControllerDelegate::Outcome::kCancel);
-  }
-  self.leaveOrDeleteCompletion = nil;
-}
-
-// Runs `leaveOrDeleteCompletion`. If not nil, calls it with `kSuccess`.
-- (void)runLeaveOrDeleteCompletion {
-  if (self.leaveOrDeleteCompletion) {
-    self.leaveOrDeleteCompletion(
-        CollaborationControllerDelegate::Outcome::kSuccess);
-  }
-  self.leaveOrDeleteCompletion = nil;
-}
-
-// Starts the leave or delete shared tab group flow for the given `group` and
-// `completionCallback`.
-- (void)startLeaveOrDeleteSharedGroup:(base::WeakPtr<const TabGroup>)group
-                   completionCallback:(base::OnceCallback<void(ResultCallback)>)
-                                          completionCallback {
-  Browser* browser = self.browser;
-  collaboration::CollaborationService* collaborationService =
-      collaboration::CollaborationServiceFactory::GetForProfile(
-          browser->GetProfile());
-
-  const TabGroup* tabGroup = group.get();
-  if (!tabGroup || !collaborationService) {
-    return;
-  }
-
-  std::unique_ptr<IOSCollaborationControllerDelegate> delegate =
-      std::make_unique<IOSCollaborationControllerDelegate>(
-          browser,
-          CreateControllerDelegateParamsFromProfile(
-              self.profile, self.baseViewController, FlowType::kLeaveOrDelete));
-  delegate->SetLeaveOrDeleteConfirmationCallback(std::move(completionCallback));
-
-  collaboration::CollaborationServiceLeaveOrDeleteEntryPoint entryPoint =
-      collaboration::CollaborationServiceLeaveOrDeleteEntryPoint::kUnknown;
-  collaborationService->StartLeaveOrDeleteFlow(
-      std::move(delegate), tabGroup->tab_group_id(), entryPoint);
 }
 
 @end

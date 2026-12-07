@@ -1,4 +1,6 @@
 include_rules = [
+  "+components/collaboration/public",
+  "+components/saved_tab_groups/public",
   "+ios/chrome/browser/bookmarks/model",
   "+ios/chrome/browser/bookmarks/ui_bundled/home",
   "+ios/chrome/browser/bring_android_tabs/model",
