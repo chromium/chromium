@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 
 namespace android_webview {
@@ -126,7 +127,7 @@ class VisibilityMetricsLogger {
       per_scheme_trackers_ = {};
 
   base::TimeTicks last_update_time_;
-  std::map<Client*, VisibilityInfo> client_visibility_;
+  std::map<raw_ptr<Client>, VisibilityInfo> client_visibility_;
 
   // The screen coverage percentage for all visible AwContents merged together.
   int global_coverage_percentage_ = 0;
