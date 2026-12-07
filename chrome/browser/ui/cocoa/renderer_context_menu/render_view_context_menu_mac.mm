@@ -160,7 +160,9 @@ bool RenderViewContextMenuMac::IsTextDirectionChecked(
 
 void RenderViewContextMenuMac::UpdateTextDirection(
     base::i18n::TextDirection direction) {
-  CHECK_NE(direction, base::i18n::UNKNOWN_DIRECTION, base::NotFatalUntil::M162);
+  // TODO(crbug.com/588530929): CHECK-exclusion: Convert to a CHECK once we are confident it won't
+  // be triggered.
+  DCHECK_NE(direction, base::i18n::UNKNOWN_DIRECTION);
 
   int command_id = IDC_WRITING_DIRECTION_LTR;
   if (direction == base::i18n::RIGHT_TO_LEFT) {
