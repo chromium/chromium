@@ -4,6 +4,10 @@
 
 package org.chromium.chrome.browser.ntp;
 
+import static org.junit.Assert.assertEquals;
+
+import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
+
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 
@@ -17,7 +21,6 @@ import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.homepage.HomepageTestRule;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.browser.util.BrowserUiUtils.ModuleTypeOnStartAndNtp;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -101,10 +104,12 @@ public class NewTabPageNavigationTest {
             var incognitoTabSwitcherStation = incognitoNewTabPageStation.openIncognitoTabSwitcher();
 
             incognitoTabSwitcherStation.verifyTabSwitcherCardCount(1);
-            TabUiTestHelper.verifyTabModelTabCount(
-                    chromeTabbedActivity,
-                    /* normalTabs= */ chromeTabbedActivity.isIncognitoWindow() ? 0 : 1,
-                    /* incognitoTabs= */ 1);
+            var tabModelSelector = chromeTabbedActivity.getTabModelSelector();
+            assertEquals(
+                    chromeTabbedActivity.isIncognitoWindow() ? 0 : 1,
+                    getTabCountOnUiThread(tabModelSelector.getModel(/* incognito= */ false)));
+            assertEquals(
+                    1, getTabCountOnUiThread(tabModelSelector.getModel(/* incognito= */ true)));
         }
     }
 }

@@ -31,11 +31,13 @@ import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
+import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.tabmodel.TabCountChangedCondition;
+import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.javascript_dialogs.JavascriptAppModalDialog;
 import org.chromium.content_public.browser.GestureStateListener;
 import org.chromium.content_public.browser.test.util.TestCallbackHelperContainer;
@@ -117,9 +119,10 @@ public class JavascriptAppModalDialogTest {
     @Feature({"Browser", "Main"})
     public void testBeforeUnloadDialogWithNoHistory() throws TimeoutException, ExecutionException {
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
-        TabUiTestHelper.verifyTabModelTabCount(activity, 1, 0);
+        TabModel normalTabModel = activity.getTabModelSelector().getModel(/* incognito= */ false);
+        Assert.assertEquals(1, ChromeTabUtils.getTabCountOnUiThread(normalTabModel));
         mActivityTestRule.loadUrlInNewTab(BEFORE_UNLOAD_URL);
-        TabUiTestHelper.verifyTabModelTabCount(activity, 2, 0);
+        Assert.assertEquals(2, ChromeTabUtils.getTabCountOnUiThread(normalTabModel));
         // JavaScript onbeforeunload dialogs require a user gesture.
         tapViewAndWait();
         ThreadUtils.runOnUiThreadBlocking(
@@ -131,8 +134,9 @@ public class JavascriptAppModalDialogTest {
         // Click leave and verify that the tab is closed.
         JavascriptAppModalDialog jsDialog = getCurrentDialog();
         Assert.assertNotNull("No dialog showing.", jsDialog);
-        waitForView(withText(R.string.leave)).click();
-        TabUiTestHelper.verifyTabModelTabCount(activity, 1, 0);
+        waitForView(withText(R.string.leave))
+                .clickTo()
+                .waitFor(new TabCountChangedCondition(normalTabModel, -1));
     }
 
     /**

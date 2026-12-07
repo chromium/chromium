@@ -45,10 +45,10 @@ import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.PdfCtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.embedder_support.util.UrlConstants;
@@ -457,15 +457,11 @@ public class PrintingControllerTest {
     @Feature({"Printing"})
     public void testTabPrinterCanPrintHiddenTab() {
         WebPageStation page = mActivityTestRule.startOnUrl(URL);
-        ChromeTabbedActivity cta = page.getActivity();
+        Tab hiddenTab = page.getTab();
 
-        // ensure two tabs are open.
-        TabUiTestHelper.createTabs(cta, false, 2);
-
-        Tab hiddenTab =
-                ThreadUtils.runOnUiThreadBlocking(() -> cta.getCurrentTabModel().getTabAt(0));
-        Tab currentTab =
-                ThreadUtils.runOnUiThreadBlocking(() -> cta.getCurrentTabModel().getTabAt(1));
+        // Ensure two tabs are open.
+        RegularNewTabPageStation newTabPage = page.openNewTabFast();
+        Tab currentTab = newTabPage.getTab();
 
         // These asserts needs to be on the UI thread since they are inspecting tab
         // state. (well... mainly canPrint() at the moment)
