@@ -2359,6 +2359,7 @@ void SkiaOutputSurfaceImplOnGpu::SwapBuffersInternal(
   if (context_is_lost_) {
     return;
   }
+  CHECK(context_state_->IsCurrent(nullptr));
 
   // If drawing to any render pass failed then skip presenting incorrect
   // content.

@@ -37,7 +37,6 @@
 #include "components/viz/common/resources/release_callback.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "components/viz/common/resources/transferable_resource.h"
-#include "components/viz/service/debugger/viz_debugger.h"
 #include "components/viz/service/display/external_use_client.h"
 #include "components/viz/service/display/output_surface_client.h"
 #include "components/viz/service/display/output_surface_frame.h"
@@ -752,9 +751,6 @@ SkiaOutputSurfaceImpl::CreateImageContext(const TransferableResource& resource,
                                             client_id);
 }
 
-DBG_FLAG_FBOOL("skia_gpu.swap_buffers.force_disable_makecurrent",
-               force_disable_makecurrent)
-
 void SkiaOutputSurfaceImpl::SwapBuffers(OutputSurfaceFrame frame) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(!current_paint_);
@@ -764,16 +760,16 @@ void SkiaOutputSurfaceImpl::SwapBuffers(OutputSurfaceFrame frame) {
       base::BindOnce(&SkiaOutputSurfaceImplOnGpu::SwapBuffers,
                      base::Unretained(impl_on_gpu_.get()), std::move(frame));
 
-  // Normally MakeCurrent isn't needed for SwapBuffers, but it used to be called
-  // unconditionally, both for historical reasons and edge cases too.
-  // Now, we call MakeCurrent here only appropriated, and delay it in some other
-  // circumstances.
-  bool make_current =
-      capabilities_.present_requires_make_current &&
-      !force_disable_makecurrent();  // Defaults to false.
-
+  // SwapBuffers() must always make the context current even when root pass
+  // painting is skipped (e.g. partial swap with empty root damage or overlay
+  // only frames). SkiaOutputSurfaceImplOnGpu::SwapBuffers() submits pending
+  // GrDirectContext work (which may complete pending async readbacks) and runs
+  // PostSubmit() to end image accesses and schedule overlays, which require
+  // SharedContextState's GL context to be current under Ganesh GL. On non-GL
+  // backends, SharedContextState::MakeCurrent(nullptr, /*needs_gl=*/false) does
+  // not call GLContext::MakeCurrent.
   EnqueueGpuTask(std::move(callback), std::move(resource_sync_tokens_),
-                 make_current,
+                 /*make_current=*/true,
                  /*need_framebuffer=*/!dependency_->IsOffscreen());
 
   // Recreate |root_ddl_recorder_| after SwapBuffers has been scheduled on GPU

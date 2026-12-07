@@ -10,6 +10,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "cc/test/fake_output_surface_client.h"
@@ -394,6 +395,50 @@ TEST_F(SkiaOutputSurfaceImplTest, CopyOutputBitmapUnsupportedColorSpace) {
   run_loop.Run();
 
   EXPECT_EQ(gfx::ColorSpace::CreateSRGB(), result->GetRGBAColorSpace());
+}
+
+// Verifies that SwapBuffers() makes SharedContextState's GL context current
+// when running in its own batch (for example, when root pass painting is
+// skipped).
+TEST_F(SkiaOutputSurfaceImplTest, SwapBuffersMakesGLCurrent) {
+  if (GetGpuService()->gpu_preferences().gr_context_type !=
+      gpu::GrContextType::kGL) {
+    GTEST_SKIP() << "Requires Ganesh GL";
+  }
+
+  OutputSurface::ReshapeParams reshape_params;
+  reshape_params.size = kSurfaceRect.size();
+  output_surface_->Reshape(reshape_params);
+
+  // Release the shared context before SwapBuffers() runs in its own batch.
+  output_surface_->ScheduleGpuTaskForTesting(
+      base::BindOnce([]() {
+        scoped_refptr<gpu::SharedContextState> context_state =
+            TestGpuServiceHolder::GetInstance()
+                ->GetCompositorGpuThreadSharedContextState();
+        context_state->ReleaseCurrent(/*surface=*/nullptr);
+        context_state->set_need_context_state_reset(false);
+        EXPECT_FALSE(context_state->IsCurrent(/*surface=*/nullptr));
+      }),
+      {});
+
+  OutputSurfaceFrame frame;
+  frame.size = kSurfaceRect.size();
+  frame.sub_buffer_rect = gfx::Rect();
+  output_surface_->SwapBuffers(std::move(frame));
+  output_surface_->Flush();
+
+  output_surface_->ScheduleGpuTaskForTesting(
+      base::BindLambdaForTesting([&]() {
+        scoped_refptr<gpu::SharedContextState> context_state =
+            TestGpuServiceHolder::GetInstance()
+                ->GetCompositorGpuThreadSharedContextState();
+        EXPECT_TRUE(context_state->IsCurrent(/*surface=*/nullptr));
+        EXPECT_TRUE(context_state->need_context_state_reset());
+        UnblockMainThread();
+      }),
+      {});
+  BlockMainThread();
 }
 
 struct PackedYuvTestParams {
