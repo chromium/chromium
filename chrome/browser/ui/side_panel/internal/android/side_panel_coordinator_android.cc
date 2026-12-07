@@ -667,7 +667,7 @@ bool SidePanelCoordinatorAndroid::
 }
 
 void SidePanelCoordinatorAndroid::Show(
-    const UniqueKey& key,
+    UniqueKey key,
     std::optional<SidePanelOpenTrigger> open_trigger,
     bool suppress_animations) {
   // TODO(crbug.com/503719405): Remove CHECK once param is non-optional.

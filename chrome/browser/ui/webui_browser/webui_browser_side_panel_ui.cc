@@ -87,7 +87,7 @@ content::WebContents* WebUIBrowserSidePanelUI::GetWebContentsForId(
 }
 
 void WebUIBrowserSidePanelUI::Show(
-    const UniqueKey& input,
+    UniqueKey input,
     std::optional<SidePanelOpenTrigger> open_trigger,
     bool suppress_animations) {
   // Side panel is not supported for non-normal browsers.

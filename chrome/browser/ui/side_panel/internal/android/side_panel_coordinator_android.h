@@ -149,7 +149,7 @@ class SidePanelCoordinatorAndroid : public SidePanelUIBase {
 
  protected:
   // Implements `SidePanelUIBase`:
-  void Show(const UniqueKey& key,
+  void Show(UniqueKey key,
             std::optional<SidePanelOpenTrigger> open_trigger,
             bool suppress_animations) override;
   void PopulateSidePanel(

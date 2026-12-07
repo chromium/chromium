@@ -19,6 +19,7 @@
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -3337,4 +3338,100 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(coordinator()->IsSidePanelShowing());
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_TRUE(GetSidePanel()->GetContentParentView()->children().empty());
+}
+
+namespace {
+
+class CallbackSidePanelEntryObserver : public SidePanelEntryObserver {
+ public:
+  CallbackSidePanelEntryObserver(base::OnceClosure on_will_hide,
+                                 base::OnceClosure on_hidden)
+      : on_will_hide_(std::move(on_will_hide)),
+        on_hidden_(std::move(on_hidden)) {}
+
+  void OnEntryWillHide(SidePanelEntry* entry,
+                       SidePanelEntryHideReason reason) override {
+    if (on_will_hide_) {
+      std::move(on_will_hide_).Run();
+    }
+  }
+
+  void OnEntryHidden(SidePanelEntry* entry) override {
+    if (on_hidden_) {
+      std::move(on_hidden_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_will_hide_;
+  base::OnceClosure on_hidden_;
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ReopenSidePanelDuringOnEntryHiddenPreservesNewEntry) {
+  Init();
+  coordinator()->DisableAnimationsForTesting();
+
+  SidePanelEntry* const bookmarks_entry = global_registry()->GetEntryForKey(
+      SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
+  CallbackSidePanelEntryObserver observer(
+      /*on_will_hide=*/base::NullCallback(), base::BindLambdaForTesting([&]() {
+        coordinator()->Show(SidePanelEntry::Id::kReadingList);
+      }));
+  bookmarks_entry->AddObserver(&observer);
+
+  coordinator()->Show(SidePanelEntry::Id::kBookmarks);
+  ASSERT_TRUE(coordinator()->IsSidePanelEntryShowing(
+      SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks)));
+
+  coordinator()->Close();
+
+  EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
+      SidePanelEntry::Key(SidePanelEntry::Id::kReadingList)));
+  EXPECT_TRUE(GetSidePanel()->GetVisible());
+  EXPECT_EQ(GetSidePanel()->GetContentParentView()->children().size(), 1u);
+  VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
+                               SidePanelEntry::Id::kReadingList);
+  bookmarks_entry->RemoveObserver(&observer);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SidePanelCoordinatorTest,
+    ReentrantDeregisterActiveEntryDuringViewRemovalCheckFails) {
+  Init();
+  coordinator()->DisableAnimationsForTesting();
+
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  SidePanelRegistry* const tab0_registry = GetActiveTabRegistry();
+  const SidePanelEntry::Key key(SidePanelEntry::Id::kShoppingInsights);
+
+  bool trigger_deregister = false;
+  tab0_registry->Deregister(key);
+  tab0_registry->Register(std::make_unique<SidePanelEntry>(
+      key,
+      base::BindLambdaForTesting(
+          [&trigger_deregister, tab0_registry, key](SidePanelEntryScope&) {
+            return SidePanelNativeView(
+                std::make_unique<CallbackOnRemovedFromWidgetView>(
+                    base::BindLambdaForTesting(
+                        [&trigger_deregister, tab0_registry, key]() {
+                          if (trigger_deregister) {
+                            tab0_registry->Deregister(key);
+                          }
+                        })));
+          }),
+      /*default_content_width_callback=*/base::NullCallback()));
+
+  coordinator()->Show(key);
+  ASSERT_TRUE(coordinator()->IsSidePanelEntryShowing(key));
+
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        trigger_deregister = true;
+        coordinator()->Show(SidePanelEntry::Id::kReadingList);
+      },
+      "!is_detaching_content_view_");
+  coordinator()->Close();
 }

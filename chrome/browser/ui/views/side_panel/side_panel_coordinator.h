@@ -10,6 +10,7 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
@@ -59,7 +60,7 @@ class SidePanelCoordinator final : public SidePanelUIBase,
 
   // SidePanelUIBase:
   using SidePanelUIBase::Show;
-  void Show(const UniqueKey& entry,
+  void Show(UniqueKey entry,
             std::optional<SidePanelOpenTrigger> open_trigger,
             bool suppress_animations) override;
 
@@ -73,6 +74,10 @@ class SidePanelCoordinator final : public SidePanelUIBase,
   // not registered in the currently observed registries. This looks through the
   // active contextual registry first, then the global registry.
   SidePanelEntry* GetEntryForKey(const SidePanelEntry::Key& entry_key) const;
+
+  // Returns the currently showing entry, or nullptr if the side panel is not
+  // showing or the entry is no longer registered.
+  base::WeakPtr<SidePanelEntry> GetCurrentEntry() const;
 
   // SidePanelUIBase:
   void PopulateSidePanel(
@@ -103,6 +108,8 @@ class SidePanelCoordinator final : public SidePanelUIBase,
 
   SidePanel* GetSidePanel();
 
+  std::unique_ptr<views::View> DetachContentView(views::View* content_wrapper);
+
   const raw_ref<BrowserWindowInterface> browser_;
 
   std::unique_ptr<SidePanelToolbarPinningController>
@@ -110,6 +117,11 @@ class SidePanelCoordinator final : public SidePanelUIBase,
 
   base::ScopedObservation<views::View, views::ViewObserver>
       side_panel_observation_{this};
+
+  // True while detaching the hosted content view from its container.
+  // Re-entering Show(), Close(), PopulateSidePanel(), or
+  // OnViewVisibilityChanged() during view detachment is disallowed.
+  bool is_detaching_content_view_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_SIDE_PANEL_COORDINATOR_H_
