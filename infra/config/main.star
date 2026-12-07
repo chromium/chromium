@@ -544,7 +544,7 @@ exec("@chromium-targets//declarations.star")
 
 exec("//notifiers.star")
 
-exec("//subprojects/build/subproject.star")
+branches.exec("//subprojects/build/subproject.star")
 exec("//subprojects/chrome/subproject.star")
 exec("//subprojects/chromium/subproject.star")
 exec("//subprojects/infra/subproject.star")
