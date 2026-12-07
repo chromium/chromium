@@ -67,8 +67,9 @@ class CORE_EXPORT Tool final : public ScriptWrappable {
   // Returns a null `String` if the tool was registered without a title, which
   // the bindings expose to script as the empty string.
   const String& title() const;
-  // Null once the registering window has been garbage collected. See
-  // `source_`.
+  // Null once the registering window is no longer its frame's current window,
+  // i.e., once the registering frame has navigated to a new window or been
+  // removed. See `source_`.
   DOMWindow* source() const;
   String origin() const;
   // These return null if the tool was registered without the corresponding
@@ -89,14 +90,26 @@ class CORE_EXPORT Tool final : public ScriptWrappable {
   //
   // This is weak so that a retained `Tool` doesn't keep that window (and, for a
   // same-process window, its `Document`) alive after the registering frame
-  // navigates away or is removed.
+  // navigates away or is removed. See the documentation above the `source()`
+  // getter for more.
   //
-  // This doesn't make GC timing observable to script. While the window is its
-  // frame's current window, the frame keeps it alive. So it can only be
-  // collected after it has been disconnected from its frame, which already
-  // makes it appear to script as `null` (see `DOMWindow::Wrap()`), and makes
-  // `ModelContext::executeTool()` reject. Collection changes nothing further
-  // that script can see.
+  // While our usage of `WeakMember` would normally make garbage collection
+  // timing observable if we just returned `source_` from `source()`, that
+  // getter instead explicitly returns null as soon as `source_` is disconnected
+  // from its frame. If we unconditionally returned `source_`, then after the
+  // registering frame is removed, there would be a gap between frame
+  // disconnection and garbage collection where script would observe a
+  // non-null, detached `WindowProxy` (the window keeps its wrapper), which
+  // makes the value that script sees non-deterministic. (After a navigation,
+  // the old window's wrapper is cleared, so script would see null either way.)
+  //
+  // TODO(crbug.com/587729363): When a registering frame that lives in another
+  // process navigates within that process (remote => remote, from this
+  // renderer's perspective), `source_` remains the same `RemoteDOMWindow`,
+  // backing both documents. So `source()` keeps returning the same object,
+  // exposed to script as the same `WindowProxy`, which now points to the *new*
+  // remote document, instead of null, despite the spec calling for null in this
+  // case.
   WeakMember<DOMWindow> source_;
   const scoped_refptr<const SecurityOrigin> origin_;
   mojom::blink::ScriptToolPtr script_tool_;

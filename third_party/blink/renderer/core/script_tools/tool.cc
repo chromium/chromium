@@ -74,7 +74,12 @@ const String& Tool::title() const {
 }
 
 DOMWindow* Tool::source() const {
-  return source_.Get();
+  // Instead of just returning `source_` directly, return `null` if `source_`
+  // exists but its frame is detached. In this case, `source_` is doomed to be
+  // garbage collected soon but is technically still non-null, but we don't
+  // want to expose garbage collection timing quirks to script.
+  DOMWindow* window = source_.Get();
+  return window && window->GetFrame() ? window : nullptr;
 }
 
 String Tool::origin() const {

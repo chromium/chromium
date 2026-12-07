@@ -85,5 +85,49 @@ promise_test(async t => {
       'its registering document alive');
 }, 'A retained Tool does not keep its registering window\'s Document alive ' +
    'after the registering frame navigates away');
+
+promise_test(async t => {
+  assert_own_property(window, 'internals', 'Requires window.internals');
+  assert_own_property(window, 'GCController', 'Requires window.GCController');
+
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  await loadIframe(iframe, '/common/blank.html?registering-document');
+
+  await iframe.contentWindow.document.modelContext.registerTool({
+    name: 'removed_frame_tool',
+    description: 'A tool whose registering frame is removed',
+    execute: async () => 'unused',
+  });
+
+  let tools = await document.modelContext.getTools();
+  let tool = tools.find(t => t.name === 'removed_frame_tool');
+  assert_true(!!tool, 'Parent sees the same-origin child\'s tool');
+
+  // Unlike navigation, removing the frame leaves the old window with its
+  // wrapper (the detached WindowProxy), so simply returning the window would
+  // expose a non-null value to script until the window is garbage collected.
+  // `Tool.source` must instead be null right away, so that GC timing is not
+  // observable.
+  iframe.remove();
+  assert_equals(tool.source, null,
+      'Tool.source is null as soon as its registering frame is removed, ' +
+      'before any garbage collection');
+
+  const liveWhileHeld = await collectUntilStable();
+  assert_equals(tool.source, null,
+      'Tool.source is still null after garbage collection');
+  await promise_rejects_dom(t, 'InvalidStateError',
+      document.modelContext.executeTool(tool),
+      'executeTool() rejects for a Tool whose registering frame is removed');
+
+  tool = null;
+  tools = null;
+  const liveAfterRelease = await collectUntilStable();
+  assert_equals(liveAfterRelease, liveWhileHeld,
+      'Releasing the Tool frees no document, i.e., the Tool was not keeping ' +
+      'its registering document alive');
+}, 'Tool.source is null immediately after the registering frame is removed, ' +
+   'independent of garbage collection');
 </script>
 </body>

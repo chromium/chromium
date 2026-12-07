@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Cross-site registering frame navigates within its own site
+  assert_true: Tool.source is null after the registering frame navigates expected true got false
+Harness: the test ran to completion.
+
