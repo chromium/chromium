@@ -19,6 +19,7 @@ import org.chromium.mojo.MojoTestRule;
 import org.chromium.mojo.bindings.jni.MojoJniTransport;
 import org.chromium.mojo.bindings.test.mojom.jni.JniResultIfaceBridge;
 import org.chromium.mojo.bindings.test.mojom.jni.JniTestError;
+import org.chromium.mojo.bindings.test.mojom.jni.JniTestMode;
 import org.chromium.mojo.bindings.test.mojom.test_structs.Rect;
 
 import java.nio.ByteBuffer;
@@ -155,5 +156,27 @@ public class MojoJniBridgeTest {
         Result<Boolean, JniTestError> ok = bridge.ping();
         Assert.assertTrue(ok.isSuccess());
         Assert.assertEquals(Boolean.TRUE, ok.get());
+    }
+
+    @Test
+    @SmallTest
+    public void testGeneratedBridge_unverifiedParams() {
+        JniResultIfaceBridge bridge = new JniResultIfaceBridge(mResultBridge);
+
+        Result<String, JniTestError> ok =
+                bridge.validateUnverified(7, 5, "hello", JniTestMode.ALLOW);
+        Assert.assertTrue(ok.isSuccess());
+        Assert.assertEquals("7:5:hello:allow", ok.get());
+
+        Result<String, JniTestError> okNull =
+                bridge.validateUnverified(3, null, "world", JniTestMode.DENY);
+        Assert.assertTrue(okNull.isSuccess());
+        Assert.assertEquals("3:none:world:deny", okNull.get());
+
+        Result<String, JniTestError> err =
+                bridge.validateUnverified(-1, 5, "hello", JniTestMode.ALLOW);
+        Assert.assertFalse(err.isSuccess());
+        Assert.assertEquals(400, err.getError().code);
+        Assert.assertEquals("negative value", err.getError().message);
     }
 }

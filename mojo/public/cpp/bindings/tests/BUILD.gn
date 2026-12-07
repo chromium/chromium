@@ -116,6 +116,7 @@ source_set("tests") {
   if (is_android) {
     sources += [ "mojo_jni_bridge_unittest.cc" ]
     deps += [
+      ":test_unverified_jni_mojom_jni",
       "//mojo/public/cpp/bindings:jni_bridge",
       "//mojo/public/interfaces/bindings/tests:test_jni_interfaces_jni",
       "//mojo/public/java:jni_transport_java",
@@ -272,6 +273,13 @@ mojom("test_unverified_mojom") {
 
   cpp_typemaps = shared_cpp_typemaps
   blink_cpp_typemaps = shared_cpp_typemaps
+}
+
+mojom("test_unverified_jni_mojom") {
+  testonly = true
+  generate_jni = true
+  sources = [ "unverified_jni_unittest.test-mojom" ]
+  public_deps = [ ":test_unverified_mojom" ]
 }
 
 mojom("test_mojom") {

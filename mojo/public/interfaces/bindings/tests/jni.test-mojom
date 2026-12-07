@@ -10,6 +10,11 @@ struct JniTestError {
   string message;
 };
 
+enum JniTestMode {
+  kAllow,
+  kDeny,
+};
+
 [GenerateDirectReturnStub]
 interface JniResultIface {
   Add(int32 a, int32 b) => result<int32, JniTestError>;
@@ -17,4 +22,10 @@ interface JniResultIface {
   Echo(string input) => result<string, JniTestError>;
 
   Ping() => result<bool, JniTestError>;
+
+  ValidateUnverified(
+      [Unverified] int32 value,
+      [Unverified] int32? optional_value,
+      [Unverified] string text,
+      [Unverified] JniTestMode mode) => result<string, JniTestError>;
 };

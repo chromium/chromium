@@ -11,6 +11,22 @@
 
 #include "base/check.h"
 #include "base/notreached.h"
+{%- set ns = namespace(uses_default_construct_tag=false) %}
+{%- for interface in java_to_native_interfaces %}
+{%-   for method in interface.methods %}
+{%-     for param in method.parameters %}
+{%-       if (param.kind|is_object_kind or param.kind|is_enum_kind) and param|default_value %}
+{%-         set ns.uses_default_construct_tag = true %}
+{%-       endif %}
+{%-     endfor %}
+{%-   endfor %}
+{%- endfor %}
+{%- if ns.uses_default_construct_tag %}
+#include "mojo/public/cpp/bindings/lib/default_construct_tag_internal.h"
+{%- endif %}
+{%- if java_to_native_interfaces|selectattr('has_unverified_parameters')|list %}
+#include "mojo/public/cpp/bindings/unverified.h"
+{%- endif %}
 #include "{{module.path}}-params-data.h"
 #include "{{module.path}}-shared-message-ids.h"
 #include "{{variant_path(module.path, variant)}}-import-headers.h"
@@ -23,11 +39,15 @@
 
 {%- macro pass_param(param) -%}
 {%-   if param.kind|is_object_kind or param.kind|is_enum_kind -%}
-{%-     if param.kind|is_non_const_ref_kind -%}
+{%-     if param.unverified -%}
+::mojo::Unverified<{{param.kind|cpp_wrapper_type}}>(std::move(p_{{param.name}}))
+{%-     elif param.kind|is_non_const_ref_kind -%}
 p_{{param.name}}
 {%-     else -%}
 std::move(p_{{param.name}})
 {%-     endif -%}
+{%-   elif param.unverified -%}
+::mojo::Unverified<{{param.kind|cpp_wrapper_type}}>(params.{{param.name}}())
 {%-   else -%}
 params.{{param.name}}()
 {%-   endif -%}
@@ -52,7 +72,7 @@ base::android::ScopedJavaLocalRef<jbyteArray> Dispatch{{interface.name}}JniCall(
           &message);
 {%-       for param in method.parameters %}
 {%-         if param.kind|is_object_kind or param.kind|is_enum_kind %}
-      {{param.kind|cpp_wrapper_call_type}} p_{{param.name}}{};
+      {{param.kind|cpp_wrapper_call_type}} p_{{param.name}}{ {{- param|default_value -}} };
       CHECK(params.Read{{param.name|under_to_camel}}(&p_{{param.name}}));
 {%-         endif %}
 {%-       endfor %}
