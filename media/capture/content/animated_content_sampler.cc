@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <ranges>
 
+#include "base/numerics/clamped_math.h"
+
 namespace media {
 
 namespace {
@@ -177,17 +179,18 @@ gfx::Rect AnimatedContentSampler::ElectMajorityDamageRect() const {
   // pixel in a candidate gets one vote, as opposed to each candidate getting
   // one vote.
   const gfx::Rect* candidate = NULL;
-  int64_t votes = 0;
+  base::ClampedNumeric<int64_t> votes = 0;
   for (ObservationFifo::const_iterator i = observations_.begin();
        i != observations_.end(); ++i) {
-    DCHECK_GT(i->damage_rect.size().GetArea(), 0);
+    const base::ClampedNumeric<int64_t> area = i->damage_rect.size().Area64();
+    DCHECK_GT(area.RawValue(), 0);
     if (votes == 0) {
       candidate = &(i->damage_rect);
-      votes = candidate->size().GetArea();
+      votes = area;
     } else if (i->damage_rect == *candidate) {
-      votes += i->damage_rect.size().GetArea();
+      votes += area;
     } else {
-      votes -= i->damage_rect.size().GetArea();
+      votes -= area;
       if (votes < 0) {
         candidate = &(i->damage_rect);
         votes = -votes;
@@ -208,14 +211,15 @@ bool AnimatedContentSampler::AnalyzeObservations(
   // Scan |observations_|, gathering metrics about the ones having a damage Rect
   // equivalent to the |elected_rect|.  Along the way, break early whenever the
   // event times reveal a non-animating period.
-  int64_t num_pixels_damaged_in_all = 0;
-  int64_t num_pixels_damaged_in_chosen = 0;
+  base::ClampedNumeric<int64_t> num_pixels_damaged_in_all = 0;
+  base::ClampedNumeric<int64_t> num_pixels_damaged_in_chosen = 0;
   base::TimeDelta sum_frame_durations;
   size_t count_frame_durations = 0;
   base::TimeTicks first_event_time;
   base::TimeTicks last_event_time;
   for (const auto& observation : std::views::reverse(observations_)) {
-    const int area = observation.damage_rect.size().GetArea();
+    const base::ClampedNumeric<int64_t> area =
+        observation.damage_rect.size().Area64();
     num_pixels_damaged_in_all += area;
     if (observation.damage_rect != elected_rect)
       continue;

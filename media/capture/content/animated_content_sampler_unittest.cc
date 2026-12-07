@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -99,6 +100,33 @@ class AnimatedContentSamplerTest : public ::testing::Test {
 
 TEST_F(AnimatedContentSamplerTest, ElectsNoneFromZeroDamageRects) {
   EXPECT_EQ(gfx::Rect(), ElectMajorityDamageRect());
+}
+
+TEST_F(AnimatedContentSamplerTest, ElectsMajorityWithLargeDamageRect) {
+  const gfx::Rect large_rect(0, 0, 50000, 50000);
+  const gfx::Rect small_rect(0, 0, 100, 100);
+  base::TimeTicks timestamp = InitialTestTimeTicks();
+  for (int i = 0; i < 40; ++i) {
+    sampler()->ConsiderPresentationEvent(large_rect, timestamp);
+    sampler()->ConsiderPresentationEvent(small_rect, timestamp);
+    timestamp += FpsAsPeriod(30);
+  }
+  EXPECT_TRUE(sampler()->HasProposal());
+  EXPECT_EQ(large_rect, sampler()->detected_region());
+}
+
+TEST_F(AnimatedContentSamplerTest, ElectsMajorityWithRepeatedMaxDamageRects) {
+  constexpr int kMaxDim = std::numeric_limits<int>::max();
+  const gfx::Rect huge_rect(0, 0, kMaxDim, kMaxDim);
+  const gfx::Rect small_rect(0, 0, 100, 100);
+  base::TimeTicks timestamp = InitialTestTimeTicks();
+  for (int i = 0; i < 40; ++i) {
+    sampler()->ConsiderPresentationEvent(huge_rect, timestamp);
+    sampler()->ConsiderPresentationEvent(small_rect, timestamp);
+    timestamp += FpsAsPeriod(30);
+  }
+  EXPECT_TRUE(sampler()->HasProposal());
+  EXPECT_EQ(huge_rect, sampler()->detected_region());
 }
 
 TEST_F(AnimatedContentSamplerTest, ElectsMajorityFromOneDamageRect) {
