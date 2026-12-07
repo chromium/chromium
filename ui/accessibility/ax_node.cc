@@ -139,7 +139,10 @@ AXNode* AXNode::GetUnignoredChildAtIndex(size_t index) const {
   // (including BrowserAccessibility::PlatformChildCount) are audited.
   CHECK(!tree_->GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
 
-  for (auto it = UnignoredChildrenBegin(), end = UnignoredChildrenEnd();
+  // Each sibling step only reads nodes in this tree. Nothing it does can
+  // start an update, so the check above covers those steps.
+  const UncheckedUnignoredChildIterator end(this, nullptr);
+  for (UncheckedUnignoredChildIterator it(this, GetFirstUnignoredChild());
        it != end; ++it) {
     if (index == 0)
       return it.get();
@@ -472,6 +475,29 @@ AXNode* AXNode::GetNextUnignoredSibling() const {
 
 AXNode* AXNode::ComputeNextUnignoredSibling(bool crossing) const {
   CHECK(!tree_->GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
+  return ComputeNextUnignoredSiblingUnchecked(crossing);
+}
+
+AXNode* AXNode::GetFirstChildUnchecked() const {
+  return children_.empty() ? nullptr : children_[0].get();
+}
+
+AXNode* AXNode::GetNextSiblingUnchecked() const {
+  if (!parent_) {
+    return nullptr;
+  }
+  const size_t next_index = index_in_parent_ + 1;
+  if (next_index >= parent_->children_.size()) {
+    return nullptr;
+  }
+  return parent_->children_[next_index];
+}
+
+AXNode* AXNode::GetNextUnignoredSiblingUnchecked() const {
+  return ComputeNextUnignoredSiblingUnchecked(/*crossing=*/false);
+}
+
+AXNode* AXNode::ComputeNextUnignoredSiblingUnchecked(bool crossing) const {
   const AXNode* current = this;
 
   // If there are children of the |current| node still to consider.
@@ -483,7 +509,7 @@ AXNode* AXNode::ComputeNextUnignoredSibling(bool crossing) const {
     // Otherwise promote it to |current| and consider its children.
     AXNode* candidate;
 
-    if (considerChildren && (candidate = current->GetFirstChild())) {
+    if (considerChildren && (candidate = current->GetFirstChildUnchecked())) {
       if (!candidate->IsIgnored()) {
         return candidate;
       }
@@ -492,7 +518,7 @@ AXNode* AXNode::ComputeNextUnignoredSibling(bool crossing) const {
       }
       current = candidate;
 
-    } else if ((candidate = current->GetNextSibling())) {
+    } else if ((candidate = current->GetNextSiblingUnchecked())) {
       if (!candidate->IsIgnored()) {
         return candidate;
       }
@@ -526,7 +552,7 @@ AXNode* AXNode::ComputeNextUnignoredSibling(bool crossing) const {
       // If instead node 2 is ignored, then node 4's view of siblings grows to
       // include node 3, and we have more nodes to consider:
       //   unignored tree: null <-- [4] --> 3
-      current = current->GetParent();
+      current = current->parent_;
       if (!current || !current->IsIgnored())
         return nullptr;
 
@@ -563,6 +589,29 @@ AXNode* AXNode::GetPreviousUnignoredSibling() const {
 
 AXNode* AXNode::ComputePreviousUnignoredSibling(bool crossing) const {
   CHECK(!tree_->GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
+  return ComputePreviousUnignoredSiblingUnchecked(crossing);
+}
+
+AXNode* AXNode::GetLastChildUnchecked() const {
+  return children_.empty() ? nullptr : children_.back().get();
+}
+
+AXNode* AXNode::GetPreviousSiblingUnchecked() const {
+  if (!parent_ || index_in_parent_ == 0) {
+    return nullptr;
+  }
+  const size_t previous_index = index_in_parent_ - 1;
+  if (previous_index >= parent_->children_.size()) {
+    return nullptr;
+  }
+  return parent_->children_[previous_index];
+}
+
+AXNode* AXNode::GetPreviousUnignoredSiblingUnchecked() const {
+  return ComputePreviousUnignoredSiblingUnchecked(/*crossing=*/false);
+}
+
+AXNode* AXNode::ComputePreviousUnignoredSiblingUnchecked(bool crossing) const {
   const AXNode* current = this;
 
   // If there are children of the |current| node still to consider.
@@ -574,7 +623,7 @@ AXNode* AXNode::ComputePreviousUnignoredSibling(bool crossing) const {
     // Otherwise promote it to |current| and consider its children.
     AXNode* candidate;
 
-    if (considerChildren && (candidate = current->GetLastChild())) {
+    if (considerChildren && (candidate = current->GetLastChildUnchecked())) {
       if (!candidate->IsIgnored()) {
         return candidate;
       }
@@ -583,7 +632,7 @@ AXNode* AXNode::ComputePreviousUnignoredSibling(bool crossing) const {
       }
       current = candidate;
 
-    } else if ((candidate = current->GetPreviousSibling())) {
+    } else if ((candidate = current->GetPreviousSiblingUnchecked())) {
       if (!candidate->IsIgnored()) {
         return candidate;
       }
@@ -617,7 +666,7 @@ AXNode* AXNode::ComputePreviousUnignoredSibling(bool crossing) const {
       // If instead node 3 is ignored, then node 4's view of siblings grows to
       // include node 2, and we have more nodes to consider:
       //   unignored tree:    2 <-- [4] --> null
-      current = current->GetParent();
+      current = current->parent_;
       if (!current || !current->IsIgnored())
         return nullptr;
 

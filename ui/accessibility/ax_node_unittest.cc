@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/not_fatal_until.h"
+#include "base/test/gtest_util.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_enums.mojom.h"
@@ -1649,6 +1651,31 @@ TEST(AXNodeTest, GetParagraphContainerAncestor) {
   // RootWebArea(1) → itself
   EXPECT_EQ(tree.GetFromId(1)->GetParagraphContainerAncestor(),
             tree.GetFromId(1));
+}
+
+TEST(AXNodeDeathTest, UnignoredSiblingsCheckForTreeUpdate) {
+  AXTreeUpdate initial_state;
+  initial_state.root_id = 1;
+  initial_state.nodes.resize(3);
+  initial_state.nodes[0].id = 1;
+  initial_state.nodes[0].role = ax::mojom::Role::kRootWebArea;
+  initial_state.nodes[0].child_ids = {2, 3};
+  initial_state.nodes[1].id = 2;
+  initial_state.nodes[1].role = ax::mojom::Role::kHeading;
+  initial_state.nodes[2].id = 3;
+  initial_state.nodes[2].role = ax::mojom::Role::kHeading;
+  AXTree tree(initial_state);
+
+  const AXNode* first_child = tree.GetFromId(2);
+  const AXNode* last_child = tree.GetFromId(3);
+  ASSERT_EQ(last_child, first_child->GetNextUnignoredSibling());
+  ASSERT_EQ(first_child, last_child->GetPreviousUnignoredSibling());
+
+  ScopedTreeUpdateInProgressStateSetter tree_update_in_progress(tree);
+  EXPECT_CHECK_DEATH(first_child->GetNextUnignoredSibling(),
+                     base::NotFatalUntil::M163);
+  EXPECT_CHECK_DEATH(last_child->GetPreviousUnignoredSibling(),
+                     base::NotFatalUntil::M163);
 }
 
 }  // namespace ui
