@@ -201,6 +201,64 @@ public class DocumentPictureInPictureActivityUnitTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.S)
+    public void testResizeContents_ClampsToMaxWindowSize() {
+        layoutContent(/* left= */ 0, /* top= */ 0, /* width= */ 100, /* height= */ 100);
+
+        // Current window bounds anchored near bottom-right of 1000x1000 display.
+        Rect windowBoundsPx = new Rect(800, 800, 900, 900);
+        when(mWindowMetrics.getBounds()).thenReturn(windowBoundsPx);
+
+        // Request dimensions far exceeding the display; should be clamped to 70% (700x700).
+        mActivity.resizeContents(100000, 100000);
+
+        verify(mMoveTaskDelegate)
+                .moveTaskTo(
+                        eq(mAppTask),
+                        eq(0), // displayId
+                        eq(new Rect(200, 200, 900, 900)));
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testResizeContents_LargeDimensionsDoNotOverflow() {
+        layoutContent(/* left= */ 0, /* top= */ 0, /* width= */ 100, /* height= */ 100);
+
+        // Use window bounds larger than content so currentWindowBounds.width() + widthDiff
+        // overflows 32-bit int, exercising the 64-bit arithmetic in resizeWindow().
+        Rect windowBoundsPx = new Rect(700, 700, 900, 900);
+        when(mWindowMetrics.getBounds()).thenReturn(windowBoundsPx);
+
+        mActivity.resizeContents(Integer.MAX_VALUE, Integer.MAX_VALUE);
+
+        verify(mMoveTaskDelegate).moveTaskTo(eq(mAppTask), eq(0), eq(new Rect(200, 200, 900, 900)));
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testResizeContents_NonPositiveDimensionsIgnored() {
+        layoutContent(/* left= */ 0, /* top= */ 0, /* width= */ 100, /* height= */ 100);
+
+        mActivity.resizeContents(0, 200);
+        mActivity.resizeContents(200, -10);
+
+        verifyNoInteractions(mMoveTaskDelegate);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testResizeContents_AlreadyAtMaxIsNoOp() {
+        layoutContent(/* left= */ 0, /* top= */ 0, /* width= */ 700, /* height= */ 700);
+
+        Rect windowBoundsPx = new Rect(200, 200, 900, 900); // 700x700 (70% of 1000x1000)
+        when(mWindowMetrics.getBounds()).thenReturn(windowBoundsPx);
+
+        mActivity.resizeContents(900, 900);
+
+        verifyNoInteractions(mMoveTaskDelegate);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
     public void testResizeContents_NoChange() {
         layoutContent(/* left= */ 0, /* top= */ 0, /* width= */ 100, /* height= */ 100);
 

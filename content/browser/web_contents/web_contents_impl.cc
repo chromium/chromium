@@ -10661,6 +10661,18 @@ void WebContentsImpl::Close() {
 
 void WebContentsImpl::SetWindowRect(const gfx::Rect& new_bounds) {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::SetWindowRect");
+  if (GetPictureInPictureOptions().has_value()) {
+    // Document Picture-in-Picture windows cannot be moved programmatically and
+    // require transient user activation to resize. When kMoveResizeWindowToIPCs
+    // is enabled (default), resizes arrive via ResizeWindowTo() and legacy
+    // SetWindowRect() requests are dropped.
+    if (!base::FeatureList::IsEnabled(
+            blink::features::kMoveResizeWindowToIPCs) &&
+        !new_bounds.size().IsEmpty()) {
+      ResizeWindowTo(new_bounds.size());
+    }
+    return;
+  }
   if (!delegate_) {
     return;
   }
@@ -10690,6 +10702,10 @@ void WebContentsImpl::SetWindowRect(const gfx::Rect& new_bounds) {
 
 void WebContentsImpl::MoveWindowTo(const gfx::Point& origin) {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::MoveWindowTo");
+  // Document Picture-in-Picture windows cannot be moved programmatically.
+  if (GetPictureInPictureOptions().has_value()) {
+    return;
+  }
   if (!delegate_) {
     return;
   }
@@ -10707,6 +10723,13 @@ void WebContentsImpl::MoveWindowTo(const gfx::Point& origin) {
 
 void WebContentsImpl::ResizeWindowTo(const gfx::Size& size) {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::ResizeWindowTo");
+  // Resizing a Document Picture-in-Picture window requires and consumes
+  // transient user activation. Enforced here in the browser process so a
+  // compromised renderer cannot bypass the renderer-side check.
+  if (GetPictureInPictureOptions().has_value() &&
+      !GetPrimaryMainFrame()->ConsumeTransientUserActivation()) {
+    return;
+  }
   if (!delegate_) {
     return;
   }

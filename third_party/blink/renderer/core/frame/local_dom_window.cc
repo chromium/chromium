@@ -41,6 +41,7 @@
 #include "net/storage_access_api/status.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/frame/user_activation_update_scope.h"
 #include "third_party/blink/public/common/switches.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
@@ -2797,7 +2798,11 @@ bool LocalDOMWindow::CanResizeWindow(const char* method_name,
   }
 
   if (IsPictureInPictureWindow()) {
-    if (!LocalFrame::ConsumeTransientUserActivation(GetFrame())) {
+    // Only consume locally in the renderer so the browser-side handler
+    // (WebContentsImpl::SetWindowRect / ResizeWindowTo) can authoritatively
+    // check and consume transient user activation.
+    if (!LocalFrame::ConsumeTransientUserActivation(
+            GetFrame(), UserActivationUpdateScope::kCurrentRenderer)) {
       exception_state.ThrowDOMException(
           DOMExceptionCode::kNotAllowedError,
           StrCat({method_name,

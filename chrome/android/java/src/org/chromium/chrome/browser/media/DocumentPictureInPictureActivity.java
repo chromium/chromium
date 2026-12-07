@@ -89,6 +89,9 @@ public class DocumentPictureInPictureActivity extends AsyncInitializationActivit
     private static final String TAG = "DocumentPiPActivity";
     // Tolerance in DP to filter out small rounding drifts and system snaps in PiP mode.
     private static final int SIZE_TOLERANCE_DP = 3;
+    // Maximum fraction of the display width/height that a Document-PiP window may occupy,
+    // matching Android's pinned-window limit.
+    private static final double MAX_WINDOW_SIZE_RATIO = 0.7;
     public static final String WEB_CONTENTS_KEY =
             "org.chromium.chrome.browser.media.DocumentPictureInPicture.WebContents";
     public static final String WINDOW_OPTIONS_KEY =
@@ -493,6 +496,9 @@ public class DocumentPictureInPictureActivity extends AsyncInitializationActivit
      */
     @VisibleForTesting
     void resizeContents(int widthDp, int heightDp) {
+        if (widthDp <= 0 || heightDp <= 0) {
+            return;
+        }
         FrameLayout contentLayout = findViewById(R.id.document_picture_in_picture_content);
         DisplayAndroid display = getDisplayAndroid();
         int curContentsWidth = DisplayUtil.pxToDp(display, contentLayout.getWidth());
@@ -525,11 +531,37 @@ public class DocumentPictureInPictureActivity extends AsyncInitializationActivit
                         display,
                         new Rect(getWindowManager().getCurrentWindowMetrics().getBounds()));
 
+        long targetWidthDp = (long) currentWindowBounds.width() + widthDiffDp;
+        long targetHeightDp = (long) currentWindowBounds.height() + heightDiffDp;
+        Rect displayBounds = display.getBounds();
+        if (!displayBounds.isEmpty()) {
+            int maxWidthDp = (int) Math.round(displayBounds.width() * MAX_WINDOW_SIZE_RATIO);
+            int maxHeightDp = (int) Math.round(displayBounds.height() * MAX_WINDOW_SIZE_RATIO);
+            if (maxWidthDp > 0) {
+                targetWidthDp =
+                        Math.min(targetWidthDp, Math.max(currentWindowBounds.width(), maxWidthDp));
+            }
+            if (maxHeightDp > 0) {
+                targetHeightDp =
+                        Math.min(
+                                targetHeightDp,
+                                Math.max(currentWindowBounds.height(), maxHeightDp));
+            }
+        }
+        targetWidthDp = Math.max(1L, targetWidthDp);
+        targetHeightDp = Math.max(1L, targetHeightDp);
+
+        int clampedWidthDiffDp = (int) (targetWidthDp - currentWindowBounds.width());
+        int clampedHeightDiffDp = (int) (targetHeightDp - currentWindowBounds.height());
+        if (clampedWidthDiffDp == 0 && clampedHeightDiffDp == 0) {
+            return;
+        }
+
         MultiWindowUtils.moveActivityToBounds(
                 this,
                 new Rect(
-                        currentWindowBounds.left - widthDiffDp,
-                        currentWindowBounds.top - heightDiffDp,
+                        currentWindowBounds.left - clampedWidthDiffDp,
+                        currentWindowBounds.top - clampedHeightDiffDp,
                         currentWindowBounds.right,
                         currentWindowBounds.bottom));
     }

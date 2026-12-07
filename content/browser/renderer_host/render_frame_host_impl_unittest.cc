@@ -78,6 +78,9 @@
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/display/screen.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_util.h"
@@ -2534,6 +2537,30 @@ class BypassRedirectChecksContentBrowserClient : public ContentBrowserClient {
   }
 };
 
+class ScopedBoundsTrackingDelegate : public WebContentsDelegate {
+ public:
+  explicit ScopedBoundsTrackingDelegate(WebContents* web_contents)
+      : web_contents_(web_contents) {
+    web_contents_->SetDelegate(this);
+  }
+  ~ScopedBoundsTrackingDelegate() override {
+    web_contents_->SetDelegate(nullptr);
+  }
+
+  void SetContentsBounds(WebContents* source,
+                         const gfx::Rect& bounds) override {
+    recorded_bounds_.push_back(bounds);
+  }
+  const std::vector<gfx::Rect>& recorded_bounds() const {
+    return recorded_bounds_;
+  }
+  void Clear() { recorded_bounds_.clear(); }
+
+ private:
+  raw_ptr<WebContents> web_contents_;
+  std::vector<gfx::Rect> recorded_bounds_;
+};
+
 }  // namespace
 
 TEST_F(RenderFrameHostImplTest,
@@ -2606,6 +2633,146 @@ TEST_F(RenderFrameHostImplTest,
   EXPECT_FALSE(pending_bundle->local_resource_loader_config());
 
   navigation->Commit();
+}
+
+// Verifies that Document Picture-in-Picture window resize IPCs require and
+// consume transient user activation in the browser process, and that move IPCs
+// (and legacy SetWindowRect calls when kMoveResizeWindowToIPCs is enabled) are
+// ignored for Document-PiP windows.
+TEST_F(RenderFrameHostImplTest,
+       DocumentPictureInPictureWindowResizeRequiresUserActivation) {
+  contents()->SetPictureInPictureOptions(
+      blink::mojom::PictureInPictureWindowOptions());
+  ScopedBoundsTrackingDelegate delegate(contents());
+
+  TestRenderFrameHost* rfh = contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh->IsRenderFrameLive());
+  ASSERT_FALSE(rfh->HasTransientUserActivation());
+  ASSERT_NE(nullptr, rfh->GetView());
+
+  auto* main_frame_host = static_cast<blink::mojom::LocalMainFrameHost*>(rfh);
+
+  // Without transient user activation, SetWindowRect, ResizeWindowTo, and
+  // MoveWindowTo must all be dropped (while still running their ack callbacks).
+  bool set_window_rect_acked = false;
+  main_frame_host->SetWindowRect(
+      gfx::Rect(50, 60, 200, 150),
+      base::BindLambdaForTesting([&] { set_window_rect_acked = true; }));
+  EXPECT_TRUE(set_window_rect_acked);
+
+  bool resize_window_to_acked = false;
+  main_frame_host->ResizeWindowTo(
+      gfx::Size(200, 150),
+      base::BindLambdaForTesting([&] { resize_window_to_acked = true; }));
+  EXPECT_TRUE(resize_window_to_acked);
+
+  bool move_window_to_acked = false;
+  main_frame_host->MoveWindowTo(
+      gfx::Point(10, 10),
+      base::BindLambdaForTesting([&] { move_window_to_acked = true; }));
+  EXPECT_TRUE(move_window_to_acked);
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+
+  // With kMoveResizeWindowToIPCs enabled (default), SetWindowRect is dropped
+  // for Document-PiP windows even with transient user activation (and does not
+  // consume activation).
+  rfh->SimulateUserActivation();
+  ASSERT_TRUE(rfh->HasTransientUserActivation());
+  main_frame_host->SetWindowRect(gfx::Rect(50, 60, 200, 150),
+                                 base::DoNothing());
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+
+  // ResizeWindowTo succeeds once with activation and consumes it so a
+  // subsequent call without new activation is dropped. Size is kept within
+  // mobile work-area bounds (e.g. 256dp wide).
+  main_frame_host->ResizeWindowTo(gfx::Size(200, 150), base::DoNothing());
+  EXPECT_FALSE(rfh->HasTransientUserActivation());
+  ASSERT_EQ(1u, delegate.recorded_bounds().size());
+  EXPECT_EQ(gfx::Size(200, 150), delegate.recorded_bounds()[0].size());
+
+  main_frame_host->ResizeWindowTo(gfx::Size(220, 180), base::DoNothing());
+  EXPECT_EQ(1u, delegate.recorded_bounds().size());
+  delegate.Clear();
+
+  // MoveWindowTo is always disallowed for Document-PiP windows, even with
+  // transient user activation (and does not consume activation).
+  rfh->SimulateUserActivation();
+  ASSERT_TRUE(rfh->HasTransientUserActivation());
+  main_frame_host->MoveWindowTo(gfx::Point(20, 20), base::DoNothing());
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+}
+
+// Verifies the legacy SetWindowRect fallback for Document-PiP windows when the
+// kMoveResizeWindowToIPCs kill switch is disabled.
+TEST_F(RenderFrameHostImplTest,
+       DocumentPictureInPictureWindowResizeLegacySetWindowRect) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(blink::features::kMoveResizeWindowToIPCs);
+
+  contents()->SetPictureInPictureOptions(
+      blink::mojom::PictureInPictureWindowOptions());
+  ScopedBoundsTrackingDelegate delegate(contents());
+
+  TestRenderFrameHost* rfh = contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh->IsRenderFrameLive());
+  ASSERT_FALSE(rfh->HasTransientUserActivation());
+  ASSERT_NE(nullptr, rfh->GetView());
+
+  auto* main_frame_host = static_cast<blink::mojom::LocalMainFrameHost*>(rfh);
+
+  // Dropped without activation.
+  main_frame_host->SetWindowRect(gfx::Rect(50, 60, 200, 150),
+                                 base::DoNothing());
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+
+  // Empty-size SetWindowRect is dropped even with activation.
+  rfh->SimulateUserActivation();
+  ASSERT_TRUE(rfh->HasTransientUserActivation());
+  main_frame_host->SetWindowRect(gfx::Rect(50, 60, 0, 0), base::DoNothing());
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+
+  gfx::Rect expected_bounds(rfh->GetView()->GetBoundsInScreen().origin(),
+                            gfx::Size(200, 150));
+  expected_bounds.AdjustToFit(display::Screen::Get()
+                                  ->GetDisplayNearestView(rfh->GetNativeView())
+                                  .work_area());
+
+  // Non-empty SetWindowRect succeeds once, ignores the requested origin, and
+  // consumes activation.
+  const gfx::Point requested_origin =
+      expected_bounds.origin() + gfx::Vector2d(50, 60);
+  main_frame_host->SetWindowRect(
+      gfx::Rect(requested_origin, gfx::Size(200, 150)), base::DoNothing());
+  EXPECT_FALSE(rfh->HasTransientUserActivation());
+  ASSERT_EQ(1u, delegate.recorded_bounds().size());
+  EXPECT_EQ(expected_bounds, delegate.recorded_bounds()[0]);
+
+  main_frame_host->SetWindowRect(gfx::Rect(50, 60, 220, 180),
+                                 base::DoNothing());
+  EXPECT_EQ(1u, delegate.recorded_bounds().size());
+}
+
+// Verifies that non-Document-PiP windows can still be resized and moved via
+// LocalMainFrameHost IPCs without transient user activation.
+TEST_F(RenderFrameHostImplTest,
+       NonDocumentPictureInPictureWindowResizeWithoutUserActivation) {
+  ASSERT_FALSE(static_cast<WebContents*>(contents())
+                   ->GetPictureInPictureOptions()
+                   .has_value());
+  ScopedBoundsTrackingDelegate delegate(contents());
+
+  TestRenderFrameHost* rfh = contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh->IsRenderFrameLive());
+  ASSERT_FALSE(rfh->HasTransientUserActivation());
+
+  auto* main_frame_host = static_cast<blink::mojom::LocalMainFrameHost*>(rfh);
+  main_frame_host->ResizeWindowTo(gfx::Size(400, 300), base::DoNothing());
+  main_frame_host->MoveWindowTo(gfx::Point(20, 20), base::DoNothing());
+
+  EXPECT_EQ(2u, delegate.recorded_bounds().size());
 }
 
 }  // namespace content
