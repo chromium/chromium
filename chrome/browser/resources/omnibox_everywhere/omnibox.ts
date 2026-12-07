@@ -53,6 +53,14 @@ import {installContextMenuToggleCloseListeners, PostMenuHoverSuppressor} from '.
 // engine's icon and when there is no default search engine.
 const LOUPE_ICON = '//resources/cr_components/searchbox/icons/search_cr23.svg';
 
+export function getSearchEngineIconPath(
+    info: SearchEngineInfo|null|undefined, isDarkMode: boolean): string {
+  if (!info) {
+    return LOUPE_ICON;
+  }
+  return isDarkMode ? info.darkModeIconPath : info.iconPath;
+}
+
 // Default hold and cross-fade durations for rotating placeholder hints,
 // aligned with NTP Realbox's cycling placeholder config (2000ms hold, 250ms
 // fade).
@@ -139,7 +147,7 @@ export class OmniboxEverywhereOmniboxElement extends
         reflect: true,
       },
       searchEngineInfo: {type: Object},
-      isDarkMode_: {type: Boolean},
+      isDarkMode: {type: Boolean},
       searchboxVoiceSearchEnabled_: {
         type: Boolean,
         reflect: true,
@@ -244,7 +252,7 @@ export class OmniboxEverywhereOmniboxElement extends
   // (loupe, no placeholder) and voice search stays available. Null when there
   // is no default search engine (e.g. disabled by policy).
   accessor searchEngineInfo: SearchEngineInfo|null|undefined = undefined;
-  private accessor isDarkMode_: boolean = false;
+  accessor isDarkMode: boolean = false;
   protected accessor searchboxVoiceSearchEnabled_: boolean =
       loadTimeData.getBoolean('searchboxVoiceSearch');
   protected accessor searchboxLensSearchEnabled_: boolean =
@@ -277,8 +285,6 @@ export class OmniboxEverywhereOmniboxElement extends
   private currentCyclerInputEl_: HTMLInputElement|HTMLTextAreaElement|null =
       null;
   private isPlaceholderCycling_: boolean = false;
-  private darkModeMediaQuery_: MediaQueryList =
-      window.matchMedia('(prefers-color-scheme: dark)');
   private eventTracker_: EventTracker = new EventTracker();
 
   constructor() {
@@ -315,10 +321,7 @@ export class OmniboxEverywhereOmniboxElement extends
 
   override connectedCallback() {
     super.connectedCallback();
-    this.updateDarkMode_();
     document.addEventListener('visibilitychange', this.onVisibilityChange_);
-    this.eventTracker_.add(
-        this.darkModeMediaQuery_, 'change', () => this.updateDarkMode_());
     this.eventTracker_.add(
         document, 'visibilitychange', () => this.updatePlaceholderCycler_());
     this.autocompleteResultChangedListenerId_ =
@@ -646,11 +649,7 @@ export class OmniboxEverywhereOmniboxElement extends
   }
 
   protected searchboxIcon_(): string {
-    if (!this.searchEngineInfo) {
-      return LOUPE_ICON;
-    }
-    return this.isDarkMode_ ? this.searchEngineInfo.darkModeIconPath :
-                              this.searchEngineInfo.iconPath;
+    return getSearchEngineIconPath(this.searchEngineInfo, this.isDarkMode);
   }
 
   protected showVoiceSearchButton_(): boolean {
@@ -659,10 +658,6 @@ export class OmniboxEverywhereOmniboxElement extends
 
   protected showLensSearchButton_(): boolean {
     return this.isFuseboxEnabled && this.searchboxLensSearchEnabled_;
-  }
-
-  private updateDarkMode_() {
-    this.isDarkMode_ = this.darkModeMediaQuery_.matches;
   }
 
   protected computePlaceholderText_(): string {
