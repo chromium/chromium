@@ -428,7 +428,8 @@ void IOSChromeMetricsServiceClient::RegisterUKMProviders() {
   PrefService* local_state = GetApplicationContext()->GetLocalState();
 
   ukm_service_->RegisterMetricsProvider(
-      std::make_unique<metrics::InstallDateProvider>(local_state));
+      std::make_unique<metrics::InstallDateProvider>(
+          local_state, metrics::InstallDateProvider::Granularity::kDay));
 
   ukm_service_->RegisterMetricsProvider(
       std::make_unique<metrics::CPUMetricsProvider>());

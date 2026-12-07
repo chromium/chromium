@@ -16,8 +16,8 @@ class PrefService;
 // track of the install state, and also will set it.
 // Since the MetricsStateManager does quite a bit of other work, and it is
 // complex to disentangle, this provider is available if we just want the
-// install_date to be set (currently for UKM).
-// This means this Provider is *NOT* used in UMA.
+// install_date to be set (currently for UKM and early UMA startup profiles).
+// This means this Provider is *NOT* used by the regular UMA `MetricsService`.
 // In the longer term, we should refactor MetricsStateManager such that
 // the parts that are eligible for UKM can be reused.
 namespace metrics {
@@ -25,8 +25,16 @@ namespace metrics {
 // Provides the install date.
 class InstallDateProvider : public EarlySafeMetricsProvider {
  public:
-  explicit InstallDateProvider(PrefService* local_state)
-      : local_state_(local_state) {}
+  // Granularity to round the install date down to before recording it in
+  // `SystemProfileProto`.
+  enum class Granularity {
+    // Round down to the start of the UTC hour.
+    kHour,
+    // Round down to the start of the UTC day.
+    kDay,
+  };
+
+  InstallDateProvider(PrefService* local_state, Granularity granularity);
 
   InstallDateProvider(const InstallDateProvider&) = delete;
   InstallDateProvider& operator=(const InstallDateProvider&) = delete;
@@ -37,7 +45,9 @@ class InstallDateProvider : public EarlySafeMetricsProvider {
   void ProvideSystemProfileMetrics(
       SystemProfileProto* system_profile_proto) override;
 
+ private:
   raw_ptr<PrefService> local_state_;
+  Granularity granularity_;
 };
 
 }  // namespace metrics
