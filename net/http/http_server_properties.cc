@@ -4,8 +4,11 @@
 
 #include "net/http/http_server_properties.h"
 
+#include <algorithm>
+#include <iterator>
 #include <ranges>
 #include <string_view>
+#include <utility>
 
 #include "base/check_op.h"
 #include "base/feature_list.h"
@@ -23,6 +26,7 @@
 #include "net/base/features.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/base/url_util.h"
+#include "net/http/alternative_service.h"
 #include "net/http/http_network_session.h"
 #include "net/http/http_server_properties_manager.h"
 #include "net/socket/ssl_client_socket.h"
@@ -974,7 +978,28 @@ void HttpServerProperties::SetAlternativeServicesInternal(
   DCHECK_NE(origin.scheme(), url::kWsScheme);
   DCHECK_NE(origin.scheme(), url::kWssScheme);
 
-  if (alternative_service_info_vector.empty()) {
+  // Silently ignore alternative services for origins with invalid hostnames or
+  // restricted ports. Nothing should ever have been stored for such origins,
+  // so there's nothing to clear, either.
+  if (!IsValidAlternativeServiceOrigin(origin)) {
+    return;
+  }
+
+  // Silently drop alternative services with invalid hostnames or restricted
+  // ports. This is consistent with how unsupported entries are dropped when
+  // parsing Alt-Svc headers: If all entries are dropped, any existing
+  // alternative services for `origin` are cleared.
+  AlternativeServiceInfoVector valid_alternative_service_info_vector;
+  valid_alternative_service_info_vector.reserve(
+      alternative_service_info_vector.size());
+  std::ranges::copy_if(
+      alternative_service_info_vector,
+      std::back_inserter(valid_alternative_service_info_vector),
+      [](const AlternativeServiceInfo& info) {
+        return IsValidAlternativeServiceDestination(info.alternative_service());
+      });
+
+  if (valid_alternative_service_info_vector.empty()) {
     RemoveAltSvcCanonicalHost(origin, network_anonymization_key);
     // Don't bother moving to front when erasing information.
     auto it = server_info_map_.Peek(
@@ -997,10 +1022,10 @@ void HttpServerProperties::SetAlternativeServicesInternal(
   if (it->second.alternative_services.has_value()) {
     DCHECK(!it->second.empty());
     if (it->second.alternative_services->size() ==
-        alternative_service_info_vector.size()) {
+        valid_alternative_service_info_vector.size()) {
       const base::Time now = clock_->Now();
       need_update_pref = false;
-      auto new_it = alternative_service_info_vector.begin();
+      auto new_it = valid_alternative_service_info_vector.begin();
       for (const auto& old : *it->second.alternative_services) {
         // Persist to disk immediately if new entry has different scheme,
         // host, or port.
@@ -1032,7 +1057,8 @@ void HttpServerProperties::SetAlternativeServicesInternal(
       (GetIteratorWithAlternativeServiceInfo(
            origin, network_anonymization_key) == server_info_map_.end());
 
-  it->second.alternative_services = alternative_service_info_vector;
+  it->second.alternative_services =
+      std::move(valid_alternative_service_info_vector);
 
   if (previously_no_alternative_services &&
       !GetAlternativeServiceInfos(origin, network_anonymization_key).empty()) {

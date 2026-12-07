@@ -4,16 +4,62 @@
 
 #include "net/http/alternative_service.h"
 
+#include <string>
+#include <string_view>
+
 #include "base/check_op.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/histogram_macros_local.h"
 #include "base/notreached.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "net/base/port_util.h"
+#include "net/base/url_util.h"
 #include "net/third_party/quiche/src/quiche/quic/core/http/spdy_utils.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_versions.h"
+#include "url/scheme_host_port.h"
+#include "url/url_canon.h"
+#include "url/url_constants.h"
 
 namespace net {
+
+namespace {
+
+// Returns true if `host` is an IP literal (with or without brackets, for IPv6),
+// or a valid DNS name. Unlike GURL, rejects hostnames that don't comply with
+// IsCanonicalizedHostCompliant(), like "a!b.test", since those are rejected by
+// the host resolver, but could be passed to proxies. All hosts, including IP
+// literals, must already be canonical, other than case (and brackets, for
+// IPv6), to avoid relying on all consumers canonicalizing them in the same way.
+bool IsValidAlternativeServiceHost(std::string_view host) {
+  url::CanonHostInfo host_info;
+  // SchemeHostPort hosts and hosts parsed from Alt-Svc headers bracket IPv6
+  // literals, but AlternativeServices created from HostPortPairs don't, so
+  // need to handle both. CanonicalizeHostSupportsBareIPV6() only handles
+  // unbracketed IPv6 literals, as it unconditionally adds brackets around any
+  // host containing a colon.
+  const std::string canonical_host =
+      host.starts_with('[')
+          ? CanonicalizeHost(host, &host_info)
+          : CanonicalizeHostSupportsBareIPV6(host, &host_info);
+  if (host_info.IsIPAddress()) {
+    // Canonical IPv6 literals are always bracketed, so strip the brackets
+    // before comparing against unbracketed IPv6 literals.
+    std::string_view expected_host = canonical_host;
+    if (host_info.family == url::CanonHostInfo::IPV6 &&
+        !host.starts_with('[') && expected_host.size() >= 2 &&
+        expected_host.front() == '[' && expected_host.back() == ']') {
+      expected_host.remove_prefix(1);
+      expected_host.remove_suffix(1);
+    }
+    return base::EqualsCaseInsensitiveASCII(expected_host, host);
+  }
+  return host_info.family != url::CanonHostInfo::BROKEN &&
+         base::EqualsCaseInsensitiveASCII(canonical_host, host) &&
+         IsCanonicalizedHostCompliant(canonical_host);
+}
+
+}  // namespace
 
 void HistogramAlternateProtocolUsage(AlternateProtocolUsage usage,
                                      bool is_google_host) {
@@ -216,6 +262,23 @@ AlternativeServiceInfo::AlternativeServiceInfo(
   if (alternative_service_.protocol == NextProto::kProtoQUIC) {
     advertised_versions_ = advertised_versions;
   }
+}
+
+bool IsValidAlternativeServiceOrigin(const url::SchemeHostPort& origin) {
+  return origin.IsValid() && IsValidAlternativeServiceHost(origin.host()) &&
+         IsPortAllowedForScheme(origin.port(), origin.scheme());
+}
+
+bool IsValidAlternativeServiceDestination(
+    const AlternativeService& alternative_service) {
+  // An empty host means the alternative service uses the origin's host, which
+  // is validated by IsValidAlternativeServiceOrigin().
+  if (!alternative_service.host.empty() &&
+      !IsValidAlternativeServiceHost(alternative_service.host)) {
+    return false;
+  }
+  // Alternative services are only supported for HTTPS origins.
+  return IsPortAllowedForScheme(alternative_service.port, url::kHttpsScheme);
 }
 
 }  // namespace net

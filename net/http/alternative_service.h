@@ -21,6 +21,10 @@
 #include "net/third_party/quiche/src/quiche/http2/core/spdy_protocol.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_versions.h"
 
+namespace url {
+class SchemeHostPort;
+}  // namespace url
+
 namespace net {
 
 // Log a histogram to reflect |usage|.
@@ -156,6 +160,22 @@ NET_EXPORT_PRIVATE AlternativeServiceInfoVector ProcessAlternativeServices(
     bool is_http2_enabled,
     bool is_quic_enabled,
     const quic::ParsedQuicVersionVector& supported_quic_versions);
+
+// Returns true if `origin` may have alternative services associated with it.
+// Returns false if `origin`'s host is neither an IP literal nor a valid DNS
+// name (per IsCanonicalizedHostCompliant()), or if its port is restricted (per
+// IsPortAllowedForScheme()). Requests to such origins should never succeed, so
+// there's no reason to keep alternative services for them.
+NET_EXPORT_PRIVATE bool IsValidAlternativeServiceOrigin(
+    const url::SchemeHostPort& origin);
+
+// Returns true if `alternative_service` is a destination we're willing to
+// connect to. An empty host (meaning the origin's host) is allowed. Otherwise,
+// returns false if the host is neither an IP literal nor a valid DNS name, or
+// if the port is restricted. This protects proxies, which may be sent the
+// destination's hostname without it being validated by a DNS resolver.
+NET_EXPORT_PRIVATE bool IsValidAlternativeServiceDestination(
+    const AlternativeService& alternative_service);
 
 }  // namespace net
 

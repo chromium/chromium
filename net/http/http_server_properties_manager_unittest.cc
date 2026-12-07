@@ -1057,7 +1057,9 @@ TEST_F(HttpServerPropertiesManagerTest, Clear) {
 TEST_F(HttpServerPropertiesManagerTest, BadLastLocalAddressWhenQuicWorked) {
   base::ListValue servers_list;
 
-  for (int i = 1; i <= 200; ++i) {
+  // Use a range of ports that doesn't include any restricted ports, which
+  // would be ignored.
+  for (int i = 1001; i <= 1200; ++i) {
     // Set up alternative_service for www.google.com:i.
     base::DictValue server_dict;
     base::DictValue alternative_service_dict;
@@ -1090,7 +1092,7 @@ TEST_F(HttpServerPropertiesManagerTest, BadLastLocalAddressWhenQuicWorked) {
   InitializePrefs(std::move(http_server_properties_dict));
 
   // Verify alternative service.
-  for (int i = 1; i <= 200; ++i) {
+  for (int i = 1001; i <= 1200; ++i) {
     GURL server_gurl;
       server_gurl = GURL(StringPrintf("https://www.google.com:%d", i));
     url::SchemeHostPort server(server_gurl);
@@ -1264,7 +1266,7 @@ TEST_F(HttpServerPropertiesManagerTest, ParseAlternativeServiceInfo) {
 
   base::DictValue server_dict = base::test::ParseJsonDict(
       "{\"alternative_service\":[{\"port\":443,\"protocol_str\":\"h2\"},"
-      "{\"port\":123,\"protocol_str\":\"quic\","
+      "{\"port\":124,\"protocol_str\":\"quic\","
       "\"expiration\":\"9223372036854775807\"},{\"host\":\"example.org\","
       "\"port\":1234,\"protocol_str\":\"h2\","
       "\"expiration\":\"13758804000000000\"}]}");
@@ -1292,7 +1294,7 @@ TEST_F(HttpServerPropertiesManagerTest, ParseAlternativeServiceInfo) {
   EXPECT_EQ(NextProto::kProtoQUIC,
             alternative_service_info_vector[1].alternative_service().protocol);
   EXPECT_EQ("", alternative_service_info_vector[1].alternative_service().host);
-  EXPECT_EQ(123, alternative_service_info_vector[1].alternative_service().port);
+  EXPECT_EQ(124, alternative_service_info_vector[1].alternative_service().port);
   // numeric_limits<int64_t>::max() represents base::Time::Max().
   EXPECT_EQ(base::Time::Max(), alternative_service_info_vector[1].expiration());
 
@@ -1326,6 +1328,81 @@ TEST_F(HttpServerPropertiesManagerTest, DoNotLoadAltSvcForInsecureOrigins) {
   EXPECT_FALSE(HttpServerPropertiesManager::ParseAlternativeServiceInfo(
       server, server_dict, &server_info));
   EXPECT_TRUE(server_info.empty());
+}
+
+// Alternative services should not be loaded for origins with hostnames that are
+// not valid DNS names, or with restricted ports. See
+// alternative_service_unittest.cc for more thorough tests of which origins are
+// rejected.
+TEST_F(HttpServerPropertiesManagerTest, DoNotLoadAltSvcForInvalidOrigins) {
+  InitializePrefs();
+
+  base::DictValue server_dict = base::test::ParseJsonDict(R"(
+      {"alternative_service": [{"host": "example.org", "port": 443,
+                                "protocol_str": "quic",
+                                "expiration": "9223372036854775807"}]})");
+
+  const url::SchemeHostPort kInvalidOrigins[] = {
+      // Hostname that SchemeHostPort accepts, but isn't a valid DNS name.
+      url::SchemeHostPort("https", "a!b.test", 443),
+      // Restricted port.
+      url::SchemeHostPort("https", "example.com", 25),
+  };
+  for (const auto& server : kInvalidOrigins) {
+    SCOPED_TRACE(server.Serialize());
+    ASSERT_TRUE(server.IsValid());
+    HttpServerProperties::ServerInfo server_info;
+    EXPECT_FALSE(HttpServerPropertiesManager::ParseAlternativeServiceInfo(
+        server, server_dict, &server_info));
+    EXPECT_TRUE(server_info.empty());
+  }
+}
+
+// Alternative services with hostnames that are not valid DNS names or IP
+// literals, or with restricted ports, should be dropped when loaded. See
+// alternative_service_unittest.cc for more thorough tests of which alternative
+// services are rejected.
+TEST_F(HttpServerPropertiesManagerTest, DoNotLoadInvalidAltSvcDestinations) {
+  InitializePrefs();
+
+  // Only the 2nd and 4th alternative services are valid. The others should be
+  // silently dropped.
+  base::DictValue server_dict = base::test::ParseJsonDict(R"(
+      {"alternative_service": [
+          {"host": "a!b.test", "port": 443, "protocol_str": "quic",
+           "expiration": "9223372036854775807"},
+          {"host": "example.org", "port": 443, "protocol_str": "quic",
+           "expiration": "9223372036854775807"},
+          {"host": "example.org", "port": 25, "protocol_str": "quic",
+           "expiration": "9223372036854775807"},
+          {"host": "[2001:db8::1]", "port": 444, "protocol_str": "quic",
+           "expiration": "9223372036854775807"}]})");
+
+  const url::SchemeHostPort server("https", "example.com", 443);
+  HttpServerProperties::ServerInfo server_info;
+  EXPECT_TRUE(HttpServerPropertiesManager::ParseAlternativeServiceInfo(
+      server, server_dict, &server_info));
+
+  ASSERT_TRUE(server_info.alternative_services.has_value());
+  const AlternativeServiceInfoVector& alternative_service_info_vector =
+      server_info.alternative_services.value();
+  ASSERT_EQ(2u, alternative_service_info_vector.size());
+  EXPECT_EQ(AlternativeService(NextProto::kProtoQUIC, "example.org", 443),
+            alternative_service_info_vector[0].alternative_service());
+  EXPECT_EQ(AlternativeService(NextProto::kProtoQUIC, "[2001:db8::1]", 444),
+            alternative_service_info_vector[1].alternative_service());
+
+  // If all alternative services are invalid, nothing should be loaded.
+  server_dict = base::test::ParseJsonDict(R"(
+      {"alternative_service": [
+          {"host": "a!b.test", "port": 443, "protocol_str": "quic",
+           "expiration": "9223372036854775807"},
+          {"host": "example.org", "port": 25, "protocol_str": "quic",
+           "expiration": "9223372036854775807"}]})");
+  HttpServerProperties::ServerInfo server_info2;
+  EXPECT_FALSE(HttpServerPropertiesManager::ParseAlternativeServiceInfo(
+      server, server_dict, &server_info2));
+  EXPECT_TRUE(server_info2.empty());
 }
 
 // Do not persist expired alternative service entries to disk.
@@ -1567,7 +1644,7 @@ TEST_F(HttpServerPropertiesManagerTest, ReadAdvertisedVersionsFromPref) {
   base::DictValue server_dict = base::test::ParseJsonDict(
       "{\"alternative_service\":["
       "{\"port\":443,\"protocol_str\":\"quic\"},"
-      "{\"port\":123,\"protocol_str\":\"quic\","
+      "{\"port\":124,\"protocol_str\":\"quic\","
       "\"expiration\":\"9223372036854775807\","
       // Add 33 which we know is not supported, as regression test for
       // https://crbug.com/1061509
@@ -1599,7 +1676,7 @@ TEST_F(HttpServerPropertiesManagerTest, ReadAdvertisedVersionsFromPref) {
   EXPECT_EQ(NextProto::kProtoQUIC,
             alternative_service_info_vector[1].alternative_service().protocol);
   EXPECT_EQ("", alternative_service_info_vector[1].alternative_service().host);
-  EXPECT_EQ(123, alternative_service_info_vector[1].alternative_service().port);
+  EXPECT_EQ(124, alternative_service_info_vector[1].alternative_service().port);
   EXPECT_EQ(base::Time::Max(), alternative_service_info_vector[1].expiration());
   // Verify advertised versions.
   const quic::ParsedQuicVersionVector loaded_advertised_versions =

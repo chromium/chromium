@@ -5062,7 +5062,7 @@ TEST_P(QuicNetworkTransactionTest, AlternativeServiceDifferentPort) {
     return;
   }
   std::string alt_svc_header =
-      base::StrCat({"Alt-Svc: ", GenerateQuicAltSvcHeaderValue({version_}, 137),
+      base::StrCat({"Alt-Svc: ", GenerateQuicAltSvcHeaderValue({version_}, 138),
                     "\r\n\r\n"});
   MockRead http_reads[] = {
       MockRead("HTTP/1.1 200 OK\r\n"), MockRead(alt_svc_header),
@@ -5089,7 +5089,7 @@ TEST_P(QuicNetworkTransactionTest, AlternativeServiceDifferentPort) {
       alternative_service_info_vector[0].alternative_service();
   EXPECT_EQ(NextProto::kProtoQUIC, alternative_service.protocol);
   EXPECT_EQ(kDefaultServerHostName, alternative_service.host);
-  EXPECT_EQ(137, alternative_service.port);
+  EXPECT_EQ(138, alternative_service.port);
 }
 
 TEST_P(QuicNetworkTransactionTest, ConfirmAlternativeService) {

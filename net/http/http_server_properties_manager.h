@@ -128,6 +128,10 @@ class NET_EXPORT_PRIVATE HttpServerPropertiesManager {
   FRIEND_TEST_ALL_PREFIXES(HttpServerPropertiesManagerTest,
                            DoNotLoadAltSvcForInsecureOrigins);
   FRIEND_TEST_ALL_PREFIXES(HttpServerPropertiesManagerTest,
+                           DoNotLoadAltSvcForInvalidOrigins);
+  FRIEND_TEST_ALL_PREFIXES(HttpServerPropertiesManagerTest,
+                           DoNotLoadInvalidAltSvcDestinations);
+  FRIEND_TEST_ALL_PREFIXES(HttpServerPropertiesManagerTest,
                            DoNotLoadExpiredAlternativeService);
   FRIEND_TEST_ALL_PREFIXES(HttpServerPropertiesManagerTest,
                            AdvertisedVersionsRoundTrip);

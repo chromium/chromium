@@ -24,6 +24,7 @@
 #include "net/base/network_anonymization_key.h"
 #include "net/base/port_util.h"
 #include "net/base/privacy_mode.h"
+#include "net/http/alternative_service.h"
 #include "net/http/http_server_properties.h"
 #include "net/third_party/quiche/src/quiche/quic/platform/api/quic_hostname_utils.h"
 #include "url/gurl.h"
@@ -611,6 +612,12 @@ bool HttpServerPropertiesManager::ParseAlternativeServiceInfo(
   if (server.scheme() != "https") {
     return false;
   }
+  // Ignore alternative services for origins with invalid hostnames or
+  // restricted ports. HttpServerProperties::SetAlternativeServices() never
+  // stores these, but the prefs file may have been corrupted.
+  if (!IsValidAlternativeServiceOrigin(server)) {
+    return false;
+  }
 
   AlternativeServiceInfoVector alternative_service_info_vector;
   for (const auto& alternative_service_list_item : *alternative_service_list) {
@@ -621,6 +628,12 @@ bool HttpServerPropertiesManager::ParseAlternativeServiceInfo(
             alternative_service_list_item.GetDict(), server.Serialize(),
             &alternative_service_info)) {
       return false;
+    }
+    // As above, drop alternative services with invalid hostnames or restricted
+    // ports, which should only be present if the prefs file is corrupted.
+    if (!IsValidAlternativeServiceDestination(
+            alternative_service_info.alternative_service())) {
+      continue;
     }
     if (base::Time::Now() < alternative_service_info.expiration()) {
       alternative_service_info_vector.push_back(alternative_service_info);

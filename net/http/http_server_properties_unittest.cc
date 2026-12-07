@@ -613,6 +613,69 @@ TEST_F(AlternateProtocolServerPropertiesTest, ExcludeOrigin) {
   EXPECT_EQ(alternative_service_info4, alternative_service_info_vector2[2]);
 }
 
+// Alternative services should not be stored for origins with hostnames that
+// are not valid DNS names, or with restricted ports. See
+// alternative_service_unittest.cc for more thorough tests of which origins are
+// rejected.
+TEST_F(AlternateProtocolServerPropertiesTest, IgnoreInvalidOrigins) {
+  const url::SchemeHostPort kInvalidOrigins[] = {
+      // Hostname that SchemeHostPort accepts, but isn't a valid DNS name.
+      url::SchemeHostPort("https", "a!b.test", 443),
+      // Restricted port.
+      url::SchemeHostPort("https", "foo.test", 25),
+  };
+  const AlternativeService kAlternativeService(NextProto::kProtoQUIC,
+                                               "foo.test", 443);
+
+  for (const auto& origin : kInvalidOrigins) {
+    SCOPED_TRACE(origin.Serialize());
+    ASSERT_TRUE(origin.IsValid());
+    SetAlternativeService(origin, kAlternativeService);
+    EXPECT_FALSE(HasAlternativeService(origin, NetworkAnonymizationKey()));
+  }
+}
+
+// Alternative services with hostnames that are not valid DNS names or IP
+// literals, or with restricted ports, should be silently dropped. See
+// alternative_service_unittest.cc for more thorough tests of which alternative
+// services are rejected.
+TEST_F(AlternateProtocolServerPropertiesTest, IgnoreInvalidDestinations) {
+  const url::SchemeHostPort kOrigin("https", "foo.test", 443);
+  const base::Time expiration = test_clock_.Now() + base::Days(1);
+
+  const AlternativeServiceInfo kInvalidHostInfo =
+      AlternativeServiceInfo::CreateQuicAlternativeServiceInfo(
+          AlternativeService(NextProto::kProtoQUIC, "a!b.test", 443),
+          expiration, DefaultSupportedQuicVersions());
+  const AlternativeServiceInfo kValidInfo =
+      AlternativeServiceInfo::CreateQuicAlternativeServiceInfo(
+          AlternativeService(NextProto::kProtoQUIC, "bar.test", 443),
+          expiration, DefaultSupportedQuicVersions());
+  const AlternativeServiceInfo kRestrictedPortInfo =
+      AlternativeServiceInfo::CreateQuicAlternativeServiceInfo(
+          AlternativeService(NextProto::kProtoQUIC, "bar.test", 25), expiration,
+          DefaultSupportedQuicVersions());
+  const AlternativeServiceInfo kValidIPv6Info =
+      AlternativeServiceInfo::CreateQuicAlternativeServiceInfo(
+          AlternativeService(NextProto::kProtoQUIC, "[2001:db8::1]", 444),
+          expiration, DefaultSupportedQuicVersions());
+
+  // Only the invalid entries should be dropped, preserving the order of the
+  // valid ones.
+  impl_.SetAlternativeServices(
+      kOrigin, NetworkAnonymizationKey(),
+      {kInvalidHostInfo, kValidInfo, kRestrictedPortInfo, kValidIPv6Info});
+  EXPECT_EQ(
+      AlternativeServiceInfoVector({kValidInfo, kValidIPv6Info}),
+      impl_.GetAlternativeServiceInfos(kOrigin, NetworkAnonymizationKey()));
+
+  // If all entries are invalid, that should clear existing alternative
+  // services, just as when an Alt-Svc header contains no supported entries.
+  impl_.SetAlternativeServices(kOrigin, NetworkAnonymizationKey(),
+                               {kInvalidHostInfo, kRestrictedPortInfo});
+  EXPECT_FALSE(HasAlternativeService(kOrigin, NetworkAnonymizationKey()));
+}
+
 TEST_F(AlternateProtocolServerPropertiesTest, Set) {
   // |test_server1| has an alternative service, which will not be
   // affected by OnServerInfoLoadedForTesting(), because
