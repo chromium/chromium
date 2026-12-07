@@ -14,11 +14,15 @@ import("//third_party/tflite/tf_version.gni")
 import("//third_party/tflite/tflite_target.gni")
 
 config("tflite_shim_config") {
-  include_dirs = []
   if (use_litert_tflite) {
     include_dirs = [
       "//third_party/tflite/shims/third_party/tflite/src",
       "//third_party/tflite/shims",
+    ]
+  } else {
+    include_dirs = [
+      "//third_party/tflite/shims/generated",
+      "$root_gen_dir/third_party/tflite/src",
     ]
   }
   configs = [ "//third_party/ml_dtypes:ml_dtypes-includes" ]

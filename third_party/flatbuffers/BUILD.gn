@@ -10,12 +10,18 @@ config("flatbuffers_config") {
     "src/include",
     "src/src",
     "src",
-    "generated",
   ]
 
   # Required to prevent static initialization of locale
   # in util.cpp
   defines = [ "FLATBUFFERS_LOCALE_INDEPENDENT=0" ]
+}
+
+config("flatbuffers_test_config") {
+  include_dirs = [
+    "$target_gen_dir/src",
+    "$target_gen_dir/src/tests",
+  ]
 }
 
 config("flatbuffers_warnings") {
@@ -157,6 +163,8 @@ flatbuffer("flatbuffers_samplebuffer") {
   sources = [
     "src/tests/alignment_test.fbs",
     "src/tests/arrays_test.fbs",
+    "src/tests/cross_namespace_pack_test.fbs",
+    "src/tests/default_vectors_strings_test.fbs",
     "src/tests/include_test/include_test1.fbs",
     "src/tests/include_test/sub/include_test2.fbs",
     "src/tests/monster_extra.fbs",
@@ -168,6 +176,21 @@ flatbuffer("flatbuffers_samplebuffer") {
     "src/tests/optional_scalars.fbs",
   ]
   flatc_include_dirs = [ "src/tests/include_test" ]
+  args = [
+    "--gen-compare",
+    "--gen-mutable",
+    "--gen-object-api",
+    "--reflect-names",
+    "--scoped-enums",
+  ]
+}
+
+copy("flatbuffers_default_vectors_strings_fbs_h") {
+  testonly = true
+  sources =
+      [ "$target_gen_dir/src/tests/default_vectors_strings_test_generated.h" ]
+  outputs = [ "$target_gen_dir/src/tests/default_vectors_strings_test.fbs.h" ]
+  deps = [ ":flatbuffers_samplebuffer" ]
 }
 
 # This combines sources, "flatbuffers" and "flatbuffers_test", specified in the
@@ -215,6 +238,8 @@ test("flatbuffers_unittests") {
     "src/tests/64bit/offset64_test.h",
     "src/tests/alignment_test.cpp",
     "src/tests/alignment_test.h",
+    "src/tests/default_vectors_strings_test.cpp",
+    "src/tests/default_vectors_strings_test.h",
     "src/tests/evolution_test.cpp",
     "src/tests/evolution_test.h",
     "src/tests/flexbuffers_test.cpp",
@@ -250,6 +275,7 @@ test("flatbuffers_unittests") {
   ]
   deps = [
     ":flatbuffers",
+    ":flatbuffers_default_vectors_strings_fbs_h",
     ":flatbuffers_samplebuffer",
     ":flatbuffers_test_files",
   ]
@@ -277,6 +303,7 @@ test("flatbuffers_unittests") {
   configs -= [ "//build/config/compiler:chromium_code" ]
   configs += [
     "//build/config/compiler:no_chromium_code",
+    ":flatbuffers_test_config",
     ":flatbuffers_warnings",
   ]
 }
