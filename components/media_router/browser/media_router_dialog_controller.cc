@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "components/media_router/browser/media_router_metrics.h"
 #include "components/media_router/browser/presentation/start_presentation_context.h"
@@ -92,8 +93,8 @@ bool MediaRouterDialogController::ShowMediaRouterDialogForPresentation(
   }
 
   start_presentation_context_ = std::move(context);
-  FocusOnMediaRouterDialog(true, MediaRouterDialogActivationLocation::PAGE);
-  return true;
+  return FocusOnMediaRouterDialog(true,
+                                  MediaRouterDialogActivationLocation::PAGE);
 }
 
 bool MediaRouterDialogController::ShowMediaRouterDialog(
@@ -101,8 +102,7 @@ bool MediaRouterDialogController::ShowMediaRouterDialog(
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   bool dialog_needs_creation = !IsShowingMediaRouterDialog();
-  FocusOnMediaRouterDialog(dialog_needs_creation, activation_location);
-  return dialog_needs_creation;
+  return FocusOnMediaRouterDialog(dialog_needs_creation, activation_location);
 }
 
 void MediaRouterDialogController::HideMediaRouterDialog() {
@@ -111,21 +111,29 @@ void MediaRouterDialogController::HideMediaRouterDialog() {
   Reset();
 }
 
-void MediaRouterDialogController::FocusOnMediaRouterDialog(
+bool MediaRouterDialogController::FocusOnMediaRouterDialog(
     bool dialog_needs_creation,
     MediaRouterDialogActivationLocation activation_location) {
-  // Show the WebContents requesting a dialog.
+  // Show the WebContents requesting a dialog. Activating the WebContents may
+  // synchronously destroy it, and consequently `this`, which must not outlive
+  // `initiator_`.
   // TODO(takumif): In the case of Views dialog, if the dialog is already shown,
   // activating the WebContents makes the dialog lose focus and disappear. The
   // dialog needs to be created again in that case.
+  base::WeakPtr<MediaRouterDialogController> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   if (auto* delegate = initiator_->GetDelegate()) {
     delegate->ActivateContents(initiator_);
+    if (!weak_this) {
+      return false;
+    }
   }
   if (dialog_needs_creation) {
     initiator_observer_ =
         std::make_unique<InitiatorWebContentsObserver>(initiator_, this);
     CreateMediaRouterDialog(activation_location);
   }
+  return dialog_needs_creation;
 }
 
 void MediaRouterDialogController::Reset() {

@@ -17,6 +17,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_user_data.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -46,6 +47,33 @@ class TestMediaRouterDialogController : public MediaRouterDialogController {
  private:
   bool has_dialog_ = false;
 };
+
+class TestUserDataDialogController final
+    : public content::WebContentsUserData<TestUserDataDialogController>,
+      public MediaRouterDialogController {
+ public:
+  ~TestUserDataDialogController() override = default;
+
+  bool IsShowingMediaRouterDialog() const override { return has_dialog_; }
+  void CreateMediaRouterDialog(
+      MediaRouterDialogActivationLocation activation_location) override {
+    has_dialog_ = true;
+  }
+  void CloseMediaRouterDialog() override { has_dialog_ = false; }
+
+ private:
+  friend class content::WebContentsUserData<TestUserDataDialogController>;
+
+  explicit TestUserDataDialogController(content::WebContents* initiator)
+      : content::WebContentsUserData<TestUserDataDialogController>(*initiator),
+        MediaRouterDialogController(initiator) {}
+
+  bool has_dialog_ = false;
+
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(TestUserDataDialogController);
 
 class MockWebContentsDelegate : public content::WebContentsDelegate {
  public:
@@ -84,17 +112,20 @@ class MediaRouterDialogControllerTest
     content::RenderViewHostTestHarness::TearDown();
   }
 
+  std::unique_ptr<StartPresentationContext> CreateStartPresentationContext() {
+    return std::make_unique<StartPresentationContext>(
+        content::PresentationRequest(
+            {1, 2}, {GURL("http://example.com"), GURL("http://example2.com")},
+            url::Origin::Create(GURL("http://google.com"))),
+        base::BindOnce(&MediaRouterDialogControllerTest::RequestSuccess,
+                       base::Unretained(this)),
+        base::BindOnce(&MediaRouterDialogControllerTest::RequestError,
+                       base::Unretained(this)));
+  }
+
   bool ShowMediaRouterDialogForPresentation() {
     return dialog_controller_->ShowMediaRouterDialogForPresentation(
-        std::make_unique<StartPresentationContext>(
-            content::PresentationRequest(
-                {1, 2},
-                {GURL("http://example.com"), GURL("http://example2.com")},
-                url::Origin::Create(GURL("http://google.com"))),
-            base::BindOnce(&MediaRouterDialogControllerTest::RequestSuccess,
-                           base::Unretained(this)),
-            base::BindOnce(&MediaRouterDialogControllerTest::RequestError,
-                           base::Unretained(this))));
+        CreateStartPresentationContext());
   }
 
   std::unique_ptr<TestMediaRouterDialogController> dialog_controller_;
@@ -190,6 +221,58 @@ TEST_F(MediaRouterDialogControllerTest,
   // The error callback is invoked automatically if StartPresentationContext is
   // destroyed without a response.
   EXPECT_CALL(*this, RequestError(_)).Times(1);
+}
+
+TEST_F(MediaRouterDialogControllerTest, ShowDialogWithNullDelegate) {
+  web_contents()->SetDelegate(nullptr);
+
+  EXPECT_TRUE(dialog_controller_->ShowMediaRouterDialog(
+      MediaRouterDialogActivationLocation::TOOLBAR));
+  EXPECT_TRUE(dialog_controller_->IsShowingMediaRouterDialog());
+}
+
+TEST_F(MediaRouterDialogControllerTest,
+       ShowDialogForPresentationDestroysWebContentsDuringActivate) {
+  dialog_controller_.reset();
+  TestUserDataDialogController::CreateForWebContents(web_contents());
+  auto* user_data_controller =
+      TestUserDataDialogController::FromWebContents(web_contents());
+  ASSERT_TRUE(user_data_controller);
+
+  EXPECT_CALL(*this, RequestError(_)).Times(1);
+  EXPECT_CALL(*web_contents_delegate_, ActivateContents(web_contents()))
+      .WillOnce([this](content::WebContents*) { DeleteContents(); });
+
+  EXPECT_FALSE(user_data_controller->ShowMediaRouterDialogForPresentation(
+      CreateStartPresentationContext()));
+  EXPECT_EQ(web_contents(), nullptr);
+}
+
+TEST_F(MediaRouterDialogControllerTest,
+       ShowDialogForPresentationDestroysControllerDuringActivate) {
+  EXPECT_CALL(*this, RequestError(_)).Times(1);
+  EXPECT_CALL(*web_contents_delegate_, ActivateContents(web_contents()))
+      .WillOnce([this](content::WebContents*) { dialog_controller_.reset(); });
+
+  EXPECT_FALSE(ShowMediaRouterDialogForPresentation());
+  EXPECT_EQ(dialog_controller_, nullptr);
+  EXPECT_NE(web_contents(), nullptr);
+}
+
+TEST_F(MediaRouterDialogControllerTest,
+       ShowDialogDestroysWebContentsDuringActivate) {
+  dialog_controller_.reset();
+  TestUserDataDialogController::CreateForWebContents(web_contents());
+  auto* user_data_controller =
+      TestUserDataDialogController::FromWebContents(web_contents());
+  ASSERT_TRUE(user_data_controller);
+
+  EXPECT_CALL(*web_contents_delegate_, ActivateContents(web_contents()))
+      .WillOnce([this](content::WebContents*) { DeleteContents(); });
+
+  EXPECT_FALSE(user_data_controller->ShowMediaRouterDialog(
+      MediaRouterDialogActivationLocation::TOOLBAR));
+  EXPECT_EQ(web_contents(), nullptr);
 }
 
 }  // namespace media_router

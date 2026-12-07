@@ -87,9 +87,10 @@ class MediaRouterDialogControllerViews
 #else
   // If there exists a media button, show the GMC dialog anchored to the media
   // button. Otherwise, show the dialog anchored to the top center of the web
-  // contents.
-  void ShowGlobalMediaControlsDialogAsync(
-      std::unique_ptr<StartPresentationContext> context);
+  // contents. Returns false if this controller is destroyed during activation.
+  bool ShowGlobalMediaControlsDialogAsync(
+      std::unique_ptr<StartPresentationContext> context,
+      base::ScopedClosureRunner fullscreen_blocker);
   void ShowGlobalMediaControlsDialog();
   void OnMediaButtonShown(ui::TrackedElement* element);
 #endif  // BUILDFLAG(IS_CHROMEOS)
