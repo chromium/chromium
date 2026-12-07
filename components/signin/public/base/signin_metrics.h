@@ -716,14 +716,6 @@ enum class SigninFunnelEvent {
 // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:SigninFunnelEvent)
 
 #if BUILDFLAG(IS_IOS)
-// The reason an alert dialog is shown when the user is about to sign out.
-enum class SignoutDataLossAlertReason : int {
-  // The user has unsynced data that will be lost on signout.
-  kSignoutWithUnsyncedData = 0,
-  // A managed user is signing out and the data will be cleared from the device.
-  kSignoutWithClearDataForManagedUser = 1,
-};
-
 // Values of Signin.AccountType histogram. This histogram records if the user
 // uses a gmail account or a managed account when signing in.
 // These values are persisted to logs. Entries should not be renumbered and
@@ -884,12 +876,6 @@ void RecordRefreshTokenUpdatedFromSource(bool refresh_token_is_valid,
 void RecordRefreshTokenRevokedFromSource(SourceForRefreshTokenOperation source);
 
 #if BUILDFLAG(IS_IOS)
-// Records whether the user choose to "Sign Out" or "Cancel" when an alert for
-// data loss is displayed.
-void RecordSignoutConfirmationFromDataLossAlert(
-    SignoutDataLossAlertReason reason,
-    bool signout_confirmed);
-
 // Records the progression of the reauthentication flow that was started within
 // the sign-in flow designated by `access_point`. `event` is converted into a
 // suffix for `Signin.Reauth.InSigninFlow` histogram family.

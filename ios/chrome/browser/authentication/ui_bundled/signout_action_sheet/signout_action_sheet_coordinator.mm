@@ -30,8 +30,6 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
-using signin_metrics::SignoutDataLossAlertReason;
-
 namespace {
 
 // Creates and returns the sign-out snackbar message.

@@ -6,12 +6,12 @@
 
 #import "base/check.h"
 #import "base/i18n/number_formatting.h"
+#import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "components/browser_sync/sync_to_signin_migration.h"
 #import "components/signin/public/base/consent_level.h"
-#import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/strings/grit/components_strings.h"
 #import "components/sync/service/sync_service.h"
@@ -239,11 +239,8 @@ ActionSheetCoordinator* GetLeavingPrimaryAccountConfirmationDialog(
                     action:^{
                       base::RecordAction(base::UserMetricsAction(
                           "Signin_Signout_Confirm_Regular_UNO"));
-                      signin_metrics::
-                          RecordSignoutConfirmationFromDataLossAlert(
-                              signin_metrics::SignoutDataLossAlertReason::
-                                  kSignoutWithUnsyncedData,
-                              true);
+                      base::UmaHistogramBoolean("Sync.SignoutWithUnsyncedData",
+                                                true);
                       completion(YES);
                     }
                      style:UIAlertActionStyleDestructive];
@@ -252,11 +249,8 @@ ActionSheetCoordinator* GetLeavingPrimaryAccountConfirmationDialog(
                     action:^{
                       base::RecordAction(base::UserMetricsAction(
                           "Signin_Signout_Cancel_Regular_UNO"));
-                      signin_metrics::
-                          RecordSignoutConfirmationFromDataLossAlert(
-                              signin_metrics::SignoutDataLossAlertReason::
-                                  kSignoutWithUnsyncedData,
-                              false);
+                      base::UmaHistogramBoolean("Sync.SignoutWithUnsyncedData",
+                                                false);
                       completion(NO);
                     }
                      style:UIAlertActionStyleCancel];

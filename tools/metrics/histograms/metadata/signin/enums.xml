@@ -412,11 +412,6 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="New opt-in"/>
 </enum>
 
-<enum name="BooleanSignoutFromManagedAccount">
-  <int value="0" label="Cancel sign-out"/>
-  <int value="1" label="Continue with sign-out"/>
-</enum>
-
 <enum name="BoundSessionCredentialsCookieRotationGenerateAssertionResult">
   <int value="0" label="Success"/>
   <int value="1" label="Failed to load the key"/>

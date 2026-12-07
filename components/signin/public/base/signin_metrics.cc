@@ -498,21 +498,6 @@ void RecordRefreshTokenRevokedFromSource(
 }
 
 #if BUILDFLAG(IS_IOS)
-void RecordSignoutConfirmationFromDataLossAlert(
-    SignoutDataLossAlertReason reason,
-    bool signout_confirmed) {
-  const char* histogram;
-  switch (reason) {
-    case SignoutDataLossAlertReason::kSignoutWithUnsyncedData:
-      histogram = "Sync.SignoutWithUnsyncedData";
-      break;
-    case SignoutDataLossAlertReason::kSignoutWithClearDataForManagedUser:
-      histogram = "Signin.SignoutAndClearDataFromManagedAccount";
-      break;
-  }
-  base::UmaHistogramBoolean(histogram, signout_confirmed);
-}
-
 void RecordReauthFlowEventInSigninFlow(signin_metrics::AccessPoint access_point,
                                        ReauthFlowEvent event) {
   base::UmaHistogramEnumeration(
