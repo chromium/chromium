@@ -55,8 +55,7 @@ class CORE_EXPORT WorkerReportingProxy {
   // TODO(crbug.com/462588571): Try converting these to pass SourceLocation
   // by const reference.
   virtual void ReportException(const String& error_message,
-                               const SourceLocation*,
-                               int exception_id) {}
+                               const SourceLocation*) {}
   virtual void ReportConsoleMessage(mojom::ConsoleMessageSource,
                                     mojom::ConsoleMessageLevel,
                                     const String& message,

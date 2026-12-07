@@ -340,10 +340,23 @@ void DedicatedWorkerMessagingProxy::PostMessageToWorkerObject(
 void DedicatedWorkerMessagingProxy::DispatchErrorEvent(
     const String& error_message,
     const CrossThreadSourceLocation& cross_location,
-    int exception_id) {
+    uint64_t exception_id) {
   DCHECK(IsParentContextThread());
-  if (!worker_object_)
+  auto notify_handled = [&]() {
+    if (GetWorkerThread() && !AskedToTerminate()) {
+      PostCrossThreadTask(
+          *GetWorkerThread()->GetTaskRunner(TaskType::kDOMManipulation),
+          FROM_HERE,
+          CrossThreadBindOnce(
+              &DedicatedWorkerObjectProxy::ProcessHandledException,
+              CrossThreadUnretained(worker_object_proxy_.get()), exception_id,
+              CrossThreadUnretained(GetWorkerThread())));
+    }
+  };
+  if (!worker_object_) {
+    notify_handled();
     return;
+  }
 
   SourceLocation* location = cross_location.ToSourceLocation();
 
@@ -357,8 +370,10 @@ void DedicatedWorkerMessagingProxy::DispatchErrorEvent(
   // https://html.spec.whatwg.org/C/#runtime-script-errors-2
   ErrorEvent* event = ErrorEvent::Create(error_message, location, nullptr);
   if (worker_object_->DispatchEvent(*event) !=
-      DispatchEventResult::kNotCanceled)
+      DispatchEventResult::kNotCanceled) {
+    notify_handled();
     return;
+  }
 
   // The worker thread can already be terminated.
   if (!GetWorkerThread()) {

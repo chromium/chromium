@@ -34,9 +34,9 @@ void SharedWorkerReportingProxy::CountFeature(WebFeature feature) {
                           CrossThreadUnretained(worker_.get()), feature));
 }
 
-void SharedWorkerReportingProxy::ReportException(const String& error_message,
-                                                 const SourceLocation* location,
-                                                 int exception_id) {
+void SharedWorkerReportingProxy::ReportException(
+    const String& error_message,
+    const SourceLocation* location) {
   DCHECK(!IsMainThread());
   // Exceptions during the script evaluation phase are reported to the clients,
   // but runtime errors after evaluation are not.
@@ -60,7 +60,7 @@ void SharedWorkerReportingProxy::ReportException(const String& error_message,
       CrossThreadBindOnce(
           &WebSharedWorkerImpl::ReportException, CrossThreadUnretained(worker_.get()),
           error_message, location->Url(), location->LineNumber(),
-          location->ColumnNumber(), exception_id, is_eval_error));
+          location->ColumnNumber(), is_eval_error));
 }
 
 void SharedWorkerReportingProxy::ReportConsoleMessage(

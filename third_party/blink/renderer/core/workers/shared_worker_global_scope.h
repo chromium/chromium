@@ -110,8 +110,6 @@ class CORE_EXPORT SharedWorkerGlobalScope final : public WorkerGlobalScope {
   }
 
  private:
-  void ExceptionThrown(ErrorEvent*) override;
-
   const SharedWorkerToken token_;
 
   const bool require_cross_site_request_for_cookies_;

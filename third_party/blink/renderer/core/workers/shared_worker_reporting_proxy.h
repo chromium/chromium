@@ -31,8 +31,7 @@ class SharedWorkerReportingProxy final
   // WorkerReportingProxy methods:
   void CountFeature(WebFeature) override;
   void ReportException(const String&,
-                       const SourceLocation*,
-                       int exception_id) override;
+                       const SourceLocation*) override;
   void ReportConsoleMessage(mojom::ConsoleMessageSource,
                             mojom::ConsoleMessageLevel,
                             const String& message,
