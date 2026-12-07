@@ -6,15 +6,12 @@
 #define CHROME_BROWSER_WEB_APPLICATIONS_ISOLATED_WEB_APPS_WINDOW_MANAGEMENT_ISOLATED_WEB_APPS_WINDOW_OPEN_PERMISSION_SERVICE_H_
 
 #include <map>
-#include <memory>
-#include <utility>
 
-#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
-#include "base/gtest_prod_util.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
-#include "base/time/clock.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/web_applications/locks/all_apps_lock.h"
@@ -22,6 +19,10 @@
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/webapps/common/web_app_id.h"
+
+namespace base {
+class DictValue;
+}  // namespace base
 
 namespace web_app {
 
@@ -69,7 +70,6 @@ class IsolatedWebAppsWindowOpenPermissionService : public KeyedService {
   void OnAllAppsLockAcquiredForStateRetrieval(web_app::AllAppsLock& lock,
                                               base::DictValue& debug_value);
 
-  void RegisterFirstTimeActiveAppNotification(const webapps::AppId& app_id);
   void CreateAndDisplayNotification(const webapps::AppId& app_id);
 
   void PersistNotificationState(

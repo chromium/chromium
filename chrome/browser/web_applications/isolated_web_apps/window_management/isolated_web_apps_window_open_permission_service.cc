@@ -4,17 +4,17 @@
 
 #include "chrome/browser/web_applications/isolated_web_apps/window_management/isolated_web_apps_window_open_permission_service.h"
 
-#include <algorithm>
-#include <memory>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <tuple>
-#include <utility>
 #include <vector>
 
-#include "base/check_is_test.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
-#include "base/i18n/message_formatter.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
@@ -24,24 +24,26 @@
 #include "chrome/browser/web_applications/isolated_web_apps/window_management/isolated_web_apps_window_open_permission_service_delegate.h"
 #include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/model/isolation_data.h"
+#include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
+#include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_app_registry_update.h"
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/webapps/common/web_app_id.h"
-#include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
 #include "ui/message_center/public/cpp/notification.h"
+#include "ui/message_center/public/cpp/notifier_id.h"
+#include "url/gurl.h"
 
 namespace web_app {
 
 namespace {
 
-constexpr int kMaxNotificationShowCount = 3;
+constexpr uint32_t kMaxNotificationShowCount = 3;
 
 constexpr base::TimeDelta kNotificationDismissalTime = base::Seconds(20);
 
@@ -177,8 +179,8 @@ void IsolatedWebAppsWindowOpenPermissionService::OnWebContentsCreated(
 void IsolatedWebAppsWindowOpenPermissionService::OnNotificationAcknowledged(
     const webapps::AppId& app_id) {
   auto it = notification_states_cache_.find(app_id);
-  int times_shown =
-      (it != notification_states_cache_.end()) ? it->second.times_shown() : 0;
+  uint32_t times_shown =
+      (it != notification_states_cache_.end()) ? it->second.times_shown() : 0u;
 
   auto state = IsolationData::OpenedTabsCounterNotificationState(
       /*acknowledged=*/true, times_shown);

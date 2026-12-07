@@ -4,29 +4,36 @@
 
 #include "chrome/browser/web_applications/isolated_web_apps/window_management/isolated_web_apps_window_open_permission_service.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
-#include "base/i18n/message_formatter.h"
+#include "base/functional/bind.h"
 #include "base/json/json_writer.h"
+#include "base/memory/raw_ptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/test/simple_test_clock.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "chrome/browser/notifications/notification_display_service_tester.h"
 #include "chrome/browser/notifications/notification_handler.h"
-#include "chrome/browser/notifications/stub_notification_display_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chrome/browser/web_applications/isolated_web_apps/window_management/isolated_web_apps_window_open_permission_service_factory.h"
+#include "chrome/browser/web_applications/locks/app_lock.h"
+#include "chrome/browser/web_applications/model/isolation_data.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/browser/web_applications/test/web_app_test_utils.h"
+#include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_origin_association_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -42,11 +49,13 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
-#include "content/public/test/test_navigation_observer.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
-#include "ui/base/l10n/l10n_util.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/message_center/public/cpp/notification.h"
+#include "ui/message_center/public/cpp/notification_delegate.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace web_app {
@@ -147,7 +156,7 @@ class IsolatedWebAppsWindowOpenPermissionServiceBrowserTest
   }
 
   void WaitForPersistedState(const webapps::AppId& app_id,
-                             int expected_times_shown) {
+                             uint32_t expected_times_shown) {
     base::test::TestFuture<
         std::optional<IsolationData::OpenedTabsCounterNotificationState>>
         future;
@@ -279,7 +288,7 @@ IN_PROC_BROWSER_TEST_F(IsolatedWebAppsWindowOpenPermissionServiceBrowserTest,
   content::WebContents* iwa_opener_web_contents =
       OpenIwaWindow(app_id)->tab_strip_model()->GetActiveWebContents();
 
-  for (int i = 0; i < 3; i++) {
+  for (uint32_t i = 0; i < 3u; i++) {
     base::test::TestFuture<void> notification_added_future;
     display_service_tester_->SetNotificationAddedClosure(
         notification_added_future.GetRepeatingCallback());
@@ -304,7 +313,7 @@ IN_PROC_BROWSER_TEST_F(IsolatedWebAppsWindowOpenPermissionServiceBrowserTest,
     ASSERT_TRUE(notification_closed_future.Wait());
     notification_closed_future.Clear();
     EXPECT_EQ(0u, GetNotificationCount());
-    WaitForPersistedState(app_id, /*expected_times_shown=*/i + 1);
+    WaitForPersistedState(app_id, /*expected_times_shown=*/i + 1u);
   }
 
   // Attempt to open a fourth window. The notification should NOT be shown.
@@ -344,7 +353,7 @@ IN_PROC_BROWSER_TEST_F(IsolatedWebAppsWindowOpenPermissionServiceBrowserTest,
       OpenIwaWindow(app_id)->tab_strip_model()->GetActiveWebContents();
   const std::string notification_id = GetNotificationIdForApp(app_id);
 
-  auto check_persisted_state = [&](int expected_times_shown,
+  auto check_persisted_state = [&](uint32_t expected_times_shown,
                                    bool expected_acknowledged) {
     base::test::TestFuture<
         std::optional<IsolationData::OpenedTabsCounterNotificationState>>
@@ -433,7 +442,7 @@ IN_PROC_BROWSER_TEST_F(IsolatedWebAppsWindowOpenPermissionServiceBrowserTest,
   content::WebContents* iwa_opener_web_contents =
       OpenIwaWindow(app_id)->tab_strip_model()->GetActiveWebContents();
 
-  auto check_persisted_state = [&](int expected_times_shown,
+  auto check_persisted_state = [&](uint32_t expected_times_shown,
                                    bool expected_acknowledged) {
     base::test::TestFuture<
         std::optional<IsolationData::OpenedTabsCounterNotificationState>>

@@ -4,9 +4,14 @@
 
 #include "chrome/browser/web_applications/isolated_web_apps/window_management/isolated_web_apps_window_open_permission_service_delegate.h"
 
+#include <optional>
+#include <string>
+#include <utility>
+
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_ui_manager.h"
+#include "components/webapps/common/web_app_id.h"
 
 namespace web_app {
 

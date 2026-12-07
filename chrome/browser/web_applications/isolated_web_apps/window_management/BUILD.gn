@@ -45,9 +45,9 @@ source_set("impl") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/web_applications",
     "//components/webapps/common",
-    "//content/public/browser",
     "//ui/base",
     "//ui/message_center/public/cpp",
+    "//url",
   ]
 }
 
@@ -70,6 +70,7 @@ if (toolkit_views) {
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/web_applications",
+      "//chrome/browser/ui/web_applications/test:test_support_ui",
       "//chrome/browser/web_applications",
       "//chrome/browser/web_applications:web_applications_test_support",
       "//chrome/test:test_support",
@@ -85,14 +86,6 @@ if (toolkit_views) {
       "//testing/gtest",
       "//ui/base",
       "//ui/views:test_support",
-
-      # isolated_web_apps_window_open_permission_service_browsertest.cc has a
-      # size_t-vs-int comparison that only compiled in //chrome/test because it
-      # transitively depends on //third_party/fuzztest, whose public config
-      # propagates -Wno-sign-compare. Depend on it here to inherit that
-      # suppression. Remove once crbug.com/527094632 is fixed.
-      "//chrome/browser/ui/web_applications/test:test_support_ui",
-      "//third_party/fuzztest",
     ]
 
     if (enable_extensions) {
