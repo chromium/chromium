@@ -14,12 +14,14 @@
 #include "chrome/browser/apps/app_service/app_registry_cache_waiter.h"
 #include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params_utils.h"
@@ -39,6 +41,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
@@ -49,6 +52,7 @@
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
 #include "third_party/blink/public/mojom/manifest/manifest_launch_handler.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -190,6 +194,68 @@ class NavigationCapturingBrowserNavigatorBrowserTest
 
   base::test::ScopedFeatureList feature_list_;
 };
+
+IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
+                       ReusesBrowserWhenWindowCreationBecomesDisallowed) {
+  const GURL app_url = GetAppNoManifestUrl();
+  InstallTestWebApp(app_url, mojom::UserDisplayMode::kBrowser);
+
+  NavigateParams params(browser(), app_url, ui::PAGE_TRANSITION_LINK);
+  params.initiating_profile = profile();
+  params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  auto process = NavigationCapturingProcess::MaybeHandleAppNavigation(params);
+  ASSERT_TRUE(process);
+
+  IncognitoModePrefs::SetAvailability(
+      profile()->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+  auto override_result = process->GetInitialNavigationParamsOverride(params);
+  ASSERT_TRUE(override_result);
+  EXPECT_EQ(browser(), override_result->browser());
+}
+
+class NavigationCapturingWindowCreationBrowserTest
+    : public NavigationCapturingBrowserNavigatorBrowserTest,
+      public testing::WithParamInterface<blink::mojom::DisplayMode> {};
+
+IN_PROC_BROWSER_TEST_P(NavigationCapturingWindowCreationBrowserTest,
+                       CancelsWhenWindowCreationBecomesDisallowed) {
+  const GURL app_url = GetAppNoManifestUrl();
+  auto web_app_info = WebAppInstallInfo::CreateWithStartUrlForTesting(app_url);
+  web_app_info->scope = app_url.GetWithoutFilename();
+  web_app_info->display_mode = GetParam();
+  web_app_info->user_display_mode =
+      GetParam() == blink::mojom::DisplayMode::kBrowser
+          ? mojom::UserDisplayMode::kBrowser
+          : mojom::UserDisplayMode::kStandalone;
+  web_app_info->launch_handler = blink::Manifest::LaunchHandler(
+      blink::mojom::ManifestLaunchHandler_ClientMode::kNavigateNew);
+  test::InstallWebApp(profile(), std::move(web_app_info));
+
+  NavigateParams params(browser(), app_url, ui::PAGE_TRANSITION_LINK);
+  params.initiating_profile = profile();
+  params.disposition =
+      GetParam() == blink::mojom::DisplayMode::kBrowser
+          ? ui::mojom::WindowOpenDisposition::kNewWindow
+          : ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  auto process = NavigationCapturingProcess::MaybeHandleAppNavigation(params);
+  ASSERT_TRUE(process);
+  const size_t browser_count =
+      GlobalBrowserCollection::GetInstance()->GetSize();
+
+  // Reject creation after the initial eligibility check, not at the entry gate.
+  IncognitoModePrefs::SetAvailability(
+      profile()->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+  auto override_result = process->GetInitialNavigationParamsOverride(params);
+  ASSERT_TRUE(override_result);
+  EXPECT_EQ(nullptr, override_result->browser());
+  EXPECT_EQ(browser_count, GlobalBrowserCollection::GetInstance()->GetSize());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         NavigationCapturingWindowCreationBrowserTest,
+                         testing::Values(blink::mojom::DisplayMode::kBrowser,
+                                         blink::mojom::DisplayMode::kStandalone,
+                                         blink::mojom::DisplayMode::kTabbed));
 
 IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
                        NavigateBrowserUserForBrowserTabAppLaunch) {
@@ -1235,6 +1301,69 @@ class NavigationCapturingControllableRedirectionBrowserNavigatorTest
   std::unique_ptr<net::test_server::ControllableHttpResponse>
       controllable_redirect_response_;
 };
+
+enum class RejectedRedirectDestination {
+  kAppWindow,
+  kExistingBrowser,
+  kNewBrowser
+};
+
+class NavigationCapturingRejectedRedirectBrowserTest
+    : public NavigationCapturingControllableRedirectionBrowserNavigatorTest,
+      public testing::WithParamInterface<RejectedRedirectDestination> {};
+
+IN_PROC_BROWSER_TEST_P(NavigationCapturingRejectedRedirectBrowserTest,
+                       PreservesContentsAndReportsActualOutcome) {
+  const bool to_app = GetParam() == RejectedRedirectDestination::kAppWindow;
+  InstallTestWebApp(to_app ? GetLandingPage() : GetRedirectFromPage(),
+                    mojom::UserDisplayMode::kStandalone);
+  ui_test_utils::AllBrowserTabAddedWaiter new_tab_observer;
+  base::HistogramTester histograms;
+  NavigateParams params(browser(), GetControllableRedirectUrl(),
+                        ui::PAGE_TRANSITION_LINK);
+  params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  Navigate(&params);
+  content::WebContents* new_tab = new_tab_observer.Wait();
+  ASSERT_TRUE(new_tab);
+  BrowserWindowInterface* initial_browser =
+      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(new_tab);
+  ASSERT_TRUE(initial_browser);
+
+  controllable_redirect_response_->WaitForRequest();
+  if (GetParam() == RejectedRedirectDestination::kNewBrowser) {
+    CloseBrowserSynchronously(browser());
+  }
+  IncognitoModePrefs::SetAvailability(
+      profile()->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+  controllable_redirect_response_->Send(
+      base::StrCat({"HTTP/1.1 302 Found\r\nLocation: ", GetLandingPage().spec(),
+                    "\r\nContent-Type: text/html\r\n\r\n"}));
+  controllable_redirect_response_->Done();
+  ASSERT_TRUE(content::WaitForLoadStop(new_tab));
+  apps::test::FlushLaunchQueuesForAllBrowserTabs();
+
+  const bool reused_browser =
+      GetParam() == RejectedRedirectDestination::kExistingBrowser;
+  EXPECT_EQ(
+      reused_browser ? browser() : initial_browser,
+      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(new_tab));
+  EXPECT_EQ(GetLandingPage(), new_tab->GetLastCommittedURL());
+  histograms.ExpectUniqueSample(
+      "Webapp.NavigationCapturing.Redirection.FinalResult",
+      reused_browser ? NavigationCapturingRedirectionResult::
+                           kReparentBrowserTabToBrowserTab
+                     : NavigationCapturingRedirectionResult::kNotHandled,
+      1);
+  histograms.ExpectTotalCount("WebApp.LaunchSource", 0);
+  histograms.ExpectTotalCount(kLaunchParamsEnqueueMetricWithNavigation, 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    NavigationCapturingRejectedRedirectBrowserTest,
+    testing::Values(RejectedRedirectDestination::kAppWindow,
+                    RejectedRedirectDestination::kExistingBrowser,
+                    RejectedRedirectDestination::kNewBrowser));
 
 IN_PROC_BROWSER_TEST_F(
     NavigationCapturingControllableRedirectionBrowserNavigatorTest,

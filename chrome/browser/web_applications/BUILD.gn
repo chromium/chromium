@@ -1341,6 +1341,7 @@ source_set("web_applications_browser_tests") {
     "//chrome/browser/gcm",
     "//chrome/browser/permissions",
     "//chrome/browser/policy:policy_util",
+    "//chrome/browser/prefs",
     "//chrome/browser/prefs:util",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/push_messaging",

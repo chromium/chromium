@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -15,6 +16,8 @@
 #include "base/test/simple_test_clock.h"
 #include "base/time/time.h"
 #include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
+#include "chrome/browser/prefs/incognito_mode_prefs.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -36,6 +39,7 @@
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/web_package/signed_web_bundles/signed_web_bundle_id.h"
@@ -47,6 +51,8 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/hit_test_region_observer.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -667,6 +673,49 @@ IN_PROC_BROWSER_TEST_F(IsolatedWebAppLinkCapturingDefaultBehaviorBrowserTest,
   EXPECT_THAT(apps::test::GetLaunchParamUrlsInContents(
                   new_contents, "launchParamsTargetUrls"),
               testing::ElementsAre(destination_url));
+}
+
+IN_PROC_BROWSER_TEST_F(IsolatedWebAppLinkCapturingDefaultBehaviorBrowserTest,
+                       RedirectStaysInTabWhenAppWindowCannotOpen) {
+  const GURL destination = GetCapturableUrlWithQuery();
+  SetFakeOriginAssociationFetcherData(url::Origin::Create(destination),
+                                      GetBundleId());
+  InstallIsolatedWebApp(ManifestLaunchHandler_ClientMode::kNavigateNew);
+
+  constexpr char kRedirectPath[] = "/redirect-to-iwa-scope";
+  net::test_server::ControllableHttpResponse redirect(embedded_test_server(),
+                                                      kRedirectPath);
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/simple.html")));
+  CreateLinkInTab(GetBrowserTab(),
+                  embedded_test_server()->GetURL(kRedirectPath), "redirect",
+                  "_blank");
+  ui_test_utils::TabAddedWaiter tab_added(browser());
+  ASSERT_TRUE(content::ExecJs(GetBrowserTab(),
+                              "document.getElementById('redirect').click();"));
+  content::WebContents* tab = tab_added.Wait();
+  ASSERT_TRUE(tab);
+
+  redirect.WaitForRequest();
+  base::HistogramTester histograms;
+  IncognitoModePrefs::SetAvailability(
+      profile()->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+  redirect.Send(base::StrCat(
+      {"HTTP/1.1 302 Found\r\nLocation: ", destination.spec(), "\r\n\r\n"}));
+  redirect.Done();
+  ASSERT_TRUE(content::WaitForLoadStop(tab));
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
+
+  ASSERT_EQ(tab, browser()->tab_strip_model()->GetActiveWebContents());
+  EXPECT_EQ(destination, tab->GetLastCommittedURL());
+  histograms.ExpectUniqueSample(
+      "Webapp.NavigationCapturing.Result",
+      NavigationCapturingInitialResult::kNewTabRedirectionEligible, 1);
+  histograms.ExpectUniqueSample(
+      "Webapp.NavigationCapturing.Redirection.FinalResult",
+      NavigationCapturingRedirectionResult::kNotHandled, 1);
+  histograms.ExpectTotalCount("WebApp.LaunchSource", 0);
 }
 
 // Ensure that links are captured if Isolated Web App

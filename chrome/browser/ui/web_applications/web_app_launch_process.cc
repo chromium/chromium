@@ -304,6 +304,9 @@ content::WebContents* WebAppLaunchProcess::Run() {
     browser->GetWindow()->Activate();
   } else {
     browser = CreateBrowserForLaunch();
+    if (!browser) {
+      return nullptr;
+    }
     is_new_browser = true;
   }
   base::WeakPtr<BrowserWindowInterface> browser_weak = browser->GetWeakPtr();

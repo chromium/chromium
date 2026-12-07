@@ -123,6 +123,7 @@ BrowserWindowCreateParams CreateParamsForApp(const webapps::AppId& app_id,
                                              Profile* profile,
                                              bool user_gesture);
 
+// Returns nullptr if the app window cannot be created.
 BrowserWindowInterface* CreateWebAppWindowMaybeWithHomeTab(
     const webapps::AppId& app_id,
     BrowserWindowCreateParams params);

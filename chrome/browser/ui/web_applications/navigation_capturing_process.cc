@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/web_applications/navigation_capturing_process.h"
 
+#include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -153,7 +155,7 @@ BrowserWindowInterface* CreateWebAppWindowFromNavigationParams(
   return created_browser;
 }
 
-void ReparentToAppBrowser(content::WebContents* old_web_contents,
+bool ReparentToAppBrowser(content::WebContents* old_web_contents,
                           const webapps::AppId& app_id,
                           blink::mojom::DisplayMode target_display_mode,
                           const GURL& target_url) {
@@ -188,11 +190,16 @@ void ReparentToAppBrowser(content::WebContents* old_web_contents,
                            gfx::Rect(), main_browser->GetProfile(),
                            /*user_gesture=*/true));
   }
+  if (!target_browser) {
+    return false;
+  }
   CHECK(AppBrowserController::IsWebApp(target_browser));
+  auto target_browser_weak = target_browser->GetWeakPtr();
   ReparentWebContentsIntoBrowserImpl(main_browser, old_web_contents,
                                      target_browser,
                                      AppBrowserController::From(target_browser)
                                          ->IsUrlInHomeTabScope(target_url));
+  return !!target_browser_weak;
 }
 
 BrowserWindowInterface* FindNormalBrowser(const Profile& profile) {
@@ -210,7 +217,7 @@ BrowserWindowInterface* FindNormalBrowser(const Profile& profile) {
   return normal_browser;
 }
 
-void ReparentWebContentsToTabbedBrowser(
+bool ReparentWebContentsToTabbedBrowser(
     content::WebContents* old_web_contents,
     ui::mojom::WindowOpenDisposition disposition,
     BrowserWindowInterface* navigate_params_browser) {
@@ -242,8 +249,13 @@ void ReparentWebContentsToTabbedBrowser(
                                       /*user_gesture=*/true)
           : existing_browser_window;
 
+  if (!target_browser_window) {
+    return false;
+  }
+  auto target_browser_weak = target_browser_window->GetWeakPtr();
   ReparentWebContentsIntoBrowserImpl(
       source_browser, old_web_contents, target_browser_window);
+  return !!target_browser_weak;
 }
 
 // Record the result of navigation capturing before redirection happens or a
@@ -253,7 +265,7 @@ void RecordInitialNavigationCapturingResult(
   base::UmaHistogramEnumeration("Webapp.NavigationCapturing.Result", result);
 }
 
-content::NavigationThrottle::ThrottleAction
+std::optional<content::NavigationThrottle::ThrottleAction>
 ReparentIfPossibleOrInitiateIsolatedWebAppLaunch(
     content::WebContents* old_web_contents,
     const webapps::AppId& app_id,
@@ -266,20 +278,30 @@ ReparentIfPossibleOrInitiateIsolatedWebAppLaunch(
 
   if (registrar.AppMatches(app_id, WebAppFilter::IsIsolatedApp() |
                                        WebAppFilter::IsIsolatedSubApp())) {
-    LaunchWebAppCallback callback =
-        base::IgnoreArgs<base::WeakPtr<BrowserWindowInterface>,
-                         base::WeakPtr<content::WebContents>,
-                         apps::LaunchContainer>(base::BindOnce(
-            &content::WebContents::Close, old_web_contents->GetWeakPtr()));
+    if (GetBrowserWindowCreationStatusForProfile(*provider.profile()) !=
+        BrowserWindowInterface::CreationStatus::kOk) {
+      return std::nullopt;
+    }
+    LaunchWebAppCallback callback = base::BindOnce(
+        [](base::WeakPtr<content::WebContents> old_contents,
+           base::WeakPtr<BrowserWindowInterface> browser,
+           base::WeakPtr<content::WebContents> new_contents,
+           apps::LaunchContainer container) {
+          if (old_contents && new_contents) {
+            old_contents->Close();
+          }
+        },
+        old_web_contents->GetWeakPtr());
     provider.scheduler().LaunchApp(
         app_id, target_url, std::move(callback),
         apps::LaunchSource::kFromNavigationCapturing);
     return content::NavigationThrottle::CANCEL;
-  } else {
-    ReparentToAppBrowser(old_web_contents, app_id, target_display_mode,
-                         target_url);
-    return content::NavigationThrottle::PROCEED;
   }
+  if (!ReparentToAppBrowser(old_web_contents, app_id, target_display_mode,
+                            target_url)) {
+    return std::nullopt;
+  }
+  return content::NavigationThrottle::PROCEED;
 }
 
 void LaunchIsolatedWebAppInNewWindow(web_app::WebAppProvider* provider,
@@ -669,6 +691,10 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
                                        WebAppFilter::IsIsolatedSubApp())));
       BrowserWindowInterface* host_window =
           CreateWebAppWindowFromNavigationParams(*app_id, params);
+      if (!host_window) {
+        return CancelInitialNavigation(
+            NavigationCapturingInitialResult::kNavigationCanceled);
+      }
       return NoCapturingOverrideBrowser(host_window);
     }
 
@@ -771,7 +797,10 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
 
     BrowserWindowInterface* app_window =
         CreateWebAppWindowFromNavigationParams(*source_browser_app_id_, params);
-
+    if (!app_window) {
+      return CancelInitialNavigation(
+          NavigationCapturingInitialResult::kNavigationCanceled);
+    }
     return AuxiliaryContextInAppWindow(app_window);
   }
   debug_data_.Set("is_auxiliary_browsing_context", false);
@@ -813,6 +842,10 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
         }
         app_host_window =
             CreateWebAppWindowFromNavigationParams(app_id, params);
+      }
+      if (!app_host_window) {
+        return CancelInitialNavigation(
+            NavigationCapturingInitialResult::kNavigationCanceled);
       }
       return ForcedNewAppContext(app_display_mode, app_host_window);
     }
@@ -865,6 +898,10 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
 
         app_host_window =
             CreateWebAppWindowFromNavigationParams(app_id, params);
+      }
+      if (!app_host_window) {
+        return CancelInitialNavigation(
+            NavigationCapturingInitialResult::kNavigationCanceled);
       }
       return ForcedNewAppContext(app_display_mode, app_host_window);
     }
@@ -939,6 +976,10 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
       } else {
         host_window = CreateWebAppWindowFromNavigationParams(app_id, params);
       }
+      if (!host_window) {
+        return CancelInitialNavigation(
+            NavigationCapturingInitialResult::kNavigationCanceled);
+      }
       CHECK(web_app::AppBrowserController::From(host_window));
       if (web_app::AppBrowserController::From(host_window)->has_tab_strip() &&
           web_app::AppBrowserController::From(host_window)
@@ -952,6 +993,10 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
       NOTREACHED();
   }
 
+  if (!host_window) {
+    return CancelInitialNavigation(
+        NavigationCapturingInitialResult::kNavigationCanceled);
+  }
   return CapturedNewClient(app_display_mode, host_window);
 }
 
@@ -1039,6 +1084,10 @@ NavigationCapturingProcess::HandleIsolatedWebAppNavigation(
     debug_data_.Set("is_auxiliary_browsing_context", true);
     BrowserWindowInterface* aux_window =
         CreateWebAppWindowFromNavigationParams(iwa_id, params);
+    if (!aux_window) {
+      return CancelInitialNavigation(
+          NavigationCapturingInitialResult::kNavigationCanceled);
+    }
     return AuxiliaryContextInAppWindow(aux_window);
   }
 
@@ -1050,9 +1099,13 @@ NavigationCapturingProcess::HandleIsolatedWebAppNavigation(
   // the intention to open the link in a new browsing context) should be
   // respected over the launch_handler configuration.
   if (is_user_modified_click()) {
-    return ForcedNewAppContext(
-        app_display_mode,
-        CreateWebAppWindowFromNavigationParams(iwa_id, params));
+    BrowserWindowInterface* host_window =
+        CreateWebAppWindowFromNavigationParams(iwa_id, params);
+    if (!host_window) {
+      return CancelInitialNavigation(
+          NavigationCapturingInitialResult::kNavigationCanceled);
+    }
+    return ForcedNewAppContext(app_display_mode, host_window);
   }
 
   ClientModeAndBrowser client_mode_and_browser =
@@ -1079,6 +1132,10 @@ NavigationCapturingProcess::HandleIsolatedWebAppNavigation(
                       base::ToString(LaunchHandler::ClientMode::kNavigateNew));
       BrowserWindowInterface* host_window =
           CreateWebAppWindowFromNavigationParams(iwa_id, params);
+      if (!host_window) {
+        return CancelInitialNavigation(
+            NavigationCapturingInitialResult::kNavigationCanceled);
+      }
       return CapturedNewClient(app_display_mode, host_window);
     }
   }
@@ -1219,6 +1276,13 @@ NavigationCapturingProcess::HandleRedirectImpl() {
   // - `<new_app_id>`: Updates launch state to new app.
   // - `std::nullopt`: Clears launch state.
 
+  if (GetBrowserWindowCreationStatusForProfile(*profile_) ==
+      BrowserWindowInterface::CreationStatus::kErrorShuttingDown) {
+    debug_data_.Set("!redirection_result", "shutting_down");
+    redirection_result_ = NavigationCapturingRedirectionResult::kNotHandled;
+    return {content::NavigationThrottle::PROCEED, std::nullopt};
+  }
+
   // Exit early if:
   // 1. If there were no redirects, then the only url in the redirect chain
   // should be the last url to go to.
@@ -1281,6 +1345,23 @@ NavigationCapturingProcess::HandleRedirectImpl() {
   bool is_source_app_matching_final_target =
       target_app_id == source_browser_app_id_;
 
+  auto reparent_to_tabbed_browser =
+      [&](NavigationCapturingRedirectionResult result,
+          std::string_view debug_label) -> RedirectDecision {
+    debug_data_.Set("!redirection_result", "not handled");
+    redirection_result_ = NavigationCapturingRedirectionResult::kNotHandled;
+    auto self = weak_ptr_factory_.GetWeakPtr();
+    const bool reparented = ReparentWebContentsToTabbedBrowser(
+        web_contents_for_navigation, disposition_,
+        navigation_params_browser_.get());
+    if (self && reparented) {
+      debug_data_.Set("!redirection_result", debug_label);
+      redirection_result_ = result;
+    }
+    return {content::NavigationThrottle::PROCEED,
+            reparented ? target_app_id : std::nullopt};
+  };
+
   // First, handle cases where the final url is not in scope of any app. These
   // can mostly proceed as is, except for two cases where the initial navigation
   // ended up in an app window but should now be in a browser tab.
@@ -1289,12 +1370,9 @@ NavigationCapturingProcess::HandleRedirectImpl() {
             NavigationCapturingInitialResult::kForcedContextAppWindow ||
         initial_nav_handling_result_ ==
             NavigationCapturingInitialResult::kNewAppWindow) {
-      debug_data_.Set("!redirection_result", "Reparent, btab");
-      redirection_result_ =
-          NavigationCapturingRedirectionResult::kReparentBrowserTabToBrowserTab;
-      ReparentWebContentsToTabbedBrowser(web_contents_for_navigation,
-                                         disposition_,
-                                         navigation_params_browser_.get());
+      return reparent_to_tabbed_browser(
+          NavigationCapturingRedirectionResult::kReparentBrowserTabToBrowserTab,
+          "Reparent, btab");
     } else {
       debug_data_.Set("!redirection_result", "Noop1");
       redirection_result_ = NavigationCapturingRedirectionResult::kSameContext;
@@ -1307,6 +1385,22 @@ NavigationCapturingProcess::HandleRedirectImpl() {
       registrar.GetAppEffectiveDisplayMode(*target_app_id);
   CHECK(WebAppRegistrar::IsSupportedDisplayModeForNavigationCapture(
       target_display_mode));
+
+  auto reparent_to_app = [&](NavigationCapturingRedirectionResult result,
+                             std::string_view debug_label) -> RedirectDecision {
+    debug_data_.Set("!redirection_result", "not handled");
+    redirection_result_ = NavigationCapturingRedirectionResult::kNotHandled;
+    auto self = weak_ptr_factory_.GetWeakPtr();
+    auto action = ReparentIfPossibleOrInitiateIsolatedWebAppLaunch(
+        web_contents_for_navigation, *target_app_id, target_display_mode,
+        final_url);
+    if (self && action) {
+      debug_data_.Set("!redirection_result", debug_label);
+      redirection_result_ = result;
+    }
+    return {action.value_or(content::NavigationThrottle::PROCEED),
+            action ? target_app_id : std::nullopt};
+  };
 
   // For the remaining cases we know that the navigation ended up in scope of a
   // target application.
@@ -1322,23 +1416,14 @@ NavigationCapturingProcess::HandleRedirectImpl() {
     CHECK(first_navigation_app_id_.has_value());
     // standalone-app -> browser-tab-app.
     if (target_display_mode == blink::mojom::DisplayMode::kBrowser) {
-      debug_data_.Set("!redirection_result", "app to btab");
-      redirection_result_ =
-          NavigationCapturingRedirectionResult::kReparentAppToBrowserTab;
-      ReparentWebContentsToTabbedBrowser(web_contents_for_navigation,
-                                         disposition_,
-                                         navigation_params_browser_.get());
-      return {content::NavigationThrottle::PROCEED, *target_app_id};
+      return reparent_to_tabbed_browser(
+          NavigationCapturingRedirectionResult::kReparentAppToBrowserTab,
+          "app to btab");
     }
-    debug_data_.Set("!redirection_result", "app to app");
     // standalone-app -> standalone-app.
     CHECK(target_display_mode != blink::mojom::DisplayMode::kBrowser);
-    redirection_result_ =
-        NavigationCapturingRedirectionResult::kReparentAppToApp;
-    auto action = ReparentIfPossibleOrInitiateIsolatedWebAppLaunch(
-        web_contents_for_navigation, *target_app_id, target_display_mode,
-        final_url);
-    return {action, *target_app_id};
+    return reparent_to_app(
+        NavigationCapturingRedirectionResult::kReparentAppToApp, "app to app");
   }
   if (initial_nav_handling_result_ ==
       NavigationCapturingInitialResult::kForcedContextAppBrowserTab) {
@@ -1353,14 +1438,9 @@ NavigationCapturingProcess::HandleRedirectImpl() {
     // browser tab to an app window.
     CHECK(target_display_mode != blink::mojom::DisplayMode::kBrowser);
     if (source_browser_app_id_.has_value()) {
-      debug_data_.Set("!redirection_result", "btab to app");
-      redirection_result_ =
-          NavigationCapturingRedirectionResult::kReparentBrowserTabToApp;
-
-      auto action = ReparentIfPossibleOrInitiateIsolatedWebAppLaunch(
-          web_contents_for_navigation, *target_app_id, target_display_mode,
-          final_url);
-      return {action, *target_app_id};
+      return reparent_to_app(
+          NavigationCapturingRedirectionResult::kReparentBrowserTabToApp,
+          "btab to app");
     }
   }
 
@@ -1387,14 +1467,9 @@ NavigationCapturingProcess::HandleRedirectImpl() {
         return {content::NavigationThrottle::PROCEED, *target_app_id};
       }
       // browser-tab -> standalone app
-      debug_data_.Set("!redirection_result", "btab to app");
-      redirection_result_ =
-          NavigationCapturingRedirectionResult::kReparentBrowserTabToApp;
-
-      auto action = ReparentIfPossibleOrInitiateIsolatedWebAppLaunch(
-          web_contents_for_navigation, *target_app_id, target_display_mode,
-          final_url);
-      return {action, *target_app_id};
+      return reparent_to_app(
+          NavigationCapturingRedirectionResult::kReparentBrowserTabToApp,
+          "btab to app");
     }
   }
 
@@ -1432,26 +1507,16 @@ NavigationCapturingProcess::HandleRedirectImpl() {
     // Handle all cases that result in a standalone app.
     // (browser tab, browser-tab-app, or standalone-app -> standalone-app)
     if (target_display_mode != blink::mojom::DisplayMode::kBrowser) {
-      debug_data_.Set("!redirection_result", "app");
-      redirection_result_ =
-          NavigationCapturingRedirectionResult::kAppWindowOpened;
-
-      auto action = ReparentIfPossibleOrInitiateIsolatedWebAppLaunch(
-          web_contents_for_navigation, *target_app_id, target_display_mode,
-          final_url);
-      return {action, *target_app_id};
+      return reparent_to_app(
+          NavigationCapturingRedirectionResult::kAppWindowOpened, "app");
     }
     // Handle all cases that result in a browser-tab-app.
     // (browser tab, browser-tab-app, or standalone-app -> browser-tab-app)
     CHECK(target_display_mode == blink::mojom::DisplayMode::kBrowser);
     if (initial_nav_handling_result_ ==
         NavigationCapturingInitialResult::kNewAppWindow) {
-      debug_data_.Set("!redirection_result", "btab");
-      redirection_result_ =
-          NavigationCapturingRedirectionResult::kAppBrowserTabOpened;
-      ReparentWebContentsToTabbedBrowser(web_contents_for_navigation,
-                                         disposition_,
-                                         navigation_params_browser_.get());
+      return reparent_to_tabbed_browser(
+          NavigationCapturingRedirectionResult::kAppBrowserTabOpened, "btab");
     }
     return {content::NavigationThrottle::PROCEED, *target_app_id};
   }

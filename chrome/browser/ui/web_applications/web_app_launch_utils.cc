@@ -761,6 +761,9 @@ BrowserWindowInterface* CreateWebAppWindowMaybeWithHomeTab(
   const bool is_popup =
       params.type == BrowserWindowInterface::Type::TYPE_APP_POPUP;
   BrowserWindowInterface* browser = CreateBrowserWindow(std::move(params));
+  if (!browser) {
+    return nullptr;
+  }
   CHECK(GenerateApplicationNameFromAppId(app_id) ==
         BrowserInitState::From(browser)->create_params().app_name);
   if (!is_popup) {
