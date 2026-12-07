@@ -6,8 +6,10 @@
 
 #import "base/functional/bind.h"
 #import "base/strings/string_util.h"
+#import "base/strings/sys_string_conversions.h"
 #import "components/autofill/ios/browser/autofill_util.h"
 #import "ios/web/public/js_messaging/content_world.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -54,11 +56,11 @@ TEST_F(ChildFrameRegistrarTest, RegisterAndLookup) {
   autofill::RemoteFrameToken remote_token(
       *DeserializeJavaScriptFrameId(remote_frame_id));
 
-  base::DictValue dict;
-  dict.Set("local_frame_id", local_frame_id);
-  dict.Set("remote_frame_id", remote_frame_id);
-  base::Value dict_as_value(std::move(dict));
-  registrar()->ProcessRegistrationMessage(&dict_as_value);
+  web::ScriptMessageValue dict_as_value(@{
+    @"local_frame_id" : base::SysUTF8ToNSString(local_frame_id),
+    @"remote_frame_id" : base::SysUTF8ToNSString(remote_frame_id),
+  });
+  registrar()->ProcessRegistrationMessage(dict_as_value);
 
   auto lookup_result = registrar()->LookupChildFrame(remote_token);
   ASSERT_TRUE(lookup_result.has_value());
@@ -72,18 +74,18 @@ TEST_F(ChildFrameRegistrarTest, JunkDoesntRegister) {
   autofill::RemoteFrameToken valid_remote_token(
       *autofill::DeserializeJavaScriptFrameId(valid_remote_id));
 
-  base::DictValue dict;
-  dict.Set("local_frame_id", "this is junk");
-  dict.Set("remote_frame_id", valid_remote_id);
-  base::Value dict_as_value(std::move(dict));
-  registrar()->ProcessRegistrationMessage(&dict_as_value);
+  web::ScriptMessageValue dict_as_value(@{
+    @"local_frame_id" : @"this is junk",
+    @"remote_frame_id" : base::SysUTF8ToNSString(valid_remote_id),
+  });
+  registrar()->ProcessRegistrationMessage(dict_as_value);
 
   auto lookup_result = registrar()->LookupChildFrame(valid_remote_token);
   EXPECT_FALSE(lookup_result.has_value());
 
   // Also run with a non-dict Value, just to make sure it doesn't crash.
-  base::Value junk(7);
-  registrar()->ProcessRegistrationMessage(&junk);
+  web::ScriptMessageValue junk(7);
+  registrar()->ProcessRegistrationMessage(junk);
 }
 
 // Test that stale local tokens are cleaned up when frames are removed.

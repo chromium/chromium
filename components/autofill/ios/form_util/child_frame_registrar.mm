@@ -4,10 +4,14 @@
 
 #import "components/autofill/ios/form_util/child_frame_registrar.h"
 
-#import "base/values.h"
+#import <optional>
+#import <string>
+
 #import "components/autofill/core/common/autofill_features.h"
 #import "components/autofill/ios/browser/autofill_util.h"
 #import "ios/web/public/js_messaging/content_world.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 
 namespace autofill {
 
@@ -72,14 +76,17 @@ void ChildFrameRegistrar::RegisterMapping(RemoteFrameToken remote,
   }
 }
 
-void ChildFrameRegistrar::ProcessRegistrationMessage(base::Value* message) {
-  base::DictValue* dict = message->GetIfDict();
+void ChildFrameRegistrar::ProcessRegistrationMessage(
+    const web::ScriptMessageValue& message) {
+  const web::ScriptMessageDictValue* dict = message.GetIfDict();
   if (!dict) {
     return;
   }
 
-  const std::string* local_frame_id = dict->FindString("local_frame_id");
-  const std::string* remote_frame_id = dict->FindString("remote_frame_id");
+  std::optional<std::string> local_frame_id =
+      dict->FindString("local_frame_id");
+  std::optional<std::string> remote_frame_id =
+      dict->FindString("remote_frame_id");
   if (!local_frame_id || !remote_frame_id) {
     return;
   }

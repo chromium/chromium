@@ -11,6 +11,7 @@
 #import "components/autofill/ios/form_util/autofill_form_features_java_script_feature.h"
 #import "components/autofill/ios/form_util/child_frame_registrar.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 #import "ios/web/public/web_state.h"
 
 namespace autofill {
@@ -49,13 +50,14 @@ RemoteFrameRegistrationJavaScriptFeature::GetScriptMessageHandlerName() const {
 void RemoteFrameRegistrationJavaScriptFeature::ScriptMessageReceived(
     web::WebState* web_state,
     const web::ScriptMessage& message) {
-  if (!message.legacy_body() || !message.legacy_body()->is_dict()) {
+  const web::ScriptMessageValue& body = message.body();
+  if (!body.GetIfDict()) {
     return;
   }
 
   if (auto* registrar =
           ChildFrameRegistrar::GetOrCreateForWebState(web_state)) {
-    registrar->ProcessRegistrationMessage(message.legacy_body());
+    registrar->ProcessRegistrationMessage(body);
   }
 }
 
