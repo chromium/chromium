@@ -90,11 +90,18 @@ PerformanceLongAnimationFrameTiming::PerformanceLongAnimationFrameTiming(
           info->StyleAndLayoutStartTime(),
           /*allow_negative_value=*/false,
           cross_origin_isolated_capability)),
-      first_ui_event_timestamp_(Performance::MonotonicTimeToDOMHighResTimeStamp(
-          time_origin,
-          info->FirstUIEventTime(),
-          /*allow_negative_value=*/false,
-          cross_origin_isolated_capability)),
+      first_ui_event_timestamp_(
+          !info->FirstUIEventTime().is_null() &&
+                  (!observer_security_origin ||
+                   (info->FirstUIEventOrigin() &&
+                    observer_security_origin->CanAccess(
+                        info->FirstUIEventOrigin())))
+              ? Performance::MonotonicTimeToDOMHighResTimeStamp(
+                    time_origin,
+                    info->FirstUIEventTime(),
+                    /*allow_negative_value=*/false,
+                    cross_origin_isolated_capability)
+              : 0),
       blocking_duration_(
           CoarsenedBlockingDuration(info->TaskIntervals(),
                                     info->RenderStartTime(),

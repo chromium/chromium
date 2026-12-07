@@ -222,6 +222,7 @@ class CORE_EXPORT AnimationFrameTimingMonitor final
   State state_ = State::kIdle;
 
   base::TimeTicks first_ui_event_timestamp_;
+  scoped_refptr<const SecurityOrigin> first_ui_event_origin_;
   base::TimeTicks javascript_dialog_start_;
   base::TimeTicks current_task_start_;
   Vector<TimingInterval> task_intervals_;

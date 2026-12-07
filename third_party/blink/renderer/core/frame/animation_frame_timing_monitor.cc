@@ -246,13 +246,14 @@ AnimationFrameTimingMonitor::RecordRenderingUpdateEndTime(
     long_animation_frame = current_frame_timing_info_;
     if (!first_ui_event_timestamp_.is_null()) {
       current_frame_timing_info_->SetFirstUIEventTime(
-          first_ui_event_timestamp_);
+          first_ui_event_timestamp_, std::move(first_ui_event_origin_));
     }
   }
   RecordLongAnimationFrameUKMAndTrace(*current_frame_timing_info_,
                                       local_root_window);
 
   first_ui_event_timestamp_ = base::TimeTicks();
+  first_ui_event_origin_.reset();
   current_frame_timing_info_.Clear();
   current_scripts_.clear();
   script_count_ = 0;
@@ -1138,8 +1139,16 @@ void AnimationFrameTimingMonitor::Will(
 
 void AnimationFrameTimingMonitor::Did(
     const probe::InvokeEventHandler& probe_data) {
-  if (probe_data.event->IsUIEvent() && first_ui_event_timestamp_.is_null()) {
-    first_ui_event_timestamp_ = probe_data.event->PlatformTimeStamp();
+  if (probe_data.event->IsUIEvent() && first_ui_event_timestamp_.is_null() &&
+      probe_data.script_state.World().IsMainWorld()) {
+    if (ExecutionContext* context =
+            ExecutionContext::From(&probe_data.script_state)) {
+      base::TimeTicks timestamp = probe_data.event->PlatformTimeStamp();
+      if (!timestamp.is_null()) {
+        first_ui_event_timestamp_ = timestamp;
+        first_ui_event_origin_ = context->GetSecurityOrigin();
+      }
+    }
   }
   did_see_ui_events_ = true;
 

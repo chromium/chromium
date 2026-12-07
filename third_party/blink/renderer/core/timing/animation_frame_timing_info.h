@@ -181,7 +181,11 @@ class AnimationFrameTimingInfo final
   }
 
   void SetRenderEndTime(base::TimeTicks time) { render_end_time = time; }
-  void SetFirstUIEventTime(base::TimeTicks time) { first_ui_event_time = time; }
+  void SetFirstUIEventTime(base::TimeTicks time,
+                           scoped_refptr<const SecurityOrigin> origin) {
+    first_ui_event_time_ = time;
+    first_ui_event_origin_ = std::move(origin);
+  }
 
   base::TimeTicks FrameStartTime() const { return frame_start_time; }
   base::TimeTicks RenderStartTime() const { return render_start_time; }
@@ -189,7 +193,13 @@ class AnimationFrameTimingInfo final
     return style_and_layout_start_time;
   }
   base::TimeTicks RenderEndTime() const { return render_end_time; }
-  base::TimeTicks FirstUIEventTime() const { return first_ui_event_time; }
+  // Event timestamp of the first UI event across all frames in this local root
+  // (for trusted tracing/instrumentation only; web-exposed consumers must
+  // check FirstUIEventOrigin() via CanAccess()).
+  base::TimeTicks FirstUIEventTime() const { return first_ui_event_time_; }
+  const SecurityOrigin* FirstUIEventOrigin() const {
+    return first_ui_event_origin_.get();
+  }
   base::TimeDelta Duration() const {
     return RenderEndTime() - FrameStartTime();
   }
@@ -294,8 +304,10 @@ class AnimationFrameTimingInfo final
   // a main frame update
   base::TimeTicks render_end_time;
 
-  // The event timestamp of the first UI event that coincided with the frame.
-  base::TimeTicks first_ui_event_time;
+  // The event timestamp and origin of the first UI event that coincided with
+  // the frame.
+  base::TimeTicks first_ui_event_time_;
+  scoped_refptr<const SecurityOrigin> first_ui_event_origin_;
 
   // Task intervals contributing to blocking duration.
   Vector<TimingInterval> task_intervals_;
