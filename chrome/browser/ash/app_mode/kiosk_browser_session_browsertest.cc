@@ -31,6 +31,8 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -38,9 +40,12 @@
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/base_window.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
@@ -112,6 +117,18 @@ class KioskBrowserSessionBrowserTest : public InProcessBrowserTest {
   BrowserWindowInterface* CreateBrowser() {
     return CreateBrowserWithParams(
         BrowserWindowCreateParams(profile(), /*from_user_gesture=*/true));
+  }
+
+  // Creates a browser with a blank WebContents (empty visible URL) so that
+  // OnCompleteBrowserAdded() installs a NavigationWaiter.
+  BrowserWindowInterface* CreateBrowserWithEmptyUrl() {
+    BrowserWindowInterface* browser = CreateBrowserWindowForTesting(
+        BrowserWindowCreateParams(profile(), /*from_user_gesture=*/true));
+    browser->GetTabStripModel()->AddWebContents(
+        content::WebContents::Create(
+            content::WebContents::CreateParams(profile())),
+        -1, ui::PAGE_TRANSITION_FIRST, AddTabTypes::ADD_ACTIVE);
+    return browser;
   }
 
   BrowserWindowInterface* CreateBrowserForWebApp(
@@ -522,6 +539,81 @@ IN_PROC_BROWSER_TEST_F(KioskBrowserSessionBrowserTest,
   CloseMainBrowser();
   // Exit kiosk session when the last browser is closed.
   EXPECT_TRUE(IsSessionShuttingDown());
+}
+
+// Regression test for crbug.com/580904927 (sibling race in OnBrowserCreated):
+// closing a browser before the posted OnCompleteBrowserAdded task runs must not
+// dereference a dangling ash::BrowserDelegate*.
+IN_PROC_BROWSER_TEST_F(KioskBrowserSessionBrowserTest,
+                       BrowserClosedBeforeOnCompleteBrowserAdded) {
+  StartWebKioskSession();
+
+  BrowserWindowInterface* browser = CreateBrowser();
+  ash::BrowserController::GetInstance()
+      ->GetDelegate(browser)
+      ->ForceCloseWebContentsAt(0);
+  ASSERT_TRUE(browser->IsDeleteScheduled());
+
+  content::RunAllTasksUntilIdle();
+  EXPECT_FALSE(IsSessionShuttingDown());
+}
+
+// Regression test for crbug.com/580904927: closing a browser after
+// NavigationWaiter::RunCallback posts its task (from DidStartNavigation) and
+// before that task runs must not dereference a dangling ash::BrowserDelegate*.
+IN_PROC_BROWSER_TEST_F(KioskBrowserSessionBrowserTest,
+                       BrowserClosedAfterNavigationWaiterDidStartNavigation) {
+  StartWebKioskSession();
+
+  BrowserWindowInterface* browser = CreateBrowserWithEmptyUrl();
+  // Let OnCompleteBrowserAdded run and install NavigationWaiter.
+  content::RunAllTasksUntilIdle();
+  ASSERT_FALSE(browser->IsDeleteScheduled());
+
+  // Start a navigation (which invokes NavigationWaiter::DidStartNavigation and
+  // posts its callback), then synchronously close the browser before the posted
+  // callback executes.
+  browser->GetTabStripModel()
+      ->GetActiveWebContents()
+      ->GetController()
+      .LoadURLWithParams(content::NavigationController::LoadURLParams(
+          GURL("https://example.com/")));
+  ash::BrowserController::GetInstance()
+      ->GetDelegate(browser)
+      ->ForceCloseWebContentsAt(0);
+  ASSERT_TRUE(browser->IsDeleteScheduled());
+
+  content::RunAllTasksUntilIdle();
+  EXPECT_FALSE(IsSessionShuttingDown());
+}
+
+// Regression test for crbug.com/580904927: closing a browser after
+// NavigationWaiter::RunCallback posts its task (from OnWidgetVisibilityChanged)
+// and before that task runs must not dereference a dangling
+// ash::BrowserDelegate*.
+IN_PROC_BROWSER_TEST_F(
+    KioskBrowserSessionBrowserTest,
+    BrowserClosedAfterNavigationWaiterWidgetVisibilityChanged) {
+  StartWebKioskSession();
+
+  BrowserWindowInterface* browser = CreateBrowserWithEmptyUrl();
+  // Let OnCompleteBrowserAdded run, hide the window, and install
+  // NavigationWaiter.
+  content::RunAllTasksUntilIdle();
+  ASSERT_FALSE(browser->IsDeleteScheduled());
+  ASSERT_FALSE(browser->GetWindow()->IsVisible());
+
+  // Showing the window triggers NavigationWaiter::OnWidgetVisibilityChanged
+  // (which posts its callback); synchronously close the browser before the
+  // posted callback executes.
+  browser->GetWindow()->Show();
+  ash::BrowserController::GetInstance()
+      ->GetDelegate(browser)
+      ->ForceCloseWebContentsAt(0);
+  ASSERT_TRUE(browser->IsDeleteScheduled());
+
+  content::RunAllTasksUntilIdle();
+  EXPECT_FALSE(IsSessionShuttingDown());
 }
 
 class KioskBrowserSessionTroubleshootingBrowserTest
