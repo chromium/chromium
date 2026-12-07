@@ -511,27 +511,21 @@ AccountManagedStatusFinder::AccountManagedStatusFinder(
   // the UI) shouldn't wait for user to resolve the persistent auth error.
   ignore_persistent_auth_errors_ = timeout.is_max();
 
-  if (!identity_manager_->AreRefreshTokensLoaded()) {
-    // We want to make sure that `account` exists in the IdentityManager but
-    // we can only that after tokens are loaded. Wait for the
-    // `OnRefreshTokensLoaded()` notification.
-    identity_manager_observation_.Observe(identity_manager_.get());
-    callback_ = std::move(async_callback);
+  outcome_ = DetermineOutcome();
+  if (outcome_ != Outcome::kPending) {
+    // Result is known synchronously, ignore `async_callback`.
+    identity_manager_ = nullptr;
     return;
   }
 
-  outcome_ = DetermineOutcome();
-  if (outcome_ == Outcome::kPending) {
-    // Wait until the account information becomes available.
-    identity_manager_observation_.Observe(identity_manager_.get());
-    callback_ = std::move(async_callback);
-    if (!timeout.is_max()) {
-      timeout_timer_.Start(FROM_HERE, timeout, this,
-                           &AccountManagedStatusFinder::OnTimeoutReached);
-    }
+  // Wait until refresh tokens (if not yet loaded) and (if needed) extended
+  // account information become available.
+  identity_manager_observation_.Observe(identity_manager_.get());
+  callback_ = std::move(async_callback);
+  if (!timeout.is_max()) {
+    timeout_timer_.Start(FROM_HERE, timeout, this,
+                         &AccountManagedStatusFinder::OnTimeoutReached);
   }
-
-  // Result is known synchronously, ignore `async_callback`.
 }
 
 AccountManagedStatusFinder::~AccountManagedStatusFinder() = default;
@@ -605,6 +599,7 @@ void AccountManagedStatusFinder::OnErrorStateOfRefreshTokenUpdatedForAccount(
 
 void AccountManagedStatusFinder::OnRefreshTokensLoaded() {
   DCHECK_EQ(outcome_, Outcome::kPending);
+  CHECK(identity_manager_->AreRefreshTokensLoaded());
 
   Outcome outcome = DetermineOutcome();
   if (outcome == Outcome::kPending) {
@@ -631,8 +626,11 @@ void AccountManagedStatusFinder::OnTimeoutReached() {
 
 AccountManagedStatusFinder::Outcome
 AccountManagedStatusFinder::DetermineOutcome() const {
-  // This must be called only after refresh tokens have been loaded.
-  CHECK(identity_manager_->AreRefreshTokensLoaded());
+  if (!identity_manager_->AreRefreshTokensLoaded()) {
+    // Wait until refresh tokens finish loading so we can verify that `account_`
+    // exists in IdentityManager.
+    return Outcome::kPending;
+  }
 
   // First make sure that the account actually exists in the IdentityManager,
   // then check the easy cases: For most accounts, it's possible to statically

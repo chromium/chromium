@@ -168,6 +168,11 @@ class SyncAuthManager : public signin::IdentityManager::Observer {
     // complete synchronously or asynchronously.
     void Set(const SyncAccountInfo& new_account);
 
+    // Drops a timed-out `AccountManagedStatusFinder` (without clearing
+    // `Get().managed_status`) so the next `Set()` call retries managed-status
+    // determination without regressing `managed_status` back to `kPending`.
+    void ResetTimedOutManagedStatusFinder();
+
     const SyncAccountInfo& Get() const;
 
    private:
@@ -175,7 +180,7 @@ class SyncAuthManager : public signin::IdentityManager::Observer {
     // may be synchronous or asynchronous.
     void StartDeterminingAccountType();
     // Callback for the async case.
-    void AccountTypeDeterminedAsynchronously();
+    void AccountTypeDeterminedAsynchronously(bool record_metrics);
 
     const raw_ptr<signin::IdentityManager> identity_manager_;
     const base::TimeDelta managed_status_finder_timeout_;

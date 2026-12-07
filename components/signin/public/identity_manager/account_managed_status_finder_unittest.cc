@@ -4,8 +4,11 @@
 
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 
+#include <memory>
+
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -489,6 +492,152 @@ TEST_F(AccountManagedStatusFinderTest, TimeoutTriggered) {
   EXPECT_CALL(outcome_determined, Run);
   task_env_.FastForwardBy(timeout);
   EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kTimeout);
+}
+
+// Verifies that a finite timeout fires even if refresh tokens never load, and
+// that late token loading afterwards is safely ignored.
+TEST_F(AccountManagedStatusFinderTest,
+       TimeoutTriggeredBeforeRefreshTokensLoaded) {
+  AccountInfo account = identity_env_.MakeAccountAvailable("account@gmail.com");
+  identity_env_.ResetToAccountsNotYetLoadedFromDiskState();
+
+  base::test::TestFuture<void> outcome_determined;
+  constexpr base::TimeDelta kTimeout = base::Seconds(30);
+  AccountManagedStatusFinder finder(identity_env_.identity_manager(),
+                                    account.GetCoreAccountInfo(),
+                                    outcome_determined.GetCallback(), kTimeout);
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  task_env_.FastForwardBy(kTimeout - base::Milliseconds(1));
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  task_env_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(outcome_determined.IsReady());
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kTimeout);
+
+  // Late refresh token loading must not re-fire the callback or change outcome.
+  identity_env_.ReloadAccountsFromDisk();
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kTimeout);
+}
+
+// Verifies that loading refresh tokens before the deadline determines the
+// outcome and stops the timeout timer.
+TEST_F(AccountManagedStatusFinderTest,
+       TimeoutNotTriggeredIfRefreshTokensLoadBeforeDeadline) {
+  AccountInfo account = identity_env_.MakeAccountAvailable("account@gmail.com");
+  identity_env_.ResetToAccountsNotYetLoadedFromDiskState();
+
+  base::test::TestFuture<void> outcome_determined;
+  constexpr base::TimeDelta kTimeout = base::Seconds(30);
+  constexpr base::TimeDelta kTokenLoadDelay = base::Seconds(10);
+  AccountManagedStatusFinder finder(identity_env_.identity_manager(),
+                                    account.GetCoreAccountInfo(),
+                                    outcome_determined.GetCallback(), kTimeout);
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  task_env_.FastForwardBy(kTokenLoadDelay);
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  identity_env_.ReloadAccountsFromDisk();
+  EXPECT_TRUE(outcome_determined.IsReady());
+  EXPECT_EQ(finder.GetOutcome(),
+            AccountManagedStatusFinder::Outcome::kConsumerGmail);
+
+  // The outcome shouldn't change even after the timeout period passes.
+  task_env_.FastForwardBy(kTimeout);
+  EXPECT_EQ(finder.GetOutcome(),
+            AccountManagedStatusFinder::Outcome::kConsumerGmail);
+}
+
+// Verifies that a finite timeout bounds the total wait across both refresh
+// token loading and the subsequent extended account info fetch.
+TEST_F(AccountManagedStatusFinderTest,
+       TimeoutAcrossRefreshTokensLoadAndAccountInfoFetch) {
+  AccountInfo account =
+      identity_env_.MakeAccountAvailable("account@enterprise.com");
+  identity_env_.ResetToAccountsNotYetLoadedFromDiskState();
+
+  base::test::TestFuture<void> outcome_determined;
+  constexpr base::TimeDelta kTimeout = base::Seconds(30);
+  constexpr base::TimeDelta kTokenLoadDelay = base::Seconds(10);
+  AccountManagedStatusFinder finder(identity_env_.identity_manager(),
+                                    account.GetCoreAccountInfo(),
+                                    outcome_determined.GetCallback(), kTimeout);
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  // Refresh tokens load before the deadline, but account info is still pending.
+  // The timer must continue running without resetting or shortening.
+  task_env_.FastForwardBy(kTokenLoadDelay);
+  identity_env_.ReloadAccountsFromDisk();
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  task_env_.FastForwardBy(kTimeout - kTokenLoadDelay - base::Milliseconds(1));
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  // Fast-forwarding the final millisecond reaches the total timeout.
+  task_env_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(outcome_determined.IsReady());
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kTimeout);
+}
+
+// Verifies that destroying the finder before refresh tokens load cleanly
+// cancels the pending timeout timer.
+TEST_F(AccountManagedStatusFinderTest,
+       DestroyedBeforeRefreshTokensLoadedWithFiniteTimeout) {
+  AccountInfo account = identity_env_.MakeAccountAvailable("account@gmail.com");
+  identity_env_.ResetToAccountsNotYetLoadedFromDiskState();
+
+  base::test::TestFuture<void> outcome_determined;
+  constexpr base::TimeDelta kTimeout = base::Seconds(30);
+  auto finder = std::make_unique<AccountManagedStatusFinder>(
+      identity_env_.identity_manager(), account.GetCoreAccountInfo(),
+      outcome_determined.GetCallback(), kTimeout);
+  EXPECT_EQ(finder->GetOutcome(),
+            AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  finder.reset();
+  identity_env_.ReloadAccountsFromDisk();
+  task_env_.FastForwardBy(kTimeout);
+  EXPECT_FALSE(outcome_determined.IsReady());
+}
+
+// Verifies that detecting a missing account when refresh tokens load resolves
+// to kError and stops the timeout timer.
+TEST_F(AccountManagedStatusFinderTest,
+       TimeoutNotTriggeredIfMissingAccountDetectedWhenRefreshTokensLoad) {
+  AccountInfo account = identity_env_.MakeAccountAvailable("account@gmail.com");
+  CoreAccountInfo missing_account = account.GetCoreAccountInfo();
+  identity_env_.RemoveRefreshTokenForAccount(missing_account.account_id);
+  identity_env_.ResetToAccountsNotYetLoadedFromDiskState();
+
+  base::test::TestFuture<void> outcome_determined;
+  constexpr base::TimeDelta kTimeout = base::Seconds(30);
+  constexpr base::TimeDelta kTokenLoadDelay = base::Seconds(10);
+  AccountManagedStatusFinder finder(identity_env_.identity_manager(),
+                                    missing_account,
+                                    outcome_determined.GetCallback(), kTimeout);
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  task_env_.FastForwardBy(kTokenLoadDelay);
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kPending);
+  EXPECT_FALSE(outcome_determined.IsReady());
+
+  identity_env_.ReloadAccountsFromDisk();
+  EXPECT_TRUE(outcome_determined.IsReady());
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kError);
+
+  // The outcome shouldn't change even after the timeout period passes.
+  task_env_.FastForwardBy(kTimeout);
+  EXPECT_EQ(finder.GetOutcome(), AccountManagedStatusFinder::Outcome::kError);
 }
 
 TEST_F(AccountManagedStatusFinderTest,

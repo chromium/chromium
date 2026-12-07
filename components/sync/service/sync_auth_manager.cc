@@ -88,8 +88,25 @@ SyncAuthManager::ActiveAccount::ActiveAccount(
 SyncAuthManager::ActiveAccount::~ActiveAccount() = default;
 
 void SyncAuthManager::ActiveAccount::Set(const SyncAccountInfo& new_account) {
-  account_info_ = new_account;
+  const bool account_changed = account_info_.account_info.account_id !=
+                               new_account.account_info.account_id;
+  account_info_.account_info = new_account.account_info;
+  account_info_.is_sync_consented = new_account.is_sync_consented;
+  if (account_changed) {
+    account_info_.managed_status =
+        signin::AccountManagedStatusFinderOutcome::kPending;
+  }
   StartDeterminingAccountType();
+}
+
+void SyncAuthManager::ActiveAccount::ResetTimedOutManagedStatusFinder() {
+  if (account_info_.managed_status ==
+          signin::AccountManagedStatusFinderOutcome::kTimeout &&
+      managed_status_finder_ &&
+      managed_status_finder_->GetOutcome() ==
+          signin::AccountManagedStatusFinderOutcome::kTimeout) {
+    managed_status_finder_.reset();
+  }
 }
 
 const SyncAccountInfo& SyncAuthManager::ActiveAccount::Get() const {
@@ -101,40 +118,65 @@ void SyncAuthManager::ActiveAccount::StartDeterminingAccountType() {
     managed_status_finder_.reset();
     return;
   }
-  // If there wasn't an account previously, or the account has changed,
-  // recreate the managed-status finder.
+  // If there wasn't an account previously, the account has changed, or a
+  // timed-out finder was reset for retry, (re)create the managed-status finder.
   if (!managed_status_finder_ ||
       managed_status_finder_->GetAccountInfo().account_id !=
           account_info_.account_info.account_id) {
-    managed_status_finder_start_time_ = base::Time::Now();
+    // Skip UMA recording on post-token-load retries since the initial pre-load
+    // attempt already recorded the `Sync.AccountManagedStatus*` histograms.
+    const bool record_metrics =
+        account_info_.managed_status !=
+        signin::AccountManagedStatusFinderOutcome::kTimeout;
+    if (record_metrics) {
+      managed_status_finder_start_time_ = base::Time::Now();
+    }
     managed_status_finder_ =
         std::make_unique<signin::AccountManagedStatusFinder>(
             identity_manager_, account_info_.account_info,
             base::BindOnce(&SyncAuthManager::ActiveAccount::
                                AccountTypeDeterminedAsynchronously,
-                           base::Unretained(this)),
+                           base::Unretained(this), record_metrics),
             managed_status_finder_timeout_);
-    base::UmaHistogramEnumeration("Sync.AccountManagedStatusSynchronousOutcome",
-                                  managed_status_finder_->GetOutcome());
+    if (record_metrics) {
+      base::UmaHistogramEnumeration(
+          "Sync.AccountManagedStatusSynchronousOutcome",
+          managed_status_finder_->GetOutcome());
+    }
   }
   // Whether the `AccountManagedStatusFinder` was recreated or not, re-populate
-  // the managed status. It's possible the managed status is not known yet, in
-  // which case it'll be updated later in
-  // `AccountTypeDeterminedAsynchronously()`.
-  account_info_.managed_status = managed_status_finder_->GetOutcome();
+  // the managed status. Preserve a prior kTimeout while a post-token-load retry
+  // is still pending so SyncServiceImpl does not regress back to INITIALIZING.
+  const signin::AccountManagedStatusFinderOutcome outcome =
+      managed_status_finder_->GetOutcome();
+  if (outcome != signin::AccountManagedStatusFinderOutcome::kPending ||
+      account_info_.managed_status !=
+          signin::AccountManagedStatusFinderOutcome::kTimeout) {
+    account_info_.managed_status = outcome;
+  }
 }
 
-void SyncAuthManager::ActiveAccount::AccountTypeDeterminedAsynchronously() {
+void SyncAuthManager::ActiveAccount::AccountTypeDeterminedAsynchronously(
+    bool record_metrics) {
+  const signin::AccountManagedStatusFinderOutcome previous_managed_status =
+      account_info_.managed_status;
   account_info_.managed_status = managed_status_finder_->GetOutcome();
 
-  const base::TimeDelta duration =
-      base::Time::Now() - managed_status_finder_start_time_;
+  if (record_metrics) {
+    const base::TimeDelta duration =
+        base::Time::Now() - managed_status_finder_start_time_;
 
-  base::UmaHistogramEnumeration("Sync.AccountManagedStatusAsynchronousOutcome",
-                                managed_status_finder_->GetOutcome());
-  base::UmaHistogramTimes("Sync.AccountManagedStatusDuration", duration);
+    base::UmaHistogramEnumeration(
+        "Sync.AccountManagedStatusAsynchronousOutcome",
+        account_info_.managed_status);
+    base::UmaHistogramTimes("Sync.AccountManagedStatusDuration", duration);
+  }
 
-  account_changed_callback_.Run();
+  // A post-token-load retry may time out again; only notify the delegate if the
+  // managed status actually changed.
+  if (account_info_.managed_status != previous_managed_status) {
+    account_changed_callback_.Run();
+  }
 }
 
 SyncAuthManager::SyncAuthManager(
@@ -473,6 +515,11 @@ void SyncAuthManager::OnErrorStateOfRefreshTokenUpdatedForAccount(
 
 void SyncAuthManager::OnRefreshTokensLoaded() {
   DCHECK(IsActiveAccountInfoFullyLoaded());
+
+  // If managed status timed out while waiting for refresh tokens to load, drop
+  // the timed-out finder so `UpdateSyncAccountIfNecessary()` retries with at
+  // most one delegate notification.
+  sync_account_.ResetTimedOutManagedStatusFinder();
 
   if (UpdateSyncAccountIfNecessary()) {
     // `delegate_->SyncAuthAccountStateChanged()` has already been called, no

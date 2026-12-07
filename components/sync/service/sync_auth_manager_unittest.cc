@@ -9,6 +9,7 @@
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder_outcome.h"
@@ -59,9 +60,13 @@ class SyncAuthManagerTest
 
   signin::IdentityTestEnvironment* identity_env() { return &identity_env_; }
   MockDelegate& delegate() { return delegate_; }
+  void FastForwardBy(base::TimeDelta delta) {
+    task_environment_.FastForwardBy(delta);
+  }
 
  private:
-  base::test::SingleThreadTaskEnvironment task_environment_;
+  base::test::SingleThreadTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   network::TestURLLoaderFactory test_url_loader_factory_;
   signin::IdentityTestEnvironment identity_env_;
   testing::NiceMock<MockDelegate> delegate_;
@@ -1133,6 +1138,121 @@ TEST_F(SyncAuthManagerTest, AccountChangeWhileDeterminingAccountType) {
   histograms.ExpectTotalCount("Sync.AccountManagedStatusDuration", 1);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+// Verifies that when refresh tokens finish loading after a pre-load timeout,
+// SyncAuthManager retries and resolves a well-known consumer account without
+// double-counting startup histograms.
+TEST_F(SyncAuthManagerTest,
+       RetriesManagedStatusAfterPreLoadTimeoutSynchronously) {
+  identity_env()->MakePrimaryAccountAvailable("test@gmail.com",
+                                              signin::ConsentLevel::kSignin);
+  identity_env()->ResetToAccountsNotYetLoadedFromDiskState();
+
+  base::HistogramTester histograms;
+  constexpr base::TimeDelta kTimeout = base::Seconds(5);
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged).Times(0);
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateAuthManager(kTimeout);
+  auth_manager->RegisterForAuthNotifications();
+  ASSERT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kPending);
+
+  FastForwardBy(kTimeout - base::Milliseconds(1));
+  EXPECT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kPending);
+  Mock::VerifyAndClearExpectations(&delegate());
+
+  // Refresh tokens fail to load before the timeout, transitioning to kTimeout.
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged);
+  FastForwardBy(base::Milliseconds(1));
+  EXPECT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kTimeout);
+  Mock::VerifyAndClearExpectations(&delegate());
+
+  // Once refresh tokens finally load, SyncAuthManager re-checks managed status
+  // and notifies the delegate with the resolved consumer outcome.
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged);
+  identity_env()->ReloadAccountsFromDisk();
+  EXPECT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kConsumerGmail);
+
+  histograms.ExpectTotalCount("Sync.AccountManagedStatusSynchronousOutcome", 1);
+  histograms.ExpectTotalCount("Sync.AccountManagedStatusAsynchronousOutcome",
+                              1);
+  histograms.ExpectTotalCount("Sync.AccountManagedStatusDuration", 1);
+}
+
+// Verifies that an asynchronous retry after a pre-load timeout keeps
+// managed_status at kTimeout while pending (avoiding regression to kPending)
+// and notifies once extended account info arrives without double-counting UMA.
+TEST_F(SyncAuthManagerTest,
+       RetriesManagedStatusAfterPreLoadTimeoutAsynchronously) {
+  AccountInfo account_info = identity_env()->MakePrimaryAccountAvailable(
+      "test@consumer.com", signin::ConsentLevel::kSignin);
+  identity_env()->ResetToAccountsNotYetLoadedFromDiskState();
+
+  base::HistogramTester histograms;
+  constexpr base::TimeDelta kTimeout = base::Seconds(5);
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged).Times(0);
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateAuthManager(kTimeout);
+  auth_manager->RegisterForAuthNotifications();
+  ASSERT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kPending);
+  Mock::VerifyAndClearExpectations(&delegate());
+
+  // Refresh tokens fail to load before the timeout, transitioning to kTimeout.
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged);
+  FastForwardBy(kTimeout);
+  EXPECT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kTimeout);
+  Mock::VerifyAndClearExpectations(&delegate());
+
+  // When refresh tokens load for a non-well-known domain, managed status stays
+  // kTimeout (must not regress back to kPending) while the retry waits for
+  // extended account info.
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged).Times(0);
+  identity_env()->ReloadAccountsFromDisk();
+  EXPECT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kTimeout);
+  Mock::VerifyAndClearExpectations(&delegate());
+
+  // Once extended account info arrives, managed status updates and notifies.
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged);
+  account_info =
+      AccountInfo::Builder(account_info).SetHostedDomain(std::string()).Build();
+  identity_env()->UpdateAccountInfoForAccount(account_info);
+  EXPECT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kConsumerNotWellKnown);
+
+  histograms.ExpectTotalCount("Sync.AccountManagedStatusSynchronousOutcome", 1);
+  histograms.ExpectTotalCount("Sync.AccountManagedStatusAsynchronousOutcome",
+                              1);
+  histograms.ExpectTotalCount("Sync.AccountManagedStatusDuration", 1);
+}
+
+// Verifies that if an asynchronous post-token-load retry times out a second
+// time, managed_status remains kTimeout with no redundant notification.
+TEST_F(SyncAuthManagerTest,
+       RetriesManagedStatusAfterPreLoadTimeoutSecondTimeoutDoesNotRenotify) {
+  identity_env()->MakePrimaryAccountAvailable("test@consumer.com",
+                                              signin::ConsentLevel::kSignin);
+  identity_env()->ResetToAccountsNotYetLoadedFromDiskState();
+
+  constexpr base::TimeDelta kTimeout = base::Seconds(5);
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateAuthManager(kTimeout);
+  auth_manager->RegisterForAuthNotifications();
+
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged);
+  FastForwardBy(kTimeout);
+  EXPECT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kTimeout);
+  Mock::VerifyAndClearExpectations(&delegate());
+
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged).Times(0);
+  identity_env()->ReloadAccountsFromDisk();
+  FastForwardBy(kTimeout);
+  EXPECT_EQ(auth_manager->GetActiveAccountInfo().managed_status,
+            signin::AccountManagedStatusFinderOutcome::kTimeout);
+}
 
 TEST_P(SyncAuthManagerTest,
        FetchAccessTokenReturnsValidCachedTokenSynchronously) {

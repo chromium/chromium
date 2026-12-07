@@ -7,6 +7,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/gaia_id_hash.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder_outcome.h"
@@ -20,6 +21,7 @@
 #include "components/sync/test/fake_sync_engine_factory.h"
 #include "components/sync/test/sync_client_mock.h"
 #include "components/sync/test/sync_service_impl_bundle.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -270,17 +272,30 @@ TEST_F(SyncServiceImplStartupTest, StartNoCredentials) {
   SetSyncFeatureEnabledPrefs();
 
   CreateSyncService();
-  FastForwardThroughSyncStartup();
+  task_environment_.FastForwardBy(account_managed_status_finder_timeout_ -
+                                  base::Milliseconds(1));
 
   // Without refresh tokens, SyncServiceImpl can't determine whether the
-  // signed-in account is managed or not, so it'll remain in the INITIALIZING
-  // state.
+  // signed-in account is managed or not, so it remains in the INITIALIZING
+  // state until the managed-status check times out.
   EXPECT_EQ(SyncService::TransportState::INITIALIZING,
             sync_service()->GetTransportState());
-  // Either way, it shouldn't have an access token.
+  EXPECT_TRUE(sync_service()->GetAccessTokenForTest().empty());
+
+  // Once the AccountManagedStatusFinder timeout elapses, startup unblocks and
+  // proceeds with kTimeout and no access token.
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_EQ(SyncService::TransportState::ACTIVE,
+            sync_service()->GetTransportState());
+  EXPECT_EQ(signin::AccountManagedStatusFinderOutcome::kTimeout,
+            get_controller(BOOKMARKS)
+                ->last_configure_context()
+                .account_managed_status);
   EXPECT_TRUE(sync_service()->GetAccessTokenForTest().empty());
   // Note that SyncServiceImpl is not in an auth error state - no auth was
   // attempted, so no error.
+  EXPECT_EQ(GoogleServiceAuthError::AuthErrorNone(),
+            sync_service()->GetAuthError());
 }
 
 TEST_F(SyncServiceImplStartupTest, WebSignoutBeforeInitialization) {
