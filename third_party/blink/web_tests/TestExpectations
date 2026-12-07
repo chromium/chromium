@@ -2552,7 +2552,7 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-[ Android ] external/wpt/webdriver/tests/bidi/browsing_context/user_prompt_opened/user_prompt_opened.py [ Failure ]
+crbug.com/594177477 [ Android ] external/wpt/webdriver/tests/bidi/browsing_context/user_prompt_opened/user_prompt_opened.py [ Failure ]
 crbug.com/594156561 [ Linux ] external/wpt/html-aam/accname-computation-by-element/inputs-with-placeholders.html [ Timeout ]
 crbug.com/594085693 [ Linux ] external/wpt/window-management/always-on-top.tentative.https.window.html [ Timeout ]
 crbug.com/593819836 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue_function/id_outline_nested_objects.html [ Failure ]
