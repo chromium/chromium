@@ -1412,14 +1412,15 @@ AwContentBrowserClient::GetWebSocketOptions(content::RenderFrameHost* frame) {
   }
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(frame);
-  AwContents* aw_contents = AwContents::FromWebContents(web_contents);
+  AwSettings* aw_settings = AwSettings::FromWebContents(web_contents);
   AwBrowserContext* aw_context =
       AwBrowserContext::FromWebContents(web_contents);
 
   bool global_cookie_policy = aw_context->GetCookieManager()
                                   ->cookie_access_policy()
                                   ->GetShouldAcceptCookies();
-  bool third_party_cookie_policy = aw_contents->AllowThirdPartyCookies();
+  bool third_party_cookie_policy =
+      aw_settings && aw_settings->GetAllowThirdPartyCookies();
   if (!global_cookie_policy) {
     options |= network::mojom::kWebSocketOptionBlockAllCookies;
   } else if (!third_party_cookie_policy) {

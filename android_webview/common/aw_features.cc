@@ -499,6 +499,12 @@ BASE_FEATURE(kWebViewSubFrameCreatedDoNotUpdateClientMap,
 BASE_FEATURE(kWebViewSurfaceControlPresentationTimestamps,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch for synchronously deleting rejected and colliding popup
+// `WebContents` in `AwWebContentsDelegate::AddNewContents()` instead of
+// posting `DeleteSoon()`.
+BASE_FEATURE(kWebViewSynchronouslyDeleteRejectedPopups,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // A Feature used for WebView variations tests. Not used in production. Please
 // do not clean up this stale feature: we intentionally keep this feature flag
 // around for testing purposes.

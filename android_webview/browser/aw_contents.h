@@ -302,9 +302,6 @@ class AwContents : public FindHelper::Listener,
   // Per WebView Javascript Policy
   bool IsJavaScriptAllowed();
 
-  // Per WebView Cookie Policy
-  bool AllowThirdPartyCookies();
-
   // FindHelper::Listener implementation.
   void OnFindResultReceived(int active_ordinal,
                             int match_count,
@@ -344,6 +341,7 @@ class AwContents : public FindHelper::Listener,
   void ClearCache(JNIEnv* env, bool include_disk_files);
   // See //android_webview/docs/how-does-on-create-window-work.md for more
   // details.
+  bool HasPendingWebContentsForPopup() const;
   void SetPendingWebContentsForPopup(
       std::unique_ptr<content::WebContents> pending);
   jni_zero::JniUniquePtr<AwContents> ReleasePopupAwContents(JNIEnv* env);

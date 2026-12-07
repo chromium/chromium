@@ -1641,6 +1641,10 @@ public final class ProductionSupportedFlagList {
                 "When enabled, changes the way that presentation timestamps are recorded"
                         + " in WebView for more accurate ScrollJank metrics."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_SYNCHRONOUSLY_DELETE_REJECTED_POPUPS,
+                "Synchronously deletes rejected and colliding popup WebContents in"
+                        + " AddNewContents() instead of posting DeleteSoon()."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_TEST_NONEMBEDDED_LOW_ENTROPY_SOURCE,
                 "No-op experiment to verify WebView uses low entropy source provided by the"
                         + " nonembedded WebView services work."),

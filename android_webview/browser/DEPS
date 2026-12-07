@@ -192,3 +192,9 @@ include_rules = [
   "+google_apis/google_api_keys.h",
   "+google_apis/gaia",
 ]
+
+specific_include_rules = {
+  r"aw_web_contents_delegate_unittest\.cc": [
+    "+third_party/blink/public/mojom/window_features/window_features.mojom.h",
+  ],
+}

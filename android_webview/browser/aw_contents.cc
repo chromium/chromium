@@ -71,7 +71,6 @@
 #include "base/notreached.h"
 #include "base/pickle.h"
 #include "base/supports_user_data.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/trace_event/trace_event.h"
@@ -982,12 +981,6 @@ bool AwContents::IsJavaScriptAllowed() {
   return aw_settings->GetJavaScriptEnabled();
 }
 
-bool AwContents::AllowThirdPartyCookies() {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  AwSettings* aw_settings = AwSettings::FromWebContents(web_contents_.get());
-  return aw_settings->GetAllowThirdPartyCookies();
-}
-
 void AwContents::OnFindResultReceived(int active_ordinal,
                                       int match_count,
                                       bool finished) {
@@ -1290,17 +1283,15 @@ bool AwContents::NeedToDrawBackgroundColor(JNIEnv* env) {
   return browser_view_renderer_.NeedToDrawBackgroundColor();
 }
 
+bool AwContents::HasPendingWebContentsForPopup() const {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  return pending_contents_ != nullptr;
+}
+
 void AwContents::SetPendingWebContentsForPopup(
     std::unique_ptr<content::WebContents> pending) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  if (pending_contents_.get()) {
-    // TODO(benm): Support holding multiple pop up window requests.
-    LOG(WARNING) << "Blocking popup window creation as an outstanding "
-                 << "popup window is still pending.";
-    base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
-        FROM_HERE, pending.release());
-    return;
-  }
+  CHECK(!pending_contents_);
   pending_contents_ = std::make_unique<AwContents>(std::move(pending));
   // Set dip_scale for pending contents, which is necessary for the later
   // SynchronousCompositor and InputHandler setup.
