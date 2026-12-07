@@ -1,0 +1,204 @@
+Tests the order and the content of the Network lifecycle events of the requests of a page: a fetch, a POST request, an image, a synchronous XHR, a redirect chain, a failed CORS preflight, an aborted fetch, a script with a 404 response, a beacon, a web font, and a reload with a cached image.
+--- one-script.html?fetch
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Fetch, initiator: script
+loaderId matches main: true
+frameId matches main: true
+documentURL: hello-world.html
+method: GET, hasPostData: false
+x-test header: fetch
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: one-script.html?fetch redirectHasExtraInfo=false redirectResponse=none
+response: 200 text/html type=Fetch url=one-script.html?fetch
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: true
+dataReceived total: 103, encoded sum within finished: true
+--- post-echo.pl
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Fetch, initiator: script
+loaderId matches main: true
+frameId matches main: true
+documentURL: hello-world.html
+method: POST, hasPostData: true
+x-test header: post
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: post-echo.pl redirectHasExtraInfo=false redirectResponse=none
+response: 200 text/plain type=Fetch url=post-echo.pl
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: true
+dataReceived total: 7, encoded sum within finished: true
+getRequestPostData: payload
+--- abe.png
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Image, initiator: other
+loaderId matches main: true
+frameId matches main: true
+documentURL: hello-world.html
+method: GET, hasPostData: false
+x-test header: undefined
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: abe.png redirectHasExtraInfo=false redirectResponse=none
+response: 200 image/png type=Image url=abe.png
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: true
+dataReceived total: 12242, encoded sum within finished: true
+--- hello-world.html
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: XHR, initiator: script
+loaderId matches main: true
+frameId matches main: true
+documentURL: hello-world.html
+method: GET, hasPostData: false
+x-test header: xhr
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: hello-world.html redirectHasExtraInfo=false redirectResponse=none
+response: 200 text/html type=XHR url=hello-world.html
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: true
+dataReceived total: 54, encoded sum within finished: true
+--- redirect1.pl
+events: requestWillBeSent > requestWillBeSent > requestWillBeSent > requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Fetch, initiator: script
+loaderId matches main: true
+frameId matches main: true
+documentURL: hello-world.html
+method: GET, hasPostData: false
+x-test header: undefined
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: redirect1.pl redirectHasExtraInfo=false redirectResponse=none
+hop: redirect2.pl redirectHasExtraInfo=true redirectResponse=307 redirect1.pl
+hop: redirect3.pl redirectHasExtraInfo=true redirectResponse=302 redirect2.pl
+hop: final.js redirectHasExtraInfo=true redirectResponse=301 redirect3.pl
+response: 200 application/x-javascript type=Fetch url=final.js
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: true
+dataReceived total: 37, encoded sum within finished: true
+--- one-script.html?cors
+events: requestWillBeSent > responseReceived > loadingFinished
+type: Other, initiator: preflight
+loaderId matches main: false
+frameId matches main: false
+documentURL: one-script.html?cors
+method: OPTIONS, hasPostData: false
+x-test header: undefined
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: undefined, isSameSite: undefined
+hop: one-script.html?cors redirectHasExtraInfo=false redirectResponse=none
+response: 200 text/html type=Preflight url=one-script.html?cors
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: false
+dataReceived total: 0, encoded sum within finished: true
+--- one-script.html?cors
+events: requestWillBeSent > loadingFailed
+type: Fetch, initiator: script
+loaderId matches main: true
+frameId matches main: true
+documentURL: hello-world.html
+method: GET, hasPostData: false
+x-test header: cors
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: false
+hop: one-script.html?cors redirectHasExtraInfo=false redirectResponse=none
+loadingFailed: net::ERR_FAILED canceled=false blockedReason=undefined corsError=PreflightMissingAllowOriginHeader
+--- resource.php?wait=5000&abort
+events: requestWillBeSent > loadingFailed
+type: Fetch, initiator: script
+loaderId matches main: true
+frameId matches main: true
+documentURL: hello-world.html
+method: GET, hasPostData: false
+x-test header: undefined
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: resource.php?wait=5000&abort redirectHasExtraInfo=false redirectResponse=none
+loadingFailed: net::ERR_ABORTED canceled=true blockedReason=undefined corsError=undefined
+--- 404.pl?script
+events: requestWillBeSent > responseReceived > loadingFailed
+type: Script, initiator: script
+loaderId matches main: true
+frameId matches main: true
+documentURL: hello-world.html
+method: GET, hasPostData: false
+x-test header: undefined
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: 404.pl?script redirectHasExtraInfo=false redirectResponse=none
+response: 404 text/html type=Script url=404.pl?script
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFailed: net::ERR_ABORTED canceled=true blockedReason=undefined corsError=undefined
+--- post-echo.pl?beacon
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Ping, initiator: script
+loaderId matches main: true
+frameId matches main: true
+documentURL: hello-world.html
+method: POST, hasPostData: true
+x-test header: undefined
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: post-echo.pl?beacon redirectHasExtraInfo=false redirectResponse=none
+response: 200 text/plain type=Ping url=post-echo.pl?beacon
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: true
+dataReceived total: 6, encoded sum within finished: true
+getResponseBody length: 103
+--- Ahem.ttf
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Font, initiator: parser
+loaderId matches main: false
+frameId matches main: true
+documentURL: get-response-body-font.html
+method: GET, hasPostData: false
+x-test header: undefined
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: Ahem.ttf redirectHasExtraInfo=false redirectResponse=none
+response: 200 application/octet-stream type=Font url=Ahem.ttf
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: true
+dataReceived total: 12480, encoded sum within finished: true
+--- resource.php?type=image&cached=1
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Image, initiator: parser
+loaderId matches main: false
+frameId matches main: true
+documentURL: cached-image.html
+method: GET, hasPostData: false
+x-test header: undefined
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: resource.php?type=image&cached=1 redirectHasExtraInfo=false redirectResponse=none
+response: 200 image/png type=Image url=resource.php?type=image&cached=1
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: true
+dataReceived total: 179, encoded sum within finished: true
+--- resource.php?type=image&cached=1
+events: requestWillBeSent > responseReceived > dataReceived > loadingFinished
+type: Image, initiator: parser
+loaderId matches main: false
+frameId matches main: true
+documentURL: cached-image.html
+method: GET, hasPostData: false
+x-test header: undefined
+referrerPolicy: strict-origin-when-cross-origin, mixedContentType: none, isSameSite: true
+hop: resource.php?type=image&cached=1 redirectHasExtraInfo=false redirectResponse=none
+response: 200 image/png type=Image url=resource.php?type=image&cached=1
+response.loaderId matches request: true
+response.fromDiskCache: false, fromServiceWorker: false
+response.timing present: true
+loadingFinished: encodedDataLength > 0: true
+dataReceived total: 179, encoded sum within finished: true
+
