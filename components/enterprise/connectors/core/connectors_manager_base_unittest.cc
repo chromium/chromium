@@ -231,6 +231,8 @@ TEST_F(ConnectorsManagerBaseNetworkRequestFeatureDisabledTest,
   auto settings = manager.GetNetworkRequestAnalysisSettings(
       GURL("https://foo.com"), GURL("https://bar.org"));
   EXPECT_FALSE(settings.has_value());
+  EXPECT_FALSE(
+      manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
 }
 
 class ConnectorsManagerBaseNetworkRequestTest
@@ -326,6 +328,8 @@ TEST_F(ConnectorsManagerBaseNetworkRequestTest, NonAuditRule) {
   auto settings = manager.GetNetworkRequestAnalysisSettings(
       GURL("https://foo.com"), GURL("https://bar.org"));
   EXPECT_FALSE(settings.has_value());
+  EXPECT_FALSE(
+      manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
 }
 
 TEST_F(ConnectorsManagerBaseNetworkRequestTest, EmptyPolicy) {
@@ -336,6 +340,41 @@ TEST_F(ConnectorsManagerBaseNetworkRequestTest, EmptyPolicy) {
   auto settings = manager.GetNetworkRequestAnalysisSettings(
       GURL("https://foo.com"), GURL("https://bar.org"));
   EXPECT_FALSE(settings.has_value());
+  EXPECT_FALSE(
+      manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
+}
+
+TEST_F(ConnectorsManagerBaseNetworkRequestTest,
+       CanTabTriggerNetworkRequestAnalysis) {
+  TestConnectorsManagerBase manager(pref_service(), GetServiceProviderConfig());
+  EXPECT_FALSE(
+      manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
+
+  {
+    ScopedConnectorPref scoped_pref(pref_service(), kOnNetworkRequestPref,
+                                    kNormalNetworkRequestSettingsPref);
+    EXPECT_TRUE(
+        manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
+    EXPECT_FALSE(manager.CanTabTriggerNetworkRequestAnalysis(
+        GURL("https://nonmatching.com")));
+  }
+
+  EXPECT_FALSE(
+      manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
+
+  {
+    ScopedConnectorPref scoped_pref(pref_service(), kOnNetworkRequestPref,
+                                    kPartialMatchingNetworkRequestSettingsPref);
+    EXPECT_TRUE(
+        manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
+    EXPECT_TRUE(
+        manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://other.com")));
+  }
+
+  EXPECT_FALSE(
+      manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
+  EXPECT_FALSE(
+      manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://other.com")));
 }
 #endif  // !BUILDFLAG(IS_IOS)
 

@@ -60,6 +60,10 @@ class ConnectorsManagerBase {
   std::optional<AnalysisSettings> GetNetworkRequestAnalysisSettings(
       const GURL& tab_url,
       const GURL& request_url);
+
+  // Returns whether `tab_url` can trigger the network request analysis
+  // connector according to its cached policy.
+  bool CanTabTriggerNetworkRequestAnalysis(const GURL& tab_url) const;
 #endif  // !BUILDFLAG(IS_IOS)
 
   // Validates which settings should be applied to a reporting event

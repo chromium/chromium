@@ -92,6 +92,28 @@ ConnectorsManagerBase::GetNetworkRequestAnalysisSettings(
   }
   return final_settings;
 }
+
+bool ConnectorsManagerBase::CanTabTriggerNetworkRequestAnalysis(
+    const GURL& tab_url) const {
+  if (!base::FeatureList::IsEnabled(kEnableAuditOnlyNetworkRequestConnector) ||
+      !IsAnalysisConnectorEnabled(AnalysisConnector::NETWORK_REQUEST)) {
+    return false;
+  }
+
+  const auto* settings = base::FindOrNull(analysis_connector_settings_,
+                                          AnalysisConnector::NETWORK_REQUEST);
+  if (!settings) {
+    return false;
+  }
+
+  for (const auto& entry : *settings) {
+    if (entry->CanTabTriggerNetworkRequestAnalysis(tab_url)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 #endif  // !BUILDFLAG(IS_IOS)
 
 bool ConnectorsManagerBase::IsAnalysisConnectorEnabled(
