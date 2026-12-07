@@ -582,63 +582,6 @@ TEST_F(TabGroupsPanelMediatorTest, UpdateGroup) {
   EXPECT_EQ(consumer.reconfigureItemCallCount, 1u);
 }
 
-// Tests that a group which doesn't exist locally is deleted from the tab group
-// sync service.
-TEST_F(TabGroupsPanelMediatorTest, DeleteRemoteGroup) {
-  TabGroupsPanelMediator* mediator =
-      CreateMediator(&fake_tab_group_sync_service_);
-
-  // Set a saved tab group.
-  tab_groups::SavedTabGroup group = tab_groups::test::CreateTestSavedTabGroup();
-  fake_tab_group_sync_service_.AddGroup(group);
-  EXPECT_TRUE(
-      fake_tab_group_sync_service_.GetGroup(group.saved_guid()).has_value());
-
-  TabGroupsPanelItem* item = [[TabGroupsPanelItem alloc]
-      initWithSavedTabGroupID:group.saved_guid()
-                 sharingState:SharingState::kSharedAndOwned];
-  [mediator deleteSyncedTabGroup:item.savedTabGroupID];
-
-  EXPECT_FALSE(
-      fake_tab_group_sync_service_.GetGroup(group.saved_guid()).has_value());
-}
-
-// Tests that a group which exists locally is deleted from the tab group sync
-// service.
-TEST_F(TabGroupsPanelMediatorTest, DeleteLocalGroup) {
-  TabGroupsPanelMediator* mediator =
-      CreateMediator(&fake_tab_group_sync_service_);
-
-  // Create a web state.
-  auto fake_web_state = std::make_unique<web::FakeWebState>();
-  browser_->GetWebStateList()->InsertWebState(
-      std::move(fake_web_state),
-      WebStateList::InsertionParams::Automatic().Activate());
-
-  // Create a tab group.
-  tab_groups::TabGroupId tab_group_id = tab_groups::TabGroupId::GenerateNew();
-  tab_groups::TabGroupVisualData visual_data = tab_groups::TabGroupVisualData(
-      u"Test Group", tab_groups::TabGroupColorId::kGrey);
-  const TabGroup* tab_group =
-      browser_->GetWebStateList()->CreateGroup({0}, visual_data, tab_group_id);
-
-  // Set a saved tab group with a local ID of the tab group created above.
-  tab_groups::SavedTabGroup group = tab_groups::test::CreateTestSavedTabGroup();
-  group.SetLocalGroupId(tab_group->tab_group_id());
-  fake_tab_group_sync_service_.AddGroup(group);
-  EXPECT_EQ(1u, browser_->GetWebStateList()->GetGroups().size());
-  EXPECT_EQ(1, browser_->GetWebStateList()->count());
-
-  TabGroupsPanelItem* item = [[TabGroupsPanelItem alloc]
-      initWithSavedTabGroupID:group.saved_guid()
-                 sharingState:SharingState::kNotShared];
-  [mediator deleteSyncedTabGroup:item.savedTabGroupID];
-
-  // Check if the number of groups and tabs is 0.
-  EXPECT_EQ(0u, browser_->GetWebStateList()->GetGroups().size());
-  EXPECT_EQ(0, browser_->GetWebStateList()->count());
-}
-
 // Tests that `facePileProviderForItem` returns an UIView when the group is
 // shared.
 TEST_F(TabGroupsPanelMediatorTest, facePileProviderForItem) {

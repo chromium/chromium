@@ -98,17 +98,6 @@ class WebStateID;
 // Deletes the saved group with `savedID`.
 - (void)deleteSavedGroupWithID:(const base::Uuid&)savedID;
 
-// Ungroups all tabs in `tabGroupItem`. The tabs in the group remain open.
-- (void)ungroupGroup:(TabGroupItem*)tabGroupItem;
-
-// Closes and deletes all tabs in `tabGroupItem`.
-- (void)deleteGroup:(TabGroupItem*)tabGroupItem;
-
-// Completes the final removal of the last tab from its shared group. The last
-// tab is temporarily saved until this function is triggered upon user
-// confirmation.
-- (void)closeSavedTabFromGroup:(TabGroupItem*)tabGroupItem;
-
 @end
 
 #endif  // IOS_CHROME_BROWSER_TAB_SWITCHER_TAB_STRIP_COORDINATOR_TAB_STRIP_MEDIATOR_H_

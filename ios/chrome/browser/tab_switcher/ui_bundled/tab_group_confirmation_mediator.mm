@@ -14,6 +14,7 @@
 #import "components/saved_tab_groups/public/saved_tab_group.h"
 #import "components/saved_tab_groups/public/tab_group_sync_service.h"
 #import "components/tab_groups/tab_group_id.h"
+#import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_util.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
@@ -87,6 +88,53 @@ const TabGroup* GroupWithLocalID(WebStateList* web_state_list,
     return nil;
   }
   return base::SysUTF16ToNSString(savedGroup->title());
+}
+
+- (BOOL)ungroupGroupWithID:(const tab_groups::TabGroupId&)groupID {
+  auto [tabGroup, webStateList] = [self localGroupWithID:groupID];
+  if (!tabGroup ||
+      tab_groups::utils::IsTabGroupShared(tabGroup, _tabGroupSyncService)) {
+    return NO;
+  }
+  const WebStateList::ScopedBatchOperation batch =
+      webStateList->StartBatchOperation();
+  webStateList->DeleteGroup(tabGroup);
+  return YES;
+}
+
+- (BOOL)deleteGroupWithID:(const tab_groups::EitherGroupID&)groupID {
+  if (std::holds_alternative<tab_groups::TabGroupId>(groupID)) {
+    auto [tabGroup, webStateList] =
+        [self localGroupWithID:std::get<tab_groups::TabGroupId>(groupID)];
+    if (!tabGroup ||
+        tab_groups::utils::IsTabGroupShared(tabGroup, _tabGroupSyncService)) {
+      return NO;
+    }
+    CloseAllWebStatesInGroup(*webStateList, tabGroup,
+                             WebStateList::ClosingReason::kUserAction);
+    return YES;
+  }
+
+  const base::Uuid& syncID = std::get<base::Uuid>(groupID);
+  std::optional<tab_groups::SavedTabGroup> savedGroup =
+      [self savedGroupWithID:syncID];
+  if (!savedGroup || savedGroup->is_shared_tab_group() || !_browserList) {
+    return NO;
+  }
+  tab_groups::utils::LocalTabGroupInfo info =
+      tab_groups::utils::GetLocalTabGroupInfo(_browserList, *savedGroup);
+  if (info.tab_group && info.web_state_list) {
+    // Delete the group and tabs in the group locally. It automatically updates
+    // the tab group sync service. Closing all the tabs destroys the group, so
+    // clear the pointer to it first to avoid leaving it dangling.
+    CloseAllWebStatesInGroup(*info.web_state_list,
+                             info.tab_group.ExtractAsDangling(),
+                             WebStateList::ClosingReason::kUserAction);
+  } else {
+    // The group doesn't exist locally. Delete it from the sync service.
+    _tabGroupSyncService->RemoveGroup(syncID);
+  }
+  return YES;
 }
 
 #pragma mark - Private

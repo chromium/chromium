@@ -86,9 +86,6 @@ class WebStateList;
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
-// Deletes a synced group for `syncID`.
-- (void)deleteSyncedTabGroup:(const base::Uuid&)syncID;
-
 // Disconnects the mediator.
 - (void)disconnect;
 

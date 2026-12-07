@@ -5,7 +5,8 @@
 #import "ios/chrome/browser/tab_switcher/tab_strip/coordinator/tab_strip_coordinator.h"
 
 #import "base/check_op.h"
-#import "base/notreached.h"
+#import "base/metrics/user_metrics.h"
+#import "base/metrics/user_metrics_action.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/uuid.h"
 #import "components/collaboration/public/collaboration_flow_entry_point.h"
@@ -379,11 +380,9 @@ constexpr CGFloat kFacePileAvatarSize = 16;
                          groupID:tabGroup->tab_group_id()
                       sourceView:sourceView];
   __weak TabStripCoordinator* weakSelf = self;
-  _tabGroupConfirmationCoordinator.primaryAction = ^{
-    [weakSelf executeNonSharedActionType:actionType tabGroupItem:tabGroupItem];
-  };
   _tabGroupConfirmationCoordinator.completion = ^(BOOL confirmed) {
-    [weakSelf stopTabGroupConfirmationCoordinator];
+    [weakSelf handleTabGroupConfirmationCompletedWithActionType:actionType
+                                                      confirmed:confirmed];
   };
   [_tabGroupConfirmationCoordinator start];
   self.tabStripViewController.tabGroupConfirmationHandler =
@@ -435,22 +434,29 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 
 #pragma mark - Private
 
-// Executes the confirmed non-shared `actionType` on `tabGroupItem`.
-// TODO(crbug.com/545566706): Remove once `TabGroupConfirmationCoordinator`
-// executes non-shared actions.
-- (void)executeNonSharedActionType:(TabGroupActionType)actionType
-                      tabGroupItem:(TabGroupItem*)tabGroupItem {
-  switch (actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
-      [_mediator ungroupGroup:tabGroupItem];
-      break;
-    case TabGroupActionType::kDeleteTabGroup:
-      [_mediator deleteGroup:tabGroupItem];
-      break;
-    case TabGroupActionType::kLeaveSharedTabGroup:
-    case TabGroupActionType::kDeleteSharedTabGroup:
-      NOTREACHED();
+// Records metrics on confirmed tab strip group actions and stops the
+// confirmation coordinator.
+- (void)handleTabGroupConfirmationCompletedWithActionType:
+            (TabGroupActionType)actionType
+                                                confirmed:(BOOL)confirmed {
+  if (confirmed) {
+    switch (actionType) {
+      case TabGroupActionType::kUngroupTabGroup:
+        base::RecordAction(
+            base::UserMetricsAction("MobileTabStripUngroupTabs"));
+        break;
+      case TabGroupActionType::kDeleteTabGroup:
+        base::RecordAction(
+            base::UserMetricsAction("MobileTabStripDeleteGroup"));
+        break;
+      case TabGroupActionType::kLeaveSharedTabGroup:
+      case TabGroupActionType::kDeleteSharedTabGroup:
+        // Shared group leave/delete metrics are recorded by
+        // `CollaborationService`.
+        break;
+    }
   }
+  [self stopTabGroupConfirmationCoordinator];
 }
 
 // Stops `_tabGroupConfirmationCoordinator`.
@@ -486,17 +492,6 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 - (void)dismissAlertCoordinator {
   [_alertCoordinator stop];
   _alertCoordinator = nil;
-}
-
-// Helper method to open a new tab when the last tab of a shared group is
-// closed. By doing that, the user is keeping the group instead of deleting it.
-- (void)replaceLastTabByNewTabInGroup:(TabGroupItem*)tabGroupItem {
-  if (tabGroupItem) {
-    [_mediator addNewTabInGroup:tabGroupItem];
-    [_mediator closeSavedTabFromGroup:tabGroupItem];
-  }
-  [_tabGroupConfirmationCoordinator stop];
-  _tabGroupConfirmationCoordinator = nil;
 }
 
 // Shows the "share" or "manage" screen for the `group`. The choice is

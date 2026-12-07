@@ -31,6 +31,7 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_container_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_item_identifier.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/tab_group_grid_view_controller.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_mode_holder.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/create_tab_group_coordinator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/recent_activity_coordinator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_coordinator.h"
@@ -235,6 +236,11 @@
   if (!group) {
     return;
   }
+  GridItemIdentifier* searchItemToRemove = nil;
+  if (self.modeHolder.mode == TabGridMode::kSearch &&
+      !self.browser->GetWebStateList()->ContainsGroup(group.get())) {
+    searchItemToRemove = [GridItemIdentifier groupIdentifier:group.get()];
+  }
   [self stopTabGroupConfirmationCoordinator];
   _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
       initWithBaseViewController:self.baseViewController
@@ -243,11 +249,9 @@
                          groupID:group->tab_group_id()
                       sourceView:sourceView];
   __weak BaseGridCoordinator* weakSelf = self;
-  _tabGroupConfirmationCoordinator.primaryAction = ^{
-    [weakSelf executeNonSharedActionType:actionType group:group];
-  };
   _tabGroupConfirmationCoordinator.completion = ^(BOOL confirmed) {
-    [weakSelf handleTabGroupConfirmationCompleted:confirmed];
+    [weakSelf handleTabGroupConfirmationCompleted:confirmed
+                               searchItemToRemove:searchItemToRemove];
   };
   [_tabGroupConfirmationCoordinator start];
   self.gridViewController.tabGroupConfirmationHandler =
@@ -411,31 +415,15 @@
 
 #pragma mark - Private
 
-// Executes the confirmed non-shared `actionType` on `group`.
-// TODO(crbug.com/545566706): Remove once `TabGroupConfirmationCoordinator`
-// executes non-shared actions.
-- (void)executeNonSharedActionType:(TabGroupActionType)actionType
-                             group:(base::WeakPtr<const TabGroup>)group {
-  if (!group) {
-    return;
-  }
-  switch (actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
-      [self.mediator ungroupTabGroup:group.get()];
-      break;
-    case TabGroupActionType::kDeleteTabGroup:
-      [self.mediator closeTabGroup:group.get() andDeleteGroup:YES];
-      break;
-    case TabGroupActionType::kLeaveSharedTabGroup:
-    case TabGroupActionType::kDeleteSharedTabGroup:
-      NOTREACHED();
-  }
-}
-
 // Handles completion of `_tabGroupConfirmationCoordinator`.
-- (void)handleTabGroupConfirmationCompleted:(BOOL)confirmed {
-  if (confirmed && _tabGroupCoordinator) {
-    [self hideTabGroup];
+- (void)handleTabGroupConfirmationCompleted:(BOOL)confirmed
+                         searchItemToRemove:
+                             (GridItemIdentifier*)searchItemToRemove {
+  if (confirmed) {
+    [self.mediator didConfirmTabGroupActionWithSearchItem:searchItemToRemove];
+    if (_tabGroupCoordinator) {
+      [self hideTabGroup];
+    }
   }
   [self stopTabGroupConfirmationCoordinator];
 }

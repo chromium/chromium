@@ -307,8 +307,6 @@ NSMutableArray<TabStripItemIdentifier*>* CreateItemIdentifiers(
   std::set<tab_groups::LocalTabGroupID> _dirtyGroups;
   // `YES` if a local drag operation is in progress.
   BOOL _localDragInProgress;
-  // Tab to close when user confirm closing action.
-  TabSwitcherItem* _tabToClose;
 }
 
 - (instancetype)
@@ -453,46 +451,6 @@ NSMutableArray<TabStripItemIdentifier*>* CreateItemIdentifiers(
 
 - (void)deleteSavedGroupWithID:(const base::Uuid&)savedID {
   _tabGroupSyncService->RemoveGroup(savedID);
-}
-
-- (void)ungroupGroup:(TabGroupItem*)tabGroupItem {
-  if (!self.webStateList || !tabGroupItem.tabGroup) {
-    return;
-  }
-  base::RecordAction(base::UserMetricsAction("MobileTabStripUngroupTabs"));
-
-  const WebStateList::ScopedBatchOperation batch =
-      self.webStateList->StartBatchOperation();
-  self.webStateList->DeleteGroup(tabGroupItem.tabGroup);
-}
-
-- (void)deleteGroup:(TabGroupItem*)tabGroupItem {
-  if (!self.webStateList || !tabGroupItem.tabGroup) {
-    return;
-  }
-  base::RecordAction(base::UserMetricsAction("MobileTabStripDeleteGroup"));
-  CloseAllWebStatesInGroup(*_webStateList, tabGroupItem.tabGroup,
-                           WebStateList::ClosingReason::kUserAction);
-}
-
-- (void)closeSavedTabFromGroup:(TabGroupItem*)tabGroupItem {
-  if (!self.webStateList) {
-    return;
-  }
-  int index = GetWebStateIndex(
-      self.webStateList,
-      WebStateSearchCriteria{
-          .identifier = _tabToClose.identifier,
-          .pinned_state = WebStateSearchCriteria::PinnedState::kNonPinned,
-      });
-  if (index == WebStateList::kInvalidIndex) {
-    return;
-  }
-  CHECK_EQ(tabGroupItem.tabGroup,
-           self.webStateList->GetGroupOfWebStateAt(index));
-  self.webStateList->CloseWebStateAt(index,
-                                     WebStateList::ClosingReason::kUserAction);
-  _tabToClose = nil;
 }
 
 #pragma mark - Public properties

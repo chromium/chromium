@@ -132,6 +132,7 @@ source_set("unit_tests") {
     "//components/collaboration/public",
     "//components/saved_tab_groups/public",
     "//components/saved_tab_groups/test_support",
+    "//components/sync/base",
     "//components/tab_groups",
     "//ios/chrome/browser/collaboration/model",
     "//ios/chrome/browser/favicon/model",

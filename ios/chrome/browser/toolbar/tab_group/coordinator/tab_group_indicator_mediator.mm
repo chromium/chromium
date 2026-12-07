@@ -176,22 +176,6 @@ using tab_groups::SharingState;
   return tabGroup;
 }
 
-- (void)ungroupTabGroup:(const TabGroup*)tabGroup {
-  if (![self isActiveLocalTabGroup:tabGroup]) {
-    return;
-  }
-  const WebStateList::ScopedBatchOperation batch =
-      _webStateList->StartBatchOperation();
-  _webStateList->DeleteGroup(tabGroup);
-}
-
-- (void)deleteTabGroup:(const TabGroup*)tabGroup {
-  if (![self isActiveLocalTabGroup:tabGroup]) {
-    return;
-  }
-  [self closeTabGroup:tabGroup andDeleteGroup:YES];
-}
-
 - (BOOL)isActiveSharedTabGroup:(const TabGroup*)tabGroup {
   if (!_webStateList || !tabGroup) {
     return NO;
@@ -321,7 +305,9 @@ using tab_groups::SharingState;
   if (!tabGroup) {
     return;
   }
-  [self closeTabGroup:tabGroup andDeleteGroup:NO];
+  [_delegate showTabGroupIndicatorSnackbarAfterClosingGroup];
+  tab_groups::utils::CloseTabGroupLocally(tabGroup, _webStateList.get(),
+                                          _tabGroupSyncService);
 }
 
 #pragma mark - SceneStateObserver
@@ -458,31 +444,6 @@ using tab_groups::SharingState;
   [_consumer
       setFacePileProvider:[_delegate facePileProviderForGroupID:savedCollabID
                                                                     .value()]];
-}
-
-// Closes all tabs in `tabGroup`. If `deleteGroup` is false, the group is closed
-// locally.
-- (void)closeTabGroup:(const TabGroup*)tabGroup
-       andDeleteGroup:(BOOL)deleteGroup {
-  if (!deleteGroup) {
-    [_delegate showTabGroupIndicatorSnackbarAfterClosingGroup];
-    tab_groups::utils::CloseTabGroupLocally(tabGroup, _webStateList.get(),
-                                            _tabGroupSyncService);
-  } else {
-    // Using `CloseAllWebStatesInGroup` will result in calling the web state
-    // list observers which will take care of updating the consumer.
-    CloseAllWebStatesInGroup(*_webStateList, tabGroup,
-                             WebStateList::ClosingReason::kUserAction);
-  }
-}
-
-// Returns YES if `tabGroup` is still the active non-shared group.
-- (BOOL)isActiveLocalTabGroup:(const TabGroup*)tabGroup {
-  if (!_webStateList || !tabGroup) {
-    return NO;
-  }
-  return tabGroup == [self currentTabGroup] &&
-         !tab_groups::utils::IsTabGroupShared(tabGroup, _tabGroupSyncService);
 }
 
 // Returns the current tab group.

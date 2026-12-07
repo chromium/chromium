@@ -6,7 +6,6 @@
 
 #import "base/check_op.h"
 #import "base/strings/sys_string_conversions.h"
-#import "base/uuid.h"
 #import "components/prefs/pref_service.h"
 #import "components/saved_tab_groups/public/tab_group_sync_service.h"
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
@@ -185,10 +184,6 @@ constexpr CGFloat kFacePileAvatarSize = 24;
                          groupID:item.savedTabGroupID
                       sourceView:sourceView];
   __weak TabGroupsPanelCoordinator* weakSelf = self;
-  const base::Uuid syncID = item.savedTabGroupID;
-  _tabGroupConfirmationCoordinator.primaryAction = ^{
-    [weakSelf deleteSyncedTabGroup:syncID];
-  };
   _tabGroupConfirmationCoordinator.completion = ^(BOOL confirmed) {
     [weakSelf stopTabGroupConfirmationCoordinator];
   };
@@ -226,13 +221,6 @@ constexpr CGFloat kFacePileAvatarSize = 24;
 }
 
 #pragma mark - Private
-
-// Deletes the synced tab group with `syncID`.
-// TODO(crbug.com/545566706): Remove once `TabGroupConfirmationCoordinator`
-// executes non-shared actions.
-- (void)deleteSyncedTabGroup:(const base::Uuid&)syncID {
-  [_mediator deleteSyncedTabGroup:syncID];
-}
 
 // Stops `_tabGroupConfirmationCoordinator`.
 - (void)stopTabGroupConfirmationCoordinator {

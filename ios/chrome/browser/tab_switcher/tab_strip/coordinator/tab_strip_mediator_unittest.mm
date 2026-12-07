@@ -1095,50 +1095,6 @@ TEST_F(TabStripMediatorTest, AddTabInGroupOutsideOfGroup) {
   EXPECT_EQ(nullptr, web_state_list_->GetGroupOfWebStateAt(3));
 }
 
-// Tests that ungrouping tabs in a group works.
-TEST_F(TabStripMediatorTest, UngroupTabs) {
-  AddWebState();
-  AddWebState();
-  const TabGroup* group =
-      web_state_list_->CreateGroup({0, 1}, {}, TabGroupId::GenerateNew());
-  TabGroupItem* groupItem = [[TabGroupItem alloc] initWithTabGroup:group];
-
-  InitializeMediator();
-
-  ASSERT_EQ(1, web_state_list_->active_index());
-  ASSERT_EQ(2, web_state_list_->count());
-  ASSERT_TRUE(web_state_list_->ContainsGroup(group));
-
-  [mediator_ ungroupGroup:groupItem];
-
-  // Check model is updated.
-  EXPECT_EQ(1, web_state_list_->active_index());
-  EXPECT_EQ(2, web_state_list_->count());
-  EXPECT_FALSE(web_state_list_->ContainsGroup(group));
-}
-
-// Tests that deleting a group works.
-TEST_F(TabStripMediatorTest, DeleteGroup) {
-  AddWebState();
-  AddWebState();
-  const TabGroup* group =
-      web_state_list_->CreateGroup({0, 1}, {}, TabGroupId::GenerateNew());
-  TabGroupItem* groupItem = [[TabGroupItem alloc] initWithTabGroup:group];
-
-  InitializeMediator();
-
-  ASSERT_EQ(1, web_state_list_->active_index());
-  ASSERT_EQ(2, web_state_list_->count());
-  ASSERT_TRUE(web_state_list_->ContainsGroup(group));
-
-  [mediator_ deleteGroup:groupItem];
-
-  // Check model is updated.
-  EXPECT_EQ(WebStateList::kInvalidIndex, web_state_list_->active_index());
-  EXPECT_EQ(0, web_state_list_->count());
-  EXPECT_FALSE(web_state_list_->ContainsGroup(group));
-}
-
 // Tests that closing a group works.
 TEST_F(TabStripMediatorTest, CloseGroup) {
   AddWebState();

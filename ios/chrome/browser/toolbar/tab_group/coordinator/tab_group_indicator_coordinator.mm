@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/toolbar/tab_group/coordinator/tab_group_indicator_coordinator.h"
 
 #import "base/memory/weak_ptr.h"
-#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/collaboration/public/collaboration_flow_entry_point.h"
 #import "components/collaboration/public/collaboration_flow_type.h"
@@ -162,10 +161,6 @@ constexpr CGFloat kFacePileAvatarSize = 20;
                          groupID:groupID
                       sourceView:_view];
   __weak __typeof(self) weakSelf = self;
-  base::WeakPtr<const TabGroup> weakGroup = tabGroup->GetWeakPtr();
-  _tabGroupConfirmationCoordinator.primaryAction = ^{
-    [weakSelf executeNonSharedActionType:actionType tabGroup:weakGroup];
-  };
   _tabGroupConfirmationCoordinator.completion = ^(BOOL confirmed) {
     [weakSelf stopTabGroupConfirmationCoordinator];
   };
@@ -331,24 +326,6 @@ constexpr CGFloat kFacePileAvatarSize = 20;
   _createTabGroupCoordinator.delegate = nil;
   [_createTabGroupCoordinator stop];
   _createTabGroupCoordinator = nil;
-}
-
-// Executes the confirmed non-shared `actionType` on `tabGroup`.
-// TODO(crbug.com/545566706): Remove once `TabGroupConfirmationCoordinator`
-// executes non-shared actions.
-- (void)executeNonSharedActionType:(TabGroupActionType)actionType
-                          tabGroup:(base::WeakPtr<const TabGroup>)tabGroup {
-  switch (actionType) {
-    case TabGroupActionType::kUngroupTabGroup:
-      [_mediator ungroupTabGroup:tabGroup.get()];
-      break;
-    case TabGroupActionType::kDeleteTabGroup:
-      [_mediator deleteTabGroup:tabGroup.get()];
-      break;
-    case TabGroupActionType::kLeaveSharedTabGroup:
-    case TabGroupActionType::kDeleteSharedTabGroup:
-      NOTREACHED();
-  }
 }
 
 // Stops `_tabGroupConfirmationCoordinator`.

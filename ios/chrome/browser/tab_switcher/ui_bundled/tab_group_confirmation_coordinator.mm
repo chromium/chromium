@@ -50,7 +50,7 @@ using ResultCallback =
   tab_groups::EitherGroupID _groupID;
   // The source view where the confirmation dialog anchors to.
   UIView* _sourceView;
-  // Resolves the target tab group.
+  // Resolves and mutates the target tab group.
   TabGroupConfirmationMediator* _mediator;
   // The resolved title of the tab group, used in shared-group confirmation
   // messages.
@@ -96,7 +96,6 @@ using ResultCallback =
       CHECK(std::holds_alternative<tab_groups::TabGroupId>(_groupID));
       [[fallthrough]];
     case TabGroupActionType::kDeleteTabGroup:
-      CHECK(self.primaryAction);
       if (![_mediator hasGroupWithID:_groupID]) {
         [self completeWithConfirmed:NO];
         return;
@@ -115,7 +114,6 @@ using ResultCallback =
   // Clear `completion` before dismissing so direct `-stop` calls from the
   // parent coordinator do not re-enter the completion block.
   self.completion = nil;
-  self.primaryAction = nil;
   [self dismissActionSheetCoordinator];
   [self runLeaveOrDeleteResultCallbackWithOutcome:
             CollaborationControllerDelegate::Outcome::kCancel];
@@ -231,19 +229,19 @@ using ResultCallback =
   // observer that calls `-stop` does not swallow the completion callback.
   TabGroupConfirmationCompletionBlock completion = self.completion;
   self.completion = nil;
+  // Retain the mediator, as a synchronous `-stop` would otherwise release it
+  // while it is mutating the `WebStateList`.
+  TabGroupConfirmationMediator* mediator = _mediator;
 
   BOOL executed = NO;
   switch (_actionType) {
     case TabGroupActionType::kUngroupTabGroup:
-    case TabGroupActionType::kDeleteTabGroup: {
-      TabGroupActionBlock primaryAction = self.primaryAction;
-      self.primaryAction = nil;
-      if (primaryAction) {
-        primaryAction();
-        executed = YES;
-      }
+      executed = [mediator
+          ungroupGroupWithID:std::get<tab_groups::TabGroupId>(_groupID)];
       break;
-    }
+    case TabGroupActionType::kDeleteTabGroup:
+      executed = [mediator deleteGroupWithID:_groupID];
+      break;
     case TabGroupActionType::kLeaveSharedTabGroup:
     case TabGroupActionType::kDeleteSharedTabGroup:
       executed = _leaveOrDeleteResultCallback ? YES : NO;

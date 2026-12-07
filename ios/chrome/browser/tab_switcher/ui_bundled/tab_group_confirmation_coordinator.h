@@ -14,9 +14,6 @@
 class Browser;
 enum class TabGroupActionType;
 
-// Block modifying a tab group.
-typedef void (^TabGroupActionBlock)();
-
 // Called when the flow ends. `confirmed` is YES if the user confirmed and the
 // action was performed or, for shared groups, requested.
 typedef void (^TabGroupConfirmationCompletionBlock)(BOOL confirmed);
@@ -30,10 +27,6 @@ typedef void (^TabGroupConfirmationCompletionBlock)(BOOL confirmed);
 // confirms. Once confirmed, it is called even if `-stop` is called while the
 // action runs.
 @property(nonatomic, copy) TabGroupConfirmationCompletionBlock completion;
-
-// Runs a confirmed ungroup or delete. Required for those actions only.
-// TODO(crbug.com/545566706): Remove once the coordinator runs them.
-@property(nonatomic, copy) TabGroupActionBlock primaryAction;
 
 // `groupID` is a local `TabGroupId` or a synced `Uuid`. `sourceView` anchors
 // the popover on iPad.

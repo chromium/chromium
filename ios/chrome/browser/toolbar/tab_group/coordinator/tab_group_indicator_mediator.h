@@ -74,12 +74,6 @@ class WebStateList;
 // `nullptr` otherwise.
 - (const TabGroup*)activeTabGroupWithID:(tab_groups::TabGroupId)groupID;
 
-// Ungroups `tabGroup` if it is still the active non-shared group.
-- (void)ungroupTabGroup:(const TabGroup*)tabGroup;
-
-// Deletes `tabGroup` if it is still the active non-shared group.
-- (void)deleteTabGroup:(const TabGroup*)tabGroup;
-
 // Returns YES if `tabGroup` is still the active shared group.
 - (BOOL)isActiveSharedTabGroup:(const TabGroup*)tabGroup;
 

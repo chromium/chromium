@@ -12,6 +12,7 @@
 #import "components/saved_tab_groups/public/saved_tab_group.h"
 #import "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
 #import "components/saved_tab_groups/test_support/saved_tab_group_test_utils.h"
+#import "components/sync/base/collaboration_id.h"
 #import "components/tab_groups/tab_group_id.h"
 #import "components/tab_groups/tab_group_visual_data.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -75,6 +76,15 @@ class TabGroupConfirmationMediatorTest : public PlatformTest {
         title, tab_groups::TabGroupColorId::kBlue);
     return web_state_list->CreateGroup({index}, visual_data,
                                        TabGroupId::GenerateNew());
+  }
+
+  // Adds a shared saved group to `sync_service_` for the local `group`.
+  void MakeGroupShared(const TabGroup* group) {
+    tab_groups::SavedTabGroup saved_group =
+        tab_groups::test::CreateTestSavedTabGroup();
+    saved_group.SetLocalGroupId(group->tab_group_id());
+    saved_group.SetCollaborationId(syncer::CollaborationId("collab_id"));
+    sync_service_.AddGroup(saved_group);
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -162,4 +172,145 @@ TEST_F(TabGroupConfirmationMediatorTest, DisconnectedMediatorFindsNothing) {
 
   EXPECT_FALSE([mediator_ hasGroupWithID:group->tab_group_id()]);
   EXPECT_FALSE([mediator_ hasGroupWithID:saved_group.saved_guid()]);
+}
+
+// Tests that ungrouping a local group deletes the group while keeping its tabs.
+TEST_F(TabGroupConfirmationMediatorTest, UngroupLocalGroup) {
+  const TabGroup* group = AddGroupToBrowser(&*browser_);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  EXPECT_TRUE([mediator_ ungroupGroupWithID:group->tab_group_id()]);
+
+  EXPECT_EQ(0u, browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
+}
+
+// Tests that ungrouping finds and ungroups a group in another browser window
+// (e.g., cross-window Tab Grid search).
+TEST_F(TabGroupConfirmationMediatorTest, UngroupGroupFromAnotherBrowser) {
+  const TabGroup* group = AddGroupToBrowser(&*other_browser_);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  EXPECT_TRUE([mediator_ ungroupGroupWithID:group->tab_group_id()]);
+
+  EXPECT_EQ(0u, other_browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(1, other_browser_->GetWebStateList()->count());
+}
+
+// Tests that ungrouping works in incognito without a sync service.
+TEST_F(TabGroupConfirmationMediatorTest, UngroupGroupInIncognito) {
+  otr_browser_.emplace(profile_->GetOffTheRecordProfile());
+  const TabGroup* group = AddGroupToBrowser(&*otr_browser_);
+  CreateMediator(&*otr_browser_, /*sync_service=*/nullptr, /*incognito=*/true);
+
+  EXPECT_TRUE([mediator_ ungroupGroupWithID:group->tab_group_id()]);
+
+  EXPECT_EQ(0u, otr_browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(1, otr_browser_->GetWebStateList()->count());
+}
+
+// Tests that ungrouping is ignored and returns NO for a missing group.
+TEST_F(TabGroupConfirmationMediatorTest, UngroupMissingGroup) {
+  AddGroupToBrowser(&*browser_);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  EXPECT_FALSE([mediator_ ungroupGroupWithID:TabGroupId::GenerateNew()]);
+
+  EXPECT_EQ(1u, browser_->GetWebStateList()->GetGroups().size());
+}
+
+// Tests that ungrouping is ignored and returns NO for a shared group.
+TEST_F(TabGroupConfirmationMediatorTest, UngroupSharedGroupIgnored) {
+  const TabGroup* group = AddGroupToBrowser(&*browser_);
+  MakeGroupShared(group);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  EXPECT_FALSE([mediator_ ungroupGroupWithID:group->tab_group_id()]);
+
+  EXPECT_EQ(1u, browser_->GetWebStateList()->GetGroups().size());
+}
+
+// Tests that deleting a local group closes its tabs and deletes the group.
+TEST_F(TabGroupConfirmationMediatorTest, DeleteLocalGroup) {
+  const TabGroup* group = AddGroupToBrowser(&*browser_);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  EXPECT_TRUE([mediator_ deleteGroupWithID:group->tab_group_id()]);
+
+  EXPECT_EQ(0u, browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(0, browser_->GetWebStateList()->count());
+}
+
+// Tests that deleting a local group in another browser window closes its tabs.
+TEST_F(TabGroupConfirmationMediatorTest, DeleteLocalGroupFromAnotherBrowser) {
+  const TabGroup* group = AddGroupToBrowser(&*other_browser_);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  EXPECT_TRUE([mediator_ deleteGroupWithID:group->tab_group_id()]);
+
+  EXPECT_EQ(0u, other_browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(0, other_browser_->GetWebStateList()->count());
+}
+
+// Tests that deleting by sync ID closes the local tabs when the group is open
+// locally.
+TEST_F(TabGroupConfirmationMediatorTest, DeleteSyncedGroupOpenLocally) {
+  const TabGroup* group = AddGroupToBrowser(&*browser_);
+  tab_groups::SavedTabGroup saved_group =
+      tab_groups::test::CreateTestSavedTabGroup();
+  saved_group.SetLocalGroupId(group->tab_group_id());
+  sync_service_.AddGroup(saved_group);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  EXPECT_TRUE([mediator_ deleteGroupWithID:saved_group.saved_guid()]);
+
+  EXPECT_EQ(0u, browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(0, browser_->GetWebStateList()->count());
+}
+
+// Tests that deleting by sync ID removes the group from the sync service when
+// it does not exist locally.
+TEST_F(TabGroupConfirmationMediatorTest, DeleteSyncedGroupRemoteOnly) {
+  tab_groups::SavedTabGroup saved_group =
+      tab_groups::test::CreateTestSavedTabGroup();
+  const base::Uuid sync_id = saved_group.saved_guid();
+  sync_service_.AddGroup(saved_group);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+
+  EXPECT_TRUE([mediator_ deleteGroupWithID:sync_id]);
+
+  EXPECT_FALSE(sync_service_.GetGroup(sync_id).has_value());
+}
+
+// Tests that deleting is ignored and returns NO for missing groups, including
+// synced groups without a sync service.
+TEST_F(TabGroupConfirmationMediatorTest, DeleteMissingGroup) {
+  AddGroupToBrowser(&*browser_);
+  tab_groups::SavedTabGroup saved_group =
+      tab_groups::test::CreateTestSavedTabGroup();
+  sync_service_.AddGroup(saved_group);
+  CreateMediator();
+
+  EXPECT_FALSE([mediator_ deleteGroupWithID:TabGroupId::GenerateNew()]);
+  EXPECT_FALSE([mediator_ deleteGroupWithID:saved_group.saved_guid()]);
+
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
+  EXPECT_TRUE(sync_service_.GetGroup(saved_group.saved_guid()).has_value());
+}
+
+// Tests that deleting is ignored and returns NO for shared groups, by local or
+// sync ID.
+TEST_F(TabGroupConfirmationMediatorTest, DeleteSharedGroupIgnored) {
+  const TabGroup* group = AddGroupToBrowser(&*browser_);
+  MakeGroupShared(group);
+  CreateMediator(/*browser=*/nullptr, &sync_service_);
+  std::optional<tab_groups::SavedTabGroup> saved_group =
+      sync_service_.GetGroup(group->tab_group_id());
+  ASSERT_TRUE(saved_group.has_value());
+
+  EXPECT_FALSE([mediator_ deleteGroupWithID:group->tab_group_id()]);
+  EXPECT_FALSE([mediator_ deleteGroupWithID:saved_group->saved_guid()]);
+
+  EXPECT_EQ(1u, browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
 }

@@ -245,125 +245,6 @@ class TabGroupIndicatorMediatorTest : public PlatformTest {
   TabGroupIndicatorMediator* mediator_;
 };
 
-// Tests that `ungroupTabGroup:` ungroups the target group when it is active.
-TEST_F(TabGroupIndicatorMediatorTest,
-       UngroupTabGroupSucceedsWhenGroupIsActive) {
-  CreateMediatorWithWebStateList("| [ 0 a* b ] [ 1 c d ] e");
-  base::WeakPtr<const TabGroup> group0 =
-      builder_->GetTabGroupForIdentifier('0')->GetWeakPtr();
-
-  [mediator_ ungroupTabGroup:group0.get()];
-
-  EXPECT_FALSE(group0);
-  EXPECT_EQ("| a* b [ 1 c d ] e", builder_->GetWebStateListDescription());
-}
-
-// Tests that `ungroupTabGroup:` is a no-op when a different group is active.
-TEST_F(TabGroupIndicatorMediatorTest,
-       UngroupTabGroupIgnoredWhenDifferentGroupIsActive) {
-  CreateMediatorWithWebStateList("| [ 0 a b ] [ 1 c* d ] e");
-  base::WeakPtr<const TabGroup> group0 =
-      builder_->GetTabGroupForIdentifier('0')->GetWeakPtr();
-
-  [mediator_ ungroupTabGroup:group0.get()];
-
-  EXPECT_TRUE(group0);
-  EXPECT_EQ("| [ 0 a b ] [ 1 c* d ] e", builder_->GetWebStateListDescription());
-  EXPECT_EQ(0, delegate_.dismissConfirmationCount);
-}
-
-// Tests that `ungroupTabGroup:` is a no-op when the target group is no longer
-// valid.
-TEST_F(TabGroupIndicatorMediatorTest,
-       UngroupTabGroupIgnoredWhenGroupInvalidated) {
-  CreateMediatorWithWebStateList("| [ 0 a b ] [ 1 c* d ] e");
-  const TabGroup* raw_group0 = builder_->GetTabGroupForIdentifier('0');
-  base::WeakPtr<const TabGroup> group0 = raw_group0->GetWeakPtr();
-  browser_->GetWebStateList()->DeleteGroup(raw_group0);
-  ASSERT_FALSE(group0);
-
-  [mediator_ ungroupTabGroup:group0.get()];
-
-  EXPECT_EQ("| a b [ 1 c* d ] e", builder_->GetWebStateListDescription());
-  EXPECT_EQ(0, delegate_.dismissConfirmationCount);
-}
-
-// Tests that local ungroup operations are ignored once the group is shared.
-TEST_F(TabGroupIndicatorMediatorTest, UngroupTabGroupIgnoredWhenGroupIsShared) {
-  CreateMediatorWithWebStateList("| [ 0 a* b ] [ 1 c d ]");
-  const TabGroup* raw_group0 = builder_->GetTabGroupForIdentifier('0');
-  base::WeakPtr<const TabGroup> group0 = raw_group0->GetWeakPtr();
-  MakeGroupShared(raw_group0);
-  delegate_.dismissConfirmationCount = 0;
-
-  [mediator_ ungroupTabGroup:group0.get()];
-
-  EXPECT_TRUE(group0);
-  EXPECT_EQ("| [ 0 a* b ] [ 1 c d ]", builder_->GetWebStateListDescription());
-  EXPECT_EQ(0, delegate_.dismissConfirmationCount);
-}
-
-// Tests that `deleteTabGroup:` closes tabs and deletes the active target group.
-TEST_F(TabGroupIndicatorMediatorTest, DeleteTabGroupSucceedsWhenGroupIsActive) {
-  CreateMediatorWithWebStateList("| [ 0 a* b ] [ 1 c d ] e");
-  base::WeakPtr<const TabGroup> group0 =
-      builder_->GetTabGroupForIdentifier('0')->GetWeakPtr();
-  const TabGroup* group1 = builder_->GetTabGroupForIdentifier('1');
-
-  [mediator_ deleteTabGroup:group0.get()];
-
-  EXPECT_FALSE(group0);
-  EXPECT_EQ(3, browser_->GetWebStateList()->count());
-  EXPECT_EQ(1u, browser_->GetWebStateList()->GetGroups().size());
-  EXPECT_TRUE(browser_->GetWebStateList()->ContainsGroup(group1));
-}
-
-// Tests that `deleteTabGroup:` is a no-op when a different group is active.
-TEST_F(TabGroupIndicatorMediatorTest,
-       DeleteTabGroupIgnoredWhenDifferentGroupIsActive) {
-  CreateMediatorWithWebStateList("| [ 0 a b ] [ 1 c* d ] e");
-  base::WeakPtr<const TabGroup> group0 =
-      builder_->GetTabGroupForIdentifier('0')->GetWeakPtr();
-
-  [mediator_ deleteTabGroup:group0.get()];
-
-  EXPECT_TRUE(group0);
-  EXPECT_EQ("| [ 0 a b ] [ 1 c* d ] e", builder_->GetWebStateListDescription());
-  EXPECT_EQ(0, delegate_.dismissConfirmationCount);
-}
-
-// Tests that `deleteTabGroup:` is a no-op when the target group is invalidated.
-TEST_F(TabGroupIndicatorMediatorTest,
-       DeleteTabGroupIgnoredWhenGroupInvalidated) {
-  CreateMediatorWithWebStateList("| [ 0 a b ] [ 1 c* d ] e");
-  const TabGroup* raw_group0 = builder_->GetTabGroupForIdentifier('0');
-  base::WeakPtr<const TabGroup> group0 = raw_group0->GetWeakPtr();
-  CloseAllWebStatesInGroup(*browser_->GetWebStateList(), raw_group0,
-                           WebStateList::ClosingReason::kUserAction);
-  ASSERT_FALSE(group0);
-  const int count_after_close = browser_->GetWebStateList()->count();
-
-  [mediator_ deleteTabGroup:group0.get()];
-
-  EXPECT_EQ(count_after_close, browser_->GetWebStateList()->count());
-  EXPECT_EQ(1u, browser_->GetWebStateList()->GetGroups().size());
-}
-
-// Tests that local delete operations are ignored once the group is shared.
-TEST_F(TabGroupIndicatorMediatorTest, DeleteTabGroupIgnoredWhenGroupIsShared) {
-  CreateMediatorWithWebStateList("| [ 0 a* b ] [ 1 c d ]");
-  const TabGroup* raw_group0 = builder_->GetTabGroupForIdentifier('0');
-  base::WeakPtr<const TabGroup> group0 = raw_group0->GetWeakPtr();
-  MakeGroupShared(raw_group0);
-  delegate_.dismissConfirmationCount = 0;
-
-  [mediator_ deleteTabGroup:group0.get()];
-
-  EXPECT_TRUE(group0);
-  EXPECT_EQ("| [ 0 a* b ] [ 1 c d ]", builder_->GetWebStateListDescription());
-  EXPECT_EQ(0, delegate_.dismissConfirmationCount);
-}
-
 // Tests that `activeTabGroupWithID:` returns the active group only when the ID
 // matches and the mediator is connected.
 TEST_F(TabGroupIndicatorMediatorTest, ActiveTabGroupWithIDChecksActiveGroup) {
@@ -558,41 +439,14 @@ TEST_F(TabGroupIndicatorMediatorTest,
   EXPECT_EQ(0, delegate_.dismissConfirmationCount);
 }
 
-// Tests that target-bound actions are no-ops when the active tab is ungrouped
-// or the mediator has been disconnected.
+// Tests that `activeTabGroupWithID:` works in incognito mode when
+// `tabGroupSyncService` is nullptr.
 TEST_F(TabGroupIndicatorMediatorTest,
-       ActionsIgnoredWhenActiveTabUngroupedOrDisconnected) {
-  CreateMediatorWithWebStateList("| [ 0 a ] b*");
-  base::WeakPtr<const TabGroup> group0 =
-      builder_->GetTabGroupForIdentifier('0')->GetWeakPtr();
-
-  [mediator_ ungroupTabGroup:group0.get()];
-  [mediator_ deleteTabGroup:group0.get()];
-  EXPECT_TRUE(group0);
-  EXPECT_EQ("| [ 0 a ] b*", builder_->GetWebStateListDescription());
-
-  browser_->GetWebStateList()->ActivateWebStateAt(0);
-  [mediator_ disconnect];
-  [mediator_ ungroupTabGroup:group0.get()];
-  [mediator_ deleteTabGroup:group0.get()];
-  EXPECT_TRUE(group0);
-  EXPECT_EQ("| [ 0 a* ] b", builder_->GetWebStateListDescription());
-}
-
-// Tests that ungrouping works in incognito mode when `tabGroupSyncService` is
-// nullptr.
-TEST_F(TabGroupIndicatorMediatorTest,
-       IncognitoUngroupSucceedsWithoutSyncService) {
+       IncognitoActiveTabGroupWithIDSucceedsWithoutSyncService) {
   CreateMediatorWithWebStateList("| [ 0 a* b ]", /*incognito=*/true);
-  base::WeakPtr<const TabGroup> group0 =
-      builder_->GetTabGroupForIdentifier('0')->GetWeakPtr();
+  const TabGroup* group0 = builder_->GetTabGroupForIdentifier('0');
 
-  ASSERT_EQ(group0.get(),
-            [mediator_ activeTabGroupWithID:group0->tab_group_id()]);
-
-  [mediator_ ungroupTabGroup:group0.get()];
-  EXPECT_FALSE(group0);
-  EXPECT_EQ("| a* b", builder_->GetWebStateListDescription());
+  EXPECT_EQ(group0, [mediator_ activeTabGroupWithID:group0->tab_group_id()]);
 }
 
 }  // namespace

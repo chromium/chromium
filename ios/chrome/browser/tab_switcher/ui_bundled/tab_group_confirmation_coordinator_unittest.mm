@@ -8,6 +8,7 @@
 #import <optional>
 
 #import "base/functional/bind.h"
+#import "base/scoped_observation.h"
 #import "base/uuid.h"
 #import "components/collaboration/public/collaboration_controller_delegate.h"
 #import "components/collaboration/public/collaboration_flow_entry_point.h"
@@ -28,6 +29,7 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
@@ -67,6 +69,22 @@ std::unique_ptr<KeyedService> BuildMockCollaborationService(
   ON_CALL(*mock, GetServiceStatus()).WillByDefault(testing::Return(status));
   return mock;
 }
+
+// Stops `coordinator` on any `WebStateList` change.
+class StopCoordinatorObserver : public WebStateListObserver {
+ public:
+  explicit StopCoordinatorObserver(TabGroupConfirmationCoordinator* coordinator)
+      : coordinator_(coordinator) {}
+
+  void WebStateListDidChange(WebStateList* web_state_list,
+                             const WebStateListChange& change,
+                             const WebStateListStatus& status) override {
+    [coordinator_ stop];
+  }
+
+ private:
+  __weak TabGroupConfirmationCoordinator* coordinator_;
+};
 
 }  // namespace
 
@@ -192,9 +210,6 @@ class TabGroupConfirmationCoordinatorTest : public PlatformTest {
     coordinator.completion = ^(BOOL confirmed) {
       confirmed_result_ = static_cast<bool>(confirmed);
     };
-    coordinator.primaryAction = ^{
-      ++primary_action_count_;
-    };
     return coordinator;
   }
 
@@ -213,12 +228,10 @@ class TabGroupConfirmationCoordinatorTest : public PlatformTest {
   ProceduralBlock cancel_action_ = nil;
   bool action_sheet_started_ = false;
   std::optional<bool> confirmed_result_;
-  int primary_action_count_ = 0;
 };
 
-// Tests that confirming a non-shared action runs `primaryAction` once and
-// invokes `completion` with YES.
-TEST_F(TabGroupConfirmationCoordinatorTest, ConfirmRunsPrimaryAction) {
+// Tests that confirming ungroup deletes the group while keeping its tabs.
+TEST_F(TabGroupConfirmationCoordinatorTest, UngroupLocalTabGroup) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
   TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
       TabGroupActionType::kUngroupTabGroup, group->tab_group_id());
@@ -229,45 +242,20 @@ TEST_F(TabGroupConfirmationCoordinatorTest, ConfirmRunsPrimaryAction) {
 
   destructive_action_();
 
-  EXPECT_EQ(1, primary_action_count_);
+  EXPECT_EQ(0u, browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
   ASSERT_TRUE(confirmed_result_.has_value());
   EXPECT_TRUE(*confirmed_result_);
 
   [coordinator stop];
 }
 
-// Tests that the confirmation sheet is presented for a group in another
-// browser window (e.g., cross-window Tab Grid search).
-TEST_F(TabGroupConfirmationCoordinatorTest, ConfirmGroupFromAnotherBrowser) {
-  const TabGroup* group = AddGroupToBrowser(&*other_browser_);
-  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
-      TabGroupActionType::kDeleteTabGroup, group->tab_group_id());
-
-  [coordinator start];
-  ASSERT_TRUE(action_sheet_started_);
-  ASSERT_NE(nil, destructive_action_);
-
-  destructive_action_();
-
-  EXPECT_EQ(1, primary_action_count_);
-  ASSERT_TRUE(confirmed_result_.has_value());
-  EXPECT_TRUE(*confirmed_result_);
-
-  [coordinator stop];
-}
-
-// Tests that `completion` is still invoked if `primaryAction` synchronously
-// stops the coordinator (e.g. through a `WebStateList` observer).
-TEST_F(TabGroupConfirmationCoordinatorTest,
-       CompletionCalledWhenPrimaryActionStopsCoordinator) {
+// Tests that confirming delete on a local group closes its tabs and deletes
+// the group.
+TEST_F(TabGroupConfirmationCoordinatorTest, DeleteLocalTabGroup) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
   TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
       TabGroupActionType::kDeleteTabGroup, group->tab_group_id());
-  __weak TabGroupConfirmationCoordinator* weak_coordinator = coordinator;
-  coordinator.primaryAction = ^{
-    ++primary_action_count_;
-    [weak_coordinator stop];
-  };
 
   [coordinator start];
   ASSERT_TRUE(action_sheet_started_);
@@ -275,14 +263,63 @@ TEST_F(TabGroupConfirmationCoordinatorTest,
 
   destructive_action_();
 
-  EXPECT_EQ(1, primary_action_count_);
+  EXPECT_EQ(0u, browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(0, browser_->GetWebStateList()->count());
+  ASSERT_TRUE(confirmed_result_.has_value());
+  EXPECT_TRUE(*confirmed_result_);
+
+  [coordinator stop];
+}
+
+// Tests that confirming delete reports `NO` when the group disappears while
+// the confirmation sheet is open.
+TEST_F(TabGroupConfirmationCoordinatorTest,
+       DeleteLocalTabGroupIgnoredWhenGroupRemovedBeforeConfirm) {
+  const TabGroup* group = AddGroupToBrowser(&*browser_);
+  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
+      TabGroupActionType::kDeleteTabGroup, group->tab_group_id());
+
+  [coordinator start];
+  ASSERT_TRUE(action_sheet_started_);
+  ASSERT_NE(nil, destructive_action_);
+
+  // Remove the group before the user confirms.
+  browser_->GetWebStateList()->DeleteGroup(group);
+
+  destructive_action_();
+
+  ASSERT_TRUE(confirmed_result_.has_value());
+  EXPECT_FALSE(*confirmed_result_);
+
+  [coordinator stop];
+}
+
+// Tests that `completion` is still invoked with YES when a `WebStateList`
+// observer synchronously stops the coordinator while the group is deleted.
+TEST_F(TabGroupConfirmationCoordinatorTest,
+       CompletionCalledWhenObserverStopsCoordinatorDuringDelete) {
+  const TabGroup* group = AddGroupToBrowser(&*browser_);
+  TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
+      TabGroupActionType::kDeleteTabGroup, group->tab_group_id());
+  StopCoordinatorObserver observer(coordinator);
+  base::ScopedObservation<WebStateList, WebStateListObserver> observation(
+      &observer);
+  observation.Observe(browser_->GetWebStateList());
+
+  [coordinator start];
+  ASSERT_TRUE(action_sheet_started_);
+  ASSERT_NE(nil, destructive_action_);
+
+  destructive_action_();
+
+  EXPECT_EQ(0, browser_->GetWebStateList()->count());
   ASSERT_TRUE(confirmed_result_.has_value());
   EXPECT_TRUE(*confirmed_result_);
 }
 
-// Tests that cancelling does not run `primaryAction` and invokes `completion`
+// Tests that cancelling leaves the group untouched and invokes `completion`
 // with NO.
-TEST_F(TabGroupConfirmationCoordinatorTest, CancelDoesNotRunPrimaryAction) {
+TEST_F(TabGroupConfirmationCoordinatorTest, CancelDoesNotModifyGroup) {
   const TabGroup* group = AddGroupToBrowser(&*browser_);
   TabGroupConfirmationCoordinator* coordinator = CreateCoordinator(
       TabGroupActionType::kDeleteTabGroup, group->tab_group_id());
@@ -293,7 +330,8 @@ TEST_F(TabGroupConfirmationCoordinatorTest, CancelDoesNotRunPrimaryAction) {
 
   cancel_action_();
 
-  EXPECT_EQ(0, primary_action_count_);
+  EXPECT_EQ(1u, browser_->GetWebStateList()->GetGroups().size());
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
   ASSERT_TRUE(confirmed_result_.has_value());
   EXPECT_FALSE(*confirmed_result_);
 
@@ -312,7 +350,7 @@ TEST_F(TabGroupConfirmationCoordinatorTest, DismissCommandCancelsFlow) {
 
   [coordinator dismissTabGroupConfirmation];
 
-  EXPECT_EQ(0, primary_action_count_);
+  EXPECT_EQ(1u, browser_->GetWebStateList()->GetGroups().size());
   ASSERT_TRUE(confirmed_result_.has_value());
   EXPECT_FALSE(*confirmed_result_);
 
