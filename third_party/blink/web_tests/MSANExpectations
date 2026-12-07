@@ -17,6 +17,10 @@ crbug.com/584454161 [ Linux ] external/wpt/encoding/encodeInto-tail-unmodified.a
 crbug.com/584454161 [ Linux ] external/wpt/encoding/encodeInto-tail-unmodified.any.sharedworker.html [ Skip ]
 crbug.com/584454161 [ Linux ] external/wpt/encoding/encodeInto-tail-unmodified.any.worker.html [ Skip ]
 crbug.com/584512866 [ Linux ] inspector-protocol/worker/worker-no-js-in-interrupt.js [ Skip ]
+# Dozens of WebDriver BiDi round trips across three windows and a bfcache
+# navigation; the BiDi mapper and test JS run in V8's simulator. Takes ~165 s
+# on an idle bot and exceeds the 300 s long timeout under parallel load.
+crbug.com/593725518 [ Linux ] external/wpt/digital-credentials/bfcache-pending-request.https.html [ Skip ]
 
 
 # Deliberate infinite recursion. A JS exception is expected, but may crash with

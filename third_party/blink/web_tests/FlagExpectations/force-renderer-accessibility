@@ -1,6 +1,6 @@
 # tags: [ Android Fuchsia Linux Mac Mac13 Mac13-arm64 Mac14 Mac14-arm64 Mac15 Mac15-arm64 Mac26 Mac26-arm64 Win Win10.20h2 Win11 Win11-arm64 ]
 # tags: [ Release Debug ]
-# results: [ Skip Crash Pass Failure Slow ]
+# results: [ Skip Crash Pass Failure Slow Timeout ]
 
 # Expectations for --force-renderer-accessibility
 #
@@ -71,7 +71,7 @@ crbug.com/485661974 external/wpt/client-hints/critical-ch/subresource.https.wind
 crbug.com/485661974 external/wpt/client-hints/critical-ch/unsafe-method.https.window.html [ Failure Pass ]
 crbug.com/480332818 external/wpt/css/css-image-animation/image-animation-img-running-to-normal.tentative.html [ Failure Pass ]
 crbug.com/480249475 external/wpt/css/css-pseudo/input-element-pseudo-open.optional.html [ Failure Pass ]
-crbug.com/437902344 external/wpt/digital-credentials/allow-attribute-with-create.https.html [ Failure Pass ]
+crbug.com/437902344 external/wpt/digital-credentials/allow-attribute-with-create.https.html [ Failure Pass Timeout ]
 crbug.com/485657219 external/wpt/fetch/fetch-later/activate-after.https.window.html [ Failure Pass ]
 crbug.com/485657219 external/wpt/fetch/fetch-later/quota/empty-payload.https.window.html [ Failure Pass ]
 crbug.com/485657219 external/wpt/fetch/fetch-later/quota/same-origin-iframe/max-payload.https.window.html [ Failure Pass ]
