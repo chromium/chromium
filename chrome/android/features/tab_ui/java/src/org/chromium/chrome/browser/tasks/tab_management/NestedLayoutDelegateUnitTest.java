@@ -621,14 +621,14 @@ public class NestedLayoutDelegateUnitTest {
         when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         // When group removal is active, updateTabGroupTitle should be suppressed.
-        mDelegate.onTabGroupRemoving(TAB_GROUP_ID);
+        mDelegate.onTabGroupRemoving(TabGroupId.fromRawToken(TAB_GROUP_ID));
         mDelegate.didMoveTabOutOfGroup(mTab3, TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         verify(mMediator).clearTabGroupProperties(tab3Model);
         verify(mMediator, never()).updateTabGroupTitle(any());
 
         mDelegate.didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
-        assertFalse(mDelegate.isRemovingTabGroup(TAB_GROUP_ID));
+        assertFalse(mDelegate.isRemovingTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)));
     }
 
     @Test

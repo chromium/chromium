@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "base/android/jni_android.h"
-#include "base/android/token_android.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/tab_list/tab_removed_reason.h"
@@ -217,11 +216,11 @@ void TabModelObserverJniBridge::OnTabGroupCreated(
   }
 }
 
-void TabModelObserverJniBridge::OnTabGroupRemoving(base::Token group_id) {
-  auto tab_group_id = tab_groups::TabGroupId::FromRawToken(group_id);
-  CHECK(!tab_group_id.is_empty());
+void TabModelObserverJniBridge::OnTabGroupRemoving(
+    tab_groups::TabGroupId group_id) {
+  CHECK(!group_id.is_empty());
   for (auto& observer : model_observers_) {
-    observer.OnTabGroupRemoving(tab_group_id);
+    observer.OnTabGroupRemoving(group_id);
   }
 }
 

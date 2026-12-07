@@ -31,7 +31,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -983,9 +982,9 @@ public class TabCollectionsTabModelObserversUnitTest {
         mTabModel.addTab(
                 tab2, 1, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
 
-        Token groupId = new Token(1L, 2L);
-        tab1.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
-        tab2.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
+        TabGroupId groupId = TabGroupId.generateNew();
+        tab1.setTabGroupId(groupId);
+        tab2.setTabGroupId(groupId);
 
         reset(mTabGroupObserver);
         mTabModel.closeTabs(

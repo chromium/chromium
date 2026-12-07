@@ -347,7 +347,7 @@ class GroupedLayoutDelegate extends TabListLayoutDelegate {
             }
             // Update the old group's card if it still has tabs left (if the old group dissolved,
             // didRemoveTabGroup removes its card). Skip updating if the group is being removed.
-            if (!isRemovingTabGroup(oldTabGroupId.getToken())) {
+            if (!isRemovingTabGroup(oldTabGroupId)) {
                 updateGroupCard(oldTabGroupId, /* isUpdatingId= */ true);
             }
             return;

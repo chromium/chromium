@@ -35,7 +35,7 @@ import java.util.Set;
 @NullMarked
 public class GroupedTabListDataProvider extends TabListDataProvider {
     private final boolean mSupportsGroupExpansion;
-    private final Set<Token> mRemovingTabGroupIds;
+    private final Set<TabGroupId> mRemovingTabGroupIds;
 
     /**
      * Constructs a new {@link GroupedTabListDataProvider}.
@@ -178,14 +178,14 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
                     }
 
                     @Override
-                    public void onTabGroupRemoving(Token tabGroupId) {
+                    public void onTabGroupRemoving(TabGroupId tabGroupId) {
                         mRemovingTabGroupIds.add(tabGroupId);
                     }
 
                     @Override
                     public void didRemoveTabGroup(
                             Token oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
-                        mRemovingTabGroupIds.remove(oldTabGroupId);
+                        mRemovingTabGroupIds.remove(TabGroupId.fromRawToken(oldTabGroupId));
                         removeGroupItem(oldTabGroupId);
                     }
                 };
@@ -235,7 +235,7 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
 
     @Override
     protected boolean isGroupRemoving(Token tabGroupId) {
-        return getTabModelIfGroupExists(tabGroupId) == null;
+        return getTabModelIfGroupExists(TabGroupId.fromRawToken(tabGroupId)) == null;
     }
 
     @Override
@@ -310,11 +310,10 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
      * @param tabGroupId The ID of the tab group to move.
      */
     private void moveGroupItem(TabGroupId tabGroupId) {
-        Token token = tabGroupId.getToken();
-        int index = indexOfTabGroupId(token);
+        int index = indexOfTabGroupId(tabGroupId.getToken());
         if (index == TabList.INVALID_TAB_INDEX) return;
 
-        TabModel model = getTabModelIfGroupExists(token);
+        TabModel model = getTabModelIfGroupExists(tabGroupId);
         if (model == null) return;
 
         int count =
@@ -341,14 +340,13 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
     }
 
     private void updateGroupCollapsed(TabGroupId tabGroupId, boolean isCollapsed) {
-        Token token = tabGroupId.getToken();
-        int headerIndex = indexOfTabGroupId(token);
+        int headerIndex = indexOfTabGroupId(tabGroupId.getToken());
         if (headerIndex == TabList.INVALID_TAB_INDEX) return;
 
         TabGroupItem groupItem = (TabGroupItem) mItems.get(headerIndex);
         if (groupItem.isCollapsed() == isCollapsed) return;
 
-        TabModel model = getTabModelIfGroupExists(token);
+        TabModel model = getTabModelIfGroupExists(tabGroupId);
         if (model == null) return;
 
         TabGroupItem updatedGroupItem = groupItem.withCollapsed(isCollapsed);
@@ -390,10 +388,10 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
      *
      * @param tabGroupId The ID of the tab group to check.
      */
-    private @Nullable TabModel getTabModelIfGroupExists(Token tabGroupId) {
+    private @Nullable TabModel getTabModelIfGroupExists(TabGroupId tabGroupId) {
         TabModel model = getTabModelIfTabStateInitialized();
         if (model == null
-                || !model.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))
+                || !model.containsTabGroup(tabGroupId)
                 || mRemovingTabGroupIds.contains(tabGroupId)) {
             return null;
         }

@@ -150,7 +150,7 @@ public interface TabGroupObserver {
      *
      * @param tabGroupId The tab group id being removed.
      */
-    default void onTabGroupRemoving(Token tabGroupId) {}
+    default void onTabGroupRemoving(TabGroupId tabGroupId) {}
 
     /**
      * Called when a tab group is removed from the tab model. This could be the result of merging

@@ -9667,7 +9667,7 @@ public class TabListMediatorUnitTest {
 
         // Ungrouping the last tab dissolves the group: [TAB1, TAB2, TAB3].
         when(mTab1.getTabGroupId()).thenReturn(null);
-        groupObserver.onTabGroupRemoving(TAB_GROUP_ID);
+        groupObserver.onTabGroupRemoving(TabGroupId.fromRawToken(TAB_GROUP_ID));
         groupObserver.didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
         groupObserver.didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
         assertEquals(3, mModelList.size());

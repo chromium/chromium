@@ -342,9 +342,8 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
             mMediator.updateTabGroupTitle(newTabGroupId.getToken());
         }
         if (oldTabGroupId != null && !oldTabGroupId.equals(newTabGroupId)) {
-            Token oldToken = oldTabGroupId.getToken();
-            if (!isRemovingTabGroup(oldToken)) {
-                mMediator.updateTabGroupTitle(oldToken);
+            if (!isRemovingTabGroup(oldTabGroupId)) {
+                mMediator.updateTabGroupTitle(oldTabGroupId.getToken());
             }
         }
     }

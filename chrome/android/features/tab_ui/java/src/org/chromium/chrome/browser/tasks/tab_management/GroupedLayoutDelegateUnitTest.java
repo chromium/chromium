@@ -1012,7 +1012,7 @@ public class GroupedLayoutDelegateUnitTest {
         // Before onTabGroupRemoving, didMoveTabOutOfGroup updates the card.
         // With onTabGroupRemoving(TAB_GROUP_ID), updating the old group is suppressed,
         // but adding the card for the newly ungrouped tab still occurs.
-        delegate.onTabGroupRemoving(TAB_GROUP_ID);
+        delegate.onTabGroupRemoving(TabGroupId.fromRawToken(TAB_GROUP_ID));
         delegate.didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         verify(mMediator, never()).updateTab(anyInt(), any(), anyBoolean(), anyBoolean());

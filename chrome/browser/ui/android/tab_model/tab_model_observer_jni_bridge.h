@@ -19,10 +19,6 @@
 class TabAndroid;
 class TabModel;
 
-namespace base {
-class Token;
-}  // namespace base
-
 namespace split_tabs {
 class SplitTabId;
 class SplitTabVisualData;
@@ -89,7 +85,7 @@ class TabModelObserverJniBridge {
 
   void OnTabGroupCreated(tab_groups::TabGroupId group_id);
 
-  void OnTabGroupRemoving(base::Token group_id);
+  void OnTabGroupRemoving(tab_groups::TabGroupId group_id);
 
   void OnTabGroupMoved(tab_groups::TabGroupId group_id);
 

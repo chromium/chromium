@@ -1063,7 +1063,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     public void notifyWillRemoveTabGroup(TabGroupId tabGroupId) {
         assertOnUiThread();
         for (TabGroupObserver observer : mTabGroupObservers) {
-            observer.onTabGroupRemoving(tabGroupId.getToken());
+            observer.onTabGroupRemoving(tabGroupId);
         }
     }
 
@@ -3126,7 +3126,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 Token token = tabGroupId.getToken();
                 for (TabGroupObserver observer : mTabGroupObservers) {
                     observer.willCloseTabGroup(token, hiding);
-                    observer.onTabGroupRemoving(token);
+                    observer.onTabGroupRemoving(tabGroupId);
                 }
             }
         }

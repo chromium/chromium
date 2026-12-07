@@ -4560,13 +4560,13 @@ public class TabCollectionTabModelImplTest {
         Tab tab1 = createTab();
         List<Tab> tabs = List.of(tab0, tab1);
 
-        AtomicReference<Token> createdTabGroupId = new AtomicReference<>();
+        AtomicReference<TabGroupId> createdTabGroupId = new AtomicReference<>();
         CallbackHelper onTabGroupRemoving = new CallbackHelper();
         TabGroupObserver observer =
                 new TabGroupObserver() {
                     @Override
-                    public void onTabGroupRemoving(Token groupId) {
-                        assertFalse(groupId.isZero());
+                    public void onTabGroupRemoving(TabGroupId groupId) {
+                        assertFalse(groupId.isEmpty());
                         assertEquals(groupId, createdTabGroupId.get());
                         onTabGroupRemoving.notifyCalled();
                     }
@@ -4575,7 +4575,7 @@ public class TabCollectionTabModelImplTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mCollectionModel.addTabGroupObserver(observer);
-                    createdTabGroupId.set(mCollectionModel.createTabGroup(tabs).getToken());
+                    createdTabGroupId.set(mCollectionModel.createTabGroup(tabs));
                     // Closing the tabs will remove the tab group.
                     mCollectionModel.closeTabs(
                             TabClosureParams.closeTabs(tabs).allowUndo(false).build());

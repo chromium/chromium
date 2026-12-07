@@ -49,7 +49,7 @@ import java.util.Set;
 abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
     protected final TabListMediator mMediator;
     protected final TabListModel mModelList;
-    private final Set<Token> mRemovingTabGroupIds = new HashSet<>();
+    private final Set<TabGroupId> mRemovingTabGroupIds = new HashSet<>();
     private @Nullable TabGridAccessibilityHelper mAccessibilityHelper;
 
     TabListLayoutDelegate(TabListMediator mediator, TabListModel modelList) {
@@ -555,7 +555,7 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
     }
 
     @Override
-    public void onTabGroupRemoving(Token tabGroupId) {
+    public void onTabGroupRemoving(TabGroupId tabGroupId) {
         if (!mMediator.supportsTabGroups()) return;
         mRemovingTabGroupIds.add(tabGroupId);
     }
@@ -563,7 +563,7 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
     @Override
     public void didRemoveTabGroup(Token tabGroupId, @DidRemoveTabGroupReason int removalReason) {
         if (!mMediator.supportsTabGroups()) return;
-        mRemovingTabGroupIds.remove(tabGroupId);
+        mRemovingTabGroupIds.remove(TabGroupId.fromRawToken(tabGroupId));
         int index = mModelList.indexFromTabGroupId(tabGroupId);
         if (index != TabModel.INVALID_TAB_INDEX) {
             mModelList.removeAt(index);
@@ -601,10 +601,10 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
     /**
      * Returns whether the tab group is currently being removed from the tab model.
      *
-     * @param tabGroupId The {@link Token} identifying the tab group.
+     * @param tabGroupId The {@link TabGroupId} identifying the tab group.
      * @return True if the tab group is in the process of being removed.
      */
-    boolean isRemovingTabGroup(@Nullable Token tabGroupId) {
+    boolean isRemovingTabGroup(@Nullable TabGroupId tabGroupId) {
         return tabGroupId != null && mRemovingTabGroupIds.contains(tabGroupId);
     }
 
