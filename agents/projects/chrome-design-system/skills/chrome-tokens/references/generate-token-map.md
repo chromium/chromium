@@ -50,21 +50,20 @@ ______________________________________________________________________
 ### Step 1: Read and Parse `figma-variables.md`
 
 1. Read `./figma-variables.md` using `view_file`.
-2. Extract all Figma design variables (e.g., **143 variables** across **11
-   categories**):
-   01. `System & Surface Colors`
-   02. `Primary, Tertiary & Container Colors`
-   03. `State, Ripple & Interaction Colors`
-   04. `Outline, Divider & Component Colors`
-   05. `Reference & Static Colors`
-   06. `Typography (Fonts, Sizes, Weights, Line Heights)`
-   07. `Typography (Composite Text Styles)`
-   08. `Spacing Tokens`
-   09. `Corner Radius Tokens`
-   10. `Elevation & Shadows`
-   11. `Miscellaneous & Gem Tokens`
+2. Extract all Figma design tokens (e.g., **396 tokens** across **5 sections**
+   matching the Figma collections and styles, with subsections per Figma
+   variable path group):
+   1. `Colors` (`desktop/sys/*`, `desktop/ref/*`, `desktop/admin/*`)
+   2. `Chrome typography` (`desktop/font`, `desktop/font_weight`,
+      `desktop/font_size`, `desktop/line_height`)
+   3. `Shape` (`desktop/corner-radius`, `desktop/spacing`)
+   4. `Elevation` (`desktop/elevation/1/elevation/1..5`)
+   5. `Styles` (`Text Styles`, `Effect Styles`, `Paint Styles`)
 3. Identify any variables that cannot be mapped due to empty definitions in
-   Figma (e.g., `gem/gradients/angular`, `gem/gradients/tab-strip`).
+   Figma.
+4. `figma-variables.md` lists light values only. For color tokens, read the
+   `baseline/dark` value of each variable from the `🎨 Colors` collection in the
+   Figma file (file key `qj3RvxSvSMVdw4tcH8GVMX`) for the **Dark Value** column.
 
 ### Step 2: Map Equivalent C++ Identifiers (Views / UI Layer)
 
@@ -101,8 +100,9 @@ Chromium WebUI:
   `ui/webui/resources/cr_elements/cr_shared_vars.css` and
   `ui/color/color_provider_utils.h` for CSS variables such as `--color-sys-*`,
   `--cr-focus-outline-color`, `--cr-hover-background-color`, etc.
-- **Typography & Icon sizes**: Search WebUI shared variables for
-  `--cr-primary-font-family`, `--cr-icon-size`, etc.
+- **Typography & Icon sizes**: Search WebUI shared variables for font and icon
+  size variables, and only use variables that are defined in a shared
+  stylesheet.
 - **Corner radius & Spacing**: Search `cr_shared_vars.css` for
   `--cr-card-border-radius`, `--cr-button-edge-spacing`, `--cr-section-padding`,
   etc.
@@ -134,8 +134,10 @@ Clank:
   `@dimen/button_compat_corner_radius`, `@dimen/popup_bg_corner_radius_*`,
   `@dimen/bookmark_bar_chip_corner_radius`,
   `@dimen/default_favicon_corner_radius`.
-- **Elevation**: Search `ui/android/java/res/values/dimens.xml` for
-  `@dimen/default_elevation_*`.
+- **Elevation**: Search `ui/android/java/res/values/dimens.xml` and
+  `components/browser_ui/styles/android/java/res/values/dimens.xml` for
+  elevation dimens (e.g. `@dimen/default_elevation_0`,
+  `@dimen/dropdown_elevation`).
 
 If no matching Clank token can be found, the result should be **(none)**.
 
@@ -148,12 +150,13 @@ If no matching Clank token can be found, the result should be **(none)**.
    - A `> [!WARNING]` callout box at the top explicitly listing any unmappable
      Figma variables (e.g., variables with empty definitions in
      `figma-variables.md`).
-   - 11 distinct Markdown sections corresponding to the categories in
-     `figma-variables.md`.
+   - 5 top-level Markdown sections (plus subsections) corresponding to the
+     collections and styles in `figma-variables.md`.
    - Standard GitHub-flavored Markdown tables for each category with the
      columns:
      - `Figma Variable Name`
-     - `Value / Definition`
+     - `Light Value` (`baseline/light`)
+     - `Dark Value` (`baseline/dark`; `—` for tokens without color modes)
      - `C++ Equivalent Identifier`
      - `CSS Equivalent Identifier`
      - `Clank (Android) Equivalent`
@@ -164,8 +167,8 @@ If no matching Clank token can be found, the result should be **(none)**.
 
 After creating `tokens.md`:
 
-- State the **total number of Figma variables** processed (e.g., 143 variables
-  across 11 categories).
+- State the **total number of Figma tokens** processed (e.g., 396 tokens across
+  5 sections).
 - Summarize how many variables were successfully mapped to C++ identifiers, CSS
   variables, and Clank Android tokens.
 - Highlight any variables that could not be mapped and were called out in the
