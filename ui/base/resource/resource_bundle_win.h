@@ -16,9 +16,6 @@ namespace ui {
 // resources are not stored in the executable.
 COMPONENT_EXPORT(UI_BASE) void SetResourcesDataDLL(HINSTANCE handle);
 
-// Loads and returns an icon from the app module.
-COMPONENT_EXPORT(UI_BASE) HICON LoadThemeIconFromResourcesDataDLL(int icon_id);
-
 // Loads and returns a cursor from the app module.
 COMPONENT_EXPORT(UI_BASE)
 HCURSOR LoadCursorFromResourcesDataDLL(const wchar_t* cursor_id);

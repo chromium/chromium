@@ -1697,10 +1697,8 @@ void ChromeMainDelegate::PreSandboxStartup() {
 #endif
 
 #if BUILDFLAG(IS_WIN)
-  // TODO(zturner): Throbber icons and cursors are still stored in chrome.dll,
-  // this can be killed once those are merged into resources.pak. See
-  // BrowserFrameViewWin::InitThrobberIcons(), https://crbug.com/41104393 and
-  // https://crbug.com/40748911.
+  // TODO(zturner): Cursors are still stored in chrome.dll. This can be removed
+  // once they are merged into resources.pak. See https://crbug.com/40748911.
   ui::SetResourcesDataDLL(CURRENT_MODULE());
 #endif
 

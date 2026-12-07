@@ -1797,7 +1797,6 @@ if (is_win) {
       ":frame",
       ":minimize_button_metrics_win",
       ":safe_invoke",
-      "//chrome/app:chrome_dll_resources",
       "//chrome/app:command_ids",
       "//chrome/browser/themes",
       "//chrome/browser/ui:layout_constants",

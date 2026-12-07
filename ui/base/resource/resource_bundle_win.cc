@@ -42,10 +42,6 @@ void SetResourcesDataDLL(HINSTANCE handle) {
   resources_data_dll = handle;
 }
 
-HICON LoadThemeIconFromResourcesDataDLL(int icon_id) {
-  return ::LoadIcon(GetCurrentResourceDLL(), MAKEINTRESOURCE(icon_id));
-}
-
 HCURSOR LoadCursorFromResourcesDataDLL(const wchar_t* cursor_id) {
   return ::LoadCursor(GetCurrentResourceDLL(), cursor_id);
 }

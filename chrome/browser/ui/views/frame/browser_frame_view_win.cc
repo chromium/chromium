@@ -8,14 +8,12 @@
 
 #include <algorithm>
 #include <memory>
-#include <utility>
 
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "base/trace_event/common/trace_event_common.h"
 #include "base/trace_event/trace_event.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/app/chrome_dll_resource.h"
 #include "chrome/browser/themes/theme_properties.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -40,7 +38,6 @@
 #include "skia/ext/image_operations.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/base/resource/resource_bundle_win.h"
 #include "ui/base/theme_provider.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/base/win/hwnd_metrics.h"
@@ -53,16 +50,12 @@
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/scoped_canvas.h"
-#include "ui/gfx/win/icon_util.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 #include "ui/views/win/hwnd_util.h"
 #include "ui/views/window/client_view.h"
-
-std::array<HICON, BrowserFrameViewWin::kThrobberIconCount>
-    BrowserFrameViewWin::throbber_icons_;
 
 namespace {
 
@@ -87,12 +80,6 @@ constexpr int kIconTitleSpacing = 5;
 BrowserFrameViewWin::BrowserFrameViewWin(BrowserWidget* widget,
                                          BrowserView* browser_view)
     : BrowserFrameView(widget, browser_view) {
-  // We initialize all fields despite some of them being unused in some modes,
-  // since it's possible for modes to flip dynamically (e.g. if the user enables
-  // a high-contrast theme). Throbber icons are only used when ShowSystemIcon()
-  // is true. Everything else here is only used when
-  // ShouldBrowserCustomDrawTitlebar() is true.
-
   BrowserWindowInterface* browser = browser_view->browser();
   bool supports_title_bar =
       WindowFeatureController::From(browser)->SupportsWindowFeature(
@@ -100,8 +87,6 @@ BrowserFrameViewWin::BrowserFrameViewWin(BrowserWidget* widget,
 
   // Only show icons if the browser supports title bars.
   if (supports_title_bar) {
-    InitThrobberIcons();
-
     AddChildView(views::Builder<TabIconView>()
                      .CopyAddressTo(&window_icon_)
                      .SetModel(this)
@@ -182,16 +167,6 @@ SkColor BrowserFrameViewWin::GetCaptionColor(
 void BrowserFrameViewWin::UpdateThrobber(bool running) {
   if (ShouldShowWindowIcon(TitlebarType::kCustom)) {
     window_icon_->Update();
-  } else if (ShouldShowWindowIcon(TitlebarType::kSystem)) {
-    if (throbber_running_) {
-      if (running) {
-        DisplayNextThrobberFrame();
-      } else {
-        StopThrobber();
-      }
-    } else if (running) {
-      StartThrobber();
-    }
   }
 }
 
@@ -752,93 +727,6 @@ void BrowserFrameViewWin::LayoutClientView() {
     top_inset = browser_widget()->IsFullscreen() ? 0 : WindowTopY();
   }
   client_view_bounds_.Inset(gfx::Insets::TLBR(top_inset, 0, 0, 0));
-}
-
-void BrowserFrameViewWin::StartThrobber() {
-  CHECK(ShouldShowWindowIcon(TitlebarType::kSystem), base::NotFatalUntil::M162);
-  if (!throbber_running_) {
-    throbber_running_ = true;
-    throbber_frame_ = 0;
-    InitThrobberIcons();
-    SendMessage(views::HWNDForWidget(browser_widget()), WM_SETICON,
-                static_cast<WPARAM>(ICON_SMALL),
-                reinterpret_cast<LPARAM>(throbber_icons_[throbber_frame_]));
-  }
-}
-
-void BrowserFrameViewWin::StopThrobber() {
-  CHECK(ShouldShowWindowIcon(TitlebarType::kSystem), base::NotFatalUntil::M162);
-  if (throbber_running_) {
-    throbber_running_ = false;
-
-    base::win::ScopedGDIObject<HICON> previous_small_icon;
-    base::win::ScopedGDIObject<HICON> previous_big_icon;
-    HICON small_icon = nullptr;
-    HICON big_icon = nullptr;
-
-    gfx::ImageSkia icon =
-        GetBrowserView()->GetWindowIcon().Rasterize(GetColorProvider());
-
-    if (!icon.isNull()) {
-      // Keep previous icons alive as long as they are referenced by the HWND.
-      previous_small_icon = std::move(small_window_icon_);
-      previous_big_icon = std::move(big_window_icon_);
-
-      // Take responsibility for eventually destroying the created icons.
-      small_window_icon_ = IconUtil::CreateHICONFromSkBitmapSizedTo(
-          *icon.bitmap(), GetSystemMetrics(SM_CXSMICON),
-          GetSystemMetrics(SM_CYSMICON));
-      big_window_icon_ = IconUtil::CreateHICONFromSkBitmapSizedTo(
-          *icon.bitmap(), GetSystemMetrics(SM_CXICON),
-          GetSystemMetrics(SM_CYICON));
-
-      small_icon = small_window_icon_.get();
-      big_icon = big_window_icon_.get();
-    }
-
-    // Fallback to class icon.
-    if (!small_icon) {
-      small_icon = reinterpret_cast<HICON>(GetClassLongPtr(
-          views::HWNDForWidget(browser_widget()), GCLP_HICONSM));
-    }
-    if (!big_icon) {
-      big_icon = reinterpret_cast<HICON>(
-          GetClassLongPtr(views::HWNDForWidget(browser_widget()), GCLP_HICON));
-    }
-
-    // This will reset the icon which we set in the throbber code.
-    // WM_SETICON with null icon restores the icon for title bar but not
-    // for taskbar. See http://crbug.com/40334833
-    SendMessage(views::HWNDForWidget(browser_widget()), WM_SETICON,
-                static_cast<WPARAM>(ICON_SMALL),
-                reinterpret_cast<LPARAM>(small_icon));
-
-    SendMessage(views::HWNDForWidget(browser_widget()), WM_SETICON,
-                static_cast<WPARAM>(ICON_BIG),
-                reinterpret_cast<LPARAM>(big_icon));
-  }
-}
-
-void BrowserFrameViewWin::DisplayNextThrobberFrame() {
-  throbber_frame_ = (throbber_frame_ + 1) % kThrobberIconCount;
-  SendMessage(views::HWNDForWidget(browser_widget()), WM_SETICON,
-              static_cast<WPARAM>(ICON_SMALL),
-              reinterpret_cast<LPARAM>(throbber_icons_[throbber_frame_]));
-}
-
-// static
-void BrowserFrameViewWin::InitThrobberIcons() {
-  static bool initialized = false;
-  if (!initialized) {
-    for (int i = 0; i < kThrobberIconCount; ++i) {
-      throbber_icons_[i] =
-          ui::LoadThemeIconFromResourcesDataDLL(IDI_THROBBER_01 + i);
-      // TODO(crbug.com/578876437): CHECK-exclusion: Convert to a CHECK once we
-      // are confident it won't be triggered.
-      DCHECK(throbber_icons_[i]);
-    }
-    initialized = true;
-  }
 }
 
 BEGIN_METADATA(BrowserFrameViewWin)

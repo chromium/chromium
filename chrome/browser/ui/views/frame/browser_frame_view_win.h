@@ -5,10 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_FRAME_BROWSER_FRAME_VIEW_WIN_H_
 #define CHROME_BROWSER_UI_VIEWS_FRAME_BROWSER_FRAME_VIEW_WIN_H_
 
-#include <array>
-
 #include "base/memory/raw_ptr.h"
-#include "base/win/scoped_gdi_object.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/windows_caption_button.h"
 #include "chrome/browser/ui/views/tab_icon_view.h"
@@ -154,20 +151,8 @@ class BrowserFrameViewWin : public BrowserFrameView, public TabIconViewModel {
   // calculated as if the window was restored, regardless of its current state.
   gfx::Insets GetClientAreaInsets(bool restored) const;
 
-  // Starts/Stops the window throbber running.
-  void StartThrobber();
-  void StopThrobber();
-
-  // Displays the next throbber frame.
-  void DisplayNextThrobberFrame();
-
   // The bounds of the ClientView.
   gfx::Rect client_view_bounds_;
-
-  // The small icon created from the bitmap image of the window icon.
-  base::win::ScopedGDIObject<HICON> small_window_icon_;
-  // The big icon created from the bitmap image of the window icon.
-  base::win::ScopedGDIObject<HICON> big_window_icon_;
 
   // Icon and title. Only used when custom-drawing the titlebar for popups.
   raw_ptr<TabIconView> window_icon_ = nullptr;
@@ -175,16 +160,6 @@ class BrowserFrameViewWin : public BrowserFrameView, public TabIconViewModel {
 
   // The container holding the caption buttons (minimize, maximize, close, etc.)
   raw_ptr<BrowserCaptionButtonContainer> caption_button_container_;
-
-  // Whether or not the window throbber is currently animating.
-  bool throbber_running_ = false;
-
-  // The index of the current frame of the throbber animation.
-  int throbber_frame_ = 0;
-
-  static const int kThrobberIconCount = 24;
-  static std::array<HICON, kThrobberIconCount> throbber_icons_;
-  static void InitThrobberIcons();
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_BROWSER_FRAME_VIEW_WIN_H_
