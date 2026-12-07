@@ -4,15 +4,19 @@
 
 #include "third_party/blink/renderer/core/workers/worker_thread.h"
 
+#include <atomic>
 #include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/synchronization/lock.h"
 #include "base/synchronization/waitable_event.h"
+#include "gin/public/gin_embedders.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/v8_cache_options.mojom-blink.h"
+#include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/inspector/inspector_task_runner.h"
 #include "third_party/blink/renderer/core/inspector/worker_devtools_params.h"
@@ -21,6 +25,9 @@
 #include "third_party/blink/renderer/core/workers/global_scope_creation_params.h"
 #include "third_party/blink/renderer/core/workers/worker_reporting_proxy.h"
 #include "third_party/blink/renderer/core/workers/worker_thread_test_helper.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/scheduler/test/fake_task_runner.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -204,10 +211,56 @@ class WorkerThreadTest : public testing::Test {
 
   ExitCode GetExitCode() { return worker_thread_->GetExitCodeForTesting(); }
 
+  // Freezes the worker and waits until its nested event loop runs a task.
+  void FreezeAndWaitForNestedLoop(bool is_in_back_forward_cache) {
+    base::WaitableEvent child_waitable;
+    PostCrossThreadTask(
+        *worker_thread_->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
+        CrossThreadBindOnce(&base::WaitableEvent::Signal,
+                            CrossThreadUnretained(&child_waitable)));
+
+    // Freeze() enters a nested event loop where the kInternalTest should run.
+    worker_thread_->Freeze(is_in_back_forward_cache);
+    child_waitable.Wait();
+  }
+
+  // Installs shouldStop() on the global object of the worker, which returns
+  // the value of `should_stop_`. Must be called on the worker thread.
+  void InstallShouldStop() {
+    ScriptState* script_state =
+        worker_thread_->GlobalScope()->ScriptController()->GetScriptState();
+    ScriptState::Scope scope(script_state);
+    v8::Isolate* isolate = script_state->GetIsolate();
+    v8::Local<v8::Context> context = script_state->GetContext();
+    v8::MicrotasksScope microtasks_scope(
+        isolate, context->GetMicrotaskQueue(),
+        v8::MicrotasksScope::kDoNotRunMicrotasks);
+
+    v8::Local<v8::External> external_this = v8::External::New(
+        isolate, this, gin::kExternalPointerTypeTagDefaultTag);
+
+    context->Global()
+        ->Set(context, V8AtomicString(isolate, "shouldStop"),
+              v8::Function::New(context, &WorkerThreadTest::ShouldStopThunk,
+                                external_this)
+                  .ToLocalChecked())
+        .Check();
+  }
+
   test::TaskEnvironment task_environment_;
   scoped_refptr<const SecurityOrigin> security_origin_;
   std::unique_ptr<MockWorkerReportingProxy> reporting_proxy_;
   std::unique_ptr<WorkerThreadForTest> worker_thread_;
+  // Set on the main thread and read by shouldStop() on the worker thread.
+  std::atomic<bool> should_stop_{false};
+
+ private:
+  static void ShouldStopThunk(const v8::FunctionCallbackInfo<v8::Value>& info) {
+    v8::Local<v8::External> external_that = info.Data().As<v8::External>();
+    WorkerThreadTest* that = static_cast<WorkerThreadTest*>(
+        external_that->Value(gin::kExternalPointerTypeTagDefaultTag));
+    info.GetReturnValue().Set(that->should_stop_.load());
+  }
 };
 
 TEST_F(WorkerThreadTest, ShouldTerminateScriptExecution) {
@@ -541,19 +594,16 @@ TEST_F(WorkerThreadTest, MAYBE_TerminateFrozenScript) {
   constexpr base::TimeDelta kDelay = base::Milliseconds(10);
   SetForcibleTerminationDelay(kDelay);
 
-  ExpectReportingCallsForWorkerForciblyTerminated();
+  // The global scope must not be destroyed while the script is still running,
+  // as the script may still use memory that destroying it frees.
+  {
+    testing::InSequence s;
+    ExpectReportingCallsForWorkerForciblyTerminated();
+  }
   StartWithSourceCodeNotToFinish();
   reporting_proxy_->WaitUntilWillEvaluateScript();
 
-  base::WaitableEvent child_waitable;
-  PostCrossThreadTask(
-      *worker_thread_->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
-      CrossThreadBindOnce(&base::WaitableEvent::Signal,
-                          CrossThreadUnretained(&child_waitable)));
-
-  // Freeze() enters a nested event loop where the kInternalTest should run.
-  worker_thread_->Freeze(false /* is_in_back_forward_cache */);
-  child_waitable.Wait();
+  FreezeAndWaitForNestedLoop(false /* is_in_back_forward_cache */);
 
   // Terminate() schedules a forcible termination task.
   worker_thread_->Terminate();
@@ -659,6 +709,136 @@ TEST_F(WorkerThreadTest, MAYBE_NestedPauseFreezeNoInterrupts) {
   EXPECT_EQ(ExitCode::kNotTerminated, GetExitCode());
 
   test::RunDelayedTasks(kDelay);
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+// A freeze reaches a busy worker as a V8 interrupt, and V8 may serve it at a
+// loop stack check that optimized code assumes writes no memory. The nested
+// message loop that the freeze runs must therefore not tear down the global
+// scope (which detaches and frees ArrayBuffer backing stores, e.g. mapped
+// GPUBuffer ranges) while the interrupted script is still running.
+// Like the other frozen worker tests, this is disabled on Linux TSan.
+#if BUILDFLAG(IS_LINUX) && defined(THREAD_SANITIZER)
+#define MAYBE_FreezeClosingScript DISABLED_FreezeClosingScript
+#else
+#define MAYBE_FreezeClosingScript FreezeClosingScript
+#endif
+TEST_F(WorkerThreadTest, MAYBE_FreezeClosingScript) {
+  constexpr base::TimeDelta kDelay = base::Milliseconds(10);
+  SetForcibleTerminationDelay(kDelay);
+
+  {
+    testing::InSequence s;
+    ExpectReportingCallsForWorkerForciblyTerminated();
+  }
+  EXPECT_CALL(*reporting_proxy_, DidCloseWorkerGlobalScope()).Times(1);
+  ON_CALL(*reporting_proxy_, WillEvaluateScriptMock()).WillByDefault([this] {
+    // Same as the script calling self.close() and then carrying on running.
+    To<WorkerGlobalScope>(worker_thread_->GlobalScope())->close();
+  });
+  StartWithSourceCodeNotToFinish();
+  reporting_proxy_->WaitUntilWillEvaluateScript();
+
+  FreezeAndWaitForNestedLoop(true /* is_in_back_forward_cache */);
+
+  // Terminate() schedules a forcible termination task.
+  worker_thread_->Terminate();
+  EXPECT_TRUE(IsForcibleTerminationTaskScheduled());
+  EXPECT_EQ(ExitCode::kNotTerminated, GetExitCode());
+
+  test::RunDelayedTasks(kDelay);
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kAsyncForciblyTerminated, GetExitCode());
+}
+
+// After shutdown is deferred, the interrupted script may finish on its own
+// before forcible termination. DidProcessTask() of that task must then run the
+// deferred shutdown.
+// Like the other frozen worker tests, this is disabled on Linux TSan.
+#if BUILDFLAG(IS_LINUX) && defined(THREAD_SANITIZER)
+#define MAYBE_TerminateFrozenScriptThatFinishes \
+  DISABLED_TerminateFrozenScriptThatFinishes
+#else
+#define MAYBE_TerminateFrozenScriptThatFinishes \
+  TerminateFrozenScriptThatFinishes
+#endif
+TEST_F(WorkerThreadTest, MAYBE_TerminateFrozenScriptThatFinishes) {
+  constexpr base::TimeDelta kDelay = base::Milliseconds(10);
+  SetForcibleTerminationDelay(kDelay);
+
+  {
+    testing::InSequence s;
+    ExpectReportingCalls();
+  }
+  ON_CALL(*reporting_proxy_, WillEvaluateScriptMock()).WillByDefault([this] {
+    InstallShouldStop();
+  });
+  // A microtask queued after the script finishes must not run once shutdown
+  // has been deferred.
+  std::atomic<bool> microtask_ran{false};
+  ON_CALL(*reporting_proxy_, DidEvaluateTopLevelScriptMock(_, _))
+      .WillByDefault([this, &microtask_ran] {
+        worker_thread_->GlobalScope()
+            ->GetAgent()
+            ->event_loop()
+            ->EnqueueMicrotask(
+                base::BindOnce([](std::atomic<bool>* ran) { *ran = true; },
+                               base::Unretained(&microtask_ran)));
+      });
+  worker_thread_->StartWithSourceCode(security_origin_.get(),
+                                      "while (!shouldStop()) {}");
+  reporting_proxy_->WaitUntilWillEvaluateScript();
+
+  FreezeAndWaitForNestedLoop(true /* is_in_back_forward_cache */);
+
+  // Terminate() schedules a forcible termination task, but it doesn't run
+  // until RunDelayedTasks(). Let the script finish on its own instead.
+  worker_thread_->Terminate();
+  EXPECT_TRUE(IsForcibleTerminationTaskScheduled());
+  EXPECT_EQ(ExitCode::kNotTerminated, GetExitCode());
+  should_stop_ = true;
+
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+  EXPECT_FALSE(microtask_ran);
+}
+
+// Like FreezeClosingScript, but the worker is resumed and the script finishes
+// on its own. close() must be handled only after the script finishes.
+// Like the other frozen worker tests, this is disabled on Linux TSan.
+#if BUILDFLAG(IS_LINUX) && defined(THREAD_SANITIZER)
+#define MAYBE_ResumeFrozenClosingScript DISABLED_ResumeFrozenClosingScript
+#else
+#define MAYBE_ResumeFrozenClosingScript ResumeFrozenClosingScript
+#endif
+TEST_F(WorkerThreadTest, MAYBE_ResumeFrozenClosingScript) {
+  constexpr base::TimeDelta kDelay = base::Milliseconds(10);
+  SetForcibleTerminationDelay(kDelay);
+
+  {
+    testing::InSequence s;
+    ExpectReportingCalls();
+  }
+  EXPECT_CALL(*reporting_proxy_, DidCloseWorkerGlobalScope()).Times(1);
+  ON_CALL(*reporting_proxy_, WillEvaluateScriptMock()).WillByDefault([this] {
+    // Same as the script calling self.close() and then carrying on
+    // running.
+    To<WorkerGlobalScope>(worker_thread_->GlobalScope())->close();
+    InstallShouldStop();
+  });
+  worker_thread_->StartWithSourceCode(security_origin_.get(),
+                                      "while (!shouldStop()) {}");
+  reporting_proxy_->WaitUntilWillEvaluateScript();
+
+  FreezeAndWaitForNestedLoop(true /* is_in_back_forward_cache */);
+
+  // Resume Freeze, and let the script finish. close() is handled after that.
+  worker_thread_->Resume();
+  should_stop_ = true;
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  worker_thread_->Terminate();
   worker_thread_->WaitForShutdownForTesting();
   EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
 }
