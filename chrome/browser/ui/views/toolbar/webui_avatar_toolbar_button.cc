@@ -34,8 +34,10 @@
 #include "ui/base/models/image_model_utils.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/color/color_provider.h"
+#include "ui/color/color_provider_key.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/text_utils.h"
+#include "ui/native_theme/native_theme.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/style/typography.h"
@@ -334,9 +336,29 @@ void WebUIAvatarToolbarButton::UpdateState() {
     avatar_icon_handle_ = delegate_->GetIconTable().RegisterImageModelTryReuse(
         icon, avatar_icon_handle_);
     state->icon = avatar_icon_handle_;
+
+    // In forced-colors mode, supply a hovered/active placeholder icon
+    // rasterized with `kColorToolbarButtonIconHovered` (`HighlightText`) so the
+    // pre-rasterized silhouette remains readable against the opaque `Highlight`
+    // ink-drop overlay on hover, press, or menu-open.
+    const ui::NativeTheme* const theme = delegate_->GetView()->GetNativeTheme();
+    if (is_enabled && theme &&
+        theme->forced_colors() != ui::ColorProviderKey::ForcedColors::kNone &&
+        icon_type == AvatarIconType::kPlaceholder) {
+      avatar_hovered_icon_handle_ =
+          delegate_->GetIconTable().RegisterImageModelTryReuse(
+              state_provider->GetForcedColorsHoveredPlaceholderIcon(
+                  icon_size, *color_provider),
+              avatar_hovered_icon_handle_);
+    } else {
+      avatar_hovered_icon_handle_ = toolbar_ui_api::IconHandle();
+    }
+    state->hovered_icon = avatar_hovered_icon_handle_;
   } else {
     avatar_icon_handle_ = toolbar_ui_api::IconHandle();
+    avatar_hovered_icon_handle_ = toolbar_ui_api::IconHandle();
     state->icon = avatar_icon_handle_;
+    state->hovered_icon = avatar_hovered_icon_handle_;
   }
 
   state->text = state_provider->GetText();

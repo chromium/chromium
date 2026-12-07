@@ -11,7 +11,6 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -132,15 +131,9 @@ void AvatarToolbarButton::UpdateIcon() {
       theme->forced_colors() != ui::ColorProviderKey::ForcedColors::kNone &&
       icon_type == AvatarIconType::kPlaceholder) {
     forced_colors_normal_icon_ = icon;
-    const SkColor hovered_color =
-        color_provider->GetColor(ui::kColorIconHovered);
     forced_colors_hovered_icon_ =
-        ui::ImageModel::FromImage(profiles::GetSizedAvatarIcon(
-            profiles::GetPlaceholderAvatarIconWithColors(
-                hovered_color, hovered_color, icon_size,
-                profiles::PlaceholderAvatarIconParams{.has_padding = false,
-                                                      .has_background = false}),
-            icon_size, icon_size, profiles::SHAPE_CIRCLE));
+        state_provider->GetForcedColorsHoveredPlaceholderIcon(icon_size,
+                                                              *color_provider);
     SetImageModel(ButtonState::STATE_HOVERED, forced_colors_hovered_icon_);
     SetImageModel(ButtonState::STATE_PRESSED, forced_colors_hovered_icon_);
 

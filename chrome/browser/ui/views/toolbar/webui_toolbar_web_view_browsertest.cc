@@ -15,9 +15,11 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/base64.h"
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/numerics/safe_conversions.h"
@@ -50,6 +52,7 @@
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
@@ -139,7 +142,9 @@
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/permissions/test/permission_request_observer.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/subscription_eligibility/subscription_eligibility_prefs.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/translate/core/browser/translate_step.h"
 #include "components/translate/core/common/translate_errors.h"
@@ -204,15 +209,23 @@
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/base/ui_base_switches.h"
+#include "ui/color/color_mixer.h"
 #include "ui/color/color_provider.h"
+#include "ui/color/color_provider_key.h"
+#include "ui/color/color_provider_manager.h"
+#include "ui/color/color_recipe.h"
 #include "ui/compositor/compositor.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/codec/png_codec.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/native_theme/mock_os_settings_provider.h"
+#include "ui/native_theme/native_theme.h"
 #include "ui/snapshot/snapshot.h"
 #include "ui/views/accessibility/ax_update_notifier.h"
 #include "ui/views/accessibility/ax_update_observer.h"
@@ -265,6 +278,30 @@ constexpr base::TimeDelta kRecoveryRetryInterval = base::Seconds(20);
 #if !BUILDFLAG(IS_CHROMEOS)
 std::string GetAppMenuPropertyJS(const std::string& property) {
   return base::StrCat({GetButtonAppJS(kAppMenuButtonSelector), property});
+}
+
+SkBitmap DecodeToolbarIconBitmap(WebUIToolbarControlDelegate& delegate,
+                                 const toolbar_ui_api::IconHandle& handle) {
+  std::vector<toolbar_ui_api::mojom::IconUpdatePtr> icon_updates =
+      delegate.GetIconTable().GetFullState();
+  auto icon_it =
+      std::ranges::find(icon_updates, handle.HandleId().value(),
+                        &toolbar_ui_api::mojom::IconUpdate::handle_id);
+  if (icon_it == icon_updates.end() ||
+      !(*icon_it)->icon_url_or_name.has_value()) {
+    return SkBitmap();
+  }
+  constexpr std::string_view kPngPrefix = "data:image/png;base64,";
+  if (!base::StartsWith(*(*icon_it)->icon_url_or_name, kPngPrefix)) {
+    return SkBitmap();
+  }
+  std::optional<std::vector<uint8_t>> png_bytes =
+      base::Base64Decode(std::string_view(*(*icon_it)->icon_url_or_name)
+                             .substr(kPngPrefix.size()));
+  if (!png_bytes.has_value()) {
+    return SkBitmap();
+  }
+  return gfx::PNGCodec::Decode(*png_bytes);
 }
 #endif
 
@@ -3096,9 +3133,15 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewBrowserTest,
 class WebUIAvatarButtonBrowserTest : public WebUIToolbarWebViewBrowserTest {
  public:
   WebUIAvatarButtonBrowserTest()
-      : WebUIToolbarWebViewBrowserTest(
+      : WebUIAvatarButtonBrowserTest(
             {features::kInitialWebUI, features::kWebUIAvatarButton},
             {}) {}
+
+ protected:
+  WebUIAvatarButtonBrowserTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features)
+      : WebUIToolbarWebViewBrowserTest(enabled_features, disabled_features) {}
 };
 
 IN_PROC_BROWSER_TEST_F(WebUIAvatarButtonBrowserTest, AvatarButtonState) {
@@ -3159,6 +3202,175 @@ IN_PROC_BROWSER_TEST_F(WebUIAvatarButtonBrowserTest, AvatarButtonIPHPromo) {
             toolbar_ui_api::mojom::AvatarToolbarButtonState::kNormal);
   EXPECT_TRUE(delegate->GetState().avatar_control_state->text.empty());
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+IN_PROC_BROWSER_TEST_F(WebUIAvatarButtonBrowserTest,
+                       ForcedColorsPlaceholderHoveredIcon) {
+  WebUIToolbarWebView* webui_toolbar_view = GetWebUIToolbarWebView(browser());
+  ASSERT_TRUE(webui_toolbar_view);
+
+  auto* avatar_button = static_cast<WebUIAvatarToolbarButton*>(
+      webui_toolbar_view->GetAvatarToolbarButtonInterface());
+  ASSERT_TRUE(avatar_button);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return avatar_button->is_initialized(); }));
+
+  WebUIToolbarControlDelegate* delegate = webui_toolbar_view;
+  EXPECT_TRUE(
+      delegate->GetState().avatar_control_state->hovered_icon.is_null());
+
+  static constexpr SkColor kExpectedHoveredColor = SK_ColorYELLOW;
+  ui::ColorProviderManager::Get().AppendColorProviderInitializer(
+      base::BindRepeating([](ui::ColorProvider* provider,
+                             const ui::ColorProviderKey& key) {
+        if (key.forced_colors != ui::ColorProviderKey::ForcedColors::kNone) {
+          ui::ColorMixer& mixer = provider->AddMixer();
+          mixer[kColorToolbarButtonIconHovered] = {kExpectedHoveredColor};
+        }
+      }));
+
+  ui::MockOsSettingsProvider os_settings_provider;
+  os_settings_provider.SetForcedColorsActive(true);
+  os_settings_provider.SetPreferredContrast(
+      ui::NativeTheme::PreferredContrast::kMore);
+
+  const auto& state = delegate->GetState().avatar_control_state;
+  ASSERT_FALSE(state->hovered_icon.is_null());
+  EXPECT_NE(state->hovered_icon, state->icon);
+
+  // Decode the rasterized hovered icon PNG and verify opaque pixels use
+  // `kColorToolbarButtonIconHovered`.
+  SkBitmap bitmap = DecodeToolbarIconBitmap(*delegate, state->hovered_icon);
+  ASSERT_FALSE(bitmap.drawsNothing());
+  bool found_opaque_hovered_pixel = false;
+  for (int y = 0; y < bitmap.height(); ++y) {
+    for (int x = 0; x < bitmap.width(); ++x) {
+      const SkColor pixel = bitmap.getColor(x, y);
+      if (SkColorGetA(pixel) == SK_AlphaOPAQUE) {
+        EXPECT_EQ(pixel, kExpectedHoveredColor);
+        found_opaque_hovered_pixel = true;
+      }
+    }
+  }
+  EXPECT_TRUE(found_opaque_hovered_pixel);
+
+  webui_toolbar_view->FlushPendingToolbarState();
+  content::WebContents* web_contents =
+      webui_toolbar_view->GetWebViewForTesting()->GetWebContents();
+  ASSERT_TRUE(web_contents);
+
+  auto is_hovered_icon_displayed = [&]() {
+    return content::EvalJs(web_contents, R"((async () => {
+      const app = document.querySelector('toolbar-app');
+      if (!app) return false;
+      await app.updateComplete;
+      const avatar = app.shadowRoot?.querySelector('avatar-button');
+      if (!avatar) return false;
+      await avatar.updateComplete;
+      const icon = avatar.shadowRoot?.querySelector('#icon');
+      const hovered = avatar.shadowRoot?.querySelector('#hovered-icon');
+      if (!icon || !hovered) return false;
+      return getComputedStyle(icon).display === 'none' &&
+             getComputedStyle(hovered).display !== 'none';
+    })())")
+        .ExtractBool();
+  };
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(web_contents, R"((async () => {
+      const app = document.querySelector('toolbar-app');
+      const avatar = app?.shadowRoot?.querySelector('avatar-button');
+      return !!avatar?.shadowRoot?.querySelector('#hovered-icon');
+    })())")
+        .ExtractBool();
+  }));
+  EXPECT_FALSE(is_hovered_icon_displayed());
+
+  // Locate the center of <avatar-button> in WebContents coordinates and verify
+  // real mouse hover (:hover) swaps to #hovered-icon.
+  const base::Value center = content::EvalJs(web_contents, R"((() => {
+    const avatar = document.querySelector('toolbar-app')
+        .shadowRoot.querySelector('avatar-button');
+    const rect = avatar.getBoundingClientRect();
+    return {x: Math.round(rect.left + rect.width / 2),
+            y: Math.round(rect.top + rect.height / 2)};
+  })())")
+                                 .TakeValue();
+  const gfx::Point avatar_point(center.GetDict().FindInt("x").value(),
+                                center.GetDict().FindInt("y").value());
+
+  content::SimulateMouseEvent(
+      web_contents, blink::WebInputEvent::Type::kMouseMove, avatar_point);
+  EXPECT_TRUE(base::test::RunUntil(is_hovered_icon_displayed));
+
+  content::SimulateMouseEvent(web_contents,
+                              blink::WebInputEvent::Type::kMouseLeave,
+                              gfx::Point(-10, -10));
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return !is_hovered_icon_displayed(); }));
+
+  // Turning forced-colors mode off clears `hovered_icon`.
+  os_settings_provider.SetForcedColorsActive(false);
+  EXPECT_TRUE(
+      delegate->GetState().avatar_control_state->hovered_icon.is_null());
+
+  // Re-enabling forced-colors restores `hovered_icon`, and selecting a
+  // non-placeholder modern avatar clears `hovered_icon` again.
+  os_settings_provider.SetForcedColorsActive(true);
+  EXPECT_FALSE(
+      delegate->GetState().avatar_control_state->hovered_icon.is_null());
+  profiles::SetDefaultProfileAvatarIndex(
+      browser()->GetProfile(), profiles::GetModernAvatarIconStartIndex());
+  EXPECT_TRUE(
+      delegate->GetState().avatar_control_state->hovered_icon.is_null());
+}
+
+class WebUIAvatarButtonGradientRingBrowserTest
+    : public WebUIAvatarButtonBrowserTest {
+ public:
+  WebUIAvatarButtonGradientRingBrowserTest()
+      : WebUIAvatarButtonBrowserTest(
+            {features::kInitialWebUI, features::kWebUIAvatarButton,
+             switches::kEnableAiSubscriptionAvatarRing},
+            {}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(WebUIAvatarButtonGradientRingBrowserTest,
+                       ForcedColorsPlaceholderHoveredIconIncludesRing) {
+  WebUIToolbarWebView* webui_toolbar_view = GetWebUIToolbarWebView(browser());
+  ASSERT_TRUE(webui_toolbar_view);
+
+  auto* avatar_button = static_cast<WebUIAvatarToolbarButton*>(
+      webui_toolbar_view->GetAvatarToolbarButtonInterface());
+  ASSERT_TRUE(avatar_button);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return avatar_button->is_initialized(); }));
+
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+
+  ui::MockOsSettingsProvider os_settings_provider;
+  os_settings_provider.SetForcedColorsActive(true);
+  os_settings_provider.SetPreferredContrast(
+      ui::NativeTheme::PreferredContrast::kMore);
+
+  WebUIToolbarControlDelegate* delegate = webui_toolbar_view;
+  const auto& state = delegate->GetState().avatar_control_state;
+  ASSERT_TRUE(state);
+  EXPECT_TRUE(state->has_linear_gradient_ring);
+  ASSERT_FALSE(state->hovered_icon.is_null());
+
+  const int icon_size =
+      GetLayoutConstant(LayoutConstant::kToolbarButtonIconSize);
+  SkBitmap normal_bitmap = DecodeToolbarIconBitmap(*delegate, state->icon);
+  SkBitmap hovered_bitmap =
+      DecodeToolbarIconBitmap(*delegate, state->hovered_icon);
+  ASSERT_FALSE(normal_bitmap.drawsNothing());
+  ASSERT_FALSE(hovered_bitmap.drawsNothing());
+  EXPECT_EQ(hovered_bitmap.dimensions(), normal_bitmap.dimensions());
+  EXPECT_GT(hovered_bitmap.width(), icon_size);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 struct ButtonVisibilityToggleTestParam {
   const char* test_name;

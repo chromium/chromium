@@ -2112,6 +2112,25 @@ std::pair<ui::ImageModel, AvatarIconType> StateProvider::GetAvatarIcon(
   return {avatar_model, icon_type};
 }
 
+ui::ImageModel StateProvider::GetForcedColorsHoveredPlaceholderIcon(
+    int icon_size,
+    const ui::ColorProvider& color_provider) const {
+  const SkColor hovered_color =
+      color_provider.GetColor(kColorToolbarButtonIconHovered);
+  ui::ImageModel hovered_icon =
+      ui::ImageModel::FromImage(profiles::GetSizedAvatarIcon(
+          profiles::GetPlaceholderAvatarIconWithColors(
+              hovered_color, hovered_color, icon_size,
+              profiles::PlaceholderAvatarIconParams{.has_padding = false,
+                                                    .has_background = false}),
+          icon_size, icon_size, profiles::SHAPE_CIRCLE));
+  if (ShouldShowGradientAvatarRing()) {
+    hovered_icon = ui::ImageModel::FromImageSkia(
+        AddLinearGradientRingToAvatar(hovered_icon, color_provider, icon_size));
+  }
+  return hovered_icon;
+}
+
 bool StateProvider::ShouldShowGradientAvatarRing() const {
   if (!should_consider_avatar_ring_) {
     return false;

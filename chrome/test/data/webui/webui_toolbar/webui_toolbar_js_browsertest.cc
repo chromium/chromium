@@ -96,11 +96,23 @@ IN_PROC_BROWSER_TEST_F(WebUiToolbarReducedMotionJsTest, AppMenuButton) {
 }
 
 IN_PROC_BROWSER_TEST_F(WebUiToolbarNoReducedMotionJsTest, AvatarButton) {
-  RunTest("webui_toolbar/avatar_button_test.js", "mocha.run();");
+  RunTest("webui_toolbar/avatar_button_test.js",
+          "runMochaSuite('AvatarButtonTest')");
 }
 
 IN_PROC_BROWSER_TEST_F(WebUiToolbarReducedMotionJsTest, AvatarButton) {
-  RunTest("webui_toolbar/avatar_button_test.js", "mocha.run();");
+  RunTest("webui_toolbar/avatar_button_test.js",
+          "runMochaSuite('AvatarButtonTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(WebUiToolbarNoForcedColorsJsTest, AvatarButton) {
+  RunTest("webui_toolbar/avatar_button_test.js",
+          "runMochaSuite('AvatarButtonNoForcedColorsTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(WebUiToolbarForcedColorsJsTest, AvatarButton) {
+  RunTest("webui_toolbar/avatar_button_test.js",
+          "runMochaSuite('AvatarButtonForcedColorsTest')");
 }
 
 IN_PROC_BROWSER_TEST_F(WebUiToolbarNoReducedMotionJsTest, BackForwardButton) {

@@ -41,7 +41,6 @@
 
 :host(.anchor-highlight) #button {
   --toolbar-chip-highlight-opacity: 1;
-  --toolbar-chip-fg-color: var(--cr-toolbar-button-highlight-text-color);
 }
 
 /* Painted by toolbar-chip-button around its visible pill, which is inset from
@@ -51,12 +50,39 @@
   --toolbar-chip-border: 1px solid var(--cr-toolbar-button-border-color);
 }
 
-#icon {
+#icon,
+#hovered-icon {
   --icon-size: var(--toolbar-button-icon-size);
   border-radius: 50%;
   display: inline-block;
   height: var(--icon-size);
   width: var(--icon-size);
+}
+
+#hovered-icon {
+  display: none;
+}
+
+/* C++ populates hoveredIcon only when the UI NativeTheme is in forced-colors
+ * mode and the avatar is a pre-rasterized placeholder silhouette. Swap to it
+ * unconditionally when [has-hovered-icon] is set so toolbar contrast holds
+ * even if web-content Page Colors is turned off. */
+#button[has-hovered-icon]:is(:hover, :active, .help-anchor-highlight) #icon,
+:host(.anchor-highlight) #button[has-hovered-icon] #icon {
+  display: none;
+}
+
+#button[has-hovered-icon]:is(:hover, :active, .help-anchor-highlight)
+    #hovered-icon,
+:host(.anchor-highlight) #button[has-hovered-icon] #hovered-icon {
+  display: inline-block;
+}
+
+@media (forced-colors: active) {
+  #button.help-anchor-highlight {
+    --icon-from-table-color-override: currentColor;
+    color: var(--color-toolbar-button-icon-pressed, HighlightText);
+  }
 }
 
 #text,
@@ -191,7 +217,8 @@
       calc(var(--avatar-chip-padding-end) - var(--avatar-ring-delta));
 }
 
-#button[has-linear-gradient-ring] #icon {
+#button[has-linear-gradient-ring] #icon,
+#button[has-linear-gradient-ring] #hovered-icon {
   --icon-size:
       calc(var(--toolbar-button-icon-size) + 2 * var(--avatar-ring-delta));
 }

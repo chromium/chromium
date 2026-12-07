@@ -129,6 +129,12 @@ class StateProvider {
       SkColor /*icon_color*/,
       const ui::ColorProvider& color_provider) const;
 
+  // Returns the placeholder avatar icon rasterized with
+  // `kColorToolbarButtonIconHovered` (preserving any linear gradient ring) for
+  // forced-colors hover/pressed/highlighted states.
+  ui::ImageModel GetForcedColorsHoveredPlaceholderIcon(
+      int icon_size,
+      const ui::ColorProvider& color_provider) const;
 
   // Returns the tooltip text of the avatar button.
   virtual std::u16string GetAvatarTooltipText() const;

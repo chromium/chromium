@@ -11,6 +11,7 @@ import type {AvatarButtonElement} from './avatar_button.js';
 export function getHtml(this: AvatarButtonElement) {
   return html`<!--_html_template_start_-->
 <toolbar-chip-button id="button" class="${this.getButtonClass_()}"
+    ?has-hovered-icon="${this.hasHoveredIcon_()}"
     ?outset-focus-ring="${!!this.state.text}"
     ?has-border="${this.shouldPaintBorder()}"
     ?has-linear-gradient-ring="${this.state.hasLinearGradientRing}"
@@ -23,13 +24,18 @@ export function getHtml(this: AvatarButtonElement) {
     @mouseenter="${this.onMouseenter_}" @mouseleave="${this.onMouseleave_}"
     @focusin="${this.onFocusin_}" @focusout="${this.onFocusout_}">
   <span slot="prefix-icon" class="icon-spacer" id="icon-spacer-start"></span>
-  ${(this.state.icon?.handleId ?? 0n) !== 0n ? html`
+  ${this.hasIcon_() ? html`
     <icon-from-table slot="prefix-icon" id="icon"
         .iconHandle="${this.state.icon}">
     </icon-from-table>
   ` : html`
     <cr-icon slot="prefix-icon" id="icon" icon="cr:person-filled"></cr-icon>
   `}
+  ${this.hasHoveredIcon_() ? html`
+    <icon-from-table slot="prefix-icon" id="hovered-icon"
+        .iconHandle="${this.state.hoveredIcon}">
+    </icon-from-table>
+  ` : ''}
   <span slot="prefix-icon" class="icon-spacer"></span>
   <span id="text" ?visible="${!!this.state.text}"
       .textContent="${this.state.text || ''}">

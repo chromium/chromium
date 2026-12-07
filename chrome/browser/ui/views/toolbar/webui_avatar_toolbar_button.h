@@ -140,6 +140,7 @@ class WebUIAvatarToolbarButton : public AvatarToolbarButtonInterface {
   base::CallbackListSubscription button_shown_subscription_;
 
   toolbar_ui_api::IconHandle avatar_icon_handle_;
+  toolbar_ui_api::IconHandle avatar_hovered_icon_handle_;
 
   base::WeakPtrFactory<WebUIAvatarToolbarButton> weak_ptr_factory_{this};
 };

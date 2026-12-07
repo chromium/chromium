@@ -422,6 +422,10 @@ enum AvatarToolbarButtonState {
 struct AvatarControlState {
   AvatarToolbarButtonState state;
   IconHandle icon;
+  // Hovered/active icon used in forced-colors mode when `icon` is a
+  // pre-rasterized placeholder silhouette that cannot be recolored via CSS.
+  // Null when not applicable.
+  IconHandle hovered_icon;
   mojo_base.mojom.String16 text;
   mojo_base.mojom.String16 tooltip;
   mojo_base.mojom.String16 accessibility_name;

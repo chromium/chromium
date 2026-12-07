@@ -138,6 +138,7 @@ export class AvatarButtonElement extends AvatarButtonElementBase {
   override accessor state: AvatarControlState&OverflowableButtonState = {
     state: AvatarToolbarButtonState.kNormal,
     icon: {handleId: 0n},
+    hoveredIcon: {handleId: 0n},
     text: '',
     tooltip: '',
     accessibilityName: '',
@@ -288,6 +289,14 @@ export class AvatarButtonElement extends AvatarButtonElementBase {
 
   protected getTooltip_(): string {
     return this.adjustTooltipForHelpBubble(this.state?.tooltip || '');
+  }
+
+  protected hasIcon_(): boolean {
+    return (this.state.icon?.handleId ?? 0n) !== 0n;
+  }
+
+  protected hasHoveredIcon_(): boolean {
+    return (this.state.hoveredIcon?.handleId ?? 0n) !== 0n;
   }
 
   protected shouldPaintBorder(): boolean {

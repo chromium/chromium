@@ -5,9 +5,9 @@
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {assertEquals, assertFalse, assertGT, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {hasStyle, microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {AvatarToolbarButtonState, BrowserProxyImpl, ToolbarAppElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
-import type {AvatarButtonElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {hasStyle, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {AvatarToolbarButtonState, BrowserProxyImpl, IconTable, IconType, ToolbarAppElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import type {AvatarButtonElement, IconFromTableElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
 
@@ -205,8 +205,8 @@ suite('AvatarButtonTest', function() {
     // Make the label's font much larger than the ellipsis's, so the label is
     // much wider than the ellipsis. Otherwise, it's possible than an ellipsis
     // would be larger than the grapheme, and we would go from full to
-    // space-only instead, which is an entirely valid transition, we just want
-    // this test to behave consistently, so simplest to avoid that case.
+    // space-only instead, which is an entirely valid transition, so simplest to
+    // avoid that case.
     avatar.$.text.style.fontSize = '48px';
 
     const labels = [
@@ -379,5 +379,198 @@ suite('AvatarButtonTest', function() {
     } else {
       assertGT(avatar.$.text.getAnimations().length, 0);
     }
+  });
+});
+
+suite('AvatarButtonNoForcedColorsTest', function() {
+  let avatar: AvatarButtonElement;
+  let iconTable: IconTable;
+
+  setup(async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    BrowserProxyImpl.setInstance(new TestToolbarBrowserProxy());
+    iconTable = IconTable.getInstance();
+    iconTable.reset();
+
+    document.documentElement.style.setProperty(
+        '--toolbar-button-height', '34px');
+    document.documentElement.style.setProperty(
+        '--toolbar-button-icon-size', '20px');
+    document.documentElement.style.setProperty('--avatar-ring-delta', '4px');
+    document.documentElement.style.setProperty(
+        '--toolbar-chip-highlight-fade-duration', '0s');
+    document.documentElement.style.setProperty(
+        '--toolbar-chip-pressed-fade-duration', '0s');
+
+    avatar = document.createElement('avatar-button');
+    document.body.appendChild(avatar);
+    await avatar.updateComplete;
+    await microtasksFinished();
+  });
+
+  teardown(function() {
+    iconTable.reset();
+    document.documentElement.style.removeProperty('--toolbar-button-height');
+    document.documentElement.style.removeProperty('--toolbar-button-icon-size');
+    document.documentElement.style.removeProperty('--avatar-ring-delta');
+    document.documentElement.style.removeProperty(
+        '--toolbar-chip-highlight-fade-duration');
+    document.documentElement.style.removeProperty(
+        '--toolbar-chip-pressed-fade-duration');
+  });
+
+  async function setState(fields: Partial<AvatarButtonElement['state']>) {
+    avatar.state = {...avatar.state, ...fields};
+    await avatar.updateComplete;
+    await microtasksFinished();
+  }
+
+  test('OmitsHoveredIconWhenNotProvided', async function() {
+    await setState({text: ''});
+    assertFalse(avatar.$.button.hasAttribute('has-hovered-icon'));
+    assertEquals('CR-ICON', avatar.shadowRoot.querySelector('#icon')?.tagName);
+    assertFalse(!!avatar.shadowRoot.querySelector('#hovered-icon'));
+
+    iconTable.applyUpdates([
+      {
+        handleId: 1n,
+        iconUrlOrName: 'normal.png',
+        iconType: IconType.kFullColorUrl,
+        color: null,
+      },
+      {
+        handleId: 2n,
+        iconUrlOrName: 'hovered.png',
+        iconType: IconType.kFullColorUrl,
+        color: null,
+      },
+    ]);
+    await setState({icon: {handleId: 1n}, hoveredIcon: {handleId: 0n}});
+    assertFalse(avatar.$.button.hasAttribute('has-hovered-icon'));
+    assertEquals(
+        'ICON-FROM-TABLE', avatar.shadowRoot.querySelector('#icon')?.tagName);
+    assertFalse(!!avatar.shadowRoot.querySelector('#hovered-icon'));
+
+    // Providing a valid handle renders #hovered-icon, and clearing it back to
+    // a null handle removes #hovered-icon and [has-hovered-icon].
+    await setState({hoveredIcon: {handleId: 2n}});
+    assertTrue(avatar.$.button.hasAttribute('has-hovered-icon'));
+    assertTrue(!!avatar.shadowRoot.querySelector('#hovered-icon'));
+
+    await setState({hoveredIcon: {handleId: 0n}});
+    assertFalse(avatar.$.button.hasAttribute('has-hovered-icon'));
+    assertFalse(!!avatar.shadowRoot.querySelector('#hovered-icon'));
+  });
+
+  test('SwapsHoveredIconEvenWithoutPageForcedColors', async function() {
+    assertFalse(window.matchMedia('(forced-colors: active)').matches);
+    iconTable.applyUpdates([
+      {
+        handleId: 1n,
+        iconUrlOrName: 'normal.png',
+        iconType: IconType.kFullColorUrl,
+        color: null,
+      },
+      {
+        handleId: 2n,
+        iconUrlOrName: 'hovered.png',
+        iconType: IconType.kFullColorUrl,
+        color: null,
+      },
+    ]);
+    await setState({
+      text: '',
+      icon: {handleId: 1n},
+      hoveredIcon: {handleId: 2n},
+    });
+
+    const icon =
+        avatar.shadowRoot.querySelector<IconFromTableElement>('#icon')!;
+    const hoveredIcon =
+        avatar.shadowRoot.querySelector<IconFromTableElement>('#hovered-icon')!;
+    assertTrue(!!icon);
+    assertTrue(!!hoveredIcon);
+    assertTrue(isVisible(icon));
+    assertFalse(isVisible(hoveredIcon));
+
+    // Floating WebUI IPH promo (hasHelpBubble -> .help-anchor-highlight) swaps
+    // to #hovered-icon.
+    avatar.hasHelpBubble = true;
+    await avatar.updateComplete;
+    await microtasksFinished();
+    assertFalse(isVisible(icon));
+    assertTrue(isVisible(hoveredIcon));
+    assertEquals('20px', getComputedStyle(hoveredIcon).width);
+    assertEquals('20px', getComputedStyle(hoveredIcon).height);
+
+    avatar.hasHelpBubble = false;
+    await avatar.updateComplete;
+    await microtasksFinished();
+    assertTrue(isVisible(icon));
+    assertFalse(isVisible(hoveredIcon));
+
+    // Menu-open via .anchor-highlight on host swaps to #hovered-icon and
+    // respects linear gradient ring sizing.
+    avatar.classList.add('anchor-highlight');
+    await microtasksFinished();
+    assertFalse(isVisible(icon));
+    assertTrue(isVisible(hoveredIcon));
+
+    await setState({hasLinearGradientRing: true});
+    assertEquals('28px', getComputedStyle(hoveredIcon).width);
+    assertEquals('28px', getComputedStyle(hoveredIcon).height);
+  });
+});
+
+suite('AvatarButtonForcedColorsTest', function() {
+  let avatarButton: AvatarButtonElement;
+
+  setup(async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    BrowserProxyImpl.setInstance(new TestToolbarBrowserProxy());
+
+    document.documentElement.style.setProperty(
+        '--toolbar-button-height', '34px');
+    document.documentElement.style.setProperty(
+        '--toolbar-button-icon-size', '20px');
+    document.documentElement.style.setProperty(
+        '--color-toolbar-button-icon-pressed', 'rgb(12, 34, 56)');
+    document.documentElement.style.setProperty(
+        '--toolbar-chip-highlight-fade-duration', '0s');
+    document.documentElement.style.setProperty(
+        '--toolbar-chip-pressed-fade-duration', '0s');
+
+    avatarButton = document.createElement('avatar-button');
+    document.body.appendChild(avatarButton);
+    await avatarButton.updateComplete;
+    await microtasksFinished();
+  });
+
+  teardown(function() {
+    document.documentElement.style.removeProperty('--toolbar-button-height');
+    document.documentElement.style.removeProperty('--toolbar-button-icon-size');
+    document.documentElement.style.removeProperty(
+        '--color-toolbar-button-icon-pressed');
+    document.documentElement.style.removeProperty(
+        '--toolbar-chip-highlight-fade-duration');
+    document.documentElement.style.removeProperty(
+        '--toolbar-chip-pressed-fade-duration');
+  });
+
+  test('RecolorsHelpBubbleAnchorInForcedColors', async function() {
+    assertTrue(window.matchMedia('(forced-colors: active)').matches);
+
+    // Fallback cr-icon (no hoveredIcon) gets pressed foreground color under
+    // .help-anchor-highlight in @media (forced-colors: active).
+    avatarButton.hasHelpBubble = true;
+    await avatarButton.updateComplete;
+    await microtasksFinished();
+    assertEquals(
+        'rgb(12, 34, 56)', getComputedStyle(avatarButton.$.button).color);
+    assertEquals(
+        'currentColor',
+        getComputedStyle(avatarButton.$.button)
+            .getPropertyValue('--icon-from-table-color-override')
+            .trim());
   });
 });
