@@ -1607,8 +1607,8 @@ TEST_F(RenderViewContextMenuPrefsTest, GlicShareImageEligibility) {
   }
 
   {
-    // Case 3: Helper returns eligible -> visible with "Ask Gemini" label,
-    // preceding image search by default.
+    // Case 3: Helper returns eligible -> visible with
+    // "Ask Gemini about this image" label, preceding image search by default.
     EXPECT_CALL(*mock_helper, IsPageContextEligible())
         .WillRepeatedly(testing::Return(
             optimization_guide::PageContextEligibilityStatus::kEligible));
@@ -1622,9 +1622,9 @@ TEST_F(RenderViewContextMenuPrefsTest, GlicShareImageEligibility) {
     auto glic_index =
         menu.GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_GLICSHAREIMAGE);
     ASSERT_TRUE(glic_index.has_value());
-    EXPECT_EQ(
-        glic_index->first->GetLabelAt(glic_index->second),
-        l10n_util::GetStringUTF16(IDS_GLIC_BUTTON_ENTRYPOINT_ASK_GEMINI_LABEL));
+    EXPECT_EQ(glic_index->first->GetLabelAt(glic_index->second),
+              l10n_util::GetStringUTF16(
+                  IDS_GLIC_CONTEXT_MENU_ASK_GEMINI_ABOUT_IMAGE));
     auto search_index =
         menu.GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
     ASSERT_TRUE(search_index.has_value());
