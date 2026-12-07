@@ -11830,22 +11830,6 @@
             ]
         }
     ],
-    "IOSBackendPromoServiceIntegration": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "IOSBackendPromoCustomUI",
-                        "IOSBackendPromoServiceIntegration"
-                    ]
-                }
-            ]
-        }
-    ],
     "IOSBestOfAppFRE": [
         {
             "platforms": [

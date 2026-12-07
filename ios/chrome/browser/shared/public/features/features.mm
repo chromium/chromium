@@ -1001,13 +1001,13 @@ bool IsAssistantAimMinimizedStateEnabled() {
 }
 
 BASE_FEATURE(kIOSBackendPromoServiceIntegration,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsIOSBackendPromoServiceIntegrationEnabled() {
   return base::FeatureList::IsEnabled(kIOSBackendPromoServiceIntegration);
 }
 
-BASE_FEATURE(kIOSBackendPromoCustomUI, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kIOSBackendPromoCustomUI, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsIOSBackendPromoCustomUIEnabled() {
   return base::FeatureList::IsEnabled(kIOSBackendPromoCustomUI);
