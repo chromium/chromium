@@ -1,0 +1,6 @@
+Tests that Input.imeSetComposition fails on a prerendered page.
+{
+    code : -32000
+    message : IME composition is not supported for inactive frames
+}
+

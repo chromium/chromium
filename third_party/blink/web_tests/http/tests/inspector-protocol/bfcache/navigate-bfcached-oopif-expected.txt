@@ -1,0 +1,7 @@
+Tests that Page.navigate fails on a BFCached OOPIF target.
+{
+    code : -32000
+    message : Not attached to an active page
+}
+Restored navigation type: BackForwardCacheRestore
+

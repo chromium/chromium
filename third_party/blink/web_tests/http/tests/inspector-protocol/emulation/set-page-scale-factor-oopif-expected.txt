@@ -1,0 +1,10 @@
+Tests that Emulation.setPageScaleFactor fails on out-of-process iframes.
+Cross-origin OOPIF error: {
+    code : -32000
+    message : Operation is only supported for the main frame
+}
+Nested same-origin OOPIF error: {
+    code : -32000
+    message : Operation is only supported for the main frame
+}
+

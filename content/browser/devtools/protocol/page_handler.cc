@@ -1156,6 +1156,18 @@ void PageHandler::Navigate(const std::string& url,
     return;
   }
 
+  // Frames of inactive pages, for example pages in the back-forward cache,
+  // are not part of any frame tree that a navigation controller can navigate.
+  // Prerendered pages have their own navigation controller.
+  RenderFrameHostImpl* target_frame_host =
+      frame_tree_node->current_frame_host();
+  if (!target_frame_host->IsActive() &&
+      target_frame_host->GetLifecycleState() !=
+          RenderFrameHost::LifecycleState::kPrerendering) {
+    callback->sendFailure(Response::ServerError(kErrorInactivePage));
+    return;
+  }
+
   network::mojom::ReferrerPolicy policy =
       network::mojom::ReferrerPolicy::kDefault;
   if (referrer_policy.has_value()) {

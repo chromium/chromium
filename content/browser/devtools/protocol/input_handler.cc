@@ -1373,10 +1373,12 @@ void InputHandler::ImeSetComposition(
     callback->sendFailure(Response::InternalError());
     return;
   }
-  // Currently no DevTools target for Prerender.
-  if (host_->GetLifecycleState() ==
-      RenderFrameHost::LifecycleState::kPrerendering) {
-    NOTREACHED();
+  // Inactive frames, such as prerendered or back-forward cached pages, are not
+  // shown to the user and cannot have input focus.
+  if (!host_->IsActive()) {
+    callback->sendFailure(Response::ServerError(
+        "IME composition is not supported for inactive frames"));
+    return;
   }
 
   // |RenderFrameHostImpl::GetRenderWidgetHost| returns the RWHImpl of the
