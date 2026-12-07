@@ -8,6 +8,7 @@
 #import <vector>
 
 #import "base/functional/callback.h"
+#import "base/location.h"
 #import "base/memory/weak_ptr.h"
 #import "base/scoped_observation.h"
 #import "base/timer/timer.h"
@@ -82,7 +83,8 @@ class PageStabilityMonitor : public web::WebStateObserver,
   // State on the default task queue for the sequence that created this object.
   base::OnceClosure PostMoveToStateClosure(
       PageStabilityState new_state,
-      base::TimeDelta delay = base::TimeDelta());
+      base::TimeDelta delay = base::TimeDelta(),
+      const base::Location& location = base::Location::Current());
 
   void CheckStateTransition(PageStabilityState old_state,
                             PageStabilityState new_state);

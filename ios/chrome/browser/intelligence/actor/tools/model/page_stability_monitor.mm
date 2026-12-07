@@ -11,8 +11,9 @@
 
 #import "base/check.h"
 #import "base/check_op.h"
+#import "base/functional/bind.h"
 #import "base/functional/callback.h"
-#import "base/memory/scoped_refptr.h"
+#import "base/location.h"
 #import "base/no_destructor.h"
 #import "base/notreached.h"
 #import "base/state_transitions.h"
@@ -223,13 +224,11 @@ base::OnceClosure PageStabilityMonitor::MoveToStateClosure(State new_state) {
 
 base::OnceClosure PageStabilityMonitor::PostMoveToStateClosure(
     State new_state,
-    base::TimeDelta delay) {
+    base::TimeDelta delay,
+    const base::Location& location) {
   return base::BindOnce(
-      [](scoped_refptr<base::SequencedTaskRunner> task_runner,
-         base::OnceClosure task, base::TimeDelta delay) {
-        task_runner->PostDelayedTask(FROM_HERE, std::move(task), delay);
-      },
-      base::SequencedTaskRunner::GetCurrentDefault(),
+      base::IgnoreResult(&base::SequencedTaskRunner::PostDelayedTask),
+      base::SequencedTaskRunner::GetCurrentDefault(), location,
       MoveToStateClosure(new_state), delay);
 }
 

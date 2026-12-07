@@ -28,6 +28,7 @@ source_set("model") {
     "posted_observer_list.mm",
   ]
   public_deps = [
+    "//base",
     "//components/actor/core:journal",
     "//components/sessions:session_id",
     "//ios/chrome/browser/intelligence/actor/metrics",
@@ -36,7 +37,6 @@ source_set("model") {
   ]
   deps = [
     ":tab_helper",
-    "//base",
     "//components/actor/core",
     "//components/actor/public/mojom:mojo_bindings",
     "//components/keyed_service/core",

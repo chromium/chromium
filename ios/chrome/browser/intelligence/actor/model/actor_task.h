@@ -17,6 +17,7 @@
 #import "base/containers/flat_map.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
+#import "base/location.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/scoped_multi_source_observation.h"
@@ -351,7 +352,8 @@ class ActorTask : public web::WebStateObserver,
   base::OnceCallback<void(ResultT)> EnterWaitingOnUserWithCallback(
       ActorTaskState resumed_state,
       void (ActorTask::*on_resolved)(ResultT),
-      base::OnceClosure on_cancel = base::NullCallback());
+      base::OnceClosure on_cancel = base::NullCallback(),
+      const base::Location& location = base::Location::Current());
 
   // Internal callback target for `EnterWaitingOnUserWithCallback()`. Runs
   // `on_resolved` and exits the wait for `wait_id`.
@@ -397,7 +399,9 @@ class ActorTask : public web::WebStateObserver,
       InterventionDelegateResult<NSString*> result);
 
   // Replies to the pending interrupt with `result`.
-  void ResolveInterrupt(InterventionResult<InterruptReply> result);
+  void ResolveInterrupt(
+      InterventionResult<InterruptReply> result,
+      const base::Location& location = base::Location::Current());
 
   // Returns whether the task is in a state that can be paused.
   bool CanBePaused() const;

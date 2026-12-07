@@ -95,11 +95,13 @@ ActorControlState ControlStateForTaskState(ActorTaskState task_state) {
   NOTREACHED();
 }
 
-// Posts `callback` with a single `code` result, so that callers are never
-// re-entered.
-void PostActReply(ActCallback callback, mojom::ActionResultCode code) {
+// Posts `callback` with a single `code` result, avoiding re-entrancy. Assumes
+// `callback` is non-null.
+void PostActReply(ActCallback callback,
+                  mojom::ActionResultCode code,
+                  const base::Location& location = base::Location::Current()) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), MakeActionResults(code)));
+      location, base::BindOnce(std::move(callback), MakeActionResults(code)));
 }
 
 // Maps an `InterventionDelegateError` to the corresponding `InterventionError`.
@@ -111,11 +113,14 @@ InterventionError ToInterventionError(InterventionDelegateError error) {
   NOTREACHED();
 }
 
-// Posts `callback` with `result`, so that callers are never re-entered.
-void PostInterruptReply(InterventionResultCallback<InterruptReply> callback,
-                        InterventionResult<InterruptReply> result) {
+// Posts `callback` with `result`, avoiding re-entrancy. Assumes `callback` is
+// non-null.
+void PostInterruptReply(
+    InterventionResultCallback<InterruptReply> callback,
+    InterventionResult<InterruptReply> result,
+    const base::Location& location = base::Location::Current()) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), std::move(result)));
+      location, base::BindOnce(std::move(callback), std::move(result)));
 }
 
 // Sends `observer` the snapshot of a task taken when it registered.
@@ -485,14 +490,17 @@ template <typename ResultT>
 base::OnceCallback<void(ResultT)> ActorTask::EnterWaitingOnUserWithCallback(
     ActorTaskState resumed_state,
     void (ActorTask::*on_resolved)(ResultT),
-    base::OnceClosure on_cancel) {
+    base::OnceClosure on_cancel,
+    const base::Location& location) {
   const uint64_t wait_id =
       EnterWaitingOnUser(resumed_state, std::move(on_cancel));
   // Post to avoid re-entering the task; bind to the operation weak factory to
   // drop late replies after cancel or destruction.
-  return base::BindPostTaskToCurrentDefault(base::BindOnce(
-      &ActorTask::OnWaitingOnUserResolved<ResultT>,
-      operation_weak_ptr_factory_.GetWeakPtr(), wait_id, on_resolved));
+  return base::BindPostTaskToCurrentDefault(
+      base::BindOnce(&ActorTask::OnWaitingOnUserResolved<ResultT>,
+                     operation_weak_ptr_factory_.GetWeakPtr(), wait_id,
+                     on_resolved),
+      location);
 }
 
 template <typename ResultT>
@@ -621,13 +629,14 @@ void ActorTask::OnInterruptClarificationResolved(
       InterruptReply::Answered(base::SysNSStringToUTF8(result.value())));
 }
 
-void ActorTask::ResolveInterrupt(InterventionResult<InterruptReply> result) {
+void ActorTask::ResolveInterrupt(InterventionResult<InterruptReply> result,
+                                 const base::Location& location) {
   CHECK(active_operation_);
   InterventionResultCallback<InterruptReply> callback =
       std::move(std::get<InterventionResultCallback<InterruptReply>>(
           active_operation_->callback));
   active_operation_.reset();
-  PostInterruptReply(std::move(callback), std::move(result));
+  PostInterruptReply(std::move(callback), std::move(result), location);
 }
 
 bool ActorTask::CanBePaused() const {

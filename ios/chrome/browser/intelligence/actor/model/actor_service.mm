@@ -116,17 +116,20 @@ web::WebState* GetFirstLiveControlledWebState(const ActorTask& task) {
 }  // namespace
 
 template <typename Method, typename... Args>
-void ActorService::EnqueueCommand(Method method, Args&&... args) {
+void ActorService::EnqueueCommand(const base::Location& location,
+                                  Method method,
+                                  Args&&... args) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
+      location,
       base::BindOnce(method, weak_this_, std::forward<Args>(args)...));
 }
 
-void ActorService::PostReply(base::OnceClosure reply) {
+void ActorService::PostReply(base::OnceClosure reply,
+                             const base::Location& location) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
+      location,
       base::BindOnce(&ActorService::RunReply, weak_this_, std::move(reply)));
 }
 
@@ -222,20 +225,20 @@ void ActorService::PerformActions(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(IsActorEnabled());
 
-  EnqueueCommand(&ActorService::DoPerformActions, task_id, std::move(actions),
-                 std::move(task_update),
+  EnqueueCommand(FROM_HERE, &ActorService::DoPerformActions, task_id,
+                 std::move(actions), std::move(task_update),
                  std::move(added_writable_mainframe_origins),
                  std::move(callback));
 }
 
 void ActorService::PauseTask(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  EnqueueCommand(&ActorService::DoPauseTask, task_id);
+  EnqueueCommand(FROM_HERE, &ActorService::DoPauseTask, task_id);
 }
 
 void ActorService::ResumeTask(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  EnqueueCommand(&ActorService::DoResumeTask, task_id);
+  EnqueueCommand(FROM_HERE, &ActorService::DoResumeTask, task_id);
 }
 
 void ActorService::SetTaskInterventionDelegate(
@@ -261,15 +264,15 @@ void ActorService::InterruptTask(
     InterruptRequest request,
     InterventionResultCallback<InterruptTaskResult> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  EnqueueCommand(&ActorService::DoInterruptTask, task_id, std::move(request),
-                 std::move(callback));
+  EnqueueCommand(FROM_HERE, &ActorService::DoInterruptTask, task_id,
+                 std::move(request), std::move(callback));
 }
 
 void ActorService::StopTask(ActorTaskId task_id,
                             ActorTaskStoppedReason reason,
                             base::OnceClosure callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  EnqueueCommand(&ActorService::DoStopTask, task_id, reason,
+  EnqueueCommand(FROM_HERE, &ActorService::DoStopTask, task_id, reason,
                  std::move(callback));
 }
 
@@ -642,7 +645,7 @@ void ActorService::OnTaskStopped(ActorTaskId task_id) {
   NotifyTaskStopped(task);
   pending_delete_tasks_.insert(std::move(node));
   // Destruction is enqueued since the task is still on the call stack.
-  EnqueueCommand(&ActorService::FinishStoppedTask, task_id);
+  EnqueueCommand(FROM_HERE, &ActorService::FinishStoppedTask, task_id);
 }
 
 void ActorService::FinishStoppedTask(ActorTaskId task_id) {

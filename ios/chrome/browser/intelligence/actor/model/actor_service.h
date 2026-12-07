@@ -13,6 +13,7 @@
 
 #import "base/callback_list.h"
 #import "base/functional/callback.h"
+#import "base/location.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/sequence_checker.h"
@@ -260,17 +261,20 @@ class ActorService : public KeyedService {
   // answered on the next request instead of this one.
   std::map<web::WebStateID, PageContextWrapper*> pending_observations_;
 
-  // Posts `method` with `args` as a command. Commands run in call order, each
-  // as its own task, so that task logic never runs on a caller's stack. Bound
-  // to `weak_this_`, so commands still queued at `Shutdown()`, or enqueued
-  // after it, never run.
+  // Posts `method` with `args` as a command from `location`. Commands run in
+  // call order, each as its own task, so that task logic never runs on a
+  // caller's stack. Bound to `weak_this_`, so commands still queued at
+  // `Shutdown()`, or enqueued after it, never run.
   template <typename Method, typename... Args>
-  void EnqueueCommand(Method method, Args&&... args);
+  void EnqueueCommand(const base::Location& location,
+                      Method method,
+                      Args&&... args);
 
   // Posts `reply`, a caller's callback bound to its result, so that callers
   // are never re-entered from within the service. Bound to `weak_this_`, so
   // replies still pending at `Shutdown()`, or posted after it, never run.
-  void PostReply(base::OnceClosure reply);
+  void PostReply(base::OnceClosure reply,
+                 const base::Location& location = base::Location::Current());
 
   // Runs a reply posted by `PostReply`.
   void RunReply(base::OnceClosure reply);

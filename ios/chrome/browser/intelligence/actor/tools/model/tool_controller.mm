@@ -69,14 +69,15 @@ void RunResultIfNotCancelled(base::WeakPtr<ToolController> controller,
   std::move(callback).Run(std::move(result));
 }
 
-// Posts `callback` with `result` so that the caller is never re-entered on the
-// controller's stack. The result is dropped if `controller` is cancelled first.
+// Posts `callback` from `location` with `result` unless `controller` is
+// cancelled first, avoiding re-entrancy. Assumes `callback` is non-null.
 void PostResult(base::WeakPtr<ToolController> controller,
                 ToolController::ResultCallback callback,
-                ToolExecutionResult result) {
+                ToolExecutionResult result,
+                const base::Location& location) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&RunResultIfNotCancelled, std::move(controller),
-                                std::move(callback), std::move(result)));
+      location, base::BindOnce(&RunResultIfNotCancelled, std::move(controller),
+                               std::move(callback), std::move(result)));
 }
 
 }  // namespace
@@ -148,9 +149,10 @@ std::ostream& operator<<(std::ostream& o, const ToolController::State& s) {
 
 void ToolController::ReplyAndSetState(ResultCallback callback,
                                       ToolExecutionResult result,
-                                      State state) {
+                                      State state,
+                                      const base::Location& location) {
   PostResult(weak_ptr_factory_.GetWeakPtr(), std::move(callback),
-             std::move(result));
+             std::move(result), location);
   SetState(state);
 }
 
@@ -304,13 +306,14 @@ void ToolController::DoFailCurrentTool(mojom::ActionResultCode code) {
   PostInvokeTool(ToolExecutionResult(code));
 }
 
-void ToolController::PostTaskForActiveTool(base::OnceClosure task) {
+void ToolController::PostTaskForActiveTool(base::OnceClosure task,
+                                           const base::Location& location) {
   if (state_ != State::kInvoking) {
     return;
   }
 
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
+      location,
       base::BindOnce(&ToolController::RunTaskForActiveTool,
                      weak_ptr_factory_.GetWeakPtr(), std::move(task)));
 }
@@ -400,7 +403,8 @@ void ToolController::PostInvokeTool(ToolExecutionResult result) {
   CompleteToolRequest(std::move(result));
 }
 
-void ToolController::CompleteToolRequest(ToolExecutionResult result) {
+void ToolController::CompleteToolRequest(ToolExecutionResult result,
+                                         const base::Location& location) {
   CHECK(active_state_);
 
   // Drops callbacks bound to the completed tool.
@@ -411,7 +415,7 @@ void ToolController::CompleteToolRequest(ToolExecutionResult result) {
   EndAsyncJournalEntry(active_state_->journal_entry.get(), result);
 
   ReplyAndSetState(std::move(active_state_->completion_callback),
-                   std::move(result), State::kReady);
+                   std::move(result), State::kReady, location);
 
   ResetActiveTool();
 }

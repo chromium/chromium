@@ -10,6 +10,7 @@
 #import <utility>
 
 #import "base/functional/bind.h"
+#import "base/location.h"
 #import "base/no_destructor.h"
 #import "base/notreached.h"
 #import "base/state_transitions.h"
@@ -223,13 +224,11 @@ void ObservationDelayController::MoveToState(State state) {
 
 base::OnceClosure ObservationDelayController::PostMoveToStateClosure(
     State new_state,
-    base::TimeDelta delay) {
+    base::TimeDelta delay,
+    const base::Location& location) {
   return base::BindOnce(
-      [](scoped_refptr<base::SequencedTaskRunner> task_runner,
-         base::OnceClosure task, base::TimeDelta delay) {
-        task_runner->PostDelayedTask(FROM_HERE, std::move(task), delay);
-      },
-      base::SequencedTaskRunner::GetCurrentDefault(),
+      base::IgnoreResult(&base::SequencedTaskRunner::PostDelayedTask),
+      base::SequencedTaskRunner::GetCurrentDefault(), location,
       base::BindOnce(&ObservationDelayController::MoveToState,
                      weak_ptr_factory_.GetWeakPtr(), new_state),
       delay);

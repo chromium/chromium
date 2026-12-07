@@ -9,9 +9,12 @@
 
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
+#import "base/location.h"
 #import "base/memory/raw_ptr.h"
+#import "base/pending_task.h"
 #import "base/run_loop.h"
 #import "base/strings/strcat.h"
+#import "base/task/common/task_annotator.h"
 #import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -33,6 +36,18 @@
 
 namespace actor {
 namespace {
+
+// Forwards the currently executing task's posting location to `callback`.
+// Assumes `callback` is non-null.
+void ForwardCurrentTaskLocation(
+    base::OnceCallback<void(std::optional<base::Location>)> callback) {
+  const base::PendingTask* current_task =
+      base::TaskAnnotator::CurrentTaskForThread();
+  std::optional<base::Location> posted_from =
+      current_task ? std::make_optional(current_task->posted_from)
+                   : std::nullopt;
+  std::move(callback).Run(std::move(posted_from));
+}
 
 // A test tool that completes synchronously and tracks whether it was destroyed
 // before it finished executing, to verify UAF protection.
@@ -701,6 +716,38 @@ TEST_F(ToolControllerTest, TaskPostedFromCancellingToolDropped) {
   // Drain the sequence, since dropped work has no observable signal.
   FlushCurrentSequence();
   EXPECT_FALSE(task_ran);
+}
+
+// Tests that `PostTaskForActiveTool()` forwards both explicit and defaulted
+// caller locations.
+TEST_F(ToolControllerTest, PostTaskForActiveToolForwardsCallerLocation) {
+  tool_factory_ = std::make_unique<AsyncActorToolFactory>(profile_.get());
+  base::test::TestFuture<ToolExecutionResult> validation_future;
+  controller_->CreateToolAndValidate(*MakeSuccessfulActorToolRequest(),
+                                     validation_future.GetCallback());
+  ASSERT_TRUE(validation_future.Get().IsOk());
+  controller_->Invoke(base::DoNothing());
+
+  base::test::TestFuture<std::optional<base::Location>> explicit_future;
+  const base::Location expected = FROM_HERE;
+  controller_->PostTaskForActiveTool(
+      base::BindOnce(&ForwardCurrentTaskLocation,
+                     explicit_future.GetCallback()),
+      expected);
+
+  const std::optional<base::Location>& explicit_actual = explicit_future.Get();
+  ASSERT_TRUE(explicit_actual.has_value());
+  EXPECT_EQ(expected, *explicit_actual);
+
+  base::test::TestFuture<std::optional<base::Location>> default_future;
+  const base::Location caller = FROM_HERE;
+  controller_->PostTaskForActiveTool(base::BindOnce(
+      &ForwardCurrentTaskLocation, default_future.GetCallback()));
+
+  const std::optional<base::Location>& default_actual = default_future.Get();
+  ASSERT_TRUE(default_actual.has_value());
+  EXPECT_STREQ(caller.file_name(), default_actual->file_name());
+  EXPECT_STREQ(caller.function_name(), default_actual->function_name());
 }
 
 // Tests that cancelling drops a validation result that is posted but not yet

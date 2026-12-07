@@ -12,6 +12,7 @@
 #import <vector>
 
 #import "base/functional/callback.h"
+#import "base/location.h"
 #import "base/memory/weak_ptr.h"
 #import "base/scoped_observation.h"
 #import "base/time/time.h"
@@ -116,7 +117,8 @@ class ObservationDelayController : public web::WebStateObserver {
   // transitions happen asynchronously on a sequence.
   base::OnceClosure PostMoveToStateClosure(
       State new_state,
-      base::TimeDelta delay = base::TimeDelta());
+      base::TimeDelta delay = base::TimeDelta(),
+      const base::Location& location = base::Location::Current());
 
   // Uses the PageStabilityMonitor to wait for the page to be stable.
   void WaitForPageStability();
