@@ -23,7 +23,7 @@
     testRunner.log(`Result: ${result.status === 'OK' ? 'OK' : 'Error'}`);
   };
 
-  const supportedAlgorithms = [-7, -8, -257];
+  const supportedAlgorithms = [-7, -8, -35, -48, -49, -50, -257];
   testRunner.log("Supported algorithms:");
   for (const algo of supportedAlgorithms) {
     await evaluateAlgorithm(algo);

@@ -56,9 +56,9 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
     static std::optional<std::unique_ptr<PrivateKey>> FromPKCS8(
         base::span<const uint8_t> pkcs8_private_key);
 
-    // Creates a new private key for the given COSE algorithm identifier.
-    // Supports kEs256, kRs256, kEdDSA, kMlDsa44, kMlDsa65, kMlDsa87, and
-    // kInvalidForTesting.
+    // Create a new private key for the given COSE algorithm identifier.
+    // Supported algorithms: kEs256, kEs384, kRs256, kEdDSA, kMlDsa44,
+    // kMlDsa65, kMlDsa87, and kInvalidForTesting.
     explicit PrivateKey(CoseAlgorithmIdentifier algorithm);
 
     ~PrivateKey();

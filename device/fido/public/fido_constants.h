@@ -297,12 +297,14 @@ enum class CoseKeyTypes : int {
 // https://tools.ietf.org/html/rfc8152#section-13.1
 enum class CoseCurves : int {
   kP256 = 1,
+  kP384 = 2,
   kEd25519 = 6,
 };
 
 enum class CoseAlgorithmIdentifier : int {
   kEs256 = -7,
   kEdDSA = -8,
+  kEs384 = -35,
   kMlDsa44 = -48,
   kMlDsa65 = -49,
   kMlDsa87 = -50,

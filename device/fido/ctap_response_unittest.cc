@@ -1275,6 +1275,49 @@ TEST(CTAPResponseTest, MldsaPublicKey) {
   }
 }
 
+// Parsing valid EC2 COSE and SPKI public keys should succeed.
+TEST(CTAPResponseTest, EcPublicKey) {
+  const struct {
+    CoseAlgorithmIdentifier algo;
+    crypto::keypair::PublicKey pubkey;
+    std::vector<uint8_t> cose_bytes;
+  } kTests[] = {
+      {CoseAlgorithmIdentifier::kEs256,
+       crypto::test::FixedEcP256PublicKeyForTesting(),
+       base::ToVector(crypto::test::FixedEcP256PublicKeyAsCoseForTesting())},
+      {CoseAlgorithmIdentifier::kEs384,
+       crypto::test::FixedEcP384PublicKeyForTesting(),
+       base::ToVector(crypto::test::FixedEcP384PublicKeyAsCoseForTesting())},
+  };
+
+  for (const auto& test : kTests) {
+    SCOPED_TRACE(static_cast<int>(test.algo));
+    const std::vector<uint8_t> expected_spki =
+        test.pubkey.ToSubjectPublicKeyInfo();
+
+    std::optional<cbor::Value> cose_val = cbor::Reader::Read(test.cose_bytes);
+    ASSERT_TRUE(cose_val && cose_val->is_map());
+
+    // Test FromCOSEKey.
+    std::unique_ptr<PublicKey> pubkey = PublicKey::FromCOSEKey(
+        static_cast<int32_t>(test.algo), test.cose_bytes, cose_val->GetMap());
+    ASSERT_TRUE(pubkey);
+    EXPECT_EQ(pubkey->algorithm, static_cast<int32_t>(test.algo));
+    EXPECT_EQ(pubkey->cose_key_bytes, test.cose_bytes);
+    ASSERT_TRUE(pubkey->der_bytes.has_value());
+    EXPECT_EQ(*pubkey->der_bytes, expected_spki);
+
+    // Test FromSpkiDer.
+    std::unique_ptr<PublicKey> pubkey_from_spki =
+        PublicKey::FromSpkiDer(static_cast<int32_t>(test.algo), expected_spki);
+    ASSERT_TRUE(pubkey_from_spki);
+    EXPECT_EQ(pubkey_from_spki->algorithm, static_cast<int32_t>(test.algo));
+    EXPECT_EQ(pubkey_from_spki->cose_key_bytes, test.cose_bytes);
+    ASSERT_TRUE(pubkey_from_spki->der_bytes.has_value());
+    EXPECT_EQ(*pubkey_from_spki->der_bytes, expected_spki);
+  }
+}
+
 // Made-up COSE identifiers that Chrome will never support. COSE reserves
 // values below -65536 for private use, so these will never be assigned:
 // https://www.iana.org/assignments/cose/cose.xhtml

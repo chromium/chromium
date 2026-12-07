@@ -29,23 +29,36 @@ std::unique_ptr<PublicKey> ParseEc2CoseKey(int32_t algorithm,
   if (crv_it == map.end() || !crv_it->second.is_integer()) {
     return nullptr;
   }
-  if (crv_it->second.GetInteger() != static_cast<int64_t>(CoseCurves::kP256)) {
-    // Unknown or unsupported curve.
-    FIDO_LOG(EVENT) << "Unsupported EC2 curve " << crv_it->second.GetInteger();
-    return std::make_unique<PublicKey>(algorithm, cbor_bytes, std::nullopt);
+  size_t coordinate_size = 0;
+  std::optional<crypto::keypair::PublicKey> (*from_point)(
+      base::span<const uint8_t>) = nullptr;
+  switch (crv_it->second.GetInteger()) {
+    case static_cast<int64_t>(CoseCurves::kP256):
+      coordinate_size = 32;
+      from_point = &crypto::keypair::PublicKey::FromEcP256Point;
+      break;
+    case static_cast<int64_t>(CoseCurves::kP384):
+      coordinate_size = 48;
+      from_point = &crypto::keypair::PublicKey::FromEcP384Point;
+      break;
+    default:
+      // Unknown or unsupported curve.
+      FIDO_LOG(EVENT) << "Unsupported EC2 curve "
+                      << crv_it->second.GetInteger();
+      return std::make_unique<PublicKey>(algorithm, cbor_bytes, std::nullopt);
   }
 
   const auto x_it =
       map.find(cbor::Value(static_cast<int64_t>(CoseKeyKey::kEllipticX)));
   if (x_it == map.end() || !x_it->second.is_bytestring() ||
-      x_it->second.GetBytestring().size() != 32) {
+      x_it->second.GetBytestring().size() != coordinate_size) {
     return nullptr;
   }
 
   const auto y_it =
       map.find(cbor::Value(static_cast<int64_t>(CoseKeyKey::kEllipticY)));
   if (y_it == map.end() || !y_it->second.is_bytestring() ||
-      y_it->second.GetBytestring().size() != 32) {
+      y_it->second.GetBytestring().size() != coordinate_size) {
     return nullptr;
   }
 
@@ -53,14 +66,15 @@ std::unique_ptr<PublicKey> ParseEc2CoseKey(int32_t algorithm,
   const auto& y = y_it->second.GetBytestring();
 
   std::vector<uint8_t> uncompressed_point;
-  uncompressed_point.reserve(65);
+  uncompressed_point.reserve(1 + 2 * coordinate_size);
   uncompressed_point.push_back(0x04);
   base::Extend(uncompressed_point, x);
   base::Extend(uncompressed_point, y);
 
-  auto key = crypto::keypair::PublicKey::FromEcP256Point(uncompressed_point);
+  auto key = from_point(uncompressed_point);
   if (!key) {
-    FIDO_LOG(ERROR) << "P-256 public key is not on curve";
+    FIDO_LOG(ERROR) << "EC2 public key is not on curve "
+                    << crv_it->second.GetInteger();
     return nullptr;
   }
   return std::make_unique<PublicKey>(algorithm, cbor_bytes,
@@ -197,8 +211,9 @@ std::unique_ptr<PublicKey> PublicKey::FromSpkiDer(
     int32_t algorithm,
     base::span<const uint8_t> spki_der) {
   auto key = crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(spki_der);
-  if (!key || (!key->IsEcP256() && !key->IsRsa() && !key->IsEd25519() &&
-               !key->IsMldsa44() && !key->IsMldsa65() && !key->IsMldsa87())) {
+  if (!key || (!key->IsEcP256() && !key->IsEcP384() && !key->IsRsa() &&
+               !key->IsEd25519() && !key->IsMldsa44() && !key->IsMldsa65() &&
+               !key->IsMldsa87())) {
     return nullptr;
   }
   return std::make_unique<PublicKey>(

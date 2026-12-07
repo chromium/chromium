@@ -4220,14 +4220,21 @@ TEST_F(AuthenticatorImplTest, GetPublicKey) {
   static constexpr struct {
     device::CoseAlgorithmIdentifier algo;
     std::optional<int> evp_id;
+    std::optional<int> ec_curve_nid;
   } kTests[] = {
-      {device::CoseAlgorithmIdentifier::kEs256, EVP_PKEY_EC},
-      {device::CoseAlgorithmIdentifier::kRs256, EVP_PKEY_RSA},
-      {device::CoseAlgorithmIdentifier::kEdDSA, EVP_PKEY_ED25519},
-      {device::CoseAlgorithmIdentifier::kMlDsa44, EVP_PKEY_ML_DSA_44},
-      {device::CoseAlgorithmIdentifier::kMlDsa65, EVP_PKEY_ML_DSA_65},
-      {device::CoseAlgorithmIdentifier::kMlDsa87, EVP_PKEY_ML_DSA_87},
-      {device::CoseAlgorithmIdentifier::kInvalidForTesting, std::nullopt},
+      {device::CoseAlgorithmIdentifier::kEs256, EVP_PKEY_EC,
+       NID_X9_62_prime256v1},
+      {device::CoseAlgorithmIdentifier::kEs384, EVP_PKEY_EC, NID_secp384r1},
+      {device::CoseAlgorithmIdentifier::kRs256, EVP_PKEY_RSA, std::nullopt},
+      {device::CoseAlgorithmIdentifier::kEdDSA, EVP_PKEY_ED25519, std::nullopt},
+      {device::CoseAlgorithmIdentifier::kMlDsa44, EVP_PKEY_ML_DSA_44,
+       std::nullopt},
+      {device::CoseAlgorithmIdentifier::kMlDsa65, EVP_PKEY_ML_DSA_65,
+       std::nullopt},
+      {device::CoseAlgorithmIdentifier::kMlDsa87, EVP_PKEY_ML_DSA_87,
+       std::nullopt},
+      {device::CoseAlgorithmIdentifier::kInvalidForTesting, std::nullopt,
+       std::nullopt},
   };
 
   std::vector<device::CoseAlgorithmIdentifier> advertised_algorithms;
@@ -4273,6 +4280,10 @@ TEST_F(AuthenticatorImplTest, GetPublicKey) {
     ASSERT_TRUE(pkey.get());
 
     EXPECT_EQ(test.evp_id.value(), EVP_PKEY_id(pkey.get()));
+    if (test.ec_curve_nid) {
+      EXPECT_EQ(test.ec_curve_nid.value(),
+                EVP_PKEY_get_ec_curve_nid(pkey.get()));
+    }
   }
 }
 
@@ -4432,6 +4443,7 @@ TEST_F(AuthenticatorImplTest, VirtualAuthenticatorPublicKeyAlgos) {
     const EVP_MD* digest;
   } kTests[] = {
       {device::CoseAlgorithmIdentifier::kEs256, EVP_sha256()},
+      {device::CoseAlgorithmIdentifier::kEs384, EVP_sha384()},
       {device::CoseAlgorithmIdentifier::kRs256, EVP_sha256()},
       {device::CoseAlgorithmIdentifier::kEdDSA, nullptr},
       {device::CoseAlgorithmIdentifier::kMlDsa44, nullptr},

@@ -4,6 +4,14 @@ Algorithm: -7
 Result: OK
 Algorithm: -8
 Result: OK
+Algorithm: -35
+Result: OK
+Algorithm: -48
+Result: OK
+Algorithm: -49
+Result: OK
+Algorithm: -50
+Result: OK
 Algorithm: -257
 Result: OK
 

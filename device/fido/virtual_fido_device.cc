@@ -65,6 +65,8 @@ std::optional<crypto::keypair::PrivateKey> GenerateKeyForAlgorithm(
   switch (algorithm) {
     case CoseAlgorithmIdentifier::kEs256:
       return crypto::keypair::PrivateKey::GenerateEcP256();
+    case CoseAlgorithmIdentifier::kEs384:
+      return crypto::keypair::PrivateKey::GenerateEcP384();
     case CoseAlgorithmIdentifier::kRs256:
       return crypto::keypair::PrivateKey::GenerateRsa2048();
     case CoseAlgorithmIdentifier::kEdDSA:
@@ -89,6 +91,7 @@ std::optional<crypto::keypair::PrivateKey> GenerateKeyForAlgorithm(
 bool VirtualFidoDevice::PrivateKey::IsAlgorithmSupported(int32_t algorithm) {
   switch (static_cast<CoseAlgorithmIdentifier>(algorithm)) {
     case CoseAlgorithmIdentifier::kEs256:
+    case CoseAlgorithmIdentifier::kEs384:
     case CoseAlgorithmIdentifier::kRs256:
     case CoseAlgorithmIdentifier::kEdDSA:
     case CoseAlgorithmIdentifier::kMlDsa44:
@@ -112,6 +115,8 @@ VirtualFidoDevice::PrivateKey::FromPKCS8(
   CoseAlgorithmIdentifier algorithm;
   if (key->IsEcP256()) {
     algorithm = CoseAlgorithmIdentifier::kEs256;
+  } else if (key->IsEcP384()) {
+    algorithm = CoseAlgorithmIdentifier::kEs384;
   } else if (key->IsRsa()) {
     algorithm = CoseAlgorithmIdentifier::kRs256;
   } else if (key->IsEd25519()) {
@@ -143,6 +148,8 @@ std::vector<uint8_t> VirtualFidoDevice::PrivateKey::Sign(
   switch (algorithm_) {
     case CoseAlgorithmIdentifier::kEs256:
       return crypto::sign::Sign(crypto::sign::ECDSA_SHA256, *key_, message);
+    case CoseAlgorithmIdentifier::kEs384:
+      return crypto::sign::Sign(crypto::sign::ECDSA_SHA384, *key_, message);
     case CoseAlgorithmIdentifier::kRs256:
       return crypto::sign::Sign(crypto::sign::RSA_PKCS1_SHA256, *key_, message);
     case CoseAlgorithmIdentifier::kEdDSA:
@@ -160,7 +167,7 @@ std::vector<uint8_t> VirtualFidoDevice::PrivateKey::Sign(
 }
 
 std::vector<uint8_t> VirtualFidoDevice::PrivateKey::GetX962PublicKey() const {
-  CHECK_EQ(algorithm_, CoseAlgorithmIdentifier::kEs256);
+  CHECK(key_ && key_->IsEc());
   return key_->ToUncompressedX962Point();
 }
 
