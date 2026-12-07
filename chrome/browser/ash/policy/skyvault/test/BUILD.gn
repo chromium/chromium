@@ -14,12 +14,16 @@ static_library("test_support") {
     "skyvault_test_utils.h",
   ]
 
+  public_deps = [
+    # skyvault_test_base.h includes in_process_browser_test.h.
+    "//chrome/test/base:in_process_browser_test",
+  ]
+
   deps = [
     "//base/test:test_support",
     "//chrome/browser/ash/file_manager",
     "//chrome/browser/ash/file_manager:test_support",
     "//chrome/browser/ash/policy/skyvault",
-    "//chrome/test:test_support",
     "//chromeos/ash/components/browser_context_helper",
     "//content/test:test_support",
     "//storage/browser",

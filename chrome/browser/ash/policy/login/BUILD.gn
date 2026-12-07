@@ -38,19 +38,26 @@ static_library("test_support") {
     "signin_profile_extensions_policy_test_base.cc",
     "signin_profile_extensions_policy_test_base.h",
   ]
-
+  public_deps = [
+    # login_policy_test_base.h includes fake_gaia_mixin.h.
+    "//chrome/browser/ash/login/test:test_support",
+    "//chrome/test/base:fake_gaia_mixin",
+  ]
   deps = [
     "//ash/constants",
     "//base",
     "//chrome/browser",
     "//chrome/browser:browser_process",
+    "//chrome/browser/ash/login",
     "//chrome/browser/ash/policy/core:test_support",
     "//chrome/browser/ash/policy/test_support",
+    "//chrome/browser/extensions:test_support",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/ash/login",
+    "//chrome/browser/ui/webui/ash/login",
     "//chrome/common",
-    "//chrome/test:test_support",
     "//chromeos/ash/components/browser_context_helper",
+    "//components/policy/core/common:test_support",
     "//components/policy/proto",
     "//components/session_manager/core",
     "//components/version_info:channel",
@@ -98,7 +105,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/webui/ash/login",
     "//chrome/common:constants",
     "//chrome/common:non_code_constants",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
     "//chromeos/ash/components/install_attributes",
     "//chromeos/ash/components/login/auth/public:authpublic",
     "//components/account_id",
