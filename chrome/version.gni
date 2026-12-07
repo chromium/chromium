@@ -46,9 +46,6 @@ if (target_os == "android") {
       "chrome_beta_version_code = " + "\"@CHROME_MODERN_VERSION_CODE@\" " +
       "chrome_auto_version_code = " + "\"@MONOCHROME_VERSION_CODE@\" " +
       "monochrome_version_code = \"@MONOCHROME_VERSION_CODE@\" " +
-      "trichrome_version_code = \"@TRICHROME_VERSION_CODE@\" " +
-      "trichrome_auto_version_code = \"@TRICHROME_AUTO_VERSION_CODE@\" " +
-      "trichrome_beta_version_code = \"@TRICHROME_BETA_VERSION_CODE@\" " +
       "webview_stable_version_code = \"@WEBVIEW_STABLE_VERSION_CODE@\" " +
       "webview_beta_version_code = \"@WEBVIEW_BETA_VERSION_CODE@\" " +
       "webview_auto_version_code = \"@WEBVIEW_AUTO_VERSION_CODE@\" "
@@ -80,37 +77,11 @@ if (target_os == "android") {
         "monochrome_64_32_version_code = \"@MONOCHROME_64_32_VERSION_CODE@\" "
     _version_dictionary_template +=
         "monochrome_64_version_code = \"@MONOCHROME_64_VERSION_CODE@\" "
-    _version_dictionary_template +=
-        "trichrome_32_version_code = \"@TRICHROME_32_VERSION_CODE@\" "
-    _version_dictionary_template +=
-        "trichrome_auto_32_version_code = \"@TRICHROME_AUTO_32_VERSION_CODE@\" "
-    _version_dictionary_template += "trichrome_auto_32_64_version_code = \"@TRICHROME_AUTO_32_64_VERSION_CODE@\" "
-    _version_dictionary_template +=
-        "trichrome_32_64_version_code = \"@TRICHROME_32_64_VERSION_CODE@\" "
-    _version_dictionary_template +=
-        "trichrome_64_32_version_code = \"@TRICHROME_64_32_VERSION_CODE@\" "
-    _version_dictionary_template += "trichrome_auto_64_32_version_code = \"@TRICHROME_AUTO_64_32_VERSION_CODE@\" "
-    _version_dictionary_template +=
-        "trichrome_64_version_code = \"@TRICHROME_64_VERSION_CODE@\" "
-    _version_dictionary_template +=
-        "trichrome_auto_64_version_code = \"@TRICHROME_AUTO_64_VERSION_CODE@\" "
-    _version_dictionary_template += "trichrome_desktop_64_version_code = \"@TRICHROME_DESKTOP_64_VERSION_CODE@\" "
     if (target_cpu == "arm64") {
       _version_dictionary_template +=
           "chrome_high_version_code = \"@CHROME_HIGH_VERSION_CODE@\" "
       _version_dictionary_template +=
           "chrome_high_beta_version_code = \"@CHROME_HIGH_BETA_VERSION_CODE@\" "
-      _version_dictionary_template += "trichrome_64_32_high_version_code = \"@TRICHROME_64_32_HIGH_VERSION_CODE@\" "
-      _version_dictionary_template += "trichrome_auto_64_32_high_version_code = \"@TRICHROME_AUTO_64_32_HIGH_VERSION_CODE@\" "
-    }
-    _version_dictionary_template +=
-        "trichrome_32_beta_version_code = \"@TRICHROME_32_BETA_VERSION_CODE@\" "
-    _version_dictionary_template += "trichrome_32_64_beta_version_code = \"@TRICHROME_32_64_BETA_VERSION_CODE@\" "
-    _version_dictionary_template += "trichrome_64_32_beta_version_code = \"@TRICHROME_64_32_BETA_VERSION_CODE@\" "
-    _version_dictionary_template +=
-        "trichrome_64_beta_version_code = \"@TRICHROME_64_BETA_VERSION_CODE@\" "
-    if (target_cpu == "arm64") {
-      _version_dictionary_template += "trichrome_64_32_high_beta_version_code = \"@TRICHROME_64_32_HIGH_BETA_VERSION_CODE@\" "
     }
 
     _version_dictionary_template +=
@@ -200,25 +171,6 @@ if (is_mac) {
                            "monochrome_32_64_version_code",
                            "monochrome_64_32_version_code",
                            "monochrome_64_version_code",
-                           "trichrome_version_code",
-                           "trichrome_auto_version_code",
-                           "trichrome_32_version_code",
-                           "trichrome_auto_32_version_code",
-                           "trichrome_32_64_version_code",
-                           "trichrome_64_32_version_code",
-                           "trichrome_64_32_high_version_code",
-                           "trichrome_auto_32_64_version_code",
-                           "trichrome_auto_64_version_code",
-                           "trichrome_auto_64_32_version_code",
-                           "trichrome_auto_64_32_high_version_code",
-                           "trichrome_desktop_64_version_code",
-                           "trichrome_64_version_code",
-                           "trichrome_beta_version_code",
-                           "trichrome_32_beta_version_code",
-                           "trichrome_32_64_beta_version_code",
-                           "trichrome_64_32_beta_version_code",
-                           "trichrome_64_32_high_beta_version_code",
-                           "trichrome_64_beta_version_code",
                            "webview_beta_version_code",
                            "webview_stable_version_code",
                            "webview_32_beta_version_code",
@@ -243,9 +195,6 @@ if (is_mac) {
 
   # There is a different version code only for arm64.
   if (is_high_end_android && target_cpu != "arm64") {
-    trichrome_64_32_high_beta_version_code = trichrome_64_32_beta_version_code
-    trichrome_64_32_high_version_code = trichrome_64_32_version_code
-    trichrome_auto_64_32_high_version_code = trichrome_auto_64_32_version_code
     webview_64_32_high_beta_version_code = webview_64_32_beta_version_code
     webview_64_32_high_stable_version_code = webview_64_32_stable_version_code
     webview_auto_64_32_high_version_code = webview_auto_64_32_version_code
@@ -260,9 +209,6 @@ if (is_android && current_toolchain == default_toolchain) {
     "Chrome: $chrome_version_code",
     "ChromeOpenBeta: $chrome_beta_version_code",
     "ChromeAuto: $chrome_auto_version_code",
-    "TrichromeChrome: $trichrome_version_code",
-    "TrichromeChromeOpenBeta: $trichrome_beta_version_code",
-    "TrichromeChromeAuto: $trichrome_auto_version_code",
     "AndroidWebview: $webview_stable_version_code",
     "AndroidWebviewOpenBeta: $webview_beta_version_code",
     "AndroidWebviewStable: $webview_stable_version_code",
@@ -297,15 +243,6 @@ if (is_android && current_toolchain == default_toolchain) {
       "Monochrome3264: $monochrome_32_64_version_code",
       "Monochrome6432: $monochrome_64_32_version_code",
       "Monochrome64: $monochrome_64_version_code",
-      "TrichromeChrome32: $trichrome_32_version_code",
-      "TrichromeChrome3264: $trichrome_32_64_version_code",
-      "TrichromeChrome6432: $trichrome_64_32_version_code",
-      "TrichromeChrome64: $trichrome_64_version_code",
-      "TrichromeChromeAuto32: $trichrome_auto_32_version_code",
-      "TrichromeChromeAuto3264: $trichrome_auto_32_64_version_code",
-      "TrichromeChromeAuto64: $trichrome_auto_64_version_code",
-      "TrichromeChromeAuto6432: $trichrome_auto_64_32_version_code",
-      "TrichromeChromeDesktop64: $trichrome_desktop_64_version_code",
       "AndroidWebview3264: $webview_32_64_stable_version_code",
       "AndroidWebview64: $webview_64_stable_version_code",
       "AndroidWebview6432: $webview_64_32_stable_version_code",
@@ -317,17 +254,11 @@ if (is_android && current_toolchain == default_toolchain) {
     ]
     if (target_cpu == "arm64") {
       lines_to_write += [
-        "TrichromeChrome6432High: $trichrome_64_32_high_version_code",
-        "TrichromeChromeAuto6432High: $trichrome_auto_64_32_high_version_code",
         "AndroidWebview6432High: $webview_64_32_high_stable_version_code",
         "AndroidWebviewAuto6432High: $webview_auto_64_32_high_version_code",
       ]
     }
     lines_to_write += [
-      "TrichromeChrome32OpenBeta: $trichrome_32_beta_version_code",
-      "TrichromeChrome3264OpenBeta: $trichrome_32_64_beta_version_code",
-      "TrichromeChrome6432OpenBeta: $trichrome_64_32_beta_version_code",
-      "TrichromeChrome64OpenBeta: $trichrome_64_beta_version_code",
       "AndroidWebview32OpenBeta: $webview_32_beta_version_code",
       "AndroidWebview3264OpenBeta: $webview_32_64_beta_version_code",
       "AndroidWebview6432OpenBeta: $webview_64_32_beta_version_code",
@@ -335,7 +266,6 @@ if (is_android && current_toolchain == default_toolchain) {
     ]
     if (target_cpu == "arm64") {
       lines_to_write += [
-        "TrichromeChrome6432HighOpenBeta: $trichrome_64_32_high_beta_version_code",
         "AndroidWebview6432HighOpenBeta: $webview_64_32_high_beta_version_code",
       ]
     }
