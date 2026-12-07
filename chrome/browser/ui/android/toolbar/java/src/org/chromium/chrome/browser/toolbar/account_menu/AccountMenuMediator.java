@@ -174,6 +174,11 @@ public class AccountMenuMediator
                 }
 
                 @Override
+                public void onProfileNameChanged(String profilePath) {
+                    updateMenuItems(/* recordShownMetrics= */ false);
+                }
+
+                @Override
                 public void onProfileIsOmittedChanged(String profilePath) {
                     updateMenuItems(/* recordShownMetrics= */ false);
                 }

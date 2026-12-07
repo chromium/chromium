@@ -35,6 +35,8 @@ class ProfileAttributesStorageAndroid
   void OnProfileWasRemoved(const base::FilePath& profile_path,
                            const std::u16string& profile_name) override;
   void OnProfileAuthInfoChanged(const base::FilePath& profile_path) override;
+  void OnProfileNameChanged(const base::FilePath& profile_path,
+                            const std::u16string& old_profile_name) override;
   void OnProfileIsOmittedChanged(const base::FilePath& profile_path) override;
 
  private:

@@ -79,6 +79,9 @@ public class ProfileAttributesStorage {
 
         default void onProfileAuthInfoChanged(String profilePath) {}
 
+        /** Called when the name returned by {@code ProfileAttributesEntry#getName()} changes. */
+        default void onProfileNameChanged(String profilePath) {}
+
         default void onProfileIsOmittedChanged(String profilePath) {}
     }
 
@@ -181,6 +184,11 @@ public class ProfileAttributesStorage {
     @CalledByNative
     void onProfileAuthInfoChanged(@JniType("std::string") String profilePath) {
         for (Observer observer : mObservers) observer.onProfileAuthInfoChanged(profilePath);
+    }
+
+    @CalledByNative
+    void onProfileNameChanged(@JniType("std::string") String profilePath) {
+        for (Observer observer : mObservers) observer.onProfileNameChanged(profilePath);
     }
 
     @CalledByNative

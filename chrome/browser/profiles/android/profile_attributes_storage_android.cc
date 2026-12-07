@@ -72,6 +72,13 @@ void ProfileAttributesStorageAndroid::OnProfileAuthInfoChanged(
       jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
 }
 
+void ProfileAttributesStorageAndroid::OnProfileNameChanged(
+    const base::FilePath& profile_path,
+    const std::u16string& old_profile_name) {
+  Java_ProfileAttributesStorage_onProfileNameChanged(
+      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+}
+
 void ProfileAttributesStorageAndroid::OnProfileIsOmittedChanged(
     const base::FilePath& profile_path) {
   Java_ProfileAttributesStorage_onProfileIsOmittedChanged(
