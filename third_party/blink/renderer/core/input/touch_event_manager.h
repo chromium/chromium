@@ -26,6 +26,7 @@ class Document;
 class Element;
 class LocalFrame;
 class Touch;
+class TouchList;
 
 // This class takes care of dispatching all touch events and
 // maintaining related states.
@@ -106,6 +107,7 @@ class CORE_EXPORT TouchEventManager final
 
   static void RecordShadowHosts(TouchPointAttributes*);
   static Node* ResolveValidTarget(const TouchPointAttributes*);
+  TouchList* SanitizeTouchListForDispatch(TouchList*) const;
 
   WebCoalescedInputEvent GenerateWebCoalescedInputEvent();
   Touch* CreateDomTouch(const TouchPointAttributes*, bool* known_target);

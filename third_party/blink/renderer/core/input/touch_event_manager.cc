@@ -202,6 +202,33 @@ Node* TouchEventManager::ResolveValidTarget(
   return target;
 }
 
+TouchList* TouchEventManager::SanitizeTouchListForDispatch(
+    TouchList* touch_list) const {
+  TouchList* sanitized = TouchList::Create();
+  if (!touch_list || !touch_sequence_document_) {
+    return sanitized;
+  }
+  for (wtf_size_t i = 0; i < touch_list->length(); ++i) {
+    Touch* touch = touch_list->item(i);
+    Node* target_node = touch->target() ? touch->target()->ToNode() : nullptr;
+    if (TouchAttributeMap::IsValidKey(touch->identifier())) {
+      const auto it = touch_attribute_map_.find(touch->identifier());
+      if (it != touch_attribute_map_.end()) {
+        target_node = ResolveValidTarget(it->value);
+      }
+    }
+    if (!target_node ||
+        &target_node->GetDocument() != touch_sequence_document_.Get()) {
+      target_node = touch_sequence_document_.Get();
+    }
+    if (target_node != touch->target()) {
+      touch = touch->CloneWithNewTarget(target_node);
+    }
+    sanitized->Append(touch);
+  }
+  return sanitized;
+}
+
 Touch* TouchEventManager::CreateDomTouch(
     const TouchEventManager::TouchPointAttributes* point_attr,
     bool* known_target) {
@@ -492,6 +519,7 @@ TouchEventManager::DispatchTouchEventFromAccumulatdTouchPoints() {
 
   // Now iterate through the |changedTouches| list and |m_targets| within it,
   // sending TouchEvents to the targets as required.
+  bool dispatched_any = false;
   for (unsigned action =
            static_cast<int>(WebInputEvent::Type::kPointerTypeFirst);
        action <= static_cast<int>(WebInputEvent::Type::kPointerTypeLast);
@@ -505,11 +533,56 @@ TouchEventManager::DispatchTouchEventFromAccumulatdTouchPoints() {
     const AtomicString& event_name(TouchEventNameForPointerEventType(
         static_cast<WebInputEvent::Type>(action)));
 
+    HeapHashSet<Member<EventTarget>> dispatched_targets;
     for (const auto& event_target : changed_touches[action_idx].targets_) {
       EventTarget* touch_event_target = event_target;
+      TouchList* event_touches = touches;
+      TouchList* event_target_touches =
+          touches_by_target.at(touch_event_target);
+      TouchList* event_changed_touches = changed_touches[action_idx].touches_;
+
+      if (dispatched_any &&
+          RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
+        if (!touch_sequence_document_ ||
+            !touch_sequence_document_->GetFrame() ||
+            !touch_sequence_document_->GetFrame()->View()) {
+          break;
+        }
+        // Re-validate the dispatch target and touch lists in case a prior
+        // listener in this flush detached a shadow node or adopted a node into
+        // another document.
+        Node* target_node = touch_event_target->ToNode();
+        auto* target_element = DynamicTo<Element>(target_node);
+        // TODO(https://crbug.com/594227047): fix inward-retargeting
+        for (const auto& attr : touch_attribute_map_.Values()) {
+          if (attr->target_ == target_node ||
+              (target_element &&
+               attr->shadow_hosts_.Contains(target_element))) {
+            target_node = ResolveValidTarget(attr);
+            break;
+          }
+        }
+        if (!target_node ||
+            &target_node->GetDocument() != touch_sequence_document_.Get()) {
+          continue;
+        }
+        touch_event_target = target_node;
+        if (dispatched_targets.Contains(touch_event_target)) {
+          continue;
+        }
+        event_touches = SanitizeTouchListForDispatch(touches);
+        event_target_touches =
+            SanitizeTouchListForDispatch(event_target_touches);
+        event_changed_touches =
+            SanitizeTouchListForDispatch(event_changed_touches);
+      }
+
+      dispatched_targets.insert(touch_event_target);
+      dispatched_any = true;
+
       TouchEvent* touch_event = TouchEvent::Create(
-          coalesced_event, touches, touches_by_target.at(touch_event_target),
-          changed_touches[action_idx].touches_, event_name,
+          coalesced_event, event_touches, event_target_touches,
+          event_changed_touches, event_name,
           touch_event_target->ToNode()->GetDocument().domWindow(),
           current_touch_action_);
 
