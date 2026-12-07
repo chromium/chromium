@@ -93,9 +93,8 @@ class PasskeyUpgradeBubbleController : public PasswordBubbleControllerBase {
     }
     constexpr char kHelpCenterUrlBase[] =
         "https://support.google.com/chrome/?p=passkeys";
-    GURL learn_more_url(kHelpCenterUrlBase);
-    google_util::AppendGoogleLocaleParam(
-        learn_more_url,
+    GURL learn_more_url = google_util::AppendGoogleLocaleParam(
+        GURL(kHelpCenterUrlBase),
         std::string(base::i18n::GetDefaultIcuLocale().tag_string()));
     content::OpenURLParams params =
         content::OpenURLParams::CreateBrowserInitiated(
