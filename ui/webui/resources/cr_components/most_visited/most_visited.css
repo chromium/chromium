@@ -12,7 +12,6 @@
  * #css_wrapper_metadata_end */
 
 :host {
-  --cr-tooltip-icon-fill-color: var(--cr-fallback-color-on-surface-subtle);
   --icon-button-color-active: var(--google-grey-700);
   --icon-button-color: var(--google-grey-600);
   --icon-size: var(--most-visited-icon-size, 48px);
@@ -286,8 +285,10 @@
   width: 24px;
 }
 
-cr-policy-indicator {
-  --cr-icon-size: 16px;
+.managed-tile-icon cr-icon {
+  --iron-icon-fill-color: var(--cr-fallback-color-on-surface-subtle);
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
 }
 
 .tile-title {

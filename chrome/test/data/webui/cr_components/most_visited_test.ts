@@ -12,6 +12,7 @@ import {browserProxyFactory, MostVisitedPageHandlerRemote} from 'chrome://resour
 import {MostVisitedWindowProxy} from 'chrome://resources/cr_components/most_visited/window_proxy.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
+import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
 import type {CrTooltipElement} from 'chrome://resources/cr_elements/cr_tooltip/cr_tooltip.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -2238,8 +2239,15 @@ suite('EnterpriseShortcuts', () => {
         /*customLinksEnabled=*/ false, /*visible=*/ true,
         /*enterpriseShortcutsEnabled=*/ true);
     const tile = queryTiles()[0]!;
-    const managedIcon = tile.querySelector('.managed-tile-icon');
+    const managedIcon = tile.querySelector<HTMLElement>('.managed-tile-icon');
+    assertTrue(!!managedIcon);
     assertTrue(isVisible(managedIcon));
+    assertEquals('true', managedIcon.getAttribute('aria-hidden'));
+    const icon = managedIcon.querySelector<CrIconElement>('cr-icon');
+    assertTrue(!!icon);
+    assertEquals('cr20:domain', icon.icon);
+    assertEquals(-1, icon.tabIndex);
+    assertEquals(null, icon.shadowRoot.querySelector('[tabindex="0"]'));
   });
 
   test('edit dialog has readonly url', async () => {

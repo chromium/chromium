@@ -50,10 +50,9 @@ export function getHtml(this: MostVisitedElement) {
         <div class="query-tile-icon" draggable="false"
             ?hidden="${!item.isQueryTile}">
         </div>
-        <div class="managed-tile-icon"
+        <div class="managed-tile-icon" aria-hidden="true"
             ?hidden="${!this.isFromEnterpriseShortcut_(item.source)}">
-          <cr-policy-indicator indicator-type="userPolicy">
-          </cr-policy-indicator>
+          <cr-icon icon="cr20:domain"></cr-icon>
         </div>
       </div>
       <div class="tile-title ${this.getTileTitleDirectionClass_(item)}"
