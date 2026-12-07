@@ -351,12 +351,6 @@ class PolicyTypeProvider:
       schemas_by_id (dict): Maps schema id to a schema.
 
     '''
-    # Policies may have the same name as the groups they belong to, so caching
-    # would not work. Instead, first check if the policy is a group; if it's
-    # not, go ahead with caching.
-    if self._IsGroup(policy):
-      return 'group'
-
     policy_name = policy.get('name')
     if not policy_name or policy_name not in self._policy_types:
       return self._policy_types.setdefault(
@@ -364,14 +358,10 @@ class PolicyTypeProvider:
       )
     return self._policy_types[policy_name]
 
-  def _IsGroup(self, policy):
-    return policy.get('type') == 'group'
-
 
 class PolicyTemplateChecker(object):
   def __init__(self):
     self.num_policies = 0
-    self.num_groups = 0
     self.options = None
     self.features = []
     self.schema_validator = SchemaValidator()
@@ -534,36 +524,16 @@ class PolicyTemplateChecker(object):
       )
 
   def _CheckPolicySchema(self, policy, policy_type, schemas_by_id):
-    '''Checks that the 'schema' field matches the 'type' field.'''
+    '''Validates the 'schema' field of `policy`.'''
     self.has_schema_error = False
-
-    if policy_type == 'group':
-      self._Error(
-        'Schema should not be defined for group type policy %s.'
-        % policy.get('name')
-      )
-      self.has_schema_error = True
-      return
 
     schema = self._CheckContains(policy, 'schema', dict)
     if not schema:
-      # Schema must be defined for all non-group type policies. An appropriate
-      # |_Error| message is populated in the |_CheckContains| call above, so it
-      # is not repeated here.
+      # Schema must be defined for all policies. An appropriate |_Error|
+      # message is populated in the |_CheckContains| call above, so it is not
+      # repeated here.
       self.has_schema_error = True
       return
-
-    if 'type' in policy:
-      policy_type_legacy = policy.get('type')
-      # TODO(crbug.com/40830265): Remove this check once 'type' is removed from
-      # policy_templates.
-      if policy_type != policy_type_legacy:
-        self._PolicyError(
-          f'Unexpected type. Type "{policy_type}" was expected based on the '
-          'schema.',
-          policy,
-          'type',
-        )
 
     self._ValidateSchema(schema, 'schema', policy, schemas_by_id)
 
@@ -914,16 +884,22 @@ class PolicyTemplateChecker(object):
 
     # There should not be any unknown keys in |policy|.
     for key in policy:
-      if key not in (
+      if key == 'type':
+        self._PolicyError(
+          'The "type" field is no longer allowed in policy YAML files; policy '
+          'type is deduced automatically from "schema" and "items". Please '
+          'remove "type".',
+          policy,
+          'type',
+        )
+      elif key not in (
         'name',
         'owners',
-        'type',
         'caption',
         'desc',
         'device_only',
         'supported_on',
         'label',
-        'policies',
         'items',
         'example_value',
         'features',
@@ -951,7 +927,6 @@ class PolicyTemplateChecker(object):
 
     # Each policy must have a type.
     policy_types = (
-      'group',
       'main',
       'string',
       'int',
@@ -998,452 +973,426 @@ class PolicyTemplateChecker(object):
     # If 'sensitive' is present, it must be a bool.
     self._CheckContains(policy, 'sensitive', bool, True)
 
-    if policy_type == 'group':
-      # Each policy group must have a list of policies.
-      policies = self._CheckContains(policy, 'policies', list)
+    # Each policy must have an owner.
+    self._CheckOwners(policy)
 
-      # Policy list should not be empty
-      if isinstance(policies, list) and len(policies) == 0:
-        self._Error(
-          'Policy list should not be empty.', 'policies', None, policy
-        )
+    # Each policy must have a tag list.
+    self._CheckContains(policy, 'tags', list)
 
-      # Groups must not have an |id|.
-      if 'id' in policy:
-        self._Error(
-          'Policies of type "group" must not have an "id" field.',
-          'policy',
-          policy,
-        )
+    self._CheckPolicySchema(policy, policy_type, schemas_by_id)
 
-      # Statistics.
-      self.num_groups += 1
+    # Each policy must have a supported_on list.
+    supported_on = self._CheckContains(
+      policy, 'supported_on', list, optional=True
+    )
+    supported_platforms = []
+    if supported_on:
+      for s in supported_on:
+        (
+          supported_on_platform,
+          supported_on_from,
+          supported_on_to,
+        ) = _GetSupportedVersionPlatformAndRange(s)
 
-    # policy_type != group
-    else:
-      # Each policy must have an owner.
-      self._CheckOwners(policy)
-
-      # Each policy must have a tag list.
-      self._CheckContains(policy, 'tags', list)
-
-      # 'schema' is the new 'type'.
-      # TODO(crbug.com/40830265): remove 'type' from policy_templates and
-      # all supporting files (including this one), and exclusively use 'schema'.
-      self._CheckPolicySchema(policy, policy_type, schemas_by_id)
-
-      # Each policy must have a supported_on list.
-      supported_on = self._CheckContains(
-        policy, 'supported_on', list, optional=True
-      )
-      supported_platforms = []
-      if supported_on:
-        for s in supported_on:
-          (
-            supported_on_platform,
-            supported_on_from,
-            supported_on_to,
-          ) = _GetSupportedVersionPlatformAndRange(s)
-
-          supported_platforms.append(supported_on_platform)
-          if (
-            not isinstance(supported_on_platform, str)
-            or not supported_on_platform
-          ):
-            self._PolicyError(
-              'One entry in "supported_on" has no platform',
-              policy,
-              'supported_on',
-              [supported_on],
-            )
-          elif not isinstance(supported_on_from, int):
-            self._PolicyError(
-              'Entries in "supported_on" have an invalid starting version',
-              policy,
-              'supported_on',
-              [supported_on],
-            )
-          elif (
-            isinstance(supported_on_to, int)
-            and supported_on_to < supported_on_from
-          ):
-            self._PolicyError(
-              'Entries in "supported_on" have an invalid ending version',
-              policy,
-              'supported_on',
-              [supported_on],
-            )
-
-        if not self._SupportedPolicy(
-          policy, current_version
-        ) and not policy.get('deprecated', False):
+        supported_platforms.append(supported_on_platform)
+        if (
+          not isinstance(supported_on_platform, str)
+          or not supported_on_platform
+        ):
           self._PolicyError(
-            'Marked as no longer supported, but is not marked as '
-            'deprecated.\n'
-            '  Unsupported policies must be marked as `deprecated: true`. '
-            'You may see this error after branch point. Please fix the '
-            'issue and cc the policy owners.',
+            'One entry in "supported_on" has no platform',
             policy,
             'supported_on',
+            [supported_on],
           )
-
-      supported_platforms = ExpandChromeStar(supported_platforms)
-      future_on = ExpandChromeStar(
-        self._CheckContains(policy, 'future_on', list, optional=True)
-      )
-
-      self._CheckPlatform(supported_platforms, 'supported_on', policy)
-      self._CheckPlatform(future_on, 'future_on', policy)
-
-      if not supported_platforms and not future_on:
-        self._PolicyError(
-          'No valid platform in "supported_on" or "future_on"', policy
-        )
-
-      if supported_on == []:
-        self._Warning(
-          "Policy %s: supported_on' is empty." % (policy.get('name'))
-        )
-
-      if future_on == []:
-        self._Warning("Policy %s: 'future_on' is empty." % (policy.get('name')))
-
-      if future_on:
-        for platform in set(supported_platforms).intersection(future_on):
+        elif not isinstance(supported_on_from, int):
           self._PolicyError(
-            f'Platform {platform} is marked as "supported_on" and '
-            '"future_on". Put released platform in "supported_on" only',
+            'Entries in "supported_on" have an invalid starting version',
             policy,
-            'future_on',
+            'supported_on',
+            [supported_on],
+          )
+        elif (
+          isinstance(supported_on_to, int)
+          and supported_on_to < supported_on_from
+        ):
+          self._PolicyError(
+            'Entries in "supported_on" have an invalid ending version',
+            policy,
+            'supported_on',
+            [supported_on],
           )
 
-      # Each policy must have a 'features' dict.
-      features = self._CheckContains(policy, 'features', dict)
-
-      # All the features must have a documenting message.
-      if features:
-        for feature in features:
-          if feature not in self.features:
-            self._PolicyError(
-              'Unknown feature. Known features must have a '
-              'documentation string in the messages dictionary.',
-              policy,
-              'features',
-              {feature: features[feature]},
-            )
-
-      can_be_recommended = self._CheckContains(
-        features,
-        'can_be_recommended',
-        bool,
-        optional=True,
-        container_name='features',
-      )
-      can_be_mandatory = self._CheckContains(
-        features,
-        'can_be_mandatory',
-        bool,
-        optional=True,
-        container_name='features',
-      )
-
-      can_be_recommended = (
-        False if (can_be_recommended) is None else can_be_recommended
-      )
-      can_be_mandatory = True if can_be_mandatory is None else can_be_mandatory
-
-      if not can_be_recommended and not can_be_mandatory:
+      if not self._SupportedPolicy(
+        policy, current_version
+      ) and not policy.get('deprecated', False):
         self._PolicyError(
-          'Policy can not be mandatory or recommended.', policy, 'features'
-        )
-
-      # All user policies must have a per_profile feature flag.
-      if (
-        not policy.get('device_only', False)
-        and not policy.get('deprecated', False)
-        and 'chrome_frame' not in supported_platforms
-      ):
-        self._CheckContains(
-          features,
-          'per_profile',
-          bool,
-          container_name='features',
-          identifier=policy.get('name'),
-        )
-
-      # If 'device only' policy is on, feature 'per_profile' shouldn't exist.
-      if policy.get('device_only', False) and features.get(
-        'per_profile', False
-      ):
-        self._PolicyError(
-          '"per_profile" attribute is set with device_only=True',
+          'Marked as no longer supported, but is not marked as '
+          'deprecated.\n'
+          '  Unsupported policies must be marked as `deprecated: true`. '
+          'You may see this error after branch point. Please fix the '
+          'issue and cc the policy owners.',
           policy,
-          'features',
+          'supported_on',
         )
 
-      # 'generate_device_proto' can only be present on 'device_only' policies.
-      if (
-        not policy.get('device_only', False)
-        and 'generate_device_proto' in policy
-      ):
-        self._PolicyError(
-          'generate_device_proto must only be set on a policy that is '
-          'device_only'
-        )
+    supported_platforms = ExpandChromeStar(supported_platforms)
+    future_on = ExpandChromeStar(
+      self._CheckContains(policy, 'future_on', list, optional=True)
+    )
 
-      # If 'device only' policy is on, 'default_for_enterprise_users' shouldn't
-      # exist.
-      if (
-        policy.get('device_only', False)
-        and 'default_for_enterprise_users' in policy
-      ):
-        self._PolicyError(
-          'default_for_enteprise_users is set with device_only=True.\n'
-          '  Please use default_for_managed_devices_doc_only to document a'
-          'differing default value for enrolled devices. Please note '
-          'that default_for_managed_devices_doc_only is for '
-          'documentation only - it has no side effects, so you will '
-          ' still have to implement the enrollment-dependent default '
-          'value handling yourself in all places where the device '
-          'policy proto is evaluated. This will probably include '
-          'device_policy_decoder.cc for chrome, but could '
-          'also have to done in other components if they read the '
-          'proto directly. Details: crbug.com/809653',
-          policy,
-          'default_for_enterprise_users',
-        )
+    self._CheckPlatform(supported_platforms, 'supported_on', policy)
+    self._CheckPlatform(future_on, 'future_on', policy)
 
-      # Check if 'default_for_enterprise_users' is set on a policy with 'future_on' for ChromeOS.
-      # default_for_enterprise_users is only applicable on ChromeOS.
-      future_on_raw = policy.get('future_on', [])
-      future_on_has_cros = any(p.startswith('chrome_os') for p in future_on_raw)
-
-      if (
-        'default_for_enterprise_users' in policy
-        and future_on_has_cros
-        and policy.get('name') not in FUTURE_ON_ENTERPRISE_DEFAULT_ALLOWLIST
-      ):
-        self._PolicyError(
-          'Policy has "default_for_enterprise_users" set while being marked '
-          'as "future_on" on ChromeOS. Setting an enterprise default for a '
-          'policy set to "future_on" means the policy behavior will be '
-          'different between Dev (where future_on policies are applied) and '
-          'Beta/Stable (where future_on policies are not applied, so '
-          'enterprise defaults will NOT be applied).\n'
-          'To acknowledge you understand the limitation here, please add '
-          f'\'{policy.get("name")}\' to '
-          'FUTURE_ON_ENTERPRISE_DEFAULT_ALLOWLIST in '
-          'syntax_check_policy_template_json.py with a TODO(crbug.com/...) '
-          'to remove it when launched.',
-          policy,
-          'default_for_enterprise_users',
-        )
-
-      default_policy_level = self._CheckContains(
-        policy,
-        'default_policy_level',
-        str,
-        optional=True,
-        regexp_check=re.compile('^(recommended|mandatory)$'),
+    if not supported_platforms and not future_on:
+      self._PolicyError(
+        'No valid platform in "supported_on" or "future_on"', policy
       )
 
-      if default_policy_level:
-        if 'default_for_enterprise_users' not in policy:
-          self._PolicyError(
-            '"default_policy_level" is set without '
-            'default_for_enterprise_users.',
-            policy,
-            'default_policy_level',
-          )
-        if default_policy_level == 'recommended' and not can_be_recommended:
-          self._PolicyError(
-            '"default_policy_level" is set to "recommended" while policy is '
-            'not recommendable',
-            policy,
-            'default_policy_level',
-          )
-        if default_policy_level == 'mandatory' and not can_be_mandatory:
-          self._PolicyError(
-            '"default_policy_level" is set to "mandatory" while policy is '
-            'not mandatoryable',
-            policy,
-            'default_policy_level',
-          )
-      else:
-        if 'default_for_enterprise_users' in policy and not can_be_mandatory:
-          self._PolicyError(
-            '"default_policy_level" is missing while policy is not '
-            'mandatoryable.',
-            policy,
-            'default_for_enterprise_users',
-          )
+    if supported_on == []:
+      self._Warning(
+        "Policy %s: supported_on' is empty." % (policy.get('name'))
+      )
 
-      if (
-        not policy.get('device_only', False)
-        and 'default_for_managed_devices_doc_only' in policy
-      ):
+    if future_on == []:
+      self._Warning("Policy %s: 'future_on' is empty." % (policy.get('name')))
+
+    if future_on:
+      for platform in set(supported_platforms).intersection(future_on):
         self._PolicyError(
-          '"default_for_managed_devices_doc_only" is set for non-device policy',
+          f'Platform {platform} is marked as "supported_on" and '
+          '"future_on". Put released platform in "supported_on" only',
           policy,
-          'default_for_managed_devices_doc_only',
+          'future_on',
         )
 
-      if (
-        policy.get('device_only', False)
-        and not _IsAllowedDevicePolicyPrefix(policy.get('name'))
-        and policy.get('name') not in LEGACY_DEVICE_POLICY_NAME_OFFENDERS
-      ):
-        self._PolicyError(
-          'Device policy name is not prefixed with "Device"', policy, 'name'
-        )
+    # Each policy must have a 'features' dict.
+    features = self._CheckContains(policy, 'features', dict)
 
-      if (
-        _IsAllowedDevicePolicyPrefix(policy.get('name'))
-        and not policy.get('device_only', False)
-        and policy.get('name') not in LEGACY_USER_POLICY_NAME_OFFENDERS
-      ):
-        self._PolicyError(
-          'Non-device policy name is prefixed with "Device"', policy, 'name'
-        )
+    # All the features must have a documenting message.
+    if features:
+      for feature in features:
+        if feature not in self.features:
+          self._PolicyError(
+            'Unknown feature. Known features must have a '
+            'documentation string in the messages dictionary.',
+            policy,
+            'features',
+            {feature: features[feature]},
+          )
 
-      # All policies must declare whether they allow changes at runtime.
+    can_be_recommended = self._CheckContains(
+      features,
+      'can_be_recommended',
+      bool,
+      optional=True,
+      container_name='features',
+    )
+    can_be_mandatory = self._CheckContains(
+      features,
+      'can_be_mandatory',
+      bool,
+      optional=True,
+      container_name='features',
+    )
+
+    can_be_recommended = (
+      False if (can_be_recommended) is None else can_be_recommended
+    )
+    can_be_mandatory = True if can_be_mandatory is None else can_be_mandatory
+
+    if not can_be_recommended and not can_be_mandatory:
+      self._PolicyError(
+        'Policy can not be mandatory or recommended.', policy, 'features'
+      )
+
+    # All user policies must have a per_profile feature flag.
+    if (
+      not policy.get('device_only', False)
+      and not policy.get('deprecated', False)
+      and 'chrome_frame' not in supported_platforms
+    ):
       self._CheckContains(
         features,
-        'dynamic_refresh',
+        'per_profile',
         bool,
         container_name='features',
         identifier=policy.get('name'),
       )
 
-      # 'cloud_only' feature must be an optional boolean flag.
-      cloud_only = self._CheckContains(
-        features, 'cloud_only', bool, optional=True, container_name='features'
+    # If 'device only' policy is on, feature 'per_profile' shouldn't exist.
+    if policy.get('device_only', False) and features.get(
+      'per_profile', False
+    ):
+      self._PolicyError(
+        '"per_profile" attribute is set with device_only=True',
+        policy,
+        'features',
       )
 
-      # 'platform_only' feature must be an optional boolean flag.
-      platform_only = self._CheckContains(
-        features,
-        'platform_only',
-        bool,
-        optional=True,
-        container_name='features',
+    # 'generate_device_proto' can only be present on 'device_only' policies.
+    if (
+      not policy.get('device_only', False)
+      and 'generate_device_proto' in policy
+    ):
+      self._PolicyError(
+        'generate_device_proto must only be set on a policy that is '
+        'device_only'
       )
 
-      # 'internal_only' feature must be an optional boolean flag.
-      internal_only = self._CheckContains(  # noqa: F841
-        features,
-        'internal_only',
-        bool,
-        optional=True,
-        container_name='features',
+    # If 'device only' policy is on, 'default_for_enterprise_users' shouldn't
+    # exist.
+    if (
+      policy.get('device_only', False)
+      and 'default_for_enterprise_users' in policy
+    ):
+      self._PolicyError(
+        'default_for_enteprise_users is set with device_only=True.\n'
+        '  Please use default_for_managed_devices_doc_only to document a'
+        'differing default value for enrolled devices. Please note '
+        'that default_for_managed_devices_doc_only is for '
+        'documentation only - it has no side effects, so you will '
+        ' still have to implement the enrollment-dependent default '
+        'value handling yourself in all places where the device '
+        'policy proto is evaluated. This will probably include '
+        'device_policy_decoder.cc for chrome, but could '
+        'also have to done in other components if they read the '
+        'proto directly. Details: crbug.com/809653',
+        policy,
+        'default_for_enterprise_users',
       )
 
-      # 'user_only' feature must be an optional boolean flag.
-      user_only = self._CheckContains(
-        features, 'user_only', bool, optional=True, container_name='features'
+    # Check if 'default_for_enterprise_users' is set on a policy with 'future_on' for ChromeOS.
+    # default_for_enterprise_users is only applicable on ChromeOS.
+    future_on_raw = policy.get('future_on', [])
+    future_on_has_cros = any(p.startswith('chrome_os') for p in future_on_raw)
+
+    if (
+      'default_for_enterprise_users' in policy
+      and future_on_has_cros
+      and policy.get('name') not in FUTURE_ON_ENTERPRISE_DEFAULT_ALLOWLIST
+    ):
+      self._PolicyError(
+        'Policy has "default_for_enterprise_users" set while being marked '
+        'as "future_on" on ChromeOS. Setting an enterprise default for a '
+        'policy set to "future_on" means the policy behavior will be '
+        'different between Dev (where future_on policies are applied) and '
+        'Beta/Stable (where future_on policies are not applied, so '
+        'enterprise defaults will NOT be applied).\n'
+        'To acknowledge you understand the limitation here, please add '
+        f'\'{policy.get("name")}\' to '
+        'FUTURE_ON_ENTERPRISE_DEFAULT_ALLOWLIST in '
+        'syntax_check_policy_template_json.py with a TODO(crbug.com/...) '
+        'to remove it when launched.',
+        policy,
+        'default_for_enterprise_users',
       )
 
-      # 'private' feature must be an optional boolean flag.
-      is_unlisted = self._CheckContains(
-        features, 'unlisted', bool, optional=True, container_name='features'
-      )
+    default_policy_level = self._CheckContains(
+      policy,
+      'default_policy_level',
+      str,
+      optional=True,
+      regexp_check=re.compile('^(recommended|mandatory)$'),
+    )
 
-      # 'metapolicy_type' feature must be one of the supported types.
-      metapolicy_type = self._CheckContains(
-        features,
-        'metapolicy_type',
-        str,
-        optional=True,
-        container_name='features',
-      )
-      if metapolicy_type and metapolicy_type not in METAPOLICY_TYPES:
+    if default_policy_level:
+      if 'default_for_enterprise_users' not in policy:
         self._PolicyError(
-          '"metapolicy_type" is not supported. '
-          f'Please use one of {METAPOLICY_TYPES}',
+          '"default_policy_level" is set without '
+          'default_for_enterprise_users.',
           policy,
-          'features',
+          'default_policy_level',
         )
-
-      if cloud_only and platform_only:
+      if default_policy_level == 'recommended' and not can_be_recommended:
         self._PolicyError(
-          '"cloud_only" and "platfrom_only" are true at the same time.',
+          '"default_policy_level" is set to "recommended" while policy is '
+          'not recommendable',
           policy,
-          'features',
+          'default_policy_level',
         )
-
-      if user_only and not features.get('per_profile', False):
+      if default_policy_level == 'mandatory' and not can_be_mandatory:
         self._PolicyError(
-          '"user_only" is used by non per_profile policy.', policy, 'features'
+          '"default_policy_level" is set to "mandatory" while policy is '
+          'not mandatoryable',
+          policy,
+          'default_policy_level',
         )
-
-      if is_unlisted and not cloud_only:
+    else:
+      if 'default_for_enterprise_users' in policy and not can_be_mandatory:
         self._PolicyError(
-          '"unlisted" is used by non cloud only policy.', policy, 'features'
+          '"default_policy_level" is missing while policy is not '
+          'mandatoryable.',
+          policy,
+          'default_for_enterprise_users',
         )
 
-      # Each policy must have an 'example_value' of appropriate type.
-      self._CheckContains(
-        policy, 'example_value', _GetPolicyValueType(policy_type)
+    if (
+      not policy.get('device_only', False)
+      and 'default_for_managed_devices_doc_only' in policy
+    ):
+      self._PolicyError(
+        '"default_for_managed_devices_doc_only" is set for non-device policy',
+        policy,
+        'default_for_managed_devices_doc_only',
       )
 
-      # Verify that the example complies with the schema and that all properties
-      # are used at least once, so the examples are as useful as possible for
-      # admins.
-      schema = policy.get('schema')
-      example = policy.get('example_value')
-      enforce_use_entire_schema = (
-        policy.get('name') not in OPTIONAL_PROPERTIES_POLICIES_ALLOWLIST
+    if (
+      policy.get('device_only', False)
+      and not _IsAllowedDevicePolicyPrefix(policy.get('name'))
+      and policy.get('name') not in LEGACY_DEVICE_POLICY_NAME_OFFENDERS
+    ):
+      self._PolicyError(
+        'Device policy name is not prefixed with "Device"', policy, 'name'
       )
 
-      if not self.has_schema_error:
-        self._ValidateValue(
-          schema, example, enforce_use_entire_schema, 'schema', policy
+    if (
+      _IsAllowedDevicePolicyPrefix(policy.get('name'))
+      and not policy.get('device_only', False)
+      and policy.get('name') not in LEGACY_USER_POLICY_NAME_OFFENDERS
+    ):
+      self._PolicyError(
+        'Non-device policy name is prefixed with "Device"', policy, 'name'
+      )
+
+    # All policies must declare whether they allow changes at runtime.
+    self._CheckContains(
+      features,
+      'dynamic_refresh',
+      bool,
+      container_name='features',
+      identifier=policy.get('name'),
+    )
+
+    # 'cloud_only' feature must be an optional boolean flag.
+    cloud_only = self._CheckContains(
+      features, 'cloud_only', bool, optional=True, container_name='features'
+    )
+
+    # 'platform_only' feature must be an optional boolean flag.
+    platform_only = self._CheckContains(
+      features,
+      'platform_only',
+      bool,
+      optional=True,
+      container_name='features',
+    )
+
+    # 'internal_only' feature must be an optional boolean flag.
+    internal_only = self._CheckContains(  # noqa: F841
+      features,
+      'internal_only',
+      bool,
+      optional=True,
+      container_name='features',
+    )
+
+    # 'user_only' feature must be an optional boolean flag.
+    user_only = self._CheckContains(
+      features, 'user_only', bool, optional=True, container_name='features'
+    )
+
+    # 'private' feature must be an optional boolean flag.
+    is_unlisted = self._CheckContains(
+      features, 'unlisted', bool, optional=True, container_name='features'
+    )
+
+    # 'metapolicy_type' feature must be one of the supported types.
+    metapolicy_type = self._CheckContains(
+      features,
+      'metapolicy_type',
+      str,
+      optional=True,
+      container_name='features',
+    )
+    if metapolicy_type and metapolicy_type not in METAPOLICY_TYPES:
+      self._PolicyError(
+        '"metapolicy_type" is not supported. '
+        f'Please use one of {METAPOLICY_TYPES}',
+        policy,
+        'features',
+      )
+
+    if cloud_only and platform_only:
+      self._PolicyError(
+        '"cloud_only" and "platfrom_only" are true at the same time.',
+        policy,
+        'features',
+      )
+
+    if user_only and not features.get('per_profile', False):
+      self._PolicyError(
+        '"user_only" is used by non per_profile policy.', policy, 'features'
+      )
+
+    if is_unlisted and not cloud_only:
+      self._PolicyError(
+        '"unlisted" is used by non cloud only policy.', policy, 'features'
+      )
+
+    # Each policy must have an 'example_value' of appropriate type.
+    self._CheckContains(
+      policy, 'example_value', _GetPolicyValueType(policy_type)
+    )
+
+    # Verify that the example complies with the schema and that all properties
+    # are used at least once, so the examples are as useful as possible for
+    # admins.
+    schema = policy.get('schema')
+    example = policy.get('example_value')
+    enforce_use_entire_schema = (
+      policy.get('name') not in OPTIONAL_PROPERTIES_POLICIES_ALLOWLIST
+    )
+
+    if not self.has_schema_error:
+      self._ValidateValue(
+        schema, example, enforce_use_entire_schema, 'schema', policy
+      )
+
+      if 'validation_schema' in policy and 'description_schema' in policy:
+        self._PolicyError(
+          '"validation_schema" and "description_schema" both defined.', policy
         )
-
-        if 'validation_schema' in policy and 'description_schema' in policy:
-          self._PolicyError(
-            '"validation_schema" and "description_schema" both defined.', policy
-          )
-        secondary_schema = policy.get(
-          'validation_schema', policy.get('description_schema')
-        )
-        if secondary_schema:
-          real_example = {}
-          if policy_type == 'string':
-            real_example = json.loads(example)
-          elif policy_type == 'list':
-            real_example = [json.loads(entry) for entry in example]
-          else:
-            self._PolicyError(
-              'Unsupported type for legacy embedded json policy.', policy
-            )
-          self._ValidateValue(
-            secondary_schema, real_example, True, 'validation_schema', policy
-          )
-
-      self._CheckDefault(policy, current_version)
-
-      # Statistics.
-      self.num_policies += 1
-
-      self._CheckItems(policy, current_version)
-
-      if policy_type == 'external':
-        # Each policy referencing external data must specify a maximum data
-        # size.
-        if 'max_size' not in policy:
-          self._PolicyError(
-            'Policy schema has "url" and "hash" properties, so it is treated '
-            'as type "external" and must specify an integer "max_size" (in '
-            'bytes).',
-            policy,
-          )
+      secondary_schema = policy.get(
+        'validation_schema', policy.get('description_schema')
+      )
+      if secondary_schema:
+        real_example = {}
+        if policy_type == 'string':
+          real_example = json.loads(example)
+        elif policy_type == 'list':
+          real_example = [json.loads(entry) for entry in example]
         else:
-          self._CheckContains(policy, 'max_size', int)
-      elif 'max_size' in policy:
-        self._PolicyError(
-          '"max_size" is used for non external policies.', policy, 'max_size'
+          self._PolicyError(
+            'Unsupported type for legacy embedded json policy.', policy
+          )
+        self._ValidateValue(
+          secondary_schema, real_example, True, 'validation_schema', policy
         )
+
+    self._CheckDefault(policy, current_version)
+
+    # Statistics.
+    self.num_policies += 1
+
+    self._CheckItems(policy, current_version)
+
+    if policy_type == 'external':
+      # Each policy referencing external data must specify a maximum data
+      # size.
+      if 'max_size' not in policy:
+        self._PolicyError(
+          'Policy schema has "url" and "hash" properties, so it is treated '
+          'as type "external" and must specify an integer "max_size" (in '
+          'bytes).',
+          policy,
+        )
+      else:
+        self._CheckContains(policy, 'max_size', int)
+    elif 'max_size' in policy:
+      self._PolicyError(
+        '"max_size" is used for non external policies.', policy, 'max_size'
+      )
 
   def _CheckPlatform(self, platforms, field_name, policy):
     '''Verifies the |platforms| list. Records any error with |field_name| and

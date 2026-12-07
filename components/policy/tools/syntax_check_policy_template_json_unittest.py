@@ -57,7 +57,6 @@ class SyntaxCheckPolicyTemplateUnittest(unittest.TestCase):
         'name': 'TestName',
         'supported_on': ['chrome.*:1-'],
         'schema': {'type': 'boolean'},
-        'type': 'main',
         'desc': 'test desc, when true, when false',
         'features': {'per_profile': True, 'dynamic_refresh': True},
         'caption': 'test caption',
@@ -83,7 +82,6 @@ class SyntaxCheckPolicyTemplateUnittest(unittest.TestCase):
       'future_on': ['chrome_os'],
       'default_for_enterprise_users': True,
       'schema': {'type': 'boolean'},
-      'type': 'main',
       'desc': 'test desc, when true, when false',
       'features': {'per_profile': True, 'dynamic_refresh': True},
       'caption': 'test caption',
@@ -141,12 +139,13 @@ class SyntaxCheckPolicyTemplateUnittest(unittest.TestCase):
     checker_non_cros.CheckModifiedPolicies(non_cros_change_list, 1, {}, False)
     self.assertEqual(len(checker_non_cros.errors), 0)
 
-  def testPolicyWithoutTypeKeyPasses(self):
+  def testPolicyWithTypeKeyFails(self):
     policy_list = [
       {
-        'name': 'TestPolicyWithoutType',
+        'name': 'TestPolicyWithType',
         'supported_on': ['chrome.*:1-'],
         'schema': {'type': 'boolean'},
+        'type': 'main',
         'desc': 'Enable or disable the feature.',
         'features': {'per_profile': True, 'dynamic_refresh': True},
         'caption': 'test caption',
@@ -160,7 +159,7 @@ class SyntaxCheckPolicyTemplateUnittest(unittest.TestCase):
         'default': False,
       }
     ]
-    self.do_test(policy_list)
+    self.do_test(policy_list, errors=1)
 
   def testIntPolicyWithIncompleteItemsErrors(self):
     policy = {

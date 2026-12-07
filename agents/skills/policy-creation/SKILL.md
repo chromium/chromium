@@ -60,6 +60,9 @@ All policies must be defined in the Chromium codebase.
 - Create a `PolicyName.yaml` file (e.g., `FooEnabled.yaml`) under the
   appropriate group directory in `policy_definitions/`.
 
+- Do not include a top-level `type` field in `PolicyName.yaml`; policy type is
+  deduced automatically from `schema` (and `items` for enum policies).
+
 - Ensure version and feature flags (`dynamic_refresh`, `supported_on`) are set
   correctly.
 

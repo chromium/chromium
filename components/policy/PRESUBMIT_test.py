@@ -260,7 +260,6 @@ class CheckYamlFormatTest(unittest.TestCase):
             '  - user@google.com',
             'supported_on:',
             '  - chrome.*:100-',
-            'type: string',
         ]
         files = [MockAffectedFile(_DEFINITION_PATH, lines)]
         self.assertEqual(self._RunCheck(files), [])
@@ -325,7 +324,6 @@ class CheckYamlFormatTest(unittest.TestCase):
             '  - user@google.com',
             'supported_on:',
             '  - chrome.*:100-',
-            'type: string',
         ]
         files = [MockAffectedFile(_DEFINITION_PATH, lines)]
         results = self._RunCheck(files)
@@ -340,7 +338,6 @@ class CheckYamlFormatTest(unittest.TestCase):
             '  - user@google.com',
             'supported_on:',
             '  - chrome.*:100-',
-            'type: string',
         ]
         files = [MockAffectedFile(_DEFINITION_PATH, lines)]
         results = self._RunCheck(files)
