@@ -270,6 +270,10 @@ class CORE_EXPORT GridLanesLayoutAlgorithm
       const Vector<EBreakBetween>& row_break_between,
       wtf_size_t first_eligible_row_idx);
 
+  // Returns the consumed block size in stitched-container coordinates,
+  // excluding cloned box decorations from preceding fragments.
+  LayoutUnit OffsetInStitchedContainer() const;
+
   // Commits items before the selected row break and updates the
   // continuation state and intrinsic size of the current fragment.
   LayoutResult::EStatus FinishRowFragmentation(
@@ -277,7 +281,6 @@ class CORE_EXPORT GridLanesLayoutAlgorithm
       const Vector<EBreakBetween>& row_break_between,
       GridLanesDataVector& grid_lanes,
       wtf_size_t* first_eligible_row_idx,
-      LayoutUnit stitched_offset,
       LayoutUnit* total_intrinsic_block_size);
 
   void SetReadingFlowNodes(const GridItems& grid_items,

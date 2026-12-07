@@ -529,8 +529,12 @@ const LayoutResult* GridLanesLayoutAlgorithm::Layout() {
     layout_data = grid_layout_subtree->LayoutData();
     oof_children = grid_lanes_data->oof_children;
 
-    // TODO(almaher): We may need to do something here with
-    // EBoxDecorationBreak::kClone.
+    if (Style().BoxDecorationBreak() == EBoxDecorationBreak::kClone &&
+        !GetBreakToken()->IsAtBlockEnd()) {
+      // In the cloning box decorations model, the intrinsic block size of a
+      // node grows by the size of the box decorations each time it fragments.
+      total_intrinsic_block_size += border_scrollbar_padding.BlockSum();
+    }
   } else {
     // Regular grid-lanes retains the sizing tree because placement can update
     // nested geometry. A subgrid instead uses finalized geometry inherited
@@ -1469,6 +1473,25 @@ void GridLanesLayoutAlgorithm::PlaceGridLanesItems(
   }
 }
 
+LayoutUnit GridLanesLayoutAlgorithm::OffsetInStitchedContainer() const {
+  if (!IsBreakInside(GetBreakToken())) {
+    return LayoutUnit();
+  }
+  LayoutUnit offset_in_stitched_container =
+      GetBreakToken()->ConsumedBlockSize();
+  if (Style().BoxDecorationBreak() == EBoxDecorationBreak::kClone &&
+      offset_in_stitched_container != LayoutUnit::Max()) {
+    // Subtract cloned box decorations from preceding fragments (except the
+    // initial block-start decoration of the first fragment) so stitched
+    // coordinates match unfragmented item offsets.
+    int preceding_fragment_count = GetBreakToken()->SequenceNumber() + 1;
+    offset_in_stitched_container -=
+        preceding_fragment_count * BorderScrollbarPadding().BlockSum() -
+        BorderScrollbarPadding().block_start;
+  }
+  return offset_in_stitched_container;
+}
+
 GridLanesFragmentationItem GridLanesLayoutAlgorithm::LayoutItemForFragmentation(
     const GridLanesItemData& grid_lanes_item,
     const BlockBreakToken* item_break_token,
@@ -1482,13 +1505,11 @@ GridLanesFragmentationItem GridLanesLayoutAlgorithm::LayoutItemForFragmentation(
       Style().GridLanesTrackSizingDirection() == kForColumns;
   GridLayoutData& layout_data = *layout_subtree.LayoutData();
   const auto container_writing_mode = GetConstraintSpace().GetWritingMode();
-  const LayoutUnit previously_consumed_block_size =
-      IsBreakInside(GetBreakToken()) ? GetBreakToken()->ConsumedBlockSize()
-                                     : LayoutUnit();
+  const LayoutUnit offset_in_stitched_container = OffsetInStitchedContainer();
   const LayoutUnit stitched_offset =
-      IsBreakInside(GetBreakToken()) ? previously_consumed_block_size -
-                                           BorderScrollbarPadding().block_start
-                                     : LayoutUnit();
+      IsBreakInside(GetBreakToken())
+          ? offset_in_stitched_container - BorderScrollbarPadding().block_start
+          : LayoutUnit();
 
   GridLanesFragmentationItem item_fragment(&grid_lanes_item, item_break_token,
                                            grid_lane_idx);
@@ -1512,7 +1533,7 @@ GridLanesFragmentationItem GridLanesLayoutAlgorithm::LayoutItemForFragmentation(
       // Parallel monolithic overflow may advance the container farther than
       // this child. Exclude that consumed overflow from its remaining size.
       unavailable_block_size +=
-          previously_consumed_block_size -
+          offset_in_stitched_container -
           (grid_lanes_item.PlacementData().offset.block_offset +
            start_state.item_offset_adjustment +
            item_break_token->ConsumedBlockSize());
@@ -1615,16 +1636,10 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
   const LayoutUnit stacking_axis_gap =
       StackingAxisGap(Style(), grid_lanes_available_size_);
 
-  LayoutUnit previously_consumed_block_size;
-  LayoutUnit offset_in_stitched_container;
-  if (IsBreakInside(GetBreakToken())) {
-    previously_consumed_block_size = GetBreakToken()->ConsumedBlockSize();
-    offset_in_stitched_container = previously_consumed_block_size;
-
-    // TODO(almaher): Extra logic will be needed here for clone, which will
-    // adjust `offset_in_stitched_container` separately from
-    // `previously_consumed_block_size`.
-  }
+  const LayoutUnit previously_consumed_block_size =
+      IsBreakInside(GetBreakToken()) ? GetBreakToken()->ConsumedBlockSize()
+                                     : LayoutUnit();
+  const LayoutUnit offset_in_stitched_container = OffsetInStitchedContainer();
 
   // Track per-lane first and last baselines in this fragment for column
   // grid-lanes, matching `StackingBaselineAccumulator` (min of first
@@ -1637,10 +1652,6 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
   const auto container_writing_direction =
       GetConstraintSpace().GetWritingDirection();
 
-  const LayoutUnit stitched_offset =
-      IsBreakInside(GetBreakToken()) ? previously_consumed_block_size -
-                                           BorderScrollbarPadding().block_start
-                                     : LayoutUnit();
   HeapVector<GridLanesFragmentationItem> row_items;
   Vector<EBreakBetween> row_break_between(
       is_columns ? 0 : grid_lanes.size() + 1, EBreakBetween::kAuto);
@@ -1685,7 +1696,7 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
       continue;
     }
 
-    const GridLanesItemPlacementData& grid_lanes_placement_data =
+    GridLanesItemPlacementData& grid_lanes_placement_data =
         *grid_lanes_item->grid_lanes_placement_data;
     // Only forced tokens guarantee that a break has already been honored.
     // Unforced break-before tokens may only defer an item.
@@ -1705,7 +1716,7 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
         if (lane_span.SpanSize() > 1) {
           const LayoutUnit spanner_block_start =
               item_offset.block_offset -
-              grid_lanes_item->grid_lanes_placement_data->margin_block_start;
+              grid_lanes_placement_data.margin_block_start;
 
           // A spanner was placed below the items above it in every lane it
           // spans, but those items may have expanded since. Push the spanner
@@ -1877,9 +1888,15 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
                                     has_inflow_child_break_inside_lane);
     }
 
-    // This item may have expanded due to fragmentation. Record how large the
-    // shift was (if any). Only do this if the item has reached its block end.
-    // TODO(almaher): Handle cloned block decorations here.
+    // Cloned box decorations grow the border-box size of a stretched item
+    // across fragments. Grow the persisted stretch size so subsequent fragments
+    // keep the right fixed block size.
+    if (!is_at_block_end &&
+        item.node.Style().BoxDecorationBreak() == EBoxDecorationBreak::kClone &&
+        grid_lanes_placement_data.stretch_size_in_stacking_axis) {
+      *grid_lanes_placement_data.stretch_size_in_stacking_axis +=
+          fragment.BoxDecorations().BlockSum();
+    }
 
     // Record the expansion when the item first reaches its block end, rather
     // than waiting until it has no break token, like flex does. If its
@@ -2006,7 +2023,7 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
   }
 
   return FinishRowFragmentation(row_items, row_break_between, grid_lanes,
-                                first_eligible_row_idx, stitched_offset,
+                                first_eligible_row_idx,
                                 total_intrinsic_block_size);
 }
 
@@ -2145,7 +2162,6 @@ LayoutResult::EStatus GridLanesLayoutAlgorithm::FinishRowFragmentation(
     const Vector<EBreakBetween>& row_break_between,
     GridLanesDataVector& grid_lanes,
     wtf_size_t* first_eligible_row_idx,
-    LayoutUnit stitched_offset,
     LayoutUnit* total_intrinsic_block_size) {
   const auto& space = GetConstraintSpace();
   const LayoutUnit fragmentainer_space = FragmentainerSpaceLeftForChildren();
@@ -2230,9 +2246,13 @@ LayoutResult::EStatus GridLanesLayoutAlgorithm::FinishRowFragmentation(
   }
   container_builder_.SetInitialBreakBefore(row_break_between.front());
   container_builder_.SetPreviousBreakAfter(row_break_between.back());
-  intrinsic_block_size_ = (*total_intrinsic_block_size -
-                           BorderScrollbarPadding().block_end - stitched_offset)
-                              .ClampNegativeToZero();
+  const LayoutUnit previously_consumed_block_size =
+      IsBreakInside(GetBreakToken()) ? GetBreakToken()->ConsumedBlockSize()
+                                     : LayoutUnit();
+  intrinsic_block_size_ =
+      (*total_intrinsic_block_size - BorderScrollbarPadding().block_end -
+       previously_consumed_block_size)
+          .ClampNegativeToZero();
   if (fragmentainer_space != kIndefiniteSize) {
     intrinsic_block_size_ =
         std::min(intrinsic_block_size_, fragmentainer_space);
