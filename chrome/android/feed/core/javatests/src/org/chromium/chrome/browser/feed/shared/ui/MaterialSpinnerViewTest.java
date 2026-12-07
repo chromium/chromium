@@ -30,9 +30,7 @@ public class MaterialSpinnerViewTest {
     @Before
     public void setUp() {
         Activity activity = Robolectric.setupActivity(Activity.class);
-        // First set the app theme, then apply the feed theme overlay.
-        activity.setTheme(R.style.Theme_BrowserUI);
-        activity.setTheme(R.style.ThemeOverlay_Feed_Light);
+        activity.setTheme(R.style.Theme_BrowserUI_DayNight);
 
         // Attach the spinner inside a layout, so we can hide either the spinner
         // or the parent view (ie. the layout) in the tests. Note that we
