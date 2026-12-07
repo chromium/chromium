@@ -10,14 +10,17 @@
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/version_info/channel.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "google_apis/common/api_key_request_util.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
+#include "net/url_request/redirect_info.h"
 #include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
@@ -154,7 +157,8 @@ class EndpointFetcherTest : public testing::Test {
   base::test::TaskEnvironment task_environment_;
   signin::IdentityTestEnvironment identity_test_env_;
   MockEndpointFetcherCallback mock_callback_;
-  network::TestURLLoaderFactory test_url_loader_factory_;
+  network::TestURLLoaderFactory test_url_loader_factory_{
+      /*observe_loader_requests=*/true};
   std::unique_ptr<EndpointFetcher> endpoint_fetcher_;
   std::unique_ptr<data_decoder::test::InProcessDataDecoder>
       in_process_data_decoder_;
@@ -566,5 +570,71 @@ TEST_F(EndpointFetcherTest, OAuthDcheckMissingParams) {
                "OAUTH requests require oauth_consumer_id");
 }
 #endif  // DCHECK_IS_ON() && GTEST_HAS_DEATH_TEST
+
+TEST_F(EndpointFetcherTest, AuthorizationHeaderKeptOnSameOriginRedirect) {
+  SignIn();
+  endpoint_fetcher()->Fetch(endpoint_fetcher_callback().Get());
+
+  ASSERT_TRUE(base::test::RunUntil([this]() {
+    return test_url_loader_factory()->GetPendingRequest(0) != nullptr;
+  }));
+
+  network::TestURLLoaderFactory::PendingRequest* pending_request =
+      test_url_loader_factory()->GetPendingRequest(0);
+  ASSERT_NE(pending_request, nullptr);
+  ASSERT_NE(pending_request->test_url_loader, nullptr);
+  EXPECT_TRUE(pending_request->request.headers.HasHeader(
+      net::HttpRequestHeaders::kAuthorization));
+
+  net::RedirectInfo redirect_info;
+  redirect_info.status_code = net::HTTP_FOUND;
+  redirect_info.new_method = "GET";
+  redirect_info.new_url = GURL("https://my-endpoint.com/redirect");
+  pending_request->client->OnReceiveRedirect(
+      redirect_info, network::mojom::URLResponseHead::New());
+
+  ASSERT_TRUE(base::test::RunUntil([pending_request]() {
+    return !pending_request->test_url_loader->follow_redirect_params().empty();
+  }));
+
+  const auto& follow_redirect_params =
+      pending_request->test_url_loader->follow_redirect_params();
+  ASSERT_EQ(1u, follow_redirect_params.size());
+  EXPECT_THAT(follow_redirect_params[0].headers_update_params.removed_headers,
+              ::testing::IsEmpty());
+}
+
+TEST_F(EndpointFetcherTest, AuthorizationHeaderRemovedOnCrossOriginRedirect) {
+  SignIn();
+  endpoint_fetcher()->Fetch(endpoint_fetcher_callback().Get());
+
+  ASSERT_TRUE(base::test::RunUntil([this]() {
+    return test_url_loader_factory()->GetPendingRequest(0) != nullptr;
+  }));
+
+  network::TestURLLoaderFactory::PendingRequest* pending_request =
+      test_url_loader_factory()->GetPendingRequest(0);
+  ASSERT_NE(pending_request, nullptr);
+  ASSERT_NE(pending_request->test_url_loader, nullptr);
+  EXPECT_TRUE(pending_request->request.headers.HasHeader(
+      net::HttpRequestHeaders::kAuthorization));
+
+  net::RedirectInfo redirect_info;
+  redirect_info.status_code = net::HTTP_FOUND;
+  redirect_info.new_method = "GET";
+  redirect_info.new_url = GURL("https://other-endpoint.com/redirect");
+  pending_request->client->OnReceiveRedirect(
+      redirect_info, network::mojom::URLResponseHead::New());
+
+  ASSERT_TRUE(base::test::RunUntil([pending_request]() {
+    return !pending_request->test_url_loader->follow_redirect_params().empty();
+  }));
+
+  const auto& follow_redirect_params =
+      pending_request->test_url_loader->follow_redirect_params();
+  ASSERT_EQ(1u, follow_redirect_params.size());
+  EXPECT_THAT(follow_redirect_params[0].headers_update_params.removed_headers,
+              ::testing::ElementsAre(net::HttpRequestHeaders::kAuthorization));
+}
 
 }  // namespace endpoint_fetcher
