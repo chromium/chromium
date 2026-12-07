@@ -26,7 +26,7 @@
 #include "services/webnn/tflite/buffer_content_tflite.h"
 #include "services/webnn/webnn_context_impl.h"
 #include "services/webnn/webnn_utils.h"
-#include "third_party/tflite/src/tensorflow/lite/util.h"
+#include "third_party/litert/src/tflite/util.h"
 
 namespace webnn::tflite {
 

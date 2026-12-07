@@ -7,8 +7,8 @@
 #include <algorithm>
 
 #include "base/compiler_specific.h"
+#include "third_party/litert/src/tflite/util.h"
 #include "third_party/tflite/buildflags.h"
-#include "third_party/tflite/src/tensorflow/lite/util.h"
 
 #if BUILDFLAG(BUILD_TFLITE_WITH_XNNPACK)
 #include "third_party/xnnpack/src/include/xnnpack.h"  // nogncheck

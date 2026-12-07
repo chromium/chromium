@@ -101,9 +101,6 @@ source_set("webnn_service_base") {
 }
 
 component("webnn_service") {
-  _configs = configs
-  configs = []
-  configs = [ "//third_party/tflite:tflite_shim_config" ] + _configs
   defines = [ "IS_WEBNN_SERVICE_IMPL" ]
 
   sources = []
@@ -173,9 +170,9 @@ component("webnn_service") {
     deps += [
       "//third_party/flatbuffers",
       "//third_party/fp16",
-      "//third_party/tflite",
-      "//third_party/tflite:tflite_builtin_op_resolver",
-      "//third_party/tflite:tflite_public_headers",
+      "//third_party/litert:tflite",
+      "//third_party/litert:tflite_builtin_op_resolver",
+      "//third_party/litert:tflite_public_headers",
     ]
 
     if (webnn_use_litert) {

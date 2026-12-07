@@ -25,7 +25,7 @@ include_rules = [
   "+third_party/dawn/include/dawn",
   "+third_party/litert",
   "+third_party/windows_app_sdk_headers",
-  "+third_party/tflite",
+  "+third_party/tflite/buildflags.h",
   "+third_party/xnnpack",
   "+ui/gfx/mojom/dxgi_info.mojom.h",
   "+ui/gfx/win/d3d_shared_fence.h",
