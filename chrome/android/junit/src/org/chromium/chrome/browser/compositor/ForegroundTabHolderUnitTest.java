@@ -32,6 +32,7 @@ import org.robolectric.shadows.DragEventBuilder;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.ui.base.EventOffsetHandler;
 
@@ -41,6 +42,7 @@ public class ForegroundTabHolderUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private Tab mTab;
     @Mock private Tab mOtherTab;
+    @Mock private TabObserver mTabObserver;
     @Mock private ViewGroup.OnHierarchyChangeListener mHierarchyChangeListener;
     @Mock private EventOffsetHandler mEventOffsetHandler;
 
@@ -59,7 +61,8 @@ public class ForegroundTabHolderUnitTest {
     public void testNoTab_hasNoTabAndNoTrackedView() {
         // Act: create a holder, then make the calls that act on the tab and its ContentView.
         ForegroundTabHolder holder =
-                new ForegroundTabHolder(mHierarchyChangeListener, mEventOffsetHandler);
+                new ForegroundTabHolder(
+                        mTabObserver, mHierarchyChangeListener, mEventOffsetHandler);
         holder.updateTrackedTabView();
         holder.setDeferKeepScreenOnChanges(true);
 
@@ -206,9 +209,36 @@ public class ForegroundTabHolderUnitTest {
         verify(mEventOffsetHandler).onPreDispatchDragEvent(DragEvent.ACTION_DRAG_STARTED, 30f, 40f);
     }
 
+    @Test
+    public void testSetTab_otherTab_movesTabObserverToIt() {
+        // Arrange: a holder with a tab. The tab has the tab observer.
+        ForegroundTabHolder holder = createHolderWithTab();
+        verify(mTab).addObserver(mTabObserver);
+
+        // Act: set a second tab.
+        holder.setTab(mOtherTab);
+
+        // Assert: the tab observer is removed from the first tab and added to the second tab.
+        verify(mTab).removeObserver(mTabObserver);
+        verify(mOtherTab).addObserver(mTabObserver);
+    }
+
+    @Test
+    public void testSetTab_null_removesTabObserverFromTab() {
+        // Arrange: a holder with a tab.
+        ForegroundTabHolder holder = createHolderWithTab();
+
+        // Act: set no tab.
+        holder.setTab(null);
+
+        // Assert: the tab observer is removed from the tab.
+        verify(mTab).removeObserver(mTabObserver);
+    }
+
     private ForegroundTabHolder createHolderWithTab() {
         ForegroundTabHolder holder =
-                new ForegroundTabHolder(mHierarchyChangeListener, mEventOffsetHandler);
+                new ForegroundTabHolder(
+                        mTabObserver, mHierarchyChangeListener, mEventOffsetHandler);
         holder.setTab(mTab);
         return holder;
     }

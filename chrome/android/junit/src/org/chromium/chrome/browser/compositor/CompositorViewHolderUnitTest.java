@@ -2632,6 +2632,67 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    public void testSwitchTab_movesTabObserverToIncomingTab() {
+        // Arrange: show the current tab, then add a second tab with its own ContentView.
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
+        mCompositorViewHolder.onNativeLibraryReady(
+                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
+        mCompositorViewHolder.onContentChanged();
+        verify(mTab, atLeast(1)).addObserver(mTabObserverCaptor.capture());
+        TabObserver tabObserver = mTabObserverCaptor.getValue();
+        Tab newTab = mTabModelSelector.addMockTab();
+        ContentView newContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        when(newTab.getWebContents()).thenReturn(mock(WebContents.class));
+        when(newTab.getContentView()).thenReturn(newContentView);
+        when(newTab.getView()).thenReturn(newContentView);
+
+        // Act: switch to the second tab.
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+
+        // Assert: the tab observer is removed from the outgoing tab and added to the incoming tab.
+        verify(mTab).removeObserver(tabObserver);
+        verify(newTab).addObserver(tabObserver);
+    }
+
+    @Test
+    public void testOverrideTabNull_removesTabObserver() {
+        // Arrange: show the current tab.
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
+        mCompositorViewHolder.onNativeLibraryReady(
+                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
+        mCompositorViewHolder.onContentChanged();
+        verify(mTab, atLeast(1)).addObserver(mTabObserverCaptor.capture());
+        TabObserver tabObserver = mTabObserverCaptor.getValue();
+
+        // Act: detach the tab the way Actor PiP does.
+        mCompositorViewHolder.overrideTab(null);
+
+        // Assert: the tab observer is removed from the tab.
+        verify(mTab).removeObserver(tabObserver);
+    }
+
+    @Test
+    public void testOverrideTab_afterNull_addsTabObserverAgain() {
+        // Arrange: show the current tab, then detach it the way Actor PiP does.
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
+        mCompositorViewHolder.onNativeLibraryReady(
+                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
+        mCompositorViewHolder.onContentChanged();
+        verify(mTab, atLeast(1)).addObserver(mTabObserverCaptor.capture());
+        TabObserver tabObserver = mTabObserverCaptor.getValue();
+        mCompositorViewHolder.overrideTab(null);
+        clearInvocations(mTab);
+
+        // Act: show the tab again the way leaving Actor PiP does.
+        mCompositorViewHolder.overrideTab(mTab);
+
+        // Assert: the tab observer is added to the tab again.
+        verify(mTab).addObserver(tabObserver);
+    }
+
+    @Test
     public void testOverrideTabNull_stopsUpdatingCurrentTab() {
         // Arrange: show the current tab, then detach it the way Actor PiP does. The tab stays the
         // selector's current tab. It is not being captured.

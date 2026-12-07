@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.ui.base.EventOffsetHandler;
 
@@ -28,6 +29,7 @@ import org.chromium.ui.base.EventOffsetHandler;
  */
 @NullMarked
 final class ForegroundTabHolder {
+    private final TabObserver mTabObserver;
     private final ViewGroup.OnHierarchyChangeListener mHierarchyChangeListener;
     private final EventOffsetHandler mEventOffsetHandler;
 
@@ -53,26 +55,32 @@ final class ForegroundTabHolder {
     /**
      * Creates a holder that has no tab.
      *
+     * @param tabObserver Observes the foreground tab.
      * @param hierarchyChangeListener Notified when a view is added to or removed from the
      *     ContentView of the foreground tab.
      * @param eventOffsetHandler Handles the offsets of drag events for the ContentView of the
      *     foreground tab.
      */
     ForegroundTabHolder(
+            TabObserver tabObserver,
             ViewGroup.OnHierarchyChangeListener hierarchyChangeListener,
             EventOffsetHandler eventOffsetHandler) {
+        mTabObserver = tabObserver;
         mHierarchyChangeListener = hierarchyChangeListener;
         mEventOffsetHandler = eventOffsetHandler;
     }
 
     /**
-     * Sets the foreground tab. Removes the listeners from the ContentView of the previous tab and
-     * stops deferring its keep-screen-on changes. Then tracks the view of {@code tab} and, if the
-     * tab has a ContentView, adds the listeners to it.
+     * Sets the foreground tab. Moves the tab observer from the previous tab to {@code tab}. Removes
+     * the listeners from the ContentView of the previous tab and stops deferring its keep-screen-on
+     * changes. Then tracks the view of {@code tab} and, if the tab has a ContentView, adds the
+     * listeners to it.
      *
      * @param tab The new foreground tab, or null if no tab is shown.
      */
     void setTab(@Nullable Tab tab) {
+        if (mTab != null) mTab.removeObserver(mTabObserver);
+        if (tab != null) tab.addObserver(mTabObserver);
         clearViewStateListener();
         mTab = tab;
         mTrackedTabView = tab != null ? tab.getView() : null;

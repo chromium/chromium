@@ -487,7 +487,8 @@ public class CompositorViewHolder extends FrameLayout
     public CompositorViewHolder(Context c, AttributeSet attrs) {
         super(c, attrs);
         mForegroundTabHolder =
-                new ForegroundTabHolder(/* hierarchyChangeListener= */ this, mEventOffsetHandler);
+                new ForegroundTabHolder(
+                        mTabObserver, /* hierarchyChangeListener= */ this, mEventOffsetHandler);
         internalInit();
     }
 
@@ -2374,14 +2375,7 @@ public class CompositorViewHolder extends FrameLayout
             mInTouch = false;
             mInGesture = false;
             updateInMotion();
-            Tab oldTab = getForegroundTab();
-            if (oldTab != null) {
-                oldTab.removeObserver(mTabObserver);
-            }
-            if (tab != null) {
-                tab.addObserver(mTabObserver);
-                mCompositorView.onTabChanged();
-            }
+            if (tab != null) mCompositorView.onTabChanged();
             mForegroundTabHolder.setTab(tab);
         } else if (tab != null) {
             // The tab is the same, so only its view changed.
