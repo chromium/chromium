@@ -42,18 +42,8 @@ uintptr_t kThreadCacheNeedleArray[kThreadCacheNeedleArraySize] = {
     kNeedle2};
 }  // namespace tools
 
-namespace internal {
-
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-thread_local ThreadCache* g_thread_caches[kMaxThreadCacheIndex];
-#endif
-
-}  // namespace internal
-
 namespace {
-// Since |g_tls_key| is shared, make sure that no more than one
-// PartitionRoot can use it.
+// Ensure that no more than one PartitionRoot uses each thread cache slot index.
 static std::array<std::atomic<PartitionRoot*>, internal::kMaxThreadCacheIndex>
     g_thread_cache_roots;
 
@@ -320,14 +310,13 @@ void ThreadCache::DeleteForTesting() {
   for (size_t i = 0; i < internal::kMaxThreadCacheIndex; i++) {
     auto* tcache = tls->GetThreadCache(i);
     if (ThreadCache::IsValid(tcache)) {
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-      PA_UNSAFE_TODO(internal::g_thread_caches[i]) = nullptr;
-#endif
       tcache->~ThreadCache();
       tls->ClearThreadCache(i);
     }
   }
+#if !PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
   PartitionTlsRegistry::Instance().Register(tls);
+#endif
 }
 
 // static
@@ -352,11 +341,6 @@ void ThreadCache::SwapForTesting(PartitionRoot* root, size_t index) {
 // static
 void ThreadCache::RemoveTombstoneForTesting() {
   internal::RemoveTombstoneForTesting();
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-  PA_UNSAFE_TODO(
-      internal::g_thread_caches[internal::kThreadCacheTombstoneIndex]) =
-      nullptr;
-#endif
 }
 
 // static
@@ -459,11 +443,13 @@ void ThreadCache::SetLargestCachedSize(size_t size) {
       PartitionRoot::SizeToBucketIndex(
           size, PartitionRoot::BucketDistribution::kNeutral) +
       1;
+  PA_CHECK(active_bucket_count > 0);
   PA_CHECK(active_bucket_count <= kBucketCount);
   internal::ScopedGuard scoped_locker(PartitionTlsRegistry::GetLock());
   g_active_bucket_count = active_bucket_count;
   ForEachValidThreadCacheLocked([active_bucket_count](ThreadCache* tcache) {
-    tcache->active_bucket_count_ = active_bucket_count;
+    tcache->active_bucket_count_.store(active_bucket_count,
+                                       std::memory_order_relaxed);
   });
 }
 
@@ -477,33 +463,39 @@ ThreadCache* ThreadCache::Create(PartitionRoot* root, size_t index) {
 
   EnsureThreadSpecificDataInitialized();
 
+  if (IsTombstone()) [[unlikely]] {
+    return nullptr;
+  }
+
   auto* tls = internal::GetTls();
   if (!tls) [[unlikely]] {
     return nullptr;
   }
 
   static_assert(alignof(ThreadCache) <= alignof(uint64_t));
+  static_assert(sizeof(std::atomic<uint16_t>) == sizeof(uint16_t));
+  static_assert(std::atomic<uint16_t>::is_always_lock_free);
+  static_assert(offsetof(ThreadCache, cached_memory_) == 0);
+  static_assert(offsetof(ThreadCache, active_bucket_count_) < 64);
+  static_assert(offsetof(ThreadCache, thread_alloc_stats_) +
+                    sizeof(ThreadAllocStats) <=
+                64);
   static_assert(sizeof(ThreadCache) <= internal::kThreadCacheStorageSize,
                 "ThreadCache is larger than kThreadCacheStorageSize; update "
                 "kThreadCacheStorageSize in partition_tls.h.");
   static_assert(internal::kThreadCacheStorageSize - sizeof(ThreadCache) <= 8,
                 "kThreadCacheStorageSize is too large for ThreadCache; update "
                 "kThreadCacheStorageSize in partition_tls.h.");
+
+#if PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
+  // Lazily register static `g_tls` on first ThreadCache creation instead of
+  // acquiring `PartitionTlsRegistry::GetLock()` under the Windows OS Loader
+  // Lock on every `DLL_THREAD_ATTACH`.
+  PartitionTlsRegistry::Instance().Register(tls);
+#endif
+
   auto* tcache = tls->GetThreadCache(index);
   ::new (tcache) ThreadCache(root);
-
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-  // |thread_local| variables with destructors cause issues on some platforms.
-  // Since we need a destructor (to empty the thread cache), we cannot use it
-  // directly. However, TLS accesses with |thread_local| are typically faster,
-  // as it can turn into a fixed offset load from a register (GS/FS on Linux
-  // x86, for instance). On Windows, saving/restoring the last error increases
-  // cost as well.
-  //
-  // To still get good performance, use |thread_local| to store a raw pointer,
-  // and rely on the platform TLS to call the destructor.
-  PA_UNSAFE_TODO(internal::g_thread_caches[index]) = tcache;
-#endif  // PA_CONFIG(THREAD_CACHE_FAST_TLS)
 
   return tcache;
 }
@@ -513,12 +505,19 @@ ThreadCache::ThreadCache(PartitionRoot* root)
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
       offset_lookup_(root->GetOffsetLookup()),
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+      root_(root),
       thread_id_(internal::base::PlatformThread::CurrentId()),
       scheduler_loop_quarantine_branch_(root, this) {
+  // Configure the quarantine branch while `active_bucket_count_` is still 0
+  // (`!IsValid(this)`) so neither same-thread callers nor cross-thread registry
+  // walks can observe a valid `ThreadCache` before the branch is configured.
+  const auto& scheduler_loop_quarantine_config =
+      root_->settings_.scheduler_loop_quarantine_thread_local_config;
+  scheduler_loop_quarantine_branch_.Configure(
+      root_->scheduler_loop_quarantine_root_, scheduler_loop_quarantine_config);
+
   {
     internal::ScopedGuard scoped_locker(PartitionTlsRegistry::GetLock());
-    active_bucket_count_ = g_active_bucket_count;
-
     for (int index = 0; index < kBucketCount; index++) {
       const auto& root_bucket = PA_UNSAFE_TODO(root->buckets_[index]);
       Bucket* tcache_bucket = &buckets_[index];
@@ -534,14 +533,12 @@ ThreadCache::ThreadCache(PartitionRoot* root)
         tcache_bucket->limit.store(0, std::memory_order_relaxed);
       }
     }
-    root_ = root;
+    PA_DCHECK(g_active_bucket_count > 0);
+    // Publish `active_bucket_count_` last under `PartitionTlsRegistry::GetLock`
+    // so `IsValid()` becomes true only once all fields are initialized.
+    active_bucket_count_.store(g_active_bucket_count,
+                               std::memory_order_release);
   }
-
-  // When enabled, initialize scheduler loop quarantine branch.
-  const auto& scheduler_loop_quarantine_config =
-      root_->settings_.scheduler_loop_quarantine_thread_local_config;
-  scheduler_loop_quarantine_branch_.Configure(
-      root_->scheduler_loop_quarantine_root_, scheduler_loop_quarantine_config);
 }
 
 ThreadCache::~ThreadCache() {

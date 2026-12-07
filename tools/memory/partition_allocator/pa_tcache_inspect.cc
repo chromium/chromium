@@ -155,7 +155,8 @@ class ThreadCacheInspector {
   std::uint16_t active_bucket_count() {
     return thread_caches_.empty()
                ? 0
-               : thread_caches_[0].get()->active_bucket_count_;
+               : thread_caches_[0].get()->active_bucket_count_.load(
+                     std::memory_order_relaxed);
   }
 
  private:

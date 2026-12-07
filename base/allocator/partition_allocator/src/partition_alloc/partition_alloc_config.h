@@ -105,10 +105,10 @@ static_assert(sizeof(void*) == 8);
 // However the total count is collected on all platforms.
 #define PA_CONFIG_COUNT_SYSCALL_TIME() 0
 
-// On Windows, |thread_local| variables cannot be marked "dllexport", see
-// compiler error C2492 at
+// On Windows component builds, |thread_local| variables cannot be marked
+// "dllexport", see compiler error C2492 at
 // https://docs.microsoft.com/en-us/cpp/error-messages/compiler-errors-1/compiler-error-c2492?view=msvc-160.
-// Don't use it there.
+// Don't use it in Windows component builds.
 //
 // On macOS and iOS:
 // - With PartitionAlloc-Everywhere, thread_local allocates, reentering the
@@ -118,8 +118,10 @@ static_assert(sizeof(void*) == 8);
 // On GNU/Linux and ChromeOS:
 // - `thread_local` allocates, reentering the allocator.
 //
-// Regardless, the "normal" TLS access is fast on x86_64 (see partition_tls.h),
-// so don't bother with thread_local anywhere.
+// Note: `PartitionTls` itself only uses a static `constinit thread_local`
+// variable on Windows non-component builds (see
+// `PA_CONFIG_PARTITION_TLS_USE_STATIC_THREAD_LOCAL()` below); other platforms
+// use dynamic OS TLS (`pthread_key_t` / `TlsAlloc`).
 #if !(PA_BUILDFLAG(IS_WIN) && PA_BUILDFLAG(IS_COMPONENT_BUILD)) && \
     !PA_BUILDFLAG(IS_APPLE) && !PA_BUILDFLAG(IS_LINUX) &&          \
     !PA_BUILDFLAG(IS_CHROMEOS)
@@ -143,12 +145,22 @@ static_assert(sizeof(void*) == 8);
 #define PA_CONFIG_HAS_ALLOCATION_GUARD() 0
 #endif
 
-// On Android, we have to go through emutls, since this is always a shared
-// library, so don't bother.
-#if PA_CONFIG(THREAD_LOCAL_TLS) && !PA_BUILDFLAG(IS_ANDROID)
-#define PA_CONFIG_THREAD_CACHE_FAST_TLS() 1
+// On Windows non-component builds, store `PartitionTls` directly in a
+// `constinit thread_local` variable to eliminate dynamic TLS overhead
+// (`TlsGetValue` + `GetLastError`/`SetLastError` save/restore), runtime TLS
+// init guards (`__dyn_tls_on_demand_init` / `__tls_guard`), and pointer
+// indirection. Thread-exit teardown is driven by the `.CRT$XLY`
+// `PIMAGE_TLS_CALLBACK` in `partition_tls_win.cc`, so no OS TLS slot is needed.
+//
+// On Windows component builds, `thread_local` variables cannot be marked
+// `dllexport` (MSVC error C2492), so dynamic TLS (`TlsAlloc`) is used instead.
+// POSIX platforms and Fuchsia use `partition_tls_posix.cc`, which relies on
+// `pthread_key_create()` destructors for thread-exit teardown and therefore
+// keeps `PartitionTls` in dynamic `pthread_key_t` TLS.
+#if PA_BUILDFLAG(IS_WIN) && !PA_BUILDFLAG(IS_COMPONENT_BUILD)
+#define PA_CONFIG_PARTITION_TLS_USE_STATIC_THREAD_LOCAL() 1
 #else
-#define PA_CONFIG_THREAD_CACHE_FAST_TLS() 0
+#define PA_CONFIG_PARTITION_TLS_USE_STATIC_THREAD_LOCAL() 0
 #endif
 
 // Lazy commit should only be enabled on Windows, because commit charge is

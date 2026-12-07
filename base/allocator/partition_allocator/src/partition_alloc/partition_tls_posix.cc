@@ -75,19 +75,10 @@ void TlsDestructor(void* value) {
   for (size_t i = 0; i < kMaxThreadCacheIndex; i++) {
     auto* tcache = tls->GetThreadCache(i);
     if (ThreadCache::IsValid(tcache)) {
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-      PA_UNSAFE_TODO(internal::g_thread_caches[i]) = nullptr;
-#endif
       tcache->~ThreadCache();
       tls->ClearThreadCache(i);
     }
   }
-
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-  PA_UNSAFE_TODO(
-      internal::g_thread_caches[internal::kThreadCacheTombstoneIndex]) =
-      reinterpret_cast<ThreadCache*>(kTombstone);
-#endif
 
   DestroyAtInternalPartition(tls);
 }
@@ -99,11 +90,6 @@ void RemoveTombstoneForTesting() {
       PartitionTlsSet(key, nullptr);
     }
   }
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-  PA_UNSAFE_TODO(
-      internal::g_thread_caches[internal::kThreadCacheTombstoneIndex]) =
-      nullptr;
-#endif
 }
 
 }  // namespace partition_alloc::internal

@@ -7,8 +7,10 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <type_traits>
 
 #include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
@@ -118,39 +120,59 @@ constexpr inline size_t kThreadCacheStorageSize =
          : 0);
 #endif
 
-// Per-thread state allocated as a single block in the internal partition:
+// Per-thread state stored either statically in `.tls` (Windows non-component
+// builds) or heap-allocated as a single 64-byte-aligned block in the internal
+// partition:
 //
-//   +---------------------------------------------------------------+
-//   | next_, prev_, is_registered (+ padding to 8-byte alignment)   |
-//   +---------------------------------------------------------------+
+//   +---------------------------------------------------------------+  0 B
 //   | thread_cache_storage[0 .. kMaxThreadCacheIndex - 1]           |
-//   |   Each slot is `kThreadCacheStorageSize` zero-initialized     |
-//   |   bytes where `ThreadCache::Create()` constructs a            |
-//   |   `ThreadCache` in-place via placement new (and `IsValid()`   |
-//   |   checks whether `root_` is non-null).                        |
+//   |   Placed at offset 0 on a 64-byte cache-line boundary so the  |
+//   |   hot `ThreadCache` header fits cleanly in Cache Line 0 and   |
+//   |   `ThreadCache::GetEnclosingTls()` needs no offset arithmetic |
+//   |   when `kMaxThreadCacheIndex == 1`. Each slot is              |
+//   |   `kThreadCacheStorageSize` zero-initialized bytes where      |
+//   |   `ThreadCache::Create()` constructs a `ThreadCache` in-place |
+//   |   via placement new (and `IsValid()` checks hot               |
+//   |   `active_bucket_count_ != 0`).                               |
 //   +---------------------------------------------------------------+
 //   | thread_cache_stats                                            |
+//   +---------------------------------------------------------------+  align 64
+//   | next_, prev_, is_registered, [is_tombstone],                  |
+//   | [disallow_allocations]                                        |
+//   |   Cold cross-thread registry pointers and lifecycle flags,    |
+//   |   separated onto a dedicated 64-byte cache line to prevent    |
+//   |   false sharing with the owning thread's hot fast paths.      |
 //   +---------------------------------------------------------------+
-//   | disallow_allocations (optional)                               |
-//   +---------------------------------------------------------------+
-struct PartitionTls {
-  // Pointers for PartitionTlsRegistry's intrusive doubly-linked list.
-  PartitionTls* next_ PA_GUARDED_BY(PartitionTlsRegistry::GetLock()) = nullptr;
-  PartitionTls* prev_ PA_GUARDED_BY(PartitionTlsRegistry::GetLock()) = nullptr;
-  bool is_registered PA_GUARDED_BY(PartitionTlsRegistry::GetLock()) = false;
-
+struct alignas(64) PartitionTls {
   alignas(uint64_t) std::array<std::array<uint8_t, kThreadCacheStorageSize>,
                                kMaxThreadCacheIndex> thread_cache_storage = {};
   ThreadCacheStats thread_cache_stats = {};
+
+  // Pointers for PartitionTlsRegistry's intrusive doubly-linked list, isolated
+  // on a separate cache line from hot same-thread fields above.
+  alignas(64) PartitionTls* next_
+      PA_GUARDED_BY(PartitionTlsRegistry::GetLock()) = nullptr;
+  PartitionTls* prev_ PA_GUARDED_BY(PartitionTlsRegistry::GetLock()) = nullptr;
+  // Written only under `PartitionTlsRegistry::GetLock()` by the owning thread;
+  // atomic so `TlsDestructor()` can skip acquiring `GetLock()` under the
+  // Windows OS Loader Lock for threads that never created a `ThreadCache`.
+  std::atomic<bool> is_registered{false};
+#if PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
+  bool is_tombstone = false;
+#endif
 #if PA_CONFIG(HAS_ALLOCATION_GUARD)
   bool disallow_allocations = false;
 #endif
 
-  PA_ALWAYS_INLINE ThreadCache* GetThreadCache(size_t index) {
+  PA_RETURNS_NONNULL PA_ALWAYS_INLINE ThreadCache* GetThreadCache(
+      size_t index) {
+    PA_DCHECK(index < kMaxThreadCacheIndex);
     return reinterpret_cast<ThreadCache*>(&thread_cache_storage[index]);
   }
 
-  PA_ALWAYS_INLINE const ThreadCache* GetThreadCache(size_t index) const {
+  PA_RETURNS_NONNULL PA_ALWAYS_INLINE const ThreadCache* GetThreadCache(
+      size_t index) const {
+    PA_DCHECK(index < kMaxThreadCacheIndex);
     return reinterpret_cast<const ThreadCache*>(&thread_cache_storage[index]);
   }
 
@@ -163,6 +185,11 @@ struct PartitionTls {
     thread_cache_stats = {};
   }
 };
+
+static_assert(alignof(PartitionTls) == 64);
+static_assert(offsetof(PartitionTls, thread_cache_storage) == 0);
+static_assert(offsetof(PartitionTls, next_) % 64 == 0);
+static_assert(std::is_trivially_destructible_v<PartitionTls>);
 
 #if PA_BUILDFLAG(IS_POSIX) || PA_BUILDFLAG(IS_FUCHSIA)
 using PartitionTlsKey = pthread_key_t;
@@ -272,6 +299,18 @@ PA_ALWAYS_INLINE void PartitionTlsSet(PartitionTlsKey key,
 constexpr inline PartitionTlsKey kInvalidTlsKey =
     static_cast<PartitionTlsKey>(-1);
 
+#if PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
+// Strictly non-component build; `thread_local` cannot be `dllexport` on Win.
+extern constinit thread_local PartitionTls g_tls;
+
+PA_ALWAYS_INLINE bool IsTombstoneSlow() {
+  return g_tls.is_tombstone;
+}
+
+PA_RETURNS_NONNULL PA_ALWAYS_INLINE PartitionTls* GetTls() {
+  return &g_tls;
+}
+#else
 extern PA_COMPONENT_EXPORT(
     PARTITION_ALLOC) std::atomic<PartitionTlsKey> g_tls_key;
 
@@ -323,6 +362,7 @@ PA_ALWAYS_INLINE PartitionTls* GetTls() {
   }
   return tls;
 }
+#endif  // PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
 
 PA_COMPONENT_EXPORT(PARTITION_ALLOC) void EnsureThreadSpecificDataInitialized();
 

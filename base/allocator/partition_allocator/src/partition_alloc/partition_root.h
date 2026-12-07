@@ -667,7 +667,8 @@ class alignas(internal::kPartitionCachelineSize)
       SlotStart slot_start,
       internal::BucketSizeDetails size_details,
       SlotSpanMetadata* slot_span,
-      internal::ThreadCache* thread_cache);
+      internal::ThreadCache* thread_cache,
+      uint16_t active_bucket_count);
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   // Sets a new MTE tag on the slot and returns the newly tagged `SlotStart`.
@@ -948,7 +949,17 @@ class alignas(internal::kPartitionCachelineSize)
   internal::ThreadCache* ForceInitThreadCache()
       PA_LOCKS_EXCLUDED(thread_cache_construction_lock_);
 
-  // May return an invalid thread cache.
+  struct ActiveThreadCache {
+    internal::ThreadCache* thread_cache = nullptr;
+    uint16_t active_bucket_count = 0;
+  };
+
+  // Returns the current thread's active `ThreadCache` together with its loaded
+  // `active_bucket_count_` (avoiding a second atomic load on fast paths), or
+  // `{nullptr, 0}` if thread cache is disabled or unavailable.
+  PA_ALWAYS_INLINE ActiveThreadCache GetActiveThreadCache() const;
+  PA_ALWAYS_INLINE ActiveThreadCache GetOrCreateActiveThreadCache();
+  // May return nullptr if thread cache is disabled or unavailable.
   PA_ALWAYS_INLINE internal::ThreadCache* GetOrCreateThreadCache();
   PA_ALWAYS_INLINE internal::ThreadCache* GetThreadCache();
   // Similar to `GetOrCreateThreadCache()`, but this creates a new thread cache

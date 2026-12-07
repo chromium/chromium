@@ -10,6 +10,7 @@
 
 #include "partition_alloc/internal_allocator_forward.h"
 #include "partition_alloc/partition_alloc_base/component_export.h"
+#include "partition_alloc/partition_alloc_constants.h"
 #include "partition_alloc/partition_alloc_public_constants.h"
 #include "partition_alloc/partition_root.h"
 
@@ -51,8 +52,13 @@ void InternalAllocator<T>::deallocate(value_type* ptr, std::size_t) {
 // Create an object on heap in the internal partition.
 template <typename T, typename... Args>
 T* ConstructAtInternalPartition(Args&&... args) {
-  auto* memory = static_cast<T*>(
-      InternalAllocatorRoot().Alloc<kInternalAllocFlags>(sizeof(T)));
+  void* memory = nullptr;
+  if constexpr (alignof(T) > kAlignment) {
+    memory = InternalAllocatorRoot().AlignedAlloc<kInternalAllocFlags>(
+        alignof(T), sizeof(T));
+  } else {
+    memory = InternalAllocatorRoot().Alloc<kInternalAllocFlags>(sizeof(T));
+  }
   return new (memory) T(std::forward<Args>(args)...);
 }
 

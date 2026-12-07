@@ -10,10 +10,10 @@ constinit PartitionTlsRegistry PartitionTlsRegistry::g_instance_;
 
 void PartitionTlsRegistry::Register(PartitionTls* tls) {
   internal::ScopedGuard scoped_locker(GetLock());
-  if (tls->is_registered) {
+  if (tls->is_registered.load(std::memory_order_relaxed)) {
     return;
   }
-  tls->is_registered = true;
+  tls->is_registered.store(true, std::memory_order_relaxed);
   tls->prev_ = nullptr;
   tls->next_ = list_head_;
   if (list_head_) {
@@ -24,10 +24,10 @@ void PartitionTlsRegistry::Register(PartitionTls* tls) {
 
 void PartitionTlsRegistry::Unregister(PartitionTls* tls) {
   internal::ScopedGuard scoped_locker(GetLock());
-  if (!tls->is_registered) {
+  if (!tls->is_registered.load(std::memory_order_relaxed)) {
     return;
   }
-  tls->is_registered = false;
+  tls->is_registered.store(false, std::memory_order_relaxed);
   if (tls->prev_) {
     tls->prev_->next_ = tls->next_;
   }

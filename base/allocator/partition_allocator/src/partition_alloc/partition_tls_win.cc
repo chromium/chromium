@@ -21,13 +21,19 @@
 
 namespace partition_alloc::internal {
 
+#if PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
+constinit thread_local PartitionTls g_tls{};
+#else
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
 std::atomic<PartitionTlsKey> g_tls_key{kInvalidTlsKey};
+#endif
 
 namespace {
 
 void (*g_on_dll_process_detach)() = nullptr;
+#if !PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
 Lock g_tls_key_lock;
+#endif
 
 // Static callback function to call with each thread termination.
 void NTAPI PartitionTlsOnThreadExit(PVOID module,
@@ -41,6 +47,9 @@ void NTAPI PartitionTlsOnThreadExit(PVOID module,
     g_on_dll_process_detach();
   }
 
+#if PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
+  TlsDestructor(&g_tls);
+#else
   PartitionTlsKey key = GetTlsKey();
   if (key != kInvalidTlsKey) {
     void* per_thread_data = PartitionTlsGet(key);
@@ -48,11 +57,13 @@ void NTAPI PartitionTlsOnThreadExit(PVOID module,
       TlsDestructor(per_thread_data);
     }
   }
+#endif
 }
 
 }  // namespace
 
 void EnsureThreadSpecificDataInitialized() {
+#if !PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
   if (GetTlsKey() != kInvalidTlsKey) {
     return;
   }
@@ -65,8 +76,10 @@ void EnsureThreadSpecificDataInitialized() {
   bool ok = PartitionTlsCreate(&key, TlsDestructor);
   PA_CHECK(ok);
   g_tls_key.store(key, std::memory_order_release);
+#endif
 }
 
+#if !PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
 PartitionTls* GetTlsSlowPath() {
   EnsureThreadSpecificDataInitialized();
   PartitionTlsKey key = GetTlsKey();
@@ -85,8 +98,35 @@ PartitionTls* GetTlsSlowPath() {
   PartitionTlsSet(key, tls);
   return tls;
 }
+#endif
 
 void TlsDestructor(void* value) {
+#if PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
+  if (!value) {
+    return;
+  }
+  auto* tls = static_cast<PartitionTls*>(value);
+  if (tls->is_tombstone) {
+    return;
+  }
+  tls->is_tombstone = true;
+
+  // Only acquire `PartitionTlsRegistry::GetLock()` if this thread lazily
+  // registered its `PartitionTls` (i.e. created a `ThreadCache`), avoiding lock
+  // acquisition under the Windows OS Loader Lock for threads that never used
+  // PartitionAlloc's thread cache.
+  if (tls->is_registered.load(std::memory_order_relaxed)) {
+    PartitionTlsRegistry::Instance().Unregister(tls);
+  }
+
+  for (size_t i = 0; i < kMaxThreadCacheIndex; i++) {
+    auto* tcache = tls->GetThreadCache(i);
+    if (ThreadCache::IsValid(tcache)) {
+      tcache->~ThreadCache();
+      tls->ClearThreadCache(i);
+    }
+  }
+#else
   if (!IsTlsPtrValid(value)) {
     return;
   }
@@ -102,34 +142,25 @@ void TlsDestructor(void* value) {
   for (size_t i = 0; i < kMaxThreadCacheIndex; i++) {
     auto* tcache = tls->GetThreadCache(i);
     if (ThreadCache::IsValid(tcache)) {
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-      PA_UNSAFE_TODO(internal::g_thread_caches[i]) = nullptr;
-#endif
       tcache->~ThreadCache();
       tls->ClearThreadCache(i);
     }
   }
 
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-  PA_UNSAFE_TODO(
-      internal::g_thread_caches[internal::kThreadCacheTombstoneIndex]) =
-      reinterpret_cast<ThreadCache*>(kTombstone);
-#endif
-
   DestroyAtInternalPartition(tls);
+#endif
 }
 
 void RemoveTombstoneForTesting() {
+#if PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
+  g_tls.is_tombstone = false;
+#else
   PartitionTlsKey key = GetTlsKey();
   if (key != kInvalidTlsKey) {
     if (IsTombstoneSlow()) {
       PartitionTlsSet(key, nullptr);
     }
   }
-#if PA_CONFIG(THREAD_CACHE_FAST_TLS)
-  PA_UNSAFE_TODO(
-      internal::g_thread_caches[internal::kThreadCacheTombstoneIndex]) =
-      nullptr;
 #endif
 }
 
