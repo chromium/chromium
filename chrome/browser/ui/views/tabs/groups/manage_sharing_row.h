@@ -34,7 +34,6 @@ class ManageSharingRow : public views::Button {
   void StateChanged(ButtonState old_state) override;
   void UpdateInsetsToMatchLabelButton(views::LabelButton* button);
   void AddedToWidget() override;
-  void OnThemeChanged() override;
   void OnFocus() override;
   void OnBlur() override;
   void UpdateBackgroundColor();

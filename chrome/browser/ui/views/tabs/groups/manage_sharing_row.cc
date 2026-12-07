@@ -65,6 +65,7 @@ ManageSharingRow::ManageSharingRow(
   SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
 
   RebuildChildren();
+  UpdateBackgroundColor();
 }
 ManageSharingRow::~ManageSharingRow() = default;
 
@@ -169,12 +170,6 @@ void ManageSharingRow::AddedToWidget() {
   RebuildChildren();
 }
 
-void ManageSharingRow::OnThemeChanged() {
-  Button::OnThemeChanged();
-  UpdateBackgroundColor();
-  RebuildChildren();
-}
-
 void ManageSharingRow::OnFocus() {
   Button::OnFocus();
   SchedulePaint();
@@ -186,29 +181,22 @@ void ManageSharingRow::OnBlur() {
 }
 
 void ManageSharingRow::UpdateBackgroundColor() {
-  SkColor bg_color;
-
-  const ui::ColorProvider* color_provider = GetColorProvider();
-  if (!color_provider) {
-    return;
-  }
-
+  ui::ColorId bg_color_id;
   switch (GetState()) {
     case STATE_HOVERED:
-      bg_color = color_provider->GetColor(ui::kColorSysStateHoverOnSubtle);
+      bg_color_id = ui::kColorSysStateHoverOnSubtle;
       break;
     case STATE_PRESSED:
-      bg_color =
-          color_provider->GetColor(ui::kColorSysStateRippleNeutralOnSubtle);
+      bg_color_id = ui::kColorSysStateRippleNeutralOnSubtle;
       break;
-    case STATE_DISABLED:  // fallthrough
-    case STATE_NORMAL:    // fallthrough
+    case STATE_DISABLED:
+    case STATE_NORMAL:
     default:
-      bg_color = color_provider->GetColor(ui::kColorPrimaryBackground);
+      bg_color_id = ui::kColorPrimaryBackground;
       break;
   }
 
-  SetBackground(views::CreateSolidBackground(bg_color));
+  SetBackground(views::CreateSolidBackground(bg_color_id));
 }
 
 void ManageSharingRow::AddLayerToRegion(ui::Layer* new_layer,
