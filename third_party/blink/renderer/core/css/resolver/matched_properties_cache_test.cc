@@ -77,7 +77,7 @@ class MatchedPropertiesCacheTestCache {
                originating_element_style);
   }
 
-  const CachedMatchedProperties::Entry* Find(
+  MatchedPropertiesCache::FindResult Find(
       const TestKey& key,
       const ComputedStyle& style,
       const ComputedStyle& parent_style,

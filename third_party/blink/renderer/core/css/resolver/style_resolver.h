@@ -346,20 +346,15 @@ class CORE_EXPORT StyleResolver final : public GarbageCollected<StyleResolver> {
     STACK_ALLOCATED();
 
    public:
-    bool is_hit;
     MatchedPropertiesCache::Key key;
-    const CachedMatchedProperties::Entry* cached_matched_properties;
+    MatchedPropertiesCache::FindResult find_result;
 
-    CacheSuccess(
-        MatchedPropertiesCache::Key key,
-        const CachedMatchedProperties::Entry* cached_matched_properties)
-        : key(key), cached_matched_properties(cached_matched_properties) {}
+    CacheSuccess(MatchedPropertiesCache::Key key,
+                 MatchedPropertiesCache::FindResult find_result)
+        : key(key), find_result(find_result) {}
 
-    bool IsHit() const { return cached_matched_properties; }
-    bool IsStyleAdjusted() const {
-      return cached_matched_properties->element_type
-          .CacheEntryIsStyleAdjusted();
-    }
+    bool IsHit() const { return static_cast<bool>(find_result); }
+    bool IsStyleAdjusted() const { return find_result.is_style_adjusted; }
   };
 
   CacheSuccess ApplyMatchedCache(StyleResolverState&,
