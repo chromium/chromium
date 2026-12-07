@@ -1,7 +1,7 @@
 Name: clap_lex
 URL: https://crates.io/crates/clap_lex
-Version: 1.1.1
-Revision: 13f2db5072d600c11d8d6298e4e9ba53ffc6c1ab
+Version: 1.1.2
+Revision: db86ef6eccb2ed5ae16d3035982907692ecb10ef
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/clap_lex-v1/LICENSE-APACHE
