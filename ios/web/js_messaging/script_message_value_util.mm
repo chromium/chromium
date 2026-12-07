@@ -18,6 +18,9 @@ ScriptMessageValue CreateScriptMessageValue(id element) {
     return ScriptMessageValue();
   }
   CFTypeID type_id = CFGetTypeID((__bridge CFTypeRef)element);
+  if (type_id == CFNullGetTypeID()) {
+    return ScriptMessageValue();
+  }
   if (type_id == CFStringGetTypeID()) {
     return ScriptMessageValue(base::SysNSStringToUTF8(element));
   }

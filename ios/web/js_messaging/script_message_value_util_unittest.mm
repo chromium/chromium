@@ -83,4 +83,12 @@ TEST_F(ScriptMessageValueUtilTest, ConvertNSArrayToScriptMessageValue) {
   EXPECT_EQ(value.GetList().size(), 2u);
 }
 
+// Tests that `CreateScriptMessageValue()` creates a `NONE` `ScriptMessageValue`
+// from `NSNull`.
+TEST_F(ScriptMessageValueUtilTest, ConvertNSNullToScriptMessageValue) {
+  ScriptMessageValue value = CreateScriptMessageValue([NSNull null]);
+
+  EXPECT_EQ(base::Value::Type::NONE, value.type());
+}
+
 }  // namespace web

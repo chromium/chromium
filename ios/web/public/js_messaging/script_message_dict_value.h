@@ -7,18 +7,69 @@
 
 #include <Foundation/Foundation.h>
 
+#include <cstddef>
+#include <iterator>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 
+#include "base/types/pass_key.h"
 #include "base/values.h"
 
 namespace web {
+class ScriptMessageDictValue;
 class ScriptMessageValue;
 class ScriptMessageListValue;
 
+// An iterator that traverses key-value pairs in a `ScriptMessageDictValue`.
+class ScriptMessageDictIterator {
+ public:
+  using PassKey = base::PassKey<ScriptMessageDictValue>;
+
+  using iterator_concept = std::forward_iterator_tag;
+  using iterator_category = std::input_iterator_tag;
+  using value_type = std::pair<std::string, ScriptMessageValue>;
+  using difference_type = std::ptrdiff_t;
+  using reference = value_type;
+  using pointer = void;
+
+  ScriptMessageDictIterator();
+  ScriptMessageDictIterator(PassKey,
+                            NSDictionary* data,
+                            NSArray<NSString*>* keys,
+                            size_t index);
+  ScriptMessageDictIterator(const ScriptMessageDictIterator&);
+  ScriptMessageDictIterator& operator=(const ScriptMessageDictIterator&);
+  ScriptMessageDictIterator(ScriptMessageDictIterator&&) noexcept;
+  ScriptMessageDictIterator& operator=(ScriptMessageDictIterator&&) noexcept;
+  ~ScriptMessageDictIterator();
+
+  // Dereferences the current key-value pair.
+  value_type operator*() const;
+
+  // Advances the iterator to the next entry (prefix and postfix).
+  ScriptMessageDictIterator& operator++();
+  ScriptMessageDictIterator operator++(int);
+
+  friend bool operator==(const ScriptMessageDictIterator& a,
+                         const ScriptMessageDictIterator& b);
+
+ private:
+  // The dictionary over which the iterator traverses.
+  NSDictionary* data_ = nil;
+  // Snapshot of string keys in `data_` defining the traversal order, or `nil`
+  // for an end or default-constructed iterator.
+  NSArray<NSString*>* keys_ = nil;
+  // The current index of the iterator with respect to `keys_`.
+  size_t index_ = 0;
+};
+
 class ScriptMessageDictValue {
  public:
+  using iterator = ScriptMessageDictIterator;
+
   ScriptMessageDictValue(ScriptMessageDictValue&&);
   ScriptMessageDictValue& operator=(ScriptMessageDictValue&&);
 
@@ -26,6 +77,7 @@ class ScriptMessageDictValue {
   ScriptMessageDictValue(const ScriptMessageDictValue&) = delete;
   ScriptMessageDictValue& operator=(const ScriptMessageDictValue&) = delete;
 
+  // Creates a dictionary wrapping `value`, ignoring any non-`NSString` keys.
   explicit ScriptMessageDictValue(NSDictionary* value);
   ~ScriptMessageDictValue();
 
@@ -36,6 +88,12 @@ class ScriptMessageDictValue {
 
   // Returns true if `key` is an entry in this dictionary.
   bool contains(std::string_view key) const;
+
+  // Returns an iterator to the beginning of the dictionary.
+  iterator begin() const;
+
+  // Returns an iterator past the end of the dictionary.
+  iterator end() const;
 
   // Return the underlying `data_` property.
   // TODO(crbug.com/514993435): Remove once all JavaScriptFeature callsites

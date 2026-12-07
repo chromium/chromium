@@ -4,6 +4,13 @@
 
 #import <Foundation/Foundation.h>
 
+#import <iterator>
+#import <map>
+#import <set>
+#import <string>
+#import <type_traits>
+
+#import "base/strings/sys_string_conversions.h"
 #import "base/values.h"
 #import "ios/web/public/js_messaging/script_message_dict_value.h"
 #import "ios/web/public/js_messaging/script_message_list_value.h"
@@ -149,6 +156,125 @@ TEST_F(ScriptMessageDictValueTest, DictShouldSupportMoveOperations) {
   ScriptMessageDictValue moved_assigned(nullptr);
   moved_assigned = std::move(moved_constructed);
   EXPECT_EQ("value", moved_assigned.FindString("key").value_or(""));
+}
+
+// Tests that `begin()` equals `end()` for an empty dictionary.
+TEST_F(ScriptMessageDictValueTest, EmptyDictBeginEqualsEnd) {
+  static_assert(std::forward_iterator<ScriptMessageDictIterator>);
+  static_assert(
+      std::is_same_v<
+          std::iterator_traits<ScriptMessageDictIterator>::iterator_category,
+          std::input_iterator_tag>);
+  static_assert(
+      std::is_nothrow_move_constructible_v<ScriptMessageDictIterator>);
+  static_assert(std::is_nothrow_move_assignable_v<ScriptMessageDictIterator>);
+
+  ScriptMessageDictValue empty_dict(@{});
+  EXPECT_EQ(empty_dict.begin(), empty_dict.end());
+
+  size_t count = 0;
+  for (const auto& [key, value] : empty_dict) {
+    ++count;
+  }
+  EXPECT_EQ(0u, count);
+}
+
+// Tests that forward iteration traverses all distinct keys and supports
+// multi-pass iterator copies.
+TEST_F(ScriptMessageDictValueTest, DictSupportsForwardIterators) {
+  ScriptMessageDictValue dict(test_dict());
+  ASSERT_FALSE(dict.empty());
+
+  auto first = dict.begin();
+  auto copy = first;
+  EXPECT_EQ(first, copy);
+  ++first;
+  EXPECT_NE(first, copy);
+  EXPECT_EQ((*copy).first, (*dict.begin()).first);
+
+  auto previous = copy++;
+  EXPECT_EQ(previous, dict.begin());
+  EXPECT_EQ(copy, first);
+
+  std::set<std::string> seen_keys;
+  for (auto iter = dict.begin(); iter != dict.end(); ++iter) {
+    const auto [key, value] = *iter;
+    EXPECT_TRUE(dict.contains(key));
+    EXPECT_TRUE(seen_keys.insert(key).second);
+  }
+  EXPECT_EQ(dict.size(), seen_keys.size());
+  EXPECT_EQ(dict.size(),
+            static_cast<size_t>(std::distance(dict.begin(), dict.end())));
+}
+
+// Tests that range-based `for` iteration traverses a
+// `const ScriptMessageDictValue&`, including `NSNull` entries.
+TEST_F(ScriptMessageDictValueTest, DictSupportsRangeBasedLoopSyntax) {
+  static constexpr char kFirstKey[] = "firstKey";
+  static constexpr char kFirstVal[] = "firstVal";
+  static constexpr char kSecondKey[] = "secondKey";
+  static constexpr char kSecondVal[] = "secondVal";
+  static constexpr char kNullKey[] = "nullKey";
+
+  NSDictionary* ns_dict = @{
+    base::SysUTF8ToNSString(kFirstKey) : base::SysUTF8ToNSString(kFirstVal),
+    base::SysUTF8ToNSString(kSecondKey) : base::SysUTF8ToNSString(kSecondVal),
+    base::SysUTF8ToNSString(kNullKey) : [NSNull null],
+  };
+  const ScriptMessageDictValue dict(ns_dict);
+
+  std::map<std::string, base::Value::Type> seen_types;
+  std::map<std::string, std::string> seen_strings;
+  for (const auto& [key, value] : dict) {
+    seen_types[key] = value.type();
+    if (value.type() == base::Value::Type::STRING) {
+      seen_strings[key] = value.GetValue().GetString();
+    }
+  }
+
+  ASSERT_EQ(3u, seen_types.size());
+  EXPECT_EQ(base::Value::Type::STRING, seen_types[kFirstKey]);
+  EXPECT_EQ(base::Value::Type::STRING, seen_types[kSecondKey]);
+  EXPECT_EQ(base::Value::Type::NONE, seen_types[kNullKey]);
+  EXPECT_EQ(kFirstVal, seen_strings[kFirstKey]);
+  EXPECT_EQ(kSecondVal, seen_strings[kSecondKey]);
+}
+
+// Tests that non-`NSString` keys in an `NSDictionary` are dropped on
+// construction so `empty()`, `size()`, and iteration agree.
+TEST_F(ScriptMessageDictValueTest, DictIterationSkipsNonStringKeys) {
+  static constexpr char kValidKey[] = "validKey";
+  static constexpr char kValidVal[] = "validVal";
+  static constexpr char kIgnoredVal[] = "ignoredNumberKey";
+
+  NSDictionary* ns_dict = @{
+    @1 : base::SysUTF8ToNSString(kIgnoredVal),
+    base::SysUTF8ToNSString(kValidKey) : base::SysUTF8ToNSString(kValidVal),
+  };
+  const ScriptMessageDictValue dict(ns_dict);
+
+  EXPECT_FALSE(dict.empty());
+  EXPECT_EQ(1u, dict.size());
+  EXPECT_EQ(1, std::distance(dict.begin(), dict.end()));
+
+  std::map<std::string, std::string> seen_entries;
+  for (const auto& [key, value] : dict) {
+    ASSERT_EQ(base::Value::Type::STRING, value.type());
+    seen_entries[key] = value.GetValue().GetString();
+  }
+
+  ASSERT_EQ(1u, seen_entries.size());
+  EXPECT_EQ(kValidVal, seen_entries[kValidKey]);
+}
+
+// Tests that a dictionary containing only non-`NSString` keys is treated as
+// empty and has `begin() == end()`.
+TEST_F(ScriptMessageDictValueTest, DictIterationNoStringKeys) {
+  const ScriptMessageDictValue dict(@{@1 : @"1", @2 : @"2"});
+
+  EXPECT_TRUE(dict.empty());
+  EXPECT_EQ(0u, dict.size());
+  EXPECT_EQ(dict.begin(), dict.end());
 }
 
 }  // namespace web
