@@ -49,6 +49,13 @@
 }
 @end
 
+// A private NSUserNotificationCenterDelegate method that
+// AlertNSNotificationCenterDelegate implements.
+@protocol ShouldActivateForNotificationForTesting
+- (id)userNotificationCenter:(NSUserNotificationCenter*)center
+    shouldActivateForNotification:(NSUserNotification*)notification;
+@end
+
 @implementation NSUserNotification (Testing)
 - (NSDictionary*)userInfo {
   return nil;
@@ -356,6 +363,21 @@ const NotificationActionParams kNotificationActionParams[] = {
      /*alternate_action_index=*/@2, NotificationOperation::kSettings,
      kNotificationInvalidButtonIndex},
 };
+
+// macOS must not bring the alert helper to the front when an alert is clicked,
+// since that can race Chrome activating itself (https://crbug.com/592283579).
+// Foundation only skips the activation if the delegate returns nil (zero).
+TEST_F(MacNotificationServiceNSTest, DoesNotActivateHelperOnClick) {
+  ASSERT_TRUE([notification_center_delegate_
+      respondsToSelector:
+          @selector(userNotificationCenter:shouldActivateForNotification:)]);
+  id notification = [OCMockObject mockForClass:[NSUserNotification class]];
+  id<ShouldActivateForNotificationForTesting> delegate =
+      static_cast<id<ShouldActivateForNotificationForTesting>>(
+          notification_center_delegate_);
+  EXPECT_EQ(nil, [delegate userNotificationCenter:mock_notification_center_
+                     shouldActivateForNotification:notification]);
+}
 
 class MacNotificationServiceNSTestNotificationAction
     : public MacNotificationServiceNSTest,

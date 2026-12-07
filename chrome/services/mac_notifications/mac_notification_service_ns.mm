@@ -319,6 +319,19 @@ void MacNotificationServiceNS::OkayToTerminateService(
 }
 
 // Overridden from _NSUserNotificationCenterDelegatePrivate.
+// Called when the user clicks an alert or one of its buttons, just before
+// macOS would bring this process (the alert helper) to the front. Chrome
+// activates itself when it handles the click, and if the two activations race,
+// macOS can leave Chrome active with no key window, ignoring clicks until the
+// user switches apps (https://crbug.com/592283579, FB25616886). Returning nil
+// stops the helper being activated; the click is still delivered. This returns
+// id rather than BOOL because Foundation checks the whole return register.
+- (id)userNotificationCenter:(NSUserNotificationCenter*)center
+    shouldActivateForNotification:(NSUserNotification*)notification {
+  return nil;
+}
+
+// Overridden from _NSUserNotificationCenterDelegatePrivate.
 // Emitted when a user clicks the "Close" button in the notification.
 // It not is emitted if the notification is closed from the notification
 // center or if the app is not running at the time the Close button is
