@@ -693,6 +693,61 @@ TEST_P(PrePaintTreeWalkTest,
   UpdateAllLifecyclePhasesForTest();
 }
 
+TEST_P(PrePaintTreeWalkTest,
+       OverscrollContainerDisplayLockSetNeedsPaintPropertyUpdate) {
+  ScopedCSSScrollSnapTypePairForTest scroll_snap_type_pair_enabled(true);
+  ScopedOverscrollAreasForTest overscroll_areas_enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #lock {
+        contain: strict;
+        overscroll-container-type: overlay;
+        width: 100px; height: 100px; border-radius: 5px;
+      }
+      #menu { width: 50px; height: 50px; bottom: 100%; }
+      #child { width: 20px; height: 20px; }
+    </style>
+    <div id="wrapper">
+      <div id="lock" overscrollcontainer>
+        <div id="menu" overscrollarea></div>
+        <div id="child"></div>
+      </div>
+    </div>
+    <button command="toggle-overscroll" commandfor="menu"></button>
+  )HTML");
+
+  auto* wrapper = GetElementById("wrapper");
+  auto* lock = GetElementById("lock");
+  auto* child = GetElementById("child");
+  lock->setAttribute(html_names::kStyleAttr,
+                     AtomicString("content-visibility: hidden"));
+  UpdateAllLifecyclePhasesForTest();
+
+  child->setAttribute(html_names::kStyleAttr, AtomicString("opacity: 0.5"));
+  GetDocument().UpdateStyleAndLayoutForNode(child, DocumentUpdateReason::kTest);
+  UpdateAllLifecyclePhasesForTest();
+
+  // #lock now preserves DescendantNeedsPaintPropertyUpdate while #wrapper is
+  // clean.
+  lock->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("content-visibility: hidden; border-radius: 10px"));
+  auto* listener = MakeGarbageCollected<PrePaintTreeWalkMockEventListener>();
+  wrapper->addEventListener(event_type_names::kWheel, listener);
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_FALSE(lock->GetLayoutObject()->NeedsPaintPropertyUpdate());
+  EXPECT_EQ(lock->GetLayoutObject()
+                ->FirstFragment()
+                .PaintProperties()
+                ->InnerBorderRadiusClip()
+                ->PaintClipRect()
+                .GetRadii()
+                .TopLeft()
+                .width(),
+            10.f);
+}
+
 class SoftNavigationPrePaintTreeWalkTest : public RenderingTest {
  public:
   SoftNavigationPrePaintTreeWalkTest() = default;

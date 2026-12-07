@@ -4763,17 +4763,23 @@ void LayoutObject::SetNeedsPaintPropertyUpdate() {
                       kPseudoIdOverscrollAreaParent)) {
             if (auto* object = overscroll_area_parent->GetLayoutObject()) {
               object->needs_paint_property_update_ = true;
-              object->SetDescendantNeedsPaintPropertyUpdate();
+              if (LayoutObject* parent = object->Parent()) {
+                parent->SetDescendantNeedsPaintPropertyUpdate();
+              }
             }
           }
         }
 
         container->needs_paint_property_update_ = true;
-        // Note that we mark descendants needing property update starting from
-        // container, as opposed to container's parent, since we invalidated the
-        // direct children of the container
-        // (::-internal-overscroll-area-parent).
-        container->SetDescendantNeedsPaintPropertyUpdate();
+        // Mark container's descendants needing property update (for its
+        // ::-internal-overscroll-area-parent children), and start ancestor
+        // propagation at container's parent so it isn't stopped if container
+        // already preserved descendant_needs_paint_property_update_ across a
+        // display lock.
+        container->descendant_needs_paint_property_update_ = true;
+        if (LayoutObject* parent = container->Parent()) {
+          parent->SetDescendantNeedsPaintPropertyUpdate();
+        }
 
         // The ::-internal-overscroll-area-parent objects of the primary <body>
         // element may reparent the LayoutView's nodes instead (or may have just
