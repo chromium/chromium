@@ -339,18 +339,9 @@ IN_PROC_BROWSER_TEST_F(
       }));
 }
 
-// TODO(crbug.com/593562894): Re-enable on Mac once slide-and-crossfade
-// animation flakiness under WebUILocationBar is resolved.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_ShowsLeadingIconWhenNoUserInputInProgress \
-  DISABLED_ShowsLeadingIconWhenNoUserInputInProgress
-#else
-#define MAYBE_ShowsLeadingIconWhenNoUserInputInProgress \
-  ShowsLeadingIconWhenNoUserInputInProgress
-#endif
 IN_PROC_BROWSER_TEST_F(
     AiModePageActionControllerDynamicAiModeButtonInteractiveUiTest,
-    MAYBE_ShowsLeadingIconWhenNoUserInputInProgress) {
+    ShowsLeadingIconWhenNoUserInputInProgress) {
   RunTestSequence(
       OpenTabWithPageUrlAndFocusOmnibox(/*is_ntp=*/true),
       CheckChipVisible(true), Do([this]() {

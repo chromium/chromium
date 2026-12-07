@@ -8,7 +8,7 @@ import type {HelpBubbleOptions} from '//resources/cr_components/help_bubble/help
 import {hexColorToSkColor} from '//resources/js/color_utils.js';
 import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertGT, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertGT, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AnimationTracker, BrowserProxyImpl, IconTable, IconType, PageActionAnimationStyle, PageActionId, PageActionTrigger, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {PageActionIconElement, PageActionState} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -1220,6 +1220,78 @@ suite('PageActionIconTest', function() {
         assertEquals('1', window.getComputedStyle(iconElInitial).opacity);
         assertTrue(textEl.getBoundingClientRect().left > textExpandedLeft);
         assertEquals(textStartLeft, textEl.getBoundingClientRect().left);
+      });
+
+  test(
+      'SlideAndCrossfade does not animate on initial render when tracked',
+      async function() {
+        for (const showTrailingIcon of [false, true]) {
+          const prevTrackingCalls = startTrackingCalls.length;
+          const newIcon = document.createElement('page-action-icon');
+          let layoutNowCalls = 0;
+          let allSawAttributes = true;
+          newIcon.addEventListener('layout-now', () => {
+            ++layoutNowCalls;
+            // Mirror ToolbarAppElement's layout-now handler, which forces a
+            // synchronous layout read inside super.updated().
+            newIcon.getBoundingClientRect();
+            allSawAttributes = allSawAttributes &&
+                newIcon.hasAttribute('is-aim') &&
+                newIcon.hasAttribute('slide-and-crossfade') &&
+                newIcon.hasAttribute('show-trailing-icon') === showTrailingIcon;
+          });
+          newIcon.state = {
+            ...createBaseState(),
+            pageActionId: PageActionId.kActionAiMode,
+            text: 'AI Mode',
+            shouldShowChip: true,
+            identifier: {
+              nativeIdentifier: 'kAiModePageActionElementId',
+              secondaryIdentifier: '',
+            },
+            animationStyle: PageActionAnimationStyle.kSlideAndCrossfade,
+            trailingIcon: {handleId: 123n},
+            showTrailingIcon,
+          };
+          document.body.appendChild(newIcon);
+          await newIcon.updateComplete;
+
+          assertEquals(1, layoutNowCalls);
+          assertTrue(allSawAttributes);
+          assertEquals(prevTrackingCalls + 1, startTrackingCalls.length);
+          const trackingCall =
+              startTrackingCalls[startTrackingCalls.length - 1]!;
+          assertEquals(newIcon, trackingCall.element);
+          assertEquals('kAiModePageActionElementId', trackingCall.nativeId);
+
+          const leadingIcon =
+              newIcon.shadowRoot.querySelector<HTMLElement>('#icon')!;
+          const trailingIcon =
+              newIcon.shadowRoot.querySelector<HTMLElement>('#trailing-icon');
+          const textEl =
+              newIcon.shadowRoot.querySelector<HTMLElement>('#text')!;
+          assertTrue(!!trailingIcon);
+
+          // Force style recalc before yielding a frame so any spurious
+          // initial-render CSS transition (such as a 50ms fade-out) is caught
+          // deterministically.
+          assertEquals(
+              showTrailingIcon ? '0' : '1',
+              window.getComputedStyle(leadingIcon).opacity);
+          assertEquals(
+              showTrailingIcon ? '1' : '0',
+              window.getComputedStyle(trailingIcon).opacity);
+          if (showTrailingIcon) {
+            assertNotEquals('none', window.getComputedStyle(textEl).transform);
+          } else {
+            assertEquals('none', window.getComputedStyle(textEl).transform);
+          }
+          assertEquals(0, trailingIcon.getAnimations().length);
+          assertEquals(0, leadingIcon.getAnimations().length);
+          assertEquals(0, textEl.getAnimations().length);
+
+          newIcon.remove();
+        }
       });
 
   test(

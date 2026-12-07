@@ -136,6 +136,21 @@ export class PageActionIconElement extends PageActionIconElementBase {
     super.willUpdate(changedProperties);
 
     if (changedProperties.has('state')) {
+      // Sync host attributes before render() and super.updated() so style and
+      // layout reads in ToolbarActionMixin (getAnimations() / layout-now) see
+      // the final mode attributes and do not start spurious
+      // slide-and-crossfade transitions on initial render.
+      const isSlideAndCrossfade = this.state.animationStyle ===
+          PageActionAnimationStyle.kSlideAndCrossfade;
+      this.toggleAttribute(
+          'is-aim', this.state.pageActionId === PageActionId.kActionAiMode);
+      this.toggleAttribute('slide-and-crossfade', isSlideAndCrossfade);
+      this.toggleAttribute(
+          'show-trailing-icon',
+          this.hasTrailingIcon_() && this.state.showTrailingIcon);
+      this.toggleAttribute(
+          'anchored-message-visible', this.state.isAnchoredMessageVisible);
+
       const oldState = changedProperties.get('state');
       this.wasShowingChip_ =
           oldState?.pageActionId === this.state.pageActionId &&
@@ -229,16 +244,6 @@ export class PageActionIconElement extends PageActionIconElementBase {
       this.$.button.toggleAttribute('force-focus-ring', this.forceFocusRing);
     }
     if (changedProperties.has('state')) {
-      const isSlideAndCrossfade = this.state.animationStyle ===
-          PageActionAnimationStyle.kSlideAndCrossfade;
-      this.toggleAttribute(
-          'is-aim', this.state.pageActionId === PageActionId.kActionAiMode);
-      this.toggleAttribute('slide-and-crossfade', isSlideAndCrossfade);
-      this.toggleAttribute(
-          'show-trailing-icon',
-          this.hasTrailingIcon_() && this.state.showTrailingIcon);
-      this.toggleAttribute(
-          'anchored-message-visible', this.state.isAnchoredMessageVisible);
       const oldState = changedProperties.get('state');
       const isTabSwitch =
           !oldState || this.state.tabSwitchToken !== oldState.tabSwitchToken;
