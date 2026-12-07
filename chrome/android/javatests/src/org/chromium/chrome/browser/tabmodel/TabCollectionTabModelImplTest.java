@@ -1057,8 +1057,8 @@ public class TabCollectionTabModelImplTest {
 
                     @Override
                     public void didRemoveTabGroup(
-                            Token tabGroupId, @DidRemoveTabGroupReason int reason) {
-                        assertEquals(tab1GroupId.getToken(), tabGroupId);
+                            TabGroupId tabGroupId, @DidRemoveTabGroupReason int reason) {
+                        assertEquals(tab1GroupId, tabGroupId);
                         assertEquals(DidRemoveTabGroupReason.UNGROUP, reason);
                         didRemoveTabGroupHelper.notifyCalled();
                     }
@@ -1292,7 +1292,8 @@ public class TabCollectionTabModelImplTest {
 
                                 @Override
                                 public void didRemoveTabGroup(
-                                        Token tabGroupId, @DidRemoveTabGroupReason int reason) {
+                                        TabGroupId tabGroupId,
+                                        @DidRemoveTabGroupReason int reason) {
                                     fail("didRemoveTabGroup should not be called.");
                                 }
                             };
@@ -1343,8 +1344,8 @@ public class TabCollectionTabModelImplTest {
 
                     @Override
                     public void didRemoveTabGroup(
-                            Token tabGroupId, @DidRemoveTabGroupReason int reason) {
-                        assertEquals(groupId.getToken(), tabGroupId);
+                            TabGroupId tabGroupId, @DidRemoveTabGroupReason int reason) {
+                        assertEquals(groupId, tabGroupId);
                         assertEquals(DidRemoveTabGroupReason.UNGROUP, reason);
                         didRemoveGroup.notifyCalled();
                     }
@@ -1444,7 +1445,7 @@ public class TabCollectionTabModelImplTest {
 
                     @Override
                     public void didRemoveTabGroup(
-                            Token tabGroupId, @DidRemoveTabGroupReason int reason) {
+                            TabGroupId tabGroupId, @DidRemoveTabGroupReason int reason) {
                         fail("didRemoveTabGroup should not be called.");
                     }
                 };
@@ -2063,8 +2064,8 @@ public class TabCollectionTabModelImplTest {
                 new TabGroupObserver() {
                     @Override
                     public void didRemoveTabGroup(
-                            Token tabGroupId, @DidRemoveTabGroupReason int reason) {
-                        assertEquals(groupToken, tabGroupId);
+                            TabGroupId tabGroupId, @DidRemoveTabGroupReason int reason) {
+                        assertEquals(groupId, tabGroupId);
                         assertEquals(DidRemoveTabGroupReason.CLOSE, reason);
                         didRemoveTabGroupHelper.notifyCalled();
                     }
@@ -2369,8 +2370,9 @@ public class TabCollectionTabModelImplTest {
                             new TabGroupObserver() {
                                 @Override
                                 public void didRemoveTabGroup(
-                                        Token tabGroupId, @DidRemoveTabGroupReason int reason) {
-                                    assertEquals(groupId1.getToken(), tabGroupId);
+                                        TabGroupId tabGroupId,
+                                        @DidRemoveTabGroupReason int reason) {
+                                    assertEquals(groupId1, tabGroupId);
                                     assertEquals(DidRemoveTabGroupReason.MERGE, reason);
                                     didRemoveTabGroupHelper.notifyCalled();
                                 }

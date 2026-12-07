@@ -2174,9 +2174,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         }
 
         for (TabGroupId tabGroupId : closingTabGroupIds) {
-            Token token = tabGroupId.getToken();
             for (TabGroupObserver obs : mTabGroupObservers) {
-                obs.didRemoveTabGroup(token, DidRemoveTabGroupReason.CLOSE);
+                obs.didRemoveTabGroup(tabGroupId, DidRemoveTabGroupReason.CLOSE);
             }
         }
 
@@ -2797,7 +2796,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             }
 
             for (Token tabGroupId : candidateTabGroupIds) {
-                observer.didRemoveTabGroup(tabGroupId, DidRemoveTabGroupReason.MERGE);
+                observer.didRemoveTabGroup(
+                        TabGroupId.fromRawToken(tabGroupId), DidRemoveTabGroupReason.MERGE);
             }
         }
 
@@ -2928,7 +2928,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 assumeNonNull(groupObservers);
                 groupObservers.rewind();
                 while (groupObservers.hasNext()) {
-                    groupObservers.next().didRemoveTabGroup(oldTabGroupId.getToken(), reason);
+                    groupObservers.next().didRemoveTabGroup(oldTabGroupId, reason);
                 }
             }
         }

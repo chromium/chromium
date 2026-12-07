@@ -882,7 +882,8 @@ public class TabListMediatorUnitTest {
 
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
+                .didRemoveTabGroup(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.UNGROUP);
 
         verify(mTabGroupColorViewProvider).destroy();
     }
@@ -1775,7 +1776,8 @@ public class TabListMediatorUnitTest {
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(tab4, /* isDestinationTab= */ false);
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(tabGroupId2, DidRemoveTabGroupReason.MERGE);
+                .didRemoveTabGroup(
+                        TabGroupId.fromRawToken(tabGroupId2), DidRemoveTabGroupReason.MERGE);
 
         assertThat(mModelList.size(), equalTo(1));
         assertThat(mModelList.indexFromTabGroupId(TAB_GROUP_ID), equalTo(0));
@@ -2419,7 +2421,8 @@ public class TabListMediatorUnitTest {
         // didRemoveTabGroup removes the TAB_GROUP card.
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
+                .didRemoveTabGroup(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.UNGROUP);
 
         // Verify model list now contains two standalone tabs.
         assertEquals(2, mModelList.size());
@@ -2677,7 +2680,8 @@ public class TabListMediatorUnitTest {
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(mTab1);
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.CLOSE);
+                .didRemoveTabGroup(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.CLOSE);
         assertThat(mModelList.size(), equalTo(0));
 
         // Simulate undoing the closure of the group.
@@ -2734,7 +2738,8 @@ public class TabListMediatorUnitTest {
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(tab3);
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.CLOSE);
+                .didRemoveTabGroup(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.CLOSE);
         assertThat(mModelList.size(), equalTo(0));
 
         // Simulate undoing the closure of the group.
@@ -7420,7 +7425,8 @@ public class TabListMediatorUnitTest {
         // Simulate the TabGroupModelFilter triggering group removal didRemoveTabGroup observer.
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
+                .didRemoveTabGroup(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.UNGROUP);
 
         // Verify that the Group Header card is also removed, leaving the list empty.
         assertEquals(0, mModelList.size());
@@ -9669,7 +9675,8 @@ public class TabListMediatorUnitTest {
         when(mTab1.getTabGroupId()).thenReturn(null);
         groupObserver.onTabGroupRemoving(TabGroupId.fromRawToken(TAB_GROUP_ID));
         groupObserver.didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
-        groupObserver.didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
+        groupObserver.didRemoveTabGroup(
+                TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.UNGROUP);
         assertEquals(3, mModelList.size());
         assertEquals(TAB1_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertEquals(TAB2_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));

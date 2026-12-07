@@ -348,19 +348,22 @@ public class StripLayoutHelper
 
                 @Override
                 public void didRemoveTabGroup(
-                        Token oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
-                    StripLayoutGroupTitle groupTitle = findGroupTitle(oldTabGroupId);
+                        TabGroupId oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
+                    StripLayoutGroupTitle groupTitle = findGroupTitle(oldTabGroupId.getToken());
                     if (groupTitle == null || groupTitle.isDying()) {
-                        clearClosingGroupTitleState(oldTabGroupId);
+                        clearClosingGroupTitleState(oldTabGroupId.getToken());
                     } else {
                         mClosingGroupTitles.add(groupTitle);
                         requestCloseAnimations();
                     }
 
                     // Dismiss the iph text bubble when the synced tab group is unsynced.
-                    if (oldTabGroupId.equals(mLastSyncedGroupIdForIph)) dismissTabStripSyncIph();
+                    if (oldTabGroupId.getToken().equals(mLastSyncedGroupIdForIph)) {
+                        dismissTabStripSyncIph();
+                    }
                     onWillCloseView(
-                            StripLayoutUtils.findGroupTitle(mStripGroupTitles, oldTabGroupId));
+                            StripLayoutUtils.findGroupTitle(
+                                    mStripGroupTitles, oldTabGroupId.getToken()));
                 }
             };
 

@@ -184,8 +184,8 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
 
                     @Override
                     public void didRemoveTabGroup(
-                            Token oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
-                        mRemovingTabGroupIds.remove(TabGroupId.fromRawToken(oldTabGroupId));
+                            TabGroupId oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
+                        mRemovingTabGroupIds.remove(oldTabGroupId);
                         removeGroupItem(oldTabGroupId);
                     }
                 };
@@ -298,8 +298,8 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
      *
      * @param tabGroupId The ID of the tab group to remove.
      */
-    private void removeGroupItem(Token tabGroupId) {
-        removeItemsAt(indexOfTabGroupId(tabGroupId), /* count= */ 1);
+    private void removeGroupItem(TabGroupId tabGroupId) {
+        removeItemsAt(indexOfTabGroupId(tabGroupId.getToken()), /* count= */ 1);
     }
 
     /**

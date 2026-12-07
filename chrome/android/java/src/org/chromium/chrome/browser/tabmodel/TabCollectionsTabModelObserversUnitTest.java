@@ -1134,7 +1134,7 @@ public class TabCollectionsTabModelObserversUnitTest {
                             return null;
                         })
                 .when(mTabGroupObserver)
-                .didRemoveTabGroup(eq(groupId.getToken()), anyInt());
+                .didRemoveTabGroup(eq(groupId), anyInt());
         return hidingDuringRemoval;
     }
 }

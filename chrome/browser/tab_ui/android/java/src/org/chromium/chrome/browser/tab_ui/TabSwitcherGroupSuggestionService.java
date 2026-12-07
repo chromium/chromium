@@ -212,7 +212,7 @@ public class TabSwitcherGroupSuggestionService {
 
                 @Override
                 public void didRemoveTabGroup(
-                        Token oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
+                        TabGroupId oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
                     clearSuggestions();
                 }
 

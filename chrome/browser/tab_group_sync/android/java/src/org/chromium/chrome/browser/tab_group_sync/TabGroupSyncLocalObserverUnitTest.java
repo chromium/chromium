@@ -713,7 +713,7 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void testDidRemoveGroup_Close() {
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(TOKEN_1, DidRemoveTabGroupReason.CLOSE);
+                .didRemoveTabGroup(LOCAL_TAB_GROUP_ID_1.tabGroupId, DidRemoveTabGroupReason.CLOSE);
         verify(mTabGroupSyncService, never()).removeGroup(LOCAL_TAB_GROUP_ID_1);
     }
 
@@ -721,7 +721,7 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void testDidRemoveGroup_Merge() {
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(TOKEN_1, DidRemoveTabGroupReason.MERGE);
+                .didRemoveTabGroup(LOCAL_TAB_GROUP_ID_1.tabGroupId, DidRemoveTabGroupReason.MERGE);
         verify(mTabGroupSyncService).removeGroup(LOCAL_TAB_GROUP_ID_1);
     }
 
@@ -729,7 +729,8 @@ public class TabGroupSyncLocalObserverUnitTest {
     public void testDidRemoveGroup_Ungroup() {
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(TOKEN_1, DidRemoveTabGroupReason.UNGROUP);
+                .didRemoveTabGroup(
+                        LOCAL_TAB_GROUP_ID_1.tabGroupId, DidRemoveTabGroupReason.UNGROUP);
         verify(mTabGroupSyncService).removeGroup(LOCAL_TAB_GROUP_ID_1);
     }
 }

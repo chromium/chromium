@@ -295,11 +295,10 @@ public final class TabGroupSyncLocalObserver {
 
             @Override
             public void didRemoveTabGroup(
-                    Token oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
+                    TabGroupId oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
                 if (!mIsObserving) return;
                 LogUtils.log(TAG, "didRemoveTabGroup, oldTabGroupId = " + oldTabGroupId);
-                LocalTabGroupId localTabGroupId =
-                        new LocalTabGroupId(TabGroupId.fromRawToken(oldTabGroupId));
+                LocalTabGroupId localTabGroupId = new LocalTabGroupId(oldTabGroupId);
                 if (removalReason == DidRemoveTabGroupReason.MERGE
                         || removalReason == DidRemoveTabGroupReason.UNGROUP) {
                     mRemoteTabGroupMutationHelper.removeGroup(localTabGroupId);

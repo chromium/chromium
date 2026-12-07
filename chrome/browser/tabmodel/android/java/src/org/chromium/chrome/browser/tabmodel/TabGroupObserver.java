@@ -160,7 +160,7 @@ public interface TabGroupObserver {
      * @param removalReason The {@link DidRemoveTabGroupReason} for the group being removed.
      */
     default void didRemoveTabGroup(
-            Token oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {}
+            TabGroupId oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {}
 
     /**
      * Called when a tab group closure starts.

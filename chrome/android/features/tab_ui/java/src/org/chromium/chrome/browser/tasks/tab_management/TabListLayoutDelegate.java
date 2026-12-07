@@ -561,10 +561,11 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
     }
 
     @Override
-    public void didRemoveTabGroup(Token tabGroupId, @DidRemoveTabGroupReason int removalReason) {
+    public void didRemoveTabGroup(
+            TabGroupId tabGroupId, @DidRemoveTabGroupReason int removalReason) {
         if (!mMediator.supportsTabGroups()) return;
-        mRemovingTabGroupIds.remove(TabGroupId.fromRawToken(tabGroupId));
-        int index = mModelList.indexFromTabGroupId(tabGroupId);
+        mRemovingTabGroupIds.remove(tabGroupId);
+        int index = mModelList.indexFromTabGroupId(tabGroupId.getToken());
         if (index != TabModel.INVALID_TAB_INDEX) {
             mModelList.removeAt(index);
         }

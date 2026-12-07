@@ -977,8 +977,8 @@ public class TabSwitcherPaneUnitTest {
         mTabSwitcherPane.notifyLoadHint(LoadHint.HOT);
         verify(mTabModel).addTabGroupObserver(mTabGroupObserverCaptor.capture());
 
-        Token groupId = Token.createRandom();
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.isTabGroupHiding(groupId)).thenReturn(true);
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mPaneHubController.getPaneButton(anyInt())).thenReturn(mAnchorView);
 
@@ -993,8 +993,8 @@ public class TabSwitcherPaneUnitTest {
         mTabSwitcherPane.notifyLoadHint(LoadHint.HOT);
         verify(mTabModel).addTabGroupObserver(mTabGroupObserverCaptor.capture());
 
-        Token groupId = Token.createRandom();
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.isTabGroupHiding(groupId)).thenReturn(true);
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mPaneHubController.getPaneButton(anyInt())).thenReturn(null);
 
@@ -1009,8 +1009,8 @@ public class TabSwitcherPaneUnitTest {
         mTabSwitcherPane.notifyLoadHint(LoadHint.HOT);
         verify(mTabModel).addTabGroupObserver(mTabGroupObserverCaptor.capture());
 
-        Token groupId = Token.createRandom();
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.isTabGroupHiding(groupId)).thenReturn(true);
         mTabSwitcherPane.setPaneHubController(null);
         when(mPaneHubController.getPaneButton(anyInt())).thenReturn(mAnchorView);
 
@@ -1025,8 +1025,8 @@ public class TabSwitcherPaneUnitTest {
         mTabSwitcherPane.notifyLoadHint(LoadHint.HOT);
         verify(mTabModel).addTabGroupObserver(mTabGroupObserverCaptor.capture());
 
-        Token groupId = Token.createRandom();
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.isTabGroupHiding(groupId)).thenReturn(false);
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mPaneHubController.getPaneButton(anyInt())).thenReturn(mAnchorView);
 
@@ -1041,8 +1041,8 @@ public class TabSwitcherPaneUnitTest {
         mTabSwitcherPane.notifyLoadHint(LoadHint.HOT);
         verify(mTabModel).addTabGroupObserver(mTabGroupObserverCaptor.capture());
 
-        Token groupId = Token.createRandom();
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.isTabGroupHiding(groupId)).thenReturn(true);
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mPaneHubController.getPaneButton(anyInt())).thenReturn(null);
 
