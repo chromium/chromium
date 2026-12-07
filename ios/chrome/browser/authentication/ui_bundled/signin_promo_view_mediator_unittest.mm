@@ -8,6 +8,7 @@
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/pref_registry/pref_registry_syncable.h"
 #import "components/prefs/pref_service.h"
@@ -24,6 +25,7 @@
 #import "ios/chrome/browser/authentication/ui_bundled/cells/signin_promo_view_configurator.h"
 #import "ios/chrome/browser/authentication/ui_bundled/cells/signin_promo_view_constants.h"
 #import "ios/chrome/browser/authentication/ui_bundled/cells/signin_promo_view_consumer.h"
+#import "ios/chrome/browser/authentication/ui_bundled/cells/signin_promo_view_delegate.h"
 #import "ios/chrome/browser/authentication/ui_bundled/not_reached_continuation.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
@@ -45,6 +47,7 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -529,6 +532,23 @@ TEST_F(SigninPromoViewMediatorTest,
   EXPECT_FALSE(mediator_.spinnerVisible);
   EXPECT_EQ(SigninPromoViewState::kUserInteracted,
             mediator_.signinPromoViewState);
+}
+
+// Tests closing the top-of-feed promo before `-[SigninPromoViewMediator
+// signinPromoDidBecomeVisible]` is called.
+TEST_F(SigninPromoViewMediatorTest,
+       CloseTopOfFeedSigninPromoBeforeMostlyVisible) {
+  base::HistogramTester histogram_tester;
+  CreateMediator(signin_metrics::AccessPoint::kNtpFeedTopPromo);
+  EXPECT_EQ(SigninPromoViewState::kNotOrPartiallyDisplayed,
+            mediator_.signinPromoViewState);
+  OCMExpect([consumer_ signinPromoViewMediatorCloseButtonWasTapped:mediator_]);
+  [mediator_ signinPromoViewCloseButtonWasTapped:signin_promo_view_];
+  EXPECT_EQ(SigninPromoViewState::kClosed, mediator_.signinPromoViewState);
+  EXPECT_TRUE(
+      profile_->GetPrefs()->GetBoolean(prefs::kIosNtpFeedTopPromoAlreadySeen));
+  histogram_tester.ExpectUniqueSample(
+      "MobileSignInPromo.NTPFeedTop.ImpressionsTilXButton", 0, 1);
 }
 
 // Test that tapping buttons after closing the promo is ignored.
