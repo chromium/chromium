@@ -897,10 +897,7 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
         int setting = ContentSetting.DEFAULT;
         switch (mGlobalToggleLayout) {
             case GlobalToggleLayout.COOKIE_TOGGLE:
-                setting =
-                        getCookieControlsMode() == CookieControlsMode.OFF
-                                ? ContentSetting.BLOCK
-                                : ContentSetting.ALLOW;
+                setting = ContentSetting.ALLOW;
                 break;
             case GlobalToggleLayout.TRI_STATE_TOGGLE:
             case GlobalToggleLayout.BINARY_TOGGLE:

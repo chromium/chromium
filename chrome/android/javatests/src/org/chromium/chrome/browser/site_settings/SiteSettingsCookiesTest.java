@@ -71,6 +71,7 @@ import org.chromium.chrome.test.util.AdvancedProtectionTestRule;
 import org.chromium.components.browser_ui.settings.ChromeImageViewPreference;
 import org.chromium.components.browser_ui.settings.ExpandablePreferenceGroup;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
+import org.chromium.components.browser_ui.site_settings.ContentSettingException;
 import org.chromium.components.browser_ui.site_settings.CookieSettings;
 import org.chromium.components.browser_ui.site_settings.CookieSettingsPreference;
 import org.chromium.components.browser_ui.site_settings.GroupedWebsitesSettings;
@@ -86,6 +87,7 @@ import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.components.content_settings.CookieControlsMode;
 import org.chromium.components.policy.test.annotations.Policies;
 import org.chromium.components.user_prefs.UserPrefs;
+import org.chromium.content_public.browser.BrowserContextHandle;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.url.GURL;
@@ -1049,5 +1051,64 @@ public class SiteSettingsCookiesTest {
         onView(withText(R.string.managed_by_your_organization))
                 .inRoot(withDecorView(allOf(withId(R.id.toast_text))))
                 .check(matches(isDisplayed()));
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"Preferences"})
+    @Policies.Add({@Policies.Item(key = "BlockThirdPartyCookies", string = "false")})
+    public void testAddThirdPartyCookieExceptionWhenCookieControlsModeOff() {
+        SettingsActivity settingsActivity =
+                SiteSettingsTestUtils.startSiteSettingsCategory(
+                        SiteSettingsCategory.Type.THIRD_PARTY_COOKIES);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    BrowserContextHandle browserContextHandle =
+                            SiteSettingsTestHelper.getBrowserContextHandle();
+                    Assert.assertEquals(
+                            CookieControlsMode.OFF,
+                            UserPrefs.get(browserContextHandle).getInteger(COOKIE_CONTROLS_MODE));
+                    WebsitePreferenceBridge bridge = new WebsitePreferenceBridge();
+                    for (ContentSettingException exception :
+                            bridge.getContentSettingsExceptions(
+                                    browserContextHandle, ContentSettingsType.COOKIES)) {
+                        String secondaryPattern = exception.getSecondaryPattern();
+                        Assert.assertFalse(
+                                WebsitePreferenceBridge.SITE_WILDCARD.equals(
+                                                exception.getPrimaryPattern())
+                                        && secondaryPattern != null
+                                        && secondaryPattern.contains("example.com"));
+                    }
+
+                    SingleCategorySettings singleCategorySettings =
+                            (SingleCategorySettings) settingsActivity.getMainFragment();
+                    singleCategorySettings.onAddSite(
+                            WebsitePreferenceBridge.SITE_WILDCARD, "example.com");
+
+                    Assert.assertEquals(
+                            ContentSetting.ALLOW,
+                            WebsitePreferenceBridge.getContentSetting(
+                                    browserContextHandle,
+                                    ContentSettingsType.COOKIES,
+                                    new GURL("https://thirdparty.com"),
+                                    new GURL("https://example.com")));
+
+                    ContentSettingException addedException = null;
+                    for (ContentSettingException exception :
+                            bridge.getContentSettingsExceptions(
+                                    browserContextHandle, ContentSettingsType.COOKIES)) {
+                        String secondaryPattern = exception.getSecondaryPattern();
+                        if (WebsitePreferenceBridge.SITE_WILDCARD.equals(
+                                        exception.getPrimaryPattern())
+                                && secondaryPattern != null
+                                && secondaryPattern.contains("example.com")) {
+                            addedException = exception;
+                            break;
+                        }
+                    }
+                    Assert.assertNotNull(addedException);
+                    Assert.assertEquals(ContentSetting.ALLOW, addedException.getContentSetting());
+                });
+        settingsActivity.finish();
     }
 }
