@@ -31,7 +31,8 @@ std::unique_ptr<ScrollTimingBuffer> ScrollTimingBuffer::Create() {
 
 void ScrollTimingBuffer::Push(const ScrollTimingInfo& record) {
   // Keep the shared payload in sync when ScrollTimingInfo gains fields.
-  const auto& [start_time, end_time, input_type, element_id] = record;
+  const auto& [start_time, first_frame_time, end_time, input_type, element_id] =
+      record;
   SharedState& state = storage_.WritableRef();
   const uint64_t index = state.write_count.load(std::memory_order_relaxed);
   Slot& slot = state.slots[index % kCapacity];
@@ -39,6 +40,7 @@ void ScrollTimingBuffer::Push(const ScrollTimingInfo& record) {
   slot.sequence.store(2 * index + 1, std::memory_order_relaxed);
   std::atomic_thread_fence(std::memory_order_release);
   slot.start_time.store(start_time, std::memory_order_relaxed);
+  slot.first_frame_time.store(first_frame_time, std::memory_order_relaxed);
   slot.end_time.store(end_time, std::memory_order_relaxed);
   slot.input_type.store(input_type, std::memory_order_relaxed);
   slot.element_id.store(element_id, std::memory_order_relaxed);
@@ -92,6 +94,8 @@ ScrollTimingBufferConsumer::Snapshot ScrollTimingBufferConsumer::ReadRecords() {
         slot.sequence.load(std::memory_order_acquire);
     const ScrollTimingInfo record{
         .start_time = slot.start_time.load(std::memory_order_relaxed),
+        .first_frame_time =
+            slot.first_frame_time.load(std::memory_order_relaxed),
         .end_time = slot.end_time.load(std::memory_order_relaxed),
         .input_type = slot.input_type.load(std::memory_order_relaxed),
         .element_id = slot.element_id.load(std::memory_order_relaxed),

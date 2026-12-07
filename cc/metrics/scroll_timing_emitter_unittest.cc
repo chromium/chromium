@@ -158,6 +158,7 @@ TEST_F(ScrollTimingEmitterTest, CompleteGestureProducesOneRecord) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(56),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -183,6 +184,7 @@ TEST_F(ScrollTimingEmitterTest, NonDamagingMovementFrameDoesNotExtendEndTime) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(40),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -211,6 +213,7 @@ TEST_F(ScrollTimingEmitterTest,
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(40),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -239,6 +242,7 @@ TEST_F(ScrollTimingEmitterTest, MovementFromAnotherScrollDoesNotExtendEndTime) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(40),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -273,7 +277,46 @@ TEST_F(ScrollTimingEmitterTest, InertialMovementExtendsEndTime) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(56),
+                  .input_type = ui::ScrollInputType::kTouchscreen,
+                  .element_id = kScroller,
+              }));
+}
+
+TEST_F(ScrollTimingEmitterTest, FirstFrameTimeIsTheFirstMovementPresentation) {
+  // The segment opens on movement which did not damage its frame.
+  emitter_.ProcessTimeline(
+      CreateTimeline(
+          1, NonDamagingFrame{},
+          {Stage{ScrollStart{}}, Stage{CreateUpdatesStage(kScrollId)}}),
+      CreateEvents(CreateUpdate(1, MillisecondsTicks(20), {kScroller})));
+
+  // A presentation without movement of the segment.
+  emitter_.ProcessTimeline(
+      CreateTimeline(2, DamagingFrame{.presentation_ts = MillisecondsTicks(56)},
+                     {Stage{CreateUpdatesStage(kScrollId)}}),
+      CreateEvents(CreateUpdate(2, MillisecondsTicks(36), /*element_ids=*/{})));
+
+  emitter_.ProcessTimeline(
+      CreateTimeline(3, DamagingFrame{.presentation_ts = MillisecondsTicks(72)},
+                     {Stage{CreateUpdatesStage(kScrollId)}}),
+      CreateEvents(CreateUpdate(3, MillisecondsTicks(52), {kScroller})));
+
+  emitter_.ProcessTimeline(
+      CreateTimeline(4, DamagingFrame{.presentation_ts = MillisecondsTicks(88)},
+                     {Stage{CreateUpdatesStage(kScrollId)}}),
+      CreateEvents(CreateUpdate(4, MillisecondsTicks(68), {kScroller})));
+
+  emitter_.ProcessTimeline(
+      CreateTimeline(5, NonDamagingFrame{}, {Stage{ScrollEnd{}}}),
+      /*events_metrics=*/{});
+
+  EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
+              ElementsAre(ScrollTimingInfo{
+                  .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(72),
+                  .end_time = MillisecondsTicks(88),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
               }));
@@ -300,6 +343,31 @@ TEST_F(ScrollTimingEmitterTest, AnimatedMovementOfTheTargetExtendsEndTime) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
+                  .end_time = MillisecondsTicks(56),
+                  .input_type = ui::ScrollInputType::kTouchscreen,
+                  .element_id = kScroller,
+              }));
+}
+
+TEST_F(ScrollTimingEmitterTest,
+       AnimatedMovementCanBeTheFirstMovementPresentation) {
+  emitter_.ProcessTimeline(
+      CreateTimeline(
+          1, NonDamagingFrame{},
+          {Stage{ScrollStart{}}, Stage{CreateUpdatesStage(kScrollId)}}),
+      CreateEvents(CreateUpdate(1, MillisecondsTicks(20), {kScroller})));
+
+  emitter_.ProcessAnimatedScrollMovement({kScroller}, MillisecondsTicks(56));
+
+  emitter_.ProcessTimeline(
+      CreateTimeline(2, NonDamagingFrame{}, {Stage{ScrollEnd{}}}),
+      /*events_metrics=*/{});
+
+  EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
+              ElementsAre(ScrollTimingInfo{
+                  .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(56),
                   .end_time = MillisecondsTicks(56),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -343,6 +411,7 @@ TEST_F(ScrollTimingEmitterTest, NextScrollStartFinalizesPreviousSegment) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(40),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -421,6 +490,7 @@ TEST_P(ScrollTimingEmitterInputTypeTest, RecordCarriesInputType) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(40),
                   .input_type = GetParam(),
                   .element_id = kScroller,
@@ -451,20 +521,50 @@ TEST_F(ScrollTimingEmitterTest, NullScrollBeginTimestampProducesNoRecord) {
 }
 
 TEST_F(ScrollTimingEmitterTest,
-       ScrollBeginTimestampAfterPresentationProducesNoRecord) {
-  // The propagated scroll begin timestamp can be later than the presentation
-  // timestamp, which would give the record a negative duration; see
-  // `ScrollTimingEmitter::FlushActiveSegment()`.
+       ScrollBeginAtOrAfterFirstFrameProducesNoRecord) {
+  // The propagated scroll begin timestamp can be at or after the first movement
+  // presentation, which would give the record a non-positive first frame
+  // duration; see `ScrollTimingEmitter::FlushActiveSegment()`.
   emitter_.ProcessTimeline(
       CreateTimeline(
           1, DamagingFrame{.presentation_ts = MillisecondsTicks(40)},
           {Stage{ScrollStart{}}, Stage{CreateUpdatesStage(kScrollId)}}),
       CreateEvents(
           CreateUpdate(1, MillisecondsTicks(20), {kScroller}, kScrollId,
-                       /*scroll_begin_generated=*/MillisecondsTicks(100))));
+                       /*scroll_begin_generated=*/MillisecondsTicks(40))));
+
+  // A later presentation does not make the gesture recordable.
+  emitter_.ProcessTimeline(
+      CreateTimeline(2,
+                     DamagingFrame{.presentation_ts = MillisecondsTicks(120)},
+                     {Stage{CreateUpdatesStage(kScrollId)}}),
+      CreateEvents(
+          CreateUpdate(2, MillisecondsTicks(104), {kScroller}, kScrollId,
+                       /*scroll_begin_generated=*/MillisecondsTicks(40))));
 
   emitter_.ProcessTimeline(
-      CreateTimeline(2, NonDamagingFrame{}, {Stage{ScrollEnd{}}}),
+      CreateTimeline(3, NonDamagingFrame{}, {Stage{ScrollEnd{}}}),
+      /*events_metrics=*/{});
+
+  EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(), IsEmpty());
+}
+
+// Presentation timestamps are not checked to be monotonic; see
+// `ScrollTimingEmitter::FlushActiveSegment()`.
+TEST_F(ScrollTimingEmitterTest, FirstFrameTimeAfterEndTimeProducesNoRecord) {
+  emitter_.ProcessTimeline(
+      CreateTimeline(
+          1, DamagingFrame{.presentation_ts = MillisecondsTicks(56)},
+          {Stage{ScrollStart{}}, Stage{CreateUpdatesStage(kScrollId)}}),
+      CreateEvents(CreateUpdate(1, MillisecondsTicks(20), {kScroller})));
+
+  emitter_.ProcessTimeline(
+      CreateTimeline(2, DamagingFrame{.presentation_ts = MillisecondsTicks(40)},
+                     {Stage{CreateUpdatesStage(kScrollId)}}),
+      CreateEvents(CreateUpdate(2, MillisecondsTicks(36), {kScroller})));
+
+  emitter_.ProcessTimeline(
+      CreateTimeline(3, NonDamagingFrame{}, {Stage{ScrollEnd{}}}),
       /*events_metrics=*/{});
 
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(), IsEmpty());
@@ -489,6 +589,7 @@ TEST_F(ScrollTimingEmitterTest, EarliestObservationDefinesTheTarget) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(40),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -520,6 +621,7 @@ TEST_F(ScrollTimingEmitterTest,
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(60),
                   .end_time = MillisecondsTicks(60),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -544,6 +646,7 @@ TEST_F(ScrollTimingEmitterTest, FirstObservationOnAnUpdateDefinesTheTarget) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(40),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -562,6 +665,7 @@ TEST_F(ScrollTimingEmitterTest, FlushActiveSegmentFinalizesOpenSegment) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(40),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -611,6 +715,7 @@ TEST_F(ScrollTimingEmitterTest, MovementAfterAFlushDoesNotReopenTheGesture) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(40),
                   .end_time = MillisecondsTicks(40),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -643,12 +748,14 @@ TEST_F(ScrollTimingEmitterTest, AFlushSuppressesOnlyTheRecordedGesture) {
               ElementsAre(
                   ScrollTimingInfo{
                       .start_time = kScrollBeginGenerated,
+                      .first_frame_time = MillisecondsTicks(40),
                       .end_time = MillisecondsTicks(40),
                       .input_type = ui::ScrollInputType::kTouchscreen,
                       .element_id = kScroller,
                   },
                   ScrollTimingInfo{
                       .start_time = kNextScrollBeginGenerated,
+                      .first_frame_time = MillisecondsTicks(80),
                       .end_time = MillisecondsTicks(80),
                       .input_type = ui::ScrollInputType::kTouchscreen,
                       .element_id = kOtherScroller,
@@ -682,6 +789,7 @@ TEST_F(ScrollTimingEmitterTest,
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(72),
                   .end_time = MillisecondsTicks(72),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
@@ -715,6 +823,7 @@ TEST_F(ScrollTimingEmitterTest, AKeptSegmentDoesNotOutliveItsGesture) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kNextScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(80),
                   .end_time = MillisecondsTicks(80),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kOtherScroller,
@@ -779,6 +888,7 @@ TEST_F(ScrollTimingEmitterTest, ResetSuppressesPreResetGestures) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kNextScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(80),
                   .end_time = MillisecondsTicks(80),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kOtherScroller,
@@ -865,10 +975,27 @@ TEST_F(ScrollTimingEmitterTest, ConsumesCalculatedTimeline) {
   EXPECT_THAT(emitter_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = MillisecondsTicks(72),
                   .end_time = MillisecondsTicks(72),
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,
               }));
+}
+
+// gtest uses `operator<<` to describe mismatching records, so it must print
+// every field.
+TEST(ScrollTimingInfoTest, PrintsAllFields) {
+  EXPECT_EQ(testing::PrintToString(ScrollTimingInfo{
+                .start_time = MillisecondsTicks(1),
+                .first_frame_time = MillisecondsTicks(2),
+                .end_time = MillisecondsTicks(3),
+                .input_type = ui::ScrollInputType::kWheel,
+                .element_id = kScroller,
+            }),
+            "ScrollTimingInfo{start_time: 1000 bogo-microseconds, "
+            "first_frame_time: 2000 bogo-microseconds, "
+            "end_time: 3000 bogo-microseconds, input_type: 1, "
+            "element_id: (101)}");
 }
 
 }  // namespace cc

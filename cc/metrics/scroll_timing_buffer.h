@@ -38,6 +38,7 @@ class CC_EXPORT ScrollTimingBuffer {
     base::subtle::SharedAtomic<uint64_t> sequence{0};
     // The whole record is too large for lock-free atomic access.
     base::subtle::SharedAtomic<base::TimeTicks> start_time;
+    base::subtle::SharedAtomic<base::TimeTicks> first_frame_time;
     base::subtle::SharedAtomic<base::TimeTicks> end_time;
     base::subtle::SharedAtomic<ui::ScrollInputType> input_type;
     base::subtle::SharedAtomic<ElementId> element_id;

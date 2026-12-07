@@ -51,10 +51,7 @@ void ScrollTimingEmitter::ProcessAnimatedScrollMovement(
     base::span<const ElementId> animated_scroll_element_ids,
     base::TimeTicks presentation_ts) {
   if (CanAnimatedMovementExtendActiveSegment(animated_scroll_element_ids)) {
-    DCHECK_GE(presentation_ts,
-              active_segment_->last_movement_presentation.value_or(
-                  base::TimeTicks()));
-    active_segment_->last_movement_presentation = presentation_ts;
+    active_segment_->AddMovementPresentation(presentation_ts);
   }
 }
 
@@ -94,20 +91,24 @@ void ScrollTimingEmitter::FlushActiveSegment() {
   }
   // Nothing orders `start_time` against presentation timestamps, and
   // `ScrollSequenceTracker` does no gesture matching, so it can even belong to
-  // a different gesture. A segment whose end would precede its start is
-  // therefore a record to drop, not a broken invariant.
-  if (!active_segment_->last_movement_presentation.has_value() ||
-      active_segment_->start_time >=
-          *active_segment_->last_movement_presentation) {
+  // a different gesture. Presentation timestamps are not checked to be
+  // monotonic either. A segment whose timestamps are out of order is therefore
+  // a record to drop, not a broken invariant.
+  const std::optional<MovementPresentations>& presentations =
+      active_segment_->movement_presentations;
+  if (!presentations.has_value() ||
+      active_segment_->start_time >= presentations->first ||
+      presentations->first > presentations->last) {
     // The segment stays open. Outside a gesture boundary the flush cannot tell
     // whether the gesture is over, and re-opening the segment on later movement
-    // would re-derive its target from a later frame, naming a scroller which is
-    // not the gesture's first moved one.
+    // would take its target and first frame time from a later frame rather
+    // than from the gesture's first movement.
     return;
   }
   completed_scroll_timing_infos_.push_back(ScrollTimingInfo{
       .start_time = active_segment_->start_time,
-      .end_time = *active_segment_->last_movement_presentation,
+      .first_frame_time = presentations->first,
+      .end_time = presentations->last,
       .input_type = active_segment_->input_type,
       .element_id = active_segment_->element_id,
   });
@@ -131,6 +132,19 @@ ScrollTimingEmitter::TakeCompletedScrollTimingInfos() {
   return std::exchange(completed_scroll_timing_infos_, {});
 }
 
+void ScrollTimingEmitter::ActiveSegment::AddMovementPresentation(
+    base::TimeTicks presentation_ts) {
+  if (movement_presentations.has_value()) {
+    // Can be earlier than `first`; see `MovementPresentations`.
+    movement_presentations->last = presentation_ts;
+  } else {
+    movement_presentations = MovementPresentations{
+        .first = presentation_ts,
+        .last = presentation_ts,
+    };
+  }
+}
+
 void ScrollTimingEmitter::ProcessFrame(
     const ScrollJankV4Frame& frame,
     const EventMetrics::List& events_metrics) {
@@ -147,8 +161,8 @@ void ScrollTimingEmitter::ProcessFrame(
               if (const auto* damaging_frame =
                       std::get_if<ScrollJankV4Frame::DamagingFrame>(
                           &frame.damage)) {
-                segment->last_movement_presentation =
-                    damaging_frame->presentation_ts;
+                segment->AddMovementPresentation(
+                    damaging_frame->presentation_ts);
               }
             },
             [&](const ScrollJankV4Frame::Stage::ScrollEnd&) { EndGesture(); },

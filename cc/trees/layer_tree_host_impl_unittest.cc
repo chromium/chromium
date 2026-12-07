@@ -16223,6 +16223,7 @@ TEST_P(
   controller->OnStoppedRequestingBeginFrames();
   const ScrollTimingInfo expected_info{
       .start_time = start_time,
+      .first_frame_time = details.presentation_feedback.timestamp,
       .end_time = details.presentation_feedback.timestamp,
       .input_type = ui::ScrollInputType::kTouchscreen,
       .element_id = ElementId(11),

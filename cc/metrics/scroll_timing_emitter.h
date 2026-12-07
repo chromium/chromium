@@ -44,11 +44,9 @@ class CC_EXPORT ScrollTimingEmitter {
   void ProcessTimeline(const ScrollJankV4Frame::Timeline& timeline,
                        const EventMetrics::List& events_metrics);
 
-  // Extends the active segment to `presentation_ts` when impl-only scroll
-  // animations moved its scroller in the presented frame. Never opens a
-  // segment. Call after `ProcessTimeline()` for the same frame; ticks then
-  // apply only to a segment its stages left open, so movement presented with
-  // or after the gesture's `ScrollEnd`, such as a snap, is not counted.
+  // Records impl-only animation movement presented at `presentation_ts` for the
+  // active scroller. Never opens a segment. Call after `ProcessTimeline()` for
+  // the same frame to exclude movement with or after its `ScrollEnd`.
   void ProcessAnimatedScrollMovement(
       base::span<const ElementId> animated_scroll_element_ids,
       base::TimeTicks presentation_ts);
@@ -77,14 +75,29 @@ class CC_EXPORT ScrollTimingEmitter {
  private:
   using ScrollUpdates = ScrollJankV4Frame::Stage::ScrollUpdates;
 
+  // Presentation timestamps of the first and last frames, in processing order,
+  // which carried a segment's movement. Presentation timestamps are not
+  // guaranteed to increase across frames, so `first > last` is possible. It
+  // means a later frame was presented before the first one, and
+  // `FlushActiveSegment()` does not record such a segment.
+  struct MovementPresentations {
+    base::TimeTicks first;
+    base::TimeTicks last;
+  };
+
   struct ActiveSegment {
+    // Records that a frame presented at `presentation_ts` carried this
+    // segment's movement.
+    void AddMovementPresentation(base::TimeTicks presentation_ts);
+
     // Identifies the gesture this segment belongs to. This is the propagated
     // GestureScrollBegin arrival timestamp that scroll jank v4 uses as a
     // scroll ID, not the segment's `start_time`.
     base::TimeTicks scroll_id;
     base::TimeTicks start_time;
-    // Tracks the segment's eventual `ScrollTimingInfo::end_time`.
-    std::optional<base::TimeTicks> last_movement_presentation;
+    // Becomes the record's `first_frame_time` and `end_time`. Set by
+    // `AddMovementPresentation()`.
+    std::optional<MovementPresentations> movement_presentations;
     ui::ScrollInputType input_type;
     ElementId element_id;
   };

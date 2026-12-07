@@ -625,6 +625,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = start_time,
+                  .first_frame_time = movement_presentation,
                   .end_time = movement_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,
@@ -646,6 +647,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = start_time,
+                  .first_frame_time = movement_presentation,
                   .end_time = movement_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,
@@ -668,6 +670,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = start_time,
+                  .first_frame_time = movement_presentation,
                   .end_time = movement_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,
@@ -681,7 +684,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   SimulateSubmitCompositorFrame(
       CreateScrollTimingUpdateWithAppliedScrollObservation(
           ScrollUpdateEventMetrics::ScrollUpdateType::kStarted));
-  PresentSubmittedFrame();
+  const base::TimeTicks first_movement_presentation = PresentSubmittedFrame();
 
   SimulateSubmitCompositorFrame(
       CreateScrollTimingUpdateWithAppliedScrollObservation(
@@ -702,6 +705,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = start_time,
+                  .first_frame_time = first_movement_presentation,
                   .end_time = adopted_movement_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,
@@ -715,7 +719,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   SimulateSubmitCompositorFrame(
       CreateScrollTimingUpdateWithAppliedScrollObservation(
           ScrollUpdateEventMetrics::ScrollUpdateType::kStarted));
-  PresentSubmittedFrame();
+  const base::TimeTicks first_movement_presentation = PresentSubmittedFrame();
 
   SimulateSubmitCompositorFrame(EventMetricsSet(), {kScrollTimingScroller});
   reporting_controller_.OnStoppedRequestingBeginFrames();
@@ -733,7 +737,36 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = start_time,
+                  .first_frame_time = first_movement_presentation,
                   .end_time = adopted_movement_presentation,
+                  .input_type = ui::ScrollInputType::kTouchscreen,
+                  .element_id = kScrollTimingScroller,
+              }));
+}
+
+TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
+       DroppedFirstMovementFrameUsesAdoptingPresentation) {
+  CreateScrollBeginEventMetrics(ui::ScrollInputType::kTouchscreen);
+  const base::TimeTicks start_time = scroll_begin_generated_timestamp_;
+  SimulateSubmitCompositorFrame(
+      CreateScrollTimingUpdateWithAppliedScrollObservation(
+          ScrollUpdateEventMetrics::ScrollUpdateType::kStarted));
+  PresentSubmittedFrame(/*success=*/false);
+
+  SimulateSubmitCompositorFrame(EventMetricsSet());
+  const base::TimeTicks adopting_presentation = PresentSubmittedFrame();
+
+  SimulateSubmitCompositorFrame(
+      CreateScrollTimingUpdateWithAppliedScrollObservation(
+          ScrollUpdateEventMetrics::ScrollUpdateType::kContinued));
+  const base::TimeTicks last_movement_presentation = PresentSubmittedFrame();
+
+  reporting_controller_.OnStoppedRequestingBeginFrames();
+  EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
+              ElementsAre(ScrollTimingInfo{
+                  .start_time = start_time,
+                  .first_frame_time = adopting_presentation,
+                  .end_time = last_movement_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,
               }));
@@ -751,8 +784,9 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   const uint32_t update_frame_token = *current_token_;
   SimulateSubmitCompositorFrame(EventMetricsSet(), {kScrollTimingScroller});
 
+  const viz::FrameTimingDetails update_frame_details = BuildVizBreakdown();
   reporting_controller_.DidPresentCompositorFrame(update_frame_token,
-                                                  BuildVizBreakdown());
+                                                  update_frame_details);
   const base::TimeTicks animated_movement_presentation =
       PresentSubmittedFrame();
   reporting_controller_.OnStoppedRequestingBeginFrames();
@@ -760,6 +794,8 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = start_time,
+                  .first_frame_time =
+                      update_frame_details.presentation_feedback.timestamp,
                   .end_time = animated_movement_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,
@@ -785,6 +821,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = start_time,
+                  .first_frame_time = movement_presentation,
                   .end_time = movement_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,
@@ -828,6 +865,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = start_time,
+                  .first_frame_time = movement_presentation,
                   .end_time = movement_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,
@@ -841,7 +879,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   SimulateSubmitCompositorFrame(
       CreateScrollTimingUpdateWithAppliedScrollObservation(
           ScrollUpdateEventMetrics::ScrollUpdateType::kStarted));
-  PresentSubmittedFrame();
+  const base::TimeTicks first_movement_presentation = PresentSubmittedFrame();
 
   SimulateSubmitCompositorFrame(
       CreateScrollTimingUpdateWithAppliedScrollObservation(
@@ -856,6 +894,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = start_time,
+                  .first_frame_time = first_movement_presentation,
                   .end_time = final_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,
@@ -895,6 +934,7 @@ TEST_F(ScrollTimingCompositorFrameReportingControllerTest,
   EXPECT_THAT(reporting_controller_.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = next_start_time,
+                  .first_frame_time = next_presentation,
                   .end_time = next_presentation,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScrollTimingScroller,

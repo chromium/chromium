@@ -35,7 +35,8 @@ class ScrollTimingBufferTest : public testing::Test {
   static ScrollTimingInfo Record(uint64_t index) {
     return {
         .start_time = base::TimeTicks() + base::Microseconds(index),
-        .end_time = base::TimeTicks() + base::Microseconds(index + 1),
+        .first_frame_time = base::TimeTicks() + base::Microseconds(index + 1),
+        .end_time = base::TimeTicks() + base::Microseconds(index + 2),
         .input_type = static_cast<ui::ScrollInputType>(
             index % (static_cast<int>(ui::ScrollInputType::kMaxValue) + 1)),
         .element_id = ElementId(index),
@@ -127,6 +128,8 @@ TEST_F(ScrollTimingBufferTest, RejectsOverwrittenSlotsBeforePublication) {
       const auto record = Record(index + 1);
       auto& slot = state.slots[index];
       slot.start_time.store(record.start_time, std::memory_order_relaxed);
+      slot.first_frame_time.store(record.first_frame_time,
+                                  std::memory_order_relaxed);
       slot.end_time.store(record.end_time, std::memory_order_relaxed);
       slot.input_type.store(record.input_type, std::memory_order_relaxed);
       slot.element_id.store(record.element_id, std::memory_order_relaxed);
@@ -143,6 +146,8 @@ TEST_F(ScrollTimingBufferTest, RejectsOverwrittenSlotsBeforePublication) {
     slot.start_time.store(replacement.start_time, std::memory_order_relaxed);
     slot.input_type.store(replacement.input_type, std::memory_order_relaxed);
     if (write_complete) {
+      slot.first_frame_time.store(replacement.first_frame_time,
+                                  std::memory_order_relaxed);
       slot.end_time.store(replacement.end_time, std::memory_order_relaxed);
       slot.element_id.store(replacement.element_id, std::memory_order_relaxed);
       slot.sequence.store(2 * kCapacity + 2, std::memory_order_relaxed);
@@ -296,6 +301,8 @@ TEST_F(ScrollTimingBufferTest, RejectsRegressingWriteCount) {
     const auto record = Record(index + 1);
     auto& slot = state.slots[index];
     slot.start_time.store(record.start_time, std::memory_order_relaxed);
+    slot.first_frame_time.store(record.first_frame_time,
+                                std::memory_order_relaxed);
     slot.end_time.store(record.end_time, std::memory_order_relaxed);
     slot.input_type.store(record.input_type, std::memory_order_relaxed);
     slot.element_id.store(record.element_id, std::memory_order_relaxed);

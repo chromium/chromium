@@ -1661,6 +1661,7 @@ TEST_P(ScrollJankV4ProcessorModeTest, DispatchesToEnabledConsumers) {
     EXPECT_THAT(processor.TakeCompletedScrollTimingInfos(),
                 ElementsAre(ScrollTimingInfo{
                     .start_time = kScrollBeginGenerated,
+                    .first_frame_time = kPresentationTime,
                     .end_time = kPresentationTime,
                     .input_type = ui::ScrollInputType::kTouchscreen,
                     .element_id = kScroller,
@@ -1720,6 +1721,7 @@ TEST(ScrollJankV4ProcessorIntegrationTest, CompositorIdleDoesNotEndV4Scroll) {
   EXPECT_THAT(processor.TakeCompletedScrollTimingInfos(),
               ElementsAre(ScrollTimingInfo{
                   .start_time = kScrollBeginGenerated,
+                  .first_frame_time = kPresentationTime,
                   .end_time = kPresentationTime,
                   .input_type = ui::ScrollInputType::kTouchscreen,
                   .element_id = kScroller,

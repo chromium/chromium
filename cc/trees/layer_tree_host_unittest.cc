@@ -268,6 +268,7 @@ class LayerTreeHostTestScrollTimingBuffer : public LayerTreeHostTest {
     EXPECT_THAT(snapshot.records,
                 testing::ElementsAre(ScrollTimingInfo{
                     .start_time = start_time_,
+                    .first_frame_time = presentation_time,
                     .end_time = presentation_time,
                     .input_type = ui::ScrollInputType::kTouchscreen,
                     .element_id = ElementId(11),
