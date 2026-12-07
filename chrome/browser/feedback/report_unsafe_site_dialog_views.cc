@@ -29,6 +29,7 @@
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/views/widget/scoped_widget.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -37,11 +38,9 @@ DEFINE_ELEMENT_IDENTIFIER_VALUE(kReportUnsafeSiteWebviewElementId);
 
 namespace {
 
-void OnWidgetClose(std::unique_ptr<views::Widget> widget,
-                   views::Widget::ClosedReason closed_reason) {
+void OnWidgetClose(views::Widget::ClosedReason closed_reason) {
   base::UmaHistogramEnumeration(
       "SafeBrowsing.ReportUnsafeSite.DialogClosedReason", closed_reason);
-  widget.reset();
 }
 
 // Serves the Safe Browsing policy links, which branded builds open in a tab.
@@ -124,15 +123,14 @@ void ReportUnsafeSiteDialog::Show(BrowserWindowInterface* browser) {
   spec.element_identifier = kReportUnsafeSiteWebviewElementId;
   spec.add_new_contents_callback =
       base::BindRepeating(&OpenLinkInBrowser, tab_interface->GetWeakPtr());
-  std::unique_ptr<views::Widget> widget = webui_dialog::ChromeWebUIDialog::Show(
+  views::ScopedWidget widget = webui_dialog::ChromeWebUIDialog::Show(
       tab_interface->GetBrowserWindowInterface()
           ->GetWindow()
           ->GetNativeWindow(),
-      std::move(contents_wrapper), spec);
+      std::move(contents_wrapper), spec, base::BindOnce(&OnWidgetClose));
   feedback_ui->set_dialog_widget(widget.get());
 
-  widget->MakeCloseSynchronous(
-      base::BindOnce(&OnWidgetClose, std::move(widget)));
+  views::ScopedWidget::OwnSelfUntilClosed(std::move(widget));
 }
 
 }  // namespace feedback

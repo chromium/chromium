@@ -27,6 +27,7 @@
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/scoped_widget.h"
 #include "ui/views/widget/widget.h"
 
 namespace webui_dialog {
@@ -72,7 +73,9 @@ class ChromeWebUIDialogTest : public ChromeViewsTestBase {
   TestingProfile* profile() { return profile_.get(); }
 
   // Helper to create a dialog widget with a test WebContents.
-  std::unique_ptr<views::Widget> CreateDialogWidget(const WebDialogSpec& spec) {
+  views::ScopedWidget CreateDialogWidget(
+      const WebDialogSpec& spec,
+      views::ScopedWidget::OnCloseCallback on_close = {}) {
     auto contents_wrapper =
         std::make_unique<TestWebUIContentsWrapper>(profile());
     auto test_contents =
@@ -80,7 +83,7 @@ class ChromeWebUIDialogTest : public ChromeViewsTestBase {
     contents_wrapper->SetWebContentsForTesting(std::move(test_contents));
 
     return ChromeWebUIDialog::Show(GetContext(), std::move(contents_wrapper),
-                                   spec);
+                                   spec, std::move(on_close));
   }
 
  private:
@@ -94,7 +97,7 @@ TEST_F(ChromeWebUIDialogTest, ShowDialog) {
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.wait_for_explicit_show = false;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
   EXPECT_TRUE(widget->IsVisible());
 }
@@ -105,7 +108,7 @@ TEST_F(ChromeWebUIDialogTest, WaitForExplicitShow) {
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.wait_for_explicit_show = true;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
   EXPECT_FALSE(widget->IsVisible());
 
@@ -121,7 +124,7 @@ TEST_F(ChromeWebUIDialogTest, ShowWithoutActivationOnImmediateShow) {
   spec.wait_for_explicit_show = false;
   spec.activate_on_show = false;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
   // Visible without having been activated: a caller showing one dialog per
   // browser window must not raise every window in turn.
@@ -136,7 +139,7 @@ TEST_F(ChromeWebUIDialogTest, ShowWithoutActivationOnExplicitShow) {
   spec.wait_for_explicit_show = true;
   spec.activate_on_show = false;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
   EXPECT_FALSE(widget->IsVisible());
 
@@ -152,7 +155,7 @@ TEST_F(ChromeWebUIDialogTest, ShowUIRedundantCallsAreSafe) {
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.wait_for_explicit_show = true;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
@@ -169,12 +172,11 @@ TEST_F(ChromeWebUIDialogTest, CloseUIClosesWidget) {
   spec.min_size = gfx::Size(kMinSize, kMinSize);
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
-  ASSERT_TRUE(widget);
-
   bool close_called = false;
-  widget->MakeCloseSynchronous(base::BindLambdaForTesting(
-      [&](views::Widget::ClosedReason) { close_called = true; }));
+  views::ScopedWidget widget = CreateDialogWidget(
+      spec, base::BindLambdaForTesting(
+                [&](views::Widget::ClosedReason) { close_called = true; }));
+  ASSERT_TRUE(widget);
 
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
   EXPECT_FALSE(close_called);
@@ -182,6 +184,7 @@ TEST_F(ChromeWebUIDialogTest, CloseUIClosesWidget) {
   delegate->CloseUI();
 
   EXPECT_TRUE(close_called);
+  EXPECT_FALSE(widget);
 }
 
 TEST_F(ChromeWebUIDialogTest, AutoResizeWithinBounds) {
@@ -189,7 +192,7 @@ TEST_F(ChromeWebUIDialogTest, AutoResizeWithinBounds) {
   spec.min_size = gfx::Size(kMinSize, kMinSize);
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
 
   // Simulate auto-resize signal from WebUI.
@@ -204,7 +207,7 @@ TEST_F(ChromeWebUIDialogTest, AutoResizeClampsToMinSize) {
   spec.min_size = gfx::Size(200, 200);
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
 
   // Attempt to resize to 50x50, which is smaller than min_size (200x200).
@@ -218,7 +221,7 @@ TEST_F(ChromeWebUIDialogTest, AutoResizeClampsToMaxSize) {
   spec.min_size = gfx::Size(kMinSize, kMinSize);
   spec.max_size = gfx::Size(300, 300);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
 
   // Attempt to resize to 800x800, which is larger than max_size (300x300).
@@ -237,7 +240,7 @@ TEST_F(ChromeWebUIDialogTest, AutoResizeCapsRendererMaxToWorkArea) {
   // Taller than the display.
   spec.max_size = gfx::Size(615, primary_work_area.height() + 400);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
 
   // The cap follows the work area of the display the widget is on.
@@ -263,7 +266,7 @@ TEST_F(ChromeWebUIDialogTest, AutoResizeKeepsSpecMaxWhenItFitsTheDisplay) {
   spec.min_size = gfx::Size(kMinSize, kMinSize);
   spec.max_size = gfx::Size(300, 300);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
 
   delegate->ResizeDueToAutoResize(nullptr, gfx::Size(200, 200));
@@ -276,7 +279,7 @@ TEST_F(ChromeWebUIDialogTest, AutoResizeWithUnboundedMaxSizeIsContentDriven) {
   // not what this measures.
   WebDialogSpec spec;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
 
   delegate->ResizeDueToAutoResize(nullptr, gfx::Size(300, 250));
@@ -290,7 +293,7 @@ TEST_F(ChromeWebUIDialogTest, AutoResizeLocksWidthWithUnboundedHeight) {
   spec.min_size = gfx::Size(300, 0);
   spec.max_size = gfx::Size(300, 0);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
 
   delegate->ResizeDueToAutoResize(nullptr, gfx::Size(700, 250));
@@ -304,7 +307,7 @@ TEST_F(ChromeWebUIDialogTest, CornerRadiusClipping) {
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.corner_radius = 12;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
@@ -320,7 +323,7 @@ TEST_F(ChromeWebUIDialogTest, ModalityBrowserModal) {
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.modal_type = ui::mojom::ModalType::kWindow;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   EXPECT_EQ(widget->widget_delegate()->GetModalType(),
@@ -333,7 +336,7 @@ TEST_F(ChromeWebUIDialogTest, ModalityModeless) {
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.modal_type = ui::mojom::ModalType::kNone;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   EXPECT_EQ(widget->widget_delegate()->GetModalType(),
@@ -348,7 +351,7 @@ TEST_F(ChromeWebUIDialogTest, DialogButtons) {
   spec.buttons = static_cast<int>(ui::mojom::DialogButton::kOk) |
                  static_cast<int>(ui::mojom::DialogButton::kCancel);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   EXPECT_EQ(widget->widget_delegate()->AsDialogDelegate()->buttons(),
@@ -359,7 +362,7 @@ TEST_F(ChromeWebUIDialogTest, NoWindowSizeControlsByDefault) {
   WebDialogSpec spec;
   spec.min_size = gfx::Size(kMinSize, kMinSize);
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
   // A modal WebUI dialog offers no minimize, maximize or user resize; sizing
   // is driven by the content.
@@ -374,7 +377,7 @@ TEST_F(ChromeWebUIDialogTest, WindowSizeControlsWhenRequested) {
   spec.min_size = gfx::Size(kMinSize, kMinSize);
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.has_window_size_controls = true;
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
   views::WidgetDelegate* delegate = widget->widget_delegate();
   EXPECT_TRUE(delegate->CanMinimize());
@@ -388,7 +391,7 @@ TEST_F(ChromeWebUIDialogTest, ShowCloseButton) {
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.show_close_button = true;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   EXPECT_TRUE(widget->widget_delegate()->ShouldShowCloseButton());
@@ -415,7 +418,7 @@ TEST_F(ChromeWebUIDialogTest, AddNewContentsInvokesCallback) {
         return nullptr;
       });
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
 
   blink::mojom::WindowFeatures window_features;
@@ -435,7 +438,7 @@ TEST_F(ChromeWebUIDialogTest, AddNewContentsWithoutCallbackDropsRequest) {
   spec.min_size = gfx::Size(kMinSize, kMinSize);
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
 
   blink::mojom::WindowFeatures window_features;
@@ -454,7 +457,7 @@ TEST_F(ChromeWebUIDialogTest, EscShouldCancelDialogOverride) {
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.esc_should_cancel_dialog_override = false;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   // Without the override a buttonless dialog would report a cancel.
@@ -467,7 +470,7 @@ TEST_F(ChromeWebUIDialogTest, EscShouldCancelDialogDefaultsToDialogDelegate) {
   spec.min_size = gfx::Size(kMinSize, kMinSize);
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   EXPECT_TRUE(
@@ -482,7 +485,7 @@ TEST_F(ChromeWebUIDialogTest, ElementIdentifierSet) {
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
   spec.element_identifier = kTestElementId;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
@@ -502,7 +505,7 @@ TEST_F(ChromeWebUIDialogTest, DialogElementIdentifierIsDistinctFromWebView) {
   spec.element_identifier = kTestWebViewId;
   spec.dialog_element_identifier = kTestDialogId;
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());
@@ -522,7 +525,7 @@ TEST_F(ChromeWebUIDialogTest, InitiallyFocusedViewIsWebView) {
   spec.min_size = gfx::Size(kMinSize, kMinSize);
   spec.max_size = gfx::Size(kMaxSize, kMaxSize);
 
-  std::unique_ptr<views::Widget> widget = CreateDialogWidget(spec);
+  views::ScopedWidget widget = CreateDialogWidget(spec);
   ASSERT_TRUE(widget);
 
   auto* delegate = static_cast<ChromeWebUIDialog*>(widget->widget_delegate());

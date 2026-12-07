@@ -16,18 +16,19 @@
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/gfx/geometry/size.h"
-#include "ui/views/widget/widget.h"
+#include "ui/views/widget/scoped_widget.h"
 #include "url/gurl.h"
 
 namespace default_browser {
 
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kDefaultBrowserModalDialogId);
 
-std::unique_ptr<views::Widget> Show(Profile* profile,
-                                    gfx::NativeWindow parent,
-                                    bool use_settings_illustration,
-                                    bool can_pin_to_taskbar,
-                                    bool activate_on_show) {
+views::ScopedWidget Show(Profile* profile,
+                         gfx::NativeWindow parent,
+                         bool use_settings_illustration,
+                         bool can_pin_to_taskbar,
+                         bool activate_on_show,
+                         views::ScopedWidget::OnCloseCallback on_close) {
   GURL url(chrome::kChromeUIDefaultBrowserModalURL);
   if (use_settings_illustration) {
     url = net::AppendQueryParameter(url, "illustration", "true");
@@ -55,7 +56,7 @@ std::unique_ptr<views::Widget> Show(Profile* profile,
   spec.activate_on_show = activate_on_show;
 
   return webui_dialog::ChromeWebUIDialog::Show(
-      parent, std::move(contents_wrapper), spec);
+      parent, std::move(contents_wrapper), spec, std::move(on_close));
 }
 
 }  // namespace default_browser

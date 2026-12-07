@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -20,6 +21,7 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/controls/webview/unhandled_keyboard_event_handler.h"
 #include "ui/views/view_observer.h"
+#include "ui/views/widget/scoped_widget.h"
 #include "ui/views/widget/widget_observer.h"
 #include "ui/views/window/dialog_delegate.h"
 
@@ -132,14 +134,12 @@ class ChromeWebUIDialog : public views::DialogDelegate,
   ~ChromeWebUIDialog() override;
 
   // Creates and shows a dialog with the given `contents_wrapper` and `spec`.
-  // Returns the created widget. By default, the Widget returned is
-  // CLIENT_OWNS_WIDGET. Therefore, the caller is responsible to manage the
-  // lifetime. Additionally, caller can use `Widget::MakeCloseSynchronous()` to
-  // intercept close events from the created widget.
-  static std::unique_ptr<views::Widget> Show(
+  // Returns a `views::ScopedWidget` owning both the widget and this delegate.
+  static views::ScopedWidget Show(
       gfx::NativeWindow parent,
       std::unique_ptr<WebUIContentsWrapper> contents_wrapper,
-      const WebDialogSpec& spec);
+      const WebDialogSpec& spec,
+      views::ScopedWidget::OnCloseCallback on_close = base::DoNothing());
 
   // views::DialogDelegate:
   views::View* GetInitiallyFocusedView() override;

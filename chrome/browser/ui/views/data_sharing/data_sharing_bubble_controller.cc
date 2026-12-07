@@ -4,10 +4,10 @@
 
 #include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
 
+#include <memory>
+
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
-#include "base/memory/ptr_util.h"
-#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -30,6 +30,8 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/scoped_widget.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -151,7 +153,10 @@ void DataSharingBubbleController::Show(data_sharing::RequestInfo request_info) {
   data_sharing_ui_ = contents_wrapper->GetWebUIController();
   data_sharing_ui_->SetDelegate(this);
 
-  std::unique_ptr<views::Widget> widget;
+  views::ScopedWidget::OnCloseCallback on_close = base::BindOnce(
+      &DataSharingBubbleController::OnWidgetClosing, base::Unretained(this));
+
+  views::ScopedWidget widget;
   if (flow_value == data_sharing::kFlowShare) {
     // The share flow is anchored to the tab group header, so it stays a bubble.
     auto bubble_view = std::make_unique<DataSharingBubbleDialogView>(
@@ -161,8 +166,8 @@ void DataSharingBubbleController::Show(data_sharing::RequestInfo request_info) {
     bubble_view->SetOwnershipOfNewWidget(
         views::Widget::InitParams::CLIENT_OWNS_WIDGET);
     bubble_view_ = bubble_view->GetWeakPtr();
-    widget = views::BubbleDialogDelegate::CreateBubble(
-        std::move(bubble_view).release());
+    widget = views::BubbleDialogDelegate::CreateScopedBubble(
+        std::move(bubble_view), std::move(on_close));
   } else {
     // Every other flow is an unanchored browser-modal, which is what
     // ChromeWebUIDialog provides. Sizing stays content-driven:
@@ -172,13 +177,12 @@ void DataSharingBubbleController::Show(data_sharing::RequestInfo request_info) {
     spec.dialog_element_identifier = kDataSharingBubbleElementId;
     spec.add_new_contents_callback = base::BindRepeating(&OpenLinkInNewWindow);
     widget = webui_dialog::ChromeWebUIDialog::Show(
-        browser_view->GetNativeWindow(), std::move(contents_wrapper), spec);
+        browser_view->GetNativeWindow(), std::move(contents_wrapper), spec,
+        std::move(on_close));
   }
 
   CHECK(widget);
   bubble_widget_ = std::move(widget);
-  bubble_widget_->MakeCloseSynchronous(base::BindOnce(
-      &DataSharingBubbleController::OnWidgetClosing, base::Unretained(this)));
 }
 
 void DataSharingBubbleController::Close() {
@@ -209,8 +213,8 @@ void DataSharingBubbleController::Close() {
     data_sharing_ui_ = nullptr;
   }
 
-  base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
-      FROM_HERE, bubble_widget_.release());
+  bubble_widget_.Close(views::Widget::ClosedReason::kUnspecified,
+                       /*call_callback=*/false);
 }
 
 void DataSharingBubbleController::SetOnCloseCallback(OnCloseCallback callback) {

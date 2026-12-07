@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "base/memory/ptr_util.h"
-#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/ui/tabs/public/tab_dialog_manager.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/tabs/public/tab_interface.h"
@@ -28,6 +27,7 @@
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/scoped_widget.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
 
@@ -68,10 +68,11 @@ WebDialogSpec::~WebDialogSpec() = default;
 WebDialogSpec::WebDialogSpec(const WebDialogSpec&) = default;
 
 // static
-std::unique_ptr<views::Widget> ChromeWebUIDialog::Show(
+views::ScopedWidget ChromeWebUIDialog::Show(
     gfx::NativeWindow parent,
     std::unique_ptr<WebUIContentsWrapper> contents_wrapper,
-    const WebDialogSpec& spec) {
+    const WebDialogSpec& spec,
+    views::ScopedWidget::OnCloseCallback on_close) {
   auto dialog =
       std::make_unique<ChromeWebUIDialog>(std::move(contents_wrapper), spec);
   ChromeWebUIDialog* dialog_ptr = dialog.get();
@@ -88,20 +89,24 @@ std::unique_ptr<views::Widget> ChromeWebUIDialog::Show(
     tabs::TabDialogManager* manager =
         tabs::TabDialogManager::From(spec.parent_tab.get());
     CHECK(manager) << "kChild dialogs require a tab with a TabDialogManager";
-    widget = manager->CreateTabScopedDialog(dialog.release());
+    widget = manager->CreateTabScopedDialog(dialog_ptr);
   } else if (spec.modal_type == ui::mojom::ModalType::kWindow ||
              spec.modal_type == ui::mojom::ModalType::kSystem) {
-    widget = base::WrapUnique(constrained_window::CreateBrowserModalDialogViews(
-        dialog.release(), parent));
+    widget = base::WrapUnique(
+        constrained_window::CreateBrowserModalDialogViews(dialog_ptr, parent));
   } else {
     // Allows for non-modal unanchored dialog options.
     widget = base::WrapUnique(views::DialogDelegate::CreateDialogWidget(
-        dialog.release(), /*context=*/parent,
+        dialog_ptr, /*context=*/parent,
         /*parent=*/gfx::NativeView()));
   }
 
-  // Observe the widget so the delegate can safely clean itself up.
+  // Observe bounds changes and clear observation when the widget is destroyed.
   dialog_ptr->widget_observation_.Observe(widget.get());
+
+  views::ScopedWidget scoped_widget = views::ScopedWidget::Adopt(
+      views::ScopedWidget::AdoptPassKey(), std::move(widget), std::move(dialog),
+      std::move(on_close));
 
   dialog_ptr->UpdateAutoResizeBounds();
 
@@ -109,7 +114,7 @@ std::unique_ptr<views::Widget> ChromeWebUIDialog::Show(
     dialog_ptr->ShowWidget();
   }
 
-  return widget;
+  return scoped_widget;
 }
 
 ChromeWebUIDialog::ChromeWebUIDialog(
@@ -393,8 +398,6 @@ void ChromeWebUIDialog::OnDisplayMetricsChanged(const display::Display& display,
 
 void ChromeWebUIDialog::OnWidgetDestroyed(views::Widget* widget) {
   widget_observation_.Reset();
-  base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
-                                                                this);
 }
 
 }  // namespace webui_dialog

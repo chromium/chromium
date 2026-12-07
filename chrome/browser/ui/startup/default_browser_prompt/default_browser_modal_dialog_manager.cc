@@ -41,13 +41,12 @@ void DefaultBrowserModalDialogManager::ShowForBrowser(
     is_parent_active = widget->IsActive();
   }
 
-  std::unique_ptr<views::Widget> dialog_widget = ::default_browser::Show(
+  dialog_widgets_[browser] = ::default_browser::Show(
       browser->GetProfile(), parent_window, use_settings_illustration_,
-      can_pin_to_taskbar(), is_parent_active);
-  dialog_widget->MakeCloseSynchronous(base::BindOnce(
-      &DefaultBrowserModalDialogManager::OnDialogWidgetCloseRequested,
-      weak_ptr_factory_.GetWeakPtr(), browser));
-  dialog_widgets_[browser] = std::move(dialog_widget);
+      can_pin_to_taskbar(), is_parent_active,
+      base::BindOnce(
+          &DefaultBrowserModalDialogManager::OnDialogWidgetCloseRequested,
+          weak_ptr_factory_.GetWeakPtr(), browser));
 }
 
 void DefaultBrowserModalDialogManager::CloseForBrowser(

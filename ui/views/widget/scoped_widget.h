@@ -17,6 +17,10 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 
+namespace webui_dialog {
+class ChromeWebUIDialog;
+}  // namespace webui_dialog
+
 namespace views {
 
 class BubbleDialogDelegate;
@@ -47,6 +51,7 @@ class VIEWS_EXPORT ScopedWidget {
     friend class BubbleDialogDelegate;
     friend class ScopedWidget;
     friend class ScopedWidgetTest;
+    friend class ::webui_dialog::ChromeWebUIDialog;
 
     AdoptPassKey() = default;
   };

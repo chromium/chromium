@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_DATA_SHARING_DATA_SHARING_BUBBLE_CONTROLLER_H_
 #define CHROME_BROWSER_UI_VIEWS_DATA_SHARING_DATA_SHARING_BUBBLE_CONTROLLER_H_
 
-#include <memory>
 #include <optional>
 #include <string>
 
@@ -20,6 +19,7 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+#include "ui/views/widget/scoped_widget.h"
 #include "ui/views/widget/widget.h"
 
 class BrowserWindowInterface;
@@ -133,7 +133,7 @@ class DataSharingBubbleController : public DataSharingUI::Delegate {
       scoped_unowned_user_data_;
 
   base::WeakPtr<WebUIBubbleDialogView> bubble_view_;
-  std::unique_ptr<views::Widget> bubble_widget_;
+  views::ScopedWidget bubble_widget_;
 
   raw_ptr<DataSharingUI> data_sharing_ui_ = nullptr;
 };
