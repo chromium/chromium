@@ -2,7 +2,9 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+load("@chromium-luci//args.star", "args")
 load("./ci_constants.star", "ci_constants")
+load("//project.star", "settings")
 
 _common_location_filters = [
     # Inclusion filters.
@@ -76,11 +78,21 @@ _optional_trybot_location_filters = struct(
     WINDOWS = _append_to_common_filters_and_sort(_windows_specific_location_filters),
 )
 
+_parent_builder_always_throttle_args = {
+    "triggered_by": ["chromium-gitiles-trigger-6h"],
+}
+
+_parent_builder_branch_only_throttle_args = {
+    "triggered_by": args.DEFAULT if settings.is_main else ["chromium-gitiles-trigger-6h"],
+}
+
 gpu = struct(
     ci = struct(
         SERVICE_ACCOUNT = "chromium-ci-gpu-builder@chops-service-accounts.iam.gserviceaccount.com",
         SHADOW_SERVICE_ACCOUNT = "chromium-try-gpu-builder@chops-service-accounts.iam.gserviceaccount.com",
         TREE_CLOSING_NOTIFIERS = ci_constants.DEFAULT_TREE_CLOSING_NOTIFIERS + ["gpu-tree-closer-email"],
+        parent_builder_always_throttle_args = _parent_builder_always_throttle_args,
+        parent_builder_branch_only_throttle_args = _parent_builder_branch_only_throttle_args,
     ),
     try_ = struct(
         SERVICE_ACCOUNT = "chromium-try-gpu-builder@chops-service-accounts.iam.gserviceaccount.com",
