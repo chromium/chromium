@@ -541,13 +541,15 @@ BASE_FEATURE(kComposeboxUsesChromeComposeClient, ENABLED);
 BASE_FEATURE(kComposeboxAttachmentsTypedState, DISABLED);
 
 // Whether to enable Google Drive context menu option in the composebox.
-BASE_FEATURE(kComposeboxDriveContextMenuOption, DISABLED);
+BASE_FEATURE(kComposeboxDriveContextMenuOption,
+             enable_if(!IS_ANDROID && !IS_IOS));
 const base::FeatureParam<bool> kComposeboxDriveIdentityFallback{
     &kComposeboxDriveContextMenuOption, "enable_identity_fallback", true};
 
 // Whether to enable Google Drive context menu option's disclaimer flow in the
 // composebox.
-BASE_FEATURE(kComposeboxDriveContextMenuOptionDisclaimer, DISABLED);
+BASE_FEATURE(kComposeboxDriveContextMenuOptionDisclaimer,
+             enable_if(!IS_ANDROID && !IS_IOS));
 
 // For Workspace AIM, the Flow ID is the ConsentKit frontend identifier
 // (CHOICEFLOW_PCONTEXT_WORKSPACE_AIM = 76).
