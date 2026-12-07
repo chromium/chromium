@@ -5,6 +5,7 @@ include_rules = [
   #
   # to test.
 
+  "+components/gcm_driver",
   "+components/invalidation",
   "+crypto",
   '+google_apis/gaia/gaia_auth_util.h',

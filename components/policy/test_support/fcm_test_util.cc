@@ -12,7 +12,8 @@
 #include <vector>
 
 #include "base/containers/span.h"
-#include "components/policy/test_support/fake_fcm_server.h"
+#include "google/protobuf/io/coded_stream.h"
+#include "google/protobuf/io/zero_copy_stream_impl_lite.h"
 #include "google_apis/gcm/base/mcs_util.h"
 #include "google_apis/gcm/protocol/mcs.pb.h"
 #include "net/base/address_list.h"
@@ -29,6 +30,26 @@
 namespace fakedms {
 
 namespace {
+
+constexpr uint8_t kFcmProtocolVersion = 41;
+
+std::string EncodeFcmPacket(uint8_t tag,
+                            const google::protobuf::MessageLite& message,
+                            bool with_version = false) {
+  std::string packet;
+  google::protobuf::io::StringOutputStream string_output_stream(&packet);
+  {
+    google::protobuf::io::CodedOutputStream coded_output_stream(
+        &string_output_stream);
+    if (with_version) {
+      coded_output_stream.WriteRaw(&kFcmProtocolVersion, 1);
+    }
+    coded_output_stream.WriteRaw(&tag, 1);
+    coded_output_stream.WriteVarint32(message.ByteSizeLong());
+    message.SerializeToCodedStream(&coded_output_stream);
+  }
+  return packet;
+}
 
 bool ReadExactBytesFromSocket(net::StreamSocket& socket,
                               base::span<uint8_t> dest) {

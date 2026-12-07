@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
@@ -19,7 +20,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
-#include "components/policy/test_support/fake_fcm_server.h"
 #include "components/policy/test_support/remote_commands_state.h"
 
 namespace base {
@@ -29,6 +29,14 @@ class FilePathWatcher;
 namespace enterprise_management {
 class RemoteCommand;
 }  // namespace enterprise_management
+
+namespace gcm {
+class FakeGCMServer;
+}  // namespace gcm
+
+namespace net::test_server {
+class EmbeddedTestServer;
+}  // namespace net::test_server
 
 namespace fakedms {
 
@@ -50,8 +58,8 @@ inline constexpr char kProfileRemoteCommandInvalidationType[] =
 inline constexpr base::TimeDelta kPolicyFileDebounceDelay =
     base::Milliseconds(100);
 
-// Watches the policy file, observes pending remote commands, and broadcasts
-// FCM invalidations through an owned FakeFcmServer.
+// Watches the policy file, observes pending remote commands, and sends FCM
+// invalidations through an owned `gcm::FakeGCMServer`.
 //
 // Constructed, started, and destroyed on the main sequence; debounced file
 // reloads run on the supplied debounce task runner.
@@ -69,16 +77,22 @@ class PolicyInvalidator : public policy::RemoteCommandsState::Observer {
   PolicyInvalidator& operator=(const PolicyInvalidator&) = delete;
   ~PolicyInvalidator() override;
 
-  // Starts FCM (if `fcm_port` is set) and begins watching the policy file.
-  void Start(std::optional<int> fcm_port);
+  // Starts GCM/MCS (if `fcm_port` is set), registers GCM HTTP handlers on
+  // `http_server` (which must not be started yet), and watches the policy file.
+  void Start(std::optional<int> fcm_port,
+             net::test_server::EmbeddedTestServer& http_server,
+             const base::FilePath& gcm_storage_dir);
 
   // Records `json_content` as already invalidated to avoid a duplicate file
   // watcher invalidation, and broadcasts a policy invalidation.
   void NotifyPoliciesUpdated(const std::string& json_content);
 
-  void BroadcastPolicyInvalidation();
+  // Sends policy invalidations to registered clients. Returns true if at least
+  // one invalidation was queued while a client is logged in.
+  bool BroadcastPolicyInvalidation();
 
-  FakeFcmServer* fcm_server() { return &fcm_server_; }
+  // Returns the listening MCS port, or 0 if FCM is disabled or failed to start.
+  int GetFcmPort() const;
 
   // policy::RemoteCommandsState::Observer:
   void OnRemoteCommandAdded(int64_t command_id,
@@ -86,6 +100,9 @@ class PolicyInvalidator : public policy::RemoteCommandsState::Observer {
                             policy::RemoteCommandScope scope) override;
 
  private:
+  bool SendInvalidation(int64_t project_number,
+                        std::string_view type,
+                        std::optional<int64_t> command_id = std::nullopt);
   void OnPolicyBlobFileChanged(const base::FilePath& path, bool error);
   void HandleDebouncedPolicyFileChange();
 
@@ -94,7 +111,7 @@ class PolicyInvalidator : public policy::RemoteCommandsState::Observer {
   const base::FilePath policy_blob_path_;
   ReloadPoliciesCallback reload_policies_callback_;
 
-  FakeFcmServer fcm_server_;
+  std::unique_ptr<gcm::FakeGCMServer> gcm_server_;
   base::ScopedObservation<policy::RemoteCommandsState,
                           policy::RemoteCommandsState::Observer>
       remote_commands_state_observation_{this};

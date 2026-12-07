@@ -109,10 +109,10 @@ TEST(BrowserPolicyConnectorTest, UseFakeDmserverSetsDefaultGcmEndpoints) {
             "http://127.0.0.1:6113");
   EXPECT_EQ(base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
                 ::switches::kGCMCheckinURL),
-            "http://127.0.0.1:6112/gcm_checkin");
+            "http://127.0.0.1:6112/gcm/checkin");
   EXPECT_EQ(base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
                 ::switches::kGCMRegistrationURL),
-            "http://127.0.0.1:6112/gcm_register");
+            "http://127.0.0.1:6112/gcm/register");
 }
 
 TEST(BrowserPolicyConnectorTest, ExplicitGcmEndpointsPrecedeFakeDmserver) {

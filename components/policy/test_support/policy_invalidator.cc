@@ -4,48 +4,27 @@
 
 #include "components/policy/test_support/policy_invalidator.h"
 
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
+#include "base/files/file_path.h"
 #include "base/files/file_path_watcher.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
-#include "base/strings/strcat.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/time/time.h"
+#include "components/gcm_driver/fake_gcm_server.h"
 #include "components/invalidation/invalidation_constants.h"
-#include "google_apis/gcm/protocol/mcs.pb.h"
 
 namespace fakedms {
-
-namespace {
-
-void AddAppData(mcs_proto::DataMessageStanza& stanza,
-                std::string_view key,
-                std::string_view value) {
-  auto* app_data = stanza.add_app_data();
-  app_data->set_key(std::string(key));
-  app_data->set_value(std::string(value));
-}
-
-// Builds an FCM invalidation of `type` sent by the `project_number` project.
-mcs_proto::DataMessageStanza BuildStanza(int64_t project_number,
-                                         std::string_view type) {
-  const std::string from = base::NumberToString(project_number);
-  mcs_proto::DataMessageStanza stanza;
-  stanza.set_category(
-      base::StrCat({"com.google.chrome.fcm.invalidations-", from}));
-  stanza.set_from(from);
-  AddAppData(stanza, "type", type);
-  AddAppData(
-      stanza, "issue_timestamp_ms",
-      base::NumberToString(base::Time::Now().InMillisecondsSinceUnixEpoch()));
-  AddAppData(stanza, "payload", "");
-  return stanza;
-}
-
-}  // namespace
 
 PolicyInvalidator::PolicyInvalidator(
     base::FilePath policy_blob_path,
@@ -64,16 +43,26 @@ PolicyInvalidator::~PolicyInvalidator() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
-void PolicyInvalidator::Start(std::optional<int> fcm_port) {
+void PolicyInvalidator::Start(std::optional<int> fcm_port,
+                              net::test_server::EmbeddedTestServer& http_server,
+                              const base::FilePath& gcm_storage_dir) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!fcm_port) {
     LOG(INFO) << "Fake FCM server is disabled.";
-  } else if (fcm_server_.Start(*fcm_port)) {
-    LOG(INFO) << "Fake FCM server started running on port: "
-              << fcm_server_.port();
-  } else {
-    LOG(WARNING) << "Failed to start FakeFcmServer on port " << *fcm_port
+  } else if (!base::IsValueInRangeForNumericType<uint16_t>(*fcm_port)) {
+    LOG(WARNING) << "Invalid FCM port " << *fcm_port
                  << "; continuing without FCM.";
+  } else {
+    auto server = std::make_unique<gcm::FakeGCMServer>();
+    if (server->InitializeAndListen(static_cast<uint16_t>(*fcm_port))) {
+      server->RegisterRequestHandler(http_server);
+      server->Start(gcm_storage_dir);
+      gcm_server_ = std::move(server);
+      LOG(INFO) << "Fake FCM server started running on port: " << GetFcmPort();
+    } else {
+      LOG(WARNING) << "Failed to start FakeGCMServer on port " << *fcm_port
+                   << "; continuing without FCM.";
+    }
   }
 
   if (policy_blob_path_.empty()) {
@@ -95,26 +84,58 @@ void PolicyInvalidator::NotifyPoliciesUpdated(const std::string& json_content) {
   BroadcastPolicyInvalidation();
 }
 
-void PolicyInvalidator::BroadcastPolicyInvalidation() {
+bool PolicyInvalidator::BroadcastPolicyInvalidation() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const int64_t project = invalidation::kNonCriticalInvalidationsProjectNumber;
-  fcm_server_.BroadcastDataMessage(
-      BuildStanza(project, kBrowserPolicyInvalidationType));
-  fcm_server_.BroadcastDataMessage(
-      BuildStanza(project, kUserPolicyInvalidationType));
+  const bool browser_sent =
+      SendInvalidation(project, kBrowserPolicyInvalidationType);
+  const bool user_sent = SendInvalidation(project, kUserPolicyInvalidationType);
+  return browser_sent || user_sent;
+}
+
+int PolicyInvalidator::GetFcmPort() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return gcm_server_ ? gcm_server_->GetMCSEndpointURL().IntPort() : 0;
 }
 
 void PolicyInvalidator::OnRemoteCommandAdded(
     int64_t command_id,
     const enterprise_management::RemoteCommand& command,
     policy::RemoteCommandScope scope) {
-  mcs_proto::DataMessageStanza stanza =
-      BuildStanza(invalidation::kCriticalInvalidationsProjectNumber,
-                  scope == policy::RemoteCommandScope::kProfile
-                      ? kProfileRemoteCommandInvalidationType
-                      : kBrowserRemoteCommandInvalidationType);
-  AddAppData(stanza, "command_id", base::NumberToString(command_id));
-  fcm_server_.BroadcastDataMessage(stanza);
+  SendInvalidation(invalidation::kCriticalInvalidationsProjectNumber,
+                   scope == policy::RemoteCommandScope::kProfile
+                       ? kProfileRemoteCommandInvalidationType
+                       : kBrowserRemoteCommandInvalidationType,
+                   command_id);
+}
+
+bool PolicyInvalidator::SendInvalidation(int64_t project_number,
+                                         std::string_view type,
+                                         std::optional<int64_t> command_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!gcm_server_) {
+    return false;
+  }
+  const std::string sender_id = base::NumberToString(project_number);
+  const std::vector<std::string> tokens =
+      gcm_server_->GetRegistrationTokens(sender_id);
+  if (tokens.empty()) {
+    return false;
+  }
+  gcm::FakeGCMServer::AppData app_data = {
+      {"type", std::string(type)},
+      {"issue_timestamp_ms",
+       base::NumberToString(base::Time::Now().InMillisecondsSinceUnixEpoch())},
+      {"payload", ""},
+  };
+  if (command_id.has_value()) {
+    app_data["command_id"] = base::NumberToString(*command_id);
+  }
+  bool sent = false;
+  for (const std::string& token : tokens) {
+    sent |= gcm_server_->SendMessage(token, /*raw_data=*/"", app_data);
+  }
+  return sent && gcm_server_->HasLoggedInClients();
 }
 
 void PolicyInvalidator::OnPolicyBlobFileChanged(const base::FilePath& path,

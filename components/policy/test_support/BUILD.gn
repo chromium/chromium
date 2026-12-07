@@ -63,8 +63,6 @@ static_library("test_support") {
     "request_handler_for_remote_commands.h",
     "request_handler_for_unregister.cc",
     "request_handler_for_unregister.h",
-    "request_handlers_for_gcm.cc",
-    "request_handlers_for_gcm.h",
     "signature_provider.cc",
     "signature_provider.h",
     "simple_request_handler.cc",
@@ -76,8 +74,6 @@ static_library("test_support") {
     sources += [
       "fake_dmserver.cc",
       "fake_dmserver.h",
-      "fake_fcm_server.cc",
-      "fake_fcm_server.h",
       "policy_invalidator.cc",
       "policy_invalidator.h",
       "remote_commands_grpc_server.h",
@@ -95,7 +91,6 @@ static_library("test_support") {
 
   public_deps = [
     "//components/enterprise/common/proto:upload_request_response",
-    "//google_apis/gcm",
     "//net:test_support",
   ]
   deps = [
@@ -115,6 +110,7 @@ static_library("test_support") {
 
   if (_build_fake_dmserver) {
     deps += [
+      "//components/gcm_driver:test_support",
       "//components/policy:generated_testonly",
 
       # request_handler_for_admin.cc uses the enum name functions, and the
@@ -222,7 +218,6 @@ source_set("unittests") {
     "request_handler_for_register_device_and_user_unittest.cc",
     "request_handler_for_remote_commands_unittest.cc",
     "request_handler_for_unregister_unittest.cc",
-    "request_handlers_for_gcm_unittest.cc",
     "signature_provider_unittest.cc",
     "simple_request_handler_unittest.cc",
   ]
@@ -230,7 +225,6 @@ source_set("unittests") {
   if (_build_fake_dmserver) {
     sources += [
       "fake_dmserver_unittest.cc",
-      "fake_fcm_server_unittest.cc",
       "fcm_test_util.cc",
       "fcm_test_util.h",
       "request_handler_for_admin_unittest.cc",
@@ -258,4 +252,7 @@ source_set("unittests") {
     "//services/network/public/mojom",
     "//third_party/abseil-cpp:absl",
   ]
+  if (_build_fake_dmserver) {
+    deps += [ "//components/gcm_driver:test_support" ]
+  }
 }

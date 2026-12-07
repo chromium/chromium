@@ -38,12 +38,12 @@
 #include "build/build_config.h"
 #include "components/enterprise/common/proto/upload_request_response.pb.h"
 #include "components/enterprise/connectors/core/reporting_event_mappings.h"
+#include "components/gcm_driver/fake_gcm_server.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/policy_constants_mutable.h"
 #include "components/policy/proto/cloud_policy.pb.h"
 #include "components/policy/test_support/client_storage.h"
 #include "components/policy/test_support/embedded_policy_test_server.h"
-#include "components/policy/test_support/fake_fcm_server.h"
 #include "components/policy/test_support/policy_storage.h"
 #include "components/policy/test_support/remote_commands_state.h"
 #include "components/policy/test_support/report_storage.h"
@@ -1038,8 +1038,7 @@ std::optional<bool> FakeDMServer::TriggerPolicyInvalidation() {
     LOG(ERROR) << "Skipping policy invalidation due to invalid policy file.";
     return std::nullopt;
   }
-  policy_invalidator_.BroadcastPolicyInvalidation();
-  return policy_invalidator_.fcm_server()->HasLoggedInClients();
+  return policy_invalidator_.BroadcastPolicyInvalidation();
 }
 
 bool FakeDMServer::ReloadPoliciesFromFile() {
@@ -1098,13 +1097,16 @@ bool FakeDMServer::StartFakeServer(int port, std::optional<int> fcm_port) {
   LoadPersistedReports(client_state_path_.DirName());
   LoadPersistedRealtimeReports(client_state_path_.DirName());
 
+  policy_invalidator_.Start(fcm_port, http_server(),
+                            client_state_path_.empty()
+                                ? base::FilePath()
+                                : client_state_path_.DirName());
   if (!policy::EmbeddedPolicyTestServer::Start(port)) {
     LOG(ERROR) << "Failed to start the EmbeddedPolicyTestServer";
     return false;
   }
   LOG(INFO) << "Server started running on URL: "
             << EmbeddedPolicyTestServer::GetServiceURL();
-  policy_invalidator_.Start(fcm_port);
 #if BUILDFLAG(IS_CHROMEOS)
   if (grpc_unix_socket_uri_.empty()) {
     LOG(INFO) << "grpc_unix_socket_uri is empty the grpc server won't start";
@@ -1207,15 +1209,16 @@ bool FakeDMServer::WriteURLToPipe(base::ScopedFD&& startup_pipe) {
   GURL server_url = EmbeddedPolicyTestServer::GetServiceURL();
   GURL realtime_reporting_url =
       EmbeddedPolicyTestServer::GetRealtimeReportingURL();
-  GURL gcm_checkin_url = EmbeddedPolicyTestServer::GetGcmCheckinURL();
-  GURL gcm_registration_url = EmbeddedPolicyTestServer::GetGcmRegistrationURL();
+  GURL gcm_checkin_url = http_server().GetURL(gcm::FakeGCMServer::kCheckinPath);
+  GURL gcm_registration_url =
+      http_server().GetURL(gcm::FakeGCMServer::kRegisterPath);
   std::string server_data = base::StringPrintf(
       "{\"host\": \"%s\", \"port\": %s, \"fcm_port\": %d, "
       "\"realtime_reporting_url\": \"%s\", "
       "\"gcm_checkin_url\": \"%s\", \"gcm_registration_url\": \"%s\"}",
-      server_url.GetHost().c_str(), server_url.GetPort().c_str(),
-      fcm_server()->port(), realtime_reporting_url.spec().c_str(),
-      gcm_checkin_url.spec().c_str(), gcm_registration_url.spec().c_str());
+      server_url.GetHost().c_str(), server_url.GetPort().c_str(), GetFcmPort(),
+      realtime_reporting_url.spec().c_str(), gcm_checkin_url.spec().c_str(),
+      gcm_registration_url.spec().c_str());
 
   base::File pipe_writer(startup_pipe.release());
   if (!pipe_writer.WriteAtCurrentPosAndCheck(base::as_byte_span(server_data))) {

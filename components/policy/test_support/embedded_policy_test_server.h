@@ -102,11 +102,6 @@ class EmbeddedPolicyTestServer {
   // Returns the realtime reporting URL.
   GURL GetRealtimeReportingURL() const;
 
-  // Returns the GCM checkin URL.
-  GURL GetGcmCheckinURL() const;
-
-  // Returns the GCM registration URL.
-  GURL GetGcmRegistrationURL() const;
   // Public so it can be used by tests.
   void RegisterHandler(std::unique_ptr<EmbeddedPolicyTestServer::RequestHandler>
                            request_handler);
@@ -133,6 +128,11 @@ class EmbeddedPolicyTestServer {
   // Default request handler.
   virtual std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request);
+
+  net::test_server::EmbeddedTestServer& http_server() { return http_server_; }
+  const net::test_server::EmbeddedTestServer& http_server() const {
+    return http_server_;
+  }
 
  private:
   // Request handler for external policy data.

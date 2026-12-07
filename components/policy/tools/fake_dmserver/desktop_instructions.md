@@ -22,6 +22,8 @@ as the CPU of the build machine.
 
 - `policy.json`: the policies that the server sends to Chrome.
 - `state.json`: the internal state of the server.
+- `fake_gcm_server_state.json` and `fake_mcs_server_state.json`: internal state
+  for the mock FCM/MCS servers.
 - Browser reports, profile reports, and real-time reporting events.
 
 The server creates the directory if it does not exist. If there is no
@@ -135,8 +137,8 @@ parameters manually:
   --device-management-url=http://127.0.0.1:6112/device_management \
   --realtime-reporting-url=http://127.0.0.1:6112/realtime_reporting \
   --gcm-mcs-endpoint=http://127.0.0.1:6113 \
-  --gcm-checkin-url=http://127.0.0.1:6112/gcm_checkin \
-  --gcm-registration-url=http://127.0.0.1:6112/gcm_register
+  --gcm-checkin-url=http://127.0.0.1:6112/gcm/checkin \
+  --gcm-registration-url=http://127.0.0.1:6112/gcm/register
 ```
 
 Note that some features only work with `--use-fake-dmserver`.

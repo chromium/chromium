@@ -33,7 +33,6 @@
 #include "components/policy/test_support/request_handler_for_device_initial_enrollment_state.h"
 #include "components/policy/test_support/request_handler_for_device_state_retrieval.h"
 #include "components/policy/test_support/request_handler_for_policy.h"
-#include "components/policy/test_support/request_handlers_for_gcm.h"
 #if BUILDFLAG(IS_CHROMEOS)
 #include "components/policy/test_support/request_handler_for_psm_auto_enrollment.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -65,9 +64,8 @@ const char kExternalPolicyDataPath[] = "/externalpolicydata";
 const char kExternalPolicyTypeParam[] = "policy_type";
 const char kExternalEntityIdParam[] = "entity_id";
 // Requests to "/<type>" for these types are not sent to the service URL.
-constexpr std::string_view kPathRequestTypes[] = {kRealtimeReportingRequestType,
-                                                  kGcmCheckinRequestType,
-                                                  kGcmRegisterRequestType};
+constexpr std::string_view kPathRequestTypes[] = {
+    kRealtimeReportingRequestType};
 
 // Returns the request type of requests that are not sent to the service URL,
 // or an empty string for all other paths.
@@ -175,8 +173,6 @@ EmbeddedPolicyTestServer::EmbeddedPolicyTestServer()
   RegisterHandler(std::make_unique<SimpleRequestHandler>(
       this, dm_protocol::kValueRequestFmRegistrationTokenUpload,
       em::DeviceManagementResponse()));
-  RegisterHandler(std::make_unique<RequestHandlerForGcmCheckin>(this));
-  RegisterHandler(std::make_unique<RequestHandlerForGcmRegister>(this));
   RegisterHandler(std::make_unique<RequestHandlerForPolicy>(this));
 #if BUILDFLAG(IS_CHROMEOS)
   RegisterHandler(std::make_unique<RequestHandlerForPsmAutoEnrollment>(this));
@@ -223,14 +219,6 @@ GURL EmbeddedPolicyTestServer::GetServiceURL() const {
 GURL EmbeddedPolicyTestServer::GetRealtimeReportingURL() const {
   return http_server_.GetURL(
       base::StrCat({"/", kRealtimeReportingRequestType}));
-}
-
-GURL EmbeddedPolicyTestServer::GetGcmCheckinURL() const {
-  return http_server_.GetURL(base::StrCat({"/", kGcmCheckinRequestType}));
-}
-
-GURL EmbeddedPolicyTestServer::GetGcmRegistrationURL() const {
-  return http_server_.GetURL(base::StrCat({"/", kGcmRegisterRequestType}));
 }
 
 void EmbeddedPolicyTestServer::RegisterHandler(

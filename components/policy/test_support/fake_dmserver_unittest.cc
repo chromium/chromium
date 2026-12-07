@@ -4,6 +4,8 @@
 
 #include "components/policy/test_support/fake_dmserver.h"
 
+#include <cinttypes>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <set>
@@ -37,6 +39,7 @@
 #include "base/test/values_test_util.h"
 #include "build/build_config.h"
 #include "components/enterprise/common/proto/upload_request_response.pb.h"
+#include "components/gcm_driver/fake_gcm_server.h"
 #include "components/invalidation/invalidation_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/proto/chrome_extension_policy.pb.h"
@@ -45,7 +48,6 @@
 #include "components/policy/test_support/client_storage.h"
 #include "components/policy/test_support/embedded_policy_test_server.h"
 #include "components/policy/test_support/embedded_policy_test_server_test_base.h"
-#include "components/policy/test_support/fake_fcm_server.h"
 #include "components/policy/test_support/fcm_test_util.h"
 #include "components/policy/test_support/policy_invalidator.h"
 #include "components/policy/test_support/policy_storage.h"
@@ -53,6 +55,7 @@
 #include "components/policy/test_support/report_storage.h"
 #include "components/policy/test_support/test_server_helpers.h"
 #include "google_apis/gcm/base/mcs_util.h"
+#include "google_apis/gcm/protocol/checkin.pb.h"
 #include "google_apis/gcm/protocol/mcs.pb.h"
 #include "net/base/url_util.h"
 #include "net/http/http_request_headers.h"
@@ -170,13 +173,18 @@ class Response {
   std::string mime_type_;
 };
 
-std::string GetStanzaType(const mcs_proto::DataMessageStanza& stanza) {
+std::string GetAppData(const mcs_proto::DataMessageStanza& stanza,
+                       std::string_view key) {
   for (int i = 0; i < stanza.app_data_size(); ++i) {
-    if (stanza.app_data(i).key() == "type") {
+    if (stanza.app_data(i).key() == key) {
       return stanza.app_data(i).value();
     }
   }
   return "";
+}
+
+std::string GetStanzaType(const mcs_proto::DataMessageStanza& stanza) {
+  return GetAppData(stanza, "type");
 }
 
 // Expects that `stanza` is an invalidation from the `project_number` project.
@@ -184,7 +192,9 @@ void ExpectFcmProject(const mcs_proto::DataMessageStanza& stanza,
                       int64_t project_number) {
   const std::string from = base::NumberToString(project_number);
   EXPECT_EQ(stanza.from(), from);
-  EXPECT_EQ(stanza.category(), "com.google.chrome.fcm.invalidations-" + from);
+  EXPECT_EQ(stanza.category(), "com.chrome.linux");
+  EXPECT_EQ(GetAppData(stanza, "subtype"),
+            "com.google.chrome.fcm.invalidations-" + from);
 }
 
 // Reads the browser and user policy invalidations pushed to `client`.
@@ -275,7 +285,9 @@ class FakeDMServerTest : public testing::Test {
       const std::string& request_path,
       const std::string& body,
       const std::string& content_type,
-      const std::string& method = net::HttpRequestHeaders::kPostMethod) {
+      const std::string& method = net::HttpRequestHeaders::kPostMethod,
+      const std::string& authorization =
+          "GoogleDMToken token=fake_device_token") {
     std::string request_url =
         base::StringPrintf("http://%s:%s%s", server_url.GetHost().c_str(),
                            server_url.GetPort().c_str(), request_path.c_str());
@@ -283,8 +295,7 @@ class FakeDMServerTest : public testing::Test {
         std::make_unique<network::ResourceRequest>();
     resource_request->method = method;
     resource_request->url = GURL(request_url);
-    resource_request->headers.SetHeader(
-        "Authorization", "GoogleDMToken token=fake_device_token");
+    resource_request->headers.SetHeader("Authorization", authorization);
 
     std::unique_ptr<network::SimpleURLLoader> url_loader =
         network::SimpleURLLoader::Create(std::move(resource_request),
@@ -312,6 +323,48 @@ class FakeDMServerTest : public testing::Test {
       return Response(response_code, mime_type, std::move(*response_body));
     }
     return Response(response_code, "", "");
+  }
+
+  // Checks in via HTTP, registers for each project number, and logs into MCS.
+  std::unique_ptr<net::TCPClientSocket> CheckinRegisterAndLoginFcmClient(
+      FakeDMServer& server,
+      std::initializer_list<int64_t> project_numbers) {
+    const GURL url = server.GetServiceURL();
+    checkin_proto::AndroidCheckinRequest checkin_req;
+    checkin_req.set_id(0);
+    checkin_req.mutable_checkin()->set_type(
+        checkin_proto::DEVICE_CHROME_BROWSER);
+    Response checkin_resp =
+        SendRequest(url, gcm::FakeGCMServer::kCheckinPath,
+                    checkin_req.SerializeAsString(), "application/x-protobuf");
+    if (checkin_resp.status != net::HTTP_OK) {
+      return nullptr;
+    }
+    checkin_proto::AndroidCheckinResponse checkin_proto;
+    if (!checkin_proto.ParseFromString(
+            std::get<std::string>(checkin_resp.body))) {
+      return nullptr;
+    }
+    const std::string auth = base::StringPrintf("AidLogin %" PRIu64 ":%" PRIu64,
+                                                checkin_proto.android_id(),
+                                                checkin_proto.security_token());
+    for (int64_t project_number : project_numbers) {
+      const std::string sender = base::NumberToString(project_number);
+      const std::string form_body = base::StringPrintf(
+          "app=com.chrome.linux&"
+          "X-subtype=com.google.chrome.fcm.invalidations-%s&"
+          "sender=%s&appid=test_iid",
+          sender.c_str(), sender.c_str());
+      Response reg_resp =
+          SendRequest(url, gcm::FakeGCMServer::kRegisterPath, form_body,
+                      "application/x-www-form-urlencoded",
+                      net::HttpRequestHeaders::kPostMethod, auth);
+      if (reg_resp.status != net::HTTP_OK) {
+        return nullptr;
+      }
+    }
+    return ConnectAndLoginFcmClient(server.GetFcmPort(),
+                                    checkin_proto.android_id());
   }
 
  protected:
@@ -1808,19 +1861,28 @@ TEST_F(FakeDMServerTest, WriteURLToPipeOutputsFcmPort) {
   ASSERT_TRUE(host);
   EXPECT_EQ(*host, service_url.GetHost());
   EXPECT_EQ(dict->FindInt("port"), service_url.IntPort());
-  EXPECT_EQ(dict->FindInt("fcm_port"), fake_dmserver.fcm_server()->port());
+  EXPECT_EQ(dict->FindInt("fcm_port"), fake_dmserver.GetFcmPort());
   const std::string* realtime_reporting_url =
       dict->FindString("realtime_reporting_url");
   ASSERT_TRUE(realtime_reporting_url);
   EXPECT_EQ(*realtime_reporting_url,
             fake_dmserver.GetRealtimeReportingURL().spec());
+  std::optional<std::string_view> gcm_checkin_url =
+      dict->FindStr("gcm_checkin_url");
+  ASSERT_TRUE(gcm_checkin_url);
+  EXPECT_EQ(GURL(*gcm_checkin_url).path(), gcm::FakeGCMServer::kCheckinPath);
+  std::optional<std::string_view> gcm_registration_url =
+      dict->FindStr("gcm_registration_url");
+  ASSERT_TRUE(gcm_registration_url);
+  EXPECT_EQ(GURL(*gcm_registration_url).path(),
+            gcm::FakeGCMServer::kRegisterPath);
 }
 
 TEST_F(FakeDMServerTest, IssueRemoteCommandsSendFcmMessages) {
   FakeDMServer fake_dmserver = CreateFakeDMServer();
   ASSERT_TRUE(fake_dmserver.StartFakeServer());
-  auto client =
-      ConnectAndLoginFcmClient(fake_dmserver.fcm_server()->port(), 99999);
+  auto client = CheckinRegisterAndLoginFcmClient(
+      fake_dmserver, {invalidation::kCriticalInvalidationsProjectNumber});
   ASSERT_TRUE(client);
 
   em::RemoteCommand command;
@@ -1852,8 +1914,9 @@ TEST_F(FakeDMServerTest, AdminApiPoliciesSendFcmMessages) {
   EXPECT_THAT(std::get<std::string>(no_client_resp.body),
               base::test::IsJson(R"({"success": true, "sent": false})"));
 
-  auto client =
-      ConnectAndLoginFcmClient(fake_dmserver.fcm_server()->port(), 88888);
+  auto client = CheckinRegisterAndLoginFcmClient(
+      fake_dmserver, {invalidation::kNonCriticalInvalidationsProjectNumber,
+                      invalidation::kCriticalInvalidationsProjectNumber});
   ASSERT_TRUE(client);
 
   Response sent_resp = SendRequest(url, "/admin/api/policies/invalidate", "",
@@ -1928,8 +1991,9 @@ TEST_F(FakeDMServerTest, PolicyFileChangesAreDebounced) {
   ASSERT_TRUE(base::WriteFile(policy_blob_path_, "{}"));
   FakeDMServer fake_dmserver = CreateFakeDMServer();
   ASSERT_TRUE(fake_dmserver.StartFakeServer());
-  auto client =
-      ConnectAndLoginFcmClient(fake_dmserver.fcm_server()->port(), 11111);
+  auto client = CheckinRegisterAndLoginFcmClient(
+      fake_dmserver, {invalidation::kNonCriticalInvalidationsProjectNumber,
+                      invalidation::kCriticalInvalidationsProjectNumber});
   ASSERT_TRUE(client);
 
   for (int i = 0; i < 3; ++i) {
@@ -1953,14 +2017,14 @@ TEST_F(FakeDMServerTest, StartFakeServerWithOccupiedFcmPort) {
                        client_state_path_.MaybeAsASCII(),
                        /*grpc_unix_socket_path=*/"", debounce_runner_);
   ASSERT_TRUE(server1.StartFakeServer(/*port=*/0, /*fcm_port=*/0));
-  int occupied_fcm_port = server1.fcm_server()->port();
+  int occupied_fcm_port = server1.GetFcmPort();
   ASSERT_GT(occupied_fcm_port, 0);
 
   FakeDMServer server2(policy_blob_path_.MaybeAsASCII(),
                        client_state_path_.MaybeAsASCII(),
                        /*grpc_unix_socket_path=*/"", debounce_runner_);
   EXPECT_TRUE(server2.StartFakeServer(/*port=*/0, occupied_fcm_port));
-  EXPECT_EQ(server2.fcm_server()->port(), 0);
+  EXPECT_EQ(server2.GetFcmPort(), 0);
   EXPECT_EQ(SendRequest(server2.GetServiceURL(), "/test/ping").status,
             net::HTTP_OK);
 }
@@ -1970,7 +2034,7 @@ TEST_F(FakeDMServerTest, StartFakeServerWithFcmDisabled) {
                              client_state_path_.MaybeAsASCII(),
                              /*grpc_unix_socket_path=*/"", debounce_runner_);
   EXPECT_TRUE(fake_dmserver.StartFakeServer(/*port=*/0, std::nullopt));
-  EXPECT_EQ(fake_dmserver.fcm_server()->port(), 0);
+  EXPECT_EQ(fake_dmserver.GetFcmPort(), 0);
 }
 
 TEST_F(FakeDMServerTest, WriteDesktopReportRequestAsTextproto) {
