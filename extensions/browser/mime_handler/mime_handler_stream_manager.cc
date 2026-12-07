@@ -37,6 +37,7 @@
 #include "extensions/common/extension_features.h"
 #include "extensions/common/mojom/guest_view.mojom.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
@@ -599,8 +600,12 @@ void MimeHandlerStreamManager::ReadyToCommitNavigation(
   if (auto* parent_host = navigation_handle->GetParentFrame()) {
     if (auto* stream_info = GetClaimedStreamInfo(parent_host);
         stream_info && stream_info->DidExtensionStartNavigation() &&
+        !stream_info->did_extension_finish_navigation() &&
         stream_info->extension_host_frame_tree_node_id() ==
-            navigation_handle->GetFrameTreeNodeId()) {
+            navigation_handle->GetFrameTreeNodeId() &&
+        navigation_handle->GetURL() == stream_info->stream()->handler_url() &&
+        navigation_handle->GetNetErrorCode() == net::OK &&
+        !navigation_handle->IsRendererInitiated()) {
       stream_info->delegate()->OnExtensionFrameReadyToCommit(navigation_handle,
                                                              stream_info);
       return;
@@ -720,10 +725,12 @@ void MimeHandlerStreamManager::DidFinishNavigation(
     // navigations in other children of the embedder host. Ignore all other
     // URLs, which was shown to be possible in crbug.com/432497344.
     const GURL pdf_extension_url = stream_info->stream()->handler_url();
-    if (url == pdf_extension_url &&
+    if (!stream_info->did_extension_finish_navigation() &&
+        url == pdf_extension_url &&
         stream_info->extension_host_frame_tree_node_id() ==
             frame_tree_node_id &&
-        !navigation_handle->IsErrorPage()) {
+        !navigation_handle->IsErrorPage() &&
+        !navigation_handle->IsRendererInitiated()) {
       stream_info->SetDidExtensionFinishNavigation();
       stream_info->delegate()->OnExtensionFrameFinished(navigation_handle,
                                                         stream_info);

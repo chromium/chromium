@@ -382,6 +382,7 @@ TEST_F(MimeHandlerStreamManagerTest, ExtensionFrameGetsFilteredResponseHead) {
 
   NiceMock<content::MockNavigationHandle> navigation_handle(
       GURL("https://handler_url1"), extension_host);
+  navigation_handle.set_is_renderer_initiated(false);
   blink::mojom::TransferrableURLLoaderPtr registered_loader;
   EXPECT_CALL(navigation_handle, RegisterSubresourceOverride)
       .WillOnce(
@@ -1335,12 +1336,28 @@ TEST_F(MimeHandlerStreamManagerTest,
   auto* stream_info = manager->GetClaimedStreamInfoForTesting(embedder_host);
   ASSERT_TRUE(stream_info);
 
+  // A renderer-initiated navigation to the handler URL must be ignored so it
+  // cannot mark the extension frame as finished.
+  NiceMock<content::MockNavigationHandle> renderer_initiated_handle(
+      stream_info->stream()->handler_url(), extension_host);
+  renderer_initiated_handle.set_has_committed(true);
+  renderer_initiated_handle.set_is_renderer_initiated(true);
+  EXPECT_CALL(*delegate_ptr, OnExtensionFrameFinished(_, _)).Times(0);
+  manager->DidFinishNavigation(&renderer_initiated_handle);
+  EXPECT_FALSE(stream_info->did_extension_finish_navigation());
+  testing::Mock::VerifyAndClearExpectations(delegate_ptr);
+
   NiceMock<content::MockNavigationHandle> navigation_handle(
       stream_info->stream()->handler_url(), extension_host);
   navigation_handle.set_has_committed(true);
+  navigation_handle.set_is_renderer_initiated(false);
 
   EXPECT_CALL(*delegate_ptr,
               OnExtensionFrameFinished(&navigation_handle, stream_info));
+  manager->DidFinishNavigation(&navigation_handle);
+
+  // Subsequent navigations to the handler URL after the extension frame has
+  // already finished must neither crash nor re-dispatch.
   manager->DidFinishNavigation(&navigation_handle);
 }
 
@@ -1397,6 +1414,7 @@ TEST_F(MimeHandlerStreamManagerTest,
   NiceMock<content::MockNavigationHandle> navigation_handle(GURL(kOriginalUrl2),
                                                             extension_host);
   navigation_handle.set_has_committed(true);
+  navigation_handle.set_is_renderer_initiated(false);
   manager->DidFinishNavigation(&navigation_handle);
 
   EXPECT_FALSE(manager->DidExtensionFrameFinishNavigation(embedder_host));
@@ -1631,19 +1649,72 @@ TEST_F(MimeHandlerStreamManagerTest,
   content::RenderFrameHost* sibling_host =
       CreateChildRenderFrameHost(embedder_host);
   EXPECT_CALL(*delegate_ptr, OnExtensionFrameReadyToCommit(_, _)).Times(0);
-  NiceMock<content::MockNavigationHandle> sibling_handle;
-  sibling_handle.set_render_frame_host(sibling_host);
-  sibling_handle.set_is_in_primary_main_frame(false);
+  NiceMock<content::MockNavigationHandle> sibling_handle(GURL(kHandlerUrl1),
+                                                         sibling_host);
+  sibling_handle.set_is_renderer_initiated(false);
   manager->ReadyToCommitNavigation(&sibling_handle);
   testing::Mock::VerifyAndClearExpectations(delegate_ptr);
 
   // The extension frame's commit satisfies all gating conditions and
   // must dispatch exactly once.
   EXPECT_CALL(*delegate_ptr, OnExtensionFrameReadyToCommit(_, _));
-  NiceMock<content::MockNavigationHandle> extension_handle;
-  extension_handle.set_render_frame_host(extension_host);
-  extension_handle.set_is_in_primary_main_frame(false);
+  NiceMock<content::MockNavigationHandle> extension_handle(GURL(kHandlerUrl1),
+                                                           extension_host);
+  extension_handle.set_is_renderer_initiated(false);
   manager->ReadyToCommitNavigation(&extension_handle);
+}
+
+// `ReadyToCommitNavigation()` must not dispatch
+// `OnExtensionFrameReadyToCommit()` for a non-handler URL, an error page, a
+// renderer-initiated navigation, or a navigation after the extension frame has
+// already finished navigating.
+TEST_F(MimeHandlerStreamManagerTest,
+       ExtensionFrameReadyToCommitIgnoresInvalidNavigations) {
+  content::RenderFrameHost* embedder_host =
+      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  MimeHandlerStreamManager* manager = mime_handler_stream_manager();
+
+  auto delegate = std::make_unique<NiceMock<MockMimeHandlerStreamDelegate>>();
+  auto* delegate_ptr = delegate.get();
+  manager->AddStreamContainer(embedder_host->GetFrameTreeNodeId(),
+                              "internal_id", GenerateSampleStreamContainer(1),
+                              std::move(delegate), kFakeNavigationId);
+  manager->ClaimStreamInfoForTesting(embedder_host);
+
+  content::RenderFrameHost* extension_host =
+      CreateChildRenderFrameHost(embedder_host);
+  manager->SetExtensionFrameTreeNodeIdForTesting(
+      embedder_host, extension_host->GetFrameTreeNodeId());
+
+  EXPECT_CALL(*delegate_ptr, OnExtensionFrameReadyToCommit(_, _)).Times(0);
+
+  // Wrong URL (e.g. a raced about:blank commit) in the extension frame.
+  NiceMock<content::MockNavigationHandle> about_blank_handle(
+      GURL(url::kAboutBlankURL), extension_host);
+  about_blank_handle.set_is_renderer_initiated(false);
+  manager->ReadyToCommitNavigation(&about_blank_handle);
+
+  // Error page commit for the handler URL in the extension frame.
+  NiceMock<content::MockNavigationHandle> error_handle(GURL(kHandlerUrl1),
+                                                       extension_host);
+  error_handle.set_is_renderer_initiated(false);
+  error_handle.set_net_error_code(net::ERR_FAILED);
+  manager->ReadyToCommitNavigation(&error_handle);
+
+  // Renderer-initiated commit for the handler URL in the extension frame.
+  NiceMock<content::MockNavigationHandle> renderer_initiated_handle(
+      GURL(kHandlerUrl1), extension_host);
+  renderer_initiated_handle.set_is_renderer_initiated(true);
+  manager->ReadyToCommitNavigation(&renderer_initiated_handle);
+
+  // Reload of the handler URL after the extension frame already finished.
+  auto* stream_info = manager->GetClaimedStreamInfoForTesting(embedder_host);
+  ASSERT_TRUE(stream_info);
+  stream_info->SetDidExtensionFinishNavigation();
+  NiceMock<content::MockNavigationHandle> reload_handle(GURL(kHandlerUrl1),
+                                                        extension_host);
+  reload_handle.set_is_renderer_initiated(false);
+  manager->ReadyToCommitNavigation(&reload_handle);
 }
 
 TEST_F(MimeHandlerStreamManagerTest,
