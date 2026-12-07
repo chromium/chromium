@@ -369,11 +369,6 @@ public class PostTask {
         }
     }
 
-    /** Returns whether the native scheduler is ready, i.e. tasks run on the native ThreadPool. */
-    static boolean isNativeSchedulerReady() {
-        return sNativeInitialized;
-    }
-
     @CalledByNative
     private static void onNativeSchedulerReady() {
         // Unit tests call this multiple times.
