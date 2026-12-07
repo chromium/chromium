@@ -21,7 +21,6 @@ items:
   value: null
 owners:
 - file://components/policy/OWNERS
-- gesanc@microsoft.com
 schema:
   type: boolean
 supported_on:
