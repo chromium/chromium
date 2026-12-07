@@ -565,7 +565,7 @@ suite('MemoryBanks', () => {
 
         const markdown = uploaded
                              .map(
-                                 e => `## [Saved Tab]\n` +
+                                 e => '## [Saved Tab]\n' +
                                      `- **Title:** ${e.tabTitle}\n` +
                                      `- **URL:** ${e.url}`)
                              .join('\n\n---\n\n');

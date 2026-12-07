@@ -1054,15 +1054,15 @@ export class PostSelectionRendererElement extends
     }
     return [
       {
-        [`--post-selection-corner-horizontal-length`]:
+        ['--post-selection-corner-horizontal-length']:
             toPixels(parentBoundingRect.width * this.width / 2),
-        [`--post-selection-corner-vertical-length`]:
+        ['--post-selection-corner-vertical-length']:
             toPixels(parentBoundingRect.height * this.height / 2),
       },
       {
-        [`--post-selection-corner-horizontal-length`]:
+        ['--post-selection-corner-horizontal-length']:
             toPixels(cornerDimensions.length),
-        [`--post-selection-corner-vertical-length`]:
+        ['--post-selection-corner-vertical-length']:
             toPixels(cornerDimensions.length),
       },
     ];

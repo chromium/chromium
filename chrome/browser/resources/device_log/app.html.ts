@@ -57,7 +57,7 @@ export function getHtml(this: DeviceLogAppElement) {
 <div id="logContainer">
   ${this.filteredLogs_.length === 0 ? html`
     <span>$i18n{logNoEntriesText}</span>
-  ` : ``}
+  ` : ''}
   ${this.filteredLogs_.map(item => html`
     <p>
       <span class="type-tag log-type-${item.type.toLowerCase()}">

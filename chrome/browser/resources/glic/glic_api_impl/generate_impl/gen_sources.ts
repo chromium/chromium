@@ -105,7 +105,7 @@ function writeFile(targetPath: string, text: string, checkOnly: boolean) {
   if (checkOnly) {
     console.error(
         `${targetPath} is out of date, run ` +
-        `chrome/browser/resources/glic/glic_api_impl/generate.py`);
+        'chrome/browser/resources/glic/glic_api_impl/generate.py');
     process.exit(1);
   }
 
@@ -132,7 +132,7 @@ function applyChange(targetPath: string, text: string, checkOnly: boolean) {
   if (checkOnly) {
     console.error(
         `${targetPath} is out of date, run ` +
-        `chrome/browser/resources/glic/glic_api_impl/generate.py`);
+        'chrome/browser/resources/glic/glic_api_impl/generate.py');
     process.exit(1);
   }
   fs.writeFileSync(targetPath, fullText, 'utf-8');

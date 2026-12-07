@@ -1245,7 +1245,7 @@ export class DescriptorPanel {
       rawData: Uint8Array, offset: number, indexMsOs20: number) {
     const parentClassName = `descriptor-ms-os-20-${indexMsOs20}`;
     const msOs20Item =
-        customTreeItem(`Microsoft OS 2.0 Descriptor`, parentClassName);
+        customTreeItem('Microsoft OS 2.0 Descriptor', parentClassName);
     rawDataTreeRoot.add(msOs20Item);
 
     const fields = [
@@ -1306,7 +1306,7 @@ export class DescriptorPanel {
     const parentClassName =
         `descriptor-ms-os-20-set-info-${indexMsOs20DescriptorSetInfo}`;
     const msOs20SetInfoItem = customTreeItem(
-        `Microsoft OS 2.0 Descriptor Set Information`, parentClassName);
+        'Microsoft OS 2.0 Descriptor Set Information', parentClassName);
     rawDataTreeRoot.add(msOs20SetInfoItem);
 
     const fields = [
@@ -1363,7 +1363,7 @@ export class DescriptorPanel {
     const parentClassName =
         `descriptor-unknownbos-${indexUnknownDevCapability}`;
     const unknownBosItem =
-        customTreeItem(`Unknown BOS Descriptor`, parentClassName);
+        customTreeItem('Unknown BOS Descriptor', parentClassName);
     rawDataTreeRoot.add(unknownBosItem);
 
     const fields = [

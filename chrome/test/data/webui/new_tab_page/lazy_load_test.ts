@@ -146,20 +146,20 @@ suite('NewTabPageLazyLoadTest', () => {
     const errors: string[] = [];
     if (leakedIntoEager.length > 0) {
       errors.push(
-          `Lazy elements leaked into new_tab_page.js / shared.rollup.js:\n` +
+          'Lazy elements leaked into new_tab_page.js / shared.rollup.js:\n' +
           leakedIntoEager.map(t => `  - <${t}>`).join('\n'));
     }
     if (missingFromEager.length > 0) {
       errors.push(
-          `Expected eager elements not defined by new_tab_page.js ` +
-          `(if intentionally lazy-loaded or removed, move to LAZY_ELEMENTS ` +
-          `or remove from EAGER_ELEMENTS):\n` +
+          'Expected eager elements not defined by new_tab_page.js ' +
+          '(if intentionally lazy-loaded or removed, move to LAZY_ELEMENTS ' +
+          'or remove from EAGER_ELEMENTS):\n' +
           missingFromEager.map(t => `  - <${t}>`).join('\n'));
     }
     if (missingAfterLazyLoad.length > 0) {
       errors.push(
-          `Expected lazy elements still not defined after lazy_load.js ` +
-          `(if removed, delete from LAZY_ELEMENTS):\n` +
+          'Expected lazy elements still not defined after lazy_load.js ' +
+          '(if removed, delete from LAZY_ELEMENTS):\n' +
           missingAfterLazyLoad.map(t => `  - <${t}>`).join('\n'));
     }
 

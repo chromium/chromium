@@ -76,7 +76,7 @@ export class MicrosoftAuthModuleElement extends MicrosoftAuthModuleElementBase {
     if (proxyInstance) {
       proxyInstance.getChildDocument().acquireTokenPopup();
       recordEnumeration(
-          `NewTabPage.MicrosoftAuth.AuthStarted`, AuthType.kPopup,
+          'NewTabPage.MicrosoftAuth.AuthStarted', AuthType.kPopup,
           AuthType.MAX_VALUE + 1);
     }
   }

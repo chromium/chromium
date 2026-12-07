@@ -1430,7 +1430,7 @@ suite('SearchboxInputTest', () => {
             mirrorRect.right - parseFloat(mirrorStyle.paddingRight) -
             additionalTextRect.right) < 1,
         `additional text ends at ${additionalTextRect.right}px, not at the ` +
-            `end of the #mirror's content box`);
+            'end of the #mirror\'s content box');
     assertEquals(0, mirror.scrollLeft);
   });
 

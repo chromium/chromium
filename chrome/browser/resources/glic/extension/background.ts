@@ -16,7 +16,7 @@ chrome.runtime.onMessageExternal.addListener(
 
       if (!sender.origin || !URL.parse(sender.origin) ||
           !urlMatchesAllowList(sender.origin)) {
-        throw new Error(`bad sender origin`);
+        throw new Error('bad sender origin');
       }
 
       if (!sender.documentId) {

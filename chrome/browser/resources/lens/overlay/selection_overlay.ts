@@ -575,10 +575,10 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
             this.$.selectedRegionContextMenu.offsetWidth >
         this.canvasWidth) {
       // If menu overflows right, right-align to region.
-      this.selectedRegionContextMenuHorizontalStyle = `right: 0; `;
+      this.selectedRegionContextMenuHorizontalStyle = 'right: 0; ';
       if (this.$.selectedRegionContextMenu.offsetLeft < 0) {
         // If menu overflows left, allow constraining on both sides.
-        this.selectedRegionContextMenuHorizontalStyle = ` `;
+        this.selectedRegionContextMenuHorizontalStyle = ' ';
       }
     }
 

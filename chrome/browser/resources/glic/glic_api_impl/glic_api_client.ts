@@ -291,7 +291,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
         new WebClientHandlerRemote(),
         {prefix: 'WebClientHandler', hangOnDisconnect: true});
     this.handler.onConnectionError.addListener(() => {
-      console.warn(`Mojo connection error in glic host`);
+      console.warn('Mojo connection error in glic host');
     });
     const receiver = this.handler.$.bindNewPipeAndPassReceiver();
     receiver.bindInBrowser();
@@ -1576,7 +1576,7 @@ class PinCandidatesObservable extends ObservableValueImpl<PinCandidate[]>
   override activeSubscriptionChanged(hasActiveSubscription: boolean): void {
     super.activeSubscriptionChanged(hasActiveSubscription);
     if (this.isObsolete) {
-      console.warn(`getPinCandidates() observable is in use while obsolete.`);
+      console.warn('getPinCandidates() observable is in use while obsolete.');
       return;
     }
     if (hasActiveSubscription) {
@@ -1618,7 +1618,7 @@ class PinCandidatesObservable extends ObservableValueImpl<PinCandidate[]>
   setObsolete() {
     if (this.hasActiveSubscription()) {
       console.warn(
-          `getPinCandidates() observable was made obsolete with subscribers.`);
+          'getPinCandidates() observable was made obsolete with subscribers.');
     }
     this.isObsolete = true;
     this.disconnectFromSource();

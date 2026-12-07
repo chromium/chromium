@@ -22,7 +22,7 @@ export function getHtml(this: SignoutConfirmationAppElement) {
   ${this.showExtensionsSection_() ? html`
     <extensions-section .accountExtensions="${this.data_.accountExtensions}">
     </extensions-section>
-  ` : ``}
+  ` : ''}
   <div id="action-row">
     <cr-button id="cancelButton"
         class="${this.showVerifyReauthButton_() ? '' : 'tonal-button'}"

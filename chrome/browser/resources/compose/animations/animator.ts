@@ -102,7 +102,7 @@ export class Animator {
         selector,
         [
           {transform: `translateY(${startDistance}px)`},
-          {transform: `translateY(0)`},
+          {transform: 'translateY(0)'},
         ],
         Object.assign({easing: STANDARD_EASING}, options));
   }
@@ -113,7 +113,7 @@ export class Animator {
     return this.animate(
         selector,
         [
-          {transform: `translateY(0)`},
+          {transform: 'translateY(0)'},
           {transform: `translateY(${endDistance}px)`},
         ],
         Object.assign({easing: STANDARD_EASING}, options));

@@ -345,13 +345,13 @@ suite('RecordingWaveElementTest', () => {
           const immediateSingleWordVol = AudioProcessor.getVolume();
           assertTrue(
               immediateSingleWordVol >= 0.4,
-              `Expected immediate single-word spike >= 0.4, got ` +
+              'Expected immediate single-word spike >= 0.4, got ' +
                   `${immediateSingleWordVol}`);
           mockNowMs += 120;
           const peakSingleWordVol = AudioProcessor.getVolume();
           assertTrue(
               peakSingleWordVol >= 0.4,
-              `Expected single-word bump volume >= 0.4 at next bar tick, got ` +
+              'Expected single-word bump volume >= 0.4 at next bar tick, got ' +
                   `${peakSingleWordVol}`);
 
           // Advance past the first word and verify streaming partial growth of
@@ -366,7 +366,7 @@ suite('RecordingWaveElementTest', () => {
           const streamingWordVol = AudioProcessor.getVolume();
           assertTrue(
               streamingWordVol >= 0.4,
-              `Expected streaming syllable growth volume >= 0.4, got ` +
+              'Expected streaming syllable growth volume >= 0.4, got ' +
                   `${streamingWordVol}`);
 
           // Multi-word transcript updates continue driving simulated speech.
@@ -416,7 +416,7 @@ suite('RecordingWaveElementTest', () => {
           recordingWaveElement.animationLoop_(mockAnimationLoopLength);
           assertTrue(
               barsData[6]!.targetHeightPx >= 20,
-              `Expected active bar height >= 20px, got ` +
+              'Expected active bar height >= 20px, got ' +
                   `${barsData[6]!.targetHeightPx}px`);
         } finally {
           performance.now = origPerformanceNow;
@@ -460,7 +460,8 @@ suite('RecordingWaveElementTest', () => {
           const volAfterSilence = AudioProcessor.getVolume();
           assertEquals(
               0, volAfterSilence,
-              `Expected silence to decay to 0 without simulated ambient motion`);
+              'Expected silence to decay to 0 without simulated ambient ' +
+                  'motion');
         } finally {
           performance.now = origPerformanceNow;
           await AudioProcessor.stopListening();

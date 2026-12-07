@@ -689,7 +689,7 @@ function parseUpdaterErrors(message: Record<string, unknown>): UpdaterError[] {
     }
     if (Array.isArray(errorItem)) {
       throw new ParseError(
-          `Message has field 'errors' of unexpected array type.`,
+          'Message has field \'errors\' of unexpected array type.',
       );
     }
     parsedErrors.push(parseUpdaterError(errorItem as Record<string, unknown>));

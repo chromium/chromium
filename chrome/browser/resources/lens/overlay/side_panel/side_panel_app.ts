@@ -199,7 +199,7 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
       placeholderText: {
         type: String,
         computed:
-            `computePlaceholderText(isContextualSearchbox, pageContentType)`,
+            'computePlaceholderText(isContextualSearchbox, pageContentType)',
       },
       uploadProgressPercentage: {
         type: Number,
@@ -207,7 +207,7 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
       },
       showUploadProgress: {
         type: Number,
-        computed: `computeShowUploadProgress(uploadProgressPercentage)`,
+        computed: 'computeShowUploadProgress(uploadProgressPercentage)',
         reflectToAttribute: true,
       },
       toastMessage: {

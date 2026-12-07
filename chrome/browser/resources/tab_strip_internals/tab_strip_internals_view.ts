@@ -340,7 +340,7 @@ export class TabStripInternalsView implements ViewModelObserver {
           this.safeStringify_(node.value ?? null));
       this.showToast_('JSON copied');
     } catch (e) {
-      const msg = `Failed to copy JSON to clipboard`;
+      const msg = 'Failed to copy JSON to clipboard';
       console.error(`${msg}:`, e);
       this.showToast_(msg);
     }

@@ -206,7 +206,7 @@ suite('NetInternalsProxyViewTest', function() {
         JSON.stringify(dynamicRouting, null, 2).split('\n').join('\n    ');
     const expected = `(1) Override rules:\n    ${expectedOverrideLines}\n` +
         `(2) Dynamic routing:\n    ${expectedDynamicLines}\n` +
-        `(3) Auto-detect`;
+        '(3) Auto-detect';
 
     assertEquals(expected, $(ProxyView.EFFECTIVE_SETTINGS_DIV_ID).textContent);
     assertFalse(isVisible(ProxyView.ORIGINAL_CONTENT_DIV_ID));

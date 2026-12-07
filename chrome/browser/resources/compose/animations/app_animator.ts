@@ -83,7 +83,7 @@ export class ComposeAppAnimator extends Animator {
           '#bodyAndFooter',
           [
             {height: `${bodyHeight}px`},
-            {height: `var(--compose-loading-body-and-footer-height)`},
+            {height: 'var(--compose-loading-body-and-footer-height)'},
           ],
           {duration: 250, easing: STANDARD_EASING}, !isMac),
 

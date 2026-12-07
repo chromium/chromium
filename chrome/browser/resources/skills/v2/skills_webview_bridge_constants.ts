@@ -137,7 +137,7 @@ export function getChromePathForRemoteUrl(url: URL): string {
       !url.pathname.startsWith(REMOTE_PATH_PREFIX)) {
     console.warn(
         `URL "${url.href}" does not match primary ` +
-        `origin or expected path prefix.`);
+        'origin or expected path prefix.');
     return '/browse';
   }
   return url.pathname.substring(REMOTE_PATH_PREFIX.length);

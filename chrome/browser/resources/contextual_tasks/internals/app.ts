@@ -378,7 +378,7 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
         !url.hostname.endsWith('.googlers.com') &&
         url.hostname !== 'google.com' && url.hostname !== 'googlers.com') {
       this.forcedHostError_ =
-          `Error: URL must be a Google domain (.google.com or .googlers.com)`;
+          'Error: URL must be a Google domain (.google.com or .googlers.com)';
       return;
     }
     // LINT.ThenChange(//components/contextual_tasks/public/features.cc:AllowedHosts)

@@ -201,7 +201,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
       },
       placeholderText: {
         type: String,
-        computed: `computePlaceholderText(pageContentType)`,
+        computed: 'computePlaceholderText(pageContentType)',
       },
       showErrorState: {
         type: Boolean,
@@ -936,9 +936,9 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     if (widthBasedHeight <= newContainerHeight) {
       privacyNotice.style.insetBlockStart =
           `${(newContainerHeight - widthBasedHeight) / 2 + 12}px`;
-      privacyNotice.style.insetInlineEnd = `62px`;
+      privacyNotice.style.insetInlineEnd = '62px';
     } else {
-      privacyNotice.style.insetBlockStart = `12px`;
+      privacyNotice.style.insetBlockStart = '12px';
       privacyNotice.style.insetInlineEnd =
           `${(newContainerWidth - heightBasedWidth) / 2 + 62}px`;
     }

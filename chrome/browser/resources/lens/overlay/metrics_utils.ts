@@ -39,7 +39,7 @@ export enum LensOverlaySelectionCloseButtonEvent {
 export function recordContextMenuOptionShown(
     invocationSource: string, contextMenuOption: ContextMenuOption) {
   chrome.metricsPrivate.recordEnumerationValue(
-      `Lens.Overlay.ContextMenuOption.Shown`, contextMenuOption,
+      'Lens.Overlay.ContextMenuOption.Shown', contextMenuOption,
       ContextMenuOption.COUNT);
   chrome.metricsPrivate.recordEnumerationValue(
       `Lens.Overlay.ByInvocationSource.${
@@ -99,7 +99,7 @@ export function recordLensOverlaySelectionCloseButtonShown(
       LensOverlaySelectionCloseButtonEvent.SHOWN,
       LensOverlaySelectionCloseButtonEvent.COUNT);
   chrome.metricsPrivate.recordEnumerationValue(
-      `Lens.Overlay.SelectionState.CloseButtonEvent`,
+      'Lens.Overlay.SelectionState.CloseButtonEvent',
       LensOverlaySelectionCloseButtonEvent.SHOWN,
       LensOverlaySelectionCloseButtonEvent.COUNT);
 }
@@ -112,7 +112,7 @@ export function recordLensOverlaySelectionCloseButtonUsed(
       LensOverlaySelectionCloseButtonEvent.USED,
       LensOverlaySelectionCloseButtonEvent.COUNT);
   chrome.metricsPrivate.recordEnumerationValue(
-      `Lens.Overlay.SelectionState.CloseButtonEvent`,
+      'Lens.Overlay.SelectionState.CloseButtonEvent',
       LensOverlaySelectionCloseButtonEvent.USED,
       LensOverlaySelectionCloseButtonEvent.COUNT);
 }

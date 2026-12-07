@@ -16,7 +16,7 @@ export function getHtml(this: SettingsMenuElement) {
         ${this.options_.map((item, index) => html`
           ${item.showSeparator ? html`
             <hr class="separator" aria-hidden="true">
-          ` : ``}
+          ` : ''}
           <button class="menu-row dropdown-item" id="${item.id}" role="menuitem"
               data-index="${index}" title="${item.ariaLabel || item.title}"
               aria-label="${item.ariaLabel || item.title}"

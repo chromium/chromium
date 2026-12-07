@@ -145,7 +145,7 @@ export class DataModelAdapter {
         value: splitCollection,
         children: [],
         label: this.formatSplitLabel(splitCollection.visualData),
-        displayName: `Split`,
+        displayName: 'Split',
       };
       node.children.forEach(
           (childNode: Node, childIndex: number) =>

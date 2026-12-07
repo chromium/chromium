@@ -454,7 +454,7 @@ export class GlicSelectionOverlayElement extends
     // bookmark bar, or tabstrip bounds offset in C++ capture).
     if (shouldApplyMargins) {
       console.error(
-          `[SelectionOverlayDebug] ` +
+          '[SelectionOverlayDebug] ' +
           `container=${containerWidth}x${containerHeight}, ` +
           `screenshot=${screenshotWidth}x${screenshotHeight}, ` +
           `dpr=${dpr}, ` +

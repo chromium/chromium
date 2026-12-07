@@ -26,7 +26,7 @@ export function getHtml(this: GroupedActionMenuElement) {
             </span>
             ${group.header.shortcut ? html`
               <span class="shortcut-text">${group.header.shortcut}</span>
-            ` : ``}
+            ` : ''}
           </div>
           ${group.items.map((item, itemIndex) => html`
             <button id="${this.getItemId_(groupIndex, itemIndex)}"

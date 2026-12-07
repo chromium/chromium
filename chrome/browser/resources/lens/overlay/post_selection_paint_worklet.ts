@@ -10,10 +10,10 @@ class PostSelectionWorklet {
   // this adds extra complexity to the rendering logic.
   static get inputProperties() {
     return [
-      `--post-selection-corner-horizontal-length`,
-      `--post-selection-corner-vertical-length`,
-      `--post-selection-corner-radius`,
-      `--post-selection-corner-width`,
+      '--post-selection-corner-horizontal-length',
+      '--post-selection-corner-vertical-length',
+      '--post-selection-corner-radius',
+      '--post-selection-corner-width',
     ];
   }
 

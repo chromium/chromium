@@ -1475,7 +1475,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     // Set the bottom of the rect instead of the top to allow the composebox to
     // expand upwards.
     const style: string[] = [
-      `--composebox-margin-bottom: 0;`,  // Need to remove margin on the child
+      '--composebox-margin-bottom: 0;',  // Need to remove margin on the child
                                          // container.
       // <if expr="is_android">
       `--composebox-max-width: ${relativeRect.width}px;`,
@@ -1485,9 +1485,9 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
       `bottom: ${this.offsetHeight - relativeRect.bottom}px;`,
       `left: ${relativeRect.left}px;`,
       `width: ${relativeRect.width}px;`,
-      `margin: 0;`,
-      `max-width: none;`,
-      `min-width: 0;`,
+      'margin: 0;',
+      'max-width: none;',
+      'min-width: 0;',
     ];
     return style.join(' ');
   }
@@ -1508,9 +1508,9 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
       `bottom: ${this.offsetHeight - relativeRectTop + bottomGap}px;`,
       `left: ${relativeRectLeft}px;`,
       `width: ${width}px;`,
-      `margin: 0;`,
-      `max-width: none;`,
-      `min-width: 0;`,
+      'margin: 0;',
+      'max-width: none;',
+      'min-width: 0;',
     ].join(' ');
   }
   // </if>

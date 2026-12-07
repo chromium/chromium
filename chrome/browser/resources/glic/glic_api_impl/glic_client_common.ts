@@ -95,7 +95,7 @@ export function createDelegationProxy<
           throw new Error(
               `Method conflict detected: '${
                   method}' is defined on multiple delegates ` +
-              `or is shadowed by a property on the target object.`);
+              'or is shadowed by a property on the target object.');
         }
         registeredMethods.add(method);
       }

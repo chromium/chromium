@@ -56,7 +56,7 @@ export class DnsView extends DivView {
             });
           } else {
             const div = addNode(span, 'div');
-            div.textContent = `No alternative endpoints.`;
+            div.textContent = 'No alternative endpoints.';
             div.style.fontWeight = 'bold';
           }
         })

@@ -126,7 +126,7 @@ suite('IPH', function() {
         window.getComputedStyle(visualTarget, '::before').animationName,
         `Button ${tagName} should ${
             prefersReducedMotion ? 'suppress pulse' : 'pulse'} when ` +
-            `help-anchor-highlight is active`);
+            'help-anchor-highlight is active');
     assertEquals(
         '1', window.getComputedStyle(visualTarget, '::before').opacity,
         `Button ${tagName} pulse layer should have opacity: 1`);
