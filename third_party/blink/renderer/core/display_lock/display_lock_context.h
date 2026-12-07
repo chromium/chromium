@@ -221,8 +221,7 @@ class CORE_EXPORT DisplayLockContext final
   void NotifySubtreeGainedSelection();
 
   void SetNeedsPrePaintSubtreeWalk(PrePaintSubtreeWalkReasons reasons) {
-    pre_paint_subtree_walk_reasons_ = reasons;
-    // TODO(crbug.com/547894783): Clear this after update.
+    pre_paint_subtree_walk_reasons_.PutAll(reasons);
     needs_pre_paint_subtree_walk_ = true;
   }
 

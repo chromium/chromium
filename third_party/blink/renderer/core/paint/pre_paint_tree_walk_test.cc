@@ -748,6 +748,43 @@ TEST_P(PrePaintTreeWalkTest,
             10.f);
 }
 
+TEST_P(PrePaintTreeWalkTest, DisplayLockUnionsPrePaintSubtreeWalkReasons) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #lock { contain: strict; width: 100px; height: 100px; }
+      #child { width: 50px; height: 50px; }
+    </style>
+    <div id="ancestor">
+      <div id="lock"><div id="child"></div></div>
+    </div>
+  )HTML");
+
+  auto* ancestor = GetElementById("ancestor");
+  auto* lock = GetElementById("lock");
+  auto* child = GetLayoutObjectByElementId("child");
+  lock->setAttribute(html_names::kStyleAttr,
+                     AtomicString("content-visibility: hidden"));
+  UpdateAllLifecyclePhasesForTest();
+
+  // First blocked walk records kBlockingWheelEventHandler.
+  auto* listener = MakeGarbageCollected<PrePaintTreeWalkMockEventListener>();
+  ancestor->addEventListener(event_type_names::kWheel, listener);
+  UpdateAllLifecyclePhasesForTest();
+
+  // Second blocked walk records kEffectiveAllowedTouchAction and must not
+  // overwrite the earlier wheel reason.
+  ancestor->addEventListener(event_type_names::kTouchstart, listener);
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_FALSE(child->InsideBlockingTouchEventHandler());
+  EXPECT_FALSE(child->InsideBlockingWheelEventHandler());
+
+  lock->removeAttribute(html_names::kStyleAttr);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(child->InsideBlockingTouchEventHandler());
+  EXPECT_TRUE(child->InsideBlockingWheelEventHandler());
+}
+
 class SoftNavigationPrePaintTreeWalkTest : public RenderingTest {
  public:
   SoftNavigationPrePaintTreeWalkTest() = default;
