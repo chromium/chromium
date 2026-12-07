@@ -57,6 +57,8 @@
 #import "components/translate/core/browser/translate_prefs.h"
 #import "components/translate/core/language_detection/language_detection_model.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
+#import "ios/chrome/browser/default_browser/model/features.h"
+#import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "ios/chrome/browser/home_customization/model/home_background_customization_service.h"
 #import "ios/chrome/browser/home_customization/model/home_background_customization_service_factory.h"
 #import "ios/chrome/browser/home_customization/model/user_uploaded_image_manager_factory.h"
@@ -2246,4 +2248,61 @@ TEST_F(OverflowMenuMediatorTest, TestDisconnectCleanup) {
   // Calling `-disconnect` again does not unregister twice.
   [mediator_ disconnect];
   EXPECT_EQ(1, second_vc.unregisterCount);
+}
+
+// Tests that only the destination default browser promo is shown when the
+// destination promo type is enabled, and that the promo is dismissed once.
+TEST_F(OverflowMenuMediatorTest, DefaultBrowserPromoShowsOnlyDestination) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kDefaultBrowserPromoOverflowMenu,
+      {{kDefaultBrowserPromoOverflowMenuTypeParam, "0"}});
+  ClearDefaultBrowserPromoData();
+  EXPECT_CALL(tracker_, ShouldTriggerHelpUI(_)).WillRepeatedly(Return(true));
+  EXPECT_CALL(tracker_, Dismissed(_)).Times(testing::AnyNumber());
+  EXPECT_CALL(
+      tracker_,
+      Dismissed(testing::Ref(
+          feature_engagement::
+              kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
+      .Times(1);
+
+  CreateMediator(/*incognito=*/NO);
+  mediator_.engagementTracker = &tracker_;
+  mediator_.model = model_;
+
+  EXPECT_NE(nil, GetDestination(kToolsMenuDefaultBrowserId));
+  EXPECT_EQ(nil, GetAction(kToolsMenuDefaultBrowserId));
+
+  // Disconnects while `kDefaultBrowserPromoOverflowMenu` is still enabled, as
+  // dismissing the promo requires the feature.
+  [mediator_ disconnect];
+}
+
+// Tests that only the shortcut default browser promo is shown when the
+// shortcuts promo type is enabled, and that the promo is dismissed once.
+TEST_F(OverflowMenuMediatorTest, DefaultBrowserPromoShowsOnlyShortcut) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kDefaultBrowserPromoOverflowMenu,
+      {{kDefaultBrowserPromoOverflowMenuTypeParam, "1"}});
+  ClearDefaultBrowserPromoData();
+  EXPECT_CALL(tracker_, ShouldTriggerHelpUI(_)).WillRepeatedly(Return(true));
+  EXPECT_CALL(tracker_, Dismissed(_)).Times(testing::AnyNumber());
+  EXPECT_CALL(tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
+      .Times(1);
+
+  CreateMediator(/*incognito=*/NO);
+  mediator_.engagementTracker = &tracker_;
+  mediator_.model = model_;
+
+  EXPECT_NE(nil, GetAction(kToolsMenuDefaultBrowserId));
+  EXPECT_EQ(nil, GetDestination(kToolsMenuDefaultBrowserId));
+
+  // Disconnects while `kDefaultBrowserPromoOverflowMenu` is still enabled, as
+  // dismissing the promo requires the feature.
+  [mediator_ disconnect];
 }
