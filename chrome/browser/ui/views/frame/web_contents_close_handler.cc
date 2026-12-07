@@ -30,7 +30,9 @@ void WebContentsCloseHandler::ActiveTabChanged() {
 }
 
 void WebContentsCloseHandler::WillCloseAllTabs() {
-  CHECK(!in_close_, base::NotFatalUntil::M162);
+  // TODO(crbug.com/590968606): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!in_close_);
   in_close_ = true;
   tab_changed_after_clone_ = false;
   delegate_->CloneWebContentsLayer();
