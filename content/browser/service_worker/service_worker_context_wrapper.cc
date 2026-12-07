@@ -993,7 +993,7 @@ void ServiceWorkerContextWrapper::DidStartServiceWorkerForMessageDispatch(
           .GetOrCreateHost(version)
           ->CreateCompleteObjectInfoToSend();
 
-  int request_id = version->StartRequest(
+  ServiceWorkerRequestId request_id = version->StartRequest(
       ServiceWorkerMetrics::EventType::MESSAGE,
       WrapResultCallbackToTakeStatusCode(std::move(result_callback)));
   version->endpoint()->DispatchExtendableMessageEvent(

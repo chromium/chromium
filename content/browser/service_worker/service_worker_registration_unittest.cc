@@ -32,6 +32,7 @@
 #include "content/browser/service_worker/service_worker_host.h"
 #include "content/browser/service_worker/service_worker_register_job.h"
 #include "content/browser/service_worker/service_worker_registration_object_host.h"
+#include "content/browser/service_worker/service_worker_request_id.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/browser/service_worker/test_service_worker_observer.h"
 #include "content/browser/storage_partition_impl.h"
@@ -62,7 +63,7 @@ namespace {
 // From service_worker_registration.cc.
 constexpr base::TimeDelta kMaxLameDuckTime = base::Minutes(5);
 
-int CreateInflightRequest(ServiceWorkerVersion* version) {
+ServiceWorkerRequestId CreateInflightRequest(ServiceWorkerVersion* version) {
   EXPECT_EQ(blink::ServiceWorkerStatusCode::kOk, StartServiceWorker(version));
   return version->StartRequest(ServiceWorkerMetrics::EventType::PUSH,
                                base::DoNothing());
@@ -504,7 +505,9 @@ class ServiceWorkerActivationTest : public ServiceWorkerRegistrationTest,
   bool devtools_should_be_attached() const { return GetParam(); }
 
   ServiceWorkerRegistration* registration() { return registration_.get(); }
-  int inflight_request_id() const { return inflight_request_id_; }
+  ServiceWorkerRequestId inflight_request_id() const {
+    return inflight_request_id_;
+  }
 
   void AddControllee() {
     (*service_worker_client_)
@@ -571,7 +574,7 @@ class ServiceWorkerActivationTest : public ServiceWorkerRegistrationTest,
   raw_ptr<FakeServiceWorker> version_2_service_worker_ = nullptr;
 
   std::unique_ptr<ScopedServiceWorkerClient> service_worker_client_;
-  int inflight_request_id_ = -1;
+  ServiceWorkerRequestId inflight_request_id_;
 };
 
 // Test activation triggered by finishing all requests.

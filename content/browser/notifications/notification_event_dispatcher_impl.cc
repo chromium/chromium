@@ -243,7 +243,7 @@ void DispatchNotificationClickEventOnWorker(
     return;
   }
 
-  int request_id = service_worker->StartRequest(
+  ServiceWorkerRequestId request_id = service_worker->StartRequest(
       ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, std::move(callback));
 
   int action_index_int = -1 /* no value */;
@@ -325,7 +325,7 @@ void DispatchNotificationCloseEventOnWorker(
     return;
   }
 
-  int request_id = service_worker->StartRequest(
+  ServiceWorkerRequestId request_id = service_worker->StartRequest(
       ServiceWorkerMetrics::EventType::NOTIFICATION_CLOSE, std::move(callback));
 
   service_worker->endpoint()->DispatchNotificationCloseEvent(

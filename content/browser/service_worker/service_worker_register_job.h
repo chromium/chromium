@@ -14,6 +14,7 @@
 #include "base/memory/weak_ptr.h"
 #include "content/browser/service_worker/service_worker_register_job_base.h"
 #include "content/browser/service_worker/service_worker_registration.h"
+#include "content/browser/service_worker/service_worker_request_id.h"
 #include "content/browser/service_worker/service_worker_update_checker.h"
 #include "content/browser/worker_host/worker_script_fetcher.h"
 #include "content/public/browser/global_routing_id.h"
@@ -176,7 +177,7 @@ class ServiceWorkerRegisterJob : public ServiceWorkerRegisterJobBase {
   void OnStoreRegistrationComplete(blink::ServiceWorkerStatusCode status);
   void InstallAndContinue();
   void DispatchInstallEvent(blink::ServiceWorkerStatusCode start_worker_status);
-  void OnInstallFinished(int request_id,
+  void OnInstallFinished(ServiceWorkerRequestId request_id,
                          blink::mojom::ServiceWorkerEventStatus event_status,
                          uint32_t fetch_count);
   void OnInstallFailed(uint32_t fetch_count,

@@ -125,7 +125,7 @@ void BackgroundFetchEventDispatcher::DispatchBackgroundFetchAbortEvent(
 void BackgroundFetchEventDispatcher::DoDispatchBackgroundFetchAbortEvent(
     blink::mojom::BackgroundFetchRegistrationPtr registration,
     scoped_refptr<ServiceWorkerVersion> service_worker_version,
-    int request_id) {
+    ServiceWorkerRequestId request_id) {
   CHECK(service_worker_version, base::NotFatalUntil::M158);
   CHECK(registration, base::NotFatalUntil::M158);
   service_worker_version->endpoint()->DispatchBackgroundFetchAbortEvent(
@@ -156,7 +156,7 @@ void BackgroundFetchEventDispatcher::DispatchBackgroundFetchClickEvent(
 void BackgroundFetchEventDispatcher::DoDispatchBackgroundFetchClickEvent(
     blink::mojom::BackgroundFetchRegistrationPtr registration,
     scoped_refptr<ServiceWorkerVersion> service_worker_version,
-    int request_id) {
+    ServiceWorkerRequestId request_id) {
   CHECK(service_worker_version, base::NotFatalUntil::M158);
   CHECK(registration, base::NotFatalUntil::M158);
   service_worker_version->endpoint()->DispatchBackgroundFetchClickEvent(
@@ -185,7 +185,7 @@ void BackgroundFetchEventDispatcher::DispatchBackgroundFetchFailEvent(
 void BackgroundFetchEventDispatcher::DoDispatchBackgroundFetchFailEvent(
     blink::mojom::BackgroundFetchRegistrationPtr registration,
     scoped_refptr<ServiceWorkerVersion> service_worker_version,
-    int request_id) {
+    ServiceWorkerRequestId request_id) {
   CHECK(service_worker_version, base::NotFatalUntil::M158);
   CHECK(registration, base::NotFatalUntil::M158);
   service_worker_version->endpoint()->DispatchBackgroundFetchFailEvent(
@@ -216,7 +216,7 @@ void BackgroundFetchEventDispatcher::DispatchBackgroundFetchSuccessEvent(
 void BackgroundFetchEventDispatcher::DoDispatchBackgroundFetchSuccessEvent(
     blink::mojom::BackgroundFetchRegistrationPtr registration,
     scoped_refptr<ServiceWorkerVersion> service_worker_version,
-    int request_id) {
+    ServiceWorkerRequestId request_id) {
   CHECK(service_worker_version, base::NotFatalUntil::M158);
   CHECK(registration, base::NotFatalUntil::M158);
   service_worker_version->endpoint()->DispatchBackgroundFetchSuccessEvent(
@@ -271,7 +271,7 @@ void BackgroundFetchEventDispatcher::DispatchEvent(
     return;
   }
 
-  int request_id = service_worker_version->StartRequest(
+  ServiceWorkerRequestId request_id = service_worker_version->StartRequest(
       event,
       base::BindOnce(&BackgroundFetchEventDispatcher::DidDispatchEvent, event,
                      std::move(finished_closure), DispatchPhase::DISPATCHING));

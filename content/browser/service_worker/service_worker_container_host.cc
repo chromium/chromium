@@ -1315,7 +1315,7 @@ void DispatchExtendableMessageEventAfterStartWorker(
     return;
   }
 
-  int request_id;
+  ServiceWorkerRequestId request_id;
   if (timeout) {
     request_id = worker->StartRequestWithCustomTimeout(
         ServiceWorkerMetrics::EventType::MESSAGE, std::move(callback), *timeout,

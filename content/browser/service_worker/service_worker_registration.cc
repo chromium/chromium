@@ -676,7 +676,7 @@ void ServiceWorkerRegistration::DispatchActivateEvent(
   DCHECK_EQ(blink::EmbeddedWorkerStatus::kRunning,
             activating_version->running_status())
       << "Worker stopped too soon after it was started.";
-  int request_id = activating_version->StartRequest(
+  ServiceWorkerRequestId request_id = activating_version->StartRequest(
       ServiceWorkerMetrics::EventType::ACTIVATE,
       base::BindOnce(&ServiceWorkerRegistration::OnActivateEventFinished, this,
                      activating_version));

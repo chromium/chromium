@@ -13,6 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "content/browser/service_worker/service_worker_metrics.h"
+#include "content/browser/service_worker/service_worker_request_id.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/system/data_pipe.h"
@@ -113,7 +114,7 @@ class CONTENT_EXPORT ServiceWorkerFetchDispatcher {
   void DidFailToDispatch(std::unique_ptr<ResponseCallback> callback,
                          blink::ServiceWorkerStatusCode status);
   void DidFail(blink::ServiceWorkerStatusCode status);
-  void DidFinish(int request_id,
+  void DidFinish(ServiceWorkerRequestId request_id,
                  FetchEventResult fetch_result,
                  blink::mojom::FetchAPIResponsePtr response,
                  blink::mojom::ServiceWorkerStreamHandlePtr body_as_stream,
@@ -133,7 +134,7 @@ class CONTENT_EXPORT ServiceWorkerFetchDispatcher {
   static void OnFetchEventFinished(
       base::WeakPtr<ServiceWorkerFetchDispatcher> fetch_dispatcher,
       ServiceWorkerVersion* version,
-      int event_finish_id,
+      ServiceWorkerRequestId event_finish_id,
       scoped_refptr<URLLoaderAssets> url_loader_assets,
       blink::mojom::ServiceWorkerEventStatus status);
 

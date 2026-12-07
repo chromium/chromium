@@ -802,7 +802,7 @@ void ServiceWorkerRegisterJob::DispatchInstallEvent(
   DCHECK_EQ(blink::EmbeddedWorkerStatus::kRunning,
             new_version()->running_status())
       << "Worker stopped too soon after it was started.";
-  int request_id = new_version()->StartRequest(
+  ServiceWorkerRequestId request_id = new_version()->StartRequest(
       ServiceWorkerMetrics::EventType::INSTALL,
       base::BindOnce(&ServiceWorkerRegisterJob::OnInstallFailed,
                      weak_factory_.GetWeakPtr(), /*fetch_count=*/0));
@@ -813,7 +813,7 @@ void ServiceWorkerRegisterJob::DispatchInstallEvent(
 }
 
 void ServiceWorkerRegisterJob::OnInstallFinished(
-    int request_id,
+    ServiceWorkerRequestId request_id,
     blink::mojom::ServiceWorkerEventStatus event_status,
     uint32_t fetch_count) {
   bool succeeded =

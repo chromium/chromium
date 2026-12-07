@@ -604,7 +604,7 @@ class ServiceWorkerVersionBrowserTest : public ContentBrowserTest {
     version_->SetStatus(ServiceWorkerVersion::INSTALLING);
 
     auto callback_pair = base::SplitOnceCallback(std::move(callback));
-    int request_id = version_->StartRequest(
+    ServiceWorkerRequestId request_id = version_->StartRequest(
         ServiceWorkerMetrics::EventType::INSTALL,
         base::BindLambdaForTesting(
             [&](blink::ServiceWorkerStatusCode error_status) {
@@ -616,7 +616,7 @@ class ServiceWorkerVersionBrowserTest : public ContentBrowserTest {
   }
 
   void ReceiveInstallEvent(ServiceWorkerVersion::StatusCallback callback,
-                           int request_id,
+                           ServiceWorkerRequestId request_id,
                            blink::mojom::ServiceWorkerEventStatus status,
                            uint32_t fetch_count) {
     version_->FinishRequestWithFetchCount(
@@ -647,7 +647,7 @@ class ServiceWorkerVersionBrowserTest : public ContentBrowserTest {
     // it is called the "error callback" to StartRequest().
     // TODO(crbug.com/40792768): Clean up the callback handling for
     // StartRequest().
-    int request_id = version_->StartRequest(
+    ServiceWorkerRequestId request_id = version_->StartRequest(
         ServiceWorkerMetrics::EventType::ACTIVATE, std::move(callback));
     version_->endpoint()->DispatchActivateEvent(
         version_->CreateSimpleEventCallback(request_id));

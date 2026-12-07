@@ -173,7 +173,7 @@ void PushMessagingRouter::DeliverMessageToWorker(
     return;
   }
 
-  int request_id;
+  ServiceWorkerRequestId request_id;
   if (base::FeatureList::IsEnabled(
           features::kServiceWorkerSoftUpdateOnFunctionalEvent)) {
     request_id =
@@ -330,7 +330,7 @@ void PushMessagingRouter::FireSubscriptionChangeEventToWorker(
     return;
   }
 
-  int request_id;
+  ServiceWorkerRequestId request_id;
   if (base::FeatureList::IsEnabled(
           features::kServiceWorkerSoftUpdateOnFunctionalEvent)) {
     request_id =

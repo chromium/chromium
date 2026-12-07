@@ -21,6 +21,7 @@
 #include "content/browser/background_sync/background_sync_metrics.h"
 #include "content/browser/background_sync/background_sync_network_observer.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
+#include "content/browser/service_worker/service_worker_request_id.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/background_sync_controller.h"
 #include "content/public/browser/browser_context.h"
@@ -254,7 +255,7 @@ base::TimeDelta GetNextEventDelay(
 }
 
 void OnSyncEventFinished(scoped_refptr<ServiceWorkerVersion> active_version,
-                         int request_id,
+                         ServiceWorkerRequestId request_id,
                          ServiceWorkerVersion::StatusCallback callback,
                          blink::mojom::ServiceWorkerEventStatus status) {
   if (!active_version->FinishRequest(
@@ -1353,10 +1354,11 @@ void BackgroundSyncManager::DispatchSyncEvent(
 
   auto split_callback = base::SplitOnceCallback(std::move(callback));
 
-  int request_id = active_version->StartRequestWithCustomTimeout(
-      ServiceWorkerMetrics::EventType::SYNC, std::move(split_callback.first),
-      parameters_->max_sync_event_duration,
-      ServiceWorkerVersion::CONTINUE_ON_TIMEOUT);
+  ServiceWorkerRequestId request_id =
+      active_version->StartRequestWithCustomTimeout(
+          ServiceWorkerMetrics::EventType::SYNC,
+          std::move(split_callback.first), parameters_->max_sync_event_duration,
+          ServiceWorkerVersion::CONTINUE_ON_TIMEOUT);
 
   active_version->endpoint()->DispatchSyncEvent(
       tag, last_chance, parameters_->max_sync_event_duration,
@@ -1396,10 +1398,11 @@ void BackgroundSyncManager::DispatchPeriodicSyncEvent(
 
   auto split_callback = base::SplitOnceCallback(std::move(callback));
 
-  int request_id = active_version->StartRequestWithCustomTimeout(
-      ServiceWorkerMetrics::EventType::PERIODIC_SYNC,
-      std::move(split_callback.first), parameters_->max_sync_event_duration,
-      ServiceWorkerVersion::CONTINUE_ON_TIMEOUT);
+  ServiceWorkerRequestId request_id =
+      active_version->StartRequestWithCustomTimeout(
+          ServiceWorkerMetrics::EventType::PERIODIC_SYNC,
+          std::move(split_callback.first), parameters_->max_sync_event_duration,
+          ServiceWorkerVersion::CONTINUE_ON_TIMEOUT);
 
   active_version->endpoint()->DispatchPeriodicSyncEvent(
       tag, parameters_->max_sync_event_duration,

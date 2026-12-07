@@ -134,7 +134,7 @@ void PaymentEventDispatcher::DispatchAbortPaymentEvent(
 
   CHECK(active_version, base::NotFatalUntil::M160);
 
-  int event_finish_id = active_version->StartRequest(
+  ServiceWorkerRequestId event_finish_id = active_version->StartRequest(
       ServiceWorkerMetrics::EventType::CAN_MAKE_PAYMENT, base::DoNothing());
 
   // This object self-deletes after either success or error callback is
@@ -185,7 +185,7 @@ void PaymentEventDispatcher::DispatchCanMakePaymentEvent(
 
   CHECK(active_version, base::NotFatalUntil::M160);
 
-  int event_finish_id = active_version->StartRequest(
+  ServiceWorkerRequestId event_finish_id = active_version->StartRequest(
       ServiceWorkerMetrics::EventType::CAN_MAKE_PAYMENT, base::DoNothing());
 
   // This object self-deletes after either success or error callback is
@@ -238,7 +238,7 @@ void PaymentEventDispatcher::DispatchPaymentRequestEvent(
 
   CHECK(active_version, base::NotFatalUntil::M160);
 
-  int event_finish_id = active_version->StartRequest(
+  ServiceWorkerRequestId event_finish_id = active_version->StartRequest(
       ServiceWorkerMetrics::EventType::PAYMENT_REQUEST, base::DoNothing());
 
   invoke_respond_with_callback_ = std::make_unique<InvokeRespondWithCallback>(

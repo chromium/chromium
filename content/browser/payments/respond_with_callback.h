@@ -7,6 +7,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
+#include "content/browser/service_worker/service_worker_request_id.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/payment_app_provider.h"
 #include "content/public/browser/payment_app_provider_util.h"
@@ -57,7 +58,7 @@ class RespondWithCallback
   void ClearRespondWithCallbackAndCloseWindow();
 
  private:
-  int request_id_;
+  ServiceWorkerRequestId request_id_;
   scoped_refptr<ServiceWorkerVersion> service_worker_version_;
   base::WeakPtr<PaymentEventDispatcher> event_dispatcher_;
   mojo::Receiver<payments::mojom::PaymentHandlerResponseCallback> receiver_{

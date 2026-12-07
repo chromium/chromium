@@ -4,6 +4,8 @@
 
 #include "content/browser/service_worker/service_worker_fetch_dispatcher.h"
 
+#include <inttypes.h>
+
 #include <optional>
 #include <string>
 #include <utility>
@@ -133,9 +135,11 @@ class DelegatingURLLoaderClient final : public network::mojom::URLLoaderClient {
     }
   }
 
-  void MaybeReportToDevTools(WorkerId worker_id, int fetch_event_id) {
+  void MaybeReportToDevTools(WorkerId worker_id,
+                             ServiceWorkerRequestId fetch_event_id) {
     worker_id_ = worker_id;
-    devtools_request_id_ = base::StringPrintf("preload-%d", fetch_event_id);
+    devtools_request_id_ =
+        base::StringPrintf("preload-%" PRId64, fetch_event_id.value());
     MaybeRunDevToolsCallbacks();
   }
 
@@ -358,7 +362,7 @@ class ServiceWorkerFetchDispatcher::ResponseCallback
 
   ~ResponseCallback() override { DCHECK(fetch_event_id_.has_value()); }
 
-  void set_fetch_event_id(int id) {
+  void set_fetch_event_id(ServiceWorkerRequestId id) {
     DCHECK(!fetch_event_id_);
     fetch_event_id_ = id;
   }
@@ -409,7 +413,7 @@ class ServiceWorkerFetchDispatcher::ResponseCallback
   static void HandleResponse(
       base::WeakPtr<ServiceWorkerFetchDispatcher> fetch_dispatcher,
       ServiceWorkerVersion* version,
-      std::optional<int> fetch_event_id,
+      std::optional<ServiceWorkerRequestId> fetch_event_id,
       blink::mojom::FetchAPIResponsePtr response,
       blink::mojom::ServiceWorkerStreamHandlePtr body_as_stream,
       FetchEventResult fetch_result,
@@ -435,7 +439,7 @@ class ServiceWorkerFetchDispatcher::ResponseCallback
   // Must be set to a non-nullopt value before the corresponding mojo
   // handle is passed to the other end (i.e. before any of OnResponse*
   // is called).
-  std::optional<int> fetch_event_id_;
+  std::optional<ServiceWorkerRequestId> fetch_event_id_;
 };
 
 // This class keeps the URL loader related assets alive while the FetchEvent is
@@ -462,7 +466,7 @@ class ServiceWorkerFetchDispatcher::URLLoaderAssets
   URLLoaderAssets& operator=(const URLLoaderAssets&) = delete;
 
   void MaybeReportToDevTools(std::pair<ChildProcessId, int> worker_id,
-                             int fetch_event_id) {
+                             ServiceWorkerRequestId fetch_event_id) {
     url_loader_client_->MaybeReportToDevTools(worker_id, fetch_event_id);
   }
 
@@ -621,11 +625,11 @@ void ServiceWorkerFetchDispatcher::DispatchFetchEvent() {
   ResponseCallback* response_callback_rawptr = response_callback.get();
 
   // Set up the fetch event.
-  int fetch_event_id = version_->StartRequest(
+  ServiceWorkerRequestId fetch_event_id = version_->StartRequest(
       GetEventType(),
       base::BindOnce(&ServiceWorkerFetchDispatcher::DidFailToDispatch,
                      weak_factory_.GetWeakPtr(), std::move(response_callback)));
-  int event_finish_id = version_->StartRequest(
+  ServiceWorkerRequestId event_finish_id = version_->StartRequest(
       ServiceWorkerMetrics::EventType::FETCH_WAITUNTIL, base::DoNothing());
   response_callback_rawptr->set_fetch_event_id(fetch_event_id);
 
@@ -686,7 +690,7 @@ void ServiceWorkerFetchDispatcher::DidFail(
 }
 
 void ServiceWorkerFetchDispatcher::DidFinish(
-    int request_id,
+    ServiceWorkerRequestId request_id,
     FetchEventResult fetch_result,
     blink::mojom::FetchAPIResponsePtr response,
     blink::mojom::ServiceWorkerStreamHandlePtr body_as_stream,
@@ -822,7 +826,7 @@ bool ServiceWorkerFetchDispatcher::IsEventDispatched() const {
 void ServiceWorkerFetchDispatcher::OnFetchEventFinished(
     base::WeakPtr<ServiceWorkerFetchDispatcher> fetch_dispatcher,
     ServiceWorkerVersion* version,
-    int event_finish_id,
+    ServiceWorkerRequestId event_finish_id,
     scoped_refptr<URLLoaderAssets> url_loader_assets,
     blink::mojom::ServiceWorkerEventStatus status) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);

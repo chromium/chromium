@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "content/browser/service_worker/service_worker_metrics.h"
+#include "content/browser/service_worker/service_worker_request_id.h"
 #include "content/common/content_export.h"
 #include "third_party/blink/public/mojom/background_fetch/background_fetch.mojom.h"
 
@@ -70,7 +71,7 @@ class CONTENT_EXPORT BackgroundFetchEventDispatcher {
  private:
   using ServiceWorkerLoadedCallback =
       base::OnceCallback<void(scoped_refptr<ServiceWorkerVersion>,
-                              int request_id)>;
+                              ServiceWorkerRequestId request_id)>;
 
   // Dispatches the `backgroundfetchabort` event, which indicates that an active
   // background fetch was aborted by the user or another external event.
@@ -135,19 +136,19 @@ class CONTENT_EXPORT BackgroundFetchEventDispatcher {
   static void DoDispatchBackgroundFetchAbortEvent(
       blink::mojom::BackgroundFetchRegistrationPtr registration,
       scoped_refptr<ServiceWorkerVersion> service_worker_version,
-      int request_id);
+      ServiceWorkerRequestId request_id);
   static void DoDispatchBackgroundFetchClickEvent(
       blink::mojom::BackgroundFetchRegistrationPtr registration,
       scoped_refptr<ServiceWorkerVersion> service_worker_version,
-      int request_id);
+      ServiceWorkerRequestId request_id);
   static void DoDispatchBackgroundFetchFailEvent(
       blink::mojom::BackgroundFetchRegistrationPtr registration,
       scoped_refptr<ServiceWorkerVersion> service_worker_version,
-      int request_id);
+      ServiceWorkerRequestId request_id);
   static void DoDispatchBackgroundFetchSuccessEvent(
       blink::mojom::BackgroundFetchRegistrationPtr registration,
       scoped_refptr<ServiceWorkerVersion> service_worker_version,
-      int request_id);
+      ServiceWorkerRequestId request_id);
 
   // Informs the DevToolsBackgroundServicesContextImpl of the completion event.
   void LogBackgroundFetchCompletionForDevTools(

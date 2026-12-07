@@ -39,6 +39,7 @@
 #include "content/browser/service_worker/service_worker_metrics.h"
 #include "content/browser/service_worker/service_worker_ping_controller.h"
 #include "content/browser/service_worker/service_worker_registration.h"
+#include "content/browser/service_worker/service_worker_request_id.h"
 #include "content/browser/service_worker/service_worker_script_cache_map.h"
 #include "content/browser/service_worker/service_worker_update_checker.h"
 #include "content/common/content_export.h"
@@ -357,13 +358,13 @@ class CONTENT_EXPORT ServiceWorkerVersion
       StatusCallback callback);
 
   // Like StartRequest(), but marks the request for soft-update on completion.
-  int StartRequestForFunctionalEvent(
+  ServiceWorkerRequestId StartRequestForFunctionalEvent(
       ServiceWorkerMetrics::EventType event_type,
       StatusCallback error_callback);
 
   // Like StartRequestWithCustomTimeout(), but marks the request for
   // soft-update on completion.
-  int StartRequestForFunctionalEventWithCustomTimeout(
+  ServiceWorkerRequestId StartRequestForFunctionalEventWithCustomTimeout(
       ServiceWorkerMetrics::EventType event_type,
       StatusCallback error_callback,
       const base::TimeDelta& timeout,
@@ -396,8 +397,9 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // call FinishRequest. EXCEPTION: If CreateSimpleEventCallback() is used,
   // `error_callback` is always called, even in the case of success.
   // TODO(http://crbug.com/1251834): Clean up this exception.
-  int StartRequest(ServiceWorkerMetrics::EventType event_type,
-                   StatusCallback error_callback);
+  ServiceWorkerRequestId StartRequest(
+      ServiceWorkerMetrics::EventType event_type,
+      StatusCallback error_callback);
 
   // Same as StartRequest, but allows the caller to specify a custom timeout for
   // the event, as well as the behavior for when the request times out.
@@ -406,10 +408,11 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // They are just ignored. Timeouts can be added to the
   // blink::mojom::ServiceWorker interface instead (see DispatchSyncEvent for an
   // example).
-  int StartRequestWithCustomTimeout(ServiceWorkerMetrics::EventType event_type,
-                                    StatusCallback error_callback,
-                                    const base::TimeDelta& timeout,
-                                    TimeoutBehavior timeout_behavior);
+  ServiceWorkerRequestId StartRequestWithCustomTimeout(
+      ServiceWorkerMetrics::EventType event_type,
+      StatusCallback error_callback,
+      const base::TimeDelta& timeout,
+      TimeoutBehavior timeout_behavior);
 
   // Starts a request of type EventType::EXTERNAL_REQUEST.
   // Provides a mechanism to external clients to keep the worker running.
@@ -426,11 +429,11 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // Pass the result of the event to |was_handled|, which is used to record
   // statistics based on the event status.
   // TODO(mek): Use something other than a bool for event status.
-  bool FinishRequest(int request_id, bool was_handled);
+  bool FinishRequest(ServiceWorkerRequestId request_id, bool was_handled);
 
   // Like FinishRequest(), but includes a count of how many fetches were
   // performed by the script while handling the event.
-  bool FinishRequestWithFetchCount(int request_id,
+  bool FinishRequestWithFetchCount(ServiceWorkerRequestId request_id,
                                    bool was_handled,
                                    uint32_t fetch_count);
 
@@ -442,11 +445,12 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // through blink::mojom::ServiceWorker as finished for the |request_id|.
   // Simple event means those events expecting a response with only a status
   // code and the dispatch time. See service_worker.mojom.
-  SimpleEventCallback CreateSimpleEventCallback(int request_id);
+  SimpleEventCallback CreateSimpleEventCallback(
+      ServiceWorkerRequestId request_id);
 
   // Creates a callback for handling the completion of push events dispatched
   // through blink::mojom::ServiceWorker as finished for the |request_id|.
-  PushEventCallback CreatePushEventCallback(int request_id);
+  PushEventCallback CreatePushEventCallback(ServiceWorkerRequestId request_id);
 
   // This must be called when is_endpoint_ready() returns true, which is after
   // InitializeGlobalScope() is called.
@@ -928,8 +932,8 @@ class CONTENT_EXPORT ServiceWorkerVersion
                            FetchEventTimeout);
 
   // Contains timeout info for InflightRequest.
-  struct InflightRequestTimeoutInfo {
-    InflightRequestTimeoutInfo(int id,
+  struct CONTENT_EXPORT InflightRequestTimeoutInfo {
+    InflightRequestTimeoutInfo(ServiceWorkerRequestId id,
                                ServiceWorkerMetrics::EventType event_type,
                                const base::TimeTicks& expiration_time,
                                TimeoutBehavior timeout_behavior);
@@ -937,15 +941,15 @@ class CONTENT_EXPORT ServiceWorkerVersion
     // Compares |expiration_time|, or |id| if |expiration_time| is the same.
     bool operator<(const InflightRequestTimeoutInfo& other) const;
 
-    const int id;
-    const ServiceWorkerMetrics::EventType event_type;
+    const ServiceWorkerRequestId id;
     const base::TimeTicks expiration_time;
+    const ServiceWorkerMetrics::EventType event_type;
     const TimeoutBehavior timeout_behavior;
   };
 
   // Keeps track of the status of each request, which starts at StartRequest()
   // and ends at FinishRequest().
-  struct InflightRequest {
+  struct CONTENT_EXPORT InflightRequest {
     // TODO(crbug.com/40864997): Remove this macro once we identified the cause
     // of the bug.
     SANITIZED_OBJECT();
@@ -1101,13 +1105,13 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // Callback function for simple events dispatched through mojo interface
   // blink::mojom::ServiceWorker. Use CreateSimpleEventCallback() to
   // create a callback for a given |request_id|.
-  void OnSimpleEventFinished(int request_id,
+  void OnSimpleEventFinished(ServiceWorkerRequestId request_id,
                              blink::mojom::ServiceWorkerEventStatus status);
 
   // Callback function for push events dispatched through mojo interface
   // blink::mojom::ServiceWorker.
   void OnPushEventFinished(
-      int request_id,
+      ServiceWorkerRequestId request_id,
       blink::mojom::ServiceWorkerEventStatus status,
       const std::optional<std::vector<GURL>>& requested_urls);
 
@@ -1266,8 +1270,13 @@ class CONTENT_EXPORT ServiceWorkerVersion
   std::vector<base::OnceClosure> status_change_callbacks_;
 
   // Holds in-flight requests, including requests due to outstanding push,
-  // fetch, sync, etc. events.
-  base::IDMap<std::unique_ptr<InflightRequest>> inflight_requests_;
+  // fetch, sync, etc. events. Uses strongly-typed 64-bit keys generated by
+  // `request_id_generator_` because long-lived workers can exceed INT32_MAX
+  // requests over a browser session and stopping a worker does not reset IDs.
+  using InflightRequestMap =
+      base::IDMap<std::unique_ptr<InflightRequest>, ServiceWorkerRequestId>;
+  ServiceWorkerRequestId::Generator request_id_generator_;
+  InflightRequestMap inflight_requests_;
 
   // Keeps track of in-flight requests for timeout purposes. Requests are sorted
   // by their expiration time (soonest to expire at the beginning of the
@@ -1277,7 +1286,8 @@ class CONTENT_EXPORT ServiceWorkerVersion
 
   // Container for pending external requests for this service worker.
   // (key, value): (request uuid, request id).
-  using RequestUUIDToRequestIDMap = std::map<base::Uuid, int>;
+  using RequestUUIDToRequestIDMap =
+      std::map<base::Uuid, ServiceWorkerRequestId>;
   RequestUUIDToRequestIDMap external_request_uuid_to_request_id_;
 
   // Monotonically increases for accepted external requests in this worker run.

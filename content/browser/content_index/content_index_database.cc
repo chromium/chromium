@@ -589,7 +589,7 @@ void ContentIndexDatabase::DeliverMessageToWorker(
   // This is to prevent re-registering the deleted content within the event.
   BlockOrigin(service_worker->key().origin());
 
-  int request_id = service_worker->StartRequest(
+  ServiceWorkerRequestId request_id = service_worker->StartRequest(
       ServiceWorkerMetrics::EventType::CONTENT_DELETE,
       base::BindOnce(&ContentIndexDatabase::DidDispatchEvent,
                      weak_ptr_factory_.GetWeakPtr(),

@@ -732,7 +732,7 @@ void CookieStoreManager::DispatchChangeEvent(
     return;
   }
 
-  int request_id = active_version->StartRequest(
+  ServiceWorkerRequestId request_id = active_version->StartRequest(
       ServiceWorkerMetrics::EventType::COOKIE_CHANGE, base::DoNothing());
 
   active_version->endpoint()->DispatchCookieChangeEvent(
