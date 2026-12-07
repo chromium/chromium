@@ -5,15 +5,14 @@
 # found in the LICENSE file.
 
 import argparse
-import subprocess
 import pathlib
+import subprocess
 import sys
 
 from rustc_wrapper import (
-    PrepareRustEnvForExecution,
-    LoadRustEnvAndFlags,
-    HandleReturnCode,
     ExpandNestedRustStyleRspFiles,
+    HandleReturnCode,
+    LoadRustEnvAndFlags,
 )
 
 
@@ -28,27 +27,25 @@ def main():
     parser.add_argument('args', metavar='ARG', nargs='+')
     args = parser.parse_args()
 
-    rustenv = None
-    rustflags = []
+    crubit_extra_args = []
     if args.rustc_env_and_flags:
-        (rustenv, rustflags) = LoadRustEnvAndFlags(args.rustc_env_and_flags)
-        PrepareRustEnvForExecution(rustenv)
+        (_, rustflags) = LoadRustEnvAndFlags(args.rustc_env_and_flags)
+        expanded_rustflags = ExpandNestedRustStyleRspFiles(rustflags)
 
-    expanded_rustflags = ExpandNestedRustStyleRspFiles(rustflags)
-    flag_parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    flag_parser.add_argument('-L', action='append', default=[])
-    flag_parser.add_argument('--extern', action='append', default=[])
-    known, _ = flag_parser.parse_known_args(expanded_rustflags)
-    crubit_extra_args = [f'-L{x}' for x in known.L]
-    # Crubit requires `CRATE=PATH`. Skip sysroot crates like
-    # `--extern proc_macro`.
-    crubit_extra_args += [f'--extern={x}' for x in known.extern if '=' in x]
+        # Most `rustc_env_and_flags` are not needed when invoking Crubit in
+        # `--enable-rmeta-interface=true` mode (which is always, unconditionally
+        # done by `cpp_api_from_rust.gni`).  We only forward `-L` search paths
+        # (not `--extern` or `rustenv`) to avoid the problems from
+        # https://crbug.com/593513312.
+        parser2 = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+        parser2.add_argument('-L', action='append', default=[])
+        known, _ = parser2.parse_known_args(expanded_rustflags)
+        crubit_extra_args = [f'-L{x}' for x in known.L]
 
     crubit_args = [*args.args, *crubit_extra_args]
 
     r = subprocess.run(
         [args.cpp_api_from_rust_exe_path, *crubit_args],
-        env=rustenv,
         check=False,
     )
     HandleReturnCode(r)
