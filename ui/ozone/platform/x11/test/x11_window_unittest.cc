@@ -916,6 +916,89 @@ TEST_F(X11WindowTest, WindowManagerTogglesFullscreen) {
   delegate.set_window(nullptr);
 }
 
+// Test that minimizing a fullscreen window propagates kMinimized to the
+// delegate, and unminimizing restores kFullScreen (crbug.com/574355652).
+TEST_F(X11WindowTest, MinimizeAndRestoreFullscreen) {
+  auto* connection = x11::Connection::Get();
+  if (!connection->WmSupportsHint(
+          connection->GetAtom("_NET_WM_STATE_FULLSCREEN"))) {
+    return;
+  }
+
+  TestPlatformWindowDelegate delegate;
+  ShapedX11ExtensionDelegate x11_extension_delegate;
+  constexpr gfx::Rect bounds(100, 100, 100, 100);
+  x11_extension_delegate.set_guessed_bounds(bounds);
+  auto window = CreateX11Window(&delegate, bounds, &x11_extension_delegate);
+  delegate.set_window(window.get());
+  x11::Window x11_window = window->window();
+  window->Show(false);
+
+  auto sync_and_dispatch = [connection]() {
+    connection->Sync();
+    connection->DispatchAll();
+  };
+  sync_and_dispatch();
+
+  // Minimizing and unminimizing depend on the window manager's focus and
+  // iconify policies, which vary between bots, so simulate the resulting
+  // _NET_WM_STATE changes.
+  const x11::Atom fullscreen_atom =
+      connection->GetAtom("_NET_WM_STATE_FULLSCREEN");
+  const x11::Atom hidden_atom = connection->GetAtom("_NET_WM_STATE_HIDDEN");
+
+  // Enter browser fullscreen mode.
+  {
+    WMStateWaiter waiter(x11_window, "_NET_WM_STATE_FULLSCREEN", true);
+    window->SetFullscreen(true, display::kInvalidDisplayId);
+    // Minimizing and unminimizing before _NET_WM_STATE_FULLSCREEN is applied
+    // must not leave the window stuck in kMinimized.
+    window->UpdateWindowProperties({hidden_atom});
+    window->UpdateWindowProperties({});
+    EXPECT_EQ(window->GetPlatformWindowState(),
+              PlatformWindowState::kFullScreen);
+    EXPECT_NE(delegate.state(), PlatformWindowState::kMinimized);
+    waiter.Wait();
+    sync_and_dispatch();
+  }
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kFullScreen);
+
+  // Minimize while fullscreen: _NET_WM_STATE_HIDDEN is set while
+  // _NET_WM_STATE_FULLSCREEN remains set.
+  window->UpdateWindowProperties({fullscreen_atom, hidden_atom});
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kMinimized);
+  EXPECT_EQ(delegate.state(), PlatformWindowState::kMinimized);
+
+  // Unminimize back to fullscreen: _NET_WM_STATE_HIDDEN is cleared while
+  // _NET_WM_STATE_FULLSCREEN remains set.
+  window->UpdateWindowProperties({fullscreen_atom});
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kFullScreen);
+  EXPECT_EQ(delegate.state(), PlatformWindowState::kFullScreen);
+
+  // Minimize again, then unminimize to normal (WM clears both HIDDEN and
+  // FULLSCREEN).
+  window->UpdateWindowProperties({fullscreen_atom, hidden_atom});
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kMinimized);
+  EXPECT_EQ(delegate.state(), PlatformWindowState::kMinimized);
+
+  window->UpdateWindowProperties({});
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kNormal);
+  EXPECT_EQ(delegate.state(), PlatformWindowState::kNormal);
+
+  // External fullscreen on a normal window, minimized and unminimized, must not
+  // enter browser fullscreen or get stuck in kMinimized.
+  window->UpdateWindowProperties({fullscreen_atom});
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kNormal);
+  window->UpdateWindowProperties({fullscreen_atom, hidden_atom});
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kMinimized);
+  EXPECT_EQ(delegate.state(), PlatformWindowState::kMinimized);
+  window->UpdateWindowProperties({fullscreen_atom});
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kNormal);
+  EXPECT_EQ(delegate.state(), PlatformWindowState::kNormal);
+
+  delegate.set_window(nullptr);
+}
+
 // TODO(crbug.com/40820331): Flaky on both Linux and ChromeOS.
 // Tests that the minimization information is propagated to the
 // PlatformWindowDelegate.

@@ -213,6 +213,7 @@ class X11Window : public PlatformWindow,
   FRIEND_TEST_ALL_PREFIXES(X11WindowTest,
                            ToggleMinimizePropogateToPlatformWindowDelegate);
   FRIEND_TEST_ALL_PREFIXES(X11WindowTest, WindowManagerTogglesFullscreen);
+  FRIEND_TEST_ALL_PREFIXES(X11WindowTest, MinimizeAndRestoreFullscreen);
 
   void UpdateDecorationInsets();
 
@@ -389,6 +390,13 @@ class X11Window : public PlatformWindow,
 
   // Stores current state of this window.
   PlatformWindowState state_ = PlatformWindowState::kUnknown;
+
+  // True while Chrome's upper layers have requested browser fullscreen mode via
+  // SetFullscreen(true) and it has not been exited by SetFullscreen(false) or
+  // by the window manager clearing _NET_WM_STATE_FULLSCREEN. Tracked separately
+  // from `state_` so minimizing a fullscreen window can report kMinimized and
+  // unminimizing it can restore kFullScreen.
+  bool is_browser_fullscreen_ = false;
 
   WindowTiledEdges tiled_state_;
 
