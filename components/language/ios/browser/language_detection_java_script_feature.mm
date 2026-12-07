@@ -10,6 +10,8 @@
 #import "components/translate/core/browser/translate_pref_names.h"
 #import "ios/web/public/browser_state.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 
@@ -55,18 +57,17 @@ void LanguageDetectionJavaScriptFeature::ScriptMessageReceived(
     return;
   }
 
-  if (!script_message.legacy_body() ||
-      !script_message.legacy_body()->is_dict()) {
+  const web::ScriptMessageDictValue* body_dict =
+      script_message.body().GetIfDict();
+  if (!body_dict) {
     return;
   }
 
-  base::DictValue& body_dict = script_message.legacy_body()->GetDict();
-
-  std::optional<bool> has_notranslate = body_dict.FindBool("hasNoTranslate");
-  const std::string* html_lang = body_dict.FindString("htmlLang");
-  const std::string* http_content_language =
-      body_dict.FindString("httpContentLanguage");
-  const std::string* frame_id = body_dict.FindString("frameId");
+  std::optional<bool> has_notranslate = body_dict->FindBool("hasNoTranslate");
+  std::optional<std::string> html_lang = body_dict->FindString("htmlLang");
+  std::optional<std::string> http_content_language =
+      body_dict->FindString("httpContentLanguage");
+  std::optional<std::string> frame_id = body_dict->FindString("frameId");
   if (!has_notranslate.has_value() || !html_lang || !http_content_language ||
       !frame_id) {
     return;
