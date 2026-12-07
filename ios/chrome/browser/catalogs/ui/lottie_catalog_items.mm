@@ -207,13 +207,6 @@ NSArray<LottieCatalogItem*>* LensItems() {
   return @[ lens, searchWithLens ];
 }
 
-// Returns the Best Features item of the Tab Groups animation.
-LottieCatalogItem* TabGroupsItem() {
-  LottieCatalogItem* tabGroups = BestFeaturesItem(@"tab_groups");
-  SetStandardColorProviders(tabGroups);
-  return tabGroups;
-}
-
 // Returns the Best Features items.
 NSArray<LottieCatalogItem*>* BestFeaturesItems() {
   NSMutableArray<LottieCatalogItem*>* items = [NSMutableArray array];
@@ -221,7 +214,6 @@ NSArray<LottieCatalogItem*>* BestFeaturesItems() {
   [items addObjectsFromArray:PasswordsItems()];
   [items addObjectsFromArray:SafeBrowsingItems()];
   [items addObjectsFromArray:LensItems()];
-  [items addObject:TabGroupsItem()];
   return items;
 }
 

@@ -14,7 +14,7 @@ enum class BestFeaturesItemType {
   kEnhancedSafeBrowsing = 1,
   kLockedIncognitoTabs = 2,
   kSaveAndAutofillPasswords = 3,
-  kTabGroups = 4,
+  // kTabGroups = 4,  // Obsolete.
   // kPriceTrackingAndInsights = 5,  // Obsolete.
   kAutofillPasswordsInOtherApps = 6,
   kSharePasswordsWithFamily = 7,

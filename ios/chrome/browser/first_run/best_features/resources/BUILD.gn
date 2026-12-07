@@ -10,7 +10,6 @@ bundle_data("animation_files") {
     "password_sharing.json",
     "safe_browsing_tutorial.json",
     "search_with_lens_promo.json",
-    "tab_groups.json",
   ]
   outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
 }

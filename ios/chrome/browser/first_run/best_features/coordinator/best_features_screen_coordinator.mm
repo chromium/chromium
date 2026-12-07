@@ -206,9 +206,6 @@
     case kSaveAndAutofillPasswords:
       enumValue = BestFeaturesMainScreenActionType::kSharePasswordsItemTapped;
       break;
-    case kTabGroups:
-      enumValue = BestFeaturesMainScreenActionType::kTabGroupsTapped;
-      break;
     case kAutofillPasswordsInOtherApps:
       enumValue =
           BestFeaturesMainScreenActionType::kSaveAutofillPasswordsItemTapped;

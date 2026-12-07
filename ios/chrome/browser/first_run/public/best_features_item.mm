@@ -92,7 +92,7 @@ NSDictionary<NSString*, UIColor*>* SharePasswordsColorProvider() {
   };
 }
 
-// Returns the color provider for the Tab Groups animation.
+// Returns the standard color provider for Best Features animations.
 NSDictionary<NSString*, UIColor*>* StandardColorProvider(
     int grouped_quaternary_background_color,
     int grouped_tertiary_background_color) {
@@ -156,10 +156,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
       case BestFeaturesItemType::kSharePasswordsWithFamily:
         return MakeSymbolMulticolor(
             SymbolWithConfiguration(SymbolPasswordManager, configuration));
-      case BestFeaturesItemType::kTabGroups:
-        return SymbolWithPalette(
-            SymbolWithConfiguration(SymbolTabGroups, configuration),
-            @[ [UIColor whiteColor] ]);
     }
 }
 
@@ -175,8 +171,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
     case BestFeaturesItemType::kLockedIncognitoTabs:
     case BestFeaturesItemType::kIncognitoBrowsing:
       return [UIColor colorNamed:kGrey400Color];
-    case BestFeaturesItemType::kTabGroups:
-      return [UIColor colorNamed:kGreen500Color];
   }
 }
 
@@ -211,11 +205,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
         @"save" : l10n_util::GetNSString(IDS_IOS_PASSWORD_MANAGER_SAVE_BUTTON),
         @"done" : l10n_util::GetNSString(IDS_IOS_SUGGESTIONS_DONE),
       };
-    case BestFeaturesItemType::kTabGroups:
-      return @{
-        @"Trip to Tokyo" : l10n_util ::GetNSString(
-            IDS_IOS_BEST_FEATURES_TAB_GROUPS_ANIMATION_TEXT_1),
-      };
     case BestFeaturesItemType::kAutofillPasswordsInOtherApps:
       // Animation has no strings.
       return nil;
@@ -245,8 +234,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
         return @"locked_incognito_tabs";
       case BestFeaturesItemType::kSaveAndAutofillPasswords:
         return @"save_passwords";
-      case BestFeaturesItemType::kTabGroups:
-        return @"tab_groups";
       case BestFeaturesItemType::kAutofillPasswordsInOtherApps:
         return @"CPE_promo_animation_edu_autofill";
       case BestFeaturesItemType::kSharePasswordsWithFamily:
@@ -289,13 +276,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
           l10n_util::GetNSString(
               IDS_IOS_BEST_FEATURES_NEVER_FORGET_PASSWORDS_THIRD_STEP),
         ];
-      case BestFeaturesItemType::kTabGroups:
-        return @[
-          l10n_util::GetNSString(IDS_IOS_BEST_FEATURES_TAB_GROUPS_STEP_1),
-          l10n_util::GetNSString(IDS_IOS_BEST_FEATURES_TAB_GROUPS_STEP_2),
-          l10n_util::GetNSString(IDS_IOS_BEST_FEATURES_TAB_GROUPS_STEP_3),
-          l10n_util::GetNSString(IDS_IOS_BEST_FEATURES_TAB_GROUPS_STEP_4),
-        ];
       case BestFeaturesItemType::kAutofillPasswordsInOtherApps:
         return @[
           l10n_util::GetNSString(
@@ -336,7 +316,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
                                   : StandardColorProvider(0xFFFFFF, 0xE8EAED);
     case BestFeaturesItemType::kLockedIncognitoTabs:
     case BestFeaturesItemType::kSaveAndAutofillPasswords:
-    case BestFeaturesItemType::kTabGroups:
       return StandardColorProvider(0xFFFFFF, 0xE8EAED);
     case BestFeaturesItemType::kSharePasswordsWithFamily:
       return SharePasswordsColorProvider();
@@ -363,7 +342,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
                                   : StandardColorProvider(0x5F6368, 0x5F6368);
     case BestFeaturesItemType::kLockedIncognitoTabs:
     case BestFeaturesItemType::kSaveAndAutofillPasswords:
-    case BestFeaturesItemType::kTabGroups:
       return StandardColorProvider(0x5F6368, 0x5F6368);
     case BestFeaturesItemType::kSharePasswordsWithFamily:
       return SharePasswordsColorProvider();
@@ -387,8 +365,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
       return IDS_IOS_BEST_FEATURES_LOCKED_INCOGNITO_TITLE;
     case BestFeaturesItemType::kSaveAndAutofillPasswords:
       return IDS_IOS_BEST_FEATURES_NEVER_FORGET_PASSWORDS_TITLE;
-    case BestFeaturesItemType::kTabGroups:
-      return IDS_IOS_BEST_FEATURES_TAB_GROUPS_TITLE;
     case BestFeaturesItemType::kAutofillPasswordsInOtherApps:
       return IDS_IOS_BEST_FEATURES_PASSWORDS_IN_OTHER_APPS_TITLE;
     case BestFeaturesItemType::kSharePasswordsWithFamily:
@@ -409,8 +385,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
       return IDS_IOS_BEST_FEATURES_LOCKED_INCOGNITO_SUBTITLE;
     case BestFeaturesItemType::kSaveAndAutofillPasswords:
       return IDS_IOS_BEST_FEATURES_NEVER_FORGET_PASSWORDS_SUBTITLE;
-    case BestFeaturesItemType::kTabGroups:
-      return IDS_IOS_BEST_FEATURES_TAB_GROUPS_SUBTITLE;
     case BestFeaturesItemType::kAutofillPasswordsInOtherApps:
       return IDS_IOS_BEST_FEATURES_PASSWORDS_IN_OTHER_APPS_SUBTITLE;
     case BestFeaturesItemType::kSharePasswordsWithFamily:
@@ -432,8 +406,6 @@ NSDictionary<NSString*, UIColor*>* StandardColorProvider(
       return IDS_IOS_BEST_FEATURES_LOCKED_INCOGNITO_CAPTION;
     case BestFeaturesItemType::kSaveAndAutofillPasswords:
       return IDS_IOS_BEST_FEATURES_NEVER_FORGET_PASSWORDS_CAPTION;
-    case BestFeaturesItemType::kTabGroups:
-      return IDS_IOS_BEST_FEATURES_TAB_GROUPS_CAPTION;
     case BestFeaturesItemType::kAutofillPasswordsInOtherApps:
       return IDS_IOS_BEST_FEATURES_PASSWORDS_IN_OTHER_APPS_CAPTION;
     case BestFeaturesItemType::kSharePasswordsWithFamily:

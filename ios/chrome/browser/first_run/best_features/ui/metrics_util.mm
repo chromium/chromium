@@ -17,8 +17,6 @@ const char kActionOnBestFeaturesLockedIncognitoTabsHistogram[] =
     "IOS.FirstRun.BestFeatures.LockedIncognitoTabs.Action";
 const char kActionOnBestFeaturesSaveAutofillPasswordsHistogram[] =
     "IOS.FirstRun.BestFeatures.SaveAutofillPasswords.Action";
-const char kActionOnBestFeaturesTabGroupsHistogram[] =
-    "IOS.FirstRun.BestFeatures.TabGroups.Action";
 const char kActionOnBestFeaturesPasswordsInOtherAppsHistogram[] =
     "IOS.FirstRun.BestFeatures.PasswordsInOtherApps.Action";
 const char kActionOnBestFeaturesSharePasswordsHistogram[] =
@@ -38,8 +36,6 @@ const char* BestFeaturesActionHistogramForItemType(
       return kActionOnBestFeaturesLockedIncognitoTabsHistogram;
     case kSaveAndAutofillPasswords:
       return kActionOnBestFeaturesSaveAutofillPasswordsHistogram;
-    case kTabGroups:
-      return kActionOnBestFeaturesTabGroupsHistogram;
     case kAutofillPasswordsInOtherApps:
       return kActionOnBestFeaturesPasswordsInOtherAppsHistogram;
     case kSharePasswordsWithFamily:
