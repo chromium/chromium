@@ -42,6 +42,7 @@
 #include "components/autofill/core/browser/suggestions/payments/payments_suggestion_generator_util.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/strings/grit/components_strings.h"
+#include "content/public/browser/render_frame_host.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace autofill {
@@ -538,10 +539,13 @@ std::vector<LoyaltyCard> PaymentMethodAccessoryControllerImpl::GetLoyaltyCards()
 }
 
 AutofillDriver* PaymentMethodAccessoryControllerImpl::GetDriver() {
-  CHECK(GetWebContents().GetFocusedFrame(), base::NotFatalUntil::M161);
-  return af_driver_for_testing_ ? af_driver_for_testing_.get()
-                                : ContentAutofillDriver::GetForRenderFrameHost(
-                                      GetWebContents().GetFocusedFrame());
+  content::RenderFrameHost* rfh = GetWebContents().GetFocusedFrame();
+  if (!rfh) {
+    return nullptr;
+  }
+  return af_driver_for_testing_
+             ? af_driver_for_testing_.get()
+             : ContentAutofillDriver::GetForRenderFrameHost(rfh);
 }
 
 const BrowserAutofillManager*
@@ -552,23 +556,24 @@ PaymentMethodAccessoryControllerImpl::GetAutofillManager() const {
 
 BrowserAutofillManager*
 PaymentMethodAccessoryControllerImpl::GetAutofillManager() {
+  content::RenderFrameHost* rfh = GetWebContents().GetFocusedFrame();
+  if (!rfh) {
+    return nullptr;
+  }
   if (browser_autofill_manager_) {
     return browser_autofill_manager_.get();
-  } else {
-    CHECK(GetWebContents().GetFocusedFrame(), base::NotFatalUntil::M161);
-    if (af_manager_for_testing_) {
-      return af_manager_for_testing_;
-    }
-    ContentAutofillDriver* driver =
-        ContentAutofillDriver::GetForRenderFrameHost(
-            GetWebContents().GetFocusedFrame());
-    if (!driver || driver->GetAutofillClient().UsesPlatformAutofill()) {
-      return nullptr;
-    }
-    // This cast is safe when platform autofill (WebView or 3P Autofill on
-    // Android) is not used.
-    return static_cast<BrowserAutofillManager*>(&driver->GetAutofillManager());
   }
+  if (af_manager_for_testing_) {
+    return af_manager_for_testing_;
+  }
+  ContentAutofillDriver* driver =
+      ContentAutofillDriver::GetForRenderFrameHost(rfh);
+  if (!driver || driver->GetAutofillClient().UsesPlatformAutofill()) {
+    return nullptr;
+  }
+  // This cast is safe when platform autofill (WebView or 3P Autofill on
+  // Android) is not used.
+  return static_cast<BrowserAutofillManager*>(&driver->GetAutofillManager());
 }
 
 content::WebContents& PaymentMethodAccessoryControllerImpl::GetWebContents()

@@ -10,6 +10,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/keyboard_accessory/android/accessory_controller.h"
 #include "chrome/browser/keyboard_accessory/android/accessory_sheet_data.h"
+#include "chrome/browser/keyboard_accessory/android/payment_method_accessory_controller_impl_test_api.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/autofill/content/browser/test_autofill_client_injector.h"
@@ -945,6 +946,59 @@ TEST_F(PaymentMethodAccessoryControllerTestForBnpl,
                              bnpl_card.GetRawInfo(CREDIT_CARD_NAME_FULL))
           .AppendSimpleField(AccessorySuggestionType::kCreditCardCvc, cvc)
           .Build());
+}
+
+// Fixture in which no frame of the WebContents is focused.
+class PaymentMethodAccessoryControllerNoFocusedFrameTest
+    : public ChromeRenderViewHostTestHarness {
+ protected:
+  void SetUp() override {
+    ChromeRenderViewHostTestHarness::SetUp();
+    NavigateAndCommit(GURL("https://example.com"));
+    PaymentMethodAccessoryControllerImpl::CreateForWebContentsForTesting(
+        web_contents(), /*payments_data_manager=*/nullptr,
+        /*valuables_data_manager=*/nullptr, /*af_manager=*/nullptr,
+        /*af_driver=*/nullptr);
+  }
+
+  PaymentMethodAccessoryControllerImpl* controller() {
+    return PaymentMethodAccessoryControllerImpl::FromWebContents(
+        web_contents());
+  }
+};
+
+// The public entry points check for a focused frame before they ask for the
+// driver or the manager.
+TEST_F(PaymentMethodAccessoryControllerNoFocusedFrameTest,
+       PublicEntryPointsAreGuarded) {
+  ASSERT_FALSE(web_contents()->GetFocusedFrame());
+  base::MockCallback<AccessoryController::FillingSourceObserver> observer;
+  controller()->RegisterFillingSourceObserver(observer.Get());
+
+  EXPECT_CALL(observer, Run(controller(), IsFillingSourceAvailable(false)));
+  controller()->RefreshSuggestions();
+  EXPECT_TRUE(controller()->GetSheetData());
+  controller()->OnFillingTriggered(
+      FieldGlobalId(),
+      AccessorySheetField::Builder()
+          .SetSuggestionType(AccessorySuggestionType::kCreditCardNumber)
+          .SetId("some-id")
+          .Build());
+}
+
+// The next two tests call internal getters via test_api directly. No public
+// entry point reaches the getters without a focused frame (see the test above),
+// so these tests only pin that the getters themselves tolerate a missing frame.
+TEST_F(PaymentMethodAccessoryControllerNoFocusedFrameTest,
+       GetDriverReturnsNull) {
+  ASSERT_FALSE(web_contents()->GetFocusedFrame());
+  EXPECT_FALSE(test_api(controller()).GetDriver());
+}
+
+TEST_F(PaymentMethodAccessoryControllerNoFocusedFrameTest,
+       GetAutofillManagerReturnsNull) {
+  ASSERT_FALSE(web_contents()->GetFocusedFrame());
+  EXPECT_FALSE(test_api(controller()).GetAutofillManager());
 }
 
 class PlatformAutofillTestClient : public TestContentAutofillClient {

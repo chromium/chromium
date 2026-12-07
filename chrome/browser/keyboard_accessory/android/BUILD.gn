@@ -61,6 +61,15 @@ source_set("impl") {
   ]
 }
 
+source_set("test_support") {
+  testonly = true
+  sources = [ "payment_method_accessory_controller_impl_test_api.h" ]
+  public_deps = [
+    ":impl",
+    "//base",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
@@ -71,6 +80,7 @@ source_set("unit_tests") {
   ]
   deps = [
     ":impl",
+    ":test_support",
     "../test_utils/android",
     "//base",
     "//chrome/app:generated_resources_grit",

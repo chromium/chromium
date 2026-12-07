@@ -163,6 +163,8 @@ class PaymentMethodAccessoryControllerImpl
   // The observation for the Autofill managers of the WebContents.
   ScopedAutofillManagersObservation autofill_managers_observation_{this};
 
+  friend class PaymentMethodAccessoryControllerImplTestApi;
+
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 
   base::WeakPtrFactory<PaymentMethodAccessoryControllerImpl> weak_ptr_factory_{
