@@ -17,7 +17,6 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/hash/sha1.h"
 #include "base/json/json_writer.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
@@ -37,6 +36,7 @@
 #include "net/log/net_log_source.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "net/websockets/websocket_frame.h"
+#include "net/websockets/websocket_handshake_challenge.h"
 
 #if BUILDFLAG(IS_WIN)
 #include <Winsock2.h>
@@ -291,9 +291,7 @@ void WebSocket::OnReadDuringHandshake(base::span<const uint8_t> data_span) {
   if (headers_end == std::string::npos)
     return;
 
-  const char kMagicKey[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-  std::string websocket_accept =
-      base::Base64Encode(base::SHA1HashString(sec_key_ + kMagicKey));
+  std::string websocket_accept = net::ComputeSecWebSocketAccept(sec_key_);
   auto headers = base::MakeRefCounted<net::HttpResponseHeaders>(
       net::HttpUtil::AssembleRawHeaders(
           std::string_view(handshake_response_.data(), headers_end)));
