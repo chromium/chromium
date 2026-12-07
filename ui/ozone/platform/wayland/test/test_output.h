@@ -50,6 +50,7 @@ class TestOutput : public GlobalObject {
 
   void SetOrigin(const gfx::Point& wl_origin);
   void SetScale(int32_t wl_scale);
+  void SetRefresh(int32_t wl_refresh_mhz);
   void SetLogicalSize(const gfx::Size& xdg_logical_size);
   void SetLogicalOrigin(const gfx::Point& xdg_logical_origin);
   void SetPanelTransform(wl_output_transform wl_panel_transform);

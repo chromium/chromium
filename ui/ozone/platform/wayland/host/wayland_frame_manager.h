@@ -14,6 +14,7 @@
 #include "base/files/scoped_file.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "ui/gfx/frame_data.h"
 #include "ui/gfx/gpu_fence_handle.h"
@@ -190,8 +191,13 @@ class WaylandFrameManager {
                                             bool needs_opaque_region);
 
   void MaybeProcessSubmittedFrames();
-  void SetFakeFeedback(WaylandFrame* frame);
+  void SetFakeFeedback(WaylandFrame* frame, base::TimeDelta interval);
   void ProcessOldSubmittedFrame(WaylandFrame* frame);
+
+  // Returns the refresh interval of the window's wl_output mode, or zero if
+  // unknown. Used when wp_presentation is unavailable or reports no refresh
+  // interval (e.g. with variable refresh rate).
+  base::TimeDelta GetOutputRefreshInterval() const;
 
   // Gets presentation feedback information ready to be sent for submitted
   // frames. Also updates `presentation_acked` of corresponding frames to true.

@@ -31,6 +31,7 @@ struct TestOutputMetrics {
   gfx::Size wl_physical_size = gfx::Size(800, 600);
   gfx::Point wl_origin;
   int32_t wl_scale = 1;
+  int32_t wl_refresh_mhz = 0;
   wl_output_transform wl_panel_transform = WL_OUTPUT_TRANSFORM_NORMAL;
 
   // ZxdgOutput metrics

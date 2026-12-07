@@ -58,6 +58,10 @@ void TestOutput::SetScale(int32_t wl_scale) {
   metrics_.wl_scale = wl_scale;
 }
 
+void TestOutput::SetRefresh(int32_t wl_refresh_mhz) {
+  metrics_.wl_refresh_mhz = wl_refresh_mhz;
+}
+
 void TestOutput::SetLogicalSize(const gfx::Size& xdg_logical_size) {
   metrics_.xdg_logical_size = xdg_logical_size;
 }
@@ -90,9 +94,9 @@ void TestOutput::Flush() {
       resource(), metrics_.wl_origin.x(), metrics_.wl_origin.y(),
       0 /* physical_width */, 0 /* physical_height */, 0 /* subpixel */,
       kUnknownMake, kUnknownModel, metrics_.wl_panel_transform);
-  wl_output_send_mode(resource(), WL_OUTPUT_MODE_CURRENT,
-                      metrics_.wl_physical_size.width(),
-                      metrics_.wl_physical_size.height(), 0);
+  wl_output_send_mode(
+      resource(), WL_OUTPUT_MODE_CURRENT, metrics_.wl_physical_size.width(),
+      metrics_.wl_physical_size.height(), metrics_.wl_refresh_mhz);
   wl_output_send_scale(resource(), metrics_.wl_scale);
 
   if (xdg_output_) {

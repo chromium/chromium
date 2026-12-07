@@ -6,6 +6,8 @@
 
 #include <xdg-output-unstable-v1-client-protocol.h>
 
+#include <algorithm>
+
 #include "base/logging.h"
 #include "base/strings/string_util.h"
 #include "ui/display/display.h"
@@ -95,7 +97,7 @@ void Metrics::DumpState(std::ostream& out) const {
       << ", description=" << description << ", origin=" << origin.ToString()
       << ", logical_size=" << logical_size.ToString()
       << ", physicacl_size=" << physical_size.ToString()
-      << ", scale_factor=" << scale_factor
+      << ", scale_factor=" << scale_factor << ", refresh_mhz=" << refresh_mhz
       << ", work_area_insets=" << insets.ToString()
       << ", overscacn_insets=" << physical_overscan_insets.ToString()
       << ", panel_transform="
@@ -186,6 +188,7 @@ void WaylandOutput::UpdateMetrics() {
   metrics_.origin = origin_;
   metrics_.physical_size = physical_size_;
   metrics_.scale_factor = scale_factor_;
+  metrics_.refresh_mhz = refresh_mhz_;
   metrics_.panel_transform = panel_transform_;
   metrics_.logical_transform = panel_transform_;
   metrics_.name = name_;
@@ -231,6 +234,7 @@ void WaylandOutput::OnMode(void* data,
   auto* self = static_cast<WaylandOutput*>(data);
   if (self && (flags & WL_OUTPUT_MODE_CURRENT)) {
     self->physical_size_ = gfx::Size(width, height);
+    self->refresh_mhz_ = std::max(refresh, 0);
   }
 }
 

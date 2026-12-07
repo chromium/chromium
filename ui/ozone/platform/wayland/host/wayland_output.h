@@ -78,6 +78,8 @@ class WaylandOutput : public wl::GlobalObjectRegistrar<WaylandOutput> {
     // Overscan insets in physical pixels.
     gfx::Insets physical_overscan_insets;
     float scale_factor = 0.0;
+    // Refresh rate of the current mode in mHz, or 0 if unknown.
+    int32_t refresh_mhz = 0;
     int32_t panel_transform = 0;
     int32_t logical_transform = 0;
     std::string name;
@@ -189,6 +191,8 @@ class WaylandOutput : public wl::GlobalObjectRegistrar<WaylandOutput> {
   gfx::Point origin_;
   // Size of the output in physical pixels.
   gfx::Size physical_size_;
+  // Refresh rate of the current mode in mHz, or 0 if unknown.
+  int32_t refresh_mhz_ = 0;
   // Fallback name and description.
   // The XDG output specification suggests using it as the primary source of
   // the information about the output.  Two attributes below are used if

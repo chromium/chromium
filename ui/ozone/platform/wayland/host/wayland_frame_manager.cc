@@ -34,6 +34,8 @@
 #include "ui/ozone/platform/wayland/host/wayland_buffer_handle.h"
 #include "ui/ozone/platform/wayland/host/wayland_buffer_manager_host.h"
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
+#include "ui/ozone/platform/wayland/host/wayland_output.h"
+#include "ui/ozone/platform/wayland/host/wayland_output_manager.h"
 #include "ui/ozone/platform/wayland/host/wayland_subsurface.h"
 #include "ui/ozone/platform/wayland/host/wayland_surface.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
@@ -330,7 +332,7 @@ void WaylandFrameManager::PlayBackFrame(std::unique_ptr<WaylandFrame> frame) {
       });
 
   if (should_ack_swap_without_commit_) {
-    SetFakeFeedback(frame.get());
+    SetFakeFeedback(frame.get(), base::TimeDelta());
     submitted_frames_.push_back(std::move(frame));
 
     VerifyNumberOfSubmittedFrames();
@@ -747,12 +749,16 @@ void WaylandFrameManager::OnPresented(
     uint32_t flags) {
   auto* self = static_cast<WaylandFrameManager*>(data);
   CHECK(self, base::NotFatalUntil::M163);
+  // `refresh` is 0 when the compositor can't predict the next refresh, e.g.
+  // with variable refresh rate or a wlroots headless output. Fall back to the
+  // output's mode instead of letting consumers assume 60Hz.
+  const base::TimeDelta interval =
+      refresh ? base::Nanoseconds(refresh) : self->GetOutputRefreshInterval();
   self->HandlePresentationFeedback(
       presentation_feedback,
       gfx::PresentationFeedback(self->connection_->ConvertPresentationTime(
                                     tv_sec_hi, tv_sec_lo, tv_nsec),
-                                base::Nanoseconds(refresh),
-                                GetPresentationKindFlags(flags)));
+                                interval, GetPresentationKindFlags(flags)));
 }
 
 // static
@@ -1090,11 +1096,27 @@ void WaylandFrameManager::MaybeProcessSubmittedFrames() {
   UpdatePresentationFlushTimer();
 }
 
-void WaylandFrameManager::SetFakeFeedback(WaylandFrame* frame) {
+void WaylandFrameManager::SetFakeFeedback(WaylandFrame* frame,
+                                          base::TimeDelta interval) {
   CHECK(!frame->feedback.has_value() || frame->feedback->failed(),
         base::NotFatalUntil::M163);
   frame->feedback = frame->feedback.value_or(
-      gfx::PresentationFeedback(base::TimeTicks::Now(), base::TimeDelta(), 0));
+      gfx::PresentationFeedback(base::TimeTicks::Now(), interval, 0));
+}
+
+base::TimeDelta WaylandFrameManager::GetOutputRefreshInterval() const {
+  const auto* output_manager = connection_->wayland_output_manager();
+  if (!output_manager) {
+    return base::TimeDelta();
+  }
+  const auto output_id = window_->GetPreferredEnteredOutputId();
+  const WaylandOutput* output = output_id
+                                    ? output_manager->GetOutput(*output_id)
+                                    : output_manager->GetPrimaryOutput();
+  if (!output || output->GetMetrics().refresh_mhz <= 0) {
+    return base::TimeDelta();
+  }
+  return base::Seconds(1000) / output->GetMetrics().refresh_mhz;
 }
 
 void WaylandFrameManager::ProcessOldSubmittedFrame(WaylandFrame* frame) {
@@ -1110,7 +1132,7 @@ void WaylandFrameManager::ProcessOldSubmittedFrame(WaylandFrame* frame) {
   // feedback has already been set (e.g. when acking swaps without commit or
   // discarding a frame).
   if (!connection_->presentation() && !frame->feedback.has_value()) {
-    SetFakeFeedback(frame);
+    SetFakeFeedback(frame, GetOutputRefreshInterval());
   }
 }
 
@@ -1313,7 +1335,7 @@ void WaylandFrameManager::EvaluateShouldAckSwapWithoutCommit() {
       for (auto& frame : submitted_frames_) {
         frame->submitted_buffers.clear();
         if (!frame->feedback.has_value() || frame->feedback->failed()) {
-          SetFakeFeedback(frame.get());
+          SetFakeFeedback(frame.get(), base::TimeDelta());
         }
       }
     }

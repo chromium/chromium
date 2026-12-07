@@ -41,6 +41,7 @@
 
 using ::testing::_;
 using ::testing::ElementsAre;
+using ::testing::Field;
 using ::testing::InSequence;
 using ::testing::InvokeWithoutArgs;
 using ::testing::Mock;
@@ -1529,6 +1530,63 @@ TEST_F(WaylandFrameManagerTest, AckSwapWithoutCommit_HiddenToShownAndBack) {
           server->GetObject<wl::MockSurface>(surface_id));
     });
   }
+  PostToServerAndWait([] {});
+}
+
+// Tests that the wl_output mode's refresh rate is used as the presentation
+// interval when wp_presentation reports refresh == 0 (e.g. with variable
+// refresh rate), instead of leaving it to consumers to assume 60Hz.
+TEST_F(WaylandFrameManagerTest, ZeroPresentationRefreshUsesOutputMode) {
+  const uint32_t surface_id = window_->root_surface()->get_surface_id();
+  PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
+    ASSERT_TRUE(server->EnsureAndGetWpPresentation());
+    server->output()->SetRefresh(120000);
+    server->output()->Flush();
+    wl_surface_send_enter(
+        server->GetObject<wl::MockSurface>(surface_id)->resource(),
+        server->output()->resource());
+  });
+  InitBufferManager();
+  ASSERT_TRUE(connection_->presentation());
+
+  {
+    MockSurfaceGpu mock_surface_gpu(buffer_manager_gpu_.get(),
+                                    window_->GetWidget());
+    base::RunLoop submission_loop;
+    base::RunLoop presentation_loop;
+    EXPECT_CALL(mock_surface_gpu,
+                OnSubmission(1u, gfx::SwapResult::SWAP_ACK, _))
+        .WillOnce(InvokeWithoutArgs(&submission_loop, &base::RunLoop::Quit));
+    EXPECT_CALL(mock_surface_gpu,
+                OnPresentation(1u, Field(&gfx::PresentationFeedback::interval,
+                                         base::Hertz(120))))
+        .WillOnce(InvokeWithoutArgs(&presentation_loop, &base::RunLoop::Quit));
+
+    constexpr gfx::Rect kBounds(0, 0, kWidth, kHeight);
+    buffer_manager_gpu_->CreateShmBasedBuffer(MakeFD(), kLength, kBufferSize,
+                                              /*buffer_id=*/1u);
+    buffer_manager_gpu_->CommitBuffer(window_->GetWidget(), /*frame_id=*/1u,
+                                      /*buffer_id=*/1u, gfx::FrameData(),
+                                      kBounds, /*enable_blend=*/true,
+                                      gfx::RoundedCornersF(),
+                                      /*surface_scale_factor=*/1.0f, kBounds);
+    submission_loop.Run();
+
+    PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+      server->EnsureAndGetWpPresentation()->SendPresentationFeedbackToClient(
+          /*last=*/false,
+          wl::MockWpPresentation::PresentationFeedbackParams{.tv_sec_hi = 0,
+                                                             .tv_sec_lo = 1,
+                                                             .tv_nsec = 0,
+                                                             .refresh = 0,
+                                                             .seq_hi = 0,
+                                                             .seq_lo = 0,
+                                                             .flags = 0});
+    });
+    presentation_loop.Run();
+  }
+  // Lets the surface unregistration posted by ~MockSurfaceGpu() run before
+  // the buffer manager is destroyed.
   PostToServerAndWait([] {});
 }
 
