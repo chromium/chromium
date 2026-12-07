@@ -4,11 +4,21 @@
 
 #include "ash/public/cpp/notification_utils.h"
 
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "base/check_op.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/strcat.h"
+#include "ui/base/models/image_model.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
+#include "ui/color/color_id.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/message_center/public/cpp/notification_delegate.h"
+#include "ui/message_center/public/cpp/notification_types.h"
+#include "ui/message_center/public/cpp/notifier_id.h"
 #include "url/gurl.h"
 
 namespace ash {

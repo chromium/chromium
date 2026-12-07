@@ -6,6 +6,7 @@
 
 #include <optional>
 
+#include "base/functional/callback.h"
 #include "base/test/bind.h"
 #include "cc/metrics/frame_sequence_metrics.h"
 #include "testing/gtest/include/gtest/gtest.h"

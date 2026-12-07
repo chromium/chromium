@@ -390,6 +390,7 @@ component("cpp") {
     "//ash/strings",
     "//base",
     "//build:branding_buildflags",
+    "//cc",
     "//cc/paint",
     "//chromeos/ash/components/audio",
     "//chromeos/ash/components/audio:in_process_audio_config",

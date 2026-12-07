@@ -4,11 +4,17 @@
 
 #include "ash/public/cpp/metrics_util.h"
 
-#include "base/check.h"
+#include <cmath>
+#include <utility>
+#include <vector>
+
+#include "base/check_op.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/time/time.h"
+#include "cc/metrics/frame_sequence_metrics.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 
 #undef ENABLED_VLOG_LEVEL

@@ -5,6 +5,7 @@
 #include "ash/public/cpp/night_light_controller.h"
 
 #include "base/check_op.h"
+#include "base/observer_list.h"
 
 namespace ash {
 namespace {
