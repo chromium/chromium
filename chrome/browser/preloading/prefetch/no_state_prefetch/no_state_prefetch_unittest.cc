@@ -789,6 +789,67 @@ TEST_F(NoStatePrefetchTest, ClearTest) {
   EXPECT_FALSE(no_state_prefetch_manager()->FindEntry(url));
 }
 
+// Verifies `CLEAR_PRERENDER_HISTORY` resets duplicate-prefetch suppression.
+//
+// `NoStatePrefetchManager` tracks recently prefetched URLs (`prefetches_`) and
+// suppresses repeat prefetches with `FINAL_STATUS_DUPLICATE`. Prefetch a URL,
+// clear history, and verify that prefetching the same URL again succeeds.
+TEST_F(NoStatePrefetchTest, ClearHistoryResetsDuplicatePrefetchSuppression) {
+  no_state_prefetch_manager()->SetTickClockForTesting(tick_clock());
+  GURL url("http://www.google.com/");
+  FakeNoStatePrefetchContents* first_contents =
+      no_state_prefetch_manager()->CreateNextNoStatePrefetchContents(
+          url, FINAL_STATUS_CANCELLED);
+  EXPECT_TRUE(AddSimpleLinkTrigger(url));
+  EXPECT_TRUE(first_contents->prefetching_has_started());
+  CancelLastTrigger();
+  ASSERT_FALSE(no_state_prefetch_manager()->FindEntry(url));
+  EXPECT_TRUE(no_state_prefetch_manager()->GetPrefetchInformation(
+      url, nullptr, nullptr, nullptr));
+
+  // Give the prefetch record a non-zero age, so that without the clear the
+  // second prefetch below would be suppressed as a duplicate.
+  tick_clock()->Advance(base::Seconds(1));
+
+  no_state_prefetch_manager()->ClearData(
+      NoStatePrefetchManager::CLEAR_PRERENDER_HISTORY);
+  EXPECT_FALSE(no_state_prefetch_manager()->GetPrefetchInformation(
+      url, nullptr, nullptr, nullptr));
+
+  // A new prefetch of the same URL must start rather than being suppressed as
+  // a duplicate.
+  FakeNoStatePrefetchContents* second_contents =
+      no_state_prefetch_manager()->CreateNextNoStatePrefetchContents(
+          url, FINAL_STATUS_USED);
+  EXPECT_TRUE(AddSimpleLinkTrigger(url));
+  EXPECT_TRUE(second_contents->prefetching_has_started());
+  std::unique_ptr<NoStatePrefetchContents> entry =
+      no_state_prefetch_manager()->FindAndUseEntry(url);
+  ASSERT_EQ(second_contents, entry.get());
+}
+
+// Verifies `CLEAR_PRERENDER_HISTORY` resets recently-visited suppression.
+//
+// `NoStatePrefetchManager` tracks recently navigated URLs (`navigations_`) and
+// suppresses prefetches of them with `FINAL_STATUS_RECENTLY_VISITED`. Record a
+// navigation to a URL, clear history, and verify that prefetching it succeeds.
+TEST_F(NoStatePrefetchTest, ClearHistoryResetsRecentlyVisitedSuppression) {
+  GURL url("http://www.google.com/");
+  no_state_prefetch_manager()->RecordNavigation(url);
+
+  no_state_prefetch_manager()->ClearData(
+      NoStatePrefetchManager::CLEAR_PRERENDER_HISTORY);
+
+  FakeNoStatePrefetchContents* no_state_prefetch_contents =
+      no_state_prefetch_manager()->CreateNextNoStatePrefetchContents(
+          url, FINAL_STATUS_USED);
+  EXPECT_TRUE(AddSimpleLinkTrigger(url));
+  EXPECT_TRUE(no_state_prefetch_contents->prefetching_has_started());
+  std::unique_ptr<NoStatePrefetchContents> entry =
+      no_state_prefetch_manager()->FindAndUseEntry(url);
+  ASSERT_EQ(no_state_prefetch_contents, entry.get());
+}
+
 // Make sure canceling works as expected.
 TEST_F(NoStatePrefetchTest, CancelAllTest) {
   GURL url("http://www.google.com/");

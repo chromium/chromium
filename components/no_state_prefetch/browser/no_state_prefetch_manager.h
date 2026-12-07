@@ -166,7 +166,9 @@ class NoStatePrefetchManager : public content::RenderProcessHostObserver,
   //
   // If the CLEAR_PRERENDER_HISTORY bit is set, the prerender history is
   // cleared, including any entries newly created by destroying them in
-  // response to the CLEAR_PRERENDER_CONTENTS flag.
+  // response to the CLEAR_PRERENDER_CONTENTS flag. The records of recent
+  // prefetches and navigations used for duplicate-prefetch and
+  // recently-visited suppression are cleared as well.
   //
   // Intended to be used when clearing the cache or history.
   void ClearData(int clear_flags);

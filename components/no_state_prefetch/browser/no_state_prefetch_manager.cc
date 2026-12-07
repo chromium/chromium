@@ -385,6 +385,11 @@ void NoStatePrefetchManager::ClearData(int clear_flags) {
   // This has to be second, since destroying prerenders can add to the history.
   if (clear_flags & CLEAR_PRERENDER_HISTORY) {
     prefetch_history_->Clear();
+    // `prefetches_` and `navigations_` record URLs that were recently
+    // prefetched or navigated to. They are browsing history and must be
+    // cleared along with the rest of it.
+    prefetches_.clear();
+    navigations_.clear();
   }
 }
 
