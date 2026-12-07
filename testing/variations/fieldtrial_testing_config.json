@@ -22295,6 +22295,27 @@
             ]
         }
     ],
+    "WebSocketExtensionParserInRust": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "android_webview",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "WebSocketExtensionParserInRust"
+                    ]
+                }
+            ]
+        }
+    ],
     "WebUIDirectResourceDecompression": [
         {
             "platforms": [

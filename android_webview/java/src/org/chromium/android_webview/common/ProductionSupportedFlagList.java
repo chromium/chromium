@@ -1371,6 +1371,9 @@ public final class ProductionSupportedFlagList {
                 BlinkFeatures.WEB_RTC_USE_MEDIA_THREAD_TYPES,
                 "Use media thread types (presentation, audio processing) for WebRTC."),
         Flag.baseFeature(
+                NetFeatures.WEB_SOCKET_EXTENSION_PARSER_IN_RUST,
+                "Enables the Rust-based WebSocket extension parser instead of C++."),
+        Flag.baseFeature(
                 BlinkFeatures.WEBVIEW_ACCELERATE_SMALL_CANVASES,
                 "Accelerate all canvases in webview."),
         Flag.baseFeature(
