@@ -3057,6 +3057,11 @@
     "expiry_milestone": 165
   },
   {
+    "name": "dictation-on-device",
+    "owners": [ "jingyun@google.com", "//chrome/browser/ai/OWNERS", "//chrome/browser/dictation/OWNERS" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "dictation-press-and-hold",
     "owners": [ "amyasinghal@google.com", "bokan@chromium.org", "mcnee@chromium.org" ],
     "expiry_milestone": 165

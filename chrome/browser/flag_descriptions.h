@@ -564,6 +564,11 @@ inline constexpr char kDictationName[] = "Dictation";
 inline constexpr char kDictationDescription[] =
     "Enables the Dictation feature.";
 
+inline constexpr char kDictationOnDeviceName[] = "Dictation on-device model";
+inline constexpr char kDictationOnDeviceDescription[] =
+    "Enables the on-device model setting and required on-device AI flags for "
+    "Dictation (talk to type).";
+
 inline constexpr char kDictationPressAndHoldName[] =
     "Dictation press-and-hold hotkey";
 inline constexpr char kDictationPressAndHoldDescription[] =
