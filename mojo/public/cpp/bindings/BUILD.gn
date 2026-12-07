@@ -158,7 +158,8 @@ component("bindings_base") {
   }
 }
 
-component("bindings") {
+component("bindings_impl") {
+  output_name = "bindings"
   sources = [
     "associated_interface_ptr_info.h",
     "associated_receiver.h",
@@ -287,7 +288,20 @@ component("bindings") {
     "//mojo/core/embedder",
   ]
 
+  visibility = [ ":bindings" ]
+
   defines = [ "IS_MOJO_CPP_BINDINGS_IMPL" ]
+}
+
+group("bindings") {
+  # Re-export everything that should be accessible to all mojom targets.
+  public_deps = [
+    ":bindings_base",
+    ":bindings_impl",
+    ":struct_traits",
+    "//mojo/public/cpp/system",
+    "//mojo/public/interfaces/bindings",
+  ]
 }
 
 source_set("struct_traits") {
