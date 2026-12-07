@@ -170,7 +170,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest, KeyDownEventLengthCheck) {
 // coalescing timer.
 TEST_F(PasswordProtectionJavaScriptFeatureTest,
        PasteKeyDetectedEventForwarded) {
-  NSDictionary* body = @{@"eventType" : @"PasteKeyDetected"};
+  NSDictionary* body =
+      @{@"eventType" : @"PasteKeyDetected",
+        @"isEditable" : @YES};
 
   web::ScriptMessage message(web::ScriptMessageValue(body),
                              /*is_user_interacting=*/true,
@@ -191,7 +193,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
 // Tests that paste key detected events are rate limited.
 TEST_F(PasswordProtectionJavaScriptFeatureTest,
        PasteKeyDetectedEventRateLimited) {
-  NSDictionary* body1 = @{@"eventType" : @"PasteKeyDetected"};
+  NSDictionary* body1 =
+      @{@"eventType" : @"PasteKeyDetected",
+        @"isEditable" : @YES};
 
   web::ScriptMessage message1(web::ScriptMessageValue(body1),
                               /*is_user_interacting=*/true,
@@ -208,7 +212,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
 
   // Second paste key event immediately after (elapsed 100ms since first)
   // should be dropped.
-  NSDictionary* body2 = @{@"eventType" : @"PasteKeyDetected"};
+  NSDictionary* body2 =
+      @{@"eventType" : @"PasteKeyDetected",
+        @"isEditable" : @YES};
   web::ScriptMessage message2(web::ScriptMessageValue(body2),
                               /*is_user_interacting=*/true,
                               /*is_main_frame=*/true,
@@ -231,7 +237,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
 // arrives within the coalescing window.
 TEST_F(PasswordProtectionJavaScriptFeatureTest,
        PasteKeyDetectedAndTextPastedCoalescing) {
-  NSDictionary* body1 = @{@"eventType" : @"PasteKeyDetected"};
+  NSDictionary* body1 =
+      @{@"eventType" : @"PasteKeyDetected",
+        @"isEditable" : @YES};
   web::ScriptMessage message1(web::ScriptMessageValue(body1),
                               /*is_user_interacting=*/true,
                               /*is_main_frame=*/true,
@@ -298,7 +306,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest, KeyDownEventRateLimited) {
 // is ignored (rate limited).
 TEST_F(PasswordProtectionJavaScriptFeatureTest,
        PasteKeyDetectedAndTextPastedLateArriving) {
-  NSDictionary* body1 = @{@"eventType" : @"PasteKeyDetected"};
+  NSDictionary* body1 =
+      @{@"eventType" : @"PasteKeyDetected",
+        @"isEditable" : @YES};
 
   web::ScriptMessage message1(web::ScriptMessageValue(body1),
                               /*is_user_interacting=*/true,
@@ -332,7 +342,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest, PasteKeyDetectedDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(kIOSPhishGuardPasteShortcutDetection);
 
-  NSDictionary* body = @{@"eventType" : @"PasteKeyDetected"};
+  NSDictionary* body =
+      @{@"eventType" : @"PasteKeyDetected",
+        @"isEditable" : @YES};
   web::ScriptMessage message(web::ScriptMessageValue(body),
                              /*is_user_interacting=*/true,
                              /*is_main_frame=*/true,
@@ -344,6 +356,213 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest, PasteKeyDetectedDisabled) {
   // and OnPasteKeyDetected should NOT be called.
   task_environment_.FastForwardBy(base::Milliseconds(200));
   EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+}
+
+// Tests that paste key detected events on both non-editable and editable
+// targets are forwarded by default.
+TEST_F(PasswordProtectionJavaScriptFeatureTest,
+       PasteKeyDetectedNonEditableTargetForwarded) {
+  NSDictionary* non_editable_body = @{
+    @"eventType" : @"PasteKeyDetected",
+    @"isEditable" : @NO,
+  };
+  web::ScriptMessage non_editable_message(
+      web::ScriptMessageValue(non_editable_body),
+      /*is_user_interacting=*/true,
+      /*is_main_frame=*/true,
+      /*request_url=*/std::nullopt, url::Origin());
+
+  feature_->ScriptMessageReceived(&web_state_, non_editable_message);
+  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+  EXPECT_TRUE(observer_->on_paste_key_detected_called_);
+  EXPECT_EQ(observer_->paste_key_detected_count_, 1);
+
+  // Advance past the 200ms paste rate-limit window and verify editable targets
+  // continue to be forwarded as well.
+  task_environment_.FastForwardBy(base::Milliseconds(150));
+
+  NSDictionary* editable_body = @{
+    @"eventType" : @"PasteKeyDetected",
+    @"isEditable" : @YES,
+  };
+  web::ScriptMessage editable_message(web::ScriptMessageValue(editable_body),
+                                      /*is_user_interacting=*/true,
+                                      /*is_main_frame=*/true,
+                                      /*request_url=*/std::nullopt,
+                                      url::Origin());
+
+  feature_->ScriptMessageReceived(&web_state_, editable_message);
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+  EXPECT_EQ(observer_->paste_key_detected_count_, 2);
+}
+
+// Tests that a paste key detected event on a non-editable target (such as a
+// closed Shadow DOM host) is cancelled when a text pasted event arrives within
+// the coalescing window.
+TEST_F(PasswordProtectionJavaScriptFeatureTest,
+       PasteKeyDetectedNonEditableTargetCoalescing) {
+  NSDictionary* paste_key_body = @{
+    @"eventType" : @"PasteKeyDetected",
+    @"isEditable" : @NO,
+  };
+  web::ScriptMessage paste_key_message(web::ScriptMessageValue(paste_key_body),
+                                       /*is_user_interacting=*/true,
+                                       /*is_main_frame=*/true,
+                                       /*request_url=*/std::nullopt,
+                                       url::Origin());
+
+  feature_->ScriptMessageReceived(&web_state_, paste_key_message);
+  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+
+  NSDictionary* paste_body = @{
+    @"eventType" : @"TextPasted",
+    @"text" : @"sample_password",
+  };
+  web::ScriptMessage paste_message(web::ScriptMessageValue(paste_body),
+                                   /*is_user_interacting=*/true,
+                                   /*is_main_frame=*/true,
+                                   /*request_url=*/std::nullopt, url::Origin());
+
+  feature_->ScriptMessageReceived(&web_state_, paste_message);
+  EXPECT_TRUE(observer_->on_paste_called_);
+  EXPECT_EQ(observer_->pasted_text_, "sample_password");
+
+  task_environment_.FastForwardBy(base::Milliseconds(200));
+  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+}
+
+// Tests that non-editable paste key detected events are ignored without
+// consuming paste rate-limit budget when
+// `kIOSPhishGuardPasteShortcutAllTargets` is disabled, while editable targets
+// remain enabled.
+TEST_F(PasswordProtectionJavaScriptFeatureTest,
+       PasteKeyDetectedNonEditableTargetDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kIOSPhishGuardPasteShortcutAllTargets);
+
+  NSDictionary* non_editable_body = @{
+    @"eventType" : @"PasteKeyDetected",
+    @"isEditable" : @NO,
+  };
+  web::ScriptMessage non_editable_message(
+      web::ScriptMessageValue(non_editable_body),
+      /*is_user_interacting=*/true,
+      /*is_main_frame=*/true,
+      /*request_url=*/std::nullopt, url::Origin());
+
+  feature_->ScriptMessageReceived(&web_state_, non_editable_message);
+
+  // Advance 50ms (within the 200ms paste rate-limit window) and verify an
+  // editable target event is still accepted immediately.
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+
+  NSDictionary* editable_body = @{
+    @"eventType" : @"PasteKeyDetected",
+    @"isEditable" : @YES,
+  };
+  web::ScriptMessage editable_message(web::ScriptMessageValue(editable_body),
+                                      /*is_user_interacting=*/true,
+                                      /*is_main_frame=*/true,
+                                      /*request_url=*/std::nullopt,
+                                      url::Origin());
+
+  feature_->ScriptMessageReceived(&web_state_, editable_message);
+
+  // At 100ms after the non-editable event (50ms after the editable event), no
+  // timer should have fired yet.
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+
+  // At 100ms after the editable event, only the editable event fires.
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_TRUE(observer_->on_paste_key_detected_called_);
+  EXPECT_EQ(observer_->paste_key_detected_count_, 1);
+
+  // Advance past the rate-limit window and confirm another non-editable event
+  // is still ignored.
+  task_environment_.FastForwardBy(base::Milliseconds(250));
+  feature_->ScriptMessageReceived(&web_state_, non_editable_message);
+  task_environment_.FastForwardBy(base::Milliseconds(200));
+  EXPECT_EQ(observer_->paste_key_detected_count_, 1);
+}
+
+// Tests that paste key detected events with a missing or non-boolean
+// `isEditable` field are ignored without consuming paste rate-limit budget.
+TEST_F(PasswordProtectionJavaScriptFeatureTest,
+       PasteKeyDetectedInvalidIsEditableIgnored) {
+  NSDictionary* missing_body = @{@"eventType" : @"PasteKeyDetected"};
+  web::ScriptMessage missing_message(web::ScriptMessageValue(missing_body),
+                                     /*is_user_interacting=*/true,
+                                     /*is_main_frame=*/true,
+                                     /*request_url=*/std::nullopt,
+                                     url::Origin());
+  feature_->ScriptMessageReceived(&web_state_, missing_message);
+
+  NSDictionary* wrong_type_body = @{
+    @"eventType" : @"PasteKeyDetected",
+    @"isEditable" : @"true",
+  };
+  web::ScriptMessage wrong_type_message(
+      web::ScriptMessageValue(wrong_type_body),
+      /*is_user_interacting=*/true,
+      /*is_main_frame=*/true,
+      /*request_url=*/std::nullopt, url::Origin());
+  feature_->ScriptMessageReceived(&web_state_, wrong_type_message);
+
+  // Advance 50ms (within the 200ms paste rate-limit window) and send a valid
+  // event to verify neither invalid event started a timer or consumed budget.
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+
+  NSDictionary* valid_body = @{
+    @"eventType" : @"PasteKeyDetected",
+    @"isEditable" : @YES,
+  };
+  web::ScriptMessage valid_message(web::ScriptMessageValue(valid_body),
+                                   /*is_user_interacting=*/true,
+                                   /*is_main_frame=*/true,
+                                   /*request_url=*/std::nullopt, url::Origin());
+  feature_->ScriptMessageReceived(&web_state_, valid_message);
+
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_TRUE(observer_->on_paste_key_detected_called_);
+  EXPECT_EQ(observer_->paste_key_detected_count_, 1);
+
+  // Advance past the 200ms paste rate-limit window and verify invalid events
+  // likewise do not start a timer or consume budget for a non-editable (`@NO`)
+  // follow-up event.
+  task_environment_.FastForwardBy(base::Milliseconds(250));
+  observer_->on_paste_key_detected_called_ = false;
+
+  feature_->ScriptMessageReceived(&web_state_, missing_message);
+  feature_->ScriptMessageReceived(&web_state_, wrong_type_message);
+
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+
+  NSDictionary* valid_non_editable_body = @{
+    @"eventType" : @"PasteKeyDetected",
+    @"isEditable" : @NO,
+  };
+  web::ScriptMessage valid_non_editable_message(
+      web::ScriptMessageValue(valid_non_editable_body),
+      /*is_user_interacting=*/true,
+      /*is_main_frame=*/true,
+      /*request_url=*/std::nullopt, url::Origin());
+  feature_->ScriptMessageReceived(&web_state_, valid_non_editable_message);
+
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_TRUE(observer_->on_paste_key_detected_called_);
+  EXPECT_EQ(observer_->paste_key_detected_count_, 2);
 }
 
 // Tests that keydown events across multiple WebStates are rate-limited in
@@ -537,7 +756,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
   // Send 10 PasteKeyDetected events across WebStates.
   for (int i = 0; i < 10; ++i) {
     web::WebState* target_ws = all_web_states[i % all_web_states.size()];
-    NSDictionary* body = @{@"eventType" : @"PasteKeyDetected"};
+    NSDictionary* body =
+        @{@"eventType" : @"PasteKeyDetected",
+          @"isEditable" : @YES};
     web::ScriptMessage message(web::ScriptMessageValue(body),
                                /*is_user_interacting=*/true,
                                /*is_main_frame=*/true,
@@ -556,7 +777,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
   EXPECT_EQ(total_paste_keys, 10);
 
   // The 11th event within the window should be dropped by the aggregate limit.
-  NSDictionary* body_extra = @{@"eventType" : @"PasteKeyDetected"};
+  NSDictionary* body_extra =
+      @{@"eventType" : @"PasteKeyDetected",
+        @"isEditable" : @YES};
   web::ScriptMessage message_extra(web::ScriptMessageValue(body_extra),
                                    /*is_user_interacting=*/true,
                                    /*is_main_frame=*/true,
@@ -574,7 +797,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
   task_environment_.FastForwardBy(base::Seconds(1));
 
   // The next event should now be allowed.
-  NSDictionary* body_after = @{@"eventType" : @"PasteKeyDetected"};
+  NSDictionary* body_after =
+      @{@"eventType" : @"PasteKeyDetected",
+        @"isEditable" : @YES};
   web::ScriptMessage message_after(web::ScriptMessageValue(body_after),
                                    /*is_user_interacting=*/true,
                                    /*is_main_frame=*/true,

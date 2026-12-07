@@ -17,6 +17,7 @@
 #import "ios/chrome/browser/passwords/password_breach/public/password_breach_constants.h"
 #import "ios/chrome/browser/policy/model/policy_earl_grey_utils.h"
 #import "ios/chrome/browser/safe_browsing/model/safe_browsing_app_interface.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/ui/elements/form_input_accessory_view.h"
 #import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
@@ -77,6 +78,52 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
         "    }"
         "  });"
         "</script>");
+  } else if (request.relative_url.find("nonEditable=true") !=
+             std::string::npos) {
+    // Omit `navigator.clipboard.readText()` so WebKit's inline Paste callout
+    // does not block subsequent `evaluateJavaScript:` calls when no warning
+    // modal appears to dismiss it.
+    http_response->set_content(
+        "Input: <div id='input' tabindex='0' role='textbox' "
+        "style='width:200px;height:40px;'></div>"
+        "<script>"
+        "  window.keydownHandled = false;"
+        "  const el = document.getElementById('input');"
+        "  el.addEventListener('click', () => el.focus());"
+        "  el.addEventListener('keydown', function(e) {"
+        "    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v') {"
+        "      window.keydownHandled = true;"
+        "      e.preventDefault();"
+        "    }"
+        "  });"
+        "</script>");
+  } else if (request.relative_url.find("closedShadow=true") !=
+             std::string::npos) {
+    http_response->set_content(
+        "Input: <div id='input' style='display:block;width:200px;height:40px;'>"
+        "</div>"
+        "<script>"
+        "  window.keydownHandled = false;"
+        "  const host = document.getElementById('input');"
+        "  const shadow = host.attachShadow({mode: 'closed'});"
+        "  const inner = document.createElement('input');"
+        "  inner.type = 'password';"
+        "  inner.style.width = '100%';"
+        "  inner.style.height = '100%';"
+        "  inner.addEventListener('keydown', function(e) {"
+        "    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v') {"
+        "      window.keydownHandled = true;"
+        "      e.preventDefault();"
+        "      if (navigator.clipboard && navigator.clipboard.readText) {"
+        "        navigator.clipboard.readText().then(text => {"
+        "          inner.value = text;"
+        "        }).catch(() => {});"
+        "      }"
+        "    }"
+        "  });"
+        "  shadow.appendChild(inner);"
+        "  host.addEventListener('click', () => inner.focus());"
+        "</script>");
   } else if (request.relative_url.find("preventDefault=true") !=
              std::string::npos) {
     http_response->set_content(
@@ -131,12 +178,28 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       [self isRunningTest:@selector(testPasswordReuseDetectionPasteBypass)] ||
       [self
           isRunningTest:
+              @selector(testPasswordReuseDetectionPasteOnNonEditableElement)] ||
+      [self
+          isRunningTest:
+              @selector(
+                  testPasswordReuseDetectionPasteOnNonEditableElementDisabled)] ||
+      [self isRunningTest:
+                @selector(testPasswordReuseDetectionPasteInClosedShadowDOM)] ||
+      [self
+          isRunningTest:
               @selector(testPasswordReuseDetectionPasteWithKeyboardShortcut)] ||
       [self isRunningTest:@selector(
                               testEnterprisePasswordReuseDetectionWarning)]) {
     // Use commandline args to save a fake phishing cached verdict.
     config.additional_args.push_back(
         std::string("--mark_as_phish_guard_phishing=") + _phishingURL.spec());
+  }
+
+  if ([self
+          isRunningTest:
+              @selector(
+                  testPasswordReuseDetectionPasteOnNonEditableElementDisabled)]) {
+    config.features_disabled.push_back(kIOSPhishGuardPasteShortcutAllTargets);
   }
 
   return config;
@@ -301,6 +364,111 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"v"
                                           flags:UIKeyModifierCommand];
 
+  [self waitForPasswordProtectionWarningWithoutSync];
+}
+
+// Tests that password protection UI is shown when Cmd+V is pressed while a
+// non-editable focusable element is focused.
+- (void)testPasswordReuseDetectionPasteOnNonEditableElement {
+  [ChromeEarlGrey
+      loadURL:GURL(base::StrCat({_phishingURL.spec(), "?nonEditable=true"}))];
+  [ChromeEarlGrey waitForWebStateContainingText:kInputPage];
+
+  [self tapWebInput];
+
+  ScopedSynchronizationDisabler disabler;
+
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:
+          @"document.activeElement === document.getElementById('input');"];
+
+  // Copy password to clipboard and simulate Cmd+V paste.
+  [ChromeEarlGrey copyTextToPasteboard:@"Password"];
+  [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"v"
+                                          flags:UIKeyModifierCommand];
+
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:@"window.keydownHandled === true;"];
+  [self waitForPasswordProtectionWarningWithoutSync];
+}
+
+// Tests that password protection UI is not shown for a non-editable target when
+// `kIOSPhishGuardPasteShortcutAllTargets` is disabled, while an editable target
+// still triggers the warning.
+- (void)testPasswordReuseDetectionPasteOnNonEditableElementDisabled {
+  [ChromeEarlGrey
+      loadURL:GURL(base::StrCat({_phishingURL.spec(), "?nonEditable=true"}))];
+  [ChromeEarlGrey waitForWebStateContainingText:kInputPage];
+
+  [self tapWebInput];
+
+  // Keep synchronization disabled for the remainder of the test because
+  // simulating Cmd+V can leave UIKit's `_UIKeyboardStateManager` repeat timer
+  // active, which blocks subsequent EarlGrey synchronization checks.
+  ScopedSynchronizationDisabler disabler;
+
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:
+          @"document.activeElement === document.getElementById('input');"];
+
+  // Copy password to clipboard and simulate Cmd+V paste.
+  [ChromeEarlGrey copyTextToPasteboard:@"Password"];
+  [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"v"
+                                          flags:UIKeyModifierCommand];
+
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:@"window.keydownHandled === true;"];
+
+  // Wait past the 100ms paste key timer (and 200ms paste rate-limit window)
+  // and verify the warning is not shown.
+  base::test::ios::SpinRunLoopWithMinDelay(base::Milliseconds(500));
+  [[EarlGrey selectElementWithMatcher:PasswordProtectionMatcher()]
+      assertWithMatcher:grey_nil()];
+
+  // Verify an editable target still triggers the warning with the kill switch
+  // disabled.
+  [ChromeEarlGrey
+      loadURL:GURL(base::StrCat({_phishingURL.spec(), "?bypass=true"}))];
+  [ChromeEarlGrey waitForWebStateContainingText:kInputPage];
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:
+          @"document.getElementById('input')?.tagName === 'INPUT';"];
+
+  [self tapWebInput];
+
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:
+          @"document.activeElement === document.getElementById('input');"];
+
+  [ChromeEarlGrey copyTextToPasteboard:@"Password"];
+  [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"v"
+                                          flags:UIKeyModifierCommand];
+
+  [self waitForPasswordProtectionWarningWithoutSync];
+}
+
+// Tests that password protection UI is shown when Cmd+V is pressed inside a
+// closed Shadow DOM input that cancels the keydown event.
+- (void)testPasswordReuseDetectionPasteInClosedShadowDOM {
+  [ChromeEarlGrey
+      loadURL:GURL(base::StrCat({_phishingURL.spec(), "?closedShadow=true"}))];
+  [ChromeEarlGrey waitForWebStateContainingText:kInputPage];
+
+  [self tapWebInput];
+
+  ScopedSynchronizationDisabler disabler;
+
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:
+          @"document.activeElement === document.getElementById('input');"];
+
+  // Copy password to clipboard and simulate Cmd+V paste.
+  [ChromeEarlGrey copyTextToPasteboard:@"Password"];
+  [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"v"
+                                          flags:UIKeyModifierCommand];
+
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:@"window.keydownHandled === true;"];
   [self waitForPasswordProtectionWarningWithoutSync];
 }
 

@@ -53,11 +53,11 @@ function onKeydownEvent(event: KeyboardEvent): void {
         {eventType: 'KeyDown', text: event.key});
   } else if (
       (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
-    if (isEditableTarget(getRealTarget(event))) {
-      sendWebKitMessage(
-          'PasswordProtectionTextEntered',
-          {eventType: 'PasteKeyDetected', text: ''});
-    }
+    sendWebKitMessage('PasswordProtectionTextEntered', {
+      eventType: 'PasteKeyDetected',
+      text: '',
+      isEditable: isEditableTarget(getRealTarget(event)),
+    });
   }
 }
 

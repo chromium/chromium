@@ -24,6 +24,10 @@ const char kKeyDownEventType[] = "KeyDown";
 const char kPasteEventType[] = "TextPasted";
 const char kPasteKeyDetectedEventType[] = "PasteKeyDetected";
 
+// Key for the boolean field in "PasteKeyDetected" messages indicating whether
+// the event target was an editable element.
+const char kIsEditableKey[] = "isEditable";
+
 constexpr base::TimeDelta kKeyDownRateLimit = base::Milliseconds(25);
 constexpr base::TimeDelta kPasteRateLimit = base::Milliseconds(200);
 inline constexpr base::TimeDelta kPasteKeyTimerDuration =
@@ -107,6 +111,15 @@ void PasswordProtectionJavaScriptFeature::ScriptMessageReceived(
 
   if (*event_type == kPasteKeyDetectedEventType) {
     if (!IsIOSPhishGuardPasteShortcutDetectionEnabled()) {
+      return;
+    }
+    std::optional<bool> is_editable = dict.FindBool(kIsEditableKey);
+    if (!is_editable) {
+      return;
+    }
+    // Check `isEditable` before querying the kill switch so the feature flag
+    // is only evaluated for non-editable targets.
+    if (!*is_editable && !IsIOSPhishGuardPasteShortcutAllTargetsEnabled()) {
       return;
     }
     if (IsPasteRateLimited(web_state)) {
