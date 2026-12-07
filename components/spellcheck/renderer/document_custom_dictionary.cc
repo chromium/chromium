@@ -9,6 +9,7 @@
 
 #include "base/i18n/icubridge/icu_bridge.h"
 #include "base/i18n/icubridge/normalizer.h"
+#include "base/i18n/unicode_string_util.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversion_utils.h"
@@ -16,6 +17,14 @@
 #include "components/spellcheck/common/spellcheck_common.h"
 
 namespace {
+
+// Returns true if step 1 of DocumentCustomDictionary::Normalize() removes `c`,
+// i.e. if `c` is a default ignorable code point other than U+034F COMBINING
+// GRAPHEME JOINER, U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER.
+bool ShouldRemoveCodePoint(char32_t c) {
+  return c != 0x034F && c != 0x200C && c != 0x200D &&
+         base::i18n::IsUnicodeDefaultIgnorableCodePoint(c);
+}
 
 enum class WordForm {
   // Normalizing the word would leave it unchanged.
@@ -30,28 +39,71 @@ enum class WordForm {
 // case of a word that is already normalized can skip full normalization
 // (NormalizeFully()).
 //
-// One pass looks for unpaired surrogates. Otherwise the word is normalized
-// exactly when it is already in NFC.
+// One pass looks for unpaired surrogates and for code points that step 1 would
+// change. Below U+0300 (ASCII, Latin-1, Latin Extended-A/B, IPA), the only
+// default ignorable code point is U+00AD SOFT HYPHEN, and every code point is
+// in NFC on its own and has combining class 0, so text made only of them is
+// already in NFC: those code units take a quick path, and a word made only of
+// them skips the NFC check. Otherwise, if step 1 would change nothing, the word
+// is normalized exactly when it is already in NFC (step 2).
+// FastPathMatchesUnicodeData checks these assumptions against Unicode data.
 WordForm ClassifyWord(std::u16string_view word) {
+  bool needs_more_than_nfc = false;
+  bool beyond_fast_path = false;
   for (size_t i = 0; i < word.size(); ++i) {
+    if (word[i] < 0x0300) {
+      if (word[i] == 0x00AD) {
+        needs_more_than_nfc = true;
+      }
+      continue;
+    }
+    beyond_fast_path = true;
     base_icu::UChar32 c;
     // Fails only on an unpaired surrogate.
     if (!base::ReadUnicodeCharacter(word, &i, &c)) {
       return WordForm::kIllFormed;
     }
+    // Once a change is found, keep scanning only for unpaired surrogates.
+    if (!needs_more_than_nfc &&
+        ShouldRemoveCodePoint(static_cast<char32_t>(c))) {
+      needs_more_than_nfc = true;
+    }
   }
-  if (!base::i18n::IcuBridge::GetInstance().normalizer().IsNormalized(
+  if (needs_more_than_nfc) {
+    return WordForm::kNeedsNormalization;
+  }
+  if (beyond_fast_path &&
+      !base::i18n::IcuBridge::GetInstance().normalizer().IsNormalized(
           base::i18n::IcuBridge::Normalizer::NormalizationForm::NFC, word)) {
     return WordForm::kNeedsNormalization;
   }
   return WordForm::kNormalized;
 }
 
-// Runs DocumentCustomDictionary::Normalize() on `word`, without first checking
-// whether it is already normalized.
+// Step 1 of DocumentCustomDictionary::Normalize(): removes default ignorable
+// code points, other than CGJ, ZWNJ and ZWJ. Unpaired surrogates are kept as
+// they are.
+std::u16string RemoveIgnorables(std::u16string_view word) {
+  std::u16string result;
+  result.reserve(word.size());
+  for (size_t i = 0; i < word.size(); ++i) {
+    const size_t start = i;
+    base_icu::UChar32 c;
+    // ReadUnicodeCharacter() fails on an unpaired surrogate, leaving `i` at it.
+    if (!base::ReadUnicodeCharacter(word, &i, &c) ||
+        !ShouldRemoveCodePoint(static_cast<char32_t>(c))) {
+      result.append(word.substr(start, i - start + 1));
+    }
+  }
+  return result;
+}
+
+// Runs every step of DocumentCustomDictionary::Normalize() on `word`, without
+// first checking whether it is already normalized.
 std::u16string NormalizeFully(std::u16string_view word) {
   return base::i18n::IcuBridge::GetInstance().normalizer().Normalize(
-      base::i18n::IcuBridge::Normalizer::NormalizationForm::NFC, word);
+      base::i18n::IcuBridge::Normalizer::NormalizationForm::NFC,
+      RemoveIgnorables(word));
 }
 
 // Returns the number of bytes `word` takes in UTF-8, without converting it.
@@ -116,7 +168,8 @@ DocumentCustomDictionary::Words DocumentCustomDictionary::Update(
   // Inputs over kMaxDocumentCustomDictionaryInputWordBytes are skipped before
   // normalizing, so a page can't make the renderer normalize arbitrarily long
   // strings. Below that, every input is normalized before the length limit is
-  // checked, since normalizing can shrink a word.
+  // checked, since removing default ignorable code points can shrink a word by
+  // any amount.
   for (const std::string& word : words_removed) {
     if (word.size() > spellcheck::kMaxDocumentCustomDictionaryInputWordBytes) {
       continue;
@@ -135,11 +188,16 @@ DocumentCustomDictionary::Words DocumentCustomDictionary::Update(
     }
     // The length limit applies to the normalized form that is stored, so
     // spellings that normalize the same way are accepted or rejected alike. A
-    // word that normalizes to the empty string is ignored. So is a word padded
-    // with whitespace once normalized: this check uses Unicode White_Space,
-    // deliberately broader than Blink's (ASCII space and bidi class WS), so it
-    // also rejects words padded with e.g. U+00A0 NO-BREAK SPACE, which Blink
-    // lets through. A padded word can never match a word in the text.
+    // word that normalizes to the empty string (e.g. only invisible
+    // characters) is ignored. So is a word padded with whitespace once
+    // normalized, for two reasons:
+    //  - Blink rejects padded words, but only as supplied, and an invisible
+    //    character at the edge can hide whitespace that normalization then
+    //    exposes, e.g. "foo \u200B" normalizes to "foo ".
+    //  - This check uses Unicode White_Space, deliberately broader than
+    //    Blink's (ASCII space and bidi class WS), so it also rejects words
+    //    padded with e.g. U+00A0 NO-BREAK SPACE, which Blink lets through.
+    // A padded word can never match a word in the text.
     std::u16string normalized_word = Normalize(base::UTF8ToUTF16(word));
     if (normalized_word.empty() ||
         base::TrimWhitespace(normalized_word, base::TRIM_ALL).size() !=

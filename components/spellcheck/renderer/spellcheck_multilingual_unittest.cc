@@ -511,4 +511,70 @@ TEST_P(MultilingualSpellCheckTest, MultilingualSpellCheckSuggestions) {
   }
 }
 
+// Checks, end to end through the word iterator and Hunspell, that a custom word
+// matches text that spells it with invisible characters: the iterator must keep
+// such a word whole for the match to happen. Also records where the iterator
+// splits words instead, since no matching rule can help there.
+TEST_P(MultilingualSpellCheckTest,
+       CustomDictionaryMatchesAcrossIgnorablesInParagraph) {
+  ReinitializeSpellCheck("en-US");
+
+  struct Range {
+    int location;
+    int length;
+  };
+  struct TestCase {
+    const char16_t* text;
+    // Where the misspelled word(s) are flagged before "flimzzle" is added.
+    std::vector<Range> flagged;
+    // Whether adding "flimzzle" suppresses every flag.
+    bool suppressed;
+  };
+  const TestCase kCases[] = {
+      {u"a flimzzle b", {{2, 8}}, true},
+      // Default ignorable code points inside the word: the iterator keeps the
+      // word whole, and normalization removes them before matching.
+      {u"a flim\u00adzzle b", {{2, 9}}, true},       // SOFT HYPHEN
+      {u"a flim\u2060zzle b", {{2, 9}}, true},       // WORD JOINER
+      {u"a flim\ufeffzzle b", {{2, 9}}, true},       // ZWNBSP (BOM)
+      {u"a flim\u200ezzle b", {{2, 9}}, true},       // LEFT-TO-RIGHT MARK
+      {u"a flim\u200fzzle b", {{2, 9}}, true},       // RIGHT-TO-LEFT MARK
+      {u"a flim\u202azzle b", {{2, 9}}, true},       // LEFT-TO-RIGHT EMBEDDING
+      {u"a flim\ufe0fzzle b", {{2, 9}}, true},       // VARIATION SELECTOR-16
+      {u"a flim\U000e0100zzle b", {{2, 10}}, true},  // VARIATION SELECTOR-17
+      {u"a flim\U000e0041zzle b", {{2, 10}}, true},  // TAG LATIN CAPITAL A
+      // At the edges of the word: a leading mark is left outside the word, and
+      // trailing ones are part of it.
+      {u"a \u200eflimzzle b", {{3, 8}}, true},
+      {u"a flimzzle\u00ad b", {{2, 9}}, true},
+      {u"a flimzzle\ufe0f b", {{2, 9}}, true},
+      // ZERO WIDTH NON-JOINER and COMBINING GRAPHEME JOINER are kept by
+      // normalization, so the word is a different spelling and stays flagged.
+      {u"a flim\u200czzle b", {{2, 9}}, false},
+      {u"a flim\u034fzzle b", {{2, 9}}, false},
+      // The iterator splits words at ZERO WIDTH SPACE and ZERO WIDTH JOINER, so
+      // neither half is "flimzzle", whatever the matching rules.
+      {u"a flim\u200bzzle b", {{2, 4}, {7, 4}}, false},
+      {u"a flim\u200dzzle b", {{2, 4}, {7, 4}}, false},
+  };
+
+  auto* client = static_cast<blink::WebTextCheckClient*>(provider());
+  for (const TestCase& test_case : kCases) {
+    const std::u16string text(test_case.text);
+    SCOPED_TRACE(base::UTF16ToUTF8(text));
+
+    client->SpellCheckCustomDictionaryChanged({}, {"flimzzle"});
+    const std::vector<blink::WebTextCheckingResult> flagged =
+        SpellCheckParagraphResults(text);
+    ASSERT_EQ(test_case.flagged.size(), flagged.size());
+    for (size_t k = 0; k < flagged.size(); ++k) {
+      EXPECT_EQ(test_case.flagged[k].location, flagged[k].location);
+      EXPECT_EQ(test_case.flagged[k].length, flagged[k].length);
+    }
+
+    client->SpellCheckCustomDictionaryChanged({"flimzzle"}, {});
+    EXPECT_EQ(test_case.suppressed, SpellCheckParagraphResults(text).empty());
+  }
+}
+
 INSTANTIATE_TEST_SUITE_P(All, MultilingualSpellCheckTest, testing::Bool());

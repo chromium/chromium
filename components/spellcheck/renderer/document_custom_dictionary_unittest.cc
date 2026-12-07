@@ -12,9 +12,11 @@
 #include <tuple>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/i18n/icubridge/icu_bridge.h"
 #include "base/i18n/icubridge/normalizer.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/spellcheck/common/spellcheck_common.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -129,20 +131,25 @@ TEST(DocumentCustomDictionaryTest, Clear) {
   EXPECT_FALSE(dictionary.Contains(u"alpha"));
 }
 
-// Verifies that Normalize() leaves text in NFC unchanged and normalizes
-// anything else to NFC.
+// Verifies Normalize() on both sides of its fast path: text made only of code
+// points below U+0300 is returned unchanged without ICU, and anything else is
+// normalized to NFC.
 TEST(DocumentCustomDictionaryNormalizeTest, NormalizesToNfc) {
-  // ASCII and Latin-1 (U+00FA) are already in NFC.
+  // Fast path: ASCII, Latin-1 (U+00FA) and the last code point below the
+  // threshold (U+02FF) are already in NFC.
   EXPECT_EQ(DocumentCustomDictionary::Normalize(u"Pikachu"), u"Pikachu");
   EXPECT_EQ(DocumentCustomDictionary::Normalize(u"Pikach\u00fa"),
             u"Pikach\u00fa");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"a\u02ff"), u"a\u02ff");
   EXPECT_EQ(DocumentCustomDictionary::Normalize(u""), u"");
 
-  // U+0300 composes with the preceding base letter.
+  // ICU path: U+0300, the first code point at the threshold, composes with the
+  // preceding base letter.
   EXPECT_EQ(DocumentCustomDictionary::Normalize(u"a\u0300"), u"\u00e0");
   EXPECT_EQ(DocumentCustomDictionary::Normalize(u"Pikachu\u0301"),
             u"Pikach\u00fa");
-  // A mark that follows a precomposed letter with no further composition is
+  // Code points from U+0300 on must reach ICU even after a fast-path letter:
+  // a mark that follows a precomposed letter with no further composition is
   // kept, marks are reordered by combining class before composing, and marks
   // compose in sequence (U+1EBF is e with circumflex and acute).
   EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\u00e0\u0301"),
@@ -155,13 +162,77 @@ TEST(DocumentCustomDictionaryNormalizeTest, NormalizesToNfc) {
             u"\ud55c");
 }
 
+// Checks, against ICU's Unicode data, the assumptions behind the fast path for
+// code points below U+0300, other than U+00AD SOFT HYPHEN, which Normalize()
+// and WordsContain() treat as already normalized without looking up any Unicode
+// property. Unicode gives no stability guarantee for
+// Default_Ignorable_Code_Point, so this fails if an ICU update ever makes the
+// fast path skip work that normalization would do.
+TEST(DocumentCustomDictionaryNormalizeTest, FastPathMatchesUnicodeData) {
+  for (UChar32 c = 0; c < 0x0300; ++c) {
+    SCOPED_TRACE(base::StringPrintf("U+%04X", c));
+    // Step 1: U+00AD is the only default ignorable code point below U+0300.
+    EXPECT_EQ(u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT),
+              c == 0x00AD);
+    // Step 2: the code point has NFC_Quick_Check=Yes, so it is in NFC on its
+    // own and never composes with a preceding code point, and combining class
+    // 0, so it never reorders with one. Then any string of such code points is
+    // in NFC, since none of them decomposes, composes with the code point
+    // before it, or is reordered.
+    EXPECT_EQ(u_getIntPropertyValue(c, UCHAR_NFC_QUICK_CHECK), UNORM_YES);
+    EXPECT_EQ(u_getCombiningClass(c), 0);
+
+    // End to end: a leading U+00AD SOFT HYPHEN always sends the word down the
+    // full normalization path, which removes it and must leave the rest as the
+    // fast path would.
+    const std::u16string code_point_string(1, static_cast<char16_t>(c));
+    const std::u16string expected =
+        c == 0x00AD ? u"a" : u"a" + code_point_string;
+    EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\u00ad" + expected),
+              expected);
+  }
+}
+
+// Verifies that Normalize() removes default ignorable code points, other than
+// CGJ, ZWNJ and ZWJ, before composing.
+TEST(DocumentCustomDictionaryNormalizeTest, RemovesDefaultIgnorables) {
+  // U+00AD SOFT HYPHEN is the only ignorable below the fast-path threshold.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"Wol\u00advic"), u"Wolvic");
+  // Bidi marks, zero width space, word joiner and BOM.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(
+                u"\u200eWol\u200bv\u2060i\ufeffc\u200f"),
+            u"Wolvic");
+  // Variation selectors, including a supplementary one (U+E0100), and a tag
+  // character (U+E0041).
+  EXPECT_EQ(
+      DocumentCustomDictionary::Normalize(u"\u845b\ufe00\U000e0100x\U000e0041"),
+      u"\u845bx");
+  // U+034F COMBINING GRAPHEME JOINER is kept, so it still blocks composition
+  // and canonical reordering. With CGJ, Hebrew bet + patah (ccc 17) + hiriq
+  // (ccc 14) keeps its order; without it, NFC puts hiriq first.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"a\u034f\u0301"),
+            u"a\u034f\u0301");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\u05d1\u05b7\u034f\u05b4"),
+            u"\u05d1\u05b7\u034f\u05b4");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\u05d1\u05b7\u05b4"),
+            u"\u05d1\u05b4\u05b7");
+  // ZWNJ (Persian) and ZWJ are kept.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(
+                u"\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"),
+            u"\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645");
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\u0915\u094d\u200d"),
+            u"\u0915\u094d\u200d");
+  // A word made only of ignorables normalizes to the empty string.
+  EXPECT_EQ(DocumentCustomDictionary::Normalize(u"\u00ad\u200b\ufe0f"), u"");
+}
+
 // Verifies WordsContain() never matches against an empty set, whatever the
 // word, so its early return for documents that never used the
 // SpellCheckCustomDictionary API can't change a lookup result.
 TEST(DocumentCustomDictionaryWordsContainTest, EmptySetMatchesNothing) {
   const DocumentCustomDictionary::Words empty_words;
   EXPECT_FALSE(DocumentCustomDictionary::WordsContain(empty_words, u""));
-  // A word in NFC and a decomposed word.
+  // Fast-path (below U+0300) and ICU-path (decomposed U+0301) words.
   EXPECT_FALSE(DocumentCustomDictionary::WordsContain(empty_words, u"Pikachu"));
   EXPECT_FALSE(
       DocumentCustomDictionary::WordsContain(empty_words, u"Pikachu\u0301"));
@@ -177,17 +248,40 @@ TEST(DocumentCustomDictionaryWordsContainTest, NonEmptySetMatchesAcrossForms) {
   EXPECT_FALSE(DocumentCustomDictionary::WordsContain(words, u""));
 }
 
+// Verifies that a word matches across invisible characters.
+TEST(DocumentCustomDictionaryWordsContainTest, MatchesAcrossIgnorables) {
+  const DocumentCustomDictionary::Words words = {u"Wolvic"};
+  EXPECT_TRUE(DocumentCustomDictionary::WordsContain(words, u"Wol\u00advic"));
+  // Case still has to match.
+  EXPECT_FALSE(DocumentCustomDictionary::WordsContain(words, u"wol\u00advic"));
+  // A text word made only of ignorables matches nothing.
+  EXPECT_FALSE(DocumentCustomDictionary::WordsContain(words, u"\u200b"));
+}
+
 // Verifies the path in WordsContain() that looks a word up as it is, without
 // normalizing it: it may only be taken for a word that normalization leaves
 // unchanged. With the set holding just the word itself, the lookup matches
 // exactly when normalizing leaves the word unchanged, whichever path it takes;
 // taking the as-is path for any other word would match wrongly. Every code
-// point that NFC could change, alone or after "a", is checked both ways, and a
-// few sequences cover the canonical order of combining marks.
+// point that normalization could change, alone or after "a", is checked both
+// ways, and a few sequences cover the canonical order of combining marks.
 TEST(DocumentCustomDictionaryWordsContainTest, LooksUpAsIsOnlyWhenNormalized) {
   const base::i18n::IcuBridge::Normalizer& normalizer =
       base::i18n::IcuBridge::GetInstance().normalizer();
+  // Step 1 of normalization always changes a word it applies to, so a word is
+  // unchanged by normalization exactly when step 1 doesn't apply and NFC
+  // leaves it unchanged.
   auto is_normalized = [&normalizer](const std::u16string& word) {
+    const base::span<const char16_t> word_span(word);
+    size_t i = 0;
+    while (i < word_span.size()) {
+      UChar32 c;
+      U16_NEXT(word_span, i, word_span.size(), c);
+      if (c != 0x034F && c != 0x200C && c != 0x200D &&
+          u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT)) {
+        return false;
+      }
+    }
     return normalizer.Normalize(
                base::i18n::IcuBridge::Normalizer::NormalizationForm::NFC,
                word) == word;
@@ -204,12 +298,14 @@ TEST(DocumentCustomDictionaryWordsContainTest, LooksUpAsIsOnlyWhenNormalized) {
     }
     // Skip, to keep the test fast, the code points that can't make it fail:
     // one that is in NFC on its own and never composes with a preceding
-    // character (NFC_Quick_Check=Yes) and is never reordered (combining class
-    // 0) is unchanged by NFC alone and after "a". That covers most assigned
-    // code points, and all unassigned and private-use ones. The skip trusts
-    // ICU's Unicode data for those code points.
+    // character (NFC_Quick_Check=Yes), is never reordered (combining class 0)
+    // and isn't removed by step 1 (not default ignorable) is unchanged by
+    // normalization alone and after "a". That covers most assigned code points,
+    // and all private-use and most unassigned ones. The skip trusts ICU's
+    // Unicode data for those code points.
     if (u_getIntPropertyValue(c, UCHAR_NFC_QUICK_CHECK) == UNORM_YES &&
-        u_getCombiningClass(c) == 0) {
+        u_getCombiningClass(c) == 0 &&
+        !u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT)) {
       continue;
     }
     std::u16string code_point;

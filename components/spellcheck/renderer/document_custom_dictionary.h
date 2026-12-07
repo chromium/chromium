@@ -38,8 +38,14 @@ class DocumentCustomDictionary {
 
   ~DocumentCustomDictionary();
 
-  // Normalizes `word` for the dictionary by converting it to Unicode
-  // Normalization Form C.
+  // Normalizes `word` for the dictionary. In order:
+  //  1. Removes every Default_Ignorable_Code_Point (soft hyphens, bidi marks,
+  //     variation selectors, ...) other than U+200C ZERO WIDTH NON-JOINER and
+  //     U+200D ZERO WIDTH JOINER, which are part of correct spelling in some
+  //     scripts, and U+034F COMBINING GRAPHEME JOINER, which keeps combining
+  //     marks in an order that NFC would otherwise change (e.g. in Hebrew).
+  //  2. Converts the result to Unicode Normalization Form C.
+  // The result can be empty, e.g. when `word` has only ignorable code points.
   // `word` should be well-formed UTF-16: the normalizer replaces an unpaired
   // surrogate with U+FFFD. Lookups never match such words (see
   // WordsContain()).

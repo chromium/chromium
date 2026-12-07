@@ -47,13 +47,17 @@ static const size_t kMaxDocumentCustomDictionaryWordBytes = 128;
 // Maximum number of bytes, in UTF-8 as supplied, of a word passed to the
 // SpellCheckCustomDictionary web API's addWords() or removeWords(). Longer
 // inputs are skipped before normalizing, which bounds the work a page can
-// cause. It leaves room for decomposed forms that normalization composes.
+// cause. It leaves room for invisible characters and decomposed forms that
+// normalization removes or composes.
 //
 // The factor is how many times longer, in UTF-8, an input may be than the
-// normalized word it becomes. The largest known NFC composition shrinkage
-// is 3.5x (e.g. U+1FBE U+0308 U+0301, 7 bytes, composes to U+0390, 2 bytes),
-// so a factor of 8 leaves a wide margin and this cap shouldn't skip an input
-// whose normalized form would fit; it bounds work, not correctness.
+// normalized word it becomes. The largest known shrinkage from NFC
+// composition alone is 3.5x (e.g. U+1FBE U+0308 U+0301, 7 bytes, composes to
+// U+0390, 2 bytes). Removing default ignorable code points can shrink it by
+// any amount, since a page can repeat them, so no factor covers every input: 8
+// allows that worst known case for composition with as much again to spare for
+// invisible characters. Longer inputs are skipped even if they would normalize
+// to within the limit; this cap bounds work, not correctness.
 inline constexpr size_t kDocumentCustomDictionaryInputExpansionFactor = 8;
 inline constexpr size_t kMaxDocumentCustomDictionaryInputWordBytes =
     kDocumentCustomDictionaryInputExpansionFactor *
