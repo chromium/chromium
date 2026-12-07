@@ -16,6 +16,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
+#include "base/observer_list.h"
 #include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
@@ -32,6 +33,7 @@
 namespace critical_actions {
 
 class CriticalActionBackend;
+class CriticalActionServiceObserver;
 
 // UI thread service for recording and retrieving critical action history.
 class CriticalActionService : public KeyedService,
@@ -45,6 +47,10 @@ class CriticalActionService : public KeyedService,
   CriticalActionService(const CriticalActionService&) = delete;
   CriticalActionService& operator=(const CriticalActionService&) = delete;
   ~CriticalActionService() override;
+
+  // Observers must be removed before this service is destroyed.
+  void AddObserver(CriticalActionServiceObserver* observer);
+  void RemoveObserver(CriticalActionServiceObserver* observer);
 
   // KeyedService:
   void Shutdown() override;
@@ -203,6 +209,10 @@ class CriticalActionService : public KeyedService,
   // conversation anchor state. Only populated when action-level chat linkouts
   // are enabled. Cleared on Shutdown().
   base::LRUCache<std::string, CachedAnchor, std::less<>> task_to_anchor_cache_;
+
+  // Checks on destruction that all observers were removed.
+  base::ObserverList<CriticalActionServiceObserver, /*check_empty=*/true>
+      observers_;
 
   base::WeakPtrFactory<CriticalActionService> weak_ptr_factory_{this};
 };

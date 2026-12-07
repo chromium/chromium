@@ -4,12 +4,15 @@
 
 #include "components/critical_actions/core/browser/critical_action_service.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/files/file_util.h"
@@ -30,6 +33,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
+#include "components/critical_actions/core/browser/critical_action_service_observer.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 #include "components/critical_actions/core/browser/features.h"
 #include "components/history/core/browser/history_types.h"
@@ -68,6 +72,29 @@ class ScopedCriticalActionHistoryFeature {
 
  private:
   base::test::ScopedFeatureList feature_list_;
+};
+
+// Records the notifications it gets from `CriticalActionService`.
+class RecordingObserver : public CriticalActionServiceObserver {
+ public:
+  struct Notification {
+    CriticalActionEntry entry;
+    std::optional<int64_t> navigation_id;
+  };
+
+  const std::vector<Notification>& notifications() const {
+    return notifications_;
+  }
+
+  // CriticalActionServiceObserver:
+  void OnCriticalActionSubmitted(
+      const CriticalActionEntry& entry,
+      std::optional<int64_t> navigation_id) override {
+    notifications_.push_back({entry, navigation_id});
+  }
+
+ private:
+  std::vector<Notification> notifications_;
 };
 
 }  // namespace
@@ -1550,6 +1577,224 @@ TEST_F(CriticalActionServiceActionLevelDisabledTest,
 
   histogram_tester.ExpectTotalCount(
       "CriticalActions.ConversationAnchorResolutionOutcome.Actor", 0);
+}
+
+// Observes `service_` with `observer_` for the duration of each test.
+class CriticalActionServiceObserverTest : public CriticalActionServiceTest {
+ protected:
+  void SetUp() override {
+    ASSERT_NO_FATAL_FAILURE(CriticalActionServiceTest::SetUp());
+    service_->AddObserver(&observer_);
+  }
+
+  void TearDown() override {
+    // Observers must be removed before the service is destroyed.
+    if (service_) {
+      service_->RemoveObserver(&observer_);
+    }
+    CriticalActionServiceTest::TearDown();
+  }
+
+  RecordingObserver observer_;
+};
+
+TEST_F(CriticalActionServiceObserverTest, NotifiesOnAddCriticalAction) {
+  CriticalActionEntry entry = CreateDefaultEntry(ActionType::kCredentialAccess);
+  entry.actor_task_id = "task_1";
+  entry.metadata = "{\"scopes\": [\"profile\"]}";
+
+  service_->AddCriticalAction(entry);
+
+  ASSERT_EQ(observer_.notifications().size(), 1u);
+  EXPECT_EQ(observer_.notifications()[0].entry, entry);
+  EXPECT_EQ(observer_.notifications()[0].navigation_id, std::nullopt);
+}
+
+// The observer is notified while the entry is still waiting for its visit,
+// i.e. before it is persisted.
+TEST_F(CriticalActionServiceObserverTest,
+       NotifiesOnAddWithNavigationIdBeforeVisitResolution) {
+  constexpr int64_t kNavId = 201;
+  CriticalActionEntry entry = CreateDefaultEntry();
+
+  service_->AddCriticalActionWithNavigationId(entry, kNavId);
+
+  ASSERT_EQ(observer_.notifications().size(), 1u);
+  EXPECT_EQ(observer_.notifications()[0].entry, entry);
+  EXPECT_EQ(observer_.notifications()[0].navigation_id, kNavId);
+  EXPECT_FALSE(GetCriticalActionSync(entry.critical_action_id).has_value());
+}
+
+// The service drops entries without a navigation ID, but observers still get
+// them.
+TEST_F(CriticalActionServiceObserverTest, NotifiesOnZeroNavigationId) {
+  base::HistogramTester histogram_tester;
+  constexpr int64_t kNoNavigationId = 0;
+  CriticalActionEntry entry = CreateDefaultEntry();
+
+  service_->AddCriticalActionWithNavigationId(entry, kNoNavigationId);
+
+  ASSERT_EQ(observer_.notifications().size(), 1u);
+  EXPECT_EQ(observer_.notifications()[0].entry, entry);
+  EXPECT_EQ(observer_.notifications()[0].navigation_id, kNoNavigationId);
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.VisitIdResolutionOutcome.Actor",
+      VisitIdResolutionOutcome::kDroppedNoNavigationId, 1);
+  EXPECT_FALSE(GetCriticalActionSync(entry.critical_action_id).has_value());
+}
+
+// An entry that is dropped because its navigation is discarded was notified
+// once, when it was added.
+TEST_F(CriticalActionServiceObserverTest,
+       DoesNotNotifyAgainWhenNavigationDiscarded) {
+  base::HistogramTester histogram_tester;
+  constexpr int64_t kNavId = 202;
+  service_->AddCriticalActionWithNavigationId(CreateDefaultEntry(), kNavId);
+  ASSERT_EQ(observer_.notifications().size(), 1u);
+
+  service_->OnNavigationDiscarded(kNavId);
+
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.VisitIdResolutionOutcome.Actor",
+      VisitIdResolutionOutcome::kEvictedNavigatedAway, 1);
+  EXPECT_EQ(observer_.notifications().size(), 1u);
+}
+
+// An entry that is evicted from the navigation cache was notified once, when
+// it was added.
+TEST_F(CriticalActionServiceObserverTest, DoesNotNotifyAgainWhenEntryEvicted) {
+  base::HistogramTester histogram_tester;
+  constexpr int64_t kNavId = 1000;
+  const CriticalActionEntry evicted_entry =
+      CreateDefaultEntry(ActionType::kFormFill, ActionSource::kPasswordManager);
+  service_->AddCriticalActionWithNavigationId(evicted_entry, kNavId);
+  ASSERT_EQ(observer_.notifications().size(), 1u);
+
+  // Add entries for other navigations until `kNavId` is evicted.
+  const CriticalActionEntry other_entry =
+      CreateDefaultEntry(ActionType::kFormFill, ActionSource::kAutofill);
+  const int max_capacity = features::kMaxNavigationCacheCapacity.Get();
+  for (int64_t next_id = kNavId + 1; next_id <= kNavId + max_capacity;
+       ++next_id) {
+    service_->AddCriticalActionWithNavigationId(other_entry, next_id);
+  }
+
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.VisitIdResolutionOutcome.PasswordManager",
+      VisitIdResolutionOutcome::kEvictedCapacityExceeded, 1);
+  EXPECT_EQ(std::ranges::count_if(
+                observer_.notifications(),
+                [&](const RecordingObserver::Notification& notification) {
+                  return notification.entry.critical_action_id ==
+                         evicted_entry.critical_action_id;
+                }),
+            1);
+}
+
+// An entry that is dropped because the service shuts down while it waits for
+// its visit was notified once, when it was added.
+TEST_F(CriticalActionServiceObserverTest,
+       DoesNotNotifyAgainWhenPendingActionDroppedOnShutdown) {
+  base::HistogramTester histogram_tester;
+  // No visit is reported for this navigation, so the entry stays pending.
+  constexpr int64_t kNavId = 204;
+  service_->AddCriticalActionWithNavigationId(CreateDefaultEntry(), kNavId);
+  ASSERT_EQ(observer_.notifications().size(), 1u);
+
+  service_->Shutdown();
+
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.VisitIdResolutionOutcome.Actor",
+      VisitIdResolutionOutcome::kEvictedServiceShutdown, 1);
+  EXPECT_EQ(observer_.notifications().size(), 1u);
+}
+
+// Resolving the visit of a pending entry persists it without notifying again.
+TEST_F(CriticalActionServiceObserverTest, DoesNotNotifyAgainOnVisitResolution) {
+  constexpr int64_t kNavId = 203;
+  constexpr int64_t kVisitId = 6001;
+  CriticalActionEntry entry = CreateDefaultEntry();
+  service_->AddCriticalActionWithNavigationId(entry, kNavId);
+  ASSERT_EQ(observer_.notifications().size(), 1u);
+
+  NotifyVisit(kNavId, kVisitId, kNewChain);
+
+  std::optional<CriticalActionEntry> retrieved =
+      GetCriticalActionSync(entry.critical_action_id);
+  ASSERT_TRUE(retrieved.has_value());
+  EXPECT_EQ(retrieved->visit_id, kVisitId);
+  EXPECT_EQ(observer_.notifications().size(), 1u);
+}
+
+TEST_F(CriticalActionServiceObserverTest, DoesNotNotifyAfterShutdown) {
+  service_->Shutdown();
+
+  service_->AddCriticalAction(CreateDefaultEntry());
+  service_->AddCriticalActionWithNavigationId(CreateDefaultEntry(),
+                                              /*navigation_id=*/42);
+  service_->AddCriticalActionWithNavigationId(CreateDefaultEntry(),
+                                              /*navigation_id=*/0);
+
+  EXPECT_TRUE(observer_.notifications().empty());
+}
+
+// Every registered observer is notified, and an observer stops being notified
+// once it is removed.
+TEST_F(CriticalActionServiceObserverTest, NotifiesAllObserversUntilRemoved) {
+  RecordingObserver other_observer;
+  service_->AddObserver(&other_observer);
+
+  service_->AddCriticalAction(CreateDefaultEntry());
+  EXPECT_EQ(observer_.notifications().size(), 1u);
+  EXPECT_EQ(other_observer.notifications().size(), 1u);
+
+  service_->RemoveObserver(&other_observer);
+  service_->AddCriticalAction(CreateDefaultEntry());
+  EXPECT_EQ(observer_.notifications().size(), 2u);
+  EXPECT_EQ(other_observer.notifications().size(), 1u);
+}
+
+// The observer gets the entry as it was submitted: the visit, conversation and
+// conversation anchor that the service resolves for the persisted entry are not
+// applied to it.
+TEST_F(CriticalActionServiceAnchorTest, ObserverGetsEntryAsSubmitted) {
+  constexpr char kTaskId[] = "task_observer";
+  constexpr int64_t kNavId = 107;
+  constexpr int64_t kVisitId = 5007;
+  // Make all three resolvable by the time the entries are added.
+  NotifyVisit(kNavId, kVisitId, kNewChain);
+  service_->SetCriticalActionsConversationId({std::string(kTaskId)}, "conv_1");
+  service_->SetActorTaskConversationAnchorId(kTaskId, "turn_1");
+
+  CriticalActionEntry entry = CreateDefaultEntry();
+  entry.actor_task_id = std::string(kTaskId);
+  // An entry for `AddCriticalAction()`, which resolves no visit.
+  CriticalActionEntry entry_without_navigation = CreateDefaultEntry();
+  entry_without_navigation.actor_task_id = std::string(kTaskId);
+  RecordingObserver observer;
+  service_->AddObserver(&observer);
+  service_->AddCriticalActionWithNavigationId(entry, kNavId);
+  service_->AddCriticalAction(entry_without_navigation);
+  service_->RemoveObserver(&observer);
+
+  ASSERT_EQ(observer.notifications().size(), 2u);
+  EXPECT_EQ(observer.notifications()[0].entry, entry);
+  EXPECT_EQ(observer.notifications()[0].navigation_id, kNavId);
+  EXPECT_EQ(observer.notifications()[1].entry, entry_without_navigation);
+  EXPECT_EQ(observer.notifications()[1].navigation_id, std::nullopt);
+
+  std::optional<CriticalActionEntry> retrieved =
+      GetCriticalActionSync(entry.critical_action_id);
+  ASSERT_TRUE(retrieved.has_value());
+  EXPECT_EQ(retrieved->visit_id, kVisitId);
+  EXPECT_EQ(retrieved->conversation_id, "conv_1");
+  EXPECT_EQ(retrieved->conversation_anchor_id, "turn_1");
+
+  retrieved =
+      GetCriticalActionSync(entry_without_navigation.critical_action_id);
+  ASSERT_TRUE(retrieved.has_value());
+  EXPECT_EQ(retrieved->conversation_id, "conv_1");
+  EXPECT_EQ(retrieved->conversation_anchor_id, "turn_1");
 }
 
 }  // namespace critical_actions

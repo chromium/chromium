@@ -40,6 +40,7 @@ static_library("browser") {
     "critical_action_redirect_metrics_recorder.h",
     "critical_action_service.cc",
     "critical_action_service.h",
+    "critical_action_service_observer.h",
   ]
 
   public_deps = [ ":types" ]

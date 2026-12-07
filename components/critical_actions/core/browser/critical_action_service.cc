@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,6 +20,7 @@
 #include "base/time/time.h"
 #include "components/critical_actions/core/browser/critical_action_backend.h"
 #include "components/critical_actions/core/browser/critical_action_metrics.h"
+#include "components/critical_actions/core/browser/critical_action_service_observer.h"
 #include "components/critical_actions/core/browser/features.h"
 
 namespace critical_actions {
@@ -65,6 +67,18 @@ CriticalActionService::CriticalActionService(
 
 CriticalActionService::~CriticalActionService() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
+
+void CriticalActionService::AddObserver(
+    CriticalActionServiceObserver* observer) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.AddObserver(observer);
+}
+
+void CriticalActionService::RemoveObserver(
+    CriticalActionServiceObserver* observer) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.RemoveObserver(observer);
 }
 
 void CriticalActionService::Shutdown() {
@@ -165,6 +179,9 @@ void CriticalActionService::AddCriticalAction(
   if (!backend_) {
     return;
   }
+  // Notify with the entry as received, before it is resolved and persisted.
+  observers_.Notify(&CriticalActionServiceObserver::OnCriticalActionSubmitted,
+                    entry, /*navigation_id=*/std::nullopt);
   CriticalActionEntry resolved_entry = entry;
   MaybeResolveConversationAnchorId(resolved_entry);
   PersistCriticalAction(std::move(resolved_entry));
@@ -248,6 +265,10 @@ void CriticalActionService::AddCriticalActionWithNavigationId(
   if (!backend_) {
     return;
   }
+  // Notify before the `navigation_id` check, so that observers also get the
+  // entries that are dropped here or while waiting for their visit.
+  observers_.Notify(&CriticalActionServiceObserver::OnCriticalActionSubmitted,
+                    entry, navigation_id);
   if (navigation_id == 0) {
     RecordVisitIdResolutionOutcome(
         entry.action_source, VisitIdResolutionOutcome::kDroppedNoNavigationId);
