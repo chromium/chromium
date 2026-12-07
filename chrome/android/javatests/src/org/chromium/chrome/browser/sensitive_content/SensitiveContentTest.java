@@ -51,10 +51,10 @@ import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.TabStateExtractor;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.hub.IncognitoTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
@@ -69,8 +69,6 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.ViewAndroidDelegate;
-
-import java.util.List;
 
 /** Tests that the content sensitivity of is set properly. The test fixture uses a tab. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -306,8 +304,7 @@ public class SensitiveContentTest {
         page = page.loadWebPageProgrammatically(mTestServer.getURL(SENSITIVE_FILE));
         pollUiThread(() -> secondTab.getTabHasSensitiveContent());
         // Group the tabs.
-        TabUiTestHelper.createTabGroup(
-                mCtaTestRule.getActivity(), false, List.of(firstTab, secondTab));
+        Journeys.mergeTabsToGroupProgrammatically(page, secondTab, firstTab);
         // Open the tab switcher.
         final RegularTabSwitcherStation regularTabSwitcher = page.openRegularTabSwitcher();
         // Check that the tab switcher is sensitive.
@@ -334,8 +331,7 @@ public class SensitiveContentTest {
         page = page.loadWebPageProgrammatically(mTestServer.getURL(SENSITIVE_FILE));
         pollUiThread(() -> secondIncognitoTab.getTabHasSensitiveContent());
         // Group the incognito tabs.
-        TabUiTestHelper.createTabGroup(
-                page.getActivity(), true, List.of(firstIncognitoTab, secondIncognitoTab));
+        Journeys.mergeTabsToGroupProgrammatically(page, secondIncognitoTab, firstIncognitoTab);
         // Open the incognito tab switcher.
         final IncognitoTabSwitcherStation incognitoTabSwitcher = page.openIncognitoTabSwitcher();
         // Check that the incognito tab switcher is sensitive.
@@ -365,8 +361,7 @@ public class SensitiveContentTest {
         page = page.openNewTabFast();
         final Tab secondTab = page.loadedTabElement.value();
         // Group the tabs.
-        TabUiTestHelper.createTabGroup(
-                mCtaTestRule.getActivity(), false, List.of(firstTab, secondTab));
+        Journeys.mergeTabsToGroupProgrammatically(page, secondTab, firstTab);
 
         // Click on the "arrow button" from the bottom toolbar to display the tab group UI.
         onView(allOf(withId(R.id.toolbar_show_group_dialog_button))).perform(click());

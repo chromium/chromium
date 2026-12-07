@@ -47,10 +47,10 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorTabModelObserver;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
@@ -526,8 +526,7 @@ public class DragAndDropLauncherActivityTest {
                         () ->
                                 new ArrayList<>(
                                         Arrays.asList(tabModel.getTabAt(0), tabModel.getTabAt(1))));
-        TabUiTestHelper.createTabGroup(
-                mActivityTestRule.getActivity(), /* isIncognito= */ false, tabGroup);
+        Journeys.mergeTabsToGroupProgrammatically(mPage, tabGroup.get(1), tabGroup.get(0));
         return tabGroup;
     }
 
