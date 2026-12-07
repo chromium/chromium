@@ -70,7 +70,7 @@ class FindPropertiesNeedingUpdateScope {
       DCHECK(!had_original_properties_);
     }
 
-    if (!original_local_border_box_properties_.IsInitialized() &&
+    if (original_local_border_box_properties_.IsInitialized() &&
         fragment_data_.HasLocalBorderBoxProperties()) {
       const auto object_border_box = fragment_data_.LocalBorderBoxProperties();
       DCHECK_EQ(&original_local_border_box_properties_.Transform(),

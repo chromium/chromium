@@ -83,7 +83,7 @@ class CORE_EXPORT ObjectPaintProperties
         field_id, parent, std::move(state), animation_state);               \
   }                                                                         \
                                                                             \
-  bool Clear##function() { return nodes_.EraseField(field_id); }            \
+  bool Clear##function() { return Clear(field_id); }                        \
   // (End of ADD_NODE definition)
 
 #define ADD_ALIAS_NODE(type, function, field_id)                        \
@@ -99,7 +99,7 @@ class CORE_EXPORT ObjectPaintProperties
     return UpdateAlias<type##PaintPropertyNodeAlias>(field_id, parent); \
   }                                                                     \
                                                                         \
-  bool Clear##function() { return nodes_.EraseField(field_id); }        \
+  bool Clear##function() { return Clear(field_id); }                    \
   // (End of ADD_ALIAS_NODE definition)
 
 #define ADD_TRANSFORM(function, field_id) \
@@ -581,6 +581,15 @@ class CORE_EXPORT ObjectPaintProperties
         << *node;
 #endif
     return changed;
+  }
+
+  bool Clear(NodeId node_id) {
+    const bool cleared = nodes_.EraseField(node_id);
+#if DCHECK_IS_ON()
+    DCHECK(!is_immutable_ || !cleared)
+        << "Sparse node cleared while immutable.";
+#endif
+    return cleared;
   }
 
   template <typename NodeType>
