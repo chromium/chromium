@@ -45,20 +45,6 @@ feature kProjectResume {
   const bool default_state = false;
 };
 
-enum AutoTodoStatus {
-  kActive,
-  kCompleted,
-  kDismissed,
-};
-
-enum AutoTodoGroup {
-  kNoMatch,
-  kNudgeToClose,
-  kReadingList,
-  kUnfinishedAction,
-  kShoppingCart,
-};
-
 struct GmailReference {
   url.mojom.Url message_url;
   string subject;
@@ -79,8 +65,8 @@ struct ChromeHistoryEntry {
   mojo_base.mojom.Time visit_timestamp;
 };
 
-// A query from the user's Google Search history that a first-party Auto Todo
-// was generated from.
+// A query from the user's Google Search history that a Smart Search result
+// was derived from.
 struct SearchQuery {
   // The query text as typed by the user. The WebUI renders it verbatim as the
   // label of a link to `search_url`; it is never interpreted as a URL or as
@@ -94,13 +80,9 @@ struct SearchQuery {
   mojo_base.mojom.Time timestamp;
 };
 
-// A piece of first-party user data that an Auto Todo or a Smart Search result
-// was derived from. The WebUI renders each reference as a link back to the
-// source. Sent browser -> WebUI inside AutoTodoItem (PageHandler.GetAutoTodos,
-// Page.OnAutoTodosChanged) and SmartSearchResult
-// (PageHandler.ExecuteSmartSearch), and round-tripped WebUI -> browser
-// unchanged inside AutoTodoItem on PageHandler.UpdateAutoTodo, where the item
-// is persisted to the Auto Todos store.
+// A piece of first-party user data that a Smart Search result was derived
+// from. The WebUI renders each reference as a link back to the source. Sent
+// browser -> WebUI inside SmartSearchResult (PageHandler.ExecuteSmartSearch).
 union SourceReference {
   // A Gmail message.
   GmailReference gmail;
@@ -112,57 +94,6 @@ union SourceReference {
   ChromeHistoryEntry chrome_history_entry;
   // A query from the user's Google Search history.
   SearchQuery search_query;
-};
-
-// Data for first-party AutoTodos.
-struct FirstPartyData {
-  // Source references where the AutoTodo was generated from.
-  array<SourceReference> source_references;
-  // The URL to navigate to when the user clicks to start the item. Null if
-  // using source references instead.
-  url.mojom.Url? actionable_url;
-};
-
-// Data for Browser tab-based AutoTodos.
-struct ThirdPartyData {
-  // Associated tab Session ID.
-  int64 tab_id;
-  // Timestamp when the associated tab was last active.
-  mojo_base.mojom.Time last_active_timestamp;
-  // The group that this Tab-Todo belongs to.
-  AutoTodoGroup group_type;
-};
-
-union AutoTodoData {
-  // Data for Gmail-based AutoTodos.
-  FirstPartyData first_party;
-  // Data for Browser tab-based AutoTodos.
-  ThirdPartyData third_party;
-};
-
-// Represents an item in the Auto Todo list.
-// TODO(b/586296808): Phase out `AutoTodoItem` in favor of `LaunchpadTask`.
-// Kept separate from `LaunchpadTask` during the migration so that updates to
-// `LaunchpadTask` do not require updating `ContextHubService` or callers of
-// `AutoTodoItem`.
-struct AutoTodoItem {
-  string id;
-  string title;
-  string description;
-  // Status of the item.
-  AutoTodoStatus status;
-  // Importance score between 0 and 1 for the item.
-  float score;
-  // Type-specific data for the item.
-  AutoTodoData data;
-};
-
-// Metadata regarding the generation of Auto Todos.
-struct AutoTodosGenerationMetadata {
-  // Timestamp of the last successful generation.
-  mojo_base.mojom.Time last_generation_time;
-  // Whether the last generation attempt failed.
-  bool has_error;
 };
 
 enum EntryType {
@@ -537,18 +468,6 @@ enum PreferencesChangeSource {
 // Interface for the browser process to push updates to the WebUI page.
 // Implemented in the renderer process (the Context Hub WebUI).
 interface Page {
-  // Notifies the WebUI when the list of Auto Todos in the cache changes.
-  [RuntimeFeature=kAutoTodos]
-  OnAutoTodosChanged(array<AutoTodoItem> todos);
-
-  // Notifies the WebUI when First Party Auto Todos generation state changes.
-  [RuntimeFeature=kAutoTodos]
-  OnFirstPartyAutoTodosGenerationStateChanged(bool is_generating);
-
-  // Notifies the WebUI when Third Party Auto Todos generation state changes.
-  [RuntimeFeature=kAutoTodos]
-  OnThirdPartyAutoTodosGenerationStateChanged(bool is_generating);
-
   // Notifies the WebUI when an entry is saved to the memory bank. If an entry
   // with the same ID is already displayed, it should be replaced by `entry`.
   OnMemoryBankEntryAdded(MemoryBankEntry entry);
@@ -714,36 +633,6 @@ enum MemoryBanksShortcutStatus {
 // The WebUI page (caller) uses this to interact with the browser
 // process (callee).
 interface PageHandler {
-  // Generates and saves 1P Auto Todos to the cache. Gated by kAutoTodos flag.
-  [RuntimeFeature=kAutoTodos]
-  GenerateFirstPartyAutoTodos() => (bool success);
-
-  // Returns stored Auto Todos from the cache, differentiated by whether they
-  // are first party or third party, along with generation metadata for each.
-  [RuntimeFeature=kAutoTodos]
-  GetAutoTodos() => (array<AutoTodoItem> first_party_todos,
-                     array<AutoTodoItem> third_party_todos,
-                     AutoTodosGenerationMetadata first_party_metadata,
-                     AutoTodosGenerationMetadata third_party_metadata);
-
-  // Updates an existing Auto Todo item in the cache, returns true if
-  // successful.
-  [RuntimeFeature=kAutoTodos]
-  UpdateAutoTodo(AutoTodoItem todo) => (bool success);
-
-  // Generates Tab-based Todos and stores them in the cache. Gated by kAutoTodos
-  // flag.
-  [RuntimeFeature=kAutoTodos]
-  GenerateTabBasedTodos() => (bool success);
-
-  // Clears all first-party (Workspace) Auto Todos from the cache.
-  [RuntimeFeature=kAutoTodos]
-  ClearFirstPartyAutoTodos() => (bool success);
-
-  // Clears all third-party (Browser) Auto Todos from the cache.
-  [RuntimeFeature=kAutoTodos]
-  ClearThirdPartyAutoTodos() => (bool success);
-
   // Stores or updates feedback on an Auto Todo item in the cache.
   [RuntimeFeature=kAutoTodos]
   SetTodoFeedback(AutoTodoItemFeedback feedback) => ();
@@ -889,7 +778,7 @@ interface PageHandler {
   ExecuteSmartSearch(string query) => (array<SmartSearchResult> results);
 
   // Opens the specified URLs (capped to 10) into a new tab group. Guarded in
-  // PageHandler by kAutoTodos, kTopics, or kSmartSearch enabled.
+  // PageHandler by kTopics or kSmartSearch enabled.
   OpenUrlsInTabGroup(string group_label, array<url.mojom.Url> urls)
       => (bool success);
 

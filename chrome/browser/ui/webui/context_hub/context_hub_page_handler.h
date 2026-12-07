@@ -100,10 +100,6 @@ class ContextHubPageHandler
   ContextHubPageHandler& operator=(const ContextHubPageHandler&) = delete;
 
   // context_hub::ContextHubService::Observer:
-  void OnAutoTodosChanged(
-      base::span<const context_hub::AutoTodoEntry> entries) override;
-  void OnFirstPartyAutoTodosGenerationStateChanged(bool is_generating) override;
-  void OnThirdPartyAutoTodosGenerationStateChanged(bool is_generating) override;
   void OnMemoryBankEntryAdded(
       const context_hub::MemoryBankEntry& entry) override;
   void OnMemoryBankEntryUpdated(
@@ -117,16 +113,6 @@ class ContextHubPageHandler
       browser::context_hub::mojom::PreferencesChangeSource source) override;
 
   // browser::context_hub::mojom::PageHandler:
-  void GenerateFirstPartyAutoTodos(
-      GenerateFirstPartyAutoTodosCallback callback) override;
-  void GenerateTabBasedTodos(GenerateTabBasedTodosCallback callback) override;
-  void GetAutoTodos(GetAutoTodosCallback callback) override;
-  void UpdateAutoTodo(const context_hub::AutoTodoEntry& todo,
-                      UpdateAutoTodoCallback callback) override;
-  void ClearFirstPartyAutoTodos(
-      ClearFirstPartyAutoTodosCallback callback) override;
-  void ClearThirdPartyAutoTodos(
-      ClearThirdPartyAutoTodosCallback callback) override;
   void SetTodoFeedback(
       browser::context_hub::mojom::AutoTodoItemFeedbackPtr feedback,
       SetTodoFeedbackCallback callback) override;

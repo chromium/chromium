@@ -623,17 +623,6 @@ TEST_F(LaunchpadServiceRunTaskTest, RunTask_FailsWhenGlicDisabledForProfile) {
       service_->RunTask("Task: Reply to Alice", &mock_browser_window_));
 }
 
-TEST_F(LaunchpadServiceRunTaskTest, RunTaskForProfile_FailsWhenProfileNull) {
-  EXPECT_CALL(
-      *mock_glic_service_,
-      InvokeWithAutoSubmit(
-          _, _, testing::Matcher<glic::GlicInvokeWithAutoSubmitOptions>(_)))
-      .Times(0);
-
-  EXPECT_FALSE(LaunchpadService::RunTaskForProfile(
-      /*profile=*/nullptr, "Task: Reply to Alice", &mock_browser_window_));
-}
-
 class LaunchpadServiceCanActOnWebTest : public testing::Test {
  protected:
   void Init(const std::vector<base::test::FeatureRef>& enabled,

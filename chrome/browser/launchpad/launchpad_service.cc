@@ -301,31 +301,13 @@ void LaunchpadService::UpdateTaskStatus(
 
 bool LaunchpadService::RunTask(const std::string& prompt,
                                BrowserWindowInterface* browser_window) {
-  return RunTaskForProfile(&profile_.get(), prompt, browser_window);
-}
-
-// static
-bool LaunchpadService::CanActOnWeb(Profile* profile) {
-  if (!profile || !base::FeatureList::IsEnabled(features::kGlicActor) ||
-      !glic::GlicEnabling::IsEnabledForProfile(profile)) {
+  if (prompt.empty() ||
+      !glic::GlicEnabling::IsEnabledForProfile(&profile_.get())) {
     return false;
   }
 
-  glic::GlicKeyedService* glic_service = glic::GlicKeyedService::Get(profile);
-  return glic_service && glic_service->HasActorPolicyChecker() &&
-         glic_service->actor_policy_checker().CanActOnWeb();
-}
-
-// static
-bool LaunchpadService::RunTaskForProfile(
-    Profile* profile,
-    const std::string& prompt,
-    BrowserWindowInterface* browser_window) {
-  if (prompt.empty() || !glic::GlicEnabling::IsEnabledForProfile(profile)) {
-    return false;
-  }
-
-  glic::GlicKeyedService* glic_service = glic::GlicKeyedService::Get(profile);
+  glic::GlicKeyedService* glic_service =
+      glic::GlicKeyedService::Get(&profile_.get());
   if (!glic_service) {
     return false;
   }
@@ -344,6 +326,18 @@ bool LaunchpadService::RunTaskForProfile(
   return static_cast<bool>(glic_service->InvokeWithAutoSubmit(
       glic::InvokeWithAutoSubmitPasskeyProvider::GetPassKey(),
       std::move(options), std::move(auto_submit_options)));
+}
+
+// static
+bool LaunchpadService::CanActOnWeb(Profile* profile) {
+  if (!profile || !base::FeatureList::IsEnabled(features::kGlicActor) ||
+      !glic::GlicEnabling::IsEnabledForProfile(profile)) {
+    return false;
+  }
+
+  glic::GlicKeyedService* glic_service = glic::GlicKeyedService::Get(profile);
+  return glic_service && glic_service->HasActorPolicyChecker() &&
+         glic_service->actor_policy_checker().CanActOnWeb();
 }
 
 void LaunchpadService::OnTasksFetched(

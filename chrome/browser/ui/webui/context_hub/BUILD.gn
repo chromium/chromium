@@ -16,14 +16,6 @@ mojom("mojo_bindings") {
     {
       types = [
         {
-          mojom = "browser.context_hub.mojom.AutoTodoStatus"
-          cpp = "::context_hub::AutoTodoEntry::Status"
-        },
-        {
-          mojom = "browser.context_hub.mojom.AutoTodoGroup"
-          cpp = "::context_hub::ThirdPartyData::GroupType"
-        },
-        {
           mojom = "browser.context_hub.mojom.GmailReference"
           cpp = "::context_hub::GmailReference"
         },
@@ -38,26 +30,6 @@ mojom("mojo_bindings") {
         {
           mojom = "browser.context_hub.mojom.SourceReference"
           cpp = "::context_hub::SourceReference"
-        },
-        {
-          mojom = "browser.context_hub.mojom.FirstPartyData"
-          cpp = "::context_hub::FirstPartyData"
-        },
-        {
-          mojom = "browser.context_hub.mojom.ThirdPartyData"
-          cpp = "::context_hub::ThirdPartyData"
-        },
-        {
-          mojom = "browser.context_hub.mojom.AutoTodoData"
-          cpp = "::std::variant<::context_hub::FirstPartyData, ::context_hub::ThirdPartyData>"
-        },
-        {
-          mojom = "browser.context_hub.mojom.AutoTodoItem"
-          cpp = "::context_hub::AutoTodoEntry"
-        },
-        {
-          mojom = "browser.context_hub.mojom.AutoTodosGenerationMetadata"
-          cpp = "::context_hub::AutoTodosGenerationMetadata"
         },
         {
           mojom = "browser.context_hub.mojom.EntryType"
