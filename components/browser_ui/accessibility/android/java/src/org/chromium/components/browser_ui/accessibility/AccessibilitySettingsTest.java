@@ -21,6 +21,7 @@ import static org.mockito.Mockito.when;
 import static org.chromium.components.browser_ui.accessibility.AccessibilitySettings.PREF_FORCE_ENABLE_ZOOM;
 import static org.chromium.components.browser_ui.accessibility.AccessibilitySettings.PREF_IMAGE_DESCRIPTIONS;
 
+import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.IntentFilter;
@@ -35,6 +36,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.hamcrest.BaseMatcher;
 import org.hamcrest.Description;
+import org.hamcrest.Matchers;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -49,6 +51,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features;
@@ -184,17 +187,26 @@ public class AccessibilitySettingsTest {
         Instrumentation.ActivityMonitor monitor =
                 InstrumentationRegistry.getInstrumentation()
                         .addMonitor(
-                                new IntentFilter(Settings.ACTION_CAPTIONING_SETTINGS), null, false);
-
-        // First scroll to the Captions preference, then click.
-        onView(withId(R.id.recycler_view))
-                .perform(
-                        RecyclerViewActions.scrollTo(
-                                hasDescendant(withText(R.string.accessibility_captions_title))));
-        onView(withText(R.string.accessibility_captions_title)).perform(click());
-        monitor.waitForActivityWithTimeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL);
-        Assert.assertEquals("Monitor for has not been called", 1, monitor.getHits());
-        InstrumentationRegistry.getInstrumentation().removeMonitor(monitor);
+                                new IntentFilter(Settings.ACTION_CAPTIONING_SETTINGS),
+                                new Instrumentation.ActivityResult(Activity.RESULT_OK, null),
+                                /* block= */ true);
+        try {
+            // First scroll to the Captions preference, then click.
+            onView(withId(R.id.recycler_view))
+                    .perform(
+                            RecyclerViewActions.scrollTo(
+                                    hasDescendant(
+                                            withText(R.string.accessibility_captions_title))));
+            onView(withText(R.string.accessibility_captions_title)).perform(click());
+            CriteriaHelper.pollInstrumentationThread(
+                    () ->
+                            Criteria.checkThat(
+                                    "Monitor has not been called",
+                                    monitor.getHits(),
+                                    Matchers.is(1)));
+        } finally {
+            InstrumentationRegistry.getInstrumentation().removeMonitor(monitor);
+        }
     }
 
     @Test

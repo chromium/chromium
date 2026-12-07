@@ -23,6 +23,7 @@ import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
 
 import org.hamcrest.Matchers;
+import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -100,6 +101,13 @@ public class RadioButtonWithEditTextTest {
                     sContentView = new FrameLayout(sActivity);
                     sActivity.setContentView(sContentView);
                 });
+    }
+
+    @AfterClass
+    public static void tearDownSuite() {
+        // Restore default touch mode before finishing the Activity and running subsequent
+        // @Batch(Batch.UNIT_TESTS) classes.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
     }
 
     @Before

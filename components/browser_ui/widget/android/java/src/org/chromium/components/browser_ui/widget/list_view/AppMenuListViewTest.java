@@ -20,16 +20,16 @@ import android.widget.LinearLayout;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
 
+import org.junit.AfterClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.ui.test.util.BlankUiTestActivity;
+import org.chromium.ui.test.util.AutoResetBlankUiTestActivityRule;
 
 /** Integration tests for {@link AppMenuListView}. */
 @RunWith(BaseJUnit4ClassRunner.class)
@@ -37,8 +37,15 @@ import org.chromium.ui.test.util.BlankUiTestActivity;
 public class AppMenuListViewTest {
 
     @Rule
-    public final BaseActivityTestRule<BlankUiTestActivity> mActivityRule =
-            new BaseActivityTestRule<>(BlankUiTestActivity.class);
+    public final AutoResetBlankUiTestActivityRule mActivityRule =
+            new AutoResetBlankUiTestActivityRule();
+
+    @AfterClass
+    public static void tearDownClass() {
+        // Restore default touch mode so subsequent @Batch(Batch.UNIT_TESTS) classes are not
+        // affected.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+    }
 
     private AppMenuListView setUpAppMenuListView() {
         // We need list selection; ensure we are not in touch mode.
@@ -90,7 +97,8 @@ public class AppMenuListViewTest {
                             return view;
                         });
 
-        CriteriaHelper.pollUiThread(() -> listView.getChildCount() > 0);
+        CriteriaHelper.pollUiThread(
+                () -> listView.getChildCount() > 0 && !listView.isInTouchMode());
         return listView;
     }
 
