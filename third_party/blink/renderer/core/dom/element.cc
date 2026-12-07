@@ -5484,7 +5484,7 @@ const ComputedStyle* Element::StyleForLayoutObject(
     if (!context) {
       context = &EnsureDisplayLockContext();
     }
-    context->SetRequestedState(style->ContentVisibility());
+    context->UpdateStateForStyle(*style);
     // Do not toggle scroll-marker-group lock state on the out-of-flow root
     // itself during interleaved OOF fallback evaluation (consistent with
     // skipping TakeBlockedStyleRecalcChange() in RecalcOwnStyle()). Descendants

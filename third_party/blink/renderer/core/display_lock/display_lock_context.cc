@@ -51,12 +51,6 @@
 namespace blink {
 
 namespace {
-namespace rejection_names {
-const char* kContainmentNotSatisfied =
-    "Containment requirement is not satisfied.";
-const char* kUnsupportedDisplay =
-    "Element has unsupported display type (display: contents).";
-}  // namespace rejection_names
 
 ScrollableArea* GetScrollableArea(Node* node) {
   if (!node)
@@ -81,6 +75,18 @@ DisplayLockContext::DisplayLockContext(Element* element)
   DetermineIfDescendantIsViewTransitionElement();
 }
 
+void DisplayLockContext::UpdateStateForStyle(const ComputedStyle& style) {
+  SetRequestedState(style.ContentVisibility());
+  if (!RequiresContainmentValidation()) {
+    return;
+  }
+  if (ShouldForceUnlockBasedOnStyle(style)) {
+    MarkForceUnlockedDueToContainment();
+  } else {
+    ClearForceUnlockDueToContainment();
+  }
+}
+
 void DisplayLockContext::SetRequestedState(EContentVisibility state) {
   if (state_ == state) {
     return;
@@ -92,6 +98,7 @@ void DisplayLockContext::SetRequestedState(EContentVisibility state) {
   base::AutoReset<bool> scope(&set_requested_state_scope_, true);
   switch (state_) {
     case EContentVisibility::kVisible:
+      is_force_unlocked_ = false;
       RequestUnlock();
       break;
     case EContentVisibility::kAuto:
@@ -212,10 +219,9 @@ void DisplayLockContext::UpdateActivationObservationIfNeeded() {
     return;
   }
 
-  // We require observation if we are in 'auto' mode and we're connected to a
+  // We require observation if we are actively in 'auto' mode and connected to a
   // view.
-  bool should_observe =
-      state_ == EContentVisibility::kAuto && ConnectedToView();
+  bool should_observe = IsAuto() && ConnectedToView();
   if (is_observed_ == should_observe)
     return;
   is_observed_ = should_observe;
@@ -360,11 +366,11 @@ void DisplayLockContext::DidStyleSelf() {
     return;
   }
 
-  // TODO(vmpstr): This needs to be in the spec.
-  if (ForceUnlockIfNeeded())
+  if (is_force_unlocked_) {
     return;
+  }
 
-  if (!IsLocked() && state_ != EContentVisibility::kVisible) {
+  if (!IsLocked() && RequiresContainmentValidation()) {
     UpdateActivationObservationIfNeeded();
     NotifyRenderAffectingStateChanged();
   }
@@ -541,7 +547,7 @@ void DisplayLockContext::UpgradeForcedScope(ForcedPhase old_phase,
 }
 
 void DisplayLockContext::ScheduleStateChangeEventIfNeeded() {
-  if (state_ == EContentVisibility::kAuto && !state_change_task_pending_) {
+  if (IsAuto() && !state_change_task_pending_) {
     document_->GetExecutionContext()
         ->GetTaskRunner(TaskType::kMiscPlatformAPI)
         ->PostTask(
@@ -555,9 +561,9 @@ void DisplayLockContext::ScheduleStateChangeEventIfNeeded() {
 void DisplayLockContext::DispatchStateChangeEventIfNeeded() {
   DCHECK(state_change_task_pending_);
   state_change_task_pending_ = false;
-  // If we're not connected to view, reset the state that we reported so that we
-  // can report it again on insertion.
-  if (!ConnectedToView()) {
+  // If we're not connected to view (or force-unlocked), reset the state that we
+  // reported so that we can report it again when eligible.
+  if (!ConnectedToView() || is_force_unlocked_) {
     last_notified_skipped_state_.reset();
     return;
   }
@@ -1118,88 +1124,85 @@ void DisplayLockContext::ScheduleAnimation() {
   document_->GetPage()->Animator().ScheduleVisualUpdate(document_->GetFrame());
 }
 
-const char* DisplayLockContext::ShouldForceUnlock() const {
+bool DisplayLockContext::RequiresContainmentValidation() const {
+  if (state_ == EContentVisibility::kVisible) {
+    CHECK(!is_force_unlocked_);
+    return false;
+  }
+  return document_ != nullptr;
+}
+
+bool DisplayLockContext::ShouldForceUnlockBasedOnStyle(
+    const ComputedStyle& style) const {
   DCHECK(element_);
-  // This function is only called after style, layout tree, or lifecycle
-  // updates, so the style should be up-to-date, except in the case of nested
-  // locks, where the style recalc will never actually get to |element_|.
-  // TODO(vmpstr): We need to figure out what to do here, since we don't know
-  // what the style is and whether this element has proper containment. However,
-  // forcing an update from the ancestor locks seems inefficient. For now, we
-  // just optimistically assume that we have all of the right containment in
-  // place. See crbug.com/926276 for more information.
-  if (element_->NeedsStyleRecalc()) {
-    DCHECK(DisplayLockUtilities::LockedAncestorPreventingStyle(*element_));
-    return nullptr;
+
+  if (style.Display() == EDisplay::kContents) {
+    return true;
   }
 
-  if (element_->HasDisplayContentsStyle())
-    return rejection_names::kUnsupportedDisplay;
-
-  auto* style = element_->GetComputedStyle();
-  DCHECK(style);
-
   // We need style and layout containment in order to properly lock the subtree.
-  if (!style->ContainsStyle() || !style->ContainsLayout())
-    return rejection_names::kContainmentNotSatisfied;
+  if (!style.ContainsStyle() || !style.ContainsLayout()) {
+    return true;
+  }
 
   // Per https://www.w3.org/TR/css-contain-1/#containment-layout, layout
   // containment has no effect on SVG elements other than outermost <svg>.
   if (const auto* svg_element = DynamicTo<SVGElement>(*element_)) {
-    return svg_element->IsOutermostSVGSVGElement()
-               ? nullptr
-               : rejection_names::kContainmentNotSatisfied;
+    return !svg_element->IsOutermostSVGSVGElement();
   }
 
   // We allow replaced elements without fallback content to be locked. This
-  // check is similar to the check in DefinitelyNewFormattingContext() in
+  // check is similar to the check in `DefinitelyNewFormattingContext()` in
   // element.cc, but in this case we allow object element to get locked.
   if (const auto* object_element = DynamicTo<HTMLObjectElement>(*element_)) {
-    if (!object_element->UseFallbackContent())
-      return nullptr;
+    if (!object_element->UseFallbackContent()) {
+      return false;
+    }
   } else if (IsA<HTMLImageElement>(*element_) ||
              IsA<HTMLCanvasElement>(*element_) ||
              (element_->IsFormControlElement() &&
               !element_->IsOutputElement()) ||
              element_->IsMediaElement() || element_->IsFrameOwnerElement()) {
-    return nullptr;
+    return false;
   }
 
-  // From https://www.w3.org/TR/css-contain-1/#containment-layout
+  // From https://www.w3.org/TR/css-contain-1/#containment-layout:
   // If the element does not generate a principal box (as is the case with
-  // display: contents or display: none), or if the element is an internal
-  // table element other than display: table-cell, if the element is an
-  // internal ruby element, or if the element’s principal box is a
-  // non-atomic inline-level box, layout containment has no effect.
-  // (Note we're allowing display:none for display locked elements).
-  if ((style->IsDisplayTableType() &&
-       style->Display() != EDisplay::kTableCell) ||
-      style->Display() == EDisplay::kRubyText ||
-      style->IsNonAtomicInlineDisplayType()) {
-    return rejection_names::kContainmentNotSatisfied;
-  }
-  return nullptr;
-}
-
-bool DisplayLockContext::ForceUnlockIfNeeded() {
-  // We must have "contain: style layout", and disallow display:contents
-  // for display locking. Note that we should always guarantee this after
-  // every style or layout tree update. Otherwise, proceeding with layout may
-  // cause unexpected behavior. By rejecting the promise, the behavior can be
-  // detected by script.
-  // TODO(rakina): If this is after acquire's promise is resolved and update()
-  // commit() isn't in progress, the web author won't know that the element
-  // got unlocked. Figure out how to notify the author.
-  if (ShouldForceUnlock()) {
-    if (IsLocked()) {
-      Unlock();
-      // If we forced unlock, then we need to prevent subsequent calls to
-      // Lock() until the next frame.
-      SetRequestedState(EContentVisibility::kVisible);
-    }
+  // `display: contents` or `display: none`), or if the element is a table or
+  // internal table element other than `display: table-cell` (while
+  // `display: table-caption` is eligible), if the element is an internal ruby
+  // element, or if the element's principal box is a non-atomic inline-level
+  // box, containment has no effect.
+  // (Note we allow `display: none` here; `DidStyleSelf()` resets it when its
+  // `ComputedStyle` is cleared.)
+  if ((style.IsDisplayTableType() && style.Display() != EDisplay::kTableCell &&
+       style.Display() != EDisplay::kTableCaption) ||
+      style.Display() == EDisplay::kRubyText ||
+      style.IsNonAtomicInlineDisplayType()) {
     return true;
   }
   return false;
+}
+
+void DisplayLockContext::MarkForceUnlockedDueToContainment() {
+  CHECK_NE(state_, EContentVisibility::kVisible);
+  if (is_force_unlocked_) {
+    return;
+  }
+  is_force_unlocked_ = true;
+  needs_deferred_not_intersecting_signal_ = false;
+  UpdateLifecycleNotificationRegistration();
+  UpdateActivationObservationIfNeeded();
+  NotifyRenderAffectingStateChanged();
+}
+
+void DisplayLockContext::ClearForceUnlockDueToContainment() {
+  if (!is_force_unlocked_) {
+    return;
+  }
+  is_force_unlocked_ = false;
+  UpdateActivationObservationIfNeeded();
+  NotifyRenderAffectingStateChanged();
 }
 
 bool DisplayLockContext::ConnectedToView() const {
@@ -1459,7 +1462,7 @@ void DisplayLockContext::NotifyRenderAffectingStateChanged() {
   //   not intersecting, subtree doesn't have focus, and subtree doesn't have
   //   selection, etc. See the condition for the full list.
   bool should_be_locked =
-      state(RenderAffectingState::kLockRequested) &&
+      !is_force_unlocked_ && state(RenderAffectingState::kLockRequested) &&
       (state_ != EContentVisibility::kAuto ||
        (!state(RenderAffectingState::kIntersectsViewport) &&
         !state(RenderAffectingState::kSubtreeHasFocus) &&

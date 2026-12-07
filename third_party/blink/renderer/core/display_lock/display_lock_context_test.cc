@@ -6484,4 +6484,53 @@ TEST_F(DisplayLockContextTest, MoveBeforePreservesLockedElement) {
   EXPECT_TRUE(lock->GetDisplayLockContext()->IsLocked());
 }
 
+TEST_F(DisplayLockContextTest, ForceUnlockPreservesRequestedState) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #target {
+        display: inline;
+        content-visibility: hidden;
+      }
+      #target.block {
+        display: block;
+      }
+    </style>
+    <div id="target"><span id="child">text</span></div>
+  )HTML");
+
+  auto* target = GetDocument().getElementById(AtomicString("target"));
+  auto* child = GetDocument().getElementById(AtomicString("child"));
+  auto* context = target->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  EXPECT_FALSE(context->IsLocked());
+  EXPECT_TRUE(context->IsForceUnlocked());
+  EXPECT_EQ(context->GetState(), EContentVisibility::kHidden);
+  EXPECT_FALSE(target->GetComputedStyle()->SkipsContents());
+  EXPECT_TRUE(child->GetComputedStyle());
+
+  // Becoming eligible clears force-unlock, locks, and sets `SkipsContents`.
+  target->classList().Add(AtomicString("block"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(context->IsLocked());
+  EXPECT_FALSE(context->IsForceUnlocked());
+  EXPECT_EQ(context->GetState(), EContentVisibility::kHidden);
+  EXPECT_TRUE(target->GetComputedStyle()->SkipsContents());
+
+  // Becoming ineligible again sets force-unlock while preserving `state_`, and
+  // switching to `content-visibility: visible` clears force-unlock.
+  target->classList().Remove(AtomicString("block"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(context->IsLocked());
+  EXPECT_TRUE(context->IsForceUnlocked());
+  EXPECT_EQ(context->GetState(), EContentVisibility::kHidden);
+  EXPECT_FALSE(target->GetComputedStyle()->SkipsContents());
+
+  target->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "visible");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(context->IsLocked());
+  EXPECT_FALSE(context->IsForceUnlocked());
+  EXPECT_EQ(context->GetState(), EContentVisibility::kVisible);
+}
+
 }  // namespace blink
