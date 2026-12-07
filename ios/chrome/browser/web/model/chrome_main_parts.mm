@@ -21,6 +21,7 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/path_service.h"
+#import "base/process/current_process.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/task/single_thread_task_runner.h"
@@ -207,6 +208,11 @@ void IOSChromeMainParts::ApplyFeatureList() {
 }
 
 void IOSChromeMainParts::PreCreateThreads() {
+  // Identify this process as the browser process so TrackNameRecorder emits
+  // the proper process type and name on both Blink and non-Blink iOS builds.
+  base::CurrentProcess::GetInstance().SetProcessType(
+      base::CurrentProcessType::PROCESS_BROWSER);
+
 #if !BUILDFLAG(USE_BLINK)
   // Initialize Perfetto tracing before threads are spawned so the
   // TrackNameRecorder can capture and name the new background threads.

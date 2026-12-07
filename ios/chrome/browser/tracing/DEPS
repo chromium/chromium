@@ -11,3 +11,9 @@ include_rules = [
   "+services/tracing/public/cpp/trace_startup_config.h",
   "+third_party/perfetto/protos/perfetto/config",
 ]
+
+specific_include_rules = {
+  "ios_tracing_controller_unittest.mm": [
+    "+third_party/perfetto/protos/perfetto/trace",
+  ],
+}
