@@ -58,6 +58,7 @@ class TestPaymentsDataManager : public PaymentsDataManager {
   void ClearServerCvcs() override;
   void ClearLocalCvcs() override;
   bool IsAutofillPaymentMethodsEnabled() const override;
+  bool IsAutofillOffersEnabled() const override;
   bool IsAutofillWalletImportEnabled() const override;
   bool IsPaymentsWalletSyncTransportEnabled() const override;
   bool ShouldSuggestServerPaymentMethods() const override;
@@ -86,6 +87,10 @@ class TestPaymentsDataManager : public PaymentsDataManager {
 
   void SetAutofillPaymentMethodsEnabled(bool autofill_payment_methods_enabled) {
     autofill_payment_methods_enabled_ = autofill_payment_methods_enabled;
+  }
+
+  void SetAutofillOffersEnabled(bool autofill_offers_enabled) {
+    autofill_offers_enabled_ = autofill_offers_enabled;
   }
 
   void SetAutofillWalletImportEnabled(bool autofill_wallet_import_enabled) {
@@ -154,6 +159,7 @@ class TestPaymentsDataManager : public PaymentsDataManager {
   void RemoveCardWithoutNotification(const CreditCard& card);
 
   std::optional<bool> autofill_payment_methods_enabled_;
+  std::optional<bool> autofill_offers_enabled_;
   std::optional<bool> autofill_wallet_import_enabled_;
   std::optional<bool> payments_wallet_sync_transport_enabled_;
   std::optional<bool> payment_methods_mandatory_reauth_enabled_;

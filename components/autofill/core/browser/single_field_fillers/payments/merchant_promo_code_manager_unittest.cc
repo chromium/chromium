@@ -257,8 +257,12 @@ TEST_F(MerchantPromoCodeManagerTest, AutofillWalletImportDisabled) {
 
 // This test case exists to ensure that disabling autofill credit card (by
 // turning off the "Save and fill payment methods" toggle) disables offering
-// suggestions and autofilling for promo codes.
+// suggestions and autofilling for promo codes when
+// `kAutofillEnableOffersAndLoyaltyCardsSettings` is disabled.
 TEST_F(MerchantPromoCodeManagerTest, AutofillCreditCardDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kAutofillEnableOffersAndLoyaltyCardsSettings);
   base::HistogramTester histogram_tester;
   SetUpPromoCodeOffer(kTestOriginUrl, GURL("https://offer-details-url.com/"));
   payments_data_manager().SetAutofillPaymentMethodsEnabled(false);

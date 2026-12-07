@@ -387,6 +387,13 @@ class PaymentsDataManager : public AutofillWebDataServiceObserverOnUISequence,
   // Returns the value of the AutofillPaymentMethodsEnabled pref.
   virtual bool IsAutofillPaymentMethodsEnabled() const;
 
+  // Returns whether Google Wallet offers are enabled, i.e. whether the offers
+  // and loyalty cards category is not blocked by the user or by policy. Returns
+  // `IsAutofillPaymentMethodsEnabled()` instead if
+  // `kAutofillEnableOffersAndLoyaltyCardsSettings` is disabled (see
+  // `AutofillPolicyService::GetOffersAndLoyaltyCardsPolicyDataCategory()`).
+  virtual bool IsAutofillOffersEnabled() const;
+
   // Returns the value of the kAutofillHasSeenIban pref.
   bool IsAutofillHasSeenIbanPrefEnabled() const;
 

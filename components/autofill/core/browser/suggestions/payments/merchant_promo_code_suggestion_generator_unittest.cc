@@ -4,6 +4,8 @@
 
 #include "components/autofill/core/browser/suggestions/payments/merchant_promo_code_suggestion_generator.h"
 
+#include <memory>
+
 #include "base/containers/to_vector.h"
 #include "base/i18n/time_formatting.h"
 #include "base/strings/strcat.h"
@@ -15,6 +17,7 @@
 #include "base/time/time.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager_test_api.h"
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
+#include "components/autofill/core/browser/data_model/payments/autofill_offer_data.h"
 #include "components/autofill/core/browser/form_structure_test_api.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
@@ -26,6 +29,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
 
 namespace autofill {
 namespace {
@@ -52,7 +56,7 @@ class MerchantPromoCodeSuggestionGeneratorTest : public testing::Test {
     test_api(form()).SetFieldTypes({MERCHANT_PROMO_CODE});
     autofill_field_ = form_structure_->field(0);
     payments_data_manager().SetAutofillWalletImportEnabled(true);
-    payments_data_manager().SetAutofillPaymentMethodsEnabled(true);
+    payments_data_manager().SetAutofillOffersEnabled(true);
   }
 
   TestAutofillClient& client() { return autofill_client_; }

@@ -231,7 +231,7 @@ TEST_F(AutofillOfferManagerTest,
 TEST_F(AutofillOfferManagerTest, IneligibleLocale_UrlNotEligible) {
   TestPaymentsDataManager ineligible_payments_data_manager(
       /*app_locale=*/base::i18n::GetKnownLanguageTag("de-DE"));
-  ineligible_payments_data_manager.SetAutofillPaymentMethodsEnabled(true);
+  ineligible_payments_data_manager.SetAutofillOffersEnabled(true);
   ineligible_payments_data_manager.SetAutofillWalletImportEnabled(true);
   ineligible_payments_data_manager.AddAutofillOfferData(
       test::GetPromoCodeOfferData(GURL(kTestUrl)));

@@ -216,7 +216,7 @@ IN_PROC_BROWSER_TEST_F(AutofillUtilTestForWalletDirectOffers,
                        GenerateWalletDirectOfferList) {
   autofill::TestPaymentsDataManager paydm;
   paydm.SetAutofillWalletImportEnabled(true);
-  paydm.SetAutofillPaymentMethodsEnabled(true);
+  paydm.SetAutofillOffersEnabled(true);
   autofill::AutofillOfferData offer = autofill::test::GetPromoCodeOfferData(
       GURL("https://www.example.com"), /*is_expired=*/false,
       /*offer_id=*/"1");
@@ -241,7 +241,7 @@ IN_PROC_BROWSER_TEST_F(AutofillUtilTestForWalletDirectOffers,
                        GenerateWalletDirectOfferList_IncludesExpiredOffers) {
   autofill::TestPaymentsDataManager paydm;
   paydm.SetAutofillWalletImportEnabled(true);
-  paydm.SetAutofillPaymentMethodsEnabled(true);
+  paydm.SetAutofillOffersEnabled(true);
   paydm.AddAutofillOfferData(autofill::test::GetPromoCodeOfferData(
       GURL("https://www.example.com"), /*is_expired=*/false,
       /*offer_id=*/"active1"));
@@ -299,7 +299,7 @@ IN_PROC_BROWSER_TEST_F(AutofillUtilTestForWalletDirectOffersDisabled,
                        GenerateWalletDirectOfferList) {
   autofill::TestPaymentsDataManager paydm;
   paydm.SetAutofillWalletImportEnabled(true);
-  paydm.SetAutofillPaymentMethodsEnabled(true);
+  paydm.SetAutofillOffersEnabled(true);
   paydm.AddAutofillOfferData(autofill::test::GetPromoCodeOfferData(
       GURL("https://www.example.com"), /*is_expired=*/false,
       /*offer_id=*/"active"));

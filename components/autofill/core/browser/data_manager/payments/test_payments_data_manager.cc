@@ -231,6 +231,15 @@ bool TestPaymentsDataManager::IsAutofillPaymentMethodsEnabled() const {
   return PaymentsDataManager::IsAutofillPaymentMethodsEnabled();
 }
 
+bool TestPaymentsDataManager::IsAutofillOffersEnabled() const {
+  // Return the value of `autofill_offers_enabled_` if it has been set,
+  // otherwise fall back to the normal behavior of checking the pref service.
+  if (autofill_offers_enabled_.has_value()) {
+    return autofill_offers_enabled_.value();
+  }
+  return PaymentsDataManager::IsAutofillOffersEnabled();
+}
+
 bool TestPaymentsDataManager::IsAutofillWalletImportEnabled() const {
   // Return the value of autofill_wallet_import_enabled_ if it has been set,
   // otherwise fall back to the normal behavior of checking the pref_service.

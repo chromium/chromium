@@ -88,9 +88,13 @@ void OfferNotificationHandler::OnVisibilityChanged(
 
 void OfferNotificationHandler::OnPaymentsDataChanged() {
   // This is sent for any change to the payments data, e.g. to cards or to
-  // offers for other sites. Leave a showing bubble alone, since re-evaluating
-  // would collapse it to its icon.
-  if (IsOfferNotificationBubbleShowing()) {
+  // offers for other sites. Leave a showing bubble alone while its offer is
+  // still valid, since re-evaluating would collapse it to its icon. If the
+  // offer is gone, e.g. because offers were turned off, the notification is
+  // dismissed.
+  if (IsOfferNotificationBubbleShowing() &&
+      ValidOfferExistsForUrl(
+          web_contents()->GetPrimaryMainFrame()->GetLastCommittedURL())) {
     return;
   }
   UpdateOfferNotificationVisibility();

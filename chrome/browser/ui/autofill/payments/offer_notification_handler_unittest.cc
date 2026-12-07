@@ -196,6 +196,25 @@ TEST_F(OfferNotificationHandlerTest,
   AddOffer();
 }
 
+// A showing bubble is dismissed when the payments data changes and its offer is
+// gone, e.g. because offers were turned off.
+TEST_F(OfferNotificationHandlerTest,
+       PaymentsDataChanged_DismissesShowingBubbleWithoutOffer) {
+  std::unique_ptr<TestOfferNotificationHandler> handler =
+      CreateHandler(client());
+  AddOffer();
+  NavigateAndCommit(GURL(kOfferUrl));
+  handler->set_is_bubble_showing(true);
+  client()
+      .GetPersonalDataManager()
+      .test_payments_data_manager()
+      .SetAutofillOffersEnabled(false);
+
+  EXPECT_CALL(payments_client(), UpdateOfferNotification).Times(0);
+  EXPECT_CALL(payments_client(), DismissOfferNotification);
+  handler->OnPaymentsDataChanged();
+}
+
 // Navigations still update the notification while its bubble is showing.
 TEST_F(OfferNotificationHandlerTest, Navigation_UpdatesWhileBubbleShowing) {
   std::unique_ptr<TestOfferNotificationHandler> handler =
@@ -271,7 +290,7 @@ TEST_F(OfferNotificationHandlerTest, ShowsAutomaticallyOncePerBrowserContext) {
 TEST_F(OfferNotificationHandlerTest, IneligibleLocale_DismissesNotification) {
   TestPaymentsDataManager ineligible_payments_data_manager(
       /*app_locale=*/base::i18n::GetKnownLanguageTag("de-DE"));
-  ineligible_payments_data_manager.SetAutofillPaymentMethodsEnabled(true);
+  ineligible_payments_data_manager.SetAutofillOffersEnabled(true);
   ineligible_payments_data_manager.SetAutofillWalletImportEnabled(true);
   ineligible_payments_data_manager.AddAutofillOfferData(
       test::GetPromoCodeOfferData(GURL(kOfferUrl)));
