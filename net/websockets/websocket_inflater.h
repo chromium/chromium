@@ -6,13 +6,17 @@
 #define NET_WEBSOCKETS_WEBSOCKET_INFLATER_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/containers/circular_deque.h"
+#include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/time/time.h"
 #include "net/base/net_export.h"
 
 extern "C" struct z_stream_s;
@@ -40,7 +44,7 @@ class NET_EXPORT_PRIVATE WebSocketInflater {
   // following functions.
   bool Initialize(int window_bits);
 
-  // Adds bytes from the given span `data` to `stream_`.
+  // Adds bytes from the given span `data` to the decompressor.
   // Returns true if there is no error.
   // If the size of the output data reaches the capacity of the output buffer,
   // the following input data will be "choked", i.e. stored in the input queue,
@@ -67,6 +71,16 @@ class NET_EXPORT_PRIVATE WebSocketInflater {
 
   // Returns the size of the current inflated output.
   size_t CurrentOutputSize() const { return output_buffer_.Size(); }
+
+  // Returns the return code of inflate() that made the decompression fail, if
+  // it failed.
+  std::optional<int> zlib_error() const { return zlib_error_; }
+
+  // Returns the total time spent in the decompressor.
+  base::TimeDelta decompression_time() const { return decompression_time_; }
+
+  // Returns the total size of the decompressed data.
+  uint64_t decompressed_bytes() const { return decompressed_bytes_; }
 
   static constexpr size_t kDefaultBufferCapacity = 512;
   static constexpr size_t kDefaultInputIOBufferCapacity = 512;
@@ -119,14 +133,33 @@ class NET_EXPORT_PRIVATE WebSocketInflater {
     base::circular_deque<scoped_refptr<IOBufferWithSize>> buffers_;
   };
 
-  int InflateWithFlush(base::span<const uint8_t> next_in);
-  int Inflate(base::span<const uint8_t> next_in, int flush);
-  int InflateExistingInput(int flush);
+  // Inflates `input` like `Inflate()` with `Z_NO_FLUSH`, and then with
+  // `Z_SYNC_FLUSH` if there is no output yet.
+  int InflateWithFlush(base::span<const uint8_t>& input);
+  // Inflates `input` into the output buffer until it is full or the
+  // decompressor makes no progress, and advances `input` past the consumed
+  // bytes. Resets the decompressor at the end of a deflate stream.
+  int Inflate(base::span<const uint8_t>& input, int flush);
   int InflateChokedInput();
+  // Calls `inflate()` once (with `libz-rs-sys` or //third_party/zlib), and
+  // advances `input` and `output` past the consumed and written bytes.
+  int Decompress(base::span<const uint8_t>& input,
+                 base::span<uint8_t>& output,
+                 int flush);
+  // Returns whether `result`, a return code of `Inflate()`, isn't an error, and
+  // keeps the first error in `zlib_error_`.
+  bool CheckResult(int result);
 
+  // Whether `stream_` belongs to `libz-rs-sys` (from
+  // `features::kRustZlibInWebSockets`) or //third_party/zlib.
   std::unique_ptr<z_stream_s> stream_;
+  bool use_rust_zlib_ = false;
   InputQueue input_queue_;
   OutputBuffer output_buffer_;
+
+  std::optional<int> zlib_error_;
+  base::TimeDelta decompression_time_;
+  uint64_t decompressed_bytes_ = 0;
 };
 
 }  // namespace net

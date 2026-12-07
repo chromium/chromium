@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,7 +20,10 @@
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/time/time.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 #include "net/websockets/websocket_deflate_parameters.h"
@@ -32,6 +36,34 @@
 namespace net {
 class NetLogWithSource;
 
+namespace {
+
+// The minimum size of the uncompressed data of a connection for the throughput
+// histograms, so that its time is long enough to measure precisely.
+constexpr uint64_t kMinBytesForThroughput = 32 * 1024;
+
+// The names of the histograms of the decompression or the compression.
+struct HistogramNames {
+  std::string_view status;
+  std::string_view error_code;
+  std::string_view time;
+  std::string_view throughput;
+};
+
+// LINT.IfChange(WebSocketPerMessageDeflateDirection)
+constexpr HistogramNames kDecompressionHistograms = {
+    "Net.WebSocket.PerMessageDeflate.Decompression.Status",
+    "Net.WebSocket.PerMessageDeflate.Decompression.ErrorCode",
+    "Net.WebSocket.PerMessageDeflate.Decompression.Time",
+    "Net.WebSocket.PerMessageDeflate.Decompression.Throughput"};
+constexpr HistogramNames kCompressionHistograms = {
+    "Net.WebSocket.PerMessageDeflate.Compression.Status",
+    "Net.WebSocket.PerMessageDeflate.Compression.ErrorCode",
+    "Net.WebSocket.PerMessageDeflate.Compression.Time",
+    "Net.WebSocket.PerMessageDeflate.Compression.Throughput"};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/net/histograms.xml:WebSocketPerMessageDeflateDirection)
+
+}  // namespace
 
 WebSocketDeflateStream::WebSocketDeflateStream(
     std::unique_ptr<WebSocketStream> stream,
@@ -52,7 +84,9 @@ WebSocketDeflateStream::WebSocketDeflateStream(
   inflater_.Initialize(kWindowBits);
 }
 
-WebSocketDeflateStream::~WebSocketDeflateStream() = default;
+WebSocketDeflateStream::~WebSocketDeflateStream() {
+  RecordHistograms();
+}
 
 int WebSocketDeflateStream::ReadFrames(
     std::vector<std::unique_ptr<WebSocketFrame>>* frames,
@@ -121,8 +155,12 @@ int WebSocketDeflateStream::Deflate(
       frames_to_write.push_back(std::move((*frames)[i]));
       continue;
     }
-    if (writing_state_ == NOT_WRITING)
+    if (writing_state_ == NOT_WRITING) {
       OnMessageStart(*frames, i);
+      if (writing_state_ != WRITING_UNCOMPRESSED_MESSAGE) {
+        compression_status_ = ZlibStatus::kInProgress;
+      }
+    }
 
     std::unique_ptr<WebSocketFrame> frame(std::move((*frames)[i]));
     predictor_->RecordInputDataFrame(frame.get());
@@ -137,11 +175,13 @@ int WebSocketDeflateStream::Deflate(
       if (!frame->payload.empty() && !deflater_.AddBytes(frame->payload)) {
         DVLOG(1) << "WebSocket protocol error. "
                  << "deflater_.AddBytes() returns an error.";
+        compression_status_ = ZlibStatus::kError;
         return ERR_WS_PROTOCOL_ERROR;
       }
       if (frame->header.final && !deflater_.Finish()) {
         DVLOG(1) << "WebSocket protocol error. "
                  << "deflater_.Finish() returns an error.";
+        compression_status_ = ZlibStatus::kError;
         return ERR_WS_PROTOCOL_ERROR;
       }
 
@@ -152,8 +192,10 @@ int WebSocketDeflateStream::Deflate(
           if (result != OK)
             return result;
         }
-        if (frame->header.final)
+        if (frame->header.final) {
           writing_state_ = NOT_WRITING;
+          compression_status_ = ZlibStatus::kDone;
+        }
       } else {
         DCHECK_EQ(WRITING_POSSIBLY_COMPRESSED_MESSAGE, writing_state_);
         bool final = frame->header.final;
@@ -165,6 +207,7 @@ int WebSocketDeflateStream::Deflate(
             return result;
           frames_of_message.clear();
           writing_state_ = NOT_WRITING;
+          compression_status_ = ZlibStatus::kDone;
         }
       }
     }
@@ -207,6 +250,7 @@ int WebSocketDeflateStream::AppendCompressedFrame(
   if (!compressed_payload.get()) {
     DVLOG(1) << "WebSocket protocol error. "
              << "deflater_.GetOutput() returns an error.";
+    compression_status_ = ZlibStatus::kError;
     return ERR_WS_PROTOCOL_ERROR;
   }
   deflater_outputs_.push_back(compressed_payload);
@@ -236,6 +280,7 @@ int WebSocketDeflateStream::AppendPossiblyCompressedMessage(
   if (!compressed_payload.get()) {
     DVLOG(1) << "WebSocket protocol error. "
              << "deflater_.GetOutput() returns an error.";
+    compression_status_ = ZlibStatus::kError;
     return ERR_WS_PROTOCOL_ERROR;
   }
   deflater_outputs_.push_back(compressed_payload);
@@ -306,6 +351,7 @@ int WebSocketDeflateStream::Inflate(
       if (reading_state_ == NOT_READING) {
         if (frame->header.reserved1) {
           reading_state_ = READING_COMPRESSED_MESSAGE;
+          decompression_status_ = ZlibStatus::kInProgress;
         } else {
           reading_state_ = READING_UNCOMPRESSED_MESSAGE;
         }
@@ -331,12 +377,14 @@ int WebSocketDeflateStream::Inflate(
       if (!frame->payload.empty() && !inflater_.AddBytes(frame->payload)) {
         DVLOG(1) << "WebSocket protocol error. "
                  << "inflater_.AddBytes() returns an error.";
+        decompression_status_ = ZlibStatus::kError;
         return ERR_WS_PROTOCOL_ERROR;
       }
       if (frame->header.final) {
         if (!inflater_.Finish()) {
           DVLOG(1) << "WebSocket protocol error. "
                    << "inflater_.Finish() returns an error.";
+          decompression_status_ = ZlibStatus::kError;
           return ERR_WS_PROTOCOL_ERROR;
         }
       }
@@ -352,6 +400,7 @@ int WebSocketDeflateStream::Inflate(
       if (!data.get()) {
         DVLOG(1) << "WebSocket protocol error. "
                  << "inflater_.GetOutput() returns an error.";
+        decompression_status_ = ZlibStatus::kError;
         return ERR_WS_PROTOCOL_ERROR;
       }
       total_inflated_bytes += data->size();
@@ -385,6 +434,7 @@ int WebSocketDeflateStream::Inflate(
     }
     if (frame->header.final) {
       reading_state_ = NOT_READING;
+      decompression_status_ = ZlibStatus::kDone;
     }
     if (total_inflated_bytes >= 2 * kChunkSize &&
         !pending_input_frames_.empty()) {
@@ -423,6 +473,49 @@ int WebSocketDeflateStream::InflateAndReadIfNecessary(
     pending_input_frames_.clear();
   }
   return result;
+}
+
+void WebSocketDeflateStream::RecordHistograms() const {
+  const auto record = [](const HistogramNames& histograms, ZlibStatus status,
+                         std::optional<int> zlib_error, base::TimeDelta time,
+                         uint64_t uncompressed_bytes) {
+    base::UmaHistogramEnumeration(histograms.status, status);
+    if (zlib_error) {
+      base::UmaHistogramSparse(histograms.error_code, *zlib_error);
+    }
+    if (status != ZlibStatus::kDone) {
+      return;
+    }
+    base::UmaHistogramMicrosecondsTimes(histograms.time, time);
+    // Like the microsecond histogram above, the throughput needs a
+    // high-resolution clock.
+    if (base::TimeTicks::IsHighResolution() &&
+        uncompressed_bytes >= kMinBytesForThroughput && time.is_positive()) {
+      // Bytes per microsecond are KB (1000 bytes) per millisecond.
+      const int kb_per_ms = base::ClampRound(
+          static_cast<double>(uncompressed_bytes) / time.InMicrosecondsF());
+      base::UmaHistogramCustomCounts(histograms.throughput, kb_per_ms, 1, 10000,
+                                     100);
+    }
+  };
+
+  if (decompression_status_) {
+    record(kDecompressionHistograms, *decompression_status_,
+           inflater_.zlib_error(), inflater_.decompression_time(),
+           inflater_.decompressed_bytes());
+  }
+  if (compression_status_) {
+    record(kCompressionHistograms, *compression_status_, deflater_.zlib_error(),
+           deflater_.compression_time(), deflater_.uncompressed_bytes());
+    // The percentage is undefined without any data to compress.
+    if (*compression_status_ == ZlibStatus::kDone &&
+        deflater_.uncompressed_bytes() > 0) {
+      base::UmaHistogramPercentage(
+          "Net.WebSocket.PerMessageDeflate.CompressionPercent",
+          base::ClampRound(static_cast<double>(deflater_.compressed_bytes()) *
+                           100 / deflater_.uncompressed_bytes()));
+    }
+  }
 }
 
 }  // namespace net

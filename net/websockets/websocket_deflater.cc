@@ -12,7 +12,12 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/circular_deque.h"
+#include "base/feature_list.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/timer/elapsed_timer.h"
+#include "net/base/features.h"
 #include "net/base/io_buffer.h"
+#include "third_party/rust/libz_rs_sys/libz_rs_sys.h"
 #include "third_party/zlib/zlib.h"
 
 namespace net {
@@ -21,21 +26,21 @@ WebSocketDeflater::WebSocketDeflater(ContextTakeOverMode mode) : mode_(mode) {}
 
 WebSocketDeflater::~WebSocketDeflater() {
   if (stream_) {
-    deflateEnd(stream_.get());
+    if (use_rust_zlib_) {
+      Cr_z_rs_deflateEnd(stream_.get());
+    } else {
+      deflateEnd(stream_.get());
+    }
     stream_.reset(nullptr);
   }
 }
 
 bool WebSocketDeflater::Initialize(int window_bits) {
   DCHECK(!stream_);
-  stream_ = std::make_unique<z_stream>();
-  *stream_ = z_stream{};
 
   DCHECK_LE(8, window_bits);
   DCHECK_GE(15, window_bits);
 
-  // Use a negative value to compress a raw deflate stream.
-  //
   // Upgrade window_bits = 8 to 9 because zlib is unable to compress at
   // window_bits = 8. Historically, zlib has silently increased the window size
   // during compression in this case, although this is no longer done for raw
@@ -50,19 +55,35 @@ bool WebSocketDeflater::Initialize(int window_bits) {
   // Both the requirement to do this upgrade and the ability to compress with
   // window_bits = 9 while expecting a decompressor to function with window_bits
   // = 8 are quite specific to zlib's particular deflate implementation, but not
-  // specific to any particular inflate implementation.
+  // specific to any particular inflate implementation. The deflate of the
+  // `zlib-rs` crate (`features::kRustZlibInWebSockets`), a port of zlib-ng,
+  // shares both.
   //
   // See https://crbug.com/691074
-  window_bits = -std::max(window_bits, 9);
+  window_bits = std::max(window_bits, 9);
 
-  int result = deflateInit2(stream_.get(),
-                            Z_DEFAULT_COMPRESSION,
-                            Z_DEFLATED,
-                            window_bits,
-                            8,  // default mem level
-                            Z_DEFAULT_STRATEGY);
+  use_rust_zlib_ =
+      base::FeatureList::IsEnabled(features::kRustZlibInWebSockets);
+  stream_ = std::make_unique<z_stream>();
+  *stream_ = z_stream{};
+  // Use a negative value to compress a raw deflate stream.
+  int result = use_rust_zlib_
+                   ? Cr_z_rs_deflateInit2_(stream_.get(), Z_DEFAULT_COMPRESSION,
+                                           Z_DEFLATED, -window_bits,
+                                           8,  // default mem level
+                                           Z_DEFAULT_STRATEGY, ZLIB_VERSION,
+                                           static_cast<int>(sizeof(z_stream)))
+                   : deflateInit2(stream_.get(), Z_DEFAULT_COMPRESSION,
+                                  Z_DEFLATED, -window_bits,
+                                  8,  // default mem level
+                                  Z_DEFAULT_STRATEGY);
+  CHECK_NE(Z_VERSION_ERROR, result);
   if (result != Z_OK) {
-    deflateEnd(stream_.get());
+    if (use_rust_zlib_) {
+      Cr_z_rs_deflateEnd(stream_.get());
+    } else {
+      deflateEnd(stream_.get());
+    }
     stream_.reset();
     return false;
   }
@@ -77,13 +98,8 @@ bool WebSocketDeflater::AddBytes(base::span<const uint8_t> data) {
   }
 
   are_bytes_added_ = true;
-  stream_->next_in =
-      reinterpret_cast<Bytef*>(const_cast<uint8_t*>(data.data()));
-  stream_->avail_in = data.size();
-
-  int result = Deflate(Z_NO_FLUSH);
-  DCHECK(result != Z_BUF_ERROR || !stream_->avail_in);
-  return result == Z_BUF_ERROR;
+  int result = Deflate(data, Z_NO_FLUSH);
+  return CheckResult(result);
 }
 
 bool WebSocketDeflater::Finish() {
@@ -95,13 +111,11 @@ bool WebSocketDeflater::Finish() {
     ResetContext();
     return true;
   }
-  stream_->next_in = nullptr;
-  stream_->avail_in = 0;
 
-  int result = Deflate(Z_SYNC_FLUSH);
+  int result = Deflate({}, Z_SYNC_FLUSH);
   // Deflate returning Z_BUF_ERROR means that it's successfully flushed and
   // blocked for input data.
-  if (result != Z_BUF_ERROR) {
+  if (!CheckResult(result)) {
     ResetContext();
     return false;
   }
@@ -129,26 +143,62 @@ scoped_refptr<IOBufferWithSize> WebSocketDeflater::GetOutput(size_t size) {
   auto result = base::MakeRefCounted<IOBufferWithSize>(length_to_copy);
   std::copy(begin, end, result->data());
   buffer_.erase(begin, end);
+  compressed_bytes_ += length_to_copy;
   return result;
 }
 
 void WebSocketDeflater::ResetContext() {
-  if (mode_ == DO_NOT_TAKE_OVER_CONTEXT)
-    deflateReset(stream_.get());
+  if (mode_ == DO_NOT_TAKE_OVER_CONTEXT) {
+    if (use_rust_zlib_) {
+      Cr_z_rs_deflateReset(stream_.get());
+    } else {
+      deflateReset(stream_.get());
+    }
+  }
   are_bytes_added_ = false;
 }
 
-int WebSocketDeflater::Deflate(int flush) {
+int WebSocketDeflater::Deflate(base::span<const uint8_t> input, int flush) {
   int result = Z_OK;
   do {
-    stream_->next_out = reinterpret_cast<Bytef*>(fixed_buffer_.data());
-    stream_->avail_out = fixed_buffer_.size();
-    result = deflate(stream_.get(), flush);
-    size_t size = fixed_buffer_.size() - stream_->avail_out;
+    base::span<uint8_t> output(fixed_buffer_);
+    result = Compress(input, output, flush);
+    size_t size = fixed_buffer_.size() - output.size();
     auto data = base::span(fixed_buffer_).first(size);
     buffer_.insert(buffer_.end(), data.begin(), data.end());
   } while (result == Z_OK);
+  DCHECK(result != Z_BUF_ERROR || input.empty());
   return result;
+}
+
+int WebSocketDeflater::Compress(base::span<const uint8_t>& input,
+                                base::span<uint8_t>& output,
+                                int flush) {
+  DCHECK(flush == Z_NO_FLUSH || flush == Z_SYNC_FLUSH);
+  const base::ElapsedTimer timer;
+  const size_t input_size = input.size();
+  stream_->next_in =
+      reinterpret_cast<Bytef*>(const_cast<uint8_t*>(input.data()));
+  stream_->avail_in = base::checked_cast<uInt>(input.size());
+  stream_->next_out = reinterpret_cast<Bytef*>(output.data());
+  stream_->avail_out = base::checked_cast<uInt>(output.size());
+  const int result = use_rust_zlib_ ? Cr_z_rs_deflate(stream_.get(), flush)
+                                    : deflate(stream_.get(), flush);
+  input = input.last(stream_->avail_in);
+  output = output.last(stream_->avail_out);
+  compression_time_ += timer.Elapsed();
+  uncompressed_bytes_ += input_size - input.size();
+  return result;
+}
+
+bool WebSocketDeflater::CheckResult(int result) {
+  if (result == Z_BUF_ERROR) {
+    return true;
+  }
+  if (!zlib_error_) {
+    zlib_error_ = result;
+  }
+  return false;
 }
 
 }  // namespace net

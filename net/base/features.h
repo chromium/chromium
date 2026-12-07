@@ -1214,6 +1214,14 @@ NET_EXPORT BASE_DECLARE_FEATURE(
 // with a shared dictionary) and TLS certificate compression.
 NET_EXPORT BASE_DECLARE_FEATURE(kRustBrotliInNet);
 
+// Decode zlib with the Rust `zlib-rs` crate instead of the C library in
+// //third_party/zlib. This covers the `gzip` and `deflate` content encodings.
+NET_EXPORT BASE_DECLARE_FEATURE(kRustZlibInNet);
+
+// Compress and decompress the permessage-deflate WebSocket extension with the
+// Rust `zlib-rs` crate instead of the C library in //third_party/zlib.
+NET_EXPORT BASE_DECLARE_FEATURE(kRustZlibInWebSockets);
+
 // If enabled, proxy server ports are checked against
 // `IsPortAllowedForScheme()`.
 // TODO(crbug.com/574902296): Remove the `base::Feature` once it has been

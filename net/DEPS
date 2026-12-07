@@ -27,6 +27,9 @@ specific_include_rules = {
   "structured_headers\\.cc": [
     "+third_party/rust/sfv/v0_16/wrapper",
   ],
+  "(gzip_source_stream|websocket_deflater|websocket_inflater)\\.cc": [
+    "+third_party/rust/libz_rs_sys",
+  ],
 
   # Functions largely not used by the rest of net.
   "directory_listing\\.cc": [

@@ -8,9 +8,12 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
+#include "base/time/time.h"
 #include "net/base/net_export.h"
 #include "net/filter/filter_source_stream.h"
 #include "net/filter/gzip_header.h"
@@ -27,7 +30,9 @@ class IOBuffer;
 // wrapped with a gzip header, and with deflate encoding the content is in
 // a raw, headerless DEFLATE stream.
 //
-// Internally GZipSourceStream uses zlib inflate to do decoding.
+// Internally GZipSourceStream uses zlib inflate to do decoding: the C library
+// in //third_party/zlib, or the Rust `zlib-rs` crate (via `libz-rs-sys`) with
+// `features::kRustZlibInNet`.
 //
 class NET_EXPORT_PRIVATE GzipSourceStream : public FilterSourceStream {
  public:
@@ -69,6 +74,19 @@ class NET_EXPORT_PRIVATE GzipSourceStream : public FilterSourceStream {
     STATE_IGNORING_EXTRA_BYTES,
   };
 
+  // How the decoding of the body ended, for Net.GzipFilter.Status. These
+  // values are persisted to logs. Entries should not be renumbered and numeric
+  // values should never be reused.
+  //
+  // LINT.IfChange(GzipFilterDecodingStatus)
+  enum class DecodingStatus {
+    kInProgress = 0,
+    kDone = 1,
+    kError = 2,
+    kMaxValue = kError,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/net/enums.xml:GzipFilterDecodingStatus)
+
   GzipSourceStream(std::unique_ptr<SourceStream> previous,
                    SourceStreamType type);
 
@@ -86,15 +104,30 @@ class NET_EXPORT_PRIVATE GzipSourceStream : public FilterSourceStream {
                                            size_t* consumed_bytes,
                                            bool upstream_end_reached) override;
 
+  // Decodes as much of `input` into `output` as possible with the decoder of
+  // this stream, like zlib's inflate() with Z_NO_FLUSH, and removes the bytes
+  // that it read and wrote from them. Returns the zlib return code.
+  int Decompress(base::span<uint8_t>& input, base::span<uint8_t>& output);
+
   // Inserts a zlib header to the data stream before calling zlib inflate.
-  // This is used to work around server bugs. The function returns true on
-  // success.
-  bool InsertZlibHeader();
+  // This is used to work around server bugs. Returns the zlib return code
+  // (Z_OK on success).
+  int InsertZlibHeader();
+
+  // Records that decoding failed, with the zlib return code of the decoder call
+  // that failed if the decoder failed, and returns the error of FilterData().
+  base::unexpected<Error> DecodingFailed(std::optional<int> zlib_error);
+
+  // Records the histograms of the stream, when it's destroyed.
+  void RecordHistograms() const;
 
   // The control block of zlib which actually does the decoding.
   // This data structure is initialized by Init and updated only by
   // FilterData(), with InsertZlibHeader() being the exception as a workaround.
+  // Whether it belongs to `libz-rs-sys` or //third_party/zlib is determined by
+  // `use_rust_zlib_` (from `features::kRustZlibInNet`).
   std::unique_ptr<z_stream> zlib_stream_;
+  bool use_rust_zlib_ = false;
 
   // While in STATE_SNIFFING_DEFLATE_HEADER, it may be determined that a zlib
   // header needs to be added, and all received data needs to be replayed. In
@@ -113,6 +146,20 @@ class NET_EXPORT_PRIVATE GzipSourceStream : public FilterSourceStream {
 
   // Used when replaying data.
   InputState replay_state_ = STATE_COMPRESSED_BODY;
+
+  DecodingStatus decoding_status_ = DecodingStatus::kInProgress;
+
+  // The zlib return code of the call to inflate() that failed, if the decoder
+  // failed.
+  std::optional<int> zlib_error_;
+
+  // How many decoded bytes the stream returned. It's 64 bits, since a body can
+  // be larger than 4 GiB.
+  uint64_t produced_bytes_ = 0;
+
+  // The time spent in the decoder. It doesn't include the time waiting for
+  // input.
+  base::TimeDelta decoding_time_;
 };
 
 }  // namespace net

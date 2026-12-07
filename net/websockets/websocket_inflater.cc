@@ -12,8 +12,13 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/numerics/checked_math.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/timer/elapsed_timer.h"
+#include "net/base/features.h"
 #include "net/base/io_buffer.h"
+#include "third_party/rust/libz_rs_sys/libz_rs_sys.h"
 #include "third_party/zlib/zlib.h"
 
 namespace net {
@@ -51,11 +56,21 @@ WebSocketInflater::WebSocketInflater(size_t input_queue_capacity,
 bool WebSocketInflater::Initialize(int window_bits) {
   DCHECK_LE(8, window_bits);
   DCHECK_GE(15, window_bits);
+  use_rust_zlib_ =
+      base::FeatureList::IsEnabled(features::kRustZlibInWebSockets);
   stream_ = std::make_unique<z_stream>();
   *stream_ = z_stream{};
-  int result = inflateInit2(stream_.get(), -window_bits);
+  int result = use_rust_zlib_ ? Cr_z_rs_inflateInit2_(
+                                    stream_.get(), -window_bits, ZLIB_VERSION,
+                                    static_cast<int>(sizeof(z_stream)))
+                              : inflateInit2(stream_.get(), -window_bits);
+  CHECK_NE(Z_VERSION_ERROR, result);
   if (result != Z_OK) {
-    inflateEnd(stream_.get());
+    if (use_rust_zlib_) {
+      Cr_z_rs_inflateEnd(stream_.get());
+    } else {
+      inflateEnd(stream_.get());
+    }
     stream_.reset();
     return false;
   }
@@ -64,7 +79,11 @@ bool WebSocketInflater::Initialize(int window_bits) {
 
 WebSocketInflater::~WebSocketInflater() {
   if (stream_) {
-    inflateEnd(stream_.get());
+    if (use_rust_zlib_) {
+      Cr_z_rs_inflateEnd(stream_.get());
+    } else {
+      inflateEnd(stream_.get());
+    }
     stream_.reset();
   }
 }
@@ -81,11 +100,11 @@ bool WebSocketInflater::AddBytes(base::span<const uint8_t> data) {
   }
 
   int result = InflateWithFlush(data);
-  if (stream_->avail_in > 0) {
-    input_queue_.Push(data.last(stream_->avail_in));
+  if (!data.empty()) {
+    input_queue_.Push(data);
   }
 
-  return result == Z_OK || result == Z_BUF_ERROR;
+  return CheckResult(result);
 }
 
 bool WebSocketInflater::Finish() {
@@ -103,15 +122,16 @@ scoped_refptr<IOBufferWithSize> WebSocketInflater::GetOutput(size_t size) {
         buffer->span().subspan(num_bytes_copied, num_bytes_to_copy));
     num_bytes_copied += num_bytes_to_copy;
     int result = InflateChokedInput();
-    if (result != Z_OK && result != Z_BUF_ERROR)
+    if (!CheckResult(result)) {
       return nullptr;
+    }
   }
   buffer->Shrink(num_bytes_copied);
   return buffer;
 }
 
-int WebSocketInflater::InflateWithFlush(base::span<const uint8_t> next_in) {
-  int result = Inflate(next_in, Z_NO_FLUSH);
+int WebSocketInflater::InflateWithFlush(base::span<const uint8_t>& input) {
+  int result = Inflate(input, Z_NO_FLUSH);
   if (result != Z_OK && result != Z_BUF_ERROR) {
     return result;
   }
@@ -121,17 +141,10 @@ int WebSocketInflater::InflateWithFlush(base::span<const uint8_t> next_in) {
   }
   // CurrentOutputSize() == 0 means there is no data to be output,
   // so we should make sure it by using Z_SYNC_FLUSH.
-  return InflateExistingInput(Z_SYNC_FLUSH);
+  return Inflate(input, Z_SYNC_FLUSH);
 }
 
-int WebSocketInflater::Inflate(base::span<const uint8_t> next_in, int flush) {
-  stream_->next_in = reinterpret_cast<Bytef*>(
-      const_cast<char*>(base::as_chars(next_in).data()));
-  stream_->avail_in = next_in.size();
-  return InflateExistingInput(flush);
-}
-
-int WebSocketInflater::InflateExistingInput(int flush) {
+int WebSocketInflater::Inflate(base::span<const uint8_t>& input, int flush) {
   int result = Z_BUF_ERROR;
   do {
     base::span<uint8_t> tail = output_buffer_.GetTail();
@@ -139,14 +152,15 @@ int WebSocketInflater::InflateExistingInput(int flush) {
       break;
     }
 
-    stream_->next_out = reinterpret_cast<Bytef*>(tail.data());
-    stream_->avail_out = tail.size();
-    result = inflate(stream_.get(), flush);
-    output_buffer_.AdvanceTail(tail.size() - stream_->avail_out);
+    base::span<uint8_t> output = tail;
+    result = Decompress(input, output, flush);
+    const size_t bytes_written = tail.size() - output.size();
+    output_buffer_.AdvanceTail(bytes_written);
     if (result == Z_STREAM_END) {
       // Received a block with BFINAL set to 1. Reset the decompression state.
-      result = inflateReset(stream_.get());
-    } else if (tail.size() == stream_->avail_out) {
+      result = use_rust_zlib_ ? Cr_z_rs_inflateReset(stream_.get())
+                              : inflateReset(stream_.get());
+    } else if (bytes_written == 0) {
       break;
     }
   } while (result == Z_OK || result == Z_BUF_ERROR);
@@ -155,24 +169,56 @@ int WebSocketInflater::InflateExistingInput(int flush) {
 
 int WebSocketInflater::InflateChokedInput() {
   if (input_queue_.IsEmpty()) {
-    return InflateWithFlush({});
+    base::span<const uint8_t> no_input;
+    return InflateWithFlush(no_input);
   }
 
   int result = Z_BUF_ERROR;
   while (!input_queue_.IsEmpty()) {
     base::span<const uint8_t> top = input_queue_.Top();
-    result = InflateWithFlush(top);
-    input_queue_.Consume(top.size() - stream_->avail_in);
+    base::span<const uint8_t> input = top;
+    result = InflateWithFlush(input);
+    input_queue_.Consume(top.size() - input.size());
 
     if (result != Z_OK && result != Z_BUF_ERROR)
       return result;
 
-    if (stream_->avail_in > 0) {
+    if (!input.empty()) {
       // There are some data which are not consumed.
       break;
     }
   }
   return result;
+}
+
+int WebSocketInflater::Decompress(base::span<const uint8_t>& input,
+                                  base::span<uint8_t>& output,
+                                  int flush) {
+  DCHECK(flush == Z_NO_FLUSH || flush == Z_SYNC_FLUSH);
+  const base::ElapsedTimer timer;
+  const size_t output_size = output.size();
+  stream_->next_in =
+      reinterpret_cast<Bytef*>(const_cast<uint8_t*>(input.data()));
+  stream_->avail_in = base::checked_cast<uInt>(input.size());
+  stream_->next_out = reinterpret_cast<Bytef*>(output.data());
+  stream_->avail_out = base::checked_cast<uInt>(output.size());
+  const int result = use_rust_zlib_ ? Cr_z_rs_inflate(stream_.get(), flush)
+                                    : inflate(stream_.get(), flush);
+  input = input.last(stream_->avail_in);
+  output = output.last(stream_->avail_out);
+  decompression_time_ += timer.Elapsed();
+  decompressed_bytes_ += output_size - output.size();
+  return result;
+}
+
+bool WebSocketInflater::CheckResult(int result) {
+  if (result == Z_OK || result == Z_BUF_ERROR) {
+    return true;
+  }
+  if (!zlib_error_) {
+    zlib_error_ = result;
+  }
+  return false;
 }
 
 WebSocketInflater::OutputBuffer::OutputBuffer(size_t capacity)

@@ -905,6 +905,16 @@ historical analysis. -->
 
 <!-- LINT.ThenChange(//net/dns/dns_client.h:FallbackFromSecureTransactionPreferredReason) -->
 
+<!-- LINT.IfChange(GzipFilterDecodingStatus) -->
+
+<enum name="GzipFilterDecodingStatus">
+  <int value="0" label="In progress"/>
+  <int value="1" label="Done"/>
+  <int value="2" label="Error"/>
+</enum>
+
+<!-- LINT.ThenChange(//net/filter/gzip_source_stream.h:GzipFilterDecodingStatus) -->
+
 <enum name="HSTSRedirectUpgradeReason">
   <int value="0" label="URL not HTTP"/>
   <int value="1" label="HSTS unavailable"/>
@@ -4202,6 +4212,16 @@ Called by update_net_trust_anchors.py.-->
   </int>
 </enum>
 
+<!-- LINT.IfChange(WebSocketPerMessageDeflateStatus) -->
+
+<enum name="WebSocketPerMessageDeflateStatus">
+  <int value="0" label="In progress"/>
+  <int value="1" label="Done"/>
+  <int value="2" label="Error"/>
+</enum>
+
+<!-- LINT.ThenChange(//net/websockets/websocket_deflate_stream.h:WebSocketPerMessageDeflateStatus) -->
+
 <!-- LINT.IfChange(WinHttpStatus) -->
 
 <enum name="WinHttpStatus">
@@ -4224,6 +4244,18 @@ Called by update_net_trust_anchors.py.-->
   <int value="0" label="Attempted and succeeded"/>
   <int value="1" label="Attempted and rejected"/>
   <int value="2" label="Not Attempted"/>
+</enum>
+
+<enum name="ZlibErrorCode">
+  <summary>
+    The return codes of inflate() and deflate() in //third_party/zlib that are
+    errors. The Rust zlib-rs crate uses the same values.
+  </summary>
+  <int value="-5" label="Z_BUF_ERROR"/>
+  <int value="-4" label="Z_MEM_ERROR"/>
+  <int value="-3" label="Z_DATA_ERROR"/>
+  <int value="-2" label="Z_STREAM_ERROR"/>
+  <int value="2" label="Z_NEED_DICT"/>
 </enum>
 
 <enum name="ZstdFilterDecodingStatus">

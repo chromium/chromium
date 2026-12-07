@@ -16,6 +16,8 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/scoped_feature_list.h"
+#include "net/base/features.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 #include "net/log/net_log_with_source.h"
@@ -111,6 +113,7 @@ void WebSocketDeflateStreamFuzz(const uint8_t* data, size_t size) {
   uint8_t flags = fuzzed_data_provider.ConsumeIntegral<uint8_t>();
   bool server_no_context_takeover = flags & 0x1;
   bool client_no_context_takeover = (flags >> 1) & 0x1;
+  bool rust_zlib = (flags >> 2) & 0x1;
   uint8_t window_bits = fuzzed_data_provider.ConsumeIntegral<uint8_t>();
   int server_max_window_bits = (window_bits & 0x7) + 8;
   int client_max_window_bits = ((window_bits >> 3) & 0x7) + 8;
@@ -128,6 +131,8 @@ void WebSocketDeflateStreamFuzz(const uint8_t* data, size_t size) {
   std::string failure_message;
   WebSocketDeflateParameters parameters;
   DCHECK(parameters.Initialize(params, &failure_message)) << failure_message;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatureState(features::kRustZlibInWebSockets, rust_zlib);
   WebSocketDeflateStream deflate_stream(
       std::make_unique<WebSocketFuzzedStream>(&fuzzed_data_provider),
       parameters, std::make_unique<WebSocketDeflatePredictorImpl>());

@@ -7,6 +7,8 @@
 #include <string>
 
 #include "base/containers/span.h"
+#include "base/test/scoped_feature_list.h"
+#include "net/base/features.h"
 #include "net/base/io_buffer.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -18,7 +20,27 @@ std::string ToString(IOBufferWithSize* buffer) {
   return std::string(buffer->data(), buffer->size());
 }
 
-TEST(WebSocketDeflaterTest, Construct) {
+// Runs each test with //third_party/zlib, and with the `zlib-rs` crate
+// (`features::kRustZlibInWebSockets`), which compresses to the same bytes.
+class WebSocketDeflaterTest : public testing::TestWithParam<bool> {
+ public:
+  WebSocketDeflaterTest() {
+    feature_list_.InitWithFeatureState(features::kRustZlibInWebSockets,
+                                       GetParam());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WebSocketDeflaterTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "RustZlib" : "CZlib";
+                         });
+
+TEST_P(WebSocketDeflaterTest, Construct) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(8);
   ASSERT_EQ(0u, deflater.CurrentOutputSize());
@@ -29,7 +51,7 @@ TEST(WebSocketDeflaterTest, Construct) {
   ASSERT_EQ(0u, deflater.CurrentOutputSize());
 }
 
-TEST(WebSocketDeflaterTest, DeflateHelloTakeOverContext) {
+TEST_P(WebSocketDeflaterTest, DeflateHelloTakeOverContext) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(15);
   scoped_refptr<IOBufferWithSize> actual1, actual2;
@@ -46,7 +68,7 @@ TEST(WebSocketDeflaterTest, DeflateHelloTakeOverContext) {
   EXPECT_EQ(std::string("\xf2\x00\x11\x00\x00", 5), ToString(actual2.get()));
 }
 
-TEST(WebSocketDeflaterTest, DeflateHelloDoNotTakeOverContext) {
+TEST_P(WebSocketDeflaterTest, DeflateHelloDoNotTakeOverContext) {
   WebSocketDeflater deflater(WebSocketDeflater::DO_NOT_TAKE_OVER_CONTEXT);
   deflater.Initialize(15);
   scoped_refptr<IOBufferWithSize> actual1, actual2;
@@ -64,7 +86,7 @@ TEST(WebSocketDeflaterTest, DeflateHelloDoNotTakeOverContext) {
             ToString(actual2.get()));
 }
 
-TEST(WebSocketDeflaterTest, MultipleAddBytesCalls) {
+TEST_P(WebSocketDeflaterTest, MultipleAddBytesCalls) {
   WebSocketDeflater deflater(WebSocketDeflater::DO_NOT_TAKE_OVER_CONTEXT);
   deflater.Initialize(15);
   std::string input(32, 'a');
@@ -78,7 +100,7 @@ TEST(WebSocketDeflaterTest, MultipleAddBytesCalls) {
   EXPECT_EQ(std::string("\x4a\x4c\xc4\x0f\x00\x00", 6), ToString(actual.get()));
 }
 
-TEST(WebSocketDeflaterTest, GetMultipleDeflatedOutput) {
+TEST_P(WebSocketDeflaterTest, GetMultipleDeflatedOutput) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(15);
   scoped_refptr<IOBufferWithSize> actual;
@@ -99,7 +121,7 @@ TEST(WebSocketDeflaterTest, GetMultipleDeflatedOutput) {
   ASSERT_EQ(0u, deflater.CurrentOutputSize());
 }
 
-TEST(WebSocketDeflaterTest, WindowBits8) {
+TEST_P(WebSocketDeflaterTest, WindowBits8) {
   WebSocketDeflater deflater(WebSocketDeflater::DO_NOT_TAKE_OVER_CONTEXT);
   deflater.Initialize(8);
   // Set the head and tail of |input| so that back-reference
@@ -116,7 +138,7 @@ TEST(WebSocketDeflaterTest, WindowBits8) {
             ToString(actual.get()));
 }
 
-TEST(WebSocketDeflaterTest, WindowBits10) {
+TEST_P(WebSocketDeflaterTest, WindowBits10) {
   WebSocketDeflater deflater(WebSocketDeflater::DO_NOT_TAKE_OVER_CONTEXT);
   deflater.Initialize(10);
   // Set the head and tail of |input| so that back-reference

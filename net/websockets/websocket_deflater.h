@@ -6,13 +6,16 @@
 #define NET_WEBSOCKETS_WEBSOCKET_DEFLATER_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/containers/circular_deque.h"
 #include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/time/time.h"
 #include "net/base/net_export.h"
 
 extern "C" struct z_stream_s;
@@ -42,7 +45,7 @@ class NET_EXPORT_PRIVATE WebSocketDeflater {
   // `window_bits` must be between 8 and 15 (both inclusive).
   bool Initialize(int window_bits);
 
-  // Adds bytes to `stream_`.
+  // Adds bytes to the compressor.
   // Returns true if there is no error and false otherwise.
   bool AddBytes(base::span<const uint8_t> data);
 
@@ -63,16 +66,47 @@ class NET_EXPORT_PRIVATE WebSocketDeflater {
   // Returns the size of the current deflated output.
   size_t CurrentOutputSize() const { return buffer_.size(); }
 
+  // Returns the return code of deflate() that made the compression fail, if it
+  // failed.
+  std::optional<int> zlib_error() const { return zlib_error_; }
+
+  // Returns the total time spent in the compressor.
+  base::TimeDelta compression_time() const { return compression_time_; }
+
+  // Returns the total size of the data before compression.
+  uint64_t uncompressed_bytes() const { return uncompressed_bytes_; }
+
+  // Returns the total size of the deflated output returned by `GetOutput()`.
+  uint64_t compressed_bytes() const { return compressed_bytes_; }
+
  private:
   void ResetContext();
-  int Deflate(int flush);
+  // Deflates `input` into `buffer_` until the compressor makes no progress.
+  int Deflate(base::span<const uint8_t> input, int flush);
+  // Calls `deflate()` once (with `libz-rs-sys` or //third_party/zlib), and
+  // advances `input` and `output` past the consumed and written bytes.
+  int Compress(base::span<const uint8_t>& input,
+               base::span<uint8_t>& output,
+               int flush);
+  // Returns whether `result`, a return code of `Deflate()`, means that the
+  // compressor consumed all its input and flushed what was requested, and
+  // keeps the first error in `zlib_error_`.
+  bool CheckResult(int result);
 
+  // Whether `stream_` belongs to `libz-rs-sys` (from
+  // `features::kRustZlibInWebSockets`) or //third_party/zlib.
   std::unique_ptr<z_stream_s> stream_;
+  bool use_rust_zlib_ = false;
   ContextTakeOverMode mode_;
   base::circular_deque<uint8_t> buffer_;
   std::vector<uint8_t> fixed_buffer_;
   // true if bytes were added after last Finish().
   bool are_bytes_added_ = false;
+
+  std::optional<int> zlib_error_;
+  base::TimeDelta compression_time_;
+  uint64_t uncompressed_bytes_ = 0;
+  uint64_t compressed_bytes_ = 0;
 };
 
 }  // namespace net

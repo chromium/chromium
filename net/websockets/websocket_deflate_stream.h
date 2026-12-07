@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -81,6 +82,24 @@ class NET_EXPORT_PRIVATE WebSocketDeflateStream : public WebSocketStream {
     NOT_WRITING,
   };
 
+  // The state of the decompression of the received messages, or of the
+  // compression of the sent messages, for the histograms.
+  //
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(WebSocketPerMessageDeflateStatus)
+  enum class ZlibStatus {
+    // A message is being decompressed or compressed.
+    kInProgress = 0,
+    // All the messages are decompressed or compressed.
+    kDone = 1,
+    // The decompression or the compression failed.
+    kError = 2,
+    kMaxValue = kError,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/net/enums.xml:WebSocketPerMessageDeflateStatus)
+
   // Handles asynchronous completion of ReadFrames() call on |stream_|.
   void OnReadComplete(std::vector<std::unique_ptr<WebSocketFrame>>* frames,
                       int result);
@@ -102,6 +121,10 @@ class NET_EXPORT_PRIVATE WebSocketDeflateStream : public WebSocketStream {
 
   int InflateAndReadIfNecessary(
       std::vector<std::unique_ptr<WebSocketFrame>>* frames);
+
+  // Records the histograms of the decompression and the compression of the
+  // messages of the connection.
+  void RecordHistograms() const;
 
   const std::unique_ptr<WebSocketStream> stream_;
   WebSocketDeflater deflater_;
@@ -132,6 +155,11 @@ class NET_EXPORT_PRIVATE WebSocketDeflateStream : public WebSocketStream {
   // The compressed data frame whose payload has been passed to `inflater_`
   // but whose inflated output has not been fully emitted yet.
   std::unique_ptr<WebSocketFrame> inflating_frame_;
+
+  // The states of the decompression and the compression, which are unset until
+  // the first compressed message.
+  std::optional<ZlibStatus> decompression_status_;
+  std::optional<ZlibStatus> compression_status_;
 };
 
 }  // namespace net

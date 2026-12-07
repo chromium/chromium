@@ -20,8 +20,14 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_view_util.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
+#include "net/base/features.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 #include "net/log/net_log_with_source.h"
@@ -34,6 +40,7 @@
 #include "net/websockets/websocket_test_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/zlib/zlib.h"
 
 using net::test::IsError;
 using net::test::IsOk;
@@ -192,9 +199,20 @@ class WebSocketDeflatePredictorMock : public WebSocketDeflatePredictor {
   base::circular_deque<raw_ptr<const WebSocketFrame>> frames_written_;
 };
 
-class WebSocketDeflateStreamTest : public ::testing::Test {
+// Names the parameter of the tests, which is whether they run with the
+// `zlib-rs` crate.
+std::string ZlibName(const testing::TestParamInfo<bool>& info) {
+  return info.param ? "RustZlib" : "CZlib";
+}
+
+// Runs each test with //third_party/zlib, and with the `zlib-rs` crate
+// (`features::kRustZlibInWebSockets`).
+class WebSocketDeflateStreamTest : public ::testing::TestWithParam<bool> {
  public:
-  WebSocketDeflateStreamTest() = default;
+  WebSocketDeflateStreamTest() {
+    feature_list_.InitWithFeatureState(features::kRustZlibInWebSockets,
+                                       GetParam());
+  }
   ~WebSocketDeflateStreamTest() override = default;
 
   void SetUp() override {
@@ -251,7 +269,15 @@ class WebSocketDeflateStreamTest : public ::testing::Test {
   raw_ptr<WebSocketDeflatePredictorMock> predictor_ = nullptr;
 
   std::vector<base::HeapArray<uint8_t>> data_buffers;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
 };
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WebSocketDeflateStreamTest,
+                         testing::Bool(),
+                         ZlibName);
 
 // Since WebSocketDeflater with DoNotTakeOverContext is well tested at
 // websocket_deflater_test.cc, we have only a few tests for this configuration
@@ -267,6 +293,11 @@ class WebSocketDeflateStreamWithDoNotTakeOverContextTest
                WebSocketDeflateStream::kWindowBits);
   }
 };
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WebSocketDeflateStreamWithDoNotTakeOverContextTest,
+                         testing::Bool(),
+                         ZlibName);
 
 class WebSocketDeflateStreamWithClientWindowBitsTest
     : public WebSocketDeflateStreamTest {
@@ -294,6 +325,11 @@ class WebSocketDeflateStreamWithClientWindowBitsTest
  protected:
   std::vector<std::unique_ptr<WebSocketFrame>> frames_;
 };
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WebSocketDeflateStreamWithClientWindowBitsTest,
+                         testing::Bool(),
+                         ZlibName);
 
 // ReadFrameStub is a stub for WebSocketStream::ReadFrames.
 // It returns |result_| and |frames_to_output_| to the caller and
@@ -361,7 +397,7 @@ class WriteFramesStub {
   raw_ptr<WebSocketDeflatePredictorMock> predictor_;
 };
 
-TEST_F(WebSocketDeflateStreamTest, ReadFailedImmediately) {
+TEST_P(WebSocketDeflateStreamTest, ReadFailedImmediately) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   {
     InSequence s;
@@ -372,7 +408,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadFailedImmediately) {
               IsError(ERR_FAILED));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadUncompressedFrameImmediately) {
+TEST_P(WebSocketDeflateStreamTest, ReadUncompressedFrameImmediately) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
            WebSocketFrameHeader::kOpCodeText,
@@ -395,7 +431,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadUncompressedFrameImmediately) {
   EXPECT_EQ("hello", ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadUncompressedFrameAsync) {
+TEST_P(WebSocketDeflateStreamTest, ReadUncompressedFrameAsync) {
   ReadFramesStub stub(ERR_IO_PENDING);
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   base::MockCallback<CompletionOnceCallback> mock_callback;
@@ -426,7 +462,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadUncompressedFrameAsync) {
   EXPECT_EQ("hello", ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadFailedAsync) {
+TEST_P(WebSocketDeflateStreamTest, ReadFailedAsync) {
   ReadFramesStub stub(ERR_IO_PENDING);
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   base::MockCallback<CompletionOnceCallback> mock_callback;
@@ -453,7 +489,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadFailedAsync) {
   ASSERT_EQ(0u, frames.size());
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadCompressedFrameImmediately) {
+TEST_P(WebSocketDeflateStreamTest, ReadCompressedFrameImmediately) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
            WebSocketFrameHeader::kOpCodeText,
@@ -475,7 +511,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadCompressedFrameImmediately) {
   EXPECT_EQ("Hello", ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadCompressedFrameAsync) {
+TEST_P(WebSocketDeflateStreamTest, ReadCompressedFrameAsync) {
   ReadFramesStub stub(ERR_IO_PENDING);
 
   base::MockCallback<CompletionOnceCallback> mock_callback;
@@ -506,7 +542,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadCompressedFrameAsync) {
   EXPECT_EQ("Hello", ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        ReadCompressedFrameFragmentImmediatelyButInflaterReturnsPending) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   const std::string data1("\xf2", 1);
@@ -547,7 +583,7 @@ TEST_F(WebSocketDeflateStreamTest,
   EXPECT_EQ("Hello", ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadInvalidCompressedPayload) {
+TEST_P(WebSocketDeflateStreamTest, ReadInvalidCompressedPayload) {
   const std::string data("\xf2\x48\xcdINVALID", 10);
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
@@ -567,7 +603,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadInvalidCompressedPayload) {
   ASSERT_EQ(0u, frames.size());
 }
 
-TEST_F(WebSocketDeflateStreamTest, MergeMultipleFramesInReadFrames) {
+TEST_P(WebSocketDeflateStreamTest, MergeMultipleFramesInReadFrames) {
   const std::string data1("\xf2\x48\xcd", 3);
   const std::string data2("\xc9\xc9\x07\x00", 4);
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
@@ -596,7 +632,7 @@ TEST_F(WebSocketDeflateStreamTest, MergeMultipleFramesInReadFrames) {
   EXPECT_EQ("Hello", ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadUncompressedEmptyFrames) {
+TEST_P(WebSocketDeflateStreamTest, ReadUncompressedEmptyFrames) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
            WebSocketFrameHeader::kOpCodeText,
@@ -626,7 +662,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadUncompressedEmptyFrames) {
   EXPECT_EQ("", ToString(frames[1]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadCompressedEmptyFrames) {
+TEST_P(WebSocketDeflateStreamTest, ReadCompressedEmptyFrames) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
            WebSocketFrameHeader::kOpCodeText,
@@ -652,8 +688,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadCompressedEmptyFrames) {
   EXPECT_EQ("", ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
-       ReadCompressedFrameFollowedByEmptyFrame) {
+TEST_P(WebSocketDeflateStreamTest, ReadCompressedFrameFollowedByEmptyFrame) {
   const std::string data("\xf2\x48\xcd\xc9\xc9\x07\x00", 7);
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
@@ -680,7 +715,7 @@ TEST_F(WebSocketDeflateStreamTest,
   EXPECT_EQ("Hello", ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadControlFrameBetweenDataFrames) {
+TEST_P(WebSocketDeflateStreamTest, ReadControlFrameBetweenDataFrames) {
   const std::string data1("\xf2\x48\xcd", 3);
   const std::string data2("\xc9\xc9\x07\x00", 4);
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
@@ -710,7 +745,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadControlFrameBetweenDataFrames) {
   EXPECT_EQ("Hello", ToString(frames[1]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, SplitToMultipleFramesInReadFrames) {
+TEST_P(WebSocketDeflateStreamTest, SplitToMultipleFramesInReadFrames) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(WebSocketDeflateStream::kWindowBits);
   constexpr size_t kSize = WebSocketDeflateStream::kChunkSize * 3;
@@ -772,7 +807,7 @@ TEST_F(WebSocketDeflateStreamTest, SplitToMultipleFramesInReadFrames) {
   EXPECT_EQ(original_data, received_data);
 }
 
-TEST_F(WebSocketDeflateStreamTest, InflaterInternalDataCanBeEmpty) {
+TEST_P(WebSocketDeflateStreamTest, InflaterInternalDataCanBeEmpty) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(WebSocketDeflateStream::kWindowBits);
   const std::string original_data(WebSocketDeflateStream::kChunkSize, 'a');
@@ -814,7 +849,7 @@ TEST_F(WebSocketDeflateStreamTest, InflaterInternalDataCanBeEmpty) {
   EXPECT_EQ(original_data, ToString(frames[0]) + ToString(frames[1]));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        Reserved1TurnsOnDuringReadingCompressedContinuationFrame) {
   const std::string data1("\xf2\x48\xcd", 3);
   const std::string data2("\xc9\xc9\x07\x00", 4);
@@ -839,7 +874,7 @@ TEST_F(WebSocketDeflateStreamTest,
             deflate_stream_->ReadFrames(&frames, CompletionOnceCallback()));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        Reserved1TurnsOnDuringReadingUncompressedContinuationFrame) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
@@ -862,7 +897,7 @@ TEST_F(WebSocketDeflateStreamTest,
             deflate_stream_->ReadFrames(&frames, CompletionOnceCallback()));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadCompressedMessages) {
+TEST_P(WebSocketDeflateStreamTest, ReadCompressedMessages) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
            WebSocketFrameHeader::kOpCodeText,
@@ -894,7 +929,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadCompressedMessages) {
   EXPECT_EQ("compressed2", ToString(frames[1]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, ReadUncompressedMessages) {
+TEST_P(WebSocketDeflateStreamTest, ReadUncompressedMessages) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
            WebSocketFrameHeader::kOpCodeText,
@@ -925,7 +960,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadUncompressedMessages) {
   EXPECT_EQ("uncompressed2", ToString(frames[1]));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        ReadCompressedMessageThenUncompressedMessage) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
@@ -958,7 +993,7 @@ TEST_F(WebSocketDeflateStreamTest,
   EXPECT_EQ("uncompressed", ToString(frames[1]));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        ReadUncompressedMessageThenCompressedMessage) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
   AppendTo(&frames_to_output,
@@ -992,7 +1027,7 @@ TEST_F(WebSocketDeflateStreamTest,
 }
 
 // This is a regression test for crbug.com/343506.
-TEST_F(WebSocketDeflateStreamTest, ReadEmptyAsyncFrame) {
+TEST_P(WebSocketDeflateStreamTest, ReadEmptyAsyncFrame) {
   std::vector<std::unique_ptr<ReadFramesStub>> stub_vector;
   stub_vector.push_back(std::make_unique<ReadFramesStub>(ERR_IO_PENDING));
   stub_vector.push_back(std::make_unique<ReadFramesStub>(ERR_IO_PENDING));
@@ -1027,7 +1062,7 @@ TEST_F(WebSocketDeflateStreamTest, ReadEmptyAsyncFrame) {
   EXPECT_EQ("", ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, WriteEmpty) {
+TEST_P(WebSocketDeflateStreamTest, WriteEmpty) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   {
     InSequence s;
@@ -1040,7 +1075,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteEmpty) {
 
 // An empty write with `shutdown` set only closes the send side, so it must
 // still reach the underlying stream.
-TEST_F(WebSocketDeflateStreamTest, WriteEmptyWithShutdown) {
+TEST_P(WebSocketDeflateStreamTest, WriteEmptyWithShutdown) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   {
     InSequence s;
@@ -1053,7 +1088,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteEmptyWithShutdown) {
 }
 
 // `shutdown` is passed through with the deflated frames.
-TEST_F(WebSocketDeflateStreamTest, WriteFrameWithShutdown) {
+TEST_P(WebSocketDeflateStreamTest, WriteFrameWithShutdown) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   WriteFramesStub stub(predictor_, OK);
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kFinal, "Hello");
@@ -1074,7 +1109,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteFrameWithShutdown) {
             ToString(frames_passed[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, WriteFailedImmediately) {
+TEST_P(WebSocketDeflateStreamTest, WriteFailedImmediately) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   {
     InSequence s;
@@ -1090,7 +1125,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteFailedImmediately) {
   predictor_->Clear();
 }
 
-TEST_F(WebSocketDeflateStreamTest, WriteFrameImmediately) {
+TEST_P(WebSocketDeflateStreamTest, WriteFrameImmediately) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   WriteFramesStub stub(predictor_, OK);
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kFinal, "Hello");
@@ -1113,7 +1148,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteFrameImmediately) {
             ToString(frames_passed[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, WriteFrameAsync) {
+TEST_P(WebSocketDeflateStreamTest, WriteFrameAsync) {
   WriteFramesStub stub(predictor_, ERR_IO_PENDING);
   base::MockCallback<CompletionOnceCallback> mock_callback;
   base::MockCallback<base::OnceClosure> checkpoint;
@@ -1143,7 +1178,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteFrameAsync) {
             ToString(frames_passed[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, WriteControlFrameBetweenDataFrames) {
+TEST_P(WebSocketDeflateStreamTest, WriteControlFrameBetweenDataFrames) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kNoFlag, "Hel");
   AppendTo(&frames, WebSocketFrameHeader::kOpCodePing, kFinal);
@@ -1172,7 +1207,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteControlFrameBetweenDataFrames) {
             ToString(frames_passed[1]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, WriteEmptyMessage) {
+TEST_P(WebSocketDeflateStreamTest, WriteEmptyMessage) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kFinal);
   predictor_->AddFramesToBeInput(frames);
@@ -1195,7 +1230,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteEmptyMessage) {
   EXPECT_EQ(std::string("\x00", 1), ToString(frames_passed[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, WriteUncompressedMessage) {
+TEST_P(WebSocketDeflateStreamTest, WriteUncompressedMessage) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kNoFlag, "AAAA");
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeContinuation, kFinal, "AAA");
@@ -1226,7 +1261,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteUncompressedMessage) {
   EXPECT_EQ("AAA", ToString(frames_passed[1]));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        LargeMessageShouldNotBeSplitIfSmallerThan32KB) {
   WriteFramesStub stub(predictor_, OK);
   const std::string payload(WebSocketDeflateStream::kChunkSize - 1, 'a');
@@ -1247,7 +1282,7 @@ TEST_F(WebSocketDeflateStreamTest,
   ASSERT_EQ(1u, stub.frames()->size());
 }
 
-TEST_F(WebSocketDeflateStreamTest, LargeDeflatedFramesShouldBeSplit) {
+TEST_P(WebSocketDeflateStreamTest, LargeDeflatedFramesShouldBeSplit) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   LinearCongruentialGenerator lcg(133);
   WriteFramesStub stub(predictor_, OK);
@@ -1311,7 +1346,7 @@ TEST_F(WebSocketDeflateStreamTest, LargeDeflatedFramesShouldBeSplit) {
             ToString(deflater.GetOutput(deflater.CurrentOutputSize())));
 }
 
-TEST_F(WebSocketDeflateStreamTest, WriteMultipleMessages) {
+TEST_P(WebSocketDeflateStreamTest, WriteMultipleMessages) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kFinal, "Hello");
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kFinal, "Hello");
@@ -1340,7 +1375,7 @@ TEST_F(WebSocketDeflateStreamTest, WriteMultipleMessages) {
   EXPECT_EQ(std::string("\xf2\x00\x11\x00\x00", 5), ToString(frames_passed[1]));
 }
 
-TEST_F(WebSocketDeflateStreamWithDoNotTakeOverContextTest,
+TEST_P(WebSocketDeflateStreamWithDoNotTakeOverContextTest,
        WriteMultipleMessages) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kFinal, "Hello");
@@ -1373,7 +1408,7 @@ TEST_F(WebSocketDeflateStreamWithDoNotTakeOverContextTest,
 
 // In order to check the stream works correctly for multiple
 // "PossiblyCompressedMessage"s, we test various messages at one test case.
-TEST_F(WebSocketDeflateStreamWithDoNotTakeOverContextTest,
+TEST_P(WebSocketDeflateStreamWithDoNotTakeOverContextTest,
        WritePossiblyCompressMessages) {
   std::vector<std::unique_ptr<WebSocketFrame>> frames;
   AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kNoFlag, "He");
@@ -1426,7 +1461,7 @@ TEST_F(WebSocketDeflateStreamWithDoNotTakeOverContextTest,
 }
 
 // This is based on the similar test from websocket_deflater_test.cc
-TEST_F(WebSocketDeflateStreamWithClientWindowBitsTest, WindowBits8) {
+TEST_P(WebSocketDeflateStreamWithClientWindowBitsTest, WindowBits8) {
   SetUpWithWindowBits(8);
   AddCompressibleFrameString();
   WriteFramesStub stub(predictor_, OK);
@@ -1447,7 +1482,7 @@ TEST_F(WebSocketDeflateStreamWithClientWindowBitsTest, WindowBits8) {
 }
 
 // The same input with window_bits=10 returns smaller output.
-TEST_F(WebSocketDeflateStreamWithClientWindowBitsTest, WindowBits10) {
+TEST_P(WebSocketDeflateStreamWithClientWindowBitsTest, WindowBits10) {
   SetUpWithWindowBits(10);
   AddCompressibleFrameString();
   WriteFramesStub stub(predictor_, OK);
@@ -1467,7 +1502,7 @@ TEST_F(WebSocketDeflateStreamWithClientWindowBitsTest, WindowBits10) {
       ToString(frames_passed[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        DecompressedFrameExactlyChunkSizeContinuesReading) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(WebSocketDeflateStream::kWindowBits);
@@ -1534,7 +1569,7 @@ TEST_F(WebSocketDeflateStreamTest,
   EXPECT_EQ(follow_up_next_read, ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        DecompressedFrameExactlyTwoChunkSizesContinuesReading) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(WebSocketDeflateStream::kWindowBits);
@@ -1625,7 +1660,7 @@ TEST_F(WebSocketDeflateStreamTest,
   EXPECT_EQ(follow_up_next_read, ToString(frames[0]));
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        HighlyCompressibleFrameBoundsOutputPerReadFramesCall) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(WebSocketDeflateStream::kWindowBits);
@@ -1675,7 +1710,7 @@ TEST_F(WebSocketDeflateStreamTest,
   EXPECT_EQ(original_data, reassembled);
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        LargeCompressedFramePreservesOrderWithSubsequentControlAndDataFrames) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(WebSocketDeflateStream::kWindowBits);
@@ -1740,7 +1775,7 @@ TEST_F(WebSocketDeflateStreamTest,
   EXPECT_EQ(second_message, ToString(frames[2]));
 }
 
-TEST_F(WebSocketDeflateStreamTest, LargeCompressedFrameAsyncReadAndResume) {
+TEST_P(WebSocketDeflateStreamTest, LargeCompressedFrameAsyncReadAndResume) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(WebSocketDeflateStream::kWindowBits);
   const std::string original_data(WebSocketDeflateStream::kChunkSize * 2, 'z');
@@ -1785,7 +1820,7 @@ TEST_F(WebSocketDeflateStreamTest, LargeCompressedFrameAsyncReadAndResume) {
   EXPECT_EQ(original_data, received);
 }
 
-TEST_F(WebSocketDeflateStreamTest,
+TEST_P(WebSocketDeflateStreamTest,
        BatchOfCompressedFramesBoundsOutputPerReadFramesCall) {
   WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
   deflater.Initialize(WebSocketDeflateStream::kWindowBits);
@@ -1823,6 +1858,344 @@ TEST_F(WebSocketDeflateStreamTest,
   }
 
   EXPECT_EQ(kNumMessages, messages_received);
+}
+
+// The values of the WebSocketPerMessageDeflateStatus histogram enum.
+constexpr int kStatusInProgress = 0;
+constexpr int kStatusDone = 1;
+constexpr int kStatusError = 2;
+
+constexpr char kHistogramPrefix[] = "Net.WebSocket.PerMessageDeflate.";
+constexpr char kDecompressionStatusHistogram[] =
+    "Net.WebSocket.PerMessageDeflate.Decompression.Status";
+constexpr char kDecompressionErrorCodeHistogram[] =
+    "Net.WebSocket.PerMessageDeflate.Decompression.ErrorCode";
+constexpr char kDecompressionTimeHistogram[] =
+    "Net.WebSocket.PerMessageDeflate.Decompression.Time";
+constexpr char kDecompressionThroughputHistogram[] =
+    "Net.WebSocket.PerMessageDeflate.Decompression.Throughput";
+constexpr char kCompressionStatusHistogram[] =
+    "Net.WebSocket.PerMessageDeflate.Compression.Status";
+constexpr char kCompressionErrorCodeHistogram[] =
+    "Net.WebSocket.PerMessageDeflate.Compression.ErrorCode";
+constexpr char kCompressionTimeHistogram[] =
+    "Net.WebSocket.PerMessageDeflate.Compression.Time";
+constexpr char kCompressionThroughputHistogram[] =
+    "Net.WebSocket.PerMessageDeflate.Compression.Throughput";
+constexpr char kCompressionPercentHistogram[] =
+    "Net.WebSocket.PerMessageDeflate.CompressionPercent";
+
+class WebSocketDeflateStreamHistogramTest : public WebSocketDeflateStreamTest {
+ protected:
+  // Destroys `deflate_stream_`, which records the histograms.
+  void DestroyStream() {
+    mock_stream_ = nullptr;
+    predictor_ = nullptr;
+    deflate_stream_.reset();
+  }
+
+  // Reads `frames_to_output` through `deflate_stream_`, which reads them all
+  // at once from `mock_stream_`, and returns the payloads of the read frames.
+  std::string ReadFrames(
+      std::vector<std::unique_ptr<WebSocketFrame>>* frames_to_output) {
+    ReadFramesStub stub(OK, frames_to_output);
+    std::vector<std::unique_ptr<WebSocketFrame>> frames;
+    EXPECT_CALL(*mock_stream_, ReadFrames(&frames, _))
+        .WillOnce(Invoke(&stub, &ReadFramesStub::Call));
+    EXPECT_THAT(deflate_stream_->ReadFrames(&frames, CompletionOnceCallback()),
+                IsOk());
+    std::string payloads;
+    for (const auto& frame : frames) {
+      payloads += ToString(frame);
+    }
+    return payloads;
+  }
+
+  // Writes a message of `payload` through `deflate_stream_`, which compresses
+  // it, and returns the size of the compressed message.
+  size_t WriteMessage(const std::string& payload) {
+    WriteFramesStub stub(predictor_, OK);
+    std::vector<std::unique_ptr<WebSocketFrame>> frames;
+    AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kFinal, payload);
+    predictor_->AddFramesToBeInput(frames);
+    EXPECT_CALL(*mock_stream_, WriteFrames(_, false, _))
+        .WillOnce(Invoke(&stub, &WriteFramesStub::Call));
+    EXPECT_THAT(
+        deflate_stream_->WriteFrames(&frames, false, CompletionOnceCallback()),
+        IsOk());
+    size_t compressed_size = 0;
+    for (const auto& frame : *stub.frames()) {
+      EXPECT_TRUE(frame->header.reserved1);
+      compressed_size += frame->payload.size();
+    }
+    return compressed_size;
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WebSocketDeflateStreamHistogramTest,
+                         testing::Bool(),
+                         ZlibName);
+
+TEST_P(WebSocketDeflateStreamHistogramTest, RecordsDecompressionDone) {
+  std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
+  AppendTo(&frames_to_output, WebSocketFrameHeader::kOpCodeText,
+           kFinal | kReserved1, std::string("\xf2\x48\xcd\xc9\xc9\x07\x00", 7));
+  EXPECT_EQ("Hello", ReadFrames(&frames_to_output));
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kDecompressionStatusHistogram, kStatusDone, 1);
+  histograms.ExpectTotalCount(kDecompressionErrorCodeHistogram, 0);
+  // Microsecond histograms need a high-resolution clock.
+  histograms.ExpectTotalCount(kDecompressionTimeHistogram,
+                              base::TimeTicks::IsHighResolution() ? 1 : 0);
+  // The message is too small for the throughput.
+  histograms.ExpectTotalCount(kDecompressionThroughputHistogram, 0);
+  histograms.ExpectTotalCount(kCompressionStatusHistogram, 0);
+}
+
+TEST_P(WebSocketDeflateStreamHistogramTest, RecordsDecompressionError) {
+  std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
+  AppendTo(&frames_to_output, WebSocketFrameHeader::kOpCodeText,
+           kFinal | kReserved1, std::string("\xf2\x48\xcdINVALID", 10));
+  ReadFramesStub stub(OK, &frames_to_output);
+  std::vector<std::unique_ptr<WebSocketFrame>> frames;
+  EXPECT_CALL(*mock_stream_, ReadFrames(&frames, _))
+      .WillOnce(Invoke(&stub, &ReadFramesStub::Call));
+  ASSERT_THAT(deflate_stream_->ReadFrames(&frames, CompletionOnceCallback()),
+              IsError(ERR_WS_PROTOCOL_ERROR));
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kDecompressionStatusHistogram, kStatusError, 1);
+  histograms.ExpectUniqueSample(kDecompressionErrorCodeHistogram, Z_DATA_ERROR,
+                                1);
+  histograms.ExpectTotalCount(kDecompressionTimeHistogram, 0);
+  histograms.ExpectTotalCount(kDecompressionThroughputHistogram, 0);
+}
+
+// The connection is closed after the first frame of a compressed message.
+TEST_P(WebSocketDeflateStreamHistogramTest, RecordsDecompressionInProgress) {
+  std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
+  AppendTo(&frames_to_output, WebSocketFrameHeader::kOpCodeText, kReserved1,
+           std::string("\xf2\x48", 2));
+  ReadFramesStub stub1(OK, &frames_to_output);
+  ReadFramesStub stub2(ERR_IO_PENDING);
+  std::vector<std::unique_ptr<WebSocketFrame>> frames;
+  EXPECT_CALL(*mock_stream_, ReadFrames(&frames, _))
+      .WillOnce(Invoke(&stub1, &ReadFramesStub::Call))
+      .WillOnce(Invoke(&stub2, &ReadFramesStub::Call));
+  ASSERT_THAT(deflate_stream_->ReadFrames(&frames, CompletionOnceCallback()),
+              IsError(ERR_IO_PENDING));
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kDecompressionStatusHistogram,
+                                kStatusInProgress, 1);
+  histograms.ExpectTotalCount(kDecompressionErrorCodeHistogram, 0);
+  histograms.ExpectTotalCount(kDecompressionTimeHistogram, 0);
+}
+
+// The connection is closed after the first frame of a second compressed
+// message.
+TEST_P(WebSocketDeflateStreamHistogramTest,
+       RecordsDecompressionInProgressAfterMessage) {
+  std::vector<std::unique_ptr<WebSocketFrame>> message;
+  AppendTo(&message, WebSocketFrameHeader::kOpCodeText, kFinal | kReserved1,
+           std::string("\xf2\x48\xcd\xc9\xc9\x07\x00", 7));
+  EXPECT_EQ("Hello", ReadFrames(&message));
+
+  std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
+  AppendTo(&frames_to_output, WebSocketFrameHeader::kOpCodeText, kReserved1,
+           std::string("\xf2\x48", 2));
+  ReadFramesStub stub1(OK, &frames_to_output);
+  ReadFramesStub stub2(ERR_IO_PENDING);
+  std::vector<std::unique_ptr<WebSocketFrame>> frames;
+  EXPECT_CALL(*mock_stream_, ReadFrames(&frames, _))
+      .WillOnce(Invoke(&stub1, &ReadFramesStub::Call))
+      .WillOnce(Invoke(&stub2, &ReadFramesStub::Call));
+  ASSERT_THAT(deflate_stream_->ReadFrames(&frames, CompletionOnceCallback()),
+              IsError(ERR_IO_PENDING));
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kDecompressionStatusHistogram,
+                                kStatusInProgress, 1);
+  histograms.ExpectTotalCount(kDecompressionErrorCodeHistogram, 0);
+  histograms.ExpectTotalCount(kDecompressionTimeHistogram, 0);
+  histograms.ExpectTotalCount(kDecompressionThroughputHistogram, 0);
+}
+
+// The second compressed message is invalid.
+TEST_P(WebSocketDeflateStreamHistogramTest,
+       RecordsDecompressionErrorAfterMessage) {
+  std::vector<std::unique_ptr<WebSocketFrame>> message;
+  AppendTo(&message, WebSocketFrameHeader::kOpCodeText, kFinal | kReserved1,
+           std::string("\xf2\x48\xcd\xc9\xc9\x07\x00", 7));
+  EXPECT_EQ("Hello", ReadFrames(&message));
+
+  std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
+  AppendTo(&frames_to_output, WebSocketFrameHeader::kOpCodeText,
+           kFinal | kReserved1, std::string("\xf2\x48\xcdINVALID", 10));
+  ReadFramesStub stub(OK, &frames_to_output);
+  std::vector<std::unique_ptr<WebSocketFrame>> frames;
+  EXPECT_CALL(*mock_stream_, ReadFrames(&frames, _))
+      .WillOnce(Invoke(&stub, &ReadFramesStub::Call));
+  ASSERT_THAT(deflate_stream_->ReadFrames(&frames, CompletionOnceCallback()),
+              IsError(ERR_WS_PROTOCOL_ERROR));
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kDecompressionStatusHistogram, kStatusError, 1);
+  histograms.ExpectUniqueSample(kDecompressionErrorCodeHistogram, Z_DATA_ERROR,
+                                1);
+  histograms.ExpectTotalCount(kDecompressionTimeHistogram, 0);
+  histograms.ExpectTotalCount(kDecompressionThroughputHistogram, 0);
+}
+
+TEST_P(WebSocketDeflateStreamHistogramTest, RecordsDecompressionThroughput) {
+  std::string message;
+  while (message.size() < 40 * 1024) {
+    message += "Compressible WebSocket message. ";
+  }
+  WebSocketDeflater deflater(WebSocketDeflater::TAKE_OVER_CONTEXT);
+  ASSERT_TRUE(deflater.Initialize(WebSocketDeflateStream::kWindowBits));
+  ASSERT_TRUE(deflater.AddBytes(base::as_byte_span(message)));
+  ASSERT_TRUE(deflater.Finish());
+  const std::string compressed =
+      ToString(deflater.GetOutput(deflater.CurrentOutputSize()));
+
+  // base::TimeTicks has a resolution of a microsecond, so the decompressor
+  // calls, which can take less, could add up to no time and no throughput.
+  base::ScopedMockElapsedTimersForTest mock_elapsed_timers;
+  std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
+  AppendTo(&frames_to_output, WebSocketFrameHeader::kOpCodeText,
+           kFinal | kReserved1, compressed);
+  EXPECT_EQ(message, ReadFrames(&frames_to_output));
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kDecompressionStatusHistogram, kStatusDone, 1);
+  // Like the time, the throughput needs a high-resolution clock.
+  histograms.ExpectTotalCount(kDecompressionThroughputHistogram,
+                              base::TimeTicks::IsHighResolution() ? 1 : 0);
+}
+
+TEST_P(WebSocketDeflateStreamHistogramTest, RecordsCompressionDone) {
+  const std::string message(1000, 'a');
+  const size_t compressed_size = WriteMessage(message);
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kCompressionStatusHistogram, kStatusDone, 1);
+  histograms.ExpectTotalCount(kCompressionErrorCodeHistogram, 0);
+  histograms.ExpectTotalCount(kCompressionTimeHistogram,
+                              base::TimeTicks::IsHighResolution() ? 1 : 0);
+  // The message is too small for the throughput.
+  histograms.ExpectTotalCount(kCompressionThroughputHistogram, 0);
+  histograms.ExpectUniqueSample(
+      kCompressionPercentHistogram,
+      base::ClampRound(static_cast<double>(compressed_size) * 100 /
+                       message.size()),
+      1);
+  histograms.ExpectTotalCount(kDecompressionStatusHistogram, 0);
+}
+
+// The connection is closed after the first frame of a compressed message.
+TEST_P(WebSocketDeflateStreamHistogramTest, RecordsCompressionInProgress) {
+  std::vector<std::unique_ptr<WebSocketFrame>> frames;
+  AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kNoFlag, "Hello");
+  predictor_->AddFramesToBeInput(frames);
+  // The first frame is too small to be written before the end of the message.
+  ASSERT_THAT(
+      deflate_stream_->WriteFrames(&frames, false, CompletionOnceCallback()),
+      IsOk());
+  EXPECT_TRUE(frames.empty());
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kCompressionStatusHistogram, kStatusInProgress,
+                                1);
+  histograms.ExpectTotalCount(kCompressionTimeHistogram, 0);
+  histograms.ExpectTotalCount(kCompressionPercentHistogram, 0);
+}
+
+// The connection is closed after the first frame of a second compressed
+// message.
+TEST_P(WebSocketDeflateStreamHistogramTest,
+       RecordsCompressionInProgressAfterMessage) {
+  WriteMessage("Hello");
+
+  std::vector<std::unique_ptr<WebSocketFrame>> frames;
+  AppendTo(&frames, WebSocketFrameHeader::kOpCodeText, kNoFlag, "World");
+  predictor_->AddFramesToBeInput(frames);
+  // The first frame is too small to be written before the end of the message.
+  ASSERT_THAT(
+      deflate_stream_->WriteFrames(&frames, false, CompletionOnceCallback()),
+      IsOk());
+  EXPECT_TRUE(frames.empty());
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kCompressionStatusHistogram, kStatusInProgress,
+                                1);
+  histograms.ExpectTotalCount(kCompressionErrorCodeHistogram, 0);
+  histograms.ExpectTotalCount(kCompressionTimeHistogram, 0);
+  histograms.ExpectTotalCount(kCompressionThroughputHistogram, 0);
+  histograms.ExpectTotalCount(kCompressionPercentHistogram, 0);
+}
+
+// The compression percentage is undefined without any data to compress.
+TEST_P(WebSocketDeflateStreamHistogramTest, RecordsCompressionOfEmptyMessage) {
+  EXPECT_EQ(1u, WriteMessage(""));
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kCompressionStatusHistogram, kStatusDone, 1);
+  histograms.ExpectTotalCount(kCompressionPercentHistogram, 0);
+}
+
+TEST_P(WebSocketDeflateStreamHistogramTest, RecordsCompressionThroughput) {
+  std::string message;
+  while (message.size() < 40 * 1024) {
+    message += "Compressible WebSocket message. ";
+  }
+  // base::TimeTicks has a resolution of a microsecond, so the compressor calls,
+  // which can take less, could add up to no time and no throughput.
+  base::ScopedMockElapsedTimersForTest mock_elapsed_timers;
+  WriteMessage(message);
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  histograms.ExpectUniqueSample(kCompressionStatusHistogram, kStatusDone, 1);
+  // Like the time, the throughput needs a high-resolution clock.
+  histograms.ExpectTotalCount(kCompressionThroughputHistogram,
+                              base::TimeTicks::IsHighResolution() ? 1 : 0);
+}
+
+// Nothing is recorded for a connection without compressed messages.
+TEST_P(WebSocketDeflateStreamHistogramTest, RecordsNothingWithoutCompression) {
+  std::vector<std::unique_ptr<WebSocketFrame>> frames_to_output;
+  AppendTo(&frames_to_output, WebSocketFrameHeader::kOpCodeText, kFinal,
+           "hello");
+  EXPECT_EQ("hello", ReadFrames(&frames_to_output));
+
+  base::HistogramTester histograms;
+  DestroyStream();
+
+  EXPECT_EQ(histograms.GetTotalCountForPrefix(kHistogramPrefix), 0);
 }
 
 }  // namespace
