@@ -7,10 +7,58 @@
 #include <optional>
 
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_surface_impl.h"
+#include "chrome/browser/actor/tools/tool.h"
+#include "chrome/browser/actor/tools/tools_test_util.h"
+#include "chrome/common/actor.mojom.h"
+#include "components/actor/core/actor_surface_handle.h"
+#include "components/actor/core/task_id.h"
+#include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/browser/media_session.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace actor {
 namespace {
+
+TEST(MediaControlToolRequestTest, CreateToolRejectsUnsupportedSuspendType) {
+  MockToolDelegate delegate;
+  tabs::MockTabInterface mock_tab;
+  ActorSurfaceImpl actor_surface(ActorSurfaceHandle::CreateForTesting(),
+                                 mock_tab.GetHandle());
+
+  for (auto suspend_type : {content::MediaSession::SuspendType::kSystem,
+                            content::MediaSession::SuspendType::kUI}) {
+    PlayMediaToolRequest play_request(actor_surface.GetHandle(), suspend_type);
+    auto play_result = play_request.CreateTool(TaskId(1), delegate);
+    EXPECT_NE(play_result.tool, nullptr);
+    ASSERT_TRUE(play_result.result);
+    EXPECT_EQ(play_result.result->code, mojom::ActionResultCode::kOk);
+
+    PauseMediaToolRequest pause_request(actor_surface.GetHandle(),
+                                        suspend_type);
+    auto pause_result = pause_request.CreateTool(TaskId(1), delegate);
+    EXPECT_NE(pause_result.tool, nullptr);
+    ASSERT_TRUE(pause_result.result);
+    EXPECT_EQ(pause_result.result->code, mojom::ActionResultCode::kOk);
+  }
+
+  PlayMediaToolRequest invalid_play(
+      actor_surface.GetHandle(), content::MediaSession::SuspendType::kContent);
+  auto invalid_play_result = invalid_play.CreateTool(TaskId(1), delegate);
+  EXPECT_EQ(invalid_play_result.tool, nullptr);
+  ASSERT_TRUE(invalid_play_result.result);
+  EXPECT_EQ(invalid_play_result.result->code,
+            mojom::ActionResultCode::kArgumentsInvalid);
+
+  PauseMediaToolRequest invalid_pause(
+      actor_surface.GetHandle(), content::MediaSession::SuspendType::kContent);
+  auto invalid_pause_result = invalid_pause.CreateTool(TaskId(1), delegate);
+  EXPECT_EQ(invalid_pause_result.tool, nullptr);
+  ASSERT_TRUE(invalid_pause_result.result);
+  EXPECT_EQ(invalid_pause_result.result->code,
+            mojom::ActionResultCode::kArgumentsInvalid);
+}
 
 std::optional<int64_t> ParseMs(std::string_view timecode) {
   std::optional<base::TimeDelta> seek_time =

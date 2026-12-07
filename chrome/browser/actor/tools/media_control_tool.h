@@ -13,6 +13,7 @@
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "components/actor/core/actor_surface_handle.h"
+#include "content/public/browser/media_session.h"
 
 namespace actor {
 
@@ -21,10 +22,16 @@ class ActorSurface;
 class MediaControlTool : public Tool {
  public:
   // A media control action to start or resume media playback.
-  struct PlayMedia {};
+  struct PlayMedia {
+    content::MediaSession::SuspendType suspend_type =
+        content::MediaSession::SuspendType::kSystem;
+  };
 
   // A media control action to pause media playback.
-  struct PauseMedia {};
+  struct PauseMedia {
+    content::MediaSession::SuspendType suspend_type =
+        content::MediaSession::SuspendType::kSystem;
+  };
 
   // A media control action to seek to a specific time in the media.
   struct SeekMedia {

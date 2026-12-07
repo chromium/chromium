@@ -11,6 +11,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "components/actor/core/actor_surface_handle.h"
+#include "content/public/browser/media_session.h"
 
 namespace actor {
 class ToolRequestVisitorFunctor;
@@ -23,7 +24,16 @@ class PlayMediaToolRequest : public TabToolRequest {
   // `ToolRegistry` for lookup and routing via `GetToolDefinition()`.
   static constexpr std::string_view kModelFacingName = "play_video";
 
-  explicit PlayMediaToolRequest(ActorSurfaceHandle actor_surface_handle);
+  // `suspend_type` controls the origin passed to `MediaSession::Resume()`:
+  // `kSystem` only resumes media paused by the system, whereas `kUI` acts like
+  // user/global media controls, resuming media paused by the page as well and
+  // routing to the page's MediaSession play handler if registered. Only
+  // `kSystem` and `kUI` are supported; passing `kContent` causes `CreateTool()`
+  // to fail with `kArgumentsInvalid`.
+  explicit PlayMediaToolRequest(
+      ActorSurfaceHandle actor_surface_handle,
+      content::MediaSession::SuspendType suspend_type =
+          content::MediaSession::SuspendType::kSystem);
   ~PlayMediaToolRequest() override;
 
   // Returns the `ToolId::kPlayVideo` tool schema definition.
@@ -34,6 +44,9 @@ class PlayMediaToolRequest : public TabToolRequest {
                               ToolDelegate& tool_delegate) const override;
   void Apply(ToolRequestVisitorFunctor& f) const override;
   std::string_view Name() const override;
+
+ private:
+  content::MediaSession::SuspendType suspend_type_;
 };
 
 // Pauses media playback in a specific tab.
@@ -44,7 +57,16 @@ class PauseMediaToolRequest : public TabToolRequest {
   // `ToolRegistry` for lookup and routing via `GetToolDefinition()`.
   static constexpr std::string_view kModelFacingName = "pause_video";
 
-  explicit PauseMediaToolRequest(ActorSurfaceHandle actor_surface_handle);
+  // `suspend_type` controls the origin passed to `MediaSession::Suspend()`:
+  // `kSystem` suspends as a system interruption (allowing a later `kSystem`
+  // resume), whereas `kUI` acts like user/global media controls (also routing
+  // to the page's MediaSession pause handler if registered). Only `kSystem` and
+  // `kUI` are supported; passing `kContent` causes `CreateTool()` to fail with
+  // `kArgumentsInvalid`.
+  explicit PauseMediaToolRequest(
+      ActorSurfaceHandle actor_surface_handle,
+      content::MediaSession::SuspendType suspend_type =
+          content::MediaSession::SuspendType::kSystem);
   ~PauseMediaToolRequest() override;
 
   // Returns the `ToolId::kPauseVideo` tool schema definition.
@@ -55,6 +77,9 @@ class PauseMediaToolRequest : public TabToolRequest {
                               ToolDelegate& tool_delegate) const override;
   void Apply(ToolRequestVisitorFunctor& f) const override;
   std::string_view Name() const override;
+
+ private:
+  content::MediaSession::SuspendType suspend_type_;
 };
 
 // Seeks to a specific time in the media in a specific tab.

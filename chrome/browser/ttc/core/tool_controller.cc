@@ -78,6 +78,7 @@
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/media_session.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -1021,8 +1022,10 @@ void ToolController::PauseVideo(ToolResponseCallback callback) {
   PerformActionOnTrackedContents(
       [](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
+        // TTC acts on the user's behalf, so use kUI (same as global media
+        // controls).
         return std::make_unique<actor::PauseMediaToolRequest>(
-            actor_surface_handle);
+            actor_surface_handle, content::MediaSession::SuspendType::kUI);
       },
       std::move(callback));
 }
@@ -1051,8 +1054,11 @@ void ToolController::PlayVideo(ToolResponseCallback callback) {
   PerformActionOnTrackedContents(
       [](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
+        // TTC acts on the user's behalf, so use kUI (same as global media
+        // controls). This lets play_video resume media the user paused
+        // themselves.
         return std::make_unique<actor::PlayMediaToolRequest>(
-            actor_surface_handle);
+            actor_surface_handle, content::MediaSession::SuspendType::kUI);
       },
       std::move(callback));
 }

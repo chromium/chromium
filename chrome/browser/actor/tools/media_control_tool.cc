@@ -82,25 +82,25 @@ void MediaControlTool::Invoke(ToolResultCallback callback) {
   }
 
   // Invoke the appropriate media control action.
-  std::visit(
-      absl::Overload(
-          [media_session](const PlayMedia& arg) {
-            // Resume media playback.
-            media_session->Resume(content::MediaSession::SuspendType::kSystem);
-          },
-          [media_session](const PauseMedia& arg) {
-            // Suspend media playback.
-            media_session->Suspend(content::MediaSession::SuspendType::kSystem);
-          },
-          [media_session](const SeekMedia& arg) {
-            // Seek to a specific time in the media.
-            auto media_position = media_session->GetMediaSessionPosition();
-            if (arg.seek_time >= base::Seconds(0) && media_position &&
-                arg.seek_time <= media_position->duration()) {
-              media_session->SeekTo(arg.seek_time);
-            }
-          }),
-      media_control_);
+  std::visit(absl::Overload(
+                 [media_session](const PlayMedia& arg) {
+                   // Resume media playback.
+                   media_session->Resume(arg.suspend_type);
+                 },
+                 [media_session](const PauseMedia& arg) {
+                   // Suspend media playback.
+                   media_session->Suspend(arg.suspend_type);
+                 },
+                 [media_session](const SeekMedia& arg) {
+                   // Seek to a specific time in the media.
+                   auto media_position =
+                       media_session->GetMediaSessionPosition();
+                   if (arg.seek_time >= base::Seconds(0) && media_position &&
+                       arg.seek_time <= media_position->duration()) {
+                     media_session->SeekTo(arg.seek_time);
+                   }
+                 }),
+             media_control_);
 
   // Post a task to run the callback with a success result.
   PostResponseTask(std::move(callback), ToolResult::Success());

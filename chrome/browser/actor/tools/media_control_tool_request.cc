@@ -7,8 +7,10 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <variant>
 #include <vector>
 
+#include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/time/time.h"
@@ -22,6 +24,8 @@
 #include "components/actor/core/actor_surface.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
+#include "content/public/browser/media_session.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 
 namespace actor {
 
@@ -42,11 +46,44 @@ constexpr std::string_view kSeekMediaTimecodeParamDescription =
     "The timecode to seek to, from the video transcript. Format: \"1:45\", "
     "\"0:30\", \"1:02:15\".";
 
+bool IsSupportedSuspendType(content::MediaSession::SuspendType suspend_type) {
+  switch (suspend_type) {
+    case content::MediaSession::SuspendType::kSystem:
+    case content::MediaSession::SuspendType::kUI:
+      return true;
+    case content::MediaSession::SuspendType::kContent:
+      // `kContent` represents a page- or script-initiated pause/resume, which
+      // is not valid for browser-side actor or UI media controls.
+      return false;
+  }
+  NOTREACHED();
+}
+
+bool HasSupportedSuspendType(
+    const MediaControlTool::MediaControl& media_control) {
+  return std::visit(
+      absl::Overload(
+          [](const MediaControlTool::PlayMedia& arg) {
+            return IsSupportedSuspendType(arg.suspend_type);
+          },
+          [](const MediaControlTool::PauseMedia& arg) {
+            return IsSupportedSuspendType(arg.suspend_type);
+          },
+          [](const MediaControlTool::SeekMedia&) { return true; }),
+      media_control);
+}
+
 ToolRequest::CreateToolResult CreateMediaControlTool(
     TaskId task_id,
     ToolDelegate& tool_delegate,
     ActorSurfaceHandle actor_surface_handle,
     MediaControlTool::MediaControl media_control) {
+  if (!HasSupportedSuspendType(media_control)) {
+    return {/*tool=*/nullptr,
+            MakeResult(mojom::ActionResultCode::kArgumentsInvalid,
+                       /*requires_page_stabilization=*/false,
+                       "Unsupported suspend type.")};
+  }
   ActorSurface* actor_surface = actor_surface_handle.Get();
   if (!actor_surface) {
     return {/*tool=*/nullptr,
@@ -62,8 +99,9 @@ ToolRequest::CreateToolResult CreateMediaControlTool(
 }  // namespace
 
 PlayMediaToolRequest::PlayMediaToolRequest(
-    ActorSurfaceHandle actor_surface_handle)
-    : TabToolRequest(actor_surface_handle) {}
+    ActorSurfaceHandle actor_surface_handle,
+    content::MediaSession::SuspendType suspend_type)
+    : TabToolRequest(actor_surface_handle), suspend_type_(suspend_type) {}
 
 PlayMediaToolRequest::~PlayMediaToolRequest() = default;
 
@@ -77,8 +115,9 @@ std::optional<ToolDefinition> PlayMediaToolRequest::GetToolDefinition() {
 ToolRequest::CreateToolResult PlayMediaToolRequest::CreateTool(
     TaskId task_id,
     ToolDelegate& tool_delegate) const {
-  return CreateMediaControlTool(task_id, tool_delegate, GetActorSurfaceHandle(),
-                                MediaControlTool::PlayMedia());
+  return CreateMediaControlTool(
+      task_id, tool_delegate, GetActorSurfaceHandle(),
+      MediaControlTool::PlayMedia{.suspend_type = suspend_type_});
 }
 
 void PlayMediaToolRequest::Apply(ToolRequestVisitorFunctor& f) const {
@@ -90,8 +129,9 @@ std::string_view PlayMediaToolRequest::Name() const {
 }
 
 PauseMediaToolRequest::PauseMediaToolRequest(
-    ActorSurfaceHandle actor_surface_handle)
-    : TabToolRequest(actor_surface_handle) {}
+    ActorSurfaceHandle actor_surface_handle,
+    content::MediaSession::SuspendType suspend_type)
+    : TabToolRequest(actor_surface_handle), suspend_type_(suspend_type) {}
 
 PauseMediaToolRequest::~PauseMediaToolRequest() = default;
 
@@ -105,8 +145,9 @@ std::optional<ToolDefinition> PauseMediaToolRequest::GetToolDefinition() {
 ToolRequest::CreateToolResult PauseMediaToolRequest::CreateTool(
     TaskId task_id,
     ToolDelegate& tool_delegate) const {
-  return CreateMediaControlTool(task_id, tool_delegate, GetActorSurfaceHandle(),
-                                MediaControlTool::PauseMedia());
+  return CreateMediaControlTool(
+      task_id, tool_delegate, GetActorSurfaceHandle(),
+      MediaControlTool::PauseMedia{.suspend_type = suspend_type_});
 }
 
 void PauseMediaToolRequest::Apply(ToolRequestVisitorFunctor& f) const {

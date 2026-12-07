@@ -28,6 +28,7 @@
 #include "chrome/browser/actor/actor_task_delegate.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/execution_engine.h"
+#include "chrome/browser/actor/tools/media_control_tool_request.h"
 #include "chrome/browser/actor/tools/scroll_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
@@ -42,6 +43,7 @@
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/media_session.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/protobuf/src/google/protobuf/descriptor.h"
 #include "ui/gfx/geometry/point.h"
@@ -291,8 +293,14 @@ std::unique_ptr<ToolRequest> MakeScriptToolRequest(
     content::RenderFrameHost& rfh,
     const std::string& name,
     const std::string& input_arguments);
-std::unique_ptr<ToolRequest> MakePlayMediaRequest(tabs::TabInterface& tab);
-std::unique_ptr<ToolRequest> MakePauseMediaRequest(tabs::TabInterface& tab);
+std::unique_ptr<ToolRequest> MakePlayMediaRequest(
+    tabs::TabInterface& tab,
+    content::MediaSession::SuspendType suspend_type =
+        content::MediaSession::SuspendType::kSystem);
+std::unique_ptr<ToolRequest> MakePauseMediaRequest(
+    tabs::TabInterface& tab,
+    content::MediaSession::SuspendType suspend_type =
+        content::MediaSession::SuspendType::kSystem);
 std::unique_ptr<ToolRequest> MakeSeekMediaRequest(tabs::TabInterface& tab,
                                                   base::TimeDelta seek_time);
 std::unique_ptr<ToolRequest> MakeTranslatePageRequest(tabs::TabInterface& tab);
