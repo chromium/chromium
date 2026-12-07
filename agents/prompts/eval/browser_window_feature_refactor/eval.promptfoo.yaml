@@ -1,5 +1,5 @@
 description: Verify BrowserWindowFeatures refactor skill code changes.
-owner: qikaizhong@microsoft.com
+owner: tluk@chromium.org
 prompts:
   - 'file://prompt.md'
 providers:
