@@ -995,17 +995,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/browser_ui/device_lock/android/java/src/org/chromium/components/browser_ui/device_lock/DeviceLockActivityLauncher.java:DeviceLockSource) -->
 
-<histogram name="Android.Automotive.UiScalingFactor" units="%"
-    expires_after="2025-11-23">
-  <owner>twellington@chromium.org</owner>
-  <owner>clhager@google.com</owner>
-  <summary>
-    Records the scaling factor applied to the UI on an automotive device. This
-    value is recorded once per activity start as a percentage, with 134% being
-    the default scale-up.
-  </summary>
-</histogram>
-
 <histogram name="Android.BackgroundRestrictions.StandbyBucket"
     enum="StandbyBucket" expires_after="2023-04-30">
   <owner>shaktisahu@chromium.org</owner>
