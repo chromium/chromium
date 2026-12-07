@@ -358,6 +358,14 @@ void KeyframeEffect::UpdateEffectTarget(PseudoElement* new_effect_target) {
   effect_target_ = new_effect_target;
   AttachTarget(GetAnimation());
   InvalidateAndNotifyOwner();
+  if (Animation* animation = GetAnimation();
+      animation && new_effect_target &&
+      new_effect_target->GetDocument().InStyleRecalc()) {
+    animation->UpdateIfNecessary();
+    new_effect_target->GetDocument()
+        .GetStyleEngine()
+        .AddPendingAnimationStyleRecalc(*new_effect_target);
+  }
 }
 
 V8CompositeOperation KeyframeEffect::composite() const {
