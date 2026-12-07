@@ -15,13 +15,17 @@
 #include <utility>
 #include <vector>
 
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "net/base/mime_sniffer.h"
+#include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
+#include "net/http/http_version.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "net/url_request/url_request_context.h"
 #include "net/url_request/url_request_context_builder.h"
 #include "net/url_request/url_request_test_util.h"
+#include "services/network/public/cpp/orb/orb_api.h"
 #include "services/network/public/cpp/orb/orb_impl.h"
 #include "services/network/public/cpp/orb/orb_mimetypes.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -1958,6 +1962,127 @@ TEST(CrossOriginReadBlockingTest, NosniffSpecCompliance) {
       EXPECT_EQ(ResponseAnalyzer::Decision::kSniffMore, decision);
     }
   }
+}
+
+TEST(CrossOriginReadBlockingTest,
+     SanitizeBlockedResponseHeadersPreservesSharedHeaders) {
+  auto original_response = CreateResponse(
+      "HTTP/1.1 200 Custom Status\n"
+      "Content-Type: application/json\n"
+      "X-Content-Type-Options: nosniff\n"
+      "Content-Security-Policy: default-src 'none'\n"
+      "Vary: cookie\n");
+  original_response->content_length = 42;
+  original_response->mime_type = "application/json";
+
+  // URLResponseHead::Clone() shares the underlying HttpResponseHeaders
+  // instance across clones.
+  mojom::URLResponseHeadPtr blocked_response = original_response->Clone();
+  ASSERT_EQ(original_response->headers.get(), blocked_response->headers.get());
+
+  {
+    base::HistogramTester histogram_tester;
+    SanitizeBlockedResponseHeaders(*blocked_response);
+    histogram_tester.ExpectTotalCount("Net.HttpResponseCode2", 0);
+  }
+
+  // The blocked response has empty headers with its status line preserved.
+  EXPECT_EQ(0, blocked_response->content_length);
+  ASSERT_TRUE(blocked_response->headers);
+  EXPECT_NE(original_response->headers.get(), blocked_response->headers.get());
+  EXPECT_EQ(net::HttpVersion(1, 1),
+            blocked_response->headers->GetHttpVersion());
+  EXPECT_EQ("HTTP/1.1 200 Custom Status",
+            blocked_response->headers->GetStatusLine());
+  EXPECT_EQ(200, blocked_response->headers->response_code());
+  size_t iter = 0;
+  std::string name;
+  std::string value;
+  EXPECT_FALSE(
+      blocked_response->headers->EnumerateHeaderLines(&iter, &name, &value));
+
+  // The shared headers on `original_response` remain unmodified, and a
+  // subsequent ORB check against `original_response` still blocks.
+  EXPECT_EQ(42, original_response->content_length);
+  EXPECT_EQ(original_response->headers->GetNormalizedHeader("Content-Type"),
+            "application/json");
+  EXPECT_EQ(
+      original_response->headers->GetNormalizedHeader("X-Content-Type-Options"),
+      "nosniff");
+  EXPECT_EQ(original_response->headers->GetNormalizedHeader(
+                "Content-Security-Policy"),
+            "default-src 'none'");
+  EXPECT_EQ(original_response->headers->GetNormalizedHeader("Vary"), "cookie");
+
+  PerFactoryState per_factory_state;
+  auto analyzer = ResponseAnalyzer::Create(&per_factory_state);
+  EXPECT_EQ(
+      ResponseAnalyzer::Decision::kBlock,
+      analyzer->Init(GURL("https://target.test/data.json"),
+                     url::Origin::Create(GURL("https://initiator.test")),
+                     mojom::RequestMode::kNoCors,
+                     mojom::RequestDestination::kScript, *original_response));
+
+  // Also verify HTTP/1.0, HTTP/2.0, HTTP/0.9, and null headers are handled
+  // cleanly without double-counting Net.HttpResponseCode2.
+  auto http10_response = CreateResponse(
+      "HTTP/1.0 200 OK\n"
+      "Content-Type: text/html\n");
+  {
+    base::HistogramTester histogram_tester;
+    SanitizeBlockedResponseHeaders(*http10_response);
+    histogram_tester.ExpectTotalCount("Net.HttpResponseCode2", 0);
+  }
+  ASSERT_TRUE(http10_response->headers);
+  EXPECT_EQ(net::HttpVersion(1, 0), http10_response->headers->GetHttpVersion());
+  EXPECT_EQ("HTTP/1.0 200 OK", http10_response->headers->GetStatusLine());
+  EXPECT_EQ(200, http10_response->headers->response_code());
+  iter = 0;
+  EXPECT_FALSE(
+      http10_response->headers->EnumerateHeaderLines(&iter, &name, &value));
+
+  auto http2_response = CreateResponse(
+      "HTTP/2.0 206\n"
+      "Content-Type: text/html\n");
+  {
+    base::HistogramTester histogram_tester;
+    SanitizeBlockedResponseHeaders(*http2_response);
+    histogram_tester.ExpectTotalCount("Net.HttpResponseCode2", 0);
+  }
+  ASSERT_TRUE(http2_response->headers);
+  EXPECT_EQ(net::HttpVersion(2, 0), http2_response->headers->GetHttpVersion());
+  EXPECT_EQ("HTTP/2.0 206", http2_response->headers->GetStatusLine());
+  EXPECT_EQ(206, http2_response->headers->response_code());
+  iter = 0;
+  EXPECT_FALSE(
+      http2_response->headers->EnumerateHeaderLines(&iter, &name, &value));
+
+  auto http09_response = mojom::URLResponseHead::New();
+  http09_response->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+      net::HttpUtil::AssembleRawHeaders("HTTP/0.9 200 OK\n"));
+  ASSERT_EQ(net::HttpVersion(0, 9), http09_response->headers->GetHttpVersion());
+  mojom::URLResponseHeadPtr blocked_http09_response = http09_response->Clone();
+  ASSERT_EQ(http09_response->headers.get(),
+            blocked_http09_response->headers.get());
+  {
+    base::HistogramTester histogram_tester;
+    SanitizeBlockedResponseHeaders(*blocked_http09_response);
+    histogram_tester.ExpectTotalCount("Net.HttpResponseCode2", 0);
+  }
+  ASSERT_TRUE(blocked_http09_response->headers);
+  EXPECT_NE(http09_response->headers.get(),
+            blocked_http09_response->headers.get());
+  EXPECT_EQ(net::HttpVersion(0, 9),
+            blocked_http09_response->headers->GetHttpVersion());
+  EXPECT_EQ("HTTP/0.9 200 OK",
+            blocked_http09_response->headers->GetStatusLine());
+  EXPECT_EQ(200, blocked_http09_response->headers->response_code());
+
+  auto headerless_response = mojom::URLResponseHead::New();
+  headerless_response->content_length = 10;
+  SanitizeBlockedResponseHeaders(*headerless_response);
+  EXPECT_EQ(0, headerless_response->content_length);
+  EXPECT_FALSE(headerless_response->headers);
 }
 
 }  // namespace network::orb

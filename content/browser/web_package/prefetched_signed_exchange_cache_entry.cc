@@ -4,11 +4,32 @@
 
 #include "content/browser/web_package/prefetched_signed_exchange_cache_entry.h"
 
+#include "base/memory/scoped_refptr.h"
+#include "base/pickle.h"
 #include "net/base/hash_value.h"
 #include "net/http/http_response_headers.h"
 #include "storage/browser/blob/blob_data_handle.h"
 
 namespace content {
+
+namespace {
+
+network::mojom::URLResponseHeadPtr CloneResponseHeadWithDeepCopiedHeaders(
+    const network::mojom::URLResponseHeadPtr& response) {
+  auto clone = response.Clone();
+  if (clone && clone->headers) {
+    // URLResponseHead::Clone() shallow-copies `headers` (`scoped_refptr`), so
+    // deep-copy via Pickle to insulate cached entries from in-place mutations
+    // without re-recording Net.HttpResponseCode2.
+    base::Pickle pickle;
+    clone->headers->Persist(&pickle, net::HttpResponseHeaders::PERSIST_RAW);
+    base::PickleIterator iter(pickle);
+    clone->headers = base::MakeRefCounted<net::HttpResponseHeaders>(&iter);
+  }
+  return clone;
+}
+
+}  // namespace
 
 PrefetchedSignedExchangeCacheEntry::PrefetchedSignedExchangeCacheEntry() =
     default;
@@ -68,11 +89,13 @@ PrefetchedSignedExchangeCacheEntry::Clone() const {
   std::unique_ptr<PrefetchedSignedExchangeCacheEntry> clone =
       std::make_unique<PrefetchedSignedExchangeCacheEntry>();
   clone->SetOuterUrl(outer_url_);
-  clone->SetOuterResponse(outer_response_.Clone());
+  clone->SetOuterResponse(
+      CloneResponseHeadWithDeepCopiedHeaders(outer_response_));
   clone->SetHeaderIntegrity(
       std::make_unique<const net::SHA256HashValue>(*header_integrity_));
   clone->SetInnerUrl(inner_url_);
-  clone->SetInnerResponse(inner_response_.Clone());
+  clone->SetInnerResponse(
+      CloneResponseHeadWithDeepCopiedHeaders(inner_response_));
   clone->SetCompletionStatus(
       std::make_unique<const network::URLLoaderCompletionStatus>(
           *completion_status_));
@@ -84,6 +107,11 @@ PrefetchedSignedExchangeCacheEntry::Clone() const {
   clone->SetCertServerIPAddress(cert_server_ip_address_);
 
   return clone;
+}
+
+network::mojom::URLResponseHeadPtr
+PrefetchedSignedExchangeCacheEntry::CloneInnerResponse() const {
+  return CloneResponseHeadWithDeepCopiedHeaders(inner_response_);
 }
 
 }  // namespace content
