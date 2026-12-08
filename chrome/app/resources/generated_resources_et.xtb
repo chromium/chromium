@@ -1397,7 +1397,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2523184218357549926">Saadab Google'ile teie külastatud lehtede URL-id</translation>
 <translation id="252513908494776481">Küsige selle vahekaardi kohta</translation>
 <translation id="2525746158911982776">Värskendus ebaõnnestus, kuna süsteemis pole piisavalt salvestusruumi.</translation>
-<translation id="2525842906387880861">Te ei näe sellel lehel enam soovitusi.</translation>
 <translation id="2526346836766369775">Uus isoleeritud &amp;vaheleht</translation>
 <translation id="2526590354069164005">Töölaud</translation>
 <translation id="2526619973349913024">Otsi värskendusi</translation>
@@ -4106,7 +4105,6 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5459864179070366255">Jätka installimisega</translation>
 <translation id="5460861858595506978">Inspiratsioon</translation>
 <translation id="5463275305984126951"><ph name="LOCATION" /> indeks</translation>
-<translation id="5463348003600590648">Keela soovitused</translation>
 <translation id="5463625433003343978">Seadmete otsimine …</translation>
 <translation id="5463856536939868464">Menüü sisaldab peidetud järjehoidjaid</translation>
 <translation id="5465214111614807935">Uus &amp;isoleeritud aken</translation>

@@ -1393,7 +1393,6 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="2523184218357549926">URLs der von dir besuchten Seiten werden an Google gesendet</translation>
 <translation id="252513908494776481">Frage zu diesem Tab stellen</translation>
 <translation id="2525746158911982776">Das Update ist fehlgeschlagen, weil im System nicht genügend Speicherplatz vorhanden ist.</translation>
-<translation id="2525842906387880861">Auf dieser Seite werden keine Vorschläge mehr angezeigt</translation>
 <translation id="2526346836766369775">Neuer isolierter &amp;Tab</translation>
 <translation id="2526590354069164005">Desktop</translation>
 <translation id="2526619973349913024">Nach Updates suchen</translation>
@@ -4098,7 +4097,6 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5459864179070366255">Trotzdem installieren</translation>
 <translation id="5460861858595506978">Zur Inspiration</translation>
 <translation id="5463275305984126951">Index von <ph name="LOCATION" /></translation>
-<translation id="5463348003600590648">Vorschläge deaktivieren</translation>
 <translation id="5463625433003343978">Geräte werden gesucht…</translation>
 <translation id="5463856536939868464">Menü enthält ausgeblendete Lesezeichen</translation>
 <translation id="5465214111614807935">Neues &amp;isoliertes Fenster</translation>

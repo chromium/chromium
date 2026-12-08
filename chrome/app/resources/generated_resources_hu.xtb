@@ -1404,7 +1404,6 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2523184218357549926">A felkeresett oldalak URL-címének elküldése a Google-nak</translation>
 <translation id="252513908494776481">Kérdés erről a lapról</translation>
 <translation id="2525746158911982776">A frissítés nem sikerült, mert a rendszer nem rendelkezik elegendő tárhellyel.</translation>
-<translation id="2525842906387880861">Ezen az oldalon többé nem jelennek meg javaslatok.</translation>
 <translation id="2526346836766369775">Új izolált &amp;lap</translation>
 <translation id="2526590354069164005">Asztal</translation>
 <translation id="2526619973349913024">Frissítés keresése</translation>
@@ -4112,7 +4111,6 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="5459864179070366255">Telepítés folytatása</translation>
 <translation id="5460861858595506978">Inspiráció</translation>
 <translation id="5463275305984126951"><ph name="LOCATION" /> indexe</translation>
-<translation id="5463348003600590648">A javaslatok kikapcsolása</translation>
 <translation id="5463625433003343978">Eszközök keresése…</translation>
 <translation id="5463856536939868464">Rejtett könyvjelzőket tartalmazó menü</translation>
 <translation id="5465214111614807935">Új &amp;izolált ablak</translation>
