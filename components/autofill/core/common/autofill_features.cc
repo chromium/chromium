@@ -1115,6 +1115,13 @@ BASE_FEATURE(kAutofillRequireSameDocument, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kAutofillResetAcceptanceBarrierOnDataListUpdate,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch: When enabled, `FormFiller::RefillOptions::may_refill()` applies
+// field-type sensitivity rules to address, phone, and name refills rather than
+// allowing any field in an initially filled `FieldTypeGroup`.
+// TODO(crbug.com/41482260): Clean up after May 5, 2027.
+BASE_FEATURE(kAutofillRestrictRefillFieldTypes,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // TODO(crbug.com/435646513) - Clean-up after feature lands at 100% Stable.
 // Enables the new experimental server-side signatures for evaluation purposes.
 BASE_FEATURE(kAutofillServerExperimentalSignatures,

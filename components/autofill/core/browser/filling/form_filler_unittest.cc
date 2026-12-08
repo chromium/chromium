@@ -2366,16 +2366,17 @@ TEST_F(FormFillerTest,
 // Tests that refills respect the blocked field set from the initial fill.
 TEST_F(FormFillerTest, Refill_UsesBlockedFields) {
   FormData form = test::GetFormData(
-      {.fields = {
-           {.role = NAME_FIRST, .autocomplete_attribute = "given-name"},
-           {.role = NAME_LAST, .autocomplete_attribute = "family-name"}}});
+      {.fields = {{.role = ADDRESS_HOME_LINE1,
+                   .autocomplete_attribute = "address-line1"},
+                  {.role = ADDRESS_HOME_LINE2,
+                   .autocomplete_attribute = "address-line2"}}});
   FormsSeen({form});
   FormStructure* form_structure = GetFormStructure(form);
 
   AutofillProfile profile = test::GetFullProfile();
   base::flat_set<FieldGlobalId> blocked_fields = {form.fields()[1].global_id()};
 
-  // Initial fill. This will block the 'family-name' field.
+  // Initial fill. This will block the 'address-line2' field.
   EXPECT_CALL(autofill_driver(), ApplyFormAction)
       .WillOnce(
           Return(std::vector<FieldGlobalId>{form.fields()[0].global_id()}));
@@ -2390,7 +2391,7 @@ TEST_F(FormFillerTest, Refill_UsesBlockedFields) {
   // is re-parsed.
   {
     FormFieldData field = test::CreateTestFormField(
-        "Full Name", "full name", "", FormControlType::kInputText, "name");
+        "City", "city", "", FormControlType::kInputText, "address-level2");
     field.set_origin(form.main_frame_origin());
     test_api(form).Append(std::move(field));
   }
@@ -2565,6 +2566,191 @@ TEST_F(FormFillerTest, RefillSkipsSensitiveFieldsIfNotFilledInitially) {
   FormsSeen({form});
 }
 
+// Tests that filling only a broad geographic address field (e.g. country)
+// allows refilling other broad geographic fields (city, state), but skips
+// specific address fields (street address, zip).
+TEST_F(FormFillerTest, RefillAddress_GenericDoesNotAllowSensitive) {
+  AutofillProfile profile = test::GetFullProfile();
+  FormData form = test::GetFormData(
+      {.fields = {
+           {.role = ADDRESS_HOME_COUNTRY, .autocomplete_attribute = "country"},
+           {.role = ADDRESS_HOME_STREET_ADDRESS,
+            .autocomplete_attribute = "street-address"},
+           {.role = ADDRESS_HOME_ZIP, .autocomplete_attribute = "postal-code"},
+           {.role = ADDRESS_HOME_CITY,
+            .autocomplete_attribute = "address-level2"},
+           {.role = ADDRESS_HOME_STATE,
+            .autocomplete_attribute = "address-level1"}}});
+  std::vector<FormFieldData> dynamic_fields(form.fields().begin() + 1,
+                                            form.fields().end());
+  test_api(form).Resize(1);
+  FormsSeen({form});
+
+  form = AutofillForm(form, form.fields().front(), &profile);
+
+  const FieldGlobalId city_id = dynamic_fields[2].global_id();
+  const FieldGlobalId state_id = dynamic_fields[3].global_id();
+  for (FormFieldData& field : dynamic_fields) {
+    test_api(form).Append(std::move(field));
+  }
+
+  EXPECT_CALL(autofill_driver(),
+              ApplyFormAction(
+                  _, _, ElementsAre(HasFieldId(city_id), HasFieldId(state_id)),
+                  _, _, _, _))
+      .WillOnce(Return(std::vector<FieldGlobalId>{city_id, state_id}));
+
+  FormsSeen({form});
+}
+
+// Tests that changing a filled generic address field's autocomplete attribute
+// to a specific address type does not refill it.
+TEST_F(FormFillerTest, RefillAddress_MutatingGenericToSensitiveIsSkipped) {
+  AutofillProfile profile = test::GetFullProfile();
+  FormData form =
+      test::GetFormData({.fields = {{.role = ADDRESS_HOME_COUNTRY,
+                                     .autocomplete_attribute = "country"}}});
+  FormsSeen({form});
+
+  form = AutofillForm(form, form.fields().front(), &profile);
+
+  // Change the field's autocomplete attribute to a specific address type and
+  // reset its value so a refill would otherwise attempt to fill it.
+  test_api(form).field(0).set_autocomplete_attribute("street-address");
+  test_api(form).field(0).set_parsed_autocomplete(
+      AutocompleteParsingResult{.field_type = HtmlFieldType::kStreetAddress});
+  test_api(form).field(0).set_value(u"");
+  test_api(form).field(0).set_is_autofilled_according_to_renderer(false);
+
+  EXPECT_CALL(autofill_driver(),
+              ApplyFormAction(_, _, testing::IsEmpty(), _, _, _, _))
+      .WillOnce(Return(std::vector<FieldGlobalId>{}));
+
+  FormsSeen({form});
+}
+
+struct RefillOptionsMayRefillTestCase {
+  std::string_view name;
+  FieldTypeSet originally_filled;
+  std::vector<FieldTypeSet> allowed;
+  std::vector<FieldTypeSet> disallowed;
+  bool restrict_profile_refills = true;
+};
+
+class RefillOptionsMayRefillTest
+    : public testing::TestWithParam<RefillOptionsMayRefillTestCase> {};
+
+// Tests `FormFiller::RefillOptions::may_refill()` per-group sensitivity rules
+// for address, phone, and name fields, cross-group isolation, multi-type
+// fields, empty type sets, and the `kAutofillRestrictRefillFieldTypes` kill
+// switch.
+TEST_P(RefillOptionsMayRefillTest, MayRefill) {
+  const RefillOptionsMayRefillTestCase& test_case = GetParam();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatureState(features::kAutofillRestrictRefillFieldTypes,
+                                    test_case.restrict_profile_refills);
+  const FormFiller::RefillOptions options = FormFiller::RefillOptions::Refill(
+      test_case.originally_filled, RefillTriggerReason::kFormChanged);
+  for (const FieldTypeSet& types : test_case.allowed) {
+    EXPECT_TRUE(options.may_refill(types)) << FieldTypeSetToString(types);
+  }
+  for (const FieldTypeSet& types : test_case.disallowed) {
+    EXPECT_FALSE(options.may_refill(types)) << FieldTypeSetToString(types);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    FormFillerTest,
+    RefillOptionsMayRefillTest,
+    ValuesIn<RefillOptionsMayRefillTestCase>({
+        {.name = "GenericAddress",
+         .originally_filled = {ADDRESS_HOME_COUNTRY},
+         .allowed = {{ADDRESS_HOME_COUNTRY},
+                     {ADDRESS_HOME_STATE},
+                     {ADDRESS_HOME_ADMIN_LEVEL2},
+                     {ADDRESS_HOME_CITY}},
+         .disallowed = {{},
+                        {ADDRESS_HOME_ZIP},
+                        {ADDRESS_HOME_ZIP_PREFIX},
+                        {ADDRESS_HOME_ZIP_SUFFIX},
+                        {ADDRESS_HOME_ZIP_AND_CITY},
+                        {ADDRESS_HOME_LINE1},
+                        {ADDRESS_HOME_STREET_ADDRESS},
+                        {ADDRESS_HOME_DEPENDENT_LOCALITY},
+                        {ADDRESS_HOME_DEPENDENT_SUB_LOCALITY}}},
+        {.name = "SpecificAddress",
+         .originally_filled = {ADDRESS_HOME_ZIP},
+         .allowed = {{ADDRESS_HOME_LINE1},
+                     {ADDRESS_HOME_CITY},
+                     {ADDRESS_HOME_STATE}}},
+        {.name = "CrossGroupIsolation",
+         .originally_filled = {PHONE_HOME_WHOLE_NUMBER, ADDRESS_HOME_COUNTRY},
+         .allowed = {{PHONE_HOME_CITY_AND_NUMBER}, {ADDRESS_HOME_STATE}},
+         .disallowed = {{ADDRESS_HOME_LINE1}}},
+        {.name = "MultiTypeField",
+         .originally_filled = {CREDIT_CARD_NAME_FULL, ADDRESS_HOME_COUNTRY},
+         .allowed = {{CREDIT_CARD_EXP_MONTH, ADDRESS_HOME_STATE}},
+         .disallowed = {{CREDIT_CARD_EXP_MONTH, ADDRESS_HOME_LINE1},
+                        {CREDIT_CARD_NUMBER, ADDRESS_HOME_STATE}}},
+        {.name = "GenericPhone",
+         .originally_filled = {PHONE_HOME_COUNTRY_CODE},
+         .allowed = {{PHONE_HOME_COUNTRY_CODE},
+                     {PHONE_HOME_CITY_CODE},
+                     {PHONE_HOME_CITY_CODE_WITH_TRUNK_PREFIX}},
+         .disallowed = {{PHONE_HOME_NUMBER},
+                        {PHONE_HOME_NUMBER_PREFIX},
+                        {PHONE_HOME_NUMBER_SUFFIX},
+                        {PHONE_HOME_CITY_AND_NUMBER},
+                        {PHONE_HOME_CITY_AND_NUMBER_WITHOUT_TRUNK_PREFIX},
+                        {PHONE_HOME_WHOLE_NUMBER}}},
+        {.name = "SpecificPhone",
+         .originally_filled = {PHONE_HOME_WHOLE_NUMBER},
+         .allowed = {{PHONE_HOME_COUNTRY_CODE},
+                     {PHONE_HOME_CITY_AND_NUMBER},
+                     {PHONE_HOME_NUMBER}}},
+        {.name = "GenericName",
+         .originally_filled = {NAME_HONORIFIC_PREFIX},
+         .allowed = {{NAME_HONORIFIC_PREFIX},
+                     {NAME_SUFFIX},
+                     {NAME_MIDDLE_INITIAL},
+                     {NAME_FIRST},
+                     {NAME_LAST_CONJUNCTION},
+                     {ALTERNATIVE_GIVEN_NAME}},
+         .disallowed = {{NAME_MIDDLE},
+                        {NAME_LAST},
+                        {NAME_FULL},
+                        {ALTERNATIVE_FAMILY_NAME},
+                        {ALTERNATIVE_FULL_NAME}}},
+        {.name = "AlternativeGivenName",
+         .originally_filled = {ALTERNATIVE_GIVEN_NAME},
+         .allowed = {{NAME_FIRST}, {ALTERNATIVE_GIVEN_NAME}},
+         .disallowed = {{NAME_LAST},
+                        {NAME_FULL},
+                        {ALTERNATIVE_FAMILY_NAME},
+                        {ALTERNATIVE_FULL_NAME}}},
+        {.name = "SpecificName",
+         .originally_filled = {NAME_FULL},
+         .allowed = {{NAME_HONORIFIC_PREFIX},
+                     {NAME_FIRST},
+                     {NAME_MIDDLE},
+                     {NAME_LAST},
+                     {NAME_FULL},
+                     {ALTERNATIVE_GIVEN_NAME},
+                     {ALTERNATIVE_FAMILY_NAME},
+                     {ALTERNATIVE_FULL_NAME}}},
+        {.name = "KillSwitchDisabled",
+         .originally_filled = {ADDRESS_HOME_COUNTRY, PHONE_HOME_COUNTRY_CODE,
+                               NAME_FIRST, CREDIT_CARD_NAME_FULL},
+         .allowed = {{ADDRESS_HOME_LINE1},
+                     {PHONE_HOME_WHOLE_NUMBER},
+                     {NAME_FULL}},
+         .disallowed = {{CREDIT_CARD_NUMBER}},
+         .restrict_profile_refills = false},
+    }),
+    [](const testing::TestParamInfo<RefillOptionsMayRefillTestCase>& info) {
+      return std::string(info.param.name);
+    });
+
 // Tests that a programmatic refill can be triggered within the timeout.
 // Also tests that a second refill within the timeout is a no-op.
 TEST_F(FormFillerTest, ProgrammaticRefillBeforeTimeout) {
@@ -2723,6 +2909,44 @@ TEST_F(RefillTest, SelectOptionsChanged_IrrelevantSelectField) {
   FormsSeen({form});
   AutofillForm(form, form.fields().front(), &profile);
   EXPECT_CALL(mock_form_filler(), StartRefillTimer).Times(0);
+  autofill_manager().OnSelectFieldOptionsDidChange(
+      form, form.fields().back().global_id(),
+      AutofillManagerTestApi::pass_key());
+}
+
+// Tests that changing options on a sensitive `<select>` field does not schedule
+// a refill when only a broad geographic address field was filled initially.
+TEST_F(RefillTest, SelectOptionsChanged_SkipsIneligibleSensitiveSelectField) {
+  AutofillProfile profile = test::GetFullProfile();
+
+  FormData form = test::GetFormData(
+      {.fields = {
+           {.role = ADDRESS_HOME_COUNTRY, .autocomplete_attribute = "country"},
+           {.role = ADDRESS_HOME_ZIP,
+            .autocomplete_attribute = "postal-code",
+            .form_control_type = mojom::FormControlType::kSelectOne}}});
+  FormsSeen({form});
+  AutofillForm(form, form.fields().front(), &profile);
+  EXPECT_CALL(mock_form_filler(), StartRefillTimer).Times(0);
+  autofill_manager().OnSelectFieldOptionsDidChange(
+      form, form.fields().back().global_id(),
+      AutofillManagerTestApi::pass_key());
+}
+
+// Tests that changing options on a broad geographic `<select>` field schedules
+// a refill when another broad geographic address field was filled initially.
+TEST_F(RefillTest, SelectOptionsChanged_TriggersForEligibleGenericSelectField) {
+  AutofillProfile profile = test::GetFullProfile();
+
+  FormData form = test::GetFormData(
+      {.fields = {
+           {.role = ADDRESS_HOME_COUNTRY, .autocomplete_attribute = "country"},
+           {.role = ADDRESS_HOME_STATE,
+            .autocomplete_attribute = "address-level1",
+            .form_control_type = mojom::FormControlType::kSelectOne}}});
+  FormsSeen({form});
+  AutofillForm(form, form.fields().front(), &profile);
+  EXPECT_CALL(mock_form_filler(), StartRefillTimer).Times(1);
   autofill_manager().OnSelectFieldOptionsDidChange(
       form, form.fields().back().global_id(),
       AutofillManagerTestApi::pass_key());

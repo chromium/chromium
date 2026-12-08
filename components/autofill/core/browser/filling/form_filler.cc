@@ -122,6 +122,86 @@ constexpr bool SupportsRefills(FillingProduct filling_product) {
   NOTREACHED();
 }
 
+// Returns the `FieldType`s of which at least one must have been filled
+// initially to permit refilling `field_type`, or an empty set if any type in
+// `GroupTypeOfFieldType(field_type)` is sufficient.
+//
+// Refills handle forms that dynamically reveal or re-render fields after an
+// initial fill (e.g., a country selector revealing city/state, or a credit card
+// number revealing CVC). Allowing any type in the same `FieldTypeGroup` to
+// refill would let filling a broad field (like country or cardholder name)
+// silently fill much more specific data (like a street address or card number).
+constexpr FieldTypeSet GetRequiredInitialTypesForRefill(FieldType field_type) {
+  // Returns which fields must have been filled in order to fill `field_type` in
+  // a refill (just like `GetRequiredInitialTypesForRefill`). But to improve
+  // readability, we express the set of `sensitive` fields for a group as the
+  // complement to the `non_sensitive` fields: All field types associated with
+  // `group` are considered sensitive unless they are listed in `non_sensitive`.
+  auto required_if_sensitive = [field_type](FieldTypeGroup group,
+                                            FieldTypeSet non_sensitive) {
+    FieldTypeSet sensitive = FieldTypesOfGroup(group);
+    sensitive.erase_all(non_sensitive);
+    // If a sensitive field needs to be filled in the refill, at least one
+    // sensitive field of the same field type group must have been filled in the
+    // original fill.
+    return sensitive.contains(field_type) ? sensitive : FieldTypeSet{};
+  };
+  switch (GroupTypeOfFieldType(field_type)) {
+    case FieldTypeGroup::kCreditCard:
+    case FieldTypeGroup::kStandaloneCvcField: {
+      // Credit card number and CVC (including standalone CVC) are sensitive;
+      // cardholder name, expiration date, and card type are not.
+      constexpr FieldTypeSet kSensitiveCreditCardTypes = {
+          CREDIT_CARD_NUMBER, CREDIT_CARD_VERIFICATION_CODE,
+          CREDIT_CARD_STANDALONE_VERIFICATION_CODE};
+      return kSensitiveCreditCardTypes.contains(field_type)
+                 ? kSensitiveCreditCardTypes
+                 : FieldTypeSet{};
+    }
+    case FieldTypeGroup::kAddress: {
+      // Broad geographic areas are non-sensitive; anything more specific
+      // (street address, postal code, apartment, etc.) is sensitive.
+      constexpr FieldTypeSet kNonSensitiveAddressTypes = {
+          ADDRESS_HOME_COUNTRY, ADDRESS_HOME_STATE, ADDRESS_HOME_ADMIN_LEVEL2,
+          ADDRESS_HOME_CITY};
+      return required_if_sensitive(FieldTypeGroup::kAddress,
+                                   kNonSensitiveAddressTypes);
+    }
+    case FieldTypeGroup::kPhone: {
+      // Country/area codes and extensions are non-sensitive; subscriber/local
+      // number types are sensitive.
+      constexpr FieldTypeSet kNonSensitivePhoneTypes = {
+          PHONE_HOME_COUNTRY_CODE, PHONE_HOME_CITY_CODE,
+          PHONE_HOME_CITY_CODE_WITH_TRUNK_PREFIX, PHONE_HOME_EXTENSION};
+      return required_if_sensitive(FieldTypeGroup::kPhone,
+                                   kNonSensitivePhoneTypes);
+    }
+    case FieldTypeGroup::kName: {
+      // First name, initials, prefixes/suffixes, and conjunctions are
+      // non-sensitive; full, middle, and last names are sensitive.
+      constexpr FieldTypeSet kNonSensitiveNameTypes = {
+          NAME_HONORIFIC_PREFIX, NAME_SUFFIX,
+          NAME_MIDDLE_INITIAL,   NAME_FIRST,
+          NAME_LAST_CONJUNCTION, ALTERNATIVE_GIVEN_NAME};
+      return required_if_sensitive(FieldTypeGroup::kName,
+                                   kNonSensitiveNameTypes);
+    }
+    case FieldTypeGroup::kEmail:
+    case FieldTypeGroup::kCompany:
+    case FieldTypeGroup::kNoGroup:
+    case FieldTypeGroup::kPasswordField:
+    case FieldTypeGroup::kTransaction:
+    case FieldTypeGroup::kUsernameField:
+    case FieldTypeGroup::kUnfillable:
+    case FieldTypeGroup::kIban:
+    case FieldTypeGroup::kAutofillAi:
+    case FieldTypeGroup::kLoyaltyCard:
+    case FieldTypeGroup::kOneTimePassword:
+      return {};
+  }
+  NOTREACHED();
+}
+
 // Owning counterpart of `FillingPayload`.
 // LINT.IfChange(OwnedFillingPayload)
 using OwnedFillingPayload = std::variant<AutofillProfile,
@@ -526,28 +606,37 @@ bool FormFiller::RefillOptions::is_refill() const {
 }
 
 bool FormFiller::RefillOptions::may_refill(
-    const FieldTypeSet& field_types) const {
+    const FieldTypeSet& field_types_of_field) const {
   CHECK(is_refill());
-  FieldTypeGroupSet requested_groups(field_types, &GroupTypeOfFieldType);
-  FieldTypeGroupSet filled_groups(*originally_filled_, &GroupTypeOfFieldType);
-  if (!filled_groups.contains_all(requested_groups)) {
+  if (field_types_of_field.empty()) {
     return false;
   }
+  const FieldTypeGroupSet originally_filled_groups(*originally_filled_,
+                                                   &GroupTypeOfFieldType);
 
-  // Rule for CCs: Filling other CC information without Credit Card Number or
-  // CVC does not allow refilling CCN/CVC.
-  if (requested_groups.contains(FieldTypeGroup::kCreditCard) ||
-      requested_groups.contains(FieldTypeGroup::kStandaloneCvcField)) {
-    auto contains_sensitive_cc = [](const FieldTypeSet& types) {
-      return types.contains_any({CREDIT_CARD_NUMBER,
-                                 CREDIT_CARD_VERIFICATION_CODE,
-                                 CREDIT_CARD_STANDALONE_VERIFICATION_CODE});
-    };
-    return contains_sensitive_cc(*originally_filled_) ||
-           !contains_sensitive_cc(field_types);
-  }
-
-  return true;
+  // A field can hold multiple types (e.g., from both address and payments
+  // predictions); every type must satisfy its group's refill rule.
+  return std::ranges::all_of(field_types_of_field, [&](FieldType field_type) {
+    const FieldTypeGroup group = GroupTypeOfFieldType(field_type);
+    // A field cannot be refilled if no field of its group has been filled in
+    // the original filling. This ensures that no new entity types are filled in
+    // the refill.
+    if (!originally_filled_groups.contains(group)) {
+      return false;
+    }
+    // TODO(crbug.com/41482260): Temporary kill switch to disable the filtering
+    // of non-credit card fields.
+    if (group != FieldTypeGroup::kCreditCard &&
+        group != FieldTypeGroup::kStandaloneCvcField &&
+        !base::FeatureList::IsEnabled(
+            features::kAutofillRestrictRefillFieldTypes)) {
+      return true;
+    }
+    const FieldTypeSet required_initial_types =
+        GetRequiredInitialTypesForRefill(field_type);
+    return required_initial_types.empty() ||
+           originally_filled_->contains_any(required_initial_types);
+  });
 }
 
 DenseSet<FieldFillingSkipReason> FormFiller::GetFillingSkipReasonsForField(
@@ -626,8 +715,8 @@ DenseSet<FieldFillingSkipReason> FormFiller::GetFillingSkipReasonsForField(
   AutofillType autofill_type = field.Type();
   FieldTypeSet field_types = autofill_type.GetTypes();
 
-  // On a refill, only fill fields from type groups that were present during
-  // the initial fill.
+  // On a refill, only fill fields permitted based on the initially filled
+  // field types.
   add_if(refill_options.is_refill() && !refill_options.may_refill(field_types),
          FieldFillingSkipReason::kRefillNotInInitialFill);
 
@@ -1326,9 +1415,9 @@ void FormFiller::MaybeScheduleAutomaticRefill(
       break;
     case RefillTriggerReason::kSelectOptionsChanged:
       if (!field || !field->IsSelectElement() ||
-          field->Type().GetGroups().contains_none(
-              FieldTypeGroupSet(refill_context->types_originally_filled,
-                                &GroupTypeOfFieldType))) {
+          !RefillOptions::Refill(refill_context->types_originally_filled,
+                                 refill_trigger_reason)
+               .may_refill(field->Type().GetTypes())) {
         // The element in question is not fillable as a result of this signal.
         // Do not trigger a refill as it would most likely be a trivial one.
         return;

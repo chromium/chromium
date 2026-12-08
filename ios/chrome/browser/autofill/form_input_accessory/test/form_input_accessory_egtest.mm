@@ -217,22 +217,6 @@ id<GREYMatcher> KeyboardAccessoryAddressSuggestion(
   }
 }
 
-// Matcher for the name suggestion chip.
-id<GREYMatcher> KeyboardAccessoryNameSuggestion() {
-  autofill::AutofillProfile profile = autofill::test::GetFullProfile();
-  NSString* name =
-      base::SysUTF16ToNSString(profile.GetRawInfo(autofill::NAME_FULL));
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    // On iPad, the suggestion text is an attributed string containing the state
-    // on the 2nd line.
-    NSString* state = base::SysUTF16ToNSString(
-        profile.GetRawInfo(autofill::ADDRESS_HOME_STATE));
-    return grey_text([NSString stringWithFormat:@"%@\n%@", name, state]);
-  } else {
-    return grey_text(name);
-  }
-}
-
 // Verifies that the number of accepted address suggestions recorded for the
 // given `suggestion_index` is as expected.
 void CheckAddressAutofillSuggestionAcceptedIndexMetricsCount(
@@ -1041,7 +1025,8 @@ TAG_SMOKE_TEST(FormInputAccessoryEGTest, testFillAddressFieldsOnForm);
   [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
       performAction:chrome_test_util::TapWebElementWithId(kFormName)];
 
-  id<GREYMatcher> name_chip = KeyboardAccessoryNameSuggestion();
+  id<GREYMatcher> name_chip =
+      KeyboardAccessoryAddressSuggestion(autofill::NAME_FULL);
 
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:name_chip];
 

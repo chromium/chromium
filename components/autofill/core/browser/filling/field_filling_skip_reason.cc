@@ -28,7 +28,7 @@ std::string_view GetSkipFieldFillLogMessage(
     case FieldFillingSkipReason::kAlreadyAutofilled:
       return "Skipped: Field is already autofilled.";
     case FieldFillingSkipReason::kRefillNotInInitialFill:
-      return "Skipped: Refill field group different from initial filling group";
+      return "Skipped: Refill field type not permitted based on initial fill";
     case FieldFillingSkipReason::kFillingLimitReachedType:
       return "Skipped: Field type filling limit reached";
     case FieldFillingSkipReason::kNoValueToFill:

@@ -99,14 +99,34 @@ class FormFiller {
 
   virtual ~FormFiller();
 
+  // Describes whether a filling operation is an initial fill or a refill, and
+  // for refills, which field types may be filled based on what was filled
+  // initially.
   class RefillOptions {
    public:
+    // Options for a non-refill (initial) filling operation.
     static RefillOptions NotRefill();
+
+    // Options for a refill triggered by `reason`, given the `originally_filled`
+    // field types from the initial fill.
     static RefillOptions Refill(FieldTypeSet originally_filled,
                                 RefillTriggerReason reason);
 
+    // Returns whether this represents a refill operation.
     bool is_refill() const;
-    bool may_refill(const FieldTypeSet& field_type) const;
+
+    // Returns whether a field with `field_types_of_field` may be filled during
+    // this refill. Must only be called when `is_refill()` is true.
+    //
+    // To avoid unexpectedly filling more specific user data during a refill
+    // (e.g., filling only a country should not refill a street address), every
+    // type in `field_types_of_field` must belong to a `FieldTypeGroup` that was
+    // filled initially, and sensitive types may only be refilled if a
+    // qualifying sensitive type in that group was also filled initially.
+    bool may_refill(const FieldTypeSet& field_types_of_field) const;
+
+    // Returns the trigger reason for a refill, or `std::nullopt` if
+    // `!is_refill()`.
     std::optional<RefillTriggerReason> reason() const { return reason_; }
 
    private:
@@ -121,8 +141,8 @@ class FormFiller {
   // that field to be skipped for filling. If the field should not be skipped,
   // an empty set is returned (and not {FieldFillingSkipReason::kNotSkipped}).
   // `type_count` tracks the number of times a type of field has been filled.
-  // `refill_options` includes refill-related data such as what groups were
-  // filled in the initial filling.
+  // `refill_options` includes refill-related data such as which field types
+  // were filled in the initial filling.
   // `blocked_fields` are fields which must not be filled because another
   // filling operation or product of higher priority claims them.
   // `filling_product` is the type of filling calling this function.
