@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.cookies;
 
+import android.os.Bundle;
+
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -30,6 +32,7 @@ import org.chromium.chrome.browser.profiles.ProfileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.PrintWriter;
+import java.nio.file.Files;
 
 /** Tests for CookiesFetcher. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -405,5 +408,103 @@ public class CookiesFetcherTest {
         assertLegacyCookieFileExists(
                 true); // Legacy file should not be deleted for non-initial profiles.
         assertCookieFileExists(fetcher, false);
+    }
+
+    @Test
+    public void testPersistCookies_InitializesGcmKeyBeforeBackgroundTasksDrain() throws Exception {
+        setupProfileProvider(mProfile1, mIncognitoProfile1);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+
+        // Trigger async cookie persistence without running background tasks yet, simulating
+        // Activity#onSaveInstanceState() running before native cookie fetch finishes.
+        fetcher.persistCookies();
+        Bundle savedBundle = new Bundle();
+        mCipherFactory.saveToBundle(savedBundle);
+
+        CipherFactory restoredCipherFactory = new CipherFactory();
+        Assert.assertTrue(restoredCipherFactory.restoreFromBundle(savedBundle));
+
+        // Finish async persistence and verify the bundle-restored factory can decrypt the file.
+        fetcher.onCookieFetchFinished(new CanonicalCookie[] {mCookie0, mCookie1});
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertCookieFileExists(fetcher, true);
+
+        CookiesFetcher restoredFetcher =
+                new CookiesFetcher(mProfileProvider, restoredCipherFactory);
+        CallbackHelper restoreCallback = new CallbackHelper();
+        restoredFetcher.restoreCookies(restoreCallback::notifyCalled);
+        RobolectricUtil.runAllBackgroundAndUi();
+        restoreCallback.waitForOnly();
+
+        verifyCookiesRestoredCount(mIncognitoProfile1, 2);
+        assertCookieFileExists(restoredFetcher, false);
+    }
+
+    @Test
+    public void testRestoreCookies_CorruptedFileFailsClosed() throws Exception {
+        setupProfileProvider(mProfile1, mIncognitoProfile1);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+
+        fetcher.onCookieFetchFinished(new CanonicalCookie[] {mCookie0});
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertCookieFileExists(fetcher, true);
+
+        // Corrupt a byte in the middle of the payload to prove GCM rejects mid-payload tampering.
+        File cookieFile = new File(fetchAbsoluteFilePath(fetcher));
+        byte[] encrypted = Files.readAllBytes(cookieFile.toPath());
+        encrypted[encrypted.length / 2] ^= 0x01;
+        Files.write(cookieFile.toPath(), encrypted);
+
+        CallbackHelper restoreCallback = new CallbackHelper();
+        fetcher.restoreCookies(restoreCallback::notifyCalled);
+        RobolectricUtil.runAllBackgroundAndUi();
+        restoreCallback.waitForOnly();
+
+        verifyCookiesRestoredCount(mIncognitoProfile1, 0);
+        assertCookieFileExists(fetcher, false);
+    }
+
+    @Test
+    public void testRestoreCookies_WrongKeyFailsClosed() throws Exception {
+        setupProfileProvider(mProfile1, mIncognitoProfile1);
+        CookiesFetcher writer = new CookiesFetcher(mProfileProvider, mCipherFactory);
+
+        writer.onCookieFetchFinished(new CanonicalCookie[] {mCookie0});
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertCookieFileExists(writer, true);
+
+        // Initialize a distinct GCM key on the reader factory to exercise GCM tag verification.
+        CipherFactory otherCipherFactory = new CipherFactory();
+        otherCipherFactory.ensureGcmKey();
+        CookiesFetcher reader = new CookiesFetcher(mProfileProvider, otherCipherFactory);
+        CallbackHelper restoreCallback = new CallbackHelper();
+        reader.restoreCookies(restoreCallback::notifyCalled);
+        RobolectricUtil.runAllBackgroundAndUi();
+        restoreCallback.waitForOnly();
+
+        verifyCookiesRestoredCount(mIncognitoProfile1, 0);
+        assertCookieFileExists(reader, false);
+    }
+
+    private void verifyCookiesRestoredCount(Profile profile, int expectedCount) {
+        Mockito.verify(mCookiesFetcherJni, Mockito.times(expectedCount))
+                .restoreCookies(
+                        Mockito.eq(profile),
+                        Mockito.anyString(),
+                        Mockito.anyString(),
+                        Mockito.anyString(),
+                        Mockito.anyString(),
+                        Mockito.anyLong(),
+                        Mockito.anyLong(),
+                        Mockito.anyLong(),
+                        Mockito.anyLong(),
+                        Mockito.anyBoolean(),
+                        Mockito.anyBoolean(),
+                        Mockito.anyInt(),
+                        Mockito.anyInt(),
+                        Mockito.anyString(),
+                        Mockito.anyInt(),
+                        Mockito.anyInt(),
+                        Mockito.anyInt());
     }
 }
