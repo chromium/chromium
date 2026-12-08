@@ -1625,6 +1625,41 @@ public class MainSettingsFragmentTest {
 
     @Test
     @SmallTest
+    @Policies.Add({@Policies.Item(key = "DefaultBrowserSettingEnabled", string = "false")})
+    public void testDefaultBrowserSettingDisabledByPolicy() {
+        FeatureOverrides.enable(ChromeFeatureList.DEFAULT_BROWSER_PROMO_ENTRY_POINT);
+        startSettings();
+        Assert.assertNull(
+                "Default Browser preference should not exist when disabled by policy",
+                mMainSettings.findPreference(MainSettings.PREF_DEFAULT_BROWSER));
+
+        updateSearchIndex();
+        verify(mSearchIndexDataMock)
+                .removeEntry(
+                        MainSettings.SEARCH_INDEX_DATA_PROVIDER.getUniqueId(
+                                MainSettings.PREF_DEFAULT_BROWSER));
+    }
+
+    @Test
+    @SmallTest
+    @Policies.Add({@Policies.Item(key = "DefaultBrowserSettingEnabled", string = "true")})
+    public void testDefaultBrowserSettingEnabledByPolicy() {
+        FeatureOverrides.enable(ChromeFeatureList.DEFAULT_BROWSER_PROMO_ENTRY_POINT);
+        startSettings();
+        Preference preference = mMainSettings.findPreference(MainSettings.PREF_DEFAULT_BROWSER);
+        Assert.assertNotNull(
+                "Default Browser preference should exist when enabled by policy", preference);
+        Assert.assertTrue("Default Browser preference should be visible", preference.isVisible());
+
+        updateSearchIndex();
+        verify(mSearchIndexDataMock, never())
+                .removeEntry(
+                        MainSettings.SEARCH_INDEX_DATA_PROVIDER.getUniqueId(
+                                MainSettings.PREF_DEFAULT_BROWSER));
+    }
+
+    @Test
+    @SmallTest
     public void testAutofillAndPasswordsEnabledSettingsEntries() {
         startSettings();
 

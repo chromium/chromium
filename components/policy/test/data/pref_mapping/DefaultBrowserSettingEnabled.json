@@ -4,7 +4,8 @@
       "win",
       "mac",
       "linux",
-      "fuchsia"
+      "fuchsia",
+      "android"
     ],
     "simple_policy_pref_mapping_test": {
       "pref_name": "browser.default_browser_setting_enabled",
