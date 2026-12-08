@@ -105,6 +105,7 @@
 #include "components/translate/core/common/translate_switches.h"
 #include "components/ttc/app/public/tool_types.h"
 #include "content/public/browser/host_zoom_map.h"
+#include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -119,6 +120,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "services/media_session/public/mojom/media_session.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -1349,6 +1351,42 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, PlayVideoPausedByPage) {
                   future.GetCallback());
   EXPECT_TRUE(future.Take().Ok());
   EXPECT_EQ(true, content::EvalJs(web_contents(), "waitForEvent('play')"));
+}
+
+// The media session doesn't track muted players, so `pause_video` can't control
+// muted autoplay media and reports an error instead of a false success.
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       PauseVideoMutedAutoplayReturnsError) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", "/actor/media.html")));
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(), "video.loop = true; video.muted = true; play();"));
+  ASSERT_EQ(true, content::EvalJs(web_contents(), "waitForEvent('play')"));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return content::MediaSession::GetIfExists(web_contents()) != nullptr;
+  }));
+  ASSERT_EQ(media_session::mojom::MediaSessionInfo::SessionState::kInactive,
+            content::MediaSession::GetIfExists(web_contents())
+                ->GetMediaSessionInfoSync()
+                ->state);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name =
+      std::string(actor::PauseMediaToolRequest::kModelFacingName);
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  ASSERT_FALSE(response.Ok());
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kMediaControlNoMedia);
+  EXPECT_EQ(false, content::EvalJs(web_contents(), "video.paused"));
 }
 
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, PlayVideoNoMedia) {
