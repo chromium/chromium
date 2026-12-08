@@ -33,6 +33,7 @@ import android.content.pm.ProviderInfo;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.view.DragEvent;
@@ -70,6 +71,7 @@ import org.chromium.ui.dragdrop.DropDataProviderImpl;
 import org.chromium.ui.util.MotionEventUtils;
 
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Tests logic in the {@link EventForwarder} class. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -1281,6 +1283,64 @@ public class EventForwarderTest {
                 /* expectedImageBytes= */ null,
                 /* expectedImageExtension= */ null,
                 /* expectedImageFilename= */ null);
+    }
+
+    @Test
+    @EnableFeatures(UiAndroidFeatures.CLIPBOARD_CONFUSED_DEPUTY_DEFENSE_FILES)
+    public void testDragDropEvent_intraAppImage_otherAppProviderBlocked() {
+        Context context = ContextUtils.getApplicationContext();
+        String authority = DropDataProviderImpl.FULL_AUTH_URI.getAuthority();
+        int otherUid = Process.myUid() + 1;
+
+        ApplicationInfo otherAppInfo = new ApplicationInfo();
+        otherAppInfo.packageName = "com.example.other";
+        otherAppInfo.uid = otherUid;
+        ProviderInfo otherProviderInfo = new ProviderInfo();
+        otherProviderInfo.authority = authority;
+        otherProviderInfo.packageName = otherAppInfo.packageName;
+        otherProviderInfo.name = "com.example.other.OtherDropDataProvider";
+        otherProviderInfo.exported = true;
+        otherProviderInfo.applicationInfo = otherAppInfo;
+        PackageInfo otherPkg = new PackageInfo();
+        otherPkg.packageName = otherAppInfo.packageName;
+        otherPkg.applicationInfo = otherAppInfo;
+        otherPkg.providers = new ProviderInfo[] {otherProviderInfo};
+        Shadows.shadowOf(context.getPackageManager()).installPackage(otherPkg);
+
+        ProviderInfo resolved = context.getPackageManager().resolveContentProvider(authority, 0);
+        Assert.assertNotNull(resolved);
+        Assert.assertEquals(otherUid, resolved.applicationInfo.uid);
+
+        AtomicInteger callCount = new AtomicInteger();
+        ShadowContentResolver.registerProviderInternal(
+                authority,
+                new DropDataContentProvider() {
+                    @Override
+                    public Bundle call(String method, String arg, Bundle extras) {
+                        callCount.incrementAndGet();
+                        Bundle bundle = new Bundle();
+                        bundle.putByteArray(DropDataProviderImpl.BYTES_PARAM, new byte[] {1, 2, 3});
+                        bundle.putString(DropDataProviderImpl.IMAGE_CONTENT_EXTENSION_PARAM, "jpg");
+                        bundle.putString(DropDataProviderImpl.IMAGE_FILE_PARAM, "image.jpg");
+                        return bundle;
+                    }
+                });
+
+        Uri uri = Uri.parse("content://" + authority + "/123");
+        validateDragDropEvent(
+                new String[] {"image/jpeg"},
+                new ClipData.Item[] {new ClipData.Item(uri)},
+                /* uriPermissionsGranted= */ true,
+                /* expectedFilenames= */ new String[][] {},
+                /* expectedText= */ null,
+                /* expectedHtml= */ null,
+                /* expectedUrl= */ null,
+                /* allowIntraAppImageDrops= */ true,
+                "DRAG_ID",
+                /* expectedImageBytes= */ null,
+                /* expectedImageExtension= */ null,
+                /* expectedImageFilename= */ null);
+        Assert.assertEquals("Other app provider should not be called.", 0, callCount.get());
     }
 
     @Test

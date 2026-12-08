@@ -797,7 +797,11 @@ public abstract class ContentUriUtils {
         }
     }
 
-    private static boolean hasConsistentComponents(Uri uri) {
+    /**
+     * Returns whether {@code uri}'s object components match its re-parsed {@link Uri#parse(String)}
+     * form and any non-empty path with an authority starts with {@code "/"}.
+     */
+    public static boolean hasConsistentComponents(Uri uri) {
         Uri reparsedUri = Uri.parse(uri.toString());
         String reparsedEncodedPath = reparsedUri.getEncodedPath();
         if (uri.isOpaque() != reparsedUri.isOpaque()

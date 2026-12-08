@@ -83,6 +83,10 @@ UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kDisablePhotoPickerForVideoCapture);
 // URI permissions, so the browser does not read them using its own permissions.
 UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kDragDropRequiresUriPermissions);
 
+// Verifies that the DropDataProvider ContentProvider authority belongs to the
+// current app's UID before calling it and validates returned URIs.
+UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kDropDataProviderOwnershipCheck);
+
 // Whether to read ClipDescription.hasContentUri().
 UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kHasContentUri);
 

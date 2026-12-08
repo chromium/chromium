@@ -35,6 +35,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &ui::kConnectedDisplayDensityDebugLogs,
     &ui::kDisablePhotoPickerForVideoCapture,
     &ui::kDragDropRequiresUriPermissions,
+    &ui::kDropDataProviderOwnershipCheck,
     &ui::kHasContentUri,
     &ui::kMaximumWindowForGestureNavDetection,
     &ui::kPointerLockMouseDensityCompensation,

@@ -19,6 +19,9 @@ import android.content.Intent;
 import android.content.pm.ProviderInfo;
 import android.graphics.Bitmap;
 import android.graphics.drawable.VectorDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Process;
 import android.view.DragAndDropPermissions;
 import android.view.DragEvent;
 import android.view.View;
@@ -62,11 +65,13 @@ public class DragAndDropDelegateImplUnitTest {
     @Implements(View.class)
     public static class ShadowDragView extends ShadowView {
         private DragShadowBuilder mLastDragShadowBuilder;
+        private int mStartDragAndDropCount;
 
         @Implementation
         protected boolean startDragAndDrop(
                 ClipData data, DragShadowBuilder shadowBuilder, Object myLocalState, int flags) {
             mLastDragShadowBuilder = shadowBuilder;
+            mStartDragAndDropCount++;
             return true;
         }
     }
@@ -93,16 +98,18 @@ public class DragAndDropDelegateImplUnitTest {
     public void setup() {
 
         Context context = ContextUtils.getApplicationContext();
+        String authority = DropDataProviderImpl.FULL_AUTH_URI.getAuthority();
         mDropDataProviderImpl = new DropDataProviderImpl();
         mDragAndDropDelegateImpl = new DragAndDropDelegateImpl();
         DropDataContentProvider provider = new DropDataContentProvider();
         ProviderInfo providerInfo = new ProviderInfo();
-        providerInfo.authority = DropDataProviderImpl.FULL_AUTH_URI.getAuthority();
+        providerInfo.authority = authority;
         provider.attachInfo(context, providerInfo);
         provider.setDropDataProviderImpl(mDropDataProviderImpl);
 
-        ShadowContentResolver.registerProviderInternal(
-                DropDataProviderImpl.FULL_AUTH_URI.getAuthority(), provider);
+        ShadowContentResolver.registerProviderInternal(authority, provider);
+        DropDataProviderImplTest.installProviderInPackageManager(
+                context, context.getPackageName(), Process.myUid(), /* exported= */ false);
         mContainerView = new View(context);
         mShadowContainerView = Shadow.extract(mContainerView);
         View rootView = mContainerView.getRootView();
@@ -382,6 +389,8 @@ public class DragAndDropDelegateImplUnitTest {
 
     @Test
     public void testStartDragAndDrop_NoImageProvider() {
+        DropDataProviderImplTest.clearOwnAppProvidersInPackageManager(
+                ContextUtils.getApplicationContext());
         ShadowContentResolver.registerProviderInternal(
                 DropDataProviderImpl.FULL_AUTH_URI.getAuthority(), null);
         final DropDataAndroid imageDropData =
@@ -399,6 +408,113 @@ public class DragAndDropDelegateImplUnitTest {
                         /* cursorOffsetY= */ 0,
                         /* dragObjRectWidth= */ 100,
                         /* dragObjRectHeight= */ 200));
+    }
+
+    @Test
+    public void testStartDragAndDrop_Image_OtherAppProvider() {
+        Context context = ContextUtils.getApplicationContext();
+        String authority = DropDataProviderImpl.FULL_AUTH_URI.getAuthority();
+        int otherUid = Process.myUid() + 1;
+        DropDataProviderImplTest.clearOwnAppProvidersInPackageManager(context);
+        DropDataProviderImplTest.installProviderInPackageManager(
+                context, "com.example.other", otherUid, /* exported= */ true);
+        ProviderInfo resolved = context.getPackageManager().resolveContentProvider(authority, 0);
+        Assert.assertNotNull("Other app provider should resolve.", resolved);
+        Assert.assertEquals(otherUid, resolved.applicationInfo.uid);
+
+        DropDataProviderImplTest.RecordingContentProvider otherProvider =
+                new DropDataProviderImplTest.RecordingContentProvider();
+        Bundle response = new Bundle();
+        response.putParcelable(
+                DropDataProviderImpl.URI_PARAM,
+                Uri.parse("content://" + context.getPackageName() + ".fileprovider/sample.txt"));
+        otherProvider.mReturnBundle = response;
+        ShadowContentResolver.registerProviderInternal(authority, otherProvider);
+
+        final DropDataAndroid imageDropData =
+                DropDataAndroid.create(
+                        null, null, new byte[] {1, 2, 3, 4}, "png", IMAGE_FILENAME, null, null);
+        Assert.assertNull(
+                "buildClipData should return null when authority is owned by another app.",
+                mDragAndDropDelegateImpl.buildClipData(imageDropData));
+        Assert.assertFalse(
+                "Drag and drop should not start when authority is owned by another app.",
+                calllStartDragAndDrop(
+                        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), imageDropData));
+        Assert.assertFalse("Drag should not be started.", mDragAndDropDelegateImpl.isDragStarted());
+        Assert.assertEquals(
+                "Other app provider should not be called.", 0, otherProvider.mCallCount);
+        Assert.assertEquals(
+                "View.startDragAndDrop should not be invoked.",
+                0,
+                mShadowContainerView.mStartDragAndDropCount);
+    }
+
+    @Test
+    public void testStartDragAndDrop_Image_UnexpectedReturnedUri() {
+        Context context = ContextUtils.getApplicationContext();
+        String authority = DropDataProviderImpl.FULL_AUTH_URI.getAuthority();
+        ProviderInfo resolved = context.getPackageManager().resolveContentProvider(authority, 0);
+        Assert.assertNotNull("Own app provider should resolve.", resolved);
+        Assert.assertEquals(Process.myUid(), resolved.applicationInfo.uid);
+
+        DropDataProviderImplTest.RecordingContentProvider provider =
+                new DropDataProviderImplTest.RecordingContentProvider();
+        Bundle response = new Bundle();
+        response.putParcelable(
+                DropDataProviderImpl.URI_PARAM,
+                Uri.parse("content://" + context.getPackageName() + ".fileprovider/sample.txt"));
+        provider.mReturnBundle = response;
+        ShadowContentResolver.registerProviderInternal(authority, provider);
+
+        final DropDataAndroid imageDropData =
+                DropDataAndroid.create(
+                        null, null, new byte[] {1, 2, 3, 4}, "png", IMAGE_FILENAME, null, null);
+        Assert.assertFalse(
+                "Drag and drop should not start when provider returns another authority's URI.",
+                calllStartDragAndDrop(
+                        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), imageDropData));
+        Assert.assertEquals(
+                "Own app provider should be called before URI validation rejects the response.",
+                1,
+                provider.mCallCount);
+        Assert.assertFalse("Drag should not be started.", mDragAndDropDelegateImpl.isDragStarted());
+        Assert.assertEquals(
+                "View.startDragAndDrop should not be invoked.",
+                0,
+                mShadowContainerView.mStartDragAndDropCount);
+    }
+
+    @Test
+    public void testStartDragAndDrop_Text_OtherAppProviderNotCalledOnDragEnd() {
+        Context context = ContextUtils.getApplicationContext();
+        String authority = DropDataProviderImpl.FULL_AUTH_URI.getAuthority();
+        int otherUid = Process.myUid() + 1;
+        DropDataProviderImplTest.clearOwnAppProvidersInPackageManager(context);
+        DropDataProviderImplTest.installProviderInPackageManager(
+                context, "com.example.other", otherUid, /* exported= */ true);
+        ProviderInfo resolved = context.getPackageManager().resolveContentProvider(authority, 0);
+        Assert.assertNotNull("Other app provider should resolve.", resolved);
+        Assert.assertEquals(otherUid, resolved.applicationInfo.uid);
+
+        DropDataProviderImplTest.RecordingContentProvider otherProvider =
+                new DropDataProviderImplTest.RecordingContentProvider();
+        ShadowContentResolver.registerProviderInternal(authority, otherProvider);
+
+        final DropDataAndroid textDropData =
+                DropDataAndroid.create("sample text", null, null, null, null, null, null);
+        Assert.assertTrue(
+                "Text drag should still start when DropDataProvider belongs to another app.",
+                calllStartDragAndDrop(
+                        Bitmap.createBitmap(100, 200, Bitmap.Config.ALPHA_8), textDropData));
+        Assert.assertTrue("Drag should be started.", mDragAndDropDelegateImpl.isDragStarted());
+
+        mDragAndDropDelegateImpl.onDrag(mContainerView, mockDragEvent(DragEvent.ACTION_DRAG_ENDED));
+        Assert.assertFalse("Drag should end cleanly.", mDragAndDropDelegateImpl.isDragStarted());
+        Assert.assertEquals(
+                "Other app provider should not be called on drag end.",
+                0,
+                otherProvider.mCallCount);
     }
 
     @Test

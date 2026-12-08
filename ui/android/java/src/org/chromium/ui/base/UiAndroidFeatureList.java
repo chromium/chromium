@@ -45,6 +45,10 @@ public class UiAndroidFeatureList {
             newMutableFlagWithSafeDefault(
                     UiAndroidFeatures.CHECK_LOCAL_NETWORK_PERMISSION_REVOKED_COMPAT, true);
 
+    public static final MutableFlagWithSafeDefault sDropDataProviderOwnershipCheck =
+            newMutableFlagWithSafeDefault(
+                    UiAndroidFeatures.DROP_DATA_PROVIDER_OWNERSHIP_CHECK, true);
+
     public static final MutableFlagWithSafeDefault sPointerLockMouseDensityCompensation =
             newMutableFlagWithSafeDefault(
                     UiAndroidFeatures.POINTER_LOCK_MOUSE_DENSITY_COMPENSATION, true);

@@ -10,15 +10,24 @@ import static org.chromium.ui.dragdrop.DropDataProviderImpl.ON_DRAG_END_METHOD_N
 import static org.chromium.ui.dragdrop.DropDataProviderImpl.SET_INTERVAL_METHOD_NAME;
 import static org.chromium.ui.dragdrop.DropDataProviderImpl.URI_PARAM;
 
+import android.content.ContentResolver;
+import android.content.pm.ProviderInfo;
 import android.net.Uri;
+import android.os.BadParcelableException;
 import android.os.Bundle;
+import android.os.Parcelable;
+import android.os.Process;
 import android.text.TextUtils;
 
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.ContentUriUtils;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.IntentUtils;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.ui.base.UiAndroidFeatureList;
 
 /**
  * Wraps calls to this app's DropDataProvider via {@link android.content.ContentResolver#call}
@@ -27,14 +36,68 @@ import org.chromium.build.annotations.Nullable;
  */
 @NullMarked
 public class DropDataProviderUtils {
-    /** Returns whether {@code uri} is served by this app's DropDataProvider. */
-    public static boolean isDropDataProviderUri(Uri uri) {
-        // Both the authority and the authority of the round-trip Uri.parse(Uri.toString()) are
-        // checked since android has had security bugs where Uri.getAuthority() can be different
-        // from the value used in Uri.toString(). Any such mismatch is rejected.
+    private static volatile boolean sIsProviderOwnedByCurrentApp;
+    private static final Runnable sOwnershipCacheResetter =
+            () -> sIsProviderOwnedByCurrentApp = false;
+
+    private static @Nullable String getDropDataProviderAuthority() {
         String authority = DropDataProviderImpl.FULL_AUTH_URI.getAuthority();
-        return TextUtils.equals(authority, uri.getAuthority())
-                && TextUtils.equals(authority, Uri.parse(uri.toString()).getAuthority());
+        if (TextUtils.isEmpty(authority)
+                || authority.indexOf('@') != -1
+                || !authority.equals(DropDataProviderImpl.FULL_AUTH_URI.getEncodedAuthority())) {
+            return null;
+        }
+        return authority;
+    }
+
+    /**
+     * Returns whether {@code uri} is a content URI targeting this app's DropDataProvider authority.
+     */
+    public static boolean isDropDataProviderUri(Uri uri) {
+        String authority = getDropDataProviderAuthority();
+        if (authority == null) {
+            return false;
+        }
+        return !uri.isOpaque()
+                && ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())
+                && authority.equals(uri.getAuthority())
+                && authority.equals(uri.getEncodedAuthority())
+                && ContentUriUtils.hasConsistentComponents(uri);
+    }
+
+    /**
+     * Returns whether the {@link android.content.ContentProvider} registered for {@link
+     * DropDataProviderImpl#FULL_AUTH_URI} belongs to this app's UID.
+     */
+    private static boolean isProviderOwnedByCurrentApp() {
+        if (sIsProviderOwnedByCurrentApp) {
+            return true;
+        }
+        String authority = getDropDataProviderAuthority();
+        if (authority == null) {
+            return false;
+        }
+        try {
+            ProviderInfo providerInfo =
+                    ContextUtils.getApplicationContext()
+                            .getPackageManager()
+                            .resolveContentProvider(authority, 0);
+            if (providerInfo != null
+                    && providerInfo.applicationInfo != null
+                    && providerInfo.applicationInfo.uid == Process.myUid()) {
+                sIsProviderOwnedByCurrentApp = true;
+                ResettersForTesting.register(sOwnershipCacheResetter);
+                return true;
+            }
+            return false;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean canCallDropDataProvider() {
+        return !UiAndroidFeatureList.sDropDataProviderOwnershipCheck.isEnabled()
+                || isProviderOwnedByCurrentApp();
     }
 
     /** The image this app's DropDataProvider is serving for the drag in progress. */
@@ -52,12 +115,16 @@ public class DropDataProviderUtils {
 
     /**
      * Wraps the call to onDragEnd in the provider, we call it to clear the cached image data after
-     * dragging ends
+     * dragging ends.
      *
-     * @return Whether the image cache was successfully cleared.
+     * @return Whether the image cache was successfully cleared. Returns false if this app does not
+     *     own the DropDataProvider authority or the call fails.
      */
     @VisibleForTesting
     public static boolean clearImageCache(boolean imageIsInUse) {
+        if (!canCallDropDataProvider()) {
+            return false;
+        }
         Bundle bundle = new Bundle();
         bundle.putBoolean(DropDataProviderImpl.IMAGE_USAGE_PARAM, imageIsInUse);
         try {
@@ -70,8 +137,16 @@ public class DropDataProviderUtils {
         }
     }
 
-    /** Wraps the call to setClearCachedDataIntervalMs in the provider. */
+    /**
+     * Wraps the call to setClearCachedDataIntervalMs in the provider.
+     *
+     * @return Whether the interval was updated. Returns false if this app does not own the
+     *     DropDataProvider authority or the call fails.
+     */
     public static boolean setClearCachedDataIntervalMs(int delay) {
+        if (!canCallDropDataProvider()) {
+            return false;
+        }
         Bundle bundle = new Bundle();
         bundle.putInt(DropDataProviderImpl.CLEAR_CACHE_PARAM, delay);
         try {
@@ -85,13 +160,18 @@ public class DropDataProviderUtils {
     }
 
     /**
-     * Wraps the call to cache in the provider and returns the cached Uri or null if it failed to
-     * call the content provider.
+     * Wraps the call to cache in the provider and returns the cached Uri, or null if this app does
+     * not own the DropDataProvider authority, the call fails, or the returned Uri does not target
+     * this app's DropDataProvider.
      */
     static @Nullable Uri cacheImageData(DropDataAndroid dropData) {
         if (dropData.imageContent == null
                 || dropData.imageContentExtension == null
                 || dropData.imageFilename == null) {
+            return null;
+        }
+        boolean checkOwnership = UiAndroidFeatureList.sDropDataProviderOwnershipCheck.isEnabled();
+        if (checkOwnership && !isProviderOwnedByCurrentApp()) {
             return null;
         }
         Bundle bundle = new Bundle();
@@ -112,8 +192,18 @@ public class DropDataProviderUtils {
             if (cachedUriBundle == null) {
                 return null;
             }
-            return cachedUriBundle.getParcelable(URI_PARAM);
-        } catch (NullPointerException | IllegalArgumentException | SecurityException exception) {
+            Parcelable parcelable = IntentUtils.safeGetParcelable(cachedUriBundle, URI_PARAM);
+            if (!(parcelable instanceof Uri uri)) {
+                return null;
+            }
+            if (checkOwnership && !isDropDataProviderUri(uri)) {
+                return null;
+            }
+            return uri;
+        } catch (NullPointerException
+                | IllegalArgumentException
+                | SecurityException
+                | BadParcelableException exception) {
             return null;
         }
     }
@@ -122,10 +212,11 @@ public class DropDataProviderUtils {
      * Returns the image behind {@code uri} if it is the one this app's DropDataProvider is
      * currently serving, i.e. the image being dragged out of one of this app's own web contents,
      * and {@code dragId} is the drag ID that drag was started with. Returns null for any other URI,
-     * and if {@code dragId} is null or doesn't match.
+     * if this app does not own the DropDataProvider authority, or if {@code dragId} is null or
+     * doesn't match.
      */
     public static @Nullable CachedImage getCachedImage(Uri uri, @Nullable String dragId) {
-        if (dragId == null || !isDropDataProviderUri(uri)) {
+        if (dragId == null || !isDropDataProviderUri(uri) || !canCallDropDataProvider()) {
             return null;
         }
         Bundle bundle = new Bundle();
@@ -151,7 +242,10 @@ public class DropDataProviderUtils {
                 return null;
             }
             return new CachedImage(bytes, extension, filename);
-        } catch (NullPointerException | IllegalArgumentException | SecurityException exception) {
+        } catch (NullPointerException
+                | IllegalArgumentException
+                | SecurityException
+                | BadParcelableException exception) {
             return null;
         }
     }

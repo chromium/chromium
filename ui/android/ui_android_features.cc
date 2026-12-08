@@ -53,6 +53,8 @@ BASE_FEATURE(kDisablePhotoPickerForVideoCapture,
 
 BASE_FEATURE(kDragDropRequiresUriPermissions, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kDropDataProviderOwnershipCheck, base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kHasContentUri, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kMaximumWindowForGestureNavDetection,
