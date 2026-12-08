@@ -5138,6 +5138,15 @@ You can restart anytime.
       <message name="IDS_IOS_MAGIC_STACK_TIP_CONTEXT_MENU_TURN_ON_NOTIFICATIONS" desc="The description of the Turn On Chrome Tips button located in the Chrome Tips Magic Stack context menu.">
         Turn on notifications for <ph name="Module_Name"><ex>Chrome Tips</ex>$1</ph>
       </message>
+      <message name="IDS_IOS_MAGIC_STACK_TIP_GEMINI_DESCRIPTION_CUJS" desc="The description of the Gemini tip for the Magic Stack highlighting shopping, planning, and asking about the current page.">
+        Shop, plan, and ask about anything on your page
+      </message>
+      <message name="IDS_IOS_MAGIC_STACK_TIP_GEMINI_DESCRIPTION_MULTI_TAB" desc="The description of the Gemini tip for the Magic Stack highlighting comparing and summarizing across multiple tabs.">
+        Compare and summarize across multiple tabs
+      </message>
+      <message name="IDS_IOS_MAGIC_STACK_TIP_GEMINI_DESCRIPTION_TAB_SHARING" desc="The description of the Gemini tip for the Magic Stack highlighting asking about anything on the current page.">
+        Ask about anything on your page
+      </message>
       <message name="IDS_IOS_MAGIC_STACK_TIP_GOT_IT" desc="Button label to dismiss a full-screen tip promo triggered via the Magic Stack.">
         Got It
       </message>

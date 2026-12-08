@@ -763,6 +763,9 @@ Things to consider:
       <message name="IDS_IOS_MAGIC_STACK_TIP_CONTEXT_MENU_DESCRIPTION" desc="The description of the context menu for the Chrome Tips Magic Stack card.">
         This card shows you suggestions on how to get the most out of Chrome.
       </message>
+      <message name="IDS_IOS_MAGIC_STACK_TIP_GEMINI_TITLE" desc="The title of the Gemini tip for the Magic Stack.">
+        Try Gemini in Chrome
+      </message>
       <message name="IDS_IOS_MAGIC_STACK_TIP_LENS_DEFAULT_TITLE" desc="The default title of the Lens tip for the Magic Stack.">
         Search with Google Lens
       </message>

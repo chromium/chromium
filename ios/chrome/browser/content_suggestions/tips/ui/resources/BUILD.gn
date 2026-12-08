@@ -8,6 +8,9 @@ bundle_data_xcassets("assets") {
   catalog = "Assets.xcassets"
   sources = [
     "Assets.xcassets/Contents.json",
+    "Assets.xcassets/gemini_tip.imageset/Contents.json",
+    "Assets.xcassets/gemini_tip.imageset/gemini_tip@2x.png",
+    "Assets.xcassets/gemini_tip.imageset/gemini_tip@3x.png",
     "Assets.xcassets/ntp_theme_tip.imageset/Contents.json",
     "Assets.xcassets/ntp_theme_tip.imageset/ntp_theme_tip.png",
     "Assets.xcassets/ntp_theme_tip.imageset/ntp_theme_tip@2x.png",
