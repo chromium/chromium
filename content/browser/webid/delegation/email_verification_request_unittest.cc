@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/base64url.h"
+#include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -36,6 +37,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/test_render_frame_host.h"
+#include "crypto/ecdsa_utils.h"
 #include "crypto/hash.h"
 #include "crypto/sign.h"
 #include "net/http/structured_headers.h"
@@ -216,6 +218,46 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
     } else {
       FAIL() << "Unsupported AKP alg: " << *akp_alg;
     }
+  } else if (*kty == "EC") {
+    auto crv_it = std::ranges::find_if(sig_member_params, [](const auto& pair) {
+      return pair.first == "crv";
+    });
+    ASSERT_NE(crv_it, sig_member_params.end())
+        << "Missing 'crv' parameter in Signature-Key";
+    const std::string* crv = crv_it->second.GetIfString();
+    ASSERT_TRUE(crv) << "'crv' parameter is not a string";
+    ASSERT_EQ(*crv, "P-256") << "Unsupported EC curve: " << *crv;
+    jwk.crv = *crv;
+
+    auto x_it = std::ranges::find_if(
+        sig_member_params, [](const auto& pair) { return pair.first == "x"; });
+    ASSERT_NE(x_it, sig_member_params.end())
+        << "Missing 'x' parameter in Signature-Key";
+    const std::string* base64url_x = x_it->second.GetIfString();
+    ASSERT_TRUE(base64url_x) << "'x' parameter is not a string";
+    jwk.x = *base64url_x;
+
+    auto y_it = std::ranges::find_if(
+        sig_member_params, [](const auto& pair) { return pair.first == "y"; });
+    ASSERT_NE(y_it, sig_member_params.end())
+        << "Missing 'y' parameter in Signature-Key";
+    const std::string* base64url_y = y_it->second.GetIfString();
+    ASSERT_TRUE(base64url_y) << "'y' parameter is not a string";
+    jwk.y = *base64url_y;
+
+    std::optional<std::vector<uint8_t>> x_bytes = base::Base64UrlDecode(
+        *base64url_x, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    std::optional<std::vector<uint8_t>> y_bytes = base::Base64UrlDecode(
+        *base64url_y, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    ASSERT_TRUE(x_bytes && x_bytes->size() == 32u) << "Invalid 'x' parameter";
+    ASSERT_TRUE(y_bytes && y_bytes->size() == 32u) << "Invalid 'y' parameter";
+    std::array<uint8_t, 65> point;
+    point[0] = 0x04;
+    auto [x_dest, y_dest] = base::span(point).subspan<1, 64>().split_at<32>();
+    x_dest.copy_from(*x_bytes);
+    y_dest.copy_from(*y_bytes);
+    public_key = crypto::keypair::PublicKey::FromEcP256Point(point);
+    sig_kind = crypto::sign::SignatureKind::ECDSA_SHA256;
   } else {
     FAIL() << "Unsupported kty: " << *kty;
   }
@@ -316,10 +358,20 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
       signature_key_header->c_str(),
       base::NumberToString(*created_time).c_str());
 
-  ASSERT_TRUE(crypto::sign::Verify(sig_kind, *public_key,
-                                   base::as_byte_span(signature_base),
-                                   base::as_byte_span(*signature_bytes)))
-      << "Signature verification failed";
+  if (public_key->IsEc()) {
+    std::optional<std::vector<uint8_t>> der_sig =
+        crypto::ConvertEcdsaRawSignatureToDer(
+            *public_key, base::as_byte_span(*signature_bytes));
+    ASSERT_TRUE(der_sig) << "Invalid raw ECDSA signature";
+    ASSERT_TRUE(crypto::sign::Verify(
+        sig_kind, *public_key, base::as_byte_span(signature_base), *der_sig))
+        << "Signature verification failed";
+  } else {
+    ASSERT_TRUE(crypto::sign::Verify(sig_kind, *public_key,
+                                     base::as_byte_span(signature_base),
+                                     base::as_byte_span(*signature_bytes)))
+        << "Signature verification failed";
+  }
 
   if (out_jwk) {
     *out_jwk = std::move(jwk);
@@ -824,6 +876,72 @@ TEST_F(EmailVerificationRequestTest, MldsaAlgorithmSelection) {
         &status, &kb_jwt_alg));
     EXPECT_EQ(status, EmailVerificationRequestResult::kSuccess);
     EXPECT_EQ(kb_jwt_alg, test_case.alg);
+  }
+}
+
+// When an issuer advertises multiple algorithms, the browser selects according
+// to its own preference order (ML-DSA-44 > ML-DSA-65 > ML-DSA-87 > RS256 >
+// ES256 > Ed25519) regardless of the order advertised by the issuer, ignoring
+// unsupported entries.
+TEST_F(EmailVerificationRequestTest, AlgorithmPreferenceOrder) {
+  const struct {
+    const char* name;
+    std::vector<std::string> advertised;
+    const char* expected_alg;
+    crypto::keypair::PrivateKey (*generate_issuer_key)();
+  } kCases[] = {
+      {"prefers post-quantum ML-DSA-44 over classical algorithms",
+       {"RS256", "ES256", "Ed25519", "ML-DSA-44"},
+       "ML-DSA-44",
+       &crypto::keypair::PrivateKey::GenerateMldsa44},
+      {"prefers ML-DSA-44 over ML-DSA-65 and ML-DSA-87",
+       {"Ed25519", "ML-DSA-87", "ML-DSA-65", "ML-DSA-44"},
+       "ML-DSA-44",
+       &crypto::keypair::PrivateKey::GenerateMldsa44},
+      {"prefers ML-DSA-65 over ML-DSA-87 and classical algorithms",
+       {"RS256", "ML-DSA-87", "ML-DSA-65"},
+       "ML-DSA-65",
+       &crypto::keypair::PrivateKey::GenerateMldsa65},
+      {"prefers ML-DSA-87 over classical algorithms",
+       {"RS256", "Ed25519", "ML-DSA-87"},
+       "ML-DSA-87",
+       &crypto::keypair::PrivateKey::GenerateMldsa87},
+      {"prefers RS256 over ES256 and Ed25519",
+       {"Ed25519", "ES256", "RS256"},
+       "RS256",
+       &crypto::keypair::PrivateKey::GenerateRsa2048},
+      {"prefers RS256 over legacy EdDSA",
+       {"EdDSA", "RS256"},
+       "RS256",
+       &crypto::keypair::PrivateKey::GenerateRsa2048},
+      {"prefers ES256 over Ed25519 when Ed25519 is listed first",
+       {"Ed25519", "ES256"},
+       "ES256",
+       &crypto::keypair::PrivateKey::GenerateEcP256},
+      {"prefers ES256 over Ed25519 when ES256 is listed first",
+       {"ES256", "Ed25519"},
+       "ES256",
+       &crypto::keypair::PrivateKey::GenerateEcP256},
+      {"ignores unsupported algorithms before supported ones",
+       {"HS256", "none", "Ed25519"},
+       "Ed25519",
+       &crypto::keypair::PrivateKey::GenerateEd25519},
+      {"falls back to Ed25519 via legacy EdDSA when nothing higher is offered",
+       {"HS256", "EdDSA"},
+       "Ed25519",
+       &crypto::keypair::PrivateKey::GenerateEd25519},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    auto status =
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm;
+    std::string kb_jwt_alg;
+    ASSERT_NO_FATAL_FAILURE(RunVerificationWithKey(
+        test_case.generate_issuer_key(), test_case.advertised,
+        test_case.expected_alg, test_case.expected_alg, &status, &kb_jwt_alg));
+    EXPECT_EQ(status, EmailVerificationRequestResult::kSuccess);
+    EXPECT_EQ(kb_jwt_alg, test_case.expected_alg);
   }
 }
 

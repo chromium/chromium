@@ -4,6 +4,7 @@
 
 #include "content/browser/webid/delegation/email_verification_request.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -46,6 +47,58 @@ using JwksResultOrError = EmailVerificationRequest::JwksResultOrError;
 using TokenResultOrError = EmailVerificationRequest::TokenResultOrError;
 using WellKnownOrError = EmailVerificationRequest::WellKnownOrError;
 using blink::mojom::EmailVerificationRequestResult;
+
+// Browser preference order when an issuer advertises multiple algorithms in
+// `signing_alg_values_supported`: prefer post-quantum ML-DSA over classical
+// schemes (with ML-DSA-44 preferred first per //crypto/README.md to balance
+// security margin and HTTP header size), and among classical schemes prefer
+// RS256 over 256-bit elliptic curves (ES256, Ed25519) as the interim fallback
+// while issuers migrate to post-quantum algorithms
+// (ML-DSA-44 > ML-DSA-65 > ML-DSA-87 > RS256 > ES256 > Ed25519), regardless of
+// the order listed by the issuer. Unsupported identifiers advertised alongside
+// supported ones are ignored.
+//
+// The Email Verification Protocol requires issuers to advertise fully-specified
+// identifiers (RFC 9864), so "Ed25519" is preferred over "EdDSA".
+//
+// TODO(crbug.com/561405995): drop "EdDSA" once no deployed issuer advertises
+// it. It is accepted alongside "Ed25519" only while deployed issuers migrate
+// off it.
+//
+// TODO(crbug.com/593520518, crbug.com/593520521): Deprecate and remove
+// classical signing algorithms once issuers have migrated to post-quantum
+// algorithms.
+struct AlgorithmPreference {
+  std::string_view alg;
+  crypto::keypair::PrivateKey (*generate)();
+};
+
+// Wrap `PrivateKey::Generate*` in non-capturing lambdas rather than taking
+// their addresses directly: `crypto::keypair::PrivateKey` is `dllimport` on
+// Windows component builds, so its method addresses are not constant
+// expressions.
+constexpr AlgorithmPreference kPreferredAlgorithms[] = {
+    {"ML-DSA-44",
+     [] { return crypto::keypair::PrivateKey::GenerateMldsa44(); }},
+    {"ML-DSA-65",
+     [] { return crypto::keypair::PrivateKey::GenerateMldsa65(); }},
+    {"ML-DSA-87",
+     [] { return crypto::keypair::PrivateKey::GenerateMldsa87(); }},
+    {"RS256", [] { return crypto::keypair::PrivateKey::GenerateRsa2048(); }},
+    {"ES256", [] { return crypto::keypair::PrivateKey::GenerateEcP256(); }},
+    {"Ed25519", [] { return crypto::keypair::PrivateKey::GenerateEd25519(); }},
+    {"EdDSA", [] { return crypto::keypair::PrivateKey::GenerateEd25519(); }},
+};
+
+std::unique_ptr<crypto::keypair::PrivateKey> SelectSigningKey(
+    const std::vector<std::string>& signing_alg_values_supported) {
+  for (const auto& pref : kPreferredAlgorithms) {
+    if (std::ranges::contains(signing_alg_values_supported, pref.alg)) {
+      return std::make_unique<crypto::keypair::PrivateKey>(pref.generate());
+    }
+  }
+  return nullptr;
+}
 
 std::string CreateContentDigestHeader(const std::string& post_data) {
   std::array<uint8_t, 32> digest = crypto::hash::Sha256(post_data);
@@ -615,45 +668,8 @@ void EmailVerificationRequest::Verify(
   }
   // Both conditions are met! Proceed to generate keypair and send request.
 
-  // TODO(crbug.com/380367784): understand and document why RSA was
-  // preferred over ECDSA here.
-  std::unique_ptr<crypto::keypair::PrivateKey> private_key;
-  for (const auto& supported_alg : result.signing_alg_values_supported) {
-    // The Email Verification Protocol requires issuers to advertise
-    // fully-specified identifiers, so "Ed25519" is the spelling to expect
-    // here.
-    //
-    // TODO(crbug.com/561405995): drop "EdDSA" once no deployed issuer
-    // advertises it. It is accepted alongside "Ed25519" only while deployed
-    // issuers migrate off it.
-    if (supported_alg == "Ed25519" || supported_alg == "EdDSA") {
-      private_key = std::make_unique<crypto::keypair::PrivateKey>(
-          crypto::keypair::PrivateKey::GenerateEd25519());
-      break;
-    } else if (supported_alg == "RS256") {
-      private_key = std::make_unique<crypto::keypair::PrivateKey>(
-          crypto::keypair::PrivateKey::GenerateRsa2048());
-      break;
-    } else if (supported_alg == "ES256") {
-      private_key = std::make_unique<crypto::keypair::PrivateKey>(
-          crypto::keypair::PrivateKey::GenerateEcP256());
-      break;
-    } else if (supported_alg == "ML-DSA-44") {
-      private_key = std::make_unique<crypto::keypair::PrivateKey>(
-          crypto::keypair::PrivateKey::GenerateMldsa44());
-      break;
-    } else if (supported_alg == "ML-DSA-65") {
-      private_key = std::make_unique<crypto::keypair::PrivateKey>(
-          crypto::keypair::PrivateKey::GenerateMldsa65());
-      break;
-    } else if (supported_alg == "ML-DSA-87") {
-      private_key = std::make_unique<crypto::keypair::PrivateKey>(
-          crypto::keypair::PrivateKey::GenerateMldsa87());
-      break;
-    }
-    // TODO(crbug.com/380367784): figure out what to do if we get an unsupported
-    // algorithm here (should we reject? ignore?).
-  }
+  std::unique_ptr<crypto::keypair::PrivateKey> private_key =
+      SelectSigningKey(result.signing_alg_values_supported);
 
   if (!private_key) {
     CompleteVerifyRequest(
