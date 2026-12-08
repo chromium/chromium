@@ -18,7 +18,6 @@
 #include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/buildflags.h"
-#include "components/password_manager/content/browser/content_password_manager_driver.h"
 #include "components/password_manager/content/browser/content_password_manager_driver_factory.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_quality_logger_interface.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_web_content_interface.h"
@@ -67,15 +66,6 @@ ChromeActorLoginDelegateClient::GetPasswordManagerClient() {
           password_manager::ContentPasswordManagerDriverFactory::
               FromWebContents(&GetWebContents())) {
     return driver_factory->password_client();
-  }
-  return nullptr;
-}
-
-password_manager::PasswordManagerDriver*
-ChromeActorLoginDelegateClient::GetPasswordManagerDriverForMainFrame() {
-  if (content::RenderFrameHost* rfh = GetWebContents().GetPrimaryMainFrame()) {
-    return password_manager::ContentPasswordManagerDriver::
-        GetForRenderFrameHost(rfh);
   }
   return nullptr;
 }

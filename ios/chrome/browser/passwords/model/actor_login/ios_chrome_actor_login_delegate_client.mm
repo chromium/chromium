@@ -8,7 +8,6 @@
 #import "components/password_manager/core/browser/actor_login/internal/actor_login_web_content_interface.h"
 #import "components/password_manager/core/browser/password_form_cache.h"
 #import "components/password_manager/core/browser/password_manager.h"
-#import "components/password_manager/ios/ios_password_manager_driver_factory.h"
 #import "components/password_manager/ios/password_manager_java_script_feature.h"
 #import "components/password_manager/ios/shared_password_controller.h"
 #import "components/prefs/pref_service.h"
@@ -79,18 +78,6 @@ IOSChromeActorLoginDelegateClient::GetPasswordManagerClient() {
     return helper->GetPasswordManagerClient();
   }
   return nullptr;
-}
-
-password_manager::PasswordManagerDriver*
-IOSChromeActorLoginDelegateClient::GetPasswordManagerDriverForMainFrame() {
-  web::WebFramesManager* frames_manager =
-      password_manager::PasswordManagerJavaScriptFeature::GetInstance()
-          ->GetWebFramesManager(web_state_);
-  web::WebFrame* main_frame =
-      frames_manager ? frames_manager->GetMainWebFrame() : nullptr;
-  return main_frame ? IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
-                          web_state_, main_frame)
-                    : nullptr;
 }
 
 ukm::SourceId

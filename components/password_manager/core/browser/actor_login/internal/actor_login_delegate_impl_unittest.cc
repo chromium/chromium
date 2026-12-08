@@ -158,10 +158,6 @@ class MockPasswordManagerDriver
 
   MOCK_METHOD(bool, IsInPrimaryMainFrame, (), (const, override));
   MOCK_METHOD(bool, IsNestedWithinFencedFrame, (), (const, override));
-  MOCK_METHOD(password_manager::PasswordManagerInterface*,
-              GetPasswordManager,
-              (),
-              (override));
   MOCK_METHOD(void,
               CheckViewAreaVisible,
               (autofill::FieldRendererId, base::OnceCallback<void(bool)>),
@@ -197,8 +193,7 @@ class ActorLoginDelegateImplTest : public testing::Test {
     mock_cleaning_service_ =
         std::make_unique<NiceMock<MockActorLoginPermissionCleaningService>>();
     delegate_client_ = std::make_unique<FakeActorLoginDelegateClient>(
-        &prefs_, test_origin_, &mock_driver_, &client_,
-        mock_cleaning_service_.get());
+        &prefs_, test_origin_, &client_, mock_cleaning_service_.get());
 
     delegate_ =
         ActorLoginDelegateImpl::CreateForUserData(delegate_client_.get());
@@ -231,8 +226,6 @@ class ActorLoginDelegateImplTest : public testing::Test {
   }
 
   void SetUpGetCredentialsDeps() {
-    ON_CALL(mock_driver_, GetPasswordManager())
-        .WillByDefault(Return(&mock_password_manager_));
     ON_CALL(mock_password_manager_, GetPasswordFormCache())
         .WillByDefault(Return(&mock_form_cache_));
     ON_CALL(mock_form_cache_, GetFormManagers())
@@ -312,25 +305,22 @@ TEST_F(ActorLoginDelegateImplTest, GetCredentialsSuccess_FeatureOn) {
   EXPECT_TRUE(future.Get().value().empty());
 }
 
-#if BUILDFLAG(IS_ANDROID)
 TEST_F(ActorLoginDelegateImplTest, GetCredentials_NullClient) {
   base::test::ScopedFeatureList scoped_feature_list(
       password_manager::features::kActorLogin);
   SetUpGetCredentialsDeps();
   EXPECT_CALL(mock_form_cache_, GetFormManagers()).Times(0);
 
-  // Create a delegate with nullptr client and nullptr driver.
-  ActorLoginDelegateImpl::RemoveFromUserDataForTesting(delegate_client_.get());
+  // Create a delegate with nullptr client.
+  delegate_client_->WebContentsDestroyed();
   delegate_ = nullptr;
   delegate_client_ = std::make_unique<FakeActorLoginDelegateClient>(
-      &prefs_, test_origin_, &mock_driver_, nullptr,
-      mock_cleaning_service_.get());
-  auto* delegate =
-      ActorLoginDelegateImpl::CreateForUserData(delegate_client_.get());
+      &prefs_, test_origin_, nullptr, mock_cleaning_service_.get());
+  delegate_ = ActorLoginDelegateImpl::CreateForUserData(delegate_client_.get());
 
   base::test::TestFuture<CredentialsOrError> future;
-  delegate->GetCredentials(/*has_sign_in_with_google_button=*/false,
-                           mqls_logger(), future.GetCallback());
+  delegate_->GetCredentials(/*has_sign_in_with_google_button=*/false,
+                            mqls_logger(), future.GetCallback());
 
   ASSERT_TRUE(future.Get().has_value());
   EXPECT_TRUE(future.Get().value().empty());
@@ -346,23 +336,22 @@ TEST_F(ActorLoginDelegateImplTest, GetCredentials_NullClient_HasPasswords) {
   SetUpGetCredentialsDeps();
   EXPECT_CALL(mock_form_cache_, GetFormManagers()).Times(0);
 
-  // Create a delegate with nullptr client and nullptr driver.
-  ActorLoginDelegateImpl::RemoveFromUserDataForTesting(delegate_client_.get());
+  // Create a delegate with nullptr client.
+  delegate_client_->WebContentsDestroyed();
   delegate_ = nullptr;
   delegate_client_ = std::make_unique<FakeActorLoginDelegateClient>(
-      &prefs_, test_origin_, &mock_driver_, nullptr,
-      mock_cleaning_service_.get());
-  auto* delegate =
-      ActorLoginDelegateImpl::CreateForUserData(delegate_client_.get());
+      &prefs_, test_origin_, nullptr, mock_cleaning_service_.get());
+  delegate_ = ActorLoginDelegateImpl::CreateForUserData(delegate_client_.get());
 
   base::test::TestFuture<CredentialsOrError> future;
-  delegate->GetCredentials(/*has_sign_in_with_google_button=*/false,
-                           mqls_logger(), future.GetCallback());
+  delegate_->GetCredentials(/*has_sign_in_with_google_button=*/false,
+                            mqls_logger(), future.GetCallback());
 
   ASSERT_TRUE(future.Get().has_value());
   EXPECT_TRUE(future.Get().value().empty());
 }
 
+#if BUILDFLAG(IS_ANDROID)
 TEST_F(ActorLoginDelegateImplTest,
        GetCredentials_UsingThirdPartyPasswordManager) {
   base::test::ScopedFeatureList scoped_feature_list(

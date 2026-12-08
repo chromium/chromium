@@ -25,7 +25,6 @@ class TranslateManager;
 
 namespace password_manager {
 class PasswordManagerClient;
-class PasswordManagerDriver;
 }  // namespace password_manager
 
 namespace actor_login {
@@ -60,11 +59,6 @@ class ActorLoginDelegateClient : public base::SupportsUserData {
   // user is using a third-party password manager on Android.
   virtual password_manager::PasswordManagerClient*
   GetPasswordManagerClient() = 0;
-
-  // Returns the password manager driver associated with the primary main frame
-  // of the page.
-  virtual password_manager::PasswordManagerDriver*
-  GetPasswordManagerDriverForMainFrame() = 0;
 
   // Returns the UKM source ID associated with the primary main frame of the
   // page.

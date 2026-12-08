@@ -24,7 +24,6 @@ class ActorLoginWebContentInterface;
 
 namespace password_manager {
 class PasswordManagerClient;
-class PasswordManagerDriver;
 }  // namespace password_manager
 
 namespace actor_login {
@@ -38,7 +37,6 @@ class FakeActorLoginDelegateClient : public ActorLoginDelegateClient {
   FakeActorLoginDelegateClient(
       PrefService* prefs,
       const url::Origin& origin,
-      password_manager::PasswordManagerDriver* driver,
       password_manager::PasswordManagerClient* client,
       ActorLoginPermissionCleaningService* cleaning_service);
   ~FakeActorLoginDelegateClient() override;
@@ -48,8 +46,6 @@ class FakeActorLoginDelegateClient : public ActorLoginDelegateClient {
       ActorLoginWebContentInterface* web_interface) override;
   PrefService* GetPrefs() override;
   password_manager::PasswordManagerClient* GetPasswordManagerClient() override;
-  password_manager::PasswordManagerDriver*
-  GetPasswordManagerDriverForMainFrame() override;
   ukm::SourceId GetPageUkmSourceIdForMainFrame() override;
   url::Origin GetLastCommittedOriginForMainFrame() override;
   translate::TranslateManager* GetTranslateManager() override;
@@ -115,7 +111,6 @@ class FakeActorLoginDelegateClient : public ActorLoginDelegateClient {
   raw_ptr<PrefService> prefs_ = nullptr;
   bool test_requires_federated_button_click_ = false;
   url::Origin origin_;
-  raw_ptr<password_manager::PasswordManagerDriver> driver_ = nullptr;
   raw_ptr<password_manager::PasswordManagerClient> client_ = nullptr;
   raw_ptr<ActorLoginPermissionCleaningService> cleaning_service_ = nullptr;
   raw_ptr<ActorLoginWebContentInterface> web_interface_ = nullptr;

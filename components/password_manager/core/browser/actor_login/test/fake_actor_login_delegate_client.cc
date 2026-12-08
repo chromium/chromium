@@ -45,12 +45,10 @@ class FakeActorLoginFederatedCredentialFetcher
 FakeActorLoginDelegateClient::FakeActorLoginDelegateClient(
     PrefService* prefs,
     const url::Origin& origin,
-    password_manager::PasswordManagerDriver* driver,
     password_manager::PasswordManagerClient* client,
     ActorLoginPermissionCleaningService* cleaning_service)
     : prefs_(prefs),
       origin_(origin),
-      driver_(driver),
       client_(client),
       cleaning_service_(cleaning_service) {}
 
@@ -68,11 +66,6 @@ PrefService* FakeActorLoginDelegateClient::GetPrefs() {
 password_manager::PasswordManagerClient*
 FakeActorLoginDelegateClient::GetPasswordManagerClient() {
   return client_;
-}
-
-password_manager::PasswordManagerDriver*
-FakeActorLoginDelegateClient::GetPasswordManagerDriverForMainFrame() {
-  return driver_;
 }
 
 ukm::SourceId FakeActorLoginDelegateClient::GetPageUkmSourceIdForMainFrame() {

@@ -29,13 +29,12 @@
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager.h"
-#include "components/password_manager/core/browser/password_manager_driver.h"
+#include "components/password_manager/core/browser/password_manager_client.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/prefs/pref_service.h"
 #include "url/origin.h"
 
 using password_manager::PasswordForm;
-using password_manager::PasswordManagerDriver;
 using password_manager::PasswordManagerInterface;
 namespace actor_login {
 
@@ -117,24 +116,21 @@ void ActorLoginDelegateImpl::GetCredentials(
 
   std::vector<std::unique_ptr<ActorLoginCredentialsFetcher>> fetchers;
 
-  bool can_fetch_passwords = true;
+  bool can_fetch_passwords = password_manager_client_ != nullptr;
 #if BUILDFLAG(IS_ANDROID)
   // `password_manager_client_` can be null on Android when using third-party
   // password manager. In this case we can still support FedCM. Checking
   // kAutofillUsingPlatformAutofill is currently redundant but it's possible
   // that in the future we start supporting third-party password manager through
   // password manager client, so check the pref for future-proofing.
-  can_fetch_passwords = password_manager_client_ &&
+  can_fetch_passwords = can_fetch_passwords &&
                         !actor_login_delegate_client_->GetPrefs()->GetBoolean(
                             autofill::prefs::kAutofillUsingPlatformAutofill);
 #endif
   if (can_fetch_passwords) {
-    PasswordManagerDriver* driver =
-        actor_login_delegate_client_->GetPasswordManagerDriverForMainFrame();
-    CHECK(driver);
     fetchers.push_back(std::make_unique<ActorLoginPasswordCredentialsFetcher>(
-        request_origin, password_manager_client_, driver->GetPasswordManager(),
-        mqls_logger));
+        request_origin, password_manager_client_,
+        password_manager_client_->GetPasswordManager(), mqls_logger));
   }
 
   if (has_sign_in_with_google_button) {
@@ -217,14 +213,12 @@ void ActorLoginDelegateImpl::AttemptLogin(
     return;
   }
 
-  PasswordManagerDriver* driver =
-      actor_login_delegate_client_->GetPasswordManagerDriverForMainFrame();
-  CHECK(driver);
-  PasswordManagerInterface* password_manager = driver->GetPasswordManager();
-  CHECK(password_manager);
-  // Attempting to fill a password means that we have client because
+  // Attempting to fill a password means that we have a client because
   // `GetCredentials` returned a password credential.
   CHECK(password_manager_client_);
+  PasswordManagerInterface* password_manager =
+      password_manager_client_->GetPasswordManager();
+  CHECK(password_manager);
   credential_filler_ = std::make_unique<ActorLoginCredentialFiller>(
       origin, credential, should_store_permission, password_manager_client_,
       mqls_logger, attempt_login_tool_start_time,

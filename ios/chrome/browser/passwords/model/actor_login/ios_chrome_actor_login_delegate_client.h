@@ -55,8 +55,6 @@ class IOSChromeActorLoginDelegateClient
       actor_login::ActorLoginWebContentInterface* web_interface) override;
   PrefService* GetPrefs() override;
   password_manager::PasswordManagerClient* GetPasswordManagerClient() override;
-  password_manager::PasswordManagerDriver*
-  GetPasswordManagerDriverForMainFrame() override;
   ukm::SourceId GetPageUkmSourceIdForMainFrame() override;
   url::Origin GetLastCommittedOriginForMainFrame() override;
   translate::TranslateManager* GetTranslateManager() override;
