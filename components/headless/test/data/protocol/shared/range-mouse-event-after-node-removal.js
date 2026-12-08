@@ -22,7 +22,7 @@
   `);
 
   const origVal =
-      await session.evaluate(`document.getElementById('input').value`);
+      await session.evaluate('document.getElementById(\'input\').value');
   testRunner.log(`Original value: ${origVal}`);
   const rect = JSON.parse(await session.evaluate(`
       JSON.stringify(document.getElementById('input').getBoundingClientRect())
@@ -60,7 +60,7 @@
     clickCount: 1,
   });
   const finalVal =
-      await session.evaluate(`document.getElementById('input').value`);
+      await session.evaluate('document.getElementById(\'input\').value');
   testRunner.log(`Final value: ${finalVal}`);
 
   testRunner.completeTest();

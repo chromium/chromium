@@ -51,7 +51,7 @@
     const {bounds} = (await dp.Browser.getWindowBounds({windowId})).result;
 
     testRunner.log(
-        `Window` +
+        'Window' +
         ` ${bounds.left},${bounds.top} ${bounds.width}x${bounds.height}` +
         `, screen ${screen}`);
   }

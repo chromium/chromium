@@ -42,7 +42,7 @@
   `);
 
   httpInterceptor.addResponse(
-      'https://example.com/page2.html', `<body>Page2</body>`);
+      'https://example.com/page2.html', '<body>Page2</body>');
 
   await dp.Browser.grantPermissions({permissions: ['windowManagement']});
 

@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
-  await testRunner.startBlank(`Test page enable in hidden target`);
+  await testRunner.startBlank('Test page enable in hidden target');
 
   function testRunnerLog() {
     testRunner.log(

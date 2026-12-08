@@ -16,7 +16,7 @@
   `;
 
   const {session, dp} = await testRunner.startHTML(
-      html, `Tests browser window minimize, restore and focus.`);
+      html, 'Tests browser window minimize, restore and focus.');
 
   await dp.Runtime.enable();
 
@@ -45,8 +45,8 @@
 
   async function logWindowState(text, windowId) {
     const {result: {bounds}} = await dp.Browser.getWindowBounds({windowId});
-    const visibilityState = await session.evaluate(`document.visibilityState`);
-    const hasFocus = await session.evaluate(`document.hasFocus()`);
+    const visibilityState = await session.evaluate('document.visibilityState');
+    const hasFocus = await session.evaluate('document.hasFocus()');
     testRunner.log(`${text}: ${bounds.windowState} ${
         visibilityState} hasFocus=${hasFocus}`);
   }

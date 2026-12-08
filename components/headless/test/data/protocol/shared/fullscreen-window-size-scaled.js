@@ -7,7 +7,7 @@
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {dp} = await testRunner.startBlank(
-      `Tests scaled fullscreen browser window size.`);
+      'Tests scaled fullscreen browser window size.');
 
   await dp.Page.enable();
 

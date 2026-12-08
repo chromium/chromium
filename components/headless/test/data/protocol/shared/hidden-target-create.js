@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
-  await testRunner.startBlank(`Test creating hidden target`);
+  await testRunner.startBlank('Test creating hidden target');
 
   const existingTargets = new Set();
 
@@ -64,11 +64,11 @@
   // Verify the hidden target's session is available.
   testRunnerLog(
       filterTargets(await hiddenSession.protocol.Target.getTargets()),
-      `Filtered targets via hidden target's session: `);
+      'Filtered targets via hidden target\'s session: ');
   // Verify the hidden target is visible from the browser session.
   testRunnerLog(
       filterTargets(await testRunner.browserP().Target.getTargets()),
-      `Filtered targets via browser session: `);
+      'Filtered targets via browser session: ');
 
   testRunnerLog('Disconnect the parent session');
   newBrowserSession.disconnect();
@@ -78,12 +78,12 @@
   // Verify the hidden target's session is closed.
   testRunnerLog(
       filterTargets(await hiddenSession.protocol.Target.getTargets()),
-      `Expected error response: `);
+      'Expected error response: ');
 
   // Verify the hidden target is not present anymore.
   testRunnerLog(
       filterTargets(await testRunner.browserP().Target.getTargets()),
-      `Filtered targets via browser session: `);
+      'Filtered targets via browser session: ');
 
   testRunner.completeTest();
 });

@@ -48,7 +48,7 @@
     await loadPngAndCountPixelColor(pngBase64);
     if (seenGreen > 2 && seenBlue > 2) {
       await dp.Page.stopScreencast();
-      testRunner.log(`Seen both green and blue page backgrounds.`);
+      testRunner.log('Seen both green and blue page backgrounds.');
       testRunner.completeTest();
     }
 

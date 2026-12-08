@@ -4,7 +4,7 @@
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {session} =
-      await testRunner.startBlank(`Test hidden targets synchronous close`);
+      await testRunner.startBlank('Test hidden targets synchronous close');
 
   const {result: {browserContextId}} =
       await testRunner.browserP().Target.createBrowserContext();
@@ -26,7 +26,7 @@
   for (let i = 0; i < 100; ++i) {
     const {result: {targetId: hiddenId}} =
         await mainSession.protocol.Target.createTarget({
-          url: `about:blank`,
+          url: 'about:blank',
           hidden: true,
           browserContextId,
         });

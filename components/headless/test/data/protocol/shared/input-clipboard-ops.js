@@ -10,7 +10,7 @@
   `;
 
   const {session, dp} = await testRunner.startHTML(
-      html, `Tests input field clipboard operations.`);
+      html, 'Tests input field clipboard operations.');
 
   async function logElementValue(id) {
     const value = await session.evaluate(`

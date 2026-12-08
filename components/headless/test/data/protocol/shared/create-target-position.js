@@ -4,7 +4,7 @@
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {session, dp} = await testRunner.startBlank(
-      `Tests Target.createTarget() window positioning.`);
+      'Tests Target.createTarget() window positioning.');
 
   const {targetId} = (await session.protocol.Target.createTarget({
                        'url': 'about:blank',

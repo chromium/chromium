@@ -6,7 +6,7 @@
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {page, session, dp} = await testRunner.startBlank(
-      `Tests browser window size larger than the desktop.`);
+      'Tests browser window size larger than the desktop.');
 
   const {result: {windowId}} = await dp.Browser.getWindowForTarget();
 
@@ -22,7 +22,7 @@
   testRunner.log(`get size: ${bounds.width}x${bounds.height}`);
 
   const value =
-      await session.evaluate(`window.outerWidth + 'x' + window.outerHeight`);
+      await session.evaluate('window.outerWidth + \'x\' + window.outerHeight');
   testRunner.log(`window size: ${value}`);
 
   testRunner.completeTest();

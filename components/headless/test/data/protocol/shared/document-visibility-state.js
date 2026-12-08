@@ -6,7 +6,7 @@
   const {session} =
       await testRunner.startBlank('Tests document.visibilityState upon start.');
 
-  const result = await session.evaluate(`document.visibilityState`);
+  const result = await session.evaluate('document.visibilityState');
 
   testRunner.log('document.visibilityState: ' + result);
 

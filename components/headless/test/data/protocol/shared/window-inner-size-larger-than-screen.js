@@ -6,7 +6,7 @@
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {page, session, dp} = await testRunner.startBlank(
-      `Tests Browser.setContentsSize larger than the current screen.`);
+      'Tests Browser.setContentsSize larger than the current screen.');
 
   const {result: {windowId}} = await dp.Browser.getWindowForTarget();
 
@@ -20,7 +20,7 @@
   await dp.Page.onceFrameResized();
 
   const value =
-      await session.evaluate(`window.innerWidth + 'x' + window.innerHeight`);
+      await session.evaluate('window.innerWidth + \'x\' + window.innerHeight');
   testRunner.log(`get contents size: ${value}`);
 
   testRunner.completeTest();

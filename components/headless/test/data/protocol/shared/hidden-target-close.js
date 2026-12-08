@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
-  await testRunner.startBlank(`Test closing hidden target`);
+  await testRunner.startBlank('Test closing hidden target');
 
   function testRunnerLog() {
     testRunner.log(
@@ -49,7 +49,7 @@
   // Verify the hidden target is visible from the browser session.
   testRunnerLog(
       filterTargets(await testRunner.browserP().Target.getTargets()),
-      `Filtered targets via browser session: `);
+      'Filtered targets via browser session: ');
 
   testRunnerLog('Close hidden target');
   testRunner.browserP().Target.closeTarget({targetId: hiddenTarget.targetId});
@@ -60,7 +60,7 @@
   // Verify the hidden target is not present anymore.
   testRunnerLog(
       filterTargets(await testRunner.browserP().Target.getTargets()),
-      `Filtered targets via browser session: `);
+      'Filtered targets via browser session: ');
 
   testRunner.completeTest();
 });

@@ -4,7 +4,7 @@
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   await testRunner.startBlank(
-      `Test creating hidden targets with invalid params`);
+      'Test creating hidden targets with invalid params');
 
   testRunner.log('Create hidden target');
 

@@ -7,7 +7,7 @@
     <html><body>Hello, headless world!</body></html>
   `;
   const {dp} = await testRunner.startHTML(
-      html, `Tests that printing PDF to a tiny page returns error.`);
+      html, 'Tests that printing PDF to a tiny page returns error.');
 
   // Print to a PDF with the page size smaller than default margins expecting
   // an error, not a renderer crash, see https://crbug.com/1430696.

@@ -6,13 +6,13 @@
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {page, session, dp} =
-      await testRunner.startBlank(`Tests browser window maximize and restore.`);
+      await testRunner.startBlank('Tests browser window maximize and restore.');
 
   await dp.Page.enable();
 
   async function logWindowState(text, windowId) {
     const {result: {bounds}} = await dp.Browser.getWindowBounds({windowId});
-    const visibilityState = await session.evaluate(`document.visibilityState`);
+    const visibilityState = await session.evaluate('document.visibilityState');
     testRunner.log(`${text}: ${bounds.windowState} ${visibilityState}`);
   }
 

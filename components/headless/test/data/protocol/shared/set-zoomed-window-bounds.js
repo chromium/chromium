@@ -17,15 +17,15 @@
         bounds.height} ${bounds.windowState}`);
   }
 
-  testRunner.log(`Initial state:`);
+  testRunner.log('Initial state:');
   await setAndLogWindowBounds({left: 10, top: 10, width: 700, height: 500});
 
   for (const state of ['maximized', 'fullscreen']) {
     testRunner.log(`Setting '${state}' state`);
     await setAndLogWindowBounds({windowState: state});
 
-    testRunner.log(`Restoring to normal state:`);
-    await setAndLogWindowBounds({windowState: `normal`});
+    testRunner.log('Restoring to normal state:');
+    await setAndLogWindowBounds({windowState: 'normal'});
   }
 
   testRunner.completeTest();

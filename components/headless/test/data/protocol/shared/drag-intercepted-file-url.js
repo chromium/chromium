@@ -7,7 +7,7 @@
       `
     <a href="file:///foo/bar">Drag Me!</a>
   `,
-      `Tests that disallowed URLs are filtered when dragging.`);
+      'Tests that disallowed URLs are filtered when dragging.');
 
   await dp.Input.setInterceptDrags({enabled: true});
 

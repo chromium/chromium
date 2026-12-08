@@ -6,7 +6,7 @@
 
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {session, dp} = await testRunner.startBlank(
-      `Tests Target.createTarget() window state handling.`);
+      'Tests Target.createTarget() window state handling.');
 
   async function tryCreateTarget(windowState) {
     const {targetId} =

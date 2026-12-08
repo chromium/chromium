@@ -6,7 +6,7 @@
 //
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {session, dp} =
-      await testRunner.startBlank(`Tests multiple screen configuration.`);
+      await testRunner.startBlank('Tests multiple screen configuration.');
 
   const HttpInterceptor =
       await testRunner.loadScriptAbsolute('../resources/http-interceptor.js');
@@ -26,7 +26,7 @@
     const screenDetails = await getScreenDetails();
     const screenDetailed = screenDetails.screens.map(s => {
       const lines = [
-        `Screen`,
+        'Screen',
         ` label='${s.label}'`,
         ` ${s.left},${s.top} ${s.width}x${s.height}`,
         ` avail=${s.availLeft},${s.availTop} ${s.availWidth}x${s.availHeight}`,

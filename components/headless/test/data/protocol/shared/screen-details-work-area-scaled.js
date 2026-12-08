@@ -15,7 +15,7 @@
   httpInterceptor.setDisableRequestedUrlsLogging(true);
 
   httpInterceptor.addResponse(
-      'https://example.com/index.html', `<html></html>`);
+      'https://example.com/index.html', '<html></html>');
 
   await dp.Browser.grantPermissions({permissions: ['windowManagement']});
 
