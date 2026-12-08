@@ -11,6 +11,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "content/browser/preloading/prefetch/prefetch_container_async_observer.h"
+#include "content/common/content_export.h"
 #include "content/public/browser/prefetch_handle.h"
 
 namespace content {
@@ -19,7 +20,7 @@ class PrefetchContainer;
 class PrefetchService;
 enum class PrefetchStatus;
 
-class PrefetchHandleImpl final : public PrefetchHandle {
+class CONTENT_EXPORT PrefetchHandleImpl final : public PrefetchHandle {
  public:
   PrefetchHandleImpl(base::WeakPtr<PrefetchService> prefetch_service,
                      base::WeakPtr<PrefetchContainer> prefetch_container);
@@ -37,6 +38,11 @@ class PrefetchHandleImpl final : public PrefetchHandle {
   bool IsAlive() const override;
   bool IsPrefetchStale() const override;
 
+  scoped_refptr<const PrefetchStalenessAtomicState>
+  GetStalenessAtomicStateForTesting() const {
+    return GetStalenessAtomicState();
+  }
+
   // TODO(crbug.com/390329781): The following methods are tentative interface
   // for incrementally migrating `//content/` internal code to `PrefetchHandle`.
   // Revisit the semantics when exposing for the public API.
@@ -48,7 +54,7 @@ class PrefetchHandleImpl final : public PrefetchHandle {
       PrefetchStatus prefetch_status_on_release_started_prefetch);
 
  protected:
-  scoped_refptr<PrefetchStalenessAtomicState> GetStalenessAtomicState()
+  scoped_refptr<const PrefetchStalenessAtomicState> GetStalenessAtomicState()
       const override;
 
  private:
@@ -74,7 +80,10 @@ class PrefetchHandleImpl final : public PrefetchHandle {
       prefetch_container_observer_;
   std::unique_ptr<AsyncObserverForCallback> prefetch_container_async_observer_;
 
-  scoped_refptr<PrefetchStalenessAtomicState> is_stale_;
+  // Shares `PrefetchContainer::GetStalenessAtomicState()` if
+  // `prefetch_container_` is non-null at the time of construction of this
+  // handle, or `nullptr` otherwise (always stale).
+  const scoped_refptr<const PrefetchStalenessAtomicState> is_stale_;
 
   std::optional<PrefetchStatus> prefetch_status_on_release_started_prefetch_;
 };

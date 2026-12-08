@@ -34,12 +34,15 @@ namespace content {
 class CONTENT_EXPORT PrefetchStalenessAtomicState
     : public base::RefCountedThreadSafe<PrefetchStalenessAtomicState> {
  public:
-  explicit PrefetchStalenessAtomicState(bool initial_is_stale = false);
+  PrefetchStalenessAtomicState();
 
   PrefetchStalenessAtomicState(const PrefetchStalenessAtomicState&) = delete;
   PrefetchStalenessAtomicState& operator=(const PrefetchStalenessAtomicState&) =
       delete;
 
+  // Called only by `PrefetchContainer::OnStale()`. Readers outside
+  // `PrefetchContainer` hold
+  // `scoped_refptr<const PrefetchStalenessAtomicState>`.
   void SetStale() { is_stale_.Set(); }
   bool IsStale() const { return is_stale_.IsSet(); }
 
@@ -89,15 +92,18 @@ class PrefetchHandle {
   virtual bool IsAlive() const = 0;
 
   // Returns true if the prefetch is stale. Please see
-  // `PrefetchContainer::IsPrefetchStale()` for more details.
+  // `PrefetchContainer::GetStalenessAtomicState()` for more details.
   virtual bool IsPrefetchStale() const = 0;
 
  protected:
   friend class CrossThreadPrefetchHandle;
 
-  // Returns the shared atomic staleness state for cross-thread access.
-  virtual scoped_refptr<PrefetchStalenessAtomicState> GetStalenessAtomicState()
-      const = 0;
+  // Returns the shared atomic staleness state for cross-thread access. May
+  // return `nullptr` when this handle has no associated prefetch (e.g. when a
+  // duplicate request was merged into an existing prefetch), representing an
+  // always-stale handle.
+  virtual scoped_refptr<const PrefetchStalenessAtomicState>
+  GetStalenessAtomicState() const = 0;
 };
 
 // The cross-thread version of `PrefetchHandle` that can be owned by any thread.
@@ -121,19 +127,21 @@ class CONTENT_EXPORT CrossThreadPrefetchHandle final {
   CrossThreadPrefetchHandle& operator=(CrossThreadPrefetchHandle&& other);
 
   // Returns true if the prefetch is stale. Please see
-  // `PrefetchContainer::IsPrefetchStale()` for more details.
+  // `PrefetchContainer::GetStalenessAtomicState()` for more details.
   bool IsPrefetchStale() const;
 
  private:
   explicit CrossThreadPrefetchHandle(
       std::unique_ptr<content::PrefetchHandle> prefetch_handle,
-      scoped_refptr<PrefetchStalenessAtomicState> is_stale);
+      scoped_refptr<const PrefetchStalenessAtomicState> is_stale);
   void Reset();
 
   // Must be destructed and dereferenced only on the UI thread.
   std::unique_ptr<content::PrefetchHandle> prefetch_handle_on_ui_thread_;
 
-  scoped_refptr<PrefetchStalenessAtomicState> is_stale_;
+  // Null if the underlying `PrefetchHandle` had no associated prefetch (always
+  // stale), or after move/`Reset()`.
+  scoped_refptr<const PrefetchStalenessAtomicState> is_stale_;
 };
 
 }  // namespace content

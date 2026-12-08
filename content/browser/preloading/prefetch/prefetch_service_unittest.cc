@@ -48,6 +48,7 @@
 #include "content/browser/preloading/prefetch/prefetch_container.h"
 #include "content/browser/preloading/prefetch/prefetch_document_manager.h"
 #include "content/browser/preloading/prefetch/prefetch_features.h"
+#include "content/browser/preloading/prefetch/prefetch_handle_impl.h"
 #include "content/browser/preloading/prefetch/prefetch_match_resolver.h"
 #include "content/browser/preloading/prefetch/prefetch_params.h"
 #include "content/browser/preloading/prefetch/prefetch_request.h"
@@ -5759,6 +5760,12 @@ class PrefetchServiceIsPrefetchStaleTest : public PrefetchServiceTest {
     CHECK(prefetch_container);
     EXPECT_EQ(prefetch_container->GetLoadState(),
               PrefetchContainer::LoadState::kStarted);
+    EXPECT_FALSE(prefetch_container->GetStalenessAtomicState()->IsStale());
+    if constexpr (std::is_same_v<HandleOrContainerType, PrefetchHandle>) {
+      EXPECT_EQ(static_cast<PrefetchHandleImpl*>(handle_or_container.get())
+                    ->GetStalenessAtomicStateForTesting(),
+                prefetch_container->GetStalenessAtomicState());
+    }
     CheckIsStale(*handle_or_container, false);
     return {std::move(handle_or_container), prefetch_container};
   }
@@ -5807,6 +5814,11 @@ class PrefetchServiceIsPrefetchStaleTest : public PrefetchServiceTest {
     auto [merged_handle, existing_container] =
         MakeUnstartedHandleFromEmbedder<HandleOrContainerType>(kUrl);
     EXPECT_EQ(existing_container.get(), prefetch_container.get());
+    if constexpr (std::is_same_v<HandleOrContainerType, PrefetchHandle>) {
+      EXPECT_EQ(static_cast<PrefetchHandleImpl*>(merged_handle.get())
+                    ->GetStalenessAtomicStateForTesting(),
+                nullptr);
+    }
     CheckIsStale(*merged_handle, true);
     CheckIsStale(*handle, false);
   }
@@ -5821,6 +5833,13 @@ class PrefetchServiceIsPrefetchStaleTest : public PrefetchServiceTest {
     ASSERT_TRUE(ineligible_container);
     ASSERT_EQ(ineligible_container->GetLoadState(),
               PrefetchContainer::LoadState::kFailedIneligible);
+    EXPECT_TRUE(ineligible_container->GetStalenessAtomicState()->IsStale());
+    if constexpr (std::is_same_v<HandleOrContainerType, PrefetchHandle>) {
+      EXPECT_EQ(
+          static_cast<PrefetchHandleImpl*>(ineligible_handle_or_container.get())
+              ->GetStalenessAtomicStateForTesting(),
+          ineligible_container->GetStalenessAtomicState());
+    }
 
     CheckIsStale(*ineligible_handle_or_container, true);
   }

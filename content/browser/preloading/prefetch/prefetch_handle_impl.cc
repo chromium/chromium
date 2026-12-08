@@ -14,8 +14,7 @@ namespace content {
 class PrefetchHandleImpl::PrefetchContainerObserverForCallback final
     : public PrefetchContainerObserver {
  public:
-  explicit PrefetchContainerObserverForCallback(
-      scoped_refptr<PrefetchStalenessAtomicState> is_stale);
+  PrefetchContainerObserverForCallback() = default;
   ~PrefetchContainerObserverForCallback() override = default;
 
   // Not movable nor copyable.
@@ -47,7 +46,6 @@ class PrefetchHandleImpl::PrefetchContainerObserverForCallback final
   void OnPrefetchStale(const PrefetchContainer& prefetch_container) override;
 
  private:
-  scoped_refptr<PrefetchStalenessAtomicState> is_stale_;
   base::RepeatingCallback<void(const network::mojom::URLResponseHead&)>
       on_prefetch_head_received_;
   base::RepeatingCallback<void(
@@ -55,13 +53,6 @@ class PrefetchHandleImpl::PrefetchContainerObserverForCallback final
       const std::optional<int>& response_code)>
       on_prefetch_completed_or_failed_;
 };
-
-PrefetchHandleImpl::PrefetchContainerObserverForCallback::
-    PrefetchContainerObserverForCallback(
-        scoped_refptr<PrefetchStalenessAtomicState> is_stale)
-    : is_stale_(std::move(is_stale)) {
-  CHECK(is_stale_);
-}
 
 void PrefetchHandleImpl::PrefetchContainerObserverForCallback::
     SetOnPrefetchHeadReceivedCallback(
@@ -84,7 +75,9 @@ void PrefetchHandleImpl::PrefetchContainerObserverForCallback::
 
 void PrefetchHandleImpl::PrefetchContainerObserverForCallback::OnPrefetchStale(
     const PrefetchContainer& prefetch_container) {
-  is_stale_->SetStale();
+  // Nothing to do here: `PrefetchHandleImpl::is_stale_` shares
+  // `PrefetchContainer::GetStalenessAtomicState()`, which is already updated
+  // by `PrefetchContainer` before notifying `OnPrefetchStale()`.
 }
 
 void PrefetchHandleImpl::PrefetchContainerObserverForCallback::
@@ -142,20 +135,22 @@ PrefetchHandleImpl::PrefetchHandleImpl(
     base::WeakPtr<PrefetchContainer> prefetch_container)
     : prefetch_service_(std::move(prefetch_service)),
       prefetch_container_(std::move(prefetch_container)),
-      is_stale_(base::MakeRefCounted<PrefetchStalenessAtomicState>(
-          !prefetch_container_ || prefetch_container_->IsPrefetchStale())) {
+      is_stale_(prefetch_container_
+                    ? prefetch_container_->GetStalenessAtomicState()
+                    : nullptr) {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
   CHECK(prefetch_service_);
+  CHECK_EQ((prefetch_container_ != nullptr), (is_stale_ != nullptr));
   // Note that `prefetch_container_` can be nullptr.
 
   if (base::FeatureList::IsEnabled(
           features::kPrefetchAsyncPrefetchHandleCallback)) {
     prefetch_container_async_observer_ = AsyncObserverForCallback::Create(
-        std::make_unique<PrefetchContainerObserverForCallback>(is_stale_));
+        std::make_unique<PrefetchContainerObserverForCallback>());
     CHECK(prefetch_container_async_observer_);
   } else {
     prefetch_container_observer_ =
-        std::make_unique<PrefetchContainerObserverForCallback>(is_stale_);
+        std::make_unique<PrefetchContainerObserverForCallback>();
   }
 
   if (prefetch_container_) {
@@ -223,10 +218,10 @@ bool PrefetchHandleImpl::IsAlive() const {
 
 bool PrefetchHandleImpl::IsPrefetchStale() const {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
-  return is_stale_->IsStale();
+  return !is_stale_ || is_stale_->IsStale();
 }
 
-scoped_refptr<PrefetchStalenessAtomicState>
+scoped_refptr<const PrefetchStalenessAtomicState>
 PrefetchHandleImpl::GetStalenessAtomicState() const {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
   return is_stale_;
