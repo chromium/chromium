@@ -29,6 +29,7 @@
 #import "services/network/public/cpp/shared_url_loader_factory.h"
 #import "skia/ext/skia_utils_ios.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "url/url_constants.h"
 
 #pragma mark - SearchEngineLogoMediator Private Interface
 
@@ -131,6 +132,16 @@ void RecordDoodleMetric(bool is_google_dse, bool is_cta_doodle) {
   }
 }
 
+// Returns whether `url` is a valid HTTPS URL.
+bool IsValidHttpsUrl(const GURL& url) {
+  return url.is_valid() && url.SchemeIs(url::kHttpsScheme);
+}
+
+// Returns `url` if it is a valid HTTPS URL, or an empty `GURL` otherwise.
+GURL HttpsUrlOrEmpty(const GURL& url) {
+  return IsValidHttpsUrl(url) ? url : GURL();
+}
+
 // Called when logo has been fetched.
 void OnLogoAvailable(SearchEngineLogoMediator* mediator,
                      std::u16string search_engine_keyword,
@@ -207,6 +218,7 @@ void OnLogoAvailable(SearchEngineLogoMediator* mediator,
 }
 
 - (void)disconnect {
+  _containerView.delegate = nil;
   _webState = nullptr;
   _templateURLService = nullptr;
   _searchEngineObserver.reset();
@@ -373,8 +385,8 @@ void OnLogoAvailable(SearchEngineLogoMediator* mediator,
 - (BOOL)canShowLogoOrDoodle {
   return search::DefaultSearchProviderIsGoogle(_templateURLService) ||
          (_defaultSearchProvider &&
-          (_defaultSearchProvider->doodle_url().is_valid() ||
-           _defaultSearchProvider->logo_url().is_valid()));
+          (IsValidHttpsUrl(_defaultSearchProvider->doodle_url()) ||
+           IsValidHttpsUrl(_defaultSearchProvider->logo_url())));
 }
 
 - (void)fetchLogoOrDoodle {
@@ -397,11 +409,20 @@ void OnLogoAvailable(SearchEngineLogoMediator* mediator,
                         /*enable_animated_logo=*/false);
 }
 
-// Handler for taps on the doodle. Navigates the to the doodle's URL.
+// Returns the animated doodle URL for the current user interface style.
+- (const GURL&)animatedUrlForCurrentStyle {
+  BOOL isDark = self.containerView.traitCollection.userInterfaceStyle ==
+                UIUserInterfaceStyleDark;
+  return (isDark && IsValidHttpsUrl(_darkAnimatedUrl)) ? _darkAnimatedUrl
+                                                       : _animatedUrl;
+}
+
+// Handler for taps on the doodle. Navigates to the doodle's URL.
 - (void)handleDoodleTapped {
-  BOOL isURLValid = _darkAnimatedUrl.is_valid() || _animatedUrl.is_valid();
-  BOOL tapWillAnimate = isURLValid && _ctaTapped == NO;
-  BOOL tapWillNavigate = _onClickUrl.is_valid();
+  BOOL tapWillAnimate = _sharedURLLoaderFactory && _ctaTapped == NO &&
+                        IsValidHttpsUrl([self animatedUrlForCurrentStyle]);
+  BOOL tapWillNavigate =
+      _URLLoadingBrowserAgent && IsValidHttpsUrl(_onClickUrl);
   if (!tapWillAnimate && !tapWillNavigate) {
     return;
   }
@@ -521,9 +542,9 @@ void OnLogoAvailable(SearchEngineLogoMediator* mediator,
             [weakSelf doodleAppearanceAnimationDidFinish:logoState];
           }];
 
-  _onClickUrl = logo->metadata.on_click_url;
-  _animatedUrl = logo->metadata.animated_url;
-  _darkAnimatedUrl = logo->metadata.dark_animated_url;
+  _onClickUrl = HttpsUrlOrEmpty(logo->metadata.on_click_url);
+  _animatedUrl = HttpsUrlOrEmpty(logo->metadata.animated_url);
+  _darkAnimatedUrl = HttpsUrlOrEmpty(logo->metadata.dark_animated_url);
 
   self.containerView.doodleAltText =
       base::SysUTF8ToNSString(logo->metadata.alt_text);
@@ -604,8 +625,12 @@ void OnLogoAvailable(SearchEngineLogoMediator* mediator,
 
 // Attempts to fetch an animated GIF for the doodle.
 - (void)fetchAnimatedDoodle {
-  if (_imageFetcher) {
+  if (_imageFetcher || !_sharedURLLoaderFactory) {
     // Only attempt to fetch the doodle once per ntp.
+    return;
+  }
+  const GURL& animatedUrl = [self animatedUrlForCurrentStyle];
+  if (!IsValidHttpsUrl(animatedUrl)) {
     return;
   }
   _imageFetcher = std::make_unique<image_fetcher::IOSImageDataFetcherWrapper>(
@@ -618,10 +643,6 @@ void OnLogoAvailable(SearchEngineLogoMediator* mediator,
               ^(NSData* data, const image_fetcher::RequestMetadata&) {
                 [weakSelf onFetchAnimatedDoodleCompleteWithData:data];
               })));
-  BOOL isDark = self.containerView.traitCollection.userInterfaceStyle ==
-                UIUserInterfaceStyleDark;
-  const GURL& animatedUrl =
-      (isDark && _darkAnimatedUrl.is_valid()) ? _darkAnimatedUrl : _animatedUrl;
   _imageFetcher->FetchImageDataWebpDecoded(animatedUrl, callback);
 }
 

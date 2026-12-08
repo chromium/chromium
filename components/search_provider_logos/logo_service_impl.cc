@@ -32,17 +32,24 @@
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "ui/gfx/image/image.h"
+#include "url/url_constants.h"
 
 namespace search_provider_logos {
 namespace {
 
 const int64_t kMaxDownloadBytes = 1024 * 1024;
 const int kDecodeLogoTimeoutSeconds = 30;
+
+// Returns whether `url` is a valid HTTPS URL.
+bool IsValidHttpsUrl(const GURL& url) {
+  return url.is_valid() && url.SchemeIs(url::kHttpsScheme);
+}
 
 // Implements a callback for image_fetcher::ImageDecoder. If Run() is called on
 // a callback returned by GetCallback() within 30 seconds, forwards the decoded
@@ -258,6 +265,11 @@ void LogoServiceImpl::GetLogo(LogoCallbacks callbacks,
     // `GetGoogleDoodleURL()` that can't be represented in the static file.
     base_url =
         GURL(template_url_service_->search_terms_data().GoogleBaseURLValue());
+    if (base_url.SchemeIs(url::kHttpScheme)) {
+      GURL::Replacements replacements;
+      replacements.SetSchemeStr(url::kHttpsScheme);
+      base_url = base_url.ReplaceComponents(replacements);
+    }
     doodle_url = search_provider_logos::GetGoogleDoodleURL(base_url);
   } else {
     if (command_line->HasSwitch(switches::kThirdPartyDoodleURL)) {
@@ -269,7 +281,9 @@ void LogoServiceImpl::GetLogo(LogoCallbacks callbacks,
     base_url = doodle_url.DeprecatedGetOriginAsURL();
   }
 
-  if (!logo_url.is_valid() && !doodle_url.is_valid()) {
+  const bool has_valid_logo_url = IsValidHttpsUrl(logo_url);
+  const bool has_valid_doodle_url = IsValidHttpsUrl(doodle_url);
+  if (!has_valid_logo_url && !has_valid_doodle_url) {
     RunCallbacksWithDisabled(std::move(callbacks));
     return;
   }
@@ -278,7 +292,7 @@ void LogoServiceImpl::GetLogo(LogoCallbacks callbacks,
     clock_ = base::DefaultClock::GetInstance();
   }
 
-  const bool use_fixed_logo = !doodle_url.is_valid();
+  const bool use_fixed_logo = !has_valid_doodle_url;
   if (use_fixed_logo) {
     SetServerAPI(
         logo_url,
@@ -510,16 +524,18 @@ void LogoServiceImpl::FetchLogo() {
   auto request = std::make_unique<network::ResourceRequest>();
   request->url = url;
   request->site_for_cookies = net::SiteForCookies::FromUrl(url);
+  bool variations_headers_added = false;
   if (is_google_) {
-    loader_ =
-        variations::CreateSimpleURLLoaderWithVariationsHeaderUnknownSignedIn(
-            std::move(request),
-            // Incognito NTP does not have a Logo.
-            variations::InIncognito::kNo, traffic_annotation);
-  } else {
-    loader_ = network::SimpleURLLoader::Create(std::move(request),
-                                               traffic_annotation);
+    // Incognito NTP does not have a Logo.
+    variations_headers_added =
+        variations::AppendVariationsHeaderUnknownSignedIn(
+            request->url, variations::InIncognito::kNo, request.get());
   }
+  loader_ =
+      network::SimpleURLLoader::Create(std::move(request), traffic_annotation);
+  loader_->SetOnRedirectCallback(
+      base::BindRepeating(&LogoServiceImpl::OnURLRedirect,
+                          base::Unretained(this), variations_headers_added));
   loader_->DownloadToString(
       url_loader_factory_.get(),
       base::BindOnce(&LogoServiceImpl::OnURLLoadComplete,
@@ -711,6 +727,25 @@ void LogoServiceImpl::OnFreshLogoAvailable(
   ReturnToIdle(download_outcome);
 }
 
+void LogoServiceImpl::OnURLRedirect(
+    bool variations_headers_added,
+    const GURL& url_before_redirect,
+    const net::RedirectInfo& redirect_info,
+    const network::mojom::URLResponseHead& response_head,
+    std::vector<std::string>* removed_headers) {
+  if (!IsValidHttpsUrl(redirect_info.new_url)) {
+    loader_.reset();
+    OnFreshLogoAvailable({}, /*download_failed=*/true, false, false, SkBitmap(),
+                         SkBitmap());
+    return;
+  }
+  if (variations_headers_added) {
+    variations::RemoveVariationsHeaderIfNeeded(redirect_info, response_head,
+                                               variations::InIncognito::kNo,
+                                               removed_headers);
+  }
+}
+
 void LogoServiceImpl::OnURLLoadComplete(const network::SimpleURLLoader* source,
                                         std::optional<std::string> body) {
   DCHECK(!is_idle_);
@@ -723,7 +758,8 @@ void LogoServiceImpl::OnURLLoadComplete(const network::SimpleURLLoader* source,
   }
 
   if (!source->ResponseInfo() || !source->ResponseInfo()->headers ||
-      source->ResponseInfo()->headers->response_code() != net::HTTP_OK) {
+      source->ResponseInfo()->headers->response_code() != net::HTTP_OK ||
+      !IsValidHttpsUrl(source->GetFinalURL())) {
     OnFreshLogoAvailable({}, /*download_failed=*/true, false, false, SkBitmap(),
                          SkBitmap());
     return;

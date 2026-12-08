@@ -123,9 +123,9 @@ TEST_F(SearchEngineLogoMediatorTest, TestConstructorDestructor) {
   EXPECT_TRUE(mediator_);
 }
 
-// Verifies that tapping the doodle navigates to the stored URL.
+// Verifies that tapping the doodle navigates to the stored HTTPS URL.
 TEST_F(SearchEngineLogoMediatorTest, TestTapDoodleWithValidClickURL) {
-  const std::string kURL = "http://foo/";
+  const std::string kURL = "https://foo/";
   [mediator_ setClickURLText:GURL(kURL)];
 
   // Tap the doodle and verify the expected url was loaded.
@@ -134,16 +134,50 @@ TEST_F(SearchEngineLogoMediatorTest, TestTapDoodleWithValidClickURL) {
   EXPECT_EQ(1, url_loader_->load_current_tab_call_count);
 }
 
-// Verifies the case where the URL value is invalid (which should result in not
-// attempting to load any URL when the doodle is tapped).
-TEST_F(SearchEngineLogoMediatorTest, TestTapDoodle_InvalidSearchQuery) {
-  [mediator_ setClickURLText:GURL("foo")];
+// Verifies that tapping the doodle does not navigate to non-HTTPS or invalid
+// URLs.
+TEST_F(SearchEngineLogoMediatorTest, TestTapDoodleRejectsNonHttpsClickURL) {
+  constexpr const char* kDisallowedUrls[] = {
+      "foo",          "http://foo/",       "chrome://settings",
+      "javascript:1", "file:///etc/hosts", "data:text/html,hi",
+  };
+  for (const char* url : kDisallowedUrls) {
+    SCOPED_TRACE(url);
+    [mediator_ setClickURLText:GURL(url)];
+    [mediator_ simulateDoodleTapped];
+    EXPECT_EQ(GURL(), url_loader_->last_params.web_params.url);
+    EXPECT_EQ(0, url_loader_->load_current_tab_call_count);
+  }
+}
 
-  // Tap the doodle and verify nothing was loaded.
+// Verifies that tapping the doodle after disconnecting does not navigate or
+// crash.
+TEST_F(SearchEngineLogoMediatorTest, TestTapDoodleAfterDisconnectDoesNotCrash) {
+  [mediator_ setClickURLText:GURL("https://foo/")];
+  [mediator_ disconnect];
+
   [mediator_ simulateDoodleTapped];
-
-  EXPECT_EQ(GURL(), url_loader_->last_params.web_params.url);
   EXPECT_EQ(0, url_loader_->load_current_tab_call_count);
+}
+
+// Verifies that a third-party search engine with non-HTTPS logo and doodle URLs
+// does not trigger a logo fetch.
+TEST_F(SearchEngineLogoMediatorTest,
+       TestThirdPartyDSEWithNonHttpsUrlsDoesNotFetch) {
+  TemplateURLService* template_url_service =
+      ios::TemplateURLServiceFactory::GetForProfile(profile_.get());
+  TemplateURLData data;
+  data.SetShortName(u"InsecureEngine");
+  data.SetKeyword(u"insecure");
+  data.SetURL("https://example.com/?q={searchTerms}");
+  data.doodle_url = GURL("http://example.com/doodle");
+  data.logo_url = GURL("http://example.com/logo.png");
+  TemplateURL* template_url =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+
+  EXPECT_CALL(*logo_service_, GetLogo(_, _, _)).Times(0);
+  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+  [mediator_ searchEngineChanged];
 }
 
 // Verifies that the logo fetch is not restarted when the fetch is failed.

@@ -28,6 +28,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/simple_test_clock.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -41,6 +42,7 @@
 #include "components/search_provider_logos/fixed_logo_api.h"
 #include "components/search_provider_logos/google_logo_api.h"
 #include "components/search_provider_logos/logo_cache.h"
+#include "components/search_provider_logos/switches.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/variations/net/variations_http_headers.h"
 #include "components/variations/scoped_variations_ids_provider.h"
@@ -48,6 +50,7 @@
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -737,6 +740,79 @@ TEST_F(LogoServiceImplTest, ShouldReturnDisabledWhenDSEHasNoLogo) {
     EXPECT_CALL(fresh, Run(LogoCallbackReason::DISABLED, Eq(std::nullopt)));
     GetEncodedLogo(cached.Get(), fresh.Get());
   }
+}
+
+TEST_F(LogoServiceImplTest, ShouldReturnDisabledWhenDSEHasNonHttpsUrls) {
+  AddSearchEngine("cr", "Chromium", "https://www.chromium.org/?q={searchTerms}",
+                  GURL("http://www.chromium.org/doodle"),
+                  /*make_default=*/true);
+
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kSearchProviderLogoURL, "http://www.chromium.org/logo.png");
+
+  StrictMock<MockLogoCallback> cached;
+  StrictMock<MockLogoCallback> fresh;
+  EXPECT_CALL(cached, Run(LogoCallbackReason::DISABLED, Eq(std::nullopt)));
+  EXPECT_CALL(fresh, Run(LogoCallbackReason::DISABLED, Eq(std::nullopt)));
+  GetDecodedLogo(cached.Get(), fresh.Get());
+}
+
+TEST_F(LogoServiceImplTest, FallsBackToHttpsLogoWhenDoodleUrlIsNonHttps) {
+  AddSearchEngine("cr", "Chromium", "https://www.chromium.org/?q={searchTerms}",
+                  GURL("http://www.chromium.org/doodle"),
+                  /*make_default=*/true);
+
+  const GURL kHttpsLogoUrl("https://www.chromium.org/logo.png");
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kSearchProviderLogoURL, kHttpsLogoUrl.spec());
+
+  test_url_loader_factory_.AddResponse(
+      kHttpsLogoUrl.spec(), EncodeBitmapAsPNG(MakeBitmap(10, 10))->as_string(),
+      net::HTTP_OK);
+
+  StrictMock<MockLogoCallback> cached;
+  StrictMock<MockLogoCallback> fresh;
+  EXPECT_CALL(cached, Run(LogoCallbackReason::DETERMINED, Eq(std::nullopt)));
+  EXPECT_CALL(fresh, Run(LogoCallbackReason::DETERMINED, Ne(std::nullopt)));
+  GetDecodedLogo(cached.Get(), fresh.Get());
+  EXPECT_EQ(kHttpsLogoUrl, latest_url_);
+}
+
+TEST_F(LogoServiceImplTest, RejectsNonHttpsRedirect) {
+  GURL request_url = AppendFingerprintParamToDoodleURL(
+      AppendPreliminaryParamsToDoodleURL(false, false, false, DoodleURL()),
+      std::string());
+  Logo logo = GetSampleLogo(DoodleURL(), test_clock_.Now());
+
+  // Simulate an https -> http -> https redirect chain to ensure the request is
+  // aborted on the intermediate non-HTTPS hop even though the final URL is
+  // HTTPS.
+  network::TestURLLoaderFactory::Redirects redirects;
+  net::RedirectInfo http_redirect;
+  http_redirect.status_code = net::HTTP_FOUND;
+  http_redirect.new_url = GURL("http://insecure.example/doodle");
+  redirects.emplace_back(http_redirect, network::mojom::URLResponseHead::New());
+
+  net::RedirectInfo https_redirect;
+  https_redirect.status_code = net::HTTP_FOUND;
+  https_redirect.new_url = GURL("https://secure.example/doodle");
+  redirects.emplace_back(https_redirect,
+                         network::mojom::URLResponseHead::New());
+
+  auto head = network::mojom::URLResponseHead::New();
+  head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+      net::HttpUtil::AssembleRawHeaders("HTTP/1.1 200 OK\n\n"));
+  test_url_loader_factory_.AddResponse(
+      request_url, std::move(head), ServerResponse(logo),
+      network::URLLoaderCompletionStatus(net::OK), std::move(redirects));
+
+  StrictMock<MockLogoCallback> cached;
+  StrictMock<MockLogoCallback> fresh;
+  EXPECT_CALL(cached, Run(LogoCallbackReason::DETERMINED, Eq(std::nullopt)));
+  EXPECT_CALL(fresh, Run(LogoCallbackReason::FAILED, Eq(std::nullopt)));
+  GetDecodedLogo(cached.Get(), fresh.Get());
 }
 
 TEST_F(LogoServiceImplTest, EmptyCacheAndFailedDownload) {

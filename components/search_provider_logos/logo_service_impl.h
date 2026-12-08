@@ -31,9 +31,16 @@ namespace image_fetcher {
 class ImageDecoder;
 }  // namespace image_fetcher
 
+namespace net {
+struct RedirectInfo;
+}  // namespace net
+
 namespace network {
 class SimpleURLLoader;
 class SharedURLLoaderFactory;
+namespace mojom {
+class URLResponseHead;
+}  // namespace mojom
 }  // namespace network
 
 namespace search_provider_logos {
@@ -169,6 +176,14 @@ class LogoServiceImpl : public LogoService,
                             bool from_http_cache,
                             const SkBitmap& image,
                             const SkBitmap& dark_image);
+
+  // Invoked by `loader_` when a redirect is received. Aborts the fetch if the
+  // redirect target is not HTTPS and removes variations headers if needed.
+  void OnURLRedirect(bool variations_headers_added,
+                     const GURL& url_before_redirect,
+                     const net::RedirectInfo& redirect_info,
+                     const network::mojom::URLResponseHead& response_head,
+                     std::vector<std::string>* removed_headers);
 
   // Invoked by |loader|.
   void OnURLLoadComplete(const network::SimpleURLLoader* source,

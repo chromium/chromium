@@ -41,18 +41,21 @@ GURL GetGoogleDoodleURL(const GURL& google_base_url) {
   const base::CommandLine* command_line =
       base::CommandLine::ForCurrentProcess();
   if (command_line->HasSwitch(switches::kGoogleDoodleUrl)) {
-    return GURL(command_line->GetSwitchValueASCII(switches::kGoogleDoodleUrl));
+    GURL override_url(
+        command_line->GetSwitchValueASCII(switches::kGoogleDoodleUrl));
+    return (override_url.is_valid() && override_url.SchemeIs(url::kHttpsScheme))
+               ? override_url
+               : GURL();
   }
 
   GURL::Replacements replacements;
   replacements.SetPathStr("async/ddljson");
-  // Make sure we use https rather than http (except for .cn).
-  if (google_base_url.SchemeIs(url::kHttpScheme) &&
-      !base::EndsWith(google_base_url.host(), ".cn",
-                      base::CompareCase::INSENSITIVE_ASCII)) {
+  if (google_base_url.SchemeIs(url::kHttpScheme)) {
     replacements.SetSchemeStr(url::kHttpsScheme);
   }
-  return google_base_url.ReplaceComponents(replacements);
+  GURL result = google_base_url.ReplaceComponents(replacements);
+  return (result.is_valid() && result.SchemeIs(url::kHttpsScheme)) ? result
+                                                                   : GURL();
 }
 
 GURL AppendFingerprintParamToDoodleURL(const GURL& logo_url,
@@ -90,10 +93,7 @@ GURL ParseUrl(const base::DictValue& parent_dict,
     return GURL();
   }
   GURL result = base_url.Resolve(*url_str);
-  // If the base URL is https:// (which should almost always be the case, see
-  // above), then we require all other URLs to be https:// too.
-  if (base_url.SchemeIs(url::kHttpsScheme) &&
-      !result.SchemeIs(url::kHttpsScheme)) {
+  if (!result.is_valid() || !result.SchemeIs(url::kHttpsScheme)) {
     return GURL();
   }
   return result;
@@ -290,7 +290,10 @@ std::unique_ptr<EncodedLogo> ParseDoodleLogoResponse(const GURL& base_url,
     if (short_link_ptr && short_link_ptr->find("//") == 0) {
       std::string short_link_str = *short_link_ptr;
       short_link_str.insert(0, "https:");
-      logo->metadata.short_link = GURL(std::move(short_link_str));
+      GURL short_link(std::move(short_link_str));
+      if (short_link.is_valid() && short_link.SchemeIs(url::kHttpsScheme)) {
+        logo->metadata.short_link = std::move(short_link);
+      }
     }
   }
 
@@ -450,8 +453,7 @@ std::optional<DoodleLogResponse> ParseDoodleLogResponse(
   }
 
   GURL interaction_log_url = ParseUrl(*ddllog, "interaction_log_url", base_url);
-  if (interaction_log_url.is_valid() &&
-      interaction_log_url.SchemeIsHTTPOrHTTPS()) {
+  if (interaction_log_url.is_valid()) {
     result.interaction_log_url = std::move(interaction_log_url);
   }
 
