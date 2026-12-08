@@ -12,7 +12,9 @@
 #include <optional>
 
 #include "base/bit_cast.h"
+#include "base/check.h"
 #include "base/logging.h"
+#include "base/not_fatal_until.h"
 #include "base/notimplemented.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -292,9 +294,10 @@ void XdgToplevel::OnWmCapabilities(void* data,
 void XdgToplevel::OnDecorationConfigure(void* data,
                                         zxdg_toplevel_decoration_v1* decoration,
                                         uint32_t mode) {
-  // The mode chosen by the compositor is ignored. The frame is drawn based
-  // only on the client's frame type (see
-  // WaylandToplevelWindow::ShouldUseNativeFrame()).
+  auto* self = static_cast<XdgToplevel*>(data);
+  CHECK(self, base::NotFatalUntil::M163);
+  self->window()->AsWaylandToplevelWindow()->OnDecorationModeConfigured(
+      mode == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
 }
 
 void XdgToplevel::SetTopLevelDecorationMode(DecorationMode requested_mode) {

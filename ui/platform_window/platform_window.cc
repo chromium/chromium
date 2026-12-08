@@ -4,6 +4,7 @@
 
 #include "ui/platform_window/platform_window.h"
 
+#include <optional>
 #include <string>
 
 #include "ui/gfx/geometry/rect.h"
@@ -78,6 +79,10 @@ void PlatformWindow::SetInputRegion(
 
 bool PlatformWindow::IsClientControlledWindowMovementSupported() const {
   return true;
+}
+
+std::optional<bool> PlatformWindow::GetCompositorEnforcedNativeFrame() const {
+  return std::nullopt;
 }
 
 void PlatformWindow::NotifyStartupComplete(const std::string& startup_id) {}

@@ -5,6 +5,7 @@
 #include <xdg-decoration-unstable-v1-server-protocol.h>
 #include <xdg-shell-server-protocol.h>
 
+#include <optional>
 #include <vector>
 
 #include "testing/gmock/include/gmock/gmock.h"
@@ -87,6 +88,42 @@ TEST_F(XdgToplevelDecorationTest, RequestsModeAlreadyForcedByCompositor) {
   window->SetUseNativeFrame(true);
   EXPECT_EQ(GetRequestedModes(),
             std::vector<uint32_t>({kClientSide, kClientSide, kServerSide}));
+}
+
+// The client must follow the decoration mode configured by the compositor,
+// even if it differs from the requested one (crbug.com/349089078).
+TEST_F(XdgToplevelDecorationTest, FollowsModeEnforcedByCompositor) {
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    server->zxdg_decoration_manager_v1()->set_forced_mode(kServerSide);
+  });
+  ::testing::NiceMock<MockWaylandPlatformWindowDelegate> delegate(
+      connection_.get());
+  EXPECT_CALL(delegate, OnCompositorEnforcedNativeFrameChanged());
+  auto window = CreateWaylandWindowWithParams(
+      PlatformWindowType::kWindow, gfx::Rect(0, 0, 800, 600), &delegate);
+  ASSERT_TRUE(window);
+  SyncDisplay();
+  ::testing::Mock::VerifyAndClearExpectations(&delegate);
+
+  // The configured mode is adopted without requesting it.
+  EXPECT_TRUE(window->ShouldUseNativeFrame());
+  EXPECT_EQ(window->GetCompositorEnforcedNativeFrame(), true);
+  EXPECT_EQ(GetRequestedModes(),
+            std::vector<uint32_t>({kClientSide, kClientSide}));
+
+  // Once the compositor honors the requests, the client's preference applies
+  // again, even after configures answering earlier requests.
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    server->zxdg_decoration_manager_v1()->set_forced_mode(0);
+  });
+  window->SetUseNativeFrame(true);
+  window->SetUseNativeFrame(false);
+  SyncDisplay();
+  EXPECT_FALSE(window->ShouldUseNativeFrame());
+  EXPECT_EQ(window->GetCompositorEnforcedNativeFrame(), std::nullopt);
+  EXPECT_EQ(GetRequestedModes(),
+            std::vector<uint32_t>(
+                {kClientSide, kClientSide, kServerSide, kClientSide}));
 }
 
 // The compositor answers set_mode with an xdg_surface.configure, which must

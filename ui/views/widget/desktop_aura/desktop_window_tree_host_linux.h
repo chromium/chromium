@@ -99,6 +99,7 @@ class VIEWS_EXPORT DesktopWindowTreeHostLinux
   void OnWindowStateChanged(ui::PlatformWindowState old_state,
                             ui::PlatformWindowState new_state) override;
   void OnWindowTiledStateChanged(ui::WindowTiledEdges new_tiled_edges) override;
+  void OnCompositorEnforcedNativeFrameChanged() override;
 
   ui::X11Extension* GetX11Extension();
   const ui::X11Extension* GetX11Extension() const;

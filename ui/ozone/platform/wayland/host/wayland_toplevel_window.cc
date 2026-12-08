@@ -563,9 +563,11 @@ std::string WaylandToplevelWindow::GetWindowUniqueId() const {
 }
 
 void WaylandToplevelWindow::SetUseNativeFrame(bool use_native_frame) {
-  if (use_native_frame_ == use_native_frame) {
+  if (requested_native_frame_ == use_native_frame) {
     return;
   }
+  requested_native_frame_ = use_native_frame;
+  // Assume the compositor honors the request until it configures another mode.
   use_native_frame_ = use_native_frame;
   if (xdg_toplevel_) {
     frame_type_changed_ = true;
@@ -580,6 +582,27 @@ bool WaylandToplevelWindow::ShouldUseNativeFrame() const {
   // Returns false if there is no xdg-decoration protocol extension provided
   // even if use_native_frame_ is true.
   return use_native_frame_ && connection()->xdg_decoration_manager_v1();
+}
+
+std::optional<bool> WaylandToplevelWindow::GetCompositorEnforcedNativeFrame()
+    const {
+  if (use_native_frame_ == requested_native_frame_) {
+    return std::nullopt;
+  }
+  return use_native_frame_;
+}
+
+void WaylandToplevelWindow::OnDecorationModeConfigured(bool server_side) {
+  // The xdg-decoration protocol requires the client to follow the configured
+  // mode, which may differ from the requested one. It is adopted without
+  // requesting it, so that the request keeps the client's preference.
+  if (use_native_frame_ == server_side) {
+    return;
+  }
+  use_native_frame_ = server_side;
+  frame_type_changed_ = true;
+  UpdateWindowMask();
+  delegate()->OnCompositorEnforcedNativeFrameChanged();
 }
 
 bool WaylandToplevelWindow::ShouldUpdateWindowShape() const {
@@ -1665,7 +1688,7 @@ void WaylandToplevelWindow::SetUpShellIntegration() {
 
 void WaylandToplevelWindow::OnDecorationModeChanged() {
   CHECK(xdg_toplevel_, base::NotFatalUntil::M163);
-  if (use_native_frame_) {
+  if (requested_native_frame_) {
     // Set server-side decoration for windows using a native frame,
     // e.g. taskmanager
     xdg_toplevel_->SetDecoration(XdgToplevel::DecorationMode::kServerSide);

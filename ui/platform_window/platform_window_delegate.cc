@@ -66,6 +66,8 @@ gfx::Insets PlatformWindowDelegate::CalculateInsetsInDIP(
 #if BUILDFLAG(IS_LINUX)
 void PlatformWindowDelegate::OnWindowTiledStateChanged(
     WindowTiledEdges new_tiled_edges) {}
+
+void PlatformWindowDelegate::OnCompositorEnforcedNativeFrameChanged() {}
 #endif
 
 std::optional<gfx::Size> PlatformWindowDelegate::GetMinimumSizeForWindow()

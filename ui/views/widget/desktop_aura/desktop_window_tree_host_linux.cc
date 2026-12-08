@@ -251,6 +251,15 @@ gfx::Insets DesktopWindowTreeHostLinux::CalculateInsetsInDIP(
   return frame_view_linux->GetRestoredFrameBorderInsets();
 }
 
+void DesktopWindowTreeHostLinux::OnCompositorEnforcedNativeFrameChanged() {
+  // Replace the frame to match the decoration mode chosen by the compositor.
+  auto* widget = GetWidget();
+  if (widget && widget->non_client_view()) {
+    widget->non_client_view()->UpdateFrame();
+  }
+  UpdateFrameHints();
+}
+
 void DesktopWindowTreeHostLinux::OnWindowTiledStateChanged(
     ui::WindowTiledEdges new_tiled_edges) {
   auto* widget = GetWidget();

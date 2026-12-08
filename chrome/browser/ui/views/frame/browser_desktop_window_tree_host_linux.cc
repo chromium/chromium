@@ -88,7 +88,7 @@ BrowserDesktopWindowTreeHostLinux::BrowserDesktopWindowTreeHostLinux(
       browser_widget->browser_native_widget());
   native_widget_->set_host(this);
 
-  browser_widget->set_frame_type(native_widget_->UseCustomFrame()
+  browser_widget->set_frame_type(native_widget_->ShouldRequestCustomFrame()
                                      ? views::Widget::FrameType::kForceCustom
                                      : views::Widget::FrameType::kForceNative);
 

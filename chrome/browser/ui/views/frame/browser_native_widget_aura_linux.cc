@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/frame/browser_native_widget_aura_linux.h"
 
+#include <optional>
 #include <string>
 
 #include "base/check.h"
@@ -99,7 +100,7 @@ views::Widget::InitParams BrowserNativeWidgetAuraLinux::GetWidgetParams(
                                 BrowserWindowInterface::Type::TYPE_NORMAL
                             ? std::string(kX11WindowRoleBrowser)
                             : std::string(kX11WindowRolePopup);
-  params.remove_standard_frame = UseCustomFrame();
+  params.remove_standard_frame = ShouldRequestCustomFrame();
   params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
 
   return params;
@@ -190,6 +191,17 @@ void BrowserNativeWidgetAuraLinux::OnPerProfileDesktopEntryChanged(
 }
 
 bool BrowserNativeWidgetAuraLinux::UseCustomFrame() const {
+  // Follow the compositor if it enforces a decoration mode.
+  if (host_ && host_->platform_window()) {
+    if (std::optional<bool> enforced_native_frame =
+            host_->platform_window()->GetCompositorEnforcedNativeFrame()) {
+      return !*enforced_native_frame;
+    }
+  }
+  return ShouldRequestCustomFrame();
+}
+
+bool BrowserNativeWidgetAuraLinux::ShouldRequestCustomFrame() const {
   if (!browser_view()) {
     return false;
   }
@@ -252,8 +264,8 @@ void BrowserNativeWidgetAuraLinux::OnUseCustomChromeFrameChanged() {
 
   // Tell the window manager to add or remove system borders.
   browser_widget()->set_frame_type(
-      UseCustomFrame() ? views::Widget::FrameType::kForceCustom
-                       : views::Widget::FrameType::kForceNative);
+      ShouldRequestCustomFrame() ? views::Widget::FrameType::kForceCustom
+                                 : views::Widget::FrameType::kForceNative);
   browser_widget()->FrameTypeChanged();
   host_->UpdateFrameHints();
 }

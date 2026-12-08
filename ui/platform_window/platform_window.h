@@ -6,6 +6,7 @@
 #define UI_PLATFORM_WINDOW_PLATFORM_WINDOW_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -213,6 +214,11 @@ class COMPONENT_EXPORT(PLATFORM_WINDOW) PlatformWindow
   // Wayland, for example, this returns false, unless the required protocol
   // extension is supported by the compositor.
   virtual bool IsClientControlledWindowMovementSupported() const;
+
+  // Returns whether the compositor enforces server-side (true) or client-side
+  // (false) decorations regardless of SetUseNativeFrame(), or nullopt if the
+  // compositor honors it. Under Wayland, this follows xdg-decoration.
+  virtual std::optional<bool> GetCompositorEnforcedNativeFrame() const;
 
   // Notifies the DE that the app is done loading, so that it can dismiss any
   // loading animations.

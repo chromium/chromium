@@ -38,6 +38,7 @@ class MockPlatformWindowDelegate : public PlatformWindowDelegate {
 #if BUILDFLAG(IS_LINUX)
   MOCK_METHOD1(OnWindowTiledStateChanged,
                void(WindowTiledEdges new_tiled_edges));
+  MOCK_METHOD0(OnCompositorEnforcedNativeFrameChanged, void());
 #endif
   MOCK_METHOD0(OnLostCapture, void());
   MOCK_METHOD1(OnAcceleratedWidgetAvailable,

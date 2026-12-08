@@ -139,9 +139,14 @@ class WaylandToplevelWindow : public WaylandWindow,
       std::optional<std::vector<gfx::Rect>> region_px) override;
   void SetInputRegion(std::optional<std::vector<gfx::Rect>> region_px) override;
   bool IsClientControlledWindowMovementSupported() const override;
+  std::optional<bool> GetCompositorEnforcedNativeFrame() const override;
   void SetGtkApplicationDBusProperties(
       const std::string& unique_bus_name,
       const std::string& application_object_path) override;
+
+  // Called on zxdg_toplevel_decoration_v1.configure with the decoration mode
+  // chosen by the compositor.
+  void OnDecorationModeConfigured(bool server_side);
 
   // WmMoveLoopHandler:
   bool RunMoveLoop(const gfx::Vector2d& drag_offset) override;
@@ -380,6 +385,11 @@ class WaylandToplevelWindow : public WaylandWindow,
   // bounds from the window geometry size if the compositor leaves the size to
   // the client.
   bool frame_type_changed_ = false;
+
+  // The decoration mode last requested with `set_mode`, i.e. the client's
+  // preference. `use_native_frame_` follows the mode configured by the
+  // compositor, which may differ.
+  bool requested_native_frame_ = false;
 
   std::optional<std::vector<gfx::Rect>> opaque_region_px_;
   std::optional<std::vector<gfx::Rect>> input_region_px_;

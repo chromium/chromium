@@ -150,6 +150,10 @@ class COMPONENT_EXPORT(PLATFORM_WINDOW) PlatformWindowDelegate {
 #if BUILDFLAG(IS_LINUX)
   // Notifies the delegate that the tiled state of the window edges has changed.
   virtual void OnWindowTiledStateChanged(WindowTiledEdges new_tiled_edges);
+
+  // Notifies the delegate that
+  // PlatformWindow::GetCompositorEnforcedNativeFrame() has changed.
+  virtual void OnCompositorEnforcedNativeFrameChanged();
 #endif
 
   enum RotateDirection {

@@ -30,6 +30,11 @@ class BrowserNativeWidgetAuraLinux : public BrowserNativeWidgetAura {
   void OnHostClosed() override;
   bool UseCustomFrame() const override;
 
+  // Returns whether to request a custom frame from the platform, per the user's
+  // preference. Unlike UseCustomFrame(), this ignores a decoration mode
+  // enforced by the compositor.
+  bool ShouldRequestCustomFrame() const;
+
   bool ShouldDrawRestoredFrameShadow() const;
 
   void set_host(BrowserDesktopWindowTreeHostLinux* host) { host_ = host; }
