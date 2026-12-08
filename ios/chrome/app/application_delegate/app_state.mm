@@ -230,6 +230,13 @@ BOOL ApplicationIsInBackground() {
   [_observers appState:self profileStateDisconnected:profileState];
 }
 
+- (void)recordProfileSwitch {
+  // Set `_hasSwitchedProfile` before notifying observers, as observers may
+  // read `hasSwitchedProfile` inside `-appStateWillSwitchProfile:`.
+  _hasSwitchedProfile = YES;
+  [_observers appStateWillSwitchProfile:self];
+}
+
 - (void)addAgent:(id<AppStateAgent>)agent {
   DCHECK(agent);
   [_agents addObject:agent];
