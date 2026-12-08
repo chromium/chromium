@@ -317,6 +317,25 @@ extern int GetLensDesktopImageUploadJpegQuality();
 COMPONENT_EXPORT(LENS_FEATURES)
 extern int GetLensDesktopNtpImageUploadMaxArea();
 
+// Returns the finch configured max image area, in pixels, to use for Desktop
+// image uploads outside of the NTP Lens upload dialog when
+// `kLensDesktopImageUploadParams` is enabled. Images are only downscaled if
+// they exceed this area and one of the max width or max height.
+COMPONENT_EXPORT(LENS_FEATURES)
+extern int GetLensDesktopImageUploadMaxArea();
+
+// Returns the finch configured max image height, in pixels, to use for Desktop
+// image uploads outside of the NTP Lens upload dialog when
+// `kLensDesktopImageUploadParams` is enabled.
+COMPONENT_EXPORT(LENS_FEATURES)
+extern int GetLensDesktopImageUploadMaxHeight();
+
+// Returns the finch configured max image width, in pixels, to use for Desktop
+// image uploads outside of the NTP Lens upload dialog when
+// `kLensDesktopImageUploadParams` is enabled.
+COMPONENT_EXPORT(LENS_FEATURES)
+extern int GetLensDesktopImageUploadMaxWidth();
+
 // Returns the finch configured image compression quality for the full
 // screenshot being used for the lens overlay feature. This is different than
 // the "image" compression quality because it is stays on the client to be

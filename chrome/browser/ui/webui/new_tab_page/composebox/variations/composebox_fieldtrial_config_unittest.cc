@@ -9,6 +9,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/lens/lens_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/omnibox_proto/ntp_composebox_config.pb.h"
@@ -88,6 +89,39 @@ TEST_F(NtpComposeboxFieldTrialConfigTest,
   EXPECT_EQ(placeholder_config.placeholders().size(), 6);
 
   histogram_tester.ExpectTotalCount(kConfigParamParseSuccessHistogram, 0);
+}
+
+// Tests that the image upload params from `kLensDesktopImageUploadParams` take
+// precedence over the default and fieldtrial configs when it is enabled.
+TEST_F(NtpComposeboxFieldTrialConfigTest,
+       NTPComposeboxConfig_DesktopImageUploadParamsOverrideConfig) {
+  omnibox::NTPComposeboxConfig fieldtrial_config;
+  auto* fieldtrial_image_upload =
+      fieldtrial_config.mutable_composebox()->mutable_image_upload();
+  fieldtrial_image_upload->set_downscale_max_image_size(100);
+  fieldtrial_image_upload->set_downscale_max_image_width(10);
+  fieldtrial_image_upload->set_downscale_max_image_height(10);
+  fieldtrial_image_upload->set_image_compression_quality(50);
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kNtpComposebox,
+        {{kConfigParam.name,
+          SerializeAndBase64EncodeProto(fieldtrial_config)}}},
+       {lens::features::kLensDesktopImageUploadParams,
+        {{"jpeg-quality", "80"},
+         {"max-area", "2000000"},
+         {"max-width", "1800"},
+         {"max-height", "1700"}}}},
+      /*disabled_features=*/{});
+
+  scoped_config_.Reset();
+
+  auto image_upload = scoped_config_.Get().config.composebox().image_upload();
+  EXPECT_EQ(image_upload.downscale_max_image_size(), 2000000);
+  EXPECT_EQ(image_upload.downscale_max_image_width(), 1800);
+  EXPECT_EQ(image_upload.downscale_max_image_height(), 1700);
+  EXPECT_EQ(image_upload.image_compression_quality(), 80);
 }
 
 // Tests the NTP Composebox configuration when the feature is enabled with an

@@ -204,6 +204,54 @@ TEST_F(LensOverlayImageHelperTest, DownscaleAndEncodeBitmapLargeSize) {
                       .encoded_image_size_bytes());
 }
 
+TEST_F(LensOverlayImageHelperTest,
+       DownscaleAndEncodeBitmapUsesDesktopImageUploadParams) {
+  constexpr int kDesktopUploadJpegQuality = 80;
+  constexpr int kDesktopUploadMaxWidth = 500;
+  constexpr int kDesktopUploadMaxHeight = 500;
+  feature_list_.Reset();
+  feature_list_.InitWithFeaturesAndParameters(
+      {{lens::features::kLensOverlay,
+        {{"enable-tiered-downscaling", "false"},
+         {"image-compression-quality",
+          base::StringPrintf("%d", kImageCompressionQuality)},
+         {"image-dimensions-max-area", base::StringPrintf("%d", kImageMaxArea)},
+         {"image-dimensions-max-height",
+          base::StringPrintf("%d", kImageMaxHeight)},
+         {"image-dimensions-max-width",
+          base::StringPrintf("%d", kImageMaxWidth)}}},
+       {lens::features::kLensDesktopImageUploadParams,
+        {{"jpeg-quality", base::StringPrintf("%d", kDesktopUploadJpegQuality)},
+         {"max-area", base::StringPrintf("%d", kDesktopUploadMaxWidth *
+                                                   kDesktopUploadMaxHeight)},
+         {"max-height", base::StringPrintf("%d", kDesktopUploadMaxHeight)},
+         {"max-width", base::StringPrintf("%d", kDesktopUploadMaxWidth)}}}},
+      /*disabled_features=*/{});
+
+  // This bitmap is within the `kLensOverlay` limits, but exceeds the limits
+  // from `kLensDesktopImageUploadParams`.
+  const SkBitmap bitmap = CreateNonEmptyBitmap(kImageMaxWidth, kImageMaxHeight);
+  auto ref_counted_logs =
+      base::MakeRefCounted<lens::RefCountedLensOverlayClientLogs>();
+  lens::ImageData image_data =
+      lens::DownscaleAndEncodeBitmap(bitmap, 2, ref_counted_logs);
+
+  const SkBitmap expected_bitmap =
+      CreateNonEmptyBitmap(kDesktopUploadMaxWidth, kDesktopUploadMaxHeight);
+  std::optional<std::vector<uint8_t>> expected_data =
+      gfx::JPEGCodec::Encode(expected_bitmap, kDesktopUploadJpegQuality);
+  ASSERT_TRUE(expected_data.has_value());
+
+  // The image should have been downscaled and encoded using the params from
+  // `kLensDesktopImageUploadParams` instead of the ones from `kLensOverlay`.
+  EXPECT_EQ(kDesktopUploadMaxWidth, image_data.image_metadata().width());
+  EXPECT_EQ(kDesktopUploadMaxHeight, image_data.image_metadata().height());
+  EXPECT_EQ(std::string(base::as_string_view(expected_data.value())),
+            image_data.payload().image_bytes());
+  EXPECT_NE(GetJpegBytesForBitmap(expected_bitmap),
+            image_data.payload().image_bytes());
+}
+
 TEST_F(LensOverlayImageHelperTest, DownscaleAndEncodeBitmapHeightTooLarge) {
   const int scale = 2;
   const SkBitmap bitmap =

@@ -23,6 +23,7 @@
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/lens/lens_features.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/common/omnibox_features.h"
@@ -247,6 +248,30 @@ bool ParseProtoFromBase64String(const std::string& input,
   return output.ParseFromString(decoded_input);
 }
 
+namespace {
+
+// Overrides the image upload params in `image_upload` with the values from
+// `lens::features::kLensDesktopImageUploadParams` if it is enabled. This is a
+// no-op on Android, since the params only apply to Desktop.
+void MaybeApplyDesktopImageUploadParams(
+    omnibox::NTPComposeboxConfig::Composebox::ImageUpload& image_upload) {
+#if !BUILDFLAG(IS_ANDROID)
+  if (!lens::features::IsLensDesktopImageUploadParamsEnabled()) {
+    return;
+  }
+  image_upload.set_downscale_max_image_size(
+      lens::features::GetLensDesktopImageUploadMaxArea());
+  image_upload.set_downscale_max_image_width(
+      lens::features::GetLensDesktopImageUploadMaxWidth());
+  image_upload.set_downscale_max_image_height(
+      lens::features::GetLensDesktopImageUploadMaxHeight());
+  image_upload.set_image_compression_quality(
+      lens::features::GetLensDesktopImageUploadJpegQuality());
+#endif  // !BUILDFLAG(IS_ANDROID)
+}
+
+}  // namespace
+
 // Populates and returns the Composebox configuration proto.
 omnibox::NTPComposeboxConfig GetNTPComposeboxConfig() {
   // Initialize the default config.
@@ -299,6 +324,7 @@ omnibox::NTPComposeboxConfig GetNTPComposeboxConfig() {
         RecordConfigParseSuccess(
             contextual_search::ContextualSearchSource::kOmnibox, parsed);
     if (!parsed) {
+      MaybeApplyDesktopImageUploadParams(*image_upload);
       return default_config;
     }
     // A present `MimeTypesAllowed` message will clear the image and attachment
@@ -324,6 +350,10 @@ omnibox::NTPComposeboxConfig GetNTPComposeboxConfig() {
   // cleared before calling `MergeFrom()` iff the repeated fields have been set
   // in `fieldtrial_config`.
   default_config.MergeFrom(fieldtrial_config);
+
+  // Applied after the merge so that the shared Desktop image upload params take
+  // precedence over the fieldtrial config.
+  MaybeApplyDesktopImageUploadParams(*image_upload);
   return default_config;
 }
 
