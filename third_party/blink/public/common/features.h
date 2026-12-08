@@ -1737,6 +1737,13 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kUACHOverrideBlank);
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
     kEmulateLoadStartedForInspectorOncePerResource);
 
+// Kill switch for unifying opaque-origin potential trustworthiness between
+// Blink and the browser process via
+// `blink::IsOriginOpaqueAndPotentiallyTrustworthy()`, and consulting
+// `has_potentially_trustworthy_unique_origin` in
+// `FrameTreeNode::AreAncestorsSecure()`.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kUnifiedOpaqueOriginTrustworthiness);
+
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kUnloadBlocklisted);
 
 // When enabled, recompute the compositor's ManagedMemoryPolicy when the

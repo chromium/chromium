@@ -274,6 +274,7 @@ source_set("headers") {
     "scheme_registry.h",
     "script_tools/script_tool_utils.h",
     "security/address_space_feature.h",
+    "security/opaque_origin_trustworthiness.h",
     "security/protocol_handler_security_level.h",
     "security/security_style.h",
     "security_context/insecure_request_policy.h",

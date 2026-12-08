@@ -255,6 +255,7 @@
 #include "mojo/public/cpp/bindings/struct_ptr.h"
 #include "mojo/public/cpp/bindings/urgent_message_scope.h"
 #include "mojo/public/cpp/system/data_pipe.h"
+#include "net/base/is_potentially_trustworthy.h"
 #include "net/base/isolation_info.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/base/schemeful_site.h"
@@ -270,7 +271,6 @@
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/cors/origin_access_list.h"
 #include "services/network/public/cpp/features.h"
-#include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/cpp/network_service_buildflags.h"
 #include "services/network/public/cpp/not_implemented_url_loader_factory.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
@@ -305,6 +305,7 @@
 #include "third_party/blink/public/common/permissions_policy/policy_helper_public.h"
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_context.h"
 #include "third_party/blink/public/common/scheduler/web_scheduler_tracked_feature.h"
+#include "third_party/blink/public/common/security/opaque_origin_trustworthiness.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/back_forward_cache_not_restored_reasons.mojom.h"
 #include "third_party/blink/public/mojom/broadcastchannel/broadcast_channel.mojom.h"
@@ -345,6 +346,7 @@
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/scheme_host_port.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -464,6 +466,19 @@ class RenderFrameHostOrProxy {
 };
 
 namespace {
+
+// Legacy precursor-based check for whether an opaque origin should be treated
+// as potentially trustworthy. Used by `SetLastCommittedOriginForTesting()` and
+// when `blink::features::kUnifiedOpaqueOriginTrustworthiness` is disabled.
+bool IsOpaqueOriginPotentiallyTrustworthyLegacy(const url::Origin& origin) {
+  if (!origin.opaque()) {
+    return false;
+  }
+  const url::SchemeHostPort& precursor =
+      origin.GetTupleOrPrecursorTupleIfOpaque();
+  return precursor.IsValid() &&
+         net::IsUrlPotentiallyTrustworthy(precursor.GetURL());
+}
 
 // Kill switch for returning true (inactive) from
 // RenderFrameHostImpl::IsInactiveAndDisallowActivation() when called on a
@@ -5729,7 +5744,55 @@ void RenderFrameHostImpl::DidNavigate(
   // The origin is only updated for cross-document navigations.
   if (!was_within_same_document ||
       !features::IsEnforceSameDocumentOriginInvariantsEnabled()) {
-    SetLastCommittedOrigin(params.origin);
+    bool is_potentially_trustworthy_unique_origin = false;
+    if (!base::FeatureList::IsEnabled(
+            blink::features::kUnifiedOpaqueOriginTrustworthiness)) {
+      is_potentially_trustworthy_unique_origin =
+          IsOpaqueOriginPotentiallyTrustworthyLegacy(params.origin);
+    } else if (was_within_same_document ||
+               navigation_request->IsPageActivation()) {
+      is_potentially_trustworthy_unique_origin =
+          has_potentially_trustworthy_unique_origin_;
+    } else if (navigation_request->is_synchronous_renderer_commit()) {
+      is_potentially_trustworthy_unique_origin =
+          params.origin == last_committed_origin_ &&
+          has_potentially_trustworthy_unique_origin_;
+    } else if (params.origin.opaque() &&
+               !navigation_request->DidEncounterError()) {
+      RenderFrameHostImpl* candidate_owner =
+          parent_ ? parent_.get()
+                  : (frame_tree_node_->opener()
+                         ? frame_tree_node_->opener()->current_frame_host()
+                         : nullptr);
+      std::optional<blink::OpaqueOriginTrustworthinessContext::OwnerOriginInfo>
+          owner_info;
+      if (candidate_owner) {
+        owner_info = {
+            .origin = candidate_owner->GetLastCommittedOrigin(),
+            .is_potentially_trustworthy =
+                candidate_owner->IsLastCommittedOriginPotentiallyTrustworthy()};
+      }
+      const bool is_origin_sandboxed =
+          ((navigation_request->IsWaitingToCommit()
+                ? navigation_request->SandboxFlagsToCommit()
+                : active_sandbox_flags()) &
+           network::mojom::WebSandboxFlags::kOrigin) !=
+          network::mojom::WebSandboxFlags::kNone;
+      const GURL& document_url =
+          navigation_request->IsLoadDataWithBaseURL()
+              ? navigation_request->common_params().base_url_for_data_url
+              : navigation_request->GetURL();
+      is_potentially_trustworthy_unique_origin =
+          blink::IsOriginOpaqueAndPotentiallyTrustworthy(
+              document_url, params.origin,
+              {.is_origin_sandboxed = is_origin_sandboxed,
+               .is_subframe = !is_main_frame(),
+               .candidate_owner = std::move(owner_info),
+               .initiator_origin = navigation_request->GetInitiatorOrigin()},
+              [&] { return frame_tree_node_->AreAncestorsSecure(); });
+    }
+    SetLastCommittedOrigin(params.origin,
+                           is_potentially_trustworthy_unique_origin);
   }
 
   // If the navigation was a cross-document navigation and it's not the
@@ -5868,15 +5931,14 @@ void RenderFrameHostImpl::DidNavigate(
   }
 }
 
-void RenderFrameHostImpl::SetLastCommittedOrigin(const url::Origin& origin) {
+void RenderFrameHostImpl::SetLastCommittedOrigin(
+    const url::Origin& origin,
+    bool is_potentially_trustworthy_unique_origin) {
   last_committed_origin_ = origin;
-  const url::SchemeHostPort& precursor =
-      origin.GetTupleOrPrecursorTupleIfOpaque();
-  bool is_potentially_trustworthy_unique_origin =
-      origin.opaque() && precursor.IsValid() &&
-      network::IsUrlPotentiallyTrustworthy(precursor.GetURL());
+  has_potentially_trustworthy_unique_origin_ =
+      origin.opaque() && is_potentially_trustworthy_unique_origin;
   browsing_context_state()->SetCurrentOrigin(
-      origin, is_potentially_trustworthy_unique_origin);
+      origin, has_potentially_trustworthy_unique_origin_);
 }
 
 void RenderFrameHostImpl::SetInheritedBaseUrl(const GURL& inherited_base_url) {
@@ -5885,7 +5947,14 @@ void RenderFrameHostImpl::SetInheritedBaseUrl(const GURL& inherited_base_url) {
 
 void RenderFrameHostImpl::SetLastCommittedOriginForTesting(
     const url::Origin& origin) {
-  SetLastCommittedOrigin(origin);
+  SetLastCommittedOrigin(origin,
+                         IsOpaqueOriginPotentiallyTrustworthyLegacy(origin));
+}
+
+bool RenderFrameHostImpl::IsLastCommittedOriginPotentiallyTrustworthy() const {
+  return !is_error_document_ &&
+         (net::IsOriginPotentiallyTrustworthy(GetLastCommittedOrigin()) ||
+          has_potentially_trustworthy_unique_origin_);
 }
 
 const url::Origin& RenderFrameHostImpl::ComputeTopFrameOrigin(
@@ -6245,7 +6314,30 @@ void RenderFrameHostImpl::SetOriginDependentStateOfNewFrame(
     GetStoragePartition()->IncrementActiveDocumentCount(
         GetNetworkIsolationKey());
   }
-  SetLastCommittedOrigin(new_frame_origin);
+  bool is_potentially_trustworthy_unique_origin = false;
+  if (!base::FeatureList::IsEnabled(
+          blink::features::kUnifiedOpaqueOriginTrustworthiness)) {
+    is_potentially_trustworthy_unique_origin =
+        IsOpaqueOriginPotentiallyTrustworthyLegacy(new_frame_origin);
+  } else {
+    std::optional<blink::OpaqueOriginTrustworthinessContext::OwnerOriginInfo>
+        creator_info;
+    if (creator_frame) {
+      creator_info = {
+          .origin = creator_origin,
+          .is_potentially_trustworthy =
+              creator_frame->IsLastCommittedOriginPotentiallyTrustworthy()};
+    }
+    is_potentially_trustworthy_unique_origin =
+        blink::IsOriginOpaqueAndPotentiallyTrustworthy(
+            GURL(), new_frame_origin,
+            {.is_origin_sandboxed = new_frame_should_be_sandboxed,
+             .is_initial_empty_document = true,
+             .is_subframe = !is_main_frame(),
+             .candidate_owner = std::move(creator_info)});
+  }
+  SetLastCommittedOrigin(new_frame_origin,
+                         is_potentially_trustworthy_unique_origin);
   if (!creator_frame || !creator_frame->is_error_document_) {
     frame_tree_node()->set_last_successful_origin(new_frame_origin);
   }
@@ -15863,7 +15955,7 @@ void RenderFrameHostImpl::BindTrustTokenQueryAnswerer(
   // potentially trustworthy and has scheme HTTP or HTTPS.
   if ((top_frame_origin.scheme() != url::kHttpScheme &&
        top_frame_origin.scheme() != url::kHttpsScheme) ||
-      !network::IsOriginPotentiallyTrustworthy(top_frame_origin)) {
+      !net::IsOriginPotentiallyTrustworthy(top_frame_origin)) {
     mojo::ReportBadMessage(
         "Attempted to get a TrustTokenQueryAnswerer for a non-trustworthy or "
         "non-HTTP/HTTPS top-frame origin.");

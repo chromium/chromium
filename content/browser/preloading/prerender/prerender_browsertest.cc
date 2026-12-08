@@ -15578,6 +15578,11 @@ IN_PROC_BROWSER_TEST_F(PrerenderBrowserTest,
               network::mojom::WebSandboxFlags::kAll &
                   ~network::mojom::WebSandboxFlags::kScripts &
                   ~network::mojom::WebSandboxFlags::kAutomaticFeatures);
+    EXPECT_TRUE(prerendered_render_frame_host->browsing_context_state()
+                    ->current_replication_state()
+                    .has_potentially_trustworthy_unique_origin);
+    EXPECT_TRUE(prerendered_render_frame_host
+                    ->IsLastCommittedOriginPotentiallyTrustworthy());
   }
 
   test::PrerenderHostObserver host_observer(*web_contents(), prerendering_url);
@@ -15605,6 +15610,12 @@ IN_PROC_BROWSER_TEST_F(PrerenderBrowserTest,
               network::mojom::WebSandboxFlags::kAll &
                   ~network::mojom::WebSandboxFlags::kScripts &
                   ~network::mojom::WebSandboxFlags::kAutomaticFeatures);
+    EXPECT_TRUE(current_frame_host()
+                    ->browsing_context_state()
+                    ->current_replication_state()
+                    .has_potentially_trustworthy_unique_origin);
+    EXPECT_TRUE(
+        current_frame_host()->IsLastCommittedOriginPotentiallyTrustworthy());
   }
 }
 

@@ -27,7 +27,6 @@
 #include "content/public/browser/frame_type.h"
 #include "content/public/browser/navigation_discard_reason.h"
 #include "services/network/public/cpp/connection_allowlist.h"
-#include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/mojom/content_security_policy.mojom-forward.h"
 #include "services/network/public/mojom/referrer_policy.mojom-forward.h"
 #include "third_party/blink/public/common/frame/frame_owner_element_type.h"

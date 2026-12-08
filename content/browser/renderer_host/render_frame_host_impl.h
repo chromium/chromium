@@ -1059,6 +1059,10 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // Allows overriding the last committed origin in tests.
   void SetLastCommittedOriginForTesting(const url::Origin& origin);
 
+  // Returns whether this frame's last committed origin (tuple or opaque with
+  // `has_potentially_trustworthy_unique_origin_`) is potentially trustworthy.
+  bool IsLastCommittedOriginPotentiallyTrustworthy() const;
+
   // Get HTML data for this RenderFrame by serializing contents on the renderer
   // side and replacing all links to both same-site and cross-site resources
   // with paths to local copies as specified by |url_map| and |frame_token_map|.
@@ -3857,7 +3861,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // Update this frame's last committed origin. This will also update the origin
   // and the "has_potentially_trustworthy_unique_origin" bit in the
   // FrameReplicationState.
-  void SetLastCommittedOrigin(const url::Origin& origin);
+  void SetLastCommittedOrigin(const url::Origin& origin,
+                              bool is_potentially_trustworthy_unique_origin);
 
   // Stores a snapshot of the inherited base URL from the initiator's
   // FrameLoadRequest, if this document inherited one (e.g., about:srcdoc).
@@ -4574,6 +4579,15 @@ class CONTENT_EXPORT RenderFrameHostImpl
 
   // Track this frame's last committed origin.
   url::Origin last_committed_origin_;
+
+  // Tracks whether `last_committed_origin_` is an opaque origin that is still
+  // considered potentially trustworthy (matching
+  // `FrameReplicationState::has_potentially_trustworthy_unique_origin`). Stored
+  // on RenderFrameHostImpl so that page activations (prerender activation and
+  // BackForwardCache restore) preserve this document's own bit even when the
+  // primary FrameTreeNode's BrowsingContextState was overwritten by another
+  // document.
+  bool has_potentially_trustworthy_unique_origin_ = false;
 
   // Tracks the id of the navigation that created the document. It is updated
   // after receiving DidCommitNavigation IPC. Same-document navigation are not

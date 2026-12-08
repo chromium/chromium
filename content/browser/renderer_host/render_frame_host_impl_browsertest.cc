@@ -14014,4 +14014,591 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(second_url, proxy_client.committed_url_at_request_start());
 }
 
+class RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTestBase
+    : public RenderFrameHostImplBrowserTest {
+ protected:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    RenderFrameHostImplBrowserTest::SetUpCommandLine(command_line);
+    IsolateAllSitesForTesting(command_line);
+  }
+
+  void SetUpOnMainThread() override {
+    RenderFrameHostImplBrowserTest::SetUpOnMainThread();
+    https_server()->SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server()->ServeFilesFromSourceDirectory(GetTestDataFilePath());
+    net::test_server::RegisterDefaultHandlers(https_server());
+    ASSERT_TRUE(https_server()->Start());
+  }
+};
+
+class RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest
+    : public RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTestBase {
+ public:
+  RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest() {
+    feature_list_.InitAndEnableFeature(
+        blink::features::kUnifiedOpaqueOriginTrustworthiness);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class RenderFrameHostImplOpaqueOriginTrustworthinessBFCacheBrowserTest
+    : public RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTestBase {
+ public:
+  RenderFrameHostImplOpaqueOriginTrustworthinessBFCacheBrowserTest() {
+    std::vector<base::test::FeatureRefAndParams> enabled_features =
+        GetDefaultEnabledBackForwardCacheFeaturesForTesting();
+    enabled_features.push_back(
+        {blink::features::kUnifiedOpaqueOriginTrustworthiness, {}});
+    feature_list_.InitWithFeaturesAndParameters(
+        enabled_features,
+        GetDefaultDisabledBackForwardCacheFeaturesForTesting());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Verify that a `blob:null/...` popup created by a CSP-sandboxed HTTPS page is
+// not replicated as `has_potentially_trustworthy_unique_origin`, so both
+// `FrameTreeNode::AreAncestorsSecure()` and an OOPIF child's
+// `window.isSecureContext` report false.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest,
+    BlobNullPopupFromSandboxedHttps) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL(
+                   "a.test",
+                   "/set-header?Content-Security-Policy: sandbox allow-scripts "
+                   "allow-popups allow-popups-to-escape-sandbox")));
+
+  ShellAddedObserver popup_observer;
+  const std::string html =
+      base::StrCat({"<!doctype html><iframe src=\"",
+                    https_server()->GetURL("b.test", "/title1.html").spec(),
+                    "\"></iframe>"});
+  ASSERT_TRUE(
+      ExecJs(root_frame_host(),
+             JsReplace("const blob = new Blob([$1], {type: 'text/html'});"
+                       "window.open(URL.createObjectURL(blob));",
+                       html)));
+
+  Shell* popup = popup_observer.GetShell();
+  ASSERT_TRUE(WaitForLoadStop(popup->web_contents()));
+  auto* popup_rfh = static_cast<RenderFrameHostImpl*>(
+      popup->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(popup_rfh->GetLastCommittedURL().SchemeIsBlob());
+  ASSERT_TRUE(popup_rfh->GetLastCommittedOrigin().opaque());
+
+  EXPECT_FALSE(popup_rfh->browsing_context_state()
+                   ->current_replication_state()
+                   .has_potentially_trustworthy_unique_origin);
+  EXPECT_EQ(false, EvalJs(popup_rfh, "window.isSecureContext"));
+
+  FrameTreeNode* child_node = popup_rfh->child_at(0);
+  ASSERT_TRUE(child_node);
+  ASSERT_TRUE(child_node->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_FALSE(child_node->AreAncestorsSecure());
+  EXPECT_EQ(false,
+            EvalJs(child_node->current_frame_host(), "window.isSecureContext"));
+}
+
+// Verify that a `data:` subframe inside an insecure `http:// -> https://`
+// chain and a popup opened from it are not replicated as
+// `has_potentially_trustworthy_unique_origin`, so an HTTPS child of the popup
+// sees `AreAncestorsSecure() == false` and `window.isSecureContext == false`.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest,
+    PopupFromDataUrlInInsecureAncestor) {
+  ASSERT_TRUE(NavigateToURL(shell(), embedded_test_server()->GetURL(
+                                         "a.test", "/page_with_iframe.html")));
+  ASSERT_TRUE(
+      NavigateIframeToURL(web_contents(), "test_iframe",
+                          https_server()->GetURL("b.test", "/title1.html")));
+  RenderFrameHostImpl* https_child =
+      root_frame_host()->child_at(0)->current_frame_host();
+
+  ASSERT_TRUE(ExecJs(https_child, R"(
+      new Promise((resolve) => {
+        const f = document.createElement('iframe');
+        f.onload = () => resolve(true);
+        f.src = 'data:text/html,<!doctype html>';
+        document.body.appendChild(f);
+      });
+  )"));
+  RenderFrameHostImpl* data_frame =
+      https_child->child_at(0)->current_frame_host();
+  EXPECT_FALSE(data_frame->browsing_context_state()
+                   ->current_replication_state()
+                   .has_potentially_trustworthy_unique_origin);
+
+  ShellAddedObserver popup_observer;
+  ASSERT_TRUE(ExecJs(data_frame, "window.p = window.open('');"));
+  Shell* popup = popup_observer.GetShell();
+  auto* popup_rfh = static_cast<RenderFrameHostImpl*>(
+      popup->web_contents()->GetPrimaryMainFrame());
+  EXPECT_FALSE(popup_rfh->browsing_context_state()
+                   ->current_replication_state()
+                   .has_potentially_trustworthy_unique_origin);
+
+  ASSERT_TRUE(ExecJs(
+      popup_rfh, JsReplace(R"(
+        new Promise((resolve) => {
+          const f = document.createElement('iframe');
+          f.onload = () => resolve(true);
+          f.src = $1;
+          document.body.appendChild(f);
+        });
+      )",
+                           https_server()->GetURL("c.test", "/title1.html"))));
+  FrameTreeNode* popup_child = popup_rfh->child_at(0);
+  ASSERT_TRUE(popup_child);
+  ASSERT_TRUE(popup_child->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_FALSE(popup_child->AreAncestorsSecure());
+  EXPECT_EQ(false, EvalJs(popup_child->current_frame_host(),
+                          "window.isSecureContext"));
+}
+
+// Positive counterpart to `PopupFromDataUrlInInsecureAncestor`: a `data:`
+// subframe inside a secure `https://` page and a popup opened from it inherit
+// `has_potentially_trustworthy_unique_origin`, so an HTTPS child of the popup
+// remains a secure context in both Blink and
+// `FrameTreeNode::AreAncestorsSecure`.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest,
+    PopupFromDataUrlInSecureAncestor) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL("a.test", "/page_with_iframe.html")));
+  ASSERT_TRUE(ExecJs(root_frame_host(), R"(
+      new Promise((resolve) => {
+        const f = document.getElementById('test_iframe');
+        f.onload = () => resolve(true);
+        f.src = 'data:text/html,<!doctype html>';
+      });
+  )"));
+  RenderFrameHostImpl* data_frame =
+      root_frame_host()->child_at(0)->current_frame_host();
+  EXPECT_TRUE(data_frame->browsing_context_state()
+                  ->current_replication_state()
+                  .has_potentially_trustworthy_unique_origin);
+
+  ShellAddedObserver popup_observer;
+  ASSERT_TRUE(ExecJs(data_frame, "window.p = window.open('');"));
+  Shell* popup = popup_observer.GetShell();
+  auto* popup_rfh = static_cast<RenderFrameHostImpl*>(
+      popup->web_contents()->GetPrimaryMainFrame());
+  EXPECT_TRUE(popup_rfh->browsing_context_state()
+                  ->current_replication_state()
+                  .has_potentially_trustworthy_unique_origin);
+
+  ASSERT_TRUE(ExecJs(
+      popup_rfh, JsReplace(R"(
+        new Promise((resolve) => {
+          const f = document.createElement('iframe');
+          f.onload = () => resolve(true);
+          f.src = $1;
+          document.body.appendChild(f);
+        });
+      )",
+                           https_server()->GetURL("b.test", "/title1.html"))));
+  FrameTreeNode* popup_child = popup_rfh->child_at(0);
+  ASSERT_TRUE(popup_child);
+  ASSERT_TRUE(popup_child->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_TRUE(popup_child->AreAncestorsSecure());
+  EXPECT_EQ(true, EvalJs(popup_child->current_frame_host(),
+                         "window.isSecureContext"));
+}
+
+// Verify that a top-level `data:` document with an `https://` initiator is not
+// replicated as `has_potentially_trustworthy_unique_origin`, so an OOPIF HTTPS
+// child sees `AreAncestorsSecure() == false` and `window.isSecureContext ==
+// false`.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest,
+    TopLevelDataUrlWithHttpsInitiator) {
+  const GURL data_url(
+      base::StrCat({"data:text/html,<iframe src=\"",
+                    https_server()->GetURL("b.test", "/title1.html").spec(),
+                    "\"></iframe>"}));
+  NavigationController::LoadURLParams params(data_url);
+  params.initiator_origin =
+      url::Origin::Create(https_server()->GetURL("a.test", "/"));
+  TestNavigationObserver nav_observer(web_contents());
+  web_contents()->GetController().LoadURLWithParams(params);
+  nav_observer.Wait();
+
+  EXPECT_FALSE(root_frame_host()
+                   ->browsing_context_state()
+                   ->current_replication_state()
+                   .has_potentially_trustworthy_unique_origin);
+
+  FrameTreeNode* child_node = root_frame_host()->child_at(0);
+  ASSERT_TRUE(child_node);
+  ASSERT_TRUE(child_node->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_FALSE(child_node->AreAncestorsSecure());
+  EXPECT_EQ(false,
+            EvalJs(child_node->current_frame_host(), "window.isSecureContext"));
+}
+
+// Verify that a browser-initiated `data:` subframe inside an `https://` page
+// (which has no precursor origin) is still replicated as
+// `has_potentially_trustworthy_unique_origin`, so an OOPIF HTTPS grandchild
+// sees `AreAncestorsSecure() == true` and `window.isSecureContext == true`.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest,
+    BrowserInitiatedDataUrlSubframe) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL("a.test", "/page_with_iframe.html")));
+  FrameTreeNode* data_node = root_frame_host()->child_at(0);
+  const GURL data_url(
+      base::StrCat({"data:text/html,<iframe src=\"",
+                    https_server()->GetURL("b.test", "/title1.html").spec(),
+                    "\"></iframe>"}));
+  TestNavigationObserver nav_observer(web_contents());
+  NavigationController::LoadURLParams params(data_url);
+  params.frame_tree_node_id = data_node->frame_tree_node_id();
+  web_contents()->GetController().LoadURLWithParams(params);
+  nav_observer.Wait();
+
+  RenderFrameHostImpl* data_frame = data_node->current_frame_host();
+  EXPECT_TRUE(data_frame->browsing_context_state()
+                  ->current_replication_state()
+                  .has_potentially_trustworthy_unique_origin);
+
+  FrameTreeNode* grandchild_node = data_frame->child_at(0);
+  ASSERT_TRUE(grandchild_node);
+  ASSERT_TRUE(grandchild_node->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_TRUE(grandchild_node->AreAncestorsSecure());
+  EXPECT_EQ(true, EvalJs(grandchild_node->current_frame_host(),
+                         "window.isSecureContext"));
+}
+
+// Regression test verifying that `has_potentially_trustworthy_unique_origin` is
+// preserved on a CSP-sandboxed HTTPS page across a BackForwardCache restore
+// (even after another document overwrites the primary FrameTreeNode's
+// BrowsingContextState).
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBFCacheBrowserTest,
+    PreservedAcrossBFCacheRestore) {
+  if (!IsBackForwardCacheEnabled()) {
+    GTEST_SKIP() << "BackForwardCache is not enabled.";
+  }
+
+  const GURL sandboxed_url = https_server()->GetURL(
+      "a.test", "/set-header?Content-Security-Policy: sandbox allow-scripts");
+  const GURL other_url = https_server()->GetURL("b.test", "/title1.html");
+
+  ASSERT_TRUE(NavigateToURL(shell(), sandboxed_url));
+  RenderFrameHostImplWrapper rfh_a(root_frame_host());
+  ASSERT_TRUE(rfh_a->GetLastCommittedOrigin().opaque());
+  EXPECT_TRUE(rfh_a->browsing_context_state()
+                  ->current_replication_state()
+                  .has_potentially_trustworthy_unique_origin);
+  EXPECT_TRUE(rfh_a->IsLastCommittedOriginPotentiallyTrustworthy());
+
+  // Navigate to a non-sandboxed page so `rfh_a` enters BFCache and the primary
+  // BrowsingContextState's `has_potentially_trustworthy_unique_origin` flips to
+  // false.
+  ASSERT_TRUE(NavigateToURL(shell(), other_url));
+  RenderFrameHostImplWrapper rfh_b(root_frame_host());
+  ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+  ASSERT_NE(rfh_a.get(), rfh_b.get());
+  EXPECT_FALSE(rfh_b->browsing_context_state()
+                   ->current_replication_state()
+                   .has_potentially_trustworthy_unique_origin);
+  EXPECT_TRUE(rfh_a->IsLastCommittedOriginPotentiallyTrustworthy());
+
+  // Navigate back to restore `rfh_a` from BFCache.
+  ASSERT_TRUE(HistoryGoBack(web_contents()));
+  ASSERT_EQ(rfh_a.get(), root_frame_host());
+  EXPECT_TRUE(rfh_a->browsing_context_state()
+                  ->current_replication_state()
+                  .has_potentially_trustworthy_unique_origin);
+  EXPECT_TRUE(rfh_a->IsLastCommittedOriginPotentiallyTrustworthy());
+
+  // An HTTPS OOPIF created inside the restored sandboxed page should still see
+  // its ancestor as secure.
+  ASSERT_TRUE(ExecJs(rfh_a.get(), JsReplace(R"(
+        new Promise((resolve) => {
+          const f = document.createElement('iframe');
+          f.onload = () => resolve(true);
+          f.src = $1;
+          document.body.appendChild(f);
+        });
+      )",
+                                            other_url)));
+  FrameTreeNode* child_node = rfh_a->child_at(0);
+  ASSERT_TRUE(child_node);
+  ASSERT_TRUE(child_node->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_TRUE(child_node->AreAncestorsSecure());
+  EXPECT_EQ(true,
+            EvalJs(child_node->current_frame_host(), "window.isSecureContext"));
+}
+
+// Regression test verifying that synchronous initial `about:blank` commits
+// preserve `has_potentially_trustworthy_unique_origin` for both sandboxed
+// iframes and blank popups opened by CSP-sandboxed HTTPS pages.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest,
+    SynchronousAboutBlankCommitPreservesTrustworthiness) {
+  const GURL other_url = https_server()->GetURL("b.test", "/title1.html");
+
+  // 1) `<iframe sandbox="allow-scripts">` inside an HTTPS page triggers a
+  // synchronous initial `about:blank` commit with a newly minted opaque origin.
+  ASSERT_TRUE(
+      NavigateToURL(shell(), https_server()->GetURL("a.test", "/title1.html")));
+  ASSERT_TRUE(ExecJs(root_frame_host(), R"(
+      new Promise((resolve) => {
+        const f = document.createElement('iframe');
+        f.sandbox = 'allow-scripts';
+        f.onload = () => resolve(true);
+        document.body.appendChild(f);
+      });
+  )"));
+  RenderFrameHostImpl* sandboxed_iframe =
+      root_frame_host()->child_at(0)->current_frame_host();
+  EXPECT_EQ(GURL(url::kAboutBlankURL), sandboxed_iframe->GetLastCommittedURL());
+  ASSERT_TRUE(sandboxed_iframe->GetLastCommittedOrigin().opaque());
+  EXPECT_TRUE(sandboxed_iframe->browsing_context_state()
+                  ->current_replication_state()
+                  .has_potentially_trustworthy_unique_origin);
+  EXPECT_TRUE(sandboxed_iframe->IsLastCommittedOriginPotentiallyTrustworthy());
+  EXPECT_EQ(true, EvalJs(sandboxed_iframe, "window.isSecureContext"));
+
+  ASSERT_TRUE(ExecJs(sandboxed_iframe, JsReplace(R"(
+      new Promise((resolve) => {
+        const f = document.createElement('iframe');
+        f.onload = () => resolve(true);
+        f.src = $1;
+        document.body.appendChild(f);
+      });
+  )",
+                                                 other_url)));
+  FrameTreeNode* grandchild_node = sandboxed_iframe->child_at(0);
+  ASSERT_TRUE(grandchild_node);
+  ASSERT_TRUE(grandchild_node->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_TRUE(grandchild_node->AreAncestorsSecure());
+  EXPECT_EQ(true, EvalJs(grandchild_node->current_frame_host(),
+                         "window.isSecureContext"));
+
+  // 2) `window.open('')` from a CSP-sandboxed HTTPS page (inheriting sandbox
+  // flags) triggers a synchronous initial `about:blank` commit with a distinct
+  // opaque origin nonce from the opener.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL(
+                   "a.test",
+                   "/set-header?Content-Security-Policy: sandbox allow-scripts "
+                   "allow-popups")));
+  ShellAddedObserver popup_observer;
+  ASSERT_TRUE(ExecJs(root_frame_host(), "window.open('');"));
+  Shell* popup = popup_observer.GetShell();
+  ASSERT_TRUE(WaitForLoadStop(popup->web_contents()));
+  auto* popup_rfh = static_cast<RenderFrameHostImpl*>(
+      popup->web_contents()->GetPrimaryMainFrame());
+  EXPECT_EQ(GURL(url::kAboutBlankURL), popup_rfh->GetLastCommittedURL());
+  ASSERT_TRUE(popup_rfh->GetLastCommittedOrigin().opaque());
+  EXPECT_NE(popup_rfh->GetLastCommittedOrigin(),
+            root_frame_host()->GetLastCommittedOrigin());
+  EXPECT_EQ(true, EvalJs(popup_rfh, "window.isSecureContext"));
+  EXPECT_TRUE(popup_rfh->browsing_context_state()
+                  ->current_replication_state()
+                  .has_potentially_trustworthy_unique_origin);
+  EXPECT_TRUE(popup_rfh->IsLastCommittedOriginPotentiallyTrustworthy());
+
+  ASSERT_TRUE(ExecJs(popup_rfh, JsReplace(R"(
+      new Promise((resolve) => {
+        const f = document.createElement('iframe');
+        f.onload = () => resolve(true);
+        f.src = $1;
+        document.body.appendChild(f);
+      });
+  )",
+                                          other_url)));
+  FrameTreeNode* popup_child = popup_rfh->child_at(0);
+  ASSERT_TRUE(popup_child);
+  ASSERT_TRUE(popup_child->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_TRUE(popup_child->AreAncestorsSecure());
+  EXPECT_EQ(true, EvalJs(popup_child->current_frame_host(),
+                         "window.isSecureContext"));
+}
+
+// Verify that an HTTPS error page (whose opaque origin has an HTTPS precursor)
+// is not treated as potentially trustworthy.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest,
+    HttpsErrorPageNotPotentiallyTrustworthy) {
+  const GURL error_url = https_server()->GetURL("a.test", "/close-socket");
+  EXPECT_FALSE(NavigateToURL(shell(), error_url));
+  ASSERT_TRUE(root_frame_host()->IsErrorDocument());
+  ASSERT_TRUE(root_frame_host()->GetLastCommittedOrigin().opaque());
+  EXPECT_FALSE(root_frame_host()
+                   ->browsing_context_state()
+                   ->current_replication_state()
+                   .has_potentially_trustworthy_unique_origin);
+  EXPECT_FALSE(
+      root_frame_host()->IsLastCommittedOriginPotentiallyTrustworthy());
+}
+
+// Regression test verifying that a `loadDataWithBaseURL` navigation committing
+// an opaque origin in a sandboxed popup evaluates trustworthiness using
+// `base_url_for_data_url` (matching Blink) rather than the raw `data:` URL.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest,
+    LoadDataWithBaseUrlInSandboxedPopup) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL(
+                   "a.test",
+                   "/set-header?Content-Security-Policy: sandbox allow-scripts "
+                   "allow-popups")));
+  ShellAddedObserver popup_observer;
+  ASSERT_TRUE(ExecJs(root_frame_host(), "window.open('');"));
+  Shell* popup = popup_observer.GetShell();
+  ASSERT_TRUE(WaitForLoadStop(popup->web_contents()));
+
+  const GURL base_url = https_server()->GetURL("a.test", "/");
+  NavigationController::LoadURLParams params(
+      GURL("data:text/html,<!doctype html>hello"));
+  params.load_type = NavigationController::LOAD_TYPE_DATA;
+  params.base_url_for_data_url = base_url;
+  params.virtual_url_for_special_cases = base_url;
+  TestNavigationObserver nav_observer(popup->web_contents());
+  popup->web_contents()->GetController().LoadURLWithParams(params);
+  nav_observer.Wait();
+
+  auto* popup_rfh = static_cast<RenderFrameHostImpl*>(
+      popup->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(popup_rfh->GetLastCommittedOrigin().opaque());
+  EXPECT_EQ(true, EvalJs(popup_rfh, "window.isSecureContext"));
+  EXPECT_TRUE(popup_rfh->browsing_context_state()
+                  ->current_replication_state()
+                  .has_potentially_trustworthy_unique_origin);
+  EXPECT_TRUE(popup_rfh->IsLastCommittedOriginPotentiallyTrustworthy());
+}
+
+// Regression test verifying that a mismatched synchronous `about:blank` commit
+// with a fresh no-precursor opaque origin (e.g. after crash reuse of an initial
+// empty popup) is not promoted to potentially trustworthy via the synthetic
+// `initiator_origin = last_committed_origin_`.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTest,
+    SynchronousAboutBlankCommitAfterCrashNotTrustworthy) {
+  ASSERT_TRUE(
+      NavigateToURL(shell(), https_server()->GetURL("a.test", "/title1.html")));
+  ShellAddedObserver popup_observer;
+  ASSERT_TRUE(ExecJs(root_frame_host(), "window.open('');"));
+  Shell* popup = popup_observer.GetShell();
+  ASSERT_TRUE(WaitForLoadStop(popup->web_contents()));
+
+  auto* popup_rfh = static_cast<RenderFrameHostImpl*>(
+      popup->web_contents()->GetPrimaryMainFrame());
+  ASSERT_FALSE(popup_rfh->GetLastCommittedOrigin().opaque());
+  ASSERT_TRUE(popup_rfh->frame_tree_node()->is_on_initial_empty_document());
+
+  // Crash the renderer process, then re-initialize the popup's RenderFrame in
+  // place so it starts with a fresh unowned opaque origin while
+  // `last_committed_origin_` on the browser side is still `https://a.test`.
+  RenderProcessHostWatcher crash_observer(
+      popup_rfh->GetProcess(),
+      RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  popup_rfh->GetProcess()->Shutdown(RESULT_CODE_KILLED);
+  crash_observer.Wait();
+  ASSERT_FALSE(popup_rfh->IsRenderFrameLive());
+
+  popup_rfh->frame_tree_node()
+      ->render_manager()
+      ->InitializeMainRenderFrameForImmediateUse();
+  ASSERT_TRUE(popup_rfh->IsRenderFrameLive());
+
+  // Trigger a synchronous `about:blank` commit from the re-initialized frame.
+  ASSERT_TRUE(ExecJs(popup_rfh, "location.href = 'about:blank';"));
+  ASSERT_TRUE(popup_rfh->GetLastCommittedOrigin().opaque());
+  EXPECT_EQ(false, EvalJs(popup_rfh, "window.isSecureContext"));
+  EXPECT_FALSE(popup_rfh->browsing_context_state()
+                   ->current_replication_state()
+                   .has_potentially_trustworthy_unique_origin);
+  EXPECT_FALSE(popup_rfh->IsLastCommittedOriginPotentiallyTrustworthy());
+}
+
+class RenderFrameHostImplOpaqueOriginTrustworthinessDisabledBrowserTest
+    : public RenderFrameHostImplOpaqueOriginTrustworthinessBrowserTestBase {
+ public:
+  RenderFrameHostImplOpaqueOriginTrustworthinessDisabledBrowserTest() {
+    feature_list_.InitAndDisableFeature(
+        blink::features::kUnifiedOpaqueOriginTrustworthiness);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Verify that disabling the `kUnifiedOpaqueOriginTrustworthiness` kill switch
+// restores legacy precursor-based replication and `AreAncestorsSecure()`.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplOpaqueOriginTrustworthinessDisabledBrowserTest,
+    RevertsToLegacyBehaviorWhenKillSwitchDisabled) {
+  // 1) A `blob:null/...` popup from a CSP-sandboxed HTTPS page falls back to
+  // precursor-based replication (`has_potentially_trustworthy_unique_origin` is
+  // true) while `AreAncestorsSecure()` ignores opaque origins.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL(
+                   "a.test",
+                   "/set-header?Content-Security-Policy: sandbox allow-scripts "
+                   "allow-popups allow-popups-to-escape-sandbox")));
+
+  ShellAddedObserver popup_observer;
+  const std::string html =
+      base::StrCat({"<!doctype html><iframe src=\"",
+                    https_server()->GetURL("b.test", "/title1.html").spec(),
+                    "\"></iframe>"});
+  ASSERT_TRUE(
+      ExecJs(root_frame_host(),
+             JsReplace("const blob = new Blob([$1], {type: 'text/html'});"
+                       "window.open(URL.createObjectURL(blob));",
+                       html)));
+
+  Shell* popup = popup_observer.GetShell();
+  ASSERT_TRUE(WaitForLoadStop(popup->web_contents()));
+  auto* popup_rfh = static_cast<RenderFrameHostImpl*>(
+      popup->web_contents()->GetPrimaryMainFrame());
+  EXPECT_TRUE(popup_rfh->browsing_context_state()
+                  ->current_replication_state()
+                  .has_potentially_trustworthy_unique_origin);
+
+  FrameTreeNode* child_node = popup_rfh->child_at(0);
+  ASSERT_TRUE(child_node);
+  ASSERT_TRUE(child_node->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_FALSE(child_node->AreAncestorsSecure());
+  EXPECT_EQ(true,
+            EvalJs(child_node->current_frame_host(), "window.isSecureContext"));
+
+  // 2) A browser-initiated `data:` subframe inside an `https://` page has no
+  // precursor, so legacy behavior keeps
+  // `has_potentially_trustworthy_unique_origin` and `AreAncestorsSecure()`
+  // false.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL("a.test", "/page_with_iframe.html")));
+  FrameTreeNode* data_node = root_frame_host()->child_at(0);
+  const GURL data_url(
+      base::StrCat({"data:text/html,<iframe src=\"",
+                    https_server()->GetURL("b.test", "/title1.html").spec(),
+                    "\"></iframe>"}));
+  TestNavigationObserver nav_observer(web_contents());
+  NavigationController::LoadURLParams params(data_url);
+  params.frame_tree_node_id = data_node->frame_tree_node_id();
+  web_contents()->GetController().LoadURLWithParams(params);
+  nav_observer.Wait();
+
+  RenderFrameHostImpl* data_frame = data_node->current_frame_host();
+  EXPECT_FALSE(data_frame->browsing_context_state()
+                   ->current_replication_state()
+                   .has_potentially_trustworthy_unique_origin);
+  FrameTreeNode* grandchild_node = data_frame->child_at(0);
+  ASSERT_TRUE(grandchild_node);
+  ASSERT_TRUE(grandchild_node->current_frame_host()->IsCrossProcessSubframe());
+  EXPECT_FALSE(grandchild_node->AreAncestorsSecure());
+  EXPECT_EQ(false, EvalJs(grandchild_node->current_frame_host(),
+                          "window.isSecureContext"));
+}
+
 }  // namespace content

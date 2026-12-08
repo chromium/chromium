@@ -565,6 +565,25 @@ _CONFIG = [
     },
     {
         'paths': [
+            'third_party/blink/common/security/'
+            'opaque_origin_trustworthiness.cc',
+            'third_party/blink/public/common/security/'
+            'opaque_origin_trustworthiness.h',
+        ],
+        'allowed': [
+            # Shared between content/ and Blink to compute opaque origin
+            # trustworthiness.
+            'GURL',
+            'net::IsOriginPotentiallyTrustworthy',
+            'net::IsUrlPotentiallyTrustworthy',
+            'url::kAboutScheme',
+            'url::kDataScheme',
+            'url::Origin',
+            'url::SchemeHostPort',
+        ],
+    },
+    {
+        'paths': [
             'third_party/blink/common/navigation/navigation_params.cc',
         ],
         'allowed': [
