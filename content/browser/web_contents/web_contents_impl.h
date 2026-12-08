@@ -1566,6 +1566,9 @@ class CONTENT_EXPORT WebContentsImpl
       scoped_refptr<FileChooserImpl::FileSelectListenerImpl> listener,
       const base::FilePath& directory_path);
 
+  // Clears `active_file_chooser_` if it currently points to `file_chooser`.
+  void ClearActiveFileChooser(FileChooserImpl* file_chooser);
+
 #if BUILDFLAG(IS_ANDROID)
   // Called by FindRequestManager when all of the find match rects are in.
   void NotifyFindMatchRectsReply(int version,

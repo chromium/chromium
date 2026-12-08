@@ -21,10 +21,13 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/file_util_icu.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
+#include "base/sequence_checker.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -38,6 +41,7 @@
 #include "components/services/storage/public/cpp/buckets/bucket_locator.h"
 #include "content/browser/blob_storage/chrome_blob_storage_context.h"
 #include "content/browser/cross_origin_storage/cross_origin_storage_file_handle_impl.h"
+#include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/file_system_access/features.h"
 #include "content/browser/file_system_access/file_system_access.pb.h"
 #include "content/browser/file_system_access/file_system_access_access_handle_host_impl.h"
@@ -58,6 +62,7 @@
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_based_canceller.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
@@ -223,6 +228,120 @@ class WebContentsDelegateListener : public FileSelectListener {
 };
 #endif
 
+// Handles a File System Access picker intercepted by DevTools in the browser
+// process, cancelling the pending DevTools request if the originating frame
+// becomes inactive or is destroyed before DevTools responds.
+class DevToolsInterceptedFileSystemChooser {
+ public:
+  // Attempts to intercept a File System Access picker via DevTools. If
+  // intercepted, takes ownership of `callback` (self-deleting on completion or
+  // cancellation) and returns a null callback. Otherwise returns `callback`
+  // unconsumed.
+  static FileSystemChooser::ResultCallback MaybeIntercept(
+      RenderFrameHost& rfh,
+      ui::SelectFileDialog::Type type,
+      FileSystemChooser::ResultCallback callback) {
+    // Create the canceller before `MaybeInterceptFileChooser()` so we capture
+    // a weak document handle and never dereference `rfh` after a synchronous
+    // callback that may navigate or destroy the frame.
+    std::unique_ptr<WebContentsBasedCanceller> canceller =
+        WebContentsBasedCanceller::Create(
+            &rfh, WebContentsBasedCanceller::CancelCondition::kActiveState);
+    if (!canceller) {
+      return callback;
+    }
+    // Self-owning if intercepted; deleted immediately below if not.
+    auto* chooser =
+        new DevToolsInterceptedFileSystemChooser(type, std::move(callback));
+    base::WeakPtr<DevToolsInterceptedFileSystemChooser> weak_chooser =
+        chooser->weak_factory_.GetWeakPtr();
+    std::optional<base::OnceClosure> cancel_devtools =
+        devtools_instrumentation::MaybeInterceptFileChooser(
+            rfh, type,
+            base::BindOnce(&DevToolsInterceptedFileSystemChooser::OnResult,
+                           weak_chooser));
+    if (!cancel_devtools) {
+      CHECK(weak_chooser);
+      FileSystemChooser::ResultCallback unconsumed =
+          std::move(chooser->callback_);
+      delete chooser;
+      return unconsumed;
+    }
+    if (!weak_chooser) {
+      return base::NullCallback();
+    }
+    chooser->cancel_devtools_interception_.ReplaceClosure(
+        std::move(*cancel_devtools));
+    chooser->SetCanceller(std::move(canceller));
+    return base::NullCallback();
+  }
+
+ private:
+  DevToolsInterceptedFileSystemChooser(
+      ui::SelectFileDialog::Type type,
+      FileSystemChooser::ResultCallback callback)
+      : type_(type), callback_(std::move(callback)) {}
+
+  ~DevToolsInterceptedFileSystemChooser() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  }
+
+  void SetCanceller(std::unique_ptr<WebContentsBasedCanceller> canceller) {
+    canceller_ = std::move(canceller);
+    // `this` owns `canceller_` which owns the callback, so `Unretained` is OK
+    // here.
+    canceller_->SetCancelCallback(base::BindOnce(
+        &DevToolsInterceptedFileSystemChooser::Cancel, base::Unretained(this)));
+  }
+
+  void OnResult(std::optional<std::vector<base::FilePath>> paths) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    if (!paths || paths->empty()) {
+      Cancel();
+      return;
+    }
+    std::vector<PathInfo> result;
+    const bool allow_multiple =
+        type_ == ui::SelectFileDialog::SELECT_OPEN_MULTI_FILE;
+    if (allow_multiple) {
+      result.reserve(paths->size());
+    }
+    for (base::FilePath& path : *paths) {
+      if (path.empty() || path.BaseName().empty()) {
+        continue;
+      }
+      result.emplace_back(std::move(path));
+      if (!allow_multiple) {
+        break;
+      }
+    }
+    if (result.empty()) {
+      Cancel();
+      return;
+    }
+    auto callback = std::move(callback_);
+    delete this;
+    std::move(callback).Run(file_system_access_error::Ok(), std::move(result));
+  }
+
+  void Cancel() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    auto callback = std::move(callback_);
+    delete this;
+    std::move(callback).Run(file_system_access_error::FromStatus(
+                                FileSystemAccessStatus::kOperationAborted),
+                            {});
+  }
+
+  SEQUENCE_CHECKER(sequence_checker_);
+  const ui::SelectFileDialog::Type type_;
+  FileSystemChooser::ResultCallback callback_;
+  base::ScopedClosureRunner cancel_devtools_interception_;
+  std::unique_ptr<WebContentsBasedCanceller> canceller_;
+  base::WeakPtrFactory<DevToolsInterceptedFileSystemChooser> weak_factory_{
+      this};
+};
+
 void ShowFilePickerOnUIThread(
     FileSystemAccessPermissionContext* permission_context,
     const url::Origin& requesting_origin,
@@ -234,10 +353,7 @@ void ShowFilePickerOnUIThread(
   WebContents* web_contents = WebContents::FromRenderFrameHost(rfh);
   RenderFrameHost* outermost_rfh = rfh ? rfh->GetOutermostMainFrame() : nullptr;
 
-  if (!web_contents ||
-      (base::FeatureList::IsEnabled(features::kFileSystemAccessCheckHidden) &&
-       web_contents->GetVisibility() != Visibility::VISIBLE) ||
-      !outermost_rfh || !outermost_rfh->IsActive()) {
+  if (!web_contents || !outermost_rfh || !outermost_rfh->IsActive()) {
     std::move(callback).Run(file_system_access_error::FromStatus(
                                 FileSystemAccessStatus::kOperationAborted),
                             {});
@@ -302,6 +418,23 @@ void ShowFilePickerOnUIThread(
     rfh = re_resolved->rfh;
     web_contents = re_resolved->web_contents;
     outermost_rfh = re_resolved->outermost_rfh;
+  }
+
+  // Allow DevTools to intercept before visibility, WebView delegate,
+  // fullscreen-drop, and native picker UI guards so automation works in
+  // background tabs and small windows without touching native OS UI.
+  callback = DevToolsInterceptedFileSystemChooser::MaybeIntercept(
+      *rfh, options.type(), std::move(callback));
+  if (!callback) {
+    return;
+  }
+
+  if (base::FeatureList::IsEnabled(features::kFileSystemAccessCheckHidden) &&
+      web_contents->GetVisibility() != Visibility::VISIBLE) {
+    std::move(callback).Run(file_system_access_error::FromStatus(
+                                FileSystemAccessStatus::kOperationAborted),
+                            {});
+    return;
   }
 
 #if BUILDFLAG(IS_ANDROID)

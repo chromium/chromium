@@ -5,6 +5,8 @@
 #include "content/browser/web_contents/file_chooser_impl.h"
 
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -123,6 +125,115 @@ TEST_F(FileChooserImplTest, OpenDirectoryModeBlocked) {
   chooser.FlushForTesting();
   EXPECT_EQ("FileChooser: Open directory mode is not allowed.",
             bad_message_observer.WaitForBadMessage());
+}
+
+TEST_F(FileChooserImplTest, SetCancelDevToolsInterceptionAfterComplete) {
+  auto [impl, remote] = FileChooserImpl::CreateForTesting(
+      static_cast<RenderFrameHostImpl*>(main_rfh()));
+
+  auto params = blink::mojom::FileChooserParams::New();
+  params->mode = blink::mojom::FileChooserParams::Mode::kOpen;
+
+  EXPECT_CALL(*mock_web_contents_delegate_, RunFileChooser(_, _, _))
+      .WillOnce([](RenderFrameHost*, scoped_refptr<FileSelectListener> listener,
+                   const blink::mojom::FileChooserParams&) {
+        listener->FileSelectionCanceled();
+      });
+
+  impl->OpenFileChooser(std::move(params), base::DoNothing());
+
+  bool cancel_called = false;
+  impl->SetCancelDevToolsInterception(
+      base::BindOnce([](bool* called) { *called = true; }, &cancel_called));
+  EXPECT_TRUE(impl->is_intercepted_by_devtools());
+
+  // Reusing the same FileChooser pipe resets `is_intercepted_by_devtools()`.
+  auto next_params = blink::mojom::FileChooserParams::New();
+  next_params->mode = blink::mojom::FileChooserParams::Mode::kOpen;
+  EXPECT_CALL(*mock_web_contents_delegate_, RunFileChooser(_, _, _))
+      .WillOnce([](RenderFrameHost*, scoped_refptr<FileSelectListener> listener,
+                   const blink::mojom::FileChooserParams&) {
+        listener->FileSelectionCanceled();
+      });
+  impl->OpenFileChooser(std::move(next_params), base::DoNothing());
+  EXPECT_FALSE(impl->is_intercepted_by_devtools());
+
+  remote.reset();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(cancel_called);
+}
+
+TEST_F(FileChooserImplTest,
+       SetCancelDevToolsInterceptionClearedOnCompleteAndAllowsNextChooser) {
+  auto [impl1, remote1] = FileChooserImpl::CreateForTesting(
+      static_cast<RenderFrameHostImpl*>(main_rfh()));
+
+  auto params1 = blink::mojom::FileChooserParams::New();
+  params1->mode = blink::mojom::FileChooserParams::Mode::kOpen;
+
+  scoped_refptr<FileSelectListener> captured_listener;
+  EXPECT_CALL(*mock_web_contents_delegate_, RunFileChooser(_, _, _))
+      .WillOnce([&](RenderFrameHost*,
+                    scoped_refptr<FileSelectListener> listener,
+                    const blink::mojom::FileChooserParams&) {
+        captured_listener = std::move(listener);
+      });
+
+  impl1->OpenFileChooser(std::move(params1), base::DoNothing());
+  ASSERT_TRUE(captured_listener);
+
+  bool cancel_called = false;
+  impl1->SetCancelDevToolsInterception(
+      base::BindOnce([](bool* called) { *called = true; }, &cancel_called));
+  EXPECT_TRUE(impl1->is_intercepted_by_devtools());
+
+  captured_listener->FileSelectionCanceled();
+  // `is_intercepted_by_devtools()` stays true until the pipe closes or a new
+  // chooser starts, while `active_file_chooser_` is already cleared so a
+  // consecutive chooser on a new pipe is not blocked.
+  EXPECT_TRUE(impl1->is_intercepted_by_devtools());
+
+  auto [impl2, remote2] = FileChooserImpl::CreateForTesting(
+      static_cast<RenderFrameHostImpl*>(main_rfh()));
+  auto params2 = blink::mojom::FileChooserParams::New();
+  params2->mode = blink::mojom::FileChooserParams::Mode::kOpen;
+  EXPECT_CALL(*mock_web_contents_delegate_, RunFileChooser(_, _, _))
+      .WillOnce([](RenderFrameHost*, scoped_refptr<FileSelectListener> listener,
+                   const blink::mojom::FileChooserParams&) {
+        listener->FileSelectionCanceled();
+      });
+  impl2->OpenFileChooser(std::move(params2), base::DoNothing());
+
+  remote1.reset();
+  remote2.reset();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(cancel_called);
+}
+
+TEST_F(FileChooserImplTest, SetCancelDevToolsInterceptionRunsOnDestroy) {
+  auto [impl, remote] = FileChooserImpl::CreateForTesting(
+      static_cast<RenderFrameHostImpl*>(main_rfh()));
+
+  auto params = blink::mojom::FileChooserParams::New();
+  params->mode = blink::mojom::FileChooserParams::Mode::kOpen;
+
+  EXPECT_CALL(*mock_web_contents_delegate_, RunFileChooser(_, _, _))
+      .WillOnce([](RenderFrameHost*, scoped_refptr<FileSelectListener> listener,
+                   const blink::mojom::FileChooserParams&) {
+        static_cast<FileChooserImpl::FileSelectListenerImpl*>(listener.get())
+            ->SetListenerFunctionCalledTrueForTesting();
+      });
+
+  impl->OpenFileChooser(std::move(params), base::DoNothing());
+
+  bool cancel_called = false;
+  impl->SetCancelDevToolsInterception(
+      base::BindOnce([](bool* called) { *called = true; }, &cancel_called));
+  EXPECT_TRUE(impl->is_intercepted_by_devtools());
+
+  remote.reset();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(cancel_called);
 }
 
 }  // namespace content

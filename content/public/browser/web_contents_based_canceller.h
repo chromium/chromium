@@ -92,6 +92,7 @@ class CONTENT_EXPORT WebContentsBasedCanceller : public WebContentsObserver {
 
   // WebContentsObserver
   void OnVisibilityChanged(Visibility visibility) override;
+  void RenderFrameDeleted(RenderFrameHost* render_frame_host) override;
   void RenderFrameHostStateChanged(
       RenderFrameHost* changed_render_frame_host,
       RenderFrameHost::LifecycleState old_state,
@@ -100,6 +101,7 @@ class CONTENT_EXPORT WebContentsBasedCanceller : public WebContentsObserver {
   void PrimaryMainFrameWasResized(bool width_changed) override;
   void FrameSizeChanged(RenderFrameHost* render_frame_host,
                         const gfx::Size& new_size) override;
+  void WebContentsDestroyed() override;
 
   CancelCondition condition_;
   gfx::Size min_window_size_;

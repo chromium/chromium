@@ -195,6 +195,20 @@ void WebContentsBasedCanceller::OnVisibilityChanged(Visibility visibility) {
 #endif
 }
 
+void WebContentsBasedCanceller::RenderFrameDeleted(
+    RenderFrameHost* render_frame_host) {
+  VLOG(1) << "Render frame deleted";
+  if (cancel_callback_.is_null() ||
+      condition_ == CancelCondition::kWindowSize) {
+    return;
+  }
+  RenderFrameHost* observed_rfh = document_.AsRenderFrameHostIfValid();
+  if (!observed_rfh || render_frame_host == observed_rfh) {
+    VLOG(1) << "Cancelling";
+    std::move(cancel_callback_).Run();
+  }
+}
+
 void WebContentsBasedCanceller::RenderFrameHostStateChanged(
     RenderFrameHost* changed_render_frame_host,
     RenderFrameHost::LifecycleState old_state,
@@ -251,6 +265,16 @@ void WebContentsBasedCanceller::FrameSizeChanged(
     VLOG(1) << "Cancelling due to frame size change";
     std::move(cancel_callback_).Run();
   }
+}
+
+void WebContentsBasedCanceller::WebContentsDestroyed() {
+  VLOG(1) << "WebContents destroyed";
+  if (cancel_callback_.is_null() ||
+      condition_ == CancelCondition::kWindowSize) {
+    return;
+  }
+  VLOG(1) << "Cancelling";
+  std::move(cancel_callback_).Run();
 }
 
 }  // namespace content

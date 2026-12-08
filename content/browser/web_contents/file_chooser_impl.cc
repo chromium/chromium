@@ -5,8 +5,10 @@
 #include "content/browser/web_contents/file_chooser_impl.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "base/files/file_util.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/task/thread_pool.h"
@@ -159,7 +161,12 @@ FileChooserImpl::CreateForTesting(RenderFrameHostImpl* render_frame_host) {
 }
 
 FileChooserImpl::FileChooserImpl(RenderFrameHostImpl* render_frame_host)
-    : render_frame_host_id_(render_frame_host->GetGlobalId()) {}
+    : render_frame_host_id_(render_frame_host->GetGlobalId()) {
+  if (WebContentsImpl* web_contents =
+          WebContentsImpl::FromRenderFrameHostImpl(render_frame_host)) {
+    web_contents_ = web_contents->GetWeakPtr();
+  }
+}
 
 FileChooserImpl::~FileChooserImpl() = default;
 
@@ -179,6 +186,7 @@ void FileChooserImpl::OpenFileChooser(blink::mojom::FileChooserParamsPtr params,
     return;
   }
 #endif
+  is_intercepted_by_devtools_ = false;
   callback_ = std::move(callback);
   auto listener = base::MakeRefCounted<FileSelectListenerImpl>(this);
   listener_impl_ = listener.get();
@@ -244,6 +252,7 @@ void FileChooserImpl::EnumerateChosenDirectory(
     std::move(callback).Run(nullptr);
     return;
   }
+  is_intercepted_by_devtools_ = false;
   callback_ = std::move(callback);
   auto listener =
       base::MakeRefCounted<FileSelectListenerImpl>(this, std::move(shared_dir));
@@ -265,6 +274,8 @@ void FileChooserImpl::FileSelected(
   }
 
   listener_impl_ = nullptr;
+  cancel_devtools_interception_.ReplaceClosure(base::NullCallback());
+  ClearActiveInWebContents();
   if (!render_frame_host()) {
     std::move(callback_).Run(nullptr);
     return;
@@ -292,12 +303,29 @@ void FileChooserImpl::FileSelected(
 
 void FileChooserImpl::FileSelectionCanceled() {
   listener_impl_ = nullptr;
+  cancel_devtools_interception_.ReplaceClosure(base::NullCallback());
+  ClearActiveInWebContents();
   std::move(callback_).Run(nullptr);
+}
+
+void FileChooserImpl::SetCancelDevToolsInterception(base::OnceClosure cancel) {
+  is_intercepted_by_devtools_ = true;
+  if (!listener_impl_) {
+    return;
+  }
+  cancel_devtools_interception_.ReplaceClosure(std::move(cancel));
 }
 
 RenderFrameHostImpl* FileChooserImpl::render_frame_host() {
   RenderFrameHostImpl* rfh = RenderFrameHostImpl::FromID(render_frame_host_id_);
   return (rfh && rfh->IsRenderFrameLive()) ? rfh : nullptr;
+}
+
+void FileChooserImpl::ClearActiveInWebContents() {
+  if (web_contents_) {
+    static_cast<WebContentsImpl*>(web_contents_.get())
+        ->ClearActiveFileChooser(this);
+  }
 }
 
 }  // namespace content

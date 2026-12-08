@@ -26,6 +26,7 @@
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/lazy_instance.h"
 #include "base/location.h"
@@ -76,6 +77,7 @@
 #include "content/browser/compositor/surface_utils.h"
 #include "content/browser/declarative_performance_observer/declarative_performance_observer_coordinator.h"
 #include "content/browser/device_posture/device_posture_provider_impl.h"
+#include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/devtools/protocol/page_handler.h"
 #include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/display_cutout/display_cutout_host_impl.h"
@@ -5812,10 +5814,11 @@ FrameTree* WebContentsImpl::CreateNewWindow(
     return nullptr;
   }
 
-  if (active_file_chooser_) {
-    // Do not allow opening a new window or tab while a file select is active
-    // file chooser to avoid user confusion over which tab triggered the file
-    // chooser.
+  if (active_file_chooser_ &&
+      !active_file_chooser_->is_intercepted_by_devtools()) {
+    // Do not allow opening a new window or tab while a native file chooser
+    // dialog is active to avoid user confusion over which tab triggered the
+    // file chooser.
     opener->AddMessageToConsole(
         blink::mojom::ConsoleMessageLevel::kWarning,
         "window.open blocked due to active file chooser.");
@@ -6222,10 +6225,11 @@ WebContents* WebContentsImpl::ShowCreatedWindow(
     return nullptr;
   }
 
-  if (active_file_chooser_) {
-    // Do not allow opening a new window or tab while a file select is active
-    // file chooser to avoid user confusion over which tab triggered the file
-    // chooser.
+  if (active_file_chooser_ &&
+      !active_file_chooser_->is_intercepted_by_devtools()) {
+    // Do not allow opening a new window or tab while a native file chooser
+    // dialog is active to avoid user confusion over which tab triggered the
+    // file chooser.
     opener->AddMessageToConsole(
         blink::mojom::ConsoleMessageLevel::kWarning,
         "window.open blocked due to active file chooser.");
@@ -10174,16 +10178,37 @@ void WebContentsImpl::RunFileChooser(
   absl::Cleanup cancel_chooser = [&listener] {
     listener->FileSelectionCanceled();
   };
+  if (active_file_chooser_) {
+    // Only allow one active file chooser at one time.
+    return;
+  }
+
+  if (file_chooser && render_frame_host && render_frame_host->IsActive()) {
+    // Allow DevTools to intercept before visibility, active-tab, and fullscreen
+    // checks so automation works in background tabs without showing native UI,
+    // matching legacy Blink-side interception.
+    active_file_chooser_ = file_chooser;
+    if (std::optional<base::OnceClosure> cancel_devtools =
+            devtools_instrumentation::MaybeInterceptFileChooser(
+                *render_frame_host, params, listener)) {
+      if (file_chooser) {
+        file_chooser->SetCancelDevToolsInterception(
+            std::move(*cancel_devtools));
+      } else if (*cancel_devtools) {
+        std::move(*cancel_devtools).Run();
+      }
+      std::move(cancel_chooser).Cancel();
+      return;
+    }
+    active_file_chooser_.reset();
+  }
+
   if (visibility_ != Visibility::VISIBLE) {
     // Do not allow background or occluded tab to open file chooser.
     return;
   }
   if (delegate_ && !delegate_->IsContentsActive(this)) {
     // Do not allow inactive tabs to open file chooser.
-    return;
-  }
-  if (active_file_chooser_) {
-    // Only allow one active file chooser at one time.
     return;
   }
 
@@ -10202,6 +10227,12 @@ void WebContentsImpl::RunFileChooser(
     active_file_chooser_ = std::move(file_chooser);
     delegate_->RunFileChooser(weak_rfh.get(), std::move(listener), params);
     std::move(cancel_chooser).Cancel();
+  }
+}
+
+void WebContentsImpl::ClearActiveFileChooser(FileChooserImpl* file_chooser) {
+  if (active_file_chooser_.get() == file_chooser) {
+    active_file_chooser_.reset();
   }
 }
 

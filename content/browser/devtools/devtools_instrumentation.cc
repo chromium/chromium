@@ -8,6 +8,8 @@
 
 #include "base/byte_size.h"
 #include "base/feature_list.h"
+#include "base/files/file_path.h"
+#include "base/functional/callback.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -52,6 +54,7 @@
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/browser/web_package/signed_exchange_envelope.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/file_select_listener.h"
 #include "devtools_agent_host_impl.h"
 #include "devtools_instrumentation.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -3042,6 +3045,21 @@ void CleanUpDeviceRequestPrompt(RenderFrameHost* render_frame_host,
   DispatchToAgents(ftn,
                    &protocol::DeviceAccessHandler::CleanUpDeviceRequestPrompt,
                    prompt_info);
+}
+
+std::optional<base::OnceClosure> MaybeInterceptFileChooser(
+    RenderFrameHost& render_frame_host,
+    ui::SelectFileDialog::Type type,
+    base::OnceCallback<void(std::optional<std::vector<base::FilePath>>)>
+        callback) {
+  return std::nullopt;
+}
+
+std::optional<base::OnceClosure> MaybeInterceptFileChooser(
+    RenderFrameHost& render_frame_host,
+    const blink::mojom::FileChooserParams& params,
+    scoped_refptr<FileSelectListener> listener) {
+  return std::nullopt;
 }
 
 void WillSendFedCmRequest(RenderFrameHost& render_frame_host,

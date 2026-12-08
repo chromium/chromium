@@ -19,6 +19,7 @@ namespace content {
 
 class RenderFrameHost;
 class RenderFrameHostImpl;
+class WebContents;
 
 // An implementation of blink::mojom::FileChooser and FileSelectListener
 // associated to RenderFrameHost.
@@ -81,6 +82,15 @@ class CONTENT_EXPORT FileChooserImpl : public blink::mojom::FileChooser {
 
   void FileSelectionCanceled();
 
+  // Marks this chooser as intercepted by DevTools and registers `cancel` (which
+  // may be null) to run if this chooser is destroyed before completion. Does
+  // not register `cancel` if the chooser has already completed.
+  void SetCancelDevToolsInterception(base::OnceClosure cancel);
+
+  bool is_intercepted_by_devtools() const {
+    return is_intercepted_by_devtools_;
+  }
+
   // blink::mojom::FileChooser overrides:
 
   void OpenFileChooser(blink::mojom::FileChooserParamsPtr params,
@@ -97,10 +107,14 @@ class CONTENT_EXPORT FileChooserImpl : public blink::mojom::FileChooser {
   explicit FileChooserImpl(RenderFrameHostImpl* render_frame_host);
 
   RenderFrameHostImpl* render_frame_host();
+  void ClearActiveInWebContents();
 
   const GlobalRenderFrameHostId render_frame_host_id_;
+  base::WeakPtr<WebContents> web_contents_;
   scoped_refptr<FileSelectListenerImpl> listener_impl_;
   base::OnceCallback<void(blink::mojom::FileChooserResultPtr)> callback_;
+  bool is_intercepted_by_devtools_ = false;
+  base::ScopedClosureRunner cancel_devtools_interception_;
 
   base::WeakPtrFactory<FileChooserImpl> weak_factory_{this};
 };

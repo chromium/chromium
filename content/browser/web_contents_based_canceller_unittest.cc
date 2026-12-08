@@ -10,6 +10,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "content/test/test_render_view_host.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
@@ -361,6 +362,58 @@ TEST_P(WebContentsBasedCancellerTest, Destroy) {
   main_rfh_impl()->SetLifecycleState(
       RenderFrameHostLifecycleStateImpl::kInBackForwardCache);
   EXPECT_FALSE(future.IsReady());
+}
+
+TEST_P(WebContentsBasedCancellerTest, ObservedSubframeDeleted) {
+  RenderFrameHostTester::For(main_rfh())->InitializeRenderFrameIfNeeded();
+  RenderFrameHost* subframe =
+      RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  ASSERT_NE(nullptr, subframe);
+  auto ac = WebContentsBasedCanceller::Create(subframe, GetParam(),
+                                              kTestMinWindowSize);
+  ASSERT_NE(nullptr, ac);
+  base::test::TestFuture<void> future;
+  ac->SetCancelCallback(future.GetCallback());
+  RenderFrameHostTester::For(subframe)->Detach();
+  switch (GetParam()) {
+    case WebContentsBasedCanceller::CancelCondition::kActiveState:
+    case WebContentsBasedCanceller::CancelCondition::kVisibility:
+      EXPECT_TRUE(future.IsReady());
+      break;
+    case WebContentsBasedCanceller::CancelCondition::kWindowSize:
+      EXPECT_FALSE(future.IsReady());
+      break;
+  }
+}
+
+TEST_P(WebContentsBasedCancellerTest, UnrelatedSubframeDeleted) {
+  RenderFrameHostTester::For(main_rfh())->InitializeRenderFrameIfNeeded();
+  RenderFrameHost* subframe =
+      RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  ASSERT_NE(nullptr, subframe);
+  auto ac = CreateWebContentsBasedCanceller();
+  ASSERT_NE(nullptr, ac);
+  base::test::TestFuture<void> future;
+  ac->SetCancelCallback(future.GetCallback());
+  RenderFrameHostTester::For(subframe)->Detach();
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_P(WebContentsBasedCancellerTest, WebContentsDestroyed) {
+  auto ac = CreateWebContentsBasedCanceller();
+  ASSERT_NE(nullptr, ac);
+  base::test::TestFuture<void> future;
+  ac->SetCancelCallback(future.GetCallback());
+  DeleteContents();
+  switch (GetParam()) {
+    case WebContentsBasedCanceller::CancelCondition::kActiveState:
+    case WebContentsBasedCanceller::CancelCondition::kVisibility:
+      EXPECT_TRUE(future.IsReady());
+      break;
+    case WebContentsBasedCanceller::CancelCondition::kWindowSize:
+      EXPECT_FALSE(future.IsReady());
+      break;
+  }
 }
 
 }  // namespace content
