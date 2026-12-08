@@ -20,12 +20,16 @@
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
 #include "chrome/browser/actor/tools/tab_management_tool_request.h"
+#include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
 namespace actor {
@@ -45,16 +49,28 @@ constexpr std::string_view kNewTabParamDescription =
     "Opens the URL in a new tab if true, otherwise opens the URL in the "
     "current tab.";
 
+::ui::mojom::WindowOpenDisposition ToNewTabDisposition(
+    OpenUrlToolRequest::TargetTab target_tab) {
+  switch (target_tab) {
+    case OpenUrlToolRequest::TargetTab::kNewForegroundTab:
+      return ::ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    case OpenUrlToolRequest::TargetTab::kNewBackgroundTab:
+      return ::ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
+    case OpenUrlToolRequest::TargetTab::kExistingTab:
+      NOTREACHED();
+  }
+}
+
 class OpenUrlDispatcher : public CompositeToolDispatcher {
  public:
   OpenUrlDispatcher(ActorSurfaceHandle actor_surface_handle,
                     GURL url,
-                    bool open_in_new_tab,
+                    OpenUrlToolRequest::TargetTab target_tab,
                     bool skip_observation_delay)
       : CompositeToolDispatcher(OpenUrlToolRequest::kName),
         actor_surface_handle_(actor_surface_handle),
         url_(std::move(url)),
-        open_in_new_tab_(open_in_new_tab),
+        target_tab_(target_tab),
         skip_observation_delay_(skip_observation_delay) {}
   ~OpenUrlDispatcher() override = default;
 
@@ -64,13 +80,14 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
     return DefineToolSequence(
         base::BindOnce(
             [](OpenUrlDispatcher* self, ToolDelegate&) -> StepResult {
-              if (!self->open_in_new_tab_) {
+              if (self->target_tab_ ==
+                  OpenUrlToolRequest::TargetTab::kExistingTab) {
                 return SkipStep();
               }
 
-              // Validate the destination URL and source surface before
-              // creating a tab so blocked URLs do not leave behind a blank
-              // tab.
+              // Validate the destination URL (and source surface, if provided)
+              // before creating a tab so blocked URLs do not leave behind a
+              // blank tab.
               return std::make_unique<DryRunToolRequestAdapter>(
                   std::make_unique<NavigateToolRequest>(
                       self->actor_surface_handle_, self->url_),
@@ -78,9 +95,10 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
             },
             base::Unretained(this)),
         base::BindOnce(
-            [](OpenUrlDispatcher* self, ToolDelegate&,
+            [](OpenUrlDispatcher* self, ToolDelegate& tool_delegate,
                const ToolResultWithLatencyInfo* prev_result) -> StepResult {
-              if (!self->open_in_new_tab_) {
+              if (self->target_tab_ ==
+                  OpenUrlToolRequest::TargetTab::kExistingTab) {
                 return SkipStep();
               }
               CHECK(prev_result);
@@ -88,11 +106,11 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
                 return self->GetMergedResult();
               }
 
-              BrowserWindowInterface* browser = self->GetBrowser();
+              BrowserWindowInterface* browser = self->GetBrowser(tool_delegate);
               auto create_tab = std::make_unique<CreateTabToolRequest>(
                   browser ? browser->GetSessionID().id()
                           : SessionID::InvalidValue().id(),
-                  ::ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+                  ToNewTabDisposition(self->target_tab_));
               create_tab->SetSkipObservationDelay(true);
               return create_tab;
             },
@@ -125,14 +143,19 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
   }
 
  private:
-  BrowserWindowInterface* GetBrowser() const {
-    tabs::TabInterface* tab = actor_surface_handle_.GetTabHandle().Get();
-    return tab ? tab->GetBrowserWindowInterface() : nullptr;
+  BrowserWindowInterface* GetBrowser(ToolDelegate& tool_delegate) const {
+    if (!actor_surface_handle_.is_null()) {
+      tabs::TabInterface* tab = actor_surface_handle_.GetTabHandle().Get();
+      return tab ? tab->GetBrowserWindowInterface() : nullptr;
+    }
+    ProfileBrowserCollection* collection =
+        ProfileBrowserCollection::GetForProfile(&tool_delegate.GetProfile());
+    return collection ? collection->FindTabbedBrowser() : nullptr;
   }
 
   const ActorSurfaceHandle actor_surface_handle_;
   const GURL url_;
-  const bool open_in_new_tab_;
+  const OpenUrlToolRequest::TargetTab target_tab_;
   const bool skip_observation_delay_;
 };
 
@@ -140,10 +163,12 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
 
 OpenUrlToolRequest::OpenUrlToolRequest(ActorSurfaceHandle actor_surface_handle,
                                        GURL url,
-                                       bool open_in_new_tab)
-    : TabToolRequest(actor_surface_handle),
+                                       TargetTab target_tab)
+    : actor_surface_handle_(actor_surface_handle),
       url_(std::move(url)),
-      open_in_new_tab_(open_in_new_tab) {}
+      target_tab_(target_tab) {
+  CHECK(open_in_new_tab() || !actor_surface_handle_.is_null());
+}
 
 OpenUrlToolRequest::~OpenUrlToolRequest() = default;
 
@@ -177,9 +202,8 @@ ToolRequest::CreateToolResult OpenUrlToolRequest::CreateTool(
 
 std::unique_ptr<ExecutionEngineDispatcher>
 OpenUrlToolRequest::CreateDispatcher() const {
-  return std::make_unique<OpenUrlDispatcher>(GetActorSurfaceHandle(), url_,
-                                             open_in_new_tab_,
-                                             ShouldSkipObservationDelay());
+  return std::make_unique<OpenUrlDispatcher>(
+      GetActorSurfaceHandle(), url_, target_tab_, ShouldSkipObservationDelay());
 }
 
 void OpenUrlToolRequest::Apply(ToolRequestVisitorFunctor& f) const {
@@ -192,6 +216,17 @@ std::string_view OpenUrlToolRequest::Name() const {
 
 bool OpenUrlToolRequest::ActsOnWebContents() const {
   return false;
+}
+
+ActorSurfaceHandle OpenUrlToolRequest::GetActorSurfaceHandle() const {
+  return actor_surface_handle_;
+}
+
+GURL OpenUrlToolRequest::GetURLForJournal() const {
+  if (ActorSurface* actor_surface = actor_surface_handle_.Get()) {
+    return actor_surface->GetWebContents()->GetLastCommittedURL();
+  }
+  return ToolRequest::GetURLForJournal();
 }
 
 }  // namespace actor

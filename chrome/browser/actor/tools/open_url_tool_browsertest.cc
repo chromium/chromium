@@ -67,7 +67,9 @@ class ActorOpenUrlToolBrowserTest : public ActorToolsTest,
   std::unique_ptr<ToolRequest> MakeOpenUrlRequest(tabs::TabInterface& tab,
                                                   const GURL& url) {
     return std::make_unique<OpenUrlToolRequest>(
-        ActorSurfaceHandle::From(tab.GetHandle()), url, OpenInNewTab());
+        ActorSurfaceHandle::From(tab.GetHandle()), url,
+        OpenInNewTab() ? OpenUrlToolRequest::TargetTab::kNewForegroundTab
+                       : OpenUrlToolRequest::TargetTab::kExistingTab);
   }
 
   // Returns the tab that the tool navigated: `source_tab` in current-tab mode,
@@ -392,7 +394,7 @@ IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolAndroidBackgroundBrowserTest,
     std::unique_ptr<ToolRequest> first_action =
         std::make_unique<OpenUrlToolRequest>(
             ActorSurfaceHandle::From(source_tab->GetHandle()), url_first,
-            /*open_in_new_tab=*/true);
+            OpenUrlToolRequest::TargetTab::kNewForegroundTab);
     ActResultFuture first_result;
     actor_task().Act(ToRequestList(first_action), first_result.GetCallback());
     ExpectOkResult(first_result);
@@ -418,7 +420,7 @@ IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolAndroidBackgroundBrowserTest,
     std::unique_ptr<ToolRequest> second_action =
         std::make_unique<OpenUrlToolRequest>(
             ActorSurfaceHandle::From(first_handle), url_second,
-            /*open_in_new_tab=*/true);
+            OpenUrlToolRequest::TargetTab::kNewForegroundTab);
     ActResultFuture second_result;
     actor_task().Act(ToRequestList(second_action), second_result.GetCallback());
     ExpectOkResult(second_result);

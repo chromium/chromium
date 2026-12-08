@@ -18,11 +18,18 @@ namespace actor {
 class ToolRequestVisitorFunctor;
 
 // Opens `url` relative to the given actor surface:
-//   - If `open_in_new_tab` is false, the surface itself is navigated to `url`.
-//   - If `open_in_new_tab` is true, a new foreground tab is created in the
-//     surface's window and navigated to `url`.
-class OpenUrlToolRequest : public TabToolRequest {
+//   - `kExistingTab`: navigates `actor_surface_handle` itself to `url`.
+//   - `kNewForegroundTab` / `kNewBackgroundTab`: creates a new tab (in the
+//     surface's window, or in the profile's most recently active normal browser
+//     window when `actor_surface_handle` is null) and navigates it to `url`.
+class OpenUrlToolRequest : public ToolRequest {
  public:
+  enum class TargetTab {
+    kExistingTab,
+    kNewForegroundTab,
+    kNewBackgroundTab,
+  };
+
   static constexpr char kName[] = "OpenUrl";
   // Canonical model-facing name exposed in LLM prompt schemas and indexed by
   // `ToolRegistry` for lookup and routing via `GetToolDefinition()`.
@@ -34,7 +41,7 @@ class OpenUrlToolRequest : public TabToolRequest {
 
   OpenUrlToolRequest(ActorSurfaceHandle actor_surface_handle,
                      GURL url,
-                     bool open_in_new_tab);
+                     TargetTab target_tab);
   ~OpenUrlToolRequest() override;
   OpenUrlToolRequest(const OpenUrlToolRequest&);
   OpenUrlToolRequest& operator=(const OpenUrlToolRequest&);
@@ -43,7 +50,10 @@ class OpenUrlToolRequest : public TabToolRequest {
   static std::optional<ToolDefinition> GetToolDefinition();
 
   const GURL& url() const { return url_; }
-  bool open_in_new_tab() const { return open_in_new_tab_; }
+  TargetTab target_tab() const { return target_tab_; }
+  bool open_in_new_tab() const {
+    return target_tab_ != TargetTab::kExistingTab;
+  }
 
   // ToolRequest:
   bool RequiresUrlCheckInCurrentTab() const override;
@@ -53,10 +63,13 @@ class OpenUrlToolRequest : public TabToolRequest {
   std::unique_ptr<ExecutionEngineDispatcher> CreateDispatcher() const override;
   void Apply(ToolRequestVisitorFunctor& f) const override;
   std::string_view Name() const override;
+  ActorSurfaceHandle GetActorSurfaceHandle() const override;
+  GURL GetURLForJournal() const override;
 
  private:
+  ActorSurfaceHandle actor_surface_handle_;
   GURL url_;
-  bool open_in_new_tab_;
+  TargetTab target_tab_;
 };
 
 }  // namespace actor

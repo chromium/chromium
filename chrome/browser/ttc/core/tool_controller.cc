@@ -781,7 +781,7 @@ void ToolController::CreateNewTab(ToolResponseCallback callback) {
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::OpenUrlToolRequest>(
             actor_surface_handle, GURL(chrome::kChromeUINewTabURL),
-            /*open_in_new_tab=*/true);
+            actor::OpenUrlToolRequest::TargetTab::kNewForegroundTab);
       },
       std::move(callback));
 }
@@ -997,7 +997,9 @@ void ToolController::OpenUrl(const base::DictValue& arguments,
       [&parsed_url, &new_tab](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::OpenUrlToolRequest>(
-            actor_surface_handle, parsed_url, *new_tab);
+            actor_surface_handle, parsed_url,
+            *new_tab ? actor::OpenUrlToolRequest::TargetTab::kNewForegroundTab
+                     : actor::OpenUrlToolRequest::TargetTab::kExistingTab);
       },
       std::move(callback));
 }
@@ -1049,8 +1051,10 @@ void ToolController::ContinueOpenUrlAfterLookalikeCheck(
   PerformActionOnTrackedContents(
       [&target_url, new_tab](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
-        return std::make_unique<actor::OpenUrlToolRequest>(actor_surface_handle,
-                                                           target_url, new_tab);
+        return std::make_unique<actor::OpenUrlToolRequest>(
+            actor_surface_handle, target_url,
+            new_tab ? actor::OpenUrlToolRequest::TargetTab::kNewForegroundTab
+                    : actor::OpenUrlToolRequest::TargetTab::kExistingTab);
       },
       std::move(callback));
 }

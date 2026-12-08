@@ -193,9 +193,8 @@ void OpenKnownPageTool::OnHistoryMatches(
       TabMatch{active_tab->GetHandle(), chosen_page->url, chosen_page->title};
   // TODO(b/565736154): Replace this delegation once composite tools are
   // supported (b/555808355).
-  navigate_tool_ = std::make_unique<NavigateTool>(task_id(), tool_delegate(),
-                                                  *actor_surface_handle.Get(),
-                                                  chosen_page->url);
+  navigate_tool_ = std::make_unique<NavigateTool>(
+      task_id(), tool_delegate(), actor_surface_handle.Get(), chosen_page->url);
 
   ValidateDestinationUrl(chosen_page->url, std::move(callback));
 }
@@ -257,7 +256,7 @@ void OpenKnownPageTool::Invoke(DeprecatedToolCallback callback) {
   // TODO(b/565736154): Replace this delegation once composite tools are
   // supported (b/555808355).
   navigate_tool_ = std::make_unique<NavigateTool>(task_id(), tool_delegate(),
-                                                  *actor_surface_handle.Get(),
+                                                  actor_surface_handle.Get(),
                                                   navigation_target_->url);
   navigate_tool_->Invoke(std::move(callback));
 }

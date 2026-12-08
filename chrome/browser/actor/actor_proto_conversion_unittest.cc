@@ -16,7 +16,7 @@
 #include "chrome/browser/actor/tools/execute_js_tool_request.h"
 #include "chrome/browser/actor/tools/file_upload_tool_request.h"
 #include "chrome/browser/actor/tools/history_tool_request.h"
-#include "chrome/browser/actor/tools/navigate_tool_request.h"
+#include "chrome/browser/actor/tools/open_url_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/change_password/change_password_tool_request.h"
 #include "chrome/browser/actor/tools/script_tool_request.h"
 #include "chrome/browser/actor/tools/tab_management_tool_request.h"
@@ -1037,8 +1037,10 @@ TEST_F(ActorProtoConversionTest, BuildToolRequest_Navigate_WithTabId) {
   ASSERT_OK_AND_ASSIGN(std::vector<std::unique_ptr<ToolRequest>> requests,
                        BuildToolRequest(actions));
   ASSERT_EQ(requests.size(), 1u);
-  EXPECT_EQ(NavigateToolRequest::kName, requests.front()->Name());
-  EXPECT_EQ(42, requests.front()->GetActorSurfaceHandle().raw_value());
+  ASSERT_EQ(OpenUrlToolRequest::kName, requests.front()->Name());
+  const auto& request = static_cast<const OpenUrlToolRequest&>(*requests[0]);
+  EXPECT_EQ(42, request.GetActorSurfaceHandle().raw_value());
+  EXPECT_EQ(request.target_tab(), OpenUrlToolRequest::TargetTab::kExistingTab);
 }
 
 TEST_F(ActorProtoConversionTest, BuildToolRequest_Navigate_NoTabFails) {
@@ -1071,10 +1073,12 @@ TEST_F(ActorProtoConversionTest, BuildToolRequest_Navigate_NewSurface) {
   ASSERT_OK_AND_ASSIGN(std::vector<std::unique_ptr<ToolRequest>> requests,
                        BuildToolRequest(actions));
   ASSERT_EQ(requests.size(), 1u);
-  ASSERT_EQ(NavigateToolRequest::kName, requests.front()->Name());
-  const auto& request = static_cast<const NavigateToolRequest&>(*requests[0]);
+  ASSERT_EQ(OpenUrlToolRequest::kName, requests.front()->Name());
+  const auto& request = static_cast<const OpenUrlToolRequest&>(*requests[0]);
   EXPECT_TRUE(request.GetActorSurfaceHandle().is_null());
   EXPECT_TRUE(request.open_in_new_tab());
+  EXPECT_EQ(request.target_tab(),
+            OpenUrlToolRequest::TargetTab::kNewBackgroundTab);
 }
 
 TEST_F(ActorProtoConversionTest, BuildToolRequest_Navigate_MissingUrlFails) {

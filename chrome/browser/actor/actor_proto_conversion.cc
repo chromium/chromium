@@ -44,6 +44,7 @@
 #include "chrome/browser/actor/tools/move_mouse_tool_request.h"
 #include "chrome/browser/actor/tools/navigate_tool_request.h"
 #include "chrome/browser/actor/tools/one_time_token/attempt_otp_filling_tool_request.h"
+#include "chrome/browser/actor/tools/open_url_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/change_password/change_password_tool_request.h"
 #include "chrome/browser/actor/tools/script_tool_request.h"
@@ -457,8 +458,11 @@ std::unique_ptr<ToolRequest> CreateNavigateRequest(
     return nullptr;
   }
 
-  return std::make_unique<NavigateToolRequest>(
-      actor_surface_handle, GURL(action.url()), action.has_new_surface());
+  return std::make_unique<OpenUrlToolRequest>(
+      actor_surface_handle, GURL(action.url()),
+      action.has_new_surface()
+          ? OpenUrlToolRequest::TargetTab::kNewBackgroundTab
+          : OpenUrlToolRequest::TargetTab::kExistingTab);
 }
 
 std::unique_ptr<ToolRequest> CreateCreateTabRequest(

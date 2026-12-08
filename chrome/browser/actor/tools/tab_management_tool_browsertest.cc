@@ -30,9 +30,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
-#include "chrome/browser/actor/tools/navigate_tool.h"
-#include "chrome/browser/actor/tools/navigate_tool_request.h"
-#include "chrome/common/actor/action_result.h"
+#include "chrome/browser/actor/tools/open_url_tool_request.h"
 #endif
 
 using base::test::TestFuture;
@@ -456,26 +454,9 @@ IN_PROC_BROWSER_TEST_F(
   }
 }
 
-// Simulates a cold-start `NavigateToolRequest` (`open_in_new_tab=true`) when no
-// tabbed browser window exists (`GetActiveWindowId()` returns an invalid ID).
-class InvalidWindowNavigateToolRequest : public NavigateToolRequest {
- public:
-  explicit InvalidWindowNavigateToolRequest(const GURL& url)
-      : NavigateToolRequest(ActorSurfaceHandle::Null(),
-                            url,
-                            /*open_in_new_tab=*/true) {}
-
-  CreateToolResult CreateTool(TaskId task_id,
-                              ToolDelegate& tool_delegate) const override {
-    return {std::make_unique<NavigateTool>(task_id, tool_delegate,
-                                           SessionID::InvalidValue(), url()),
-            MakeOkResult()};
-  }
-};
-
 IN_PROC_BROWSER_TEST_F(
     ActorTabManagementToolBrowserTest,
-    NavigateTool_OpenInNewTab_ColdStartInvalidWindowProvisionsOffscreenTab) {
+    OpenUrlTool_NullSurface_BackgroundProvisionsOffscreenTab) {
   if (base::android::device_info::is_desktop()) {
     GTEST_SKIP() << "Offscreen background tab provisioning is not used on "
                     "Desktop Android.";
@@ -487,8 +468,9 @@ IN_PROC_BROWSER_TEST_F(
   {
     ScopedAndroidBackgroundStateForTesting background_state;
 
-    std::unique_ptr<ToolRequest> action =
-        std::make_unique<InvalidWindowNavigateToolRequest>(url_target);
+    std::unique_ptr<ToolRequest> action = std::make_unique<OpenUrlToolRequest>(
+        ActorSurfaceHandle::Null(), url_target,
+        OpenUrlToolRequest::TargetTab::kNewBackgroundTab);
     ActResultFuture result_success;
     actor_task().Act(ToRequestList(action), result_success.GetCallback());
     ExpectOkResult(result_success);

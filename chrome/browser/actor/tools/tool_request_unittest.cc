@@ -227,11 +227,13 @@ TEST_F(ToolRequestTest, WaitRequestWithoutSurfaceSkipsUrlCheck) {
   EXPECT_FALSE(request.RequiresUrlCheckInCurrentTab());
 }
 
-TEST_F(ToolRequestTest, NavigateRequestInNewTabAllowsNullSurface) {
-  NavigateToolRequest request(ActorSurfaceHandle::Null(),
-                              GURL("https://example.com"),
-                              /*open_in_new_tab=*/true);
+TEST_F(ToolRequestTest, OpenUrlRequestInNewTabAllowsNullSurface) {
+  OpenUrlToolRequest request(ActorSurfaceHandle::Null(),
+                             GURL("https://example.com"),
+                             OpenUrlToolRequest::TargetTab::kNewBackgroundTab);
   EXPECT_TRUE(request.open_in_new_tab());
+  EXPECT_EQ(request.target_tab(),
+            OpenUrlToolRequest::TargetTab::kNewBackgroundTab);
   EXPECT_TRUE(request.GetActorSurfaceHandle().is_null());
   EXPECT_TRUE(request.GetActorSurfaceForValidation().is_null());
   EXPECT_FALSE(request.RequiresUrlCheckInCurrentTab());
@@ -258,7 +260,7 @@ TEST_F(ToolRequestTest, ActsOnWebContents) {
       actor_surface_handle_, GURL("https://example.com")));
   non_web_contents_tools.push_back(std::make_unique<OpenUrlToolRequest>(
       actor_surface_handle_, GURL("https://example.com"),
-      /*open_in_new_tab=*/false));
+      OpenUrlToolRequest::TargetTab::kExistingTab));
 #if !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
   non_web_contents_tools.push_back(
       std::make_unique<ActivateTabToolRequest>(actor_surface_handle_));

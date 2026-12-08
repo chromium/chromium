@@ -17,10 +17,9 @@
 namespace actor {
 class ToolRequestVisitorFunctor;
 
-// Navigates a specified tab to a specified URL. If `open_in_new_tab` is true,
-// instead opens a new background tab in the profile's most recently active
-// normal window, adds it to the task, and navigates it to the URL. In that case
-// `actor_surface_handle` must be null.
+// Navigates a specified tab to a specified URL. `actor_surface_handle` may be
+// null when wrapped in `DryRunToolRequestAdapter` to validate the destination
+// URL before creating a new tab.
 class NavigateToolRequest : public ToolRequest {
  public:
   static constexpr char kName[] = "Navigate";
@@ -30,16 +29,13 @@ class NavigateToolRequest : public ToolRequest {
   // JSON argument key for the destination URL parameter.
   static constexpr std::string_view kUrlParam = "url";
 
-  NavigateToolRequest(ActorSurfaceHandle actor_surface_handle,
-                      GURL url,
-                      bool open_in_new_tab = false);
+  NavigateToolRequest(ActorSurfaceHandle actor_surface_handle, GURL url);
   ~NavigateToolRequest() override;
 
   // Returns the `ToolId::kNavigate` tool schema definition.
   static std::optional<ToolDefinition> GetToolDefinition();
 
   const GURL& url() const { return url_; }
-  bool open_in_new_tab() const { return open_in_new_tab_; }
 
   bool RequiresUrlCheckInCurrentTab() const override;
   void Apply(ToolRequestVisitorFunctor& f) const override;
@@ -55,11 +51,8 @@ class NavigateToolRequest : public ToolRequest {
   std::optional<url::Origin> AssociatedOriginGrant() const override;
 
  private:
-  // Null if and only if `open_in_new_tab_` is true. Otherwise, it may point to
-  // an actor surface that no longer exists.
   ActorSurfaceHandle actor_surface_handle_;
   GURL url_;
-  bool open_in_new_tab_;
 };
 
 }  // namespace actor
