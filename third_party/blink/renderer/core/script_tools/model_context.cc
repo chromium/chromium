@@ -46,6 +46,7 @@
 #include "third_party/blink/renderer/core/script_tools/model_context_tool_invocation.h"
 #include "third_party/blink/renderer/core/script_tools/script_tool_context.h"
 #include "third_party/blink/renderer/core/script_tools/tool.h"
+#include "third_party/blink/renderer/core/script_tools/utils.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
@@ -491,17 +492,13 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
     return promise;
   }
 
-  Vector<scoped_refptr<const SecurityOrigin>> exposed_origins;
-  for (const String& origin_str : exposed_to) {
-    scoped_refptr<const SecurityOrigin> origin =
-        SecurityOrigin::CreateFromString(origin_str);
-    if (!origin->IsPotentiallyTrustworthy()) {
-      resolver->RejectWithDOMException(
-          DOMExceptionCode::kSecurityError,
-          "Only secure origins are allowed in the exposedTo list.");
-      return promise;
-    }
-    exposed_origins.push_back(origin);
+  std::optional<OriginList> exposed_origins =
+      ParseScriptToolOriginList(exposed_to);
+  if (!exposed_origins) {
+    resolver->RejectWithDOMException(
+        DOMExceptionCode::kSecurityError,
+        "Only secure origins are allowed in the exposedTo list.");
+    return promise;
   }
 
   // Mint the tool's identity up-front, so that the unregistration abort
@@ -522,7 +519,7 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
   auto script_tool = mojom::blink::ScriptTool::New();
   script_tool->tool_id = tool_id;
   script_tool->name = name;
-  script_tool->exposed_origins = std::move(exposed_origins);
+  script_tool->exposed_origins = std::move(*exposed_origins);
 
   if (!description.IsNull()) {
     auto natural_language_properties =
@@ -1261,20 +1258,18 @@ ScriptPromise<IDLSequence<Tool>> ModelContext::getTools(
                           kPermissionPolicyNotEnabledErrorMessage));
   }
 
-  Vector<scoped_refptr<const SecurityOrigin>> from_origins;
+  OriginList from_origins;
   if (options && options->hasFromOrigins()) {
-    for (const String& origin_str : options->fromOrigins()) {
-      scoped_refptr<const SecurityOrigin> origin =
-          SecurityOrigin::CreateFromString(origin_str);
-      if (!origin->IsPotentiallyTrustworthy()) {
-        return ScriptPromise<IDLSequence<Tool>>::RejectWithDOMException(
-            script_state, MakeGarbageCollected<DOMException>(
-                              DOMExceptionCode::kSecurityError,
-                              "Only secure origins are allowed in the "
-                              "fromOrigins list."));
-      }
-      from_origins.push_back(origin);
+    std::optional<OriginList> parsed_origins =
+        ParseScriptToolOriginList(options->fromOrigins());
+    if (!parsed_origins) {
+      return ScriptPromise<IDLSequence<Tool>>::RejectWithDOMException(
+          script_state, MakeGarbageCollected<DOMException>(
+                            DOMExceptionCode::kSecurityError,
+                            "Only secure origins are allowed in the "
+                            "fromOrigins list."));
     }
+    from_origins = std::move(*parsed_origins);
   }
 
   auto* resolver =
