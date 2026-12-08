@@ -1071,9 +1071,8 @@ int HttpCache::Transaction::DoGetBackendComplete(int result) {
   }
 
   // Use PUT, DELETE, and PATCH only to invalidate existing stored entries.
-  if ((method_ == "PUT" || method_ == "DELETE" || method_ == "PATCH") &&
-      mode_ != READ_WRITE && mode_ != WRITE) {
-    mode_ = NONE;
+  if (method_ == "PUT" || method_ == "DELETE" || method_ == "PATCH") {
+    mode_ = (mode_ == READ_WRITE || mode_ == WRITE) ? READ_WRITE : NONE;
   }
 
   // Note that if mode_ == UPDATE (which is tied to external_validation_), the
@@ -2174,8 +2173,13 @@ int HttpCache::Transaction::DoSuccessfulSendRequest() {
   if (new_response_->headers->response_code() ==
           HTTP_REQUESTED_RANGE_NOT_SATISFIABLE &&
       (method_ == "GET" || method_ == "POST")) {
-    // If there is an active entry it may be destroyed with this transaction.
+    // Detach from any active entry so the 416 response body is read from the
+    // network rather than from cached data. Doom a newly created empty entry
+    // (`mode_ == WRITE`), while preserving an existing valid entry.
+    DoneWithEntry(mode_ != WRITE);
+    mode_ = NONE;
     SetResponse(*new_response_);
+    new_response_ = nullptr;
     TransitionToState(STATE_FINISH_HEADERS);
     return OK;
   }
@@ -3865,23 +3869,15 @@ int HttpCache::Transaction::OnCacheReadError(int result, bool restart) {
                           partial_ != nullptr);
     entry_.reset();
     is_sparse_ = false;
-    // It's OK to use PartialData::RestoreHeaders here as |restart| is only set
-    // when the HttpResponseInfo couldn't even be read, at which point it's
-    // too early for range info in |partial_| to have changed.
-    if (partial_) {
-      partial_->RestoreHeaders(&mutable_request_->extra_headers);
-    }
-    partial_.reset();
-    // OnCacheReadError(restart=true) is reached from the headers phase (e.g.,
-    // FPS filter mismatch in DoCacheReadResponseComplete), which can run
-    // *after* decompressor_ has been created at line 1701. Drop that state
-    // so the retry doesn't inherit a decompressor tied to the now-doomed
-    // entry. compressed_disk_offset_ is provably zero here (it's only
-    // advanced in DoCacheReadDataComplete, which can't run before the
-    // headers phase completes); TeardownDecompressor resets it for clarity
-    // and emits the HTTP_CACHE_DECOMPRESS EndEvent so the open phase
-    // doesn't dangle into the retry.
-    TeardownDecompressor("restart");
+    truncated_ = false;
+    vary_mismatch_ = false;
+    invalid_range_ = false;
+    couldnt_conditionalize_request_ = false;
+    response_ = HttpResponseInfo();
+    // Re-initialize request state (including `partial_` for Range requests,
+    // `done_headers_create_new_entry_`, `decompressor_`, and any
+    // No-Vary-Search state) before restarting from STATE_GET_BACKEND.
+    SetRequest(net_log_);
     TransitionToState(STATE_GET_BACKEND);
     return OK;
   }
