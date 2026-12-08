@@ -38,13 +38,12 @@
                        (ChromeAccountManagerService*)accountManagerService {
   if ((self = [super init])) {
     CHECK(identityManager);
-    CHECK(accountManagerService, base::NotFatalUntil::M153);
+    CHECK(accountManagerService);
     _identityManager = identityManager;
     _identityManagerObserver =
         std::make_unique<signin::IdentityManagerObserverBridge>(
             _identityManager, self);
 
-    CHECK(accountManagerService);
     _accountManagerService = accountManagerService;
 
     _selectedIdentity = selectedIdentity;

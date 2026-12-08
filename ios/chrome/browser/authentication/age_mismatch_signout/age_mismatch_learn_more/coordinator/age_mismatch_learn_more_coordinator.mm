@@ -7,7 +7,6 @@
 #import <WebKit/WebKit.h>
 
 #import "base/check_op.h"
-#import "base/not_fatal_until.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/signin/public/base/signin_switches.h"
 #import "components/strings/grit/components_strings.h"
@@ -143,7 +142,7 @@
 
 - (void)ageMismatchLearnMoreViewControllerWantsToBeClosed:
     (AgeMismatchLearnMoreViewController*)viewController {
-  CHECK_EQ(viewController, _viewController, base::NotFatalUntil::M153);
+  CHECK_EQ(viewController, _viewController);
   [self.delegate ageMismatchLearnMoreCoordinatorWantsToBeStopped:self];
 }
 

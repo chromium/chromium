@@ -7,7 +7,6 @@
 #import "base/check_op.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
-#import "base/not_fatal_until.h"
 #import "ios/chrome/browser/authentication/age_mismatch_signout/age_mismatch_learn_more/coordinator/age_mismatch_learn_more_coordinator.h"
 #import "ios/chrome/browser/authentication/age_mismatch_signout/coordinator/age_mismatch_signout_constants.h"
 #import "ios/chrome/browser/authentication/age_mismatch_signout/coordinator/age_mismatch_signout_mediator.h"
@@ -100,8 +99,7 @@
 }
 
 - (void)didTapURLInDisclaimer:(NSURL*)URL {
-  CHECK([URL isEqual:[NSURL URLWithString:kAgeMismatchSignoutLearnMoreURL]],
-        base::NotFatalUntil::M153);
+  CHECK([URL isEqual:[NSURL URLWithString:kAgeMismatchSignoutLearnMoreURL]]);
   base::RecordAction(
       base::UserMetricsAction(kAgeMismatchSignoutLearnMoreAction));
   if (_learnMoreCoordinator) {

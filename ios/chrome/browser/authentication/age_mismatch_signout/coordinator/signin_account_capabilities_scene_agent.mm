@@ -217,8 +217,7 @@ void SignOutDoneForSceneState(id<SystemIdentity> identity,
 
 - (void)ageMismatchSignoutCoordinatorUserWantsToStaySignedOut:
     (AgeMismatchSignoutCoordinator*)coordinator {
-  CHECK_EQ(coordinator, _ageMismatchSignoutCoordinator,
-           base::NotFatalUntil::M153);
+  CHECK_EQ(coordinator, _ageMismatchSignoutCoordinator);
   [self stopAgeMismatchSignoutCoordinator];
 }
 
