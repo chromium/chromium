@@ -983,6 +983,10 @@ class POLICY_EXPORT CloudPolicyClient {
       bool include_device_info,
       ResultCallback callback);
 
+  void UploadSecurityEventWithNetworkName(
+      bool include_device_info,
+      ::chrome::cros::reporting::proto::UploadEventsRequest request,
+      ResultCallback callback);
 
   void SetClientId(const std::string& client_id);
   // Fills in the common fields of a DeviceRegisterRequest for |Register| and

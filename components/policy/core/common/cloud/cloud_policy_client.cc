@@ -31,8 +31,10 @@
 #include "components/policy/core/common/cloud/device_management_service.h"
 #include "components/policy/core/common/cloud/dm_auth.h"
 #include "components/policy/core/common/cloud/dmserver_job_configurations.h"
+#include "components/policy/core/common/cloud/network_name_cache.h"
 #include "components/policy/core/common/cloud/realtime_reporting_job_configuration.h"
 #include "components/policy/core/common/cloud/signing_service.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "components/policy/core/common/policy_proto_decoders.h"
 #include "components/policy/core/common/policy_types.h"
@@ -1312,6 +1314,41 @@ void CloudPolicyClient::UploadChromeProfileReport(
 }
 
 void CloudPolicyClient::UploadSecurityEvent(
+    bool include_device_info,
+    ::chrome::cros::reporting::proto::UploadEventsRequest request,
+    ResultCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  if (!is_registered() || !service() || !service()->configuration()) {
+    std::move(callback).Run(CloudPolicyClient::Result::CreateForRealtimeUpload(
+        NotRegistered(), std::move(request)));
+    return;
+  }
+
+  NetworkNameCache* cache = service()->network_name_cache();
+  if (include_device_info && cache &&
+      base::FeatureList::IsEnabled(kUseCachedNetworkName) &&
+      base::FeatureList::IsEnabled(features::kEnhancedSecurityEventFields) &&
+      base::FeatureList::IsEnabled(
+          features::kWaitForNetworkNameRefreshOnUpload)) {
+    // Wait briefly for the initial (or post-network-change) background network
+    // name query to finish so the first reporting event in a session includes
+    // the network name without blocking on hanging WLAN API calls.
+    cache->WaitForRefresh(
+        features::kWaitForNetworkNameRefreshTimeout.Get(),
+        base::BindOnce(&CloudPolicyClient::UploadSecurityEventWithNetworkName,
+                       weak_ptr_factory_.GetWeakPtr(), include_device_info,
+                       std::move(request), std::move(callback)));
+    return;
+  }
+
+  CreateNewRealtimeReportingJob(
+      std::move(request),
+      service()->configuration()->GetRealtimeReportingServerUrl(),
+      include_device_info, std::move(callback));
+}
+
+void CloudPolicyClient::UploadSecurityEventWithNetworkName(
     bool include_device_info,
     ::chrome::cros::reporting::proto::UploadEventsRequest request,
     ResultCallback callback) {

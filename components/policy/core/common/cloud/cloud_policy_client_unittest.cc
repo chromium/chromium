@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <array>
+#include <atomic>
 #include <map>
 #include <memory>
 #include <set>
@@ -22,12 +23,14 @@
 #include "base/json/json_reader.h"
 #include "base/memory/ref_counted.h"
 #include "base/scoped_observation.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/values.h"
@@ -45,6 +48,7 @@
 #include "components/policy/core/common/cloud/mock_cloud_policy_client.h"
 #include "components/policy/core/common/cloud/mock_device_management_service.h"
 #include "components/policy/core/common/cloud/mock_signing_service.h"
+#include "components/policy/core/common/cloud/network_name_cache.h"
 #include "components/policy/core/common/cloud/realtime_reporting_job_configuration.h"
 #include "components/policy/core/common/cloud/reporting_job_configuration_base.h"
 #include "components/policy/core/common/features.h"
@@ -2886,6 +2890,259 @@ TEST_P(CloudPolicyClientUploadSecurityEventTest,
   }
 }
 
+class CloudPolicyClientUploadSecurityEventWithCacheTest
+    : public CloudPolicyClientTest {
+ protected:
+  CloudPolicyClientUploadSecurityEventWithCacheTest()
+      : CloudPolicyClientTest(std::make_unique<base::test::TaskEnvironment>(
+            TaskEnvironment::TimeSource::MOCK_TIME)) {
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/
+        {policy::features::kEnhancedSecurityEventFields,
+         policy::kUseCachedNetworkName,
+         policy::features::kWaitForNetworkNameRefreshOnUpload},
+        /*disabled_features=*/{});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+TEST_F(CloudPolicyClientUploadSecurityEventWithCacheTest,
+       FirstUploadPopulatesNetworkNameFromCache) {
+  service_.SetNetworkNameCache(
+      NetworkNameCache::CreateForTesting(base::BindLambdaForTesting(
+          [] { return std::string("EnterpriseWiFi"); })));
+  RegisterClient();
+  ExpectAndCaptureJSONJob(/*response=*/"{}");
+
+  base::test::TestFuture<CloudPolicyClient::Result> result_future;
+  client_->UploadSecurityEvent(/*include_device_info=*/true,
+                               MakeDefaultUploadEventsRequest(),
+                               result_future.GetCallback());
+
+  const CloudPolicyClient::Result result = result_future.Get();
+  EXPECT_TRUE(result.IsSuccess());
+
+  ::chrome::cros::reporting::proto::UploadEventsRequest request;
+  ASSERT_TRUE(request.ParseFromString(job_payload_));
+  EXPECT_EQ("EnterpriseWiFi", request.device().network_name());
+}
+
+TEST_F(CloudPolicyClientUploadSecurityEventWithCacheTest,
+       HungNetworkNameQueryTimesOutAndUploadsEmpty) {
+  auto provider_started =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  service_.SetNetworkNameCache(NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([provider_started, unblock_provider] {
+        provider_started->data.Signal();
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("LateEnterpriseWiFi");
+      })));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  RegisterClient();
+  ExpectAndCaptureJSONJob(/*response=*/"{}");
+
+  base::test::TestFuture<CloudPolicyClient::Result> result_future;
+  client_->UploadSecurityEvent(/*include_device_info=*/true,
+                               MakeDefaultUploadEventsRequest(),
+                               result_future.GetCallback());
+
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    provider_started->data.Wait();
+  }
+  EXPECT_FALSE(result_future.IsReady());
+
+  // Advance mock time past the network name refresh timeout without blocking
+  // on the hung ThreadPool worker.
+  task_environment_->AdvanceClock(base::Seconds(2));
+  const CloudPolicyClient::Result result = result_future.Get();
+  EXPECT_TRUE(result.IsSuccess());
+
+  ::chrome::cros::reporting::proto::UploadEventsRequest request;
+  ASSERT_TRUE(request.ParseFromString(job_payload_));
+  EXPECT_EQ("", request.device().network_name());
+}
+
+TEST_F(CloudPolicyClientUploadSecurityEventWithCacheTest,
+       SkipsCacheWhenIncludeDeviceInfoIsFalse) {
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  std::atomic<bool> provider_called{false};
+  service_.SetNetworkNameCache(NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([&provider_called, unblock_provider] {
+        provider_called.store(true);
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("EnterpriseWiFi");
+      })));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  RegisterClient();
+  ExpectAndCaptureJSONJob(/*response=*/"{}");
+
+  base::test::TestFuture<CloudPolicyClient::Result> result_future;
+  client_->UploadSecurityEvent(/*include_device_info=*/false,
+                               MakeDefaultUploadEventsRequest(),
+                               result_future.GetCallback());
+
+  const CloudPolicyClient::Result result = result_future.Get();
+  EXPECT_TRUE(result.IsSuccess());
+  EXPECT_FALSE(provider_called.load());
+}
+
+TEST_F(CloudPolicyClientUploadSecurityEventWithCacheTest,
+       SkipsCacheWhenEnhancedFieldsDisabled) {
+  base::test::ScopedFeatureList disable_enhanced_fields;
+  disable_enhanced_fields.InitAndDisableFeature(
+      policy::features::kEnhancedSecurityEventFields);
+
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  std::atomic<bool> provider_called{false};
+  service_.SetNetworkNameCache(NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([&provider_called, unblock_provider] {
+        provider_called.store(true);
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("EnterpriseWiFi");
+      })));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  RegisterClient();
+  ExpectAndCaptureJSONJob(/*response=*/"{}");
+
+  base::test::TestFuture<CloudPolicyClient::Result> result_future;
+  client_->UploadSecurityEvent(/*include_device_info=*/true,
+                               MakeDefaultUploadEventsRequest(),
+                               result_future.GetCallback());
+
+  const CloudPolicyClient::Result result = result_future.Get();
+  EXPECT_TRUE(result.IsSuccess());
+  EXPECT_FALSE(provider_called.load());
+}
+
+TEST_F(CloudPolicyClientUploadSecurityEventWithCacheTest,
+       UploadsWithoutWaitingWhenWaitFeatureDisabled) {
+  base::test::ScopedFeatureList disable_wait;
+  disable_wait.InitAndDisableFeature(
+      policy::features::kWaitForNetworkNameRefreshOnUpload);
+
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  service_.SetNetworkNameCache(NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([unblock_provider] {
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("LateEnterpriseWiFi");
+      })));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  RegisterClient();
+  ExpectAndCaptureJSONJob(/*response=*/"{}");
+
+  base::test::TestFuture<CloudPolicyClient::Result> result_future;
+  client_->UploadSecurityEvent(/*include_device_info=*/true,
+                               MakeDefaultUploadEventsRequest(),
+                               result_future.GetCallback());
+
+  // Uploads right away without advancing mock time past the 2s wait timeout.
+  const CloudPolicyClient::Result result = result_future.Get();
+  EXPECT_TRUE(result.IsSuccess());
+
+  ::chrome::cros::reporting::proto::UploadEventsRequest request;
+  ASSERT_TRUE(request.ParseFromString(job_payload_));
+  EXPECT_EQ("", request.device().network_name());
+}
+
+TEST_F(CloudPolicyClientUploadSecurityEventWithCacheTest,
+       ClientDestroyedWhileWaitingDropsUpload) {
+  auto provider_started =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  service_.SetNetworkNameCache(NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([provider_started, unblock_provider] {
+        provider_started->data.Signal();
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("EnterpriseWiFi");
+      })));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  RegisterClient();
+  EXPECT_CALL(job_creation_handler_, OnJobCreation).Times(0);
+
+  bool callback_called = false;
+  client_->UploadSecurityEvent(
+      /*include_device_info=*/true, MakeDefaultUploadEventsRequest(),
+      base::BindLambdaForTesting(
+          [&](CloudPolicyClient::Result) { callback_called = true; }));
+
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    provider_started->data.Wait();
+  }
+
+  client_.reset();
+  unblock_provider->data.Signal();
+  task_environment_->FastForwardBy(base::Seconds(2));
+  EXPECT_FALSE(callback_called);
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(CloudPolicyClientUploadSecurityEventWithCacheTest,
+       ClientUnregisteredWhileWaitingReturnsNotRegistered) {
+  auto provider_started =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  service_.SetNetworkNameCache(NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([provider_started, unblock_provider] {
+        provider_started->data.Signal();
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("EnterpriseWiFi");
+      })));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  RegisterClient();
+
+  base::test::TestFuture<CloudPolicyClient::Result> upload_future;
+  client_->UploadSecurityEvent(/*include_device_info=*/true,
+                               MakeDefaultUploadEventsRequest(),
+                               upload_future.GetCallback());
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    provider_started->data.Wait();
+  }
+  EXPECT_FALSE(upload_future.IsReady());
+
+  // Unregister the client via a 410 DeviceNotFound response on FetchPolicy.
+  EXPECT_CALL(job_creation_handler_, OnJobCreation)
+      .WillOnce(service_.SendJobResponseAsync(
+          net::OK, DeviceManagementService::kDeviceNotFound));
+  RunClientTaskAndWaitError(base::BindLambdaForTesting(
+      [this]() { client_->FetchPolicy(kPolicyFetchReason); }));
+  ASSERT_FALSE(client_->is_registered());
+
+  task_environment_->AdvanceClock(base::Seconds(2));
+  const CloudPolicyClient::Result result = upload_future.Get();
+  EXPECT_TRUE(result.IsClientNotRegisteredError());
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 TEST_F(CloudPolicyClientTest, RealtimeReportMerge) {
   auto config = std::make_unique<RealtimeReportingJobConfiguration>(
       client_.get(), service_.configuration()->GetRealtimeReportingServerUrl(),
@@ -3388,7 +3645,8 @@ TEST_F(CloudPolicyClientTest, PolicyFetch410WithoutErrorDetailDoesNotUnenroll) {
   EXPECT_TRUE(client_->is_registered());
 }
 
-TEST_F(CloudPolicyClientTest, PolicyFetch410WithoutErrorDetailDoesNotUnenroll_FeatureDisabled) {
+TEST_F(CloudPolicyClientTest,
+       PolicyFetch410WithoutErrorDetailDoesNotUnenroll_FeatureDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndDisableFeature(
       features::kCbcmRequireErrorDetailForUnenrollment);

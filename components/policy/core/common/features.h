@@ -26,6 +26,13 @@ POLICY_EXPORT BASE_DECLARE_FEATURE(
 // Enables the addition of new security fields for SecOps.
 POLICY_EXPORT BASE_DECLARE_FEATURE(kEnhancedSecurityEventFields);
 
+// When enabled, `CloudPolicyClient::UploadSecurityEvent()` waits up to
+// `kWaitForNetworkNameRefreshTimeout` for an in-flight `NetworkNameCache`
+// refresh to finish before building the device payload. Used as a kill switch.
+POLICY_EXPORT BASE_DECLARE_FEATURE(kWaitForNetworkNameRefreshOnUpload);
+POLICY_EXPORT BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
+                                         kWaitForNetworkNameRefreshTimeout);
+
 // Controls if we can use the cec flag in PolicyData.
 POLICY_EXPORT BASE_DECLARE_FEATURE(kUseCECFlagInPolicyData);
 

@@ -1218,6 +1218,17 @@ chromium-metrics-reviews@google.com.
              management capabilities)"/>
 </enum>
 
+<!-- LINT.IfChange(EnterpriseNetworkNameCacheWaitOutcome) -->
+
+<enum name="EnterpriseNetworkNameCacheWaitOutcome">
+  <int value="0" label="Already completed"/>
+  <int value="1" label="Completed"/>
+  <int value="2" label="Timed out"/>
+  <int value="3" label="Canceled"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/policy/core/common/cloud/network_name_cache.h:EnterpriseNetworkNameCacheWaitOutcome) -->
+
 <enum name="EnterpriseObfuscationError">
   <int value="0" label="Success"/>
   <int value="1" label="Obfuscation process failed"/>

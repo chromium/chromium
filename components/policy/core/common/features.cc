@@ -27,6 +27,13 @@ BASE_FEATURE(kEnhancedSecurityEventFields,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
+BASE_FEATURE(kWaitForNetworkNameRefreshOnUpload,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kWaitForNetworkNameRefreshTimeout,
+                   &kWaitForNetworkNameRefreshOnUpload,
+                   base::Seconds(2));
+
 BASE_FEATURE(kUseCECFlagInPolicyData, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kUserPolicyCacheSizeLimit, base::FEATURE_ENABLED_BY_DEFAULT);

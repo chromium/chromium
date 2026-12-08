@@ -8,14 +8,18 @@
 #include <memory>
 #include <string>
 
+#include "base/functional/callback_helpers.h"
+#include "base/memory/ref_counted.h"
 #include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
 #include "net/base/network_change_notifier.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -27,6 +31,11 @@ using ConnectionType = net::NetworkChangeNotifier::ConnectionType;
 
 class NetworkNameCacheTest : public testing::Test {
  protected:
+  explicit NetworkNameCacheTest(
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::SYSTEM_TIME)
+      : task_environment_(time_source) {}
+
   void NotifyNetworkChange(ConnectionType type) {
     net::NetworkChangeNotifier::NotifyObserversOfNetworkChangeForTests(type);
   }
@@ -39,6 +48,13 @@ class NetworkNameCacheTest : public testing::Test {
   base::test::TaskEnvironment task_environment_;
   std::unique_ptr<net::NetworkChangeNotifier> network_change_notifier_ =
       net::NetworkChangeNotifier::CreateMockIfNeeded();
+};
+
+class NetworkNameCacheMockTimeTest : public NetworkNameCacheTest {
+ protected:
+  NetworkNameCacheMockTimeTest()
+      : NetworkNameCacheTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
 };
 
 TEST_F(NetworkNameCacheTest, DoesNotQueryUntilRequested) {
@@ -258,6 +274,284 @@ TEST_F(NetworkNameCacheTest, RecordsHistograms) {
       "Enterprise.NetworkNameCache.HasValueOnRead", false, 2);
   histogram_tester.ExpectBucketCount(
       "Enterprise.NetworkNameCache.HasValueOnRead", true, 1);
+}
+
+TEST_F(NetworkNameCacheTest, WaitForRefreshPopulatesBeforeInvokingCallback) {
+  base::HistogramTester histogram_tester;
+  auto cache = NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([] { return std::string("CorpWiFi"); }));
+
+  base::test::TestFuture<void> first_wait;
+  cache->WaitForRefresh(base::Seconds(2), first_wait.GetCallback());
+  ASSERT_TRUE(first_wait.Wait());
+  EXPECT_EQ("CorpWiFi", cache->GetNetworkName());
+  histogram_tester.ExpectUniqueSample("Enterprise.NetworkNameCache.WaitOutcome",
+                                      1 /* kCompleted */, 1);
+  histogram_tester.ExpectTotalCount("Enterprise.NetworkNameCache.WaitDuration",
+                                    1);
+
+  // Subsequent waits invoke their callback synchronously once ready.
+  bool invoked_sync = false;
+  cache->WaitForRefresh(base::Seconds(2), base::BindLambdaForTesting(
+                                              [&] { invoked_sync = true; }));
+  EXPECT_TRUE(invoked_sync);
+  histogram_tester.ExpectBucketCount("Enterprise.NetworkNameCache.WaitOutcome",
+                                     0 /* kAlreadyCompleted */, 1);
+  histogram_tester.ExpectTotalCount("Enterprise.NetworkNameCache.WaitDuration",
+                                    1);
+}
+
+TEST_F(NetworkNameCacheTest, WaitForRefreshInvokesSynchronouslyAfterEmptyName) {
+  base::HistogramTester histogram_tester;
+  auto cache = NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([] { return std::string(); }));
+
+  base::test::TestFuture<void> first_wait;
+  cache->WaitForRefresh(base::Seconds(2), first_wait.GetCallback());
+  ASSERT_TRUE(first_wait.Wait());
+  EXPECT_EQ("", cache->GetNetworkName());
+
+  // A completed empty query (e.g. wired desktop) does not block later waiters.
+  bool invoked_sync = false;
+  cache->WaitForRefresh(base::Seconds(2), base::BindLambdaForTesting(
+                                              [&] { invoked_sync = true; }));
+  EXPECT_TRUE(invoked_sync);
+  histogram_tester.ExpectBucketCount("Enterprise.NetworkNameCache.WaitOutcome",
+                                     1 /* kCompleted */, 1);
+  histogram_tester.ExpectBucketCount("Enterprise.NetworkNameCache.WaitOutcome",
+                                     0 /* kAlreadyCompleted */, 1);
+}
+
+TEST_F(NetworkNameCacheTest, WaitForRefreshTimesOutWhenProviderHangs) {
+  base::HistogramTester histogram_tester;
+  auto provider_started =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto cache = NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([provider_started, unblock_provider] {
+        provider_started->data.Signal();
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("LateWiFi");
+      }));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  base::test::TestFuture<void> first_wait;
+  cache->WaitForRefresh(base::Milliseconds(50), first_wait.GetCallback());
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    provider_started->data.Wait();
+  }
+  ASSERT_TRUE(first_wait.Wait());
+  EXPECT_EQ("", cache->GetNetworkName());
+  histogram_tester.ExpectUniqueSample("Enterprise.NetworkNameCache.WaitOutcome",
+                                      2 /* kTimedOut */, 1);
+  histogram_tester.ExpectTotalCount("Enterprise.NetworkNameCache.WaitDuration",
+                                    1);
+
+  // Subsequent waits with the same (or shorter) timeout while the same hung
+  // query is still running invoke their callback synchronously.
+  bool second_invoked_sync = false;
+  cache->WaitForRefresh(base::Milliseconds(50), base::BindLambdaForTesting([&] {
+                          second_invoked_sync = true;
+                        }));
+  EXPECT_TRUE(second_invoked_sync);
+  histogram_tester.ExpectUniqueSample("Enterprise.NetworkNameCache.WaitOutcome",
+                                      2 /* kTimedOut */, 2);
+  histogram_tester.ExpectTotalCount("Enterprise.NetworkNameCache.WaitDuration",
+                                    1);
+
+  // Once the hung query eventually returns, the cached name is populated.
+  unblock_provider->data.Signal();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return cache->GetNetworkName() == "LateWiFi"; }));
+}
+
+TEST_F(NetworkNameCacheTest,
+       WaitForRefreshShorterTimeoutDoesNotExpireEarlierWaiter) {
+  auto provider_started =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto cache = NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([provider_started, unblock_provider] {
+        provider_started->data.Signal();
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("LateWiFi");
+      }));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  base::test::TestFuture<void> long_wait;
+  cache->WaitForRefresh(base::Seconds(30), long_wait.GetCallback());
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    provider_started->data.Wait();
+  }
+
+  // A second caller with a shorter timeout expires on its own without waking
+  // the earlier caller whose longer timeout has not elapsed.
+  base::test::TestFuture<void> short_wait;
+  cache->WaitForRefresh(base::Milliseconds(20), short_wait.GetCallback());
+  ASSERT_TRUE(short_wait.Wait());
+  EXPECT_FALSE(long_wait.IsReady());
+
+  // Even a synchronous immediate timeout on a subsequent caller must not wake
+  // the earlier waiter.
+  bool immediate_invoked = false;
+  cache->WaitForRefresh(base::Milliseconds(1), base::BindLambdaForTesting([&] {
+                          immediate_invoked = true;
+                        }));
+  EXPECT_TRUE(immediate_invoked);
+  EXPECT_FALSE(long_wait.IsReady());
+
+  // Completing the background query populates the cache before waking the
+  // remaining longer waiter.
+  unblock_provider->data.Signal();
+  ASSERT_TRUE(long_wait.Wait());
+  EXPECT_EQ("LateWiFi", cache->GetNetworkName());
+}
+
+TEST_F(NetworkNameCacheTest, WaitForRefreshWakesOnDisconnect) {
+  base::HistogramTester histogram_tester;
+  auto provider_started =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto cache = NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([provider_started, unblock_provider] {
+        provider_started->data.Signal();
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("WiFi");
+      }));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  bool invoked = false;
+  cache->WaitForRefresh(base::Seconds(30),
+                        base::BindLambdaForTesting([&] { invoked = true; }));
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    provider_started->data.Wait();
+  }
+  EXPECT_FALSE(invoked);
+
+  NotifyNetworkChange(ConnectionType::CONNECTION_NONE);
+  RunMainThreadUntilIdle();
+  EXPECT_TRUE(invoked);
+  EXPECT_EQ("", cache->GetNetworkName());
+  histogram_tester.ExpectUniqueSample("Enterprise.NetworkNameCache.WaitOutcome",
+                                      3 /* kCanceled */, 1);
+  histogram_tester.ExpectTotalCount("Enterprise.NetworkNameCache.WaitDuration",
+                                    1);
+}
+
+TEST_F(NetworkNameCacheMockTimeTest,
+       WaitForRefreshFlushesWaitersAndStopsTimerOnRefresh) {
+  base::HistogramTester histogram_tester;
+  auto first_started =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto unblock_first =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto second_started =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto unblock_second =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  std::atomic<int> call_count{0};
+  auto cache = NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([&call_count, first_started, unblock_first,
+                                  second_started, unblock_second] {
+        if (++call_count == 1) {
+          first_started->data.Signal();
+          base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+          unblock_first->data.Wait();
+          return std::string("OldWiFi");
+        }
+        second_started->data.Signal();
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_second->data.Wait();
+        return std::string("NewWiFi");
+      }));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting([&] {
+    unblock_first->data.Signal();
+    unblock_second->data.Signal();
+  }));
+
+  // First caller waits up to 50 ms on the initial refresh. Because time is
+  // mocked, worker startup latency cannot expire the timer before the network
+  // change runs.
+  bool first_invoked = false;
+  cache->WaitForRefresh(base::Milliseconds(50), base::BindLambdaForTesting([&] {
+                          first_invoked = true;
+                        }));
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    first_started->data.Wait();
+  }
+  EXPECT_FALSE(first_invoked);
+
+  // A back-to-back online network change starts a new refresh: the pending
+  // waiter is flushed immediately and its stale 50 ms timer is stopped.
+  NotifyNetworkChange(ConnectionType::CONNECTION_WIFI);
+  RunMainThreadUntilIdle();
+  EXPECT_TRUE(first_invoked);
+  histogram_tester.ExpectUniqueSample("Enterprise.NetworkNameCache.WaitOutcome",
+                                      3 /* kCanceled */, 1);
+
+  base::test::TestFuture<void> second_wait;
+  cache->WaitForRefresh(base::Seconds(30), second_wait.GetCallback());
+
+  // Advance mock time past the first waiter's 50 ms deadline without blocking
+  // on the hung ThreadPool worker to verify the stale timer was stopped.
+  task_environment_.AdvanceClock(base::Milliseconds(100));
+  RunMainThreadUntilIdle();
+  EXPECT_FALSE(second_wait.IsReady());
+
+  unblock_first->data.Signal();
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    second_started->data.Wait();
+  }
+  EXPECT_FALSE(second_wait.IsReady());
+
+  unblock_second->data.Signal();
+  ASSERT_TRUE(second_wait.Wait());
+  EXPECT_EQ("NewWiFi", cache->GetNetworkName());
+  histogram_tester.ExpectBucketCount("Enterprise.NetworkNameCache.WaitOutcome",
+                                     1 /* kCompleted */, 1);
+}
+
+TEST_F(NetworkNameCacheTest, DestroyingCacheDropsPendingWaiters) {
+  auto provider_started =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto unblock_provider =
+      base::MakeRefCounted<base::RefCountedData<base::WaitableEvent>>();
+  auto cache = NetworkNameCache::CreateForTesting(
+      base::BindLambdaForTesting([provider_started, unblock_provider] {
+        provider_started->data.Signal();
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_provider->data.Wait();
+        return std::string("WiFi");
+      }));
+  base::ScopedClosureRunner unblock_on_exit(base::BindLambdaForTesting(
+      [unblock_provider] { unblock_provider->data.Signal(); }));
+
+  bool invoked = false;
+  cache->WaitForRefresh(base::Seconds(2),
+                        base::BindLambdaForTesting([&] { invoked = true; }));
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    provider_started->data.Wait();
+  }
+
+  cache.reset();
+  unblock_provider->data.Signal();
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(invoked);
 }
 
 }  // namespace

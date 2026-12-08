@@ -4313,6 +4313,31 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Enterprise.NetworkNameCache.WaitDuration" units="ms"
+    expires_after="2027-06-01">
+  <owner>ismaill@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Records how long NetworkNameCache::WaitForRefresh() asynchronously delayed
+    its caller while waiting for an in-flight network name query to complete,
+    time out, or be canceled. Not recorded when WaitForRefresh() invokes its
+    callback synchronously (e.g. when the cache is already ready or the caller's
+    timeout had already elapsed).
+  </summary>
+</histogram>
+
+<histogram name="Enterprise.NetworkNameCache.WaitOutcome"
+    enum="EnterpriseNetworkNameCacheWaitOutcome" expires_after="2027-06-01">
+  <owner>ismaill@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Records the outcome of each NetworkNameCache::WaitForRefresh() call,
+    indicating whether the cache was already ready, completed within the
+    timeout, timed out, or was canceled by a network change or test provider
+    reset.
+  </summary>
+</histogram>
+
 <histogram name="Enterprise.OidcEnrollment.Interception.Funnel"
     enum="OidcInterceptionFunnelStep" expires_after="2027-05-01">
   <owner>xzonghan@chromium.org</owner>
