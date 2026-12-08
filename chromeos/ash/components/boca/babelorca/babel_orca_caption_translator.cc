@@ -24,10 +24,12 @@ using ::base::i18n::LanguageTag;
 using ::base::i18n::LanguageTagConverter;
 
 bool IsNonIdeographicSourceOrIdeographicTarget(
-    const std::string& source_language,
-    const std::string& target_language) {
-  return !::captions::IsIdeographicLocale(source_language) ||
-         ::captions::IsIdeographicLocale(target_language);
+    const base::i18n::LanguageTag& source_language,
+    const base::i18n::LanguageTag& target_language) {
+  return !::captions::IsIdeographicLocale(
+             std::string(source_language.tag_string())) ||
+         ::captions::IsIdeographicLocale(
+             std::string(target_language.tag_string()));
 }
 
 }  // namespace
@@ -89,8 +91,8 @@ void BabelOrcaCaptionTranslator::Translate(
   // completed before dispatching the current one.
   dispatch_queue_.push(base::BindOnce(
       &BabelOrcaCaptionTranslator::DispatchTranslationRequest,
-      weak_ptr_factory_.GetWeakPtr(), recognition_result, source_language,
-      std::string(target_language.tag_string()), std::move(callback)));
+      weak_ptr_factory_.GetWeakPtr(), recognition_result, *source_language_tag,
+      target_language, std::move(callback)));
 
   // If there isn't a segment pending then we will dispatch immediately.
   if (!pending_is_final_) {
@@ -100,11 +102,10 @@ void BabelOrcaCaptionTranslator::Translate(
 
 void BabelOrcaCaptionTranslator::SetDefaultLanguagesForTesting(
     const std::string& default_source,
-    const std::string& default_target) {
+    const base::i18n::LanguageTag& default_target) {
   current_source_language_ =
       LanguageTagConverter::GetInstance().FromString(default_source);
-  current_target_language_ =
-      LanguageTagConverter::GetInstance().FromString(default_target);
+  current_target_language_ = default_target;
 }
 
 void BabelOrcaCaptionTranslator::UnsetCurrentLanguagesForTesting() {
@@ -114,8 +115,8 @@ void BabelOrcaCaptionTranslator::UnsetCurrentLanguagesForTesting() {
 
 void BabelOrcaCaptionTranslator::DispatchTranslationRequest(
     const media::SpeechRecognitionResult& sr_result,
-    const std::string& source_language,
-    const std::string& target_language,
+    const base::i18n::LanguageTag& source_language,
+    const base::i18n::LanguageTag& target_language,
     OnTranslationCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Because segments will always come in order if our current
@@ -130,7 +131,8 @@ void BabelOrcaCaptionTranslator::DispatchTranslationRequest(
 
   // Check the cache for work that is already done.
   auto cache_result = translation_cache_.FindCachedTranslationOrRemaining(
-      sr_result.transcription, source_language, target_language);
+      sr_result.transcription, std::string(source_language.tag_string()),
+      std::string(target_language.tag_string()));
   std::string cached_translation = cache_result.second;
   std::string string_to_translate = cache_result.first;
 
@@ -151,7 +153,8 @@ void BabelOrcaCaptionTranslator::DispatchTranslationRequest(
   // We actually have something to translate, so actually dispatch
   // it.
   translation_dispatcher_->GetTranslation(
-      string_to_translate, source_language, target_language,
+      string_to_translate, std::string(source_language.tag_string()),
+      std::string(target_language.tag_string()),
       base::BindOnce(
           &BabelOrcaCaptionTranslator::OnTranslationDispatcherCallback,
           weak_ptr_factory_.GetWeakPtr(), std::move(callback),
@@ -163,8 +166,8 @@ void BabelOrcaCaptionTranslator::OnTranslationDispatcherCallback(
     OnTranslationCallback callback,
     const std::string& cached_translation,
     const std::string& original_transcription,
-    const std::string& source_language,
-    const std::string& target_language,
+    const base::i18n::LanguageTag& source_language,
+    const base::i18n::LanguageTag& target_language,
     bool is_final,
     const captions::TranslateEvent& event) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -197,8 +200,10 @@ void BabelOrcaCaptionTranslator::OnTranslationDispatcherCallback(
   if (is_non_ideographic_source_or_ideographic_target && is_final) {
     translation_cache_.Clear();
   } else if (is_non_ideographic_source_or_ideographic_target) {
-    translation_cache_.InsertIntoCache(original_transcription, event.value(),
-                                       source_language, target_language);
+    translation_cache_.InsertIntoCache(
+        original_transcription, event.value(),
+        std::string(source_language.tag_string()),
+        std::string(target_language.tag_string()));
   } else if (is_final) {
     // Append a space after final results when translating from an ideographic
     // to non-ideographic locale. The Speech On-Device API (SODA) automatically

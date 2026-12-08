@@ -68,8 +68,9 @@ class BabelOrcaCaptionTranslatorTest : public testing::Test {
     // In tests below we are emulating calls to translate in
     // mid session, so here we inject some default values so
     // that we record the switching metrics correctly.
-    caption_translator_->SetDefaultLanguagesForTesting(kDefaultSourceName,
-                                                       kDefaultSourceName);
+    caption_translator_->SetDefaultLanguagesForTesting(
+        kDefaultSourceName,
+        base::i18n::GetKnownLanguageTag(kDefaultSourceName));
   }
 
   std::unique_ptr<BabelOrcaCaptionTranslator> caption_translator_;

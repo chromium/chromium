@@ -39,16 +39,17 @@ class BabelOrcaCaptionTranslator {
 
   // Methods used for setting the current source and target
   // languages in tests.
-  void SetDefaultLanguagesForTesting(const std::string& default_source,
-                                     const std::string& default_target);
+  void SetDefaultLanguagesForTesting(
+      const std::string& default_source,
+      const base::i18n::LanguageTag& default_target);
   void UnsetCurrentLanguagesForTesting();
 
  private:
   // wrapper function to invoke a request via the dispatcher.
   void DispatchTranslationRequest(
       const media::SpeechRecognitionResult& sr_result,
-      const std::string& source_language,
-      const std::string& target_language,
+      const base::i18n::LanguageTag& source_language,
+      const base::i18n::LanguageTag& target_language,
       OnTranslationCallback callback);
 
   // Unwraps and formats output from the translation dispatcher, then passes
@@ -58,8 +59,8 @@ class BabelOrcaCaptionTranslator {
       OnTranslationCallback callback,
       const std::string& cached_translation,
       const std::string& original_transcription,
-      const std::string& source_language,
-      const std::string& target_language,
+      const base::i18n::LanguageTag& source_language,
+      const base::i18n::LanguageTag& target_language,
       bool is_final,
       const captions::TranslateEvent& event);
 
