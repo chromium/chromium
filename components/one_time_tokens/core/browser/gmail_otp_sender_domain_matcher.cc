@@ -81,6 +81,13 @@ void GmailOtpSenderDomainMatcher::Check(std::string_view sender_address,
   CHECK(callback);
   CHECK(!otp_frame_origin_.opaque());
 
+  // Email sender domains are matched as HTTPS origins; fail closed for
+  // non-HTTPS frame origins so scheme-agnostic PSL checks cannot match them.
+  if (otp_frame_origin_.scheme() != url::kHttpsScheme) {
+    std::move(callback).Run(GmailOtpSenderDomainMatchType::kNoMatch);
+    return;
+  }
+
   std::string sender_domain = ExtractEmailDomain(sender_address);
 
   url::SchemeHostPort frame_tuple =

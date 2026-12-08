@@ -78,9 +78,9 @@ class GmailOtpSenderDomainMatcher {
 
   // Determines how `sender_address` relates to the frame origin.
   // `sender_address` is a full email address (e.g. "no-reply@example.com"); an
-  // address without a domain part never matches. `callback` may be invoked
-  // synchronously. The frame origin must not be opaque, since no sender can
-  // ever be related to it.
+  // address without a domain part never matches, and non-HTTPS frame origins
+  // never match. `callback` may be invoked synchronously. The frame origin must
+  // not be opaque, since no sender can ever be related to it.
   void Check(std::string_view sender_address, ResultCallback callback);
 
   const url::Origin& otp_frame_origin() const { return otp_frame_origin_; }

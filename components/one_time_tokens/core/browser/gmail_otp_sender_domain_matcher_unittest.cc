@@ -131,6 +131,29 @@ TEST_F(GmailOtpSenderDomainMatcherTest, EmptySenderHasNoMatch) {
             GmailOtpSenderDomainMatchType::kNoMatch);
 }
 
+TEST_F(GmailOtpSenderDomainMatcherTest, NonHttpsFrameOriginsHaveNoMatch) {
+  EXPECT_EQ(CheckSender("no-reply@example.com", "http://example.com"),
+            GmailOtpSenderDomainMatchType::kNoMatch);
+  EXPECT_EQ(CheckSender("no-reply@example.com", "http://sub.example.com"),
+            GmailOtpSenderDomainMatchType::kNoMatch);
+  EXPECT_EQ(CheckSender("no-reply@example.com", "http://www.example.com"),
+            GmailOtpSenderDomainMatchType::kNoMatch);
+  EXPECT_EQ(CheckSender("no-reply@localhost", "http://localhost"),
+            GmailOtpSenderDomainMatchType::kNoMatch);
+  EXPECT_EQ(CheckSender("no-reply@example.com", "ftp://example.com"),
+            GmailOtpSenderDomainMatchType::kNoMatch);
+}
+
+TEST_F(GmailOtpSenderDomainMatcherTest,
+       NonHttpsFrameDoesNotMatchAffiliatedSender) {
+  affiliation_service().AddAffiliationGroup(AffiliatedFacets{
+      {Facet{FacetURI::FromCanonicalSpec("https://example.com")},
+       Facet{FacetURI::FromCanonicalSpec("https://affiliated.com")}}});
+
+  EXPECT_EQ(CheckSender("auth@affiliated.com", "http://example.com"),
+            GmailOtpSenderDomainMatchType::kNoMatch);
+}
+
 TEST_F(GmailOtpSenderDomainMatcherTest, OneMatcherAnswersConcurrentChecks) {
   GmailOtpSenderDomainMatcher matcher(
       domain_relation_checker(),
