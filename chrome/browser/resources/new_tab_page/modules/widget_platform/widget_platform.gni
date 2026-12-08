@@ -5,6 +5,7 @@
 widget_platform_ts_files = [
   "modules/widget_platform/onboarding_banner.html.ts",
   "modules/widget_platform/onboarding_banner.ts",
+  "modules/widget_platform/widget_drag_controller.ts",
 ]
 
 widget_platform_web_component_files =
