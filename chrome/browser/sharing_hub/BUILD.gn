@@ -16,7 +16,6 @@ source_set("impl") {
     ":sharing_hub",
     "//chrome/browser/profiles:profile",
     "//chrome/common:constants",
-    "//components/policy/core/common:common_constants",
     "//components/prefs",
     "//content/public/browser",
   ]

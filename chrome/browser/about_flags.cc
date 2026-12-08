@@ -64,7 +64,6 @@
 #include "chrome/browser/preloading/prefetch/search_prefetch/field_trial_settings.h"
 #include "chrome/browser/preloading/preloading_features.h"
 #include "chrome/browser/preloading/search_preload/search_preload_features.h"
-#include "chrome/browser/sharing_hub/sharing_hub_features.h"
 #include "chrome/browser/site_isolation/about_flags.h"
 #include "chrome/browser/task_manager/common/task_manager_features.h"
 #include "chrome/browser/ttc/core/features.h"
@@ -8038,13 +8037,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kEnableWindowsGameInputDataFetcherDescription, kOsWin,
      FEATURE_VALUE_TYPE(features::kEnableWindowsGameInputDataFetcher)},
 #endif  // BUILDFLAG(IS_WIN)
-
-#if !BUILDFLAG(IS_ANDROID)
-    {"sharing-desktop-screenshots",
-     flag_descriptions::kSharingDesktopScreenshotsName,
-     flag_descriptions::kSharingDesktopScreenshotsDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(sharing_hub::kDesktopScreenshots)},
-#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
     {"cros-labs-enable-overview-from-wallpaper",

@@ -93,7 +93,6 @@
 #include "chrome/browser/ui/search/instant_controller.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_iph_controller.h"
 #include "chrome/browser/ui/sessions/session_service_browser_helper.h"
-#include "chrome/browser/ui/sharing_hub/sharing_hub_window_controller.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/sync/browser_synced_window_delegate.h"
@@ -1137,11 +1136,6 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
               *browser, browser);
     }
 
-    sharing_hub_window_controller_ =
-        GetUserDataFactory()
-            .CreateInstance<sharing_hub::SharingHubWindowController>(*browser,
-                                                                     browser);
-
     sharing_window_controller_ =
         GetUserDataFactory().CreateInstance<SharingWindowController>(*browser,
                                                                      browser);
@@ -1233,7 +1227,6 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   split_view_iph_controller_.reset();
   split_tab_highlight_controller_.reset();
   sharing_window_controller_.reset();
-  sharing_hub_window_controller_.reset();
   recent_activity_bubble_coordinator_.reset();
   if (shared_tab_group_feedback_controller_) {
     shared_tab_group_feedback_controller_->TearDown();

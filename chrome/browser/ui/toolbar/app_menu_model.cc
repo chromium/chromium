@@ -922,29 +922,20 @@ SaveAndShareSubMenuModel::SaveAndShareSubMenuModel(
       features::IsRoundedIconsEnabled() ? kDriveShortcutIcon
                                         : kDriveShortcutChromeRefreshOldIcon);
   SetElementIdentifierAt(GetItemCount() - 1, AppMenuModel::kCreateShortcutItem);
-  if (!sharing_hub::SharingIsDisabledByPolicy(browser->GetProfile()) ||
-      sharing_hub::DesktopScreenshotsFeatureEnabled(browser->GetProfile())) {
+  if (!sharing_hub::SharingIsDisabledByPolicy(browser->GetProfile())) {
     AddSeparator(ui::NORMAL_SEPARATOR);
     AddTitle(l10n_util::GetStringUTF16(IDS_SAVE_AND_SHARE_MENU_SHARE));
-    if (!sharing_hub::SharingIsDisabledByPolicy(browser->GetProfile())) {
-      AddItemWithStringIdAndVectorIcon(
-          this, IDC_COPY_URL, IDS_APP_MENU_COPY_LINK,
-          features::IsRoundedIconsEnabled() ? vector_icons::kLinkIcon
-                                            : kLinkChromeRefreshOldIcon);
+    AddItemWithStringIdAndVectorIcon(this, IDC_COPY_URL, IDS_APP_MENU_COPY_LINK,
+                                     features::IsRoundedIconsEnabled()
+                                         ? vector_icons::kLinkIcon
+                                         : kLinkChromeRefreshOldIcon);
 
-      BuildSendTabToSelfItem(browser);
+    BuildSendTabToSelfItem(browser);
 
-      AddItemWithStringIdAndVectorIcon(
-          this, IDC_QRCODE_GENERATOR, IDS_APP_MENU_CREATE_QR_CODE,
-          features::IsRoundedIconsEnabled() ? kQrCodeIcon
-                                            : kQrCodeChromeRefreshOldIcon);
-    }
-    if (sharing_hub::DesktopScreenshotsFeatureEnabled(browser->GetProfile())) {
-      AddItemWithStringIdAndVectorIcon(
-          this, IDC_SHARING_HUB_SCREENSHOT, IDS_SHARING_HUB_SCREENSHOT_LABEL,
-          features::IsRoundedIconsEnabled() ? kScreenshotRegionIcon
-                                            : kSharingHubScreenshotOldIcon);
-    }
+    AddItemWithStringIdAndVectorIcon(
+        this, IDC_QRCODE_GENERATOR, IDS_APP_MENU_CREATE_QR_CODE,
+        features::IsRoundedIconsEnabled() ? kQrCodeIcon
+                                          : kQrCodeChromeRefreshOldIcon);
   }
 }
 

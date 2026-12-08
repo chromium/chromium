@@ -107,7 +107,6 @@
 #include "chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.h"
 #include "chrome/browser/ui/scoped_tabbed_browser_displayer.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_bubble.h"
-#include "chrome/browser/ui/sharing_hub/screenshot/screenshot_captured_bubble_controller.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
@@ -2448,14 +2447,6 @@ void GenerateQRCode(BrowserWindowInterface* browser) {
   content::NavigationEntry* entry =
       web_contents->GetController().GetLastCommittedEntry();
   controller->ShowBubble(entry->GetURL());
-}
-
-void ScreenshotCapture(BrowserWindowInterface* browser) {
-  WebContents* web_contents =
-      browser->GetTabStripModel()->GetActiveWebContents();
-  sharing_hub::ScreenshotCapturedBubbleController* controller =
-      sharing_hub::ScreenshotCapturedBubbleController::Get(web_contents);
-  controller->Capture(browser);
 }
 
 void ShowTtcMenuItem(BrowserWindowInterface* browser) {

@@ -4868,24 +4868,6 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ScreenshotCapture(bwi);
-              },
-              bwi))
-          .SetActionId(kActionSharingHubScreenshot)
-          .SetText(GetCleanTitleText(
-              l10n_util::GetStringUTF16(IDS_SHARING_HUB_SCREENSHOT_LABEL)))
-          .SetTooltipText(GetCleanTooltipText(
-              l10n_util::GetStringUTF16(IDS_SHARING_HUB_SCREENSHOT_LABEL)))
-          .SetImage(ui::ImageModel::FromVectorIcon(
-              features::IsRoundedIconsEnabled() ? kScreenshotRegionIcon
-                                                : kSharingHubScreenshotOldIcon))
-          .Build());
-
-  root_action_item_->AddChild(
-      actions::ActionItem::Builder(
-          base::BindRepeating(
-              [](BrowserWindowInterface* bwi, actions::ActionItem* item,
-                 actions::ActionInvocationContext context) {
                 chrome::OpenFeedbackDialog(
                     bwi, feedback::kFeedbackSourceBrowserCommand);
               },

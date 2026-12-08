@@ -236,10 +236,6 @@ class SessionRestoreInfobarController;
 }  // namespace session_restore_infobar
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-namespace sharing_hub {
-class SharingHubWindowController;
-}  // namespace sharing_hub
-
 namespace skills {
 class SkillsUiWindowController;
 }  // namespace skills
@@ -450,8 +446,6 @@ class BrowserWindowFeatures {
   std::unique_ptr<SessionServiceBrowserHelper> session_service_browser_helper_;
   std::unique_ptr<tab_groups::SessionServiceTabGroupSyncObserver>
       session_service_tab_group_sync_observer_;
-  std::unique_ptr<sharing_hub::SharingHubWindowController>
-      sharing_hub_window_controller_;
   std::unique_ptr<SharingWindowController> sharing_window_controller_;
   std::unique_ptr<SidePanelRegistry> side_panel_registry_;
   std::unique_ptr<SigninViewController> signin_view_controller_;

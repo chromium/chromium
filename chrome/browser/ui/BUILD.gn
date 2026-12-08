@@ -870,7 +870,6 @@ if (!is_android) {
       "//chrome/browser/ui/safety_hub",
       "//chrome/browser/ui/search",
       "//chrome/browser/ui/send_tab_to_self",
-      "//chrome/browser/ui/sharing_hub",
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/startup",
       "//chrome/browser/ui/tabs:tab_group",

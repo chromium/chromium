@@ -613,8 +613,6 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
   mixer[kColorOrganizerPanelDivider] =
       ui::AlphaBlend(kColorOrganizerPanelForeground,
                      kColorOrganizerPanelBackground, 0.2f * SK_AlphaOPAQUE);
-  mixer[kColorScreenshotCapturedImageBackground] = {ui::kColorBubbleBackground};
-  mixer[kColorScreenshotCapturedImageBorder] = {ui::kColorMidground};
   mixer[kColorShareThisTabAudioToggleBackground] = {
       ui::kColorSubtleEmphasisBackground};
   mixer[kColorShareThisTabSourceViewBorder] = {ui::kColorMidground};

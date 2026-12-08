@@ -420,12 +420,12 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelTtcDisabledTest, TtcItemAbsent) {
   EXPECT_FALSE(model.GetIndexOfCommandId(IDC_SHOW_TTC_MENU).has_value());
 }
 
+// Verifies the share submenu excludes sharing items when disabled by policy.
 IN_PROC_BROWSER_TEST_F(AppMenuModelTest, DoNotShowShareSubMenuItem) {
-  PrefService* prefs = browser()->GetProfile()->GetPrefs();
 #if !BUILDFLAG(IS_CHROMEOS)
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
   prefs->SetBoolean(prefs::kDesktopSharingHubEnabled, false);
 #endif
-  prefs->SetBoolean(policy::policy_prefs::kDisableScreenshots, true);
 
   AppMenuModel model(this, browser());
   model.Init();
@@ -438,18 +438,10 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelTest, DoNotShowShareSubMenuItem) {
   ASSERT_NE(submenu, nullptr);
 
   size_t expected_item_count = 7;
-  if (!sharing_hub::SharingIsDisabledByPolicy(browser()->GetProfile()) ||
-      sharing_hub::DesktopScreenshotsFeatureEnabled(browser()->GetProfile())) {
-    expected_item_count += 2;
-    if (!sharing_hub::SharingIsDisabledByPolicy(browser()->GetProfile())) {
-      // Copy URL, Send Tab to Self, and QR code generator items are always
-      // included when sharing is enabled by policy.
-      expected_item_count += 3;
-    }
-    if (sharing_hub::DesktopScreenshotsFeatureEnabled(
-            browser()->GetProfile())) {
-      expected_item_count += 1;
-    }
+  if (!sharing_hub::SharingIsDisabledByPolicy(browser()->GetProfile())) {
+    // Separator, header, Copy URL, Send Tab to Self, and QR code generator
+    // items are included when sharing is enabled by policy.
+    expected_item_count += 5;
   }
   EXPECT_EQ(expected_item_count, submenu->GetItemCount());
 }

@@ -47,7 +47,6 @@
 #include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/sharing_hub/sharing_hub_features.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
@@ -3797,8 +3796,7 @@ class RenderViewContextMenuOrderTest : public RenderViewContextMenuPrefsTest {
                               media::kContextMenuSearchForVideoFrame},
         /*disabled_features=*/{lens::features::kLensStandalone,
                                features::kMenuSimplification,
-                               features::kReadAnythingImprovedUi,
-                               sharing_hub::kDesktopScreenshots});
+                               features::kReadAnythingImprovedUi});
   }
 
   void SetUp() override {

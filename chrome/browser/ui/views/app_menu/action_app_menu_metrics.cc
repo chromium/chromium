@@ -610,9 +610,6 @@ void ActionAppMenuMetrics::LogMenuActionWithId(actions::ActionId action_id) {
       RecordAction(MENU_ACTION_REPORT_UNSAFE_SITE, "ReportUnsafeSite");
       break;
 
-    case kActionSharingHubScreenshot:
-      RecordAction(MENU_ACTION_SHARING_HUB_SCREENSHOT, "SharingHubScreenshot");
-      break;
     case kActionTakeScreenshot:
       RecordAction(MENU_ACTION_TAKE_SCREENSHOT, "TakeScreenshot");
       break;

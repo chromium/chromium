@@ -13298,9 +13298,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       <message name="IDS_SHARING_HUB_TOOLTIP" desc="Tooltip for the Sharing Hub feature omnibox icon.">
         Share this page
       </message>
-      <message name="IDS_SHARING_HUB_SCREENSHOT_LABEL" desc="The text label for the screenshot button in the Sharing Hub dialog and app menu.">
-        Screenshot
-      </message>
       <message name="IDS_SHARING_HUB_COPY_LINK_LABEL" desc="The text label for the copy link button in the Sharing Hub dialog.">
         Copy link
       </message>
@@ -13310,18 +13307,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       <message name="IDS_SHARING_HUB_MEDIA_ROUTER_LABEL" desc="The text label for the media router button in the Sharing Hub dialog and app menu.">
         Cast...
       </message>
-
-      <!-- Desktop Screenshots feature within the share hub; desktop-only. -->
-      <if expr="not is_android">
-        <message name="IDS_BROWSER_SHARING_SCREENSHOT_POST_CAPTURE_TITLE"
-            desc="Title for the dialog shown after a screenshot is captured.">
-        Screenshot copied to clipboard
-        </message>
-        <message name="IDS_BROWSER_SHARING_SCREENSHOT_DIALOG_DOWNLOAD_BUTTON_LABEL"
-            desc="Button text for the Screenshot dialog download button.">
-          Download
-        </message>
-      </if>
 
       <!-- Clipboard History Menu feature. -->
       <if expr="is_chromeos">

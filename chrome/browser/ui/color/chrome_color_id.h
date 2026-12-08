@@ -896,9 +896,6 @@
   E_CPONLY(kColorSavedTabGroupOutlinePurple) \
   E_CPONLY(kColorSavedTabGroupOutlineCyan) \
   E_CPONLY(kColorSavedTabGroupOutlineOrange) \
-  /* Screenshot captured bubble colors. */ \
-  E_CPONLY(kColorScreenshotCapturedImageBackground) \
-  E_CPONLY(kColorScreenshotCapturedImageBorder) \
   /* Settings columned section colors. */ \
   E_CPONLY(kColorSettingsColumnedSectionBackground) \
   E_CPONLY(kColorSettingsColumnedSectionDescriptionHeader) \

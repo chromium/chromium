@@ -189,7 +189,6 @@ void ActionAppMenuTestBase::SetUp() {
   add_action(kActionCopyUrl, u"Copy link");
   add_action(kActionSendTabToSelf, u"Send to your devices");
   add_action(kActionQrCodeGenerator, u"Create QR Code");
-  add_action(kActionSharingHubScreenshot, u"Screenshot");
   add_action(kActionToggleRequestTabletSite, u"Request mobile site");
   add_action(kActionDeveloperSubmenu, u"More tools");
   add_action(kActionTakeScreenshot, u"Take screenshot");

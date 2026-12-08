@@ -4490,11 +4490,6 @@ inline constexpr char kServiceWorkerSyntheticResponseName[] =
 inline constexpr char kServiceWorkerSyntheticResponseDescription[] =
     "Enable service worker synthetic response feature.";
 
-inline constexpr char kSharingDesktopScreenshotsName[] = "Desktop Screenshots";
-inline constexpr char kSharingDesktopScreenshotsDescription[] =
-    "Enables taking"
-    " screenshots from the desktop sharing hub.";
-
 inline constexpr char kShowAutofillSignaturesName[] =
     "Show autofill signatures.";
 inline constexpr char kShowAutofillSignaturesDescription[] =

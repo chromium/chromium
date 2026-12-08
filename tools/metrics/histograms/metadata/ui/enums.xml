@@ -1411,7 +1411,7 @@ chromium-metrics-reviews@google.com.
   <int value="114" label="Show sync passphrase dialog"/>
   <int value="115" label="Show management page"/>
   <int value="116" label="Report unsafe site"/>
-  <int value="117" label="Sharing hub screenshot"/>
+  <int value="117" label="(Obsolete) Sharing hub screenshot"/>
   <int value="118" label="Take screenshot"/>
   <int value="119" label="Tab search"/>
   <int value="120" label="Toggle vertical tabs"/>

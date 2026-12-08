@@ -148,7 +148,6 @@ source_set("impl") {
       "//chrome/browser/ui/views/page_action",
       "//chrome/browser/ui/views/page_info",
       "//chrome/browser/ui/views/permissions",
-      "//chrome/browser/ui/views/sharing_hub",
       "//chrome/browser/ui/views/toolbar",
       "//chrome/browser/ui/views/user_education:impl",
       "//chrome/browser/ui/views/zoom",

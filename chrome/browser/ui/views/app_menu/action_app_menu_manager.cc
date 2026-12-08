@@ -1081,33 +1081,26 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
               sub.AddAction(kActionCreateShortcut,
                             {.element_id = AppMenuModel::kCreateShortcutItem});
 
-              if (!sharing_hub::SharingIsDisabledByPolicy(profile) ||
-                  sharing_hub::DesktopScreenshotsFeatureEnabled(profile)) {
+              if (!sharing_hub::SharingIsDisabledByPolicy(profile)) {
                 sub.AddDivider();
                 sub.AddHeader(IDS_SAVE_AND_SHARE_MENU_SHARE);
-                if (!sharing_hub::SharingIsDisabledByPolicy(profile)) {
-                  sub.AddAction(kActionCopyUrl);
+                sub.AddAction(kActionCopyUrl);
 
-                  if (send_tab_to_self_menu_->ShouldShowSubmenu()) {
-                    sub.AddDynamicSubmenu(
-                        kActionSendTabToSelf,
-                        base::BindRepeating(
-                            &SendTabToSelfDynamicMenu::
-                                BuildSendTabToSelfActions,
-                            send_tab_to_self_menu_->GetWeakPtr()),
-                        /*build_submenu=*/std::nullopt,
-                        {.new_badge_feature =
-                             &send_tab_to_self::
-                                 kSendTabToSelfEnhancedDesktopUIv2});
-                  } else {
-                    sub.AddAction(kActionSendTabToSelf);
-                  }
+                if (send_tab_to_self_menu_->ShouldShowSubmenu()) {
+                  sub.AddDynamicSubmenu(
+                      kActionSendTabToSelf,
+                      base::BindRepeating(
+                          &SendTabToSelfDynamicMenu::BuildSendTabToSelfActions,
+                          send_tab_to_self_menu_->GetWeakPtr()),
+                      /*build_submenu=*/std::nullopt,
+                      {.new_badge_feature =
+                           &send_tab_to_self::
+                               kSendTabToSelfEnhancedDesktopUIv2});
+                } else {
+                  sub.AddAction(kActionSendTabToSelf);
+                }
 
-                  sub.AddAction(kActionQrCodeGenerator);
-                }
-                if (sharing_hub::DesktopScreenshotsFeatureEnabled(profile)) {
-                  sub.AddAction(kActionSharingHubScreenshot);
-                }
+                sub.AddAction(kActionQrCodeGenerator);
               }
             },
             {.text_override =
