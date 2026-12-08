@@ -222,16 +222,40 @@ void SaveFieldTrialValuesForGroupApp() {
         removeObjectForKey:app_group::kChromeUserIsEligibleForGeminiCapability];
   }
 
-  if (password_manager::features::RemoteActorCredentialSharingGeminiEnabled()) {
-    [capabilities
-        setObject:@YES
-           forKey:app_group::
-                      kChromeSupportsRemoteActorCredentialSharingCapability];
-  } else {
-    [capabilities
-        removeObjectForKey:
-            app_group::kChromeSupportsRemoteActorCredentialSharingCapability];
-  }
+  const bool remote_actor_enabled =
+      password_manager::features::RemoteActorCredentialSharingGeminiEnabled();
+  const bool save_new_credential_enabled =
+      remote_actor_enabled &&
+      password_manager::features::
+          RemoteActorCredentialSharingSaveNewCredentialEnabled();
+  const bool upload_new_credential_enabled =
+      save_new_credential_enabled &&
+      password_manager::features::
+          RemoteActorCredentialSharingUploadNewCredentialEnabled();
+  const bool already_consented_enabled =
+      remote_actor_enabled &&
+      password_manager::features::
+          RemoteActorCredentialSharingAlreadyConsentedEnabled();
+
+  [capabilities
+      setObject:@(remote_actor_enabled)
+         forKey:app_group::
+                    kChromeSupportsRemoteActorCredentialSharingCapability];
+  [capabilities
+      setObject:@(save_new_credential_enabled)
+         forKey:
+             app_group::
+                 kChromeSupportsRemoteActorCredentialSharingSaveNewCredentialCapability];
+  [capabilities
+      setObject:@(upload_new_credential_enabled)
+         forKey:
+             app_group::
+                 kChromeSupportsRemoteActorCredentialSharingUploadNewCredentialCapability];
+  [capabilities
+      setObject:@(already_consented_enabled)
+         forKey:
+             app_group::
+                 kChromeSupportsRemoteActorCredentialSharingAlreadyConsentedCapability];
 
   [shared_defaults setObject:capabilities
                       forKey:app_group::kChromeCapabilitiesPreference];
