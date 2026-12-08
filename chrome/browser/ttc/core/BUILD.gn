@@ -615,12 +615,19 @@ source_set("browser_tests") {
     deps += [ "//chrome/browser/ttc/android:browser_tests" ]
   }
   if (!is_android) {
-    sources += [ "voice_focused_contents_tracker_browsertest.cc" ]
+    sources += [
+      "hotl/hotl_click_confirmation_browsertest.cc",
+      "voice_focused_contents_tracker_browsertest.cc",
+    ]
     deps += [
       "//chrome/browser/glic/test_support",
       "//chrome/browser/ttc/app:browser_tests",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/views/ttc",
+      "//ui/base/interaction",
+      "//ui/views",
+      "//ui/views:test_support",
     ]
   }
   if (use_ozone) {
