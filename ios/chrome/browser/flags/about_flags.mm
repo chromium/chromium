@@ -3240,6 +3240,13 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(password_manager::features::
                             kRemoteActorCredentialSharingNoPasswordsUI)},
+    {"remote-actor-credential-sharing-already-consented",
+     flag_descriptions::kRemoteActorCredentialSharingAlreadyConsentedName,
+     flag_descriptions::
+         kRemoteActorCredentialSharingAlreadyConsentedDescription,
+     flags_ui::kOsIos,
+     FEATURE_VALUE_TYPE(password_manager::features::
+                            kRemoteActorCredentialSharingAlreadyConsented)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

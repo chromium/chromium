@@ -1847,6 +1847,14 @@ inline constexpr char kRefactorToolbarsSizeName[] = "Refactor toolbars size";
 inline constexpr char kRefactorToolbarsSizeDescription[] =
     "When enabled, the toolbars size does not use broadcaster but observers.";
 
+inline constexpr char kRemoteActorCredentialSharingAlreadyConsentedName[] =
+    "Enable pre-consented remote actor credential sharing";
+inline constexpr char
+    kRemoteActorCredentialSharingAlreadyConsentedDescription[] =
+        "When enabled, immediately uploads a single matching password "
+        "without waiting for confirmation or reauthentication if the "
+        "remote actor request indicates the user has already consented.";
+
 inline constexpr char kRemoteActorCredentialSharingName[] =
     "Enable password sharing with remote actors";
 inline constexpr char kRemoteActorCredentialSharingDescription[] =
