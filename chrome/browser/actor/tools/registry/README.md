@@ -6,10 +6,11 @@
 
 ## Core Architecture & Classes
 
-The registry subsystem centers around four core classes:
+The registry subsystem centers around five core classes:
 
 * `ToolRegistry`: Container managing registered tool definitions. It automatically discovers registered tool definitions at compile time via template expansion over `ToolRequestVariant`.
-* `ToolDefinition`: Value type holding a `ToolId`, a model-facing name, a prompt description, and a `base::DictValue` JSON Schema for input parameters.
+* `ToolDefinition`: Value type pairing a `ToolId` with an `actor::ToolDeclaration`.
+* `ToolDeclaration`: Shared value type in `//components/actor/core` holding a tool's model-facing name, prompt description, `base::DictValue` JSON Schema for input parameters, resolved arguments, and `ToProto()` wire conversion.
 * `ToolDefinitionBuilder`: Fluent builder for constructing `ToolDefinition` instances. It defaults to an empty object schema when parameter declarations are omitted.
 * `ToolSchemaBuilder`: Builder for JSON Schema parameter dictionaries.
 

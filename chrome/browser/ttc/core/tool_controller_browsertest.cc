@@ -92,6 +92,7 @@
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/core/tool_declaration.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
@@ -3038,11 +3039,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
 
   // Verify the tool definitions queried from `actor::ToolRegistry`.
   for (size_t i = 0; i < expected_tools.size(); ++i) {
-    SCOPED_TRACE(expected_tools[i]->name);
-    EXPECT_EQ(tools[i].name, expected_tools[i]->name);
-    EXPECT_EQ(tools[i].description, expected_tools[i]->description);
+    SCOPED_TRACE(expected_tools[i]->declaration.name);
+    EXPECT_EQ(tools[i].name, expected_tools[i]->declaration.name);
+    EXPECT_EQ(tools[i].description, expected_tools[i]->declaration.description);
     EXPECT_EQ(tools[i].parameters_json_schema,
-              expected_tools[i]->parameters_json_schema);
+              expected_tools[i]->declaration.parameters_json_schema);
     EXPECT_EQ(tools[i].behavior, ToolDefinition::Behavior::kBlocking);
     const auto expected_verbalization =
         (expected_tools[i]->id == actor::ToolId::kFindAndHighlight ||

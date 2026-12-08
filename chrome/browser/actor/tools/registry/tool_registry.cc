@@ -16,6 +16,7 @@
 #include "base/containers/flat_map.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/actor/tool_request_variant.h"
+#include "components/actor/core/tool_declaration.h"
 
 namespace actor {
 
@@ -53,9 +54,9 @@ ToolCatalog BuildToolCatalog() {
   id_to_name_entries.reserve(catalog.tools.size());
 
   for (const ToolDefinition& tool : catalog.tools) {
-    CHECK(!tool.name.empty());
-    name_to_id_entries.emplace_back(tool.name, tool.id);
-    id_to_name_entries.emplace_back(tool.id, tool.name);
+    CHECK(!tool.declaration.name.empty());
+    name_to_id_entries.emplace_back(tool.declaration.name, tool.id);
+    id_to_name_entries.emplace_back(tool.id, tool.declaration.name);
   }
 
   catalog.name_to_id =

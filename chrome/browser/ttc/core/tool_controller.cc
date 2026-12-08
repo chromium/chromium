@@ -77,6 +77,7 @@
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/shared_types.h"
+#include "components/actor/core/tool_declaration.h"
 #include "components/lookalikes/core/lookalike_url_util.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/search_engines/template_url_service.h"
@@ -123,9 +124,10 @@ void OnToolCallFinished(
 ToolDefinition FromActorToolDefinition(
     const actor::ToolDefinition& actor_tool) {
   ToolDefinition tool;
-  tool.name = actor_tool.name;
-  tool.description = actor_tool.description;
-  tool.parameters_json_schema = actor_tool.parameters_json_schema.Clone();
+  tool.name = actor_tool.declaration.name;
+  tool.description = actor_tool.declaration.description;
+  tool.parameters_json_schema =
+      actor_tool.declaration.parameters_json_schema.Clone();
   tool.behavior = ToolDefinition::Behavior::kBlocking;
   // The model speaks about what these tools return.
   tool.verbalization = (actor_tool.id == actor::ToolId::kFindAndHighlight ||

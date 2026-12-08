@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "components/actor/core/tool_declaration.h"
 
 namespace actor {
 
@@ -38,9 +39,10 @@ ToolDefinition ToolDefinitionBuilder::Build() {
   ToolSchemaBuilder::Result result = schema_result_.has_value()
                                          ? std::move(*schema_result_)
                                          : ToolSchemaBuilder().Build();
-  return ToolDefinition(id_, std::move(name_), std::move(description_),
-                        std::move(result.parameters_json_schema),
-                        std::move(result.resolved_arguments));
+  return ToolDefinition(
+      id_, ToolDeclaration(std::move(name_), std::move(description_),
+                           std::move(result.parameters_json_schema),
+                           std::move(result.resolved_arguments)));
 }
 
 }  // namespace actor

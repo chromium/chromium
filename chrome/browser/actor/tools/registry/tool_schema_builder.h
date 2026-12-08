@@ -12,7 +12,7 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/values.h"
-#include "chrome/browser/actor/tools/registry/tool_definition.h"
+#include "components/actor/core/tool_declaration.h"
 
 namespace actor {
 

@@ -5,14 +5,7 @@
 #ifndef CHROME_BROWSER_ACTOR_TOOLS_REGISTRY_TOOL_DEFINITION_H_
 #define CHROME_BROWSER_ACTOR_TOOLS_REGISTRY_TOOL_DEFINITION_H_
 
-#include <string>
-
-#include "base/containers/flat_map.h"
-#include "base/values.h"
-
-namespace optimization_guide::proto {
-class ToolDeclaration;
-}  // namespace optimization_guide::proto
+#include "components/actor/core/tool_declaration.h"
 
 namespace actor {
 
@@ -116,22 +109,10 @@ enum class ToolId {
   kMaxValue = kUndoCloseTab,
 };
 
-// How the server should resolve an argument before sending a tool call to
-// the client.
-enum class ArgumentResolution {
-  // Converts a node ID into a `{document_id, dom_node_id}` object.
-  kDomNode,
-};
-
-// In-memory metadata and parameter schema for a shared browser tool. Prefer
-// building instances with `ToolDefinitionBuilder`.
+// In-memory metadata and parameter schema for a shared browser tool in
+// `ToolRegistry`. Prefer building instances with `ToolDefinitionBuilder`.
 struct ToolDefinition {
-  ToolDefinition(
-      ToolId id,
-      std::string name,
-      std::string description,
-      base::DictValue parameters_json_schema,
-      base::flat_map<std::string, ArgumentResolution> resolved_arguments);
+  ToolDefinition(ToolId id, ToolDeclaration declaration);
   ~ToolDefinition();
 
   ToolDefinition(const ToolDefinition&) = delete;
@@ -139,31 +120,16 @@ struct ToolDefinition {
   ToolDefinition(ToolDefinition&&);
   ToolDefinition& operator=(ToolDefinition&&);
 
-  // Needed to make a copy of `ToolDefinition`, because `base::DictValue` is
+  // Needed to make a copy of `ToolDefinition`, because `ToolDeclaration` is
   // move-only.
   ToolDefinition Clone() const;
-
-  // Converts this definition to a `ToolDeclaration` wire proto. Serializes
-  // `parameters_json_schema` as compact JSON when it declares at least one
-  // parameter under `"properties"` (omitting it for parameterless tools) and
-  // populates `resolved_arguments`.
-  optimization_guide::proto::ToolDeclaration ToProto() const;
 
   // Chrome-internal identifier for this tool.
   ToolId id;
 
-  // Model-facing name of this tool (e.g. "navigate").
-  std::string name;
-
-  // Client-side description of what this tool does and when to invoke it.
-  std::string description;
-
-  // JSON Schema object dictionary describing the tool's input parameters.
-  base::DictValue parameters_json_schema;
-
-  // Maps parameter names in `parameters_json_schema` to the resolution the
-  // server must perform before sending a tool call to the client.
-  base::flat_map<std::string, ArgumentResolution> resolved_arguments;
+  // Model-facing name, description, input parameter JSON Schema, and resolved
+  // arguments.
+  ToolDeclaration declaration;
 };
 
 }  // namespace actor

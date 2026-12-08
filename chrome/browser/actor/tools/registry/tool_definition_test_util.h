@@ -13,9 +13,10 @@ namespace actor {
 
 struct ToolDefinition;
 
-// Matches a `ToolDefinition` whose `parameters_json_schema` declares `param`
-// under "properties" with the JSON Schema `type` (e.g. "string", "integer").
-// Extra properties and extra keys on the parameter are ignored.
+// Matches a `ToolDefinition` whose `declaration.parameters_json_schema`
+// declares `param` under "properties" with the JSON Schema `type` (e.g.
+// "string", "integer"). Extra properties and extra keys on the parameter are
+// ignored.
 //
 // Example:
 //   EXPECT_THAT(FooToolRequest::GetToolDefinition(),
@@ -23,8 +24,8 @@ struct ToolDefinition;
 testing::Matcher<const ToolDefinition&> HasParamOfType(std::string_view param,
                                                        std::string_view type);
 
-// Matches a `ToolDefinition` whose `parameters_json_schema` lists `param` in
-// its "required" array. Other required parameters are ignored.
+// Matches a `ToolDefinition` whose `declaration.parameters_json_schema` lists
+// `param` in its "required" array. Other required parameters are ignored.
 //
 // Example:
 //   EXPECT_THAT(FooToolRequest::GetToolDefinition(),

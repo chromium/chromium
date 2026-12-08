@@ -104,7 +104,8 @@ TEST(ToolRegistryTest, NavigateToolDefinition) {
       NavigateToolRequest::GetToolDefinition();
   ASSERT_TRUE(definition.has_value());
   EXPECT_EQ(definition->id, ToolId::kNavigate);
-  EXPECT_EQ(definition->name, NavigateToolRequest::kModelFacingName);
+  EXPECT_EQ(definition->declaration.name,
+            NavigateToolRequest::kModelFacingName);
   EXPECT_THAT(*definition,
               HasParamOfType(NavigateToolRequest::kUrlParam, "string"));
   EXPECT_THAT(*definition, RequiresParam(NavigateToolRequest::kUrlParam));
@@ -125,7 +126,7 @@ TEST(ToolRegistryTest, GetAllToolsContainsNavigateTool) {
 - **No-arg tools**: replace `HasParamOfType`/`RequiresParam` with:
   ```cpp
   EXPECT_THAT(
-      definition->parameters_json_schema,
+      definition->declaration.parameters_json_schema,
       base::test::DictionaryHasValue("properties", base::DictValue()));
   ```
   (and include `"base/test/values_test_util.h"` and `"base/values.h"`).

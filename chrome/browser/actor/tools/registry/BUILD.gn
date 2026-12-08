@@ -9,7 +9,10 @@ source_set("registry") {
     "tool_registry.h",
     "tool_schema_builder.h",
   ]
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//components/actor/core:tool_declaration",
+  ]
 }
 
 source_set("impl") {
@@ -24,7 +27,7 @@ source_set("impl") {
     "//base",
     "//chrome/browser/actor",
     "//chrome/browser/actor:variants",
-    "//components/optimization_guide/proto:optimization_guide_proto",
+    "//components/actor/core:tool_declaration",
   ]
 }
 
@@ -41,6 +44,7 @@ source_set("test_support") {
   deps = [
     "//base",
     "//base/test:test_support",
+    "//components/actor/core:tool_declaration",
   ]
 }
 
@@ -63,6 +67,7 @@ source_set("unit_tests") {
     "//chrome/browser/actor:variants",
     "//chrome/test:test_support",
     "//components/actor/core:features",
+    "//components/actor/core:tool_declaration",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//content/test:test_support",
     "//testing/gmock",

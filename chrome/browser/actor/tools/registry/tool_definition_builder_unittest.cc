@@ -10,6 +10,7 @@
 #include "base/values.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
+#include "components/actor/core/tool_declaration.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -30,7 +31,7 @@ TEST(ToolDefinitionBuilderTest, BuildSetsName) {
   EXPECT_EQ(
       ToolDefinitionBuilder(kTestToolId, "test_tool", "Test tool description.")
           .Build()
-          .name,
+          .declaration.name,
       "test_tool");
 }
 
@@ -38,7 +39,7 @@ TEST(ToolDefinitionBuilderTest, BuildSetsDescription) {
   EXPECT_EQ(
       ToolDefinitionBuilder(kTestToolId, "test_tool", "Test tool description.")
           .Build()
-          .description,
+          .declaration.description,
       "Test tool description.");
 }
 
@@ -46,7 +47,7 @@ TEST(ToolDefinitionBuilderTest, BuildWithoutParametersProducesEmptySchema) {
   EXPECT_EQ(
       ToolDefinitionBuilder(kTestToolId, "test_tool", "Test tool description.")
           .Build()
-          .parameters_json_schema,
+          .declaration.parameters_json_schema,
       ToolSchemaBuilder().Build().parameters_json_schema);
 }
 
@@ -54,7 +55,7 @@ TEST(ToolDefinitionBuilderTest, BuildWithoutResolvedArgumentsProducesEmptyMap) {
   EXPECT_TRUE(
       ToolDefinitionBuilder(kTestToolId, "test_tool", "Test tool description.")
           .Build()
-          .resolved_arguments.empty());
+          .declaration.resolved_arguments.empty());
 }
 
 TEST(ToolDefinitionBuilderTest,
@@ -64,7 +65,7 @@ TEST(ToolDefinitionBuilderTest,
           .SetToolParameterSchema(
               ToolSchemaBuilder().AddStringProperty("query", "Search query."))
           .Build()
-          .parameters_json_schema,
+          .declaration.parameters_json_schema,
       ToolSchemaBuilder()
           .AddStringProperty("query", "Search query.")
           .Build()
@@ -78,7 +79,7 @@ TEST(ToolDefinitionBuilderTest, SetToolParameterSchemaAcceptsDictValue) {
       ToolDefinitionBuilder(kTestToolId, "test_tool", "Test tool description.")
           .SetToolParameterSchema(custom_schema.Clone())
           .Build()
-          .parameters_json_schema,
+          .declaration.parameters_json_schema,
       custom_schema);
 }
 
@@ -91,7 +92,7 @@ TEST(ToolDefinitionBuilderTest,
                   .AddStringProperty("query", "Search query.")
                   .AddIntegerProperty("limit", "Result limit."))
           .Build()
-          .parameters_json_schema;
+          .declaration.parameters_json_schema;
   const base::ListValue* required = schema.FindList("required");
   ASSERT_TRUE(required);
   EXPECT_THAT(*required, testing::ElementsAre("query", "limit"));
@@ -107,7 +108,7 @@ TEST(ToolDefinitionBuilderTest,
                   .AddDomNodeIdProperty("to_dom_node_id", "Target node."))
           .Build();
   EXPECT_THAT(
-      def.resolved_arguments,
+      def.declaration.resolved_arguments,
       testing::UnorderedElementsAre(
           testing::Pair("from_dom_node_id", ArgumentResolution::kDomNode),
           testing::Pair("to_dom_node_id", ArgumentResolution::kDomNode)));

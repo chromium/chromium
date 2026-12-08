@@ -109,6 +109,13 @@ source_set("core") {
   ]
 }
 
+source_set("tool_declaration") {
+  public = [ "tool_declaration.h" ]
+  sources = [ "tool_declaration.cc" ]
+  public_deps = [ "//base" ]
+  deps = [ "//components/optimization_guide/proto:optimization_guide_proto" ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
@@ -118,13 +125,16 @@ source_set("unit_tests") {
     "page_stability_monitor_delegate_unittest.cc",
     "safety_list_manager_unittest.cc",
     "shared_types_unittest.cc",
+    "tool_declaration_unittest.cc",
   ]
   deps = [
     ":core",
     ":journal",
+    ":tool_declaration",
     "//base",
     "//base/test:test_support",
     "//components/optimization_guide/proto:optimization_guide_proto",
+    "//testing/gmock",
     "//testing/gtest",
     "//url",
   ]

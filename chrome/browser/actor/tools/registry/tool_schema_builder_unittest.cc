@@ -7,7 +7,7 @@
 #include <string_view>
 
 #include "base/values.h"
-#include "chrome/browser/actor/tools/registry/tool_definition.h"
+#include "components/actor/core/tool_declaration.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
