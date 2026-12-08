@@ -4,10 +4,12 @@
 
 #include "content/browser/declarative_performance_observer/declarative_performance_observer.h"
 
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/containers/flat_set.h"
@@ -15,6 +17,7 @@
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/values_test_util.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "content/browser/declarative_performance_observer/declarative_performance_observer_coordinator.h"
@@ -45,12 +48,19 @@
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/net_errors.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/mojom/service_worker_router_info.mojom-shared.h"
 #include "services/network/test/test_network_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/origin_trials/scoped_test_origin_trial_policy.h"
+#include "third_party/blink/public/mojom/confidence_level.mojom-shared.h"
 #include "third_party/blink/public/mojom/timing/declarative_performance_observer.mojom.h"
+#include "third_party/blink/public/mojom/timing/performance_entry.mojom.h"
+#include "third_party/blink/public/mojom/timing/performance_navigation_timing.mojom.h"
+#include "third_party/blink/public/mojom/timing/performance_resource_timing.mojom.h"
+#include "third_party/blink/public/mojom/timing/resource_timing.mojom.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
 
 namespace content {
@@ -2278,6 +2288,285 @@ TEST_F(DeclarativePerformanceObserverTest,
             "visibility-state");
   EXPECT_EQ(*(*entries)[1].GetDict().FindString("name"), "visible");
   EXPECT_EQ(*(*entries)[2].GetDict().FindString("entryType"), "session-end");
+}
+
+// Standalone `TEST()` avoids thread-pool races with `ScopedFeatureList`.
+TEST(DeclarativePerformanceObserverSerializationTest,
+     CoversOptionalFieldsNestedObjectsAndEnums) {
+  auto make_base_data = []() {
+    auto data = blink::mojom::PerformanceNavigationTimingData::New();
+    data->entry = blink::mojom::PerformanceEntryData::New();
+    data->entry->name = "https://example.com/";
+    data->resource = blink::mojom::PerformanceResourceTimingData::New();
+    data->resource->initiator_type = "navigation";
+    data->resource->render_blocking_status =
+        blink::mojom::RenderBlockingStatusType::kNonBlocking;
+    data->resource->worker_router_timing =
+        blink::mojom::ServiceWorkerRouterTimingData::New();
+    return data;
+  };
+
+  // Sub-scenario 1: All optional/nested fields populated (51 keys including
+  // `initiatorUrl`, non-finite `serverTiming.duration` -> null, and engaged
+  // empty `notRestoredReasons.url` -> `""`).
+  {
+    base::test::ScopedFeatureList enable_router_source_fields;
+    enable_router_source_fields.InitAndEnableFeature(
+        blink::features::kServiceWorkerStaticRouterTimingRouterSourceFields);
+
+    auto data = make_base_data();
+    data->entry->duration = 500.0;
+    data->entry->navigation_id = 3000000000ULL;
+
+    auto& resource = *data->resource;
+    resource.delivery_type = "cache";
+    resource.next_hop_protocol = "h3";
+    resource.render_blocking_status =
+        blink::mojom::RenderBlockingStatusType::kBlocking;
+    resource.content_type = "text/html";
+    resource.content_encoding = "br";
+    resource.worker_start = 1.0;
+    resource.worker_router_timing->router_evaluation_start = 2.0;
+    resource.worker_router_timing->cache_lookup_start = 3.0;
+    resource.worker_router_timing->matched_source_type =
+        network::mojom::ServiceWorkerRouterSourceType::kCache;
+    resource.worker_router_timing->final_source_type =
+        network::mojom::ServiceWorkerRouterSourceType::kNetwork;
+    resource.initiator_url = GURL("https://user:pass@init.test/#secret");
+    resource.redirect_start = 4.0;
+    resource.redirect_end = 5.0;
+    resource.fetch_start = 6.0;
+    resource.domain_lookup_start = 7.0;
+    resource.domain_lookup_end = 8.0;
+    resource.connect_start = 9.0;
+    resource.secure_connection_start = 10.0;
+    resource.connect_end = 11.0;
+    resource.request_start = 12.0;
+    resource.response_start = 13.0;
+    resource.first_interim_response_start = 14.0;
+    resource.final_response_headers_start = 15.0;
+    resource.response_end = 16.0;
+    resource.transfer_size = 1000u;
+    resource.encoded_body_size = 800u;
+    resource.decoded_body_size = 1600u;
+    resource.response_status = 200u;
+    resource.server_timing.push_back(
+        blink::mojom::ServerTimingInfo::New("db", 12.5, "primary"));
+    resource.server_timing.push_back(blink::mojom::ServerTimingInfo::New(
+        "pos-inf", std::numeric_limits<double>::infinity(), ""));
+    resource.server_timing.push_back(blink::mojom::ServerTimingInfo::New(
+        "neg-inf", -std::numeric_limits<double>::infinity(), ""));
+    resource.server_timing.push_back(blink::mojom::ServerTimingInfo::New(
+        "nan", std::numeric_limits<double>::quiet_NaN(), "bad"));
+
+    data->unload_event_start = 17.0;
+    data->unload_event_end = 18.0;
+    data->dom_interactive = 19.0;
+    data->dom_content_loaded_event_start = 20.0;
+    data->dom_content_loaded_event_end = 21.0;
+    data->dom_complete = 22.0;
+    data->load_event_start = 23.0;
+    data->load_event_end = 24.0;
+    data->type = blink::mojom::NavigationTimingType::kPrerender;
+    data->redirect_count = 2u;
+    data->activation_start = 25.0;
+    data->critical_ch_restart = 26.0;
+
+    auto child_null_url = blink::mojom::NotRestoredReasonsData::New();
+    child_null_url->src = "https://cross.test/frame";
+    child_null_url->id = "child-id";
+    child_null_url->name = "child-name";
+
+    auto child_empty_url = blink::mojom::NotRestoredReasonsData::New();
+    child_empty_url->url = GURL();
+
+    auto not_restored_reasons_root =
+        blink::mojom::NotRestoredReasonsData::New();
+    not_restored_reasons_root->url =
+        GURL("https://user:pass@example.com/#frag");
+    not_restored_reasons_root->reasons.emplace();
+    not_restored_reasons_root->reasons->push_back(
+        blink::mojom::NotRestoredReasonDetailsData::New("websocket"));
+    not_restored_reasons_root->children.emplace();
+    not_restored_reasons_root->children->push_back(std::move(child_null_url));
+    not_restored_reasons_root->children->push_back(std::move(child_empty_url));
+    data->not_restored_reasons = std::move(not_restored_reasons_root);
+
+    data->confidence = blink::mojom::PerformanceTimingConfidenceData::New(
+        0.25, blink::mojom::ConfidenceLevel::kHigh);
+
+    base::DictValue dict =
+        DeclarativePerformanceObserver::SerializeNavigationTimingData(*data);
+    EXPECT_THAT(dict, base::test::IsJson(R"json({
+      "name": "https://example.com/",
+      "entryType": "navigation",
+      "startTime": 0.0,
+      "duration": 500.0,
+      "navigationId": 3000000000.0,
+      "initiatorType": "navigation",
+      "deliveryType": "cache",
+      "nextHopProtocol": "h3",
+      "renderBlockingStatus": "blocking",
+      "contentType": "text/html",
+      "contentEncoding": "br",
+      "workerStart": 1.0,
+      "workerRouterEvaluationStart": 2.0,
+      "workerCacheLookupStart": 3.0,
+      "workerMatchedRouterSource": "cache",
+      "workerFinalRouterSource": "network",
+      "workerMatchedSourceType": "cache",
+      "workerFinalSourceType": "network",
+      "initiatorUrl": "https://init.test/",
+      "redirectStart": 4.0,
+      "redirectEnd": 5.0,
+      "fetchStart": 6.0,
+      "domainLookupStart": 7.0,
+      "domainLookupEnd": 8.0,
+      "connectStart": 9.0,
+      "secureConnectionStart": 10.0,
+      "connectEnd": 11.0,
+      "requestStart": 12.0,
+      "responseStart": 13.0,
+      "firstInterimResponseStart": 14.0,
+      "finalResponseHeadersStart": 15.0,
+      "responseEnd": 16.0,
+      "transferSize": 1000.0,
+      "encodedBodySize": 800.0,
+      "decodedBodySize": 1600.0,
+      "responseStatus": 200,
+      "serverTiming": [
+        {"name": "db", "duration": 12.5, "description": "primary"},
+        {"name": "pos-inf", "duration": null, "description": ""},
+        {"name": "neg-inf", "duration": null, "description": ""},
+        {"name": "nan", "duration": null, "description": "bad"}
+      ],
+      "unloadEventStart": 17.0,
+      "unloadEventEnd": 18.0,
+      "domInteractive": 19.0,
+      "domContentLoadedEventStart": 20.0,
+      "domContentLoadedEventEnd": 21.0,
+      "domComplete": 22.0,
+      "loadEventStart": 23.0,
+      "loadEventEnd": 24.0,
+      "type": "prerender",
+      "redirectCount": 2,
+      "activationStart": 25.0,
+      "criticalCHRestart": 26.0,
+      "notRestoredReasons": {
+        "src": null,
+        "id": null,
+        "name": null,
+        "url": "https://example.com/",
+        "reasons": [{"reason": "websocket"}],
+        "children": [
+          {
+            "src": "https://cross.test/frame",
+            "id": "child-id",
+            "name": "child-name",
+            "url": null,
+            "reasons": null,
+            "children": null
+          },
+          {
+            "src": null,
+            "id": null,
+            "name": null,
+            "url": "",
+            "reasons": null,
+            "children": null
+          }
+        ]
+      },
+      "confidence": {
+        "randomizedTriggerRate": 0.25,
+        "value": "high"
+      }
+    })json"));
+  }
+
+  // Sub-scenario 2: Router-source killswitch disabled, optional fields absent,
+  // race source enums, and engaged empty `initiatorUrl` -> `""`.
+  {
+    base::test::ScopedFeatureList disable_router_source_fields;
+    disable_router_source_fields.InitAndDisableFeature(
+        blink::features::kServiceWorkerStaticRouterTimingRouterSourceFields);
+    auto data = make_base_data();
+    data->resource->worker_router_timing->matched_source_type =
+        network::mojom::ServiceWorkerRouterSourceType::kFetchEvent;
+    data->confidence = blink::mojom::PerformanceTimingConfidenceData::New(
+        0.5, blink::mojom::ConfidenceLevel::kLow);
+
+    base::DictValue dict =
+        DeclarativePerformanceObserver::SerializeNavigationTimingData(*data);
+    EXPECT_EQ(dict.size(), 48u);
+    EXPECT_EQ(dict.Find("workerMatchedRouterSource"), nullptr);
+    EXPECT_EQ(dict.Find("workerFinalRouterSource"), nullptr);
+    EXPECT_EQ(dict.FindStr("workerMatchedSourceType"), "fetch-event");
+    EXPECT_EQ(dict.FindStr("workerFinalSourceType"), "");
+    EXPECT_EQ(dict.Find("initiatorUrl"), nullptr);
+    EXPECT_THAT(dict, base::test::DictionaryHasValue("notRestoredReasons",
+                                                     base::Value()));
+    const base::DictValue* confidence = dict.FindDict("confidence");
+    ASSERT_TRUE(confidence);
+    EXPECT_EQ(confidence->FindStr("value"), "low");
+
+    data->resource->worker_router_timing->matched_source_type = network::mojom::
+        ServiceWorkerRouterSourceType::kRaceNetworkAndFetchEvent;
+    data->resource->worker_router_timing->final_source_type =
+        network::mojom::ServiceWorkerRouterSourceType::kRaceNetworkAndCache;
+    base::DictValue race_dict =
+        DeclarativePerformanceObserver::SerializeNavigationTimingData(*data);
+    EXPECT_EQ(race_dict.FindStr("workerMatchedSourceType"),
+              "race-network-and-fetch-handler");
+    EXPECT_EQ(race_dict.FindStr("workerFinalSourceType"),
+              "race-network-and-cache");
+
+    // Engaged empty/invalid `GURL()` must serialize as `""` (not omitted).
+    data->resource->initiator_url = GURL();
+    base::DictValue empty_url_dict =
+        DeclarativePerformanceObserver::SerializeNavigationTimingData(*data);
+    EXPECT_EQ(empty_url_dict.FindStr("initiatorUrl"), "");
+  }
+
+  // Sub-scenario 3: Null `worker_router_timing` omits all 6 static router
+  // fields even when the router-source feature is enabled (44 keys without
+  // `initiatorUrl`), null `confidence` serializes as JSON `null`, and
+  // remaining `RenderBlockingStatusType` / `NavigationTimingType` enums map to
+  // their `toJSON()` strings.
+  {
+    base::test::ScopedFeatureList enable_router_source_fields;
+    enable_router_source_fields.InitAndEnableFeature(
+        blink::features::kServiceWorkerStaticRouterTimingRouterSourceFields);
+    auto data = make_base_data();
+    data->resource->worker_router_timing.reset();
+    base::DictValue no_router_dict =
+        DeclarativePerformanceObserver::SerializeNavigationTimingData(*data);
+    EXPECT_EQ(no_router_dict.size(), 44u);
+    EXPECT_EQ(no_router_dict.Find("workerRouterEvaluationStart"), nullptr);
+    EXPECT_EQ(no_router_dict.Find("workerCacheLookupStart"), nullptr);
+    EXPECT_EQ(no_router_dict.Find("workerMatchedRouterSource"), nullptr);
+    EXPECT_EQ(no_router_dict.Find("workerFinalRouterSource"), nullptr);
+    EXPECT_EQ(no_router_dict.Find("workerMatchedSourceType"), nullptr);
+    EXPECT_EQ(no_router_dict.Find("workerFinalSourceType"), nullptr);
+    EXPECT_EQ(no_router_dict.FindStr("renderBlockingStatus"), "non-blocking");
+    EXPECT_THAT(no_router_dict,
+                base::test::DictionaryHasValue("confidence", base::Value()));
+
+    const struct {
+      blink::mojom::NavigationTimingType type;
+      const char* expected;
+    } kTypeCases[] = {
+        {blink::mojom::NavigationTimingType::kNavigate, "navigate"},
+        {blink::mojom::NavigationTimingType::kReload, "reload"},
+        {blink::mojom::NavigationTimingType::kBackForward, "back_forward"},
+    };
+    for (const auto& c : kTypeCases) {
+      data->type = c.type;
+      base::DictValue type_dict =
+          DeclarativePerformanceObserver::SerializeNavigationTimingData(*data);
+      EXPECT_EQ(type_dict.FindStr("type"), c.expected);
+    }
+  }
 }
 
 }  // namespace

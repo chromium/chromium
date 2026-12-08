@@ -22,6 +22,7 @@
 #include "net/base/network_anonymization_key.h"
 #include "services/network/public/mojom/declarative_performance_observer.mojom.h"
 #include "third_party/blink/public/mojom/timing/declarative_performance_observer.mojom.h"
+#include "third_party/blink/public/mojom/timing/performance_navigation_timing.mojom-forward.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -63,6 +64,25 @@ class CONTENT_EXPORT DeclarativePerformanceObserver
   void DidObservePerformanceEntries(
       std::vector<blink::mojom::DeclarativePerformanceEntryPtr> entries)
       override;
+
+  // Serializes `data` into the Reporting API JSON dictionary shape matching
+  // `PerformanceNavigationTiming.toJSON()`.
+  //
+  // Preconditions: `data.entry`, `data.resource`, and nested vector elements
+  // must be non-null; `NotRestoredReasonsData` nesting depth must not exceed
+  // `blink::mojom::kMaxNotRestoredReasonsDepth` (violating these hits `CHECK`);
+  // non-`ServerTimingInfo` doubles must be finite, enums valid, and strings
+  // valid UTF-8. Callers accepting untrusted renderer payloads must enforce the
+  // trust-boundary contract in `performance_navigation_timing.mojom` (including
+  // `mojo::ReportBadMessage()` and deriving `entry->name` from trusted browser
+  // state) before calling. Normalizes non-finite `ServerTimingInfo.duration` to
+  // JSON `null`, sanitizes `initiator_url` and `NotRestoredReasonsData.url`,
+  // and emits `entry->name` verbatim. Two feature-gating exceptions apply vs.
+  // per-context `toJSON()`: `notRestoredReasons` is always emitted (`null` when
+  // absent), and `workerMatchedRouterSource`/`workerFinalRouterSource` follow
+  // the process-wide `base::Feature` flag.
+  static base::DictValue SerializeNavigationTimingData(
+      const blink::mojom::PerformanceNavigationTimingData& data);
 
   // Records a pre-header navigation failure entry for `handle`'s origin into
   // `partition`'s persistent store when that origin has opted in to early

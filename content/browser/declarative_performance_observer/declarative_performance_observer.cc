@@ -5,9 +5,16 @@
 #include "content/browser/declarative_performance_observer/declarative_performance_observer.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string_view>
+#include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "content/browser/declarative_performance_observer/declarative_performance_observer_store.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/content_browser_client.h"
@@ -22,7 +29,14 @@
 #include "net/base/load_timing_info.h"
 #include "services/network/public/cpp/url_util.h"
 #include "services/network/public/mojom/network_context.mojom.h"
+#include "services/network/public/mojom/service_worker_router_info.mojom-shared.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/mojom/confidence_level.mojom-shared.h"
+#include "third_party/blink/public/mojom/timing/performance_entry.mojom.h"
+#include "third_party/blink/public/mojom/timing/performance_navigation_timing.mojom.h"
+#include "third_party/blink/public/mojom/timing/performance_resource_timing.mojom.h"
+#include "third_party/blink/public/mojom/timing/resource_timing.mojom.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
 #include "url/origin.h"
 
@@ -72,6 +86,114 @@ base::DictValue BuildNavigationEntry(const GURL& sanitized_url,
   return entry;
 }
 
+std::string_view ToJsonString(
+    std::optional<network::mojom::ServiceWorkerRouterSourceType> source) {
+  if (!source.has_value()) {
+    return "";
+  }
+  switch (*source) {
+    case network::mojom::ServiceWorkerRouterSourceType::kNetwork:
+      return "network";
+    case network::mojom::ServiceWorkerRouterSourceType::
+        kRaceNetworkAndFetchEvent:
+      return "race-network-and-fetch-handler";
+    case network::mojom::ServiceWorkerRouterSourceType::kFetchEvent:
+      return "fetch-event";
+    case network::mojom::ServiceWorkerRouterSourceType::kCache:
+      return "cache";
+    case network::mojom::ServiceWorkerRouterSourceType::kRaceNetworkAndCache:
+      return "race-network-and-cache";
+  }
+  NOTREACHED();
+}
+
+std::string_view ToJsonString(blink::mojom::RenderBlockingStatusType status) {
+  switch (status) {
+    case blink::mojom::RenderBlockingStatusType::kBlocking:
+      return "blocking";
+    case blink::mojom::RenderBlockingStatusType::kNonBlocking:
+      return "non-blocking";
+  }
+  NOTREACHED();
+}
+
+std::string_view ToJsonString(blink::mojom::NavigationTimingType type) {
+  switch (type) {
+    case blink::mojom::NavigationTimingType::kNavigate:
+      return "navigate";
+    case blink::mojom::NavigationTimingType::kReload:
+      return "reload";
+    case blink::mojom::NavigationTimingType::kBackForward:
+      return "back_forward";
+    case blink::mojom::NavigationTimingType::kPrerender:
+      return "prerender";
+  }
+  NOTREACHED();
+}
+
+std::string_view ToJsonString(blink::mojom::ConfidenceLevel level) {
+  switch (level) {
+    case blink::mojom::ConfidenceLevel::kHigh:
+      return "high";
+    case blink::mojom::ConfidenceLevel::kLow:
+      return "low";
+  }
+  NOTREACHED();
+}
+
+std::string SerializeUrlForReporting(const GURL& url) {
+  return url.is_valid() ? network::SerializeResponseUrlForReporting(url).spec()
+                        : std::string();
+}
+
+// HTTP `Server-Timing` `dur=` can overflow to `+/-Infinity` in benign
+// renderers, which would hit `DUMP_WILL_BE_NOTREACHED` in `base::Value`.
+base::Value FiniteDoubleOrNull(double value) {
+  return std::isfinite(value) ? base::Value(value) : base::Value();
+}
+
+base::DictValue SerializeNotRestoredReasons(
+    const blink::mojom::NotRestoredReasonsData& data,
+    uint32_t depth = 0) {
+  CHECK_LE(depth, blink::mojom::kMaxNotRestoredReasonsDepth);
+  // Structured binding fails compilation if a field is added to
+  // `NotRestoredReasonsData` without being serialized here.
+  const auto& [src, id, name, url, reasons, children] = data;
+  base::DictValue dict;
+  dict.Set("src", src.has_value() ? base::Value(*src) : base::Value());
+  dict.Set("id", id.has_value() ? base::Value(*id) : base::Value());
+  dict.Set("url", url.has_value() ? base::Value(SerializeUrlForReporting(*url))
+                                  : base::Value());
+  dict.Set("name", name.has_value() ? base::Value(*name) : base::Value());
+  if (reasons.has_value()) {
+    base::ListValue reasons_list;
+    reasons_list.reserve(reasons->size());
+    for (const blink::mojom::NotRestoredReasonDetailsDataPtr& detail :
+         *reasons) {
+      CHECK(detail);
+      const auto& [reason] = *detail;
+      base::DictValue reason_dict;
+      reason_dict.Set("reason", reason);
+      reasons_list.Append(std::move(reason_dict));
+    }
+    dict.Set("reasons", std::move(reasons_list));
+  } else {
+    dict.Set("reasons", base::Value());
+  }
+  if (children.has_value()) {
+    base::ListValue children_list;
+    children_list.reserve(children->size());
+    for (const blink::mojom::NotRestoredReasonsDataPtr& child : *children) {
+      CHECK(child);
+      children_list.Append(SerializeNotRestoredReasons(*child, depth + 1));
+    }
+    dict.Set("children", std::move(children_list));
+  } else {
+    dict.Set("children", base::Value());
+  }
+  return dict;
+}
+
 base::DictValue BuildVisibilityStateEntry(bool is_visible,
                                           double start_time = 0.0) {
   base::DictValue entry;
@@ -92,6 +214,131 @@ base::DictValue BuildSessionEndEntry(base::TimeTicks navigation_start) {
   return entry;
 }
 }  // namespace
+
+// static
+base::DictValue DeclarativePerformanceObserver::SerializeNavigationTimingData(
+    const blink::mojom::PerformanceNavigationTimingData& data) {
+  // Structured bindings fail compilation if a field is added to the shared
+  // navigation timing mojom structs without being serialized here.
+  const auto& [entry, resource, unload_event_start, unload_event_end,
+               dom_interactive, dom_content_loaded_event_start,
+               dom_content_loaded_event_end, dom_complete, load_event_start,
+               load_event_end, type, redirect_count, activation_start,
+               critical_ch_restart, not_restored_reasons, confidence] = data;
+  CHECK(entry);
+  CHECK(resource);
+  const auto& [name, start_time, duration, navigation_id] = *entry;
+  const auto& [initiator_type, delivery_type, next_hop_protocol,
+               render_blocking_status, content_type, content_encoding,
+               worker_start, worker_router_timing, initiator_url,
+               redirect_start, redirect_end, fetch_start, domain_lookup_start,
+               domain_lookup_end, connect_start, secure_connection_start,
+               connect_end, request_start, response_start,
+               first_interim_response_start, final_response_headers_start,
+               response_end, transfer_size, encoded_body_size,
+               decoded_body_size, response_status, server_timing] = *resource;
+
+  // Set keys in Blink's `BuildJSONValue()` order for side-by-side comparison;
+  // `base::DictValue` stores keys in sorted order.
+  base::DictValue dict;
+  dict.Set("name", name);
+  dict.Set("entryType", "navigation");
+  dict.Set("startTime", start_time);
+  dict.Set("duration", duration);
+  dict.Set("navigationId", static_cast<double>(navigation_id));
+
+  dict.Set("initiatorType", initiator_type);
+  dict.Set("deliveryType", delivery_type);
+  dict.Set("nextHopProtocol", next_hop_protocol);
+  dict.Set("renderBlockingStatus", ToJsonString(render_blocking_status));
+  dict.Set("contentType", content_type);
+  dict.Set("contentEncoding", content_encoding);
+  dict.Set("workerStart", worker_start);
+
+  if (worker_router_timing) {
+    const auto& [router_evaluation_start, cache_lookup_start,
+                 matched_source_type, final_source_type] =
+        *worker_router_timing;
+    const std::string_view matched_source = ToJsonString(matched_source_type);
+    const std::string_view final_source = ToJsonString(final_source_type);
+    dict.Set("workerRouterEvaluationStart", router_evaluation_start);
+    dict.Set("workerCacheLookupStart", cache_lookup_start);
+    if (base::FeatureList::IsEnabled(
+            blink::features::
+                kServiceWorkerStaticRouterTimingRouterSourceFields)) {
+      dict.Set("workerMatchedRouterSource", matched_source);
+      dict.Set("workerFinalRouterSource", final_source);
+    }
+    dict.Set("workerMatchedSourceType", matched_source);
+    dict.Set("workerFinalSourceType", final_source);
+  }
+  if (initiator_url.has_value()) {
+    dict.Set("initiatorUrl", SerializeUrlForReporting(*initiator_url));
+  }
+
+  dict.Set("redirectStart", redirect_start);
+  dict.Set("redirectEnd", redirect_end);
+  dict.Set("fetchStart", fetch_start);
+  dict.Set("domainLookupStart", domain_lookup_start);
+  dict.Set("domainLookupEnd", domain_lookup_end);
+  dict.Set("connectStart", connect_start);
+  dict.Set("secureConnectionStart", secure_connection_start);
+  dict.Set("connectEnd", connect_end);
+  dict.Set("requestStart", request_start);
+  dict.Set("responseStart", response_start);
+  dict.Set("firstInterimResponseStart", first_interim_response_start);
+  dict.Set("finalResponseHeadersStart", final_response_headers_start);
+  dict.Set("responseEnd", response_end);
+  dict.Set("transferSize", static_cast<double>(transfer_size));
+  dict.Set("encodedBodySize", static_cast<double>(encoded_body_size));
+  dict.Set("decodedBodySize", static_cast<double>(decoded_body_size));
+  dict.Set("responseStatus", int{response_status});
+
+  base::ListValue server_timing_list;
+  server_timing_list.reserve(server_timing.size());
+  for (const blink::mojom::ServerTimingInfoPtr& timing : server_timing) {
+    CHECK(timing);
+    const auto& [/*name=*/server_timing_name,
+                 /*duration=*/server_timing_duration,
+                 /*description=*/server_timing_description] = *timing;
+    base::DictValue timing_dict;
+    timing_dict.Set("name", server_timing_name);
+    timing_dict.Set("duration", FiniteDoubleOrNull(server_timing_duration));
+    timing_dict.Set("description", server_timing_description);
+    server_timing_list.Append(std::move(timing_dict));
+  }
+  dict.Set("serverTiming", std::move(server_timing_list));
+
+  dict.Set("unloadEventStart", unload_event_start);
+  dict.Set("unloadEventEnd", unload_event_end);
+  dict.Set("domInteractive", dom_interactive);
+  dict.Set("domContentLoadedEventStart", dom_content_loaded_event_start);
+  dict.Set("domContentLoadedEventEnd", dom_content_loaded_event_end);
+  dict.Set("domComplete", dom_complete);
+  dict.Set("loadEventStart", load_event_start);
+  dict.Set("loadEventEnd", load_event_end);
+  dict.Set("type", ToJsonString(type));
+  dict.Set("redirectCount", int{redirect_count});
+  dict.Set("activationStart", activation_start);
+  dict.Set("criticalCHRestart", critical_ch_restart);
+
+  dict.Set("notRestoredReasons",
+           not_restored_reasons
+               ? base::Value(SerializeNotRestoredReasons(*not_restored_reasons))
+               : base::Value());
+
+  if (confidence) {
+    const auto& [randomized_trigger_rate, value] = *confidence;
+    base::DictValue confidence_dict;
+    confidence_dict.Set("randomizedTriggerRate", randomized_trigger_rate);
+    confidence_dict.Set("value", ToJsonString(value));
+    dict.Set("confidence", std::move(confidence_dict));
+  } else {
+    dict.Set("confidence", base::Value());
+  }
+
+  return dict;
+}
 
 DeclarativePerformanceObserver::DeclarativePerformanceObserver(
     RenderFrameHost* rfh,
