@@ -12,7 +12,6 @@
 #include "base/memory/ref_counted.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/trace_event/trace_event.h"
-#include "content/browser/service_worker/service_worker_metrics.h"
 #include "net/http/http_response_headers.h"
 #include "services/network/public/cpp/net_adapters.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -125,8 +124,6 @@ void ServiceWorkerInstalledScriptReader::OnReadResponseHeadComplete(
       "ServiceWorkerInstalledScriptReader::OnReadResponseHeadComplete");
   if (!response_head) {
     CHECK_LT(result, 0, base::NotFatalUntil::M159);
-    ServiceWorkerMetrics::CountReadResponseResult(
-        ServiceWorkerMetrics::READ_HEADERS_ERROR);
     CompleteSendIfNeeded(FinishedReason::kNoResponseHeadError);
     return;
   }
@@ -219,8 +216,6 @@ void ServiceWorkerInstalledScriptReader::CompleteSendIfNeeded(
 void ServiceWorkerInstalledScriptReader::OnComplete(int32_t status) {
   was_body_written_ = true;
   if (status >= 0 && static_cast<uint64_t>(status) == body_size_) {
-    ServiceWorkerMetrics::CountReadResponseResult(
-        ServiceWorkerMetrics::READ_OK);
     CompleteSendIfNeeded(FinishedReason::kSuccess);
   } else if (status == net::ERR_ABORTED) {
     CompleteSendIfNeeded(FinishedReason::kConnectionError);

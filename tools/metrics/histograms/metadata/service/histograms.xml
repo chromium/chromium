@@ -427,16 +427,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="ServiceWorker.DiskCache.ReadResponseResult"
-    enum="ServiceWorkerReadResponseResult" expires_after="2023-12-04">
-  <owner>yyanagisawa@chromium.org</owner>
-  <owner>chikamune@chromium.org</owner>
-  <owner>chrome-worker@google.com</owner>
-  <summary>
-    Records result of reading response from ServiceWorkerDiskCache.
-  </summary>
-</histogram>
-
 <histogram name="ServiceWorker.DiskCache.WriteResponseResult"
     enum="ServiceWorkerWriteResponseResult" expires_after="2024-10-28">
   <owner>yyanagisawa@chromium.org</owner>

@@ -226,12 +226,6 @@ const char* ServiceWorkerMetrics::StartSituationToString(
                << static_cast<int>(start_situation);
 }
 
-void ServiceWorkerMetrics::CountReadResponseResult(
-    ServiceWorkerMetrics::ReadResponseResult result) {
-  UMA_HISTOGRAM_ENUMERATION("ServiceWorker.DiskCache.ReadResponseResult",
-                            result, NUM_READ_RESPONSE_RESULT_TYPES);
-}
-
 void ServiceWorkerMetrics::CountWriteResponseResult(
     ServiceWorkerMetrics::WriteResponseResult result) {
   UMA_HISTOGRAM_ENUMERATION("ServiceWorker.DiskCache.WriteResponseResult",

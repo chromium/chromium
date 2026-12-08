@@ -7,7 +7,6 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
-#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
@@ -365,84 +364,6 @@ TEST_F(ServiceWorkerInstalledScriptsSenderTest, FailedToSendMetaData) {
 
   EXPECT_EQ(FinishedReason::kMetaDataSenderError,
             sender->last_finished_reason());
-}
-
-TEST_F(ServiceWorkerInstalledScriptsSenderTest, Histograms) {
-  const GURL kMainScriptURL = version()->script_url();
-  // Use script bodies small enough to be read by one
-  // ServiceWorkerResourceReader::ReadData(). The number of
-  // ServiceWorker.DiskCache.ReadResponseResult will be two per script (one is
-  // reading the body and the other is saying EOD).
-  std::map<GURL, ExpectedScriptInfo> kExpectedScriptInfoMap = {
-      {kMainScriptURL,
-       {1,
-        kMainScriptURL,
-        {{"Content-Length", "17"},
-         {"Content-Type", "text/javascript; charset=utf-8"},
-         {"TestHeader", "BlahBlah"}},
-        "utf-8",
-        "Small script body",
-        "I'm the meta data!"}},
-      {GURL("https://example.com/imported1"),
-       {2,
-        GURL("https://example.com/imported1"),
-        {{"Content-Length", "21"},
-         {"Content-Type", "text/javascript; charset=euc-jp"},
-         {"TestHeader", "BlahBlah"}},
-        "euc-jp",
-        "Small imported script",
-        "I'm the meta data for imported script 1!"}},
-  };
-
-  {
-    std::vector<storage::mojom::ServiceWorkerResourceRecordPtr> records;
-    for (const auto& info : kExpectedScriptInfoMap)
-      records.push_back(
-          info.second.WriteToDiskCache(context()->GetStorageControl()));
-    version()->script_cache_map()->SetResources(records);
-  }
-
-  auto sender =
-      std::make_unique<ServiceWorkerInstalledScriptsSender>(version());
-
-  std::unique_ptr<MockServiceWorkerInstalledScriptsManager> renderer_manager;
-  {
-    blink::mojom::ServiceWorkerInstalledScriptsInfoPtr scripts_info =
-        sender->CreateInfoAndBind();
-    ASSERT_TRUE(scripts_info);
-    ASSERT_EQ(kExpectedScriptInfoMap.size(),
-              scripts_info->installed_urls.size());
-    for (const auto& url : scripts_info->installed_urls)
-      EXPECT_TRUE(kExpectedScriptInfoMap.contains(url));
-    EXPECT_TRUE(scripts_info->manager_receiver.is_valid());
-    renderer_manager =
-        std::make_unique<MockServiceWorkerInstalledScriptsManager>(
-            std::move(scripts_info->manager_receiver));
-  }
-  ASSERT_TRUE(renderer_manager);
-
-  base::HistogramTester histogram_tester;
-  sender->Start();
-
-  // Stream the installed scripts once.
-  for (const auto& expected_script : kExpectedScriptInfoMap) {
-    const ExpectedScriptInfo& info = expected_script.second;
-    EXPECT_EQ(FinishedReason::kNotFinished, sender->last_finished_reason());
-    auto script_info = renderer_manager->WaitUntilTransferInstalledScript();
-    EXPECT_EQ(info.script_url(), script_info->script_url);
-    info.CheckIfIdentical(script_info);
-  }
-
-  // Wait until the last send finishes.
-  base::RunLoop().RunUntilIdle();
-  EXPECT_EQ(FinishedReason::kSuccess, sender->last_finished_reason());
-
-  // The histogram should be recorded when reading the script.
-  // The count should be two: reading the response body of a main script and an
-  // imported script.
-  histogram_tester.ExpectBucketCount(
-      "ServiceWorker.DiskCache.ReadResponseResult",
-      ServiceWorkerMetrics::ReadResponseResult::READ_OK, 2);
 }
 
 TEST_F(ServiceWorkerInstalledScriptsSenderTest, RequestScriptBeforeStreaming) {

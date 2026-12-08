@@ -319,12 +319,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//third_party/blink/renderer/modules/service_worker/service_worker_global_scope.h:ServiceWorkerRaceNetworkRequestLoaderState) -->
 
-<enum name="ServiceWorkerReadResponseResult">
-  <int value="0" label="OK"/>
-  <int value="1" label="Read headers error"/>
-  <int value="2" label="Read data error"/>
-</enum>
-
 <!-- LINT.IfChange(ServiceWorkerRegistrationDeleteInitiator) -->
 
 <enum name="ServiceWorkerRegistrationDeleteInitiator">
