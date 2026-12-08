@@ -37,6 +37,7 @@
 #include "ui/accessibility/accessibility_features.h"
 
 #if BUILDFLAG(ENABLE_PDF)
+#include <cstdint>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -47,6 +48,7 @@
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "pdf/mojom/pdf.mojom.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 namespace {
@@ -136,6 +138,8 @@ void NotifyPageActionPromoUsed(BrowserWindowInterface* bwi,
 #if BUILDFLAG(ENABLE_PDF)
 size_t g_min_pdf_text_length_for_omnibox = 1100;
 constexpr float kMaxNonAlphaFraction = 0.33;
+constexpr int32_t kFirstPdfPageIndex = 0;
+constexpr int32_t kFallbackPdfPageIndex = 1;
 
 bool IsMostlyAlphaChars(const std::u16string& text) {
   if (text.empty()) {
@@ -175,13 +179,70 @@ pdf::PDFDocumentHelper* GetPdfDocumentHelper(
   return rfh ? pdf::PDFDocumentHelper::GetForCurrentDocument(rfh) : nullptr;
 }
 
-void OnPdfTextReceived(base::OnceCallback<void(bool)> result_callback,
-                       const std::u16string& text) {
+void OnFallbackPdfPageTextReceived(
+    base::OnceCallback<void(bool)> result_callback,
+    const std::u16string& text) {
   if (result_callback.IsCancelled()) {
     return;
   }
 
   ReadAnythingOmniboxChipDecision decision = EvaluatePdfPageText(text);
+  std::move(result_callback)
+      .Run(decision == ReadAnythingOmniboxChipDecision::kShowPdf);
+  LogDecision(decision);
+}
+
+void OnPdfPageCountReceived(content::WeakDocumentPtr pdf_document,
+                            base::OnceCallback<void(bool)> result_callback,
+                            pdf::mojom::PdfListener::GetPdfBytesStatus status,
+                            const std::vector<uint8_t>& bytes,
+                            uint32_t page_count) {
+  if (result_callback.IsCancelled()) {
+    return;
+  }
+
+  // 1-page PDFs have no page to fall back to.
+  if (page_count <= kFallbackPdfPageIndex) {
+    std::move(result_callback).Run(false);
+    LogDecision(ReadAnythingOmniboxChipDecision::kHideShortPdf);
+    return;
+  }
+
+  pdf::PDFDocumentHelper* pdf_helper = GetPdfDocumentHelper(pdf_document);
+  if (!pdf_helper) {
+    std::move(result_callback).Run(false);
+    return;
+  }
+  pdf_helper->GetPageText(kFallbackPdfPageIndex,
+                          base::BindOnce(&OnFallbackPdfPageTextReceived,
+                                         std::move(result_callback)));
+}
+
+void OnFirstPdfPageTextReceived(content::WeakDocumentPtr pdf_document,
+                                base::OnceCallback<void(bool)> result_callback,
+                                const std::u16string& text) {
+  if (result_callback.IsCancelled()) {
+    return;
+  }
+
+  ReadAnythingOmniboxChipDecision decision = EvaluatePdfPageText(text);
+  // Page 0 can be a sparse cover/title page, so fall back to page 1 when it
+  // doesn't have enough text.
+  if (decision == ReadAnythingOmniboxChipDecision::kHideShortPdf) {
+    pdf::PDFDocumentHelper* pdf_helper = GetPdfDocumentHelper(pdf_document);
+    if (!pdf_helper) {
+      std::move(result_callback).Run(false);
+      return;
+    }
+    // Fetch zero PDF bytes to just get the page count, so the fallback never
+    // asks for a page that doesn't exist.
+    pdf_helper->GetPdfBytes(
+        /*size_limit=*/0,
+        base::BindOnce(&OnPdfPageCountReceived, std::move(pdf_document),
+                       std::move(result_callback)));
+    return;
+  }
+
   std::move(result_callback)
       .Run(decision == ReadAnythingOmniboxChipDecision::kShowPdf);
   LogDecision(decision);
@@ -199,11 +260,12 @@ void OnPdfDocumentLoadComplete(content::WeakDocumentPtr pdf_document,
     return;
   }
 
-  // Use the text on the first page of the document to estimate if this could
-  // be a distillable PDF.
+  // Use page 0 (and page 1 as a fallback) to estimate if this could be a
+  // distillable PDF.
   pdf_helper->GetPageText(
-      /*page_index=*/0,
-      base::BindOnce(&OnPdfTextReceived, std::move(result_callback)));
+      kFirstPdfPageIndex,
+      base::BindOnce(&OnFirstPdfPageTextReceived, std::move(pdf_document),
+                     std::move(result_callback)));
 }
 
 void RunPdfDistillableHeuristicWithHelper(

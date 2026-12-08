@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/read_anything/read_anything_entry_point_controller.h"
 
 #include <optional>
+#include <string_view>
 
 #include "base/auto_reset.h"
 #include "base/check.h"
@@ -344,6 +345,29 @@ class ReadAnythingEntryPointControllerOmniboxBrowserTest
     histogram_tester.ExpectUniqueSample(
         "UserEducation.MessageAction.IPH_ReadingModePageActionLabel",
         user_education::FeaturePromoClosedReason::kFeatureEngaged, 1);
+  }
+
+  void ExpectPdfDecisionForUrl(
+      std::string_view relative_url,
+      bool expected_should_show,
+      ReadAnythingOmniboxChipDecision expected_decision) {
+    ASSERT_TRUE(embedded_test_server()->Start());
+
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), embedded_test_server()->GetURL(relative_url)));
+    ASSERT_TRUE(pdf_extension_test_util::EnsurePDFHasLoaded(web_contents));
+    base::test::TestFuture<bool> future;
+
+    base::HistogramTester histogram_tester;
+    ReadAnythingEntryPointController::CheckIfShouldSuggestReadingMode(
+        browser(), future.GetCallback());
+
+    EXPECT_TRUE(future.Wait());
+    EXPECT_EQ(future.Get(), expected_should_show);
+    histogram_tester.ExpectUniqueSample(
+        "Accessibility.ReadAnything.OmniboxChipDecision", expected_decision, 1);
   }
 
  private:
@@ -781,6 +805,47 @@ IN_PROC_BROWSER_TEST_F(
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.OmniboxChipDecision",
       ReadAnythingOmniboxChipDecision::kHideLowAlphabeticPdf, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerOmniboxBrowserTest,
+    CheckIfShouldSuggestReadingMode_PdfWithShortFirstPageFallsBackToSecondPage) {
+  ExpectPdfDecisionForUrl("/reading_mode/short_cover_page.pdf",
+                          /*expected_should_show=*/true,
+                          ReadAnythingOmniboxChipDecision::kShowPdf);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerOmniboxBrowserTest,
+    CheckIfShouldSuggestReadingMode_PdfWithLowAlphaFirstPageDoesNotFallBackToSecondPage) {
+  ExpectPdfDecisionForUrl(
+      "/reading_mode/low_alpha_first_page.pdf", /*expected_should_show=*/false,
+      ReadAnythingOmniboxChipDecision::kHideLowAlphabeticPdf);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerOmniboxBrowserTest,
+    CheckIfShouldSuggestReadingMode_MultiPageShortPdfIsNotCandidate) {
+  ExpectPdfDecisionForUrl("/pdf/accessibility/multi-page.pdf",
+                          /*expected_should_show=*/false,
+                          ReadAnythingOmniboxChipDecision::kHideShortPdf);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerOmniboxBrowserTest,
+    CheckIfShouldSuggestReadingMode_MultiPagePdfWithShortFirstAndLowAlphaSecondIsNotCandidate) {
+  ExpectPdfDecisionForUrl(
+      "/reading_mode/short_cover_low_alpha_second_page.pdf",
+      /*expected_should_show=*/false,
+      ReadAnythingOmniboxChipDecision::kHideLowAlphabeticPdf);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerOmniboxBrowserTest,
+    CheckIfShouldSuggestReadingMode_MultiPagePdfStopsFallbackAfterSecondPage) {
+  ExpectPdfDecisionForUrl("/reading_mode/prose_on_third_page.pdf",
+                          /*expected_should_show=*/false,
+                          ReadAnythingOmniboxChipDecision::kHideShortPdf);
 }
 
 IN_PROC_BROWSER_TEST_F(
