@@ -8,13 +8,17 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
+#include <vector>
 
+#include "base/check.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/threading/thread.h"
+#include "base/time/time.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/first_run/first_run.h"
@@ -224,6 +228,75 @@ void ProfileWriter::AddBookmarks(
   // If the user was previously using a toolbar, we should show the bar.
   if (import_to_top_level && !add_all_to_top_level)
     ShowBookmarkBar(profile_);
+}
+
+void ProfileWriter::AddCloudTabs(
+    const std::vector<user_data_importer::ImportedBookmarkEntry>& tabs,
+    const std::u16string& top_level_folder_name) {
+  BookmarkModel* model = BookmarkModelFactory::GetForBrowserContext(profile_);
+  CHECK(model->loaded());
+
+  const BookmarkNode* other_node = model->account_other_node()
+                                       ? model->account_other_node()
+                                       : model->other_node();
+
+  // The folders are only created once there is a tab to add to them, which is
+  // also when the observers of the model are told about the changes.
+  const BookmarkNode* top_level_folder = nullptr;
+  std::map<std::u16string, const BookmarkNode*> device_folders;
+  for (const user_data_importer::ImportedBookmarkEntry& tab : tabs) {
+    if (tab.is_folder || !tab.url.is_valid() ||
+        !tab.url.SchemeIsHTTPOrHTTPS()) {
+      continue;
+    }
+
+    if (!top_level_folder) {
+      model->BeginExtensiveChanges();
+      const auto it = std::ranges::find_if(
+          other_node->children(), [&top_level_folder_name](const auto& node) {
+            return node->is_folder() &&
+                   node->GetTitle() == top_level_folder_name;
+          });
+      top_level_folder =
+          (it == other_node->children().cend())
+              ? model->AddFolder(other_node, other_node->children().size(),
+                                 top_level_folder_name)
+              : it->get();
+    }
+
+    // A tab whose device is unknown is added next to the device folders.
+    const BookmarkNode* parent = top_level_folder;
+    if (!tab.path.empty()) {
+      const BookmarkNode*& device_folder = device_folders[tab.path.front()];
+      if (!device_folder) {
+        device_folder = model->AddFolder(top_level_folder,
+                                         top_level_folder->children().size(),
+                                         tab.path.front());
+      }
+      parent = device_folder;
+    }
+
+    // A tab whose creation time is unknown is added as of now.
+    model->AddURL(parent, parent->children().size(), tab.title, tab.url,
+                  nullptr,
+                  tab.creation_time.is_null()
+                      ? std::nullopt
+                      : std::optional<base::Time>(tab.creation_time));
+  }
+
+  if (!top_level_folder) {
+    // No tab was added.
+    return;
+  }
+
+  // In order to keep the imported-to folders from appearing in the 'recently
+  // added to' combobox, reset their modified times.
+  model->ResetDateFolderModified(top_level_folder);
+  for (const auto& [device_name, device_folder] : device_folders) {
+    model->ResetDateFolderModified(device_folder);
+  }
+
+  model->EndExtensiveChanges();
 }
 
 void ProfileWriter::AddFavicons(

@@ -7,9 +7,11 @@
 #include <stddef.h>
 
 #include <string>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/test_future.h"
@@ -20,10 +22,12 @@
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/browser/titled_url_match.h"
 #include "components/bookmarks/browser/url_and_title.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
+#include "components/bookmarks/test/mock_bookmark_model_observer.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/password_manager/core/browser/password_manager_test_utils.h"
@@ -35,15 +39,23 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/user_data_importer/common/imported_bookmark_entry.h"
 #include "content/public/test/browser_task_environment.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace {
 using bookmarks::BookmarkModel;
+using bookmarks::BookmarkNode;
 using bookmarks::TitledUrlMatch;
 using bookmarks::UrlAndTitle;
 using password_manager::PasswordForm;
 using password_manager::PasswordString;
 using password_manager::TestPasswordStore;
+using testing::ElementsAre;
+using testing::IsEmpty;
+using user_data_importer::ImportedBookmarkEntry;
+
+constexpr char16_t kCloudTabsFolderName[] = u"iCloud Tabs";
 
 PasswordForm MakePasswordForm() {
   PasswordForm form;
@@ -53,6 +65,31 @@ PasswordForm MakePasswordForm() {
   form.password_value = PasswordString(u"s3cre3t");
   form.in_store = PasswordForm::Store::kProfileStore;
   return form;
+}
+
+// Returns a tab which is open on the device named `device`. The tab isn't
+// attributed to a device if `device` is empty.
+ImportedBookmarkEntry MakeCloudTab(const std::u16string& device,
+                                   const std::string& url,
+                                   const std::u16string& title) {
+  ImportedBookmarkEntry tab;
+  tab.in_toolbar = false;
+  tab.is_folder = false;
+  tab.url = GURL(url);
+  if (!device.empty()) {
+    tab.path = {device};
+  }
+  tab.title = title;
+  return tab;
+}
+
+// Returns the titles of the children of `node`, in order.
+std::vector<std::u16string> GetChildTitles(const BookmarkNode* node) {
+  std::vector<std::u16string> titles;
+  for (const auto& child : node->children()) {
+    titles.push_back(child->GetTitle());
+  }
+  return titles;
 }
 
 }  // namespace
@@ -241,6 +278,241 @@ TEST_F(ProfileWriterTest, CheckBookmarksWrittenToAccountStorageIfPresent) {
   // Check that bookmarks have been imported only to account storage.
   EXPECT_EQ(bookmark_model->bookmark_bar_node()->children().size(), 0u);
   EXPECT_EQ(bookmark_model->account_bookmark_bar_node()->children().size(), 2u);
+}
+
+// Tabs are added to one folder per device, inside of a folder among the other
+// bookmarks.
+TEST_F(ProfileWriterTest, AddCloudTabsAddsOneFolderPerDevice) {
+  BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+
+  const base::Time creation_time = base::Time::Now() - base::Days(3);
+  std::vector<ImportedBookmarkEntry> tabs = {
+      MakeCloudTab(u"iPhone", "https://www.google.com/", u"Google"),
+      MakeCloudTab(u"iPad", "http://www.yahoo.com/", u"Yahoo"),
+      MakeCloudTab(u"iPhone", "https://www.bing.com/", u"Bing")};
+  tabs[0].creation_time = creation_time;
+
+  const base::Time time_before_adding = base::Time::Now();
+  auto profile_writer = base::MakeRefCounted<TestProfileWriter>(profile());
+  profile_writer->AddCloudTabs(tabs, kCloudTabsFolderName);
+
+  EXPECT_THAT(GetChildTitles(bookmark_model->bookmark_bar_node()), IsEmpty());
+  ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
+              ElementsAre(kCloudTabsFolderName));
+  const BookmarkNode* top_level_folder =
+      bookmark_model->other_node()->children()[0].get();
+  ASSERT_TRUE(top_level_folder->is_folder());
+  ASSERT_THAT(GetChildTitles(top_level_folder),
+              ElementsAre(u"iPhone", u"iPad"));
+
+  const BookmarkNode* phone_folder = top_level_folder->children()[0].get();
+  ASSERT_TRUE(phone_folder->is_folder());
+  ASSERT_THAT(GetChildTitles(phone_folder), ElementsAre(u"Google", u"Bing"));
+  EXPECT_EQ(phone_folder->children()[0]->url(),
+            GURL("https://www.google.com/"));
+  EXPECT_EQ(phone_folder->children()[0]->date_added(), creation_time);
+  EXPECT_EQ(phone_folder->children()[1]->url(), GURL("https://www.bing.com/"));
+  // A tab without a creation time is added as of now.
+  EXPECT_GE(phone_folder->children()[1]->date_added(), time_before_adding);
+
+  const BookmarkNode* tablet_folder = top_level_folder->children()[1].get();
+  ASSERT_TRUE(tablet_folder->is_folder());
+  ASSERT_THAT(GetChildTitles(tablet_folder), ElementsAre(u"Yahoo"));
+  EXPECT_EQ(tablet_folder->children()[0]->url(), GURL("http://www.yahoo.com/"));
+}
+
+// No folder is created when there is no tab to add.
+TEST_F(ProfileWriterTest, AddCloudTabsWithoutTabsAddsNothing) {
+  BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+
+  // The observers of the model aren't told about changes either.
+  testing::NiceMock<bookmarks::MockBookmarkModelObserver> observer;
+  base::ScopedObservation<BookmarkModel, bookmarks::BookmarkModelObserver>
+      observation(&observer);
+  observation.Observe(bookmark_model);
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesBeginning()).Times(0);
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesEnded()).Times(0);
+
+  auto profile_writer = base::MakeRefCounted<TestProfileWriter>(profile());
+  profile_writer->AddCloudTabs({}, kCloudTabsFolderName);
+
+  EXPECT_THAT(GetChildTitles(bookmark_model->bookmark_bar_node()), IsEmpty());
+  EXPECT_THAT(GetChildTitles(bookmark_model->other_node()), IsEmpty());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // The same call does create the folder once there is a tab.
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesBeginning());
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesEnded());
+  profile_writer->AddCloudTabs(
+      {MakeCloudTab(u"iPhone", "https://www.google.com/", u"Google")},
+      kCloudTabsFolderName);
+  EXPECT_THAT(GetChildTitles(bookmark_model->other_node()),
+              ElementsAre(kCloudTabsFolderName));
+}
+
+// A folder which already has the name of the top level folder is added to,
+// rather than a second folder being created next to it.
+TEST_F(ProfileWriterTest, AddCloudTabsReusesExistingTopLevelFolder) {
+  BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+
+  const BookmarkNode* other_node = bookmark_model->other_node();
+  // A bookmark with the name of the folder is not a folder to add to.
+  bookmark_model->AddURL(other_node, 0, kCloudTabsFolderName,
+                         GURL("https://www.icloud.com/"));
+  const BookmarkNode* existing_folder =
+      bookmark_model->AddFolder(other_node, 1, kCloudTabsFolderName);
+  bookmark_model->AddURL(existing_folder, 0, u"Existing",
+                         GURL("https://www.example.com/"));
+
+  auto profile_writer = base::MakeRefCounted<TestProfileWriter>(profile());
+  profile_writer->AddCloudTabs(
+      {MakeCloudTab(u"iPhone", "https://www.google.com/", u"Google")},
+      kCloudTabsFolderName);
+
+  EXPECT_THAT(GetChildTitles(other_node),
+              ElementsAre(kCloudTabsFolderName, kCloudTabsFolderName));
+  EXPECT_EQ(other_node->children()[1].get(), existing_folder);
+  ASSERT_THAT(GetChildTitles(existing_folder),
+              ElementsAre(u"Existing", u"iPhone"));
+  EXPECT_THAT(GetChildTitles(existing_folder->children()[1].get()),
+              ElementsAre(u"Google"));
+}
+
+// Adding the tabs of a device a second time adds a second folder for this
+// device, rather than mixing its tabs with the ones added before.
+TEST_F(ProfileWriterTest, AddCloudTabsTwiceAddsNewDeviceFolders) {
+  BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+
+  auto profile_writer = base::MakeRefCounted<TestProfileWriter>(profile());
+  profile_writer->AddCloudTabs(
+      {MakeCloudTab(u"iPhone", "https://www.google.com/", u"Google")},
+      kCloudTabsFolderName);
+  profile_writer->AddCloudTabs(
+      {MakeCloudTab(u"iPhone", "https://www.bing.com/", u"Bing")},
+      kCloudTabsFolderName);
+
+  ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
+              ElementsAre(kCloudTabsFolderName));
+  const BookmarkNode* top_level_folder =
+      bookmark_model->other_node()->children()[0].get();
+  ASSERT_THAT(GetChildTitles(top_level_folder),
+              ElementsAre(u"iPhone", u"iPhone"));
+  EXPECT_THAT(GetChildTitles(top_level_folder->children()[0].get()),
+              ElementsAre(u"Google"));
+  EXPECT_THAT(GetChildTitles(top_level_folder->children()[1].get()),
+              ElementsAre(u"Bing"));
+}
+
+// Only tabs with an HTTP or HTTPS URL are added, and no folder is created for
+// a device none of whose tabs are added.
+TEST_F(ProfileWriterTest, AddCloudTabsIgnoresFoldersAndUnsupportedUrls) {
+  BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+
+  ImportedBookmarkEntry folder =
+      MakeCloudTab(u"Folder device", "https://www.example.com/", u"Folder");
+  folder.is_folder = true;
+  const std::vector<ImportedBookmarkEntry> ignored_tabs = {
+      folder,
+      MakeCloudTab(u"Invalid device", "not a url", u"Invalid"),
+      MakeCloudTab(u"Empty device", "", u"Empty"),
+      MakeCloudTab(u"File device", "file:///etc/passwd", u"File"),
+      MakeCloudTab(u"Script device", "javascript:alert(1)", u"Script"),
+      MakeCloudTab(u"WebUI device", "chrome://settings/", u"WebUI"),
+      MakeCloudTab(u"Data device", "data:text/html,<p>Hello</p>", u"Data")};
+
+  testing::NiceMock<bookmarks::MockBookmarkModelObserver> observer;
+  base::ScopedObservation<BookmarkModel, bookmarks::BookmarkModelObserver>
+      observation(&observer);
+  observation.Observe(bookmark_model);
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesBeginning()).Times(0);
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesEnded()).Times(0);
+
+  auto profile_writer = base::MakeRefCounted<TestProfileWriter>(profile());
+  profile_writer->AddCloudTabs(ignored_tabs, kCloudTabsFolderName);
+
+  EXPECT_THAT(GetChildTitles(bookmark_model->bookmark_bar_node()), IsEmpty());
+  EXPECT_THAT(GetChildTitles(bookmark_model->other_node()), IsEmpty());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  observation.Reset();
+
+  // The same tabs are still ignored when they come with a tab which is added.
+  std::vector<ImportedBookmarkEntry> tabs = ignored_tabs;
+  tabs.push_back(
+      MakeCloudTab(u"File device", "https://www.google.com/", u"Google"));
+  profile_writer->AddCloudTabs(tabs, kCloudTabsFolderName);
+
+  ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
+              ElementsAre(kCloudTabsFolderName));
+  const BookmarkNode* top_level_folder =
+      bookmark_model->other_node()->children()[0].get();
+  ASSERT_THAT(GetChildTitles(top_level_folder), ElementsAre(u"File device"));
+  EXPECT_THAT(GetChildTitles(top_level_folder->children()[0].get()),
+              ElementsAre(u"Google"));
+}
+
+// A tab which isn't attributed to a device is added next to the folders of the
+// devices.
+TEST_F(ProfileWriterTest, AddCloudTabsWithoutDeviceAddsToTopLevelFolder) {
+  BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+
+  auto profile_writer = base::MakeRefCounted<TestProfileWriter>(profile());
+  profile_writer->AddCloudTabs(
+      {MakeCloudTab(u"", "https://www.google.com/", u"Google"),
+       MakeCloudTab(u"iPhone", "https://www.bing.com/", u"Bing"),
+       MakeCloudTab(u"", "http://www.yahoo.com/", u"Yahoo")},
+      kCloudTabsFolderName);
+
+  ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
+              ElementsAre(kCloudTabsFolderName));
+  const BookmarkNode* top_level_folder =
+      bookmark_model->other_node()->children()[0].get();
+  ASSERT_THAT(GetChildTitles(top_level_folder),
+              ElementsAre(u"Google", u"iPhone", u"Yahoo"));
+  EXPECT_TRUE(top_level_folder->children()[0]->is_url());
+  EXPECT_THAT(GetChildTitles(top_level_folder->children()[1].get()),
+              ElementsAre(u"Bing"));
+  EXPECT_TRUE(top_level_folder->children()[2]->is_url());
+}
+
+TEST_F(ProfileWriterTest, AddCloudTabsWritesToAccountStorageIfPresent) {
+  BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+  bookmark_model->CreateAccountPermanentFolders();
+  // A folder with the same name in the local storage is left alone.
+  bookmark_model->AddFolder(bookmark_model->other_node(), 0,
+                            kCloudTabsFolderName);
+
+  auto profile_writer = base::MakeRefCounted<TestProfileWriter>(profile());
+  profile_writer->AddCloudTabs(
+      {MakeCloudTab(u"iPhone", "https://www.google.com/", u"Google")},
+      kCloudTabsFolderName);
+
+  // Check that the tabs have been added only to account storage.
+  ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
+              ElementsAre(kCloudTabsFolderName));
+  EXPECT_THAT(GetChildTitles(bookmark_model->other_node()->children()[0].get()),
+              IsEmpty());
+  ASSERT_THAT(GetChildTitles(bookmark_model->account_other_node()),
+              ElementsAre(kCloudTabsFolderName));
+  EXPECT_THAT(
+      GetChildTitles(bookmark_model->account_other_node()->children()[0].get()),
+      ElementsAre(u"iPhone"));
+  EXPECT_THAT(GetChildTitles(bookmark_model->bookmark_bar_node()), IsEmpty());
+  EXPECT_THAT(GetChildTitles(bookmark_model->account_bookmark_bar_node()),
+              IsEmpty());
 }
 
 std::unique_ptr<TemplateURL> ProfileWriterTest::CreateTemplateURL(

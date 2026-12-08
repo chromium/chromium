@@ -75,6 +75,20 @@ class ProfileWriter : public base::RefCountedThreadSafe<ProfileWriter> {
       const std::vector<user_data_importer::ImportedBookmarkEntry>& bookmarks,
       const std::u16string& top_level_folder_name);
 
+  // Adds the tabs which are open on the user's other devices as bookmarks,
+  // since Chrome can't show them as tabs of these devices.
+  //
+  // The tabs are added to a folder named `top_level_folder_name` among the
+  // other bookmarks. That folder is created, unless a folder with this name
+  // already exists there. Inside of it, each tab is added to a new folder
+  // named after its device, which is the first element of its `path`. A tab
+  // with an empty `path` is added to the top level folder itself. Entries of
+  // `tabs` which are folders, or whose URL is not an HTTP or HTTPS URL, are
+  // ignored, and no folder is created for them.
+  virtual void AddCloudTabs(
+      const std::vector<user_data_importer::ImportedBookmarkEntry>& tabs,
+      const std::u16string& top_level_folder_name);
+
   virtual void AddFavicons(const favicon_base::FaviconUsageDataList& favicons);
 
   // Adds the TemplateURLs in |template_urls| to the local store.
