@@ -1,0 +1,5 @@
+specific_include_rules = {
+  r"badge_manager_delegate_linux(_unittest)?\.(cc|h)": [
+    "+dbus",
+  ],
+}

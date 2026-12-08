@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/config/features.gni")
+
 assert(!is_android)
 
 source_set("badging") {
@@ -28,6 +30,11 @@ source_set("badging") {
   if (is_mac) {
     sources += [ "badge_manager_delegate_mac.h" ]
   }
+
+  if (is_linux && use_dbus) {
+    sources += [ "badge_manager_delegate_linux.h" ]
+    public_deps += [ "//dbus" ]
+  }
 }
 
 source_set("impl") {
@@ -38,6 +45,7 @@ source_set("impl") {
   deps = [
     ":badging",
     "//base:i18n",
+    "//build/config/linux/dbus:buildflags",
     "//chrome/browser/ui/web_applications",
     "//chrome/browser/web_applications",
     "//chrome/browser/web_applications/proto",
@@ -62,6 +70,15 @@ source_set("impl") {
   if (is_mac) {
     sources += [ "badge_manager_delegate_mac.cc" ]
     deps += [ "//chrome/browser/apps/app_shim" ]
+  }
+
+  if (is_linux && use_dbus) {
+    sources += [ "badge_manager_delegate_linux.cc" ]
+    deps += [
+      "//chrome/browser:shell_integration_linux",
+      "//components/dbus",
+      "//dbus",
+    ]
   }
 }
 
@@ -104,6 +121,17 @@ source_set("unit_tests") {
       "//services/metrics/public/cpp:gen_ukm_builders",
       "//services/metrics/public/cpp:ukm_builders",
       "//testing/gtest",
+    ]
+  }
+
+  if (is_linux && use_dbus) {
+    sources += [ "badge_manager_delegate_linux_unittest.cc" ]
+    deps += [
+      "//chrome/browser:shell_integration_linux",
+      "//components/dbus",
+      "//dbus",
+      "//dbus:test_support",
+      "//testing/gmock",
     ]
   }
 }

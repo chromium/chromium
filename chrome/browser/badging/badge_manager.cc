@@ -12,6 +12,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/default_clock.h"
 #include "build/build_config.h"
+#include "build/config/linux/dbus/buildflags.h"
 #include "chrome/browser/badging/badge_manager_delegate.h"
 #include "chrome/browser/badging/badge_manager_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -34,6 +35,9 @@
 #include "chrome/browser/badging/badge_manager_delegate_mac.h"
 #elif BUILDFLAG(IS_WIN)
 #include "chrome/browser/badging/badge_manager_delegate_win.h"
+#elif BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+#include "base/feature_list.h"
+#include "chrome/browser/badging/badge_manager_delegate_linux.h"
 #endif
 
 using web_app::WebAppProvider;
@@ -60,6 +64,10 @@ BadgeManager::BadgeManager(Profile* profile)
   SetDelegate(std::make_unique<BadgeManagerDelegateMac>(profile, this));
 #elif BUILDFLAG(IS_WIN)
   SetDelegate(std::make_unique<BadgeManagerDelegateWin>(profile, this));
+#elif BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+  if (base::FeatureList::IsEnabled(kLinuxWebAppBadging)) {
+    SetDelegate(std::make_unique<BadgeManagerDelegateLinux>(profile, this));
+  }
 #endif
 }
 
