@@ -5,8 +5,9 @@
 #include "chrome/browser/webid/federated_identity_auto_reauthn_permission_context.h"
 
 #include "base/time/time.h"
-#include "chrome/browser/actor/actor_keyed_service_factory.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/password_manager/core/browser/password_manager_setting.h"
@@ -60,8 +61,11 @@ bool FederatedIdentityAutoReauthnPermissionContext::
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   auto* actor_service = actor::ActorKeyedService::Get(profile);
-  return actor_service && actor_service->GetActingActorTaskForWebContents(
-                              web_contents) != nullptr;
+  if (!actor_service || actor_service->GetActiveTasksCount() == 0) {
+    return false;
+  }
+  return actor_service->GetTaskFromActorSurface(
+             actor::ActorSurfaceHandle::From(web_contents)) != nullptr;
 }
 
 void FederatedIdentityAutoReauthnPermissionContext::RecordEmbargoForAutoReauthn(
