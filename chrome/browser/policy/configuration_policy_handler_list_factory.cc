@@ -2893,12 +2893,20 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
           key::kWindowManagementBlockedForUrls,
           prefs::kManagedWindowManagementBlockedForUrls,
           base::Value::Type::LIST);
+  auto default_window_management_policy_handler =
+      std::make_unique<SimpleSchemaValidatingPolicyHandler>(
+          key::kDefaultWindowManagementSetting,
+          prefs::kManagedDefaultWindowManagementSetting, chrome_schema,
+          SchemaOnErrorStrategy::SCHEMA_STRICT,
+          SimpleSchemaValidatingPolicyHandler::RECOMMENDED_PROHIBITED,
+          SimpleSchemaValidatingPolicyHandler::MANDATORY_ALLOWED);
 #if BUILDFLAG(IS_ANDROID)
   handlers->AddHandler(
       std::make_unique<ContextualSearchPolicyHandlerAndroid>());
   handlers->AddHandler(std::move(promotions_enabled_policy_handler));
   handlers->AddHandler(
       std::move(window_management_blocked_for_urls_policy_handler));
+  handlers->AddHandler(std::move(default_window_management_policy_handler));
 #else  // !BUILDFLAG(IS_ANDROID)
   handlers->AddHandler(std::make_unique<BrowsingDataLifetimePolicyHandler>(
       key::kClearBrowsingDataOnExitList,
@@ -2993,14 +3001,13 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
   // WindowPlacement policies to be deprecated and replaced by WindowManagement.
   // crbug.com/40842072
   handlers->AddHandler(std::make_unique<SimpleDeprecatingPolicyHandler>(
-      std::make_unique<SimplePolicyHandler>(
+      std::make_unique<SimpleSchemaValidatingPolicyHandler>(
           key::kDefaultWindowPlacementSetting,
-          prefs::kManagedDefaultWindowManagementSetting,
-          base::Value::Type::INTEGER),
-      std::make_unique<SimplePolicyHandler>(
-          key::kDefaultWindowManagementSetting,
-          prefs::kManagedDefaultWindowManagementSetting,
-          base::Value::Type::INTEGER)));
+          prefs::kManagedDefaultWindowManagementSetting, chrome_schema,
+          SchemaOnErrorStrategy::SCHEMA_STRICT,
+          SimpleSchemaValidatingPolicyHandler::RECOMMENDED_PROHIBITED,
+          SimpleSchemaValidatingPolicyHandler::MANDATORY_ALLOWED),
+      std::move(default_window_management_policy_handler)));
   handlers->AddHandler(std::make_unique<SimpleDeprecatingPolicyHandler>(
       std::make_unique<SimplePolicyHandler>(
           key::kWindowPlacementAllowedForUrls,

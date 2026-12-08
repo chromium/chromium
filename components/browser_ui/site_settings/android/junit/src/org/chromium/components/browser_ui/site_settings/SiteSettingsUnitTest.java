@@ -195,4 +195,26 @@ public class SiteSettingsUnitTest {
                         browserContextHandle, ContentSettingsType.FILE_SYSTEM_WRITE_GUARD);
         assertFalse(category.isManaged());
     }
+
+    @Test
+    public void testWindowManagementCategoryIsManaged() {
+        WebsitePreferenceBridge.Natives bridgeMock = mock(WebsitePreferenceBridge.Natives.class);
+        WebsitePreferenceBridgeJni.setInstanceForTesting(bridgeMock);
+        BrowserContextHandle browserContextHandle = mock(BrowserContextHandle.class);
+        SiteSettingsCategory category =
+                SiteSettingsCategory.createFromType(browserContextHandle, Type.WINDOW_MANAGEMENT);
+
+        doReturn(ContentSettingSource.POLICY)
+                .when(bridgeMock)
+                .getDefaultContentSettingProviderSource(
+                        browserContextHandle, ContentSettingsType.WINDOW_MANAGEMENT);
+        assertTrue(category.isManaged());
+        assertFalse(category.isManagedByCustodian());
+
+        doReturn(ContentSettingSource.USER)
+                .when(bridgeMock)
+                .getDefaultContentSettingProviderSource(
+                        browserContextHandle, ContentSettingsType.WINDOW_MANAGEMENT);
+        assertFalse(category.isManaged());
+    }
 }

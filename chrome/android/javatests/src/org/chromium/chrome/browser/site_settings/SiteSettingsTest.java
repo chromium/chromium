@@ -1625,7 +1625,8 @@ public class SiteSettingsTest {
         @Policies.Item(key = "DefaultPopupsSetting", string = "2"),
         @Policies.Item(key = "DefaultGeolocationSetting", string = "2"),
         @Policies.Item(key = "DefaultJavaScriptOptimizerSetting", string = "2"),
-        @Policies.Item(key = "DefaultFileSystemWriteGuardSetting", string = "2")
+        @Policies.Item(key = "DefaultFileSystemWriteGuardSetting", string = "2"),
+        @Policies.Item(key = "DefaultWindowManagementSetting", string = "2")
     })
     public void testAllTwoStateToggleDisabledByPolicy() {
         testTwoStateToggleDisabledByPolicy(SiteSettingsCategory.Type.JAVASCRIPT);
@@ -1633,6 +1634,7 @@ public class SiteSettingsTest {
         testTwoStateToggleDisabledByPolicy(SiteSettingsCategory.Type.DEVICE_LOCATION);
         testTwoStateToggleDisabledByPolicy(SiteSettingsCategory.Type.JAVASCRIPT_OPTIMIZER);
         testTwoStateToggleDisabledByPolicy(SiteSettingsCategory.Type.FILE_EDITING);
+        testTwoStateToggleDisabledByPolicy(SiteSettingsCategory.Type.WINDOW_MANAGEMENT);
         // TODO(crbug.com/40879457): add a test for sensors once crash in the sensors settings page
         // is resolved.
     }
