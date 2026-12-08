@@ -109,15 +109,21 @@ class DownloadManagerTabHelper
   void OnDownloadPolicyDecision(std::unique_ptr<web::DownloadTask> task,
                                 NewDownloadPolicy policy);
 
-  // Use `user_documents_path` as the download file destination.
-  void UseAvailableUserDocumentsPath(base::FilePath user_documents_path);
+  // Use `user_documents_path` as the download file destination. Ignored if
+  // `task` no longer matches the current download.
+  void UseAvailableUserDocumentsPath(base::WeakPtr<web::DownloadTask> task,
+                                     base::FilePath user_documents_path);
 
-  // Moves the downloaded file to user's Documents if it exists.
-  void MoveToUserDocumentsIfFileExists(base::FilePath task_path,
+  // Moves the downloaded file to user's Documents if it exists. Ignored if
+  // `task` no longer matches the current download.
+  void MoveToUserDocumentsIfFileExists(base::WeakPtr<web::DownloadTask> task,
+                                       base::FilePath task_path,
                                        bool file_exists);
 
-  // Called when the file move operation completes.
-  void MoveComplete(bool move_completed,
+  // Called when the file move operation completes. Ignored if `task` no longer
+  // matches the current download.
+  void MoveComplete(base::WeakPtr<web::DownloadTask> task,
+                    bool move_completed,
                     const std::string& download_id,
                     const base::FilePath& source_path,
                     const base::FilePath& final_path);
@@ -125,8 +131,9 @@ class DownloadManagerTabHelper
   // Begins the Auto-deletion enrollment process for the given task if enabled.
   void MaybeEnrollFileForAutoDeletion(web::DownloadTask* task);
 
-  // Sets the download path for Auto-deletion if enabled.
-  void MaybeSetDownloadPathForAutoDeletion();
+  // Sets the download path for Auto-deletion for `task` if enabled.
+  void MaybeSetDownloadPathForAutoDeletion(const web::DownloadTask* task,
+                                           const base::FilePath& path);
 
   // Move the download to user selected location if `shouldProceed` is set as
   // true, otherwise clean up the current download task. The result is ignored

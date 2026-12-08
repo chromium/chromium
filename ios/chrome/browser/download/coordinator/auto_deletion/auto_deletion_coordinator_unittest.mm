@@ -10,6 +10,7 @@
 #import "base/test/ios/wait_util.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/download/coordinator/auto_deletion/auto_deletion_coordinator_delegate.h"
+#import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_service.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_commands.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_mutator.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_view_controller.h"
@@ -149,6 +150,46 @@ TEST_F(AutoDeletionCoordinatorTest, StopsWhenActionSheetCannotBePresented) {
       [delegate_mock_ autoDeletionCoordinatorWantsToBeStopped:coordinator]);
   [coordinator start];
   EXPECT_EQ(nil, detached_view_controller.presentedViewController);
+}
+
+// Tests that stopping the coordinator while the action sheet is presented
+// without a button tap releases the tracked task without re-entering dismiss.
+TEST_F(AutoDeletionCoordinatorTest,
+       StoppingWithoutInteractionReleasesTrackedTask) {
+  local_state()->SetBoolean(prefs::kDownloadAutoDeletionEnabled, true);
+  AutoDeletionCoordinator* coordinator = CreateCoordinator();
+  auto_deletion::AutoDeletionService* service =
+      GetApplicationContext()->GetAutoDeletionService();
+  service->SetDownloadTask(download_task_.get());
+
+  [coordinator start];
+  ASSERT_TRUE(WaitForPresentedViewControllerOfClass([UIAlertController class]));
+  ASSERT_TRUE(service->IsTrackingTask(download_task_.get()));
+
+  [coordinator stop];
+  EXPECT_FALSE(service->IsTrackingTask(download_task_.get()));
+}
+
+// Tests that stopping the coordinator after the action sheet fails to present
+// releases the tracked task without requesting dismissal a second time.
+TEST_F(AutoDeletionCoordinatorTest,
+       FailedActionSheetPresentationReleasesTrackedTask) {
+  local_state()->SetBoolean(prefs::kDownloadAutoDeletionEnabled, true);
+  UIViewController* detached_view_controller = [[UIViewController alloc] init];
+  AutoDeletionCoordinator* coordinator = CreateCoordinator(
+      /*incognito=*/false, detached_view_controller);
+  auto_deletion::AutoDeletionService* service =
+      GetApplicationContext()->GetAutoDeletionService();
+  service->SetDownloadTask(download_task_.get());
+
+  OCMExpect(
+      [delegate_mock_ autoDeletionCoordinatorWantsToBeStopped:coordinator])
+      .andDo(^(NSInvocation*) {
+        [coordinator stop];
+      });
+  [coordinator start];
+  EXPECT_EQ(nil, detached_view_controller.presentedViewController);
+  EXPECT_FALSE(service->IsTrackingTask(download_task_.get()));
 }
 
 // Tests that starting the coordinator when auto-deletion is disabled and the

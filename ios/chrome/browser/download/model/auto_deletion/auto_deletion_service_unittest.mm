@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_service.h"
 
 #import <array>
+#import <optional>
 #import <string_view>
 #import <vector>
 
@@ -15,9 +16,11 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/run_loop.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/task/thread_pool/thread_pool_instance.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/run_until.h"
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/prefs/pref_service.h"
@@ -69,6 +72,20 @@ class AutoDeletionServiceTest : public PlatformTest {
         .size();
   }
 
+  std::vector<std::string> GetScheduledFilePaths() const {
+    std::vector<std::string> paths;
+    const base::ListValue& scheduled_files =
+        GetApplicationContext()->GetLocalState()->GetList(
+            prefs::kDownloadAutoDeletionScheduledFiles);
+    for (const base::Value& value : scheduled_files) {
+      if (std::optional<std::string_view> path =
+              value.GetDict().FindStr("path")) {
+        paths.emplace_back(*path);
+      }
+    }
+    return paths;
+  }
+
  protected:
   AutoDeletionServiceTest() {
     auto_deletion_service_ =
@@ -85,6 +102,16 @@ class AutoDeletionServiceTest : public PlatformTest {
     base::ThreadPoolInstance::Get()->FlushForTesting();
     test::SetDownloadsDirectoryForTesting(nullptr);
     PlatformTest::TearDown();
+  }
+
+  // Flushes pending `ThreadPool` tasks and runs any resulting replies posted to
+  // the main sequence.
+  void FlushPendingTasks() {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
   }
 
   PrefService* local_state() {
@@ -110,8 +137,8 @@ TEST_F(AutoDeletionServiceTest, ScheduleOneFileForDeletion) {
   std::unique_ptr<web::FakeDownloadTask> task = CreateTask(directory());
   service()->SetDownloadTask(task.get());
   service()->SetEnrollmentStatus(
-      auto_deletion::DeletionEnrollmentStatus::kEnrolled);
-  service()->SetDownloadPath(directory());
+      task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  service()->SetDownloadPath(task.get(), directory());
 
   task->SetState(web::DownloadTask::State::kComplete);
   // Wait until the ThreadPool finishes executing all its tasks.
@@ -119,7 +146,6 @@ TEST_F(AutoDeletionServiceTest, ScheduleOneFileForDeletion) {
 
   // Check that the pref has one value.
   EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 1u);
-  service()->Reset();
 }
 
 TEST_F(AutoDeletionServiceTest,
@@ -127,9 +153,9 @@ TEST_F(AutoDeletionServiceTest,
   // Create web::DownloadTask & schedule download for auto deletion.
   std::unique_ptr<web::FakeDownloadTask> task = CreateTask(directory());
   service()->SetDownloadTask(task.get());
-  service()->SetDownloadPath(directory());
+  service()->SetDownloadPath(task.get(), directory());
   service()->SetEnrollmentStatus(
-      auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+      task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
 
   task->SetState(web::DownloadTask::State::kComplete);
   // Wait until the ThreadPool finishes executing all its tasks.
@@ -137,7 +163,6 @@ TEST_F(AutoDeletionServiceTest,
 
   // Check that the pref has one value.
   EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 1u);
-  service()->Reset();
 }
 
 // Tests that the auto deletion service successfully schedules multiple file for
@@ -153,13 +178,12 @@ TEST_F(AutoDeletionServiceTest, ScheduleMultipleFilesForDeletion) {
   // Invoke the FileSchedule on all the `tasks`.
   for (const auto& task : tasks) {
     service()->SetDownloadTask(task.get());
-    service()->SetDownloadPath(directory());
+    service()->SetDownloadPath(task.get(), directory());
     service()->SetEnrollmentStatus(
-        auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+        task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
     task->SetState(web::DownloadTask::State::kComplete);
     // Wait until the ThreadPool finishes executing all its tasks.
     task_environment_.RunUntilIdle();
-    service()->Reset();
   }
 
   // Check that the pref has multiple values.
@@ -222,9 +246,9 @@ TEST_F(AutoDeletionServiceTest, UntrackScheduledFileWhenServiceIsDisabled) {
   // Create web::DownloadTask & schedule download for auto deletion.
   std::unique_ptr<web::FakeDownloadTask> task = CreateTask(directory());
   service()->SetDownloadTask(task.get());
-  service()->SetDownloadPath(directory());
+  service()->SetDownloadPath(task.get(), directory());
   service()->SetEnrollmentStatus(
-      auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+      task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
   task->SetState(web::DownloadTask::State::kComplete);
   // Wait until the ThreadPool finishes executing all its tasks.
   task_environment_.RunUntilIdle();
@@ -244,16 +268,237 @@ TEST_F(AutoDeletionServiceTest,
   std::unique_ptr<web::FakeDownloadTask> task = CreateTask(directory());
   task->SetState(web::DownloadTask::State::kInProgress);
   service()->SetDownloadTask(task.get());
-  service()->SetDownloadPath(directory());
+  service()->SetDownloadPath(task.get(), directory());
   service()->SetEnrollmentStatus(
-      auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+      task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
   ASSERT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
   task->SetState(web::DownloadTask::State::kComplete);
   // Wait until the ThreadPool finishes executing all its tasks.
   task_environment_.RunUntilIdle();
 
   EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 1u);
-  service()->Reset();
+}
+
+// Regression test for cross-window confused-deputy enrollment
+// (crbug.com/513018954): when two downloads overlap across tabs/windows, the
+// first task is preserved, updates keyed to the dropped second task cannot
+// enroll or overwrite the first task's file, and scheduling the first task
+// frees the slot afterward.
+TEST_F(AutoDeletionServiceTest,
+       CrossWindowEnrollmentDoesNotMisattributeConsent) {
+  const base::FilePath path_a =
+      directory().Append(FILE_PATH_LITERAL("window_a_victim.pdf"));
+  const base::FilePath path_b =
+      directory().Append(FILE_PATH_LITERAL("window_b_attacker.bin"));
+  const std::string data_a = "AAAA-victim-file-contents";
+  const std::string data_b = "BBBB-attacker-file-contents";
+  ASSERT_TRUE(base::WriteFile(path_a, data_a));
+  ASSERT_TRUE(base::WriteFile(path_b, data_b));
+
+  // Window A starts a download; AutoDeletionService tracks task A.
+  auto task_a =
+      std::make_unique<web::FakeDownloadTask>(GURL(kUrl), "application/pdf");
+  task_a->Start(path_a);
+  task_a->SetResponseData([NSData dataWithBytes:data_a.data()
+                                         length:data_a.size()]);
+  task_a->SetGeneratedFileName(path_a.BaseName());
+  task_a->SetState(web::DownloadTask::State::kInProgress);
+  service()->SetDownloadTask(task_a.get());
+
+  // Window B starts a concurrent download; task B is dropped and task A stays
+  // tracked.
+  auto task_b = std::make_unique<web::FakeDownloadTask>(
+      GURL("https://attacker.test/"), "application/octet-stream");
+  task_b->Start(path_b);
+  task_b->SetResponseData([NSData dataWithBytes:data_b.data()
+                                         length:data_b.size()]);
+  task_b->SetGeneratedFileName(path_b.BaseName());
+  task_b->SetState(web::DownloadTask::State::kInProgress);
+  service()->SetDownloadTask(task_b.get());
+  EXPECT_TRUE(service()->IsTrackingTask(task_a.get()));
+  EXPECT_FALSE(service()->IsTrackingTask(task_b.get()));
+
+  // Task A finishes downloading and reports its final path while enrollment is
+  // still undecided.
+  task_a->SetState(web::DownloadTask::State::kComplete);
+  service()->SetDownloadPath(task_a.get(), path_a);
+  FlushPendingTasks();
+  ASSERT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+
+  // Path and enrollment updates for the dropped task B must be ignored and must
+  // not schedule window A's file.
+  service()->SetDownloadPath(task_b.get(), path_b);
+  service()->SetEnrollmentStatus(
+      task_b.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  FlushPendingTasks();
+  EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+  EXPECT_TRUE(service()->IsTrackingTask(task_a.get()));
+
+  // Enrolling the preserved task A schedules only window A's file and frees the
+  // active slot once scheduling is posted.
+  service()->SetEnrollmentStatus(
+      task_a.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetNumberOfFilesScheduledForDeletion() == 1u; }));
+
+  std::vector<std::string> scheduled_paths = GetScheduledFilePaths();
+  ASSERT_EQ(scheduled_paths.size(), 1u);
+  EXPECT_EQ(scheduled_paths[0], path_a.AsUTF8Unsafe());
+  EXPECT_NE(scheduled_paths[0], path_b.AsUTF8Unsafe());
+  EXPECT_FALSE(service()->IsTrackingTask(task_a.get()));
+}
+
+// Tests that a dropped task setting its download path cannot schedule an
+// enrolled first task with the dropped task's file path, and that once the
+// first task is scheduled the slot is freed for future downloads.
+TEST_F(AutoDeletionServiceTest,
+       DroppedTaskPathDoesNotScheduleEnrolledFirstTask) {
+  const base::FilePath first_path = directory().Append("first.pdf");
+  const base::FilePath second_path = directory().Append("second.pdf");
+  ASSERT_TRUE(base::WriteFile(first_path, "first_data"));
+  ASSERT_TRUE(base::WriteFile(second_path, "second_data"));
+
+  std::unique_ptr<web::FakeDownloadTask> first_task = CreateTask(first_path);
+  std::unique_ptr<web::FakeDownloadTask> second_task = CreateTask(second_path);
+
+  service()->SetDownloadTask(first_task.get());
+  service()->SetDownloadTask(second_task.get());
+  service()->SetEnrollmentStatus(
+      first_task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  first_task->SetState(web::DownloadTask::State::kComplete);
+
+  // Dropped second task finishes moving first; must not schedule `second_path`.
+  service()->SetDownloadPath(second_task.get(), second_path);
+  FlushPendingTasks();
+  EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+
+  // First task reports its own path; schedules `first_path` and frees the slot.
+  service()->SetDownloadPath(first_task.get(), first_path);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetNumberOfFilesScheduledForDeletion() == 1u; }));
+
+  std::vector<std::string> scheduled_paths = GetScheduledFilePaths();
+  ASSERT_EQ(scheduled_paths.size(), 1u);
+  EXPECT_EQ(scheduled_paths[0], first_path.AsUTF8Unsafe());
+  EXPECT_FALSE(service()->IsTrackingTask(first_task.get()));
+
+  // A subsequent path update from `second_task` still does nothing, while a
+  // brand-new download can now be tracked.
+  service()->SetDownloadPath(second_task.get(), second_path);
+  FlushPendingTasks();
+  EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 1u);
+
+  std::unique_ptr<web::FakeDownloadTask> third_task = CreateTask(second_path);
+  service()->SetDownloadTask(third_task.get());
+  EXPECT_TRUE(service()->IsTrackingTask(third_task.get()));
+}
+
+// Tests that rejecting enrollment clears the tracked task so subsequent
+// downloads can be tracked.
+TEST_F(AutoDeletionServiceTest,
+       RejectingEnrollmentClearsActiveTaskForNextDownload) {
+  std::unique_ptr<web::FakeDownloadTask> first_task = CreateTask(directory());
+  std::unique_ptr<web::FakeDownloadTask> second_task = CreateTask(directory());
+
+  service()->SetDownloadTask(first_task.get());
+  service()->SetEnrollmentStatus(
+      first_task.get(), auto_deletion::DeletionEnrollmentStatus::kNotEnrolled);
+  EXPECT_FALSE(service()->IsTrackingTask(first_task.get()));
+  EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+
+  service()->SetDownloadTask(second_task.get());
+  EXPECT_TRUE(service()->IsTrackingTask(second_task.get()));
+}
+
+// Tests that cancelled and non-resumable failed tasks are not scheduled and
+// clear the active slot.
+TEST_F(AutoDeletionServiceTest,
+       CancelledAndUnresumableFailedTasksClearActiveTaskWithoutScheduling) {
+  std::unique_ptr<web::FakeDownloadTask> cancelled_task =
+      CreateTask(directory());
+  service()->SetDownloadTask(cancelled_task.get());
+  service()->SetEnrollmentStatus(
+      cancelled_task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  service()->SetDownloadPath(cancelled_task.get(), directory());
+  cancelled_task->SetState(web::DownloadTask::State::kCancelled);
+  FlushPendingTasks();
+
+  EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+  EXPECT_FALSE(service()->IsTrackingTask(cancelled_task.get()));
+
+  std::unique_ptr<web::FakeDownloadTask> failed_task = CreateTask(directory());
+  service()->SetDownloadTask(failed_task.get());
+  service()->SetEnrollmentStatus(
+      failed_task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  service()->SetDownloadPath(failed_task.get(), directory());
+  failed_task->SetState(web::DownloadTask::State::kFailedNotResumable);
+  FlushPendingTasks();
+
+  EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+  EXPECT_FALSE(service()->IsTrackingTask(failed_task.get()));
+}
+
+// Tests that SetDownloadTask() ignores tasks that are already cancelled or in
+// a non-resumable failed state so they cannot wedge the active slot.
+TEST_F(AutoDeletionServiceTest,
+       CancelledAndUnresumableFailedTasksAreIgnoredOnSetDownloadTask) {
+  std::unique_ptr<web::FakeDownloadTask> cancelled_task =
+      CreateTask(directory());
+  cancelled_task->SetState(web::DownloadTask::State::kCancelled);
+  service()->SetDownloadTask(cancelled_task.get());
+  EXPECT_FALSE(service()->IsTrackingTask(cancelled_task.get()));
+
+  std::unique_ptr<web::FakeDownloadTask> failed_task = CreateTask(directory());
+  failed_task->SetState(web::DownloadTask::State::kFailedNotResumable);
+  service()->SetDownloadTask(failed_task.get());
+  EXPECT_FALSE(service()->IsTrackingTask(failed_task.get()));
+
+  // Subsequent active downloads can still claim the slot.
+  std::unique_ptr<web::FakeDownloadTask> next_task = CreateTask(directory());
+  service()->SetDownloadTask(next_task.get());
+  EXPECT_TRUE(service()->IsTrackingTask(next_task.get()));
+}
+
+// Tests that a resumable failed task stays tracked and is scheduled if it
+// later completes.
+TEST_F(AutoDeletionServiceTest,
+       ResumableFailedTaskRemainsTrackedUntilComplete) {
+  std::unique_ptr<web::FakeDownloadTask> task = CreateTask(directory());
+  service()->SetDownloadTask(task.get());
+  service()->SetEnrollmentStatus(
+      task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  service()->SetDownloadPath(task.get(), directory());
+
+  task->SetState(web::DownloadTask::State::kFailed);
+  FlushPendingTasks();
+  EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+  EXPECT_TRUE(service()->IsTrackingTask(task.get()));
+
+  task->SetState(web::DownloadTask::State::kComplete);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetNumberOfFilesScheduledForDeletion() == 1u; }));
+}
+
+// Tests that SetDownloadTask() ignores a task that is already complete so the
+// active slot is not wedged waiting for a file path callback that may have
+// already run.
+TEST_F(AutoDeletionServiceTest, AlreadyCompleteTaskIsIgnored) {
+  std::unique_ptr<web::FakeDownloadTask> completed_task =
+      CreateTask(directory());
+  completed_task->SetState(web::DownloadTask::State::kComplete);
+
+  service()->SetDownloadTask(completed_task.get());
+  EXPECT_FALSE(service()->IsTrackingTask(completed_task.get()));
+
+  service()->SetEnrollmentStatus(
+      completed_task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  FlushPendingTasks();
+  EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+
+  // Subsequent downloads can still claim the slot.
+  std::unique_ptr<web::FakeDownloadTask> next_task = CreateTask(directory());
+  service()->SetDownloadTask(next_task.get());
+  EXPECT_TRUE(service()->IsTrackingTask(next_task.get()));
 }
 
 // Tests that expired files whose names contain URL-reserved characters,

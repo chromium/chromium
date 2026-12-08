@@ -144,25 +144,49 @@ void AutoDeletionService::SetDownloadTask(web::DownloadTask* task) {
   }
 
   CHECK(task);
+  switch (task->GetState()) {
+    case web::DownloadTask::State::kCancelled:
+    case web::DownloadTask::State::kFailedNotResumable:
+    // Ignore already-complete tasks whose final file path callback may have
+    // already run, so the single active slot cannot be wedged waiting for
+    // SetDownloadPath().
+    case web::DownloadTask::State::kComplete:
+      return;
+    case web::DownloadTask::State::kNotStarted:
+    case web::DownloadTask::State::kInProgress:
+    case web::DownloadTask::State::kFailed:
+      break;
+  }
+
   download_task_ = task;
-  download_task_details_.enrollment_status =
-      DeletionEnrollmentStatus::kUndecided;
+  download_task_details_ = {};
   download_task_observation_.Observe(download_task_);
 }
 
-void AutoDeletionService::SetEnrollmentStatus(DeletionEnrollmentStatus status) {
+bool AutoDeletionService::IsTrackingTask(const web::DownloadTask* task) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!download_task_) {
+  return task && task == download_task_;
+}
+
+void AutoDeletionService::SetEnrollmentStatus(const web::DownloadTask* task,
+                                              DeletionEnrollmentStatus status) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!IsTrackingTask(task)) {
     return;
   }
 
   download_task_details_.enrollment_status = status;
+  if (status == DeletionEnrollmentStatus::kNotEnrolled) {
+    ClearActiveTask();
+    return;
+  }
   MaybeScheduleFileForDeletion();
 }
 
-void AutoDeletionService::SetDownloadPath(const base::FilePath& path) {
+void AutoDeletionService::SetDownloadPath(const web::DownloadTask* task,
+                                          const base::FilePath& path) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!download_task_) {
+  if (!IsTrackingTask(task)) {
     return;
   }
 
@@ -200,10 +224,8 @@ void AutoDeletionService::Clear() {
   scheduler_.Clear();
 }
 
-void AutoDeletionService::Reset() {
+void AutoDeletionService::ClearActiveTask() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Reset the service's internal state.
-  weak_ptr_factory_.InvalidateWeakPtrs();
   download_task_observation_.Reset();
   download_task_ = nullptr;
   download_task_details_ = {};
@@ -215,10 +237,8 @@ void AutoDeletionService::MaybeScheduleFileForDeletion() {
     return;
   }
 
-  if (download_task_details_.enrollment_status !=
-      DeletionEnrollmentStatus::kEnrolled) {
-    return;
-  }
+  base::FilePath path = download_task_details_.path;
+  ClearActiveTask();
 
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE,
@@ -227,18 +247,20 @@ void AutoDeletionService::MaybeScheduleFileForDeletion() {
           base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN,
           base::ThreadPolicy::PREFER_BACKGROUND,
       },
-      base::BindOnce(&GetFileInfo, download_task_details_.path),
+      base::BindOnce(&GetFileInfo, path),
       base::BindOnce(&AutoDeletionService::ScheduleFileForDeletion,
-                     weak_ptr_factory_.GetWeakPtr()));
+                     weak_ptr_factory_.GetWeakPtr(), path));
 }
 
 void AutoDeletionService::ScheduleFileForDeletion(
+    base::FilePath path,
     std::optional<base::File::Info> info) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!info.has_value()) {
     return;
   }
 
-  ScheduledFile file(download_task_details_.path, info->last_modified);
+  ScheduledFile file(path, info->last_modified);
   scheduler_.ScheduleFile(file);
   base::UmaHistogramEnumeration(
       kAutoDeletionServiceActionsHistogram,
@@ -253,36 +275,43 @@ void AutoDeletionService::OnFilesDeletedFromDisk(
   std::move(closure).Run();
 }
 
-bool AutoDeletionService::AreAllPreconditionsMet() {
+bool AutoDeletionService::AreAllPreconditionsMet() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!download_task_) {
     return false;
   }
 
   return download_task_details_.enrollment_status ==
-             DeletionEnrollmentStatus::kNotEnrolled ||
-         (download_task_details_.enrollment_status ==
-              DeletionEnrollmentStatus::kEnrolled &&
-          download_task_details_.download_complete &&
-          !download_task_details_.path.empty());
+             DeletionEnrollmentStatus::kEnrolled &&
+         download_task_details_.download_complete &&
+         !download_task_details_.path.empty();
 }
 
 void AutoDeletionService::OnDownloadUpdated(web::DownloadTask* download_task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK_EQ(download_task, download_task_);
 
-  if (!download_task->IsDone()) {
-    return;
+  switch (download_task->GetState()) {
+    case web::DownloadTask::State::kNotStarted:
+    case web::DownloadTask::State::kInProgress:
+    case web::DownloadTask::State::kFailed:
+      return;
+    case web::DownloadTask::State::kComplete:
+      download_task_details_.download_complete = true;
+      MaybeScheduleFileForDeletion();
+      return;
+    case web::DownloadTask::State::kCancelled:
+    case web::DownloadTask::State::kFailedNotResumable:
+      ClearActiveTask();
+      return;
   }
-
-  download_task_details_.download_complete = true;
-  MaybeScheduleFileForDeletion();
 }
 
 void AutoDeletionService::OnDownloadDestroyed(
     web::DownloadTask* download_task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  Reset();
+  CHECK_EQ(download_task, download_task_);
+  ClearActiveTask();
 }
 
 }  // namespace auto_deletion

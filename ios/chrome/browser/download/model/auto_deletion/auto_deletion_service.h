@@ -39,7 +39,8 @@ enum class DeletionEnrollmentStatus {
 // complete scheduling the file for Auto-deletion.
 struct DownloadTaskDetails {
   // The DeletionEnrollmentStatus associated with the web::DownloadTask.
-  DeletionEnrollmentStatus enrollment_status;
+  DeletionEnrollmentStatus enrollment_status =
+      DeletionEnrollmentStatus::kUndecided;
   // The filepath at which the downloaded content is located.
   base::FilePath path;
   // A boolean indicating that the DownloadTask finished.
@@ -58,14 +59,24 @@ class AutoDeletionService : public web::DownloadTaskObserver {
 
   // Sets the download task that the AutoDeletionService should process. The
   // download task is expected to be set once per download and before the other
-  // setters functions are called.
-  void SetDownloadTask(web::DownloadTask*);
+  // setter functions are called. If another task is already being tracked, or
+  // if `task` is already cancelled, non-resumably failed, or complete, `task`
+  // is ignored.
+  void SetDownloadTask(web::DownloadTask* task);
 
-  // Sets the enrollment status of the download task.
-  void SetEnrollmentStatus(DeletionEnrollmentStatus status);
+  // Returns whether `task` is the download task currently being tracked by this
+  // service.
+  bool IsTrackingTask(const web::DownloadTask* task) const;
 
-  // Sets the file path where the downloaded content is permanently located.
-  void SetDownloadPath(const base::FilePath& path);
+  // Sets the enrollment status of `task`. Ignored if `task` is not the
+  // currently tracked download task.
+  void SetEnrollmentStatus(const web::DownloadTask* task,
+                           DeletionEnrollmentStatus status);
+
+  // Sets the file path where `task`'s downloaded content is permanently
+  // located. Ignored if `task` is not the currently tracked download task.
+  void SetDownloadPath(const web::DownloadTask* task,
+                       const base::FilePath& path);
 
   // Deletes the files that have been marked as ready for deletion.
   void RemoveScheduledFilesReadyForDeletion(base::OnceClosure closure);
@@ -73,18 +84,20 @@ class AutoDeletionService : public web::DownloadTaskObserver {
   // Untracks all the files that were scheduled for auto-deletion.
   void Clear();
 
-  // Resets the AutoDeletionService to prepare for an upcoming download.
-  void Reset();
-
  private:
   base::ScopedObservation<web::DownloadTask, web::DownloadTaskObserver>
       download_task_observation_{this};
 
+  // Clears the currently tracked download task and its details without
+  // invalidating unrelated in-flight async callbacks.
+  void ClearActiveTask();
+
   // Schedules the download task for auto-deletion if all preconditions are met.
   void MaybeScheduleFileForDeletion();
 
-  // Schedules the download task for auto-deletion.
-  void ScheduleFileForDeletion(std::optional<base::File::Info> info);
+  // Schedules `path` for auto-deletion using its file metadata `info`.
+  void ScheduleFileForDeletion(base::FilePath path,
+                               std::optional<base::File::Info> info);
 
   // Notifies `Scheduler` to remove the processed `ScheduledFile` entries.
   void OnFilesDeletedFromDisk(
@@ -93,7 +106,7 @@ class AutoDeletionService : public web::DownloadTaskObserver {
 
   // Checks whether all the preconditions necessary to schedule a file for
   // Auto-deletion are set.
-  bool AreAllPreconditionsMet();
+  bool AreAllPreconditionsMet() const;
 
   // web::DownloadTaskObserver:
   void OnDownloadUpdated(web::DownloadTask* download_task) override;
@@ -106,7 +119,7 @@ class AutoDeletionService : public web::DownloadTaskObserver {
   Scheduler scheduler_;
 
   // The download task that the AutoDeletionService is currently processing.
-  raw_ptr<web::DownloadTask> download_task_;
+  raw_ptr<web::DownloadTask> download_task_ = nullptr;
 
   // The details associated with the download task that the AutoDeletionService
   // is currently processing.

@@ -11,12 +11,15 @@
 #import "base/functional/callback.h"
 #import "base/run_loop.h"
 #import "base/scoped_observation.h"
+#import "base/task/sequenced_task_runner.h"
+#import "base/task/thread_pool/thread_pool_instance.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/prefs/testing_pref_service.h"
 #import "components/sync/test/test_sync_service.h"
 #import "download_manager_tab_helper.h"
+#import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_service.h"
 #import "ios/chrome/browser/download/model/download_directory_util.h"
 #import "ios/chrome/browser/download/model/download_tab_helper_test_util.h"
 #import "ios/chrome/browser/drive/model/drive_policy.h"
@@ -31,6 +34,7 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/enterprise_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
@@ -131,6 +135,42 @@ class DownloadManagerTabHelperTest : public PlatformTest {
       base::WeakPtr<web::DownloadTask> task,
       bool should_proceed) {
     tab_helper()->MaybeMoveDownloadToDownloadsDirectory(task, should_proceed);
+  }
+
+  void UseAvailableUserDocumentsPath(base::WeakPtr<web::DownloadTask> task,
+                                     base::FilePath user_documents_path) {
+    tab_helper()->UseAvailableUserDocumentsPath(std::move(task),
+                                                std::move(user_documents_path));
+  }
+
+  void MoveToUserDocumentsIfFileExists(base::WeakPtr<web::DownloadTask> task,
+                                       base::FilePath task_path,
+                                       bool file_exists) {
+    tab_helper()->MoveToUserDocumentsIfFileExists(
+        std::move(task), std::move(task_path), file_exists);
+  }
+
+  void MoveComplete(base::WeakPtr<web::DownloadTask> task,
+                    bool move_completed,
+                    const std::string& download_id,
+                    const base::FilePath& source_path,
+                    const base::FilePath& final_path) {
+    tab_helper()->MoveComplete(std::move(task), move_completed, download_id,
+                               source_path, final_path);
+  }
+
+  // Flushes pending `ThreadPool` tasks and main-sequence replies across two
+  // waves to drain chained file operations (e.g., `CheckFileExists()` ->
+  // `MoveDownloadFile()` -> `MoveComplete()`).
+  void FlushPendingTasks() {
+    constexpr int kAsyncTaskWaves = 2;
+    for (int wave = 0; wave < kAsyncTaskWaves; ++wave) {
+      base::ThreadPoolInstance::Get()->FlushForTesting();
+      base::RunLoop run_loop;
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, run_loop.QuitClosure());
+      run_loop.Run();
+    }
   }
 
   // Creates a fake download task associated with `web_state_`.
@@ -638,4 +678,160 @@ TEST_F(DownloadManagerTabHelperTest,
   EXPECT_TRUE(tab_helper()->has_download_task());
   EXPECT_EQ(task_ptr, tab_helper()->GetActiveDownloadTask());
   EXPECT_EQ(task_ptr, delegate_.currentDownloadTask);
+}
+
+// Tests that file-move pipeline callbacks bound to a previous or unrelated
+// download are ignored once the current download has been replaced.
+TEST_F(DownloadManagerTabHelperTest,
+       StaleMoveCallbacksIgnoredAfterDownloadReplaced) {
+  web_state_->WasShown();
+
+  std::unique_ptr<web::FakeDownloadTask> first_task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  first_task->SetDone(true);
+  base::WeakPtr<web::DownloadTask> first_task_weak = first_task->GetWeakPtr();
+  tab_helper()->SetCurrentDownload(std::move(first_task));
+
+  std::unique_ptr<web::FakeDownloadTask> second_task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  web::FakeDownloadTask* second_task_ptr = second_task.get();
+  second_task_ptr->SetIdentifier(@"second_id");
+  second_task_ptr->SetGeneratedFileName(base::FilePath("second.txt"));
+  tab_helper()->SetCurrentDownload(std::move(second_task));
+  ASSERT_FALSE(first_task_weak);
+  ASSERT_EQ(second_task_ptr, tab_helper()->GetActiveDownloadTask());
+  ASSERT_TRUE(tab_helper()->GetDownloadTaskFinalFilePath().empty());
+
+  // Also keep a live task that does not match `task_` to exercise the pointer
+  // identity check when the WeakPtr is still valid.
+  std::unique_ptr<web::FakeDownloadTask> other_task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  base::WeakPtr<web::DownloadTask> other_task_weak = other_task->GetWeakPtr();
+  ASSERT_TRUE(other_task_weak);
+
+  base::FilePath source_path = temp_dir_.GetPath().Append("stale_source.txt");
+  base::FilePath stale_final_path =
+      temp_dir_.GetPath().Append("stale_final.txt");
+  ASSERT_TRUE(base::WriteFile(source_path, "stale_content"));
+
+  NSInteger initial_update_call_count = delegate_.updateCallCount;
+
+  // Destroyed previous task.
+  UseAvailableUserDocumentsPath(first_task_weak, stale_final_path);
+  MoveToUserDocumentsIfFileExists(first_task_weak, source_path,
+                                  /*file_exists=*/true);
+  MoveComplete(first_task_weak, /*move_completed=*/true, "first_id",
+               source_path, stale_final_path);
+
+  // Live non-matching task.
+  UseAvailableUserDocumentsPath(other_task_weak, stale_final_path);
+  MoveToUserDocumentsIfFileExists(other_task_weak, source_path,
+                                  /*file_exists=*/true);
+  MoveComplete(other_task_weak, /*move_completed=*/true, "other_id",
+               source_path, stale_final_path);
+
+  FlushPendingTasks();
+
+  EXPECT_EQ(second_task_ptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_TRUE(tab_helper()->GetDownloadTaskFinalFilePath().empty());
+  EXPECT_EQ(initial_update_call_count, delegate_.updateCallCount);
+  EXPECT_TRUE(base::PathExists(source_path));
+  EXPECT_FALSE(base::PathExists(stale_final_path));
+}
+
+// Tests that file-move pipeline callbacks bound to a previous or unrelated
+// download are ignored once the current download has been cleared.
+TEST_F(DownloadManagerTabHelperTest,
+       StaleMoveCallbacksIgnoredAfterDownloadCleared) {
+  web_state_->WasShown();
+
+  std::unique_ptr<web::FakeDownloadTask> task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  task->SetDone(true);
+  base::WeakPtr<web::DownloadTask> task_weak = task->GetWeakPtr();
+  tab_helper()->SetCurrentDownload(std::move(task));
+
+  tab_helper()->CleanupCurrentDownload();
+  ASSERT_FALSE(task_weak);
+  ASSERT_EQ(nullptr, tab_helper()->GetActiveDownloadTask());
+
+  std::unique_ptr<web::FakeDownloadTask> other_task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  base::WeakPtr<web::DownloadTask> other_task_weak = other_task->GetWeakPtr();
+  ASSERT_TRUE(other_task_weak);
+
+  base::FilePath source_path = temp_dir_.GetPath().Append("stale_source.txt");
+  base::FilePath stale_final_path =
+      temp_dir_.GetPath().Append("stale_final.txt");
+  ASSERT_TRUE(base::WriteFile(source_path, "stale_content"));
+
+  NSInteger initial_update_call_count = delegate_.updateCallCount;
+
+  // Destroyed previous task.
+  UseAvailableUserDocumentsPath(task_weak, stale_final_path);
+  MoveToUserDocumentsIfFileExists(task_weak, source_path, /*file_exists=*/true);
+  MoveComplete(task_weak, /*move_completed=*/true, "first_id", source_path,
+               stale_final_path);
+
+  // Live non-matching task.
+  UseAvailableUserDocumentsPath(other_task_weak, stale_final_path);
+  MoveToUserDocumentsIfFileExists(other_task_weak, source_path,
+                                  /*file_exists=*/true);
+  MoveComplete(other_task_weak, /*move_completed=*/true, "other_id",
+               source_path, stale_final_path);
+
+  FlushPendingTasks();
+
+  EXPECT_EQ(nullptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_TRUE(tab_helper()->GetDownloadTaskFinalFilePath().empty());
+  EXPECT_EQ(initial_update_call_count, delegate_.updateCallCount);
+  EXPECT_TRUE(base::PathExists(source_path));
+  EXPECT_FALSE(base::PathExists(stale_final_path));
+}
+
+// Tests that when another download task is already tracked by
+// `AutoDeletionService`, completing and moving a second download does not
+// overwrite the tracked task's path or schedule the second file for deletion.
+TEST_F(DownloadManagerTabHelperTest,
+       DroppedDownloadDoesNotOverwriteTrackedAutoDeletionPath) {
+  scoped_feature_list_.InitAndEnableFeature(
+      kDownloadAutoDeletionFeatureEnabled);
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
+  local_state->SetBoolean(prefs::kDownloadAutoDeletionEnabled, true);
+
+  std::unique_ptr<web::FakeDownloadTask> first_task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  auto_deletion::AutoDeletionService* service =
+      GetApplicationContext()->GetAutoDeletionService();
+  service->SetDownloadTask(first_task.get());
+  service->SetEnrollmentStatus(
+      first_task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  first_task->SetState(web::DownloadTask::State::kComplete);
+
+  web_state_->WasShown();
+  std::unique_ptr<web::FakeDownloadTask> second_task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  web::FakeDownloadTask* second_task_ptr = second_task.get();
+  second_task_ptr->SetIdentifier(@"second_id");
+  second_task_ptr->SetGeneratedFileName(base::FilePath("second.txt"));
+
+  base::FilePath source_path = temp_dir_.GetPath().Append("source_second.txt");
+  ASSERT_TRUE(base::WriteFile(source_path, "second_content"));
+  second_task_ptr->Start(source_path);
+
+  tab_helper()->SetCurrentDownload(std::move(second_task));
+  EXPECT_TRUE(service->IsTrackingTask(first_task.get()));
+  EXPECT_FALSE(service->IsTrackingTask(second_task_ptr));
+
+  NSInteger initial_update_call_count = delegate_.updateCallCount;
+  second_task_ptr->SetDone(true);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return delegate_.updateCallCount >= initial_update_call_count + 2;
+  }));
+  FlushPendingTasks();
+
+  EXPECT_TRUE(
+      local_state->GetList(prefs::kDownloadAutoDeletionScheduledFiles).empty());
+  EXPECT_TRUE(service->IsTrackingTask(first_task.get()));
 }

@@ -185,6 +185,12 @@ constexpr CGFloat kLargeFileSizeThreshold = 20.0;
                            IDS_IOS_AUTO_DELETION_ACTION_SHEET_CANCEL_ACTION)
                 action:cancelAction
                  style:UIAlertActionStyleCancel];
+  // Release the active `AutoDeletionService` slot if the action sheet fails to
+  // present or is stopped without a button tap (e.g. tab switch or teardown).
+  // Avoid calling `-cancel` here because `-dismiss` is re-entrant in `-stop`.
+  coordinator.noInteractionAction = ^{
+    [weakSelf rejectDownloadEnrollment];
+  };
 
   return coordinator;
 }
@@ -249,14 +255,24 @@ constexpr CGFloat kLargeFileSizeThreshold = 20.0;
 // action sheet's primary action button.
 - (void)scheduleFileForDeletion {
   GetApplicationContext()->GetAutoDeletionService()->SetEnrollmentStatus(
-      auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+      _downloadTask.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+}
+
+// Informs the `AutoDeletionService` that the user does not intend to enroll the
+// file in Auto-deletion without dismissing the coordinator.
+- (void)rejectDownloadEnrollment {
+  if (auto_deletion::AutoDeletionService* service =
+          GetApplicationContext()->GetAutoDeletionService()) {
+    service->SetEnrollmentStatus(
+        _downloadTask.get(),
+        auto_deletion::DeletionEnrollmentStatus::kNotEnrolled);
+  }
 }
 
 // Informs the `AutoDeletionService` that the user does not intend to enroll the
 // file in Auto-deletion and then closes the action sheet.
 - (void)cancel {
-  GetApplicationContext()->GetAutoDeletionService()->SetEnrollmentStatus(
-      auto_deletion::DeletionEnrollmentStatus::kNotEnrolled);
+  [self rejectDownloadEnrollment];
   [self dismiss];
 }
 

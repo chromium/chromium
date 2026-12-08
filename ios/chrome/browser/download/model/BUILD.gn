@@ -179,6 +179,7 @@ source_set("unit_tests") {
     "//components/prefs:test_support",
     "//components/sync:test_support",
     "//ios/chrome/browser/download/model",
+    "//ios/chrome/browser/download/model/auto_deletion",
     "//ios/chrome/browser/download/ui:features",
     "//ios/chrome/browser/drive/model:drive_tab_helper",
     "//ios/chrome/browser/drive/model:policy",
