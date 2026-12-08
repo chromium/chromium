@@ -67,12 +67,16 @@ class AutofillAiManager
       const FormStructure& form,
       const FormFieldData& trigger_field);
 
-  // Attempts to display an import bubble or wallet reminder notice for `form`
-  // if Autofill AI is interested in the form. Returns whether an import bubble
-  // or a wallet reminder notice was displayed to the user. Also contains
-  // metric logging logic.
+  // Attempts to display an import (save/update/migration) bubble for `form` if
+  // Autofill AI is interested in the form. Returns whether an import bubble
+  // will be displayed to the user. Also contains metric logging logic.
   virtual bool OnFormSubmitted(const FormStructure& form,
                                ukm::SourceId ukm_source_id);
+
+  // Displays a `kWalletPass` Wallet reminder notice if the last accepted
+  // suggestion on `form` was for an eligible saved Wallet pass. Returns true if
+  // a notice was initiated.
+  virtual bool MaybeShowWalletReminderNotice(const FormStructure& form);
 
   // TODO(crbug.com/389629573): The "On*" methods below are used only for
   // logging purposes. Explore different approaches.
@@ -209,10 +213,6 @@ class AutofillAiManager
   // Attempts to display an import bubble for `form` if Autofill AI is
   // interested in the form. Returns whether an import bubble will be shown.
   bool MaybeImportForm(const FormStructure& form, ukm::SourceId ukm_source_id);
-
-  // Displays a Wallet reminder notice if the last accepted suggestion on `form`
-  // was for an eligible saved Wallet pass. Returns true if a notice was shown.
-  bool MaybeShowWalletReminderNotice(const FormStructure& form);
 
   // Handles the logic that needs to run when an import prompt is closed.
   void HandlePromptResult(

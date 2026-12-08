@@ -6571,6 +6571,7 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
   adm.ClearProfiles();
   ASSERT_TRUE(adm.GetProfiles().empty());
   EXPECT_CALL(mock_ai_manager(), OnFormSubmitted).WillOnce(Return(true));
+  EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
   FormSubmitted(response_data);
   EXPECT_TRUE(adm.GetProfiles().empty());
 }
@@ -6595,8 +6596,32 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
   adm.ClearProfiles();
   ASSERT_TRUE(adm.GetProfiles().empty());
   EXPECT_CALL(mock_ai_manager(), OnFormSubmitted).WillOnce(Return(false));
+  EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice)
+      .WillOnce(Return(false));
   FormSubmitted(response_data);
   EXPECT_FALSE(adm.GetProfiles().empty());
+}
+
+// Tests that an Autofill profile is not imported when `OnFormSubmitted()`
+// returns false but `MaybeShowWalletReminderNotice()` shows a Wallet reminder
+// notice.
+TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
+       ProfileNotImportedWhenAutofillAiShowsWalletReminderNotice) {
+  TestAddressDataManager& adm = personal_data().test_address_data_manager();
+  FormData form = CreateTestAddressFormData();
+  FormsSeen({form});
+
+  FormData response_data =
+      AutofillFormAndGetResults(form, form.fields()[0], kElvisProfileGuid);
+  ExpectFilledAddressFormElvis(response_data, false);
+
+  adm.ClearProfiles();
+  ASSERT_TRUE(adm.GetProfiles().empty());
+  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted).WillOnce(Return(false));
+  EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice)
+      .WillOnce(Return(true));
+  FormSubmitted(response_data);
+  EXPECT_TRUE(adm.GetProfiles().empty());
 }
 
 // Tests that Autofill suggestions are not shown if TouchToFillAutofill is

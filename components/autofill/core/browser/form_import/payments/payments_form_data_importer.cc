@@ -351,21 +351,21 @@ std::optional<CreditCard> PaymentsFormDataImporter::ExtractCreditCard(
   return TryMatchingExistingServerCard(candidate, extracted_name);
 }
 
-bool PaymentsFormDataImporter::ProcessExtractedCreditCard(
+PaymentsFormDataImporter::CreditCardImportOutcome
+PaymentsFormDataImporter::ProcessExtractedCreditCard(
     const FormStructure& submitted_form,
     const std::optional<CreditCard>& extracted_credit_card,
     bool is_credit_card_upstream_enabled,
     ukm::SourceId ukm_source_id) {
   // All of following processing requires the extracted credit card to exist.
   if (!extracted_credit_card.has_value()) {
-    return false;
+    return CreditCardImportOutcome::kNoPrompt;
   }
 
   bool is_wallet_reminder_notice_eligible = false;
-  WalletReminderNoticeManager* wallet_reminder_notice_manager = nullptr;
   if (base::FeatureList::IsEnabled(
           features::kAutofillEnableWalletReminderNotice)) {
-    wallet_reminder_notice_manager =
+    WalletReminderNoticeManager* wallet_reminder_notice_manager =
         client_->GetPaymentsAutofillClient()->GetWalletReminderNoticeManager();
     is_wallet_reminder_notice_eligible =
         wallet_reminder_notice_manager &&
@@ -374,8 +374,8 @@ bool PaymentsFormDataImporter::ProcessExtractedCreditCard(
   }
 
   // If a virtual card was extracted from the form, we do not do anything with
-  // virtual cards beyond this point. Try to offer mandatory re-auth or show the
-  // Wallet reminder notice before returning.
+  // virtual cards beyond this point. Try to offer mandatory re-auth or report
+  // Wallet reminder notice eligibility before returning.
   if (credit_card_import_type_ ==
       PaymentsFormDataImporter::CreditCardImportType::kVirtualCard) {
     if (ProceedWithCardMandatoryReauthOptInIfApplicable()) {
@@ -385,12 +385,11 @@ bool PaymentsFormDataImporter::ProcessExtractedCreditCard(
                 kNotShownDueToMandatoryReauth,
             WalletReminderNoticeManager::FlowType::kChromeDownstream);
       }
-      return true;
-    } else if (is_wallet_reminder_notice_eligible) {
-      wallet_reminder_notice_manager->ShowWalletReminderNotice(
-          WalletReminderNoticeManager::FlowType::kChromeDownstream);
+      return CreditCardImportOutcome::kPromptPotentiallyShown;
     }
-    return false;
+    return is_wallet_reminder_notice_eligible
+               ? CreditCardImportOutcome::kWalletReminderNoticeEligible
+               : CreditCardImportOutcome::kNoPrompt;
   }
 
   // Do not offer upload save for google domain.
@@ -398,11 +397,9 @@ bool PaymentsFormDataImporter::ProcessExtractedCreditCard(
       is_credit_card_upstream_enabled) {
     // The Wallet reminder notice can still be applicable even for Google
     // domains.
-    if (is_wallet_reminder_notice_eligible) {
-      wallet_reminder_notice_manager->ShowWalletReminderNotice(
-          WalletReminderNoticeManager::FlowType::kChromeDownstream);
-    }
-    return false;
+    return is_wallet_reminder_notice_eligible
+               ? CreditCardImportOutcome::kWalletReminderNoticeEligible
+               : CreditCardImportOutcome::kNoPrompt;
   }
 
   auto* virtual_card_enrollment_manager =
@@ -436,7 +433,7 @@ bool PaymentsFormDataImporter::ProcessExtractedCreditCard(
         base::BindOnce(
             &VirtualCardEnrollmentManager::ShowVirtualCardEnrollBubble,
             base::Unretained(virtual_card_enrollment_manager)));
-    return true;
+    return CreditCardImportOutcome::kPromptPotentiallyShown;
   }
 
   // The cardholder name update takes precedence over CVC save.
@@ -450,7 +447,7 @@ bool PaymentsFormDataImporter::ProcessExtractedCreditCard(
               kNotShownDueToCardholderNameUpdate,
           WalletReminderNoticeManager::FlowType::kChromeDownstream);
     }
-    return true;
+    return CreditCardImportOutcome::kPromptPotentiallyShown;
   }
 
   // Proceed with card or CVC saving if applicable.
@@ -463,7 +460,7 @@ bool PaymentsFormDataImporter::ProcessExtractedCreditCard(
               kNotShownDueToCardOrCvcSave,
           WalletReminderNoticeManager::FlowType::kChromeDownstream);
     }
-    return true;
+    return CreditCardImportOutcome::kPromptPotentiallyShown;
   }
 
   if (ProceedWithCardMandatoryReauthOptInIfApplicable()) {
@@ -474,16 +471,21 @@ bool PaymentsFormDataImporter::ProcessExtractedCreditCard(
               kNotShownDueToMandatoryReauth,
           WalletReminderNoticeManager::FlowType::kChromeDownstream);
     }
-    return true;
+    return CreditCardImportOutcome::kPromptPotentiallyShown;
   }
 
-  // Try to show the Wallet reminder notice as the last step.
-  if (is_wallet_reminder_notice_eligible) {
+  return is_wallet_reminder_notice_eligible
+             ? CreditCardImportOutcome::kWalletReminderNoticeEligible
+             : CreditCardImportOutcome::kNoPrompt;
+}
+
+void PaymentsFormDataImporter::ShowWalletReminderNotice() {
+  if (WalletReminderNoticeManager* wallet_reminder_notice_manager =
+          client_->GetPaymentsAutofillClient()
+              ->GetWalletReminderNoticeManager()) {
     wallet_reminder_notice_manager->ShowWalletReminderNotice(
         WalletReminderNoticeManager::FlowType::kChromeDownstream);
   }
-
-  return false;
 }
 
 bool PaymentsFormDataImporter::ShouldOfferCardholderNameUpdate(

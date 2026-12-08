@@ -657,6 +657,40 @@ TEST_F(
           /*payment_methods_autofill_enabled=*/true, ukm_source_id());
 }
 
+// Tests that submitting an already-stored masked server card does not trigger
+// the `kChromeDownstream` Wallet reminder notice when
+// `kAutofillEnableWalletReminderNotice` is disabled (`kNoPrompt` outcome).
+TEST_F(
+    FormDataImporterTest,
+    ImportAndProcessFormData_WalletReminderFlagOff_DoesNotShowWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillEnableWalletReminderNotice);
+
+  // Add a matching masked server card so the submitted card would qualify if
+  // the feature flag were enabled.
+  CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
+  test::SetCreditCardInfo(&masked_card, "Jane Doe", "1111", "01", "2999", "1");
+  masked_card.SetNetworkForMaskedCard(kVisaCard);
+  payments_data_manager().AddServerCreditCard(masked_card);
+
+  FormData form;
+  form.set_url(GURL("https://www.foo.com"));
+  AddFullCreditCardForm(&form, "Jane Doe", "4111111111111111", "01", "2999");
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(form);
+
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(false));
+  EXPECT_CALL(wallet_reminder_notice_manager(), ShowWalletReminderNotice)
+      .Times(0);
+
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+}
+
 #if !BUILDFLAG(IS_IOS)
 // Tests that submitting a new IBAN alongside an eligible masked server card
 // triggers the `kChromeDownstream` Wallet reminder notice even when an IBAN
@@ -692,6 +726,7 @@ TEST_F(FormDataImporterTest,
       .ImportAndProcessFormData(
           *form_structure, /*profile_autofill_enabled=*/true,
           /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+  EXPECT_TRUE(payments_client().ConfirmSaveIbanLocallyWasCalled());
 }
 #endif  // !BUILDFLAG(IS_IOS)
 
@@ -730,6 +765,7 @@ TEST_F(FormDataImporterTest,
       .ImportAndProcessFormData(
           *form_structure, /*profile_autofill_enabled=*/true,
           /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+  EXPECT_EQ(address_data_manager().GetProfiles().size(), 1u);
 }
 
 // Tests that submitting a duplicate (already-saved) address profile alongside

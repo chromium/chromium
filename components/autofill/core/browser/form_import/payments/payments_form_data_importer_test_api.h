@@ -36,7 +36,7 @@ class PaymentsFormDataImporterTestApi {
     return payments_fdi_->ExtractCreditCard(form);
   }
 
-  bool ProcessExtractedCreditCard(
+  PaymentsFormDataImporter::CreditCardImportOutcome ProcessExtractedCreditCard(
       const FormStructure& submitted_form,
       const std::optional<CreditCard>& credit_card_import_candidate,
       bool is_credit_card_upstream_enabled,

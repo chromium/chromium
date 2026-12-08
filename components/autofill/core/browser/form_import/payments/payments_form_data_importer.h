@@ -86,6 +86,20 @@ class PaymentsFormDataImporter {
     kDuplicateLocalServerCard,
   };
 
+  // Outcome of processing an extracted credit card on form submission.
+  enum class CreditCardImportOutcome {
+    // No prompt was initiated and no Wallet reminder notice applies.
+    kNoPrompt,
+    // A credit card save/update, VCN enrollment, or mandatory reauth prompt
+    // was initiated.
+    kPromptPotentiallyShown,
+    // No higher-priority credit card prompt was initiated, and the extracted
+    // card is eligible for a `kChromeDownstream` Wallet reminder notice. The
+    // caller decides whether to invoke `ShowWalletReminderNotice()` (e.g.,
+    // depending on whether competing save/update prompts were shown).
+    kWalletReminderNoticeEligible,
+  };
+
   explicit PaymentsFormDataImporter(AutofillClient* client);
   PaymentsFormDataImporter(const PaymentsFormDataImporter&) = delete;
   PaymentsFormDataImporter& operator=(const PaymentsFormDataImporter&) = delete;
@@ -120,6 +134,11 @@ class PaymentsFormDataImporter {
   // Returns true if the extracted credit card should be processed, false
   // otherwise.
   bool ShouldProcessExtractedCreditCard();
+
+  // Triggers the `kChromeDownstream` Wallet reminder notice. Intended to be
+  // called after `ProcessExtractedCreditCard()` returns
+  // `CreditCardImportOutcome::kWalletReminderNoticeEligible`.
+  void ShowWalletReminderNotice();
 
   CreditCardSaveManager* GetCreditCardSaveManager() {
     return credit_card_save_manager_.get();
@@ -156,11 +175,11 @@ class PaymentsFormDataImporter {
   std::optional<CreditCard> ExtractCreditCard(const FormStructure& form);
 
   // Tries to initiate the saving of the `extracted_credit_card` if applicable.
-  // `submitted_form` is the form from which the card was
-  // imported. `is_credit_card_upstream_enabled` indicates if server card
-  // storage is enabled. Returns `true` if a mandatory re-auth, VCN enrollment,
-  // or card (or CVC) save prompt was initiated.
-  bool ProcessExtractedCreditCard(
+  // `submitted_form` is the form from which the card was imported.
+  // `is_credit_card_upstream_enabled` indicates if server card storage is
+  // enabled. Returns whether a prompt was initiated or the card is eligible for
+  // a deferred `kChromeDownstream` Wallet reminder notice.
+  CreditCardImportOutcome ProcessExtractedCreditCard(
       const FormStructure& submitted_form,
       const std::optional<CreditCard>& extracted_credit_card,
       bool is_credit_card_upstream_enabled,

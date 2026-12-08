@@ -2788,52 +2788,31 @@ class AutofillAiManagerWalletReminderNoticeTest
   raw_ptr<MockWalletReminderNoticeManager> notice_manager_ = nullptr;
 };
 
-// Tests that submitting a form with eligible public passes triggers the wallet
-// reminder notice if it has not been shown before and no save or update prompt
-// is shown.
+// Tests that `MaybeShowWalletReminderNotice()` triggers the wallet reminder
+// notice for eligible public passes if it has not been shown before.
 TEST_F(AutofillAiManagerWalletReminderNoticeTest,
-       OnFormSubmitted_EligiblePublicPass_TriggersWalletReminderNotice) {
+       MaybeShowWalletReminderNotice_EligiblePublicPass_TriggersNotice) {
+  // Save a Wallet public pass (Vehicle) and simulate filling it on the form,
+  // which makes the form eligible for the `kWalletPass` reminder notice.
   EntityInstance vehicle_entity = AddDefaultWalletVehicle();
-
   std::unique_ptr<FormStructure> form = CreateVehicleForm();
   ShowAndAcceptSuggestion(vehicle_entity, *form, *form->field(0));
 
   ASSERT_EQ(autofill_client().GetWalletReminderNoticeManager(),
             &notice_manager());
 
-  EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
   EXPECT_CALL(
       notice_manager(),
       ShowWalletReminderNotice(
           payments::WalletReminderNoticeManager::FlowType::kWalletPass));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
-}
-
-// Tests that the wallet reminder notice is not triggered if a save or update
-// prompt is shown for the submitted entity, even though the user filled a
-// suggestion that would otherwise make the notice eligible.
-TEST_F(AutofillAiManagerWalletReminderNoticeTest,
-       OnFormSubmitted_SavePromptShown_DoesNotTriggerNotice) {
-  EntityInstance vehicle_entity = AddDefaultWalletVehicle();
-
-  // The user fills the form with the saved Wallet vehicle, which alone would
-  // make the reminder notice eligible, but submits a different license plate.
-  std::unique_ptr<FormStructure> form = CreateVehicleForm(kOtherLicensePlate);
-  ShowAndAcceptSuggestion(vehicle_entity, *form, *form->field(0));
-
-  // The submitted data cannot be deduplicated with the saved entity, so a save
-  // prompt is shown, which suppresses the reminder notice.
-  EXPECT_CALL(autofill_client(), ShowEntityImportBubble);
-  EXPECT_CALL(notice_manager(), ShowWalletReminderNotice).Times(0);
-
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().MaybeShowWalletReminderNotice(*form));
 }
 
 // Tests that the wallet reminder notice is not triggered if the user has
 // already acknowledged it previously (indicated by the pref).
 TEST_F(AutofillAiManagerWalletReminderNoticeTest,
-       OnFormSubmitted_AlreadyAcknowledgedPref_DoesNotTriggerNotice) {
+       MaybeShowWalletReminderNotice_AlreadyAcknowledgedPref_DoesNotTrigger) {
   EntityInstance vehicle_entity = AddDefaultWalletVehicle();
   prefs::SetHasShownWalletReminderNotice(autofill_client().GetPrefs());
 
@@ -2842,15 +2821,16 @@ TEST_F(AutofillAiManagerWalletReminderNoticeTest,
 
   EXPECT_CALL(notice_manager(), ShowWalletReminderNotice).Times(0);
 
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().MaybeShowWalletReminderNotice(*form));
 }
 
-// Tests that submitting a form with multiple suggestions filled where the last
-// accepted entity is an eligible public pass emits
+// Tests that checking the notice on a form with multiple suggestions filled
+// where the last accepted entity is an eligible public pass emits
 // `kNotShownAlreadyAcknowledgedAccordingToPref` only once when the user has
 // already acknowledged the notice.
-TEST_F(AutofillAiManagerWalletReminderNoticeTest,
-       OnFormSubmitted_MultipleEligibleEntitiesAlreadyAcknowledged_LogsOnce) {
+TEST_F(
+    AutofillAiManagerWalletReminderNoticeTest,
+    MaybeShowWalletReminderNotice_MultipleEligibleEntitiesAlreadyAcknowledged_LogsOnce) {
   base::HistogramTester histogram_tester;
 
   EntityInstance vehicle_entity_1 = AddDefaultWalletVehicle();
@@ -2874,7 +2854,7 @@ TEST_F(AutofillAiManagerWalletReminderNoticeTest,
 
   EXPECT_CALL(notice_manager(), ShowWalletReminderNotice).Times(0);
 
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().MaybeShowWalletReminderNotice(*form));
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.WalletReminderNotice.ShowResult",
@@ -2887,7 +2867,7 @@ TEST_F(AutofillAiManagerWalletReminderNoticeTest,
 // reminder notice because the notice is only applicable to public wallet
 // passes.
 TEST_F(AutofillAiManagerWalletReminderNoticeTest,
-       OnFormSubmitted_PrivatePass_DoesNotTriggerNotice) {
+       MaybeShowWalletReminderNotice_PrivatePass_DoesNotTriggerNotice) {
   EntityInstance passport_entity = MaskEntityInstance(GetPassportEntityInstance(
       {.name = u"Jon Doe",
        .number = kDefaultPassportNumber,
@@ -2899,25 +2879,15 @@ TEST_F(AutofillAiManagerWalletReminderNoticeTest,
 
   EXPECT_CALL(notice_manager(), ShowWalletReminderNotice).Times(0);
 
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().MaybeShowWalletReminderNotice(*form));
 }
 
 // Tests that submitting a form matching a local-only saved entity
 // (`RecordType::kLocal`) does not trigger the Wallet reminder notice, even when
 // Wallet sync/import permissions are enabled.
-TEST_F(AutofillAiManagerWalletReminderNoticeTest,
-       OnFormSubmitted_PublicPass_LocalSavedEntity_DoesNotTriggerNotice) {
-  // The base fixture enables `kAutofillAiWalletVehicleRegistration`, which
-  // makes local vehicles eligible for upstreaming and therefore turns the
-  // saved entity below into a Wallet migration candidate. The resulting
-  // migration prompt would short-circuit `MaybeShowWalletReminderNotice()`,
-  // so the notice would be suppressed for the wrong reason. Disabling the
-  // feature isolates the behavior under test: the notice is not shown because
-  // the filled entity is local rather than a Wallet pass.
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      features::kAutofillAiWalletVehicleRegistration);
-
+TEST_F(
+    AutofillAiManagerWalletReminderNoticeTest,
+    MaybeShowWalletReminderNotice_PublicPass_LocalSavedEntity_DoesNotTriggerNotice) {
   EntityInstance vehicle_entity = GetVehicleEntityInstance(
       {.name = kDefaultVehicleOwner,
        .plate = kDefaultLicensePlate,
@@ -2927,37 +2897,35 @@ TEST_F(AutofillAiManagerWalletReminderNoticeTest,
   std::unique_ptr<FormStructure> form = CreateVehicleForm();
   ShowAndAcceptSuggestion(vehicle_entity, *form, *form->field(0));
 
-  EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
   EXPECT_CALL(notice_manager(), ShowWalletReminderNotice).Times(0);
 
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().MaybeShowWalletReminderNotice(*form));
 }
 
 // Tests that submitting a form matching a saved entity without the user
 // having filled a suggestion does not trigger the Wallet reminder notice
 // (conforming to the PRD requirement that the notice is triggered after
 // a fill).
-TEST_F(AutofillAiManagerWalletReminderNoticeTest,
-       OnFormSubmitted_SavedEntityNotFilled_DoesNotTriggerNotice) {
+TEST_F(
+    AutofillAiManagerWalletReminderNoticeTest,
+    MaybeShowWalletReminderNotice_SavedEntityNotFilled_DoesNotTriggerNotice) {
   AddDefaultWalletVehicle();
 
-  EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
   EXPECT_CALL(notice_manager(), ShowWalletReminderNotice).Times(0);
 
   // The form has values matching the saved vehicle, but OnDidFillSuggestion was
   // never called.
-  EXPECT_FALSE(
-      manager().OnFormSubmitted(*CreateVehicleForm(), /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().MaybeShowWalletReminderNotice(*CreateVehicleForm()));
 }
 
 // Tests that when multiple different fields are filled on the same form (e.g.
 // field 0 with an eligible public pass and field 1 with a PersonalContext
 // entity), only the latest accepted entity is evaluated for the Wallet
 // reminder notice. When the latest filled entity is a PersonalContext entity
-// (not eligible for the notice), the notice is not shown, while the survey is
-// triggered.
-TEST_F(AutofillAiManagerWalletReminderNoticeTest,
-       OnFormSubmitted_MultipleFieldsFilled_IneligibleLatest_NoNotice) {
+// (not eligible for the notice), the notice is not shown.
+TEST_F(
+    AutofillAiManagerWalletReminderNoticeTest,
+    MaybeShowWalletReminderNotice_MultipleFieldsFilled_IneligibleLatest_NoNotice) {
   EntityInstance vehicle_entity = AddDefaultWalletVehicle();
 
   EntityInstance passport_entity = test::GetPassportEntityInstance(
@@ -2976,10 +2944,9 @@ TEST_F(AutofillAiManagerWalletReminderNoticeTest,
   ShowAndAcceptSuggestion(vehicle_entity, *form, *form->field(0));
   ShowAndAcceptSuggestion(passport_entity, *form, *form->field(2));
 
-  EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
   EXPECT_CALL(notice_manager(), ShowWalletReminderNotice).Times(0);
 
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().MaybeShowWalletReminderNotice(*form));
 }
 
 // Tests that when multiple different fields are filled on the same form and the
@@ -2987,7 +2954,7 @@ TEST_F(AutofillAiManagerWalletReminderNoticeTest,
 // is triggered.
 TEST_F(
     AutofillAiManagerWalletReminderNoticeTest,
-    OnFormSubmitted_MultipleFieldsFilled_EligiblePublicPassLatest_TriggersNotice) {
+    MaybeShowWalletReminderNotice_MultipleFieldsFilled_EligiblePublicPassLatest_TriggersNotice) {
   EntityInstance passport_entity = test::GetPassportEntityInstance(
       {.record_type = EntityInstance::RecordType::kPersonalContext});
   edm().SetPersonalContextEntitiesForTesting({passport_entity});
@@ -3006,13 +2973,12 @@ TEST_F(
   ShowAndAcceptSuggestion(passport_entity, *form, *form->field(0));
   ShowAndAcceptSuggestion(vehicle_entity, *form, *form->field(1));
 
-  EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
   EXPECT_CALL(
       notice_manager(),
       ShowWalletReminderNotice(
           payments::WalletReminderNoticeManager::FlowType::kWalletPass));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().MaybeShowWalletReminderNotice(*form));
 }
 
 class AutofillAiManagerUpstreamTest : public AutofillAiManagerTest {

@@ -84,7 +84,10 @@ void FormDataImporter::ImportAndProcessFormData(
       ->SetPreliminarilyImportedAutofillProfile(
           preliminary_imported_address_profiles);
 
-  bool payments_prompt_potentially_shown = false;
+  using CreditCardImportOutcome =
+      payments::PaymentsFormDataImporter::CreditCardImportOutcome;
+  CreditCardImportOutcome credit_card_outcome =
+      CreditCardImportOutcome::kNoPrompt;
   if (GetPaymentsFormDataImporter().ShouldProcessExtractedCreditCard()) {
     // Only check IsCreditCardUploadEnabled() if conditions that enable
     // processing of the extracted credit card are true, in order to prevent
@@ -96,11 +99,13 @@ void FormDataImporter::ImportAndProcessFormData(
     bool credit_card_upload_enabled = GetPaymentsFormDataImporter()
                                           .GetCreditCardSaveManager()
                                           ->IsCreditCardUploadEnabled();
-    payments_prompt_potentially_shown =
+    credit_card_outcome =
         GetPaymentsFormDataImporter().ProcessExtractedCreditCard(
             submitted_form, extracted_data.extracted_credit_card,
             credit_card_upload_enabled, ukm_source_id);
   }
+  const bool payments_prompt_potentially_shown =
+      credit_card_outcome == CreditCardImportOutcome::kPromptPotentiallyShown;
 
   bool iban_prompt_potentially_shown = false;
   if (extracted_data.extracted_iban.has_value() &&
@@ -149,6 +154,11 @@ void FormDataImporter::ImportAndProcessFormData(
       /*allow_prompt=*/!payments_prompt_potentially_shown &&
           !iban_prompt_potentially_shown,
       ukm_source_id);
+
+  if (credit_card_outcome ==
+      CreditCardImportOutcome::kWalletReminderNoticeEligible) {
+    GetPaymentsFormDataImporter().ShowWalletReminderNotice();
+  }
 }
 
 FormDataImporter::ExtractedFormData FormDataImporter::ExtractFormData(

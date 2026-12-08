@@ -566,14 +566,7 @@ bool AutofillAiManager::OnFormSubmitted(const FormStructure& form,
   //    entity. If the user has Wallet enabled and the resulting entity is not a
   //    duplicate of data saved in Wallet, a save prompt to Wallet is shown. On
   //    acceptance, the local entity is removed.
-  // 4. The user submits a form where no save, update, or migration prompt is
-  //    shown, and the last accepted suggestion on the form was for an eligible
-  //    saved Wallet pass. In this case, a Wallet reminder notice is shown.
-  bool prompt_or_notice_shown = MaybeImportForm(form, ukm_source_id);
-  if (!prompt_or_notice_shown) {
-    prompt_or_notice_shown = MaybeShowWalletReminderNotice(form);
-  }
-  return prompt_or_notice_shown;
+  return MaybeImportForm(form, ukm_source_id);
 }
 
 bool AutofillAiManager::MaybeImportForm(const FormStructure& form,

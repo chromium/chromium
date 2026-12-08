@@ -614,7 +614,8 @@ void MaybeImportFromSubmittedForm(AutofillClient& client,
 
   AutofillAiManager* const ai_manager = client.GetAutofillAiManager();
   const bool autofill_ai_shows_bubble =
-      ai_manager && ai_manager->OnFormSubmitted(form, ukm_source_id);
+      ai_manager && (ai_manager->OnFormSubmitted(form, ukm_source_id) ||
+                     ai_manager->MaybeShowWalletReminderNotice(form));
   if (!autofill_ai_shows_bubble) {
     // Update Personal Data with the form's submitted data.
     client.GetFormDataImporter()->ImportAndProcessFormData(
