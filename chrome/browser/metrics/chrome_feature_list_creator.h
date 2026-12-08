@@ -14,7 +14,6 @@
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
 #include "chrome/browser/chrome_browser_field_trials.h"
-#include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "components/metrics_services_manager/metrics_services_manager.h"
 #include "components/prefs/pref_service.h"
 #include "components/variations/feature_list_creator/feature_list_creator_client.h"
@@ -30,6 +29,10 @@ class InitialPreferences;
 namespace network_time {
 class NetworkTimeTracker;
 }  // namespace network_time
+
+namespace policy {
+class ChromeBrowserPolicyConnector;
+}  // namespace policy
 
 namespace variations {
 class VariationsIdsProvider;
@@ -93,9 +96,6 @@ class ChromeFeatureListCreator : public variations::FeatureListCreatorClient {
 #endif
 
   PrefService* local_state() { return local_state_.get(); }
-  policy::ChromeBrowserPolicyConnector* browser_policy_connector() {
-    return browser_policy_connector_.get();
-  }
   const std::string& actual_locale() { return actual_locale_; }
 
 #if BUILDFLAG(IS_CHROMEOS)

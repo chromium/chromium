@@ -1180,6 +1180,7 @@ source_set("core") {
     "//chrome/browser/permissions/system",
     "//chrome/browser/picture_in_picture",
     "//chrome/browser/plugins",
+    "//chrome/browser/policy",
     "//chrome/browser/policy:path_parser",
     "//chrome/browser/policy:policy_util",
     "//chrome/browser/predictors",

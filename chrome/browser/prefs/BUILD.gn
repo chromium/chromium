@@ -94,6 +94,7 @@ source_set("impl") {
     "//chrome/browser/new_tab_page/prefs",
     "//chrome/browser/permissions",
     "//chrome/browser/platform_experience:prefs",
+    "//chrome/browser/policy",
     "//chrome/browser/preloading:prefs",
     "//chrome/browser/preloading/prefetch/prefetch_service",
     "//chrome/browser/preloading/prefetch/search_prefetch",
@@ -332,6 +333,7 @@ source_set("impl") {
       "//chromeos/ash/components/boca/gemini",
       "//chromeos/ash/components/boca/on_task",
       "//chromeos/ash/components/carrier_lock",
+      "//chromeos/ash/components/dbus",
       "//chromeos/ash/components/demo_mode",
       "//chromeos/ash/components/local_search_service",
       "//chromeos/ash/components/metrics_reporting",
@@ -579,9 +581,11 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//chrome/browser:browser_process",
+    "//chrome/browser/policy",
     "//chrome/browser/profiles:profile_util",
     "//chrome/browser/profiles:profiles_extra_parts",
     "//chrome/browser/ssl",
+    "//chrome/common:channel_info",
     "//chrome/common:constants",
     "//chrome/common:non_code_constants",
     "//chrome/test:test_support",
@@ -593,6 +597,7 @@ source_set("unit_tests") {
     "//components/performance_manager",
     "//components/policy:generated",
     "//components/policy:policy_code_generate",
+    "//components/policy/core/browser",
     "//components/policy/core/common",
     "//components/policy/core/common:common_constants",
     "//components/policy/core/common:test_support",
@@ -626,7 +631,15 @@ source_set("unit_tests") {
   }
 
   if (is_chromeos) {
-    deps += [ "//ash/constants" ]
+    deps += [
+      "//ash/constants",
+      "//chromeos/ash/components/dbus",
+      "//chromeos/ash/components/install_attributes:test_support",
+    ]
+  }
+
+  if (is_win) {
+    deps += [ "//chrome/browser/first_run" ]
   }
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and

@@ -12,18 +12,14 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
-#include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/path_service.h"
 #include "chrome/browser/about_flags.h"
 #include "chrome/browser/metrics/chrome_metrics_services_manager_client.h"
-#include "chrome/browser/prefs/browser_prefs.h"
+#include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/prefs/chrome_command_line_pref_store.h"
 #include "chrome/browser/prefs/chrome_pref_service_factory.h"
-#include "chrome/common/chrome_paths.h"
 #include "chrome/common/crash_keys.h"
 #include "components/network_time/network_time_tracker.h"
-#include "components/prefs/pref_registry_simple.h"
 #include "components/variations/feature_list_creator/feature_list_creator.h"
 #include "components/variations/seed_response.h"
 #include "components/variations/service/variations_service.h"
@@ -50,9 +46,7 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
 #include "chrome/browser/ash/settings/about_flags.h"
-#include "chromeos/ash/components/dbus/dbus_thread_manager.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 // static
@@ -132,35 +126,11 @@ ChromeFeatureListCreator::ChromeFeatureListCreator()
 
 void ChromeFeatureListCreator::CreatePrefService() {
   CHECK(!local_state_);
-  base::FilePath local_state_file;
-  bool result =
-      base::PathService::Get(chrome::FILE_LOCAL_STATE, &local_state_file);
-  CHECK(result, base::NotFatalUntil::M161);
-
-  auto pref_registry = base::MakeRefCounted<PrefRegistrySimple>();
-  RegisterLocalState(pref_registry.get());
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // DBus must be initialized before constructing the policy connector.
-  CHECK(ash::DBusThreadManager::IsInitialized());
+  chrome_prefs::LocalStateAndPolicyConnector local_state_and_connector =
+      chrome_prefs::CreateLocalStateAndPolicyConnector();
   browser_policy_connector_ =
-      std::make_unique<policy::BrowserPolicyConnectorAsh>();
-#else
-  browser_policy_connector_ =
-      std::make_unique<policy::ChromeBrowserPolicyConnector>();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  local_state_ =
-      chrome_prefs::CreateLocalState(local_state_file, std::move(pref_registry),
-                                     browser_policy_connector_.get());
-
-  // Apply local test policies from the kLocalTestPoliciesForNextStartup pref if
-  // there are any.
-  browser_policy_connector_->MaybeApplyLocalTestPolicies(local_state_.get());
-
-#if BUILDFLAG(IS_WIN)
-  first_run::MaybeSetInitialLocaleFromInstaller(*local_state_);
-#endif  // BUILDFLAG(IS_WIN)
+      std::move(local_state_and_connector.browser_policy_connector);
+  local_state_ = std::move(local_state_and_connector.local_state);
 
 #if BUILDFLAG(IS_ANDROID)
   // Make LocalStatePrefs available to Java as soon as `local_state_` is

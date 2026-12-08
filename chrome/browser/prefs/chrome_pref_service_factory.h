@@ -21,9 +21,10 @@ class Time;
 }  // namespace base
 
 namespace policy {
-class PolicyService;
 class BrowserPolicyConnector;
-}
+class ChromeBrowserPolicyConnector;
+class PolicyService;
+}  // namespace policy
 
 namespace sync_preferences {
 class PrefServiceSyncable;
@@ -77,6 +78,27 @@ std::unique_ptr<PrefService> CreateLocalState(
     const base::FilePath& pref_filename,
     scoped_refptr<PrefRegistry> pref_registry,
     policy::BrowserPolicyConnector* policy_connector);
+
+// Holds the Local State `PrefService` together with the policy connector whose
+// policy providers back it.
+struct LocalStateAndPolicyConnector {
+  LocalStateAndPolicyConnector();
+  LocalStateAndPolicyConnector(LocalStateAndPolicyConnector&&) noexcept;
+  LocalStateAndPolicyConnector& operator=(LocalStateAndPolicyConnector&&) =
+      delete;
+  ~LocalStateAndPolicyConnector();
+
+  // Destroyed after `local_state` so policy stores outlive `PrefService`.
+  std::unique_ptr<policy::ChromeBrowserPolicyConnector>
+      browser_policy_connector;
+  std::unique_ptr<PrefService> local_state;
+};
+
+// Resolves `chrome::FILE_LOCAL_STATE`, registers Local State preferences,
+// creates the platform policy connector and Local State `PrefService`, and
+// applies startup local test policies (plus Windows installer locale on Win).
+// On ChromeOS, `ash::DBusThreadManager` must be initialized beforehand.
+LocalStateAndPolicyConnector CreateLocalStateAndPolicyConnector();
 
 std::unique_ptr<sync_preferences::PrefServiceSyncable> CreateProfilePrefs(
     const base::FilePath& pref_filename,

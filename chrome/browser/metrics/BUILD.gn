@@ -55,6 +55,10 @@ source_set("metrics") {
     "//chrome/browser:chrome_browser_field_trials",
     "//chrome/browser:main_extra_parts",
     "//chrome/browser:memory_details",
+
+    # TODO(crbug.com/504980566): Move to `:impl` once `:metrics` headers and
+    # downstream callers (e.g. `profiles:misc`, `safe_browsing`, `enterprise/*`)
+    # declare their direct `//chrome/browser/policy` and transitive deps.
     "//chrome/browser/policy",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resource_coordinator:mojo_bindings",
@@ -293,6 +297,7 @@ source_set("impl") {
     "//chrome/browser/net",
     "//chrome/browser/page_load_metrics",
     "//chrome/browser/performance_manager",
+    "//chrome/browser/policy",
     "//chrome/browser/prefs",
     "//chrome/browser/reading_list",
     "//chrome/browser/regional_capabilities",
