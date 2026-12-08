@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/sequence_checker.h"
 #include "base/types/expected.h"
@@ -111,8 +112,10 @@ class MODULES_EXPORT DecoderTemplate
   // Called when the decoder is reset via reset() or Shutdown().
   virtual void OnReset();
 
-  // Virtual for UTs.
-  virtual MediaDecoderType* decoder() { return decoder_.get(); }
+  MediaDecoderType* decoder() { return decoder_.get(); }
+  void SetDecoderForTesting(std::unique_ptr<MediaDecoderType> decoder) {
+    decoder_ = std::move(decoder);
+  }
 
   // Convert a chunk to a DecoderBuffer. You can assume that the last
   // configuration sent to MakeMediaConfig() is the active configuration for
@@ -171,8 +174,8 @@ class MODULES_EXPORT DecoderTemplate
     // For reporting an error at the time when a request is processed.
     media::DecoderStatus status;
 
-    // The value of |reset_generation_| at the time of this request. Used to
-    // abort pending requests following a reset().
+    // The value of `reset_generation_` at the time of this request. Used to
+    // detect and ignore in-flight requests aborted by a subsequent `reset()`.
     uint32_t reset_generation = 0;
 
     // Used for tracing kDecode requests.
@@ -192,8 +195,22 @@ class MODULES_EXPORT DecoderTemplate
   bool ProcessDecodeRequest(Request* request);
   bool ProcessFlushRequest(Request* request);
   bool ProcessResetRequest(Request* request);
-  void ResetAlgorithm();
-  void Shutdown(DOMException* ex = nullptr);
+
+  // Discards the underlying decoder if marked for discard (due to an aborted
+  // error or aborted initialization) and no decodes remain in flight. Returns
+  // true if a decoder was discarded.
+  bool DiscardDecoderIfNeeded();
+  void ResetAlgorithm(DOMException* abort_reason);
+
+  // Schedules an asynchronous `Shutdown()` for the current
+  // `reset_generation_`, which will be canceled if `reset()` runs first.
+  void QueueShutdown(DOMException* exception);
+
+  // Closes the decoder and optionally reports `exception`. If
+  // `reset_generation` is provided, no-ops if `reset_generation_` has since
+  // advanced; `std::nullopt` shuts down unconditionally.
+  void Shutdown(DOMException* exception = nullptr,
+                std::optional<uint32_t> reset_generation = std::nullopt);
 
   // Called by |decoder_|.
   void OnInitializeDone(media::DecoderStatus status);
@@ -213,9 +230,8 @@ class MODULES_EXPORT DecoderTemplate
   void ScheduleDequeueEvent();
   void DispatchDequeueEvent(Event* event);
 
-  // Returns false if `reset_generation_` match the one in the request. If not,
-  // aborts the promise attached to request and returns true.
-  bool MaybeAbortRequest(Request* request) const;
+  // Returns true if `request` belongs to an older `reset_generation_`.
+  bool IsRequestAborted(const Request* request) const;
 
   // Makes the right type of operation or encoding error based on whether we're
   // using a platform decoder or not.
@@ -239,9 +255,11 @@ class MODULES_EXPORT DecoderTemplate
   // Monotonic increasing generation counter for calls to ResetAlgorithm().
   uint32_t reset_generation_ = 0;
 
-  // Set on Shutdown(), used to generate accurate abort messages.
-  bool shutting_down_ = false;
-  Member<DOMException> shutting_down_due_to_error_;
+  // True while an async `Shutdown()` task posted by `QueueShutdown()` is
+  // pending. Stops `ProcessRequests()` from dispatching further queued requests
+  // and keeps `HasPendingActivity()` true until `ResetAlgorithm()` or
+  // `Shutdown()` clears it.
+  bool has_pending_error_ = false;
 
   // Which state the codec is in, determining which calls we can receive.
   V8CodecState state_;
@@ -265,7 +283,11 @@ class MODULES_EXPORT DecoderTemplate
   // TODO(sandersd): Store the last config, flush, and reset so that
   // duplicates can be elided.
   std::unique_ptr<MediaDecoderType> decoder_;
-  bool initializing_sync_ = false;
+  // True if `decoder_` should be destroyed on reset rather than reused — either
+  // because it failed during a request canceled by `reset()`, or because an
+  // in-flight `InitializeDecoder()` was aborted by `reset()`. We destroy it
+  // via `DeleteSoon()` once in-flight decodes drain.
+  bool should_discard_decoder_ = false;
 
   // TODO(sandersd): Can this just be a HashSet by ptr comparison?
   uint32_t pending_decode_id_ = 0;

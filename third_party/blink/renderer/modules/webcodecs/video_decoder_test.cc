@@ -6,6 +6,7 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/mock_filters.h"
@@ -24,6 +25,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_config.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_support.h"
+#include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/testing/mock_function_scope.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
 #include "third_party/blink/renderer/modules/webcodecs/codec_pressure_manager.h"
@@ -69,9 +71,9 @@ class FakeVideoDecoder : public VideoDecoder {
   using VideoDecoder::OnReset;
 
   void SetupMockHardwareDecoder(base::RepeatingClosure quit_closure) {
-    mock_decoder_ = std::make_unique<media::MockVideoDecoder>(
+    SetDecoderForTesting(std::make_unique<media::MockVideoDecoder>(
         /*is_platform_decoder=*/true, /*supports_decription=*/false,
-        /*decoder_id=*/1);
+        /*decoder_id=*/1));
     SetupExpectations(std::move(quit_closure));
   }
 
@@ -81,30 +83,32 @@ class FakeVideoDecoder : public VideoDecoder {
   }
 
   void CreateMockSoftwareDecoder() {
-    mock_decoder_ = std::make_unique<media::MockVideoDecoder>(
+    SetDecoderForTesting(std::make_unique<media::MockVideoDecoder>(
         /*is_platform_decoder=*/false, /*supports_decription=*/false,
-        /*decoder_id=*/2);
+        /*decoder_id=*/2));
   }
 
-  media::MockVideoDecoder* mock_decoder() { return mock_decoder_.get(); }
+  media::MockVideoDecoder* mock_decoder() {
+    return static_cast<media::MockVideoDecoder*>(decoder());
+  }
 
  private:
   void SetHardwarePreference(HardwarePreference preference) override {}
 
   void SetupExpectations(base::RepeatingClosure quit_closure) {
-    EXPECT_CALL(*mock_decoder_, GetMaxDecodeRequests())
+    EXPECT_CALL(*mock_decoder(), GetMaxDecodeRequests())
         .WillRepeatedly(testing::Return(4));
 
-    // Due to how this test overrides decoder(), calls to configure() result in
-    // an EOS buffer being sent to the decoder.
-    EXPECT_CALL(*mock_decoder_, Decode_(_, _))
+    // Due to how this test injects a mock decoder via SetDecoderForTesting(),
+    // calls to configure() result in an EOS buffer being sent to the decoder.
+    EXPECT_CALL(*mock_decoder(), Decode_(_, _))
         .WillOnce([](Unused, media::VideoDecoder::DecodeCB& decode_cb) {
           scheduler::GetSequencedTaskRunnerForTesting()->PostTask(
               FROM_HERE,
               blink::BindOnce(std::move(decode_cb), media::OkStatus()));
         });
 
-    EXPECT_CALL(*mock_decoder_, Initialize_(_, _, _, _, _, _))
+    EXPECT_CALL(*mock_decoder(), Initialize_(_, _, _, _, _, _))
         .WillOnce([quit_closure](Unused, Unused, Unused,
                                  media::VideoDecoder::InitCB& init_cb, Unused,
                                  Unused) {
@@ -115,12 +119,6 @@ class FakeVideoDecoder : public VideoDecoder {
               FROM_HERE, std::move(quit_closure));
         });
   }
-
-  // This is the magic of how this test works. It relaces the VideoDecoderBroker
-  // instance created during VideoDecoderTraits::CreateDecoder().
-  MediaDecoderType* decoder() override { return mock_decoder_.get(); }
-
-  std::unique_ptr<media::MockVideoDecoder> mock_decoder_;
 };
 
 class VideoDecoderTest : public testing::Test {
@@ -156,6 +154,44 @@ class VideoDecoderTest : public testing::Test {
     return NativeValueTraits<VideoDecoderSupport>::NativeValue(
         v8_scope->GetIsolate(), value.V8Value(), v8_scope->GetExceptionState());
   }
+
+  void ExpectPromiseRejectedWithAbortError(
+      V8TestingScope& v8_scope,
+      ScriptPromise<IDLUndefined> promise) {
+    ScriptPromiseTester tester(v8_scope.GetScriptState(), promise);
+    tester.WaitUntilSettled();
+    ASSERT_TRUE(tester.IsRejected());
+    auto* exception = V8DOMException::ToWrappable(v8_scope.GetIsolate(),
+                                                  tester.Value().V8Value());
+    ASSERT_TRUE(exception);
+    EXPECT_EQ(exception->name(),
+              DOMException::GetErrorName(DOMExceptionCode::kAbortError));
+  }
+
+  media::VideoDecoder::InitCB ConfigureWithPendingInit(
+      V8TestingScope& v8_scope,
+      FakeVideoDecoder* fake_decoder,
+      VideoDecoderConfig* config) {
+    fake_decoder->CreateMockSoftwareDecoder();
+    EXPECT_CALL(*fake_decoder->mock_decoder(), GetMaxDecodeRequests())
+        .WillRepeatedly(testing::Return(4));
+    EXPECT_CALL(*fake_decoder->mock_decoder(), Decode_(_, _))
+        .WillOnce([](Unused, media::VideoDecoder::DecodeCB& decode_cb) {
+          std::move(decode_cb).Run(media::OkStatus());
+        });
+    base::test::TestFuture<media::VideoDecoder::InitCB> init_cb_future;
+    EXPECT_CALL(*fake_decoder->mock_decoder(), Initialize_(_, _, _, _, _, _))
+        .WillOnce([&init_cb_future](Unused, Unused, Unused,
+                                    media::VideoDecoder::InitCB& init_cb,
+                                    Unused, Unused) {
+          init_cb_future.SetValue(std::move(init_cb));
+        });
+
+    fake_decoder->configure(config, v8_scope.GetExceptionState());
+    EXPECT_FALSE(v8_scope.GetExceptionState().HadException());
+    return init_cb_future.Take();
+  }
+
   test::TaskEnvironment task_environment_;
 };
 
@@ -575,6 +611,150 @@ TEST_F(VideoDecoderTest, ResetClearsPendingChunkMetadata) {
                                       v8_scope.GetExecutionContext());
   ASSERT_TRUE(out.has_value());
   EXPECT_EQ(std::nullopt, std::move(out).value()->duration());
+}
+
+TEST_F(VideoDecoderTest, ResetDuringPostFlushInitialize) {
+  V8TestingScope v8_scope;
+  MockFunctionScope mock_functions(v8_scope.GetScriptState());
+
+  auto* fake_decoder = CreateFakeDecoder(
+      v8_scope.GetScriptState(),
+      CreateVideoDecoderInit(v8_scope.GetScriptState(), mock_functions),
+      v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  {
+    base::test::TestFuture<void> init_done;
+    fake_decoder->SetupMockSoftwareDecoder(init_done.GetRepeatingCallback());
+    fake_decoder->configure(CreateVideoConfig(), v8_scope.GetExceptionState());
+    ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+    ASSERT_TRUE(init_done.Wait());
+  }
+  testing::Mock::VerifyAndClearExpectations(fake_decoder->mock_decoder());
+
+  // Trigger `flush()`; EOS succeeds and post-EOS `Initialize()` stays in
+  // flight.
+  media::VideoDecoder::InitCB pending_init_cb;
+  EXPECT_CALL(*fake_decoder->mock_decoder(), GetMaxDecodeRequests())
+      .WillRepeatedly(testing::Return(4));
+  EXPECT_CALL(*fake_decoder->mock_decoder(), Decode_(_, _))
+      .WillOnce([](scoped_refptr<media::DecoderBuffer> buffer,
+                   media::VideoDecoder::DecodeCB& decode_cb) {
+        EXPECT_TRUE(buffer->end_of_stream());
+        std::move(decode_cb).Run(media::OkStatus());
+      });
+  EXPECT_CALL(*fake_decoder->mock_decoder(), Initialize_(_, _, _, _, _, _))
+      .WillOnce(
+          [&pending_init_cb](Unused, Unused, Unused,
+                             media::VideoDecoder::InitCB& init_cb, Unused,
+                             Unused) { pending_init_cb = std::move(init_cb); });
+
+  auto flush_promise = fake_decoder->flush(v8_scope.GetScriptState(),
+                                           v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+  ASSERT_TRUE(pending_init_cb);
+  testing::Mock::VerifyAndClearExpectations(fake_decoder->mock_decoder());
+
+  // Call `reset()` while post-EOS `Initialize()` is in flight.
+  fake_decoder->reset(v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+  EXPECT_EQ(fake_decoder->state(), V8CodecState::Enum::kUnconfigured);
+
+  // Completing the aborted `Initialize()` must not resolve the aborted
+  // `flush()` promise; the queued `kReset` discards the decoder instead of
+  // calling `Reset()`.
+  EXPECT_CALL(*fake_decoder->mock_decoder(), Reset_(_)).Times(0);
+  std::move(pending_init_cb).Run(media::OkStatus());
+  EXPECT_EQ(fake_decoder->mock_decoder(), nullptr);
+  EXPECT_EQ(fake_decoder->state(), V8CodecState::Enum::kUnconfigured);
+
+  ExpectPromiseRejectedWithAbortError(v8_scope, flush_promise);
+  test::RunPendingTasks();
+}
+
+TEST_F(VideoDecoderTest, ResetDuringConfigureInitializeSuccess) {
+  V8TestingScope v8_scope;
+  MockFunctionScope mock_functions(v8_scope.GetScriptState());
+
+  auto* fake_decoder = CreateFakeDecoder(
+      v8_scope.GetScriptState(),
+      CreateVideoDecoderInit(v8_scope.GetScriptState(), mock_functions),
+      v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  auto* config = CreateVideoConfig();
+  config->setRotation(90);
+  media::VideoDecoder::InitCB pending_init_cb =
+      ConfigureWithPendingInit(v8_scope, fake_decoder, config);
+  ASSERT_TRUE(pending_init_cb);
+  testing::Mock::VerifyAndClearExpectations(fake_decoder->mock_decoder());
+
+  fake_decoder->reset(v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  // Success of the aborted `configure()` must not apply `active_config_` or
+  // `OnActiveConfigChanged()` (rotation 90), and the queued `kReset` discards
+  // the decoder instead of calling `Reset()`.
+  EXPECT_CALL(*fake_decoder->mock_decoder(), Reset_(_)).Times(0);
+  std::move(pending_init_cb).Run(media::OkStatus());
+  EXPECT_EQ(fake_decoder->mock_decoder(), nullptr);
+  EXPECT_EQ(fake_decoder->state(), V8CodecState::Enum::kUnconfigured);
+
+  auto out = fake_decoder->MakeOutput(CreateMediaFrameWithTimestamp(0),
+                                      v8_scope.GetExecutionContext());
+  ASSERT_TRUE(out.has_value());
+  EXPECT_EQ(std::move(out).value()->rotation(), 0u);
+  test::RunPendingTasks();
+}
+
+TEST_F(VideoDecoderTest, ResetDuringFlushError) {
+  V8TestingScope v8_scope;
+  MockFunctionScope mock_functions(v8_scope.GetScriptState());
+
+  auto* fake_decoder = CreateFakeDecoder(
+      v8_scope.GetScriptState(),
+      CreateVideoDecoderInit(v8_scope.GetScriptState(), mock_functions),
+      v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  {
+    base::test::TestFuture<void> init_done;
+    fake_decoder->SetupMockSoftwareDecoder(init_done.GetRepeatingCallback());
+    fake_decoder->configure(CreateVideoConfig(), v8_scope.GetExceptionState());
+    ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+    ASSERT_TRUE(init_done.Wait());
+  }
+  testing::Mock::VerifyAndClearExpectations(fake_decoder->mock_decoder());
+
+  media::VideoDecoder::DecodeCB pending_eos_cb;
+  EXPECT_CALL(*fake_decoder->mock_decoder(), GetMaxDecodeRequests())
+      .WillRepeatedly(testing::Return(4));
+  EXPECT_CALL(*fake_decoder->mock_decoder(), Decode_(_, _))
+      .WillOnce([&pending_eos_cb](scoped_refptr<media::DecoderBuffer> buffer,
+                                  media::VideoDecoder::DecodeCB& decode_cb) {
+        EXPECT_TRUE(buffer->end_of_stream());
+        pending_eos_cb = std::move(decode_cb);
+      });
+
+  auto flush_promise = fake_decoder->flush(v8_scope.GetScriptState(),
+                                           v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+  ASSERT_TRUE(pending_eos_cb);
+  testing::Mock::VerifyAndClearExpectations(fake_decoder->mock_decoder());
+
+  fake_decoder->reset(v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  // Error from the pre-reset EOS must not close the decoder or fire
+  // `error_cb_`; the queued `kReset` discards the errored decoder instead of
+  // calling `Reset()`.
+  EXPECT_CALL(*fake_decoder->mock_decoder(), Reset_(_)).Times(0);
+  std::move(pending_eos_cb).Run(media::DecoderStatus::Codes::kFailed);
+  EXPECT_EQ(fake_decoder->mock_decoder(), nullptr);
+  EXPECT_EQ(fake_decoder->state(), V8CodecState::Enum::kUnconfigured);
+
+  ExpectPromiseRejectedWithAbortError(v8_scope, flush_promise);
+  test::RunPendingTasks();
 }
 
 }  // namespace

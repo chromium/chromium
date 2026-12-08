@@ -8,11 +8,13 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_function.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_data_output_callback.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_decoder_config.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_decoder_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_config.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_init.h"
+#include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/testing/mock_function_scope.h"
 #include "third_party/blink/renderer/modules/webcodecs/audio_decoder.h"
 #include "third_party/blink/renderer/modules/webcodecs/codec_pressure_manager.h"
@@ -288,6 +290,43 @@ TYPED_TEST(DecoderTemplateTest, DISABLED_NoPressureByDefault) {
           .GetDecoderPressureManager();
 
   ASSERT_EQ(0u, decoder_pressure_manager->pressure_for_testing());
+}
+
+TYPED_TEST(DecoderTemplateTest, FlushThenResetThenClose) {
+  V8TestingScope v8_scope;
+
+  MockFunctionScope mock_function(v8_scope.GetScriptState());
+  auto* decoder = this->CreateDecoder(
+      v8_scope.GetScriptState(),
+      this->CreateInit(v8_scope.GetScriptState(), mock_function.ExpectNoCall(),
+                       mock_function.ExpectNoCall()),
+      v8_scope.GetExceptionState());
+  ASSERT_TRUE(decoder);
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  decoder->configure(this->CreateConfig(), v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  auto promise =
+      decoder->flush(v8_scope.GetScriptState(), v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  decoder->reset(v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+  decoder->close(v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  EXPECT_EQ(decoder->state(), V8CodecState::Enum::kClosed);
+  EXPECT_FALSE(decoder->HasPendingActivity());
+
+  ScriptPromiseTester tester(v8_scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+  ASSERT_TRUE(tester.IsRejected());
+  auto* exception = V8DOMException::ToWrappable(v8_scope.GetIsolate(),
+                                                tester.Value().V8Value());
+  ASSERT_TRUE(exception);
+  EXPECT_EQ(exception->name(),
+            DOMException::GetErrorName(DOMExceptionCode::kAbortError));
 }
 
 }  // namespace
