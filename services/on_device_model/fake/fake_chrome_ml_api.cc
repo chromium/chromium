@@ -4,10 +4,14 @@
 
 #include "services/on_device_model/fake/fake_chrome_ml_api.h"
 
+#include <atomic>
+
 #include "base/check.h"
 #include "base/files/file.h"
 #include "base/files/file_util.h"
 #include "base/logging.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -142,6 +146,26 @@ size_t TokenizeBytes(const void* user_data,
 // all of these unittests use context_usage by default.
 bool g_calculate_tokens_decoded = false;
 
+struct FakeToolCallsOverride {
+  std::vector<std::vector<FakeToolCall>> batches;
+};
+
+struct FakeToolCallsOverrideState {
+  base::Lock lock;
+  std::optional<FakeToolCallsOverride> override GUARDED_BY(lock);
+};
+
+FakeToolCallsOverrideState& GetFakeToolCallsOverrideState() {
+  static base::NoDestructor<FakeToolCallsOverrideState> state;
+  return *state;
+}
+
+std::optional<FakeToolCallsOverride> GetFakeToolCallsOverride() {
+  auto& state = GetFakeToolCallsOverrideState();
+  base::AutoLock auto_lock(state.lock);
+  return state.override;
+}
+
 }  // namespace
 
 void InitDawnProcs(const DawnProcTable& procs) {}
@@ -178,6 +202,15 @@ struct FakeModelInstance {
   std::string mtp_drafter_program_cache_data;
 };
 
+struct ToolCallIdCounter
+    : public base::RefCountedThreadSafe<ToolCallIdCounter> {
+  std::atomic<int> next{1};
+
+ private:
+  friend class base::RefCountedThreadSafe<ToolCallIdCounter>;
+  ~ToolCallIdCounter() = default;
+};
+
 struct FakeSessionInstance {
   raw_ptr<FakeModelInstance> model_instance;
   std::string adaptation_data;
@@ -191,8 +224,11 @@ struct FakeSessionInstance {
   bool allow_speculative_decoding = false;
   // Whether tool declarations have been appended in a system prompt.
   bool has_tool_declarations = false;
-  // Whether tool calls have been emitted and tool responses are expected.
-  bool awaiting_tool_responses = false;
+  // Monotonically increasing suffix shared across session clones so
+  // multi-turn generations (including when `add_output_tokens_to_context` is
+  // false) and cloned sessions do not reuse `kFakeToolCallId`.
+  scoped_refptr<ToolCallIdCounter> next_tool_call_id =
+      base::MakeRefCounted<ToolCallIdCounter>();
 };
 
 struct FakeCancelInstance {
@@ -282,7 +318,7 @@ ChromeMLSession CloneSession(ChromeMLSession session) {
       .temperature = instance->temperature,
       .allow_speculative_decoding = instance->allow_speculative_decoding,
       .has_tool_declarations = instance->has_tool_declarations,
-      .awaiting_tool_responses = instance->awaiting_tool_responses,
+      .next_tool_call_id = instance->next_tool_call_id,
   });
 }
 
@@ -321,9 +357,7 @@ bool SessionAppend(ChromeMLSession session,
               }
             },
             [](const ml::ToolCall&) {},
-            [&](const ml::ToolResponse&) {
-              instance->awaiting_tool_responses = false;
-            },
+            [](const ml::ToolResponse&) {},
             [](const std::string&) {},
             [](bool) {},
         },
@@ -425,11 +459,38 @@ bool SessionGenerate(ChromeMLSession session,
     g_constraint_fns.Delete(options->constraint);
   }
 
-  // Simulate tool calls when tool declarations were appended.
+  // Simulate tool calls when configured by tests or when tool declarations
+  // were appended.
+  if (auto override = GetFakeToolCallsOverride();
+      override.has_value() && instance->has_tool_declarations) {
+    for (const auto& batch : override->batches) {
+      std::vector<ChromeMLToolCall> c_calls;
+      c_calls.reserve(batch.size());
+      for (const auto& tc : batch) {
+        c_calls.push_back(ChromeMLToolCall{
+            .call_id = tc.call_id.c_str(),
+            .name = tc.name.c_str(),
+            .arguments_json = tc.arguments_json.c_str(),
+        });
+      }
+      ChromeMLExecutionOutput tool_output = {};
+      tool_output.status = ChromeMLExecutionStatus::kInProgress;
+      tool_output.tool_calls = c_calls.empty() ? nullptr : c_calls.data();
+      tool_output.tool_calls_size = c_calls.size();
+      (*options->output_fn)(&tool_output);
+    }
+    OutputChunk("");
+    return true;
+  }
+
   if (instance->has_tool_declarations) {
-    instance->awaiting_tool_responses = true;
+    const int call_number = instance->next_tool_call_id->next.fetch_add(1);
+    std::string call_id =
+        call_number == 1
+            ? std::string(kFakeToolCallId)
+            : base::StrCat({"fake_call_", base::NumberToString(call_number)});
     ChromeMLToolCall fake_call = {
-        .call_id = kFakeToolCallId,
+        .call_id = call_id.c_str(),
         .name = kFakeToolName,
         .arguments_json = R"({"arg":"value"})",
     };
@@ -739,6 +800,33 @@ void ResetLastAsrStreamOptionsForTesting() {
 
 base::AutoReset<bool> EnableCalculateTokensDecodedForTesting() {
   return {&g_calculate_tokens_decoded, true};
+}
+
+FakeToolCall::FakeToolCall() = default;
+FakeToolCall::FakeToolCall(std::string call_id,
+                           std::string name,
+                           std::string arguments_json)
+    : call_id(std::move(call_id)),
+      name(std::move(name)),
+      arguments_json(std::move(arguments_json)) {}
+FakeToolCall::FakeToolCall(const FakeToolCall&) = default;
+FakeToolCall::FakeToolCall(FakeToolCall&&) = default;
+FakeToolCall& FakeToolCall::operator=(const FakeToolCall&) = default;
+FakeToolCall& FakeToolCall::operator=(FakeToolCall&&) = default;
+FakeToolCall::~FakeToolCall() = default;
+
+ScopedFakeToolCalls::ScopedFakeToolCalls(
+    std::vector<std::vector<FakeToolCall>> batches) {
+  auto& state = GetFakeToolCallsOverrideState();
+  base::AutoLock auto_lock(state.lock);
+  CHECK(!state.override.has_value());
+  state.override = FakeToolCallsOverride{.batches = std::move(batches)};
+}
+
+ScopedFakeToolCalls::~ScopedFakeToolCalls() {
+  auto& state = GetFakeToolCallsOverrideState();
+  base::AutoLock auto_lock(state.lock);
+  state.override.reset();
 }
 
 }  // namespace fake_ml

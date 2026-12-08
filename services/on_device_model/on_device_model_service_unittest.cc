@@ -63,9 +63,10 @@ using ::testing::IsEmpty;
 constexpr uint32_t kDefaultAsrSampleRateHz = 16000;
 
 // Creates a test tool declaration matching the fake's tool call name.
-ml::ToolDeclaration MakeToolDeclaration() {
+ml::ToolDeclaration MakeToolDeclaration(
+    std::string name = fake_ml::kFakeToolName) {
   ml::ToolDeclaration decl;
-  decl.name = fake_ml::kFakeToolName;
+  decl.name = std::move(name);
   decl.description = "A test tool";
   decl.input_schema_json =
       R"({"type":"object","properties":{"input":{"type":"string"}}})";
@@ -2701,6 +2702,113 @@ TEST_F(OnDeviceModelServiceTest, GenerateRejectedWhileAwaitingToolResponses) {
   EXPECT_THAT(response3.responses(),
               testing::Contains(testing::HasSubstr(base::StrCat(
                   {fake_ml::kToolRespPrefix, fake_ml::kFakeToolName, "="}))));
+}
+
+TEST_F(OnDeviceModelServiceTest, RejectMalformedToolCallFields) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+
+  const fake_ml::FakeToolCall kInvalidCalls[] = {
+      fake_ml::FakeToolCall("call_bad_json", fake_ml::kFakeToolName,
+                            "not json"),
+      fake_ml::FakeToolCall("call_non_dict_json", fake_ml::kFakeToolName,
+                            "[1, 2]"),
+  };
+
+  for (const auto& invalid_call : kInvalidCalls) {
+    SCOPED_TRACE(invalid_call.call_id + ":" + invalid_call.name + ":" +
+                 invalid_call.arguments_json);
+    fake_ml::ScopedFakeToolCalls override({{invalid_call}});
+    TestResponseHolder response;
+    session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+    response.WaitForCompletion();
+
+    EXPECT_TRUE(response.disconnected());
+    EXPECT_EQ(response.error(), mojom::GenerateError::kUnknown);
+    EXPECT_FALSE(response.complete());
+    EXPECT_FALSE(response.has_tool_calls());
+  }
+}
+
+TEST_F(OnDeviceModelServiceTest, RejectDuplicateToolCallIdInBatch) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+
+  fake_ml::ScopedFakeToolCalls override({{
+      fake_ml::FakeToolCall("dup_id", fake_ml::kFakeToolName),
+      fake_ml::FakeToolCall("dup_id", fake_ml::kFakeToolName),
+  }});
+  TestResponseHolder response;
+  session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+  response.WaitForCompletion();
+
+  EXPECT_TRUE(response.disconnected());
+  EXPECT_EQ(response.error(), mojom::GenerateError::kUnknown);
+  EXPECT_FALSE(response.complete());
+  EXPECT_FALSE(response.has_tool_calls());
+}
+
+TEST_F(OnDeviceModelServiceTest, RejectDuplicateToolCallIdAcrossCallbacks) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+
+  {
+    fake_ml::ScopedFakeToolCalls override({
+        {fake_ml::FakeToolCall("dup_id", fake_ml::kFakeToolName)},
+        {fake_ml::FakeToolCall("dup_id", fake_ml::kFakeToolName)},
+    });
+    TestResponseHolder response;
+    session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+    response.WaitForCompletion();
+
+    EXPECT_TRUE(response.disconnected());
+    EXPECT_EQ(response.error(), mojom::GenerateError::kUnknown);
+    EXPECT_FALSE(response.complete());
+    ASSERT_EQ(response.tool_calls().size(), 1u);
+    EXPECT_EQ(response.tool_calls()[0]->call_id, "dup_id");
+  }
+
+  // Because the errored generation did not complete, the session must not have
+  // entered awaiting-tool-responses state.
+  fake_ml::ScopedFakeToolCalls retry_override(
+      {{fake_ml::FakeToolCall("dup_id", fake_ml::kFakeToolName)}});
+  TestResponseHolder retry_response;
+  session->Generate(mojom::GenerateOptions::New(), retry_response.BindRemote());
+  retry_response.WaitForCompletion();
+  EXPECT_TRUE(retry_response.complete());
+  ASSERT_EQ(retry_response.tool_calls().size(), 1u);
+  EXPECT_EQ(retry_response.tool_calls()[0]->call_id, "dup_id");
+}
+
+TEST_F(OnDeviceModelServiceTest, MultipleDeclaredToolsAndMultipleValidBatches) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  session->Append(MakeInput({ml::Token::kSystem, MakeToolDeclaration("tool_a"),
+                             MakeToolDeclaration("tool_b"), ml::Token::kEnd}),
+                  {});
+
+  fake_ml::ScopedFakeToolCalls override({
+      {fake_ml::FakeToolCall("call_a", "tool_a")},
+      {fake_ml::FakeToolCall("call_b", "tool_b")},
+  });
+  TestResponseHolder response;
+  session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+  response.WaitForCompletion();
+
+  EXPECT_TRUE(response.complete());
+  ASSERT_EQ(response.tool_calls().size(), 2u);
+  EXPECT_EQ(response.tool_calls()[0]->call_id, "call_a");
+  EXPECT_EQ(response.tool_calls()[0]->name, "tool_a");
+  EXPECT_EQ(response.tool_calls()[1]->call_id, "call_b");
+  EXPECT_EQ(response.tool_calls()[1]->name, "tool_b");
 }
 
 #if defined(ENABLE_ON_DEVICE_CONSTRAINTS)

@@ -32,7 +32,9 @@ void TestResponseHolder::OnComplete(mojom::ResponseSummaryPtr summary) {
 
 void TestResponseHolder::OnToolCalls(
     std::vector<mojom::ToolCallPtr> tool_calls) {
-  tool_calls_ = std::move(tool_calls);
+  for (auto& tool_call : tool_calls) {
+    tool_calls_.push_back(std::move(tool_call));
+  }
 }
 
 void TestResponseHolder::DisconnectOnMessage() {

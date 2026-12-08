@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -44,6 +45,7 @@
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
 #include "services/on_device_model/public/mojom/on_device_model_service.mojom.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "base/apple/foundation_util.h"
@@ -163,12 +165,10 @@ class Responder final {
       mojo::PendingRemote<on_device_model::mojom::StreamingResponder> responder,
       base::OnceClosure on_complete,
       SessionAccessor::Ptr session,
-      base::RepeatingClosure on_tool_calls_emitted,
       bool add_output_tokens_to_context)
       : responder_(std::move(responder)),
         session_(std::move(session)),
         on_complete_(std::move(on_complete)),
-        on_tool_calls_emitted_(std::move(on_tool_calls_emitted)),
         owning_session_impl_(owning_session_impl),
         add_output_tokens_to_context_(add_output_tokens_to_context) {
     responder_.set_disconnect_handler(
@@ -191,12 +191,10 @@ class Responder final {
     std::vector<on_device_model::mojom::ToolCallPtr> mojo_tool_calls;
     mojo_tool_calls.reserve(output->tool_calls_size);
     for (const auto& call : tool_calls_span) {
-      if (!call.call_id || !call.name || !call.arguments_json) {
-        LOG(ERROR) << "Invalid tool call: missing call_id, name, or arguments.";
-        task_runner->PostTask(FROM_HERE,
-                              base::BindOnce(&Responder::Cancel, weak_ptr));
-        return;
-      }
+      CHECK(call.call_id);
+      CHECK(call.name);
+      CHECK(call.name[0] != '\0');
+      CHECK(call.arguments_json);
       auto tc = on_device_model::mojom::ToolCall::New();
       tc->call_id = call.call_id;
       tc->name = call.name;
@@ -204,8 +202,10 @@ class Responder final {
           base::JSONReader::Read(call.arguments_json, base::JSON_PARSE_RFC);
       if (!parsed.has_value() || !parsed->is_dict()) {
         LOG(ERROR) << "Invalid tool call arguments JSON.";
-        task_runner->PostTask(FROM_HERE,
-                              base::BindOnce(&Responder::Cancel, weak_ptr));
+        task_runner->PostTask(
+            FROM_HERE,
+            base::BindOnce(&Responder::OnError, weak_ptr,
+                           on_device_model::mojom::GenerateError::kUnknown));
         return;
       }
       tc->arguments = std::move(parsed->GetDict());
@@ -277,6 +277,7 @@ class Responder final {
   }
 
   void OnError(on_device_model::mojom::GenerateError error) {
+    CHECK(responder_);
     responder_.ResetWithReason(static_cast<uint32_t>(error), "Error");
     Cancel();
   }
@@ -290,22 +291,39 @@ class Responder final {
     }
   }
 
-  // Forwards tool calls and notifies that tool responses are now expected.
+  // Validates and forwards tool calls emitted by the model.
   void OnToolCalls(
       std::vector<on_device_model::mojom::ToolCallPtr> tool_calls) {
-    // Tool calls should only arrive when tool declarations were provided.
-    if (!on_tool_calls_emitted_) {
-      Cancel();
-      return;
+    CHECK(responder_);
+    CHECK(session_);
+    CHECK(!tool_calls.empty());
+    const absl::flat_hash_set<std::string>& declared_tool_names =
+        owning_session_impl_->declared_tool_names_;
+    absl::flat_hash_set<std::string_view> batch_call_ids;
+    batch_call_ids.reserve(tool_calls.size());
+    for (const auto& tc : tool_calls) {
+      // Tool-use models use constrained decoding over declared tool names.
+      CHECK(declared_tool_names.contains(tc->name));
+      if (emitted_tool_call_ids_.contains(tc->call_id) ||
+          !batch_call_ids.insert(tc->call_id).second) {
+        LOG(ERROR) << "Invalid tool call: duplicate call_id '" << tc->call_id
+                   << "'.";
+        OnError(on_device_model::mojom::GenerateError::kUnknown);
+        return;
+      }
+    }
+    for (std::string_view call_id : batch_call_ids) {
+      emitted_tool_call_ids_.emplace(call_id);
     }
     RecordFirstToken();
     responder_->OnToolCalls(std::move(tool_calls));
-    on_tool_calls_emitted_.Run();
   }
 
   void OnOutput(std::optional<std::string> text,
                 std::optional<std::string> thought,
                 int tokens_decoded) {
+    CHECK(responder_);
+    CHECK(session_);
     if (text || thought) {
       auto chunk = on_device_model::mojom::ResponseChunk::New();
       if (text) {
@@ -319,7 +337,7 @@ class Responder final {
       }
       chunk->execution_duration = TakeElapsedSinceLastReport();
       responder_->OnResponse(std::move(chunk));
-    } else if (session_) {
+    } else {
       if (first_token_time_ == base::TimeTicks()) {
         // Ends the `TTFT` trace if no visible text or tool call token was ever
         // emitted.
@@ -339,6 +357,10 @@ class Responder final {
       } else {
         // Delete the session immediately to free up any resources.
         session_ = nullptr;
+      }
+
+      if (!emitted_tool_call_ids_.empty()) {
+        owning_session_impl_->awaiting_tool_responses_ = true;
       }
 
       auto summary = on_device_model::mojom::ResponseSummary::New();
@@ -369,10 +391,13 @@ class Responder final {
   }
 
   void Cancel() {
+    // Drop any queued model-thread output tasks so they cannot run after
+    // cancellation or error.
+    weak_ptr_factory_.InvalidateWeakPtrs();
     // Must call `cancel_` before `session_` is destroyed or else `session_`'s
     // destructor will block cancel until the decode task is complete.
     if (cancel_) {
-      cancel_();
+      std::exchange(cancel_, {})();
     }
     session_ = nullptr;
     if (!on_complete_.is_null()) {
@@ -397,7 +422,7 @@ class Responder final {
   SessionAccessor::Ptr session_;
   ChromeMLCancelFn cancel_;
   base::OnceClosure on_complete_;
-  base::RepeatingClosure on_tool_calls_emitted_;
+  absl::flat_hash_set<std::string> emitted_tool_call_ids_;
   // `raw_ptr` is safe here because `owning_session_impl_` owns `this`.
   raw_ptr<SessionImpl> owning_session_impl_;
   bool add_output_tokens_to_context_;
@@ -742,16 +767,15 @@ void SessionImpl::Append(
   // Scan input pieces for tool declarations and responses. Commit the updated
   // state only once the append completes so failed or cancelled appends don't
   // leave it out of sync with the model.
-  bool has_tool_declaration = false;
+  std::vector<std::string> declared_tool_names;
   bool has_tool_response = false;
   for (const auto& piece : options->input->pieces) {
-    if (has_tool_declaration && has_tool_response) {
-      break;
-    }
     if (piece->is_tool_declaration()) {
-      has_tool_declaration = true;
-    }
-    if (piece->is_tool_response()) {
+      const std::string& name = piece->get_tool_declaration()->name;
+      if (!name.empty()) {
+        declared_tool_names.push_back(name);
+      }
+    } else if (piece->is_tool_response()) {
       // TODO(crbug.com/422803232): Tally expected tool responses and validate
       // call_ids instead of clearing on any tool response.
       has_tool_response = true;
@@ -759,17 +783,17 @@ void SessionImpl::Append(
   }
   auto on_context_saved = base::BindOnce(
       [](SessionImpl* self, std::optional<std::string> prefix,
-         bool has_tool_declaration, bool has_tool_response) {
+         std::vector<std::string> declared_tool_names, bool has_tool_response) {
         self->model_response_prefix_ = std::move(prefix);
-        if (has_tool_declaration) {
-          self->has_tool_declarations_ = true;
+        for (auto& name : declared_tool_names) {
+          self->declared_tool_names_.insert(std::move(name));
         }
         if (has_tool_response) {
           self->awaiting_tool_responses_ = false;
         }
       },
       base::Unretained(this), std::move(model_response_prefix),
-      has_tool_declaration, has_tool_response);
+      std::move(declared_tool_names), has_tool_response);
   auto context_holder = std::make_unique<ContextHolder>(
       std::move(client),
       base::BindOnce(&SessionImpl::RemoveContext, base::Unretained(this)),
@@ -807,16 +831,9 @@ void SessionImpl::Generate(
   auto cloned = session_->Clone();
   auto cloned_raw = cloned.get();  // For Generate after std::move
 
-  // Create tool-call emitted closure when tool declarations were provided.
-  base::RepeatingClosure on_tool_calls_emitted;
-  if (has_tool_declarations_) {
-    on_tool_calls_emitted = base::BindRepeating(
-        [](bool* flag) { *flag = true; }, &awaiting_tool_responses_);
-  }
-
   responder_ = std::make_unique<Responder>(
       this, std::move(response), std::move(on_complete), std::move(cloned),
-      std::move(on_tool_calls_emitted), options->add_output_tokens_to_context);
+      options->add_output_tokens_to_context);
 
   TRACE_EVENT_BEGIN("optimization_guide", "Decode", responder_->perfetto_id());
   TRACE_EVENT_BEGIN("optimization_guide", "TTFT", responder_->perfetto_id());
@@ -904,7 +921,7 @@ std::unique_ptr<on_device_model::BackendSession> SessionImpl::Clone() {
   TRACE_EVENT("optimization_guide", "SessionImpl::Clone");
   auto clone = std::make_unique<SessionImpl>(*executor_, session_->Clone(),
                                              max_tokens_, adaptation_id_);
-  clone->has_tool_declarations_ = has_tool_declarations_;
+  clone->declared_tool_names_ = declared_tool_names_;
   clone->awaiting_tool_responses_ = awaiting_tool_responses_;
   return clone;
 }
