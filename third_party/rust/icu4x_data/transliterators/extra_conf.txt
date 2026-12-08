@@ -15,8 +15,8 @@
 #
 # After editing this file, regenerate baked ICU4X data via:
 #   python3 tools/crates/run_icu4x_datagen.py generate
-# While the legacy `!BUILDFLAG(BUILD_RUST_TRANSLIT)` ICU4C fallback remains in
-# //base/i18n/transliterator.cc, keep `CustomRulesForBcp47Id` in sync as well.
+# While the legacy ICU4C fallback remains in //base/i18n/transliterator.cc,
+# keep `CustomRulesForBcp47Id` in sync as well.
 
 # Letter confusables:
 # {U+00E6 (æ), U+04D5 (ӕ)} => "ae"

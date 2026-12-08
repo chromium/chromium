@@ -12,7 +12,8 @@
 #include <vector>
 
 #include "base/containers/span.h"
-#include "base/i18n/transliterator_buildflags.h"
+#include "base/feature_list.h"
+#include "base/i18n/icubridge/features.h"
 #include "base/i18n/unicodestring.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
@@ -394,24 +395,24 @@ TEST(FoldToOrdinaryWidthTest, String) {
   const std::u16string fullwidth_then_trail = {0xFF21, 0xDF0E};
   const std::u16string unpaired_unchanged = {0xD841, u'a', 0xDF0E};
   const std::u16string between_unpaired = {0xD841, 0xFF21, 0xDF0E};
-#if BUILDFLAG(BUILD_RUST_TRANSLIT)
-  EXPECT_EQ(FoldToOrdinaryWidth(lone_lead), u"\uFFFD");
-  EXPECT_EQ(FoldToOrdinaryWidth(lone_trail), u"\uFFFD");
-  EXPECT_EQ(FoldToOrdinaryWidth(lead_then_fullwidth), u"\uFFFDA");
-  EXPECT_EQ(FoldToOrdinaryWidth(fullwidth_then_trail), u"A\uFFFD");
-  EXPECT_EQ(FoldToOrdinaryWidth(unpaired_unchanged), u"\uFFFDa\uFFFD");
-  EXPECT_EQ(FoldToOrdinaryWidth(between_unpaired), u"\uFFFDA\uFFFD");
-#else
-  EXPECT_EQ(FoldToOrdinaryWidth(lone_lead), std::nullopt);
-  EXPECT_EQ(FoldToOrdinaryWidth(lone_trail), std::nullopt);
-  EXPECT_EQ(FoldToOrdinaryWidth(lead_then_fullwidth),
-            (std::u16string{0xD841, u'A'}));
-  EXPECT_EQ(FoldToOrdinaryWidth(fullwidth_then_trail),
-            (std::u16string{u'A', 0xDF0E}));
-  EXPECT_EQ(FoldToOrdinaryWidth(unpaired_unchanged), std::nullopt);
-  EXPECT_EQ(FoldToOrdinaryWidth(between_unpaired),
-            (std::u16string{0xD841, u'A', 0xDF0E}));
-#endif
+  if (base::FeatureList::IsEnabled(kUseIcu4xTransliterator)) {
+    EXPECT_EQ(FoldToOrdinaryWidth(lone_lead), u"\uFFFD");
+    EXPECT_EQ(FoldToOrdinaryWidth(lone_trail), u"\uFFFD");
+    EXPECT_EQ(FoldToOrdinaryWidth(lead_then_fullwidth), u"\uFFFDA");
+    EXPECT_EQ(FoldToOrdinaryWidth(fullwidth_then_trail), u"A\uFFFD");
+    EXPECT_EQ(FoldToOrdinaryWidth(unpaired_unchanged), u"\uFFFDa\uFFFD");
+    EXPECT_EQ(FoldToOrdinaryWidth(between_unpaired), u"\uFFFDA\uFFFD");
+  } else {
+    EXPECT_EQ(FoldToOrdinaryWidth(lone_lead), std::nullopt);
+    EXPECT_EQ(FoldToOrdinaryWidth(lone_trail), std::nullopt);
+    EXPECT_EQ(FoldToOrdinaryWidth(lead_then_fullwidth),
+              (std::u16string{0xD841, u'A'}));
+    EXPECT_EQ(FoldToOrdinaryWidth(fullwidth_then_trail),
+              (std::u16string{u'A', 0xDF0E}));
+    EXPECT_EQ(FoldToOrdinaryWidth(unpaired_unchanged), std::nullopt);
+    EXPECT_EQ(FoldToOrdinaryWidth(between_unpaired),
+              (std::u16string{0xD841, u'A', 0xDF0E}));
+  }
 }
 
 // Tests basic length-limiting behavior for `TruncateUTF16ToCodeUnitSize`.

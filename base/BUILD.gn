@@ -83,13 +83,7 @@ declare_args() {
   # only supported on iOS 64-bit architecture, but some project build //base
   # for 32-bit architecture.
   ios_stack_profiler_enabled = true
-
-  # Set to true to enable icu4x transliterator (not built in Cronet).
-  enable_rust_translit = false
 }
-
-assert(!enable_rust_translit || !is_cronet_build,
-       "enable_rust_translit is not supported in Cronet builds")
 
 # Mutex priority inheritance is disabled by default due to security
 # vulnerabilities in older versions of Linux kernel and glibc. However,
@@ -3321,13 +3315,7 @@ static_library("base_static") {
   }
 }
 
-buildflag_header("i18n_transliterator") {
-  header = "transliterator_buildflags.h"
-  header_dir = "base/i18n"
-  flags = [ "BUILD_RUST_TRANSLIT=$enable_rust_translit" ]
-}
-
-if (enable_rust_translit) {
+if (!is_cronet_build) {
   rust_static_library("i18n_transliterator_ffi") {
     allow_unsafe = true  # Needed for FFI that underpins the `cxx` crate.
     crate_root = "i18n/transliterator.rs"
@@ -3410,10 +3398,7 @@ component("i18n") {
       "i18n/unicode_string_util.cc",
       "i18n/unicode_string_util.h",
     ]
-    deps += [ ":i18n_transliterator" ]
-    if (enable_rust_translit) {
-      deps += [ ":i18n_transliterator_ffi" ]
-    }
+    deps += [ ":i18n_transliterator_ffi" ]
   }
   if (!is_debug) {
     configs -= [ "//build/config/compiler:default_optimization" ]
@@ -4382,10 +4367,6 @@ test("base_unittests") {
     # TODO(crbug.com/40158212): Move partition_alloc tests into its repository.
     "allocator/partition_allocator/src/partition_alloc:test_support",
   ]
-
-  if (!is_cronet_build) {
-    deps += [ ":i18n_transliterator" ]
-  }
 
   # TODO(https://crbug.com/532647976): Add test coverage to ChromeOS and Fuchsia
   # after fixing linking errors found by

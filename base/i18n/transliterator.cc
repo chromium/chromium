@@ -5,36 +5,31 @@
 #include "base/i18n/transliterator.h"
 
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/check.h"
-#include "base/i18n/transliterator_buildflags.h"
-
-#if BUILDFLAG(BUILD_RUST_TRANSLIT)
-#include "base/i18n/transliterator.rs.h"
-#include "base/strings/string_view_rust.h"
-#include "base/strings/utf_string_conversions.h"
-#include "third_party/rust/cxx/v1/cxx.h"
-#else
-#include <optional>
-
 #include "base/containers/fixed_flat_map.h"
+#include "base/feature_list.h"
+#include "base/i18n/icubridge/features.h"
+#include "base/i18n/transliterator.rs.h"
 #include "base/i18n/unicodestring.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_rust.h"
+#include "base/strings/utf_string_conversions.h"
 #include "third_party/icu/source/i18n/unicode/translit.h"
+#include "third_party/rust/cxx/v1/cxx.h"
+
 #if UCONFIG_NO_TRANSLITERATION
-#error \
-    "enable_rust_translit=false requires ICU4C transliteration (UCONFIG_NO_TRANSLITERATION=0)"
-#endif
+#error "ICU4C transliterator fallback requires UCONFIG_NO_TRANSLITERATION=0"
 #endif
 
 namespace base {
 namespace i18n {
 
-#if BUILDFLAG(BUILD_RUST_TRANSLIT)
 namespace {
 
 class ICU4XTransliterator : public Transliterator {
@@ -55,26 +50,6 @@ class ICU4XTransliterator : public Transliterator {
   rust::Box<translit_ffi::TransliteratorWrapper> delegate_;
 };
 
-}  // namespace
-
-std::unique_ptr<Transliterator> CreateTransliterator(std::string_view id) {
-  rust::Box<translit_ffi::TransliteratorWrapper> delegate =
-      translit_ffi::create_from_id(StringViewToRustSlice(id));
-  if (!translit_ffi::is_valid(*delegate)) {
-    DCHECK(false)
-        << "Unsupported transliterator ID '" << id
-        << "'; add to //tools/crates/icu4x_datagen/config.toml, run "
-           "`python3 tools/crates/run_icu4x_datagen.py generate`, and (if "
-           "using a legacy non-BCP-47 alias) map it in "
-           "//base/i18n/translit/custom_transliterator.rs.";
-    return nullptr;
-  }
-  return std::make_unique<ICU4XTransliterator>(std::move(delegate));
-}
-
-#else
-namespace {
-
 class ICUTransliterator : public Transliterator {
  public:
   explicit ICUTransliterator(std::unique_ptr<icu::Transliterator> delegate)
@@ -94,7 +69,7 @@ class ICUTransliterator : public Transliterator {
 // Legacy ICU4C copy of Chromium's custom `und-t-und-x0-*` UTS #35 rule sets
 // (pre-compiled for ICU4X via `//tools/crates/icu4x_datagen/config.toml` and
 // `//third_party/rust/icu4x_data/transliterators/*.txt`). Keep synchronized
-// until `!BUILDFLAG(BUILD_RUST_TRANSLIT)` is removed.
+// until the ICU4C transliterator fallback is removed.
 std::optional<std::string_view> CustomRulesForBcp47Id(std::string_view id) {
   static constexpr auto kCustomRules =
       base::MakeFixedFlatMap<std::string_view, std::string_view>({
@@ -140,7 +115,7 @@ std::optional<std::string_view> CustomRulesForBcp47Id(std::string_view id) {
           // in //base/i18n/transliterator_unittest.cc).
           // Keep in sync with
           // //third_party/rust/icu4x_data/transliterators/extra_conf.txt (the
-          // long-term home once `BUILD_RUST_TRANSLIT` is enabled).
+          // long-term home once the ICU4C transliterator fallback is removed).
           // IMPORTANT: Adding a digit-lookalike? Add it to `digit_lookalikes_`
           // in //components/url_formatter/spoof_checks/idn_spoof_checker.cc,
           // too.
@@ -253,6 +228,21 @@ std::optional<std::string_view> CustomRulesForBcp47Id(std::string_view id) {
 }  // namespace
 
 std::unique_ptr<Transliterator> CreateTransliterator(std::string_view id) {
+  if (base::FeatureList::IsEnabled(kUseIcu4xTransliterator)) {
+    rust::Box<translit_ffi::TransliteratorWrapper> delegate =
+        translit_ffi::create_from_id(StringViewToRustSlice(id));
+    if (!translit_ffi::is_valid(*delegate)) {
+      DCHECK(false)
+          << "Unsupported transliterator ID '" << id
+          << "'; add to //tools/crates/icu4x_datagen/config.toml, run "
+             "`python3 tools/crates/run_icu4x_datagen.py generate`, and (if "
+             "using a legacy non-BCP-47 alias) map it in "
+             "//base/i18n/translit/custom_transliterator.rs.";
+      return nullptr;
+    }
+    return std::make_unique<ICU4XTransliterator>(std::move(delegate));
+  }
+
   UParseError parse_err;
   UErrorCode err = U_ZERO_ERROR;
   icu::UnicodeString u_id(id.data(), id.length());
@@ -272,7 +262,6 @@ std::unique_ptr<Transliterator> CreateTransliterator(std::string_view id) {
   }
   return std::make_unique<ICUTransliterator>(std::move(delegate));
 }
-#endif  // BUILDFLAG(BUILD_RUST_TRANSLIT)
 
 }  // namespace i18n
 }  // namespace base

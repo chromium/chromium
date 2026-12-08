@@ -14,6 +14,9 @@ namespace base::i18n {
 // normalizer implementation has been removed, so this flag is a no-op.
 BASE_I18N_EXPORT BASE_DECLARE_FEATURE(kUseIcu4xNormalizer);
 
+// Feature to enable using ICU4X transliterator instead of ICU4C.
+BASE_I18N_EXPORT BASE_DECLARE_FEATURE(kUseIcu4xTransliterator);
+
 }  // namespace base::i18n
 
 #endif  // BASE_I18N_ICUBRIDGE_FEATURES_H_
