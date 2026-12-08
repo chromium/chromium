@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.recent_tabs.ui.TabItemProperties;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -171,16 +172,21 @@ public class RestoreTabsMediator {
      */
     public boolean setVisible(boolean isVisible, BottomSheetContent content) {
         assert mBottomSheetController != null;
-        if (isVisible) {
-            mBottomSheetController.addObserver(mBottomSheetDismissedObserver);
-            if (!mBottomSheetController.requestShowContent(content, true)) {
-                mBottomSheetController.removeObserver(mBottomSheetDismissedObserver);
-                return false;
-            }
-        } else {
+        if (!isVisible) {
             mBottomSheetController.hideContent(content, true);
+            return true;
         }
-        return true;
+        @ShowContentResult
+        int result =
+                mBottomSheetController.requestShowContentWithResult(content, /* animate= */ true);
+        if (result == ShowContentResult.SHOWN) {
+            mBottomSheetController.addObserver(mBottomSheetDismissedObserver);
+            return true;
+        }
+        if (result == ShowContentResult.QUEUED) {
+            mBottomSheetController.hideContent(content, /* animate= */ false);
+        }
+        return false;
     }
 
     /** Dismiss the bottom sheet */

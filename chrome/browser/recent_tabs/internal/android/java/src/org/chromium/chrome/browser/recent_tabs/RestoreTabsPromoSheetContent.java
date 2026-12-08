@@ -104,7 +104,10 @@ public class RestoreTabsPromoSheetContent implements BottomSheetContent {
     }
 
     @Override
-    public void destroy() {}
+    public void destroy() {
+        mBackPressStateChangedSupplier.set(false);
+        mBottomSheetController.removeObserver(mBottomSheetOpenedObserver);
+    }
 
     @Override
     public BottomSheetType getSheetType() {

@@ -8,7 +8,10 @@ import static androidx.test.espresso.matcher.ViewMatchers.assertThat;
 
 import static org.hamcrest.Matchers.instanceOf;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,6 +54,7 @@ import org.chromium.chrome.browser.recent_tabs.ui.TabItemProperties;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
@@ -122,17 +126,37 @@ public class RestoreTabsMediatorUnitTest {
 
     @Test
     public void testRestoreTabsMediator_isVisible() {
-        when(mBottomSheetController.requestShowContent(mBottomSheetContent, true)).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(mBottomSheetContent, true))
+                .thenReturn(ShowContentResult.SHOWN);
         Assert.assertTrue(mMediator.setVisible(true, mBottomSheetContent));
+        verify(mBottomSheetController).requestShowContentWithResult(mBottomSheetContent, true);
         verify(mBottomSheetController).addObserver(any(BottomSheetObserver.class));
+        verify(mBottomSheetController, never()).removeObserver(any(BottomSheetObserver.class));
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
     }
 
     @Test
-    public void testRestoreTabsMediator_isVisibleButDidNotShow() {
-        when(mBottomSheetController.requestShowContent(mBottomSheetContent, true))
-                .thenReturn(false);
+    public void testRestoreTabsMediator_isVisibleQueued() {
+        when(mBottomSheetController.requestShowContentWithResult(mBottomSheetContent, true))
+                .thenReturn(ShowContentResult.QUEUED);
         Assert.assertFalse(mMediator.setVisible(true, mBottomSheetContent));
-        verify(mBottomSheetController).removeObserver(any(BottomSheetObserver.class));
+        verify(mBottomSheetController).requestShowContentWithResult(mBottomSheetContent, true);
+        verify(mBottomSheetController).hideContent(mBottomSheetContent, false);
+        verify(mBottomSheetController, never()).addObserver(any(BottomSheetObserver.class));
+        verify(mBottomSheetController, never()).removeObserver(any(BottomSheetObserver.class));
+    }
+
+    @Test
+    public void testRestoreTabsMediator_isVisibleFailed() {
+        when(mBottomSheetController.requestShowContentWithResult(mBottomSheetContent, true))
+                .thenReturn(ShowContentResult.FAILED);
+        Assert.assertFalse(mMediator.setVisible(true, mBottomSheetContent));
+        verify(mBottomSheetController).requestShowContentWithResult(mBottomSheetContent, true);
+        verify(mBottomSheetController, never()).addObserver(any(BottomSheetObserver.class));
+        verify(mBottomSheetController, never()).removeObserver(any(BottomSheetObserver.class));
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
     }
 
     @Test

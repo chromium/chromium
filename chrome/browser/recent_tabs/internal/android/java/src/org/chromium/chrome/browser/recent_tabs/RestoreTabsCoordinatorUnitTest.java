@@ -26,17 +26,21 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.ArrayList;
@@ -53,8 +57,9 @@ public class RestoreTabsCoordinatorUnitTest {
     @Mock private TabCreatorManager mTabCreatorManager;
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private ForeignSessionHelper mForeignSessionHelper;
+    @Captor private ArgumentCaptor<BottomSheetObserver> mBottomSheetObserverCaptor;
 
-    private RestoreTabsCoordinator mCoordinator;
+    private @Nullable RestoreTabsCoordinator mCoordinator;
     private Activity mActivity;
     private PropertyModel mModel;
     private ViewFlipper mViewFlipperView;
@@ -73,7 +78,9 @@ public class RestoreTabsCoordinatorUnitTest {
 
     @After
     public void tearDown() {
-        mCoordinator.destroy();
+        if (mCoordinator != null) {
+            mCoordinator.destroy();
+        }
     }
 
     @Test
@@ -102,5 +109,13 @@ public class RestoreTabsCoordinatorUnitTest {
         when(mMediator.setVisible(anyBoolean(), any(RestoreTabsPromoSheetContent.class)))
                 .thenReturn(false);
         verify(mMediator).dismiss();
+    }
+
+    @Test
+    public void testRestoreTabsCoordinator_destroyRemovesSheetContentObserver() {
+        verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
+        mCoordinator.destroy();
+        mCoordinator = null;
+        verify(mBottomSheetController).removeObserver(mBottomSheetObserverCaptor.getValue());
     }
 }

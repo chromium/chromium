@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.recent_tabs;
 
+import static org.mockito.Mockito.verify;
+
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.CURRENT_SCREEN;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.ScreenType.DEVICE_SCREEN;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.ScreenType.HOME_SCREEN;
@@ -25,6 +27,8 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -33,6 +37,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.modelutil.PropertyModel;
 
 /** Unit tests for the RestoreTabsPromoSheetContent class. */
@@ -40,6 +45,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 public class RestoreTabsPromoSheetContentUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private BottomSheetController mBottomSheetController;
+    @Captor private ArgumentCaptor<BottomSheetObserver> mBottomSheetObserverCaptor;
 
     private final View mContentView = new View(ContextUtils.getApplicationContext());
     private final RecyclerView mRecyclerView =
@@ -232,5 +238,19 @@ public class RestoreTabsPromoSheetContentUnitTest {
         Assert.assertEquals(
                 R.string.restore_tabs_content_description,
                 mSheetContent.getSheetFullHeightAccessibilityStringId());
+    }
+
+    @Test
+    public void testSheetContent_destroyRemovesObserver() {
+        verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
+
+        mBottomSheetObserverCaptor
+                .getValue()
+                .onSheetOpened(BottomSheetController.StateChangeReason.NONE);
+        Assert.assertTrue(mSheetContent.getBackPressStateChangedSupplier().get());
+
+        mSheetContent.destroy();
+        Assert.assertFalse(mSheetContent.getBackPressStateChangedSupplier().get());
+        verify(mBottomSheetController).removeObserver(mBottomSheetObserverCaptor.getValue());
     }
 }

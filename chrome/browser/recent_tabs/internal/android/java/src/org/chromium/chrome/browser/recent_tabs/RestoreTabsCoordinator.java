@@ -99,6 +99,7 @@ public class RestoreTabsCoordinator {
     public void destroy() {
         mMediator.destroy();
         mMediator = null;
+        mContent.destroy();
         mRestoreTabsDetailScreenCoordinator.destroy();
         mRestoreTabsDetailScreenCoordinator = null;
     }
