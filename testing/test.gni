@@ -1195,6 +1195,12 @@ template("test") {
         "//build/win:default_exe_manifest",
       ]
 
+      if (is_mac) {
+        # Give tests MTE entitlements on arm64 macOS when enabled (a no-op
+        # otherwise).
+        deps += [ "//build/config/mac:mte_entitlements" ]
+      }
+
       write_runtime_deps = _runtime_deps_file
       deps += [ ":$_gen_runner_target" ]
 
