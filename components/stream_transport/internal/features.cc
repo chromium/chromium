@@ -47,4 +47,21 @@ BASE_FEATURE_PARAM(int,
                    &kBrowserActuatorProtoStreamTransport,
                    64);
 
+BASE_FEATURE(kBrowserActuatorUpstreamReplay, base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE_PARAM(int,
+                   kUpstreamReplayBufferMaxEntries,
+                   &kBrowserActuatorUpstreamReplay,
+                   64);
+
+BASE_FEATURE_PARAM(int,
+                   kUpstreamReplayBufferMaxBytes,
+                   &kBrowserActuatorUpstreamReplay,
+                   1024 * 1024);
+
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kUpstreamReplayBufferMaxAge,
+                   &kBrowserActuatorUpstreamReplay,
+                   base::Hours(1));
+
 }  // namespace stream_transport

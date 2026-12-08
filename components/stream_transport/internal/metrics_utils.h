@@ -11,6 +11,7 @@
 
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "components/stream_transport/public/common.h"
@@ -90,6 +91,32 @@ inline void RecordDownstreamControlCommand(DownstreamControlCommand command) {
 inline void RecordInitIngressSource(InitIngressSource ingress_source) {
   base::UmaHistogramEnumeration("StreamTransport.InitIngressSource",
                                 ingress_source);
+}
+
+// Why an upstream envelope was evicted from `UpstreamReplayBuffer` (or skipped
+// on insert because it exceeded a cap). These values are persisted to logs.
+// Entries should not be renumbered and numeric values should never be reused.
+//
+// LINT.IfChange(UpstreamReplayEvictionReason)
+enum class UpstreamReplayEvictionReason {
+  kCountCap = 0,
+  kByteCap = 1,
+  kAge = 2,
+  kOversized = 3,
+  kMaxValue = kOversized,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/stream_transport/enums.xml:StreamTransportUpstreamReplayEvictionReason)
+
+inline void RecordUpstreamReplayEviction(UpstreamReplayEvictionReason reason) {
+  base::UmaHistogramEnumeration("StreamTransport.UpstreamReplay.EvictionReason",
+                                reason);
+}
+
+inline void RecordUpstreamReplayBufferSize(size_t entries, size_t bytes) {
+  base::UmaHistogramCounts1000("StreamTransport.UpstreamReplay.BufferEntries",
+                               base::saturated_cast<int>(entries));
+  base::UmaHistogramCounts10M("StreamTransport.UpstreamReplay.BufferBytes",
+                              base::saturated_cast<int>(bytes));
 }
 
 // Tracks and records telemetry metrics for an in-flight upstream request.

@@ -25,6 +25,7 @@
 
 namespace browser_actuator {
 class ActuatorDownstreamMessage;
+class ActuatorUpstreamMessage;
 class TransportProbe;
 }  // namespace browser_actuator
 
@@ -97,14 +98,16 @@ class TransportChannelImpl : public TransportChannel,
       std::optional<int64_t> responding_to_sequence_number) override;
 
   // Sends the initial sequence-1 message for a client-initiated session before
-  // that session is registered locally or watched on the downstream stream.
-  // `session_id` must be a non-empty, client-generated session ID (at most
+  // that session is registered locally or watched on the downstream stream, and
+  // returns the assembled envelope so the caller can seed the session's replay
+  // buffer once the session graduates. `session_id` must be a non-empty,
+  // client-generated session ID (at most
   // `TransportSessionRegistryImpl::kMaxSessionIdLength` bytes) for an
   // unregistered client-initiated session. Callers should verify eligibility
   // via `TransportSessionRegistryImpl::CanCreateSession()` beforehand and
   // graduate the session via `CreateSession()` with
   // `InitIngressSource::kLocalChromeIngest` once the initial message succeeds.
-  void SendInitialUpstreamMessage(
+  browser_actuator::ActuatorUpstreamMessage SendInitialUpstreamMessage(
       std::string_view session_id,
       PayloadType payload_type,
       const google::protobuf::MessageLite& message,
@@ -112,18 +115,13 @@ class TransportChannelImpl : public TransportChannel,
 
   // Sends a fire-and-forget upstream message for an unregistered session
   // (e.g. a `CloseSession` cleanup command after a cancelled or rejected
-  // handshake where sequence 1 already succeeded on the server).
+  // handshake where sequence 1 already succeeded on the server). Not buffered
+  // for replay.
   void SendUnregisteredUpstreamMessage(
       std::string_view session_id,
       int64_t client_sequence_number,
       PayloadType payload_type,
-      const google::protobuf::MessageLite& message) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    DispatchUpstreamMessage(session_id, client_sequence_number,
-                            /*responding_to_sequence_number=*/std::nullopt,
-                            payload_type, message,
-                            InitialSendCompleteCallback());
-  }
+      const google::protobuf::MessageLite& message);
 
   // MessageStreamClient::Observer:
   void OnStreamMessage(const std::string& message) override;
@@ -161,15 +159,17 @@ class TransportChannelImpl : public TransportChannel,
   std::string BuildWatchSessionsRequestBodyForTesting();
 
  private:
-  // Dispatches an upstream message and notifies observers. Invokes `callback`
-  // asynchronously with the result.
-  void DispatchUpstreamMessage(
+  // Dispatches an upstream message, optionally buffers the assembled envelope
+  // in the session's replay buffer before notifying observers, and returns the
+  // assembled envelope. Invokes `callback` asynchronously with the result.
+  browser_actuator::ActuatorUpstreamMessage DispatchUpstreamMessage(
       std::string_view session_id,
       int64_t client_sequence_number,
       std::optional<int64_t> responding_to_sequence_number,
       PayloadType payload_type,
       const google::protobuf::MessageLite& message,
-      InitialSendCompleteCallback callback);
+      InitialSendCompleteCallback callback,
+      bool buffer_for_replay);
 
   // Closes the underlying stream connection.
   void Disconnect();

@@ -24,12 +24,14 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/stream_transport/internal/downstream_message_sequencer.h"
+#include "components/stream_transport/internal/upstream_replay_buffer.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_handler_factory_registry.h"
 #include "components/stream_transport/public/transport_session.h"
 
 namespace browser_actuator {
 class ActuatorDownstreamTypedPayload;
+class ActuatorUpstreamMessage;
 }  // namespace browser_actuator
 
 namespace stream_transport {
@@ -170,6 +172,16 @@ class TransportSessionImpl : public TransportSession,
     return ++client_sequence_number_;
   }
 
+  // Stores a sent upstream envelope in the session's replay buffer when
+  // `kBrowserActuatorUpstreamReplay` is enabled.
+  void BufferUpstreamMessage(
+      const browser_actuator::ActuatorUpstreamMessage& envelope);
+
+  UpstreamReplayBuffer& replay_buffer_for_testing() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return replay_buffer_;
+  }
+
   base::WeakPtr<TransportSessionImpl> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
@@ -224,6 +236,7 @@ class TransportSessionImpl : public TransportSession,
   size_t consecutive_buffer_full_errors_ GUARDED_BY_CONTEXT(sequence_checker_) =
       0;
   int64_t client_sequence_number_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
+  UpstreamReplayBuffer replay_buffer_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<int64_t> dispatching_sequence_number_
       GUARDED_BY_CONTEXT(sequence_checker_);
 

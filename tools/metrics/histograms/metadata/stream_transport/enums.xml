@@ -59,6 +59,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/stream_transport/public/common.h:InitIngressSource) -->
 
+<!-- LINT.IfChange(StreamTransportUpstreamReplayEvictionReason) -->
+
+<enum name="StreamTransportUpstreamReplayEvictionReason">
+  <int value="0" label="CountCap"/>
+  <int value="1" label="ByteCap"/>
+  <int value="2" label="Age"/>
+  <int value="3" label="Oversized"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/stream_transport/internal/metrics_utils.h:UpstreamReplayEvictionReason) -->
+
 </enums>
 
 </histogram-configuration>

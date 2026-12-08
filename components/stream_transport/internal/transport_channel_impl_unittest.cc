@@ -14,23 +14,28 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/stream_transport/internal/control_transport_handler.h"
 #include "components/stream_transport/internal/downstream_message_sequencer.h"
+#include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/internal/transport_message_observer.h"
 #include "components/stream_transport/internal/transport_session_impl.h"
 #include "components/stream_transport/internal/transport_session_registry_impl.h"
 #include "components/stream_transport/internal/upstream_message_client/upstream_message_client.h"
+#include "components/stream_transport/internal/upstream_replay_buffer.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/payload_type_mapping.h"
 #include "components/stream_transport/public/proto_stream/message_stream_client.h"
@@ -1470,6 +1475,138 @@ TEST_F(TransportChannelImplNoAuthTest,
   ASSERT_EQ(observer.received_http_response_codes.size(), 2u);
   EXPECT_EQ(observer.received_http_response_codes[0], 0);
   EXPECT_EQ(observer.received_http_response_codes[1], -1);
+}
+
+browser_actuator::ControlCommand MakeStartSessionAckCommand() {
+  browser_actuator::ControlCommand command;
+  command.mutable_start_session_ack();
+  return command;
+}
+
+TEST_F(TransportChannelImplTest,
+       DispatchUpstreamMessageBuffersBeforeNotifyingObservers) {
+  TransportSessionImpl* session = GetSessionRegistryImpl()->CreateSession(
+      "s1", InitIngressSource::kUnspecified);
+  ASSERT_NE(session, nullptr);
+
+  class BufferCheckingObserver : public TransportMessageObserver {
+   public:
+    // `session` must be non-null and outlive this observer.
+    explicit BufferCheckingObserver(TransportSessionImpl* session)
+        : session_(CHECK_DEREF(session)) {}
+    void OnDownstreamMessage(std::string_view /*session_id*/,
+                             const browser_actuator::ActuatorDownstreamMessage&,
+                             DownstreamDeliveryStatus) override {}
+    void OnUpstreamMessage(std::string_view /*session_id*/,
+                           const browser_actuator::ActuatorUpstreamMessage& msg,
+                           int http_response_code) override {
+      if (http_response_code == 0) {
+        const UpstreamReplayBuffer::Stats stats =
+            session_->replay_buffer_for_testing().GetStats();
+        buffered_at_dispatch_time_ = stats.buffered_entries;
+        newest_seq_at_dispatch_time_ = stats.newest_sequence_number;
+        EXPECT_EQ(newest_seq_at_dispatch_time_, msg.client_sequence_number());
+      }
+    }
+
+    size_t buffered_at_dispatch_time() const {
+      return buffered_at_dispatch_time_;
+    }
+    int64_t newest_seq_at_dispatch_time() const {
+      return newest_seq_at_dispatch_time_;
+    }
+
+   private:
+    const raw_ref<TransportSessionImpl> session_;
+    size_t buffered_at_dispatch_time_ = 0;
+    int64_t newest_seq_at_dispatch_time_ = 0;
+  };
+
+  BufferCheckingObserver observer(session);
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&observer);
+  observation.Observe(channel_.get());
+
+  channel_->SendUpstreamMessage("s1", PayloadType::kControl,
+                                MakeStartSessionAckCommand(),
+                                /*responding_to_sequence_number=*/std::nullopt);
+
+  EXPECT_EQ(observer.buffered_at_dispatch_time(), 1u);
+  EXPECT_EQ(observer.newest_seq_at_dispatch_time(), 1);
+
+  const UpstreamReplayBuffer::Stats stats =
+      session->replay_buffer_for_testing().GetStats();
+  EXPECT_EQ(stats.buffered_entries, 1u);
+  EXPECT_EQ(stats.oldest_sequence_number, 1);
+  EXPECT_EQ(stats.newest_sequence_number, 1);
+  EXPECT_GT(stats.buffered_bytes, 0u);
+}
+
+TEST_F(TransportChannelImplNoAuthTest,
+       DispatchUpstreamMessageBuffersLocallyFailedSend) {
+  TransportSessionImpl* session = GetSessionRegistryImpl()->CreateSession(
+      "s1", InitIngressSource::kUnspecified);
+  ASSERT_NE(session, nullptr);
+
+  RecordingMessageObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&observer);
+  observation.Observe(channel_.get());
+
+  channel_->SendUpstreamMessage("s1", PayloadType::kControl,
+                                MakeStartSessionAckCommand(),
+                                /*responding_to_sequence_number=*/std::nullopt);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return observer.received_http_response_codes.size() >= 2u; }));
+
+  EXPECT_THAT(observer.received_http_response_codes,
+              testing::ElementsAre(0, -1));
+
+  const UpstreamReplayBuffer::Stats stats =
+      session->replay_buffer_for_testing().GetStats();
+  EXPECT_EQ(stats.buffered_entries, 1u);
+  EXPECT_EQ(stats.oldest_sequence_number, 1);
+  EXPECT_EQ(stats.newest_sequence_number, 1);
+  EXPECT_GT(stats.buffered_bytes, 0u);
+}
+
+TEST_F(TransportChannelImplTest, SendUnregisteredUpstreamMessageIsNotBuffered) {
+  TransportSessionImpl* session = GetSessionRegistryImpl()->CreateSession(
+      "s1", InitIngressSource::kUnspecified);
+  ASSERT_NE(session, nullptr);
+
+  browser_actuator::ControlCommand command;
+  command.mutable_close_session();
+  channel_->SendUnregisteredUpstreamMessage("s1", /*client_sequence_number=*/2,
+                                            PayloadType::kControl, command);
+
+  EXPECT_EQ(session->replay_buffer_for_testing().GetStats().buffered_entries,
+            0u);
+}
+
+struct DisableUpstreamReplayFeature {
+  DisableUpstreamReplayFeature() {
+    feature_list.InitAndDisableFeature(kBrowserActuatorUpstreamReplay);
+  }
+  base::test::ScopedFeatureList feature_list;
+};
+
+class TransportChannelImplUpstreamReplayDisabledTest
+    : private DisableUpstreamReplayFeature,
+      public TransportChannelImplTest {};
+
+TEST_F(TransportChannelImplUpstreamReplayDisabledTest,
+       DispatchUpstreamMessageDoesNotBufferWhenFeatureDisabled) {
+  TransportSessionImpl* session = GetSessionRegistryImpl()->CreateSession(
+      "s1", InitIngressSource::kUnspecified);
+  ASSERT_NE(session, nullptr);
+
+  channel_->SendUpstreamMessage("s1", PayloadType::kControl,
+                                MakeStartSessionAckCommand(),
+                                /*responding_to_sequence_number=*/std::nullopt);
+
+  EXPECT_EQ(session->replay_buffer_for_testing().GetStats().buffered_entries,
+            0u);
 }
 
 }  // namespace

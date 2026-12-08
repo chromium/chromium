@@ -46,6 +46,24 @@ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kBrowserActuatorUpstreamTimeout);
 
 // Maximum number of concurrent in-flight upstream HTTP POST requests.
 BASE_DECLARE_FEATURE_PARAM(int, kMaxPendingUpstreamRequests);
+
+// Controls whether each transport session retains a bounded in-memory replay
+// buffer of recent upstream envelopes so the server can request resends after
+// recovery. On by default; serves as a kill switch and as the anchor for the
+// replay buffer tuning params below.
+BASE_DECLARE_FEATURE(kBrowserActuatorUpstreamReplay);
+
+// Maximum number of upstream envelopes kept per session in
+// `UpstreamReplayBuffer`.
+BASE_DECLARE_FEATURE_PARAM(int, kUpstreamReplayBufferMaxEntries);
+
+// Maximum total serialized byte size of upstream envelopes kept per session in
+// `UpstreamReplayBuffer`.
+BASE_DECLARE_FEATURE_PARAM(int, kUpstreamReplayBufferMaxBytes);
+
+// Maximum age of a buffered upstream envelope in `UpstreamReplayBuffer`.
+// Non-positive values disable retention (fail closed).
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kUpstreamReplayBufferMaxAge);
 }  // namespace stream_transport
 
 #endif  // COMPONENTS_STREAM_TRANSPORT_INTERNAL_FEATURES_H_

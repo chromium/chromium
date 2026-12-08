@@ -16,6 +16,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -23,6 +24,7 @@
 #include "base/types/expected.h"
 #include "components/sharing_message/proto/actuator_downstream_message.pb.h"
 #include "components/stream_transport/internal/downstream_message_sequencer.h"
+#include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/metrics_utils.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/public/payload_type_mapping.h"
@@ -108,6 +110,15 @@ TransportSessionImpl::~TransportSessionImpl() {
 std::string_view TransportSessionImpl::GetSessionId() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return session_id_;
+}
+
+void TransportSessionImpl::BufferUpstreamMessage(
+    const browser_actuator::ActuatorUpstreamMessage& envelope) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!base::FeatureList::IsEnabled(kBrowserActuatorUpstreamReplay)) {
+    return;
+  }
+  replay_buffer_.Add(envelope);
 }
 
 base::expected<void, SendUpstreamMessageError>

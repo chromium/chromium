@@ -50,6 +50,25 @@ source_set("probe_payload") {
   ]
 }
 
+source_set("upstream_replay_buffer") {
+  visibility = [ ":*" ]
+
+  sources = [
+    "upstream_replay_buffer.cc",
+    "upstream_replay_buffer.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//components/stream_transport/internal/proto",
+  ]
+
+  deps = [
+    ":features",
+    ":metrics_utils",
+  ]
+}
+
 source_set("session_stream_recorder") {
   visibility = [
     ":*",
@@ -103,6 +122,7 @@ source_set("channel") {
 
   public_deps = [
     ":session_stream_recorder",
+    ":upstream_replay_buffer",
     "//components/sharing_message/proto",
     "//components/stream_transport/public",
     "//components/stream_transport/public:payload_type_mapping",
@@ -139,6 +159,7 @@ source_set("service") {
   public_deps = [
     "//base",
     "//components/signin/public/identity_manager",
+    "//components/stream_transport/internal/proto",
     "//components/stream_transport/public:service",
     "//url",
   ]
@@ -148,7 +169,6 @@ source_set("service") {
     ":features",
     ":session_stream_recorder",
     "//components/signin/public/base",
-    "//components/stream_transport/internal/proto",
     "//components/stream_transport/internal/upstream_message_client",
     "//components/stream_transport/public",
     "//components/stream_transport/public/proto_stream",
@@ -163,6 +183,7 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
+    "client_session_starter_unittest.cc",
     "control_transport_handler_unittest.cc",
     "downstream_message_sequencer_unittest.cc",
     "probe_payload_unittest.cc",
@@ -175,6 +196,7 @@ source_set("unit_tests") {
     "transport_service_integration_unittest.cc",
     "transport_session_impl_unittest.cc",
     "transport_session_registry_impl_unittest.cc",
+    "upstream_replay_buffer_unittest.cc",
   ]
 
   deps = [
@@ -184,6 +206,7 @@ source_set("unit_tests") {
     ":probe_payload",
     ":service",
     ":session_stream_recorder",
+    ":upstream_replay_buffer",
     "test_support",
     "//base",
     "//base/test:test_support",
@@ -225,6 +248,7 @@ group("isolation_check") {
     ":probe_payload",
     ":service",
     ":session_stream_recorder",
+    ":upstream_replay_buffer",
     "proto",
     "proto:transport_messages_extras",
     "proto_stream:isolation_check",

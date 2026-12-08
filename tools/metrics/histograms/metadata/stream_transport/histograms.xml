@@ -179,6 +179,48 @@ chromium-metrics-reviews@google.com.
   <token key="PayloadType" variants="StreamTransportPayloadType"/>
 </histogram>
 
+<histogram name="StreamTransport.UpstreamReplay.BufferBytes" units="bytes"
+    expires_after="2027-10-01">
+  <owner>andylky@google.com</owner>
+  <owner>wenyufu@chromium.org</owner>
+  <owner>anushamuley@google.com</owner>
+  <owner>src/components/stream_transport/OWNERS</owner>
+  <summary>
+    Records the total serialized byte size retained in a session's
+    UpstreamReplayBuffer immediately after an upstream envelope is processed by
+    UpstreamReplayBuffer::Add. Recorded once per dispatched upstream message for
+    a registered session when kBrowserActuatorUpstreamReplay is enabled.
+  </summary>
+</histogram>
+
+<histogram name="StreamTransport.UpstreamReplay.BufferEntries" units="entries"
+    expires_after="2027-10-01">
+  <owner>andylky@google.com</owner>
+  <owner>wenyufu@chromium.org</owner>
+  <owner>anushamuley@google.com</owner>
+  <owner>src/components/stream_transport/OWNERS</owner>
+  <summary>
+    Records the number of upstream envelopes retained in a session's
+    UpstreamReplayBuffer immediately after an upstream envelope is processed by
+    UpstreamReplayBuffer::Add. Recorded once per dispatched upstream message for
+    a registered session when kBrowserActuatorUpstreamReplay is enabled.
+  </summary>
+</histogram>
+
+<histogram name="StreamTransport.UpstreamReplay.EvictionReason"
+    enum="StreamTransportUpstreamReplayEvictionReason"
+    expires_after="2027-10-01">
+  <owner>andylky@google.com</owner>
+  <owner>wenyufu@chromium.org</owner>
+  <owner>anushamuley@google.com</owner>
+  <owner>src/components/stream_transport/OWNERS</owner>
+  <summary>
+    Records why an upstream envelope was evicted from UpstreamReplayBuffer (or
+    skipped on insert because it exceeded a cap). Recorded once per evicted or
+    rejected envelope when kBrowserActuatorUpstreamReplay is enabled.
+  </summary>
+</histogram>
+
 </histograms>
 
 </histogram-configuration>

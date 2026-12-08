@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,6 +17,7 @@
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/containers/flat_map.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
@@ -25,6 +27,7 @@
 #include "base/types/expected.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/internal/transport_channel_impl.h"
 #include "components/stream_transport/internal/transport_session_impl.h"
@@ -195,10 +198,18 @@ TransportSession* ClientSessionStarter::StartClientSession(
       start_id, PendingStart{std::string(session_id), account_id,
                              std::move(pending_session), std::move(callback)});
 
-  channel_->SendInitialUpstreamMessage(
-      session_id, payload_type, message,
-      base::BindOnce(&ClientSessionStarter::OnInitialMessageSent,
-                     weak_ptr_factory_.GetWeakPtr(), start_id));
+  browser_actuator::ActuatorUpstreamMessage initial_envelope =
+      channel_->SendInitialUpstreamMessage(
+          session_id, payload_type, message,
+          base::BindOnce(&ClientSessionStarter::OnInitialMessageSent,
+                         weak_ptr_factory_.GetWeakPtr(), start_id));
+  if (base::FeatureList::IsEnabled(kBrowserActuatorUpstreamReplay)) {
+    if (auto it = pending_starts_.find(start_id); it != pending_starts_.end() &&
+                                                  !it->second.cancelled &&
+                                                  !it->second.aborted) {
+      it->second.initial_envelope.emplace(std::move(initial_envelope));
+    }
+  }
   return session_ptr;
 }
 
@@ -207,6 +218,7 @@ void ClientSessionStarter::CancelPendingStart(uint64_t start_id) {
   if (auto it = pending_starts_.find(start_id); it != pending_starts_.end()) {
     it->second.cancelled = true;
     it->second.callback.Reset();
+    it->second.initial_envelope.reset();
   }
 }
 
@@ -287,6 +299,11 @@ void ClientSessionStarter::OnInitialMessageSent(uint64_t start_id,
           .Run(base::unexpected(StartClientSessionError::kSessionLimitReached));
       return;
     }
+    if (entry.initial_envelope.has_value() && channel &&
+        channel->session_registry()->GetSessionImpl(entry.session_id) ==
+            session) {
+      session->BufferUpstreamMessage(*entry.initial_envelope);
+    }
     // Flush outbound messages buffered while pending in FIFO order before
     // invoking `callback`, so sequence numbers (2..N) stay ordered ahead of
     // any sends initiated from inside `callback`.
@@ -343,6 +360,7 @@ void ClientSessionStarter::AbortPendingStartsForAccountChange() {
     if (!entry.aborted) {
       entry.aborted = true;
       entry.pending_session->MarkClosed();
+      entry.initial_envelope.reset();
       PostFailedStart(id, StartClientSessionError::kChannelUnavailable);
     }
   }

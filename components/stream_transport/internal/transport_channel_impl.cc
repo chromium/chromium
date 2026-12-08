@@ -12,6 +12,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -25,6 +26,7 @@
 #include "components/sharing_message/proto/actuator_downstream_message.pb.h"
 #include "components/stream_transport/internal/control_transport_handler.h"
 #include "components/stream_transport/internal/downstream_message_sequencer.h"
+#include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/probe_transport_handler.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/internal/transport_handler_factory_registry_impl.h"
@@ -308,10 +310,11 @@ void TransportChannelImpl::SendUpstreamMessage(
   }
   DispatchUpstreamMessage(session_id, client_sequence_number,
                           validated_responding_to_seq, payload_type, message,
-                          base::DoNothing());
+                          base::DoNothing(), /*buffer_for_replay=*/true);
 }
 
-void TransportChannelImpl::SendInitialUpstreamMessage(
+browser_actuator::ActuatorUpstreamMessage
+TransportChannelImpl::SendInitialUpstreamMessage(
     std::string_view session_id,
     PayloadType payload_type,
     const google::protobuf::MessageLite& message,
@@ -323,18 +326,33 @@ void TransportChannelImpl::SendInitialUpstreamMessage(
   CHECK(!session_registry_->GetSessionImpl(session_id));
   // Initial message for a client-initiated session always has client sequence 1
   // and no `responding_to_sequence_number`.
-  DispatchUpstreamMessage(session_id, /*client_sequence_number=*/1,
-                          /*responding_to_sequence_number=*/std::nullopt,
-                          payload_type, message, std::move(callback));
+  return DispatchUpstreamMessage(session_id, /*client_sequence_number=*/1,
+                                 /*responding_to_sequence_number=*/std::nullopt,
+                                 payload_type, message, std::move(callback),
+                                 /*buffer_for_replay=*/false);
 }
 
-void TransportChannelImpl::DispatchUpstreamMessage(
+void TransportChannelImpl::SendUnregisteredUpstreamMessage(
+    std::string_view session_id,
+    int64_t client_sequence_number,
+    PayloadType payload_type,
+    const google::protobuf::MessageLite& message) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DispatchUpstreamMessage(session_id, client_sequence_number,
+                          /*responding_to_sequence_number=*/std::nullopt,
+                          payload_type, message, InitialSendCompleteCallback(),
+                          /*buffer_for_replay=*/false);
+}
+
+browser_actuator::ActuatorUpstreamMessage
+TransportChannelImpl::DispatchUpstreamMessage(
     std::string_view session_id,
     int64_t client_sequence_number,
     std::optional<int64_t> responding_to_sequence_number,
     PayloadType payload_type,
     const google::protobuf::MessageLite& message,
-    InitialSendCompleteCallback callback) {
+    InitialSendCompleteCallback callback,
+    bool buffer_for_replay) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // `SendUpstreamMessage()` can invoke its callback synchronously on immediate
   // OAuth failure before returning `upstream`, so `SyncSendState` buffers the
@@ -378,6 +396,13 @@ void TransportChannelImpl::DispatchUpstreamMessage(
               std::string(session_id), client_sequence_number));
 
   sync_state->data.in_sync_call = false;
+  if (buffer_for_replay &&
+      base::FeatureList::IsEnabled(kBrowserActuatorUpstreamReplay)) {
+    if (TransportSessionImpl* session =
+            session_registry_->GetSessionImpl(session_id)) {
+      session->BufferUpstreamMessage(upstream);
+    }
+  }
   observers_.Notify(&TransportMessageObserver::OnUpstreamMessage,
                     std::string_view(upstream.session_id()), upstream,
                     /*http_response_code=*/0);
@@ -391,6 +416,7 @@ void TransportChannelImpl::DispatchUpstreamMessage(
           base::BindOnce(std::move(sync_state->data.callback), response_code));
     }
   }
+  return upstream;
 }
 
 void TransportChannelImpl::NotifyDownstreamMessage(
