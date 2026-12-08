@@ -4,17 +4,25 @@
 
 #include "components/offline_pages/content/background_loader/background_loader_contents.h"
 
+#include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/functional/bind.h"
 #include "base/synchronization/waitable_event.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/window_container_type.mojom-shared.h"
+#include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_browser_context.h"
+#include "content/public/test/test_renderer_host.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace background_loader {
 
@@ -186,6 +194,58 @@ TEST_F(BackgroundLoaderContentsTest, CheckMediaAccessPermissionFalse) {
   ASSERT_FALSE(contents()->CheckMediaAccessPermission(
       nullptr /* contents */, url::Origin() /* security_origin */,
       blink::mojom::MediaStreamType::GUM_TAB_VIDEO_CAPTURE /* type */));
+}
+
+namespace {
+
+class NavigationStartObserver : public content::WebContentsObserver {
+ public:
+  explicit NavigationStartObserver(content::WebContents* web_contents)
+      : content::WebContentsObserver(web_contents) {}
+
+  void DidStartNavigation(
+      content::NavigationHandle* navigation_handle) override {
+    did_start_ = true;
+    url_ = navigation_handle->GetURL();
+    initiator_origin_ = navigation_handle->GetInitiatorOrigin();
+    is_renderer_initiated_ = navigation_handle->IsRendererInitiated();
+  }
+
+  bool did_start() const { return did_start_; }
+  const GURL& url() const { return url_; }
+  const std::optional<url::Origin>& initiator_origin() const {
+    return initiator_origin_;
+  }
+  bool is_renderer_initiated() const { return is_renderer_initiated_; }
+
+ private:
+  bool did_start_ = false;
+  GURL url_;
+  std::optional<url::Origin> initiator_origin_;
+  bool is_renderer_initiated_ = true;
+};
+
+}  // namespace
+
+TEST(BackgroundLoaderContentsLoadPageTest, SetsOpaqueInitiatorOrigin) {
+  content::BrowserTaskEnvironment task_environment;
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  content::TestBrowserContext browser_context;
+
+  auto contents = std::make_unique<BackgroundLoaderContents>(&browser_context);
+  NavigationStartObserver observer(contents->web_contents());
+
+  const GURL target_url("https://example.com/page");
+  contents->LoadPage(target_url);
+
+  EXPECT_TRUE(observer.did_start());
+  EXPECT_EQ(target_url, observer.url());
+  EXPECT_FALSE(observer.is_renderer_initiated());
+  ASSERT_TRUE(observer.initiator_origin().has_value());
+  EXPECT_TRUE(observer.initiator_origin()->opaque());
+
+  contents.reset();
+  task_environment.RunUntilIdle();
 }
 
 }  // namespace background_loader

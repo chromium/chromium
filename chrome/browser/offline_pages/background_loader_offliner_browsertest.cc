@@ -5,6 +5,7 @@
 #include "chrome/browser/offline_pages/background_loader_offliner.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
+#include "base/synchronization/lock.h"
 #include "base/test/bind.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -25,9 +27,12 @@
 #include "components/offline_pages/core/client_namespace_constants.h"
 #include "components/offline_pages/core/offline_page_model.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "net/http/http_request_headers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace offline_pages {
@@ -159,6 +164,73 @@ IN_PROC_BROWSER_TEST_F(BackgroundLoaderOfflinerBrowserTest,
   EXPECT_EQ(
       std::to_underlying(Offliner::RequestStatus::LOADING_FAILED_DOWNLOAD),
       std::to_underlying(test_future.Get<Offliner::RequestStatus>()));
+}
+
+// Regression test for crbug.com/590520021: background page loads must not be
+// treated as SameSite=Strict / Sec-Fetch-Site: none browser-initiated
+// navigations.
+IN_PROC_BROWSER_TEST_F(BackgroundLoaderOfflinerBrowserTest,
+                       DoesNotSendSameSiteStrictCookies) {
+  base::Lock lock;
+  std::optional<std::string> observed_cookie_header;
+  std::optional<std::string> observed_sec_fetch_site;
+
+  net::test_server::EmbeddedTestServer test_server;
+  test_server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != "/samesite_test.html") {
+          return nullptr;
+        }
+        {
+          base::AutoLock auto_lock(lock);
+          if (auto it = request.headers.find(net::HttpRequestHeaders::kCookie);
+              it != request.headers.end()) {
+            observed_cookie_header = it->second;
+          }
+          if (auto it = request.headers.find("Sec-Fetch-Site");
+              it != request.headers.end()) {
+            observed_sec_fetch_site = it->second;
+          }
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("text/html");
+        response->set_content("<html><body>Offline content</body></html>");
+        return response;
+      }));
+  ASSERT_TRUE(test_server.Start());
+
+  const GURL page_url = test_server.GetURL("/samesite_test.html");
+  Profile* profile = chrome_test_utils::GetProfile(this);
+  ASSERT_TRUE(content::SetCookie(profile, page_url,
+                                 "strict_cookie=1; SameSite=Strict"));
+  ASSERT_TRUE(
+      content::SetCookie(profile, page_url, "lax_cookie=1; SameSite=Lax"));
+
+  auto offliner = CreateOffliner();
+  ClientId client_id;
+  client_id.name_space = kAutoAsyncNamespace;
+  client_id.id = "test_samesite_id";
+
+  SavePageRequest request(12347 /* request_id */, page_url, client_id,
+                          base::Time::Now(), false /* user_requested */);
+
+  base::test::TestFuture<const SavePageRequest&, Offliner::RequestStatus>
+      test_future;
+  ASSERT_TRUE(offliner->LoadAndSave(
+      request, test_future.GetCallback(),
+      base::BindRepeating([](const SavePageRequest& req, int64_t bytes) {})));
+
+  EXPECT_EQ(std::to_underlying(Offliner::RequestStatus::SAVED),
+            std::to_underlying(test_future.Get<Offliner::RequestStatus>()));
+
+  base::AutoLock auto_lock(lock);
+  ASSERT_TRUE(observed_cookie_header.has_value());
+  EXPECT_THAT(*observed_cookie_header, testing::HasSubstr("lax_cookie=1"));
+  EXPECT_THAT(*observed_cookie_header,
+              testing::Not(testing::HasSubstr("strict_cookie=1")));
+  EXPECT_EQ(observed_sec_fetch_site, "cross-site");
 }
 
 }  // namespace offline_pages

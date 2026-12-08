@@ -8,9 +8,12 @@
 
 #include "build/build_config.h"
 #include "content/public/browser/media_stream_request.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
+#include "url/origin.h"
 
 namespace background_loader {
 
@@ -33,11 +36,14 @@ BackgroundLoaderContents::BackgroundLoaderContents(
 BackgroundLoaderContents::~BackgroundLoaderContents() = default;
 
 void BackgroundLoaderContents::LoadPage(const GURL& url) {
-  web_contents_->GetController().LoadURL(
-      url /* url to be loaded */,
-      content::Referrer() /* Default referrer policy, no referring url */,
-      ui::PAGE_TRANSITION_LINK /* page transition type: clicked on link */,
-      std::string() /* extra headers */);
+  content::NavigationController::LoadURLParams params(url);
+  params.transition_type = ui::PAGE_TRANSITION_LINK;
+  // Use an opaque initiator origin so background page loads are not treated as
+  // having a trusted/null initiator (which would attach SameSite=Strict cookies
+  // and Sec-Fetch-Site: none even when queued by untrusted web content via
+  // auto-fetch or intercepted downloads).
+  params.initiator_origin = url::Origin();
+  web_contents_->GetController().LoadURLWithParams(params);
 }
 
 void BackgroundLoaderContents::Cancel() {
