@@ -282,6 +282,8 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(
     kDefaultToMainFrameFocusWhenNoSubframeFocused);
 
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kEnforceUserActivationForBeforeUnload);
+
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kMhtmlDataOnlySchemeSpecificFactories);
 }  // namespace features
 
 namespace webauthn {
