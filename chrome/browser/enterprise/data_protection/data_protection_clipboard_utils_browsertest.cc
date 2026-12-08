@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -43,6 +44,7 @@
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
@@ -89,6 +91,7 @@
 #include "ui/base/clipboard/test/clipboard_test_util.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/textarea/textarea.h"
 #include "ui/views/test/button_test_api.h"
@@ -5362,5 +5365,99 @@ IN_PROC_BROWSER_TEST_P(DataControlsClipboardUtilsBrowserTest,
             3);
 
   EXPECT_TRUE(deleted.Wait());
+}
+
+IN_PROC_BROWSER_TEST_P(DataControlsClipboardUtilsBrowserTest,
+                       Paste_BlockedCopyPlaceholderAfterSourceTabClosed) {
+  SetupDMToken();
+  SetupContentAnalysisToBlockCopy();
+  enterprise_connectors::test::SetAnalysisConnector(
+      browser()->GetProfile()->GetPrefs(),
+      enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY,
+      R"({
+        "service_provider": "google",
+        "enable": [{"url_list": ["*"], "tags": ["dlp"]}],
+        "block_until_verdict": 1,
+        "minimum_data_size": 1
+      })",
+      machine_scope());
+
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  const std::u16string expected_blocked_message = l10n_util::GetStringUTF16(
+      IDS_ENTERPRISE_CONTENT_ANALYSIS_COPY_BLOCKED_MESSAGE);
+  const std::string expected_blocked_utf8 =
+      base::UTF16ToUTF8(expected_blocked_message);
+
+  base::test::TestFuture<void> copy_blocked;
+  ClipboardEnterpriseMessageObserver waiter(expected_blocked_message,
+                                            copy_blocked.GetCallback());
+  enterprise_connectors::test::FakeContentAnalysisDelegate::
+      ResetStaticDialogFlagsAndTotalRequestsCount();
+  data_controls::GetLastReplacedClipboardData() = {};
+
+  ASSERT_TRUE(content::ExecJs(contents(),
+                              "document.body.innerText = 'a'.repeat(100);"
+                              "const range = document.createRange();"
+                              "range.selectNodeContents(document.body);"
+                              "const selection = window.getSelection();"
+                              "selection.removeAllRanges();"
+                              "selection.addRange(range);"));
+  contents()->Copy();
+  ASSERT_TRUE(copy_blocked.Wait());
+  ASSERT_EQ(data_controls::GetLastReplacedClipboardData().restriction_level,
+            data_controls::CopyRestrictionLevel::kBlocked);
+
+  // TestClipboard increments its sequence number and notifies ClipboardMonitor
+  // for each format inside one commit (WriteText, then WriteData for
+  // SourceRFHTokenType), whereas real clipboards commit once. Sync the tracked
+  // seqno to the final committed sequence number.
+  data_controls::GetLastReplacedClipboardData().seqno =
+      ui::Clipboard::GetForCurrentThread()->GetSequenceNumber(
+          ui::ClipboardBuffer::kCopyPaste);
+
+  const int copy_scan_requests = enterprise_connectors::test::
+      FakeContentAnalysisDelegate::GetTotalAnalysisRequestsCount();
+  ASSERT_GT(copy_scan_requests, 0);
+
+  auto paste_and_read_text = [](content::WebContents* tab) {
+    EXPECT_TRUE(
+        content::ExecJs(tab,
+                        "var pastedText = new Promise((resolve) => {"
+                        "  document.addEventListener('paste', (e) => {"
+                        "    resolve(e.clipboardData.getData('text/plain'));"
+                        "  }, {once: true});"
+                        "});"));
+    tab->Paste();
+    return content::EvalJs(tab, "pastedText");
+  };
+
+  base::WeakPtr<content::WebContents> source_tab = contents()->GetWeakPtr();
+
+  // Source tab still open: pasting into another tab returns the blocked
+  // placeholder without running paste content analysis.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  EXPECT_EQ(paste_and_read_text(contents()), expected_blocked_utf8);
+  EXPECT_EQ(enterprise_connectors::test::FakeContentAnalysisDelegate::
+                GetTotalAnalysisRequestsCount(),
+            copy_scan_requests);
+
+  // Close the source tab and paste into a fresh tab (avoiding
+  // PasteAllowedRequest's cache): it should still return the placeholder
+  // without running paste content analysis.
+  browser()->GetTabStripModel()->CloseWebContentsAt(0,
+                                                    TabCloseTypes::CLOSE_NONE);
+  ASSERT_FALSE(source_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  EXPECT_EQ(paste_and_read_text(contents()), expected_blocked_utf8);
+  EXPECT_EQ(enterprise_connectors::test::FakeContentAnalysisDelegate::
+                GetTotalAnalysisRequestsCount(),
+            copy_scan_requests);
 }
 }  // namespace enterprise_data_protection

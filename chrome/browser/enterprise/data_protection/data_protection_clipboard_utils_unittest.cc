@@ -548,6 +548,50 @@ TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
+       BlockedCopy_PasteAfterSourceTabClosed) {
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
+  base::ScopedClosureRunner reset_dm_token(base::BindOnce([]() {
+    policy::SetDMTokenForTesting(policy::DMToken::CreateEmptyToken());
+  }));
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(),
+      enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY,
+      R"({
+        "service_provider": "google",
+        "enable": [{"url_list": ["*"], "tags": ["dlp"]}],
+        "block_until_verdict": 1,
+        "minimum_data_size": 1
+      })");
+  enterprise_connectors::test::FakeContentAnalysisDelegate::
+      ResetStaticDialogFlagsAndTotalRequestsCount();
+  enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
+      base::BindRepeating(
+          &enterprise_connectors::test::FakeContentAnalysisDelegate::Create,
+          base::DoNothing(),
+          base::BindRepeating([](const std::string&, const base::FilePath&) {
+            return enterprise_connectors::test::FakeContentAnalysisDelegate::
+                SuccessfulResponse({"dlp"});
+          }),
+          "dm_token"));
+  base::ScopedClosureRunner reset_factory(base::BindOnce(
+      &enterprise_connectors::ContentAnalysisDelegate::ResetFactoryForTesting));
+
+  ui::ClipboardMetadata metadata = TrackReplacedClipboardText(
+      u"blocked", data_controls::CopyRestrictionLevel::kBlocked);
+
+  base::test::TestFuture<std::optional<content::ClipboardPasteData>> future;
+  PasteIfAllowedByPolicy(
+      NoBrowserContextSourceEndpoint(), DestinationEndpoint(), metadata,
+      MakeClipboardPasteData("placeholder", "", {}), future.GetCallback());
+  auto paste_data = future.Get();
+  ASSERT_TRUE(paste_data);
+  EXPECT_EQ(paste_data->text, u"placeholder");
+  EXPECT_EQ(enterprise_connectors::test::FakeContentAnalysisDelegate::
+                GetTotalAnalysisRequestsCount(),
+            0);
+}
+
+TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
        PasteFrameUrlChainUsesInitiatingFrame) {
   policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
   enterprise_connectors::test::SetAnalysisConnector(
