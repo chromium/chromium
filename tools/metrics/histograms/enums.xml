@@ -24307,6 +24307,20 @@ Called by update_net_error_codes.py.-->
 
 <!-- LINT.ThenChange(//components/pdf/renderer/pdf_accessibility_metrics.h:HeadingClassifier) -->
 
+<!-- LINT.IfChange(PdfAccessibilityImageClassification) -->
+
+<enum name="PdfAccessibilityImageClassification">
+  <int value="0" label="Normal image"/>
+  <int value="1" label="Small with alt text"/>
+  <int value="2" label="Full-page background"/>
+  <int value="3" label="Overlaps text"/>
+  <int value="4" label="Thin strip"/>
+  <int value="5" label="Tiny icon"/>
+  <int value="6" label="In header or footer margin"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/pdf/renderer/pdf_accessibility_metrics.h:PdfAccessibilityImageClassification) -->
+
 <!-- LINT.IfChange(PdfAccessibilityListEndReason) -->
 
 <enum name="PdfAccessibilityListEndReason">

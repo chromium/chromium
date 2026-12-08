@@ -696,6 +696,7 @@ class PdfAccessibilityTreeTest : public content::RenderViewTest {
         run.style.font_weight = styles[i].font_weight;
         run.style.is_italic = styles[i].is_italic;
         run.style.fill_color = styles[i].fill_color;
+        run.style.render_mode = styles[i].render_mode;
       }
       if (i < bounds.size()) {
         run.bounds = bounds[i];
@@ -12086,6 +12087,221 @@ TEST_F(PdfAccessibilityTreeHeaderFooterRepetitionTest,
   histogram_tester.ExpectUniqueSample(
       "Accessibility.PdfHeuristics.FooterRepetition",
       HeaderFooterRepetition::kIncremental, 3);
+}
+
+class PdfAccessibilityTreeHeuristicImageMetricsTest
+    : public PdfAccessibilityTreeTest {
+ protected:
+  void SetUp() override {
+    PdfAccessibilityTreeTest::SetUp();
+    feature_list_.InitWithFeatures(
+        {::features::kPdfAccessibilityHeuristicEnhancements},
+        {chrome_pdf::features::kPdfTags});
+    page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+  }
+
+  static chrome_pdf::AccessibilityImageInfo MakeImage(
+      const gfx::RectF& bounds,
+      const std::string& alt_text = "") {
+    return chrome_pdf::AccessibilityImageInfo(alt_text, /*text_run_index=*/0u,
+                                              bounds, /*page_object_index=*/0);
+  }
+
+  void BuildSinglePage(
+      const std::vector<chrome_pdf::AccessibilityImageInfo>& images) {
+    BuildSinglePageWithStyledText(/*words=*/{}, /*text_bounds=*/{},
+                                  /*styles=*/{}, images);
+  }
+
+  void BuildSinglePageWithStyledText(
+      const std::vector<std::string>& words,
+      const std::vector<gfx::RectF>& text_bounds,
+      const std::vector<chrome_pdf::AccessibilityTextStyleInfo>& styles,
+      const std::vector<chrome_pdf::AccessibilityImageInfo>& images) {
+    page_objects_.images = images;
+    for (size_t i = 0; i < page_objects_.images.size(); ++i) {
+      page_objects_.images[i].text_run_index = words.size();
+      page_objects_.images[i].page_object_index = i;
+    }
+    SetUpUniformHeuristicPage(words, text_bounds, /*directions=*/{}, styles);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       NotRecordedWhenFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      ::features::kPdfAccessibilityHeuristicEnhancements);
+
+  base::HistogramTester histogram_tester;
+  BuildSinglePage({MakeImage(gfx::RectF(50.0f, 200.0f, 100.0f, 80.0f))});
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageClassification", 0);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       SkipsFilteredSubMinDimensionImages) {
+  base::HistogramTester histogram_tester;
+  BuildSinglePage({
+      MakeImage(gfx::RectF(10.0f, 200.0f, 4.0f, 4.0f)),
+      MakeImage(gfx::RectF(10.0f, 220.0f, 100.0f, 2.0f)),
+      MakeImage(gfx::RectF(10.0f, 240.0f, 3.0f, 3.0f), "Dot"),
+      MakeImage(gfx::RectF(100.0f, 300.0f, 80.0f, 80.0f)),
+  });
+
+  // The 2 unlabeled sub-5px images are filtered out and not classified.
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageClassification", 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kSmallWithAltText, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kNormalImage, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       ClassifiesFullPageBackgrounds) {
+  base::HistogramTester histogram_tester;
+  BuildSinglePage({
+      // Covers 80% of page area (640,000 / 800,000).
+      MakeImage(gfx::RectF(0.0f, 0.0f, 800.0f, 800.0f)),
+      // Narrow sidebar covering 85% of the page height.
+      MakeImage(gfx::RectF(0.0f, 0.0f, 100.0f, 850.0f)),
+      // Large figure under both limits (80% of the height, 40% of the area).
+      MakeImage(gfx::RectF(0.0f, 0.0f, 400.0f, 800.0f)),
+  });
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageClassification", 3);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kFullPageBackground, 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kNormalImage, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest, ClassifiesTextOverlaps) {
+  base::HistogramTester histogram_tester;
+  chrome_pdf::AccessibilityTextStyleInfo invisible_style = CreateNormalStyle();
+  invisible_style.render_mode =
+      chrome_pdf::AccessibilityTextRenderMode::kInvisible;
+  chrome_pdf::AccessibilityTextStyleInfo visible_style = CreateNormalStyle();
+  visible_style.render_mode = chrome_pdf::AccessibilityTextRenderMode::kFill;
+
+  BuildSinglePageWithStyledText(
+      {"Invisible OCR", "Visible text", "Caption text"},
+      {
+          gfx::RectF(150.0f, 250.0f, 100.0f, 20.0f),
+          gfx::RectF(150.0f, 450.0f, 100.0f, 20.0f),
+          // Caption abutting the bottom edge of the last image (center y=710).
+          gfx::RectF(150.0f, 700.0f, 100.0f, 20.0f),
+      },
+      {invisible_style, visible_style, visible_style},
+      {
+          MakeImage(gfx::RectF(100.0f, 200.0f, 200.0f, 120.0f)),
+          // Thin strip under text still classifies as `kOverlapsText`,
+          // since text is checked first.
+          MakeImage(gfx::RectF(100.0f, 255.0f, 200.0f, 10.0f)),
+          MakeImage(gfx::RectF(100.0f, 400.0f, 200.0f, 120.0f)),
+          MakeImage(gfx::RectF(100.0f, 600.0f, 200.0f, 100.0f)),
+      });
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageClassification", 4);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kOverlapsText, 3);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kNormalImage, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       ClassifiesThinStripsTinyIconsAndMargins) {
+  base::HistogramTester histogram_tester;
+  BuildSinglePage({
+      // Aspect ratio >= 10:1, small and large.
+      MakeImage(gfx::RectF(100.0f, 300.0f, 60.0f, 5.0f)),
+      MakeImage(gfx::RectF(100.0f, 400.0f, 200.0f, 20.0f)),
+      // Narrow but only 5:1, and too long to be an icon.
+      MakeImage(gfx::RectF(400.0f, 300.0f, 10.0f, 50.0f)),
+      // Tiny icons: max side < 32px, including a narrow 2:1 one.
+      MakeImage(gfx::RectF(100.0f, 500.0f, 24.0f, 24.0f)),
+      MakeImage(gfx::RectF(200.0f, 500.0f, 10.0f, 20.0f)),
+      // Not a tiny icon at exactly 32px.
+      MakeImage(gfx::RectF(300.0f, 500.0f, 32.0f, 32.0f)),
+      // Fully inside top 10% margin (bottom = 70 <= 100).
+      MakeImage(gfx::RectF(50.0f, 20.0f, 100.0f, 50.0f)),
+      // Fully inside bottom 10% margin (y = 920 >= 900).
+      MakeImage(gfx::RectF(50.0f, 920.0f, 100.0f, 50.0f)),
+      // Straddles the top margin boundary (bottom = 130 > 100).
+      MakeImage(gfx::RectF(400.0f, 50.0f, 100.0f, 80.0f)),
+  });
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageClassification", 9);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kThinStrip, 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kTinyIcon, 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kInHeaderOrFooterMargin, 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kNormalImage, 3);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       IgnoresTextRunsWithEmptyBounds) {
+  base::HistogramTester histogram_tester;
+  // Whitespace runs have empty bounds, whose center (0, 0) is inside an image
+  // at the page's top-left corner.
+  BuildSinglePageWithStyledText(
+      {" "}, {gfx::RectF()}, /*styles=*/{},
+      {MakeImage(gfx::RectF(0.0f, 0.0f, 200.0f, 150.0f))});
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kNormalImage, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       ClassifiesImagesOnOffsetPage) {
+  // Image bounds include the page's offset in the document, but text run bounds
+  // are relative to the page.
+  page_info_.bounds = gfx::Rect(5, 1003, 800, 1000);
+  base::HistogramTester histogram_tester;
+  BuildSinglePageWithStyledText(
+      {"Text"}, {gfx::RectF(150.0f, 450.0f, 100.0f, 20.0f)}, /*styles=*/{},
+      {
+          // Under the text run.
+          MakeImage(gfx::RectF(105.0f, 1403.0f, 200.0f, 120.0f)),
+          // Inside the top margin.
+          MakeImage(gfx::RectF(55.0f, 1023.0f, 100.0f, 50.0f)),
+          // Normal figure in the middle of the page.
+          MakeImage(gfx::RectF(105.0f, 1603.0f, 200.0f, 100.0f)),
+      });
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageClassification", 3);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kOverlapsText, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kInHeaderOrFooterMargin, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageClassification",
+      ImageClassification::kNormalImage, 1);
 }
 
 class PdfAccessibilityTreeStructuredModeTest

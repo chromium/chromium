@@ -146,6 +146,35 @@ enum class TableDetectionLimitExceeded {
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityTableDetectionLimitExceeded)
 
+// LINT.IfChange(PdfAccessibilityImageClassification)
+// The first matching trait, in the order below, of an image added to the
+// accessibility tree of a PDF page that Chrome didn't OCR.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+enum class ImageClassification {
+  // None of the traits below.
+  kNormalImage = 0,
+  // Below 5px in width or height, but kept because it has alt text.
+  kSmallWithAltText = 1,
+  // Covers >= 80% of the page area or >= 85% of the page height, the same as
+  // full-page form graphics (e.g. slide background, full-page scan, or
+  // sidebar).
+  kFullPageBackground = 2,
+  // Contains the center of a text run, e.g. a scan under an OCR text layer, or
+  // a banner or watermark behind text.
+  kOverlapsText = 3,
+  // Aspect ratio >= 10:1 at any size (e.g. rule, divider, or scan slice).
+  kThinStrip = 4,
+  // Not a thin strip, and max side < 32px (e.g. bullet, checkbox, or small
+  // logo).
+  kTinyIcon = 5,
+  // Fully inside the top 10% or bottom 10% of the page (e.g. logo).
+  kInHeaderOrFooterMargin = 6,
+
+  kMaxValue = kInHeaderOrFooterMargin,
+};
+// LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityImageClassification)
+
 }  // namespace pdf
 
 #endif  // COMPONENTS_PDF_RENDERER_PDF_ACCESSIBILITY_METRICS_H_

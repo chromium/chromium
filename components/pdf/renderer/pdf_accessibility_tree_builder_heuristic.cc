@@ -170,8 +170,8 @@ constexpr float kSideMarginRatio = 0.085f;
 // margins to be considered a page number.
 constexpr float kMaxPageNumberWidthRatio = 0.30f;
 
-// Maximum page area and height ratios for a form graphic to be treated as an
-// embedded figure rather than a full-page background or sidebar template.
+// Maximum page area and height ratios for a form graphic or image to be treated
+// as an embedded figure rather than a full-page background or sidebar template.
 constexpr float kMaxGraphicPageAreaRatio = 0.8f;
 constexpr float kMaxGraphicPageHeightRatio = 0.85f;
 
@@ -179,6 +179,14 @@ constexpr float kMaxGraphicPageHeightRatio = 0.85f;
 // accessibility tree. Smaller images are typically 1-pixel scanline slices or
 // decorative spacer artifacts.
 constexpr float kMinImageDimension = 5.0f;
+
+// Images with an aspect ratio at least this large are thin strips, such as
+// rules or dividers.
+constexpr float kThinStripAspectRatio = 10.0f;
+
+// Images whose longest side is under this many pixels are tiny icons, such as
+// bullets or checkboxes.
+constexpr float kTinyIconMaxDimension = 32.0f;
 
 // Font size ratio below which a run counts as substantially smaller than the
 // text beside it on the same line, such as a superscript.
@@ -973,6 +981,78 @@ void RecordHeaderFooterLocationHistograms(
         histogram_name,
         static_cast<int>(
             std::round(page_edge_y * 100.0f / page_properties.page_height)));
+  }
+}
+
+// Returns whether `image_bounds` contains the center of a text run in
+// `text_runs`. Checking the center skips captions that only touch the image's
+// edge. Runs with empty bounds, such as whitespace, are skipped.
+bool ImageOverlapsText(
+    const gfx::RectF& image_bounds,
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs) {
+  return std::ranges::any_of(
+      text_runs, [&](const chrome_pdf::AccessibilityTextRunInfo& run) {
+        return !run.bounds.IsEmpty() &&
+               image_bounds.Contains(run.bounds.CenterPoint());
+      });
+}
+
+// Returns whether `bounds` is fully inside the top or bottom margin of the
+// page. Like headers and footers, a page too short to have margins has none.
+bool IsInHeaderOrFooterMargin(const gfx::RectF& bounds,
+                              const HeuristicPageProperties& page_properties) {
+  return page_properties.page_height >= kMinHeaderFooterPageHeight &&
+         (bounds.bottom() <= page_properties.top_margin ||
+          bounds.y() >= page_properties.bottom_page_number_margin);
+}
+
+// Returns the first trait of `image` that suggests it's not a normal figure,
+// checking the strongest signs first: whole-page images, then text drawn on
+// top, then shape, then position.
+ImageClassification ClassifyImage(
+    const chrome_pdf::AccessibilityImageInfo& image,
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
+    const gfx::RectF& page_bounds,
+    const HeuristicPageProperties& page_properties) {
+  // Image bounds include the page's offset in the document, unlike text runs
+  // and `page_properties` margins.
+  const gfx::RectF bounds = image.bounds - page_bounds.OffsetFromOrigin();
+  if (IsSubMinDimensionImage(bounds)) {
+    CHECK(!image.alt_text.empty());
+    return ImageClassification::kSmallWithAltText;
+  }
+  if (CoversMostOfPage(bounds, page_bounds)) {
+    return ImageClassification::kFullPageBackground;
+  }
+  if (ImageOverlapsText(bounds, text_runs)) {
+    return ImageClassification::kOverlapsText;
+  }
+  const float min_side = std::min(bounds.width(), bounds.height());
+  const float max_side = std::max(bounds.width(), bounds.height());
+  if (max_side >= min_side * kThinStripAspectRatio) {
+    return ImageClassification::kThinStrip;
+  }
+  if (max_side < kTinyIconMaxDimension) {
+    return ImageClassification::kTinyIcon;
+  }
+  if (IsInHeaderOrFooterMargin(bounds, page_properties)) {
+    return ImageClassification::kInHeaderOrFooterMargin;
+  }
+  return ImageClassification::kNormalImage;
+}
+
+// Records classification histograms for the images added to a non-OCR page's
+// tree.
+void RecordHeuristicImageMetrics(
+    base::span<const chrome_pdf::AccessibilityImageInfo> images,
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
+    const gfx::RectF& page_bounds,
+    const HeuristicPageProperties& page_properties) {
+  CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
+  for (const auto& image : images) {
+    base::UmaHistogramEnumeration(
+        "Accessibility.PdfHeuristics.ImageClassification",
+        ClassifyImage(image, text_runs, page_bounds, page_properties));
   }
 }
 
@@ -3551,6 +3631,16 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
                        : nullptr;
     }
     RecordHeaderFooterLocationHistograms(block_nodes, page_properties);
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+    // Pages OCR'd by Chrome don't add their images to the tree.
+    const bool should_record_image_metrics = !has_ocr_text;
+#else
+    constexpr bool should_record_image_metrics = true;
+#endif
+    if (should_record_image_metrics) {
+      RecordHeuristicImageMetrics(images, builder_->text_runs(), page_bounds,
+                                  page_properties);
+    }
   }
 
 #if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
