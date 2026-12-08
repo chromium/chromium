@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <optional>
+#include <utility>
 
 #include "ash/display/screen_orientation_controller.h"
 #include "ash/frame/frame_view_ash.h"
@@ -20,6 +21,7 @@
 #include "ash/wm/window_state.h"
 #include "ash/wm/window_util.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/containers/flat_set.h"
 #include "base/logging.h"
@@ -492,20 +494,24 @@ ShellSurfaceBase::~ShellSurfaceBase() {
       WMHelper::GetInstance()->GetCaptureClient()->RemoveObserver(this);
     }
     widget_->GetNativeWindow()->RemoveObserver(this);
-    widget_->RemoveObserver(this);
     // Remove transient children which are shell surfaces so they are not
     // automatically destroyed.
     CloseAllShellSurfaceTransientChildren(widget_->GetNativeWindow());
     if (widget_->IsVisible())
       widget_->Hide();
-    widget_->CloseNow();
+    // Clear `widget_` before closing so `WindowClosing()` knows the destructor
+    // initiated teardown and leaves root surface detachment to
+    // `~SurfaceTreeHost()`. Store as a raw pointer first so the temporary
+    // `raw_ptr` returned by `std::exchange()` is destroyed before `CloseNow()`
+    // frees the widget.
+    views::Widget* widget = std::exchange(widget_, nullptr);
+    CHECK_DEREF(widget).CloseNow();
   }
   if (parent_)
     parent_->RemoveObserver(this);
   if (root_surface())
     root_surface()->RemoveSurfaceObserver(this);
   WMHelper::GetInstance()->RemoveTooltipObserver(this);
-  CHECK(!views::WidgetObserver::IsInObserverList());
 }
 
 void ShellSurfaceBase::Activate() {
@@ -1411,9 +1417,35 @@ bool ShellSurfaceBase::OnCloseRequested(
 
 void ShellSurfaceBase::WindowClosing() {
   SetEnabled(false);
-  if (widget_)
-    widget_->RemoveObserver(this);
-  widget_ = nullptr;
+
+  // `OnCloseRequested()` always declines, so this only runs when the widget is
+  // torn down regardless: by the destructor, by an external `CloseNow()`, or
+  // when the native window is destroyed. The destructor clears `widget_`
+  // before calling `CloseNow()` so `~SurfaceTreeHost()` detaches
+  // `root_surface()` instead. In the external teardown cases, detach transient
+  // children and clear `widget_` before disconnecting `root_surface()` so
+  // `OnSurfaceDestroying()` does not hide or mutate a destroying window.
+  //
+  // TODO(crbug.com/40651062): This only closes the aura/exo pieces, but we
+  // should go one level deeper and destroy the wayland stuff. Options include
+  // invoking xkill under the hood, which only works for X11 and fails if the
+  // container is stuck, closing the wl connection to the client, which is
+  // problematic with X11 since XWayland shares one client, or transitively
+  // killing all wl_resources rooted at this window's wl_surface, which Wayland
+  // does not really support.
+  views::Widget* widget = std::exchange(widget_, nullptr);
+  if (widget) {
+    if (has_grab_) {
+      WMHelper::GetInstance()->GetCaptureClient()->RemoveObserver(this);
+      widget->ReleaseCapture();
+    }
+    CloseAllShellSurfaceTransientChildren(widget->GetNativeWindow());
+
+    surface_destroyed_callback_.Reset();
+    if (root_surface()) {
+      OnSurfaceDestroying(root_surface());
+    }
+  }
 }
 
 views::Widget* ShellSurfaceBase::GetWidget() {
@@ -1586,27 +1618,6 @@ void ShellSurfaceBase::OnCaptureChanged(aura::Window* lost_capture,
     DCHECK(shell_surface);
     shell_surface->widget_->Close();
   }
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// views::WidgetObserver overrides:
-
-void ShellSurfaceBase::OnWidgetClosing(views::Widget* widget) {
-  DCHECK(widget_ == widget);
-  // To force the widget to close we first disconnect this shell surface from
-  // its underlying surface, by asserting to it that the surface destroyed
-  // itself. After that, it is safe to call CloseNow() on the widget.
-  //
-  // TODO(crbug.com/40651062): This only closes the aura/exo pieces, but we
-  // should go one level deeper and destroy the wayland stuff. Some options:
-  //  - Invoke xkill under-the-hood, which will only work for x11 and won't
-  //    work if the container itself is stuck.
-  //  - Close the wl connection to the client (i.e. wlkill) this is
-  //    problematic with X11 as all of xwayland shares the same client.
-  //  - Transitively kill all the wl_resources rooted at this window's
-  //    wl_surface, which is not really supported in wayland.
-  surface_destroyed_callback_.Reset();
-  OnSurfaceDestroying(root_surface());
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1922,7 +1933,6 @@ void ShellSurfaceBase::CreateShellSurfaceWidget(
   // Note: NativeWidget owns this widget.
   widget_ = new ShellSurfaceWidget;
   widget_->Init(std::move(params));
-  widget_->AddObserver(this);
 
   // As setting the pinned mode may have come in earlier we apply it now.
   UpdatePinned();

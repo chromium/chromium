@@ -33,7 +33,6 @@
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
-#include "ui/views/widget/widget_observer.h"
 #include "ui/views/window/hit_test_utils.h"
 #include "ui/wm/public/activation_change_observer.h"
 #include "ui/wm/public/tooltip_observer.h"
@@ -63,7 +62,6 @@ class ShellSurfaceBase : public SurfaceTreeHost,
                          public aura::WindowObserver,
                          public aura::client::CaptureClientObserver,
                          public views::WidgetDelegate,
-                         public views::WidgetObserver,
                          public views::View,
                          public wm::ActivationChangeObserver,
                          public wm::TooltipObserver {
@@ -309,9 +307,6 @@ class ShellSurfaceBase : public SurfaceTreeHost,
   bool WidgetHasHitTestMask() const override;
   void GetWidgetHitTestMask(SkPath* mask) const override;
   views::ClientView* CreateClientView(views::Widget* widget) override;
-
-  // views::WidgetObserver:
-  void OnWidgetClosing(views::Widget* widget) override;
 
   // views::View:
   gfx::Size CalculatePreferredSize(
