@@ -321,7 +321,8 @@ SafariDataImporter::SafariDataImporter(
 
 SafariDataImporter::~SafariDataImporter() = default;
 
-void SafariDataImporter::PrepareImport(const base::FilePath& path) {
+void SafariDataImporter::PrepareImport(const base::FilePath& path,
+                                       HistoryProfileScope history_scope) {
   metrics_recorder_.OnFlowStarted();
 
   std::string zip_filename = path.AsUTF8Unsafe();
@@ -336,7 +337,8 @@ void SafariDataImporter::PrepareImport(const base::FilePath& path) {
       .Then(base::BindOnce(&LogInputFileSize));
 
   blocking_worker_.AsyncCall(&BlockingWorker::CreateZipFileArchive)
-      .WithArgs(std::move(zip_filename))
+      .WithArgs(std::move(zip_filename),
+                history_scope == HistoryProfileScope::kDefaultProfileOnly)
       .Then(base::BindOnce(&SafariDataImporter::OnZipArchiveReady,
                            weak_factory_.GetWeakPtr()));
 }
@@ -432,7 +434,8 @@ SafariDataImporter::BlockingWorker::BlockingWorker(
 SafariDataImporter::BlockingWorker::~BlockingWorker() = default;
 
 bool SafariDataImporter::BlockingWorker::CreateZipFileArchive(
-    std::string zip_filename) {
+    std::string zip_filename,
+    bool default_history_profile_only) {
   const std::vector<uint8_t> zip_filename_span(zip_filename.begin(),
                                                zip_filename.end());
   rust::Slice<const uint8_t> rs_zip_filename =
@@ -445,6 +448,8 @@ bool SafariDataImporter::BlockingWorker::CreateZipFileArchive(
   }
 
   zip_file_archive_.emplace(result_of_zip_file_archive->unwrap());
+  (*zip_file_archive_)
+      ->set_default_history_profile_only(default_history_profile_only);
   return true;
 }
 

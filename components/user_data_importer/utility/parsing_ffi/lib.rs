@@ -85,6 +85,10 @@ mod ffi {
         fn unwrap(self: &mut ResultOfZipFileArchive) -> Box<ZipFileArchive>;
 
         type ZipFileArchive;
+        fn set_default_history_profile_only(
+            self: &mut ZipFileArchive,
+            default_history_profile_only: bool,
+        );
         fn get_file_size_bytes(self: &mut ZipFileArchive, file_type: FileType) -> u64;
         fn unzip(
             self: &mut ZipFileArchive,

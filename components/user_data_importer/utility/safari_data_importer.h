@@ -58,6 +58,15 @@ class SafariDataImporter {
       password_manager::PasswordImporter::ImportResultsCallback;
   using PasswordImportResults = password_manager::ImportResults;
 
+  // The Safari profiles from which history is imported. An export of all
+  // Safari profiles contains the history of each profile.
+  enum class HistoryProfileScope {
+    // Import the history of every Safari profile.
+    kAllProfiles,
+    // Import the history of the default Safari profile only.
+    kDefaultProfileOnly,
+  };
+
   // All arguments passed as pointers are expected to outlive this importer.
   SafariDataImporter(SafariDataImportClient* client,
                      password_manager::SavedPasswordsPresenter* presenter,
@@ -73,8 +82,11 @@ class SafariDataImporter {
 
   // Opens the ZIP file provided in `path` and prepares to import the data
   // (passwords, payment cards, bookmarks, and history) contained inside. Each
-  // data type is optional and may or may not be present.
-  void PrepareImport(const base::FilePath& path);
+  // data type is optional and may or may not be present. `history_scope`
+  // determines which Safari profiles history is imported from.
+  void PrepareImport(
+      const base::FilePath& path,
+      HistoryProfileScope history_scope = HistoryProfileScope::kAllProfiles);
 
   // Logs the file size of the uncompressed ZIP file.
   void LogFileSize(int64_t file_size_bytes);
@@ -99,9 +111,12 @@ class SafariDataImporter {
     ~BlockingWorker();
 
     // Creates the zip file Rust archive from file provided by "zip_filename".
+    // If `default_history_profile_only` is true, the archive only provides the
+    // history of the default Safari profile.
     // Returns whether the archive was created successfully; if false, the
     // import has failed and should terminate.
-    bool CreateZipFileArchive(std::string zip_filename);
+    bool CreateZipFileArchive(std::string zip_filename,
+                              bool default_history_profile_only);
 
     // Closes the zip file archive when it is no longer needed. Calling this is
     // not mandatory; the archive will be cleaned up on the correct thread when

@@ -98,8 +98,11 @@ pub fn parse_safari_history(
     history_size_threshold: usize,
 ) {
     let mut history = CxxVector::<ffi::SafariHistoryEntry>::new();
+    let skipped_files = archive.non_default_profile_history_files();
     let result = archive.fold_files(true, |acc, file, outpath| {
-        if should_process_file(outpath, ffi::FileType::SafariHistory) {
+        if should_process_file(outpath, ffi::FileType::SafariHistory)
+            && !skipped_files.iter().any(|skipped| skipped == outpath)
+        {
             let stream_reader = ZipEntryBufReader::new(file);
             let result = json::deserialize_top_level::<SafariHistoryJSONEntry, _>(
                 stream_reader.inner,

@@ -151,10 +151,14 @@ class SafariDataImporterTest : public testing::Test {
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 #endif  // BUILDFLAG(USE_BLINK)
 
+  // Whether the history service is backed by a database. Without a database,
+  // imported history entries are not stored and can't be queried.
+  virtual bool ShouldCreateHistoryDatabase() const { return false; }
+
   void SetUp() override {
     CHECK(history_dir_.CreateUniqueTempDir());
-    history_service_ = history::CreateHistoryService(history_dir_.GetPath(),
-                                                     /*create_db=*/false);
+    history_service_ = history::CreateHistoryService(
+        history_dir_.GetPath(), /*create_db=*/ShouldCreateHistoryDatabase());
 
     auto bookmark_client = std::make_unique<bookmarks::TestBookmarkClient>();
 
@@ -266,11 +270,42 @@ class SafariDataImporterTest : public testing::Test {
     PrepareFile(base::FilePath(FILE_PATH_LITERAL("/invalid/path/to/zip/file")));
   }
 
-  void PrepareImportFromFile() {
+  void PrepareImportFromFile(
+      SafariDataImporter::HistoryProfileScope history_scope =
+          SafariDataImporter::HistoryProfileScope::kAllProfiles) {
     base::FilePath zip_archive_path;
     ASSERT_TRUE(base::PathService::Get(base::DIR_ASSETS, &zip_archive_path));
     PrepareFile(
-        zip_archive_path.Append(FILE_PATH_LITERAL("valid_test_archive.zip")));
+        zip_archive_path.Append(FILE_PATH_LITERAL("valid_test_archive.zip")),
+        history_scope);
+  }
+
+  // Prepares an import from an archive whose only file is the history of a
+  // non-default Safari profile.
+  void PrepareImportFromNonDefaultProfileHistoryFile(
+      SafariDataImporter::HistoryProfileScope history_scope) {
+    base::FilePath zip_archive_path;
+    ASSERT_TRUE(base::PathService::Get(base::DIR_ASSETS, &zip_archive_path));
+    PrepareFile(zip_archive_path.Append(FILE_PATH_LITERAL(
+                    "non_default_profile_history_test_archive.zip")),
+                history_scope);
+  }
+
+  // Returns the URLs stored by the history service.
+  std::vector<GURL> GetHistoryUrls() {
+    history::QueryResults results;
+    history_service()->QueryHistory(
+        u"", history::QueryOptions(),
+        base::BindLambdaForTesting(
+            [&](history::QueryResults r) { results = std::move(r); }),
+        &task_tracker_);
+    history::BlockUntilHistoryProcessesPendingRequests(history_service());
+
+    std::vector<GURL> urls;
+    for (const history::URLResult& result : results) {
+      urls.push_back(result.url());
+    }
+    return urls;
   }
 
   void PrepareImportFromGarbageFile() {
@@ -431,9 +466,11 @@ class SafariDataImporterTest : public testing::Test {
 
   void OnPresenterReady() { presenter_ready_ = true; }
 
-  void PrepareFile(const base::FilePath& file) {
+  void PrepareFile(const base::FilePath& file,
+                   SafariDataImporter::HistoryProfileScope history_scope =
+                       SafariDataImporter::HistoryProfileScope::kAllProfiles) {
     bookmarks_idle_ = false;
-    importer_->PrepareImport(file);
+    importer_->PrepareImport(file, history_scope);
     Synchronize();
   }
 
@@ -958,6 +995,91 @@ TEST_F(SafariDataImporterTest, ImportFileEndToEndWithDefaultThreshold) {
 
   PrepareImportFromFile();
   CompleteImport({});
+}
+
+// Test fixture whose history service is backed by a database, so that tests
+// can verify which history entries were stored.
+class SafariDataImporterWithHistoryDatabaseTest
+    : public SafariDataImporterTest {
+ protected:
+  bool ShouldCreateHistoryDatabase() const override { return true; }
+};
+
+// Tests that the history of every Safari profile is imported by default.
+TEST_F(SafariDataImporterWithHistoryDatabaseTest,
+       ImportHistoryFromAllProfiles) {
+  SetUpEndToEndPrepareExpectations();
+  SetUpEndToEndCompleteExpectations();
+
+  PrepareImportFromFile(SafariDataImporter::HistoryProfileScope::kAllProfiles);
+  CompleteImport({});
+
+  EXPECT_THAT(GetHistoryUrls(),
+              testing::IsSupersetOf({GURL("https://sebsg.github.io/"),
+                                     GURL("https://www.whatsmydns.net/")}));
+}
+
+// Tests that only the history of the default Safari profile is imported when
+// requested, and that the other data types are unaffected. The archive holds
+// "History.json" and "History - Profile 2.json".
+TEST_F(SafariDataImporterWithHistoryDatabaseTest,
+       ImportHistoryFromDefaultProfileOnly) {
+  EXPECT_CALL(client_,
+              OnPasswordsReady(Property(
+                  &base::expected<ImportResults, ImportPreparationError>::value,
+                  Field(&ImportResults::number_to_import, 3u))));
+#if BUILDFLAG(IS_IOS)
+  ExpectBookmarksReady(IsOkAndHolds(6u));
+#else
+  ExpectBookmarksReady(IsOkAndHolds(5u));
+#endif
+  EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(3u)));
+  // The estimate only accounts for the default profile's file.
+  EXPECT_CALL(client_, OnHistoryReady(IsOkAndHolds(10u)));
+
+  PrepareImportFromFile(
+      SafariDataImporter::HistoryProfileScope::kDefaultProfileOnly);
+
+  EXPECT_CALL(client_,
+              OnPasswordsImported(Field(&ImportResults::number_imported, 3u)));
+  EXPECT_CALL(client_, OnBookmarksImported(5u));
+  EXPECT_CALL(client_, OnPaymentCardsImported(3u));
+  EXPECT_CALL(client_, OnHistoryImported(5u));
+
+  CompleteImport({});
+
+  std::vector<GURL> urls = GetHistoryUrls();
+  EXPECT_THAT(urls, testing::Contains(GURL("https://sebsg.github.io/")));
+  EXPECT_THAT(
+      urls,
+      testing::Not(testing::Contains(GURL("https://www.whatsmydns.net/"))));
+  EXPECT_THAT(urls, testing::Not(testing::Contains(GURL(
+                        "https://www.whatsmydns.net/example-multi-redirect"))));
+}
+
+// Tests that a history file is imported when it is the only one in the
+// archive, even if it is named like the history of a non-default profile.
+// Without another history file to compare it to, it can't be told apart from
+// the default profile's history.
+TEST_F(SafariDataImporterWithHistoryDatabaseTest,
+       ImportHistoryFromDefaultProfileOnlySingleFile) {
+  EXPECT_CALL(client_, OnPasswordsReady(_));
+  ExpectBookmarksReady(IsOkAndHolds(0u));
+  EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(0u)));
+  EXPECT_CALL(client_, OnHistoryReady(IsOkAndHolds(4u)));
+
+  PrepareImportFromNonDefaultProfileHistoryFile(
+      SafariDataImporter::HistoryProfileScope::kDefaultProfileOnly);
+
+  EXPECT_CALL(client_, OnPasswordsImported(_));
+  EXPECT_CALL(client_, OnBookmarksImported(0));
+  EXPECT_CALL(client_, OnPaymentCardsImported(0));
+  EXPECT_CALL(client_, OnHistoryImported(2u));
+
+  CompleteImport({});
+
+  EXPECT_THAT(GetHistoryUrls(),
+              testing::Contains(GURL("https://www.whatsmydns.net/")));
 }
 
 // Smoke test to make sure that PrepareImport is idempotent(ish).

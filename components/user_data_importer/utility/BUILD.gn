@@ -137,6 +137,19 @@ zip("garbage_test_archive") {
   deps = [ ":garbage_test_archive_files" ]
 }
 
+# An archive whose only file is the history of a non-default Safari profile.
+# The file is archived from the source directory rather than from a copy of it,
+# since //build/private_code_test/ninja_parser.py fails on Android when two
+# build outputs have the same name after a space.
+zip("non_default_profile_history_test_archive") {
+  testonly = true
+  output = "$root_out_dir/non_default_profile_history_test_archive.zip"
+  inputs = [
+    "//components/test/data/user_data_importer/valid/History - Profile 2.json",
+  ]
+  base_dir = "//components/test/data/user_data_importer/valid"
+}
+
 copy("non_ascii_valid_test_archive") {
   testonly = true
   sources = [ "//components/test/data/user_data_importer/non_ascii_valid_test_archive.zip" ]
@@ -156,12 +169,14 @@ if (is_ios) {
       ":empty_test_archive",
       ":garbage_test_archive",
       ":non_ascii_valid_test_archive",
+      ":non_default_profile_history_test_archive",
       ":valid_test_archive",
     ]
     sources = [
       "$root_out_dir/empty_test_archive.zip",
       "$root_out_dir/garbage_test_archive.zip",
       "$root_out_dir/non_ascii测试文件.zip",
+      "$root_out_dir/non_default_profile_history_test_archive.zip",
       "$root_out_dir/valid_test_archive.zip",
     ]
     outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
@@ -217,6 +232,7 @@ source_set("unit_tests") {
   } else {
     data_deps = [
       ":garbage_test_archive",
+      ":non_default_profile_history_test_archive",
       ":valid_test_archive",
     ]
     deps += [
