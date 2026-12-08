@@ -584,6 +584,7 @@ if (is_android) {
     deps = [
       ":chrome_junit_tests_helper",
       "//chrome/browser/actor/android:java",
+      "//chrome/browser/settings:search_java",
       "//components/autofill/android:autofill_ai_test_utils_java",
       "//components/autofill/core/browser/data_model/payments:mojo_bindings_java",
       "//url:gurl_java",
@@ -1686,6 +1687,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/settings/TestChromeBaseAppCompatActivity.java",
       "src/org/chromium/chrome/browser/settings/WideDisplayPaddingApplierTest.java",
       "src/org/chromium/chrome/browser/settings/search/RecentSearchQueueTest.java",
+      "src/org/chromium/chrome/browser/settings/search/SettingsIndexDataHolderTest.java",
       "src/org/chromium/chrome/browser/settings/search/SettingsSearchCoordinatorUnitTest.java",
     ]
 

@@ -559,8 +559,8 @@ public class SettingsSearchCoordinator
         if (fm == null || fm.isStateSaved()) return;
 
         if (!oldAccessibilityState.equals(newAccessibilityState)) {
-            SettingsIndexData indexData = SettingsIndexData.getInstance();
-            if (indexData != null) {
+            SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(mProfile);
+            if (!indexData.needsIndexing()) {
                 indexData.setNeedsIndexing();
                 initIndex();
 
@@ -1159,10 +1159,7 @@ public class SettingsSearchCoordinator
      * will only build if necessary.
      */
     public static SettingsIndexData ensureIndexBuilt(Context context, Profile profile) {
-        SettingsIndexData indexData = SettingsIndexData.getInstance();
-        if (indexData == null) {
-            indexData = SettingsIndexData.createInstance();
-        }
+        SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(profile);
 
         if (indexData.needsIndexing()) {
             buildIndexInternal(context, profile, indexData);
@@ -1465,8 +1462,8 @@ public class SettingsSearchCoordinator
         queryEdit.requestFocus();
         // Search again to reflect the changes to the index that might have been made
         // while browsing results.
-        SettingsIndexData indexData = SettingsIndexData.getInstance();
-        if (indexData != null && indexData.shouldRefreshResult()) {
+        SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(mProfile);
+        if (indexData.shouldRefreshResult()) {
             if (indexData.needsIndexing()) initIndex();
             onQueryUpdated(queryEdit.getText().toString());
             indexData.setRefreshResult(false);
@@ -2256,7 +2253,7 @@ public class SettingsSearchCoordinator
         }
         // Title supplier should be nulled out as we step out of Settings for cleanup.
         SearchResultsPreferenceFragment.reset();
-        SettingsIndexData.reset();
+        SettingsIndexDataHolder.resetForProfile(mProfile);
         mHandler.removeCallbacksAndMessages(null);
         mContainmentHelper.destroy();
 

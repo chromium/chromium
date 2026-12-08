@@ -7,7 +7,9 @@ package org.chromium.chrome.browser.settings.search;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -174,6 +176,7 @@ public class SettingsSearchCoordinatorUnitTest {
         rootView.addView(detailPane);
 
         mActivity.setContentView(rootView);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
         mCoordinator = createCoordinator(/* shownInTab= */ false);
     }
@@ -215,7 +218,7 @@ public class SettingsSearchCoordinatorUnitTest {
                 1f);
         AccessibilityState.setDelegateForTesting(null);
         LocalizationUtils.setRtlForTesting(false);
-        SettingsIndexData.reset();
+        SettingsIndexDataHolder.resetForTesting();
         RecentSearchQueue.getInstance().clear();
         if (mActivityStarted) {
             mActivityController.pause().stop().destroy();
@@ -279,6 +282,42 @@ public class SettingsSearchCoordinatorUnitTest {
 
         // This call should not crash.
         mCoordinator.onAccessibilityStateChanged(state, state);
+    }
+
+    @Test
+    public void testAccessibilityStateChanged_whenNotIndexed_skipsReindexing() {
+        FragmentManager childFragmentManager = mock(FragmentManager.class);
+        when(mMultiColumnSettings.getChildFragmentManagerOrNull()).thenReturn(childFragmentManager);
+        when(childFragmentManager.isStateSaved()).thenReturn(false);
+
+        var oldState =
+                new AccessibilityState.State(
+                        /* isComplexUserInteractionServiceEnabled= */ false,
+                        /* isTouchExplorationEnabled= */ false,
+                        /* isPerformGesturesEnabled= */ false,
+                        /* isAnyAccessibilityServiceEnabled= */ false,
+                        /* isAccessibilityToolPresent= */ false,
+                        /* isTextShowPasswordEnabled= */ false,
+                        /* isOnlyAutofillRunning= */ false,
+                        /* isOnlyPasswordManagersEnabled= */ false,
+                        /* isKnownScreenReaderEnabled= */ false,
+                        /* isSamsungTalkBackEnabled= */ false);
+        var newState =
+                new AccessibilityState.State(
+                        /* isComplexUserInteractionServiceEnabled= */ false,
+                        /* isTouchExplorationEnabled= */ true,
+                        /* isPerformGesturesEnabled= */ false,
+                        /* isAnyAccessibilityServiceEnabled= */ true,
+                        /* isAccessibilityToolPresent= */ false,
+                        /* isTextShowPasswordEnabled= */ false,
+                        /* isOnlyAutofillRunning= */ false,
+                        /* isOnlyPasswordManagersEnabled= */ false,
+                        /* isKnownScreenReaderEnabled= */ false,
+                        /* isSamsungTalkBackEnabled= */ false);
+
+        // Index has not been built yet, so accessibility changes must not trigger indexing.
+        mCoordinator.onAccessibilityStateChanged(oldState, newState);
+        assertTrue(SettingsIndexDataHolder.getForProfile(mProfile).needsIndexing());
     }
 
     @Test
@@ -744,7 +783,7 @@ public class SettingsSearchCoordinatorUnitTest {
 
     @Test
     public void testEnterAndExitSearchState_notShownInTab_invalidatesOptionsMenu() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mCoordinator.initializeSearchUi(null);
         ShadowLooper.idleMainLooper();
@@ -759,7 +798,7 @@ public class SettingsSearchCoordinatorUnitTest {
 
     @Test
     public void testEnterAndExitSearchState_shownInTab_doesNotInvalidateOptionsMenu() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mCoordinator = createCoordinator(/* shownInTab= */ true);
         mCoordinator.initializeSearchUi(null);
@@ -1021,7 +1060,7 @@ public class SettingsSearchCoordinatorUnitTest {
 
     @Test
     public void testExitSearchIfOpen_whenBrowsingResults_leavesSearch() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
 
         setUpMultiColumnSettings();
         mUseMultiColumn = true;
@@ -1109,7 +1148,7 @@ public class SettingsSearchCoordinatorUnitTest {
     /** Regression test for https://crbug.com/572594190. */
     @Test
     public void testStaleIndexWhileBrowsingResults_rebuildsAndRefreshesResultsOnReturn() {
-        SettingsIndexData indexData = SettingsIndexData.createInstance();
+        SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(mProfile);
         indexData.resetNeedsIndexing();
         var entry =
                 new SettingsIndexData.Entry.Builder(
@@ -1167,7 +1206,7 @@ public class SettingsSearchCoordinatorUnitTest {
     /** Regression test for https://crbug.com/572594190. */
     @Test
     public void testRecentSearches_omitEntriesNoLongerInIndex() {
-        SettingsIndexData indexData = SettingsIndexData.createInstance();
+        SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(mProfile);
         indexData.resetNeedsIndexing();
         var themeEntry =
                 new SettingsIndexData.Entry.Builder(
@@ -1215,7 +1254,7 @@ public class SettingsSearchCoordinatorUnitTest {
         // enterSearchState() from attempting to build the real search index across all
         // registered settings fragments in SearchIndexProviderRegistry (which requires
         // native/feature flag configuration in unit tests).
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
 
         setUpMultiColumnSettings();
         mUseMultiColumn = true;
@@ -1238,8 +1277,8 @@ public class SettingsSearchCoordinatorUnitTest {
         assertNotNull(queryContainer);
         assertEquals(View.VISIBLE, searchBox.getVisibility());
         assertEquals(View.GONE, queryContainer.getVisibility());
-        assertNotNull(SettingsIndexData.getInstance());
-        assertFalse(SettingsIndexData.getInstance().needsIndexing());
+        assertNotNull(SettingsIndexDataHolder.getForProfile(mProfile));
+        assertFalse(SettingsIndexDataHolder.getForProfile(mProfile).needsIndexing());
 
         // 1. Click search box to enter search state in multi-column mode.
         searchBox.performClick();
@@ -1321,7 +1360,7 @@ public class SettingsSearchCoordinatorUnitTest {
 
     @Test
     public void testClickSearchIcon_entersSearchState() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mUseMultiColumn = true;
 
@@ -1346,7 +1385,7 @@ public class SettingsSearchCoordinatorUnitTest {
 
     @Test
     public void testTouchSearchBox_whenUnfocused_entersSearchState() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mUseMultiColumn = true;
         mCoordinator = createCoordinator(/* shownInTab= */ true);
@@ -1381,7 +1420,7 @@ public class SettingsSearchCoordinatorUnitTest {
 
     @Test
     public void testTouchSearchBox_whenUnfocused_dragDoesNotEnterSearchState() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mUseMultiColumn = true;
         mCoordinator = createCoordinator(/* shownInTab= */ true);
@@ -1429,7 +1468,7 @@ public class SettingsSearchCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
     public void testClickSearchLensButton_onlyEntersSearchStateWhenIntendedVisible() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mUseMultiColumn = false;
         when(mMultiColumnSettings.isLayoutOpen()).thenReturn(false);
@@ -1518,7 +1557,7 @@ public class SettingsSearchCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
     public void testSetSearchLensButtonVisible_reverseDuringFadeOut_endsVisible() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         // Attach the activity window so laid-out views have a valid WindowId (required by
         // android.transition.Transition#pause and #forceToEnd when matching running animators).
         View decor = mActivity.getWindow().getDecorView();
@@ -1636,7 +1675,7 @@ public class SettingsSearchCoordinatorUnitTest {
      */
     @Test
     public void testOnTitleUpdated_duringFragmentTransaction_doesNotCrash() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mUseMultiColumn = false;
         mActivityController.start().resume();
@@ -1706,7 +1745,7 @@ public class SettingsSearchCoordinatorUnitTest {
     @Test
     public void
             testResultFragmentFinishesItself_inSingleColumnMode_returnsToSearchAndExitsCleanly() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mUseMultiColumn = false;
         mActivityController.start().resume();
@@ -1788,20 +1827,38 @@ public class SettingsSearchCoordinatorUnitTest {
     /**
      * Regression test for crbug.com/574207996: When SettingsIndexData is created statically (e.g.
      * via ensureIndexBuilt() during breadcrumb computation in SettingsActivity.onCreate()) without
-     * the user ever entering search mode, destroying the coordinator must still reset the static
-     * SettingsIndexData singleton so stale entries do not leak into subsequent Settings sessions.
+     * the user ever entering search mode, destroying the coordinator must still reset that
+     * profile's SettingsIndexData so stale entries do not leak into subsequent Settings sessions.
      */
     @Test
     public void testDestroy_resetsIndexDataWhenBuiltStaticallyWithoutEnteringSearch() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         SettingsIndexData indexData =
                 SettingsSearchCoordinator.ensureIndexBuilt(mActivity, mProfile);
         assertNotNull(indexData);
-        assertNotNull(SettingsIndexData.getInstance());
+        assertFalse(indexData.needsIndexing());
 
         mCoordinator.destroy();
 
-        assertNull(SettingsIndexData.getInstance());
+        SettingsIndexData newIndexData = SettingsIndexDataHolder.getForProfile(mProfile);
+        assertNotSame(indexData, newIndexData);
+        assertTrue(newIndexData.needsIndexing());
+    }
+
+    @Test
+    public void testDestroy_doesNotResetOtherProfilesIndexData() {
+        Profile otherProfile = mock(Profile.class);
+        when(otherProfile.getOriginalProfile()).thenReturn(otherProfile);
+        SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(mProfile);
+        indexData.resetNeedsIndexing();
+        SettingsIndexData otherIndexData = SettingsIndexDataHolder.getForProfile(otherProfile);
+        otherIndexData.resetNeedsIndexing();
+
+        mCoordinator.destroy();
+
+        assertNotSame(indexData, SettingsIndexDataHolder.getForProfile(mProfile));
+        assertSame(otherIndexData, SettingsIndexDataHolder.getForProfile(otherProfile));
+        assertFalse(otherIndexData.needsIndexing());
     }
 
     /**
@@ -1984,7 +2041,7 @@ public class SettingsSearchCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
     public void testSingleColumnFlagOn_showsHeaderHidesAppBarSearchBoxAndClickEntersSearch() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mUseMultiColumn = false;
         when(mMultiColumnSettings.isLayoutOpen()).thenReturn(false);
@@ -2214,7 +2271,7 @@ public class SettingsSearchCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
     public void testSetSearchBoxCollapsed_updatesLensButtonAndResetsOnEnterSearch() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mUseMultiColumn = false;
         when(mMultiColumnSettings.isLayoutOpen()).thenReturn(false);
@@ -2455,7 +2512,7 @@ public class SettingsSearchCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
     public void testEnterSearchFromLens_resetsLensAndResyncsOnPanelClosed() {
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
         setUpMultiColumnSettings();
         mUseMultiColumn = false;
         when(mMultiColumnSettings.isLayoutOpen()).thenReturn(false);

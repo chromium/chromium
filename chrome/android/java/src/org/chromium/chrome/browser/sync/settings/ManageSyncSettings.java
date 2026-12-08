@@ -50,6 +50,7 @@ import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.ChromeManagedPreferenceDelegate;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.chrome.browser.subscription_eligibility.SubscriptionEligibilityServiceFactory;
@@ -364,11 +365,9 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
             // This page and its settings (e.g. "Sign out") no longer exist, so settings search
             // must stop offering them. If this page was opened from search results, closing it
             // returns to the results, which are re-run against the rebuilt index.
-            SettingsIndexData indexData = SettingsIndexData.getInstance();
-            if (indexData != null) {
-                indexData.setNeedsIndexing();
-                indexData.setRefreshResult(true);
-            }
+            SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(getProfile());
+            indexData.setNeedsIndexing();
+            indexData.setRefreshResult(true);
             finishCurrentSettings();
         }
     }

@@ -97,6 +97,7 @@ import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsActivityInterface;
 import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.components.autofill.IbanRecordType;
@@ -1746,10 +1747,10 @@ public class AutofillPaymentMethodsFragmentTest {
         List<SettingsIndexData.Entry> breadcrumb =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
-                            SettingsIndexData.reset();
+                            Profile profile = ProfileManager.getLastUsedRegularProfile();
+                            SettingsIndexDataHolder.resetForProfile(profile);
                             return SettingsSearchCoordinator.ensureIndexBuilt(
-                                            ContextUtils.getApplicationContext(),
-                                            ProfileManager.getLastUsedRegularProfile())
+                                            ContextUtils.getApplicationContext(), profile)
                                     .getBreadcrumbEntries(
                                             AndroidPaymentAppsFragment.class.getName(), null);
                         });

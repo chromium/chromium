@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.os.Bundle;
@@ -22,6 +23,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 
 import java.util.ArrayList;
@@ -32,7 +34,7 @@ import java.util.List;
 public class SettingsBreadcrumbUtilTest {
     @After
     public void tearDown() {
-        SettingsIndexData.reset();
+        SettingsIndexDataHolder.resetForTesting();
     }
 
     @Test
@@ -85,7 +87,8 @@ public class SettingsBreadcrumbUtilTest {
     public void testGetInitialBreadcrumbPath_fromFragment_noPath() {
         Context context = ApplicationProvider.getApplicationContext();
         Profile profile = mock(Profile.class);
-        SettingsIndexData indexData = SettingsIndexData.createInstance();
+        when(profile.getOriginalProfile()).thenReturn(profile);
+        SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(profile);
         indexData.resetNeedsIndexing();
 
         assertNull(

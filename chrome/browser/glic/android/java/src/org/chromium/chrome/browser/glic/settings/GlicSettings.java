@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
 import org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment;
@@ -642,14 +643,12 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
     }
 
     private void updateButtonSearchIndexEntry(@StringRes int titleId, @StringRes int summaryId) {
-        var indexData = SettingsIndexData.getInstance();
-        if (indexData != null) {
-            String className = GlicSettings.class.getName();
-            if (indexData.getEntryForKey(className, PREFERENCE_BUTTON) != null) {
-                indexData.updateEntryForKey(className, PREFERENCE_BUTTON, titleId);
-                indexData.updateEntrySummaryForKey(className, PREFERENCE_BUTTON, summaryId);
-                indexData.setRefreshResult(true);
-            }
+        var indexData = SettingsIndexDataHolder.getForProfile(getProfile());
+        String className = GlicSettings.class.getName();
+        if (indexData.getEntryForKey(className, PREFERENCE_BUTTON) != null) {
+            indexData.updateEntryForKey(className, PREFERENCE_BUTTON, titleId);
+            indexData.updateEntrySummaryForKey(className, PREFERENCE_BUTTON, summaryId);
+            indexData.setRefreshResult(true);
         }
     }
 

@@ -22,12 +22,12 @@ import org.chromium.chrome.browser.regional_capabilities.RegionalCapabilitiesSer
 import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.sync.SyncSettingsUtils;
 import org.chromium.chrome.browser.ui.signin.GoogleActivityController;
 import org.chromium.components.browser_ui.settings.SettingsUtils;
-import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.sync.SyncService;
 
@@ -89,9 +89,7 @@ public class PersonalizeGoogleServicesSettings extends ChromeBaseSettingsFragmen
                                 .getPrimaryAccountInfo());
         // May happen if account is removed from the device while this screen is shown.
         if (signedInAccountName == null) {
-            if (SettingsIndexData.getInstance() != null) {
-                SettingsIndexData.getInstance().setNeedsIndexing();
-            }
+            SettingsIndexDataHolder.getForProfile(getProfile()).setNeedsIndexing();
             SettingsNavigationFactory.createSettingsNavigation(requireActivity())
                     .finishCurrentSettings(this);
             return;

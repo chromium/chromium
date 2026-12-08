@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.ChromeManagedPreferenceDelegate;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.SettingsFragment;
 import org.chromium.components.browser_ui.settings.SettingsUtils;
@@ -68,7 +69,7 @@ public class ContextualSearchSettingsFragment extends ChromeBaseSettingsFragment
                     ContextualSearchUma.logMainPreferenceChange((boolean) newValue);
                     seeBetterResultsSwitch.setVisible((boolean) newValue);
                     notifyPreferencesUpdated();
-                    updateSeeBetterResultsVisibility((boolean) newValue);
+                    updateSeeBetterResultsVisibility(profile, (boolean) newValue);
                     return true;
                 });
 
@@ -118,9 +119,9 @@ public class ContextualSearchSettingsFragment extends ChromeBaseSettingsFragment
                 }
             };
 
-    private static void updateSeeBetterResultsVisibility(boolean isVisible) {
-        SettingsIndexData indexData = SettingsIndexData.getInstance();
-        if (indexData == null) return;
+    private static void updateSeeBetterResultsVisibility(Profile profile, boolean isVisible) {
+        SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(profile);
+        if (indexData.needsIndexing()) return;
 
         String prefFrag = ContextualSearchSettingsFragment.class.getName();
 

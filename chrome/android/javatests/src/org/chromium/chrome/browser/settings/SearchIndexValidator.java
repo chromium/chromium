@@ -19,6 +19,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
 import org.chromium.components.browser_ui.settings.TextMessagePreference;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
@@ -135,7 +136,7 @@ class SearchIndexValidator {
                 fragment instanceof ChromeBaseSettingsFragment chromeBaseSettingsFragment
                         ? chromeBaseSettingsFragment.getProfile()
                         : ProfileManager.getLastUsedRegularProfile();
-        SettingsIndexData.reset();
+        SettingsIndexDataHolder.resetForProfile(profile);
         return SettingsSearchCoordinator.ensureIndexBuilt(context, profile);
     }
 

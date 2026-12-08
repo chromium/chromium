@@ -12,7 +12,6 @@ import android.text.TextUtils;
 
 import androidx.test.filters.SmallTest;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -75,15 +74,7 @@ public class SearchIndexProviderRegistryTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mProfile = ProfileManager.getLastUsedRegularProfile();
-                    mIndexData = SettingsIndexData.createInstance();
-                });
-    }
-
-    @After
-    public void tearDown() {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    SettingsIndexData.reset();
+                    mIndexData = new SettingsIndexData();
                 });
     }
 

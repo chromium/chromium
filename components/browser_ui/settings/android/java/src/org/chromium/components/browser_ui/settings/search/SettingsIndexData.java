@@ -17,7 +17,6 @@ import org.json.JSONObject;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
-import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -54,36 +53,19 @@ public class SettingsIndexData {
     // Map from a child fragment's class name to the list of preference keys that can link to it.
     private final Map<String, List<String>> mChildFragmentToParentKeys = new HashMap<>();
 
-    private static @Nullable SettingsIndexData sInstance;
-    private static boolean sNeedsIndexing = true;
-
     // LINT.IfChange(MainSettingsClassName)
     private static final String sMainSettingsClassName =
             "org.chromium.chrome.browser.settings.MainSettings";
 
     // LINT.ThenChange(//chrome/android/chrome_java_sources.gni:MainSettingsBuildRule)
 
+    private boolean mNeedsIndexing = true;
+
     // Whether the search results needs refreshing when coming back from result-browsing state
     // to search state. It is possible for the index to be modified while browsing search results.
     // In such case the search result display needs refreshing accordingly; otherwise it could
     // show the results that are already hidden, or vice versa.
     private boolean mShouldRefreshResult;
-
-    @EnsuresNonNull("sInstance")
-    public static SettingsIndexData createInstance() {
-        assert sInstance == null;
-        sInstance = new SettingsIndexData();
-        return sInstance;
-    }
-
-    public static @Nullable SettingsIndexData getInstance() {
-        return sInstance;
-    }
-
-    public static void reset() {
-        sInstance = null;
-        sNeedsIndexing = true;
-    }
 
     /**
      * Normalizes a string for search by converting it to lowercase and stripping diacritics.
@@ -735,7 +717,7 @@ public class SettingsIndexData {
 
     /** Set the flag indicating the index became stale and needs reindexing. */
     public void setNeedsIndexing() {
-        sNeedsIndexing = true;
+        mNeedsIndexing = true;
     }
 
     /**
@@ -745,12 +727,12 @@ public class SettingsIndexData {
      * index is initialized.
      */
     public void resetNeedsIndexing() {
-        sNeedsIndexing = false;
+        mNeedsIndexing = false;
     }
 
     /** Return whether the index data needs to be refreshed. */
     public boolean needsIndexing() {
-        return sNeedsIndexing;
+        return mNeedsIndexing;
     }
 
     /** Set the flag indicating whether the search results fragment needs refreshing. */
@@ -770,7 +752,7 @@ public class SettingsIndexData {
     public void clear() {
         mEntries.clear();
         mChildFragmentToParentKeys.clear();
-        sNeedsIndexing = true;
+        mNeedsIndexing = true;
     }
 
     /**

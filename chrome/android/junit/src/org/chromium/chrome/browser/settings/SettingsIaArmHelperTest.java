@@ -14,7 +14,6 @@ import android.content.res.XmlResourceParser;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -51,15 +50,8 @@ public class SettingsIaArmHelperTest {
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
-        SettingsIndexData.reset();
-        mIndexData = SettingsIndexData.createInstance();
+        mIndexData = new SettingsIndexData();
         mProvider = new BaseSearchIndexProvider(MAIN_SETTINGS);
-    }
-
-    @After
-    public void tearDown() {
-        // The index is a singleton; don't leak it into other tests.
-        SettingsIndexData.reset();
     }
 
     @Test

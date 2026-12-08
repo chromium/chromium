@@ -56,9 +56,9 @@ import org.chromium.chrome.browser.profiles.ProfileManagerUtilsJni;
 import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.settings.SettingsActivity;
 import org.chromium.chrome.browser.settings.SettingsIntentUtil;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.components.autofill.IbanRecordType;
 import org.chromium.components.autofill.payments.Iban;
-import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.test.util.modaldialog.FakeModalDialogManager;
 
@@ -98,6 +98,7 @@ public class AutofillLocalIbanEditorTest {
         ChromeBrowserInitializer.setForTesting(mMockInitializer);
         ProfileManagerUtilsJni.setInstanceForTesting(mMockProfileManagerUtilsJni);
         ProfileManager.setLastUsedProfileForTesting(mMockProfile);
+        when(mMockProfile.getOriginalProfile()).thenReturn(mMockProfile);
         ActorKeyedServiceFactory.setForTesting(mMockActorKeyedService);
 
         // Mock successful IBAN creation.
@@ -119,7 +120,7 @@ public class AutofillLocalIbanEditorTest {
                                 return validIbans.contains(iban);
                             }
                         });
-        SettingsIndexData.createInstance().resetNeedsIndexing();
+        SettingsIndexDataHolder.getForProfile(mMockProfile).resetNeedsIndexing();
         MainSettings.setSkipPreferencesForTesting(true);
     }
 
@@ -128,7 +129,7 @@ public class AutofillLocalIbanEditorTest {
         if (mActivityScenario != null) {
             mActivityScenario.close();
         }
-        SettingsIndexData.reset();
+        SettingsIndexDataHolder.resetForTesting();
     }
 
     /**

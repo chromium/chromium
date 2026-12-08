@@ -70,6 +70,7 @@ import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -224,6 +225,7 @@ public class SettingsPageFragmentDelegateImplTest {
         when(mMockSettingsHostFragment.getSettingsNavigation())
                 .thenAnswer(invocation -> mHostSettingsNavigation);
         when(mTab.getId()).thenReturn(TAB_ID);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
         mDelegate =
                 new SettingsPageFragmentDelegateImpl(
@@ -239,7 +241,7 @@ public class SettingsPageFragmentDelegateImplTest {
 
     @After
     public void tearDown() {
-        SettingsIndexData.reset();
+        SettingsIndexDataHolder.resetForTesting();
     }
 
     /**
@@ -453,7 +455,7 @@ public class SettingsPageFragmentDelegateImplTest {
 
     @Test
     public void testInitSettings_withIntent_passesInitialBreadcrumbPathToTitleUpdater() {
-        SettingsIndexData indexData = SettingsIndexData.createInstance();
+        SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(mProfile);
         indexData.resetNeedsIndexing();
 
         String mainSettings = "org.chromium.chrome.browser.settings.MainSettings";

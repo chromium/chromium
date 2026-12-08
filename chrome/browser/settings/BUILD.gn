@@ -24,6 +24,7 @@ android_library("search_java") {
     "search/java/src/org/chromium/chrome/browser/settings/search/ChromeBaseSearchIndexProvider.java",
     "search/java/src/org/chromium/chrome/browser/settings/search/ChromeSearchIndexProvider.java",
     "search/java/src/org/chromium/chrome/browser/settings/search/RecentSearchQueue.java",
+    "search/java/src/org/chromium/chrome/browser/settings/search/SettingsIndexDataHolder.java",
   ]
 
   deps = [

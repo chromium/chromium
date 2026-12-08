@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.ChromeManagedPreferenceDelegate;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.components.autofill.AutofillProfile;
@@ -539,8 +540,8 @@ public class AutofillProfilesFragment extends ChromeBaseSettingsFragment
             };
 
     private static void updateDynamicPreferences(Profile profile) {
-        SettingsIndexData indexData = SettingsIndexData.getInstance();
-        if (indexData == null) return;
+        SettingsIndexData indexData = SettingsIndexDataHolder.getForProfile(profile);
+        if (indexData.needsIndexing()) return;
 
         String prefFragmentName = AutofillProfilesFragment.class.getName();
 

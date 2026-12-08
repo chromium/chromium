@@ -336,4 +336,20 @@ public class SettingsIndexDataTest {
                 "Should find Hebrew match ignoring Nikkud.", 1, hebrewResults.getItems().size());
         assertEquals(id("key_hebrew"), hebrewResults.getItems().get(0).id);
     }
+
+    @Test
+    public void testNeedsIndexing_isInstanceScoped() {
+        SettingsIndexData otherIndexData = new SettingsIndexData();
+        assertTrue(mIndexData.needsIndexing());
+        assertTrue(otherIndexData.needsIndexing());
+
+        mIndexData.resetNeedsIndexing();
+        assertFalse(mIndexData.needsIndexing());
+        assertTrue(otherIndexData.needsIndexing());
+
+        otherIndexData.resetNeedsIndexing();
+        mIndexData.setNeedsIndexing();
+        assertTrue(mIndexData.needsIndexing());
+        assertFalse(otherIndexData.needsIndexing());
+    }
 }

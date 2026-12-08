@@ -33,6 +33,7 @@ import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.ChromeManagedPreferenceDelegate;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
+import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.chrome.browser.translate.TranslateBridge;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.SettingsUtils;
@@ -296,7 +297,12 @@ public class LanguageSettings extends ChromeBaseSettingsFragment
                     public boolean onPreferenceChange(Preference preference, Object newValue) {
                         boolean enabled = (boolean) newValue;
                         getPrefService().setBoolean(Pref.OFFER_TRANSLATE_ENABLED, enabled);
-                        updateTranslateAdvancedSectionIndex(enabled, /* refreshResult= */ true);
+                        SettingsIndexData indexData =
+                                SettingsIndexDataHolder.getForProfile(getProfile());
+                        if (!indexData.needsIndexing()) {
+                            updateTranslateAdvancedSectionIndex(
+                                    indexData, enabled, /* refreshResult= */ true);
+                        }
                         contentLanguagesPreference.notifyPrefChanged();
                         translationAdvancedSection.setVisible(enabled);
                         notifyPreferencesUpdated();
@@ -527,17 +533,15 @@ public class LanguageSettings extends ChromeBaseSettingsFragment
                                 APP_LANGUAGE_PREFERENCE_KEY,
                                 R.string.default_lang_subtitle);
                         if (!UserPrefs.get(profile).getBoolean(Pref.OFFER_TRANSLATE_ENABLED)) {
-                            updateTranslateAdvancedSectionIndex(false, /* refreshResult= */ false);
+                            updateTranslateAdvancedSectionIndex(
+                                    indexData, false, /* refreshResult= */ false);
                         }
                     }
                 }
             };
 
     private static void updateTranslateAdvancedSectionIndex(
-            boolean enabled, boolean refreshResult) {
-        var indexData = SettingsIndexData.getInstance();
-        if (indexData == null) return;
-
+            SettingsIndexData indexData, boolean enabled, boolean refreshResult) {
         String prefFrag = LanguageSettings.class.getName();
         if (enabled) {
             indexData.addEntryForKey(

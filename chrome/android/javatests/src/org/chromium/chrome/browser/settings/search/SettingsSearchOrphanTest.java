@@ -10,7 +10,6 @@ import android.content.Context;
 
 import androidx.test.filters.SmallTest;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -67,13 +66,8 @@ public class SettingsSearchOrphanTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mProfile = ProfileManager.getLastUsedRegularProfile();
-                    mIndexData = SettingsIndexData.createInstance();
+                    mIndexData = new SettingsIndexData();
                 });
-    }
-
-    @After
-    public void tearDown() {
-        SettingsIndexData.reset();
     }
 
     /**
