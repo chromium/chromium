@@ -192,6 +192,21 @@ void EnvInputStateController::ResetLeftMousePress() {
   MaybeStopObservingTarget(target);
 }
 
+void EnvInputStateController::UpdateStateForCaptureLoss(
+    const Window* window,
+    const Window* new_capture) {
+  if (!left_mouse_press_target_) {
+    return;
+  }
+  const bool lost =
+      window ? window->Contains(left_mouse_press_target_) &&
+                   new_capture != left_mouse_press_target_
+             : new_capture && !new_capture->Contains(left_mouse_press_target_);
+  if (lost) {
+    ResetLeftMousePress();
+  }
+}
+
 void EnvInputStateController::ObserveTarget(Window* window) {
   if (window && !target_observations_.IsObservingSource(window)) {
     target_observations_.AddObservation(window);

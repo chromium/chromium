@@ -258,6 +258,10 @@ gfx::Point WindowEventDispatcher::GetLastMouseLocationInRoot() const {
 }
 
 void WindowEventDispatcher::OnHostLostMouseGrab() {
+  // Another client grabbed the pointer, so the release of a press on a window
+  // in this host may never be seen.
+  Env::GetInstance()->env_controller()->UpdateStateForCaptureLoss(
+      window(), /*new_capture=*/nullptr);
   mouse_pressed_handler_ = nullptr;
   mouse_moved_handler_ = nullptr;
 }
@@ -449,6 +453,12 @@ void WindowEventDispatcher::UpdateCapture(Window* old_capture,
   if (mouse_moved_handler_ && !window()->Contains(mouse_moved_handler_))
     mouse_moved_handler_ = nullptr;
 
+  // A press on the window losing capture no longer vouches for a drag from
+  // it, since its release may be dispatched elsewhere or, once native capture
+  // is released, not be seen at all.
+  Env::GetInstance()->env_controller()->UpdateStateForCaptureLoss(old_capture,
+                                                                  new_capture);
+
   // Block the deletion of the root window, its host thus this dispatcher.
   Window::ScopedDeleteBlocker root_window_blocker(window());
 
@@ -488,6 +498,11 @@ void WindowEventDispatcher::UpdateCapture(Window* old_capture,
 }
 
 void WindowEventDispatcher::OnOtherRootGotCapture() {
+  // A window in another root now gets the mouse events, including the release
+  // of a press on a window in this root.
+  Env::GetInstance()->env_controller()->UpdateStateForCaptureLoss(
+      window(), /*new_capture=*/nullptr);
+
   // Windows provides the TrackMouseEvents API which allows us to rely on the
   // OS to send us the mouse exit events (WM_MOUSELEAVE). Additionally on
   // desktop Windows, every top level window could potentially have its own

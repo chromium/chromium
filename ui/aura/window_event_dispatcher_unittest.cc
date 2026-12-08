@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -22,10 +23,12 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/capture_client.h"
+#include "ui/aura/client/capture_delegate.h"
 #include "ui/aura/client/default_capture_client.h"
 #include "ui/aura/client/event_client.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/env.h"
+#include "ui/aura/input_state_lookup.h"
 #include "ui/aura/null_window_targeter.h"
 #include "ui/aura/scoped_window_targeter.h"
 #include "ui/aura/test/aura_test_base.h"
@@ -37,6 +40,7 @@
 #include "ui/aura/window.h"
 #include "ui/aura/window_targeter.h"
 #include "ui/aura/window_tracker.h"
+#include "ui/aura/window_tree_host.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/ime/mock_input_method.h"
 #include "ui/base/ui_base_features.h"
@@ -4238,6 +4242,114 @@ TEST_F(WindowEventDispatcherTest, ConsumeLeftMousePressForDrag) {
   EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(destroyed));
   release_left(inside);
   EXPECT_FALSE(env->IsLeftMouseButtonDown());
+
+  test::EnvTestHelper(env).SetInputStateLookup(InputStateLookup::Create());
+}
+
+// Tests that `ConsumeLeftMousePressForDrag()` no longer reports a left press
+// once the window it was dispatched to loses capture, or its host loses the
+// pointer, since the matching release may then never be dispatched.
+TEST_F(WindowEventDispatcherTest,
+       ConsumeLeftMousePressForDragAfterCaptureLoss) {
+  auto* env = Env::GetInstance();
+  // Use the tracked button state rather than querying the OS.
+  test::EnvTestHelper(env).SetInputStateLookup(nullptr);
+
+  auto dispatch_mouse = [&](ui::EventType type, const gfx::Point& location) {
+    ui::MouseEvent event(type, location, location, ui::EventTimeForNow(),
+                         ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON);
+    DispatchEventUsingWindowDispatcher(&event);
+  };
+  auto press_left = [&](const gfx::Point& location) {
+    dispatch_mouse(ui::EventType::kMousePressed, location);
+  };
+  auto release_left = [&](const gfx::Point& location) {
+    dispatch_mouse(ui::EventType::kMouseReleased, location);
+  };
+
+  test::TestWindowDelegate delegate;
+  std::unique_ptr<aura::Window> window =
+      test::CreateTestWindow({.delegate = &delegate,
+                              .parent = root_window(),
+                              .bounds = {10, 10, 100, 100},
+                              .window_id = 1});
+  test::TestWindowDelegate child_delegate;
+  std::unique_ptr<aura::Window> child =
+      test::CreateTestWindow({.delegate = &child_delegate,
+                              .parent = window.get(),
+                              .bounds = {50, 50, 20, 20},
+                              .window_id = 2});
+  test::TestWindowDelegate other_delegate;
+  std::unique_ptr<aura::Window> other_window =
+      test::CreateTestWindow({.delegate = &other_delegate,
+                              .parent = root_window(),
+                              .bounds = {120, 10, 50, 50},
+                              .window_id = 3});
+  constexpr gfx::Point inside(20, 20);
+  constexpr gfx::Point inside_child(65, 65);
+
+  // Capture taken by the pressed window itself, as on a press on web contents,
+  // keeps the press.
+  press_left(inside);
+  window->SetCapture();
+  EXPECT_TRUE(env->ConsumeLeftMousePressForDrag(window.get()));
+  window->ReleaseCapture();
+  release_left(inside);
+
+  // Releasing capture ends the press.
+  press_left(inside);
+  window->SetCapture();
+  window->ReleaseCapture();
+  EXPECT_TRUE(env->IsLeftMouseButtonDown());
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+  release_left(inside);
+
+  // So does capture moving to another window.
+  press_left(inside);
+  window->SetCapture();
+  other_window->SetCapture();
+  EXPECT_TRUE(env->IsLeftMouseButtonDown());
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+  other_window->ReleaseCapture();
+  release_left(inside);
+
+  // As does another window taking capture when no window had it.
+  press_left(inside);
+  other_window->SetCapture();
+  other_window->ReleaseCapture();
+  EXPECT_TRUE(env->IsLeftMouseButtonDown());
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+  release_left(inside);
+
+  // Capture moving from an ancestor to the pressed window keeps the press.
+  press_left(inside_child);
+  window->SetCapture();
+  child->SetCapture();
+  EXPECT_TRUE(env->ConsumeLeftMousePressForDrag(child.get()));
+  child->ReleaseCapture();
+  release_left(inside_child);
+
+  // An ancestor of the pressed window losing capture ends the press.
+  press_left(inside_child);
+  window->SetCapture();
+  window->ReleaseCapture();
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(child.get()));
+  release_left(inside_child);
+
+  // The host losing its pointer grab ends the press.
+  press_left(inside);
+  host()->dispatcher()->OnHostLostMouseGrab();
+  EXPECT_TRUE(env->IsLeftMouseButtonDown());
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+  release_left(inside);
+
+  // So does a window in another root getting capture.
+  press_left(inside);
+  client::CaptureDelegate* capture_delegate = host()->dispatcher();
+  capture_delegate->OnOtherRootGotCapture();
+  EXPECT_TRUE(env->IsLeftMouseButtonDown());
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+  release_left(inside);
 
   test::EnvTestHelper(env).SetInputStateLookup(InputStateLookup::Create());
 }

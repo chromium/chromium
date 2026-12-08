@@ -1721,6 +1721,21 @@ TEST_F(WebContentsViewAuraTest, MouseDragRequiresPressOnWebContents) {
   EXPECT_FALSE(view->drag_security_info_.did_initiate());
   UpdateLeftMouseState(content, ui::EventType::kMouseReleased);
 
+  // A press on the web contents ends once the web contents loses capture,
+  // since its release may then never be seen. The test view's window is not in
+  // a root window, so the capture loss is reported to the controller directly.
+  UpdateLeftMouseState(content, ui::EventType::kMousePressed);
+  env->env_controller()->UpdateStateForCaptureLoss(content,
+                                                   /*new_capture=*/nullptr);
+  ASSERT_TRUE(env->IsLeftMouseButtonDown());
+  view->StartDragging(
+      *main_rfh(), drop_data, blink::DragOperationsMask::kDragOperationNone,
+      gfx::ImageSkia(), gfx::Vector2d(), gfx::Rect(), event_info);
+  EXPECT_FALSE(drag_drop_client.GetDragDropData())
+      << "A press whose capture was lost must not allow a web contents drag.";
+  EXPECT_FALSE(view->drag_security_info_.did_initiate());
+  UpdateLeftMouseState(content, ui::EventType::kMouseReleased);
+
   // The same drag is allowed with a press on the web contents.
   UpdateLeftMouseState(content, ui::EventType::kMousePressed);
   view->StartDragging(

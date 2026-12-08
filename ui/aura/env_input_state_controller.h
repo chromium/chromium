@@ -59,6 +59,16 @@ class AURA_EXPORT EnvInputStateController : public WindowObserver {
   // Clears any recorded left mouse press target.
   void ResetLeftMousePress();
 
+  // Called when `window` loses mouse capture to `new_capture` (either may be
+  // null), or when the host of root window `window` loses its native pointer
+  // grab. Clears the recorded left mouse press if it was dispatched to
+  // `window` or one of its descendants, unless capture moves to the window
+  // the press was dispatched to. When no window had capture, clears it if
+  // `new_capture` neither is nor contains that window. From then on the
+  // matching release may be delivered elsewhere or never be seen at all.
+  void UpdateStateForCaptureLoss(const Window* window,
+                                 const Window* new_capture);
+
  private:
   friend class test::EnvTestHelper;
 
@@ -99,7 +109,8 @@ class AURA_EXPORT EnvInputStateController : public WindowObserver {
 
   // The window the most recent left mouse press was dispatched to, or null if
   // there is no such press, the press was non-client, the left button has
-  // since been released, or the window has since been destroyed.
+  // since been released, the window has since lost capture (see
+  // `UpdateStateForCaptureLoss()`), or the window has since been destroyed.
   raw_ptr<Window> left_mouse_press_target_ = nullptr;
   // Whether the left mouse press on `left_mouse_press_target_` has already been
   // used to start a drag.
