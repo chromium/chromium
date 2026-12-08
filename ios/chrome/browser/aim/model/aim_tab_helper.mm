@@ -12,9 +12,12 @@
 #import "components/search_engines/template_url.h"
 #import "components/search_engines/template_url_service.h"
 #import "components/search_engines/util.h"
+#import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
 #import "ios/chrome/browser/aim/model/ios_chrome_aim_eligibility_service_factory.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
+#import "ios/chrome/browser/tips_manager/model/tips_manager_ios.h"
+#import "ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
 
@@ -42,6 +45,15 @@ void AimTabHelper::DidFinishNavigation(
   if (previous_main_frame_url_ != current_url_without_ref &&
       IsAimURL(current_url_without_ref)) {
     base::RecordAction(base::UserMetricsAction("MobileAIModeSearchPerformed"));
+    ProfileIOS* profile =
+        ProfileIOS::FromBrowserState(web_state->GetBrowserState());
+    if (profile && !profile->IsOffTheRecord()) {
+      if (TipsManagerIOS* tips_manager =
+              TipsManagerIOSFactory::GetForProfile(profile)) {
+        tips_manager->NotifySignal(
+            segmentation_platform::tips_manager::signals::kAIModeUsed);
+      }
+    }
   }
   previous_main_frame_url_ = current_url_without_ref;
 

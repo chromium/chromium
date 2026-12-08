@@ -4,6 +4,7 @@ include_rules = [
   "+components/favicon/core",
   "+components/favicon_base",
   "+components/image_fetcher/core",
+  "+components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h",
   "+ios/chrome/browser/content_suggestions/most_visited_tiles/public",
   "+ios/chrome/browser/favicon/model",
   "+ios/chrome/browser/image_fetcher/model",
@@ -11,6 +12,8 @@ include_rules = [
   "+ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h",
   "+ios/chrome/browser/ntp/ui_bundled/new_tab_page_utils.h",
   "+ios/chrome/browser/signin/model/identity_manager_factory.h",
+  "+ios/chrome/browser/tips_manager/model/tips_manager_ios.h",
+  "+ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h",
   "+ios/chrome/browser/url_loading/model",
   "+third_party/omnibox_proto",
   # keep-sorted end
