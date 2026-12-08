@@ -1,0 +1,93 @@
+Tests asynchronous call stacks for IndexedDB.
+Set timer for test function.
+Captured call stacks in no particular order:
+Call stack:
+    0) onSuccessCursorRequest (async-callstack-indexed-db.js:70)
+    [IndexedDB]
+    0) getAllItems (async-callstack-indexed-db.js:63)
+    1) onSuccessStorePut (async-callstack-indexed-db.js:55)
+    [IndexedDB]
+    0) populateDB (async-callstack-indexed-db.js:47)
+    1) onSuccessOpenDB (async-callstack-indexed-db.js:40)
+    [IndexedDB]
+    0) openDB (async-callstack-indexed-db.js:18)
+    [setTimeout]
+    0) testFunction (async-callstack-indexed-db.js:7)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) onSuccessDeleteDatabase (async-callstack-indexed-db.js:99)
+    [IndexedDB]
+    0) deleteDB (async-callstack-indexed-db.js:92)
+    1) onSuccessDeleteItem (async-callstack-indexed-db.js:86)
+    [IndexedDB]
+    0) deleteItem (async-callstack-indexed-db.js:78)
+    1) onSuccessCursorRequest (async-callstack-indexed-db.js:71)
+    [IndexedDB]
+    0) getAllItems (async-callstack-indexed-db.js:63)
+    1) onSuccessStorePut (async-callstack-indexed-db.js:55)
+    [IndexedDB]
+    0) populateDB (async-callstack-indexed-db.js:47)
+    1) onSuccessOpenDB (async-callstack-indexed-db.js:40)
+    [IndexedDB]
+    0) openDB (async-callstack-indexed-db.js:18)
+    [setTimeout]
+    0) testFunction (async-callstack-indexed-db.js:7)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) onSuccessDeleteItem (async-callstack-indexed-db.js:85)
+    [IndexedDB]
+    0) deleteItem (async-callstack-indexed-db.js:78)
+    1) onSuccessCursorRequest (async-callstack-indexed-db.js:71)
+    [IndexedDB]
+    0) getAllItems (async-callstack-indexed-db.js:63)
+    1) onSuccessStorePut (async-callstack-indexed-db.js:55)
+    [IndexedDB]
+    0) populateDB (async-callstack-indexed-db.js:47)
+    1) onSuccessOpenDB (async-callstack-indexed-db.js:40)
+    [IndexedDB]
+    0) openDB (async-callstack-indexed-db.js:18)
+    [setTimeout]
+    0) testFunction (async-callstack-indexed-db.js:7)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) onSuccessOpenDB (async-callstack-indexed-db.js:38)
+    [IndexedDB]
+    0) openDB (async-callstack-indexed-db.js:18)
+    [setTimeout]
+    0) testFunction (async-callstack-indexed-db.js:7)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) onSuccessStorePut (async-callstack-indexed-db.js:54)
+    [IndexedDB]
+    0) populateDB (async-callstack-indexed-db.js:47)
+    1) onSuccessOpenDB (async-callstack-indexed-db.js:40)
+    [IndexedDB]
+    0) openDB (async-callstack-indexed-db.js:18)
+    [setTimeout]
+    0) testFunction (async-callstack-indexed-db.js:7)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) onUpgradeNeeded (async-callstack-indexed-db.js:26)
+    [IndexedDB]
+    0) openDB (async-callstack-indexed-db.js:18)
+    [setTimeout]
+    0) testFunction (async-callstack-indexed-db.js:7)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+

@@ -1,17 +1,17 @@
-// Copyright 2017 The Chromium Authors
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {TestRunner} from 'test_runner';
-import {SourcesTestRunner} from 'sources_test_runner';
+(async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
+  const {session, dp} = await testRunner.startBlank(
+      'Tests asynchronous call stacks for IndexedDB.');
+  const runAsyncCallStacksTest =
+      await testRunner.loadScript('resources/async-callstack.js');
 
-(async function() {
-  TestRunner.addResult(`Tests asynchronous call stacks for IndexedDB.\n`);
-  await TestRunner.showPanel('sources');
-  await TestRunner.loadHTML(`
-      <input type="button" onclick="testFunction()" value="Test">
-    `);
-  await TestRunner.evaluateInPagePromise(`
+  await runAsyncCallStacksTest(testRunner, session, dp, {
+    totalDebuggerStatements: 6,
+    async setup() {
+      await session.evaluate(`
       var version = 1;
       var db;
 
@@ -111,8 +111,8 @@ import {SourcesTestRunner} from 'sources_test_runner';
       {
           debugger;
       }
+      //# sourceURL=async-callstack-indexed-db.js
   `);
-
-  var totalDebuggerStatements = 6;
-  SourcesTestRunner.runAsyncCallStacksTest(totalDebuggerStatements);
-})();
+    },
+  });
+});
