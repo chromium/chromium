@@ -29,6 +29,7 @@
 #include "base/scoped_observation.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -170,6 +171,7 @@
 #include "extensions/common/extension.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/base/url_util.h"
+#include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -219,6 +221,7 @@
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/menu/menu_controller.h"
+#include "ui/views/controls/menu/menu_delegate.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_separator.h"
 #include "ui/views/controls/textfield/textfield.h"
@@ -1580,6 +1583,80 @@ class FullWebUIOmniboxInteractiveTestBase
         },
         true, "CheckPageClassification");
   }
+
+#if !BUILDFLAG(IS_MAC)
+  // Returns the item for `command_id` in the shown context menu, or null if
+  // the menu isn't shown or doesn't have one.
+  static views::MenuItemView* FindContextMenuItem(int command_id) {
+    auto* const el =
+        ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
+            OmniboxContextMenuMixinBase::kPasteMenuItem);
+    auto* const paste_item =
+        el ? views::AsViewClass<views::MenuItemView>(
+                 el->AsA<views::TrackedElementViews>()->view())
+           : nullptr;
+    return paste_item
+               ? paste_item->GetParentMenuItem()->GetMenuItemByID(command_id)
+               : nullptr;
+  }
+
+  // Moves the mouse to the horizontal middle of the WebUI input's text.
+  auto MoveMouseToWebUIInputTextMiddle() {
+    return InAnyContext(MoveMouseTo(
+        kPopupWebView, base::BindOnce([](ui::TrackedElement* el) {
+          auto* const contents = el->AsA<TrackedElementWebContents>();
+          CHECK(contents);
+          const gfx::Rect bounds =
+              contents->owner()->GetElementBoundsInScreen(kWebUIInput);
+          // The horizontal offset of the middle of the text from the left
+          // of the input.
+          const double text_middle = contents->owner()
+                                         ->EvaluateAt(kWebUIInput, R"((el) => {
+                    const style = getComputedStyle(el);
+                    const context =
+                        document.createElement('canvas').getContext('2d');
+                    context.font = style.font;
+                    const width = context.measureText(el.value).width;
+                    return Math.max(
+                        4,
+                        Math.min(
+                            parseFloat(style.borderLeftWidth) +
+                                parseFloat(style.paddingLeft) + width / 2,
+                            el.offsetWidth / 2));
+                  })")
+                                         .GetIfDouble()
+                                         .value();
+          return gfx::Point(bounds.x() + base::ClampRound(text_middle),
+                            bounds.CenterPoint().y());
+        })));
+  }
+
+  // Right-clicks the middle of the WebUI input's text, which keeps a selection
+  // of all of the text, and waits for the context menu to show.
+  auto RightClickWebUIInputAndWaitForContextMenu() {
+    return Steps(
+        MoveMouseToWebUIInputTextMiddle(),
+        InSameContext(ClickMouse(ui_controls::RIGHT)),
+        InAnyContext(WaitForShow(OmniboxContextMenuMixinBase::kPasteMenuItem)));
+  }
+
+  // Clicks the shown context menu's item for `command_id`, which must be
+  // enabled, and waits for the menu to close.
+  auto ClickContextMenuItem(int command_id) {
+    const std::string name =
+        base::StringPrintf("ContextMenuItem%d", command_id);
+    return Steps(
+        InAnyContext(NameView(
+            name, base::BindLambdaForTesting([command_id]() -> views::View* {
+              return FindContextMenuItem(command_id);
+            }))),
+        InSameContext(CheckView(
+            name, [](views::MenuItemView* item) { return item->GetEnabled(); },
+            true)),
+        InSameContext(MoveMouseTo(name)), InSameContext(ClickMouse()),
+        InAnyContext(WaitForHide(OmniboxContextMenuMixinBase::kPasteMenuItem)));
+  }
+#endif  // !BUILDFLAG(IS_MAC)
 
   // The browser opened by `OpenAndActivateSecondBrowserWindow()`, if any. Owned
   // by the browser list.
@@ -11327,21 +11404,6 @@ class FullWebUIOmniboxContextMenuInteractiveTest
   static constexpr int kPageTextLength = sizeof(kPageText) - 1;
   static constexpr char16_t kClipboardSentinel[] = u"clipboard sentinel";
 
-  // Returns the item for `command_id` in the shown context menu, or null if
-  // the menu isn't shown or doesn't have one.
-  static views::MenuItemView* FindContextMenuItem(int command_id) {
-    auto* const el =
-        ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
-            OmniboxContextMenuMixinBase::kPasteMenuItem);
-    auto* const paste_item =
-        el ? views::AsViewClass<views::MenuItemView>(
-                 el->AsA<views::TrackedElementViews>()->view())
-           : nullptr;
-    return paste_item
-               ? paste_item->GetParentMenuItem()->GetMenuItemByID(command_id)
-               : nullptr;
-  }
-
   static void WriteClipboardText(const std::u16string& text) {
     ui::ScopedClipboardWriter(ui::ClipboardBuffer::kCopyPaste).WriteText(text);
   }
@@ -11373,46 +11435,6 @@ class FullWebUIOmniboxContextMenuInteractiveTest
                  WaitForPopupToStopForwardingMouseEvents());
   }
 
-  // Moves the mouse to the horizontal middle of the WebUI input's text.
-  auto MoveMouseToWebUIInputTextMiddle() {
-    return InAnyContext(MoveMouseTo(
-        kPopupWebView, base::BindOnce([](ui::TrackedElement* el) {
-          auto* const contents = el->AsA<TrackedElementWebContents>();
-          CHECK(contents);
-          const gfx::Rect bounds =
-              contents->owner()->GetElementBoundsInScreen(kWebUIInput);
-          // The horizontal offset of the middle of the text from the left
-          // of the input.
-          const double text_middle = contents->owner()
-                                         ->EvaluateAt(kWebUIInput, R"((el) => {
-                    const style = getComputedStyle(el);
-                    const context =
-                        document.createElement('canvas').getContext('2d');
-                    context.font = style.font;
-                    const width = context.measureText(el.value).width;
-                    return Math.max(
-                        4,
-                        Math.min(
-                            parseFloat(style.borderLeftWidth) +
-                                parseFloat(style.paddingLeft) + width / 2,
-                            el.offsetWidth / 2));
-                  })")
-                                         .GetIfDouble()
-                                         .value();
-          return gfx::Point(bounds.x() + base::ClampRound(text_middle),
-                            bounds.CenterPoint().y());
-        })));
-  }
-
-  // Right-clicks the middle of the WebUI input's text, which keeps a selection
-  // of all of the text, and waits for the context menu to show.
-  auto RightClickWebUIInputAndWaitForContextMenu() {
-    return Steps(
-        MoveMouseToWebUIInputTextMiddle(),
-        InSameContext(ClickMouse(ui_controls::RIGHT)),
-        InAnyContext(WaitForShow(OmniboxContextMenuMixinBase::kPasteMenuItem)));
-  }
-
   // Checks whether the shown context menu has an item for `command_id`.
   auto CheckContextMenuHasItem(int command_id, bool expected) {
     return CheckResult(
@@ -11433,22 +11455,6 @@ class FullWebUIOmniboxContextMenuInteractiveTest
         base::StringPrintf("CheckContextMenuItemLabel(%d)", command_id));
   }
 
-  // Clicks the shown context menu's item for `command_id`, which must be
-  // enabled, and waits for the menu to close.
-  auto ClickContextMenuItem(int command_id) {
-    const std::string name =
-        base::StringPrintf("ContextMenuItem%d", command_id);
-    return Steps(
-        InAnyContext(NameView(
-            name, base::BindLambdaForTesting([command_id]() -> views::View* {
-              return FindContextMenuItem(command_id);
-            }))),
-        InSameContext(CheckView(
-            name, [](views::MenuItemView* item) { return item->GetEnabled(); },
-            true)),
-        InSameContext(MoveMouseTo(name)), InSameContext(ClickMouse()),
-        InAnyContext(WaitForHide(OmniboxContextMenuMixinBase::kPasteMenuItem)));
-  }
 
  private:
   base::test::ScopedFeatureList feature_list_;
@@ -11740,6 +11746,193 @@ INSTANTIATE_TEST_SUITE_P(
                                : "MenuSimplificationDisabled"});
     });
 #endif  // !BUILDFLAG(IS_MAC)
+
+class FullWebUIOmniboxShowFullUrlsInteractiveTest
+    : public FullWebUIOmniboxInteractiveTestBase,
+      public testing::WithParamInterface<std::tuple<bool, bool>> {
+ public:
+  FullWebUIOmniboxShowFullUrlsInteractiveTest() {
+    std::vector<base::test::FeatureRef> enabled_features = {
+        omnibox::internal::kWebUIOmniboxFullPopup};
+    std::vector<base::test::FeatureRef> disabled_features = {
+        omnibox::internal::kWebUIOmniboxPopup, omnibox::kOmniboxEverywhere};
+    if (IsWebUIToolbarEnabled()) {
+      enabled_features.push_back(features::kInitialWebUI);
+      enabled_features.push_back(features::kWebUIToolbar);
+    } else {
+      disabled_features.push_back(features::kWebUIToolbar);
+      disabled_features.push_back(features::kWebUILocationBar);
+    }
+    feature_list_.InitWithFeatures(enabled_features, disabled_features);
+  }
+
+  void SetUpOnMainThread() override {
+    // Serve `www.a.test` from the HTTPS test server. Add the rule first, since
+    // the host resolver stops accepting rules once the initial tab navigates,
+    // which can happen while the base class sets up.
+    host_resolver()->AddRule("*", "127.0.0.1");
+    FullWebUIOmniboxInteractiveTestBase::SetUpOnMainThread();
+  }
+
+  bool IsWebUIToolbarEnabled() const { return std::get<0>(GetParam()); }
+  bool IsHttps() const { return std::get<1>(GetParam()); }
+
+ protected:
+  // A page, and how the omnibox shows its URL by default and with "Always show
+  // full URLs".
+  struct TestPage {
+    GURL url;
+    std::string elided_text;
+    std::string full_text;
+  };
+
+  // Returns an HTTPS page on `www.a.test`, whose scheme and "www." the omnibox
+  // elides by default, or an HTTP page, whose scheme it elides by default.
+  TestPage GetTestPage() {
+    if (IsHttps()) {
+      embedded_https_test_server().SetSSLConfig(
+          net::EmbeddedTestServer::CERT_TEST_NAMES);
+      CHECK(embedded_https_test_server().Start());
+      const GURL url =
+          embedded_https_test_server().GetURL("www.a.test", "/title1.html");
+      const std::string host_port_path =
+          base::StrCat({"a.test:", base::NumberToString(url.EffectiveIntPort()),
+                        url.path()});
+      return {url, host_port_path,
+              base::StrCat({"https://www.", host_port_path})};
+    }
+    CHECK(embedded_test_server()->Start());
+    const GURL url = embedded_test_server()->GetURL("/title1.html");
+    const std::string host_port_path = base::StrCat(
+        {url.host(), ":", base::NumberToString(url.EffectiveIntPort()),
+         url.path()});
+    return {url, host_port_path, base::StrCat({"http://", host_port_path})};
+  }
+
+  bool IsShowingFullUrls() const {
+    return browser()->GetProfile()->GetPrefs()->GetBoolean(
+        omnibox::kPreventUrlElisionsInOmnibox);
+  }
+
+  auto WaitForShowingFullUrls(bool expected) {
+    return PollUntil(
+        [this, expected]() { return IsShowingFullUrls() == expected; },
+        "WaitForShowingFullUrls");
+  }
+
+  // Opens `url` in a new tab, and waits for the unfocused omnibox to show
+  // `expected_text`.
+  auto OpenTabAndWaitForOmniboxText(ui::ElementIdentifier tab_id,
+                                    const GURL& url,
+                                    const std::string& expected_text) {
+    return Steps(AddInstrumentedTab(tab_id, url),
+                 WaitForWebContentsReady(tab_id),
+                 WaitForOmniboxText(base::UTF8ToUTF16(expected_text)));
+  }
+
+  // Clicks the unfocused omnibox, and waits for the WebUI input to show
+  // `expected_text`.
+  auto ClickOmniboxAndWaitForWebUIInputValue(const std::string& expected_text) {
+    return Steps(ClickUnfocusedOmnibox(), WaitForPopupReady(),
+                 WaitForWebUIInputValue(expected_text));
+  }
+
+  // Unfocuses the omnibox by clicking the page in `tab_id`, and waits for the
+  // popup to close and the omnibox to show `expected_text`.
+  auto BlurOmniboxAndWaitForOmniboxText(ui::ElementIdentifier tab_id,
+                                        const std::string& expected_text) {
+    return Steps(
+        ClickWebPageBody(tab_id),
+        InAnyContext(WaitForHide(OmniboxPopupPresenter::kRoundedResultsFrame)),
+        UninstrumentWebContents(kPopupWebView), WaitForPopupDismissed(),
+        WaitForOmniboxText(base::UTF8ToUTF16(expected_text)));
+  }
+
+  // Toggles "Always show full URLs" from the context menu of the focused WebUI
+  // input with real mouse input, checking first that the item's check mark
+  // shows `expected_enabled`. On Mac, where the context menu is a native NSMenu
+  // that runs a nested run loop (see
+  // `FullWebUIOmniboxContextMenuInteractiveTest`), this instead runs
+  // `IDC_SHOW_FULL_URLS`, the command that the menu item (and the View menu's
+  // "Always Show Full URLs" item) runs.
+  auto ToggleShowFullUrls(bool expected_enabled) {
+#if BUILDFLAG(IS_MAC)
+    return Steps(
+        CheckResult([this]() { return IsShowingFullUrls(); }, expected_enabled,
+                    "CheckShowingFullUrls"),
+        Do([this]() { chrome::ExecuteCommand(browser(), IDC_SHOW_FULL_URLS); }),
+        WaitForShowingFullUrls(!expected_enabled));
+#else
+    return Steps(
+        // Let a right-click over the location bar reach the WebUI input.
+        WaitForPopupToStopForwardingMouseEvents(),
+        RightClickWebUIInputAndWaitForContextMenu(),
+        CheckResult(
+            []() {
+              views::MenuItemView* item =
+                  FindContextMenuItem(IDC_SHOW_FULL_URLS);
+              return item &&
+                     item->GetDelegate()->IsItemChecked(IDC_SHOW_FULL_URLS);
+            },
+            expected_enabled, "CheckShowFullUrlsMenuItemChecked"),
+        ClickContextMenuItem(IDC_SHOW_FULL_URLS),
+        WaitForShowingFullUrls(!expected_enabled));
+#endif
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    FullWebUIOmniboxShowFullUrlsInteractiveTest,
+    testing::Combine(testing::Bool(), testing::Bool()),
+    [](const testing::TestParamInfo<std::tuple<bool, bool>>& info) {
+      return base::StrCat({std::get<0>(info.param) ? "WebUIToolbarEnabled"
+                                                   : "WebUIToolbarDisabled",
+                           "_", std::get<1>(info.param) ? "Https" : "Http"});
+    });
+
+// Verifies that turning "Always show full URLs" on from the WebUI input's
+// context menu shows the full URL in the unfocused omnibox and the WebUI input.
+// `OmniboxViewViewsTest.AlwaysShowFullURLsAppliesToProfile` covers other tabs
+// and windows.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxShowFullUrlsInteractiveTest, TurnOn) {
+  const TestPage page = GetTestPage();
+  RunTestSequence(
+      WaitForBrowserActive(),
+      OpenTabAndWaitForOmniboxText(kTab1, page.url, page.elided_text),
+      ClickOmniboxAndWaitForWebUIInputValue(page.elided_text),
+      ToggleShowFullUrls(/*expected_enabled=*/false),
+      // While the WebUI input shows suggestions, it keeps its text, like the
+      // Views omnibox (see `OmniboxEditModel::ResetDisplayTexts()`), so check
+      // it after blurring and refocusing the omnibox.
+      BlurOmniboxAndWaitForOmniboxText(kTab1, page.full_text),
+      ClickOmniboxAndWaitForWebUIInputValue(page.full_text));
+}
+
+// Verifies that turning "Always show full URLs" off from the WebUI input's
+// context menu elides the URL again in the unfocused omnibox and the WebUI
+// input.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxShowFullUrlsInteractiveTest, TurnOff) {
+  const TestPage page = GetTestPage();
+  // TODO(crbug.com/594432685): With the WebUI toolbar, clicking the omnibox can
+  // hand the WebUI input a stale selection of the full URL, which it then
+  // unelides to. Check the WebUI input on HTTPS pages there too once fixed.
+  const bool check_refocused_webui_input =
+      !(IsWebUIToolbarEnabled() && IsHttps());
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      omnibox::kPreventUrlElisionsInOmnibox, true);
+  RunTestSequence(WaitForBrowserActive(),
+                  OpenTabAndWaitForOmniboxText(kTab1, page.url, page.full_text),
+                  ClickOmniboxAndWaitForWebUIInputValue(page.full_text),
+                  ToggleShowFullUrls(/*expected_enabled=*/true),
+                  BlurOmniboxAndWaitForOmniboxText(kTab1, page.elided_text),
+                  check_refocused_webui_input
+                      ? ClickOmniboxAndWaitForWebUIInputValue(page.elided_text)
+                      : Steps());
+}
 
 class FullWebUIOmniboxAimInteractiveTestBase
     : public FullWebUIOmniboxInteractiveTestBase {

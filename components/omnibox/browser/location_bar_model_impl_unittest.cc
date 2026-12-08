@@ -191,14 +191,7 @@ TEST_F(LocationBarModelImplTest, FormatsReaderModeUrls) {
             model()->GetFormattedFullURL());
 }
 
-// TODO(crbug.com/40651107): Fix flakes on linux_chromium_asan_rel_ng and
-// re-enable this test.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_PreventElisionWorks DISABLED_PreventElisionWorks
-#else
-#define MAYBE_PreventElisionWorks PreventElisionWorks
-#endif
-TEST_F(LocationBarModelImplTest, MAYBE_PreventElisionWorks) {
+TEST_F(LocationBarModelImplTest, PreventElisionWorks) {
   delegate()->SetShouldPreventElision(true);
   delegate()->SetURL(GURL("https://www.google.com/search?q=foo+query+unelide"));
 
@@ -208,6 +201,14 @@ TEST_F(LocationBarModelImplTest, MAYBE_PreventElisionWorks) {
   // Test that HTTP elisions are prevented.
   delegate()->SetURL(GURL("http://www.google.com/search?q=foo+query+unelide"));
   EXPECT_EQ(u"http://www.google.com/search?q=foo+query+unelide/TestSuffix",
+            model()->GetURLForDisplay());
+
+  // Test that the scheme and trivial subdomain are elided again once elisions
+  // are no longer prevented.
+  delegate()->SetShouldPreventElision(false);
+  EXPECT_EQ(BUILDFLAG(IS_IOS)
+                ? u"google.com/TestSuffix"
+                : u"google.com/search?q=foo+query+unelide/TestSuffix",
             model()->GetURLForDisplay());
 }
 

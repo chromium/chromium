@@ -972,6 +972,67 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewViewsTest, AlwaysShowFullURLs) {
   EXPECT_EQ(url_text, u"http://" + omnibox_view_views->GetText());
 }
 
+// The Always Show Full URLs setting applies to every tab and window of the
+// profile, including incognito windows, whether they were open before it was
+// toggled or opened afterwards.
+IN_PROC_BROWSER_TEST_F(OmniboxViewViewsTest,
+                       AlwaysShowFullURLsAppliesToProfile) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  // Use the test server's IP address, which incognito windows don't upgrade
+  // to HTTPS.
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  const std::u16string full_text = base::ASCIIToUTF16(url.spec());
+  constexpr std::u16string_view kScheme = u"http://";
+  ASSERT_TRUE(full_text.starts_with(kScheme));
+  const std::u16string elided_text = full_text.substr(kScheme.size());
+  auto omnibox_text = [](BrowserWindowInterface* window) {
+    OmniboxView* omnibox_view = nullptr;
+    GetOmniboxViewForBrowser(window, &omnibox_view);
+    return omnibox_view ? omnibox_view->GetText() : std::u16string();
+  };
+
+  // A background tab, another window and an incognito window show the page.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  ASSERT_TRUE(AddTabAtIndex(1, url, ui::PAGE_TRANSITION_TYPED));
+  BrowserWindowInterface* const other_window =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(other_window, url));
+  BrowserWindowInterface* const incognito_window =
+      CreateIncognitoBrowser(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(incognito_window, url));
+  EXPECT_EQ(elided_text, omnibox_text(browser()));
+  EXPECT_EQ(elided_text, omnibox_text(other_window));
+  EXPECT_EQ(elided_text, omnibox_text(incognito_window));
+
+  // Turning the setting on shows the full URL in all of them.
+  chrome::ToggleShowFullURLs(browser());
+  EXPECT_EQ(full_text, omnibox_text(browser()));
+  EXPECT_EQ(full_text, omnibox_text(other_window));
+  EXPECT_EQ(full_text, omnibox_text(incognito_window));
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  EXPECT_EQ(full_text, omnibox_text(browser()));
+
+  // And in a new tab, a new window and a new incognito window.
+  ASSERT_TRUE(AddTabAtIndex(2, url, ui::PAGE_TRANSITION_TYPED));
+  EXPECT_EQ(full_text, omnibox_text(browser()));
+  BrowserWindowInterface* const new_window =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(new_window, url));
+  EXPECT_EQ(full_text, omnibox_text(new_window));
+  BrowserWindowInterface* const new_incognito_window =
+      CreateIncognitoBrowser(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(new_incognito_window, url));
+  EXPECT_EQ(full_text, omnibox_text(new_incognito_window));
+
+  // Turning the setting off elides the URL again in all of them.
+  chrome::ToggleShowFullURLs(browser());
+  EXPECT_EQ(elided_text, omnibox_text(browser()));
+  EXPECT_EQ(elided_text, omnibox_text(other_window));
+  EXPECT_EQ(elided_text, omnibox_text(incognito_window));
+  EXPECT_EQ(elided_text, omnibox_text(new_window));
+  EXPECT_EQ(elided_text, omnibox_text(new_incognito_window));
+}
+
 // The following set of tests require UIA accessibility support, which only
 // exists on Windows.
 #if BUILDFLAG(IS_WIN)
