@@ -5,13 +5,18 @@
 #include "chrome/renderer/password_manager/remote_actor_credential_sharing_extension.h"
 
 #include <array>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
@@ -112,15 +117,18 @@ class FakeRemoteActorCredentialSharing
 class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
  protected:
   explicit RemoteActorCredentialSharingExtensionTest(
-      bool enable_already_consented = true) {
+      bool enable_already_consented = true,
+      bool require_user_activation = true) {
     feature_list_.InitWithFeatureStates({
         {password_manager::features::kRemoteActorCredentialSharing, true},
         {password_manager::features::
              kRemoteActorCredentialSharingAlreadyConsented,
          enable_already_consented},
+        {password_manager::features::
+             kRemoteActorCredentialSharingRequireUserActivation,
+         require_user_activation},
     });
   }
-
   // ChromeRenderViewTest:
   void RegisterMainFrameRemoteInterfaces() override {
     GetMainRenderFrame()
@@ -604,6 +612,90 @@ TEST_F(RemoteActorCredentialSharingExtensionTest,
   ASSERT_TRUE(ExecuteJavaScriptAndReturnIntValue(
       u"window.caughtMessage === 'RangeError:boom' ? 1 : 0;", &matched));
   EXPECT_EQ(matched, 1);
+}
+
+class RemoteActorCredentialSharingExtensionRelaxUserActivationTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  RemoteActorCredentialSharingExtensionRelaxUserActivationTest()
+      : RemoteActorCredentialSharingExtensionTest(
+            /*enable_already_consented=*/true,
+            /*require_user_activation=*/false) {}
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionRelaxUserActivationTest,
+       AllowsCallsWithoutUserGesture) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+  ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
+
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia_1", "example.com", "task_1"),
+            true);
+  EXPECT_EQ(fake_service_.bind_count(), 1);
+  EXPECT_EQ(fake_service_.request_count(), 1);
+  EXPECT_EQ(fake_service_.last_gaia_id(), "gaia_1");
+  EXPECT_EQ(fake_service_.last_domain(), "example.com");
+  EXPECT_EQ(fake_service_.last_task_id(), "task_1");
+
+  // Subsequent calls without user activation continue to reach Mojo.
+  ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia_2", "example.com", "task_2"),
+            true);
+  EXPECT_EQ(fake_service_.bind_count(), 1);
+  EXPECT_EQ(fake_service_.request_count(), 2);
+}
+
+class RemoteActorCredentialSharingExtensionRequireUserActivationTrialTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  static constexpr char kTrialName[] = "RequireUserActivationRendererTestTrial";
+
+  RemoteActorCredentialSharingExtensionRequireUserActivationTrialTest() {
+    scoped_refptr<base::FieldTrial> trial =
+        base::FieldTrialList::CreateFieldTrial(kTrialName, "Disabled");
+    CHECK(trial);
+
+    auto feature_list = std::make_unique<base::FeatureList>();
+    feature_list->InitFromCommandLine(
+        password_manager::features::kRemoteActorCredentialSharing.name,
+        /*disable_features=*/"");
+    feature_list->RegisterFieldTrialOverride(
+        password_manager::features::
+            kRemoteActorCredentialSharingRequireUserActivation.name,
+        base::FeatureList::OVERRIDE_DISABLE_FEATURE, trial.get());
+    trial_feature_list_.InitWithFeatureList(std::move(feature_list));
+  }
+
+ private:
+  base::test::ScopedFeatureList trial_feature_list_;
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionRequireUserActivationTrialTest,
+       ActivatesFieldTrialOnlyOnFallback) {
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  // 1. A user-activated call reaches Mojo without querying
+  //    `kRemoteActorCredentialSharingRequireUserActivation` or activating the
+  //    field trial.
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia_1", "example.com", "task_1"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 1);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  // 2. Reloading clears transient user activation; a gestureless call falls
+  //    back to querying the feature, activating the field trial and allowing
+  //    the request to reach Mojo.
+  LoadHTMLWithUrlOverride("<html><body>reloaded</body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+  ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia_2", "example.com", "task_2"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 2);
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kTrialName));
 }
 
 }  // namespace

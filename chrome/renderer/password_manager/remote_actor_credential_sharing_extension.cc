@@ -234,10 +234,16 @@ void RemoteActorCredentialSharingExtension::RequestAgentAuthentication(
 
   // Require a transient user gesture, or a one-time fallback if this document
   // was opened in a popup with a same-site opener via a user-activated
-  // navigation.
-  if (!web_frame->HasTransientUserActivation() &&
-      (!std::exchange(has_unconsumed_popup_activation_, false) ||
-       !IsSameSiteWithOpener(web_frame))) {
+  // navigation. Query `kRemoteActorCredentialSharingRequireUserActivation` only
+  // when neither activation is present so user-activated calls do not activate
+  // the field trial prematurely.
+  const bool has_valid_user_activation =
+      web_frame->HasTransientUserActivation() ||
+      (std::exchange(has_unconsumed_popup_activation_, false) &&
+       IsSameSiteWithOpener(web_frame)) ||
+      !password_manager::features::
+          RemoteActorCredentialSharingRequireUserActivationEnabled();
+  if (!has_valid_user_activation) {
     base::BindOnce(
         &RemoteActorCredentialSharingExtension::RunCompletionCallback,
         weak_ptr_factory_.GetWeakPtr(), std::move(global_callback),

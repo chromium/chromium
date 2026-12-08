@@ -10,10 +10,12 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/metrics/field_trial.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -125,8 +127,11 @@ class RemoteActorCredentialSharingImplTest
  public:
   RemoteActorCredentialSharingImplTest() {
     feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::kRemoteActorCredentialSharing},
-        /*disabled_features=*/{features::kRemoteActorCredentialSharingSearch});
+        /*enabled_features=*/
+        {features::kRemoteActorCredentialSharing,
+         features::kRemoteActorCredentialSharingRequireUserActivation},
+        /*disabled_features=*/
+        {features::kRemoteActorCredentialSharingSearch});
   }
   ~RemoteActorCredentialSharingImplTest() override = default;
 
@@ -335,8 +340,11 @@ class RemoteActorCredentialSharingImplTest
   base::test::TestFuture<bool> StartAuthAndWaitForDialog(
       mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>&
           remote,
-      const std::string& task_id = "actor_id") {
-    content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
+      const std::string& task_id = "actor_id",
+      bool simulate_user_activation = true) {
+    if (simulate_user_activation) {
+      content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
+    }
     base::test::TestFuture<bool> result;
     base::test::TestFuture<void> dialog_shown_future;
     dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
@@ -350,9 +358,11 @@ class RemoteActorCredentialSharingImplTest
 
   void AddTestLoginAndVerifyRequestAllowed(
       mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>&
-          remote) {
+          remote,
+      bool simulate_user_activation = true) {
     AddProfileLogin();
-    base::test::TestFuture<bool> result = StartAuthAndWaitForDialog(remote);
+    base::test::TestFuture<bool> result =
+        StartAuthAndWaitForDialog(remote, "actor_id", simulate_user_activation);
     ASSERT_EQ(last_dialog_credentials_.size(), 1u);
     EXPECT_CALL(*mock_sharing_service_, SharePassword)
         .WillOnce(base::test::RunOnceCallback<1>(true));
@@ -1058,6 +1068,122 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<OriginRejectionTestCase>& info) {
       return info.param.test_name;
     });
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       RelaxUserActivation_AllowsRequestAndSharingWithoutUserGesture) {
+  base::test::ScopedFeatureList disable_user_activation_feature_list;
+  disable_user_activation_feature_list.InitAndDisableFeature(
+      features::kRemoteActorCredentialSharingRequireUserActivation);
+  base::HistogramTester histograms;
+
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  ASSERT_FALSE(main_rfh()->HasTransientUserActivation());
+  AddTestLoginAndVerifyRequestAllowed(remote,
+                                      /*simulate_user_activation=*/false);
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+  histograms.ExpectUniqueSample(
+      kGeminiResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       RequireUserActivation_ActivatesFieldTrialOnlyOnFallback) {
+  constexpr char kTrialName[] = "RequireUserActivationTestTrial";
+  scoped_refptr<base::FieldTrial> trial =
+      base::FieldTrialList::CreateFieldTrial(kTrialName, "Disabled");
+  ASSERT_TRUE(trial);
+
+  auto feature_list = std::make_unique<base::FeatureList>();
+  feature_list->InitFromCommandLine(
+      features::kRemoteActorCredentialSharing.name,
+      features::kRemoteActorCredentialSharingSearch.name);
+  feature_list->RegisterFieldTrialOverride(
+      features::kRemoteActorCredentialSharingRequireUserActivation.name,
+      base::FeatureList::OVERRIDE_DISABLE_FEATURE, trial.get());
+  base::test::ScopedFeatureList trial_feature_list;
+  trial_feature_list.InitWithFeatureList(std::move(feature_list));
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  base::HistogramTester histograms;
+  // 1. Transient user activation satisfies preconditions without querying the
+  //    feature or activating the field trial.
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
+  EXPECT_FALSE(RequestAuth(remote, "123456789", "example.com", "actor_id",
+                           /*simulate_user_activation=*/true));
+  histograms.ExpectUniqueSample(
+      kResultHistogram,
+      RemoteActorCredentialSharingResult::kUserIdentityOrSyncStateInvalid, 1);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  // 2. One-time same-site popup activation also satisfies preconditions without
+  //    activating the field trial.
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+      popup_remote =
+          SetUpPopupAndBind(GURL("https://accounts.google.com"),
+                            ::ui::mojom::WindowOpenDisposition::kNewPopup,
+                            /*has_user_gesture=*/true);
+  EXPECT_FALSE(RequestAuth(popup_remote, "123456789", "example.com", "actor_id",
+                           /*simulate_user_activation=*/false));
+  histograms.ExpectUniqueSample(
+      kResultHistogram,
+      RemoteActorCredentialSharingResult::kUserIdentityOrSyncStateInvalid, 2);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  // 3. A subsequent gestureless call (after popup activation is consumed) falls
+  //    back to querying the feature, activating the field trial and allowing
+  //    the request through precondition validation.
+  ASSERT_FALSE(main_rfh()->HasTransientUserActivation());
+  EXPECT_FALSE(RequestAuth(popup_remote, "123456789", "example.com", "actor_id",
+                           /*simulate_user_activation=*/false));
+  histograms.ExpectUniqueSample(
+      kResultHistogram,
+      RemoteActorCredentialSharingResult::kUserIdentityOrSyncStateInvalid, 3);
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kTrialName));
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       RelaxUserActivation_StillEnforcesEnterprisePolicyAndPreconditions) {
+  base::test::ScopedFeatureList disable_user_activation_feature_list;
+  disable_user_activation_feature_list.InitAndDisableFeature(
+      features::kRemoteActorCredentialSharingRequireUserActivation);
+
+  base::HistogramTester histograms;
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+  profile()->GetTestingPrefService()->SetManagedPref(
+      glic::prefs::kGlicSparkPolicySettings,
+      base::Value(
+          std::to_underlying(glic::prefs::GlicSparkPolicyState::kDisabled)));
+  EXPECT_CALL(*mock_sharing_service_, SharePassword).Times(0);
+
+  // Disabled enterprise policy still blocks requests without user activation.
+  EXPECT_FALSE(RequestAuth(remote, account_info_.GetGaiaId().ToString(),
+                           "example.com", "actor_id",
+                           /*simulate_user_activation=*/false));
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kBlockedByPolicy,
+      1);
+
+  // Argument length limits still trigger a Mojo bad message without user
+  // activation.
+  MockBadMessageHelper bad_message_helper;
+  base::test::TestFuture<std::string> bad_message_future;
+  EXPECT_CALL(bad_message_helper, OnBadMessage)
+      .WillOnce([&bad_message_future](const std::string& error) {
+        bad_message_future.SetValue(error);
+      });
+  remote->RequestAgentAuthentication(
+      std::string(256, 'a'), "example.com", "actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      base::DoNothing());
+  EXPECT_THAT(
+      bad_message_future.Get(),
+      testing::HasSubstr(
+          "RemoteActorCredentialSharing: Argument length limit exceeded"));
+}
 
 }  // namespace
 
