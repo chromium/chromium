@@ -19,6 +19,7 @@ source_set("utils") {
   deps = [
     ":constants",
     "//base",
+    "//base/i18n:language_tag",
     "//components/application_locale_storage",
     "//components/commerce/core:feature_list",
     "//components/commerce/core:shopping_service",

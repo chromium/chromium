@@ -7,6 +7,7 @@
 #import <algorithm>
 #import <cmath>
 
+#import "base/i18n/language_tag.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/commerce/core/shopping_service.h"
 #import "components/prefs/pref_service.h"
@@ -42,10 +43,8 @@ bool IsPriceTrackingPromoCardEnabled(commerce::ShoppingService* service,
                                      AuthenticationService* auth_service,
                                      PrefService* pref_service) {
   id<SystemIdentity> identity = auth_service->GetPrimaryIdentity();
-  return GetApplicationContext()
-                 ->GetApplicationLocaleStorage()
-                 ->GetTag()
-                 .tag_string() == "en-US" &&
+  return GetApplicationContext()->GetApplicationLocaleStorage()->GetTag() ==
+             base::i18n::GetKnownLanguageTag("en-US") &&
          !push_notification_settings::
              GetMobileNotificationPermissionStatusForClient(
                  PushNotificationClientId::kCommerce, identity.gaiaId) &&
