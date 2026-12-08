@@ -1,0 +1,22 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/shim_headers.gni")
+
+shim_headers("minizip_shim") {
+  root_path = "src"
+  prefix = "minizip/"
+  headers = [
+    "crypt.h",
+    "ioapi.h",
+    "iowin32.h",
+    "unzip.h",
+    "zip.h",
+  ]
+}
+
+source_set("minizip") {
+  deps = [ ":minizip_shim" ]
+  libs = [ "minizip" ]
+}

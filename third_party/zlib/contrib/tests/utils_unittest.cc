@@ -15,8 +15,8 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/path_service.h"
 
-#include "third_party/zlib/contrib/minizip/unzip.h"
-#include "third_party/zlib/contrib/minizip/zip.h"
+#include "third_party/minizip/src/unzip.h"
+#include "third_party/minizip/src/zip.h"
 #endif
 
 #include "compare256.h"

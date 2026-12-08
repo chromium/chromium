@@ -62,6 +62,9 @@ REPLACEMENTS = {
     'libXNVCtrl': 'third_party/angle/src/third_party/libxnvctrl/BUILD.gn',
     'libxslt': 'third_party/libxslt/BUILD.gn',
     'libyuv': 'third_party/libyuv/BUILD.gn',
+    # Pass minizip whenever zlib is passed. zlib.gn gives mediapipe and
+    # tflite_support the system minizip, so zlib alone links two minizips.
+    'minizip': 'third_party/minizip/BUILD.gn',
     'openh264': 'third_party/openh264/BUILD.gn',
     'opus': 'third_party/opus/BUILD.gn',
     're2': 'third_party/re2/BUILD.gn',

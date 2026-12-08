@@ -459,13 +459,13 @@ if (build_with_chromium) {
     }
 
     deps = [
-      ":minizip",
       ":zlib",
       "google:compression_utils",
       "google:zip",
       "//base/test:test_support",
       "//crypto",
       "//testing/gtest",
+      "//third_party/minizip",
     ]
 
     configs -= [ "//build/config/compiler:chromium_code" ]
