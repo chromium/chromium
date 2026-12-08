@@ -4648,14 +4648,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="Android.TabStripMenu.SendFeedback">
-  <owner>mwoj@google.com</owner>
-  <owner>cros-ui-foundations@google.com</owner>
-  <description>
-    User tapped 'Send feedback' on the tab strip context menu to send feedback.
-  </description>
-</action>
-
 <action name="Android.TabStripMenu.TaskManager">
   <owner>mwoj@google.com</owner>
   <owner>cros-ui-foundations@google.com</owner>
@@ -11361,15 +11353,6 @@ should be able to be added at any place in this file.
     The user has selected Open With from the menu while viewing downloaded media
     on Android. Starting with M84 this is is also recorded for webapps/WebAPKs.
     Filter the platform for just CCT/TWA data.
-  </description>
-</action>
-
-<action name="CustomTabsMenuFindInPage">
-  <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
-  <description>
-    Please enter the description of the metric. Starting with M84 this is is
-    also recorded for webapps/WebAPKs. Filter the platform for just CCT/TWA
-    data.
   </description>
 </action>
 
@@ -22332,11 +22315,6 @@ should be able to be added at any place in this file.
   </token>
 </action>
 
-<action name="MobileMenuAddToHomescreen">
-  <owner>aurimas@chromium.org</owner>
-  <description>User pressed 'Add to homescreen' in the app menu.</description>
-</action>
-
 <action name="MobileMenuAddToNewGroup{ActionType}">
   <owner>mfiaz@google.com</owner>
   <owner>skym@chromium.org</owner>
@@ -26479,6 +26457,12 @@ should be able to be added at any place in this file.
     <variant name=".AddTabToReadingList.MultiTab"
         summary="User added multiple tabs to their reading list via the tab
                  context menu on tab strip on Android."/>
+    <variant name=".AddToNewTabGroup"
+        summary="User added a tab to a new tab group via the tab context menu
+                 on tab strip on Android."/>
+    <variant name=".AddToNewTabGroup.MultiTab"
+        summary="User added multiple tabs to a new tab group via the tab
+                 context menu on tab strip on Android."/>
     <variant name=".AddToTabGroup"
         summary="User opened the bottom sheet to add a tab to a new or
                  existing tab group, via the tab context menu on tab strip on
@@ -26518,6 +26502,12 @@ should be able to be added at any place in this file.
     <variant name=".DuplicateTab.MultiTab"
         summary="User duplicated multiple tabs via the tab context menu on
                  tab strip on Android."/>
+    <variant name=".MoveTabsToOtherWindow"
+        summary="User moved tab(s) to another window via the tab context menu
+                 on tab strip on Android."/>
+    <variant name=".MoveTabsToOtherWindow.MultiTab"
+        summary="User moved multiple tabs to another window via the tab
+                 context menu on tab strip on Android."/>
     <variant name=".MoveTabToGroup"
         summary="User moved a tab to a synced tab group via the tab context
                  menu on tab strip on Android."/>
@@ -41634,12 +41624,6 @@ should be able to be added at any place in this file.
         summary="Users opened TabSelectionEditorV2 from the Tab Dialog."/>
     <variant name=".OpenFromGrid"
         summary="Users opened TabSelectionEditorV2 from the Tab Switcher."/>
-    <variant name=".OpenLongPressInDialog"
-        summary="Users enacted a longpress action from the Tab Dialog to
-                 enter TabSelectionEditorV2."/>
-    <variant name=".OpenLongPressInGrid"
-        summary="Users enacted a longpress action from the Tab Switcher to
-                 enter TabSelectionEditorV2."/>
     <variant name=".SelectAll"
         summary="Users tapped on the select all button in
                  TabSelectionEditorV2."/>
@@ -42062,6 +42046,7 @@ should be able to be added at any place in this file.
     <variant name=".ShareTab"
         summary="Recorded when the 'Share' option in the context menu is
                  selected."/>
+    <variant name=".Shown" summary="Recorded when the context menu is shown."/>
     <variant name=".UnmuteSite"
         summary="Recorded when the 'Unmute site' option in the context menu
                  is selected."/>
@@ -42087,9 +42072,9 @@ should be able to be added at any place in this file.
     <variant name=".AddToGroup"
         summary="Recorded when the 'Add to group' option in the context menu
                  is selected."/>
-    <variant name=".AddToGroup"
-        summary="Recorded when the 'Add to group' option in the context menu
-                 is selected."/>
+    <variant name=".AddToNewGroup"
+        summary="Recorded when the 'Add to new group' option in the context
+                 menu is selected."/>
     <variant name=".CloseTab"
         summary="Recorded when the 'Close tab' option in the context menu is
                  selected."/>
