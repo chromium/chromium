@@ -15,7 +15,6 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/bubble/bubble_border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
@@ -28,6 +27,7 @@ VoicePlate::VoicePlate(views::View* anchor_view)
   DialogDelegate::SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
   set_corner_radius(ChromeLayoutProvider::Get()->GetDistanceMetric(
       DISTANCE_TOAST_BUBBLE_HEIGHT));
+  set_border_style({.draw_border_stroke = false});
   set_close_on_deactivate(false);
 }
 
@@ -108,8 +108,6 @@ void VoicePlate::CreateWidget() {
   widget_ =
       base::WrapUnique(views::BubbleDialogDelegate::CreateBubbleDeprecated(
           this, views::Widget::InitParams::CLIENT_OWNS_WIDGET));
-
-  GetBubbleFrameView()->bubble_border()->set_draw_border_stroke(false);
 }
 
 }  // namespace voice
