@@ -2572,6 +2572,98 @@ TEST_P(CacheStorageCacheTestP, ReadSideDataZeroRead) {
   EXPECT_EQ("", CopySideData(blob.get()));
 }
 
+TEST_P(CacheStorageCacheTestP, WriteSideDataInvalidatesMatchedSideData) {
+  const base::Time response_time = base::Time::Now();
+  blink::mojom::FetchAPIResponsePtr response = CreateBlobBodyResponse();
+  response->response_time = response_time;
+  ASSERT_TRUE(Put(body_request_, std::move(response)));
+  const std::string old_side_data = "OldSideData";
+  ASSERT_TRUE(
+      WriteSideData(body_request_->url, response_time,
+                    base::MakeRefCounted<net::StringIOBuffer>(old_side_data),
+                    old_side_data.size()));
+
+  ASSERT_TRUE(Match(body_request_));
+  blink::mojom::FetchAPIResponsePtr matched = std::move(callback_response_);
+  ASSERT_TRUE(matched->blob);
+
+  // Overwrite the side data with a longer value before reading `matched`.
+  const std::string new_side_data = "NewLongerSideData";
+  ASSERT_TRUE(
+      WriteSideData(body_request_->url, response_time,
+                    base::MakeRefCounted<net::StringIOBuffer>(new_side_data),
+                    new_side_data.size()));
+
+  // `matched` must not read a prefix of the new side data, but its body is
+  // still readable.
+  mojo::Remote<blink::mojom::Blob> body(std::move(matched->blob->blob));
+  EXPECT_EQ("", CopySideData(body.get()));
+  EXPECT_EQ(expected_blob_data_, storage::BlobToString(body.get()));
+
+  ASSERT_TRUE(Match(body_request_));
+  ASSERT_TRUE(callback_response_->blob);
+  mojo::Remote<blink::mojom::Blob> updated_body(
+      std::move(callback_response_->blob->blob));
+  EXPECT_EQ(new_side_data, CopySideData(updated_body.get()));
+}
+
+TEST_P(CacheStorageCacheTestP, WriteSideDataKeepsReplacedEntryReadable) {
+  const base::Time old_response_time = base::Time::Now();
+  blink::mojom::FetchAPIResponsePtr old_response = CreateBlobBodyResponse();
+  old_response->response_time = old_response_time;
+  ASSERT_TRUE(Put(body_request_, std::move(old_response)));
+  const std::string old_side_data = "OldSideData";
+  ASSERT_TRUE(
+      WriteSideData(body_request_->url, old_response_time,
+                    base::MakeRefCounted<net::StringIOBuffer>(old_side_data),
+                    old_side_data.size()));
+  ASSERT_TRUE(Match(body_request_));
+  blink::mojom::FetchAPIResponsePtr old_matched = std::move(callback_response_);
+  ASSERT_TRUE(old_matched->blob);
+
+  // Replace the entry, then write side data to the new entry.
+  const base::Time new_response_time = old_response_time + base::Seconds(1);
+  blink::mojom::FetchAPIResponsePtr new_response =
+      CreateBlobBodyResponseWithContents("blob-id:new-body", "new body");
+  new_response->response_time = new_response_time;
+  ASSERT_TRUE(Put(body_request_, std::move(new_response)));
+  const std::string new_side_data = "NewLongerSideData";
+  ASSERT_TRUE(
+      WriteSideData(body_request_->url, new_response_time,
+                    base::MakeRefCounted<net::StringIOBuffer>(new_side_data),
+                    new_side_data.size()));
+
+  // `old_matched` reads the replaced entry, which was not overwritten.
+  mojo::Remote<blink::mojom::Blob> old_body(std::move(old_matched->blob->blob));
+  EXPECT_EQ(old_side_data, CopySideData(old_body.get()));
+}
+
+TEST_P(CacheStorageCacheTestP, PutReopeningEntryKeepsReplacedEntryReadable) {
+  ASSERT_NO_FATAL_FAILURE(PrepareReopenedOpaqueEntry());
+  blink::mojom::FetchAPIResponsePtr matched = std::move(callback_response_);
+  // `PrepareReopenedOpaqueEntry()` consumes `blob->blob`, so read through
+  // the cloned `side_data_blob` handle pointing at the same entry.
+  ASSERT_TRUE(matched->side_data_blob);
+
+  blink::mojom::FetchAPIResponsePtr new_response =
+      CreateBlobBodyResponseWithContents("blob-id:new-body", "new body");
+  CopySideDataToResponse("new_longer_side_data", new_response.get());
+  ASSERT_TRUE(Put(body_request_, std::move(new_response)));
+
+  // `Put` doomed the reopened entry and created a new one, so `matched` still
+  // reads the old side data and body.
+  mojo::Remote<blink::mojom::Blob> body(
+      std::move(matched->side_data_blob->blob));
+  EXPECT_EQ("initial_side_data", CopySideData(body.get()));
+  EXPECT_EQ(expected_blob_data_, storage::BlobToString(body.get()));
+
+  ASSERT_TRUE(Match(body_request_));
+  ASSERT_TRUE(callback_response_->blob);
+  mojo::Remote<blink::mojom::Blob> updated_body(
+      std::move(callback_response_->blob->blob));
+  EXPECT_EQ("new_longer_side_data", CopySideData(updated_body.get()));
+}
+
 TEST_F(CacheStorageCacheTest, CaselessServiceWorkerFetchRequestHeaders) {
   // CacheStorageCache depends on blink::mojom::FetchAPIRequest having caseless
   // headers so that it can quickly lookup vary headers.
