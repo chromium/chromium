@@ -54,7 +54,19 @@ scoped_refptr<media::DecoderBuffer> ConvertProtoToDecoderBuffer(
   }
 
   if (buffer_message.has_duration_usec()) {
-    buffer->set_duration(base::Microseconds(buffer_message.duration_usec()));
+    // The duration comes from the remoting sender over the network, so
+    // reset values that DecoderBuffer does not allow to kNoTimestamp
+    // instead of trusting them.
+    const base::TimeDelta duration =
+        base::Microseconds(buffer_message.duration_usec());
+    if (duration != media::kNoTimestamp &&
+        (duration.is_negative() || duration == media::kInfiniteDuration)) {
+      VLOG(1) << "Ignoring invalid duration: "
+              << buffer_message.duration_usec();
+      buffer->set_duration(media::kNoTimestamp);
+    } else {
+      buffer->set_duration(duration);
+    }
   }
   VLOG(3) << "timestamp:" << buffer_message.timestamp_usec()
           << " duration:" << buffer_message.duration_usec();

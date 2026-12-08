@@ -22,6 +22,7 @@
 #include "media/base/limits.h"
 #include "media/base/sample_format.h"
 #include "media/base/test_helpers.h"
+#include "media/base/timestamp_constants.h"
 #include "media/mojo/common/validation_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -141,6 +142,28 @@ TEST(MediaTypeConvertersTest, ConvertDecoderBuffer_HdrMetadata) {
   ASSERT_TRUE(result2->side_data());
   EXPECT_EQ(buffer->side_data()->hdr_metadata,
             result2->side_data()->hdr_metadata);
+}
+
+// Durations arrive from another process and must be validated before they
+// reach DecoderBuffer::set_duration().
+TEST(MediaTypeConvertersTest, ConvertDecoderBuffer_InvalidDuration) {
+  for (const base::TimeDelta duration :
+       {base::Microseconds(-1), kInfiniteDuration}) {
+    SCOPED_TRACE(duration);
+    auto data = mojom::DataDecoderBuffer::New();
+    data->duration = duration;
+    auto ptr = mojom::DecoderBuffer::NewData(std::move(data));
+    EXPECT_FALSE(ptr.To<scoped_refptr<DecoderBuffer>>());
+  }
+}
+
+TEST(MediaTypeConvertersTest, ConvertDecoderBuffer_UnknownDuration) {
+  auto data = mojom::DataDecoderBuffer::New();
+  data->duration = kNoTimestamp;
+  auto ptr = mojom::DecoderBuffer::NewData(std::move(data));
+  scoped_refptr<DecoderBuffer> result = ptr.To<scoped_refptr<DecoderBuffer>>();
+  ASSERT_TRUE(result);
+  EXPECT_EQ(kNoTimestamp, result->duration());
 }
 
 TEST(MediaTypeConvertersTest, ConvertDecoderBuffer_EOS) {

@@ -4,6 +4,7 @@
 
 #include "media/cast/openscreen/remoting_proto_utils.h"
 
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -16,6 +17,7 @@
 #include "media/base/demuxer_stream.h"
 #include "media/base/encryption_scheme.h"
 #include "media/base/test_helpers.h"
+#include "media/base/timestamp_constants.h"
 #include "media/base/video_decoder_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -88,6 +90,43 @@ TEST_F(ProtoUtilsTest, PassValidDecoderBuffer) {
   ASSERT_TRUE(output_buffer->side_data());
   EXPECT_EQ(output_buffer->side_data()->alpha_data.as_span(),
             base::span(side_buffer));
+}
+
+TEST_F(ProtoUtilsTest, IgnoresInvalidDecoderBufferDuration) {
+  constexpr base::TimeDelta kTimestamp = base::Microseconds(5000);
+  for (const int64_t duration_usec :
+       {int64_t{-1}, std::numeric_limits<int64_t>::max()}) {
+    SCOPED_TRACE(duration_usec);
+    openscreen::cast::DecoderBuffer message;
+    message.set_duration_usec(duration_usec);
+    message.set_timestamp_usec(kTimestamp.InMicroseconds());
+    const std::string proto = message.SerializeAsString();
+
+    // Payload version, proto size, proto, and a one byte data section.
+    std::vector<uint8_t> bytes = {0, 0, static_cast<uint8_t>(proto.size())};
+    bytes.insert(bytes.end(), proto.begin(), proto.end());
+    bytes.insert(bytes.end(), {0, 0, 0, 1, 42});
+
+    const scoped_refptr<media::DecoderBuffer> output_buffer =
+        ByteArrayToDecoderBuffer(bytes);
+    ASSERT_TRUE(output_buffer);
+    EXPECT_EQ(output_buffer->timestamp(), kTimestamp);
+    EXPECT_EQ(output_buffer->duration(), media::kNoTimestamp);
+  }
+}
+
+TEST_F(ProtoUtilsTest, RoundTripsNoTimestampDuration) {
+  constexpr uint8_t kPayload[] = {42};
+  const scoped_refptr<media::DecoderBuffer> input_buffer =
+      media::DecoderBuffer::CopyFrom(kPayload);
+  input_buffer->set_timestamp(base::Microseconds(5000));
+  input_buffer->set_duration(media::kNoTimestamp);
+
+  const base::HeapArray<uint8_t> data = DecoderBufferToByteArray(*input_buffer);
+  const scoped_refptr<media::DecoderBuffer> output_buffer =
+      ByteArrayToDecoderBuffer(data);
+  ASSERT_TRUE(output_buffer);
+  EXPECT_EQ(output_buffer->duration(), media::kNoTimestamp);
 }
 
 TEST_F(ProtoUtilsTest, AudioDecoderConfigConversionTest) {

@@ -18,6 +18,7 @@
 #include "media/base/limits.h"
 #include "media/base/sample_format.h"
 #include "media/base/subsample_entry.h"
+#include "media/base/timestamp_constants.h"
 #include "mojo/public/cpp/system/buffer.h"
 
 namespace mojo {
@@ -178,6 +179,16 @@ TypeConverter<scoped_refptr<media::DecoderBuffer>,
   }
 
   const auto& mojo_buffer = input->get_data();
+
+  // The duration comes from another process, so reject values that
+  // DecoderBuffer does not allow instead of trusting the sender.
+  if (mojo_buffer->duration != media::kNoTimestamp &&
+      (mojo_buffer->duration.is_negative() ||
+       mojo_buffer->duration == media::kInfiniteDuration)) {
+    DVLOG(1) << __func__ << ": Invalid duration " << mojo_buffer->duration;
+    return nullptr;
+  }
+
   auto buffer = base::MakeRefCounted<media::DecoderBuffer>(
       base::strict_cast<size_t>(mojo_buffer->data_size));
 
