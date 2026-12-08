@@ -4,9 +4,14 @@
 
 #include "ui/display/mojom/screen_infos_mojom_traits.h"
 
+#include <cmath>
+#include <limits>
+
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/display/mojom/screen_info.mojom.h"
 #include "ui/display/mojom/screen_infos.mojom.h"
+#include "ui/display/screen_info.h"
 #include "ui/display/screen_infos.h"
 
 namespace {
@@ -19,6 +24,49 @@ TEST(StructTraitsTest, ScreenInfosRoundtripValid) {
   EXPECT_EQ(i.current_display_id, i.screen_infos[0].display_id);
   ASSERT_TRUE(SerializeAndDeserialize<display::mojom::ScreenInfos>(i, o));
   EXPECT_EQ(i, o);
+}
+
+TEST(StructTraitsTest, ScreenInfoDeviceScaleFactorValidation) {
+  constexpr float kMin = 0.01f;
+  constexpr float kMax = 100.f;
+
+  for (float valid_scale : {kMin, 0.5f, 1.0f, 1.25f, 2.0f, kMax}) {
+    SCOPED_TRACE(valid_scale);
+    display::ScreenInfo input;
+    input.device_scale_factor = valid_scale;
+    display::ScreenInfo output;
+    EXPECT_TRUE(
+        SerializeAndDeserialize<display::mojom::ScreenInfo>(input, output));
+    EXPECT_EQ(output, input);
+
+    display::ScreenInfos infos_input{input};
+    display::ScreenInfos infos_output;
+    EXPECT_TRUE(SerializeAndDeserialize<display::mojom::ScreenInfos>(
+        infos_input, infos_output));
+    EXPECT_EQ(infos_output, infos_input);
+  }
+
+  for (float invalid_scale :
+       {0.0f, -0.0f, -1.0f, std::numeric_limits<float>::denorm_min(),
+        -std::numeric_limits<float>::denorm_min(),
+        std::numeric_limits<float>::min(), std::nextafter(kMin, 0.0f),
+        std::nextafter(kMax, std::numeric_limits<float>::infinity()),
+        std::numeric_limits<float>::max(),
+        std::numeric_limits<float>::infinity(),
+        -std::numeric_limits<float>::infinity(),
+        std::numeric_limits<float>::quiet_NaN()}) {
+    SCOPED_TRACE(invalid_scale);
+    display::ScreenInfo input;
+    input.device_scale_factor = invalid_scale;
+    display::ScreenInfo output;
+    EXPECT_FALSE(
+        SerializeAndDeserialize<display::mojom::ScreenInfo>(input, output));
+
+    display::ScreenInfos infos_input{input};
+    display::ScreenInfos infos_output;
+    EXPECT_FALSE(SerializeAndDeserialize<display::mojom::ScreenInfos>(
+        infos_input, infos_output));
+  }
 }
 
 TEST(StructTraitsTest, ScreenInfosMustBeNonEmpty) {

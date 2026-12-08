@@ -1,0 +1,14 @@
+Tests that Emulation.setDeviceMetricsOverride validates deviceScaleFactor.
+deviceScaleFactor=-1: error=deviceScaleFactor must be finite and non-negative
+deviceScaleFactor=1e-45: error=deviceScaleFactor must be zero or between 0.01 and 100
+deviceScaleFactor=1e-300: error=deviceScaleFactor must be zero or between 0.01 and 100
+deviceScaleFactor=0.0001: error=deviceScaleFactor must be zero or between 0.01 and 100
+deviceScaleFactor=0.005: error=deviceScaleFactor must be zero or between 0.01 and 100
+deviceScaleFactor=101: error=deviceScaleFactor must be zero or between 0.01 and 100
+deviceScaleFactor=10000: error=deviceScaleFactor must be zero or between 0.01 and 100
+deviceScaleFactor=1e+100: error=deviceScaleFactor must be finite and non-negative
+deviceScaleFactor=0: ok
+deviceScaleFactor=0.01: ok
+deviceScaleFactor=2: ok
+deviceScaleFactor=100: ok
+

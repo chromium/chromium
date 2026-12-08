@@ -19,6 +19,14 @@ namespace display {
 // This structure roughly parallels display::Display. It may be desirable to
 // deprecate derived counterparts of ui/display types; see crbug.com/1208469.
 struct DISPLAY_EXPORT ScreenInfo {
+  // Returns true if `device_scale_factor` is in a sane range. The range is far
+  // wider than any real display's scale factor, but narrow enough that scaling
+  // coordinates of realistic magnitude by `device_scale_factor` or its
+  // reciprocal does not produce infinity or NaN. Returns false for NaN.
+  static constexpr bool IsValidDeviceScaleFactor(float device_scale_factor) {
+    return device_scale_factor >= 0.01f && device_scale_factor <= 100.f;
+  }
+
   // Device scale factor. Specifies the ratio between physical and logical
   // pixels.
   float device_scale_factor = 1.f;

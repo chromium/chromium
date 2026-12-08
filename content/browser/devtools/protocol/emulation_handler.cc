@@ -47,6 +47,7 @@
 #include "third_party/blink/public/mojom/device_posture/device_posture_provider.mojom.h"
 #include "third_party/blink/public/mojom/page/widget.mojom-shared.h"
 #include "ui/display/mojom/screen_orientation.mojom.h"
+#include "ui/display/screen_info.h"
 #include "ui/events/gesture_detection/gesture_provider_config_helper.h"
 
 namespace content {
@@ -732,10 +733,18 @@ Response EmulationHandler::SetDeviceMetricsOverride(
         base::NumberToString(max_size));
   }
 
-  if (!std::isfinite(static_cast<float>(device_scale_factor)) ||
+  if (!base::IsValueInRangeForNumericType<float>(device_scale_factor) ||
       device_scale_factor < 0) {
     return Response::InvalidParams(
         "deviceScaleFactor must be finite and non-negative");
+  }
+  // Zero means "no override". Other values must survive the validation of
+  // `display::ScreenInfo::device_scale_factor` in Mojo messages.
+  if (device_scale_factor != 0 &&
+      !display::ScreenInfo::IsValidDeviceScaleFactor(
+          static_cast<float>(device_scale_factor))) {
+    return Response::InvalidParams(
+        "deviceScaleFactor must be zero or between 0.01 and 100");
   }
 
   if (!std::isfinite(scale.value_or(1)) || scale.value_or(1) <= 0 ||
@@ -857,7 +866,7 @@ Response EmulationHandler::SetDeviceMetricsOverride(
     params.view_position =
         gfx::Point(position_x.value_or(0), position_y.value_or(0));
   }
-  params.device_scale_factor = device_scale_factor;
+  params.device_scale_factor = static_cast<float>(device_scale_factor);
   if (width > 0 || height > 0) {
     params.view_size = gfx::Size(width, height);
   }

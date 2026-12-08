@@ -11,6 +11,13 @@ namespace mojo {
 
 bool StructTraits<display::mojom::ScreenInfoDataView, display::ScreenInfo>::
     Read(display::mojom::ScreenInfoDataView data, display::ScreenInfo* out) {
+  const float device_scale_factor = data.device_scale_factor();
+  // Reject non-finite and extreme scale factors so that conversions between
+  // DIPs and pixels cannot overflow.
+  if (!display::ScreenInfo::IsValidDeviceScaleFactor(device_scale_factor)) {
+    return false;
+  }
+
   if (!data.ReadDisplayColorSpaces(&out->display_color_spaces) ||
       !data.ReadRect(&out->rect) ||
       !data.ReadAvailableRect(&out->available_rect) ||
@@ -18,7 +25,7 @@ bool StructTraits<display::mojom::ScreenInfoDataView, display::ScreenInfo>::
     return false;
   }
 
-  out->device_scale_factor = data.device_scale_factor();
+  out->device_scale_factor = device_scale_factor;
   out->text_scale_multiplier = data.text_scale_multiplier();
   out->depth = data.depth();
   out->handwriting_radius = data.handwriting_radius();
