@@ -1767,6 +1767,26 @@ TEST_F(MenuRunnerTest, DestroyAdapterDuringRebuildOfShowingMenuCrashes) {
                           "Check failed: !is_building_");
 }
 
+// Regression test for crbug.com/580872380.
+TEST_F(MenuRunnerTest, ReentrantRebuildOfShowingMenuCrashes) {
+  OnItemAddedMenuModel model;
+  auto adapter = std::make_unique<MenuModelAdapter>(&model);
+  std::unique_ptr<MenuItemView> menu_view = adapter->CreateMenu();
+  auto runner =
+      std::make_unique<MenuRunner>(std::move(menu_view), /*run_types=*/0);
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, gfx::Rect(),
+                    MenuAnchorPosition::kTopLeft,
+                    ui::mojom::MenuSourceType::kNone);
+  ASSERT_TRUE(runner->IsRunning());
+
+  model.set_on_item_added(base::BindLambdaForTesting(
+      [&] { model.menu_model_delegate()->OnMenuStructureChanged(); }));
+
+  ASSERT_TRUE(model.menu_model_delegate());
+  EXPECT_CHECK_DEATH_WITH(model.menu_model_delegate()->OnMenuStructureChanged(),
+                          "Check failed: !is_building_");
+}
+
 namespace {
 
 // Mirrors BookmarkMenuController's ownership model for FOR_DROP menus: owns the

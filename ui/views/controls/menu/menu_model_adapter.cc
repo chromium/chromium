@@ -53,6 +53,8 @@ void MenuModelAdapter::DetachFromMenuModel() {
 
 void MenuModelAdapter::BuildMenu(MenuItemView* menu) {
   CHECK(menu, base::NotFatalUntil::M163);
+  // A nested rebuild would delete items the outer call is still configuring.
+  CHECK(!is_building_);
 
   // Rebuilding a showing menu inserts items into a live view hierarchy, which
   // can synchronously notify observers such as assistive technology. Those
