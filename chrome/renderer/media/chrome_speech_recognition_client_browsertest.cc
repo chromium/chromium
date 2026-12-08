@@ -14,7 +14,6 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
@@ -227,19 +226,13 @@ class ChromeSpeechRecognitionClientTest : public ChromeRenderViewTest {
   // Flushes both main-sequence task hops (AddAudioBusOnMainSequence ->
   // SendAudioToSpeechRecognitionService) and the FIFO recognizer Mojo pipe.
   void FlushPendingAudio(const std::string& marker) {
-    auto task_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
-    task_runner->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            [](scoped_refptr<base::SingleThreadTaskRunner> runner,
-               ChromeSpeechRecognitionClient* client, std::string marker) {
-              runner->PostTask(
-                  FROM_HERE,
-                  base::BindOnce(&ChromeSpeechRecognitionClient::
-                                     SpeechRecognitionLanguageChanged,
-                                 base::Unretained(client), std::move(marker)));
-            },
-            task_runner, client_.get(), marker));
+    for (int hop = 0; hop < 2; ++hop) {
+      base::test::TestFuture<void> hop_done;
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, hop_done.GetCallback());
+      ASSERT_TRUE(hop_done.Wait());
+    }
+    client_->SpeechRecognitionLanguageChanged(marker);
     ASSERT_TRUE(base::test::RunUntil(
         [&]() { return recognizer_.last_language() == marker; }));
   }
@@ -257,7 +250,7 @@ class ChromeSpeechRecognitionClientTest : public ChromeRenderViewTest {
 
 TEST_F(ChromeSpeechRecognitionClientTest,
        DropsAudioWhenPoolExhaustedAndResumesAfterDrain) {
-  CreateAndInitializeClient();
+  ASSERT_NO_FATAL_FAILURE(CreateAndInitializeClient());
 
   // With a 500ms preallocated pool and 250ms per buffer (250 frames at 1000Hz),
   // the pool holds 2 AudioBuses.
@@ -274,7 +267,7 @@ TEST_F(ChromeSpeechRecognitionClientTest,
     client_->AddAudio(*bus);
   }
 
-  FlushPendingAudio("flush-1");
+  ASSERT_NO_FATAL_FAILURE(FlushPendingAudio("flush-1"));
 
   ASSERT_EQ(recognizer_.received_audio().size(), 2u);
   ASSERT_FALSE(recognizer_.received_audio()[0]->data.empty());
@@ -287,7 +280,7 @@ TEST_F(ChromeSpeechRecognitionClientTest,
   auto next_bus = CreateAudioBusWithValue(params, 0.5f);
   client_->AddAudio(*next_bus);
 
-  FlushPendingAudio("flush-2");
+  ASSERT_NO_FATAL_FAILURE(FlushPendingAudio("flush-2"));
 
   ASSERT_EQ(recognizer_.received_audio().size(), 3u);
   ASSERT_FALSE(recognizer_.received_audio()[2]->data.empty());
