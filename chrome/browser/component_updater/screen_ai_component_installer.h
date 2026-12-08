@@ -28,6 +28,8 @@ class ScreenAIComponentInstallerPolicy : public ComponentInstallerPolicy {
 
   static std::string GetOmahaId();
 
+  static void UpdateComponentOnDemand(ComponentUpdateService* cus);
+
  private:
   // ComponentInstallerPolicy::
   bool SupportsGroupPolicyEnabledComponentUpdates() const override;
