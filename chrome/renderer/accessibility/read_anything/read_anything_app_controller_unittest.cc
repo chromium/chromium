@@ -340,6 +340,14 @@ class ReadAnythingAppControllerTest : public testing::Test {
 
   void Distill() { controller_->Distill(); }
 
+  // Makes the active tree a PDF with some content, and finishes distilling it.
+  void SetUpDistilledPdf() {
+    controller_->OnActiveAXTreeIDChanged(tree_id_, ukm::kInvalidSourceId,
+                                         /*is_pdf=*/true);
+    SendPdfPages({test::TextNode(/*id=*/2, u"Bonjour")}, /*loaded=*/true);
+    OnAXTreeDistilled(tree_id_, {2});
+  }
+
   // The distiller the controller is using now. Used for
   // kReadAnythingDistillerRefactor.
   ReadAnythingDistiller* active_distiller() {
@@ -3477,6 +3485,95 @@ TEST_F(ReadAnythingAppControllerTest, TranslationFailed_ClearedOnNewPage) {
 
   controller().OnActiveAXTreeIDChanged(ui::AXTreeID::CreateNewAXTreeID(),
                                        kSecondPage, /*is_pdf=*/false);
+  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
+            model().translation_state());
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       TranslatedPdfRedistilled_AwaitsTranslationAgain) {
+  base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
+  SetUpDistilledPdf();
+  controller().OnTranslationStateChanged(/*is_translated=*/true);
+  ASSERT_EQ(ReadAnythingAppModel::TranslationState::kNone,
+            model().translation_state());
+
+  // The content drawn from a new distillation, e.g. after the PDF's layout
+  // changes, isn't translated, so it's kept behind the loading screen.
+  Distill();
+  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
+            model().translation_state());
+
+  // The browser reports that it's translated once it's translated again.
+  controller().OnTranslationStateChanged(/*is_translated=*/true);
+  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
+            model().translation_state());
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       TranslatedPdfRedistilled_RetranslationFails_ShowsTranslationFailure) {
+  base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
+  SetUpDistilledPdf();
+  controller().OnTranslationStateChanged(/*is_translated=*/true);
+  Distill();
+
+  controller().OnTranslationFailed();
+  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kFailed,
+            model().translation_state());
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       TranslatedPdfRedistilled_RetranslationTimesOut_KeepsTranslationFailure) {
+  base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
+  SetUpDistilledPdf();
+  controller().OnTranslationStateChanged(/*is_translated=*/true);
+  Distill();
+
+  // When re-translation fails or times out, the browser reports the failure
+  // and then marks the page untranslated. The failure screen stays shown.
+  controller().OnTranslationFailed();
+  controller().OnTranslationStateChanged(/*is_translated=*/false);
+  EXPECT_FALSE(controller().IsContentTranslated());
+  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kFailed,
+            model().translation_state());
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       TranslatedPdfRedistilled_RevertedWhileAwaiting_StopsAwaiting) {
+  base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
+  SetUpDistilledPdf();
+  controller().OnTranslationStateChanged(/*is_translated=*/true);
+  Distill();
+  ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
+            model().translation_state());
+
+  // Reverting the translation (e.g. clicking "Show original") while
+  // redistilling or re-translating exits kAwaiting so Reading Mode shows the
+  // untranslated content instead of staying on the loading screen.
+  controller().OnTranslationStateChanged(/*is_translated=*/false);
+  EXPECT_FALSE(controller().IsContentTranslated());
+  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
+            model().translation_state());
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       UntranslatedPdfRedistilled_DoesNotAwaitTranslation) {
+  base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
+  SetUpDistilledPdf();
+
+  Distill();
+  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
+            model().translation_state());
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       TranslatedNonPdfRedistilled_DoesNotAwaitTranslation) {
+  base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
+  SendUpdateAndDistillNodes({test::TextNode(/*id=*/2, u"Bonjour")});
+
+  controller().OnTranslationStateChanged(/*is_translated=*/true);
+  ASSERT_TRUE(controller().IsContentTranslated());
+
+  Distill();
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
             model().translation_state());
 }

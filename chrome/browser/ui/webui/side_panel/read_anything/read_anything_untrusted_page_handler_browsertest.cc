@@ -22,9 +22,11 @@
 #include "base/functional/bind.h"
 #include "base/functional/function_ref.h"
 #include "base/i18n/language_tag.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -75,7 +77,9 @@
 #include "components/translate/content/browser/translate_waiter.h"
 #include "components/translate/content/common/translate.mojom.h"
 #include "components/translate/core/browser/language_state.h"
+#include "components/translate/core/browser/translate_download_manager.h"
 #include "components/translate/core/browser/translate_manager.h"
+#include "components/translate/core/browser/translate_script.h"
 #include "components/translate/core/common/language_detection_details.h"
 #include "components/translate/core/common/translate_errors.h"
 #include "components/translate/core/common/translate_features.h"
@@ -87,10 +91,15 @@
 #include "content/public/test/test_web_ui.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/filename_util.h"
 #include "net/dns/mock_host_resolver.h"
+#include "pdf/buildflags.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -3002,6 +3011,25 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerPdfTranslationStateTest,
   FlushAndVerifyPage();
 
   EXPECT_CALL(page_, OnTranslationFailed()).Times(0);
+  // Reported both when the page becomes translated and when the translation
+  // finishes.
+  EXPECT_CALL(page_, OnTranslationStateChanged(true))
+      .Times(testing::AtLeast(1));
+  FinishTabTranslation(translate::TranslateErrors::NONE);
+  FlushAndVerifyPage();
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerPdfTranslationStateTest,
+                       TabRetranslationSucceeded_SendsTranslatedAgain) {
+  TranslateTab();
+  EXPECT_CALL(page_, OnTranslationStateChanged(true)).Times(1);
+  handler_ = CreateHandler();
+  FlushAndVerifyPage();
+
+  // Finishing a translation of an already-translated tab (e.g. after Reading
+  // Mode redistills a translated PDF) still notifies the page so it exits
+  // kAwaiting.
+  EXPECT_CALL(page_, OnTranslationFailed()).Times(0);
   EXPECT_CALL(page_, OnTranslationStateChanged(true)).Times(1);
   FinishTabTranslation(translate::TranslateErrors::NONE);
   FlushAndVerifyPage();
@@ -3074,6 +3102,45 @@ IN_PROC_BROWSER_TEST_F(
   FlushAndVerifyPage();
 }
 
+class FakeTranslateAgent : public translate::mojom::TranslateAgent {
+ public:
+  mojo::PendingRemote<translate::mojom::TranslateAgent> BindToNewRemote() {
+    receiver_.reset();
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void TranslateFrame(const std::string& translate_script,
+                      const std::string& source_lang,
+                      const std::string& target_lang,
+                      TranslateFrameCallback callback) override {
+    translate_count_++;
+    std::move(callback).Run(/*cancelled=*/false, source_lang, target_lang,
+                            translate::TranslateErrors::NONE);
+  }
+
+  void RevertTranslation() override { revert_count_++; }
+
+#if BUILDFLAG(ENABLE_PDF)
+  void PdfPageCaptured(const std::u16string& contents,
+                       const std::string& pdf_lang,
+                       const GURL& url) override {}
+#endif
+
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
+  int translate_count() const { return translate_count_; }
+  int revert_count() const { return revert_count_; }
+  void ResetCounts() {
+    translate_count_ = 0;
+    revert_count_ = 0;
+  }
+
+ private:
+  int translate_count_ = 0;
+  int revert_count_ = 0;
+  mojo::Receiver<translate::mojom::TranslateAgent> receiver_{this};
+};
+
 class ReadAnythingUntrustedPageHandlerPendingPdfTranslationTest
     : public ReadAnythingUntrustedPageHandlerTest {
  public:
@@ -3081,6 +3148,11 @@ class ReadAnythingUntrustedPageHandlerPendingPdfTranslationTest
       : ReadAnythingUntrustedPageHandlerTest(
             {features::kReadAnythingTranslateEntryPoint,
              translate::kEnableTranslatePdf}) {}
+
+  void TearDownOnMainThread() override {
+    translate::TranslateDownloadManager::GetInstance()->ResetForTesting();
+    ReadAnythingUntrustedPageHandlerTest::TearDownOnMainThread();
+  }
 
  protected:
   // Loads a PDF in the tab, registers a side panel translate agent with the
@@ -3100,16 +3172,13 @@ class ReadAnythingUntrustedPageHandlerPendingPdfTranslationTest
     // Reading Mode's page isn't loaded in these tests, so register a side panel
     // agent so that ContentTranslateDriver::MaybeTriggerPendingPdfTranslation()
     // can translate.
-    mojo::PendingRemote<translate::mojom::TranslateAgent> side_panel_agent;
-    side_panel_agent_receiver_ =
-        side_panel_agent.InitWithNewPipeAndPassReceiver();
     translate::LanguageDetectionDetails side_panel_details;
     side_panel_details.url =
         GURL("chrome-untrusted://read-anything-side-panel.top-chrome/");
     side_panel_details.adopted_language = "en";
     side_panel_details.is_model_reliable = true;
     chrome_translate_client->translate_driver()->RegisterPage(
-        std::move(side_panel_agent), side_panel_details, true);
+        side_panel_agent_.BindToNewRemote(), side_panel_details, true);
 
     handler_ = CreateHandler();
 
@@ -3125,9 +3194,44 @@ class ReadAnythingUntrustedPageHandlerPendingPdfTranslationTest
     return language_state;
   }
 
- private:
-  mojo::PendingReceiver<translate::mojom::TranslateAgent>
-      side_panel_agent_receiver_;
+  // Loads a PDF, translates it once via Reading Mode, and resets the fake
+  // translate agent's counters.
+  void LoadTranslatedPdf() {
+    translate::TranslateDownloadManager::GetInstance()->set_url_loader_factory(
+        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+            &test_url_loader_factory_));
+    test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(
+        [&](const network::ResourceRequest& request) {
+          test_url_loader_factory_.AddResponse(request.url.spec(),
+                                               "dummy_script_content");
+        }));
+
+    translate::LanguageState* language_state = LoadPdfWithPendingTranslation();
+    ASSERT_TRUE(language_state);
+    // Re-translating goes through TranslateManager::TranslatePage(), which
+    // needs the translate script and a translatable PDF. Fetch the script up
+    // front, as a real translation would have, so that the re-translation is
+    // dispatched synchronously when the content is redistilled.
+    language_state->set_pdf_translatability_status(
+        translate::LanguageState::PdfTranslatabilityStatus::kTranslatable);
+    base::test::TestFuture<bool> script_fetched;
+    translate::TranslateDownloadManager::GetInstance()->script()->Request(
+        script_fetched.GetCallback(), /*is_incognito=*/false,
+        browser()->GetProfile()->GetPrefs());
+    ASSERT_TRUE(script_fetched.Get());
+
+    Activate(true);
+    handler_->OnDistillationStateChanged(
+        read_anything::mojom::ReadAnythingDistillationState::
+            kDistillationWithContent);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return language_state->IsPageTranslated(); }));
+    side_panel_agent_.FlushForTesting();
+    side_panel_agent_.ResetCounts();
+  }
+
+  network::TestURLLoaderFactory test_url_loader_factory_;
+  FakeTranslateAgent side_panel_agent_;
 };
 
 IN_PROC_BROWSER_TEST_F(
@@ -3299,6 +3403,48 @@ IN_PROC_BROWSER_TEST_F(
 
   EXPECT_TRUE(language_state->pending_source_language().has_value());
   EXPECT_TRUE(language_state->pending_target_language().has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerPendingPdfTranslationTest,
+    DistilledWithContent_AlreadyTranslated_RetranslatesPdf) {
+  LoadTranslatedPdf();
+
+  // Redistilling a translated PDF (e.g. after rotating it) re-translates the
+  // newly drawn content in Reading Mode.
+  handler_->OnDistillationStateChanged(
+      read_anything::mojom::ReadAnythingDistillationState::
+          kDistillationInProgress);
+  handler_->OnDistillationStateChanged(
+      read_anything::mojom::ReadAnythingDistillationState::
+          kDistillationWithContent);
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return side_panel_agent_.translate_count() == 1; }));
+  side_panel_agent_.FlushForTesting();
+  EXPECT_EQ(1, side_panel_agent_.revert_count());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerPendingPdfTranslationTest,
+    ShownAndTransitioned_AlreadyTranslated_DoesNotRetranslatePdf) {
+  LoadTranslatedPdf();
+
+  // Switching tabs away and back does not redraw Reading Mode's DOM, so it
+  // should not revert or re-translate the PDF.
+  Activate(false);
+  SidePanelOpenTrigger trigger = SidePanelOpenTrigger::kTabChanged;
+  Activate(true, &trigger);
+
+  // Toggling between side panel and immersive mode also preserves the DOM and
+  // should not re-translate.
+  handler_->OnPresentationTransitioned(
+      ReadAnythingOpenTrigger::kReadAnythingTogglePresentationButton);
+
+  base::RunLoop().RunUntilIdle();
+  side_panel_agent_.FlushForTesting();
+  EXPECT_EQ(0, side_panel_agent_.revert_count());
+  EXPECT_EQ(0, side_panel_agent_.translate_count());
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,

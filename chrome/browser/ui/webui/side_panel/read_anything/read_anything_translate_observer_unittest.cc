@@ -290,6 +290,22 @@ TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
   observer_.Observe(*web_contents(), *web_contents());
 
   EXPECT_CALL(translation_failed_callback_, Run()).Times(0);
+  // Reported both when the page becomes translated and when the translation
+  // finishes.
+  EXPECT_CALL(translation_state_callback_, Run(false)).Times(0);
+  EXPECT_CALL(translation_state_callback_, Run(true))
+      .Times(testing::AtLeast(1));
+  FinishTranslation(*web_contents(), translate::TranslateErrors::NONE);
+}
+
+TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
+       TranslationOfTranslatedPageSucceeded_ReportsTranslated) {
+  Translate(*web_contents());
+  observer_.Observe(*web_contents(), *web_contents());
+
+  // E.g. a PDF translated again in reading mode. Whether the page is
+  // translated doesn't change, but the translation is still reported.
+  EXPECT_CALL(translation_failed_callback_, Run()).Times(0);
   EXPECT_CALL(translation_state_callback_, Run(true));
   FinishTranslation(*web_contents(), translate::TranslateErrors::NONE);
 }

@@ -100,12 +100,19 @@ void ReadAnythingTranslateObserver::OnPageTranslated(
   // Translation state is only observed when the feature is enabled (see
   // ObserveTranslationState()).
   CHECK(base::FeatureList::IsEnabled(translate::kEnableTranslatePdf));
-  // A successful translation makes the page translated, which is reported
-  // through OnIsPageTranslatedChanged(). A failed one leaves the page
-  // untranslated, so this is the only signal that the translation is over.
+  // A failed translation may leave the page untranslated without firing
+  // OnIsPageTranslatedChanged(), so notify the failure callback directly.
   if (error_type != translate::TranslateErrors::NONE) {
     on_translation_failed_.Run();
+    return;
   }
+  // Report the translation state on success too: re-translating an
+  // already-translated page (e.g. a redrawn PDF in reading mode) doesn't
+  // trigger OnIsPageTranslatedChanged(). Reading mode keeps the loading screen
+  // shown until it receives this translation state update, then displays the
+  // translated content.
+  ReportTranslationState(GetTabTranslateClient(
+      CHECK_DEREF(translation_observation_.GetSource()->web_contents())));
 }
 
 void ReadAnythingTranslateObserver::ObserveLanguage(

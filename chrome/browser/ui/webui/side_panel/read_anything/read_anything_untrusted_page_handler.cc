@@ -58,6 +58,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/translate/content/browser/content_translate_driver.h"
 #include "components/translate/core/browser/translate_manager.h"
 #include "components/translate/core/common/translate_features.h"
 #include "components/web_distiller/content/browser/distiller_javascript_utils.h"
@@ -101,7 +102,6 @@
 #if BUILDFLAG(ENABLE_PDF)
 #include "components/pdf/browser/pdf_document_helper.h"
 #include "components/pdf/common/pdf_util.h"
-#include "components/translate/content/browser/content_translate_driver.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "pdf/pdf_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
@@ -899,6 +899,11 @@ void ReadAnythingUntrustedPageHandler::OnDistillationStateChanged(
   // applies to the content shown in Reading Mode.
   if (new_state == read_anything::mojom::ReadAnythingDistillationState::
                        kDistillationWithContent) {
+    if (translate::ContentTranslateDriver* driver = GetPdfTranslateDriver()) {
+      // Re-translate newly distilled PDF content if the PDF is already
+      // translated; no-op if a translation is waiting to start below.
+      driver->MaybeRetranslatePdf();
+    }
     MaybeTriggerPendingPdfTranslation();
   }
 }
@@ -2410,33 +2415,38 @@ void ReadAnythingUntrustedPageHandler::SendTranslationState(
   if (!base::FeatureList::IsEnabled(translate::kEnableTranslatePdf)) {
     return;
   }
-  // The page's translation state only changes through this message, so only
-  // send it if it's different from what the page already has.
-  if (last_sent_is_translated_ == is_translated) {
+  // Always forward `true`: Reading Mode may have entered kAwaiting while
+  // redistilling an already-translated PDF and needs the notification to show
+  // the re-translated content. Still skip redundant `false` updates.
+  if (!is_translated && last_sent_is_translated_.has_value() &&
+      !last_sent_is_translated_.value()) {
     return;
   }
   last_sent_is_translated_ = is_translated;
   page_->OnTranslationStateChanged(is_translated);
 }
 
-void ReadAnythingUntrustedPageHandler::MaybeTriggerPendingPdfTranslation() {
+translate::ContentTranslateDriver*
+ReadAnythingUntrustedPageHandler::GetPdfTranslateDriver() {
 #if BUILDFLAG(ENABLE_PDF)
   if (!base::FeatureList::IsEnabled(translate::kEnableTranslatePdf)) {
-    return;
+    return nullptr;
   }
-  // The pending translation is on the tab's ContentTranslateDriver, which is
-  // attached to the tab's contents rather than to the inner contents hosting
-  // the PDF.
   content::WebContents* tab_contents = tab_ ? tab_->GetContents() : nullptr;
   if (!tab_contents) {
-    return;
+    return nullptr;
   }
-  if (auto* driver =
-          translate::ContentTranslateDriver::FromWebContents(tab_contents)) {
+  return translate::ContentTranslateDriver::FromWebContents(tab_contents);
+#else
+  return nullptr;
+#endif  // BUILDFLAG(ENABLE_PDF)
+}
+
+void ReadAnythingUntrustedPageHandler::MaybeTriggerPendingPdfTranslation() {
+  if (translate::ContentTranslateDriver* driver = GetPdfTranslateDriver()) {
     // This is a no-op unless a PDF translation is pending.
     driver->MaybeTriggerPendingPdfTranslation();
   }
-#endif  // BUILDFLAG(ENABLE_PDF)
 }
 
 void ReadAnythingUntrustedPageHandler::SendTranslationFailed() {

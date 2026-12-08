@@ -877,6 +877,14 @@ void ReadAnythingAppController::Distill() {
   model_.set_screen2x_distiller_running(true);
   SetDistillationState(read_anything::mojom::ReadAnythingDistillationState::
                            kDistillationInProgress);
+  // A translated PDF is only translated in reading mode's DOM, so the content
+  // drawn from this distillation won't be translated. Keep it behind the
+  // loading screen until the browser translates it again, once the content is
+  // reported (see ContentTranslateDriver::MaybeRetranslatePdf()), and reports
+  // that it's translated.
+  if (IsPdf() && IsTranslatePdfEnabled() && model_.is_content_translated()) {
+    SetTranslationState(ReadAnythingAppModel::TranslationState::kAwaiting);
+  }
   VLOG(1) << "Distilling tree with ID: " << tree->GetAXTreeID();
 
   if (features::IsReadAnythingDistillerRefactorEnabled()) {
@@ -2751,8 +2759,16 @@ void ReadAnythingAppController::OnTranslationStateChanged(bool is_translated) {
   // The browser only sends the translation state when PDF translation is
   // enabled. See ReadAnythingTranslateObserver::ObserveTranslationState().
   CHECK(IsTranslatePdfEnabled());
+  const bool was_translated = model_.is_content_translated();
   model_.set_is_content_translated(is_translated);
-  if (is_translated) {
+  // Stop awaiting once translated, or when an already-translated page is
+  // reverted while awaiting (e.g. "Show original" while redistilling or
+  // re-translating). A failed translation is reported before the page is
+  // marked untranslated, so a failure shown already is kept. A `false` report
+  // on a page that wasn't translated yet keeps awaiting.
+  const bool is_awaiting = model_.translation_state() ==
+                           ReadAnythingAppModel::TranslationState::kAwaiting;
+  if (is_translated || (was_translated && is_awaiting)) {
     model_.set_translation_state(ReadAnythingAppModel::TranslationState::kNone);
   }
   // Notify once, after both are updated, so the WebUI always reads a
