@@ -2914,6 +2914,7 @@ Para ocultar as opções para pagar depois, aceda às <ph name="BEGIN_LINK" />de
 <translation id="5841007907672481419">De <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Este idioma ainda não é suportado.
     <ph name="BEGIN_LINK" />Saiba mais<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">A sua organização monitoriza o tráfego de rede</translation>
 <translation id="5848445080378515710">Depois de rever a encomenda, tem de iniciar sessão ou criar uma conta da <ph name="BNPL_ISSUER_NAME" />. Esta conta vai ser associada automaticamente à Carteira do Google.</translation>
 <translation id="5848916806551637625">A conta Pix será associada a <ph name="ACCOUNT_EMAIL" />. Para desativar a deteção de códigos Pix, aceda às <ph name="BEGIN_LINK1" />definições do Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Lista de separadores</translation>
@@ -3342,6 +3343,7 @@ Para ocultar as opções para pagar depois, aceda às <ph name="BEGIN_LINK" />de
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Perfuração dupla à esquerda</translation>
 <translation id="6550245281449521513">Bloqueio do rato não permitido</translation>
+<translation id="6550289909915742225">Ofertas especiais e recompensas</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, novo</translation>
 <translation id="6552244083450538912">A sua atividade pode ser visível para: os Websites que visita, a sua entidade patronal ou escola, o seu fornecedor de serviços de Internet</translation>
 <translation id="6552566579578780089">Pagamentos</translation>
@@ -4633,6 +4635,7 @@ Detalhes adicionais:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">conteúdo incorporado</translation>
 <translation id="8757526089434340176">Oferta do Google Pay disponível</translation>
+<translation id="8757610766390556726">Preencher ofertas especiais e recompensas</translation>
 <translation id="8758529215314160755">Pode editar o seu nome na sua <ph name="BEGIN_LINK" />Conta Google <ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Este cartão expirou</translation>
 <translation id="87601671197631245">Este site utiliza uma configuração de segurança desatualizada, que pode expor as suas informações (por exemplo, palavras-passe, mensagens ou cartões de crédito) quando são enviadas para este site.</translation>

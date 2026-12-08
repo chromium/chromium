@@ -554,6 +554,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="1601560923496285236">Tatbiq etish</translation>
 <translation id="1603116295689434284">Chrome tizim axboroti</translation>
 <translation id="1603914832182249871">(inkognito)</translation>
+<translation id="1604656450599422676">Audio foydali emas</translation>
 <translation id="1605744057217831567">Barcga sayt maʼlumotlari va ruxsatlarini ochish</translation>
 <translation id="1606379448341930963">Ishni boshqa qurilmada davom ettirish uchun ikkala qurilmada ham bir xil hisobga kiring</translation>
 <translation id="1606566847233779212">Siz kiritgan maxsus saytlar olib tashlansinmi?</translation>
@@ -5401,6 +5402,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="6874986444867497677">Oʻrnatish yakunlanmadi. Qaytadan urining yoki bu oynani yoping.</translation>
 <translation id="6876155724392614295">Velosiped</translation>
 <translation id="6876469544038980967">Foydasiz</translation>
+<translation id="6877400790008150835">Audio foydali</translation>
 <translation id="6878422606530379992">Sensorlarga ruxsat berildi</translation>
 <translation id="6878862640969460273">Yotiq</translation>
 <translation id="6880587130513028875">Ushbu sahifadagi rasmlar bloklandi.</translation>

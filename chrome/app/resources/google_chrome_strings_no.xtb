@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">Start på nytt for å oppdatere &amp;Chrome</translation>
 <translation id="1289911795790071537">Åpne søk med Chrome</translation>
 <translation id="1290883685122687410">Konfigureringsfeil: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">For å bruke denne profilen med Søk med Chrome, åpne Chrome og logg på</translation>
 <translation id="1330562121671411446">Gjenkjenn språk</translation>
 <translation id="1333654552732143316">Start Chrome</translation>
 <translation id="1341711321000856656">Du kan bytte til å se passord fra en annen Chrome-profil</translation>
@@ -225,6 +226,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="3100998948628680988">Gi navn til Chrome-profilen din</translation>
 <translation id="310459126943037700">Kunne ikke avslutte oppgaven(e).</translation>
 <translation id="3112458742631356345">Chrome har blokkert denne nedlastingen fordi filen ikke lastes ned ofte, så den kan være farlig</translation>
+<translation id="3119234755690025886">Vis Chrome-nettstedssnarveier</translation>
 <translation id="3119573284443908657">Chrome har blokkert denne nedlastingen fordi arkivfilen inneholder andre filer som kan skjule skadelig programvare</translation>
 <translation id="3124332159330678621">Tilpass Chrome for å gi nettleseren et nytt utseende</translation>
 <translation id="3125851611828811913">Søk og still spørsmål fra hvor som helst, selv om Chrome er minimert. Lar Chrome kjøre i bakgrunnen.</translation>

@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">იკითხეთ თემაზე „<ph name="SELECTION" />“</translation>
 <translation id="1095879482467973146">Google პაროლების მმართველი ვებში</translation>
 <translation id="1097016918605049747">ამ გვერდის თარგმნა ვერ მოხერხდა</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{გაზიარება}=1{გაზიარება (1)}other{გაზიარება (#)}}</translation>
 <translation id="1099962274138857708"><ph name="DEVICE_NAME" />-დან დაკოპირდა სურათი</translation>
 <translation id="1100040363679327583">გადახედეთ ამოცანას. ჰკითხეთ Gemini-ს</translation>
 <translation id="1100504063505580045">მიმდინარე ხატულა</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">აპლიკაციის გაშვება</translation>
 <translation id="1241066500170667906">აირჩიეთ მდგომარეობა ექსპერიმენტისთვის „<ph name="EXPERIMENT_NAME" />“</translation>
 <translation id="1241968867980182121">ზედა ხედის დახურვა</translation>
+<translation id="1242021766834951264">ჩანართების გაზიარება Gemini-სთან</translation>
 <translation id="1242044645101871359">შედით ხელახლა</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" />-ს თქვენი პარამეტრების გადაყენება სურს.</translation>
 <translation id="1243314992276662751">ატვირთვა</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">პრინტერის დაყენებისას შეცდომა წარმოიქმნა</translation>
 <translation id="1398853756734560583">გაშლა</translation>
 <translation id="1402426911829176748">მიმდინარეობს თქვენს მოწყობილობასთან დაკავშირება</translation>
+<translation id="1404030265605479999">Gemini მხოლოდ არჩეულ ჩანართებს ხედავს</translation>
 <translation id="1405779994569073824">ავარიულად გათიშული.</translation>
 <translation id="1407135791313364759">ყველას გახსნა</translation>
 <translation id="1407970155431887387">დააწკაპუნეთ <ph name="SEARCH_ENGINE_NAME" />-ის რედაქტირების დიალოგის გასახსნელად</translation>
@@ -550,6 +553,7 @@
 <translation id="1601560923496285236">გამოყენება</translation>
 <translation id="1603116295689434284">Chrome სისტემის ინფორმაცია</translation>
 <translation id="1603914832182249871">(ინკოგნიტო)</translation>
+<translation id="1604656450599422676">უსარგებლო აუდიო</translation>
 <translation id="1605744057217831567">ყველა საიტის მონაცემებისა და ნებართვების ნახვა</translation>
 <translation id="1606379448341930963">გააგრძელეთ იქიდან, სადაც შეჩერდით, შედით იმავე ანგარიშში ორივე მოწყობილობიდან</translation>
 <translation id="1606566847233779212">გსურთ, ამოიშალოს თქვენ მიერ დამატებული კონკრეტული საიტები?</translation>
@@ -1592,6 +1596,7 @@
 <translation id="2744221223678373668">გაზიარებული</translation>
 <translation id="2744919074068076548">გაყოფილი ხედის გახსნა</translation>
 <translation id="2745080116229976798">Microsoft-ის კვალიფიცირებული სუბორდინაცია</translation>
+<translation id="2747970947836470432">ჩანართების გაზიარება <ph name="ORIGIN" />-თან</translation>
 <translation id="2749881179542288782">გრამატიკისა და მართლწერის შემოწმება</translation>
 <translation id="2750602041558385535">დაუდასტურებელი ჩამოტვირთვა დაიბლოკა</translation>
 <translation id="2751320815618312249">+ <ph name="NUM" /> სხვა</translation>
@@ -2029,6 +2034,7 @@
 <translation id="3209703592917353472">თქვენ მიერ მონახულებულ საიტს შეუძლია ინფორმაციის შენახვა იმის შესახებ, თუ რას აკეთებდით. ამგვარად, ის თქვენი მოლოდინისამებრ იმუშავებს. მაგალითად, ის დაგტოვებთ სისტემაში შესულ მდგომარეობაში ან შეინახავს თქვენს საყიდლების კალათაში არსებულ ერთეულებს. ხშირ შემთხვევაში, საიტები ამ ინფორმაციას დროებით ინახავს.</translation>
 <translation id="3210736980143419785">ჩამოტვირთვა ვერ დასრულდა</translation>
 <translation id="321084946921799184">ყვითელი და თეთრი</translation>
+<translation id="3212691651066766046">გადაატარეთ ჩანართს კურსორი ან აირჩიეთ ის, რომ გადახედოთ მის ვერსიას</translation>
 <translation id="321367297115597343">დაამატეთ სანიშნე ამ საქაღალდეს</translation>
 <translation id="3213681682237645841">მიმდინარეობს <ph name="LANGUAGE" /> ხმების ჩამოტვირთვა...</translation>
 <translation id="3217843140356091325">გსურთ მალსახმობის შექმნა?</translation>
@@ -2908,6 +2914,7 @@
 <translation id="4120817667028078560">მდებარეობა ძალიან გრძელია</translation>
 <translation id="4124823734405044952">თქვენი უსაფრთხოების გასაღები გადაყენებულია</translation>
 <translation id="4124935795427217608">ზღაპრული მარტორქა</translation>
+<translation id="4125194502694636697">საიტი ხედავს მხოლოდ არჩეულ ჩანართებს</translation>
 <translation id="412730574613779332">სპანდექსი</translation>
 <translation id="4130199216115862831">მოწყობილობაში შესვლა</translation>
 <translation id="4130948219446157616">ქვედა ხედის დახურვა</translation>
@@ -4602,6 +4609,7 @@
 <translation id="6027945736510816438"><ph name="WEBSITE" /> ხომ არ იგულისხმეთ?</translation>
 <translation id="6028117231645531007">თითის ანაბეჭდის დამატება</translation>
 <translation id="6032715498678347852">გაფართოებისთვის ამ საიტზე წვდომის მისანიჭებლად დააწკაპუნეთ მასზე.</translation>
+<translation id="6034356080386006056">სხვა ფანჯრები</translation>
 <translation id="6037727536002947990">ზაიონის ეროვნული პარკი</translation>
 <translation id="6038929619733116134">დაბლოკვა, თუ საიტი აჩვენებს მომაბეზრებელ ან შეცდომაში შემყვან რეკლამას</translation>
 <translation id="6040143037577758943">დახურვა</translation>
@@ -4670,6 +4678,7 @@
 <translation id="611080676871930948">გამოხმაურების გაგზავნა წაკითხვის რეჟიმის შესახებ</translation>
 <translation id="611445235536308485">უსათაურო ამოცანა</translation>
 <translation id="6119008366402292080">ხელმისაწვდომი პრინტერი არ არის</translation>
+<translation id="6120683816534325867">ჩანართების უკან გადაადგილება</translation>
 <translation id="6121773125605585883">პაროლის ნახვა მომხმარებლის სახელით <ph name="USERNAME" /> <ph name="WEBSITE" />-ისთვის</translation>
 <translation id="6122093587541546701">ელფოსტა (არ არის აუცილებელი):</translation>
 <translation id="6122095009389448667">ამ საიტისთვის გაცვლის ბუფერის ნახვის კვლავ აკრძალვა</translation>
@@ -5055,6 +5064,7 @@
 <translation id="6543442716664192638">გსურთ პროფილის შექმნა?</translation>
 <translation id="654871471440386944">გსურთ კურსორით დათვალიერების ჩართვა?</translation>
 <translation id="6549689063733911810">უახლესი</translation>
+<translation id="6550289909915742225">შეთავაზებები და ჯილდოები</translation>
 <translation id="6550675742724504774">პარამეტრები</translation>
 <translation id="6550790536557204077">თქვენს <ph name="BEGIN_LINK" />პროფილს მართავს<ph name="END_LINK" /> <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">არ დაგიცავთ სახიფათო ვებსაიტებისგან, ჩამოტვირთვებისა თუ გაფართოებებისგან. აღნიშნული არ აისახება თქვენ მიერ Google-ის სხვა პროდუქტებში Safe Browsing-ისთვის დაყენებულ პარამეტრებზე.</translation>
@@ -5390,6 +5400,7 @@
 <translation id="6874986444867497677">ინსტალაცია ვერ შესრულდა. ცადეთ ხელახლა, ან დახურეთ ეს ფანჯარა.</translation>
 <translation id="6876155724392614295">ველოსიპედი</translation>
 <translation id="6876469544038980967">უსარგებლო</translation>
+<translation id="6877400790008150835">სასარგებლო აუდიო</translation>
 <translation id="6878422606530379992">სენსორების გამოყენება დაშვებულია</translation>
 <translation id="6878862640969460273">ლანდშაფტი</translation>
 <translation id="6880587130513028875">ამ გვერდზე მოხდა სურათების დაბლოკვა.</translation>
@@ -5666,6 +5677,7 @@
 <translation id="718427252411067142">სხვებმა თქვენი პაროლი რომ ვეღარ გამოიყენონ, გახსენით აპი პაროლის შესაცვლელად</translation>
 <translation id="718512729823942418">ხელმისაწვდომი მიკროფონი არ არის</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> ვერ გახსნის ამ საქაღალდეს, რადგან ის შეიცავს სისტემის ფაილებს</translation>
+<translation id="7186467208993616698">ჩანართების წინ გადაადგილება</translation>
 <translation id="7186568385131859684">აკონტროლეთ, როგორ გამოიყენება ვების დათვალიერების ისტორია თქვენს სხვა მონაცემებთან ერთად Google სერვისებში</translation>
 <translation id="7186903260115204164">დაამატეთ ხელით შესრულებული ნახაზები, ხელმოწერები და ციმები ახალი სახატავი ხელსაწყოს მეშვეობით</translation>
 <translation id="7186935534137027449">აპის ბრძანება</translation>
@@ -5677,6 +5689,7 @@
 <translation id="7191063546666816478">ზოგიერთი მხარდაჭერილი ბმული კვლავ გაიხსნება <ph name="APP_NAME" />-ში, <ph name="APP_NAME_2" />-ში, <ph name="APP_NAME_3" />-სა და <ph name="NUMBER_OF_OTHER_APPS" /> სხვა აპში.</translation>
 <translation id="7191631508323321927">დერეფანი</translation>
 <translation id="7191632649590906354">თქვენს ოჯახის წევრებს ახლა შეუძლიათ თქვენი მომხმარებლის სახლისა და პაროლის გამოყენება, როცა Google პაროლების მმართველით ისარგებლებენ. აცნობეთ მათ, რომ სისტემაში შესასვლელად <ph name="WEBSITE" /> გამოიყენონ.</translation>
+<translation id="7193316103691252734">შესაბამისი ჩანართები არ არის</translation>
 <translation id="7193374945610105795"><ph name="ORIGIN" />-სთვის შენახული პაროლები არ არის</translation>
 <translation id="7193887851827841439">შეინახეთ ვიდეოს კადრის სურათი მედიის მართვის საშუალებებიდან</translation>
 <translation id="7194343495483122559">ჩანართების გაფართოება</translation>
@@ -6062,6 +6075,7 @@
 <translation id="7612989789287281429">მიმდინარეობს შესვლა…</translation>
 <translation id="76131528886466333">დააინსტალირეთ Google Search Microsoft Edge-ისთვის</translation>
 <translation id="7613308212159091597">ფოკუსირებულია <ph name="GROUP_LABEL" />-ზე</translation>
+<translation id="7615983329033515783">გახსნილი ჩანართები არ არის ხელმისაწვდომი</translation>
 <translation id="7616964248951412133">ვებსაიტები იყენებს ამ ფუნქციას, რომ აღბეჭდოს და გამოიყენოს თქვენი მაუსის მეშვეობით განხორციელებული შენატანების, მაგალითად, თამაშებისა და დისტანციური სამუშაო დაფის აპებისთვის</translation>
 <translation id="7617648809369507487">უფრო ჩუმი შეტყობინებების გამოყენება</translation>
 <translation id="7620049858153799769">საუბრები გაზიარებული ჩანართების შესახებ შეიძლება, ნახონ ადამიანმა მიმომხილველებმა Gemini-ს გაუმჯობესების მიზნით</translation>

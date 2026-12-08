@@ -437,6 +437,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="5762954990778294910">Med knappen «Søk-panelet» på verktøylinjen kan du åpne søkepanelet igjen for å stille spørsmål mens du surfer</translation>
 <translation id="5768371961535086509">Chromium frigjør minne fra inaktive faner. Dette gir aktive faner og andre apper flere datamaskinressurser og holder Chromium rask. De inaktive fanene dine blir automatisk aktive igjen når du går tilbake til dem. <ph name="BEGIN_LINK" />Finn ut mer om minnesparing<ph name="END_LINK" /></translation>
 <translation id="5775198138441669627">Hvis du har glemt passordfrasen eller vil endre denne innstillingen, kan du <ph name="SETTINGS_LINK" /> Chromium-dataene i kontoen din</translation>
+<translation id="577871377961692501">Vis Chromium-nettstedssnarveier</translation>
 <translation id="5802618941556161431">Hold passordene, bokmerkene og loggen synkronisert på alle enheter ved å angi Chromium som standardnettleser.</translation>
 <translation id="5809516625706423866">Kan ikke koble til internett. HTTP 401 – uautorisert. Kontroller proxy-tjenerkonfigurasjonen.</translation>
 <translation id="5817952762723416573">Gjør nettsteder raskere med V8-motoren i Chromium, men gjør Chromium litt mindre motstandsdyktig mot angrep. Denne innstillingen er slått av.</translation>
@@ -703,6 +704,7 @@ Chromium kan ikke gjenopprette innstillingen dine.</translation>
 <translation id="8164014945047474187">Tilleggsvilkår for bruk av Chromium</translation>
 <translation id="8172503648109091906">{COUNT,plural, =1{Administratoren din krever at du starter Chromium på nytt for å ta i bruk en oppdatering. Det er ett inkognitovindu eller ett isolert vindu åpent. Gjenåpning skjer ikke når du starter nettleseren på nytt.}other{Administratoren din krever at du starter Chromium på nytt for å ta i bruk en oppdatering. Det er # inkognitovinduer og isolerte vinduer åpne i flere profiler. Gjenåpning skjer ikke når du starter nettleseren på nytt.}}</translation>
 <translation id="81770708095080097">Denne filen er farlig, så Chromium har blokkert den.</translation>
+<translation id="8177354974561647890">For å bruke denne profilen med Søk med Chromium, åpne Chromium og logg på</translation>
 <translation id="8177472873527554730">Finner ikke innhold på siden</translation>
 <translation id="8200109504272824693">Skriv inn passordfrasen din for å bruke og lagre Chromium-data i kontoen din, <ph name="USER_EMAIL" /></translation>
 <translation id="820759916613250543">Søk i dette bildet med Bildesøk</translation>

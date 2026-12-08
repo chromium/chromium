@@ -2914,6 +2914,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" />-დან</translation>
 <translation id="5843987376989109187">ეს ენა არ არის ჯერჯერობით მხარდაჭერილი.
     <ph name="BEGIN_LINK" />შეიტყვეთ მეტი<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">თქვენი ორგანიზაცია მონიტორინგს უწევს ქსელის ტრაფიკს</translation>
 <translation id="5848445080378515710">შეკვეთის გადახედვის შემდეგ უნდა შეხვიდეთ <ph name="BNPL_ISSUER_NAME" /> ანგარიშში ან შექმნათ ახალი. ეს ანგარიში ავტომატურად მიებმება Google საფულეს.</translation>
 <translation id="5848916806551637625">Pix-ანგარიში მიებმება ელფოსტას <ph name="ACCOUNT_EMAIL" />. Pix კოდის ამოცნობის გამოსართავად გადადით <ph name="BEGIN_LINK1" />Chrome-ის პარამეტრებში<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">ჩანართების სია</translation>
@@ -3342,6 +3343,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> — <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">ორმაგად გახვრეტა მარცხნივ</translation>
 <translation id="6550245281449521513">მაუსის ჩაკეტვა არაა დაშვებული</translation>
+<translation id="6550289909915742225">შეთავაზებები და ჯილდოები</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, ახალი</translation>
 <translation id="6552244083450538912">თქვენი აქტივობა შეიძლება კვლავ ხილვადი იყოს: თქვენ მიერ მონახულებული ვებსაიტებისთვის, თქვენი დამსაქმებლისთვის ან სასწავლებლისთვის და თქვენი ინტერნეტ-პროვაიდერისთვის</translation>
 <translation id="6552566579578780089">გადახდები</translation>
@@ -4632,6 +4634,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">ჩაშენებული კონტენტი</translation>
 <translation id="8757526089434340176">Google Pay შემოთავაზება</translation>
+<translation id="8757610766390556726">შეთავაზებებისა და ჯილდოების ინფორმაციის შევსება</translation>
 <translation id="8758529215314160755">თქვენი სახელის რედაქტირება შეგიძლიათ თქვენს <ph name="BEGIN_LINK" />Google ანგარიშში<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">ეს ბარათი ვადაგასულია</translation>
 <translation id="87601671197631245">ეს საიტი იყენებს უსაფრთხოების მოძველებულ კონფიგურაციას, რომელმაც შეიძლება გაამჟღავნოს მისთვის გაგზავნილი თქვენი ინფორმაცია (მაგალითად, პაროლები, შეტყობინებები ან საკრედიტო ბარათების მონაცემები).</translation>

@@ -2437,6 +2437,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3619115746895587757">Kapučino</translation>
 <translation id="3619294456800709762">Spletna mesta lahko samodejno preklopijo v način slike v sliki</translation>
 <translation id="3620136223548713675">Geolokacija</translation>
+<translation id="3620199734340040152">Sorodne nastavitve</translation>
 <translation id="3621841019087952625">Nastavi pozneje</translation>
 <translation id="3623318122257816196">Spletna mesta, ki jih obiščete, lahko vdelajo vsebino z drugih spletnih mest, na primer slike, oglase in besedilo. Ta druga spletna mesta lahko zahtevajo dovoljenje za uporabo podatkov, ki so jih shranila o vas med brskanjem po spletnem mestu.</translation>
 <translation id="362333465072914957">Čakanje, da overitelj potrdil izda potrdilo</translation>
@@ -2738,6 +2739,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3899457911440165602">Napaka pri brisanju potrdila</translation>
 <translation id="3900966090527141178">Izvoz gesel</translation>
 <translation id="3904572359926093799">Ročica za spreminjanje velikosti razdeljenega pogleda (mogoče jo je povleči)</translation>
+<translation id="3908715699339898190">Predvajanje z umetno inteligenco</translation>
 <translation id="3909456989251621103">Če izbrišete strežniško potrdilo, ga Chrome ne bo več uporabljal za prepoznavanje strežnikov.</translation>
 <translation id="3909701002594999354">Pokaži vse &amp;kontrolnike</translation>
 <translation id="3909791450649380159">Izrež&amp;i</translation>
@@ -3738,6 +3740,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="5020008942039547742">Izberite drugo okno</translation>
 <translation id="5020146655450187658">Nimate vzpostavljene povezave. Preverite internetno povezavo, če želite upravljati spletna mesta, na katerih vas lahko Gemini prijavi.</translation>
 <translation id="5021500396464456616">Obrnite se na osebo, ki je poslala to povezavo</translation>
+<translation id="5022002733221273941">Vsebina strani</translation>
 <translation id="5024511550058813796">Zgodovino si boste lahko ogledali v vseh sinhroniziranih napravah, da boste lahko nadaljevali, kar ste počeli.</translation>
 <translation id="5024992827689317672">Podatki so izbrisani</translation>
 <translation id="5026572062076949786">kontrolniki, prilagajanje, jezik, zasebnost, privzete nastavitve, napredno</translation>
@@ -5931,6 +5934,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7425037327577270384">Pomoč pri pisanju</translation>
 <translation id="7427348830195639090">Stran v ozadju: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">Ta profil je upravljan</translation>
+<translation id="7428628421298269695">Uporaba glasovnega vnosa</translation>
 <translation id="7429568074268678162">Datoteka <ph name="FILENAME" /> je morda nevarna. Dodajte geslo, če želite, da jo Chrome preveri, ali pa jo neposredno prenesite.</translation>
 <translation id="7431719494109538750">Ni naprav HID</translation>
 <translation id="7431991332293347422">Nadziranje, kako se zgodovina brskanja uporabi za prilagajanje Iskanja Google in drugega</translation>
@@ -6604,6 +6608,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8189257540098107776">Googlov upravitelj gesel ni dosegljiv</translation>
 <translation id="8191230140820435481">Upravljajte aplikacije, razširitve in teme</translation>
 <translation id="8192944472786724289">Aplikacija <ph name="APP_NAME" /> želi deliti vsebino vašega zaslona.</translation>
+<translation id="8192987867137903606">Zaustavitev glasovnega vnosa</translation>
 <translation id="8193195501228940758">Odstranitev spletnega mesta <ph name="WEBSITE" /></translation>
 <translation id="8197673340773315084">Dodajte ime ali oznako, denimo Delo ali Osebno.</translation>
 <translation id="8198181050118789419">Tema: <ph name="THEME_NAME" /></translation>

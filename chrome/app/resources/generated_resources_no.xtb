@@ -730,6 +730,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1798726622311813209">Kreditt- og debetkort</translation>
 <translation id="1802687198411089702">Siden svarer ikke. Du kan vente på den eller avslutte.</translation>
 <translation id="1803287124763873748">Logg på med telefonen?</translation>
+<translation id="1803357771926359311">Chatloggen eller innstillingene dine kan være berørt.</translation>
 <translation id="1803531841600994172">Språket du vil oversette til</translation>
 <translation id="1803703903842028149">Kreditt- og debetkort og IBAN-numre</translation>
 <translation id="180441032496361123">Klikk for å aktivere <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1711,6 +1712,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2871029453856004998">Denne appen kan være farlig og er blokkert av Google</translation>
 <translation id="2871733351037274014">Forhåndslasting av sider</translation>
 <translation id="2871813825302180988">Denne kontoen er allerede i bruk på denne enheten.</translation>
+<translation id="2872736500963950098">Organisasjonen din har oppdatert reglene sine for Gemini Enterprise i Chrome</translation>
 <translation id="2874939134665556319">Forrige spor</translation>
 <translation id="2875698561019555027">(Chrome-feilsider)</translation>
 <translation id="2876369937070532032">Sender Google nettadressene til noen av sidene du besøker, når sikkerheten din står i fare</translation>
@@ -3331,6 +3333,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="4593021220803146968">&amp;Gå til <ph name="URL" /></translation>
 <translation id="4593962599442730215">Endre innstillingene dine</translation>
 <translation id="4595560905247879544">Apper og utvidelser kan bare endres av administratoren (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Chatloggen eller innstillingene dine kan være berørt</translation>
 <translation id="4598345735110653698">Administrer passnøkler</translation>
 <translation id="4600978165652322776">Det oppstod en nettverksfeil. Sjekk internettilkoblingen og nettverksinnstillingene.</translation>
 <translation id="4601095002996233687">Dybdeskanninger av mistenkelige nedlastinger.</translation>
@@ -3449,6 +3452,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="4715631922189108923">Endre brukernavn</translation>
 <translation id="47158868804223727">Klikk på gruppenavnet for å vise eller skjule det</translation>
 <translation id="471759229191973607">Endre tema</translation>
+<translation id="4721436080211542611">Organisasjonen din har oppdatert reglene sine for Gemini Enterprise i Chrome og krever at du starter nettleseren på nytt for å fortsette.</translation>
 <translation id="4722332387043141878">Nettsteder bruker vanligvis bevegelses- og lyssensorene på enheten din for å kunne tilby funksjoner som virtuell virkelighet eller helsesporing</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Slett gruppen}other{Slett gruppene}}</translation>
 <translation id="4722735765955348426">Passord for <ph name="USERNAME" /></translation>
@@ -4567,6 +4571,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="5990386583461751448">Oversatt</translation>
 <translation id="5991039386730545918">Det valgte fargetemaet for siden brukes bare når høy kontrast er på i systemet</translation>
 <translation id="5992652489368666106">Ingen kantlinje</translation>
+<translation id="599463189994396731">Filer du åpner eller som deles med deg, vises her</translation>
 <translation id="5996490984199062729">Profilen din er ikke konfigurert</translation>
 <translation id="5997337190805127100">Finn ut mer om nettstedstilgang</translation>
 <translation id="5997562608469198702">Vis detaljer for <ph name="MODEL_CATEGORY" /></translation>
@@ -6470,6 +6475,7 @@ Oppbevar nøkkelfilen på et trygt sted. Du får bruk for den når du skal oppre
 <translation id="8053390638574070785">Last inn denne siden på nytt</translation>
 <translation id="8054517699425078995">Denne filtypen kan skade enheten din. Vil du beholde <ph name="FILE_NAME" /> likevel?</translation>
 <translation id="8054883179223321715">Tilgjengelig for spesifikke videonettsteder</translation>
+<translation id="8056380829138945153">Vis Google Lens og AI-modus</translation>
 <translation id="8058655154417507695">Utløpsår</translation>
 <translation id="8058859727260002063">Endret til <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Hakker</translation>
@@ -7412,6 +7418,7 @@ Dette kan omfatte informasjon om installert programvare, filer, nettleseren, enh
 <translation id="9084064520949870008">Åpne som vindu</translation>
 <translation id="9084383457260170045">Isolerte nettapper kan be om å få kontrollere smartkortlesere.</translation>
 <translation id="9085256200913095638">Dupliser den valgte fanen</translation>
+<translation id="9087278630667466898">Ingen filer ennå</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> er blokkert av bedriftens retningslinjer</translation>
 <translation id="90885733430013283">Wifi-SSID</translation>
 <translation id="9088578317174654338">Feltet nederst for Gemini er lukket.</translation>
