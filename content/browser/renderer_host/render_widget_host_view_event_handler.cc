@@ -13,6 +13,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#include "components/input/cursor_manager.h"
 #include "components/input/render_widget_host_input_event_router.h"
 #include "components/input/switches.h"
 #include "components/viz/common/features.h"
@@ -459,6 +460,13 @@ void RenderWidgetHostViewEventHandler::OnMouseEvent(ui::MouseEvent* event) {
       // have grabbed keyboard focus.
       if (event->type() == ui::EventType::kMousePressed) {
         SetKeyboardFocus();
+      }
+    } else if (event->type() == ui::EventType::kMouseExited &&
+               !(event->flags() & ui::EF_FROM_TOUCH) &&
+               host_view_->GetRootView() == host_view_) {
+      if (input::CursorManager* cursor_manager =
+              host_view_->GetCursorManager()) {
+        cursor_manager->ClearCursorPosition();
       }
     }
   }

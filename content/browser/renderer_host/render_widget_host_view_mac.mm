@@ -996,6 +996,9 @@ void RenderWidgetHostViewMac::ShutdownAndDisconnect() {
   }
 
   // Destroy the local and remote bridges to the NSView.
+  if (cursor_manager_) {
+    cursor_manager_->ViewBeingDestroyed(this);
+  }
   ns_view_ = nullptr;
   in_process_ns_view_bridge_.reset();
   remote_ns_view_client_receiver_.reset();
@@ -2095,8 +2098,12 @@ void RenderWidgetHostViewMac::OnBoundsInWindowChanged(
     view_bounds_in_window_dip_.set_size(view_bounds_in_window_dip.size());
   }
 
-  if (view_size_changed)
+  if (view_size_changed) {
     UpdateScreenInfo();
+    if (cursor_manager_ && !destroy_pending()) {
+      cursor_manager_->RefreshCursor();
+    }
+  }
 }
 
 void RenderWidgetHostViewMac::OnWindowFrameInScreenChanged(
@@ -2184,6 +2191,12 @@ void RenderWidgetHostViewMac::RouteOrProcessMouseEvent(
     host()->GetInputEventRouter()->RouteMouseEvent(this, &web_event,
                                                    latency_info);
   } else {
+    if (!IsPointerLocked() && GetRootView() == this) {
+      if (input::CursorManager* cursor_manager = GetCursorManager();
+          cursor_manager && !cursor_manager->HasViewUnderCursorOverride()) {
+        cursor_manager->UpdateCursorPositionForMouseEvent(web_event);
+      }
+    }
     ProcessMouseEvent(web_event, latency_info);
   }
 

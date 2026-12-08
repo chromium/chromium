@@ -680,6 +680,11 @@ void RenderWidgetHostInputEventRouter::RouteMouseEvent(
   if (!IsViewInMap(root_view)) {
     return;
   }
+  if (!root_view->IsPointerLocked()) {
+    if (CursorManager* cursor_manager = root_view->GetCursorManager()) {
+      cursor_manager->UpdateCursorPositionForMouseEvent(*event);
+    }
+  }
   event_targeter_->FindTargetAndDispatch(root_view, *event, latency);
 }
 
@@ -823,6 +828,11 @@ void RenderWidgetHostInputEventRouter::RouteMouseWheelEvent(
     const ui::LatencyInfo& latency) {
   if (!IsViewInMap(root_view)) {
     return;
+  }
+  if (!root_view->IsPointerLocked()) {
+    if (CursorManager* cursor_manager = root_view->GetCursorManager()) {
+      cursor_manager->UpdateCursorPosition(event->PositionInWidget());
+    }
   }
   event_targeter_->FindTargetAndDispatch(root_view, *event, latency);
 }

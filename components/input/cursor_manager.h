@@ -7,6 +7,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <vector>
 
 #include "base/component_export.h"
@@ -17,6 +18,11 @@
 #include "components/input/render_widget_host_view_input_observer.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
+#include "ui/gfx/geometry/point_f.h"
+
+namespace blink {
+class WebMouseEvent;
+}  // namespace blink
 
 namespace input {
 
@@ -25,9 +31,10 @@ class RenderWidgetHostViewInput;
 // CursorManager coordinates mouse cursors for multiple RenderWidgetHostViews
 // on a single page. It is owned by the top-level RenderWidgetHostView and
 // calls back to its DisplayCursor method when the cursor needs to change,
-// either because the mouse moved over a different view or because a cursor
-// update was received for the current view.
-class COMPONENT_EXPORT(INPUT) CursorManager
+// either because the mouse moved over a different view, because a cursor
+// update was received for the current view, or because pointer motion /
+// viewport changes alter custom cursor containment.
+class COMPONENT_EXPORT(INPUT) CursorManager final
     : public RenderWidgetHostViewInputObserver {
  public:
   explicit CursorManager(RenderWidgetHostViewInput* root);
@@ -38,7 +45,9 @@ class COMPONENT_EXPORT(INPUT) CursorManager
       RenderWidgetHostViewInput* view) override;
 
   // Called for any RenderWidgetHostView that received a web-originated
-  // UpdateCursor message from its renderer process.
+  // UpdateCursor message from its renderer process. Custom cursors are only
+  // displayed while their rendered bounds are fully contained within
+  // `root_view_`'s visible viewport.
   void UpdateCursor(RenderWidgetHostViewInput* view, const ui::Cursor& cursor);
 
   // Called for browser-supplied cursors (such as DevTools eye-dropper or touch
@@ -46,6 +55,26 @@ class COMPONENT_EXPORT(INPUT) CursorManager
   // checks.
   void UpdateBrowserCursor(RenderWidgetHostViewInput* view,
                            const ui::Cursor& cursor);
+
+  // Updates or clears the latest pointer position in `root_view_` DIP
+  // coordinates and re-evaluates custom cursor viewport containment.
+  void UpdateCursorPosition(const gfx::PointF& position_in_root);
+  void ClearCursorPosition();
+  void UpdateCursorPositionForMouseEvent(const blink::WebMouseEvent& event);
+
+  // Updates the pointer position in `root_view_` DIP coordinates while the
+  // pointer is over a surface that overrides `view_under_cursor_` (such as an
+  // UnboundedSurfaceWindow). Cleared when `SetViewUnderCursorOverride(nullptr)`
+  // is called.
+  void UpdateCursorPositionOverride(const gfx::PointF& position_in_root);
+
+  bool HasViewUnderCursorOverride() const {
+    return view_under_cursor_override_ != nullptr;
+  }
+
+  // Re-evaluates custom cursor containment when `root_view_`'s visible
+  // viewport bounds, insets, or cursor accessibility scaling change.
+  void RefreshCursor();
 
   // Called when the mouse moves over a different RenderWidgetHostView.
   void UpdateViewUnderCursor(RenderWidgetHostViewInput*);
@@ -77,8 +106,8 @@ class COMPONENT_EXPORT(INPUT) CursorManager
   // the cursor otherwise.
   bool GetCursorForTesting(RenderWidgetHostViewInput*, ui::Cursor&);
 
-  ui::mojom::CursorType GetLastSetCursorTypeForTesting() {
-    return last_set_cursor_type_for_testing_;
+  ui::mojom::CursorType GetLastSetCursorTypeForTesting() const {
+    return last_displayed_cursor_type_;
   }
 
  private:
@@ -90,13 +119,20 @@ class COMPONENT_EXPORT(INPUT) CursorManager
   struct CursorEntry {
     ui::Cursor cursor;
     CursorSource source = CursorSource::kWeb;
+
+    bool RequiresViewportContainment() const;
   };
 
   void UpdateCursorInternal(RenderWidgetHostViewInput* view,
                             const ui::Cursor& cursor,
                             CursorSource source);
+  void UpdatePositionSlot(std::optional<gfx::PointF>& slot,
+                          std::optional<gfx::PointF> new_position,
+                          bool affects_effective_view);
   const CursorEntry* FindEffectiveCursorEntry() const;
   bool IsCursorAllowed(const CursorEntry& entry) const;
+  bool IsCursorContainedInViewport(const ui::Cursor& cursor) const;
+  std::optional<gfx::PointF> EffectiveCursorPosition() const;
   void DisallowCustomCursorScopeExpired(int max_dimension_dips);
   RenderWidgetHostViewInput* EffectiveViewUnderCursor() const;
   void UpdateCursor();
@@ -120,16 +156,22 @@ class COMPONENT_EXPORT(INPUT) CursorManager
   // mouse events outside RenderWidgetHostInputEventRouter.
   raw_ptr<RenderWidgetHostViewInput> view_under_cursor_override_ = nullptr;
 
+  // Latest pointer positions in `root_view_` DIP coordinates for regular
+  // input and for override surfaces, respectively.
+  std::optional<gfx::PointF> cursor_position_;
+  std::optional<gfx::PointF> cursor_position_override_;
+
   // The root view is the target for DisplayCursor calls whenever the active
-  // cursor needs to change.
-  const raw_ptr<RenderWidgetHostViewInput> root_view_;
+  // cursor needs to change. Cleared when the root view is destroyed.
+  raw_ptr<RenderWidgetHostViewInput> root_view_;
 
   // Restrictions on the maximum dimension (either width or height) imposed
   // on custom cursors.
   // Restrictions can be created by `CreateDisallowCustomCursorScope`.
   std::vector<int> dimension_restrictions_;
 
-  ui::mojom::CursorType last_set_cursor_type_for_testing_;
+  ui::mojom::CursorType last_displayed_cursor_type_ =
+      ui::mojom::CursorType::kNull;
 
   base::WeakPtrFactory<CursorManager> weak_factory_{this};
 };

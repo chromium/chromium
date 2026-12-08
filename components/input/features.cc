@@ -79,4 +79,7 @@ BASE_FEATURE_PARAM(size_t,
                    "count",
                    5);
 
+BASE_FEATURE(kCustomCursorViewportContainment,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace input::features

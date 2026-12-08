@@ -79,6 +79,12 @@ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
 COMPONENT_EXPORT(INPUT)
 BASE_DECLARE_FEATURE_PARAM(size_t, kUnresponsiveMultipleStackCollectionCount);
 
+// Enforces root-viewport containment for web custom cursors in the browser
+// process.
+// TODO(crbug.com/582880443): Remove after rollout.
+COMPONENT_EXPORT(INPUT)
+BASE_DECLARE_FEATURE(kCustomCursorViewportContainment);
+
 }  // namespace input::features
 
 #endif  // COMPONENTS_INPUT_FEATURES_H_

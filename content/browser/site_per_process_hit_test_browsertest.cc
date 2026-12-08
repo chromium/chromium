@@ -25,6 +25,7 @@
 #include "base/test/test_timeouts.h"
 #include "build/build_config.h"
 #include "components/input/cursor_manager.h"
+#include "components/input/features.h"
 #include "components/input/render_widget_host_input_event_router.h"
 #include "components/viz/common/features.h"
 #include "components/viz/test/host_frame_sink_manager_test_api.h"
@@ -52,6 +53,9 @@
 #include "content/shell/common/shell_switches.h"
 #include "content/test/mock_overscroll_observer.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/switches.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
@@ -4713,6 +4717,203 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestBrowserTest,
   EXPECT_EQ(ui::mojom::CursorType::kPointer,
             set_cursor_interceptor->cursor()->type());
 }
+
+#if defined(USE_AURA) || BUILDFLAG(IS_MAC)
+class SitePerProcessHitTestCustomCursorContainmentBrowserTest
+    : public SitePerProcessHitTestBrowserTest {
+ public:
+  SitePerProcessHitTestCustomCursorContainmentBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        input::features::kCustomCursorViewportContainment);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestCustomCursorContainmentBrowserTest,
+                       CustomCursorContainedWhenMainThreadBlocked) {
+  net::EmbeddedTestServer server;
+  server.ServeFilesFromSourceDirectory(GetTestDataFilePath());
+  net::test_server::ControllableHttpResponse block_response(&server, "/block");
+  ASSERT_TRUE(server.Start());
+
+  ASSERT_TRUE(NavigateToURL(shell(), server.GetURL("/large-cursor.html")));
+
+  FrameTreeNode* root = web_contents()->GetPrimaryFrameTree().root();
+  WaitForHitTestData(root->current_frame_host());
+
+  RenderWidgetHostImpl* root_rwh =
+      root->current_frame_host()->GetRenderWidgetHost();
+  RenderWidgetHostViewBase* root_view =
+      static_cast<RenderWidgetHostViewBase*>(root_rwh->GetView());
+  ASSERT_TRUE(root_view);
+  input::CursorManager* cursor_manager = root_view->GetCursorManager();
+  ASSERT_TRUE(cursor_manager);
+
+  auto* router = web_contents()->GetInputEventRouter();
+  ASSERT_TRUE(router);
+
+  // Move the pointer into the interior of the viewport where the 120x120 custom
+  // cursor is fully contained.
+  ui::Cursor approved_custom_cursor;
+  {
+    blink::WebMouseEvent mouse_event(
+        blink::WebInputEvent::Type::kMouseMove,
+        blink::WebInputEvent::kNoModifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    SetWebEventPositions(&mouse_event, gfx::Point(300, 300), root_view);
+    auto set_cursor_interceptor =
+        std::make_unique<SetCursorInterceptor>(root_rwh);
+    RouteMouseEventAndWaitUntilDispatch(router, root_view, root_view,
+                                        &mouse_event);
+    set_cursor_interceptor->Wait();
+    ASSERT_TRUE(set_cursor_interceptor->cursor().has_value());
+    approved_custom_cursor = *set_cursor_interceptor->cursor();
+    EXPECT_EQ(ui::mojom::CursorType::kCustom, approved_custom_cursor.type());
+    EXPECT_EQ(ui::mojom::CursorType::kCustom,
+              cursor_manager->GetLastSetCursorTypeForTesting());
+  }
+
+  // Deterministically block the renderer main thread via a synchronous XHR so
+  // subsequent mouse moves cannot be evaluated by Blink until released.
+  DOMMessageQueue msg_queue(web_contents());
+  ExecuteScriptAsync(root,
+                     "const xhr = new XMLHttpRequest();"
+                     "xhr.open('GET', '/block', false);"
+                     "xhr.send();"
+                     "window.domAutomationController.send('idle');");
+  block_response.WaitForRequest();
+
+  // Moving near the top edge while the main thread is busy must synchronously
+  // replace the custom cursor with the default pointer in the browser process.
+  {
+    blink::WebMouseEvent edge_move(
+        blink::WebInputEvent::Type::kMouseMove,
+        blink::WebInputEvent::kNoModifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    SetWebEventPositions(&edge_move, gfx::Point(300, 50), root_view);
+    router->RouteMouseEvent(root_view, &edge_move, ui::LatencyInfo());
+    EXPECT_EQ(ui::mojom::CursorType::kPointer,
+              cursor_manager->GetLastSetCursorTypeForTesting());
+  }
+
+  // Moving back into the interior restores the custom cursor even without a new
+  // cursor update from the renderer.
+  {
+    blink::WebMouseEvent interior_move(
+        blink::WebInputEvent::Type::kMouseMove,
+        blink::WebInputEvent::kNoModifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    SetWebEventPositions(&interior_move, gfx::Point(300, 300), root_view);
+    router->RouteMouseEvent(root_view, &interior_move, ui::LatencyInfo());
+    EXPECT_EQ(ui::mojom::CursorType::kCustom,
+              cursor_manager->GetLastSetCursorTypeForTesting());
+  }
+
+  block_response.Send(net::HTTP_OK, "text/plain", "ok");
+  block_response.Done();
+  std::string reply;
+  ASSERT_TRUE(msg_queue.WaitForMessage(&reply));
+  EXPECT_EQ("\"idle\"", reply);
+  EXPECT_EQ(ui::mojom::CursorType::kCustom,
+            cursor_manager->GetLastSetCursorTypeForTesting());
+
+  // Direct SetCursor with a custom cursor while the pointer is near the top
+  // edge must transition from a non-pointer cursor to kPointer.
+  {
+    blink::WebMouseEvent edge_move(
+        blink::WebInputEvent::Type::kMouseMove,
+        blink::WebInputEvent::kNoModifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    SetWebEventPositions(&edge_move, gfx::Point(300, 50), root_view);
+    router->RouteMouseEvent(root_view, &edge_move, ui::LatencyInfo());
+    root_rwh->SetCursor(ui::Cursor(ui::mojom::CursorType::kHand));
+    ASSERT_EQ(ui::mojom::CursorType::kHand,
+              cursor_manager->GetLastSetCursorTypeForTesting());
+    root_rwh->SetCursor(approved_custom_cursor);
+    EXPECT_EQ(ui::mojom::CursorType::kPointer,
+              cursor_manager->GetLastSetCursorTypeForTesting());
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestCustomCursorContainmentBrowserTest,
+                       OOPIFCustomCursorContainedWhenMainThreadBlocked) {
+  net::EmbeddedTestServer server;
+  server.ServeFilesFromSourceDirectory(GetTestDataFilePath());
+  net::test_server::ControllableHttpResponse block_response(&server, "/block");
+  ASSERT_TRUE(server.Start());
+
+  GURL url(R"(data:text/html,
+    <iframe id='iframe'
+            style='position:absolute; top: 0px; left: 0px'
+            width=600px height=500px>
+    </iframe>)");
+  ASSERT_TRUE(NavigateToURL(shell(), url));
+  NavigateIframeToURL(web_contents(), "iframe",
+                      server.GetURL("/large-cursor.html"));
+
+  FrameTreeNode* root = web_contents()->GetPrimaryFrameTree().root();
+  FrameTreeNode* child_node = root->child_at(0);
+  ASSERT_NE(web_contents()->GetSiteInstance(),
+            child_node->current_frame_host()->GetSiteInstance());
+  WaitForHitTestData(child_node->current_frame_host());
+
+  RenderWidgetHostViewBase* root_view = static_cast<RenderWidgetHostViewBase*>(
+      root->current_frame_host()->GetRenderWidgetHost()->GetView());
+  RenderWidgetHostImpl* rwh_child =
+      child_node->current_frame_host()->GetRenderWidgetHost();
+  RenderWidgetHostViewBase* child_view =
+      static_cast<RenderWidgetHostViewBase*>(rwh_child->GetView());
+  ASSERT_TRUE(root_view);
+  input::CursorManager* cursor_manager = root_view->GetCursorManager();
+  ASSERT_TRUE(cursor_manager);
+
+  auto* router = web_contents()->GetInputEventRouter();
+  ASSERT_TRUE(router);
+
+  {
+    blink::WebMouseEvent mouse_event(
+        blink::WebInputEvent::Type::kMouseMove,
+        blink::WebInputEvent::kNoModifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    SetWebEventPositions(&mouse_event, gfx::Point(300, 300), root_view);
+    auto set_cursor_interceptor =
+        std::make_unique<SetCursorInterceptor>(rwh_child);
+    RouteMouseEventAndWaitUntilDispatch(router, root_view, child_view,
+                                        &mouse_event);
+    set_cursor_interceptor->Wait();
+    ASSERT_TRUE(set_cursor_interceptor->cursor().has_value());
+    EXPECT_EQ(ui::mojom::CursorType::kCustom,
+              cursor_manager->GetLastSetCursorTypeForTesting());
+  }
+
+  DOMMessageQueue msg_queue(web_contents());
+  ExecuteScriptAsync(child_node,
+                     "const xhr = new XMLHttpRequest();"
+                     "xhr.open('GET', '/block', false);"
+                     "xhr.send();"
+                     "window.domAutomationController.send('idle');");
+  block_response.WaitForRequest();
+
+  {
+    blink::WebMouseEvent edge_move(
+        blink::WebInputEvent::Type::kMouseMove,
+        blink::WebInputEvent::kNoModifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    SetWebEventPositions(&edge_move, gfx::Point(300, 50), root_view);
+    router->RouteMouseEvent(root_view, &edge_move, ui::LatencyInfo());
+    EXPECT_EQ(ui::mojom::CursorType::kPointer,
+              cursor_manager->GetLastSetCursorTypeForTesting());
+  }
+
+  block_response.Send(net::HTTP_OK, "text/plain", "ok");
+  block_response.Done();
+  std::string reply;
+  ASSERT_TRUE(msg_queue.WaitForMessage(&reply));
+  EXPECT_EQ("\"idle\"", reply);
+}
+#endif  // defined(USE_AURA) || BUILDFLAG(IS_MAC)
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if defined(USE_AURA)

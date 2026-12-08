@@ -50,6 +50,7 @@
 #include "cc/input/browser_controls_offset_tag_modifications.h"
 #include "cc/trees/browser_controls_params.h"
 #include "cc/trees/render_frame_metadata.h"
+#include "components/input/cursor_manager.h"
 #include "components/input/dispatch_to_renderer_callback.h"
 #include "components/input/features.h"
 #include "components/input/input_constants.h"
@@ -150,6 +151,7 @@
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "ui/base/cursor/cursor.h"
+#include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/base/ime/mojom/text_input_state.mojom.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
@@ -164,6 +166,7 @@
 #include "ui/events/event.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/gfx/color_space.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/geometry/vector2d_conversions.h"
@@ -1428,6 +1431,12 @@ bool RenderWidgetHostImpl::SynchronizeVisualProperties(
   if (owner_delegate_ && !owner_delegate_->IsMainFrameActive()) {
     return false;
   }
+  if (view_ && !view_->destroy_pending() &&
+      view_.get() == view_->GetRootView()) {
+    if (input::CursorManager* cursor_manager = view_->GetCursorManager()) {
+      cursor_manager->RefreshCursor();
+    }
+  }
   // Sending VisualProperties are deferred until we have a connection to a
   // renderer-side Widget to send them to. Further, if we're waiting for the
   // renderer to show (aka Init()) the widget then we defer sending updates
@@ -1669,6 +1678,15 @@ void RenderWidgetHostImpl::LostPointerLock() {
 }
 
 void RenderWidgetHostImpl::SendPointerLockLost() {
+  if (view_) {
+    if (RenderWidgetHostViewBase* root_view = view_->GetRootView();
+        root_view && !root_view->destroy_pending()) {
+      if (input::CursorManager* cursor_manager =
+              root_view->GetCursorManager()) {
+        cursor_manager->ClearCursorPosition();
+      }
+    }
+  }
   pointer_lock_context_.reset();
 }
 
@@ -1767,6 +1785,25 @@ void RenderWidgetHostImpl::SetNewContentRenderingTimeoutForTesting(
 }
 
 void RenderWidgetHostImpl::ForwardMouseEvent(const WebMouseEvent& mouse_event) {
+  if (view_ && !view_->destroy_pending()) {
+    if (RenderWidgetHostViewBase* root_view = view_->GetRootView();
+        root_view && !root_view->destroy_pending() &&
+        !root_view->IsPointerLocked()) {
+      if (input::CursorManager* cursor_manager =
+              root_view->GetCursorManager()) {
+        if (root_view == view_.get()) {
+          cursor_manager->UpdateCursorPositionForMouseEvent(mouse_event);
+        } else if (mouse_event.GetType() != WebInputEvent::Type::kMouseLeave) {
+          if (gfx::PointF root_point; view_->TransformPointToCoordSpaceForView(
+                  mouse_event.PositionInWidget(), root_view, &root_point)) {
+            cursor_manager->UpdateCursorPosition(root_point);
+          } else {
+            cursor_manager->ClearCursorPosition();
+          }
+        }
+      }
+    }
+  }
   // Detect delegate possibly destroying `this` in `PreHandleMouseEvent()`.
   const auto weak_this = weak_factory_.GetWeakPtr();
   ForwardMouseEventWithLatencyInfo(mouse_event, ui::LatencyInfo());
@@ -1788,6 +1825,17 @@ void RenderWidgetHostImpl::ForwardMouseEventWithLatencyInfo(
 
   CHECK_GE(mouse_event.GetType(), WebInputEvent::Type::kMouseTypeFirst);
   CHECK_LE(mouse_event.GetType(), WebInputEvent::Type::kMouseTypeLast);
+
+  if (view_ && !view_->destroy_pending() &&
+      view_->GetRootView() == view_.get() &&
+      (!delegate_ || !delegate_->IsWidgetForPrimaryMainFrame(this) ||
+       !GetInputEventRouter()) &&
+      !view_->IsPointerLocked()) {
+    if (input::CursorManager* cursor_manager = view_->GetCursorManager();
+        cursor_manager && !cursor_manager->HasViewUnderCursorOverride()) {
+      cursor_manager->UpdateCursorPositionForMouseEvent(mouse_event);
+    }
+  }
 
   for (auto& mouse_event_callback : mouse_event_callbacks_) {
     if (mouse_event_callback.Run(mouse_event)) {
@@ -2375,9 +2423,17 @@ void RenderWidgetHostImpl::FilterDropData(DropData* drop_data) {
 }
 
 void RenderWidgetHostImpl::SetCursor(const ui::Cursor& cursor) {
-  if (view_) {
-    view_->UpdateCursor(cursor);
+  if (!view_) {
+    return;
   }
+  if (cursor.type() == ui::mojom::CursorType::kCustom &&
+      view_->GetWidgetType() == WidgetType::kPopup &&
+      base::FeatureList::IsEnabled(
+          input::features::kCustomCursorViewportContainment)) {
+    view_->UpdateCursor(ui::Cursor(ui::mojom::CursorType::kPointer));
+    return;
+  }
+  view_->UpdateCursor(cursor);
 }
 
 void RenderWidgetHostImpl::SetBrowserCursor(const ui::Cursor& cursor) {

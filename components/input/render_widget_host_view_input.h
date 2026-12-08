@@ -256,6 +256,15 @@ class COMPONENT_EXPORT(INPUT) RenderWidgetHostViewInput
   // return nullptr.
   virtual CursorManager* GetCursorManager();
 
+  // Returns the OS cursor accessibility scale factor applied to custom cursor
+  // images when displayed (1.0f when no OS cursor scaling applies).
+  virtual float GetCursorAccessibilityScaleFactor() const;
+
+  // Returns the target cursor height in DIPs if the platform rescales custom
+  // cursor bitmaps to a fixed height (e.g. ChromeOS large mouse cursor), or
+  // std::nullopt otherwise.
+  virtual std::optional<int> GetCustomCursorSizeInDip() const;
+
   // Calls UpdateTooltip if the view is under the cursor.
   virtual void UpdateTooltipUnderCursor(const std::u16string& tooltip_text) {}
 
