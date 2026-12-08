@@ -262,6 +262,7 @@ void WaylandToplevelWindow::HideNow() {
   // The root surface keeps its buffer state while hidden, so track the mapping
   // of the next toplevel separately.
   root_buffer_committed_ = false;
+  pending_configure_state_.wm_capabilities.reset();
   if (fullscreen_state_ == FullscreenState::kCompositor) {
     fullscreen_state_ = FullscreenState::kNone;
   }
@@ -348,6 +349,10 @@ void WaylandToplevelWindow::SetFullscreen(bool fullscreen,
     minimize_on_map_ = false;
   }
 
+  if (fullscreen && !applied_state().wm_capabilities.fullscreen) {
+    return;
+  }
+
   if (base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState)) {
     if (!xdg_toplevel_) {
       fullscreen_state_ =
@@ -368,7 +373,7 @@ void WaylandToplevelWindow::SetFullscreen(bool fullscreen,
       }
     } else {
       SendUnsetFullscreen();
-      if (previously_maximized_) {
+      if (previously_maximized_ && applied_state().wm_capabilities.maximize) {
         xdg_toplevel_->SetMaximized();
       }
     }
@@ -383,7 +388,8 @@ void WaylandToplevelWindow::SetFullscreen(bool fullscreen,
   if (fullscreen) {
     new_state = PlatformWindowState::kFullScreen;
     display_id = target_display_id;
-  } else if (previously_maximized_) {
+  } else if (previously_maximized_ &&
+             applied_state().wm_capabilities.maximize) {
     new_state = PlatformWindowState::kMaximized;
   } else {
     new_state = PlatformWindowState::kNormal;
@@ -394,6 +400,9 @@ void WaylandToplevelWindow::SetFullscreen(bool fullscreen,
 
 void WaylandToplevelWindow::Maximize() {
   minimize_on_map_ = false;
+  if (!applied_state().wm_capabilities.maximize) {
+    return;
+  }
   if (base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState)) {
     if (!xdg_toplevel_) {
       fullscreen_state_ = FullscreenState::kNone;
@@ -410,6 +419,9 @@ void WaylandToplevelWindow::Maximize() {
 }
 
 void WaylandToplevelWindow::Minimize() {
+  if (!applied_state().wm_capabilities.minimize) {
+    return;
+  }
   if (!xdg_toplevel_) {
     // TODO(crbug.com/40276379): Store `PlatformWindowState::kMinimized` to a
     // pending state.
@@ -470,13 +482,15 @@ void WaylandToplevelWindow::Restore() {
       xdg_toplevel_->UnSetMaximized();
     }
   } else {
-    SetWindowState(previously_maximized_ ? PlatformWindowState::kMaximized
-                                         : PlatformWindowState::kNormal);
+    SetWindowState(previously_maximized_ &&
+                           applied_state().wm_capabilities.maximize
+                       ? PlatformWindowState::kMaximized
+                       : PlatformWindowState::kNormal);
   }
 }
 
 void WaylandToplevelWindow::ShowWindowControlsMenu(const gfx::Point& point) {
-  if (xdg_toplevel_) {
+  if (xdg_toplevel_ && applied_state().wm_capabilities.window_menu) {
     xdg_toplevel_->ShowWindowMenu(
         connection(),
         gfx::ScaleToRoundedPoint(point, applied_state().ui_scale));
@@ -1076,6 +1090,14 @@ void WaylandToplevelWindow::SetBoundsInDIP(const gfx::Rect& bounds_dip) {
 void WaylandToplevelWindow::SetOrigin(const gfx::Point& origin) {
   gfx::Rect new_bounds(origin, GetBoundsInDIP().size());
   WaylandWindow::SetBoundsInDIP(new_bounds);
+}
+
+void WaylandToplevelWindow::HandleToplevelWmCapabilities(
+    const WindowManagerCapabilities& capabilities) {
+  if (hide_deferred_) {
+    return;
+  }
+  pending_configure_state_.wm_capabilities = capabilities;
 }
 
 void WaylandToplevelWindow::HandleSurfaceConfigure(uint32_t serial) {

@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_FRAME_BROWSER_FRAME_VIEW_LINUX_H_
 #define CHROME_BROWSER_UI_VIEWS_FRAME_BROWSER_FRAME_VIEW_LINUX_H_
 
+#include <vector>
+
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view_layout_linux.h"
 #include "chrome/browser/ui/views/frame/opaque_browser_frame_view.h"
@@ -44,6 +46,10 @@ class BrowserFrameViewLinux : public OpaqueBrowserFrameView,
   BoundsAndMargins GetCaptionButtonBounds() const override;
   gfx::RoundedCornersF GetWindowRoundedCorners() const override;
 
+  // OpaqueBrowserFrameViewLayoutDelegate:
+  bool CanMaximize() const override;
+  bool CanMinimize() const override;
+
   // Gets the shadow metrics (radius, offset, and number of shadows).  This will
   // always return shadow values, even if shadows are not actually drawn.
   // `active` indicates if the shadow will be drawn on a focused browser window.
@@ -67,6 +73,9 @@ class BrowserFrameViewLinux : public OpaqueBrowserFrameView,
   virtual float GetRestoredCornerRadiusDip() const;
 
  private:
+  bool HasVisibleCaptionButtons(
+      const std::vector<views::FrameButton>& buttons) const;
+
   const raw_ptr<BrowserFrameViewLayoutLinux> layout_;
 
   base::ScopedObservation<ui::LinuxUi, ui::WindowButtonOrderObserver>

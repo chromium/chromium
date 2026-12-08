@@ -87,6 +87,11 @@ class COMPONENT_EXPORT(PLATFORM_WINDOW) PlatformWindowDelegate {
     // The tiled edges of the window.
     WindowTiledEdges tiled_edges;
 
+#if BUILDFLAG(IS_LINUX)
+    // Capabilities supported by the window manager for this window.
+    WindowManagerCapabilities wm_capabilities;
+#endif
+
     // Bounds in DIP. The origin of `bounds_dip` does not affect whether it
     // produces a new frame or not. Only the size of `bounds_dip` does.
     gfx::Rect bounds_dip;
@@ -154,6 +159,9 @@ class COMPONENT_EXPORT(PLATFORM_WINDOW) PlatformWindowDelegate {
   // Notifies the delegate that
   // PlatformWindow::GetCompositorEnforcedNativeFrame() has changed.
   virtual void OnCompositorEnforcedNativeFrameChanged();
+  // Notifies the delegate that the window manager capabilities have changed.
+  virtual void OnWindowManagerCapabilitiesChanged(
+      WindowManagerCapabilities new_capabilities);
 #endif
 
   enum RotateDirection {

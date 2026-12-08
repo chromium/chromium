@@ -30,8 +30,13 @@ bool PlatformWindowDelegate::State::WillProduceFrameOnUpdateFrom(
   // it will produce a frame, as it depends on whether native occlusion is
   // enabled and if the ui compositor changes visibility.
   //
-  // Note: Changing the window state produces a new frame as
-  // OnWindowStateChanged will schedule relayout even without the bounds change.
+  // Note: Changing the window state or WM capabilities produces a new frame as
+  // the delegate schedules a relayout even without a bounds change.
+#if BUILDFLAG(IS_LINUX)
+  if (old.wm_capabilities != wm_capabilities) {
+    return true;
+  }
+#endif
   return old.window_state != window_state ||
          old.bounds_dip.size() != bounds_dip.size() || old.size_px != size_px ||
          old.window_scale != window_scale;
@@ -44,6 +49,12 @@ std::string PlatformWindowDelegate::State::ToString() const {
   result << ", tiled_edges = {left = " << tiled_edges.left
          << ", right = " << tiled_edges.right << ", top = " << tiled_edges.top
          << ", bottom = " << tiled_edges.bottom << "}";
+#if BUILDFLAG(IS_LINUX)
+  result << ", wm_capabilities = {window_menu = " << wm_capabilities.window_menu
+         << ", maximize = " << wm_capabilities.maximize
+         << ", fullscreen = " << wm_capabilities.fullscreen
+         << ", minimize = " << wm_capabilities.minimize << "}";
+#endif
   result << ", bounds_dip = " << bounds_dip.ToString();
   result << ", geometry_size_dip = " << geometry_size_dip.ToString();
   result << ", size_px = " << size_px.ToString();
@@ -68,6 +79,8 @@ void PlatformWindowDelegate::OnWindowTiledStateChanged(
     WindowTiledEdges new_tiled_edges) {}
 
 void PlatformWindowDelegate::OnCompositorEnforcedNativeFrameChanged() {}
+void PlatformWindowDelegate::OnWindowManagerCapabilitiesChanged(
+    WindowManagerCapabilities new_capabilities) {}
 #endif
 
 std::optional<gfx::Size> PlatformWindowDelegate::GetMinimumSizeForWindow()

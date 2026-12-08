@@ -39,6 +39,8 @@ class MockPlatformWindowDelegate : public PlatformWindowDelegate {
   MOCK_METHOD1(OnWindowTiledStateChanged,
                void(WindowTiledEdges new_tiled_edges));
   MOCK_METHOD0(OnCompositorEnforcedNativeFrameChanged, void());
+  MOCK_METHOD1(OnWindowManagerCapabilitiesChanged,
+               void(WindowManagerCapabilities new_capabilities));
 #endif
   MOCK_METHOD0(OnLostCapture, void());
   MOCK_METHOD1(OnAcceleratedWidgetAvailable,

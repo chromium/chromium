@@ -287,7 +287,21 @@ void XdgToplevel::OnConfigureBounds(void* data,
 void XdgToplevel::OnWmCapabilities(void* data,
                                    xdg_toplevel* toplevel,
                                    wl_array* capabilities) {
-  NOTIMPLEMENTED_LOG_ONCE();
+  auto* self = static_cast<XdgToplevel*>(data);
+  CHECK(self, base::NotFatalUntil::M163);
+  WindowManagerCapabilities wm_capabilities{
+      .window_menu = CheckIfWlArrayHasValue(
+          capabilities, XDG_TOPLEVEL_WM_CAPABILITIES_WINDOW_MENU),
+      .maximize = CheckIfWlArrayHasValue(capabilities,
+                                         XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE),
+      .fullscreen = CheckIfWlArrayHasValue(
+          capabilities, XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN),
+      .minimize = CheckIfWlArrayHasValue(capabilities,
+                                         XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE),
+  };
+  if (auto* toplevel_window = self->window()->AsWaylandToplevelWindow()) {
+    toplevel_window->HandleToplevelWmCapabilities(wm_capabilities);
+  }
 }
 
 // static

@@ -33,6 +33,7 @@
 #endif
 
 #if BUILDFLAG(IS_LINUX)
+#include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/common/pref_names.h"
 #endif
 
@@ -103,12 +104,19 @@ bool SystemMenuModelDelegate::IsCommandIdEnabled(int command_id) const {
 
 bool SystemMenuModelDelegate::IsCommandIdVisible(int command_id) const {
 #if BUILDFLAG(IS_LINUX)
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser_);
+  const ui::WindowManagerCapabilities wm_capabilities =
+      browser_view && browser_view->browser_widget()
+          ? browser_view->browser_widget()->wm_capabilities()
+          : ui::WindowManagerCapabilities();
   bool is_maximized = browser_->GetWindow()->IsMaximized();
   switch (command_id) {
+    case IDC_MINIMIZE_WINDOW:
+      return wm_capabilities.minimize;
     case IDC_MAXIMIZE_WINDOW:
-      return !is_maximized;
+      return !is_maximized && wm_capabilities.maximize;
     case IDC_RESTORE_WINDOW:
-      return is_maximized;
+      return is_maximized && wm_capabilities.maximize;
   }
 #endif
 #if BUILDFLAG(IS_CHROMEOS)

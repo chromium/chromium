@@ -13,6 +13,7 @@
 #include "ui/base/hit_test.h"
 #include "ui/base/ime/input_method.h"
 #include "ui/base/test/ui_controls.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/linux/linux_ui.h"
 #include "ui/ozone/public/ozone_platform.h"
 #include "ui/platform_window/platform_window.h"
@@ -210,10 +211,15 @@ class TestDesktopWindowTreeHostPlatformImpl
   ~TestDesktopWindowTreeHostPlatformImpl() override = default;
 
   // PlatformWindowDelegate:
-  // Instead of making these tests friends of the host, override the dispatch
-  // method to make it public and nothing else.
+  // Instead of making these tests friends of the host, override these methods
+  // to make them public and nothing else.
   void DispatchEvent(ui::Event* event) override {
     DesktopWindowTreeHostPlatformImpl::DispatchEvent(event);
+  }
+  void OnWindowManagerCapabilitiesChanged(
+      ui::WindowManagerCapabilities new_capabilities) override {
+    DesktopWindowTreeHostPlatformImpl::OnWindowManagerCapabilitiesChanged(
+        new_capabilities);
   }
 
   void ResetCalledMaximize() { called_maximize_ = false; }
@@ -570,8 +576,10 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest,
 }
 
 // Tests that a right press on a window control button shows the window controls
-// menu and is marked as handled, so the widget doesn't also process the press
-// (e.g. by taking capture while the window manager shows the menu).
+// menu and is marked as handled when the window manager advertises the
+// window_menu capability, so the widget doesn't also process the press (e.g. by
+// taking capture while the window manager shows the menu), and does not show
+// the menu when the capability is absent.
 TEST_F(DesktopWindowTreeHostPlatformImplTest,
        RightPressOnWindowControlShowsWindowControlsMenu) {
   if (!ui::OzonePlatform::GetInstance()
@@ -588,6 +596,10 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest,
   auto* frame_view = delegate_->frame_view();
   ASSERT_TRUE(frame_view);
 
+  // Compositors such as Weston omit window_menu from xdg_toplevel
+  // wm_capabilities; explicitly exercise both capability states.
+  host_->OnWindowManagerCapabilitiesChanged({.window_menu = true});
+
   int expected_menu_count = 0;
   for (int hittest : {HTMINBUTTON, HTMAXBUTTON, HTCLOSE}) {
     frame_view->set_hit_test_result(hittest);
@@ -597,6 +609,18 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest,
     EXPECT_EQ(host_->window_controls_menu_count(), ++expected_menu_count);
     EXPECT_TRUE(press->handled());
     EXPECT_FALSE(widget->HasCapture());
+    DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseReleased,
+                                     gfx::Point(), ui::EF_RIGHT_MOUSE_BUTTON));
+  }
+
+  host_->OnWindowManagerCapabilitiesChanged({.window_menu = false});
+  for (int hittest : {HTMINBUTTON, HTMAXBUTTON, HTCLOSE}) {
+    frame_view->set_hit_test_result(hittest);
+    std::unique_ptr<ui::MouseEvent> press(GenerateMouseEvent(
+        ui::EventType::kMousePressed, gfx::Point(), ui::EF_RIGHT_MOUSE_BUTTON));
+    host_->DispatchEvent(press.get());
+    EXPECT_EQ(host_->window_controls_menu_count(), expected_menu_count);
+    EXPECT_FALSE(press->handled());
     DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseReleased,
                                      gfx::Point(), ui::EF_RIGHT_MOUSE_BUTTON));
   }

@@ -10,6 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "ui/base/hit_test.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/events/event_handler.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/views_export.h"
@@ -43,6 +44,10 @@ class VIEWS_EXPORT WindowEventFilterLinux : public ui::EventHandler {
   ~WindowEventFilterLinux() override;
 
   void HandleLocatedEventWithHitTest(int hit_test, ui::LocatedEvent* event);
+
+  void set_wm_capabilities(const ui::WindowManagerCapabilities& capabilities) {
+    wm_capabilities_ = capabilities;
+  }
 
  private:
   bool HandleMouseEventWithHitTest(int hit_test, ui::MouseEvent* event);
@@ -83,6 +88,8 @@ class VIEWS_EXPORT WindowEventFilterLinux : public ui::EventHandler {
   // The drag will only happen if the system-provided mouse move threshold is
   // met.
   std::optional<gfx::Point> begin_drag_location_;
+
+  ui::WindowManagerCapabilities wm_capabilities_;
 
   base::ScopedObservation<ui::EventTarget, ui::EventHandler>
       window_observation_{this};
