@@ -564,6 +564,12 @@ BASE_FEATURE(kAutofillAtMemorySearchStatefulness,
 BASE_FEATURE(kAutofillBetterLocalHeuristicPlaceholderSupport,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// When enabled, randomized field metadata is seeded with each upload's own form
+// signature and each upload in a submission is throttled independently.
+// TODO(crbug.com/569882071): Remove once rolled out.
+BASE_FEATURE(kAutofillBetterMetadataRandomizationAndThrottling,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Check that between the time a filling flow is triggered and the popup being
 // displayed, the field id to anchor the popup on did not change.
 // TODO(crbug.com/8233280): This is a kill-switch feature, remove once we are

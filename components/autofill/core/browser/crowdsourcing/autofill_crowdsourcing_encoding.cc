@@ -324,12 +324,11 @@ std::u16string GetLabelValueForCrowdsourcing(
 
 void PopulateRandomizedFieldMetadata(
     const RandomizedEncoder& encoder,
-    const FormStructure& form,
+    FormSignature form_signature,
     const AutofillField& field,
     AutofillRandomizedFieldMetadata* metadata) {
   // Shorthand for encoding values.
-  auto encode_value = [&, form_signature = form.form_signature(),
-                       field_signature = field.GetFieldSignature()](
+  auto encode_value = [&, field_signature = field.GetFieldSignature()](
                           std::string_view data_type, auto data_value,
                           AutofillRandomizedValue* output) {
     EncodeRandomizedValue(encoder, form_signature, field_signature, data_type,
@@ -505,13 +504,11 @@ bool IsSupportedInServerCommunication(FormControlType type) {
 // Encodes the fields of `upload_fields` in the in-out parameter `upload`.
 // Helper function for EncodeUploadRequest().
 void EncodeFormFieldsForUpload(
-    const FormStructure& form,
+    FormSignature metadata_form_signature,
     base::optional_ref<const RandomizedEncoder> encoder,
     const std::map<FieldGlobalId, EncodeUploadRequestOptions::Field>& fields,
     base::span<const AutofillField* const> upload_fields,
     AutofillUploadContents* upload) {
-  DCHECK(!IsMalformed(form));
-
   for (const AutofillField* const field : upload_fields) {
     const EncodeUploadRequestOptions::Field* field_options = nullptr;
     if (auto it = fields.find(field->global_id()); it != fields.end()) {
@@ -564,7 +561,7 @@ void EncodeFormFieldsForUpload(
 
     if (encoder.has_value()) {
       PopulateRandomizedFieldMetadata(
-          *encoder, form, *field,
+          *encoder, metadata_form_signature, *field,
           added_field->mutable_randomized_field_metadata());
     }
 
@@ -1093,8 +1090,8 @@ std::vector<AutofillUploadContents> EncodeUploadRequest(
   std::erase_if(upload_fields, [](const AutofillField* field) {
     return !IsSupportedInServerCommunication(field->form_control_type());
   });
-  EncodeFormFieldsForUpload(form, options.encoder, options.fields,
-                            upload_fields, &upload);
+  EncodeFormFieldsForUpload(form.form_signature(), options.encoder,
+                            options.fields, upload_fields, &upload);
   std::vector<AutofillUploadContents> uploads = {std::move(upload)};
 
   // Build AutofillUploadContents for the renderer forms that have been
@@ -1134,9 +1131,15 @@ std::vector<AutofillUploadContents> EncodeUploadRequest(
                        return field->renderer_form_id() !=
                               (*subform_begin)->renderer_form_id();
                      });
+    const FormSignature metadata_form_signature =
+        options.encoder.has_value() &&
+                base::FeatureList::IsEnabled(
+                    features::kAutofillBetterMetadataRandomizationAndThrottling)
+            ? FormSignature(upload_content.form_signature())
+            : form.form_signature();
     // SAFETY: The iterators are from the same container.
     EncodeFormFieldsForUpload(
-        form, options.encoder, options.fields,
+        metadata_form_signature, options.encoder, options.fields,
         base::span(upload_fields)
             .subspan(
                 static_cast<size_t>(

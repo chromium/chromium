@@ -349,6 +349,10 @@ public final class ProductionSupportedFlagList {
                 AutofillFeatures.AUTOFILL_BETTER_LOCAL_HEURISTIC_PLACEHOLDER_SUPPORT,
                 "Treats placeholders as a separate signal for Autofill local heuristics"),
         Flag.baseFeature(
+                AutofillFeatures.AUTOFILL_BETTER_METADATA_RANDOMIZATION_AND_THROTTLING,
+                "When enabled, randomized field metadata is seeded per upload and uploads are"
+                        + " throttled independently."),
+        Flag.baseFeature(
                 AutofillFeatures.AUTOFILL_DEFER_SAME_DOCUMENT_SUBMISSION_INFERENCE,
                 "When enabled, defers same-document navigation form submission inference"
                         + " to avoid forcing synchronous style and layout updates."),

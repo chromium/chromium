@@ -19,6 +19,7 @@
 #include "base/test/protobuf_matchers.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/with_feature_override.h"
 #include "build/build_config.h"
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/autofill_format_string.h"
@@ -1143,6 +1144,140 @@ TEST_F(AutofillCrowdsourcingEncoding, EncodeUploadRequest_WithSubForms) {
                            EqualsIgnoringMetadataValues(upload_number),
                            EqualsIgnoringMetadataValues(upload_cvc)));
 }
+
+class AutofillCrowdsourcingEncodingFieldMetadataSeedingTest
+    : public base::test::WithFeatureOverride,
+      public AutofillCrowdsourcingEncoding {
+ public:
+  AutofillCrowdsourcingEncodingFieldMetadataSeedingTest()
+      : base::test::WithFeatureOverride(
+            features::kAutofillBetterMetadataRandomizationAndThrottling) {}
+};
+
+// Tests that randomized field metadata in subform uploads is seeded with the
+// subform's own signature when
+// `kAutofillBetterMetadataRandomizationAndThrottling` is enabled, and with the
+// outer form signature when disabled. Combined uploads always use the outer
+// form signature.
+TEST_P(AutofillCrowdsourcingEncodingFieldMetadataSeedingTest,
+       EncodeUploadRequest_WithSubForms_SeedsFieldMetadataPerUpload) {
+  constexpr FormSignature kSubformSignature(456);
+  FormStructure form(
+      test::GetFormData({.fields = {{.label = u"Cardholder name"},
+                                    {.host_frame = test::MakeLocalFrameToken(),
+                                     .host_form_signature = kSubformSignature,
+                                     .label = u"Card number"}}}));
+  ASSERT_NE(form.form_signature(), kSubformSignature);
+
+  EncodeUploadRequestOptions options;
+  options.encoder = RandomizedEncoder(
+      "seed for testing", AutofillRandomizedValue_EncodingType_ALL_BITS,
+      /*anonymous_url_collection_is_enabled=*/true);
+
+  const std::vector<AutofillUploadContents> uploads =
+      EncodeUploadRequest(form, options);
+  ASSERT_EQ(uploads.size(), 2u);
+  const AutofillUploadContents& combined_upload = uploads[0];
+  const AutofillUploadContents& subform_upload = uploads[1];
+  ASSERT_EQ(combined_upload.form_signature(), form.form_signature().value());
+  ASSERT_EQ(combined_upload.field_data_size(), 2);
+  ASSERT_EQ(subform_upload.form_signature(), kSubformSignature.value());
+  ASSERT_EQ(subform_upload.field_data_size(), 1);
+
+  auto encode_label = [&](FormSignature form_signature,
+                          const AutofillField& field) {
+    return options.encoder->EncodeForTesting(
+        form_signature, field.GetFieldSignature(),
+        RandomizedEncoder::kFieldLabel, field.label());
+  };
+
+  EXPECT_EQ(combined_upload.field_data(0)
+                .randomized_field_metadata()
+                .label()
+                .encoded_bits(),
+            encode_label(form.form_signature(), *form.field(0)));
+  EXPECT_EQ(combined_upload.field_data(1)
+                .randomized_field_metadata()
+                .label()
+                .encoded_bits(),
+            encode_label(form.form_signature(), *form.field(1)));
+  const FormSignature expected_subform_seed =
+      IsParamFeatureEnabled() ? kSubformSignature : form.form_signature();
+  EXPECT_EQ(subform_upload.field_data(0)
+                .randomized_field_metadata()
+                .label()
+                .encoded_bits(),
+            encode_label(expected_subform_seed, *form.field(1)));
+}
+
+// Tests that the same subform embedded in two different outer forms produces
+// identical randomized field metadata in its subform uploads iff
+// `kAutofillBetterMetadataRandomizationAndThrottling` is enabled, while always
+// producing distinct metadata in the combined uploads.
+TEST_P(AutofillCrowdsourcingEncodingFieldMetadataSeedingTest,
+       EncodeUploadRequest_SameSubformInDifferentOuterForms) {
+  static constexpr FormSignature kSubformSignature(456);
+  auto make_form_for_action = [](std::string action) {
+    return FormStructure(test::GetFormData(
+        {.fields = {{.host_frame = test::MakeLocalFrameToken(),
+                     .host_form_signature = kSubformSignature,
+                     .label = u"Card number"}},
+         .action = std::move(action)}));
+  };
+  FormStructure first_form =
+      make_form_for_action("https://shop-a.example/checkout");
+  FormStructure second_form =
+      make_form_for_action("https://shop-b.example/checkout");
+  ASSERT_NE(first_form.form_signature(), second_form.form_signature());
+
+  EncodeUploadRequestOptions options;
+  options.encoder = RandomizedEncoder(
+      "seed for testing", AutofillRandomizedValue_EncodingType_ALL_BITS,
+      /*anonymous_url_collection_is_enabled=*/true);
+
+  const std::vector<AutofillUploadContents> first_uploads =
+      EncodeUploadRequest(first_form, options);
+  const std::vector<AutofillUploadContents> second_uploads =
+      EncodeUploadRequest(second_form, options);
+  ASSERT_EQ(first_uploads.size(), 2u);
+  ASSERT_EQ(second_uploads.size(), 2u);
+
+  const AutofillUploadContents& first_combined_upload = first_uploads[0];
+  const AutofillUploadContents& first_subform_upload = first_uploads[1];
+  const AutofillUploadContents& second_combined_upload = second_uploads[0];
+  const AutofillUploadContents& second_subform_upload = second_uploads[1];
+
+  if (IsParamFeatureEnabled()) {
+    EXPECT_EQ(first_subform_upload.field_data(0)
+                  .randomized_field_metadata()
+                  .label()
+                  .encoded_bits(),
+              second_subform_upload.field_data(0)
+                  .randomized_field_metadata()
+                  .label()
+                  .encoded_bits());
+  } else {
+    EXPECT_NE(first_subform_upload.field_data(0)
+                  .randomized_field_metadata()
+                  .label()
+                  .encoded_bits(),
+              second_subform_upload.field_data(0)
+                  .randomized_field_metadata()
+                  .label()
+                  .encoded_bits());
+  }
+  EXPECT_NE(first_combined_upload.field_data(0)
+                .randomized_field_metadata()
+                .label()
+                .encoded_bits(),
+            second_combined_upload.field_data(0)
+                .randomized_field_metadata()
+                .label()
+                .encoded_bits());
+}
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
+    AutofillCrowdsourcingEncodingFieldMetadataSeedingTest);
 
 class AutofillCrowdsourcingEncodingIsSubformTest
     : public AutofillCrowdsourcingEncoding,
