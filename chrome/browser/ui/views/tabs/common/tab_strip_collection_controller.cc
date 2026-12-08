@@ -53,7 +53,6 @@
 #include "chrome/browser/ui/views/tabs/tab/tab_context_menu_controller.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/tab_groups/tab_group_id.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "components/tabs/public/tab_context_menu_command.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
@@ -516,11 +515,7 @@ void TabStripCollectionController::ShowTabContextMenu(
     TabCollectionNode* collection_node,
     const gfx::Point& point,
     ui::mojom::MenuSourceType source_type) {
-  tabs::ConstChildPtr node_data = collection_node->GetNodeData();
-  CHECK(std::holds_alternative<tabs::ConstDanglingUntriagedTabInterface>(
-      node_data));
-  const tabs::TabInterface* tab =
-      std::get<tabs::ConstDanglingUntriagedTabInterface>(node_data);
+  const tabs::TabInterface* tab = collection_node->GetTabInterface();
 
   std::optional<int> tab_index = model_->GetIndexOfTab(tab);
   if (!tab_index.has_value()) {

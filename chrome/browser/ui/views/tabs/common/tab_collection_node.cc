@@ -5,8 +5,11 @@
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 
 #include <algorithm>
+#include <variant>
 #include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
@@ -17,7 +20,6 @@
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
 #include "components/tabs/public/tab_collection.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/focus/focus_manager.h"
@@ -25,11 +27,17 @@
 
 namespace {
 
-TabCollectionNode::Type GetTypeFromNode(tabs::ConstChildPtr node_data_) {
-  if (std::holds_alternative<tabs::ConstDanglingUntriagedTabCollection>(
-          node_data_)) {
-    switch (std::get<tabs::ConstDanglingUntriagedTabCollection>(node_data_)
-                ->type()) {
+template <typename HandleT>
+auto* GetFromHandle(const tabs::TabCollectionNodeHandle& handle) {
+  auto* ptr = std::get<HandleT>(handle).Get();
+  CHECK(ptr);
+  return ptr;
+}
+
+TabCollectionNode::Type GetTypeFromHandle(
+    tabs::TabCollectionNodeHandle handle) {
+  if (std::holds_alternative<tabs::TabCollectionHandle>(handle)) {
+    switch (GetFromHandle<tabs::TabCollectionHandle>(handle)->type()) {
       case tabs::TabCollection::Type::TABSTRIP:
         return TabCollectionNode::Type::TABSTRIP;
       case tabs::TabCollection::Type::PINNED:
@@ -41,9 +49,9 @@ TabCollectionNode::Type GetTypeFromNode(tabs::ConstChildPtr node_data_) {
       case tabs::TabCollection::Type::SPLIT:
         return TabCollectionNode::Type::SPLIT;
     }
+    NOTREACHED();
   }
-  CHECK(std::holds_alternative<tabs::ConstDanglingUntriagedTabInterface>(
-      node_data_));
+  CHECK(std::get<tabs::TabHandle>(handle).Get());
   return TabCollectionNode::Type::TAB;
 }
 
@@ -56,21 +64,6 @@ class CollectionTestViewImpl : public views::View {
   }
   ~CollectionTestViewImpl() override = default;
 };
-
-tabs::TabCollectionNodeHandle GetHandleFromNode(tabs::ConstChildPtr node_data) {
-  if (std::holds_alternative<tabs::ConstDanglingUntriagedTabCollection>(
-          node_data)) {
-    const tabs::TabCollection* collection =
-        std::get<tabs::ConstDanglingUntriagedTabCollection>(node_data);
-    return collection->GetHandle();
-  } else {
-    CHECK(std::holds_alternative<tabs::ConstDanglingUntriagedTabInterface>(
-        node_data));
-    const tabs::TabInterface* tab =
-        std::get<tabs::ConstDanglingUntriagedTabInterface>(node_data);
-    return tab->GetHandle();
-  }
-}
 
 }  // anonymous namespace
 
@@ -95,16 +88,35 @@ std::unique_ptr<views::View> TabCollectionNode::CreateViewForNode(
   return std::make_unique<CollectionTestViewImpl>(node_for_view);
 }
 
-TabCollectionNode::TabCollectionNode(tabs::ConstChildPtr node_data,
+TabCollectionNode::TabCollectionNode(tabs::TabCollectionNodeHandle handle,
                                      TabStripOrientation orientation)
-    : type_(GetTypeFromNode(node_data)),
-      handle_(GetHandleFromNode(node_data)),
-      node_data_(node_data),
+    : type_(GetTypeFromHandle(handle)),
+      handle_(handle),
       orientation_(orientation) {}
 
 TabCollectionNode::
     ~TabCollectionNode() {  // NOLINT(modernize-use-equals-default)
   on_will_destroy_callback_list_.Notify();
+}
+
+tabs::TabInterface* TabCollectionNode::GetTabInterface() {
+  CHECK_EQ(type_, Type::TAB);
+  return GetFromHandle<tabs::TabHandle>(handle_);
+}
+
+const tabs::TabInterface* TabCollectionNode::GetTabInterface() const {
+  CHECK_EQ(type_, Type::TAB);
+  return GetFromHandle<tabs::TabHandle>(handle_);
+}
+
+tabs::TabCollection* TabCollectionNode::GetTabCollection() {
+  CHECK_NE(type_, Type::TAB);
+  return GetFromHandle<tabs::TabCollectionHandle>(handle_);
+}
+
+const tabs::TabCollection* TabCollectionNode::GetTabCollection() const {
+  CHECK_NE(type_, Type::TAB);
+  return GetFromHandle<tabs::TabCollectionHandle>(handle_);
 }
 
 tabs::TabCollectionNodeHandle TabCollectionNode::GetHandle() const {
@@ -113,27 +125,19 @@ tabs::TabCollectionNodeHandle TabCollectionNode::GetHandle() const {
 
 std::unique_ptr<views::View> TabCollectionNode::Initialize() {
   std::unique_ptr<views::View> node_view = CreateAndSetView();
+  if (type_ == Type::TAB) {
+    return node_view;
+  }
 
-  if (std::holds_alternative<tabs::ConstDanglingUntriagedTabCollection>(
-          node_data_)) {
-    const tabs::TabCollection* collection =
-        std::get<tabs::ConstDanglingUntriagedTabCollection>(node_data_);
-    for (const auto& child_data : collection->GetChildren()) {
-      tabs::ConstChildPtr child_ptr;
-      if (std::holds_alternative<std::unique_ptr<tabs::TabCollection>>(
-              child_data)) {
-        child_ptr =
-            std::get<std::unique_ptr<tabs::TabCollection>>(child_data).get();
-      } else {
-        CHECK(std::holds_alternative<tabs::ScopedTab>(child_data));
-        child_ptr = std::get<tabs::ScopedTab>(child_data).get();
-      }
-      AddNewChild(GetPassKey(), child_ptr, children_.size(),
-                  /*perform_initialization=*/true);
-    }
-  } else {
-    CHECK(std::holds_alternative<tabs::ConstDanglingUntriagedTabInterface>(
-        node_data_));
+  const tabs::TabCollection* collection = GetTabCollection();
+  for (const auto& child_data : collection->GetChildren()) {
+    const tabs::TabCollectionNodeHandle child_handle = std::visit(
+        [](const auto& child) -> tabs::TabCollectionNodeHandle {
+          return child->GetHandle();
+        },
+        child_data);
+    AddNewChild(GetPassKey(), child_handle, children_.size(),
+                /*perform_initialization=*/true);
   }
 
   return node_view;
@@ -189,12 +193,11 @@ TabCollectionNode* TabCollectionNode::GetChildNodeOfType(const Type type) {
 
 void TabCollectionNode::AddNewChild(
     base::PassKey<TabCollectionNode> pass_key,
-    tabs::ConstChildPtr node_data,
+    tabs::TabCollectionNodeHandle handle,
     size_t model_index,
     bool perform_initialization,
     base::OnceCallback<void(TabCollectionNode*)> on_node_created) {
-  auto child_node =
-      std::make_unique<TabCollectionNode>(node_data, orientation_);
+  auto child_node = std::make_unique<TabCollectionNode>(handle, orientation_);
   auto* child_node_ptr = child_node.get();
   AddChildNode(std::move(child_node), model_index);
 

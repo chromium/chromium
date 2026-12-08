@@ -70,7 +70,6 @@
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/toolbar/app_menu_control.h"
 #include "chrome/browser/ui/views/toolbar/reload_button.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "content/public/common/content_features.h"
 #include "ui/events/test/event_generator.h"
 #endif
@@ -97,9 +96,7 @@ IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerBrowserTest,
       unpinned_collection_node()->children()[0].get();
   ASSERT_TRUE(first_tab_node);
 
-  const tabs::TabInterface* tab =
-      std::get<tabs::ConstDanglingUntriagedTabInterface>(
-          first_tab_node->GetNodeData());
+  const tabs::TabInterface* tab = first_tab_node->GetTabInterface();
   std::optional<int> tab_index =
       browser()->GetTabStripModel()->GetIndexOfTab(tab);
   ASSERT_TRUE(tab_index.has_value());

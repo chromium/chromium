@@ -9,8 +9,6 @@
 #include <variant>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
-
 namespace tabs {
 
 class TabInterface;
@@ -28,17 +26,8 @@ using ScopedTab = std::unique_ptr<TabInterface, TabDeleter>;
 using Child = std::variant<std::unique_ptr<TabCollection>, ScopedTab>;
 using ChildrenVector = std::vector<Child>;
 
-// TODO(crbug.com/546526636): Resolve the dangling pointers here by ensuring
-// ownership is handled correctly and removing DanglingUntriaged.
-using ConstDanglingUntriagedTabInterface =
-    raw_ptr<const tabs::TabInterface, DanglingUntriaged>;
-using ConstDanglingUntriagedTabCollection =
-    raw_ptr<const tabs::TabCollection, DanglingUntriaged>;
-
 using ChildPtr = std::variant<tabs::TabInterface*, tabs::TabCollection*>;
 using ChildrenPtrs = std::vector<ChildPtr>;
-using ConstChildPtr = std::variant<ConstDanglingUntriagedTabInterface,
-                                   ConstDanglingUntriagedTabCollection>;
 
 }  // namespace tabs
 

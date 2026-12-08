@@ -37,7 +37,6 @@
 #include "components/tabs/public/split_tab_collection.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_collection.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
@@ -72,9 +71,8 @@ ui::mojom::DragEventSource EventSourceFromEvent(const ui::LocatedEvent& event) {
 
 const TabGroup& TabGroupDataFromNode(const TabCollectionNode& node) {
   CHECK_EQ(node.type(), TabCollectionNode::Type::GROUP);
-  const auto* collection = static_cast<const tabs::TabGroupTabCollection*>(
-      std::get<tabs::ConstDanglingUntriagedTabCollection>(node.GetNodeData()));
-  CHECK(collection);
+  const auto* collection =
+      static_cast<const tabs::TabGroupTabCollection*>(node.GetTabCollection());
   const auto* group_data = collection->GetTabGroup();
   CHECK(group_data);
   return *group_data;
@@ -111,22 +109,17 @@ std::optional<tab_groups::TabGroupId> GetContainerGroupId(
 int GetInsertionIndexForNode(const TabCollectionNode& node,
                              const TabStripModel& tab_strip_model) {
   if (node.type() == TabCollectionNode::Type::TAB) {
-    const tabs::TabInterface* tab =
-        std::get<tabs::ConstDanglingUntriagedTabInterface>(node.GetNodeData());
-    int index = tab_strip_model.GetIndexOfTab(tab);
-    return index;
+    return tab_strip_model.GetIndexOfTab(node.GetTabInterface());
   } else if (node.type() == TabCollectionNode::Type::GROUP) {
     const auto* group_collection =
         static_cast<const tabs::TabGroupTabCollection*>(
-            std::get<tabs::ConstDanglingUntriagedTabCollection>(
-                node.GetNodeData()));
+            node.GetTabCollection());
     const auto* group_data = group_collection->GetTabGroup();
     gfx::Range range = group_data->ListTabs();
     return range.start();
   } else if (node.type() == TabCollectionNode::Type::SPLIT) {
-    const auto* split_collection = static_cast<const tabs::SplitTabCollection*>(
-        std::get<tabs::ConstDanglingUntriagedTabCollection>(
-            node.GetNodeData()));
+    const auto* split_collection =
+        static_cast<const tabs::SplitTabCollection*>(node.GetTabCollection());
     const auto* split_data = split_collection->data();
     gfx::Range range = split_data->GetIndexRange();
     return range.start();
@@ -217,10 +210,7 @@ TabDragHandler::DragInitData TabDragHandler::GetDragInitDataForTabDrag(
   DragInitData drag_init_data;
   drag_init_data.dragged_views.reserve(selected_tabs.size());
 
-  const tabs::TabInterface* source_tab =
-      std::get<tabs::ConstDanglingUntriagedTabInterface>(
-          source_node.GetNodeData());
-  CHECK(source_tab);
+  const tabs::TabInterface* source_tab = source_node.GetTabInterface();
 
   std::map<tab_groups::TabGroupId, views::View*> dragged_groups;
   if (!source_tab->IsPinned()) {

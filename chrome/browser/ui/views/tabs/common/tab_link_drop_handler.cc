@@ -8,7 +8,6 @@
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 
@@ -16,9 +15,8 @@ namespace {
 
 const TabGroup& TabGroupDataFromNode(const TabCollectionNode& node) {
   CHECK_EQ(node.type(), TabCollectionNode::Type::GROUP);
-  const auto* collection = static_cast<const tabs::TabGroupTabCollection*>(
-      std::get<tabs::ConstDanglingUntriagedTabCollection>(node.GetNodeData()));
-  CHECK(collection);
+  const auto* collection =
+      static_cast<const tabs::TabGroupTabCollection*>(node.GetTabCollection());
   const auto* group_data = collection->GetTabGroup();
   CHECK(group_data);
   return *group_data;
@@ -55,9 +53,7 @@ std::optional<BrowserRootView::DropIndex>
 TabLinkDropHandler::GetDropIndexForTab(
     const TabCollectionNode& node,
     std::optional<DragPositionHint> position_hint) const {
-  const tabs::TabInterface* tab =
-      std::get<tabs::ConstDanglingUntriagedTabInterface>(node.GetNodeData());
-  CHECK(tab);
+  const tabs::TabInterface* tab = node.GetTabInterface();
   int index = tab_strip_model_->GetIndexOfTab(tab);
 
   if (!position_hint.has_value()) {
@@ -136,11 +132,8 @@ TabLinkDropHandler::GetDropIndexForSplit(
     const TabCollectionNode& node,
     std::optional<DragPositionHint> position_hint) const {
   const TabCollectionNode* first_tab_node = node.children()[0].get();
-  const tabs::TabInterface* tab_interface =
-      std::get<tabs::ConstDanglingUntriagedTabInterface>(
-          first_tab_node->GetNodeData());
-  CHECK(tab_interface);
-  int index = tab_strip_model_->GetIndexOfTab(tab_interface);
+  int index =
+      tab_strip_model_->GetIndexOfTab(first_tab_node->GetTabInterface());
   if (position_hint == DragPositionHint::kAfter) {
     // If it's after the split, it should probably be after all tabs in the
     // split.

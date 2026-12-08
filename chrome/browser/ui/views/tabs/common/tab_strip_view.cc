@@ -43,7 +43,6 @@
 #include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_scroll_bar.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "components/tabs/public/tab_group.h"
 #include "content/public/browser/navigation_controller.h"
 #include "ui/accessibility/ax_enums.mojom.h"
@@ -454,10 +453,7 @@ void TabStripView::OnChildMoved(TabCollectionNode* moved_node) {
   bool is_active_tab = false;
   if (active_tab) {
     if (moved_node->type() == TabCollectionNode::Type::TAB) {
-      const tabs::TabInterface* tab =
-          std::get<tabs::ConstDanglingUntriagedTabInterface>(
-              moved_node->GetNodeData());
-      is_active_tab = (tab == active_tab);
+      is_active_tab = (moved_node->GetTabInterface() == active_tab);
     } else if (moved_node->type() == TabCollectionNode::Type::SPLIT) {
       is_active_tab = moved_node->Contains(active_tab->GetHandle());
     }
@@ -471,10 +467,7 @@ void TabStripView::OnChildMoved(TabCollectionNode* moved_node) {
   if (is_active_tab || has_focus) {
     switch (moved_node->type()) {
       case TabCollectionNode::Type::TAB: {
-        const tabs::TabInterface* tab =
-            std::get<tabs::ConstDanglingUntriagedTabInterface>(
-                moved_node->GetNodeData());
-        OnActiveTabChanged(tab);
+        OnActiveTabChanged(moved_node->GetTabInterface());
         break;
       }
       case TabCollectionNode::Type::SPLIT:

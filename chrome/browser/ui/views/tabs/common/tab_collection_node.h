@@ -18,8 +18,11 @@
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "components/tabs/public/tab_collection.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "ui/gfx/geometry/rect.h"
+
+namespace tabs {
+class TabInterface;
+}
 
 namespace views {
 class View;
@@ -58,7 +61,7 @@ class TabCollectionNode {
       base::RepeatingCallback<std::unique_ptr<views::View>(views::View*)>;
   using NodeChildren = std::vector<std::unique_ptr<TabCollectionNode>>;
 
-  explicit TabCollectionNode(tabs::ConstChildPtr node_data,
+  explicit TabCollectionNode(tabs::TabCollectionNodeHandle handle,
                              TabStripOrientation orientation);
   virtual ~TabCollectionNode();
 
@@ -89,7 +92,7 @@ class TabCollectionNode {
   // `on_node_created` runs with the new node once it and its subtree exist and
   // before its view is added to the view hierarchy.
   void AddNewChild(base::PassKey<TabCollectionNode> pass_key,
-                   tabs::ConstChildPtr node_data,
+                   tabs::TabCollectionNodeHandle handle,
                    size_t model_index,
                    bool perform_initialization,
                    base::OnceCallback<void(TabCollectionNode*)>
@@ -116,7 +119,15 @@ class TabCollectionNode {
                         TabCollectionNode* src_parent_node,
                         TabCollectionNode* dst_parent_node);
 
-  tabs::ConstChildPtr GetNodeData() const { return node_data_; }
+  // Returns the non-null tab for this node. Requires `type() == Type::TAB` and
+  // a live handle.
+  tabs::TabInterface* GetTabInterface();
+  const tabs::TabInterface* GetTabInterface() const;
+
+  // Returns the non-null collection for this node. Requires
+  // `type() != Type::TAB` and a live handle.
+  tabs::TabCollection* GetTabCollection();
+  const tabs::TabCollection* GetTabCollection() const;
   tabs::TabCollectionNodeHandle GetHandle() const;
   Type type() const { return type_; }
   TabStripOrientation orientation() const { return orientation_; }
@@ -245,7 +256,6 @@ class TabCollectionNode {
 
   const Type type_;
   const tabs::TabCollectionNodeHandle handle_;
-  tabs::ConstChildPtr node_data_;
   const TabStripOrientation orientation_;
 
   // 1:1 mapping of the collections children.

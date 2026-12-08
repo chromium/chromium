@@ -17,35 +17,16 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_collection.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
-
-namespace {
-
-tabs::ConstChildPtr GetNodeFromHandle(
-    const tabs::TabCollection::NodeHandle& handle) {
-  if (std::holds_alternative<tabs::TabCollection::Handle>(handle)) {
-    const tabs::TabCollection* collection =
-        std::get<tabs::TabCollection::Handle>(handle).Get();
-    return collection;
-  } else {
-    CHECK(std::holds_alternative<tabs::TabInterface::Handle>(handle));
-    const tabs::TabInterface* tab =
-        std::get<tabs::TabInterface::Handle>(handle).Get();
-    return tab;
-  }
-}
-
-}  // namespace
 
 RootTabCollectionNode::RootTabCollectionNode(
     TabStripModel* tab_strip_model,
     CustomAddChildViewCallback add_node_view_to_parent,
     CustomRemoveChildViewCallback remove_node_view_from_parent,
     TabStripOrientation orientation)
-    : TabCollectionNode(tab_strip_model->Root(), orientation),
+    : TabCollectionNode(tab_strip_model->Root()->GetHandle(), orientation),
       tab_strip_model_(tab_strip_model),
       add_node_view_to_parent_(add_node_view_to_parent),
       remove_node_view_from_parent_(remove_node_view_from_parent) {}
@@ -153,9 +134,8 @@ void RootTabCollectionNode::OnChildrenAdded(
     bool insert_from_detached) {
   auto animate_layout = GetController()->ScopedAnimateLayout();
   for (auto handle : handles) {
-    tabs::ConstChildPtr child = GetNodeFromHandle(handle);
     GetNodeForHandle(position.parent_handle)
-        ->AddNewChild(GetPassKey(), child, position.index,
+        ->AddNewChild(GetPassKey(), handle, position.index,
                       /*perform_initialization=*/insert_from_detached,
                       base::BindOnce(&RootTabCollectionNode::RegisterSubtree,
                                      base::Unretained(this)));
@@ -221,7 +201,7 @@ void RootTabCollectionNode::OnChildMoved(
     src_parent_node->RemoveChild(GetPassKey(), moved_node_handle,
                                  RemoveChildReason::kMoved);
     dst_parent_node->AddNewChild(
-        GetPassKey(), GetNodeFromHandle(moved_node_handle), to_position.index,
+        GetPassKey(), moved_node_handle, to_position.index,
         /*perform_initialization=*/true,
         base::BindOnce(&RootTabCollectionNode::RegisterSubtree,
                        base::Unretained(this)));

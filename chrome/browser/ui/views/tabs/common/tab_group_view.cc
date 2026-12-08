@@ -37,7 +37,6 @@
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "components/tabs/public/tab_collection_storage.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
 #include "content/public/browser/navigation_controller.h"
@@ -80,11 +79,9 @@ void ReleaseGroupDragLayer(views::View* view) {
   }
 }
 
-const TabGroup* GetTabGroupFromNode(TabCollectionNode* node) {
+TabGroup* GetTabGroupFromNode(TabCollectionNode* node) {
   CHECK(node);
-  return static_cast<const tabs::TabGroupTabCollection*>(
-             std::get<tabs::ConstDanglingUntriagedTabCollection>(
-                 node->GetNodeData()))
+  return static_cast<tabs::TabGroupTabCollection*>(node->GetTabCollection())
       ->GetTabGroup();
 }
 
@@ -179,8 +176,7 @@ TabGroupView::TabGroupView(TabCollectionNode* collection_node)
               base::BindRepeating(&TabGroupView::OnFocusAnimationUpdated,
                                   base::Unretained(this)));
 
-  TabGroup* const tab_group =
-      const_cast<TabGroup*>(GetTabGroupFromNode(collection_node_));
+  TabGroup* const tab_group = GetTabGroupFromNode(collection_node_);
 
   tab_group_data_observer_ =
       std::make_unique<tabs::TabGroupDataObserver>(tab_group);

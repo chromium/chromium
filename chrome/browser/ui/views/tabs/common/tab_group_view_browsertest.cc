@@ -51,7 +51,6 @@
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
-#include "components/tabs/public/tab_collection_types.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/vector_icons/vector_icons.h"
@@ -190,8 +189,7 @@ class TabGroupViewTestBase
 
   const tabs::TabInterface* GetTabInterfaceForNode(
       const TabCollectionNode* node) {
-    return std::get<tabs::ConstDanglingUntriagedTabInterface>(
-        node->GetNodeData());
+    return node->GetTabInterface();
   }
 
   TabGroupView* GetTabGroupView(tab_groups::TabGroupId group_id) {
