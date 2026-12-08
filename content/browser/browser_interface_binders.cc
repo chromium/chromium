@@ -931,12 +931,32 @@ void BindImageCaptureImpl(
 void BindCrossOriginStorageManager(
     RenderFrameHost* frame_host,
     mojo::PendingReceiver<blink::mojom::CrossOriginStorageManager> receiver) {
+  if (!frame_host->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kCrossOriginStorage)) {
+    // Drop cleanly rather than reporting a bad message: pre-commit frames and
+    // reused `RenderFrameHost`s transitioning off an initial empty document can
+    // race unassociated `BrowserInterfaceBroker` requests with
+    // `NavigationClient` commits.
+    return;
+  }
   CrossOriginStorageManagerImpl::BindForFrame(frame_host, std::move(receiver));
 }
 
 void BindCrossOriginStorageManagerForDedicatedWorker(
     DedicatedWorkerHost* host,
     mojo::PendingReceiver<blink::mojom::CrossOriginStorageManager> receiver) {
+  // TODO(crbug.com/562705553): Check the Permissions Policy on
+  // `DedicatedWorkerHost` itself once it tracks its own Permissions Policy,
+  // instead of checking the ancestor `RenderFrameHost`.
+  auto* ancestor_render_frame_host = host->GetAncestorRenderFrameHost();
+  if (!ancestor_render_frame_host ||
+      !ancestor_render_frame_host->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kCrossOriginStorage)) {
+    // Drop cleanly rather than reporting a bad message: the ancestor frame may
+    // be detached, or a synchronous `about:blank` commit may have downgraded
+    // its Permissions Policy without terminating this live `DedicatedWorker`.
+    return;
+  }
   CrossOriginStorageManagerImpl::BindForWorker(
       host, host->GetProcessHost(), host->GetWorkerStorageKey(),
       host->creator_cos_scope_ceiling(), host->creator_document(),
@@ -946,6 +966,21 @@ void BindCrossOriginStorageManagerForDedicatedWorker(
 void BindCrossOriginStorageManagerForSharedWorker(
     SharedWorkerHost* host,
     mojo::PendingReceiver<blink::mojom::CrossOriginStorageManager> receiver) {
+  // Without `PermissionsPolicyForSharedWorkers`, shared workers have no
+  // initialized Permissions Policy to inherit from or restrict via headers.
+  // Disallow Cross-Origin Storage in shared workers until that feature is
+  // enabled, preventing Permissions Policy bypasses.
+  if (!base::FeatureList::IsEnabled(
+          blink::features::kPermissionsPolicyForSharedWorkers) ||
+      !host->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kCrossOriginStorage)) {
+    bad_message::ReceivedBadMessage(
+        host->GetProcessHost(),
+        bad_message::BadMessageReason::
+            BIBI_BIND_CROSS_ORIGIN_STORAGE_MANAGER_BLOCKED_BY_PERMISSIONS_POLICY);
+    return;
+  }
+
   CrossOriginStorageManagerImpl::BindForWorker(
       host, host->GetProcessHost(), host->GetWorkerStorageKey(),
       host->creator_cos_scope_ceiling(), host->creator_document(),

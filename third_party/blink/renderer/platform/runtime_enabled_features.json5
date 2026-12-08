@@ -1705,8 +1705,9 @@
       status: "stable",
     },
     {
-      // TODO(crbug.com/547302825): Do not enable this feature before adding
-      // Permissions Policy support.
+      // TODO(crbug.com/547302825): Do not enable this feature before keying COS
+      // grants by top-level site (`COS partition`), adding Public Hash List
+      // gating, and enforcing quota/eviction limits.
       name: "CrossOriginStorage",
       base_feature: "CrossOriginStorage",
       public: true,

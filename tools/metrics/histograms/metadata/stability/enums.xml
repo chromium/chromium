@@ -609,6 +609,8 @@ Called by update_bad_message_reasons.py.-->
   <int value="418" label="PMM_GET_SUBSCRIPTION_INVALID_STORAGE_KEY"/>
   <int value="419"
       label="BIBI_BIND_MIDI_SESSION_PROVIDER_BLOCKED_BY_PERMISSIONS_POLICY"/>
+  <int value="420"
+      label="BIBI_BIND_CROSS_ORIGIN_STORAGE_MANAGER_BLOCKED_BY_PERMISSIONS_POLICY"/>
 </enum>
 
 <enum name="BadMessageReasonExtensions">

@@ -40,19 +40,25 @@ class CONTENT_EXPORT CrossOriginStorageManagerImpl
     : public blink::mojom::CrossOriginStorageManager,
       public base::SupportsUserData::Data {
  public:
-  // Binds a document-scoped instance (`DocumentService`) for `frame_host`. Does
-  // nothing if the process is not permitted to access data for the frame's
-  // origin, if `StoragePartition` is non-default or in-memory, or if the
-  // profile has no Cross-Origin Storage cache (for example, off-the-record
-  // profiles).
+  // Binds a document-scoped instance (`DocumentService`) for `frame_host`.
+  // Callers are expected to enforce the `cross-origin-storage` Permissions
+  // Policy before binding; frame-scoped `GetFileHandle()` IPCs also re-check
+  // the policy on `frame_host` (failing closed if revoked after binding). Does
+  // nothing if `frame_host` is pre-commit, if the process is not permitted to
+  // access data for the frame's origin, if `StoragePartition` is non-default
+  // or in-memory, or if the profile has no Cross-Origin Storage cache (for
+  // example, off-the-record profiles).
   static void BindForFrame(
       RenderFrameHost* frame_host,
       mojo::PendingReceiver<blink::mojom::CrossOriginStorageManager> receiver);
 
   // Binds `receiver` to a `worker_host`-owned `ReceiverSet` for `storage_key`.
-  // Does nothing if `process_host` is not permitted to access data for
-  // `storage_key.origin()`, if `StoragePartition` is non-default or in-memory,
-  // or if the profile has no Cross-Origin Storage cache.
+  // Callers are responsible for enforcing the `cross-origin-storage`
+  // Permissions Policy before binding (`BindForWorker()` does not check
+  // Permissions Policy at bind time or per IPC). Does nothing if `process_host`
+  // is not permitted to access data for `storage_key.origin()`, if
+  // `StoragePartition` is non-default or in-memory, or if the profile has no
+  // Cross-Origin Storage cache.
   static void BindForWorker(
       base::SupportsUserData* worker_host,
       RenderProcessHost* process_host,

@@ -33,6 +33,7 @@
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "net/base/is_potentially_trustworthy.h"
 #include "net/http/http_response_headers.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom.h"
@@ -109,6 +110,14 @@ class FrameCrossOriginStorageManager final
   void GetFileHandle(blink::mojom::CrossOriginStorageHashPtr hash,
                      blink::mojom::CrossOriginStorageOriginsPtr create_origins,
                      GetFileHandleCallback callback) override {
+    if (!render_frame_host().IsFeatureEnabled(
+            network::mojom::PermissionsPolicyFeature::kCrossOriginStorage)) {
+      std::move(callback).Run(
+          file_system_access_error::FromStatus(
+              blink::mojom::FileSystemAccessStatus::kPermissionDenied),
+          mojo::NullRemote());
+      return;
+    }
     if (std::optional<std::string_view> bad_message =
             manager_->HandleGetFileHandle(
                 std::move(hash), std::move(create_origins), callback)) {
@@ -232,9 +241,10 @@ CrossOriginStorageManagerImpl::HandleGetFileHandle(
     GetFileHandleCallback& callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  // Reject nonce-partitioned contexts (such as credentialless iframes and
-  // fenced frames), third-party partitioned contexts (matching the spec's
-  // default `'self'` Permissions Policy), and opaque or untrustworthy origins.
+  // Reject nonce-partitioned contexts (such as credentialless iframes),
+  // third-party partitioned contexts (until `CrossOriginStorageRegistry` keys
+  // grants by top-level site / `COS partition`), and opaque or untrustworthy
+  // origins.
   // TODO(crbug.com/547302825): Support third-party `StorageKey`s when the
   // `cross-origin-storage` Permissions Policy feature is delegated and
   // `CrossOriginStorageRegistry` keys grants by

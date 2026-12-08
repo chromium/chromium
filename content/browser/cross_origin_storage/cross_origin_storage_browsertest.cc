@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -20,6 +22,7 @@
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/network_service_util.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -66,27 +69,55 @@ constexpr char kEmptyContentDigest[] =
 // Intentionally does not hash to `kContentDigest`.
 constexpr char kMismatchedContent[] = "mismatched bytes";
 
+constexpr char kPolicyNotAllowedError[] =
+    "NotAllowedError:Failed to execute 'getFileHandle' on "
+    "'CrossOriginStorageManager': Cross-Origin Storage is not allowed by "
+    "Permissions Policy.";
+constexpr char kOpaqueNotAllowedError[] =
+    "NotAllowedError:Failed to execute 'getFileHandle' on "
+    "'CrossOriginStorageManager': Cross-Origin Storage is not available in "
+    "opaque origins.";
+
+// Invalid arguments script used to verify Permissions Policy / opaque-origin
+// checks run before argument validation (`TypeError`).
+constexpr char kInvalidArgsScript[] = R"(
+  (async () => {
+    try {
+      await navigator.crossOriginStorage.getFileHandle(
+          {algorithm: 'SHA-1', value: 'invalid'},
+          {create: true, origins: 'http://insecure.test'});
+      return 'unexpected_success';
+    } catch (e) {
+      return e.name;
+    }
+  })()
+)";
+
 // Returns script that creates a writable file handle for `digest`, writes
-// `content`, and closes the stream, resolving to "ok" or to the name of the
-// rejection.
+// `content`, and closes the stream, resolving to "ok" or to the rejection
+// name (or `<name>:<message>` when `include_error_message` is true).
 std::string WriteContentScript(const std::string& content,
                                const std::string& digest,
-                               const std::string& origins_literal) {
-  return base::StrCat({R"(
+                               const std::string& origins_literal,
+                               bool include_error_message = false) {
+  return base::StrCat(
+      {R"(
     (async () => {
       try {
         const handle = await navigator.crossOriginStorage.getFileHandle(
             {algorithm: 'SHA-256', value: ')",
-                       digest, R"('},
+       digest, R"('},
             {create: true, origins: )",
-                       origins_literal, R"(});
+       origins_literal, R"(});
         const writable = await handle.createWritable();
         await writable.write(')",
-                       content, R"(');
+       content, R"(');
         await writable.close();
         return 'ok';
       } catch (e) {
-        return e.name;
+        return )",
+       include_error_message ? "`${e.name}:${e.message}`" : "e.name",
+       R"(;
       }
     })()
   )"});
@@ -110,30 +141,73 @@ std::string RequestReadHandleScript(const std::string& digest) {
 }
 
 // Returns script that reads `digest` back via `getFileHandle` + `getFile()`
-// and resolves to its text, or to the name of the rejection.
-std::string RequestFileTextScript(const std::string& digest) {
-  return base::StrCat({R"(
+// and resolves to its text, or to the rejection name (or `<name>:<message>`
+// when `include_error_message` is true).
+std::string RequestFileTextScript(const std::string& digest,
+                                  bool include_error_message = false) {
+  return base::StrCat(
+      {R"(
     (async () => {
       try {
         const handle = await navigator.crossOriginStorage.getFileHandle(
             {algorithm: 'SHA-256', value: ')",
-                       digest, R"('});
+       digest, R"('});
         const file = await handle.getFile();
         return await file.text();
       } catch (e) {
-        return e.name;
+        return )",
+       include_error_message ? "`${e.name}:${e.message}`" : "e.name",
+       R"(;
       }
     })()
   )"});
+}
+
+// Returns script that creates a `SharedWorker` with `script_url_expr` (a JS
+// expression evaluating to the URL) and `options_js`, posts `action`, and
+// resolves to the worker's response, `'worker_error'`, or `'ctor:' + err.name`.
+std::string RunSharedWorkerUrlExprScript(std::string_view script_url_expr,
+                                         std::string_view options_js,
+                                         std::string_view action = "write") {
+  return base::StrCat({R"(
+    (async () => {
+      try {
+        const worker = new SharedWorker()",
+                       script_url_expr, ", ", options_js, R"();
+        return await new Promise((resolve) => {
+          worker.port.onmessage = (e) => resolve(e.data);
+          worker.onerror = () => resolve('worker_error');
+          worker.port.start();
+          worker.port.postMessage(')",
+                       action, R"(');
+        });
+      } catch (err) {
+        return 'ctor:' + err.name;
+      }
+    })()
+  )"});
+}
+
+// Returns script that creates a `SharedWorker` for `script_url` with
+// `options_js` and posts `action` ('write', 'read', or 'invalid').
+std::string RunSharedWorkerScript(
+    std::string_view options_js,
+    std::string_view script_url = "/cos_shared_worker.js",
+    std::string_view action = "write") {
+  return RunSharedWorkerUrlExprScript(base::StrCat({"'", script_url, "'"}),
+                                      options_js, action);
 }
 
 }  // namespace
 
 class CrossOriginStorageBrowserTest : public ContentBrowserTest {
  public:
-  CrossOriginStorageBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeature(
-        blink::features::kCrossOriginStorage);
+  explicit CrossOriginStorageBrowserTest(
+      std::vector<base::test::FeatureRef> enabled_features =
+          {blink::features::kCrossOriginStorage},
+      std::vector<base::test::FeatureRef> disabled_features = {
+          blink::features::kPermissionsPolicyForSharedWorkers}) {
+    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -223,6 +297,108 @@ class CrossOriginStorageBrowserTest : public ContentBrowserTest {
           }
         };
       )");
+      return response;
+    }
+    if (request.relative_url == "/permissions_policy_disallowed.html" ||
+        request.relative_url == "/permissions_policy_report_only.html" ||
+        request.relative_url == "/permissions_policy_self.html") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      std::string policy_value = "cross-origin-storage=()";
+      if (request.relative_url == "/permissions_policy_self.html") {
+        policy_value = "cross-origin-storage=(self)";
+      }
+      response->AddCustomHeader(
+          request.relative_url == "/permissions_policy_report_only.html"
+              ? "Permissions-Policy-Report-Only"
+              : "Permissions-Policy",
+          policy_value);
+      response->set_content("<!DOCTYPE html><html><body></body></html>");
+      return response;
+    }
+    if (request.relative_url == "/cos_shared_worker.js" ||
+        request.relative_url == "/cos_shared_worker_disallowed.js" ||
+        request.relative_url == "/cos_shared_worker_wildcard_header.js" ||
+        request.relative_url == "/cos_shared_worker_toplevel.js" ||
+        request.relative_url == "/cos_shared_worker_toplevel_disallowed.js") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/javascript");
+      if (request.relative_url.ends_with("_disallowed.js")) {
+        response->AddCustomHeader("Permissions-Policy",
+                                  "cross-origin-storage=()");
+      } else if (request.relative_url ==
+                 "/cos_shared_worker_wildcard_header.js") {
+        response->AddCustomHeader("Permissions-Policy",
+                                  "cross-origin-storage=*");
+      }
+      const bool is_toplevel =
+          request.relative_url.starts_with("/cos_shared_worker_toplevel");
+      const std::string helpers = base::StrCat({R"(
+        async function performWrite() {
+          try {
+            const handle = await navigator.crossOriginStorage.getFileHandle(
+                {algorithm: 'SHA-256', value: ')",
+                                                kSharedContentDigest, R"('},
+                {create: true, origins: '*'});
+            const writable = await handle.createWritable();
+            await writable.write(')",
+                                                kSharedContent, R"(');
+            await writable.close();
+            return 'ok';
+          } catch (err) {
+            return err.name;
+          }
+        }
+        async function performRead() {
+          try {
+            const handle = await navigator.crossOriginStorage.getFileHandle(
+                {algorithm: 'SHA-256', value: ')",
+                                                kSharedContentDigest, R"('});
+            const file = await handle.getFile();
+            return await file.text();
+          } catch (err) {
+            return err.name;
+          }
+        }
+        async function performInvalid() {
+          try {
+            await navigator.crossOriginStorage.getFileHandle(
+                {algorithm: 'SHA-1', value: 'invalid'},
+                {create: true, origins: 'http://insecure.test'});
+            return 'unexpected_success';
+          } catch (err) {
+            return err.name;
+          }
+        }
+      )"});
+      if (is_toplevel) {
+        response->set_content(base::StrCat({helpers, R"(
+          const topLevelResult = performWrite();
+          self.onconnect = (event) => {
+            const port = event.ports[0];
+            port.onmessage = async () => {
+              port.postMessage(await topLevelResult);
+            };
+          };
+        )"}));
+      } else {
+        response->set_content(base::StrCat({helpers, R"(
+          self.onconnect = (event) => {
+            const port = event.ports[0];
+            port.onmessage = async (msg) => {
+              if (msg.data === 'read') {
+                port.postMessage(await performRead());
+              } else if (msg.data === 'invalid') {
+                port.postMessage(await performInvalid());
+              } else {
+                port.postMessage(await performWrite());
+              }
+            };
+          };
+        )"}));
+      }
       return response;
     }
     if (request.relative_url != "/cos_service_worker.js") {
@@ -340,6 +516,26 @@ class CrossOriginStorageBrowserTest : public ContentBrowserTest {
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
   std::unique_ptr<net::EmbeddedTestServer> https_server_;
+};
+
+class CrossOriginStorageSharedWorkerPermissionsPolicyBrowserTest
+    : public CrossOriginStorageBrowserTest {
+ public:
+  CrossOriginStorageSharedWorkerPermissionsPolicyBrowserTest()
+      : CrossOriginStorageBrowserTest(
+            /*enabled_features=*/{blink::features::kCrossOriginStorage,
+                                  blink::features::
+                                      kPermissionsPolicyForSharedWorkers},
+            /*disabled_features=*/{}) {}
+};
+
+class CrossOriginStorageFeatureDisabledBrowserTest
+    : public CrossOriginStorageBrowserTest {
+ public:
+  CrossOriginStorageFeatureDisabledBrowserTest()
+      : CrossOriginStorageBrowserTest(
+            /*enabled_features=*/{},
+            /*disabled_features=*/{blink::features::kCrossOriginStorage}) {}
 };
 
 // A written resource whose bytes match the declared digest commits to `blobs/`,
@@ -1546,10 +1742,12 @@ IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
 }
 
 // Verifies that Cross-Origin Storage is accessible and functional inside a
-// SharedWorker execution context, and that invalid hash/origins arguments
-// reject with TypeError.
-IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
-                       SharedWorkerExecutionContext) {
+// `SharedWorker` execution context when `PermissionsPolicyForSharedWorkers`
+// and delegation are enabled, and that invalid hash/origins arguments reject
+// with `TypeError`.
+IN_PROC_BROWSER_TEST_F(
+    CrossOriginStorageSharedWorkerPermissionsPolicyBrowserTest,
+    SharedWorkerExecutionContext) {
   ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
 
   EXPECT_EQ("ok", EvalJs(shell(), base::StrCat({R"(
@@ -1588,7 +1786,8 @@ IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
         };
       `;
       const blob = new Blob([workerScript], {type: 'text/javascript'});
-      const worker = new SharedWorker(URL.createObjectURL(blob));
+      const worker = new SharedWorker(
+          URL.createObjectURL(blob), {allow: 'cross-origin-storage'});
       worker.port.start();
       return new Promise((resolve) => {
         worker.port.onmessage = (e) => resolve(e.data);
@@ -1730,8 +1929,9 @@ IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
 
 // SharedWorker inherits its creator document's COS scope ceiling, fixed at
 // creation time and not modified by documents connecting later.
-IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
-                       SharedWorkerInheritsCreatorCeilingFixedAtCreation) {
+IN_PROC_BROWSER_TEST_F(
+    CrossOriginStorageSharedWorkerPermissionsPolicyBrowserTest,
+    SharedWorkerInheritsCreatorCeilingFixedAtCreation) {
   const std::string origin_b = https_server()->GetOrigin(kOriginB).Serialize();
 
   // Document 1 creates the shared worker with ceiling authorizing origin_b.
@@ -1739,7 +1939,8 @@ IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
 
   EXPECT_EQ("ready", EvalJs(shell(), R"(
     new Promise((resolve) => {
-      window.sharedWorker = new SharedWorker('/cos_shared_worker_ceiling.js');
+      window.sharedWorker = new SharedWorker(
+          '/cos_shared_worker_ceiling.js', {allow: 'cross-origin-storage'});
       window.sharedWorker.port.onmessage = (e) => {
         if (e.data === 'pong') {
           resolve('ready');
@@ -1760,7 +1961,8 @@ IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
 
   EXPECT_EQ("ok", EvalJs(shell2, base::StrCat({R"(
     (async () => {
-      const worker = new SharedWorker('/cos_shared_worker_ceiling.js');
+      const worker = new SharedWorker(
+          '/cos_shared_worker_ceiling.js', {allow: 'cross-origin-storage'});
       worker.port.start();
       return new Promise((resolve) => {
         worker.port.onmessage = (e) => resolve(e.data);
@@ -1907,7 +2109,7 @@ IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
 // Connecting a document with broader ceiling permissions to an existing
 // SharedWorker does NOT escalate the worker's ceiling permissions.
 IN_PROC_BROWSER_TEST_F(
-    CrossOriginStorageBrowserTest,
+    CrossOriginStorageSharedWorkerPermissionsPolicyBrowserTest,
     SharedWorkerConnectionReuseDoesNotEscalateCeilingPermissions) {
   const std::string origin_b = https_server()->GetOrigin(kOriginB).Serialize();
 
@@ -1918,7 +2120,8 @@ IN_PROC_BROWSER_TEST_F(
 
   EXPECT_EQ("ready", EvalJs(shell(), R"(
     new Promise((resolve) => {
-      window.sharedWorker = new SharedWorker('/cos_shared_worker_ceiling.js');
+      window.sharedWorker = new SharedWorker(
+          '/cos_shared_worker_ceiling.js', {allow: 'cross-origin-storage'});
       window.sharedWorker.port.onmessage = (e) => {
         if (e.data === 'pong') {
           resolve('ready');
@@ -1943,7 +2146,8 @@ IN_PROC_BROWSER_TEST_F(
   // empty ceiling, so origin_b is dropped with a console warning.
   EXPECT_EQ("ok", EvalJs(shell2, base::StrCat({R"(
     (async () => {
-      const worker = new SharedWorker('/cos_shared_worker_ceiling.js');
+      const worker = new SharedWorker(
+          '/cos_shared_worker_ceiling.js', {allow: 'cross-origin-storage'});
       worker.port.start();
       return new Promise((resolve) => {
         worker.port.onmessage = (e) => resolve(e.data);
@@ -2028,6 +2232,801 @@ IN_PROC_BROWSER_TEST_F(
   // Storing origin A can still read it (same-site baseline).
   ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
   EXPECT_EQ(kContent, EvalJs(shell(), RequestFileTextScript(kContentDigest)));
+}
+
+// Verifies that a document served with `Permissions-Policy:
+// cross-origin-storage=()` rejects both write and read `getFileHandle()`
+// calls with `NotAllowedError`.
+IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
+                       WindowPermissionsPolicyDisabled) {
+  // Feature is listed in `document.featurePolicy` and writable when enabled.
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+  EXPECT_EQ(true, EvalJs(shell(),
+                         "document.featurePolicy.features().includes("
+                         "'cross-origin-storage')"));
+  EXPECT_EQ("ok", EvalJs(shell(),
+                         WriteContentScript(kContent, kContentDigest, "'*'")));
+  EXPECT_TRUE(BlobExistsOnDisk(kContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_disallowed.html")));
+
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(), WriteContentScript(kSharedContent,
+                                               kSharedContentDigest, "'*'")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(), RequestFileTextScript(kContentDigest)));
+}
+
+// Verifies that `DedicatedWorker` contexts inherit the creator document's
+// `cross-origin-storage` Permissions Policy across top-level documents, nested
+// `DedicatedWorker`s, and same-site cross-origin iframes (both allowed and
+// disallowed).
+IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
+                       DedicatedWorkerPermissionsPolicyInherited) {
+  auto run_nested_worker = [&](ToRenderFrameHost target,
+                               bool read_only = false) {
+    const std::string inner_body =
+        read_only ? base::StrCat({R"(
+            try {
+              const handle = await navigator.crossOriginStorage.getFileHandle(
+                  {algorithm: 'SHA-256', value: ')",
+                                  kSharedContentDigest, R"('});
+              const file = await handle.getFile();
+              self.postMessage(await file.text());
+            } catch (err) {
+              self.postMessage(err.name);
+            })"})
+                  : base::StrCat({R"(
+            try {
+              const handle = await navigator.crossOriginStorage.getFileHandle(
+                  {algorithm: 'SHA-256', value: ')",
+                                  kSharedContentDigest, R"('},
+                  {create: true, origins: '*'});
+              const writable = await handle.createWritable();
+              await writable.write(')",
+                                  kSharedContent, R"(');
+              await writable.close();
+              self.postMessage('ok');
+            } catch (err) {
+              self.postMessage(err.name);
+            })"});
+    return EvalJs(target, base::StrCat({R"(
+      (async () => {
+        const innerWorkerScript = `
+          self.onmessage = async () => {)",
+                                        inner_body, R"(
+          };
+        `;
+        const outerWorkerScript = `
+          self.onmessage = () => {
+            const innerBlob = new Blob(
+                [` + JSON.stringify(innerWorkerScript) + `],
+                {type: 'text/javascript'});
+            const innerWorker = new Worker(URL.createObjectURL(innerBlob));
+            innerWorker.onmessage = (e) => self.postMessage(e.data);
+            innerWorker.onerror = () => self.postMessage('inner_worker_error');
+            innerWorker.postMessage('start');
+          };
+        `;
+        const outerBlob = new Blob([outerWorkerScript],
+                                   {type: 'text/javascript'});
+        const outerWorker = new Worker(URL.createObjectURL(outerBlob));
+        return new Promise((resolve) => {
+          outerWorker.onmessage = (e) => resolve(e.data);
+          outerWorker.onerror = () => resolve('outer_worker_error');
+          outerWorker.postMessage('start');
+        });
+      })()
+    )"}));
+  };
+
+  // Disallowed document: top-level and nested `DedicatedWorker`s reject with
+  // `NotAllowedError`.
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_disallowed.html")));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(), base::StrCat({R"(
+    (async () => {
+      const workerScript = `
+        self.onmessage = async () => {
+          try {
+            await navigator.crossOriginStorage.getFileHandle(
+                {algorithm: 'SHA-256', value: ')",
+                                          kSharedContentDigest, R"('},
+                {create: true, origins: '*'});
+            self.postMessage('unexpected_success');
+          } catch (err) {
+            self.postMessage(err.name);
+          }
+        };
+      `;
+      const blob = new Blob([workerScript], {type: 'text/javascript'});
+      const worker = new Worker(URL.createObjectURL(blob));
+      return new Promise((resolve) => {
+        worker.onmessage = (e) => resolve(e.data);
+        worker.onerror = () => resolve('worker_error');
+        worker.postMessage('start');
+      });
+    })()
+  )"})));
+  EXPECT_EQ("NotAllowedError", run_nested_worker(shell()));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Allowed document: nested `DedicatedWorker` inherits policy and succeeds.
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+  EXPECT_EQ("ok", run_nested_worker(shell()));
+  EXPECT_TRUE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Same-site cross-origin iframe (`sub.a.test`) without delegation vs with
+  // `allow="cross-origin-storage"`: `DedicatedWorker` follows the iframe's
+  // policy.
+  const GURL sub_origin_url =
+      https_server()->GetURL("sub.a.test", "/empty.html");
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const unallowed = document.createElement('iframe');
+    unallowed.id = 'worker_unallowed_sub_iframe';
+    document.body.appendChild(unallowed);
+
+    const allowed = document.createElement('iframe');
+    allowed.id = 'worker_allowed_sub_iframe';
+    allowed.allow = 'cross-origin-storage';
+    document.body.appendChild(allowed);
+  )"));
+  ASSERT_TRUE(NavigateIframeToURL(
+      shell()->web_contents(), "worker_unallowed_sub_iframe", sub_origin_url));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "worker_allowed_sub_iframe", sub_origin_url));
+
+  RenderFrameHost* unallowed_sub_child =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0);
+  RenderFrameHost* allowed_sub_child =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 1);
+  ASSERT_TRUE(unallowed_sub_child);
+  ASSERT_TRUE(allowed_sub_child);
+
+  EXPECT_EQ("NotAllowedError", run_nested_worker(unallowed_sub_child));
+  EXPECT_EQ("ok", run_nested_worker(allowed_sub_child));
+
+  EXPECT_EQ("NotAllowedError",
+            run_nested_worker(unallowed_sub_child, /*read_only=*/true));
+  EXPECT_EQ(kSharedContent,
+            run_nested_worker(allowed_sub_child, /*read_only=*/true));
+}
+
+// Verifies the Cross-Origin Storage spec step ordering in `getFileHandle()`:
+// Permissions Policy rejection (`NotAllowedError`) precedes argument
+// validation (`TypeError`).
+IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
+                       PermissionsPolicyPrecedesArgumentValidation) {
+  // Disallowed context: `NotAllowedError` precedes `TypeError`.
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_disallowed.html")));
+  EXPECT_EQ("NotAllowedError", EvalJs(shell(), kInvalidArgsScript));
+
+  // Allowed context: invalid hash/origin arguments reject with `TypeError`.
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+  EXPECT_EQ("TypeError", EvalJs(shell(), kInvalidArgsScript));
+}
+
+// Verifies Permissions Policy enforcement and delegation in iframes:
+// - A cross-origin iframe without `allow="cross-origin-storage"` has the
+//   feature disabled by default (`'self'`), and `getFileHandle()` rejects.
+// - Delegating via `allow="cross-origin-storage"` enables the feature in a
+//   cross-origin iframe: same-site cross-origin iframes (`sub.a.test`) execute
+//   `getFileHandle()` end-to-end, while cross-site iframes (`b.test`) report
+//   feature enablement in Blink (`getFileHandle()` in third-party contexts
+//   awaits `StorageKey` partitioning support; see crbug.com/547302825).
+// - A same-origin iframe inherits `'self'`, allowing storage operations.
+// - A same-origin iframe with `allow="cross-origin-storage 'none'"` is
+//   disallowed and rejects `getFileHandle()` with `NotAllowedError`.
+IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
+                       IframePermissionsPolicyEnforcementAndDelegation) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+
+  // Cross-origin iframe on `kOriginB` without delegation.
+  const GURL cross_origin_url = https_server()->GetURL(kOriginB, "/empty.html");
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const iframe = document.createElement('iframe');
+    iframe.id = 'unallowed_cross_origin_iframe';
+    document.body.appendChild(iframe);
+  )"));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "unallowed_cross_origin_iframe",
+                                  cross_origin_url));
+
+  RenderFrameHost* unallowed_child =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(unallowed_child);
+  EXPECT_EQ(
+      false,
+      EvalJs(unallowed_child,
+             "document.featurePolicy.allowsFeature('cross-origin-storage')"));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(unallowed_child,
+                   WriteContentScript(kContent, kContentDigest, "'*'")));
+  EXPECT_FALSE(BlobExistsOnDisk(kContentDigest));
+
+  // Cross-site iframe on `kOriginB` with `allow="cross-origin-storage"`.
+  // Blink's `featurePolicy` reflects delegation; end-to-end `getFileHandle()`
+  // in cross-site iframes remains gated on third-party `StorageKey`
+  // partitioning.
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const iframe = document.createElement('iframe');
+    iframe.id = 'allowed_cross_origin_iframe';
+    iframe.allow = 'cross-origin-storage';
+    document.body.appendChild(iframe);
+  )"));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "allowed_cross_origin_iframe",
+                                  cross_origin_url));
+
+  RenderFrameHost* allowed_child =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 1);
+  ASSERT_TRUE(allowed_child);
+  EXPECT_EQ(
+      true,
+      EvalJs(allowed_child,
+             "document.featurePolicy.allowsFeature('cross-origin-storage')"));
+  EXPECT_EQ("TypeError", EvalJs(allowed_child, kInvalidArgsScript));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(allowed_child,
+                   WriteContentScript(kContent, kContentDigest, "'*'")));
+  EXPECT_FALSE(BlobExistsOnDisk(kContentDigest));
+
+  // Same-origin iframe on `kOriginA` inherits `'self'` by default and can
+  // write.
+  const GURL same_origin_url = https_server()->GetURL(kOriginA, "/empty.html");
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const iframe = document.createElement('iframe');
+    iframe.id = 'same_origin_iframe';
+    document.body.appendChild(iframe);
+  )"));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(), "same_origin_iframe",
+                                  same_origin_url));
+
+  RenderFrameHost* same_origin_child =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 2);
+  ASSERT_TRUE(same_origin_child);
+  EXPECT_EQ(
+      true,
+      EvalJs(same_origin_child,
+             "document.featurePolicy.allowsFeature('cross-origin-storage')"));
+  EXPECT_EQ("ok", EvalJs(same_origin_child,
+                         WriteContentScript(kContent, kContentDigest, "'*'")));
+  EXPECT_TRUE(BlobExistsOnDisk(kContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Same-origin iframe with `allow="cross-origin-storage 'none'"` is
+  // disallowed.
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const iframe = document.createElement('iframe');
+    iframe.id = 'disallowed_same_origin_iframe';
+    iframe.allow = "cross-origin-storage 'none'";
+    document.body.appendChild(iframe);
+  )"));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "disallowed_same_origin_iframe",
+                                  same_origin_url));
+
+  RenderFrameHost* disallowed_same_origin_child =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 3);
+  ASSERT_TRUE(disallowed_same_origin_child);
+  EXPECT_EQ(
+      false,
+      EvalJs(disallowed_same_origin_child,
+             "document.featurePolicy.allowsFeature('cross-origin-storage')"));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(disallowed_same_origin_child,
+             WriteContentScript(kSharedContent, kSharedContentDigest, "'*'")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+
+  // Same-site cross-origin iframe (`sub.a.test`) is blocked by default
+  // (`'self'`) without delegation, and `allow="cross-origin-storage"`
+  // enables `getFileHandle()` end-to-end.
+  const GURL same_site_cross_origin_url =
+      https_server()->GetURL("sub.a.test", "/empty.html");
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const unallowedSub = document.createElement('iframe');
+    unallowedSub.id = 'unallowed_same_site_cross_origin_iframe';
+    document.body.appendChild(unallowedSub);
+
+    const allowedSub = document.createElement('iframe');
+    allowedSub.id = 'allowed_same_site_cross_origin_iframe';
+    allowedSub.allow = 'cross-origin-storage';
+    document.body.appendChild(allowedSub);
+  )"));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "unallowed_same_site_cross_origin_iframe",
+                                  same_site_cross_origin_url));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "allowed_same_site_cross_origin_iframe",
+                                  same_site_cross_origin_url));
+
+  RenderFrameHost* unallowed_sub_child =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 4);
+  RenderFrameHost* allowed_sub_child =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 5);
+  ASSERT_TRUE(unallowed_sub_child);
+  ASSERT_TRUE(allowed_sub_child);
+
+  EXPECT_EQ(
+      false,
+      EvalJs(unallowed_sub_child,
+             "document.featurePolicy.allowsFeature('cross-origin-storage')"));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(unallowed_sub_child,
+             WriteContentScript(kSharedContent, kSharedContentDigest, "'*'")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+
+  EXPECT_EQ(
+      true,
+      EvalJs(allowed_sub_child,
+             "document.featurePolicy.allowsFeature('cross-origin-storage')"));
+  EXPECT_EQ("ok", EvalJs(allowed_sub_child,
+                         WriteContentScript(kSharedContent,
+                                            kSharedContentDigest, "'*'")));
+  EXPECT_TRUE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Read operations obey the same policy: disallowed iframes reject with
+  // `NotAllowedError`, while delegated `sub.a.test` reads content written by
+  // `a.test`.
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(unallowed_sub_child, RequestFileTextScript(kContentDigest)));
+  EXPECT_EQ("NotAllowedError", EvalJs(disallowed_same_origin_child,
+                                      RequestFileTextScript(kContentDigest)));
+  EXPECT_EQ(kContent,
+            EvalJs(allowed_sub_child, RequestFileTextScript(kContentDigest)));
+
+  // A parent document with `Permissions-Policy: cross-origin-storage=()` cannot
+  // delegate access to child iframes even with `allow="cross-origin-storage"`.
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_disallowed.html")));
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const sameOriginDelegated = document.createElement('iframe');
+    sameOriginDelegated.id = 'parent_disallowed_same_origin_iframe';
+    sameOriginDelegated.allow = 'cross-origin-storage';
+    document.body.appendChild(sameOriginDelegated);
+
+    const subOriginDelegated = document.createElement('iframe');
+    subOriginDelegated.id = 'parent_disallowed_sub_iframe';
+    subOriginDelegated.allow = 'cross-origin-storage';
+    document.body.appendChild(subOriginDelegated);
+  )"));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "parent_disallowed_same_origin_iframe",
+                                  same_origin_url));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "parent_disallowed_sub_iframe",
+                                  same_site_cross_origin_url));
+  for (int i = 0; i < 2; ++i) {
+    RenderFrameHost* child =
+        ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), i);
+    ASSERT_TRUE(child);
+    EXPECT_EQ(
+        false,
+        EvalJs(child,
+               "document.featurePolicy.allowsFeature('cross-origin-storage')"));
+    EXPECT_EQ("NotAllowedError",
+              EvalJs(child, RequestFileTextScript(kContentDigest)));
+    EXPECT_EQ(
+        "NotAllowedError",
+        EvalJs(child, WriteContentScript("", kEmptyContentDigest, "'*'")));
+  }
+  EXPECT_FALSE(BlobExistsOnDisk(kEmptyContentDigest));
+
+  // Sandboxed iframes without `allow-same-origin` run with an opaque origin
+  // and reject Cross-Origin Storage with `NotAllowedError` even with
+  // delegation.
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const sandboxDefault = document.createElement('iframe');
+    sandboxDefault.id = 'sandbox_default_iframe';
+    sandboxDefault.sandbox = 'allow-scripts';
+    document.body.appendChild(sandboxDefault);
+
+    const sandboxAllow = document.createElement('iframe');
+    sandboxAllow.id = 'sandbox_allow_iframe';
+    sandboxAllow.sandbox = 'allow-scripts';
+    sandboxAllow.allow = 'cross-origin-storage';
+    document.body.appendChild(sandboxAllow);
+  )"));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "sandbox_default_iframe", same_origin_url));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "sandbox_allow_iframe", same_origin_url));
+  struct SandboxExpectation {
+    int index;
+    bool allows_feature;
+    std::string_view expected_error;
+  };
+  for (const auto& test_case : std::vector<SandboxExpectation>{
+           {0, false, kPolicyNotAllowedError},
+           {1, true, kOpaqueNotAllowedError},
+       }) {
+    RenderFrameHost* sandbox_child = ChildFrameAt(
+        shell()->web_contents()->GetPrimaryMainFrame(), test_case.index);
+    ASSERT_TRUE(sandbox_child);
+    EXPECT_EQ(
+        test_case.allows_feature,
+        EvalJs(sandbox_child,
+               "document.featurePolicy.allowsFeature('cross-origin-storage')"));
+    EXPECT_EQ(test_case.expected_error,
+              EvalJs(sandbox_child,
+                     RequestFileTextScript(kContentDigest,
+                                           /*include_error_message=*/true)));
+    EXPECT_EQ(test_case.expected_error,
+              EvalJs(sandbox_child,
+                     WriteContentScript("", kEmptyContentDigest, "'*'",
+                                        /*include_error_message=*/true)));
+  }
+  EXPECT_FALSE(BlobExistsOnDisk(kEmptyContentDigest));
+}
+
+// Verifies that `SharedWorker`s reject Cross-Origin Storage `getFileHandle()`
+// with `NotAllowedError` (without crashing the worker) when
+// `PermissionsPolicyForSharedWorkers` is disabled, even from an allowed
+// document, and that `NotAllowedError` precedes argument validation
+// (`TypeError`).
+IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
+                       SharedWorkerDisallowedWithoutPermissionsPolicyFeature) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(), RunSharedWorkerScript("{name: 'no-allow'}")));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(),
+                   RunSharedWorkerScript(
+                       "{name: 'with-allow', allow: 'cross-origin-storage'}")));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(),
+                   RunSharedWorkerScript("{name: 'invalid-no-allow'}",
+                                         "/cos_shared_worker.js", "invalid")));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(),
+                   RunSharedWorkerScript("{name: 'invalid-with-allow', "
+                                         "allow: 'cross-origin-storage'}",
+                                         "/cos_shared_worker.js", "invalid")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+}
+
+// Verifies Permissions Policy enforcement, delegation, reads, and connection
+// reuse isolation for `SharedWorker`s when
+// `PermissionsPolicyForSharedWorkers` is enabled.
+IN_PROC_BROWSER_TEST_F(
+    CrossOriginStorageSharedWorkerPermissionsPolicyBrowserTest,
+    SharedWorkerPermissionsPolicyEnforcementAndDelegation) {
+  // Disallowed document: `SharedWorker` without `allow` rejects with
+  // `NotAllowedError`, and requesting `{allow: 'cross-origin-storage'}`
+  // cannot bypass the document's policy.
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_disallowed.html")));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(), RunSharedWorkerScript("{name: 'disallowed-no-allow'}")));
+  EXPECT_EQ(
+      "worker_error",
+      EvalJs(shell(), RunSharedWorkerScript("{name: 'disallowed-with-allow', "
+                                            "allow: 'cross-origin-storage'}")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Allowed document: `SharedWorker` without `allow` fails with
+  // `NotAllowedError`.
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(), RunSharedWorkerScript("{name: 'allowed-no-allow'}")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Allowed document: `SharedWorker` with `allow='cross-origin-storage'`
+  // writes and reads end-to-end.
+  EXPECT_EQ("ok", EvalJs(shell(), RunSharedWorkerScript(
+                                      "{name: 'allowed-with-allow', "
+                                      "allow: 'cross-origin-storage'}")));
+  EXPECT_TRUE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(), RunSharedWorkerScript("{name: 'allowed-read-no-allow'}",
+                                            "/cos_shared_worker.js", "read")));
+  EXPECT_EQ(
+      kSharedContent,
+      EvalJs(shell(), RunSharedWorkerScript("{name: 'allowed-read-with-allow', "
+                                            "allow: 'cross-origin-storage'}",
+                                            "/cos_shared_worker.js", "read")));
+
+  // Keep a privileged `SharedWorker` alive and verify neither an allowed
+  // client omitting `allow` nor a disallowed iframe requesting `allow` can
+  // reuse it.
+  EXPECT_EQ("ok", EvalJs(shell(), R"(
+    (async () => {
+      window.keptSharedWorker = new SharedWorker(
+          '/cos_shared_worker.js',
+          {name: 'shared-reuse', allow: 'cross-origin-storage'});
+      return await new Promise((resolve) => {
+        window.keptSharedWorker.port.onmessage = (e) => resolve(e.data);
+        window.keptSharedWorker.onerror = () => resolve('worker_error');
+        window.keptSharedWorker.port.start();
+        window.keptSharedWorker.port.postMessage('write');
+      });
+    })()
+  )"));
+  EXPECT_EQ("worker_error",
+            EvalJs(shell(), RunSharedWorkerScript("{name: 'shared-reuse'}")));
+
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const disallowedIframe = document.createElement('iframe');
+    disallowedIframe.id = 'disallowed_reuse_iframe';
+    document.body.appendChild(disallowedIframe);
+  )"));
+  ASSERT_TRUE(NavigateIframeToURL(
+      shell()->web_contents(), "disallowed_reuse_iframe",
+      https_server()->GetURL(kOriginA, "/permissions_policy_disallowed.html")));
+  RenderFrameHost* disallowed_iframe =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(disallowed_iframe);
+  EXPECT_EQ(
+      "worker_error",
+      EvalJs(disallowed_iframe,
+             RunSharedWorkerScript(
+                 "{name: 'shared-reuse', allow: 'cross-origin-storage'}")));
+
+  // Cross-origin iframes combining iframe `allow` with `SharedWorker`
+  // `{allow: 'cross-origin-storage'}`:
+  // - `sub.a.test` without `allow` rejects both un-delegated writes and
+  //   delegation requests (`worker_error`).
+  // - `sub.a.test` with `allow="cross-origin-storage"` delegates end-to-end
+  //   writes and reads when `{allow: 'cross-origin-storage'}` is requested.
+  // - `b.test` with `allow="cross-origin-storage"` passes two-hop Blink
+  //   delegation (`TypeError` for invalid args) while browser
+  //   `IsThirdPartyContext()` still rejects valid calls (`NotAllowedError`).
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const swUnallowedSub = document.createElement('iframe');
+    swUnallowedSub.id = 'sw_unallowed_sub_iframe';
+    document.body.appendChild(swUnallowedSub);
+
+    const swAllowedSub = document.createElement('iframe');
+    swAllowedSub.id = 'sw_allowed_sub_iframe';
+    swAllowedSub.allow = 'cross-origin-storage';
+    document.body.appendChild(swAllowedSub);
+
+    const swAllowedCrossSite = document.createElement('iframe');
+    swAllowedCrossSite.id = 'sw_allowed_cross_site_iframe';
+    swAllowedCrossSite.allow = 'cross-origin-storage';
+    document.body.appendChild(swAllowedCrossSite);
+  )"));
+  const GURL sub_origin_url =
+      https_server()->GetURL("sub.a.test", "/empty.html");
+  const GURL cross_origin_url = https_server()->GetURL(kOriginB, "/empty.html");
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "sw_unallowed_sub_iframe", sub_origin_url));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "sw_allowed_sub_iframe", sub_origin_url));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "sw_allowed_cross_site_iframe",
+                                  cross_origin_url));
+
+  RenderFrameHost* sw_unallowed_sub =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0);
+  RenderFrameHost* sw_allowed_sub =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 1);
+  RenderFrameHost* sw_allowed_cross_site =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 2);
+  ASSERT_TRUE(sw_unallowed_sub);
+  ASSERT_TRUE(sw_allowed_sub);
+  ASSERT_TRUE(sw_allowed_cross_site);
+
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(sw_unallowed_sub,
+                   RunSharedWorkerScript("{name: 'sub-unallowed-no-allow'}",
+                                         "/cos_shared_worker.js", "read")));
+  EXPECT_EQ("worker_error",
+            EvalJs(sw_unallowed_sub,
+                   RunSharedWorkerScript("{name: 'sub-unallowed-with-allow', "
+                                         "allow: 'cross-origin-storage'}")));
+
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(sw_allowed_sub,
+                   RunSharedWorkerScript("{name: 'sub-allowed-no-allow'}",
+                                         "/cos_shared_worker.js", "read")));
+  EXPECT_EQ(kSharedContent,
+            EvalJs(sw_allowed_sub,
+                   RunSharedWorkerScript("{name: 'sub-allowed-with-allow', "
+                                         "allow: 'cross-origin-storage'}",
+                                         "/cos_shared_worker.js", "read")));
+  EXPECT_EQ("ok",
+            EvalJs(sw_allowed_sub,
+                   RunSharedWorkerScript("{name: 'sub-allowed-with-allow', "
+                                         "allow: 'cross-origin-storage'}")));
+
+  EXPECT_EQ("TypeError", EvalJs(sw_allowed_cross_site,
+                                RunSharedWorkerScript(
+                                    "{name: 'b-allowed-with-allow-invalid', "
+                                    "allow: 'cross-origin-storage'}",
+                                    "/cos_shared_worker.js", "invalid")));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(sw_allowed_cross_site,
+                   RunSharedWorkerScript("{name: 'b-allowed-with-allow', "
+                                         "allow: 'cross-origin-storage'}")));
+
+  // Opaque `data:` URL `SharedWorker`:
+  // - Without `allow`, `getFileHandle()` rejects at Permissions Policy.
+  // - With `{allow: 'cross-origin-storage'}` from a page with no declared
+  //   policy, delegation reaches the opaque worker, which `IsOpaque()` still
+  //   rejects with `NotAllowedError`.
+  // - From a page with `Permissions-Policy: cross-origin-storage=(self)`,
+  //   delegation to an opaque `data:` worker fails with `worker_error`.
+  const std::string data_worker_url_expr = base::StrCat(
+      {"'data:text/javascript,' + encodeURIComponent(`self.onconnect = (event) "
+       "=> { const port = event.ports[0]; port.onmessage = async () => { try { "
+       "await navigator.crossOriginStorage.getFileHandle({algorithm: "
+       "'SHA-256', value: '",
+       kSharedContentDigest,
+       "'}, {create: true, origins: '*'}); port.postMessage('unexpected'); } "
+       "catch (err) { port.postMessage(err.name + ':' + err.message); } }; "
+       "};`)"});
+  EXPECT_EQ(
+      kPolicyNotAllowedError,
+      EvalJs(shell(), RunSharedWorkerUrlExprScript(data_worker_url_expr,
+                                                   "{name: 'data-no-allow'}")));
+  EXPECT_EQ(kOpaqueNotAllowedError,
+            EvalJs(shell(), RunSharedWorkerUrlExprScript(
+                                data_worker_url_expr,
+                                "{name: 'data-with-allow', "
+                                "allow: 'cross-origin-storage'}")));
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_self.html")));
+  EXPECT_EQ("worker_error",
+            EvalJs(shell(), RunSharedWorkerUrlExprScript(
+                                data_worker_url_expr,
+                                "{name: 'data-self-with-allow', "
+                                "allow: 'cross-origin-storage'}")));
+}
+
+// Verifies that `SharedWorker`s enforce their own HTTP `Permissions-Policy`
+// response header end-to-end and handle `getFileHandle()` called at top-level
+// script evaluation without racing against `SetPermissionsPolicyHeader()`.
+IN_PROC_BROWSER_TEST_F(
+    CrossOriginStorageSharedWorkerPermissionsPolicyBrowserTest,
+    SharedWorkerHeaderPolicyAndTopLevelEvaluation) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+
+  // Worker script served with `Permissions-Policy: cross-origin-storage=()`
+  // rejects `getFileHandle()` even when the creator document allows
+  // delegation.
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(),
+                   RunSharedWorkerScript("{name: 'header-disallowed', "
+                                         "allow: 'cross-origin-storage'}",
+                                         "/cos_shared_worker_disallowed.js")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Worker script served with `Permissions-Policy: cross-origin-storage=*`
+  // cannot escalate beyond the creator's missing `allow` delegation.
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(), RunSharedWorkerScript(
+                                "{name: 'header-wildcard-no-allow'}",
+                                "/cos_shared_worker_wildcard_header.js")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Top-level evaluation without `allow` rejects with `NotAllowedError`
+  // without crashing the worker.
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(), RunSharedWorkerScript("{name: 'toplevel-no-allow'}",
+                                            "/cos_shared_worker_toplevel.js")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+
+  // Top-level evaluation with an HTTP `Permissions-Policy` response header
+  // disallowing `cross-origin-storage` rejects cleanly.
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(), RunSharedWorkerScript(
+                                "{name: 'toplevel-header-disallowed', "
+                                "allow: 'cross-origin-storage'}",
+                                "/cos_shared_worker_toplevel_disallowed.js")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+
+  // Top-level evaluation with `allow='cross-origin-storage'` succeeds without
+  // a spurious bad message on the unassociated broker/host pipes.
+  EXPECT_EQ("ok", EvalJs(shell(), RunSharedWorkerScript(
+                                      "{name: 'toplevel-allowed', "
+                                      "allow: 'cross-origin-storage'}",
+                                      "/cos_shared_worker_toplevel.js")));
+  EXPECT_TRUE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+}
+
+// Verifies that when `blink::features::kCrossOriginStorage` is disabled,
+// `cross-origin-storage` is omitted from `document.featurePolicy` and
+// `navigator.crossOriginStorage` is not exposed.
+IN_PROC_BROWSER_TEST_F(CrossOriginStorageFeatureDisabledBrowserTest,
+                       FeaturePolicyNotExposedWhenDisabled) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+
+  EXPECT_EQ(false, EvalJs(shell(), "'crossOriginStorage' in navigator"));
+  EXPECT_EQ(false, EvalJs(shell(),
+                          "document.featurePolicy.features().includes("
+                          "'cross-origin-storage')"));
+  EXPECT_EQ(
+      false,
+      EvalJs(shell(),
+             "document.featurePolicy.allowsFeature('cross-origin-storage')"));
+}
+
+// Verifies `Permissions-Policy` violation reporting via `ReportingObserver`
+// in both enforce mode and `Permissions-Policy-Report-Only` mode.
+IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
+                       WindowPermissionsPolicyReportingAndReportOnly) {
+  // Enforce mode rejects with `NotAllowedError` and emits an enforce
+  // violation report.
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_disallowed.html")));
+  EXPECT_EQ("NotAllowedError:enforce:cross-origin-storage", EvalJs(shell(), R"(
+    (async () => {
+      const reportPromise = new Promise((resolve) => {
+        new ReportingObserver((reports) => resolve(reports[0]),
+                              {types: ['permissions-policy-violation']})
+            .observe();
+      });
+      let errName = 'unexpected_success';
+      try {
+        await navigator.crossOriginStorage.getFileHandle(
+            {algorithm: 'SHA-256', value: '0'.repeat(64)});
+      } catch (e) {
+        errName = e.name;
+      }
+      const report = await reportPromise;
+      return `${errName}:${report.body.disposition}:${report.body.featureId}`;
+    })()
+  )"));
+
+  // Report-Only mode allows `getFileHandle()` to commit while emitting a
+  // `'report'` violation report.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL(kOriginA,
+                                      "/permissions_policy_report_only.html")));
+  EXPECT_EQ(
+      "ok:report:cross-origin-storage",
+      EvalJs(shell(),
+             base::StrCat({R"(
+    (async () => {
+      const reportPromise = new Promise((resolve) => {
+        new ReportingObserver((reports) => resolve(reports[0]),
+                              {types: ['permissions-policy-violation']})
+            .observe();
+      });
+      const result = await )",
+                           WriteContentScript(kContent, kContentDigest, "'*'"),
+                           R"(;
+      const report = await reportPromise;
+      return `${result}:${report.body.disposition}:${report.body.featureId}`;
+    })()
+  )"})));
+  EXPECT_TRUE(BlobExistsOnDisk(kContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
 }
 
 }  // namespace content

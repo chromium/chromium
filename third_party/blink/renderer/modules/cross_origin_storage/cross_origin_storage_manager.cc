@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
 #include "third_party/blink/public/mojom/cross_origin_storage/cross_origin_storage.mojom-blink.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom-blink.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_file_handle.mojom-blink.h"
@@ -21,6 +22,7 @@
 #include "third_party/blink/renderer/modules/file_system_access/file_system_access_error.h"
 #include "third_party/blink/renderer/modules/file_system_access/file_system_file_handle.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
@@ -95,6 +97,27 @@ ScriptPromise<FileSystemFileHandle> CrossOriginStorageManager::getFileHandle(
     exception_state.ThrowDOMException(
         DOMExceptionCode::kNotAllowedError,
         "Cross-Origin Storage is not available in service workers.");
+    return EmptyPromise();
+  }
+
+  // Without `PermissionsPolicyForSharedWorkers`, a `SharedWorker` has no
+  // inherited or parsed Permissions Policy and would otherwise treat all
+  // features as allowed. Reject here to match the browser binder and prevent
+  // policy bypasses.
+  if (context->IsSharedWorkerGlobalScope() &&
+      !RuntimeEnabledFeatures::PermissionsPolicyForSharedWorkersEnabled()) {
+    exception_state.ThrowDOMException(
+        DOMExceptionCode::kNotAllowedError,
+        "Cross-Origin Storage is not available in shared workers.");
+    return EmptyPromise();
+  }
+
+  if (!context->IsFeatureEnabled(
+          network::mojom::blink::PermissionsPolicyFeature::kCrossOriginStorage,
+          ReportOptions::kReportOnFailure)) {
+    exception_state.ThrowDOMException(
+        DOMExceptionCode::kNotAllowedError,
+        "Cross-Origin Storage is not allowed by Permissions Policy.");
     return EmptyPromise();
   }
 

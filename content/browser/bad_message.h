@@ -447,6 +447,7 @@ enum BadMessageReason {
   PMM_UNSUBSCRIBE_INVALID_STORAGE_KEY = 417,
   PMM_GET_SUBSCRIPTION_INVALID_STORAGE_KEY = 418,
   BIBI_BIND_MIDI_SESSION_PROVIDER_BLOCKED_BY_PERMISSIONS_POLICY = 419,
+  BIBI_BIND_CROSS_ORIGIN_STORAGE_MANAGER_BLOCKED_BY_PERMISSIONS_POLICY = 420,
 
   // Please add new elements here. The naming convention is abbreviated class
   // name (e.g. RenderFrameHost becomes RFH) plus a unique description of the

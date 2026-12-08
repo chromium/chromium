@@ -108,6 +108,7 @@ domain Page
       compute-pressure
       controlled-frame
       cross-origin-isolated
+      cross-origin-storage
       deferred-fetch
       deferred-fetch-minimal
       device-attributes

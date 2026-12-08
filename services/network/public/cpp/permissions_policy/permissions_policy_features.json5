@@ -278,6 +278,12 @@
       permissions_policy_name: "cross-origin-isolated",
     },
     {
+      name: "CrossOriginStorage",
+      permissions_policy_name: "cross-origin-storage",
+      feature_default: "EnableForSelf",
+      depends_on: ["CrossOriginStorage"],
+    },
+    {
       name: "DeferredFetch",
       permissions_policy_name: "deferred-fetch",
       feature_default: "EnableForSelf",
