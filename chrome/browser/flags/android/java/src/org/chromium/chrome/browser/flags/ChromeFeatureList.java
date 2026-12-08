@@ -1046,7 +1046,10 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sAndroidPageInfoAsAppMenuItem =
             newCachedFlag(ANDROID_PAGE_INFO_AS_APP_MENU_ITEM, true);
     public static final CachedFlag sAndroidPrewarmPluralRules =
-            newCachedFlag(ANDROID_PREWARM_PLURAL_RULES, /* defaultValue= */ false);
+            newCachedFlag(
+                    ANDROID_PREWARM_PLURAL_RULES,
+                    /* defaultValue= */ false,
+                    /* defaultValueInTests= */ true);
     public static final CachedFlag sAndroidProgressBarCancelOnWindowInvisible =
             newCachedFlag(
                     ANDROID_PROGRESS_BAR_CANCEL_ON_WINDOW_INVISIBLE,
