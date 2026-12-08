@@ -9,6 +9,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "base/check.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/notreached.h"
@@ -19,6 +20,7 @@
 #include "net/cert/x509_util.h"
 #include "net/log/net_log_with_source.h"
 #include "net/ssl/ssl_connection_status_flags.h"
+#include "net/ssl/ssl_handshake_details.h"
 #include "third_party/boringssl/src/include/openssl/err.h"
 #include "third_party/boringssl/src/include/openssl/ssl.h"
 
@@ -219,6 +221,31 @@ int GetNetSSLVersion(SSL* ssl) {
     default:
       NOTREACHED();
   }
+}
+
+SSLHandshakeDetails GetSSLHandshakeDetails(const SSL* ssl) {
+  if (SSL_version(ssl) < TLS1_3_VERSION) {
+    if (SSL_session_reused(ssl)) {
+      return SSLHandshakeDetails::kTLS12Resume;
+    }
+    if (SSL_in_false_start(ssl)) {
+      return SSLHandshakeDetails::kTLS12FalseStart;
+    }
+    return SSLHandshakeDetails::kTLS12Full;
+  }
+  const bool used_hello_retry_request = SSL_used_hello_retry_request(ssl) == 1;
+  if (SSL_in_early_data(ssl) || SSL_early_data_accepted(ssl)) {
+    DCHECK(!used_hello_retry_request);
+    return SSLHandshakeDetails::kTLS13Early;
+  }
+  if (SSL_session_reused(ssl)) {
+    return used_hello_retry_request
+               ? SSLHandshakeDetails::kTLS13ResumeWithHelloRetryRequest
+               : SSLHandshakeDetails::kTLS13Resume;
+  }
+  return used_hello_retry_request
+             ? SSLHandshakeDetails::kTLS13FullWithHelloRetryRequest
+             : SSLHandshakeDetails::kTLS13Full;
 }
 
 std::vector<CRYPTO_BUFFER*> GetCertChainRawVector(X509Certificate& cert) {

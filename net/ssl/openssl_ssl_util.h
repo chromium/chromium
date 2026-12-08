@@ -15,6 +15,7 @@
 #include "net/base/net_export.h"
 #include "net/cert/x509_certificate.h"
 #include "net/log/net_log_event_type.h"
+#include "net/ssl/ssl_handshake_details.h"
 #include "third_party/boringssl/src/include/openssl/base.h"
 
 namespace crypto {
@@ -75,6 +76,12 @@ void NetLogOpenSSLError(const NetLogWithSource& net_log,
 // Returns the net SSL version number (see ssl_connection_status_flags.h) for
 // this SSL connection.
 int GetNetSSLVersion(SSL* ssl);
+
+// Returns the SSLHandshakeDetails enum value describing `ssl`'s handshake
+// (protocol version, full vs. resumption, False Start, HelloRetryRequest, or
+// 0-RTT). Expects `ssl` to have completed the handshake, or to be in False
+// Start or early data.
+SSLHandshakeDetails GetSSLHandshakeDetails(const SSL* ssl);
 
 // Returns a vector containing a pointer to the leaf certificate in `cert`
 // followed by pointers to the intermediate certificates, suitable for passing

@@ -72,7 +72,9 @@
 #include "net/spdy/spdy_http_utils.h"
 #include "net/spdy/spdy_log_util.h"
 #include "net/spdy/spdy_session.h"
+#include "net/ssl/openssl_ssl_util.h"
 #include "net/ssl/ssl_connection_status_flags.h"
+#include "net/ssl/ssl_handshake_details.h"
 #include "net/ssl/ssl_info.h"
 #include "net/third_party/quiche/src/quiche/quic/core/crypto/crypto_protocol.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_path_validator.h"
@@ -4449,10 +4451,22 @@ void QuicChromiumClientSession::OnCryptoHandshakeComplete() {
   UMA_HISTOGRAM_TIMES("Net.QuicSession.HandshakeConfirmedTime",
                       handshake_confirmed_time);
 
-  if (SSL_server_sent_requested_padding(crypto_stream_->GetSsl())) {
+  const SSL* ssl = crypto_stream_->GetSsl();
+  if (SSL_server_sent_requested_padding(ssl)) {
     UMA_HISTOGRAM_TIMES("Net.QuicSession.HandshakeConfirmedTime.ServerPadding",
                         handshake_confirmed_time);
   }
+
+  DCHECK(connection()->version().IsIetfQuic());
+  if (const uint16_t key_exchange_group =
+          crypto_stream_->crypto_negotiated_params().key_exchange_group;
+      key_exchange_group != 0) {
+    base::UmaHistogramSparse("Net.QuicSession.KeyExchangeGroup",
+                             key_exchange_group);
+  }
+
+  base::UmaHistogramEnumeration("Net.QuicSession.HandshakeDetails",
+                                GetSSLHandshakeDetails(ssl));
 
   // Indicate that the handshake is complete so that we can safely send pings
   // to the peer.

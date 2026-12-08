@@ -7203,6 +7203,18 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Net.QuicSession.HandshakeDetails" enum="SSLHandshakeDetails"
+    expires_after="2027-12-03">
+  <owner>chlily@chromium.org</owner>
+  <owner>src/net/quic/OWNERS</owner>
+  <summary>
+    For each completed QUIC TLS 1.3 handshake, what kind of handshake was used
+    (full vs. resumption, HelloRetryRequest, or accepted 0-RTT). Unlike
+    Net.SSLHandshakeDetails, this is recorded after 1-RTT handshake completion,
+    so kTLS13Early reflects accepted rather than attempted 0-RTT.
+  </summary>
+</histogram>
+
 <histogram name="Net.QuicSession.HandshakeTimeout.PathDegradingDetected"
     enum="BooleanDetected" expires_after="2027-04-04">
   <owner>dschinazi@chromium.org</owner>
@@ -7289,6 +7301,16 @@ chromium-metrics-reviews@google.com.
   <summary>
     The source for the initial RTT estimate recorded when a QUIC session is
     created.
+  </summary>
+</histogram>
+
+<histogram name="Net.QuicSession.KeyExchangeGroup" enum="ECDHECurves"
+    expires_after="2027-12-03">
+  <owner>chlily@chromium.org</owner>
+  <owner>src/net/quic/OWNERS</owner>
+  <summary>
+    The TLS named group used for key exchange on a QUIC session. Recorded once
+    per QUIC session when the crypto handshake completes.
   </summary>
 </histogram>
 
