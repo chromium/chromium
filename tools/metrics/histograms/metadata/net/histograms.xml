@@ -7989,19 +7989,30 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Net.QuicSession.ResumeAttemptTicketAge.{Status}"
-    units="seconds" expires_after="2027-07-01">
+<histogram name="Net.QuicSession.ResumeAttemptTicketAge{HostType}.{Status}"
+    units="ms" expires_after="2027-07-01">
   <owner>thesalsa@google.com</owner>
   <owner>src/net/quic/OWNERS</owner>
   <summary>
     The age of the session ticket when the client attempted 0-RTT and the
-    handshake completed. Recorded for 0-RTT attempts that were {Status}. The
+    handshake completed. Recorded for connections to {HostType} for 0-RTT
+    attempts that were {Status}. Not recorded when 0-RTT was not attempted. The
     maximum valid age of session tickets is capped at 7 days by the TLS 1.3
     spec, though in practice this may be set lower by the client. Capped to 14
     days in this histogram.
 
+    Note: units was previously misdeclared as &quot;seconds&quot; while emitting
+    integer milliseconds; raw bucket values are unchanged.
+
     https://datatracker.ietf.org/doc/html/rfc8446#section-4.6.1
   </summary>
+  <token key="HostType">
+    <variant name="" summary="any server"/>
+    <variant name=".Google" summary="Google hosted servers"/>
+    <variant name=".GoogleWithAlpnH3"
+        summary="Google hosted servers with ALPN h3"/>
+    <variant name=".NonGoogle" summary="non-Google servers"/>
+  </token>
   <token key="Status">
     <variant name="Accepted" summary="accepted by the server"/>
     <variant name="All" summary="either accepted or rejected"/>

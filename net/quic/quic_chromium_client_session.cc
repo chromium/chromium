@@ -385,6 +385,62 @@ void LogZeroRttNoTicketReason(QuicZeroRttNoTicketReason reason,
   }
 }
 
+constexpr base::TimeDelta kResumeAttemptTicketAgeMin = base::Seconds(1);
+constexpr base::TimeDelta kResumeAttemptTicketAgeMax = base::Days(14);
+constexpr size_t kResumeAttemptTicketAgeBuckets = 50;
+
+void LogResumeAttemptTicketAge(base::TimeDelta ticket_age, bool accepted) {
+  base::UmaHistogramCustomTimes("Net.QuicSession.ResumeAttemptTicketAge.All",
+                                ticket_age, kResumeAttemptTicketAgeMin,
+                                kResumeAttemptTicketAgeMax,
+                                kResumeAttemptTicketAgeBuckets);
+  base::UmaHistogramCustomTimes(
+      accepted ? "Net.QuicSession.ResumeAttemptTicketAge.Accepted"
+               : "Net.QuicSession.ResumeAttemptTicketAge.Rejected",
+      ticket_age, kResumeAttemptTicketAgeMin, kResumeAttemptTicketAgeMax,
+      kResumeAttemptTicketAgeBuckets);
+}
+
+void LogResumeAttemptTicketAgeGoogleWithAlpnH3(base::TimeDelta ticket_age,
+                                               bool accepted) {
+  base::UmaHistogramCustomTimes(
+      "Net.QuicSession.ResumeAttemptTicketAge.GoogleWithAlpnH3.All", ticket_age,
+      kResumeAttemptTicketAgeMin, kResumeAttemptTicketAgeMax,
+      kResumeAttemptTicketAgeBuckets);
+  base::UmaHistogramCustomTimes(
+      accepted
+          ? "Net.QuicSession.ResumeAttemptTicketAge.GoogleWithAlpnH3.Accepted"
+          : "Net.QuicSession.ResumeAttemptTicketAge.GoogleWithAlpnH3.Rejected",
+      ticket_age, kResumeAttemptTicketAgeMin, kResumeAttemptTicketAgeMax,
+      kResumeAttemptTicketAgeBuckets);
+}
+
+void LogResumeAttemptTicketAgeGoogle(base::TimeDelta ticket_age,
+                                     bool accepted) {
+  base::UmaHistogramCustomTimes(
+      "Net.QuicSession.ResumeAttemptTicketAge.Google.All", ticket_age,
+      kResumeAttemptTicketAgeMin, kResumeAttemptTicketAgeMax,
+      kResumeAttemptTicketAgeBuckets);
+  base::UmaHistogramCustomTimes(
+      accepted ? "Net.QuicSession.ResumeAttemptTicketAge.Google.Accepted"
+               : "Net.QuicSession.ResumeAttemptTicketAge.Google.Rejected",
+      ticket_age, kResumeAttemptTicketAgeMin, kResumeAttemptTicketAgeMax,
+      kResumeAttemptTicketAgeBuckets);
+}
+
+void LogResumeAttemptTicketAgeNonGoogle(base::TimeDelta ticket_age,
+                                        bool accepted) {
+  base::UmaHistogramCustomTimes(
+      "Net.QuicSession.ResumeAttemptTicketAge.NonGoogle.All", ticket_age,
+      kResumeAttemptTicketAgeMin, kResumeAttemptTicketAgeMax,
+      kResumeAttemptTicketAgeBuckets);
+  base::UmaHistogramCustomTimes(
+      accepted ? "Net.QuicSession.ResumeAttemptTicketAge.NonGoogle.Accepted"
+               : "Net.QuicSession.ResumeAttemptTicketAge.NonGoogle.Rejected",
+      ticket_age, kResumeAttemptTicketAgeMin, kResumeAttemptTicketAgeMax,
+      kResumeAttemptTicketAgeBuckets);
+}
+
 void RecordHandshakeState(HandshakeState state) {
   UMA_HISTOGRAM_ENUMERATION("Net.QuicHandshakeState", state,
                             NUM_HANDSHAKE_STATES);
@@ -2043,6 +2099,10 @@ void QuicChromiumClientSession::LogZeroRttStats() {
   }
   UMA_HISTOGRAM_ENUMERATION("Net.QuicSession.ZeroRttState", state);
 
+  const bool is_google_host = IsGoogleHost(session_key_.host());
+  const bool is_google_host_with_alpn_h3 =
+      is_google_host && IsGoogleHostWithAlpnH3(session_key_.host());
+
   if (state != ZeroRttState::kNotAttempted) {
     std::optional<quic::QuicWallTime> ticket_creation_time =
         crypto_stream_->GetSessionTicketCreationTime();
@@ -2051,30 +2111,28 @@ void QuicChromiumClientSession::LogZeroRttStats() {
       uint64_t now_us = now.ToUNIXMicroseconds();
       uint64_t ticket_us = ticket_creation_time->ToUNIXMicroseconds();
       if (now_us >= ticket_us) {
-        // QuicWallTime gives us microsecond precision; compute the ticket age
-        // in microseconds to maintain precision before converting to seconds
-        // for histograms.
+        // SSL_SESSION_get_time() has 1-second resolution; keep whole-second
+        // truncation to avoid adding sub-second clock noise and preserve
+        // 1s-9s bucket continuity.
         base::TimeDelta ticket_age =
             base::Seconds(base::Microseconds(now_us - ticket_us).InSeconds());
-        base::UmaHistogramCustomTimes(
-            "Net.QuicSession.ResumeAttemptTicketAge.All", ticket_age,
-            base::Seconds(1), base::Days(14), 50);
-        if (state == ZeroRttState::kAttemptedAndSucceeded) {
-          base::UmaHistogramCustomTimes(
-              "Net.QuicSession.ResumeAttemptTicketAge.Accepted", ticket_age,
-              base::Seconds(1), base::Days(14), 50);
-        } else if (state == ZeroRttState::kAttemptedAndRejected) {
-          base::UmaHistogramCustomTimes(
-              "Net.QuicSession.ResumeAttemptTicketAge.Rejected", ticket_age,
-              base::Seconds(1), base::Days(14), 50);
+        const bool accepted = state == ZeroRttState::kAttemptedAndSucceeded;
+        LogResumeAttemptTicketAge(ticket_age, accepted);
+        if (is_google_host) {
+          if (is_google_host_with_alpn_h3) {
+            LogResumeAttemptTicketAgeGoogleWithAlpnH3(ticket_age, accepted);
+          }
+          LogResumeAttemptTicketAgeGoogle(ticket_age, accepted);
+        } else {
+          LogResumeAttemptTicketAgeNonGoogle(ticket_age, accepted);
         }
       }
     }
   }
   UMA_HISTOGRAM_ENUMERATION("Net.QuicSession.ZeroRttReason", early_data_reason,
                             ssl_early_data_reason_max_value + 1);
-  if (IsGoogleHost(session_key_.host())) {
-    if (IsGoogleHostWithAlpnH3(session_key_.host())) {
+  if (is_google_host) {
+    if (is_google_host_with_alpn_h3) {
       UMA_HISTOGRAM_ENUMERATION("Net.QuicSession.ZeroRttState.GoogleWithAlpnH3",
                                 state);
       UMA_HISTOGRAM_ENUMERATION(
