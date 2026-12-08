@@ -9,37 +9,36 @@
  * a subpage with lots of other settings on Chrome OS.
  */
 import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
-import '../controls/settings_toggle_button.js';
-import '../settings_page/settings_section.js';
-
-import {getCss as getSettingsSharedCss} from '../settings_shared_lit.css.js';
-
-// clang-format off
-
 // <if expr="not is_chromeos">
 import '../controls/settings_dropdown_menu.js';
-
-import type {DropdownMenuOptionList} from '../controls/settings_dropdown_menu.js';
-import {PageColors} from '../page_colors.mojom-webui.js';
-
 // </if>
+import '../controls/settings_toggle_button.js';
 // <if expr="is_win or is_macosx">
 import './live_caption.js';
+// </if>
+import '../settings_page/settings_section.js';
 
+// <if expr="is_win or is_macosx">
 import {CaptionsBrowserProxyImpl} from '/shared/settings/a11y_page/captions_browser_proxy.js';
 // </if>
-// clang-format on
 import {PrefService} from '/shared/settings/prefs2/pref_service.js';
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+// <if expr="not is_chromeos">
+import type {DropdownMenuOptionList} from '../controls/settings_dropdown_menu.js';
+// </if>
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
 import {loadTimeData} from '../i18n_setup.js';
+// <if expr="not is_chromeos">
+import {PageColors} from '../page_colors.mojom-webui.js';
+// </if>
 import {routes} from '../route.js';
 import {Router} from '../router.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
+import {getCss as getSettingsSharedCss} from '../settings_shared_lit.css.js';
 
 import type {AccessibilityBrowserProxy} from './a11y_browser_proxy.js';
 import {AccessibilityBrowserProxyImpl} from './a11y_browser_proxy.js';

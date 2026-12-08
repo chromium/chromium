@@ -23,6 +23,9 @@ import type {ProfileInfo} from '/shared/settings/people_page/profile_info_browse
 import {ProfileInfoBrowserProxyImpl} from '/shared/settings/people_page/profile_info_browser_proxy.js';
 import type {StoredAccount, SyncBrowserProxy, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
 import {SignedInState, StatusAction, SyncBrowserProxyImpl} from '/shared/settings/people_page/sync_browser_proxy.js';
+// <if expr="is_chromeos">
+import {convertImageSequenceToPng} from 'chrome://resources/ash/common/cr_picture/png.js';
+// </if>
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {getImage} from 'chrome://resources/js/icon.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
@@ -32,16 +35,14 @@ import {loadTimeData} from '../i18n_setup.js';
 import {routes} from '../route.js';
 import {Router} from '../router.js';
 
+import {getCss} from './account_card.css.js';
+import {getHtml} from './account_card.html.js';
+
 // clang-format off
 // <if expr="is_chromeos">
-import {convertImageSequenceToPng} from 'chrome://resources/ash/common/cr_picture/png.js';
-
 import {AccountManagerBrowserProxyImpl} from '../people_page/account_manager_browser_proxy.js';
 // </if>
 // clang-format on
-
-import {getCss} from './account_card.css.js';
-import {getHtml} from './account_card.html.js';
 
 const SettingsAccountCardElementBase = WebUiListenerMixinLit(CrLitElement);
 

@@ -27,8 +27,8 @@ import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 // </if>
 import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
 import {RelaunchMixinLit, RestartType} from '../relaunch_mixin_lit.js';
