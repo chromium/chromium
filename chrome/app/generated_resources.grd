@@ -13265,9 +13265,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
           desc="Title for the QR Generator dialog.">
         Scan QR Code
       </message>
-      <message name="IDS_SHARING_HUB_GENERATE_QR_CODE_LABEL" desc="The label for the Create QR Code option in the sharing hub menu.">
-        Create QR Code
-      </message>
       <message name="IDS_BROWSER_SHARING_QR_CODE_DIALOG_URL_TEXTFIELD_ACCESSIBLE_NAME"
           desc="Text to be spoken for the QR Code Generator's URL Textfield.">
         URL
@@ -13292,20 +13289,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       <message name="IDS_BROWSER_SHARING_QR_CODE_DIALOG_ERROR_UNKNOWN"
           desc="Error message displayed when an unknown error occurs.">
           Can't create QR Code
-      </message>
-
-      <!-- Sharing Hub feature strings. -->
-      <message name="IDS_SHARING_HUB_TOOLTIP" desc="Tooltip for the Sharing Hub feature omnibox icon.">
-        Share this page
-      </message>
-      <message name="IDS_SHARING_HUB_COPY_LINK_LABEL" desc="The text label for the copy link button in the Sharing Hub dialog.">
-        Copy link
-      </message>
-      <message name="IDS_SHARING_HUB_SAVE_PAGE_LABEL" desc="The text label for the save page button in the Sharing Hub dialog and app menu.">
-        Save page as...
-      </message>
-      <message name="IDS_SHARING_HUB_MEDIA_ROUTER_LABEL" desc="The text label for the media router button in the Sharing Hub dialog and app menu.">
-        Cast...
       </message>
 
       <!-- Clipboard History Menu feature. -->

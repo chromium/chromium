@@ -10,7 +10,8 @@ if (is_android) {
 }
 
 source_set("share") {
-  public = [ "share_metrics.h" ]
+  public = []
+  public_deps = []
 
   if (is_android) {
     public += [
@@ -18,38 +19,19 @@ source_set("share") {
       "share_history.h",
       "share_ranking.h",
     ]
+    public_deps += [
+      "//base",
+      "//base/i18n:language_tag",
+      "//chrome/browser/share/proto",
+      "//components/leveldb_proto",
+    ]
   }
-
-  public_deps = [
-    "//base",
-    "//base/i18n:language_tag",
-    "//chrome/browser/share/proto",
-    "//components/leveldb_proto",
-    "//ui/base",
-    "//url",
-  ]
 }
 
 source_set("impl") {
-  sources = [ "share_metrics.cc" ]
-
-  public_deps = [ ":share" ]
-
-  deps = [
-    "//base",
-    "//base/i18n:language_tag",
-    "//chrome/browser/favicon",
-    "//chrome/browser/profiles",
-    "//chrome/browser/share/proto",
-    "//components/leveldb_proto",
-    "//components/qr_code_generator:bitmap_generator",
-    "//components/shared_highlighting/core/common",
-    "//content/public/browser",
-    "//skia",
-    "//ui/base",
-    "//ui/gfx",
-    "//ui/snapshot",
-  ]
+  sources = []
+  public_deps = []
+  deps = []
 
   if (is_android) {
     sources += [
@@ -62,13 +44,26 @@ source_set("impl") {
       "share_history.cc",
       "share_ranking.cc",
     ]
+    public_deps += [ ":share" ]
     deps += [
       ":jni_headers",
+      "//base",
+      "//base/i18n:language_tag",
       "//chrome/android:chrome_jni_headers",
+      "//chrome/browser/profiles",
+      "//chrome/browser/share/proto",
       "//components/history/core/browser",
+      "//components/leveldb_proto",
+      "//components/qr_code_generator:bitmap_generator",
+      "//components/shared_highlighting/core/common",
       "//components/translate/content/browser",
       "//components/ukm/content",
+      "//content/public/browser",
+      "//skia",
       "//ui/android",
+      "//ui/base",
+      "//ui/gfx",
+      "//ui/snapshot",
       "//url",
     ]
   }

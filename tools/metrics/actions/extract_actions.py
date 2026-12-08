@@ -106,9 +106,6 @@ KNOWN_COMPUTED_USERS = (
   'pdf_view_web_plugin_client.cc',  # see AddPDFPluginActions()
   'blink_platform_impl.cc',  # see WebKit/public/platform/Platform.h
   'devtools_ui_bindings.cc',  # see AddDevToolsActions()
-  'sharing_hub_bubble_controller.cc',  # share targets
-  'sharing_hub_sub_menu_model.cc',  # share targets
-  'sharing_hub_bubble_controller_desktop_impl.cc',
   'bookmark_metrics.cc',  # see AddBookmarkUsageActions()
   'accelerator_tracker.cc',
   'child_thread_impl.cc',
@@ -134,19 +131,6 @@ TAGS = {
   'owner': ("Please list the metric's owners. Add more owner tags as needed."),
 }
 
-SHARE_TARGETS = {
-  'CopyURLSelected',
-  'QRCodeSelected',
-  'ScreenshotSelected',
-  'SendTabToSelfSelected',
-  'CastSelected',
-  'SavePageSelected',
-  'ThirdPartyAppSelected',
-  'FollowSelected',
-  'UnfollowSelected',
-}
-
-
 def AddComputedActions(actions: set[str]) -> None:
   """Add computed actions to the actions list.
 
@@ -160,11 +144,6 @@ def AddComputedActions(actions: set[str]) -> None:
     for i in range(1, 20):
       actions.add(direction + 'HistoryClick' + str(i))
       actions.add(direction + 'ChapterClick' + str(i))
-
-  # Actions for sharing_hub_bubble_controller.cc and
-  # sharing_hub_sub_menu_model.cc.
-  for share_target in SHARE_TARGETS:
-    actions.add('SharingHubDesktop.%s' % share_target)
 
 
 def AddPDFPluginActions(actions: set[str]) -> None:

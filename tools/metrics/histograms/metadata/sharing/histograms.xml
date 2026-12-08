@@ -255,19 +255,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Sharing.AnyShareStartedDesktop" enum="ShareSourceDesktop"
-    expires_after="never">
-  <owner>dimich@chromium.org</owner>
-  <owner>src/chrome/browser/share/OWNERS</owner>
-  <improvement direction="HIGHER_IS_BETTER"/>
-  <summary>
-    The UI surface that started any share attempt. Desktop only.
-
-    This is a vital metric for the sharing team; please do not remove it or
-    change its behavior without consulting the metric owners.
-  </summary>
-</histogram>
-
 <histogram name="Sharing.ClickToCallDialerPresent" enum="BooleanPresent"
     expires_after="2023-06-25">
   <owner>mvanouwerkerk@chromium.org</owner>

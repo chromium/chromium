@@ -35339,22 +35339,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="SharingDesktopScreenshot.ScreenshotEdited">
-  <owner>skare@chromium.org</owner>
-  <owner>src/components/send_tab_to_self/OWNERS</owner>
-  <description>
-    User chose to edit a screenshot in the capture bubble.
-  </description>
-</action>
-
-<action name="SharingDesktopScreenshot.ScreenshotSavedViaBubble">
-  <owner>skare@chromium.org</owner>
-  <owner>src/components/send_tab_to_self/OWNERS</owner>
-  <description>
-    User saved a screenshot captured from the desktop screenshot bubble.
-  </description>
-</action>
-
 <action name="SharingHubAndroid.CopyGifSelected">
   <owner>sophey@chromium.org</owner>
   <owner>src/components/send_tab_to_self/OWNERS</owner>
@@ -35527,85 +35511,6 @@ should be able to be added at any place in this file.
   <description>
     The third party app row was horizontally scrolled. Recorded only once per
     open share sheet.
-  </description>
-</action>
-
-<action name="SharingHubDesktop.CastSelected">
-  <owner>jeffreycohen@chromium.org</owner>
-  <owner>kristipark@chromium.org</owner>
-  <owner>src/components/send_tab_to_self/OWNERS</owner>
-  <description>
-    The cast feature was selected in the desktop sharing hub.
-  </description>
-</action>
-
-<action name="SharingHubDesktop.CopyURLSelected">
-  <owner>jeffreycohen@chromium.org</owner>
-  <owner>kristipark@chromium.org</owner>
-  <owner>src/components/send_tab_to_self/OWNERS</owner>
-  <description>
-    The QR code feature was selected in the desktop sharing hub.
-  </description>
-</action>
-
-<action name="SharingHubDesktop.FollowSelected">
-  <owner>jianli@chromium.org</owner>
-  <owner>feed@chromium.org</owner>
-  <description>
-    The follow feature was selected in the desktop sharing hub.
-  </description>
-</action>
-
-<action name="SharingHubDesktop.QRCodeSelected">
-  <owner>jeffreycohen@chromium.org</owner>
-  <owner>kristipark@chromium.org</owner>
-  <owner>src/components/send_tab_to_self/OWNERS</owner>
-  <description>
-    The QR code feature was selected in the desktop sharing hub.
-  </description>
-</action>
-
-<action name="SharingHubDesktop.SavePageSelected">
-  <owner>jeffreycohen@chromium.org</owner>
-  <owner>kristipark@chromium.org</owner>
-  <owner>src/components/send_tab_to_self/OWNERS</owner>
-  <description>
-    The Save page feature was selected in the desktop sharing hub.
-  </description>
-</action>
-
-<action name="SharingHubDesktop.ScreenshotSelected">
-  <owner>jeffreycohen@chromium.org</owner>
-  <owner>kristipark@chromium.org</owner>
-  <owner>src/components/send_tab_to_self/OWNERS</owner>
-  <description>
-    The screenshot feature was selected in the desktop sharing hub.
-  </description>
-</action>
-
-<action name="SharingHubDesktop.SendTabToSelfSelected">
-  <owner>jeffreycohen@chromium.org</owner>
-  <owner>kristipark@chromium.org</owner>
-  <owner>src/components/send_tab_to_self/OWNERS</owner>
-  <description>
-    The send tab to self feature was selected in the desktop sharing hub.
-  </description>
-</action>
-
-<action name="SharingHubDesktop.ThirdPartyAppSelected">
-  <owner>jeffreycohen@chromium.org</owner>
-  <owner>kristipark@chromium.org</owner>
-  <owner>src/components/send_tab_to_self/OWNERS</owner>
-  <description>
-    A third party option was selected in the desktop sharing hub.
-  </description>
-</action>
-
-<action name="SharingHubDesktop.UnfollowSelected">
-  <owner>jianli@chromium.org</owner>
-  <owner>feed@chromium.org</owner>
-  <description>
-    The unfollow feature was selected in the desktop sharing hub.
   </description>
 </action>
 

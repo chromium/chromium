@@ -26845,13 +26845,6 @@ Called by update_net_error_codes.py.-->
   <int value="2" label="DIRECT_SHARE"/>
 </enum>
 
-<enum name="ShareSourceDesktop">
-  <int value="0" label="UNKNOWN"/>
-  <int value="1" label="OMNIBOX_SHARING_HUB"/>
-  <int value="2" label="(obsolete) WEB_CONTEXT_MENU"/>
-  <int value="3" label="APP_MENU_SHARING_HUB"/>
-</enum>
-
 <enum name="SharingContentTypeAndroid">
   <int value="0" label="Unknown"/>
   <int value="1" label="Text"/>

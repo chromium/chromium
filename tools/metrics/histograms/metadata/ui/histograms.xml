@@ -2059,7 +2059,6 @@ features through Chrome Labs. -->
     <variant name=".SendToDevices"/>
     <variant name=".SetBrowserAsDefault"/>
     <variant name=".Settings"/>
-    <variant name=".SharingHubScreenshot"/>
     <variant name=".ShowAddresses"/>
     <variant name=".ShowBookmarkBar"/>
     <variant name=".ShowBookmarkMgr"/>
