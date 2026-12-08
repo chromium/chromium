@@ -11,12 +11,14 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup.OnHierarchyChangeListener;
 import android.widget.FrameLayout;
 
 import org.junit.After;
@@ -49,6 +51,7 @@ public class HubPaneSwipeCoordinatorUnitTest {
 
     @Mock private PaneViewProvider mPaneViewProvider;
     @Mock private InteractiveElementChecker mInteractiveChecker;
+    @Mock private OnHierarchyChangeListener mHierarchyChangeListener;
 
     private ActivityController<TestActivity> mActivityController;
     private FrameLayout mHostView;
@@ -192,6 +195,66 @@ public class HubPaneSwipeCoordinatorUnitTest {
         assertEquals(1, mPaneFrame.getChildCount());
         assertEquals(adjacentView, mPaneFrame.getChildAt(0));
         assertEquals(0f, adjacentView.getTranslationX(), 0.01f);
+    }
+
+    @Test
+    public void testOnSwipeSettled_switchSuccess_keepsAdjacentViewAttached() {
+        Activity activity = mActivityController.get();
+        View currentView = new View(activity);
+        View adjacentView = new View(activity);
+        mCoordinator.setRootView(
+                currentView, false, PaneId.TAB_SWITCHER, PaneId.INCOGNITO_TAB_SWITCHER);
+        when(mPaneViewProvider.prepareAndGetAdjacentPaneView(true)).thenReturn(adjacentView);
+        mCoordinator.onSwipeStarted(true);
+        mCoordinator.onSwipeSettled(/* shouldSwitch= */ true, /* isSwipeLeft= */ true);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+        mPaneFrame.setOnHierarchyChangeListener(mHierarchyChangeListener);
+
+        mCoordinator.setRootView(
+                adjacentView, false, PaneId.TAB_SWITCHER, PaneId.INCOGNITO_TAB_SWITCHER);
+
+        verify(mHierarchyChangeListener).onChildViewRemoved(mPaneFrame, currentView);
+        verify(mHierarchyChangeListener, never()).onChildViewRemoved(mPaneFrame, adjacentView);
+    }
+
+    @Test
+    public void testOnSwipeSettled_switchSuccess_resetsOutgoingViewTranslation() {
+        Activity activity = mActivityController.get();
+        View currentView = new View(activity);
+        View adjacentView = new View(activity);
+        mCoordinator.setRootView(
+                currentView, false, PaneId.TAB_SWITCHER, PaneId.INCOGNITO_TAB_SWITCHER);
+        when(mPaneViewProvider.prepareAndGetAdjacentPaneView(true)).thenReturn(adjacentView);
+        mCoordinator.onSwipeStarted(true);
+        mCoordinator.onSwipeSettled(/* shouldSwitch= */ true, /* isSwipeLeft= */ true);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+        // The settle animation parks the outgoing view one container width to the left.
+        assertEquals(-CONTAINER_WIDTH, currentView.getTranslationX(), 0.01f);
+
+        mCoordinator.setRootView(
+                adjacentView, false, PaneId.TAB_SWITCHER, PaneId.INCOGNITO_TAB_SWITCHER);
+
+        assertEquals(0f, currentView.getTranslationX(), 0.01f);
+    }
+
+    @Test
+    public void testOnSwipeSettled_switchSuccess_otherRootDuringSettle_replacesSwipeViews() {
+        Activity activity = mActivityController.get();
+        View currentView = new View(activity);
+        View adjacentView = new View(activity);
+        View otherView = new View(activity);
+        mCoordinator.setRootView(
+                currentView, false, PaneId.TAB_SWITCHER, PaneId.INCOGNITO_TAB_SWITCHER);
+        when(mPaneViewProvider.prepareAndGetAdjacentPaneView(true)).thenReturn(adjacentView);
+        mCoordinator.onSwipeStarted(true);
+        mCoordinator.onSwipeSettled(/* shouldSwitch= */ true, /* isSwipeLeft= */ true);
+
+        // A focus change to a third pane arrives before the settle animation ends.
+        mCoordinator.setRootView(
+                otherView, false, PaneId.TAB_SWITCHER, PaneId.INCOGNITO_TAB_SWITCHER);
+
+        assertEquals(1, mPaneFrame.getChildCount());
+        assertEquals(otherView, mPaneFrame.getChildAt(0));
     }
 
     @Test

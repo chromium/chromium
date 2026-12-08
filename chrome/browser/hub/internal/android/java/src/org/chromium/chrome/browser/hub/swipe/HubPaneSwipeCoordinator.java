@@ -95,8 +95,10 @@ public class HubPaneSwipeCoordinator implements SwipeGestureDelegate {
             @PaneId int toPaneId) {
         if (mIsInteractiveSwitchInProgress) {
             mCurrentViewRoot = newRootView;
-            mPaneFrame.removeAllViews();
+            removeAllViewsExcept(newRootView);
             if (newRootView != null) {
+                // A no-op for the view that onSwipeStarted() attached. A focus change to a third
+                // pane can arrive before the settle animation ends, and its view needs attaching.
                 tryAddViewToFrame(newRootView);
                 newRootView.setTranslationX(0);
             }
@@ -252,6 +254,23 @@ public class HubPaneSwipeCoordinator implements SwipeGestureDelegate {
         }
         mIsInteractiveSwitchInProgress = false;
         mIsSwipeLeft = false;
+    }
+
+    /**
+     * Removes each child of the pane frame other than {@code viewToKeep}. A pane that draws through
+     * a TextureView loses its surface on detach and stays blank until the compositor produces a
+     * frame for the new surface, so the incoming view stays attached. The settle animation leaves
+     * the outgoing view one frame width off-screen, and its pane reuses that view, so each removed
+     * child goes back to translation 0.
+     */
+    private void removeAllViewsExcept(@Nullable View viewToKeep) {
+        for (int i = mPaneFrame.getChildCount() - 1; i >= 0; i--) {
+            View child = mPaneFrame.getChildAt(i);
+            if (child != viewToKeep) {
+                mPaneFrame.removeViewAt(i);
+                child.setTranslationX(0);
+            }
+        }
     }
 
     private void tryAddViewToFrame(View rootView) {
