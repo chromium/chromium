@@ -22,13 +22,23 @@ include_rules = [
   "+chrome/browser/extensions/launch_util.h",
   "+chrome/browser/profiles",
   "+chrome/browser/ui/ash",
-  "+chrome/test/base",
 
   # Dependencies outside of //chrome:
   "+components/app_icon_loader",
 ]
 
 specific_include_rules = {
+  # Only tests need chrome/test/base, here and in every subdirectory.
+  ".*uitest\\.cc": [
+    "+chrome/test/base",
+  ],
+  # Fixtures that several of those tests share.
+  "(app_search_provider_test_base|arc_app_test)\\.(cc|h)": [
+    "+chrome/test/base",
+  ],
+  "(app_list_search_test_helper|test_search_controller)\\.(cc|h)": [
+    "+chrome/test/base",
+  ],
   # Only the implementation needs sync_start_util; the header just holds a
   # syncer::SyncableService::StartSyncFlare, which comes from //components/sync.
   "app_list_syncable_service\\.cc": [
@@ -50,6 +60,7 @@ specific_include_rules = {
     "+chrome/browser/web_applications/test",
     "+chrome/browser/web_applications/web_app_install_info.h",
     "+chrome/common/chrome_paths.h",
+    "+chrome/test/base",
   ],
   "app_service_app_item_browsertest\\.cc": [
     "+ash/app_list/app_list_controller_impl.h",
@@ -97,6 +108,7 @@ specific_include_rules = {
   "app_list_test_util\\.cc": [
     "+chrome/browser/web_applications/externally_managed_app_manager.h",
     "+chrome/browser/web_applications/test",
+    "+chrome/test/base",
   ],
   "chrome_app_list_model_updater_browsertest\\.cc": [
     "+chrome/common/chrome_constants.h",

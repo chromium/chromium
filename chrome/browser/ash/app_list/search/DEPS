@@ -31,7 +31,6 @@ include_rules = [
   "+chrome/browser/ui/webui/ash/settings/search",
   "+chrome/browser/ui/webui/ash/settings/services/settings_manager",
   "+chrome/browser/ui/webui/ash/settings/test_support",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
