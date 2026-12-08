@@ -1113,6 +1113,64 @@ public class FirstRunIntegrationTest {
                 "FRE should be skipped for CCT.", FirstRunStatus.isFirstRunSkippedByPolicy());
     }
 
+    @Test
+    @MediumTest
+    @Policies.Add(@Policies.Item(key = "TosDialogBehavior", string = "2"))
+    public void testTosDialogBehaviorSkipsCctFreButNotNormalFre() throws Exception {
+        skipTosDialogViaPolicy();
+
+        // Launch FRE from a CCT intent; TosDialogBehavior=SKIP should skip it without accepting ToS
+        // or skipping the welcome page for subsequent non-CCT launches.
+        Intent cctFreIntent =
+                new Intent(ContextUtils.getApplicationContext(), FirstRunActivity.class);
+        cctFreIntent.putExtra(FirstRunActivityBase.EXTRA_CHROME_LAUNCH_INTENT_IS_CCT, true);
+        FreIntentCreator.addPendingIntent(
+                mContext, cctFreIntent, getIntentToLaunchAfterFirstRunActivity());
+        FirstRunActivity cctFreActivity = mActivityTestRule.launchActivity(cctFreIntent);
+
+        getObserverData(cctFreActivity)
+                .exitFirstRunCallback
+                .waitForCallback("CCT FRE should exit via TosDialogBehavior policy", 0);
+        BlankUiTestActivity blankActivity = waitForActivity(BlankUiTestActivity.class);
+        ApplicationTestUtils.waitForActivityState(cctFreActivity, Stage.DESTROYED);
+        ApplicationTestUtils.finishActivity(blankActivity);
+
+        Assert.assertEquals(
+                0, getObserverData(cctFreActivity).acceptTermsOfServiceCallback.getCallCount());
+        Assert.assertTrue(FirstRunStatus.isFirstRunSkippedByPolicy());
+        Assert.assertFalse(FirstRunStatus.shouldSkipWelcomePage());
+        Assert.assertFalse(FirstRunStatus.getFirstRunFlowComplete());
+        Assert.assertFalse(
+                PrivacyPreferencesManagerImpl.getInstance().isUsageAndCrashReportingPermitted());
+        Assert.assertFalse(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                PrivacyPreferencesManagerImpl.getInstance()
+                                        .isMetricsReportingEnabled()));
+        Assert.assertFalse(
+                ThreadUtils.runOnUiThreadBlocking(FirstRunUtils::isFirstRunEulaAccepted));
+        Assert.assertFalse(
+                FirstRunFlowSequencer.checkIfFirstRunIsNecessary(
+                        /* preferLightweightFre= */ false, /* isCct= */ true));
+        Assert.assertTrue(
+                FirstRunFlowSequencer.checkIfFirstRunIsNecessary(
+                        /* preferLightweightFre= */ false, /* isCct= */ false));
+
+        // Launch a normal (non-CCT) FRE; the welcome page should still be shown.
+        Intent normalFreIntent =
+                new Intent(ContextUtils.getApplicationContext(), FirstRunActivity.class);
+        FreIntentCreator.addPendingIntent(
+                mContext, normalFreIntent, getIntentToLaunchAfterFirstRunActivity());
+        FirstRunActivity normalFreActivity = mActivityTestRule.launchActivity(normalFreIntent);
+        new FirstRunNavigationHelper(normalFreActivity)
+                .ensurePagesCreationSucceeded()
+                .ensureWelcomePageIsCurrentPage();
+        Assert.assertEquals(
+                0, getObserverData(normalFreActivity).exitFirstRunCallback.getCallCount());
+        Assert.assertFalse(normalFreActivity.isActivityFinishingOrDestroyed());
+        Assert.assertFalse(FirstRunStatus.getFirstRunFlowComplete());
+    }
+
     private void waitForDeferredStartupAndPrefRefresh(ChromeActivity activity) {
         ChromeActivityTestRule.waitForActivityNativeInitializationComplete(activity);
         Assert.assertTrue(

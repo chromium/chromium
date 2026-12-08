@@ -21,6 +21,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -1538,8 +1539,31 @@ public class SigninFirstRunFragmentTest {
         launchActivityWithFragment();
 
         callbackHelper.waitForOnly();
-        verify(mFirstRunPageDelegateMock).acceptTermsOfService(false);
+        verify(mFirstRunPageDelegateMock, never()).acceptTermsOfService(anyBoolean());
         verify(mFirstRunPageDelegateMock).exitFirstRun();
+    }
+
+    @Test
+    @MediumTest
+    @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
+    public void testFragmentWithTosDialogBehaviorPolicy_NotLaunchedFromCct() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+        when(mFirstRunPageDelegateMock.isLaunchedFromCct()).thenReturn(false);
+        mFakeEnterpriseInfo.initialize(
+                new OwnedState(/* isDeviceOwned= */ true, /* isProfileOwned= */ false));
+        doCallback((Callback<Boolean> callback) -> callback.onResult(true))
+                .when(mPolicyLoadListenerMock)
+                .onAvailable(any());
+        when(mPolicyLoadListenerMock.get()).thenReturn(true);
+        FirstRunUtils.setCctTosDialogEnabledForTesting(false);
+        launchActivityWithFragment();
+
+        checkFragmentWithSelectedAccount(
+                TestAccounts.ACCOUNT1,
+                /* shouldShowSubtitle= */ false,
+                FullscreenSigninLoadPoint.NATIVE_INITIALIZATION);
+        verify(mFirstRunPageDelegateMock, never()).acceptTermsOfService(anyBoolean());
+        verify(mFirstRunPageDelegateMock, never()).exitFirstRun();
     }
 
     @Test
@@ -1684,7 +1708,7 @@ public class SigninFirstRunFragmentTest {
 
         // Delayed task should run, but not call into the delegate.
         CriteriaHelper.pollUiThread(mFragment::getDelayedExitFirstRunCalledForTesting);
-        verify(mFirstRunPageDelegateMock, never()).acceptTermsOfService(false);
+        verify(mFirstRunPageDelegateMock, never()).acceptTermsOfService(anyBoolean());
         verify(mFirstRunPageDelegateMock, never()).exitFirstRun();
     }
 

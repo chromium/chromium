@@ -812,9 +812,6 @@ public class FirstRunActivity extends FirstRunActivityBase
         // This is important because the first run, when completed, will re-launch the original
         // intent. The re-launched intent will still need to know to avoid the FRE.
         FirstRunStatus.setFirstRunSkippedByPolicy(true);
-        // The ToS were accepted as part of this flow, so subsequent full FREs (e.g. launched from
-        // the launcher, where the policy skip above doesn't apply) should skip the welcome page.
-        FirstRunStatus.setSkipWelcomePage(true);
 
         launchPendingIntentAndFinish();
     }

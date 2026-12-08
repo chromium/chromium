@@ -33,11 +33,13 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowApplication;
 
 import org.chromium.base.FeatureOverrides;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
@@ -377,13 +379,37 @@ public final class FirstRunIntegrationUnitTest {
     }
 
     @Test
-    public void testExitFirstRunSetsSkipWelcomePage() {
+    public void testExitFirstRunSkipsCctFreOnly() {
         FirstRunActivity activity =
                 (FirstRunActivity) createActivity(FirstRunActivity.class, new Intent());
+        Assert.assertFalse(FirstRunStatus.isFirstRunSkippedByPolicy());
         Assert.assertFalse(FirstRunStatus.shouldSkipWelcomePage());
+        Assert.assertFalse(FirstRunStatus.getFirstRunFlowComplete());
 
         activity.exitFirstRun();
 
-        Assert.assertTrue(FirstRunStatus.shouldSkipWelcomePage());
+        Assert.assertTrue(FirstRunStatus.isFirstRunSkippedByPolicy());
+        Assert.assertFalse(FirstRunStatus.shouldSkipWelcomePage());
+        Assert.assertFalse(FirstRunStatus.getFirstRunFlowComplete());
+
+        // Subsequent CCT launches should skip the FRE.
+        CustomTabsIntent customTabIntent = new CustomTabsIntent.Builder().build();
+        customTabIntent.intent.setPackage(mContext.getPackageName());
+        customTabIntent.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        customTabIntent.launchUrl(mContext, Uri.parse("http://test.com"));
+        Intent cctIntent = mShadowApplication.getNextStartedActivity();
+        Assert.assertNotNull(cctIntent);
+        IntentUtils.addTrustedIntentExtras(cctIntent);
+        createActivity(ChromeLauncherActivity.class, cctIntent);
+        Intent launchedForCct = mShadowApplication.getNextStartedActivity();
+        Assert.assertNotNull(launchedForCct);
+        Assert.assertTrue(checkIntentComponentClass(launchedForCct, CustomTabActivity.class));
+
+        // Subsequent non-CCT launches should still trigger the normal FRE.
+        Intent tabbedIntent = new Intent();
+        tabbedIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity tabbedActivity = createActivity(ChromeTabbedActivity.class, tabbedIntent);
+        assertFirstRunActivityLaunched();
+        Assert.assertTrue(tabbedActivity.isFinishing());
     }
 }

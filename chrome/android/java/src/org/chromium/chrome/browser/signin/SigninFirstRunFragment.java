@@ -382,13 +382,10 @@ public class SigninFirstRunFragment extends Fragment
                         mDelayedExitFirstRunCalledForTesting = true;
 
                         // If we've been detached, someone else has handled something, and it's no
-                        // longer clear that we should still be accepting the ToS and exiting the
-                        // FRE.
+                        // longer clear that we should still be exiting the FRE.
                         if (isDetached()) return;
 
-                        var pageDelegate = assumeNonNull(getPageDelegate());
-                        pageDelegate.acceptTermsOfService(false);
-                        pageDelegate.exitFirstRun();
+                        assumeNonNull(getPageDelegate()).exitFirstRun();
                     },
                     FirstRunUtils.getSkipTosExitDelayMs());
         }

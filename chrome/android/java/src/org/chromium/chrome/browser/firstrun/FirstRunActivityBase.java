@@ -169,15 +169,18 @@ public abstract class FirstRunActivityBase extends FullscreenSigninAndHistorySyn
                     IntentUtils.safeGetBooleanExtra(
                             getIntent(), EXTRA_CHROME_LAUNCH_INTENT_IS_CCT, false);
             if (pendingIntentIsCct) {
+                // Capture the Intent rather than `this` so `PendingIntent.FinishedDispatcher` (a
+                // binder stub retained until the remote side is GCed) does not leak the destroyed
+                // Activity. Use `getIntent()` instead of the callback's `intent` parameter in order
+                // to use a more similar code path for completing first run and for aborting first
+                // run.
+                Intent freIntent = getIntent();
                 // After the PendingIntent has been sent, send a first run callback to custom tabs
                 // if necessary.
                 onFinished =
-                        (_, _, _, _, _) -> {
-                            // Use {@link FirstRunActivityBase#getIntent()} instead of {@link
-                            // intent} parameter in order to use a more similar code path for
-                            // completing first run and for aborting first run.
-                            notifyCustomTabCallbackFirstRunIfNecessary(getIntent(), true);
-                        };
+                        (_, _, _, _, _) ->
+                                notifyCustomTabCallbackFirstRunIfNecessary(
+                                        freIntent, /* complete= */ true);
             }
 
             // Use the PendingIntent to send the intent that originally launched Chrome. The intent

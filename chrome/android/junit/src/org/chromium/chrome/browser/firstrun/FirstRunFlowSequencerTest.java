@@ -347,6 +347,22 @@ public class FirstRunFlowSequencerTest {
 
     @Test
     @Feature({"FirstRun"})
+    public void testFirstRunSkippedByPolicyAppliesToCctAndLightweightFreOnly() {
+        FirstRunStatus.setFirstRunSkippedByPolicy(true);
+
+        assertFalse(
+                FirstRunFlowSequencer.checkIfFirstRunIsNecessary(
+                        /* preferLightweightFre= */ false, /* isCct= */ true));
+        assertFalse(
+                FirstRunFlowSequencer.checkIfFirstRunIsNecessary(
+                        /* preferLightweightFre= */ true, /* isCct= */ false));
+        assertTrue(
+                FirstRunFlowSequencer.checkIfFirstRunIsNecessary(
+                        /* preferLightweightFre= */ false, /* isCct= */ false));
+    }
+
+    @Test
+    @Feature({"FirstRun"})
     public void testDestroyCancelsPendingAccountFetchCallback() {
         setDelegateFactory(false);
         TestFirstRunFlowSequencer sequencer;
