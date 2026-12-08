@@ -40,6 +40,7 @@ blink_modules_sources("sensor") {
 
   deps = [
     "//device/base/synchronization",
+    "//services/device/public/cpp:device_features",
     "//services/device/public/cpp/generic_sensor",
     "//services/service_manager/public/cpp",
   ]

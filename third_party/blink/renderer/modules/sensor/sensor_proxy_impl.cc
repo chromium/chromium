@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/sensor/sensor_proxy_impl.h"
 
+#include "base/feature_list.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/sensor_traits.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/platform/task_type.h"
@@ -84,6 +86,7 @@ void SensorProxyImpl::Suspend() {
 
   sensor_remote_->Suspend();
   suspended_ = true;
+  cached_reading_ = device::SensorReading();
   UpdatePollingStatus();
 }
 
@@ -98,13 +101,18 @@ void SensorProxyImpl::Resume() {
 
 void SensorProxyImpl::UpdateSensorReading() {
   DCHECK(ShouldProcessReadings());
-  DCHECK(shared_buffer_reader_);
 
-  // Try to read the latest value from shared memory. Failure should not be
-  // fatal because we only retry a finite number of times.
   device::SensorReading reading_data;
-  if (!shared_buffer_reader_->GetReading(&reading_data))
-    return;
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    reading_data = cached_reading_;
+  } else {
+    CHECK(shared_buffer_reader_);
+    // Try to read the latest value from shared memory. Failure should not be
+    // fatal because we only retry a finite number of times.
+    if (!shared_buffer_reader_->GetReading(&reading_data)) {
+      return;
+    }
+  }
 
   double latest_timestamp = reading_data.timestamp();
   if (reading_.timestamp() != latest_timestamp &&
@@ -126,6 +134,16 @@ void SensorProxyImpl::RaiseError() {
 
 void SensorProxyImpl::SensorReadingChanged(
     const device::SensorReading& reading) {
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    if (!ShouldProcessReadings()) {
+      return;
+    }
+    cached_reading_ = reading;
+    if (mode_ == device::mojom::blink::ReportingMode::ON_CHANGE) {
+      UpdateSensorReading();
+    }
+    return;
+  }
   DCHECK_EQ(device::mojom::blink::ReportingMode::ON_CHANGE, mode_);
   if (ShouldProcessReadings())
     UpdateSensorReading();
@@ -136,6 +154,7 @@ void SensorProxyImpl::ReportError(DOMExceptionCode code,
   state_ = kUninitialized;
   active_frequencies_.clear();
   reading_ = device::SensorReading();
+  cached_reading_ = device::SensorReading();
   UpdatePollingStatus();
 
   sensor_remote_.reset();
@@ -180,21 +199,27 @@ void SensorProxyImpl::OnSensorCreated(
   sensor_remote_.Bind(std::move(params->sensor), task_runner_);
   client_receiver_.Bind(std::move(params->client_receiver), task_runner_);
 
-  CHECK(params->shared_buffer);
-  shared_buffer_reader_ = device::SensorReadingSharedBufferReader::Create(
-      std::move(params->shared_buffer->memory),
-      params->shared_buffer->buffer_offset);
-  if (!shared_buffer_reader_) {
-    HandleSensorError();
-    return;
-  }
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    CHECK(!shared_buffer_reader_);
+    reading_ = device::SensorReading();
+    cached_reading_ = device::SensorReading();
+  } else {
+    CHECK(params->shared_buffer);
+    shared_buffer_reader_ = device::SensorReadingSharedBufferReader::Create(
+        std::move(params->shared_buffer->memory),
+        params->shared_buffer->buffer_offset);
+    if (!shared_buffer_reader_) {
+      HandleSensorError();
+      return;
+    }
 
-  device::SensorReading reading;
-  if (!shared_buffer_reader_->GetReading(&reading)) {
-    HandleSensorError();
-    return;
+    device::SensorReading reading;
+    if (!shared_buffer_reader_->GetReading(&reading)) {
+      HandleSensorError();
+      return;
+    }
+    reading_ = std::move(reading);
   }
-  reading_ = std::move(reading);
 
   frequency_limits_.first = params->minimum_frequency;
   frequency_limits_.second = params->maximum_frequency;
@@ -251,8 +276,10 @@ void SensorProxyImpl::RemoveActiveFrequency(double frequency) {
   active_frequencies_.erase(it);
   UpdatePollingStatus();
 
-  if (active_frequencies_.empty())
+  if (active_frequencies_.empty()) {
     reading_ = device::SensorReading();
+    cached_reading_ = device::SensorReading();
+  }
 }
 
 void SensorProxyImpl::AddActiveFrequency(double frequency) {

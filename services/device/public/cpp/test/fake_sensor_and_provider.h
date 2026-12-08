@@ -61,12 +61,16 @@ class FakeSensor : public mojom::Sensor {
 
   PlatformSensorConfiguration GetDefaultConfiguration();
   mojom::ReportingMode GetReportingMode();
+  void set_reporting_mode(mojom::ReportingMode reporting_mode) {
+    reporting_mode_ = reporting_mode;
+  }
   double GetMaximumSupportedFrequency();
   double GetMinimumSupportedFrequency();
   mojo::PendingReceiver<mojom::SensorClient> GetClient();
   mojo::ScopedSharedBufferHandle GetSharedBufferHandle();
   uint64_t GetBufferOffset();
   void SetReading(SensorReading reading);
+  void FlushClientForTesting() { client_.FlushForTesting(); }
 
   bool WaitForSuspend(bool suspend);
   bool WaitForBrowserSuspend(bool suspend);
@@ -83,6 +87,7 @@ class FakeSensor : public mojom::Sensor {
   void SensorReadingChanged();
 
   mojom::SensorType sensor_type_;
+  mojom::ReportingMode reporting_mode_ = mojom::ReportingMode::ON_CHANGE;
   raw_ptr<SensorReadingSharedBuffer> buffer_;
   bool reading_notification_enabled_ = true;
   mojo::Remote<mojom::SensorClient> client_;
@@ -143,6 +148,9 @@ class FakeSensorProvider : public mojom::SensorProvider {
   }
   void set_accelerometer_is_available(bool accelerometer_is_available) {
     accelerometer_is_available_ = accelerometer_is_available;
+  }
+  void set_accelerometer_reporting_mode(mojom::ReportingMode reporting_mode) {
+    accelerometer_reporting_mode_ = reporting_mode;
   }
   void set_linear_acceleration_sensor_is_available(
       bool linear_acceleration_sensor_is_available) {
@@ -231,6 +239,8 @@ class FakeSensorProvider : public mojom::SensorProvider {
   base::OnceCallback<void(mojom::SensorType)> sensor_requested_callback_;
   bool ambient_light_sensor_is_available_ = true;
   bool accelerometer_is_available_ = true;
+  mojom::ReportingMode accelerometer_reporting_mode_ =
+      mojom::ReportingMode::ON_CHANGE;
   bool linear_acceleration_sensor_is_available_ = true;
   bool gravity_sensor_is_available_ = true;
   bool gyroscope_is_available_ = true;

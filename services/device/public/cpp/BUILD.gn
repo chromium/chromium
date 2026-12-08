@@ -82,6 +82,7 @@ source_set("test_support") {
   ]
 
   deps = [
+    ":device_features",
     "//mojo/public/cpp/system",
     "//services/device:lib",
     "//services/device/hid",

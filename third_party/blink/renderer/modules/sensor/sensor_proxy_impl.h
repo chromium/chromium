@@ -92,6 +92,9 @@ class SensorProxyImpl final : public SensorProxy,
 
   Vector<double> active_frequencies_;
   HeapTaskRunnerTimer<SensorProxyImpl> polling_timer_;
+
+  // Latest reading received via SensorClient::SensorReadingChanged().
+  device::SensorReading cached_reading_;
 };
 
 }  // namespace blink

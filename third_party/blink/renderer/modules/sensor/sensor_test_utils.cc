@@ -71,6 +71,7 @@ void FakeWebSensorProvider::GetSensor(device::mojom::blink::SensorType type,
 SensorTestContext::SensorTestContext()
     : testing_scope_(KURL("https://example.com")) {
   // Necessary for SensorProxy::ShouldSuspendUpdates() to work correctly.
+  testing_scope_.GetPage().GetFocusController().SetActive(true);
   testing_scope_.GetPage().GetFocusController().SetFocused(true);
 
   // TODO(https://crbug.com/521917543): avoid UnretainedException().
