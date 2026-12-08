@@ -91,7 +91,9 @@
 #include "base/android/jni_android.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
+#include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
+#include "components/policy/core/common/policy_pref_names.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/test/test_support_jni_headers/TabWindowManagerNativeTestSupport_jni.h"
@@ -482,6 +484,35 @@ IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreMostRecentlyClosedWindow) {
   EXPECT_FALSE(tab_list3->GetTab(1)->IsPinned());
   EXPECT_FALSE(tab_list3->GetTab(1)->IsActivated());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest,
+                       RestoreClosedWindowWhenCreationDisallowed) {
+  BrowserWindowInterface* window =
+      CreateBrowserWindowWithType(BrowserWindowInterface::TYPE_NORMAL);
+  ASSERT_TRUE(window);
+  auto* tab_list = TabListInterface::From(window);
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(1, tab_list->GetTabCount());
+  ASSERT_TRUE(NavigateToURL(tab_list->GetTab(0)->GetContents(),
+                            GURL("chrome://version/")));
+  CloseWindowAndWait(window);
+
+  Profile* profile = GetProfile();
+  // Rule out a tab restore failure, which would report the same error.
+  auto* service = TabRestoreServiceFactory::GetForProfile(profile);
+  ASSERT_TRUE(service);
+  ASSERT_TRUE(service->entries().empty());
+
+  // Block creation of a new regular window so the callback receives nullptr.
+  IncognitoModePrefs::SetAvailability(
+      profile->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+  EXPECT_EQ(
+      "Failed to restore session.",
+      utils::RunFunctionAndReturnError(
+          CreateFunction<SessionsRestoreFunction>(true).get(), "[]", profile));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreWindowBySessionId) {
   // Open a second window.

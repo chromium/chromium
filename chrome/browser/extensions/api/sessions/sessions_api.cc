@@ -103,6 +103,8 @@ const char kNoActiveTabError[] = "No active tab.";
 const char kRestoreForeignTabError[] = "Unable to restore the synced tab.";
 
 #if BUILDFLAG(IS_ANDROID)
+const char kRestoreSessionError[] = "Failed to restore session.";
+
 // Must match Java TabWindowManager.WINDOW_INVALID_ID.
 constexpr int kInvalidWindowId = -1;
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -853,6 +855,10 @@ void SessionsRestoreFunction::OnGetRecentlyClosedWindow(
 
 void SessionsRestoreFunction::OnBrowserWindowCreated(
     BrowserWindowInterface* browser) {
+  if (!browser) {
+    Respond(Error(kRestoreSessionError));
+    return;
+  }
   TabListInterface* new_tab_list = TabListInterface::From(browser);
   CHECK(new_tab_list);
 
