@@ -29,6 +29,9 @@
     },
     {
       "path": "agents/skills/public-transit"
+    },
+    {
+      "path": "third_party/jni_zero/skills/jni-zero"
     }
   ]
 }
