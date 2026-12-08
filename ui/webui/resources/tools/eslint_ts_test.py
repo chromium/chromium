@@ -68,6 +68,10 @@ class EslintTsTest(unittest.TestCase):
               "//resources/lit/v3_0/lit.rollup.js": [
                 rel_lit_path + "/lit.d.ts"
               ],
+              "third_party/lit/v3_0/lit.rollup.js": [
+                rel_lit_path + "/lit.d.ts"
+              ],
+              "ui/webui/resources/tools/tests/eslint_ts/*": ["../*"],
             },
           },
         },
@@ -679,16 +683,22 @@ class EslintTsTest(unittest.TestCase):
       )
 
   def testWebUiEslintPlugin_LitElementStructure_HtmlImport(self):
-    with self.assertRaises(RuntimeError) as context:
-      self._run_test(
-        ["with_webui_plugin_lit_element_structure_html_import_violations.ts"]
+    for test_file in [
+      "with_webui_plugin_lit_element_structure_html_import_violations.ts",
+      "with_webui_plugin_lit_element_structure_html_import_repo_path_violations.ts",
+    ]:
+      with self.assertRaises(RuntimeError) as context:
+        self._run_test([test_file])
+
+      _EXPECTED_STRING = "@webui-eslint/lit-element-structure"
+      self.assertTrue(_EXPECTED_STRING in str(context.exception))
+
+      error = (
+        'Found import of html in file containing a CrLitElement subclass '
+        'definition. Templates for CrLitElement subclasses belong in the '
+        '.html.ts template file, not the class definition file'
       )
-
-    _EXPECTED_STRING = "@webui-eslint/lit-element-structure"
-    self.assertTrue(_EXPECTED_STRING in str(context.exception))
-
-    error = 'Found import of html in file containing a CrLitElement subclass definition. Templates for CrLitElement subclasses belong in the .html.ts template file, not the class definition file'
-    self.assertTrue(error in str(context.exception))
+      self.assertTrue(error in str(context.exception))
 
   def testWebUiEslintPlugin_LitElementIncorrectFilenameSuffixCheck(self):
     with self.assertRaises(RuntimeError) as context:
@@ -1821,6 +1831,7 @@ class EslintTsTest(unittest.TestCase):
         [
           "with_webui_plugin_lit_member_visibility_violations.ts",
           "with_webui_plugin_lit_member_visibility_violations.html.ts",
+          "with_webui_plugin_lit_member_visibility_violations_repo_sub.html.ts",
           "with_webui_plugin_lit_member_visibility_violations_sub.html.ts",
           "with_webui_plugin_lit_member_visibility_violations_no_template_file.ts",
         ]
@@ -1920,6 +1931,11 @@ class EslintTsTest(unittest.TestCase):
       },
       _UNNECESSARY_PROTECTED_PROPERTY_ERROR
       % {
+        'propertyName': 'usedInRepoSubTemplateAccessor_',
+        'className': class_name,
+      },
+      _UNNECESSARY_PROTECTED_PROPERTY_ERROR
+      % {
         'propertyName': 'usedProtectedProp_',
         'className': class_name,
       },
@@ -1997,6 +2013,12 @@ class EslintTsTest(unittest.TestCase):
       % {
         'methodType': 'Method',
         'methodName': 'usedInSubTemplateMethod_',
+        'className': class_name,
+      },
+      _UNNECESSARY_PROTECTED_METHOD_ERROR
+      % {
+        'methodType': 'Method',
+        'methodName': 'usedInRepoSubTemplateMethod_',
         'className': class_name,
       },
       _UNNECESSARY_PROTECTED_METHOD_ERROR

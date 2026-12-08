@@ -112,6 +112,10 @@ export const noChromeSendConfig = {
             name: 'chrome://resources/js/cr.js',
             message: 'Use Mojo instead.',
           },
+          {
+            name: 'ui/webui/resources/js/cr.js',
+            message: 'Use Mojo instead.',
+          },
         ],
       },
     ],

@@ -299,8 +299,9 @@ This rule generates a path mappings .json file named
 dependencies. Its output can be passed to ts_library's |path_mappings_file|
 parameter.
 
-Note that the rule only generates mappings for dependencies that are mapped
-in path_mappings.py (e.g. //ui/webui/resources/ deps).
+Note that the rule generates mappings for known shared dependencies in
+`path_mappings.py` (e.g. `//ui/webui/resources/` deps, Lit, and D3) and for any
+files listed in `manifest_files`.
 
 #### **Arguments**
 ```

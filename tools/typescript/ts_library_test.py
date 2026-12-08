@@ -95,10 +95,23 @@ class TsLibraryTest(unittest.TestCase):
     )
 
     # Check that generated tsconfig files always use LF line endings and
-    # forward-slash path separators for cross-OS remote build determinism.
+    # forward-slash path separators for cross-OS remote build determinism, and
+    # map the target's own repo path prefix to its root_dir.
     contents = self._read_file(gen_dir, 'tsconfig_build_ts.json')
     self.assertNotIn('\r', contents)
     self.assertNotIn('\\', contents)
+    tsconfig = json.loads(contents)
+    expected_root = (
+      './'
+      + os.path.relpath(
+        os.path.join(_HERE_DIR, 'tests', 'project1'), gen_dir
+      ).replace('\\', '/')
+      + '/*'
+    )
+    self.assertEqual(
+      [expected_root],
+      tsconfig['compilerOptions']['paths']['tools/typescript/tests/project1/*'],
+    )
 
   # Builds project2 which depends on files from project1 and project3, project6,
   # both via relative URLs, as well as via absolute chrome:// and
@@ -593,6 +606,81 @@ class TsLibraryTest(unittest.TestCase):
     self.assertEqual(
       ['include.ts', 'exclude.ts'],
       [os.path.basename(f) for f in tsconfig['files']],
+    )
+
+  # Test repo-relative self path mappings when root_dir == gen_dir ('./*') and
+  # when `<target_path>/*` already has an existing mapping (prepend & dedup).
+  def testRepoRelativePathMappings(self):
+    self._out_folder = tempfile.mkdtemp(dir=_CWD)
+    gen_dir = os.path.join(
+      self._out_folder, 'tools', 'typescript', 'tests', 'repo_paths'
+    )
+    os.makedirs(gen_dir)
+
+    with open(os.path.join(gen_dir, 'a.ts'), 'w', encoding='utf-8') as f:
+      f.write("export function a(): string { return 'a'; }\n")
+    with open(os.path.join(gen_dir, 'b.ts'), 'w', encoding='utf-8') as f:
+      f.write(
+        "import {a} from 'tools/typescript/tests/repo_paths/a.js';\n"
+        'console.info(a());\n'
+      )
+
+    base_args = [
+      '--root_gen_dir',
+      os.path.relpath(self._out_folder, gen_dir),
+      '--root_src_dir',
+      os.path.relpath(os.path.join(_HERE_DIR, 'tests'), gen_dir),
+      '--root_dir',
+      os.path.relpath(gen_dir, _CWD),
+      '--gen_dir',
+      os.path.relpath(gen_dir, _CWD),
+      '--out_dir',
+      os.path.relpath(gen_dir, _CWD),
+      '--in_files',
+      'a.ts',
+      'b.ts',
+    ]
+
+    # When root_dir == gen_dir and an existing `<target_path>/*` mapping is
+    # present, `./*` should be prepended before the existing mapping.
+    ts_library.main(
+      base_args
+      + [
+        '--output_suffix',
+        'build_ts',
+        '--path_mappings',
+        'tools/typescript/tests/repo_paths/*|../sibling/*',
+      ]
+    )
+    tsconfig = json.loads(self._read_file(gen_dir, 'tsconfig_build_ts.json'))
+    self.assertEqual(
+      ['./*', './../sibling/*'],
+      tsconfig['compilerOptions']['paths'][
+        'tools/typescript/tests/repo_paths/*'
+      ],
+    )
+    self.assertTrue(os.path.exists(os.path.join(gen_dir, 'a.js')))
+    self.assertTrue(os.path.exists(os.path.join(gen_dir, 'b.js')))
+
+    # When `./*` is already mapped for `<target_path>/*`, it should not be
+    # duplicated.
+    ts_library.main(
+      base_args
+      + [
+        '--output_suffix',
+        'build_ts_dedup',
+        '--path_mappings',
+        'tools/typescript/tests/repo_paths/*|*',
+      ]
+    )
+    tsconfig_dedup = json.loads(
+      self._read_file(gen_dir, 'tsconfig_build_ts_dedup.json')
+    )
+    self.assertEqual(
+      ['./*'],
+      tsconfig_dedup['compilerOptions']['paths'][
+        'tools/typescript/tests/repo_paths/*'
+      ],
     )
 
 

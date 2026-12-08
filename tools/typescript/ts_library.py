@@ -276,6 +276,17 @@ def main(argv):
         os.path.join('./', mapping[1]).replace('\\', '/')
       )
 
+  # Map the target's own repository path prefix to its root_dir so files within
+  # the target (including generated .html.ts, .css.ts, and .mojom-webui.ts) can
+  # be imported via repository-structure paths. Prepend so the target's own
+  # files resolve first if `<target_path>/*` already has mappings from a sibling
+  # dependency.
+  if target_path and target_path != '.':
+    target_wildcard = f'{target_path}/*'
+    mapped_root = './*' if root_dir == '.' else f'./{root_dir}/*'
+    if mapped_root not in path_mappings[target_wildcard]:
+      path_mappings[target_wildcard].insert(0, mapped_root)
+
   tsconfig['compilerOptions']['paths'] = path_mappings
 
   tsconfig_file = f'tsconfig_{args.output_suffix}.json'

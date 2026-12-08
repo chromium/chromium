@@ -45,6 +45,7 @@ export class WithWebuiPluginLitMemberVisibilityViolationsElement extends
       publicAccessor: {type: String},
       usedProtectedAccessor_: {type: String},
       usedInSubTemplateAccessor_: {type: String},
+      usedInRepoSubTemplateAccessor_: {type: String},
       usedInNestedExpr_: {type: Object},
       reflectedProtectedAccessor_: {type: Boolean, reflect: true},
       unusedProtectedAccessor_: {type: String},
@@ -55,6 +56,7 @@ export class WithWebuiPluginLitMemberVisibilityViolationsElement extends
   accessor publicAccessor: string = '';
   protected accessor usedProtectedAccessor_: string = '';
   protected accessor usedInSubTemplateAccessor_: string = '';
+  protected accessor usedInRepoSubTemplateAccessor_: string = '';
   protected accessor usedInNestedExpr_: {label: string} = {label: ''};
   protected accessor reflectedProtectedAccessor_: boolean = false;
   protected accessor unusedProtectedAccessor_: string = '';
@@ -84,6 +86,10 @@ export class WithWebuiPluginLitMemberVisibilityViolationsElement extends
 
   protected usedInSubTemplateMethod_(): string {
     return 'sub';
+  }
+
+  protected usedInRepoSubTemplateMethod_(): string {
+    return 'repo-sub';
   }
 
   protected unusedProtectedMethod_(): string {

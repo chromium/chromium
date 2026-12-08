@@ -14,8 +14,12 @@ import path from 'node:path';
 // https://eslint.org/docs/latest/extend/selectors#known-issues
 // where forward slashes are not properly escaped in regular expressions
 // appearing in AST selectors.
-export const LIT_IMPORT_REGEX =
-    ['resources', 'lit', 'v3_0', 'lit.rollup.js$'].join('\\u002F');
+export const LIT_IMPORT_REGEX = [
+  '(?:resources|third_party)',
+  'lit',
+  'v3_0',
+  'lit.rollup.js$',
+].join('\\u002F');
 
 export const POLYMER_ELEMENT_EXTENDS_MIXIN_SELECTOR =
     'CallExpression[callee.name=/Mixin(Polymer)?$/][arguments.0.name="PolymerElement"]';
@@ -341,25 +345,43 @@ export function extractTemplateFromFile(
 export function extractTemplatesFromFile(
     templateFile: ts.SourceFile,
     context: TSESLint.RuleContext<string, readonly unknown[]>,
-    sourceFiles: ts.SourceFile[] = []): TSESTree.BlockStatement[] {
+    sourceFiles: ts.SourceFile[] = [],
+    visited: Set<ts.SourceFile> = new Set()): TSESTree.BlockStatement[] {
+  if (visited.has(templateFile)) {
+    return [];
+  }
+  visited.add(templateFile);
+
   const templateAst = parseSourceFile(templateFile, context);
   const blocks: TSESTree.BlockStatement[] = [];
-  const templateDir = path.posix.dirname(templateFile.fileName);
-  for (const statement of templateAst.body) {
-    if (isType(statement, Node.ImportDeclaration) &&
-        statement.importKind === 'value' && statement.specifiers.length > 0 &&
-        statement.source.value.endsWith('.html.js')) {
-      const subTemplateFilename = path.posix.join(
-          templateDir,
-          statement.source.value.replace(/\.html\.js$/, '.html.ts'));
-      const subTemplateFile =
-          sourceFiles.find(f => f.fileName === subTemplateFilename);
-      if (subTemplateFile) {
-        blocks.push(
-            ...extractTemplatesFromFile(subTemplateFile, context, sourceFiles));
+  if (sourceFiles.length > 0) {
+    const services = ESLintUtils.getParserServices(context);
+    const checker = services.program.getTypeChecker();
+    for (const statement of templateFile.statements) {
+      if (!ts.isImportDeclaration(statement) || !statement.importClause ||
+          statement.importClause.isTypeOnly ||
+          !ts.isStringLiteral(statement.moduleSpecifier) ||
+          !statement.moduleSpecifier.text.endsWith('.html.js')) {
+        continue;
       }
-      continue;
+      const {name, namedBindings} = statement.importClause;
+      const hasValueSpecifier = !!name ||
+          (!!namedBindings &&
+           (ts.isNamespaceImport(namedBindings) ||
+            namedBindings.elements.some(e => !e.isTypeOnly)));
+      if (!hasValueSpecifier) {
+        continue;
+      }
+      const symbol = checker.getSymbolAtLocation(statement.moduleSpecifier);
+      const subTemplateFile = symbol?.valueDeclaration;
+      if (subTemplateFile && ts.isSourceFile(subTemplateFile) &&
+          sourceFiles.includes(subTemplateFile)) {
+        blocks.push(...extractTemplatesFromFile(
+            subTemplateFile, context, sourceFiles, visited));
+      }
     }
+  }
+  for (const statement of templateAst.body) {
     const decl = isType(statement, Node.ExportNamedDeclaration) ?
         statement.declaration :
         statement;

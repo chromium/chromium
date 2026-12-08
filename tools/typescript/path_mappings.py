@@ -48,7 +48,11 @@ def _add_ui_webui_resources_mappings(path_mappings, root_gen_dir):
       (
         f'//resources/{c}/*',
         f'{root_gen_dir}/ui/webui/resources/tsc/{c}/*',
-      )
+      ),
+      (
+        f'ui/webui/resources/{c}/*',
+        f'{root_gen_dir}/ui/webui/resources/tsc/{c}/*',
+      ),
     ]
 
 
@@ -78,10 +82,8 @@ def _add_third_party_polymer_mappings(path_mappings, root_src_dir):
   path_mappings['//third_party/polymer/v3_0:library'] = [
     (
       '//resources/polymer/v3_0/polymer/polymer_bundled.min.js',
-      (
-        f'{root_src_dir}/third_party/polymer/v3_0/components-chromium/'
-        'polymer/polymer.d.ts'
-      ),
+      f'{root_src_dir}/third_party/polymer/v3_0/components-chromium/'
+      'polymer/polymer.d.ts',
     ),
     (
       '//resources/polymer/v3_0/*',
@@ -91,17 +93,18 @@ def _add_third_party_polymer_mappings(path_mappings, root_src_dir):
 
 
 def _add_third_party_d3_mappings(path_mappings, root_src_dir):
+  d3_d_ts = f'{root_src_dir}/third_party/d3/d3.d.ts'
   path_mappings['//third_party/d3:library'] = [
-    ('//resources/d3/d3.min.js', f'{root_src_dir}/third_party/d3/d3.d.ts'),
+    ('//resources/d3/d3.min.js', d3_d_ts),
+    ('third_party/d3/d3.min.js', d3_d_ts),
   ]
 
 
 def _add_third_party_lit_mappings(path_mappings, root_gen_dir):
+  lit_d_ts = f'{root_gen_dir}/third_party/lit/v3_0/lit.d.ts'
   path_mappings['//third_party/lit/v3_0:build_ts'] = [
-    (
-      '//resources/lit/v3_0/lit.rollup.js',
-      f'{root_gen_dir}/third_party/lit/v3_0/lit.d.ts',
-    ),
+    ('//resources/lit/v3_0/lit.rollup.js', lit_d_ts),
+    ('third_party/lit/v3_0/lit.rollup.js', lit_d_ts),
   ]
 
 
@@ -269,9 +272,9 @@ def main(argv):
       else 'chrome:'
     )
     for url, dir in mappings:
-      if args.webui_context_type != 'trusted_only':
+      if not url.startswith('//') or args.webui_context_type != 'trusted_only':
         path_mappings[url].append(os.path.join('./', dir).replace('\\', '/'))
-      if url.startswith("//") and args.webui_context_type != 'relative':
+      if url.startswith('//') and args.webui_context_type != 'relative':
         path_mappings[scheme + url].append(
           os.path.join('./', dir).replace('\\', '/')
         )

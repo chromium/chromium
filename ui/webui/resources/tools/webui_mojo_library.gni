@@ -68,12 +68,9 @@ template("webui_mojo_library") {
     visibility = [ ":${base_target_name}_ts" ]
   }
 
-  own_path_mappings = []
   mojo_js_files = []
   foreach(f, mojo_in_files) {
-    js_file = string_replace(f, ".ts", ".js")
-    mojo_js_files += [ js_file ]
-    own_path_mappings += [ "${repo_dir}/${js_file}|./${f}" ]
+    mojo_js_files += [ string_replace(f, ".ts", ".js") ]
   }
 
   minify = optimize_webui && (!defined(invoker.testonly) || !invoker.testonly)
@@ -102,7 +99,6 @@ template("webui_mojo_library") {
     ]
     path_mappings_file =
         "$target_gen_dir/path_mappings_${base_target_name}_path_map.json"
-    path_mappings = own_path_mappings
   }
 
   if (minify) {

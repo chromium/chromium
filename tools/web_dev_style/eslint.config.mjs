@@ -113,6 +113,11 @@ const noRestrictedImportsPaths = [
     message:
         'Prevent new composebox usage until it is cleaned up. See crbug.com/497887993.',
   },
+  {
+    name: 'ui/webui/resources/cr_components/composebox/composebox.js',
+    message:
+        'Prevent new composebox usage until it is cleaned up. See crbug.com/497887993.',
+  },
 ];
 
 export default [
@@ -490,6 +495,10 @@ export default [
               name: '//resources/js/load_time_data.js',
               message: 'Use $i18n{} or I18nMixin methods for strings. Use reactive properties for feature flags.',
             },
+            {
+              name: 'ui/webui/resources/js/load_time_data.js',
+              message: 'Use $i18n{} or I18nMixin methods for strings. Use reactive properties for feature flags.',
+            },
           ],
         }
       ],
@@ -549,6 +558,11 @@ export default [
           paths: [
             {
               name: 'chrome://resources/js/load_time_data.js',
+              importNames: ['loadTimeData'],
+              message: 'Import from chrome://settings/settings.js instead.',
+            },
+            {
+              name: 'ui/webui/resources/js/load_time_data.js',
               importNames: ['loadTimeData'],
               message: 'Import from chrome://settings/settings.js instead.',
             },
