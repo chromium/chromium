@@ -7,11 +7,17 @@
 
 #include <optional>
 
+#include "base/containers/span.h"
 #include "base/time/time.h"
 
 class GaiaId;
 class PrefService;
 class Profile;
+class ProfileAttributesEntry;
+
+namespace profile_metrics {
+enum class ProfileActivityThreshold;
+}  // namespace profile_metrics
 
 namespace signin_metrics {
 enum class AccessPoint;
@@ -24,6 +30,13 @@ enum class AccessPoint;
 // carries a tag. All functions are no-ops when
 // !BUILDFLAG(ENABLE_DICE_SUPPORT).
 namespace signin {
+
+// Records the `SigninPrefs::AccountSwitchingTag` (`kSwitchedFrom`,
+// `kSwitchedTo`, `kSwitchedBack`) for each active tagged profile in `entries`
+// for `activity_threshold`.
+void MaybeRecordAccountSwitchingActiveProfiles(
+    base::span<ProfileAttributesEntry* const> entries,
+    profile_metrics::ProfileActivityThreshold activity_threshold);
 
 // Records the number of days since the switch if `profile`'s primary account
 // carries a tag. Called on browser activation.

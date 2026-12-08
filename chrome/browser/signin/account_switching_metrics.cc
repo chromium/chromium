@@ -10,13 +10,17 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/profile_metrics/counts.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/gaia_id_hash.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -123,6 +127,34 @@ void MaybeRecordTagEnumeration(std::string_view histogram, Profile* profile) {
 
 }  // namespace
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+void MaybeRecordAccountSwitchingActiveProfiles(
+    base::span<ProfileAttributesEntry* const> entries,
+    profile_metrics::ProfileActivityThreshold activity_threshold) {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  std::vector<SigninPrefs::AccountSwitchingTag> active_tags;
+  for (const ProfileAttributesEntry* entry : entries) {
+    if (!entry) {
+      continue;
+    }
+    const SigninPrefs::AccountSwitchingTag tag =
+        entry->GetAccountSwitchingTag();
+    if (tag != SigninPrefs::AccountSwitchingTag::kNone &&
+        ProfileMetrics::IsProfileActive(entry, activity_threshold)) {
+      active_tags.push_back(tag);
+    }
+  }
+  if (active_tags.empty()) {
+    return;
+  }
+  const std::string histogram_name = base::StrCat(
+      {"Profile.ActiveProfiles.AccountSwitching",
+       profile_metrics::GetProfileActivityThresholdSuffix(activity_threshold)});
+  for (SigninPrefs::AccountSwitchingTag tag : active_tags) {
+    base::UmaHistogramEnumeration(histogram_name, tag);
+  }
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
 
 void MaybeRecordAccountSwitchingProfileActive(Profile* profile) {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)

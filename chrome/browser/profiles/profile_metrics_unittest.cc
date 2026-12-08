@@ -4,6 +4,7 @@
 
 #include "chrome/browser/profiles/profile_metrics.h"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,8 @@
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "content/public/test/browser_task_environment.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -407,3 +410,269 @@ TEST(ProfileMetricsTest, LogProfileAvatar) {
   histogram_tester.ExpectUniqueSample("Profile.Avatar",
                                       ProfileMetrics::AVATAR_ORIGAMI_CAT, 1);
 }
+
+TEST(ProfileMetricsTest, AccountSwitchingActiveProfilesUntaggedEmitsNothing) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingPrefServiceSimple prefs;
+  ProfileAttributesStorage::RegisterPrefs(prefs.registry());
+  const base::FilePath user_data_dir(FILE_PATH_LITERAL("/Foo"));
+  ProfileAttributesStorage storage(&prefs, user_data_dir);
+
+  // Empty storage emits nothing.
+  {
+    base::HistogramTester histogram_tester;
+    ProfileMetrics::LogNumberOfProfiles(&storage);
+    EXPECT_TRUE(
+        histogram_tester
+            .GetTotalCountsForPrefix("Profile.ActiveProfiles.AccountSwitching")
+            .empty());
+  }
+
+  // Active and inactive untagged profiles emit nothing.
+  for (int i = 0; i < 2; ++i) {
+    ProfileAttributesInitParams params;
+    params.profile_path = user_data_dir.AppendASCII(base::ToString(i));
+    params.profile_name = u"profile";
+    storage.AddProfile(std::move(params));
+  }
+  storage.GetProfileAttributesWithPath(user_data_dir.AppendASCII("0"))
+      ->SetActiveTimeToNow();
+
+  base::HistogramTester histogram_tester;
+  ProfileMetrics::LogNumberOfProfiles(&storage);
+  EXPECT_TRUE(
+      histogram_tester
+          .GetTotalCountsForPrefix("Profile.ActiveProfiles.AccountSwitching")
+          .empty());
+}
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+TEST(ProfileMetricsTest,
+     AccountSwitchingActiveProfilesTaggedButInactiveEmitsNothing) {
+  content::BrowserTaskEnvironment task_environment{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  TestingPrefServiceSimple prefs;
+  ProfileAttributesStorage::RegisterPrefs(prefs.registry());
+  const base::FilePath user_data_dir(FILE_PATH_LITERAL("/Foo"));
+  ProfileAttributesStorage storage(&prefs, user_data_dir);
+
+  ProfileAttributesInitParams params;
+  const base::FilePath profile_path = user_data_dir.AppendASCII("profile");
+  params.profile_path = profile_path;
+  params.profile_name = u"profile";
+  storage.AddProfile(std::move(params));
+  ProfileAttributesEntry* entry =
+      storage.GetProfileAttributesWithPath(profile_path);
+  ASSERT_NE(entry, nullptr);
+  entry->SetAccountSwitchingTag(SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+
+  base::HistogramTester histogram_tester;
+  ProfileMetrics::LogNumberOfProfiles(&storage);
+  EXPECT_TRUE(
+      histogram_tester
+          .GetTotalCountsForPrefix("Profile.ActiveProfiles.AccountSwitching")
+          .empty());
+}
+
+TEST(ProfileMetricsTest,
+     AccountSwitchingActiveProfilesEmitsPerActiveTaggedProfile) {
+  using Tag = SigninPrefs::AccountSwitchingTag;
+
+  static constexpr struct {
+    std::array<Tag, 4> active_tags;
+    int expected_from;
+    int expected_to;
+    int expected_back;
+  } kCases[] = {
+      // Single tag.
+      {{Tag::kSwitchedFrom, Tag::kNone, Tag::kNone, Tag::kNone}, 1, 0, 0},
+      // Two active profiles with the same tag emit two samples for that tag.
+      {{Tag::kSwitchedTo, Tag::kSwitchedTo, Tag::kNone, Tag::kNone}, 0, 2, 0},
+      // Multiple distinct tags emit one sample per active tagged profile.
+      {{Tag::kSwitchedFrom, Tag::kSwitchedTo, Tag::kNone, Tag::kNone}, 1, 1, 0},
+      {{Tag::kSwitchedBack, Tag::kSwitchedBack, Tag::kNone, Tag::kNone},
+       0,
+       0,
+       2},
+      {{Tag::kSwitchedFrom, Tag::kSwitchedTo, Tag::kSwitchedBack, Tag::kNone},
+       1,
+       1,
+       1},
+      // Mix of duplicate and distinct tags.
+      {{Tag::kSwitchedFrom, Tag::kSwitchedTo, Tag::kSwitchedTo,
+        Tag::kSwitchedBack},
+       1,
+       2,
+       1},
+  };
+
+  static constexpr std::array<const char*, 3> kHistograms = {
+      "Profile.ActiveProfiles.AccountSwitching.1Day",
+      "Profile.ActiveProfiles.AccountSwitching.7Days",
+      "Profile.ActiveProfiles.AccountSwitching",
+  };
+
+  content::BrowserTaskEnvironment task_environment{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  const base::FilePath user_data_dir(FILE_PATH_LITERAL("/Foo"));
+
+  for (const auto& test_case : kCases) {
+    TestingPrefServiceSimple prefs;
+    ProfileAttributesStorage::RegisterPrefs(prefs.registry());
+    ProfileAttributesStorage storage(&prefs, user_data_dir);
+
+    for (size_t i = 0; i < test_case.active_tags.size(); ++i) {
+      ProfileAttributesInitParams params;
+      const base::FilePath path = user_data_dir.AppendASCII(base::ToString(i));
+      params.profile_path = path;
+      params.profile_name = u"profile";
+      storage.AddProfile(std::move(params));
+      ProfileAttributesEntry* entry =
+          storage.GetProfileAttributesWithPath(path);
+      ASSERT_NE(entry, nullptr);
+      entry->SetAccountSwitchingTag(test_case.active_tags[i]);
+      entry->SetActiveTimeToNow();
+    }
+
+    base::HistogramTester histogram_tester;
+    ProfileMetrics::LogNumberOfProfiles(&storage);
+    const int expected_total = test_case.expected_from + test_case.expected_to +
+                               test_case.expected_back;
+    for (const char* histogram : kHistograms) {
+      histogram_tester.ExpectBucketCount(histogram, Tag::kNone, 0);
+      histogram_tester.ExpectBucketCount(histogram, Tag::kSwitchedFrom,
+                                         test_case.expected_from);
+      histogram_tester.ExpectBucketCount(histogram, Tag::kSwitchedTo,
+                                         test_case.expected_to);
+      histogram_tester.ExpectBucketCount(histogram, Tag::kSwitchedBack,
+                                         test_case.expected_back);
+      histogram_tester.ExpectTotalCount(histogram, expected_total);
+    }
+  }
+}
+
+TEST(ProfileMetricsTest, AccountSwitchingActiveProfilesTimeWindows) {
+  using Tag = SigninPrefs::AccountSwitchingTag;
+
+  content::BrowserTaskEnvironment task_environment{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  TestingPrefServiceSimple prefs;
+  ProfileAttributesStorage::RegisterPrefs(prefs.registry());
+  const base::FilePath user_data_dir(FILE_PATH_LITERAL("/Foo"));
+  ProfileAttributesStorage storage(&prefs, user_data_dir);
+
+  auto add_tagged_profile = [&](const std::string& name, Tag tag) {
+    ProfileAttributesInitParams params;
+    const base::FilePath path = user_data_dir.AppendASCII(name);
+    params.profile_path = path;
+    params.profile_name = u"profile";
+    storage.AddProfile(std::move(params));
+    ProfileAttributesEntry* entry = storage.GetProfileAttributesWithPath(path);
+    CHECK(entry);
+    entry->SetAccountSwitchingTag(tag);
+    entry->SetActiveTimeToNow();
+  };
+
+  // T=0: SwitchedFrom active.
+  add_tagged_profile("from", Tag::kSwitchedFrom);
+  // T=2d: SwitchedTo active.
+  task_environment.FastForwardBy(base::Days(2));
+  add_tagged_profile("to", Tag::kSwitchedTo);
+  // T=8d: SwitchedBack active.
+  task_environment.FastForwardBy(base::Days(6));
+  add_tagged_profile("back", Tag::kSwitchedBack);
+
+  // At T=8d: ages are from=8d, to=6d, back=0d.
+  {
+    base::HistogramTester histogram_tester;
+    ProfileMetrics::LogNumberOfProfiles(&storage);
+    histogram_tester.ExpectUniqueSample(
+        "Profile.ActiveProfiles.AccountSwitching.1Day", Tag::kSwitchedBack, 1);
+
+    histogram_tester.ExpectBucketCount(
+        "Profile.ActiveProfiles.AccountSwitching.7Days", Tag::kSwitchedTo, 1);
+    histogram_tester.ExpectBucketCount(
+        "Profile.ActiveProfiles.AccountSwitching.7Days", Tag::kSwitchedBack, 1);
+    histogram_tester.ExpectTotalCount(
+        "Profile.ActiveProfiles.AccountSwitching.7Days", 2);
+
+    histogram_tester.ExpectBucketCount(
+        "Profile.ActiveProfiles.AccountSwitching", Tag::kSwitchedFrom, 1);
+    histogram_tester.ExpectBucketCount(
+        "Profile.ActiveProfiles.AccountSwitching", Tag::kSwitchedTo, 1);
+    histogram_tester.ExpectBucketCount(
+        "Profile.ActiveProfiles.AccountSwitching", Tag::kSwitchedBack, 1);
+    histogram_tester.ExpectTotalCount("Profile.ActiveProfiles.AccountSwitching",
+                                      3);
+  }
+
+  // At T=10d: ages are from=10d, to=8d, back=2d.
+  task_environment.FastForwardBy(base::Days(2));
+  {
+    base::HistogramTester histogram_tester;
+    ProfileMetrics::LogNumberOfProfiles(&storage);
+    histogram_tester.ExpectTotalCount(
+        "Profile.ActiveProfiles.AccountSwitching.1Day", 0);
+    histogram_tester.ExpectUniqueSample(
+        "Profile.ActiveProfiles.AccountSwitching.7Days", Tag::kSwitchedBack, 1);
+    histogram_tester.ExpectBucketCount(
+        "Profile.ActiveProfiles.AccountSwitching", Tag::kSwitchedFrom, 1);
+    histogram_tester.ExpectBucketCount(
+        "Profile.ActiveProfiles.AccountSwitching", Tag::kSwitchedTo, 1);
+    histogram_tester.ExpectBucketCount(
+        "Profile.ActiveProfiles.AccountSwitching", Tag::kSwitchedBack, 1);
+    histogram_tester.ExpectTotalCount("Profile.ActiveProfiles.AccountSwitching",
+                                      3);
+  }
+
+  // At T=31d: ages are from=31d, to=29d, back=23d.
+  task_environment.FastForwardBy(base::Days(21));
+  {
+    base::HistogramTester histogram_tester;
+    ProfileMetrics::LogNumberOfProfiles(&storage);
+    histogram_tester.ExpectTotalCount(
+        "Profile.ActiveProfiles.AccountSwitching.1Day", 0);
+    histogram_tester.ExpectTotalCount(
+        "Profile.ActiveProfiles.AccountSwitching.7Days", 0);
+    histogram_tester.ExpectUniqueSample(
+        "Profile.ActiveProfiles.AccountSwitching", Tag::kSwitchedBack, 1);
+  }
+
+  // At T=37d: ages are from=37d, to=35d, back=29d (all inactive -> no samples).
+  task_environment.FastForwardBy(base::Days(6));
+  {
+    base::HistogramTester histogram_tester;
+    ProfileMetrics::LogNumberOfProfiles(&storage);
+    EXPECT_TRUE(
+        histogram_tester
+            .GetTotalCountsForPrefix("Profile.ActiveProfiles.AccountSwitching")
+            .empty());
+  }
+}
+#else
+TEST(ProfileMetricsTest, AccountSwitchingActiveProfilesNoOpWithoutDice) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingPrefServiceSimple prefs;
+  ProfileAttributesStorage::RegisterPrefs(prefs.registry());
+  const base::FilePath user_data_dir(FILE_PATH_LITERAL("/Foo"));
+  ProfileAttributesStorage storage(&prefs, user_data_dir);
+
+  ProfileAttributesInitParams params;
+  const base::FilePath profile_path = user_data_dir.AppendASCII("profile");
+  params.profile_path = profile_path;
+  params.profile_name = u"profile";
+  storage.AddProfile(std::move(params));
+  ProfileAttributesEntry* entry =
+      storage.GetProfileAttributesWithPath(profile_path);
+  ASSERT_NE(entry, nullptr);
+  entry->SetAccountSwitchingTag(SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+  entry->SetActiveTimeToNow();
+
+  base::HistogramTester histogram_tester;
+  ProfileMetrics::LogNumberOfProfiles(&storage);
+  EXPECT_TRUE(
+      histogram_tester
+          .GetTotalCountsForPrefix("Profile.ActiveProfiles.AccountSwitching")
+          .empty());
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)

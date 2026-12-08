@@ -87,6 +87,22 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/profile_metrics/state.h:StateSuffix) -->
 
+<histogram
+    name="Profile.ActiveProfiles.AccountSwitching{ProfileActivityThreshold}"
+    enum="AccountSwitchingTag" expires_after="2027-12-01">
+  <owner>pmeuleman@chromium.org</owner>
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records the AccountSwitchingTag (SwitchedFrom, SwitchedTo, SwitchedBack) for
+    each active profile in the last {ProfileActivityThreshold} (Desktop only).
+    Emitted alongside Profile.NumberOfActiveProfiles. Tags reflect each
+    profile's primary account as cached in Local State when last loaded; None is
+    never recorded.
+  </summary>
+  <token key="ProfileActivityThreshold" variants="ProfileActivityThreshold"/>
+</histogram>
+
 <histogram name="Profile.AddNewUser" enum="ProfileAddNewUser"
     expires_after="2027-06-06">
   <owner>rogerta@chromium.org</owner>

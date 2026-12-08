@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_PROFILE_METRICS_COUNTS_H_
 #define COMPONENTS_PROFILE_METRICS_COUNTS_H_
 
+#include <string_view>
+
 #include "base/metrics/histogram_base.h"
 
 namespace profile_metrics {
@@ -22,6 +24,11 @@ enum class ProfileActivityThreshold {
   kDuration7Days,
   kDuration28Days,  // Used as the default threshold check.
 };
+
+// Returns the histogram name suffix corresponding to `activity_threshold`
+// (`".1Day"`, `".7Days"`, or `""` for 28 days).
+std::string_view GetProfileActivityThresholdSuffix(
+    ProfileActivityThreshold activity_threshold);
 
 void LogTotalNumberOfProfiles(base::HistogramBase::Sample32 number_of_profiles);
 // Logs metrics related to `counts`. If `counts.total` is 0, nothing is

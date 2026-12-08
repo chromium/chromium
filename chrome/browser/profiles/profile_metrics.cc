@@ -17,6 +17,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/common/chrome_constants.h"
 #include "components/profile_metrics/counts.h"
 
@@ -214,6 +215,8 @@ void ProfileMetrics::LogNumberOfProfiles(ProfileAttributesStorage* storage) {
     profile_metrics::Counts counts =
         CountProfileInformation(storage, activity_threshold);
     profile_metrics::LogProfileMetricsCounts(counts, activity_threshold);
+    signin::MaybeRecordAccountSwitchingActiveProfiles(
+        storage->GetAllProfilesAttributes(), activity_threshold);
   }
 }
 

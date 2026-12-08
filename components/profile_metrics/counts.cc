@@ -4,28 +4,26 @@
 
 #include "components/profile_metrics/counts.h"
 
+#include <string_view>
+
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 
 namespace profile_metrics {
 
-namespace {
-
-std::string GetHistogramSuffix(
-    profile_metrics::ProfileActivityThreshold activity_threshold) {
+std::string_view GetProfileActivityThresholdSuffix(
+    ProfileActivityThreshold activity_threshold) {
   switch (activity_threshold) {
       // LINT.IfChange(ProfileActivityThreshold)
-    case profile_metrics::ProfileActivityThreshold::kDuration1Day:
+    case ProfileActivityThreshold::kDuration1Day:
       return ".1Day";
-    case profile_metrics::ProfileActivityThreshold::kDuration7Days:
+    case ProfileActivityThreshold::kDuration7Days:
       return ".7Days";
-    case profile_metrics::ProfileActivityThreshold::kDuration28Days:
+    case ProfileActivityThreshold::kDuration28Days:
       return "";
       // LINT.ThenChange(//tools/metrics/histograms/metadata/profile/histograms.xml:ProfileActivityThreshold)
   }
 }
-
-}  // namespace
 
 void LogTotalNumberOfProfiles(
     base::HistogramBase::Sample32 number_of_profiles) {
@@ -39,7 +37,8 @@ void LogProfileMetricsCounts(const Counts& counts,
     return;
   }
 
-  std::string histogram_suffix = GetHistogramSuffix(activity_threshold);
+  std::string_view histogram_suffix =
+      GetProfileActivityThresholdSuffix(activity_threshold);
   base::UmaHistogramCounts100(
       base::StrCat({"Profile.NumberOfManagedProfiles", histogram_suffix}),
       counts.supervised);

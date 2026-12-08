@@ -19,6 +19,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/tribool.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -243,6 +244,10 @@ class ProfileAttributesEntry {
   // Returns the cached AI subscription tier of this profile.
   int GetAiSubscriptionTier() const;
 
+  // Returns the cached Smart Account Switching tag of this profile's primary
+  // account, or `kNone` if unset or invalid.
+  SigninPrefs::AccountSwitchingTag GetAccountSwitchingTag() const;
+
   // |is_using_default| should be set to false for non default profile names.
   void SetLocalProfileName(const std::u16string& name, bool is_default_name);
   void SetEnterpriseProfileLabel(const std::u16string& name);
@@ -289,6 +294,8 @@ class ProfileAttributesEntry {
   void SetIsGlicEligible(bool value);
 
   void SetAiSubscriptionTier(int tier);
+
+  void SetAccountSwitchingTag(SigninPrefs::AccountSwitchingTag tag);
 
   // Lock/Unlock the profile, should be called only if force-sign-in is enabled.
   void LockForceSigninProfile(bool is_lock);

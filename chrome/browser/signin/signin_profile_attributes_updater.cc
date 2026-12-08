@@ -6,11 +6,13 @@
 
 #include <string>
 
+#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/common/pref_names.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -27,6 +29,14 @@ SigninProfileAttributesUpdater::SigninProfileAttributesUpdater(
   CHECK(identity_manager_, base::NotFatalUntil::M162);
   CHECK(profile_attributes_storage_, base::NotFatalUntil::M162);
   identity_manager_observation_.Observe(identity_manager_.get());
+  if (prefs_) {
+    pref_change_registrar_.Init(prefs_);
+    SigninPrefs::ObserveSigninPrefsChanges(
+        pref_change_registrar_,
+        base::BindRepeating(
+            &SigninProfileAttributesUpdater::UpdateAccountSwitchingTag,
+            base::Unretained(this)));
+  }
 
   UpdateProfileAttributes();
 }
@@ -35,6 +45,7 @@ SigninProfileAttributesUpdater::~SigninProfileAttributesUpdater() = default;
 
 void SigninProfileAttributesUpdater::Shutdown() {
   identity_manager_observation_.Reset();
+  pref_change_registrar_.Reset();
 }
 
 void SigninProfileAttributesUpdater::UpdateProfileAttributes() {
@@ -65,6 +76,24 @@ void SigninProfileAttributesUpdater::UpdateProfileAttributes() {
         account_info.gaia, base::UTF8ToUTF16(account_info.email),
         identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSync));
   }
+
+  UpdateAccountSwitchingTag();
+}
+
+void SigninProfileAttributesUpdater::UpdateAccountSwitchingTag() {
+  ProfileAttributesEntry* entry =
+      profile_attributes_storage_->GetProfileAttributesWithPath(profile_path_);
+  if (!entry) {
+    return;
+  }
+
+  CoreAccountInfo account_info =
+      identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  const SigninPrefs::AccountSwitchingTag tag =
+      (account_info.IsEmpty() || !prefs_)
+          ? SigninPrefs::AccountSwitchingTag::kNone
+          : SigninPrefs(*prefs_).GetAccountSwitchingTag(account_info.gaia);
+  entry->SetAccountSwitchingTag(tag);
 }
 
 void SigninProfileAttributesUpdater::OnPrimaryAccountChanged(

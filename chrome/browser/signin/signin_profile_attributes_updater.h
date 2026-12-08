@@ -9,6 +9,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 
@@ -40,6 +41,9 @@ class SigninProfileAttributesUpdater
   // Updates the profile attributes on signin and signout events.
   void UpdateProfileAttributes();
 
+  // Updates the cached Smart Account Switching tag in `ProfileAttributesEntry`.
+  void UpdateAccountSwitchingTag();
+
   // IdentityManager::Observer:
   void OnPrimaryAccountChanged(
       const signin::PrimaryAccountChangeEvent& event) override;
@@ -51,6 +55,7 @@ class SigninProfileAttributesUpdater
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
+  PrefChangeRegistrar pref_change_registrar_;
 };
 
 #endif  // CHROME_BROWSER_SIGNIN_SIGNIN_PROFILE_ATTRIBUTES_UPDATER_H_

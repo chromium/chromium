@@ -4,18 +4,27 @@
 
 #include "chrome/browser/signin/signin_profile_attributes_updater.h"
 
+#include <optional>
+#include <utility>
+
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
+#include "chrome/browser/signin/signin_profile_attributes_updater_factory.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/keyed_service/content/browser_context_keyed_service_factory.h"
+#include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync_preferences/pref_service_syncable.h"
@@ -74,9 +83,15 @@ class SigninProfileAttributesUpdaterTest : public testing::Test {
 
     ASSERT_TRUE(profile_manager_.SetUp());
     std::string name = "profile_name";
-    profile_ = profile_manager_.CreateTestingProfile(
-        name, /*prefs=*/nullptr, base::UTF8ToUTF16(name), 0,
-        TestingProfile::TestingFactories());
+    // Disable the factory-created updater so
+    // `signin_profile_attributes_updater_` (wired to `identity_test_env_`) is
+    // the sole updater for `profile_`.
+    TestingProfile::TestingFactories factories;
+    factories.emplace_back(SigninProfileAttributesUpdaterFactory::GetInstance(),
+                           BrowserContextKeyedServiceFactory::TestingFactory());
+    profile_ = profile_manager_.CreateTestingProfile(name, /*prefs=*/nullptr,
+                                                     base::UTF8ToUTF16(name), 0,
+                                                     std::move(factories));
 
     RecreateSigninProfileAttributesUpdater();
   }
@@ -218,4 +233,148 @@ TEST_F(SigninProfileAttributesUpdaterWithForceSigninTest, IsSigninRequired) {
   EXPECT_EQ(entry->GetSigninState(), SigninState::kNotSignedIn);
   EXPECT_TRUE(entry->IsSigninRequired());
 }
+
+TEST_F(SigninProfileAttributesUpdaterTest, AccountSwitchingTagStartupRefresh) {
+  ProfileAttributesEntry* entry =
+      profile_manager_.profile_attributes_storage()
+          ->GetProfileAttributesWithPath(profile_->GetPath());
+  ASSERT_NE(entry, nullptr);
+
+  // Set up a signed-in account with a tag in `SigninPrefs` before creating the
+  // updater (simulating startup on an existing tagged profile).
+  signin_profile_attributes_updater_.reset();
+  const AccountInfo account_info =
+      identity_test_env_.MakePrimaryAccountAvailable(
+          kEmail, signin::ConsentLevel::kSignin);
+  SigninPrefs(*profile_->GetPrefs())
+      .SetAccountSwitchingTag(account_info.GetGaiaId(),
+                              SigninPrefs::AccountSwitchingTag::kSwitchedTo,
+                              base::Time::Now());
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  RecreateSigninProfileAttributesUpdater();
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+
+  // Startup on a signed-out profile clears any stale Local State tag.
+  signin_profile_attributes_updater_.reset();
+  identity_test_env_.ClearPrimaryAccount();
+  entry->SetAccountSwitchingTag(
+      SigninPrefs::AccountSwitchingTag::kSwitchedFrom);
+  RecreateSigninProfileAttributesUpdater();
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+}
+
+TEST_F(SigninProfileAttributesUpdaterTest,
+       AccountSwitchingTagLiveSyncAndSignout) {
+  ProfileAttributesEntry* entry =
+      profile_manager_.profile_attributes_storage()
+          ->GetProfileAttributesWithPath(profile_->GetPath());
+  ASSERT_NE(entry, nullptr);
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  const GaiaId original_gaia_id =
+      identity_test_env_
+          .MakePrimaryAccountAvailable("original@example.com",
+                                       signin::ConsentLevel::kSignin)
+          .GetGaiaId();
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  // Live `SigninPrefs` writes immediately refresh `ProfileAttributesEntry`.
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+  signin_prefs.SetAccountSwitchingTag(
+      original_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedFrom,
+      base::Time::Now());
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kSwitchedFrom);
+
+  signin_prefs.SetAccountSwitchingTag(
+      original_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedBack,
+      base::Time::Now());
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+
+  // Sign-out resets the cached tag to `kNone`; signing back in restores it.
+  identity_test_env_.ClearPrimaryAccount();
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  identity_test_env_.MakePrimaryAccountAvailable("original@example.com",
+                                                 signin::ConsentLevel::kSignin);
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+
+  // Switching to an untagged third account resets the cached tag to `kNone`.
+  identity_test_env_.MakePrimaryAccountAvailable("other@example.com",
+                                                 signin::ConsentLevel::kSignin);
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  // Live clearing of tags in `SigninPrefs` immediately resets the cached tag.
+  identity_test_env_.MakePrimaryAccountAvailable("original@example.com",
+                                                 signin::ConsentLevel::kSignin);
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+  signin_prefs.ClearAllAccountSwitchingTags();
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  // After `Shutdown()`, further `SigninPrefs` writes are no longer observed.
+  static_cast<KeyedService*>(signin_profile_attributes_updater_.get())
+      ->Shutdown();
+  signin_prefs.SetAccountSwitchingTag(
+      original_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedTo,
+      base::Time::Now());
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+}
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+TEST_F(SigninProfileAttributesUpdaterTest,
+       AccountSwitchingTagFollowsMetricsWriters) {
+  ProfileAttributesEntry* entry =
+      profile_manager_.profile_attributes_storage()
+          ->GetProfileAttributesWithPath(profile_->GetPath());
+  ASSERT_NE(entry, nullptr);
+
+  const GaiaId original_gaia_id =
+      identity_test_env_
+          .MakePrimaryAccountAvailable("original@example.com",
+                                       signin::ConsentLevel::kSignin)
+          .GetGaiaId();
+  const GaiaId target_gaia_id =
+      identity_test_env_
+          .MakePrimaryAccountAvailable("target@example.com",
+                                       signin::ConsentLevel::kSignin)
+          .GetGaiaId();
+
+  signin::MarkInProfileAccountSwitch(*profile_->GetPrefs(), original_gaia_id,
+                                     target_gaia_id, base::Time::Now());
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+
+  // Switching back to the original account updates the tag to `kSwitchedBack`.
+  identity_test_env_.MakePrimaryAccountAvailable("original@example.com",
+                                                 signin::ConsentLevel::kSignin);
+  signin::OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(),
+                                              original_gaia_id, std::nullopt);
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+
+  // Switching to an unrelated third account clears all tags.
+  const GaiaId other_gaia_id =
+      identity_test_env_
+          .MakePrimaryAccountAvailable("other@example.com",
+                                       signin::ConsentLevel::kSignin)
+          .GetGaiaId();
+  signin::OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(),
+                                              other_gaia_id, std::nullopt);
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 #endif  // !BUILDFLAG(IS_CHROMEOS)

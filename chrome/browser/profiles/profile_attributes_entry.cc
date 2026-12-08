@@ -63,6 +63,7 @@ const char kProfileManagementId[] = "profile_management_id";
 const char kProfileManagementOidcState[] = "profile_management_oidc_state";
 const char kUserAcceptedAccountManagement[] =
     "user_accepted_account_management";
+constexpr char kAccountSwitchingTagKey[] = "account_switching_tag";
 
 // Avatar info.
 const char kLastDownloadedGAIAPictureUrlWithSizeKey[] =
@@ -640,6 +641,16 @@ int ProfileAttributesEntry::GetAiSubscriptionTier() const {
   return GetInteger(kAiSubscriptionKey);
 }
 
+SigninPrefs::AccountSwitchingTag
+ProfileAttributesEntry::GetAccountSwitchingTag() const {
+  int value = GetInteger(kAccountSwitchingTagKey);
+  if (value < 0 ||
+      value > std::to_underlying(SigninPrefs::AccountSwitchingTag::kMaxValue)) {
+    return SigninPrefs::AccountSwitchingTag::kNone;
+  }
+  return static_cast<SigninPrefs::AccountSwitchingTag>(value);
+}
+
 void ProfileAttributesEntry::SetIsGlicEligible(bool value) {
   if (SetBool(kIsGlicEligible, value)) {
     profile_attributes_storage_->NotifyProfileIsGlicEligibleChanged(
@@ -653,6 +664,15 @@ void ProfileAttributesEntry::SetAiSubscriptionTier(int tier) {
   if (old_value != tier) {
     profile_attributes_storage_->NotifyProfileAiSubscriptionTierUpdated(
         profile_path_, tier);
+  }
+}
+
+void ProfileAttributesEntry::SetAccountSwitchingTag(
+    SigninPrefs::AccountSwitchingTag tag) {
+  if (tag == SigninPrefs::AccountSwitchingTag::kNone) {
+    ClearValue(kAccountSwitchingTagKey);
+  } else {
+    SetInteger(kAccountSwitchingTagKey, std::to_underlying(tag));
   }
 }
 
