@@ -7,11 +7,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <cfenv>
 #include <limits>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/process/process.h"
 #include "base/synchronization/waitable_event.h"
@@ -848,6 +851,10 @@ TEST(PlatformThreadTidCacheTest, MainThreadSecond) {
 #if BUILDFLAG(IS_ANDROID)
 
 namespace {
+constexpr uint64_t kLittleFreq = 1000000;
+constexpr uint64_t kMidFreq = 2000000;
+constexpr uint64_t kBigFreq = 3000000;
+
 // Helper function to put all the UNSAFE_BUFFERS() in a single place.
 int NumberOfAllowedProcessors() {
   cpu_set_t cpuset;
@@ -857,6 +864,53 @@ int NumberOfAllowedProcessors() {
   EXPECT_EQ(0, sched_getaffinity(0, sizeof(cpu_set_t), &cpuset));
   return UNSAFE_BUFFERS(CPU_COUNT(&cpuset));
 }
+
+bool IsCpuInSet(int cpu, const cpu_set_t& cpuset) {
+  static_assert(std::endian::native == std::endian::little);
+  CHECK_GE(cpu, 0);
+  const auto bytes = byte_span_from_ref(cpuset);
+  const size_t byte_index = static_cast<size_t>(cpu) / 8;
+  const uint8_t bit_mask = static_cast<uint8_t>(1u << (cpu % 8));
+  return byte_index < bytes.size() && (bytes[byte_index] & bit_mask) != 0;
+}
+
+std::vector<int> GetCurrentAllowedCpus() {
+  cpu_set_t cpuset{};
+  EXPECT_EQ(0, sched_getaffinity(0, sizeof(cpu_set_t), &cpuset));
+  std::vector<int> cpus;
+  const int num_cpus = std::min(SysInfo::NumberOfProcessors(), CPU_SETSIZE);
+  for (int i = 0; i < num_cpus; ++i) {
+    if (IsCpuInSet(i, cpuset)) {
+      cpus.push_back(i);
+    }
+  }
+  return cpus;
+}
+
+// Restores both `g_max_frequency_per_processor_override` and the calling
+// thread's initial kernel CPU affinity mask on scope exit so early `ASSERT_*`
+// returns cannot dangle stack pointers or leak restricted masks across tests.
+class ScopedMaxFrequencyOverride {
+ public:
+  explicit ScopedMaxFrequencyOverride(std::vector<uint64_t>* frequencies) {
+    has_original_cpuset_ =
+        sched_getaffinity(0, sizeof(cpu_set_t), &original_cpuset_) == 0;
+    SetMaxFrequencyPerProcessorOverrideForTesting(frequencies);
+  }
+  ScopedMaxFrequencyOverride(const ScopedMaxFrequencyOverride&) = delete;
+  ScopedMaxFrequencyOverride& operator=(const ScopedMaxFrequencyOverride&) =
+      delete;
+  ~ScopedMaxFrequencyOverride() {
+    SetMaxFrequencyPerProcessorOverrideForTesting(nullptr);
+    if (has_original_cpuset_) {
+      sched_setaffinity(0, sizeof(cpu_set_t), &original_cpuset_);
+    }
+  }
+
+ private:
+  cpu_set_t original_cpuset_{};
+  bool has_original_cpuset_ = false;
+};
 }  // namespace
 
 TEST(PlatformThreadCpuAffinity, DefaultToAllCores) {
@@ -990,6 +1044,97 @@ TEST(PlatformThreadCpuAffinity, IsEligibleForCoreAffinityPolicy) {
       IsEligibleForCoreAffinityPolicy(CoreAffinityPolicy::kMidAndBigCores));
 
   SetMaxFrequencyPerProcessorOverrideForTesting(nullptr);
+}
+
+TEST(PlatformThreadCpuAffinity, SetThreadCoreAffinityPolicy) {
+  const std::vector<int> initial_cpus = GetCurrentAllowedCpus();
+  if (initial_cpus.size() < 3) {
+    GTEST_SKIP() << "Requires >= 3 allowed online CPUs to verify masks.";
+  }
+
+  // Assign the first allowed CPU to LITTLE, the last to Big, and the rest to
+  // Mid.
+  std::vector<uint64_t> fake_frequencies(
+      static_cast<size_t>(SysInfo::NumberOfProcessors()), kLittleFreq);
+  for (int cpu : initial_cpus) {
+    fake_frequencies[static_cast<size_t>(cpu)] = kMidFreq;
+  }
+  fake_frequencies[static_cast<size_t>(initial_cpus.front())] = kLittleFreq;
+  fake_frequencies[static_cast<size_t>(initial_cpus.back())] = kBigFreq;
+
+  // `kMidAndBigCores` requires >= 4 non-little cores. On 3- or 4-vCPU bots,
+  // pad with non-existent Mid indices; `sched_setaffinity()` ignores them as
+  // long as at least one online CPU is in the mask.
+  constexpr size_t kMinNonLittleCores = 4;
+  const size_t non_little_cores = initial_cpus.size() - 1;
+  if (non_little_cores < kMinNonLittleCores) {
+    fake_frequencies.resize(
+        fake_frequencies.size() + (kMinNonLittleCores - non_little_cores),
+        kMidFreq);
+  }
+  if (fake_frequencies.size() > CPU_SETSIZE) {
+    GTEST_SKIP();
+  }
+
+  ScopedMaxFrequencyOverride scoped_override(&fake_frequencies);
+  ASSERT_TRUE(
+      IsEligibleForCoreAffinityPolicy(CoreAffinityPolicy::kMidAndBigCores));
+
+  const PlatformThreadId tid = PlatformThread::CurrentId();
+  const std::vector<int> mid_and_big(initial_cpus.begin() + 1,
+                                     initial_cpus.end());
+  const std::vector<int> little_and_mid(initial_cpus.begin(),
+                                        initial_cpus.end() - 1);
+
+  EXPECT_TRUE(
+      SetThreadCoreAffinityPolicy(tid, CoreAffinityPolicy::kMidAndBigCores));
+  EXPECT_EQ(mid_and_big, GetCurrentAllowedCpus());
+
+  EXPECT_TRUE(
+      SetThreadCoreAffinityPolicy(tid, CoreAffinityPolicy::kLittleAndMidCores));
+  EXPECT_EQ(little_and_mid, GetCurrentAllowedCpus());
+
+  EXPECT_TRUE(SetThreadCoreAffinityPolicy(tid, CoreAffinityPolicy::kAllCores));
+  EXPECT_EQ(initial_cpus, GetCurrentAllowedCpus());
+}
+
+TEST(PlatformThreadCpuAffinity, SetThreadCoreAffinityPolicyNoopWhenIneligible) {
+  // Only two core types.
+  std::vector<uint64_t> fake_frequencies = {1000, 1000, 2000, 2000, 2000, 2000};
+  ScopedMaxFrequencyOverride scoped_override(&fake_frequencies);
+  ASSERT_FALSE(
+      IsEligibleForCoreAffinityPolicy(CoreAffinityPolicy::kMidAndBigCores));
+
+  const int initial_allowed = NumberOfAllowedProcessors();
+  EXPECT_FALSE(SetThreadCoreAffinityPolicy(
+      PlatformThread::CurrentId(), CoreAffinityPolicy::kMidAndBigCores));
+  EXPECT_EQ(initial_allowed, NumberOfAllowedProcessors());
+}
+
+TEST(PlatformThreadCpuAffinity,
+     SetThreadCoreAffinityPolicyReturnsFalseOnEmptyOnlineIntersection) {
+  const int num_cpus = SysInfo::NumberOfProcessors();
+  if (num_cpus <= 0 || num_cpus + 4 > CPU_SETSIZE) {
+    GTEST_SKIP();
+  }
+
+  // Place all online CPUs (`0..num_cpus-1`) in the LITTLE cluster and 4
+  // non-existent CPU indices (`num_cpus..num_cpus+3`) in Mid/Big clusters to
+  // simulate a process transiently restricted to a LITTLE-only Android cpuset.
+  std::vector<uint64_t> fake_frequencies(static_cast<size_t>(num_cpus),
+                                         kLittleFreq);
+  fake_frequencies.insert(fake_frequencies.end(),
+                          {kMidFreq, kMidFreq, kMidFreq, kBigFreq});
+  ScopedMaxFrequencyOverride scoped_override(&fake_frequencies);
+  ASSERT_TRUE(
+      IsEligibleForCoreAffinityPolicy(CoreAffinityPolicy::kMidAndBigCores));
+
+  const std::vector<int> initial_cpus = GetCurrentAllowedCpus();
+  // `sched_setaffinity` fails with `EINVAL` without tripping `DPCHECK` and
+  // leaves the thread's existing affinity mask intact.
+  EXPECT_FALSE(SetThreadCoreAffinityPolicy(
+      PlatformThread::CurrentId(), CoreAffinityPolicy::kMidAndBigCores));
+  EXPECT_EQ(initial_cpus, GetCurrentAllowedCpus());
 }
 
 TEST(PlatformThreadTest, AndroidThreadPriorityInitializeFeatures) {

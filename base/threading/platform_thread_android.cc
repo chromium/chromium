@@ -21,6 +21,7 @@
 
 #include "base/android/android_info.h"
 #include "base/android/jni_android.h"
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
@@ -178,6 +179,30 @@ SetAffinityMask GetCachedAffinityMask(CoreAffinityPolicy policy) {
   }
 }
 
+bool ApplyCoreAffinityPolicy(PlatformThreadId thread_id,
+                             CoreAffinityPolicy policy) {
+  SetAffinityMask mask = GetCachedAffinityMask(policy);
+
+  if (!mask.mask) {
+    return false;
+  }
+
+  TRACE_EVENT("base", "SetAffinity", "count", mask.count, "allowed",
+              mask.allowed_count);
+  // If the call fails, it's not a correctness issue. However we want to catch
+  // the sandbox returning EPERM.
+  //
+  // EINVAL is expected with `kMidAndBigCores`: the mask may not contain any CPU
+  // that the thread can currently use, for instance while the process is in a
+  // cpuset limited to the little core cluster. The affinity is then left
+  // unchanged, and the caller can try again later.
+  int retval =
+      sched_setaffinity(thread_id.raw(), sizeof(*mask.mask), &*mask.mask);
+  DPCHECK(!retval ||
+          (errno == EINVAL && policy == CoreAffinityPolicy::kMidAndBigCores));
+  return !retval;
+}
+
 }  // namespace
 
 void SetMaxFrequencyPerProcessorOverrideForTesting(
@@ -193,30 +218,24 @@ bool IsEligibleForBigCoreAffinityChange() {
 void SetCanRunOnBigCore(PlatformThreadId thread_id, bool can_run) {
   TRACE_EVENT("base", __PRETTY_FUNCTION__, "thread_id", thread_id, "can_run",
               can_run);
-  SetAffinityMask mask =
-      GetCachedAffinityMask(can_run ? CoreAffinityPolicy::kAllCores
-                                    : CoreAffinityPolicy::kLittleAndMidCores);
-
-  if (!mask.mask) {
-    return;
-  }
-
-  TRACE_EVENT("base", "SetAffinity", "count", mask.count, "allowed",
-              mask.allowed_count);
-  // If the call fails, it's not a correctness issue. However we want to catch
-  // the sandbox returning EPERM.
-  //
-  // For instance, an invalid mask (e.g. one with an empty intersection with the
-  // set of possible CPUs) returns EINVAL and does not change the current mask,
-  // per sched_setaffinity(2). On more recent kernels, an empty mask resets the
-  // affinity.
-  int retval =
-      sched_setaffinity(thread_id.raw(), sizeof(*mask.mask), &*mask.mask);
-  DPCHECK(!retval);
+  ApplyCoreAffinityPolicy(thread_id,
+                          can_run ? CoreAffinityPolicy::kAllCores
+                                  : CoreAffinityPolicy::kLittleAndMidCores);
 }
 
 bool IsEligibleForCoreAffinityPolicy(CoreAffinityPolicy policy) {
   return GetCachedAffinityMask(policy).mask.has_value();
+}
+
+bool SetThreadCoreAffinityPolicy(PlatformThreadId thread_id,
+                                 CoreAffinityPolicy policy) {
+  // `SetCurrentThreadTypeImpl()` calls `SetCanRunOnBigCore()` when
+  // `kRestrictBigCoreThreadAffinity` is enabled, which writes the same thread
+  // affinity mask and would silently overwrite this policy (and vice versa).
+  CHECK(!g_restrict_big_core_thread_affinity.load(std::memory_order_relaxed));
+  TRACE_EVENT("base", __PRETTY_FUNCTION__, "thread_id", thread_id, "policy",
+              static_cast<int>(policy));
+  return ApplyCoreAffinityPolicy(thread_id, policy);
 }
 
 namespace internal {

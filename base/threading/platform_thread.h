@@ -464,9 +464,24 @@ BASE_EXPORT bool IsEligibleForBigCoreAffinityChange();
 // experiment targeting.
 BASE_EXPORT bool IsEligibleForCoreAffinityPolicy(CoreAffinityPolicy policy);
 
+// Sets the clusters that a thread of the current process is allowed to run on.
+// Returns false and leaves the affinity of the thread unchanged if the CPU
+// configuration is not eligible for `policy`, or if the thread can currently
+// not use any of the CPUs that `policy` allows (e.g. the process is in a cpuset
+// that only contains little cores, and `policy` is `kMidAndBigCores`).
+//
+// Shares the thread's single CPU affinity mask with `SetCanRunOnBigCore()`; the
+// last call wins. Must not be called while `kRestrictBigCoreThreadAffinity` is
+// enabled on an eligible device, as `SetCurrentThreadType()` calls
+// `SetCanRunOnBigCore()` and would silently overwrite the policy set here (and
+// vice versa).
+BASE_EXPORT bool SetThreadCoreAffinityPolicy(PlatformThreadId thread_id,
+                                             CoreAffinityPolicy policy);
+
 // Sets whether a thread is allowed to run on the big core cluster, on
 // configurations where this is relevant, i.e. at least 3 distinct
-// clusters. Otherwise this is a no-op.
+// clusters. Otherwise this is a no-op. Shares the thread's single CPU affinity
+// mask with `SetThreadCoreAffinityPolicy()`; the last call wins.
 BASE_EXPORT void SetCanRunOnBigCore(PlatformThreadId thread_id, bool can_run);
 #endif  // BUILDFLAG(IS_ANDROID)
 
