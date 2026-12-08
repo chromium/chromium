@@ -424,7 +424,7 @@ BASE_FEATURE(kOmniboxTouchDownTriggerForPrefetch, enable_if(IS_ANDROID));
 BASE_FEATURE(kOmniboxPrefetchSelectedSuggestionsOmtAndroid, DISABLED);
 
 // Enables simultaneous prefetch and navigation on Enter KeyDown in Omnibox.
-BASE_FEATURE(kOmniboxSearchPrefetchOnEnterKeyDown, DISABLED);
+BASE_FEATURE(kOmniboxSearchPrefetchOnEnterKeyDown, enable_if(IS_ANDROID));
 
 // Enables search prefetch when the soft keyboard (IME) signals a touch-down on
 // its Search/Go action key, ahead of the key release.

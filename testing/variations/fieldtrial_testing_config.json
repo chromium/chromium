@@ -15065,22 +15065,6 @@
             ]
         }
     ],
-    "OmniboxSearchPrefetchOnEnterKeyDown": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "OmniboxSearchPrefetchOnEnterKeyDown"
-                    ]
-                }
-            ]
-        }
-    ],
     "OmniboxSiteSearchAndroid": [
         {
             "platforms": [

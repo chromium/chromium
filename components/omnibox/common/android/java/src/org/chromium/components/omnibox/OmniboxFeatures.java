@@ -94,7 +94,7 @@ public class OmniboxFeatures {
     public static final CachedFlag sOmniboxSearchPrefetchOnEnterKeyDown =
             newFlag(
                     OmniboxFeatureList.OMNIBOX_SEARCH_PREFETCH_ON_ENTER_KEY_DOWN,
-                    FeatureState.ENABLED_IN_TEST);
+                    FeatureState.ENABLED_IN_PROD);
 
     /**
      * Starts a search prefetch when the soft keyboard signals a touch-down on its Search/Go action
