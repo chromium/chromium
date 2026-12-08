@@ -382,6 +382,8 @@ if (build_litert_with_ml_drift) {
       "src/ml_drift/webgpu/environment.cc",
       "src/ml_drift/webgpu/environment.h",
       "src/ml_drift/webgpu/execution_environment.h",
+      "src/ml_drift/webgpu/gpu_identification.cc",
+      "src/ml_drift/webgpu/gpu_identification.h",
       "src/ml_drift/webgpu/gpu_object.h",
       "src/ml_drift/webgpu/inference_context.cc",
       "src/ml_drift/webgpu/inference_context.h",

@@ -356,6 +356,7 @@
 // - external/xnnpack+/src/f32-igemm/gen/f32-igemm-5x8-minmax-fma3-broadcast.c
 // - external/xnnpack+/src/f32-igemm/gen/f32-igemm-7x16-minmax-avx512f-broadcast.c
 // - external/xnnpack+/src/f32-igemm/gen/f32-igemm-7x32-minmax-avx512f-broadcast.c
+// - external/xnnpack+/src/f32-maxpool/gen/f32-maxpool-9p-minmax-avx-u8.c
 // - external/xnnpack+/src/f32-maxpool/gen/f32-maxpool-9p-minmax-scalar-u1.c
 // - external/xnnpack+/src/f32-maxpool/gen/f32-maxpool-9p-minmax-sse2-u4.c
 // - external/xnnpack+/src/f32-qc4w-gemm/gen/f32-qc4w-gemm-1x16-minmax-avx-broadcast.c
@@ -1226,10 +1227,10 @@
 #include <string.h>
 
 static const uint8_t xnn_build_identifier[] = {
-  199, 131,  80,  97, 172, 149, 135, 112,
-   97, 173, 197, 190, 150,  80, 192, 188,
-  107, 254, 136,  77, 102, 145, 196,  43,
-  172, 109, 227,   6,  90, 215, 240, 179
+   39, 186, 165, 208, 255,  16, 181, 151,
+   61, 241, 242,  74, 250,  92, 105, 141,
+   30,  54, 170, 132,  90, 244,  20,  38,
+   61,  92, 217, 140, 131, 149,   6,  64
 };
 
 size_t xnn_experimental_get_build_identifier_size() {
