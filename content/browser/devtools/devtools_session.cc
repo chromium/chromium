@@ -931,7 +931,15 @@ void DevToolsSession::RemoveObserver(ChildObserver* obs) {
 void DevToolsSession::PrepareForReload(std::string script_to_evaluate_on_load) {
   session_state_cookie_->browser_originating_session_state
       ->script_to_evaluate_on_load_once = std::move(script_to_evaluate_on_load);
-  io_session_->UnpauseAndTerminate();
+  // There may be no renderer agent to unpause.  For example, when reloading a
+  // crashed frame without an early RenderFrameHost swap (see
+  // ShouldSkipEarlyCommitPendingForCrashedFrame()), the session is still
+  // attached to the crashed RenderFrameHost at ReadyToCommitNavigation time.
+  // The script above will still be delivered when the session attaches to the
+  // agent in the new RenderFrameHost.
+  if (io_session_) {
+    io_session_->UnpauseAndTerminate();
+  }
 }
 
 void DevToolsSession::EnableDurableMessageCollector(
