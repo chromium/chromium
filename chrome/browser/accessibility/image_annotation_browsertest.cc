@@ -765,11 +765,14 @@ IN_PROC_BROWSER_TEST_F(ImageAnnotationBrowserTest, BindAnnotatorOrigin) {
   content::WebContents* web_contents =
       browser()->tab_strip_model()->GetActiveWebContents();
 
-  // Keep kAXModeComplete active without kLabelImages during navigation so that
-  // BindImageAnnotator is invoked only when kLabelImages is enabled after each
+  // Navigate without extended properties or image labeling to defer annotator
+  // binding. Enable complete accessibility and image labeling only after each
   // navigation commits.
+  const ui::AXMode navigation_ax_mode =
+      ui::kAXModeComplete &
+      ~ui::AXMode(ui::AXMode::kExtendedProperties | ui::AXMode::kLabelImages);
   content::ScopedAccessibilityModeOverride base_ax_mode(web_contents,
-                                                        ui::kAXModeComplete);
+                                                        navigation_ax_mode);
   scoped_accessibility_mode_.reset();
 
   const GURL https_url =
@@ -778,7 +781,7 @@ IN_PROC_BROWSER_TEST_F(ImageAnnotationBrowserTest, BindAnnotatorOrigin) {
   FakeAnnotator::ClearBoundOrigins();
   {
     content::ScopedAccessibilityModeOverride label_images_mode(
-        web_contents, ui::AXMode::kLabelImages);
+        web_contents, ui::kAXModeComplete | ui::AXMode::kLabelImages);
     content::WaitForAccessibilityTreeToContainNodeWithName(
         web_contents, "Appears to say: red.png Annotation");
   }
@@ -807,7 +810,7 @@ IN_PROC_BROWSER_TEST_F(ImageAnnotationBrowserTest, BindAnnotatorOrigin) {
   FakeAnnotator::ClearBoundOrigins();
   {
     content::ScopedAccessibilityModeOverride label_images_mode(
-        web_contents, ui::AXMode::kLabelImages);
+        web_contents, ui::kAXModeComplete | ui::AXMode::kLabelImages);
     content::WaitForAccessibilityTreeToContainNodeWithName(
         web_contents, "Appears to say: red.png Annotation");
   }
@@ -827,7 +830,7 @@ IN_PROC_BROWSER_TEST_F(ImageAnnotationBrowserTest, BindAnnotatorOrigin) {
   FakeAnnotator::ClearBoundOrigins();
   {
     content::ScopedAccessibilityModeOverride label_images_mode(
-        web_contents, ui::AXMode::kLabelImages);
+        web_contents, ui::kAXModeComplete | ui::AXMode::kLabelImages);
     content::WaitForAccessibilityTreeToContainNodeWithName(
         web_contents, "Appears to say: red.png Annotation");
   }
@@ -844,12 +847,12 @@ IN_PROC_BROWSER_TEST_F(ImageAnnotationBrowserTest, BindAnnotatorOrigin) {
   content::WebContents* incognito_web_contents =
       incognito_browser->GetTabStripModel()->GetActiveWebContents();
   content::ScopedAccessibilityModeOverride incognito_base_ax_mode(
-      incognito_web_contents, ui::kAXModeComplete);
+      incognito_web_contents, navigation_ax_mode);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(incognito_browser, https_url));
   FakeAnnotator::ClearBoundOrigins();
   {
     content::ScopedAccessibilityModeOverride incognito_label_images_mode(
-        incognito_web_contents, ui::AXMode::kLabelImages);
+        incognito_web_contents, ui::kAXModeComplete | ui::AXMode::kLabelImages);
     content::WaitForAccessibilityTreeToContainNodeWithName(
         incognito_web_contents, "Appears to say: red.png Annotation");
   }
