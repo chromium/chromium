@@ -1,0 +1,9 @@
+<div id="frame">
+  <div id="grid">
+    ${this.getVisibleInstances_().map(item => html`
+      <div class="grid-item" data-module-id="${item.descriptor.id}">
+        <ntp-module-wrapper .module="${item}"></ntp-module-wrapper>
+      </div>
+    `)}
+  </div>
+</div>
