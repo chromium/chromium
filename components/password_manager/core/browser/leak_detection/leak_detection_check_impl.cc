@@ -247,7 +247,6 @@ void LeakDetectionCheckImpl::OnAccessTokenRequestCompleted(
   }
 
   // The fetcher successfully obtained an access token.
-  DVLOG(0) << "Token=" << access_token_info.token;
   payload_helper_->OnGotAccessToken(std::move(access_token_info.token));
 }
 

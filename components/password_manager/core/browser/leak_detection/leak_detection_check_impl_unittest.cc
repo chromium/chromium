@@ -9,6 +9,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/mock_log.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/timer/elapsed_timer.h"
@@ -32,10 +33,12 @@ namespace password_manager {
 namespace {
 
 using ::testing::_;
+using ::testing::AnyNumber;
 using ::testing::ByMove;
 using ::testing::ElementsAre;
 using ::testing::Eq;
 using ::testing::Field;
+using ::testing::HasSubstr;
 using ::testing::Ne;
 using ::testing::Optional;
 using ::testing::Return;
@@ -251,6 +254,37 @@ TEST_P(LeakDetectionCheckImplTest, GetAccessTokenAfterEncryption) {
   histogram_tester().ExpectUniqueSample(
       "PasswordManager.LeakDetection.ObtainAccessTokenTime", kMockElapsedTime,
       1);
+}
+
+TEST_P(LeakDetectionCheckImplTest, AccessTokenNotLogged) {
+  // For signed-out users the access token is not requested.
+  if (!GetParam()) {
+    return;
+  }
+
+  InitializeLeakCheck(/*user_signed_in=*/true);
+  constexpr char kTestAccessToken[] = "test_oauth_access_token_value";
+
+  base::test::MockLog log;
+  EXPECT_CALL(log, Log(_, _, _, _, _)).Times(AnyNumber());
+  EXPECT_CALL(log, Log(_, _, _, _, HasSubstr(kTestAccessToken))).Times(0);
+  log.StartCapturingLogs();
+
+  auto network_request = std::make_unique<MockLeakDetectionRequest>();
+  EXPECT_CALL(*network_request,
+              LookupSingleLeak(_, Optional(std::string(kTestAccessToken)),
+                               /*api_key=*/Eq(std::nullopt), _, _));
+  EXPECT_CALL(*request_factory(), CreateNetworkRequest)
+      .WillOnce(Return(ByMove(std::move(network_request))));
+
+  leak_check()->Start(LeakDetectionInitiator::kSignInCheck,
+                      CreatePasswordForm(kExampleCom, kUsername16, kPassword16),
+                      base::DoNothing());
+  identity_env().WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      kTestAccessToken, base::Time::Max());
+  task_env().RunUntilIdle();
+
+  log.StopCapturingLogs();
 }
 
 TEST_P(LeakDetectionCheckImplTest, GetAccessTokenFailure) {
