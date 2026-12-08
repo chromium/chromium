@@ -10,7 +10,6 @@
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/strings/strcat.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/download/download_item_warning_data.h"
@@ -244,17 +243,6 @@ void DownloadRequestMaker::Start(
                      ->IsUnderAdvancedProtection();
 
   *request_->mutable_population() = GetUserPopulationForProfile(profile);
-
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(kMaliciousApkDownloadCheck)) {
-    std::string malicious_apk_check = "MaliciousApkDownloadCheck";
-    if (kMaliciousApkDownloadCheckTelemetryOnly.Get()) {
-      base::StrAppend(&malicious_apk_check, {".TelemetryOnly"});
-    }
-    request_->mutable_population()->add_finch_active_groups(
-        std::move(malicious_apk_check));
-  }
-#endif
 
   request_->set_request_ap_verdicts(is_under_advanced_protection);
   request_->set_locale(g_browser_process->GetApplicationLocale());

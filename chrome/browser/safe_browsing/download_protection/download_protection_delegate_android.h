@@ -60,25 +60,7 @@ class DownloadProtectionDelegateAndroid : public DownloadProtectionDelegate {
   float GetUnsupportedFileSampleRate(
       const base::FilePath& filename) const override;
 
-  // Used only for tests. Set the outcome of the next call to ShouldSample()
-  // within IsSupportedDownload(), for convenience in tests to bypass the random
-  // number generator.
-  void SetNextShouldSampleForTesting(bool should_sample);
-
  private:
-  // Executes one instance of random sampling for a file that would otherwise
-  // send a download request, taking any testing override into account.
-  // Note: this sampling performed by DownloadProtectionDelegateAndroid is
-  // distinct from sampling for "light" pings for unsupported filetypes, and
-  // sampling of allowlisted files.
-  bool ShouldSampleEligibleFile() const;
-
-  // Translates a MayCheckDownloadResult into a bool to return from
-  // MayCheck{ClientDownload,FileSystemAccessWrite}.
-  // If `download_item` is non-null, this updates metrics data accordingly.
-  bool MayCheckItem(MayCheckDownloadResult may_check_download_result,
-                    download::DownloadItem* download_item = nullptr) const;
-
   // Generates a modification to add `rate_limiting_key` in the
   // ClientDownloadRequest. If there's no initialized RateLimitingKeyManager,
   // this kicks off a lookup of safety_net_id in order to initialize the
@@ -88,11 +70,7 @@ class DownloadProtectionDelegateAndroid : public DownloadProtectionDelegate {
 
   void InitRateLimitingKeyManager(const std::string& safety_net_id);
 
-  mutable std::optional<GURL> download_request_url_;
-
-  // Overrides the next call to ShouldSample() within IsSupportedDownload(), for
-  // convenience in tests to bypass the random number generator.
-  mutable std::optional<bool> should_sample_override_;
+  const GURL download_request_url_;
 
   std::optional<RateLimitingKeyManager> rate_limiting_key_manager_;
 

@@ -24,7 +24,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/content/browser/web_ui/web_ui_content_info_singleton.h"
 #include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/safe_browsing/core/common/utils.h"
 #include "content/public/browser/browser_context.h"
@@ -568,13 +567,6 @@ void CheckClientDownloadRequestBase::OnURLLoaderComplete(
       // Ignore the verdict because we were just reporting a sampled file.
       reason = REASON_SAMPLED_UNSUPPORTED_FILE;
       result = DownloadCheckResult::UNKNOWN;
-#if BUILDFLAG(IS_ANDROID)
-    } else if (kMaliciousApkDownloadCheckTelemetryOnly.Get()) {
-      // If Android download protection is in telemetry-only mode, ignore the
-      // verdict.
-      reason = REASON_IGNORED_VERDICT;
-      result = DownloadCheckResult::UNKNOWN;
-#endif
     } else {
       switch (response.verdict()) {
         case ClientDownloadResponse::SAFE:

@@ -471,12 +471,7 @@ class DownloadProtectionServiceTestBase
         in_process_utility_thread_helper_(
             std::make_unique<content::InProcessUtilityThreadHelper>()),
         testing_profile_manager_(TestingBrowserProcess::GetGlobal()) {
-    std::vector<base::test::FeatureRef> enabled_features = {
-        safe_browsing::kEnhancedFieldsForSecOps};
-#if BUILDFLAG(IS_ANDROID)
-    enabled_features.push_back(kMaliciousApkDownloadCheck);
-#endif
-    EnableFeatures(enabled_features);
+    EnableFeatures({safe_browsing::kEnhancedFieldsForSecOps});
   }
 
   void SetUp() override {
@@ -991,16 +986,7 @@ class DownloadProtectionServiceMockTimeTest
             base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
 };
 
-// A test with the appropriate feature flags enabled to test the behavior for
-// Enhanced Protection users.
-class EnhancedProtectionDownloadTest : public DownloadProtectionServiceTest {
- public:
-  EnhancedProtectionDownloadTest() {
-#if BUILDFLAG(IS_ANDROID)
-    EnableFeatures({kMaliciousApkDownloadCheck});
-#endif
-  }
-};
+using EnhancedProtectionDownloadTest = DownloadProtectionServiceTest;
 
 template <bool ShouldSetDbManager>
 void DownloadProtectionServiceTestBase<ShouldSetDbManager>::
@@ -4016,26 +4002,6 @@ TEST_F(DeepScanningDownloadTest, LargeFileBlockedByPreference) {
 }
 #endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
-// Android enforces a feature state before checking a File System Access Write.
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(DownloadProtectionServiceTest, FileSystemAccessWriteRequest_NotEnabled) {
-  DisableFeatures({kMaliciousApkDownloadCheck});
-
-  auto item = PrepareBasicFileSystemAccessWriteItem(
-      /*tmp_path_literal=*/FILE_PATH_LITERAL("a.txt.crswap"),
-      /*final_path_literal=*/FILE_PATH_LITERAL(kEligibleFilename));
-
-  RunLoop run_loop;
-  download_service_->CheckFileSystemAccessWrite(
-      std::move(item),
-      base::BindOnce(&DownloadProtectionServiceTest::CheckDoneCallback,
-                     base::Unretained(this), run_loop.QuitClosure()));
-  run_loop.Run();
-  EXPECT_TRUE(IsResult(DownloadCheckResult::UNKNOWN));
-  EXPECT_FALSE(HasClientDownloadRequest());
-}
-#endif
-
 TEST_F(DownloadProtectionServiceTest, FileSystemAccessWriteRequest_NotABinary) {
   auto item = PrepareBasicFileSystemAccessWriteItem(
       /*tmp_path_literal=*/FILE_PATH_LITERAL("a.txt.crswap"),
@@ -5796,55 +5762,17 @@ TEST_F(DownloadProtectionServiceTest, EncryptedArchive) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
-struct UrlOverrideTestCase {
-  // If null, no override is specified.
-  const char* override_string = nullptr;
-  // Specified only if different from `override_string`.
-  const char* expected_url = nullptr;
-};
-
-// Tests for Android download protection logic, parameterized by whether Android
-// download protection is in telemetry-only mode, and the Safe Browsing state,
-// and the service override URL to use.
-// These tests use the real RemoteDatabaseManager rather than a mock.
+// Tests for Android download protection logic, parameterized by the Safe
+// Browsing state. These tests use the real RemoteDatabaseManager rather than a
+// mock.
 class AndroidDownloadProtectionTest
     : public DownloadProtectionServiceTestBase</*ShouldSetDbManager=*/false>,
-      public testing::WithParamInterface<
-          std::tuple<bool, SafeBrowsingState, UrlOverrideTestCase>> {
+      public testing::WithParamInterface<SafeBrowsingState> {
  public:
   using Outcome =
       DownloadProtectionMetricsData::AndroidDownloadProtectionOutcome;
 
-  AndroidDownloadProtectionTest() {
-    base::FieldTrialParams params = {
-        {std::string(kMaliciousApkDownloadCheckTelemetryOnly.name),
-         IsTelemetryOnlyMode() ? "true" : "false"}};
-    if (GetUrlOverrideString()) {
-      params.insert(
-          {std::string(kMaliciousApkDownloadCheckServiceUrlOverride.name),
-           std::string(GetUrlOverrideString())});
-    }
-    feature_list_.InitAndEnableFeatureWithParameters(kMaliciousApkDownloadCheck,
-                                                     params);
-  }
-
-  bool IsTelemetryOnlyMode() const { return std::get<0>(GetParam()); }
-
-  SafeBrowsingState GetSafeBrowsingState() const { return get<1>(GetParam()); }
-
-  const char* GetUrlOverrideString() const {
-    return get<2>(GetParam()).override_string;
-  }
-
-  // Calling this function requires that the test has an override URL.
-  GURL GetExpectedDownloadRequestUrl() const {
-    CHECK(GetUrlOverrideString());
-    if (const char* expected = get<2>(GetParam()).expected_url;
-        expected != nullptr) {
-      return GURL{expected};
-    }
-    return GURL{GetUrlOverrideString()};
-  }
+  SafeBrowsingState GetSafeBrowsingState() const { return GetParam(); }
 
   void SetUp() override {
     DownloadProtectionServiceTestBase<false>::SetUp();
@@ -5859,14 +5787,7 @@ class AndroidDownloadProtectionTest
   }
 
   bool ShouldAndroidDownloadProtectionBeActive() const {
-    switch (GetSafeBrowsingState()) {
-      case SafeBrowsingState::NO_SAFE_BROWSING:
-        return false;
-      case SafeBrowsingState::STANDARD_PROTECTION:
-        return !IsTelemetryOnlyMode();
-      case SafeBrowsingState::ENHANCED_PROTECTION:
-        return true;
-    }
+    return GetSafeBrowsingState() != SafeBrowsingState::NO_SAFE_BROWSING;
   }
 
   void ResetHistogramTester() {
@@ -5876,12 +5797,6 @@ class AndroidDownloadProtectionTest
   void ExpectHistogramUniqueSample(Outcome outcome) {
     histograms_->ExpectUniqueSample(kAndroidDownloadProtectionOutcomeHistogram,
                                     outcome, 1);
-  }
-
-  void OverrideNextShouldSample(bool should_sample) {
-    static_cast<DownloadProtectionDelegateAndroid*>(
-        download_service_->delegate())
-        ->SetNextShouldSampleForTesting(should_sample);
   }
 
   // Expects MaybeCheckClientDownload to return false, and therefore no ping to
@@ -5902,9 +5817,7 @@ class AndroidDownloadProtectionTest
 
   // Expects MaybeCheckClientDownload to return true, and to send a ping over
   // the network.
-  void ExpectCheckClientDownload(
-      download::DownloadItem* item,
-      base::optional_ref<GURL> download_request_url = std::nullopt) {
+  void ExpectCheckClientDownload(download::DownloadItem* item) {
     EXPECT_CALL(*binary_feature_extractor_.get(), CheckSignature(tmp_path_, _))
         .Times(1);
     EXPECT_CALL(*binary_feature_extractor_.get(),
@@ -5919,12 +5832,8 @@ class AndroidDownloadProtectionTest
                         "application/x-protobuf");
               EXPECT_TRUE(
                   request.headers.GetHeader("X-Goog-Api-Key").has_value());
-              EXPECT_EQ(
-                  request.url,
-                  // Check for the correct service URL, if provided.
-                  download_request_url
-                      ? *download_request_url
-                      : download_service_->delegate()->GetDownloadRequestUrl());
+              EXPECT_EQ(request.url,
+                        download_service_->delegate()->GetDownloadRequestUrl());
             }));
 
     RunLoop run_loop;
@@ -5941,13 +5850,10 @@ class AndroidDownloadProtectionTest
 
   // Common test code for CheckClientDownload().
   void TestCheckClientDownload(
-      base::optional_ref<GURL> download_request_url = std::nullopt,
       base::OnceCallback<void(download::DownloadItem*)> verify_item =
           base::DoNothing()) {
     // Response to any requests will be DANGEROUS.
     PrepareResponse(ClientDownloadResponse::DANGEROUS, net::HTTP_OK, net::OK);
-    // Override the random sampling.
-    OverrideNextShouldSample(true);
 
     ResetHistogramTester();
     {
@@ -5962,7 +5868,7 @@ class AndroidDownloadProtectionTest
       std::move(verify_item).Run(&item);
 
       if (ShouldAndroidDownloadProtectionBeActive()) {
-        ExpectCheckClientDownload(&item, download_request_url);
+        ExpectCheckClientDownload(&item);
       } else {
         ExpectNoCheckClientDownload(&item);
       }
@@ -5970,9 +5876,7 @@ class AndroidDownloadProtectionTest
     // The histogram is logged when the item goes out of scope.
 
     if (ShouldAndroidDownloadProtectionBeActive()) {
-      EXPECT_TRUE(IsResult(IsTelemetryOnlyMode()
-                               ? DownloadCheckResult::UNKNOWN
-                               : DownloadCheckResult::DANGEROUS));
+      EXPECT_TRUE(IsResult(DownloadCheckResult::DANGEROUS));
       EXPECT_TRUE(GetClientDownloadRequest()->has_download_type());
       EXPECT_EQ(GetClientDownloadRequest()->download_type(),
                 ClientDownloadRequest::ANDROID_APK);
@@ -5984,7 +5888,6 @@ class AndroidDownloadProtectionTest
   }
 
  protected:
-  base::test::ScopedFeatureList feature_list_;
   scoped_refptr<network::SharedURLLoaderFactory> test_shared_loader_factory_;
   std::unique_ptr<base::HistogramTester> histograms_;
 };
@@ -5995,43 +5898,9 @@ const SafeBrowsingState kSafeBrowsingStates[] = {
     SafeBrowsingState::ENHANCED_PROTECTION,
 };
 
-// The parameter indicates: whether Android download protection is in
-// telemetry-only mode; the Safe Browsing state of the profile; the service URL
-// override.
-INSTANTIATE_TEST_SUITE_P(
-    /* No label */,
-    AndroidDownloadProtectionTest,
-    testing::Combine(testing::Bool(),
-                     testing::ValuesIn(kSafeBrowsingStates),
-                     testing::Values(UrlOverrideTestCase{})));
-
-const char kDefaultAndroidDownloadRequestUrl[] =
-    "https://androidchromeprotect.pa.googleapis.com/v1/download";
-
-using AndroidDownloadProtectionTestWithOverrideUrl =
-    AndroidDownloadProtectionTest;
-INSTANTIATE_TEST_SUITE_P(
-    WithOverrideUrl,
-    AndroidDownloadProtectionTestWithOverrideUrl,
-    testing::Combine(testing::Bool(),
-                     testing::ValuesIn(kSafeBrowsingStates),
-                     testing::ValuesIn<UrlOverrideTestCase>({
-                         // Valid URL overrides.
-                         {"https://foo.googleapis.com/path"},
-                         {"https://foo.google.com/path"},
-                         {"https://google.com/path"},
-                         {kDefaultAndroidDownloadRequestUrl},
-                         // Invalid cases should fall back to the default URL.
-                         {"", kDefaultAndroidDownloadRequestUrl},
-                         {"bogus.com", kDefaultAndroidDownloadRequestUrl},
-                         // Not a Google associated domain.
-                         {"https://foo.notgoogle.com/path",
-                          kDefaultAndroidDownloadRequestUrl},
-                         // Not HTTPS.
-                         {"http://foo.googleapis.com/path",
-                          kDefaultAndroidDownloadRequestUrl},
-                         {"file:///foo/bar", kDefaultAndroidDownloadRequestUrl},
-                     })));
+INSTANTIATE_TEST_SUITE_P(/* No label */,
+                         AndroidDownloadProtectionTest,
+                         testing::ValuesIn(kSafeBrowsingStates));
 
 // On Android, the RemoteDatabaseManager doesn't check any blocklist for
 // downloads.
@@ -6067,18 +5936,9 @@ TEST_P(AndroidDownloadProtectionTest, CheckDownloadUrl) {
 // Tests that CheckClientDownload is called if Android download protection is
 // active.
 TEST_P(AndroidDownloadProtectionTest, CheckClientDownload) {
-  TestCheckClientDownload();
-}
-
-TEST_P(AndroidDownloadProtectionTestWithOverrideUrl, CheckClientDownload) {
-  SCOPED_TRACE(GetUrlOverrideString());
-
-  // Test that the correct service override URL is used.
-  GURL expected_url = GetExpectedDownloadRequestUrl();
   EXPECT_EQ(download_service_->delegate()->GetDownloadRequestUrl(),
-            expected_url);
-
-  TestCheckClientDownload(expected_url);
+            GURL("https://androidchromeprotect.pa.googleapis.com/v1/download"));
+  TestCheckClientDownload();
 }
 
 TEST_P(AndroidDownloadProtectionTest,
@@ -6089,8 +5949,6 @@ TEST_P(AndroidDownloadProtectionTest,
 
   // Response to any requests will be DANGEROUS.
   PrepareResponse(ClientDownloadResponse::DANGEROUS, net::HTTP_OK, net::OK);
-  // Override the random sampling.
-  OverrideNextShouldSample(true);
 
   ResetHistogramTester();
   {
@@ -6132,34 +5990,6 @@ TEST_P(AndroidDownloadProtectionTest,
   }
   // The histogram is logged when the item goes out of scope.
   ExpectHistogramUniqueSample(Outcome::kDownloadNotSupportedType);
-}
-
-TEST_P(AndroidDownloadProtectionTest, NoCheckClientDownloadNotSampled) {
-  if (!ShouldAndroidDownloadProtectionBeActive()) {
-    return;
-  }
-
-  // Response to any requests will be DANGEROUS.
-  PrepareResponse(ClientDownloadResponse::DANGEROUS, net::HTTP_OK, net::OK);
-  // Override the random sampling to guarantee we won't sample.
-  OverrideNextShouldSample(false);
-
-  ResetHistogramTester();
-  {
-    NiceMockDownloadItem item;
-    content::DownloadItemUtils::AttachInfoForTesting(&item, profile(), nullptr);
-    PrepareBasicDownloadItemWithContentUri(
-        &item, /*url_chain_items=*/{"http://www.evil.com/bla.apk"},
-        /*referrer_url=*/"",
-        /*display_name=*/
-        base::FilePath(kApkFilename));
-
-    // The sampling from the delegate results in MaybeCheckClientDownload
-    // returning false.
-    ExpectNoCheckClientDownload(&item);
-  }
-  // The histogram is logged when the item goes out of scope.
-  ExpectHistogramUniqueSample(Outcome::kNotSampled);
 }
 
 // Tests the various false outcomes of IsSupportedDownload().
@@ -6283,7 +6113,6 @@ TEST_P(AndroidDownloadProtectionTest,
   file_type_policies.SwapConfig(no_ping_config);
 
   TestCheckClientDownload(
-      /*download_request_url=*/std::nullopt,
       /*verify_item=*/base::BindLambdaForTesting(
           [](download::DownloadItem* item) {
             // Check that setup worked properly.
