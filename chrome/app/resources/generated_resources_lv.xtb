@@ -2423,6 +2423,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="3619115746895587757">Kapučīno</translation>
 <translation id="3619294456800709762">Vietnēs drīkst automātiski aktivizēt režīmu “Attēls attēlā”</translation>
 <translation id="3620136223548713675">Ģeolokācija</translation>
+<translation id="3620199734340040152">Saistīti iestatījumi</translation>
 <translation id="3621841019087952625">Iestatīt vēlāk</translation>
 <translation id="3623318122257816196">Jūsu apmeklētajās vietnēs var būt iegults citu vietņu saturs, piemēram, attēli, reklāmas un teksts. Šīs citas vietnes drīkst pieprasīt atļauju izmantot par jums saglabāto informāciju, kad pārlūkojat vietni.</translation>
 <translation id="362333465072914957">Tiek gaidīts sertifikāts no sertifikāta izdevējiestādes</translation>
@@ -2724,6 +2725,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="3899457911440165602">Dzēšot sertifikātu, radās kļūda</translation>
 <translation id="3900966090527141178">Paroļu eksportēšana</translation>
 <translation id="3904572359926093799">Dalītā skata lieluma maiņas turis (var vilkt)</translation>
+<translation id="3908715699339898190">MI atskaņošana</translation>
 <translation id="3909456989251621103">Ja izdzēsīsiet servera sertifikātu, pārlūkā Chrome tas vairs netiks izmantots serveru identificēšanai.</translation>
 <translation id="3909701002594999354">Rādīt visas &amp;vadīklas</translation>
 <translation id="3909791450649380159">Izgrie&amp;zt</translation>
@@ -3724,6 +3726,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5020008942039547742">Izvēlēties citu logu</translation>
 <translation id="5020146655450187658">Jūs esat bezsaistē. Pārbaudiet interneta savienojumu, lai pārvaldītu vietnes, kurās Gemini var pierakstīties jūsu vietā.</translation>
 <translation id="5021500396464456616">Sazinieties ar personu, kura nosūtīja šo saiti</translation>
+<translation id="5022002733221273941">Lapas saturs</translation>
 <translation id="5024511550058813796">Jūsu vēsture būs pieejama visās sinhronizētajās ierīcēs, tāpēc varēsiet turpināt iesākto.</translation>
 <translation id="5024992827689317672">Dati ir izdzēsti</translation>
 <translation id="5026572062076949786">vadīklas, pielāgošana, valoda, konfidencialitāte, noklusējumi, papildu</translation>
@@ -5910,6 +5913,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7425037327577270384">Palīdzība rakstīšanā</translation>
 <translation id="7427348830195639090">Fona lapa: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">Šis ir pārvaldīts profils</translation>
+<translation id="7428628421298269695">Izmantot balss ievadi</translation>
 <translation id="7429568074268678162">Fails <ph name="FILENAME" />, iespējams, ir bīstams. Pievienojiet paroli, ja vēlaties, lai tas tiktu pārbaudīts pārlūkā Chrome. Varat arī to tieši lejupielādēt.</translation>
 <translation id="7431719494109538750">Netika atrasta neviena HID ierīce.</translation>
 <translation id="7431991332293347422">Kontrolējiet, kā jūsu pārlūkošanas vēsture tiek izmantota Meklēšanas un cita satura personalizēšanai</translation>
@@ -6583,6 +6587,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8189257540098107776">Nevar sasniegt Google paroļu pārvaldnieku</translation>
 <translation id="8191230140820435481">Pārvaldīt jūsu lietotnes, paplašinājumus un motīvus</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> vēlas kopīgot jūsu ekrāna saturu.</translation>
+<translation id="8192987867137903606">Apturēt balss ievadi</translation>
 <translation id="8193195501228940758">Noņemt vietni <ph name="WEBSITE" /></translation>
 <translation id="8197673340773315084">Pievienojiet nosaukumu vai iezīmi, piemēram, “Darbs” vai “Personīgais”.</translation>
 <translation id="8198181050118789419">Motīvs: <ph name="THEME_NAME" /></translation>

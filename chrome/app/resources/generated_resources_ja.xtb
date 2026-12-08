@@ -550,6 +550,7 @@
 <translation id="1601560923496285236">適用</translation>
 <translation id="1603116295689434284">Chrome のシステム情報</translation>
 <translation id="1603914832182249871">（シークレット モード）</translation>
+<translation id="1604656450599422676">音声は役に立たなかった</translation>
 <translation id="1605744057217831567">すべてのサイトデータと権限を表示</translation>
 <translation id="1606379448341930963">前回中断したところから再開するには、両方のデバイスで同じアカウントにログインします</translation>
 <translation id="1606566847233779212">追加したサイトを削除しますか？</translation>
@@ -5384,6 +5385,7 @@
 <translation id="6874986444867497677">インストールを完了できませんでした。もう一度お試しいただくか、このウィンドウを閉じてください。</translation>
 <translation id="6876155724392614295">自転車</translation>
 <translation id="6876469544038980967">役に立たなかった</translation>
+<translation id="6877400790008150835">音声は役に立った</translation>
 <translation id="6878422606530379992">センサーが許可されました</translation>
 <translation id="6878862640969460273">横向き</translation>
 <translation id="6880587130513028875">このページの画像はブロックされました。</translation>

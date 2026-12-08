@@ -1433,6 +1433,7 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="6481963882741794338">パーソナライズなどの目的で、Chrome と他の Google サービスをリンクします</translation>
 <translation id="6482749332252372425">ストレージの空き容量が不足しているため、<ph name="FILE_NAME" /> をダウンロードできませんでした。</translation>
 <translation id="6486420406192123355">この PDF ファイルは、安全でない接続を使用しているサイトから取得されたものです</translation>
+<translation id="6492860247065516547">カメラを使って写真を撮影し、Gemini と共有します。Gemini で写真を撮影すると、Gemini の履歴が有効になっている場合は、その写真が履歴に保存されます。ユーザーのデータが生成 AI モデルの改善に使用されることはありません。</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{ファイルをダウンロードしました}other{# 件のダウンロードが完了しました}}</translation>
 <translation id="6502991525169604759">変更前のバージョン</translation>
 <translation id="6508722015517270189">Chrome を再起動する</translation>

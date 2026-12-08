@@ -3,6 +3,8 @@
 <translationbundle lang="am">
 <translation id="1149198577555059081">ይፈልጉ ወይም ዩአርኤል ይተይቡ</translation>
 <translation id="1324575488877808473">እዚህ በጣም የተጎበኙ ጣቢያዎችን ለማየት Chrome ይክፈቱ።</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> ተጠናቅቋል።</translation>
+<translation id="1733575483418126769">ወደ Chrome እንኳን ደህና መጡ</translation>
 <translation id="1861587787412926934">ነባሪ</translation>
 <translation id="2378341468609349249">የይለፍ ቃላትን ይፈልጉ</translation>
 <translation id="2513892053093488070">የድምፅ ፍለጋ</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome Dino ጨዋታ</translation>
 <translation id="2922313168575194078">በGoogle የይለፍ ቃል አስተዳዳሪ ላይ የተቀመጡ የይለፍ ቃላትዎን ደህንነቱ በተጠበቀ መልኩ ይፈልጉ</translation>
 <translation id="302608144225178783">ከመነሻ ማያ ገጽዎ ወደ የChrome Dino ጨዋታ ይዝለሉ።</translation>
+<translation id="3225461661985537006">የእርስዎን እልባቶች እና ሌሎችንም ለማግኘት በመለያ ይግቡ</translation>
 <translation id="3296938369177810197">የድምፅ ፍለጋ</translation>
 <translation id="3464120926993669599">ማንነት የማያሳውቅ ፍለጋ</translation>
 <translation id="3501428580460217920">Chrome ውስጥ በአዲስ ማንነት የማያሳውቅ ትር ይፈልጉ ወይም ያስሱ።</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">ድምጽዎን ተጠቅመው በChrome ውስጥ ይፈልጉ።</translation>
 <translation id="405442954313519726">ድምጽዎን፣ ወይም በQR ኮድ በመጠቀም፣ በአዲስ ትር ውስጥ ማንነት በማያሳውቅ ሁኔታ ይፈልጉ ወይም ያስሱ።</translation>
 <translation id="4557098988773644458">ወደ Chrome Dino ጨዋታ ዝለል</translation>
+<translation id="4577530973874109012">ከChrome ምርጡን ለማግኘት ማዋቀርን ይጨርሱ</translation>
 <translation id="4678859075583681103">ከእርስዎ iPhone መነሻ ገጽ አዲስ ፍለጋ ይጀምሩ ወይም የእርስዎን በጣም የተጎበኙ ጣቢያዎች ይክፈቱ።</translation>
 <translation id="4962772945748414465">WEBSITE_PLACEHOLDER ይክፈቱ</translation>
 <translation id="5234725349196694896">በሚወዱት የፍለጋ ፕሮግራም አማካኝነት በChrome ውስጥ ይፈልጉ።</translation>
 <translation id="5277852985315196237">ይፈልጉ ወይም ዩአርኤል ይጻፉ</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">ምንም መለያ የለም</translation>
+<translation id="5663795073875845683">የእርስዎን ትሮች እና ታሪክ በመላው መሣሪያዎች ላይ ይድረሱ</translation>
 <translation id="5683557219437283801">የድምጽ ፍለጋ</translation>
 <translation id="6022659036123304283">Chromeን የራስዎ ያድርጉት</translation>
 <translation id="6179961764474023795">ፈጣን እርምጃዎች</translation>
@@ -41,11 +46,14 @@
 ዩአርኤል ይጻፉ</translation>
 <translation id="7317302007099170473">የQR ኮድን ይቃኙ</translation>
 <translation id="744668050028871192">ይፈልጉ</translation>
+<translation id="7716555760202003175">ልትጨርሱ ተቃርበዋል!</translation>
 <translation id="7730705312376865830">የChrome አቋራጮች</translation>
 <translation id="8104498668011127805">ወደ Chrome Dino ጨዋታ ይዝለሉ</translation>
 <translation id="8150601371542319992">ሌንስ</translation>
 <translation id="8171952085734471362">ማንነት የማያሳውቅ ፍለጋ</translation>
 <translation id="8310150944719146950">መለያ</translation>
+<translation id="8450805861012624275">ከChrome ምርጡን ለማግኘት አንድ ተጨማሪ እርምጃ ያጠናቅቁ</translation>
+<translation id="8545037963906753110">የChrome ማዋቀር ሂደት</translation>
 <translation id="8564942608461410346">በሚወዱት የፍለጋ ፕሮግራም አማካኝነት በChrome ውስጥ ይፈልጉ።</translation>
 <translation id="8858765528951093286">ከምግብሩ ጋር ጥቅም ላይ የዋለው መለያ ተወግዷል። የተለየ መለያ ለመምረጥ ምግብር አርትዕ የሚለውን ጠቅ ያድርጉ።</translation>
 <translation id="9175676375569833962">የይለፍ ቃላትን

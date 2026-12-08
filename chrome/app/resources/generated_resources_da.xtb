@@ -2439,6 +2439,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3619115746895587757">Cappuccino</translation>
 <translation id="3619294456800709762">Websites kan automatisk åbne integreret billede</translation>
 <translation id="3620136223548713675">Geoplacering</translation>
+<translation id="3620199734340040152">Relaterede indstillinger</translation>
 <translation id="3621841019087952625">Indstil senere</translation>
 <translation id="3623318122257816196">De websites, du besøger, kan indlejre indhold fra andre websites, f.eks. billeder, annoncer og tekst. Disse andre websites kan anmode om tilladelse til at bruge de oplysninger, de har gemt om dig, når du besøger websitet.</translation>
 <translation id="362333465072914957">Venter på, at certifikatautoriteten udsteder et certifikat</translation>
@@ -2740,6 +2741,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3899457911440165602">Der opstod en fejl under sletningen af certifikatet</translation>
 <translation id="3900966090527141178">Eksportér adgangskoder</translation>
 <translation id="3904572359926093799">Tilpasningshåndtag til opdelt visning (kan trækkes)</translation>
+<translation id="3908715699339898190">AI-afspilning</translation>
 <translation id="3909456989251621103">Hvis du sletter et servercertifikat, bruger Chrome ikke længere certifikatet til at identificere servere.</translation>
 <translation id="3909701002594999354">Vis alle &amp;knapper</translation>
 <translation id="3909791450649380159">Kli&amp;p</translation>
@@ -3740,6 +3742,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5020008942039547742">Vælg et andet vindue</translation>
 <translation id="5020146655450187658">Du er offline. Tjek din internetforbindelse for at administrere de websites, som Gemini kan logge dig ind på.</translation>
 <translation id="5021500396464456616">Kontakt den person, der har sendt dette link</translation>
+<translation id="5022002733221273941">Sideindhold</translation>
 <translation id="5024511550058813796">Din historik er på alle synkroniserede enheder, så du kan fortsætte med det, du var i gang med</translation>
 <translation id="5024992827689317672">Dataene er slettet</translation>
 <translation id="5026572062076949786">indstillinger, tilpasning, sprog, privatliv, standarder, avanceret</translation>
@@ -5928,6 +5931,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7425037327577270384">Hjælp mig med at skrive</translation>
 <translation id="7427348830195639090">Baggrundsside: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">Denne profil administreres</translation>
+<translation id="7428628421298269695">Brug indtaling</translation>
 <translation id="7429568074268678162"><ph name="FILENAME" /> kan være skadelig. Tilføj en adgangskode, hvis du vil have Chrome til at verificere filen. Du kan også downloade den direkte.</translation>
 <translation id="7431719494109538750">Der blev ikke fundet nogen HID-enheder</translation>
 <translation id="7431991332293347422">Bestem selv, hvordan din browserhistorik skal bruges til at personligt tilpasse søgeresultater m.m.</translation>
@@ -6601,6 +6605,7 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8189257540098107776">Der kan ikke oprettes forbindelse til Google Adgangskodeadministrator</translation>
 <translation id="8191230140820435481">Administrere dine apps, udvidelser og temaer</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> vil gerne dele indholdet på din skærm.</translation>
+<translation id="8192987867137903606">Stop indtaling</translation>
 <translation id="8193195501228940758">Fjern <ph name="WEBSITE" /></translation>
 <translation id="8197673340773315084">Tilføj et navn eller en etiket, f.eks. Arbejde eller Privat</translation>
 <translation id="8198181050118789419">Tema: <ph name="THEME_NAME" /></translation>

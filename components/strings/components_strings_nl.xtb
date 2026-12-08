@@ -2906,6 +2906,7 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="5841007907672481419">Van <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Deze taal wordt nog niet ondersteund.
     <ph name="BEGIN_LINK" />Meer informatie<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Je organisatie houdt netwerkverkeer in de gaten</translation>
 <translation id="5848445080378515710">Nadat je je bestelling hebt gecontroleerd, moet je inloggen of een account maken bij <ph name="BNPL_ISSUER_NAME" />. Dit account wordt automatisch gekoppeld in Google Wallet.</translation>
 <translation id="5848916806551637625">Het Pix-account wordt gekoppeld aan <ph name="ACCOUNT_EMAIL" />. Als je detectie van Pix-codes wilt uitzetten, ga je naar de <ph name="BEGIN_LINK1" />Chrome-instellingen<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Tabbladlijst</translation>
@@ -3333,6 +3334,7 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Twee perforaties links</translation>
 <translation id="6550245281449521513">Muisvergrendeling niet toegestaan</translation>
+<translation id="6550289909915742225">Deals en beloningen</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, nieuw</translation>
 <translation id="6552244083450538912">Je activiteit kan zichtbaar zijn voor: websites die je bezoekt, je werkgever of school, je internetprovider</translation>
 <translation id="6552566579578780089">Betalingen</translation>
@@ -4623,6 +4625,7 @@ Aanvullende informatie:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">ingesloten content</translation>
 <translation id="8757526089434340176">Google Pay-aanbieding beschikbaar</translation>
+<translation id="8757610766390556726">Deals en beloningen invullen</translation>
 <translation id="8758529215314160755">Je kunt je naam bewerken in je <ph name="BEGIN_LINK" />Google-account<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Deze pas is verlopen</translation>
 <translation id="87601671197631245">Deze site gebruikt een verouderde beveiligingsconfiguratie, waardoor je gegevens (zoals wachtwoorden, berichten of creditcardnummers) openbaar kunnen worden gemaakt als ze naar deze site worden gestuurd.</translation>

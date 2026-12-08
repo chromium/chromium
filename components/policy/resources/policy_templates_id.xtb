@@ -797,6 +797,13 @@ Jika kebijakan ini tidak disetel, perilakunya akan ditentukan oleh kebijakan <ph
       Untuk mengetahui informasi selengkapnya tentang pola <ph name="URL_LABEL" /> yang valid, lihat https://chromeenterprise.google/policies/url-patterns. Karakter pengganti, <ph name="WILDCARD_VALUE" />, diizinkan.</translation>
 <translation id="1539343118617844331">Sekolah</translation>
 <translation id="154021430160122148">Mengonfigurasi URL aplikasi web <ph name="GEMINI_ENTERPRISE_PRODUCT_NAME" /> (BETA)</translation>
+<translation id="1541482833074577368">Kebijakan ini tidak digunakan lagi di M156. Sebagai gantinya, gunakan <ph name="AUTOFILL_SETTINGS_POLICY_NAME" />.
+
+Untuk mempertahankan perilaku penonaktifan <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" /> saat ini, konfigurasikan <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> dengan "url_pattern" yang disetel ke "*" dan "blocked_types" yang disetel ke ["payments", "deals_and_rewards"]. "deals_and_rewards" didukung mulai Chrome 161. Chrome 157 hingga 160 mengabaikannya, tetapi Chrome 154 hingga 156 akan menolak seluruh kebijakan jika bagian tersebut ada, jadi gunakan ["payments"] untuk versi tersebut.
+
+Jika kebijakan ini disetel ke Benar (True) atau tidak disetel, pengguna akan dapat mengontrol saran isi otomatis untuk kartu kredit di UI.
+
+Jika kebijakan ini disetel ke Salah (False), isi otomatis tidak akan menyarankan atau mengisi informasi kartu kredit, juga tidak menyimpan informasi kartu kredit tambahan yang mungkin dikirimkan pengguna saat menjelajahi web.</translation>
 <translation id="1542491165152947087">Izinkan pengguna mengaktifkan atau menonaktifkan setelan Topik iklan <ph name="PRIVACY_SANDBOX_NAME" /> di perangkat mereka.</translation>
 <translation id="1542958897137600427">Aktifkan penyediaan sertifikat klien</translation>
 <translation id="1550295162561011575">Menyetel kebijakan ini memungkinkan administrator mengonfigurasi otomatisasi untuk meluncurkan aplikasi di perangkat <ph name="PRODUCT_NAME" />. Aplikasi ini dapat diluncurkan saat login pengguna, atau pengguna dapat meluncurkannya bersama dari peluncur.</translation>
@@ -3706,6 +3713,15 @@ Jika kebijakan ini disetel ke nonaktif atau tidak disetel, menu aksesibilitas me
 Jika kebijakan ini disetel ke 1, kebijakan <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> dan <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> akan diterapkan pada cakupan pengguna, meskipun pengguna tersebut tidak terafiliasi.</translation>
 <translation id="3152135410085709340">Mengizinkan akses file lokal ke URL file:// di situs ini di Penampil PDF</translation>
 <translation id="3152425128389603870">Membuat Desktop Terpadu tersedia dan aktif secara default</translation>
+<translation id="3159066598097162633">Kebijakan ini mengonfigurasi sertifikat klien terkelola yang disediakan saat <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> diaktifkan.
+
+Kolom <ph name="COMMON_NAME_SOURCE_FIELD" /> menentukan sumber Subject Common Name (CN) sertifikat:
+
+- Jika kebijakan tidak disetel atau disetel ke <ph name="DEVICE_ID_VALUE" />, Subject Common Name sertifikat akan disetel ke ID perangkat virtual browser terkelola.
+
+- Jika kebijakan disetel ke <ph name="COMPUTER_NAME_VALUE" />, Subject Common Name sertifikat akan disetel ke nama host perangkat. Di <ph name="ANDROID_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> menggunakan nama perangkat (berganti ke model hardware jika tidak disetel, atau ke <ph name="DEVICE_ID_VALUE" /> jika tidak tersedia). Di <ph name="IOS_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> menggunakan kunci <ph name="DEVICE_NAME_KEY" /> Konfigurasi Aplikasi Terkelola MDM (berganti ke <ph name="DEVICE_ID_VALUE" /> jika tidak disetel atau kosong).
+
+Kebijakan ini tidak akan berpengaruh jika <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> dinonaktifkan atau tidak disetel.</translation>
 <translation id="3159375329008977062">Pengguna diaktifkan untuk mengekspor/mengimpor container Crostini melalui UI</translation>
 <translation id="3163880369487075383">Kebijakan ini mengontrol apakah window.name dapat dihapus untuk navigasi tingkat atas
 lintas situs yang mengakibatkan dibuatnya grup konteks penjelajahan baru saat variasi ClearCrossSiteCrossBrowsingContextGroupWindowName
@@ -4333,6 +4349,15 @@ Jika kebijakan ini tidak disetel untuk suatu situs, kebijakan dari <ph name="DEF
 
 Perilaku ini akan menggantikan kebijakan <ph name="WINDOW_PLACEMENT_ALLOWED_FOR_URLS_POLICY_NAME" /> yang sudah tidak digunakan lagi.</translation>
 <translation id="3568762199045490351">Fungsi setTimeout() JavaScript dengan waktu tunggu 0 md akan dibulatkan ke 1 md.</translation>
+<translation id="3571041729497998928">Kebijakan ini mengonfigurasi sertifikat klien terkelola yang disediakan saat <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> diaktifkan.
+
+Kolom <ph name="COMMON_NAME_SOURCE_FIELD" /> menentukan sumber Subject Common Name (CN) sertifikat:
+
+- Jika kebijakan tidak disetel atau disetel ke <ph name="PROFILE_ID_VALUE" />, Subject Common Name sertifikat akan disetel ke ID profil browser.
+
+- Jika disetel ke <ph name="COMPUTER_NAME_VALUE" />, Subject Common Name sertifikat akan disetel ke nama host perangkat jika pengguna telah memberikan izin untuk membagikan sinyal perangkat atau berafiliasi dengan browser terkelola; jika tidak, Subject Common Name akan dialihkan kembali ke ID profil browser (<ph name="PROFILE_ID_VALUE" />). Di <ph name="ANDROID_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> menggunakan nama perangkat (berganti ke model hardware jika tidak disetel, atau ke <ph name="PROFILE_ID_VALUE" /> jika tidak tersedia) jika diizinkan. Di <ph name="IOS_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> menggunakan kunci <ph name="DEVICE_NAME_KEY" /> Konfigurasi Aplikasi Terkelola MDM (beralih ke <ph name="PROFILE_ID_VALUE" /> jika tidak disetel atau kosong). Catatan: Menyetel properti ini ke <ph name="COMPUTER_NAME_VALUE" /> akan menggunakan properti tingkat perangkat dalam sertifikat dengan cakupan profil. Hal ini berdampak pada privasi di perangkat bersama atau yang tidak dikelola karena nama host mesin (atau nama perangkat di <ph name="ANDROID_NAME" /> atau nama perangkat MDM di <ph name="IOS_NAME" />) akan disertakan dalam sertifikat tersebut.
+
+Kebijakan ini tidak akan berpengaruh jika <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> dinonaktifkan atau tidak disetel.</translation>
 <translation id="3574450691573438824">Nonaktifkan upload log sistem perangkat</translation>
 <translation id="357461884473178606">Daftar server proxy yang mengizinkan semua skema autentikasi HTTP</translation>
 <translation id="3575011234198230041">Autentikasi HTTP</translation>
@@ -5719,6 +5744,29 @@ Sekarang, keberadaan karakter ini akan menyebabkan seluruh string cookie diabaik
 Jika kebijakan ini disetel ke Benar (True), yang merupakan setelan defaultnya, perilaku baru akan diaktifkan.
 
 Jika kebijakan ini disetel ke Salah (False), perilaku lama akan diaktifkan.</translation>
+<translation id="4489261656264197196">Jika kebijakan ini disetel, Anda dapat menentukan jenis data Isi Otomatis yang diblokir pada pola URL tertentu.
+
+Kebijakan ini disusun dalam bentuk daftar kamus. Setiap kamus harus berisi:
+* "url_pattern": Pola URL setelan konten untuk frame utama (mis., "https://[*.]example.com").
+* "blocked_types": Daftar string yang mewakili kategori data Isi Otomatis yang akan diblokir.
+
+Nilai yang didukung untuk "blocked_types" adalah:
+* "contact_info": Memblokir pengisian dan penyimpanan informasi kontak.
+* "payments": Memblokir pengisian dan penyimpanan kartu kredit serta metode pembayaran.
+* "identity_docs": Memblokir pengisian dan penyimpanan dokumen identitas (mis., paspor, surat izin mengemudi, kartu identitas nasional).
+* "travel": Memblokir pengisian dan penyimpanan informasi perjalanan (mis., reservasi penerbangan, pendaftaran kendaraan).
+* "shopping": Memblokir pengisian dan penyimpanan informasi belanja (mis., pesanan online, pengiriman).
+* "deals_and_rewards": Memblokir pengisian penawaran Google Wallet (mis., kode promo) dan kartu loyalitas (didukung mulai Chrome 161+ di Windows, macOS, Linux, dan ChromeOS, tetapi belum didukung di Android atau iOS).
+* "all": Memblokir pengisian dan penyimpanan semua jenis data Isi Otomatis.
+
+Jika jenis data diblokir untuk suatu situs, pembuatan saran maupun perintah untuk menyimpan/mengimpor data baru dari jenis tersebut akan dinonaktifkan di situs tersebut.
+
+Jika URL cocok dengan beberapa entri pola dalam daftar, jenis data yang diblokir dari semua entri yang cocok akan digabungkan (union-merged). Pola URL yang tidak valid dalam daftar akan diabaikan.
+
+Jika kebijakan ini tidak disetel, tidak ada jenis data Isi Otomatis yang diblokir berdasarkan domain.
+
+Untuk mengetahui informasi selengkapnya tentang pola URL yang valid, buka:
+https://chromeenterprise.google/policies/url-patterns. Karakter pengganti * didukung. Pola ini cocok dengan URL apa pun, dengan skema, port, dan jalur apa pun.</translation>
 <translation id="4491607814095953976">Memilih apakah setelan pengukuran iklan <ph name="PRIVACY_SANDBOX_NAME" /> dapat dinonaktifkan</translation>
 <translation id="4492287494009043413">Menonaktifkan pengambilan screenshot</translation>
 <translation id="4494132853995232608">DTC wilco</translation>

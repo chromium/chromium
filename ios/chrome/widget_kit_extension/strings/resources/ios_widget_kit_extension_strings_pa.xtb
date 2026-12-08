@@ -3,6 +3,8 @@
 <translationbundle lang="pa">
 <translation id="1149198577555059081">ਖੋਜੋ ਜਾਂ URL ਟਾਈਪ ਕਰੋ</translation>
 <translation id="1324575488877808473">ਇੱਥੇ ਤੁਹਾਡੀਆਂ ਸਭ ਤੋਂ ਵੱਧ ਦੇਖੀਆਂ ਗਈਆਂ ਸਾਈਟਾਂ ਨੂੰ ਦੇਖਣ ਲਈ Chrome ਖੋਲ੍ਹੋ।</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> ਪ੍ਰਕਿਰਿਆ ਪੂਰੀ ਹੋਈ</translation>
+<translation id="1733575483418126769">Chrome ਵਿੱਚ ਜੀ ਆਇਆਂ ਨੂੰ</translation>
 <translation id="1861587787412926934">ਪੂਰਵ-ਨਿਰਧਾਰਿਤ</translation>
 <translation id="2378341468609349249">ਪਾਸਵਰਡ ਖੋਜੋ</translation>
 <translation id="2513892053093488070">ਅਵਾਜ਼ੀ ਖੋਜ</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome Dino ਗੇਮ</translation>
 <translation id="2922313168575194078">Google Password Manager 'ਤੇ ਆਪਣੇ ਰੱਖਿਅਤ ਕੀਤੇ ਪਾਸਵਰਡਾਂ ਨੂੰ ਸੁਰੱਖਿਅਤ ਢੰਗ ਨਾਲ ਖੋਜੋ</translation>
 <translation id="302608144225178783">ਆਪਣੀ ਹੋਮ ਸਕ੍ਰੀਨ ਤੋਂ Chrome Dino ਗੇਮ 'ਤੇ ਜਾਓ।</translation>
+<translation id="3225461661985537006">ਆਪਣੇ ਬੁੱਕਮਾਰਕ ਅਤੇ ਹੋਰ ਚੀਜ਼ਾਂ ਪ੍ਰਾਪਤ ਕਰਨ ਲਈ ਸਾਈਨ-ਇਨ ਕਰੋ</translation>
 <translation id="3296938369177810197">ਅਵਾਜ਼ੀ ਖੋਜ</translation>
 <translation id="3464120926993669599">ਇਨਕੋਗਨਿਟੋ ਮੋਡ ਵਿੱਚ ਖੋਜੋ</translation>
 <translation id="3501428580460217920">Chrome ਵਿੱਚ ਨਵੀਂ ਇਨਕੋਗਨਿਟੋ ਟੈਬ ਵਿੱਚ ਖੋਜੋ ਜਾਂ ਨੈਵੀਗੇਟ ਕਰੋ।</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">ਆਪਣੀ ਅਵਾਜ਼ ਦੀ ਵਰਤੋਂ ਕਰ ਕੇ Chrome ਵਿੱਚ ਖੋਜੋ।</translation>
 <translation id="405442954313519726">ਆਪਣੀ ਆਵਾਜ਼ ਦੀ ਵਰਤੋਂ ਕਰਕੇ ਜਾਂ QR ਕੋਡ ਨਾਲ, ਇਨਕੋਗਨਿਟੋ ਮੋਡ ਵਿੱਚ ਇੱਕ ਨਵੀਂ ਟੈਬ ਵਿੱਚ ਖੋਜੋ ਜਾਂ ਉਸ 'ਤੇ ਨੈਵੀਗੇਟ ਕਰੋ।</translation>
 <translation id="4557098988773644458">Chrome Dino ਗੇਮ 'ਤੇ ਜਾਓ</translation>
+<translation id="4577530973874109012">Chrome ਦਾ ਵੱਧ ਤੋਂ ਵੱਧ ਲਾਹਾ ਲੈਣ ਲਈ ਸੈੱਟਅੱਪ ਪੂਰਾ ਕਰੋ</translation>
 <translation id="4678859075583681103">ਕੋਈ ਨਵੀਂ ਖੋਜ ਸ਼ੁਰੂ ਕਰੋ ਜਾਂ ਆਪਣੇ iPhone ਦੇ ਹੋਮਪੇਜ ਤੋਂ ਆਪਣੇ ਵੱਲੋਂ ਸਭ ਤੋਂ ਵੱਧ ਦੇਖੀਆਂ ਗਈਆਂ ਸਾਈਟਾਂ ਖੋਲ੍ਹੋ।</translation>
 <translation id="4962772945748414465">WEBSITE_PLACEHOLDER ਖੋਲ੍ਹੋ</translation>
 <translation id="5234725349196694896">ਆਪਣੇ ਮਨਪਸੰਦ ਖੋਜ ਇੰਜਣ ਨਾਲ Chrome ਵਿੱਚ ਖੋਜੋ।</translation>
 <translation id="5277852985315196237">ਖੋਜੋ ਜਾਂ URL ਟਾਈਪ ਕਰੋ</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">ਕੋਈ ਖਾਤਾ ਨਹੀਂ</translation>
+<translation id="5663795073875845683">ਸਾਰੇ ਡੀਵਾਈਸਾਂ 'ਤੇ ਆਪਣੀਆਂ ਟੈਬਾਂ ਅਤੇ ਇਤਿਹਾਸ ਤੱਕ ਪਹੁੰਚ ਕਰੋ</translation>
 <translation id="5683557219437283801">ਅਵਾਜ਼ੀ ਖੋਜ</translation>
 <translation id="6022659036123304283">Chrome ਨੂੰ ਆਪਣੇ ਅਨੁਸਾਰ ਵਿਵਸਥਿਤ ਕਰੋ</translation>
 <translation id="6179961764474023795">ਤਤਕਾਲ ਕਾਰਵਾਈਆਂ</translation>
@@ -40,11 +45,14 @@
 <translation id="7048549665319929185">ਖੋਜੋ ਜਾਂ URL ਟਾਈਪ ਕਰੋ</translation>
 <translation id="7317302007099170473">QR ਕੋਡ ਸਕੈਨ ਕਰੋ</translation>
 <translation id="744668050028871192">ਖੋਜੋ</translation>
+<translation id="7716555760202003175">ਲਗਭਗ ਹੋ ਗਿਆ!</translation>
 <translation id="7730705312376865830">Chrome ਸ਼ਾਰਟਕੱਟ</translation>
 <translation id="8104498668011127805">Chrome Dino ਗੇਮ 'ਤੇ ਜਾਓ</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">ਇਨਕੋਗਨਿਟੋ ਮੋਡ ਵਿੱਚ ਖੋਜੋ</translation>
 <translation id="8310150944719146950">ਖਾਤਾ</translation>
+<translation id="8450805861012624275">Chrome ਦਾ ਵੱਧ ਤੋਂ ਵੱਧ ਲਾਹਾ ਲੈਣ ਲਈ ਇੱਕ ਹੋਰ ਪੜਾਅ ਪੂਰਾ ਕਰੋ</translation>
+<translation id="8545037963906753110">Chrome ਸੈੱਟਅੱਪ ਪ੍ਰਗਤੀ</translation>
 <translation id="8564942608461410346">ਆਪਣੇ ਮਨਪਸੰਦ ਖੋਜ ਇੰਜਣ ਨਾਲ Chrome ਵਿੱਚ ਖੋਜੋ।</translation>
 <translation id="8858765528951093286">ਵਿਜੇਟ ਨਾਲ ਵਰਤੇ ਗਏ ਇਸ ਖਾਤੇ ਨੂੰ ਹਟਾਇਆ ਗਿਆ। ਕੋਈ ਵੱਖਰਾ ਖਾਤਾ ਚੁਣਨ ਲਈ, 'ਵਿਜੇਟ ਦਾ ਸੰਪਾਦਨ ਕਰੋ' 'ਤੇ ਟੈਪ ਕਰੋ।</translation>
 <translation id="9175676375569833962">ਪਾਸਵਰਡ ਖੋਜੋ</translation>
