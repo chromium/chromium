@@ -53,6 +53,11 @@ class AgentService : public KeyedService,
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
 
+  // Replaces the shortcuts for the agent backed by `extension_id`, and notifies
+  // observers if they changed. Returns false if there is no such agent.
+  bool SetShortcuts(const extensions::ExtensionId& extension_id,
+                    std::vector<Agent::Shortcut> shortcuts);
+
   // Replaces the agents and notifies observers. Extensions loaded or unloaded
   // afterwards still add and remove agents.
   void SetAgentsForTesting(std::vector<Agent> agents);

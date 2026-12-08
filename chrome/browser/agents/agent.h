@@ -58,6 +58,10 @@ struct Agent {
     Shortcut& operator=(Shortcut&&);
     ~Shortcut();
 
+    friend bool operator==(const Shortcut&, const Shortcut&) = default;
+
+    // Identifies the shortcut among its agent's shortcuts. Chosen by the agent.
+    std::string id;
     ui::ImageModel icon;
     std::u16string title;
   };

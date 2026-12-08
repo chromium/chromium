@@ -299,5 +299,48 @@ TEST_F(AgentServiceTest, SetConversations) {
                   testing::Field(&Agent::Conversation::title, u"Second")));
 }
 
+TEST_F(AgentServiceTest, SetShortcuts) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_extension);
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  EXPECT_FALSE(service->SetShortcuts("unknown-extension-id", {}));
+  EXPECT_EQ(0, observer.change_count());
+
+  Agent::Shortcut first;
+  first.id = "first";
+  first.title = u"First";
+  EXPECT_TRUE(service->SetShortcuts(agent_extension->id(), {first}));
+  EXPECT_EQ(1, observer.change_count());
+  const Agent* agent = service->GetAgent(agent_extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_THAT(agent->shortcuts, testing::ElementsAre(testing::Field(
+                                    &Agent::Shortcut::title, u"First")));
+
+  // Setting the same shortcuts again succeeds without notifying.
+  EXPECT_TRUE(service->SetShortcuts(agent_extension->id(), {first}));
+  EXPECT_EQ(1, observer.change_count());
+
+  Agent::Shortcut second;
+  second.id = "second";
+  second.title = u"Second";
+  EXPECT_TRUE(service->SetShortcuts(agent_extension->id(), {second}));
+  EXPECT_EQ(2, observer.change_count());
+  agent = service->GetAgent(agent_extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_THAT(agent->shortcuts, testing::ElementsAre(testing::Field(
+                                    &Agent::Shortcut::title, u"Second")));
+}
+
 }  // namespace
 }  // namespace agents

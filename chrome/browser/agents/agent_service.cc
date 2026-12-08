@@ -63,6 +63,19 @@ bool AgentService::SetConversations(
   return true;
 }
 
+bool AgentService::SetShortcuts(const extensions::ExtensionId& extension_id,
+                                std::vector<Agent::Shortcut> shortcuts) {
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  if (agent->shortcuts != shortcuts) {
+    agent->shortcuts = std::move(shortcuts);
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   std::ranges::sort(agents, {}, &Agent::extension_id);
   agents_ = std::move(agents);

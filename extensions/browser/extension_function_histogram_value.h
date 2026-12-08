@@ -2062,6 +2062,7 @@ enum HistogramValue {
   SIDEBAR_GETLAYOUT = 1997,
   GLICPRIVATE_HASACTIVEACTUATIONTAB = 1998,
   AGENT_SETCONVERSATIONS = 1999,
+  AGENT_SETSHORTCUTS = 2000,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

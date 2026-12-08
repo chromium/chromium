@@ -36,6 +36,7 @@ namespace {
 
 constexpr size_t kMaxConversations = 100;
 constexpr size_t kMaxIdLength = 256;
+constexpr size_t kMaxShortcuts = 10;
 constexpr size_t kMaxTextLength = 256;
 // Largest timestamp representable by an ECMAScript Date (in milliseconds).
 constexpr int64_t kMaxDateMs = 8'640'000'000'000'000;
@@ -43,6 +44,7 @@ constexpr int64_t kMaxDateMs = 8'640'000'000'000'000;
 constexpr char kAgentsNotAvailableError[] = "Agents are not available.";
 constexpr char kTooManyConversationsError[] =
     "Too many conversations: maximum is *.";
+constexpr char kTooManyShortcutsError[] = "Too many shortcuts: maximum is *.";
 constexpr char kEmptyIdError[] = "ID must not be empty.";
 constexpr char kDuplicateIdError[] = "Duplicate ID: *.";
 constexpr char kTextTooLongError[] = "* is limited to * characters.";
@@ -89,6 +91,15 @@ base::expected<std::u16string, std::string> SanitizeText(
   return text;
 }
 
+base::expected<std::u16string, std::string> SanitizeTitle(
+    std::string_view input) {
+  ASSIGN_OR_RETURN(std::u16string title, SanitizeText(input, "Title"));
+  if (title.empty()) {
+    return base::unexpected(kEmptyTitleError);
+  }
+  return title;
+}
+
 agents::Agent::Conversation::Status ToConversationStatus(
     api::agent::ConversationStatus status) {
   switch (status) {
@@ -109,10 +120,7 @@ agents::Agent::Conversation::Status ToConversationStatus(
 base::expected<agents::Agent::Conversation, std::string> ParseConversation(
     const api::agent::Conversation& input) {
   ASSIGN_OR_RETURN(std::string id, ParseId(input.id));
-  ASSIGN_OR_RETURN(std::u16string title, SanitizeText(input.title, "Title"));
-  if (title.empty()) {
-    return base::unexpected(kEmptyTitleError);
-  }
+  ASSIGN_OR_RETURN(std::u16string title, SanitizeTitle(input.title));
 
   std::u16string subtitle;
   if (input.subtitle) {
@@ -133,6 +141,16 @@ base::expected<agents::Agent::Conversation, std::string> ParseConversation(
   conversation.last_activity_time =
       base::Time::FromMillisecondsSinceUnixEpoch(input.last_activity_time);
   return conversation;
+}
+
+base::expected<agents::Agent::Shortcut, std::string> ParseShortcut(
+    const api::agent::Shortcut& input) {
+  ASSIGN_OR_RETURN(std::string id, ParseId(input.id));
+  ASSIGN_OR_RETURN(std::u16string title, SanitizeTitle(input.title));
+  agents::Agent::Shortcut shortcut;
+  shortcut.id = std::move(id);
+  shortcut.title = std::move(title);
+  return shortcut;
 }
 
 }  // namespace
@@ -175,6 +193,49 @@ ExtensionFunction::ResponseAction AgentSetConversationsFunction::Run() {
   // AgentService decides which extensions are agents. Don't assume every
   // enabled extension with the `agent` key is one.
   if (!service->SetConversations(extension_id(), std::move(conversations))) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+  return RespondNow(NoArguments());
+}
+
+AgentSetShortcutsFunction::AgentSetShortcutsFunction() = default;
+AgentSetShortcutsFunction::~AgentSetShortcutsFunction() = default;
+
+ExtensionFunction::ResponseAction AgentSetShortcutsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::SetShortcuts::Params> params =
+      api::agent::SetShortcuts::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  agents::AgentService* service = agents::AgentServiceFactory::GetForProfile(
+      Profile::FromBrowserContext(browser_context()));
+  if (!service) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+
+  if (params->shortcuts.size() > kMaxShortcuts) {
+    return RespondNow(
+        Error(kTooManyShortcutsError, base::NumberToString(kMaxShortcuts)));
+  }
+
+  std::vector<agents::Agent::Shortcut> shortcuts;
+  shortcuts.reserve(params->shortcuts.size());
+  base::flat_set<std::string_view> ids;
+  for (const api::agent::Shortcut& input : params->shortcuts) {
+    base::expected<agents::Agent::Shortcut, std::string> shortcut =
+        ParseShortcut(input);
+    if (!shortcut.has_value()) {
+      return RespondNow(Error(std::move(shortcut.error())));
+    }
+    if (!ids.insert(input.id).second) {
+      return RespondNow(Error(kDuplicateIdError, input.id));
+    }
+    shortcuts.push_back(std::move(*shortcut));
+  }
+
+  // AgentService decides which extensions are agents. Don't assume every
+  // enabled extension with the `agent` key is one.
+  if (!service->SetShortcuts(extension_id(), std::move(shortcuts))) {
     return RespondNow(Error(kAgentsNotAvailableError));
   }
   return RespondNow(NoArguments());

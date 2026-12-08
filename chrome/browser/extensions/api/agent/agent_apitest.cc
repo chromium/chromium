@@ -54,6 +54,11 @@ auto EqualsConversation(std::string id,
             base::Time::FromMillisecondsSinceUnixEpoch(last_activity_time_ms)));
 }
 
+auto EqualsShortcut(std::string id, std::u16string title) {
+  return AllOf(Field(&Agent::Shortcut::id, std::move(id)),
+               Field(&Agent::Shortcut::title, std::move(title)));
+}
+
 }  // namespace
 
 // Runs each test with `extensions_features::kApiAgent` enabled and disabled,
@@ -336,6 +341,80 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetConversationsRejectsInvalidInput) {
   }
 }
 
+// Tests that `chrome.agent.setShortcuts()` stores the passed shortcuts and that
+// a subsequent call replaces the previous list.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, SetShortcuts) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setShortcuts", R"([
+    {id: 'new', title: 'New chat'},
+    {id: 'summarize', title: 'Summarize page'}
+  ])"));
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  const Agent* agent = service->GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_THAT(agent->shortcuts,
+              ElementsAre(EqualsShortcut("new", u"New chat"),
+                          EqualsShortcut("summarize", u"Summarize page")));
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setShortcuts", R"([
+    {id: 'explain', title: 'Explain selection'}
+  ])"));
+
+  agent = service->GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_THAT(agent->shortcuts,
+              ElementsAre(EqualsShortcut("explain", u"Explain selection")));
+}
+
+// Tests that invalid input rejects with an error and leaves the stored
+// shortcuts unchanged.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, SetShortcutsRejectsInvalidInput) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setShortcuts", R"([
+    {id: 'existing', title: 'Existing'}
+  ])"));
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  ASSERT_NE(nullptr, service->GetAgent(extension->id()));
+
+  const struct {
+    const char* name;
+    const char* args_js;
+    const char* expected_error;
+  } kCases[] = {
+      {"too many shortcuts",
+       "Array.from({length: 11}, (_, i) => ({id: `${i}`, title: `Item ${i}`}))",
+       "Too many shortcuts: maximum is 10."},
+      {"empty ID", "[{id: '', title: 'Ok'}]", "ID must not be empty."},
+      {"over-limit ID", "[{id: 'a'.repeat(257), title: 'Ok'}]",
+       "ID is limited to 256 characters."},
+      {"duplicate ID",
+       "[{id: 'same', title: 'One'}, {id: 'same', title: 'Two'}]",
+       "Duplicate ID: same."},
+      {"over-limit title", "[{id: 'a', title: 'a'.repeat(257)}]",
+       "Title is limited to 256 characters."},
+      {"empty title", "[{id: 'a', title: ''}]", "Title must not be empty."},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    EXPECT_EQ(
+        test_case.expected_error,
+        CallAgentFunction(extension->id(), "setShortcuts", test_case.args_js));
+    const Agent* agent = service->GetAgent(extension->id());
+    ASSERT_NE(nullptr, agent);
+    EXPECT_THAT(agent->shortcuts,
+                ElementsAre(Field(&Agent::Shortcut::title, u"Existing")));
+  }
+}
+
 // Runs `chrome.agent` function tests with `features::kAgents` disabled while
 // `extensions_features::kApiAgent` remains enabled.
 class AgentApiWithoutAgentsFeatureTest : public AgentApiTest {
@@ -357,6 +436,8 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
 
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "setConversations", "[]"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "setShortcuts", "[]"));
 }
 
 }  // namespace extensions

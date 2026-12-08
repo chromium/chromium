@@ -40,6 +40,18 @@ dictionary Conversation {
   required double lastActivityTime;
 };
 
+// Represents an additional item shown in the agent's menu in browser UI.
+dictionary Shortcut {
+  // Identifies the shortcut. Must be non-empty, at most 256 characters, and
+  // unique among the agent's shortcuts.
+  required DOMString id;
+
+  // Display title of the shortcut. Must be non-empty and at most 256
+  // characters. Must not contain control characters other than whitespace,
+  // which is collapsed.
+  required DOMString title;
+};
+
 // Use the <code>chrome.agent</code> API to surface agent state in the browser
 // UI.
 interface Agent {
@@ -48,6 +60,11 @@ interface Agent {
   // |Returns|: Resolves once the conversations have been updated.
   static Promise<undefined> setConversations(
       sequence<Conversation> conversations);
+
+  // Replaces the calling agent's list of shortcuts.
+  // |shortcuts|: The new list of shortcuts (at most 10 entries).
+  // |Returns|: Resolves once the shortcuts have been updated.
+  static Promise<undefined> setShortcuts(sequence<Shortcut> shortcuts);
 };
 
 partial interface Browser {
