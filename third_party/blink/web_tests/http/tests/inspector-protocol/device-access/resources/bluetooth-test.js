@@ -40,17 +40,40 @@ class BluetoothHelper {
 
       const fakeBluetoothChooserPtr =
           new contentMojom.FakeBluetoothChooserRemote();
+      let resolveChooserClosed;
+      const chooserClosedPromise = new Promise(resolve => {
+        resolveChooserClosed = resolve;
+      });
       const fakeBluetoothChooserClientReceiver =
-          new contentMojom.FakeBluetoothChooserClientReceiver({onEvent() {}});
+          new contentMojom.FakeBluetoothChooserClientReceiver({
+            onEvent(event) {
+              if (event.type === contentMojom.ChooserEventType.CHOOSER_CLOSED) {
+                resolveChooserClosed();
+              }
+            }
+          });
       await fakeBluetoothChooserFactoryRemote.createFakeBluetoothChooser(
           fakeBluetoothChooserPtr.$.bindNewPipeAndPassReceiver(),
           fakeBluetoothChooserClientReceiver.$.associateAndPassRemote());
+      return {
+        fakeBluetooth,
+        fakeBluetoothCentral,
+        fakeBluetoothChooser: fakeBluetoothChooserPtr,
+        chooserClosedPromise,
+        simulateAdvertisementReceived,
+      };
     }
-
-    return {fakeBluetooth, fakeBluetoothCentral, simulateAdvertisementReceived};
   }
 
   async evaluateRequestDevice() {
+    // Trigger transient user activation and wait for a CDP round-trip over the
+    // channel-associated DevToolsSessionHost before calling requestDevice(),
+    // so LocalFrameHost::UpdateUserActivationState reaches the browser process
+    // before WebBluetoothService::RequestDevice (on a separate Mojo pipe).
+    await this._protocol.Runtime.evaluate({
+      expression: 'void 0',
+      userGesture: true,
+    });
     const device = await this._protocol.Runtime.evaluate({
       expression: 'navigator.bluetooth.requestDevice({acceptAllDevices: true})',
       awaitPromise: true,

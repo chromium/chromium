@@ -1,0 +1,14 @@
+Tests that a bluetooth device request prompt cannot be canceled after a device was selected.
+selectPrompt: {
+}
+cancelPrompt: {
+    code : -32602
+    message : Cannot find request with id
+}
+navigator.bluetooth.requestDevice: {
+    className : BluetoothDevice
+    description : BluetoothDevice
+    objectId : <string>
+    type : object
+}
+

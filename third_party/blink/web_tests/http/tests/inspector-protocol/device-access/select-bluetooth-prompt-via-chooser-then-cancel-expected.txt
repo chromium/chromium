@@ -1,0 +1,12 @@
+Tests that resolving a bluetooth prompt via the chooser cleans up CDP prompt ids.
+cancelPrompt: {
+    code : -32602
+    message : Cannot find request with id
+}
+navigator.bluetooth.requestDevice: {
+    className : BluetoothDevice
+    description : BluetoothDevice
+    objectId : <string>
+    type : object
+}
+

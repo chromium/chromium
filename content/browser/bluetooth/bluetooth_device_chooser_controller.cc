@@ -520,6 +520,12 @@ void BluetoothDeviceChooserController::OnBluetoothChooserEvent(
     const std::string& device_address) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
 
+  // Ignore events arriving after the one-shot callback has already been
+  // consumed (e.g. a second terminal event from the embedder).
+  if (!callback_) {
+    return;
+  }
+
   switch (event) {
     case BluetoothChooserEvent::RESCAN:
       device_ids_.clear();
@@ -550,6 +556,8 @@ void BluetoothDeviceChooserController::OnBluetoothChooserEvent(
       PostSuccessCallback(device_address);
       break;
   }
+  devtools_instrumentation::CleanUpDeviceRequestPrompt(&*render_frame_host_,
+                                                       &prompt_info_);
   // Close chooser.
   chooser_.reset();
 }

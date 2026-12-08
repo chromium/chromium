@@ -1573,6 +1573,37 @@ TEST_F(WebBluetoothServiceImplTest,
   EXPECT_FALSE(future.Get<1>());
 }
 
+TEST_F(WebBluetoothServiceImplTest, DuplicateTerminalChooserEventIgnored) {
+  contents()->GetPrimaryMainFrame()->SimulateUserActivation();
+  BluetoothChooser::EventHandler chooser_event_handler;
+  browser_client_.bluetooth_delegate()->set_run_bluetooth_chooser_callback(
+      base::BindLambdaForTesting(
+          [&chooser_event_handler](
+              RenderFrameHost* frame,
+              const BluetoothChooser::EventHandler& event_handler) {
+            chooser_event_handler = event_handler;
+            return std::make_unique<BluetoothChooser>();
+          }));
+
+  auto options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
+  options->accept_all_devices = true;
+  TestFuture<WebBluetoothResult, blink::mojom::WebBluetoothDevicePtr> future;
+  RequestDevice(std::move(options), future.GetCallback());
+  ASSERT_TRUE(chooser_event_handler);
+
+  // Sending a RESCAN event while the chooser is open keeps it alive, and a
+  // second terminal event after SELECTED must be a safe no-op rather than
+  // crashing on a consumed callback.
+  chooser_event_handler.Run(BluetoothChooserEvent::RESCAN, std::string());
+  chooser_event_handler.Run(BluetoothChooserEvent::SELECTED,
+                            battery_device_bundle().device().GetAddress());
+  chooser_event_handler.Run(BluetoothChooserEvent::CANCELLED, std::string());
+
+  EXPECT_EQ(future.Get<0>(), WebBluetoothResult::SUCCESS);
+  ASSERT_TRUE(future.Get<1>());
+  EXPECT_EQ(future.Get<1>()->name, battery_device_bundle().device().GetName());
+}
+
 TEST_F(WebBluetoothServiceImplTest, RequestDeviceWithoutUserActivation) {
   auto options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
   options->accept_all_devices = true;

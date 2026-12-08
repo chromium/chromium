@@ -51,6 +51,10 @@ DispatchResponse DeviceAccessHandler::SelectPrompt(const String& in_id,
     return Response::InvalidParams("Cannot find device with deviceId");
   }
 
+  // The prompt is resolved now, so further calls with this id must fail.
+  // Erase defensively in case a DevtoolsDeviceRequestPromptInfo implementation
+  // does not invoke CleanUpDeviceRequestPrompt() synchronously.
+  request_prompt_infos_.erase(in_id);
   return Response::Success();
 }
 
@@ -64,6 +68,10 @@ DispatchResponse DeviceAccessHandler::CancelPrompt(const String& in_id) {
     return Response::InvalidParams("Cannot find request with id");
   }
 
+  // The prompt is resolved now, so further calls with this id must fail.
+  // Erase defensively in case a DevtoolsDeviceRequestPromptInfo implementation
+  // does not invoke CleanUpDeviceRequestPrompt() synchronously.
+  request_prompt_infos_.erase(in_id);
   prompt_info->Cancel();
   return Response::Success();
 }

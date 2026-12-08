@@ -1,0 +1,15 @@
+Tests that a bluetooth device request prompt can only be canceled once.
+first cancelPrompt: {
+}
+second cancelPrompt: {
+    code : -32602
+    message : Cannot find request with id
+}
+navigator.bluetooth.requestDevice: {
+    className : DOMException
+    description : NotFoundError: User cancelled the requestDevice() chooser.
+    objectId : <string>
+    subtype : error
+    type : object
+}
+
