@@ -252,6 +252,22 @@ TEST(GlicProviderSpecImplTest,
                                  features::kGlicSelectionPrompt);
 }
 
+TEST(GlicProviderSpecImplTest,
+     GeminiSelectionInlineCueFollowsSmartSelectionInlineCue) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kSmartSelectionInlineCue},
+                                  {features::kGlicSelectionPrompt});
+    EXPECT_TRUE(GeminiSupportsFeature(GlicFeature::kSelectionInlineCue));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({}, {features::kGlicSelectionPrompt,
+                                       features::kSmartSelectionInlineCue});
+    EXPECT_FALSE(GeminiSupportsFeature(GlicFeature::kSelectionInlineCue));
+  }
+}
+
 TEST(GlicProviderSpecImplTest, GeminiCaptureRegionFollowsGlicCaptureRegion) {
   ExpectGeminiFeatureFollowsFlag(GlicFeature::kCaptureRegion,
                                  features::kGlicCaptureRegion);
@@ -299,6 +315,27 @@ TEST(GlicProviderSpecImplTest, OnlyGeminiSupportsGeminiAppsActivity) {
   EXPECT_TRUE(GeminiSupportsFeature(GlicFeature::kGeminiAppsActivity));
   EXPECT_FALSE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
                    ->SupportsFeature(GlicFeature::kGeminiAppsActivity));
+}
+
+TEST(GlicProviderSpecImplTest, GeminiSelectionSmallChipFollowsFlags) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGlicSelectionSmallChip},
+                                  {features::kSmartSelectionInlineCue});
+    EXPECT_TRUE(GeminiSupportsFeature(GlicFeature::kSelectionSmallChip));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kSmartSelectionInlineCue},
+                                  {features::kGlicSelectionSmallChip});
+    EXPECT_TRUE(GeminiSupportsFeature(GlicFeature::kSelectionSmallChip));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({}, {features::kGlicSelectionSmallChip,
+                                       features::kSmartSelectionInlineCue});
+    EXPECT_FALSE(GeminiSupportsFeature(GlicFeature::kSelectionSmallChip));
+  }
 }
 
 TEST(GlicProviderSpecImplTest,
@@ -414,6 +451,8 @@ TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsNoFeatures) {
       features::kGlicDynamicChromeTools,
       features::kAutoOpenGlicForPdf,
       features::kGlicSelectionPrompt,
+      features::kSmartSelectionInlineCue,
+      features::kGlicSelectionSmallChip,
       features::kGlicCaptureRegion,
       features::kGlicTextSelectionContextMenu,
       features::kGlicDrivePicker,

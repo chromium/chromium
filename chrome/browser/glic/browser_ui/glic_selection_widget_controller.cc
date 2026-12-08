@@ -7,15 +7,14 @@
 #include <optional>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_tokenizer.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/glic/browser_ui/glic_selection_widget_controller_delegate.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
@@ -145,7 +144,8 @@ void GlicSelectionWidgetController::OnAskGemini() {
           {"Selection.WidgetClicked.SelectionWordCount", histogram_suffix}),
       CountWords(selected_text));
 
-  if (base::FeatureList::IsEnabled(features::kGlicSelectionSmallChip)) {
+  if (GetGlicProviderSpec(profile).SupportsFeature(
+          GlicFeature::kSelectionSmallChip)) {
     ShowSelectionOverlay();
     Dismiss(DismissReason::kActionTaken);
     return;
@@ -157,7 +157,13 @@ void GlicSelectionWidgetController::OnAskGemini() {
 }
 
 void GlicSelectionWidgetController::OnHovered() {
-  if (!base::FeatureList::IsEnabled(features::kGlicSelectionSmallChip) ||
+  if (!web_contents()) {
+    return;
+  }
+  Profile* profile =
+      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+  if (!GetGlicProviderSpec(profile).SupportsFeature(
+          GlicFeature::kSelectionSmallChip) ||
       ShouldPanelStartSession()) {
     return;
   }
@@ -282,9 +288,11 @@ GlicSelectionWidgetController::ShowResult GlicSelectionWidgetController::Show(
             {"Selection.WidgetShown.SelectionWordCount", histogram_suffix}),
         CountWords(selected_text));
 
+    const GlicProviderSpec& provider_spec = GetGlicProviderSpec(profile);
     widget_delegate_ = std::make_unique<GlicSelectionWidgetDelegate>(
         *this, *bounds, std::u16string(selected_text),
-        GetGlicProviderSpec(profile).GetSelectionInlineCueFeatureParams());
+        provider_spec.GetSelectionInlineCueFeatureParams(),
+        provider_spec.SupportsFeature(GlicFeature::kSelectionSmallChip));
     widget_delegate_->set_parent_window(platform_util::GetViewForWindow(
         web_contents()->GetTopLevelNativeWindow()));
     dismissal_recorded_ = false;

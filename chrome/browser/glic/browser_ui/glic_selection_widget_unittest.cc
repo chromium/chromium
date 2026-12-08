@@ -100,7 +100,7 @@ TEST_F(GlicSelectionWidgetTest, CopyButtonsHiddenByDefault) {
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
       *test_delegate, anchor_rect, selected_text,
-      GlicSelectionInlineCueFeatureParams{});
+      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/false);
 
   views::View* contents_view = widget_delegate->GetContentsView();
   ASSERT_TRUE(contents_view);
@@ -132,7 +132,8 @@ TEST_F(GlicSelectionWidgetTest, ButtonsTriggerCallbacks) {
   feature_params.show_copy_buttons = true;
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
-      *test_delegate, anchor_rect, selected_text, feature_params);
+      *test_delegate, anchor_rect, selected_text, feature_params,
+      /*use_small_chip=*/false);
 
   views::View* contents_view = widget_delegate->GetContentsView();
   ASSERT_TRUE(contents_view);
@@ -188,7 +189,7 @@ TEST_F(GlicSelectionWidgetTest, ShowAndCloseWidget) {
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
       *test_delegate, anchor_rect, selected_text,
-      GlicSelectionInlineCueFeatureParams{});
+      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/false);
 
   EXPECT_FALSE(widget_delegate->GetWidget());
 
@@ -216,16 +217,13 @@ TEST_F(GlicSelectionWidgetTest, ShowAndCloseWidget) {
 }
 
 TEST_F(GlicSelectionWidgetTest, SmallChip) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicSelectionSmallChip);
-
   gfx::Rect anchor_rect(10, 10, 100, 100);
   std::u16string selected_text = u"selected text";
 
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
       *test_delegate, anchor_rect, selected_text,
-      GlicSelectionInlineCueFeatureParams{});
+      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/true);
 
   EXPECT_EQ(widget_delegate->arrow(), views::BubbleBorder::BOTTOM_LEFT);
 
@@ -289,7 +287,7 @@ TEST_F(GlicSelectionWidgetTest, SmallChipBottom) {
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
       *test_delegate, anchor_rect, selected_text,
-      GlicSelectionInlineCueFeatureParams{});
+      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/true);
 
   EXPECT_EQ(widget_delegate->arrow(), views::BubbleBorder::TOP_LEFT);
 
@@ -312,11 +310,12 @@ class GlicSelectionWidgetBoundsTest : public GlicSelectionWidgetTest {
   static constexpr gfx::Rect kContainerBounds{100, 100, 300, 200};
 
   std::unique_ptr<GlicSelectionWidgetDelegate> CreateWidgetDelegate(
-      const gfx::Rect& selection) {
+      const gfx::Rect& selection,
+      bool use_small_chip = false) {
     test_delegate_.container_bounds = kContainerBounds;
     return std::make_unique<GlicSelectionWidgetDelegate>(
         test_delegate_, selection, u"selected text",
-        GlicSelectionInlineCueFeatureParams{});
+        GlicSelectionInlineCueFeatureParams{}, use_small_chip);
   }
 
   TestWidgetActionDelegate test_delegate_;
@@ -328,10 +327,8 @@ TEST_F(GlicSelectionWidgetBoundsTest, FlipsBelowWhenOverflowingTop) {
 }
 
 TEST_F(GlicSelectionWidgetBoundsTest, ShiftsHorizontallyWithoutFlipping) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicSelectionSmallChip);
-
-  auto widget_delegate = CreateWidgetDelegate(gfx::Rect(380, 250, 15, 15));
+  auto widget_delegate = CreateWidgetDelegate(gfx::Rect(380, 250, 15, 15),
+                                              /*use_small_chip=*/true);
   EXPECT_EQ(widget_delegate->arrow(), views::BubbleBorder::BOTTOM_LEFT);
 
   std::unique_ptr<views::Widget> anchor_widget =

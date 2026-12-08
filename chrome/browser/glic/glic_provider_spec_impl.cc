@@ -244,7 +244,8 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
 #endif  // BUILDFLAG(ENABLE_PDF)
 
       case GlicFeature::kSelectionInlineCue:
-        return base::FeatureList::IsEnabled(features::kGlicSelectionPrompt);
+        return base::FeatureList::IsEnabled(features::kGlicSelectionPrompt) ||
+               base::FeatureList::IsEnabled(features::kSmartSelectionInlineCue);
 
       case GlicFeature::kCaptureRegion:
         return base::FeatureList::IsEnabled(features::kGlicCaptureRegion);
@@ -266,6 +267,11 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
       case GlicFeature::kPersonalContext:
       case GlicFeature::kGeminiAppsActivity:
         return true;
+
+      case GlicFeature::kSelectionSmallChip:
+        return base::FeatureList::IsEnabled(
+                   features::kGlicSelectionSmallChip) ||
+               base::FeatureList::IsEnabled(features::kSmartSelectionInlineCue);
 
       case GlicFeature::kTextSelectionContextMenu:
         return base::FeatureList::IsEnabled(
@@ -622,6 +628,7 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
       case GlicFeature::kSmartSuggestionContextMenu:
       case GlicFeature::kGeminiAppsActivity:
       case GlicFeature::kGuestUrlPresetControls:
+      case GlicFeature::kSelectionSmallChip:
         return false;
     }
 

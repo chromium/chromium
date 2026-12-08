@@ -84,10 +84,9 @@ class GlicSelectionContentsView : public views::View {
   GlicSelectionContentsView(
       GlicSelectionWidgetDelegate* widget_delegate,
       const std::u16string& selected_text,
-      const GlicSelectionInlineCueFeatureParams& feature_params)
-      : widget_delegate_(widget_delegate) {
-    const bool is_small_chip =
-        base::FeatureList::IsEnabled(features::kGlicSelectionSmallChip);
+      const GlicSelectionInlineCueFeatureParams& feature_params,
+      bool use_small_chip)
+      : widget_delegate_(widget_delegate), use_small_chip_(use_small_chip) {
     SetNotifyEnterExitOnChild(true);
     SetPaintToLayer();
     layer()->SetFillsBoundsOpaquely(false);
@@ -96,7 +95,7 @@ class GlicSelectionContentsView : public views::View {
         views::BubbleBorder::NONE, views::BubbleBorder::STANDARD_SHADOW);
     border1->set_background_color(ui::kColorSysSurface);
     gfx::RoundedCornersF small_chip_corners;
-    if (is_small_chip) {
+    if (use_small_chip_) {
       small_chip_corners = features::kGlicSelectionSmallChipOnTop.Get()
                                ? gfx::RoundedCornersF(kSmallChipCornerRadius,
                                                       kSmallChipCornerRadius,
@@ -125,8 +124,8 @@ class GlicSelectionContentsView : public views::View {
     ask_pill_ = AddChildView(std::make_unique<views::BoxLayoutView>());
     ask_pill_->SetOrientation(views::BoxLayout::Orientation::kHorizontal);
     ask_pill_->SetInsideBorderInsets(
-        is_small_chip ? gfx::Insets(0) : gfx::Insets::TLBR(2, 3, 2, 0));
-    ask_pill_->SetBetweenChildSpacing(is_small_chip ? 0 : 2);
+        use_small_chip_ ? gfx::Insets(0) : gfx::Insets::TLBR(2, 3, 2, 0));
+    ask_pill_->SetBetweenChildSpacing(use_small_chip_ ? 0 : 2);
     ask_pill_->SetCrossAxisAlignment(
         views::BoxLayout::CrossAxisAlignment::kCenter);
     ask_pill_->SetBackground(
@@ -148,7 +147,7 @@ class GlicSelectionContentsView : public views::View {
         IDS_GLIC_SELECTION_ASK_ABOUT,
         base::StrCat({u"\"", truncated_text, u"\""}));
     std::u16string cta_label =
-        is_small_chip ? u"" : GetCtaLabel(feature_params.cta);
+        use_small_chip_ ? u"" : GetCtaLabel(feature_params.cta);
     auto* ask_gemini_btn =
         ask_pill_->AddChildView(std::make_unique<views::MdTextButton>(
             base::BindRepeating(
@@ -161,12 +160,12 @@ class GlicSelectionContentsView : public views::View {
         GlicSelectionWidgetDelegate::kAskGeminiButtonElementId);
     ask_gemini_btn->SetStyle(ui::ButtonStyle::kText);
     ask_gemini_btn->SetTooltipText(ask_gemini_tooltip);
-    ask_gemini_btn->SetImageLabelSpacing(is_small_chip ? 0 : 6);
+    ask_gemini_btn->SetImageLabelSpacing(use_small_chip_ ? 0 : 6);
     ask_gemini_btn->SetEnabledTextColors(ui::kColorSysOnSurface);
     ask_gemini_btn->SetTextColor(views::Button::STATE_DISABLED,
                                  ui::kColorLabelForegroundDisabled);
     ask_gemini_btn->SetLabelStyle(views::style::STYLE_BODY_3_MEDIUM);
-    if (is_small_chip) {
+    if (use_small_chip_) {
       constexpr int kSmallChipSize = 2 * kSmallChipCornerRadius;
       ask_gemini_btn->SetMinSize(gfx::Size(0, 0));
       ask_gemini_btn->SetPreferredSize(
@@ -181,7 +180,7 @@ class GlicSelectionContentsView : public views::View {
     ask_gemini_btn_ = ask_gemini_btn;
 
     const gfx::VectorIcon& vector_icon =
-        is_small_chip
+        use_small_chip_
             ? GetSmallChipIcon()
             : GlicVectorIconManager::GetVectorIcon(IDR_GLIC_BUTTON_VECTOR_ICON);
     ask_gemini_btn->SetImageModel(
@@ -189,7 +188,7 @@ class GlicSelectionContentsView : public views::View {
         ui::ImageModel::FromVectorIcon(
             vector_icon, ui::kColorSysOnSurfaceSubtle, kIconSize));
 
-    if (is_small_chip) {
+    if (use_small_chip_) {
       ask_gemini_btn->GetViewAccessibility().SetName(ask_gemini_tooltip);
       ask_gemini_btn->SetCornerRadii(small_chip_corners);
     } else {
@@ -197,7 +196,7 @@ class GlicSelectionContentsView : public views::View {
       ask_gemini_btn->SetCornerRadius(kBtnCornerRadius);
     }
 
-    if (feature_params.show_copy_buttons && !is_small_chip) {
+    if (feature_params.show_copy_buttons && !use_small_chip_) {
       // Copy Button
       auto copy_tooltip = gfx::LocateAndRemoveAcceleratorChar(
           l10n_util::GetStringUTF16(IDS_APP_COPY), nullptr, nullptr);
@@ -227,7 +226,7 @@ class GlicSelectionContentsView : public views::View {
                                     kColorToolbarInkDropRipple);
     }
 
-    if (!is_small_chip) {
+    if (!use_small_chip_) {
       // Integrated Options Section (instead of separate pill)
       auto* close_pill =
           ask_pill_->AddChildView(std::make_unique<views::BoxLayoutView>());
@@ -292,8 +291,7 @@ class GlicSelectionContentsView : public views::View {
   const views::View* ask_pill() const { return ask_pill_; }
 
   void RefreshAskGeminiState() {
-    if (!ask_gemini_btn_ ||
-        base::FeatureList::IsEnabled(features::kGlicSelectionSmallChip)) {
+    if (!ask_gemini_btn_ || use_small_chip_) {
       return;
     }
     bool close_active =
@@ -314,6 +312,7 @@ class GlicSelectionContentsView : public views::View {
 
  private:
   const raw_ptr<GlicSelectionWidgetDelegate> widget_delegate_;
+  const bool use_small_chip_;
   raw_ptr<views::MdTextButton> ask_gemini_btn_ = nullptr;
   raw_ptr<views::BoxLayoutView> ask_pill_ = nullptr;
   raw_ptr<views::ImageButton> close_btn_ = nullptr;
@@ -332,20 +331,21 @@ GlicSelectionWidgetDelegate::GlicSelectionWidgetDelegate(
     ActionDelegate& action_delegate,
     const gfx::Rect& anchor_rect,
     const std::u16string& selected_text,
-    const GlicSelectionInlineCueFeatureParams& feature_params)
-    : BubbleDialogDelegate(
-          nullptr,
-          base::FeatureList::IsEnabled(features::kGlicSelectionSmallChip)
-              ? (features::kGlicSelectionSmallChipOnTop.Get()
-                     ? views::BubbleBorder::BOTTOM_LEFT
-                     : views::BubbleBorder::TOP_LEFT)
-              : views::BubbleBorder::BOTTOM_RIGHT,
-          views::BubbleBorder::STANDARD_SHADOW,
-          /*autosize=*/true),
+    const GlicSelectionInlineCueFeatureParams& feature_params,
+    bool use_small_chip)
+    : BubbleDialogDelegate(nullptr,
+                           use_small_chip
+                               ? (features::kGlicSelectionSmallChipOnTop.Get()
+                                      ? views::BubbleBorder::BOTTOM_LEFT
+                                      : views::BubbleBorder::TOP_LEFT)
+                               : views::BubbleBorder::BOTTOM_RIGHT,
+                           views::BubbleBorder::STANDARD_SHADOW,
+                           /*autosize=*/true),
       action_delegate_(action_delegate),
+      use_small_chip_(use_small_chip),
       original_anchor_rect_(anchor_rect) {
   SetContentsView(std::make_unique<GlicSelectionContentsView>(
-      this, selected_text, feature_params));
+      this, selected_text, feature_params, use_small_chip_));
 
   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
   SetShowCloseButton(false);
@@ -364,10 +364,8 @@ GlicSelectionWidgetDelegate::GlicSelectionWidgetDelegate(
               GetContentsView()->GetPreferredSize().height() <
           page_bounds.y()) {
     // TODO(b/535254667): Update the small chip's sharp corner when flipped.
-    SetArrowWithoutResizing(
-        base::FeatureList::IsEnabled(features::kGlicSelectionSmallChip)
-            ? views::BubbleBorder::TOP_LEFT
-            : views::BubbleBorder::TOP_RIGHT);
+    SetArrowWithoutResizing(use_small_chip_ ? views::BubbleBorder::TOP_LEFT
+                                            : views::BubbleBorder::TOP_RIGHT);
   }
 
   UpdatePosition();
@@ -416,7 +414,7 @@ void GlicSelectionWidgetDelegate::UpdatePosition() {
   const auto* glic_view =
       views::AsViewClass<GlicSelectionContentsView>(GetContentsView());
   const views::View* pill_view = glic_view ? glic_view->ask_pill() : nullptr;
-  if (base::FeatureList::IsEnabled(features::kGlicSelectionSmallChip)) {
+  if (use_small_chip_) {
     const bool is_on_top = !views::BubbleBorder::is_arrow_on_top(arrow());
     const int left_inset = pill_view ? pill_view->GetInsets().left() : 0;
     const int y_inset =

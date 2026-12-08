@@ -421,6 +421,25 @@ TEST_F(GlicSelectionWidgetControllerTest,
 }
 
 TEST_F(GlicSelectionWidgetControllerTest,
+       OnAskGeminiWithSmartSelectionInlineCueShowsOverlay) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kSmartSelectionInlineCue},
+      {features::kGlicSelectionSmallChip, features::kGlicSelectionPrompt});
+
+  TestGlicSelectionWidgetController* controller = GetController();
+  ASSERT_TRUE(controller);
+
+  CallOnAskGemini();
+
+  EXPECT_TRUE(controller->dismiss_called());
+  EXPECT_EQ(GlicSelectionObserver::DismissReason::kActionTaken,
+            controller->dismiss_reason());
+  EXPECT_TRUE(controller->show_selection_overlay_called());
+  EXPECT_FALSE(controller->dismissed_before_show_overlay());
+}
+
+TEST_F(GlicSelectionWidgetControllerTest,
        ShouldShowSelectionWidgetFalseWhenContextMenuShowing) {
   NavigateAndCommit(GURL("https://example.com"));
   controller_->OnPrimaryPageChanged();

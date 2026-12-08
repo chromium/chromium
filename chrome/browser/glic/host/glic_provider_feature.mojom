@@ -74,4 +74,6 @@ enum GlicFeature {
   kGuestUrlPresetControls,
   // Capturing and uploading screenshots for experimental triggering.
   kExperimentalTriggeringScreenshot,
+  // The small-chip text selection inline cue.
+  kSelectionSmallChip,
 };
