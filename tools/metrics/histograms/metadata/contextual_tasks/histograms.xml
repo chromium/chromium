@@ -1197,6 +1197,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="ContextualTasks.SidePanel.TimeFromLastLinkClickToClose"
+    units="ms" expires_after="2027-06-18">
+  <owner>nguyenbryan@google.com</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <summary>
+    Recorded when the user closes the contextual tasks side panel during an open
+    session in which at least one link was clicked inside the side panel.
+    Measures the elapsed wall-clock time from the most recent link click inside
+    the side panel until the user initiated closing the side panel. Not recorded
+    when no links were clicked during the session, when the side panel is hidden
+    due to a tab switch, or on non-user-initiated closes.
+  </summary>
+</histogram>
+
 <histogram name="ContextualTasks.SidePanel.TimeToFirstContentfulPaint"
     units="ms" expires_after="2027-04-11">
   <owner>hujasonx@google.com</owner>
