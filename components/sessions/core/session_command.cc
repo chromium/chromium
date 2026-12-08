@@ -35,9 +35,8 @@ SessionCommand::SessionCommand(id_type id, const base::Pickle& pickle)
 }
 
 std::unique_ptr<SessionCommand> SessionCommand::Clone() const {
-  auto clone = std::make_unique<SessionCommand>(
-      id(), static_cast<size_type>(contents().size()));
-  clone->contents().copy_from(contents());
+  auto clone = std::make_unique<SessionCommand>(id(), 0);
+  clone->contents_ = contents_;
   return clone;
 }
 

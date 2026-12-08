@@ -157,6 +157,31 @@ TEST(SessionCommandTest, Clone) {
   EXPECT_NE(command.contents(), clone->contents());
 }
 
+TEST(SessionCommandTest, ClonePreservesMaxSizeTypeContents) {
+  const id_type id = 42;
+  const size_type max_size = std::numeric_limits<size_type>::max();
+  SessionCommand command(id, max_size);
+  command.contents()[0] = 7;
+  command.contents()[max_size - 1] = 9;
+
+  std::unique_ptr<SessionCommand> clone = command.Clone();
+  ASSERT_TRUE(clone);
+  EXPECT_EQ(command, *clone);
+}
+
+#if !DCHECK_IS_ON()
+TEST(SessionCommandTest, ClonePreservesOversizedPickleWithoutSizeWrap) {
+  base::Pickle pickle;
+  pickle.WriteString(std::string(SessionCommand::kMaxContentSize + 100, 'a'));
+  ASSERT_GT(pickle.size(), std::numeric_limits<size_type>::max());
+
+  SessionCommand command(42, pickle);
+  std::unique_ptr<SessionCommand> clone = command.Clone();
+  ASSERT_TRUE(clone);
+  EXPECT_EQ(command, *clone);
+}
+#endif  // !DCHECK_IS_ON()
+
 TEST_P(SessionCommandParamTest, SerializeAndDeserialize) {
   const id_type id = 42;
   const std::string contents = "session_data";
