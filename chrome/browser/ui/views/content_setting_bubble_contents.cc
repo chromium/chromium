@@ -41,6 +41,7 @@
 #include "ui/gfx/text_utils.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/image_button_factory.h"
 #include "ui/views/controls/button/md_text_button.h"
@@ -424,6 +425,15 @@ void ContentSettingBubbleContents::CloseBubble() {
   }
 }
 
+void ContentSettingBubbleContents::AddedToWidget() {
+  BubbleDialogDelegateView::AddedToWidget();
+  if (views::BubbleFrameView* frame_view = GetBubbleFrameView()) {
+    if (views::Label* title_label = frame_view->default_title()) {
+      title_label->SetAllowCharacterBreak(true);
+    }
+  }
+}
+
 std::u16string ContentSettingBubbleContents::GetWindowTitle() const {
   if (!content_setting_bubble_model_) {
     return std::u16string();
@@ -450,6 +460,7 @@ void ContentSettingBubbleContents::Init() {
 
   if (!bubble_content.subtitle.empty()) {
     SetSubtitle(bubble_content.subtitle);
+    SetSubtitleAllowCharacterBreak(true);
     auto separator = std::make_unique<views::Separator>();
     separator->SetProperty(views::kMarginsKey,
                            gfx::Insets::VH(vertical_spacing, 0));
@@ -462,6 +473,7 @@ void ContentSettingBubbleContents::Init() {
         views::style::STYLE_BODY_3);
     message_label->SetEnabledColor(kColorActivityIndicatorForeground);
     message_label->SetMultiLine(true);
+    message_label->SetAllowCharacterBreak(true);
     message_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
     rows.push_back({std::move(message_label), LayoutRowType::DEFAULT});
   }
@@ -491,6 +503,7 @@ void ContentSettingBubbleContents::Init() {
       radio->SetEnabledTextColors(kColorActivityIndicatorSubtitleForeground);
       radio->SetVisible(bubble_content.is_user_modifiable);
       radio->SetMultiLine(true);
+      radio->SetAllowCharacterBreak(true);
       radio_group_.push_back(radio.get());
       rows.push_back({std::move(radio), LayoutRowType::INDENTED});
     }

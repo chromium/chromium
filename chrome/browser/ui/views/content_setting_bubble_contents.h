@@ -78,6 +78,9 @@ class ContentSettingBubbleContents : public content::WebContentsObserver,
   }
 
  protected:
+  // views::View:
+  void AddedToWidget() override;
+
   // views::WidgetDelegate:
   std::u16string GetWindowTitle() const override;
   bool ShouldShowCloseButton() const override;

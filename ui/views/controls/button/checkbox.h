@@ -45,6 +45,9 @@ class VIEWS_EXPORT Checkbox : public LabelButton {
   void SetMultiLine(bool multi_line);
   bool GetMultiLine() const;
 
+  void SetAllowCharacterBreak(bool allow_character_break);
+  bool GetAllowCharacterBreak() const;
+
   void SetCheckedIconImageColor(SkColor color);
 
   // LabelButton:
@@ -111,6 +114,7 @@ class VIEWS_EXPORT CheckboxActionViewInterface
 BEGIN_VIEW_BUILDER(VIEWS_EXPORT, Checkbox, LabelButton)
 VIEW_BUILDER_PROPERTY(bool, Checked)
 VIEW_BUILDER_PROPERTY(bool, MultiLine)
+VIEW_BUILDER_PROPERTY(bool, AllowCharacterBreak)
 END_VIEW_BUILDER
 
 }  // namespace views

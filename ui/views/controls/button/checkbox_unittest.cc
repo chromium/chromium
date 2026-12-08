@@ -15,6 +15,7 @@
 #include "ui/events/event.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/actions/action_view_controller.h"
+#include "ui/views/controls/button/radio_button.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_base.h"
@@ -210,6 +211,34 @@ TEST_F(CheckboxTest, AccessibleCheckedState) {
   data = ui::AXNodeData();
   checkbox()->GetViewAccessibility().GetAccessibleNodeData(&data);
   EXPECT_EQ(data.GetCheckedState(), ax::mojom::CheckedState::kFalse);
+}
+
+TEST_F(CheckboxTest, AllowCharacterBreak) {
+  EXPECT_FALSE(checkbox()->GetAllowCharacterBreak());
+
+  constexpr int kNarrowWidth = 120;
+  checkbox()->SetText(
+      u"accounts.google.com.signin.session.verification.critical.alert."
+      u"evil.example");
+  checkbox()->SetMultiLine(true);
+  const int truncated_height = checkbox()->GetHeightForWidth(kNarrowWidth);
+
+  checkbox()->SetAllowCharacterBreak(true);
+  EXPECT_TRUE(checkbox()->GetAllowCharacterBreak());
+  EXPECT_GT(checkbox()->GetHeightForWidth(kNarrowWidth), truncated_height);
+
+  checkbox()->SetAllowCharacterBreak(false);
+  EXPECT_FALSE(checkbox()->GetAllowCharacterBreak());
+  EXPECT_EQ(checkbox()->GetHeightForWidth(kNarrowWidth), truncated_height);
+
+  EXPECT_TRUE(Builder<Checkbox>()
+                  .SetAllowCharacterBreak(true)
+                  .Build()
+                  ->GetAllowCharacterBreak());
+  EXPECT_TRUE(Builder<RadioButton>()
+                  .SetAllowCharacterBreak(true)
+                  .Build()
+                  ->GetAllowCharacterBreak());
 }
 
 }  // namespace views

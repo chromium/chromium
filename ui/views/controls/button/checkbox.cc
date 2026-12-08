@@ -189,6 +189,14 @@ bool Checkbox::GetMultiLine() const {
   return label()->GetMultiLine();
 }
 
+void Checkbox::SetAllowCharacterBreak(bool allow_character_break) {
+  label()->SetAllowCharacterBreak(allow_character_break);
+}
+
+bool Checkbox::GetAllowCharacterBreak() const {
+  return label()->GetAllowCharacterBreak();
+}
+
 void Checkbox::SetCheckedIconImageColor(SkColor color) {
   checked_icon_image_color_ = color;
 }
@@ -319,6 +327,7 @@ void CheckboxActionViewInterface::OnViewChangedImpl(
 BEGIN_METADATA(Checkbox)
 ADD_PROPERTY_METADATA(bool, Checked)
 ADD_PROPERTY_METADATA(bool, MultiLine)
+ADD_PROPERTY_METADATA(bool, AllowCharacterBreak)
 END_METADATA
 
 }  // namespace views
