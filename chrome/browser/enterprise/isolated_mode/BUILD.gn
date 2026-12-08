@@ -27,20 +27,33 @@ if (is_win || is_mac || is_linux) {
   source_set("browser_tests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "isolated_mode_browsing_data_browsertest.cc" ]
+    sources = [
+      "isolated_mode_browsing_data_browsertest.cc",
+      "isolated_mode_signin_data_browsertest.cc",
+    ]
     deps = [
       "//base",
       "//base/test:test_support",
       "//chrome/browser/browsing_data",
       "//chrome/browser/enterprise/isolated_mode/test:test_support",
       "//chrome/browser/profiles:profile",
+      "//chrome/browser/signin",
       "//chrome/browser/ui/browser_window",
       "//chrome/test/base:in_process_browser_test",
       "//chrome/test/base:ui_test_utils",
       "//components/browsing_data/content",
       "//components/browsing_data/content:test_support",
+      "//components/prefs",
+      "//components/signin/public/base",
+      "//components/signin/public/identity_manager",
       "//content/public/browser",
       "//content/test:test_support",
+      "//google_apis",
+      "//google_apis:test_support",
+      "//net",
+      "//net:test_support",
+      "//services/network/public/mojom",
+      "//testing/gmock",
       "//testing/gtest",
       "//url",
     ]
@@ -52,12 +65,9 @@ if (is_win || is_mac || is_linux) {
         "//chrome/browser/safe_browsing:verdict_cache_manager_factory",
         "//components/enterprise/connectors/core:constants",
         "//components/policy/core/common",
-        "//components/prefs",
         "//components/safe_browsing/core/browser:verdict_cache_manager",
         "//components/safe_browsing/core/common:switches",
         "//components/safe_browsing/core/common/proto:realtimeapi_proto",
-        "//net",
-        "//net:test_support",
       ]
     }
 
@@ -73,7 +83,6 @@ if (is_win || is_mac || is_linux) {
         "//components/enterprise/connectors/core:cloud_content_scanning",
         "//components/enterprise/data_controls/content/browser",
         "//components/enterprise/data_controls/core/browser:test_support",
-        "//testing/gmock",
         "//ui/base/clipboard",
         "//ui/base/clipboard:clipboard_test_support",
       ]
