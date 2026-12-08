@@ -677,10 +677,6 @@
       status: "experimental",
     },
     {
-      name: "AllowSvgUseToReferenceExternalDocumentRoot",
-      status: "stable",
-    },
-    {
       name: "AllowSyntheticTimingForCanvasCapture",
       base_feature: "none",
       status: {

@@ -222,9 +222,7 @@ SVGResourceTarget* SVGResourceDocumentContent::GetResourceTarget(
     return nullptr;
   }
   auto* svg_target =
-      element_id.empty() &&
-              RuntimeEnabledFeatures::
-                  AllowSvgUseToReferenceExternalDocumentRootEnabled()
+      element_id.empty()
           ? DynamicTo<SVGSVGElement>(document->documentElement())
           : DynamicTo<SVGElement>(document->getElementById(element_id));
   if (!svg_target) {

@@ -229,12 +229,6 @@ void SVGUseElement::UpdateTargetReference() {
     return;
   }
 
-  if (!element_url_.HasFragmentIdentifier() &&
-      !RuntimeEnabledFeatures::
-          AllowSvgUseToReferenceExternalDocumentRootEnabled()) {
-    return;
-  }
-
   if (document_content_ &&
       EqualIgnoringFragmentIdentifier(element_url_, document_content_->Url())) {
     return;
