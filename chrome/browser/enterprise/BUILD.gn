@@ -912,15 +912,20 @@ source_set("unit_tests") {
   ]
 
   deps = [
+    ":enterprise",
     ":impl",
     "//base",
+    "//base/test:test_support",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/signin",
     "//chrome/browser/signin:identity_test_support",
+    "//chrome/browser/ui:ui_features",
     "//chrome/common:constants",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_browser_process",
+    "//components/content_settings/core/common",
     "//components/policy/core/common:test_support",
+    "//components/prefs:test_support",
     "//components/signin/public/base",
     "//components/signin/public/identity_manager:test_support",
     "//content/public/browser",
@@ -948,28 +953,11 @@ source_set("unit_tests") {
       "//components/signin/public/identity_manager",
       "//content/test:test_support",
     ]
-  }
-}
-
-if (!is_android) {
-  source_set("browser_tests") {
-    testonly = true
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-
-    sources = [ "util/managed_browser_utils_browsertest.cc" ]
-
-    deps = [
-      ":impl",
-      "//base",
-      "//chrome/browser/policy:test_support",
-      "//chrome/browser/ui:ui_features",
-      "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/browser_window:create_browser_window",
-      "//components/device_signals/core/browser:pref_names",
-      "//components/enterprise:test_support",
-      "//components/policy/core/common:test_support",
-      "//content/test:test_support",
-      "//testing/gmock",
+  } else {
+    deps += [
+      "//components/device_signals/core/browser",
+      "//components/enterprise/device_trust/core:device_trust_connector_service",
+      "//components/keyed_service/core",
     ]
   }
 }

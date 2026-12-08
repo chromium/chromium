@@ -1300,7 +1300,6 @@ if (!is_android) {
       "//chrome/browser/domain_reliability:browser_tests",
       "//chrome/browser/download:browser_tests",
       "//chrome/browser/engagement:browser_tests",
-      "//chrome/browser/enterprise:browser_tests",
       "//chrome/browser/enterprise/browser_management:browser_tests",
       "//chrome/browser/enterprise/data_protection:browser_tests",
       "//chrome/browser/enterprise/incognito:browser_tests",

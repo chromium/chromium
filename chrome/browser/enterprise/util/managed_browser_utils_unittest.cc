@@ -5,10 +5,12 @@
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 
 #include <memory>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -18,8 +20,11 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/pref_names.h"
+#include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/prefs/pref_service.h"
+#include "components/prefs/testing_pref_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "net/base/host_port_pair.h"
 #include "net/cert/x509_certificate.h"
@@ -29,6 +34,15 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/test/bind.h"
+#include "chrome/browser/enterprise/connectors/device_trust/device_trust_connector_service_factory.h"
+#include "chrome/browser/enterprise/signals/user_permission_service_factory.h"
+#include "components/device_signals/core/browser/user_permission_service.h"
+#include "components/enterprise/device_trust/core/device_trust_connector_service.h"
+#include "components/keyed_service/core/keyed_service.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "components/policy/core/browser/browser_policy_connector_base.h"
@@ -43,6 +57,9 @@
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#include "chrome/browser/ui/ui_features.h"
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 #if BUILDFLAG(IS_ANDROID)
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gtest_util.h"
@@ -205,7 +222,334 @@ TEST_F(ManagedBrowserUtilsTest, CustomLabelTruncated) {
   EXPECT_EQ(enterprise_util::GetEnterpriseLabel(profile(), true),
             u"Custom Label Can…");
 }
+
+class EnterpriseProfileBadgingTest : public testing::Test,
+                                     public testing::WithParamInterface<bool> {
+ public:
+  void SetUp() override {
+    ASSERT_TRUE(profile_manager_.SetUp());
+    profile_ = profile_manager_.CreateTestingProfile("profile_name");
+    enterprise_util::SetUserAcceptedAccountManagement(profile_,
+                                                      managed_profile());
+    if (managed_profile()) {
+      scoped_browser_management_ =
+          std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+              policy::ManagementServiceFactory::GetForProfile(profile_),
+              policy::EnterpriseManagementAuthority::CLOUD);
+    }
+  }
+
+  void TearDown() override {
+    scoped_browser_management_.reset();
+    profile_ = nullptr;
+    profile_manager_.DeleteAllTestingProfiles();
+  }
+
+  TestingProfile* profile() { return profile_; }
+  bool managed_profile() { return GetParam(); }
+
+ private:
+  content::BrowserTaskEnvironment task_environment_;
+  TestingProfileManager profile_manager_{TestingBrowserProcess::GetGlobal()};
+  raw_ptr<TestingProfile> profile_ = nullptr;
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      scoped_browser_management_;
+};
+
+TEST_P(EnterpriseProfileBadgingTest, CanShowEnterpriseBadging) {
+  // When no custom policy is set, the visibility of each of the avatar badging
+  // and profile menu badging depends on whether the profile is managed and if
+  // each feature controlling the default behaviour is enabled.
+  EXPECT_EQ(enterprise_util::CanShowEnterpriseBadgingForAvatar(profile()),
+            managed_profile());
+  EXPECT_EQ(enterprise_util::CanShowEnterpriseBadgingForMenu(profile()),
+            managed_profile());
+
+  profile()->GetPrefs()->SetString(prefs::kEnterpriseCustomLabelForProfile,
+                                   "some_label");
+  EXPECT_EQ(enterprise_util::CanShowEnterpriseBadgingForAvatar(profile()),
+            managed_profile());
+
+  profile()->GetPrefs()->SetString(prefs::kEnterpriseLogoUrlForProfile,
+                                   "some_url");
+  EXPECT_EQ(enterprise_util::CanShowEnterpriseBadgingForMenu(profile()),
+            managed_profile());
+}
+
+TEST_P(EnterpriseProfileBadgingTest,
+       CanNotShowEnterpriseBadgingForPrimaryOTRProfile) {
+  Profile* primary_otr =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  // Profile badging should always return false in incognito.
+  EXPECT_FALSE(enterprise_util::CanShowEnterpriseBadgingForAvatar(primary_otr));
+  EXPECT_FALSE(enterprise_util::CanShowEnterpriseBadgingForMenu(primary_otr));
+}
+
+TEST_P(EnterpriseProfileBadgingTest,
+       CanNotShowEnterpriseBadgingForNonPrimaryOTRProfile) {
+  profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  Profile* secondary_incognito = profile()->GetOffTheRecordProfile(
+      Profile::OTRProfileID::CreateUnique("Test:NonPrimaryOTRProfile"),
+      /*create_if_needed=*/true);
+  // Profile badging should always return false in incognito.
+  EXPECT_FALSE(
+      enterprise_util::CanShowEnterpriseBadgingForAvatar(secondary_incognito));
+  EXPECT_FALSE(
+      enterprise_util::CanShowEnterpriseBadgingForMenu(secondary_incognito));
+}
+
+INSTANTIATE_TEST_SUITE_P(, EnterpriseProfileBadgingTest, testing::Bool());
+
+class EnterpriseBrowserBadgingTest
+    : public testing::Test,
+      public testing::WithParamInterface<std::tuple<bool, bool>> {
+ public:
+  EnterpriseBrowserBadgingTest() {
+    if (policies_feature_enabled()) {
+      scoped_feature_list_.InitAndEnableFeature(
+          features::kNTPFooterBadgingPolicies);
+    } else {
+      scoped_feature_list_.InitAndDisableFeature(
+          features::kNTPFooterBadgingPolicies);
+    }
+  }
+
+  void SetUp() override {
+    ASSERT_TRUE(profile_manager_.SetUp());
+    profile_ = profile_manager_.CreateTestingProfile("profile_name");
+    scoped_browser_management_ =
+        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+            policy::ManagementServiceFactory::GetForProfile(profile_),
+            managed_browser()
+                ? policy::EnterpriseManagementAuthority::CLOUD_DOMAIN
+                : policy::EnterpriseManagementAuthority::NONE);
+  }
+
+  void TearDown() override {
+    scoped_browser_management_.reset();
+    profile_ = nullptr;
+    profile_manager_.DeleteAllTestingProfiles();
+  }
+
+  TestingProfile* profile() { return profile_; }
+  bool policies_feature_enabled() { return std::get<0>(GetParam()); }
+  bool managed_browser() { return std::get<1>(GetParam()); }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  content::BrowserTaskEnvironment task_environment_;
+  TestingProfileManager profile_manager_{TestingBrowserProcess::GetGlobal()};
+  raw_ptr<TestingProfile> profile_ = nullptr;
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      scoped_browser_management_;
+};
+
+TEST_P(EnterpriseBrowserBadgingTest, CanShowEnterpriseBadgingForNTPFooter) {
+  // When no custom policy is set, the visibility of the management notice in
+  // the NTP footer depends on whether the browser is managed and if the feature
+  // controlling the default behaviour is enabled.
+  EXPECT_EQ(enterprise_util::CanShowEnterpriseBadgingForNTPFooter(profile()),
+            managed_browser());
+
+  g_browser_process->local_state()->SetString(
+      prefs::kEnterpriseCustomLabelForBrowser, "some_label");
+  EXPECT_EQ(enterprise_util::CanShowEnterpriseBadgingForNTPFooter(profile()),
+            managed_browser());
+
+  g_browser_process->local_state()->SetString(
+      prefs::kEnterpriseCustomLabelForBrowser, "");
+  g_browser_process->local_state()->SetString(
+      prefs::kEnterpriseLogoUrlForBrowser, "some_url");
+  EXPECT_EQ(enterprise_util::CanShowEnterpriseBadgingForNTPFooter(profile()),
+            managed_browser());
+}
+
+TEST_P(EnterpriseBrowserBadgingTest, GetManagementNoticeStateForNTPFooter) {
+  if (!managed_browser()) {
+    EXPECT_EQ(enterprise_util::GetManagementNoticeStateForNTPFooter(profile()),
+              enterprise_util::BrowserManagementNoticeState::kNotApplicable);
+    return;
+  }
+
+  // Default state: no policy or user setting is specified yet.
+  enterprise_util::BrowserManagementNoticeState expected_state =
+      enterprise_util::BrowserManagementNoticeState::kEnabled;
+  EXPECT_EQ(enterprise_util::GetManagementNoticeStateForNTPFooter(profile()),
+            expected_state);
+
+  // Notice is disabled by policy.
+  g_browser_process->local_state()->SetBoolean(
+      prefs::kNTPFooterManagementNoticeEnabled, false);
+  EXPECT_EQ(enterprise_util::GetManagementNoticeStateForNTPFooter(profile()),
+            enterprise_util::BrowserManagementNoticeState::kNotApplicable);
+  g_browser_process->local_state()->SetBoolean(
+      prefs::kNTPFooterManagementNoticeEnabled, true);
+
+  // Footer is disabled by user pref.
+  profile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, false);
+  expected_state = enterprise_util::BrowserManagementNoticeState::kDisabled;
+  EXPECT_EQ(enterprise_util::GetManagementNoticeStateForNTPFooter(profile()),
+            expected_state);
+  profile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, true);
+
+  // Footer has a custom label.
+  g_browser_process->local_state()->SetString(
+      prefs::kEnterpriseCustomLabelForBrowser, "some_label");
+  expected_state =
+      policies_feature_enabled()
+          ? enterprise_util::BrowserManagementNoticeState::kEnabledByPolicy
+          : enterprise_util::BrowserManagementNoticeState::kEnabled;
+  EXPECT_EQ(enterprise_util::GetManagementNoticeStateForNTPFooter(profile()),
+            expected_state);
+
+  // Footer with custom policy and footer hidden by user pref.
+  profile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, false);
+  expected_state =
+      policies_feature_enabled()
+          ? enterprise_util::BrowserManagementNoticeState::kEnabledByPolicy
+          : enterprise_util::BrowserManagementNoticeState::kDisabled;
+  EXPECT_EQ(enterprise_util::GetManagementNoticeStateForNTPFooter(profile()),
+            expected_state);
+  profile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, true);
+  g_browser_process->local_state()->SetString(
+      prefs::kEnterpriseCustomLabelForBrowser, "");
+
+  // Footer with custom policy and footer enabled by user pref.
+  g_browser_process->local_state()->SetString(
+      prefs::kEnterpriseLogoUrlForBrowser, "some_url");
+  expected_state =
+      policies_feature_enabled()
+          ? enterprise_util::BrowserManagementNoticeState::kEnabledByPolicy
+          : enterprise_util::BrowserManagementNoticeState::kEnabled;
+  EXPECT_EQ(enterprise_util::GetManagementNoticeStateForNTPFooter(profile()),
+            expected_state);
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         EnterpriseBrowserBadgingTest,
+                         testing::Combine(testing::Bool(), testing::Bool()));
 #endif
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST(ManagedBrowserUtilsLocalStateTest, IsMachinePolicyPref) {
+  content::BrowserTaskEnvironment task_environment;
+  EXPECT_FALSE(enterprise_util::IsMachinePolicyPref(
+      prefs::kManagedAutoSelectCertificateForUrls));
+
+  constexpr char kAutoSelectCertificateValue[] = R"({
+    "pattern": "https://foo.com",
+    "filter": {
+      "ISSUER": {
+        "O": "Chrome",
+        "OU": "Chrome Org Unit",
+        "CN": "Chrome Common Name"
+      }
+    }
+  })";
+  base::ListValue list;
+  list.Append(kAutoSelectCertificateValue);
+
+  TestingPrefServiceSimple* local_state =
+      TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+  local_state->SetRecommendedPref(prefs::kManagedAutoSelectCertificateForUrls,
+                                  base::Value(list.Clone()));
+  EXPECT_FALSE(enterprise_util::IsMachinePolicyPref(
+      prefs::kManagedAutoSelectCertificateForUrls));
+
+  local_state->SetManagedPref(prefs::kManagedAutoSelectCertificateForUrls,
+                              base::Value(std::move(list)));
+  EXPECT_TRUE(enterprise_util::IsMachinePolicyPref(
+      prefs::kManagedAutoSelectCertificateForUrls));
+}
+
+class ManagedBrowserUtilsDeviceSignalsTest : public testing::Test {
+ public:
+  void SetUp() override {
+    ASSERT_TRUE(profile_manager_.SetUp());
+    profile_ = profile_manager_.CreateTestingProfile("profile_name");
+    // `TestingProfile` doesn't create a `DeviceTrustConnectorService` by
+    // default.
+    enterprise_connectors::DeviceTrustConnectorServiceFactory::GetInstance()
+        ->SetTestingFactory(
+            profile_,
+            base::BindLambdaForTesting([](content::BrowserContext* context)
+                                           -> std::unique_ptr<KeyedService> {
+              return std::make_unique<
+                  enterprise_connectors::DeviceTrustConnectorService>(
+                  Profile::FromBrowserContext(context)->GetPrefs());
+            }));
+  }
+
+  void TearDown() override {
+    profile_ = nullptr;
+    profile_manager_.DeleteAllTestingProfiles();
+  }
+
+  TestingProfile* profile() { return profile_; }
+
+ private:
+  content::BrowserTaskEnvironment task_environment_;
+  TestingProfileManager profile_manager_{TestingBrowserProcess::GetGlobal()};
+  raw_ptr<TestingProfile> profile_ = nullptr;
+};
+
+TEST_F(ManagedBrowserUtilsDeviceSignalsTest,
+       UserAcceptedAccountManagementSharesDeviceSignals) {
+  auto* user_permission_service =
+      enterprise_signals::UserPermissionServiceFactory::GetForProfile(
+          profile());
+  ASSERT_TRUE(user_permission_service);
+
+  ASSERT_FALSE(user_permission_service->HasUserConsented());
+  ASSERT_FALSE(enterprise_util::UserAcceptedAccountManagement(profile()));
+
+  // User has not consented to anything.
+  enterprise_util::SetUserAcceptedAccountManagement(profile(), false);
+  ASSERT_FALSE(enterprise_util::UserAcceptedAccountManagement(profile()));
+  ASSERT_FALSE(user_permission_service->HasUserConsented());
+
+  // User has consented to sharing signals for the lifetime of the profile.
+  enterprise_util::SetUserAcceptedAccountManagement(profile(), true);
+  ASSERT_TRUE(enterprise_util::UserAcceptedAccountManagement(profile()));
+  ASSERT_TRUE(user_permission_service->HasUserConsented());
+}
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+TEST_F(ManagedBrowserUtilsDeviceSignalsTest,
+       RevokingAccountManagementClearsDeviceSignalsConsent) {
+  auto* user_permission_service =
+      enterprise_signals::UserPermissionServiceFactory::GetForProfile(
+          profile());
+  ASSERT_TRUE(user_permission_service);
+
+  enterprise_util::SetUserAcceptedAccountManagement(profile(), true);
+  profile()->GetPrefs()->SetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived, true);
+
+  ASSERT_TRUE(enterprise_util::UserAcceptedAccountManagement(profile()));
+  ASSERT_TRUE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  ASSERT_TRUE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  ASSERT_TRUE(user_permission_service->HasUserConsented());
+
+  enterprise_util::SetUserAcceptedAccountManagement(profile(), false);
+
+  EXPECT_FALSE(enterprise_util::UserAcceptedAccountManagement(profile()));
+  EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(profile()->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  EXPECT_FALSE(profile()->GetPrefs()->HasPrefPath(
+      device_signals::prefs::kDeviceSignalsConsentReceived));
+  EXPECT_FALSE(user_permission_service->HasUserConsented());
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
 class ManagedBrowserUtilsAndroidTest : public testing::Test {
