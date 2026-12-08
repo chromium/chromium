@@ -10,21 +10,22 @@ build_webui("build") {
   grd_prefix = "settings_shared"
   grd_resource_path_prefix = "shared/settings"
 
-  # Used by browser settings and password manager. Do not use from Ash
-  # settings, use the Ash versions instead:
-  # cr_policy_pref_indicator from ash/webui/common/resources/cr_elements
-  # extension_controlled_indicator from c/b/r/ash/settings/controls.
-  web_component_files = [
-    "controls/cr_policy_pref_indicator.ts",
-    "controls/extension_controlled_indicator.ts",
-  ]
-
   css_files = [ "controls/extension_controlled_indicator.css" ]
 
   ts_files = [
     "a11y_page/captions_browser_proxy.ts",
     "appearance_page/fonts_browser_proxy.ts",
+
+    # Used by browser settings and password manager. Do not use from Ash
+    # settings, use the Ash versions instead:
+    # cr_policy_pref_indicator from ash/webui/common/resources/cr_elements
+    # extension_controlled_indicator from c/b/r/ash/settings/controls.
+    "controls/cr_policy_pref_indicator.html.ts",
+    "controls/cr_policy_pref_indicator.ts",
     "controls/cr_policy_pref_mixin_lit.ts",
+    "controls/extension_controlled_indicator.html.ts",
+    "controls/extension_controlled_indicator.ts",
+
     "extension_control_browser_proxy.ts",
     "lifetime_browser_proxy.ts",
     "people_page/profile_info_browser_proxy.ts",

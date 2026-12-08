@@ -38,8 +38,6 @@ export interface SettingsRecentSitePermissionsElement {
   };
 }
 
-export type RecentSitePermissionsElement = SettingsRecentSitePermissionsElement;
-
 const SettingsRecentSitePermissionsElementBase =
     TooltipMixinLit(RouteObserverMixinLit(SiteSettingsMixinLit(
         WebUiListenerMixinLit(I18nMixinLit(CrLitElement)))));

@@ -351,8 +351,6 @@ export class SettingsSiteSettingsListElement extends
   }
 }
 
-export type SiteSettingsListElement = SettingsSiteSettingsListElement;
-
 declare global {
   interface HTMLElementTagNameMap {
     'settings-site-settings-list': SettingsSiteSettingsListElement;

@@ -32,8 +32,6 @@ export interface SettingsEditExceptionDialogElement {
   };
 }
 
-export type EditExceptionDialogElement = SettingsEditExceptionDialogElement;
-
 export class SettingsEditExceptionDialogElement extends CrLitElement {
   static get is() {
     return 'settings-edit-exception-dialog';

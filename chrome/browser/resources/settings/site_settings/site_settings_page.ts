@@ -488,8 +488,6 @@ export interface SettingsSiteSettingsPageElement {
   };
 }
 
-export type SiteSettingsPageElement = SettingsSiteSettingsPageElement;
-
 const SettingsSiteSettingsPageElementBase =
     SettingsViewMixinLit(WebUiListenerMixinLit(CrLitElement));
 

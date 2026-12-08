@@ -36,8 +36,6 @@ export interface SettingsSiteDataElement {
   };
 }
 
-export type SiteDataElement = SettingsSiteDataElement;
-
 const SettingsSiteDataElementBase =
     SettingsViewMixinLit(PrefServiceObserverMixinLit(CrLitElement));
 

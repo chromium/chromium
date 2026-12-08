@@ -42,8 +42,6 @@ export interface SettingsPrivacyPageIndexElement {
   };
 }
 
-export type PrivacyPageIndexElement = SettingsPrivacyPageIndexElement;
-
 const SettingsPrivacyPageIndexElementBase =
     SearchableViewContainerMixinLit(PrivacyGuideAvailabilityMixinLit(
         PrefServiceObserverMixinLit(RouteObserverMixinLit(CrLitElement))));
