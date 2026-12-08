@@ -56,6 +56,7 @@ public class CoBrowseViews {
     private final TabBottomSheetWebUiContainer mWebUiContainer;
     private final ViewGroup mPeekContainer;
     private final ViewGroup mLoadingPlaceholderContainer;
+    private final @Nullable View mHandleBar;
 
     private @Nullable PeekViewManager mPeekViewManager;
     private @Nullable View mPeekView;
@@ -105,6 +106,7 @@ public class CoBrowseViews {
         mPeekContainer = assertNonNull(containerView.findViewById(R.id.peek_view_container));
         mLoadingPlaceholderContainer =
                 assertNonNull(containerView.findViewById(R.id.loading_placeholder_container));
+        mHandleBar = containerView.findViewById(R.id.handle_bar);
 
         mWebContentsSupplier.set(getWebContents());
         populateViewHierarchy();
@@ -341,6 +343,10 @@ public class CoBrowseViews {
 
     private void updateForContainerType() {
         if (mContainerType == CoBrowseContainerType.SIDE_PANEL) {
+            if (mHandleBar != null) {
+                mHandleBar.setVisibility(View.GONE);
+            }
+
             removeTopMargin(mWebUiContainer);
             removeTopMargin(mLoadingPlaceholderContainer);
         }
