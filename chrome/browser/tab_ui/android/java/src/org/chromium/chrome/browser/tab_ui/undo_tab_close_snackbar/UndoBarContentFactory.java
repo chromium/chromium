@@ -81,7 +81,7 @@ final class UndoBarContentFactory {
      * Computes the undo snackbar content from a snapshot and its remaining unresolved state.
      *
      * @param context The context used to resolve string resources.
-     * @param snapshot The immutable snapshot of the closed tabs and groups.
+     * @param snapshot The snapshot of the closed tabs and groups.
      * @param remainingTabIds The {@link TabId}s of tabs in the snapshot that are still closed and
      *     not yet restored or committed.
      * @param restoredGroupIds The {@link Token} group ids of groups in the snapshot that have been

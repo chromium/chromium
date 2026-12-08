@@ -72,6 +72,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost.UndoBarCallback;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tasks.tab_management.TabGridContextMenuCoordinator.ShowTabListEditor;
 import org.chromium.chrome.browser.tasks.tab_management.TabGridItemLongPressOrchestrator.CancelLongPressTabItemEventListener;
@@ -241,7 +242,7 @@ public class TabGridDialogMediator
 
     private final Callback<@Nullable TabModel> mOnTabModelChanged =
             new ValueChangedCallback<>(this::onTabModelChanged);
-    private final Callback<UndoClosureSnapshot> mUndoBarCallback = this::onUndoableClosure;
+    private final UndoBarCallback mUndoBarCallback = this::onUndoableClosure;
     private final Callback<@Nullable String> mOnCollaborationIdChanged =
             this::onCollaborationIdChanged;
     private final Callback<@Nullable Integer> mOnGroupSharedStateChanged =
@@ -1356,12 +1357,19 @@ public class TabGridDialogMediator
         mCurrentGroupModifiedTitle = null;
     }
 
-    private void onUndoableClosure(UndoClosureSnapshot snapshot) {
-        if (!ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
+    private boolean onUndoableClosure(UndoClosureSnapshot snapshot) {
+        if (!ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return false;
         mReselectableSnapshot = null;
 
-        if (!isVisible() || mSnackbarManager == null || snapshot.tabs.isEmpty()) return;
-        if (mCurrentTabGroupId == null || !snapshot.groups.containsKey(mCurrentTabGroupId)) return;
+        if (!isVisible()
+                || mSnackbarManager == null
+                || !mSnackbarManager.canShowSnackbar()
+                || snapshot.tabs.isEmpty()) {
+            return false;
+        }
+        if (mCurrentTabGroupId == null || !snapshot.groups.containsKey(mCurrentTabGroupId)) {
+            return false;
+        }
 
         mReselectableSnapshot = snapshot.hasSelectedTab() ? snapshot : null;
 
@@ -1369,6 +1377,7 @@ public class TabGridDialogMediator
                 snapshot.tabs.size(),
                 snapshot.tabs.size() == 1 ? snapshot.tabs.get(0).title : null,
                 snapshot);
+        return true;
     }
 
     private void showUndoSnackbar(
@@ -1424,11 +1433,13 @@ public class TabGridDialogMediator
     @Override
     public void onDismissNoAction(@Nullable Object actionData) {
         assumeNonNull(actionData);
-        // Snapshot closures are committed at close time, so there is nothing to commit here.
+        // Snapshot closures are committed at close time, so there is nothing to commit here, but
+        // run any deferred cleanup attached to the snapshot.
         if (actionData instanceof UndoClosureSnapshot snapshot) {
             if (snapshot == mReselectableSnapshot) {
                 mReselectableSnapshot = null;
             }
+            snapshot.cleanup();
             return;
         }
         TabModel model = assumeNonNull(mCurrentTabModelSupplier.get());

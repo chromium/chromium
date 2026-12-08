@@ -287,7 +287,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
         @Override
         public void finalizeClosure(Tab tab, @TabClosingSource int closingSource) {
-            finalizeTabClosure(tab, /* notifyTabClosureCommitted= */ true, closingSource);
+            finalizeTabClosure(
+                    tab,
+                    /* notifyTabClosureCommitted= */ true,
+                    closingSource,
+                    /* deferThumbnailDeletion= */ false);
         }
 
         @Override
@@ -653,9 +657,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         if (mNativeTabCollectionTabModelImplPtr == null
                 || (snapshot.entryId == TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID
                         && (isArchived || !snapshot.hasReopenableHiddenGroups()))) {
+            snapshot.cleanup();
             return createInvalidTabIds(tabCount);
         }
 
+        snapshot.cancelCleanup();
         @Nullable TabGroupSyncService syncService = getTabGroupSyncServiceForUndo(snapshot);
         try (ScopedStorageBatch ignored = mBatchFactory.get()) {
             // TODO(crbug.com/437141942): addTab() commits all pending closures, which also
@@ -680,6 +686,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                     }
                 }
             }
+            remapOrRemoveRestoredThumbnails(snapshot, restoredIds);
             if (!isArchived) {
                 UndoGroupRestorer.apply(
                         /* tabModel= */ this,
@@ -844,7 +851,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         return getTabCreator(isIncognito());
     }
 
-    /** Updates the {@link TabContentManager} used for thumbnail cleanup. */
+    /** Updates the {@link TabContentManager} used for thumbnail cleanup and remapping on undo. */
     public void setTabContentManager(@Nullable TabContentManager tabContentManager) {
         assertOnUiThread();
         mTabContentManager = tabContentManager;
@@ -2175,13 +2182,24 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 observers.next().onTabClosePending(tabsToClose, isAllTabs, params.tabClosingSource);
             }
         } else {
+            boolean deferThumbnailDeletion = false;
             if (finalizeUndoableClosure) {
+                @TabId int[] closingTabIds = new int[tabsToClose.size()];
+                for (int i = 0; i < tabsToClose.size(); i++) {
+                    closingTabIds[i] = tabsToClose.get(i).getId();
+                }
+                Runnable cleanupThumbnails = () -> removeTabThumbnails(closingTabIds);
                 // Wait until didRemoveTabForClosure updates model and dialog visibility, and
                 // dispatch before finalizeTabClosure destroys the tabs.
-                UndoBarCallbackHost.dispatchPendingClosure(this);
+                deferThumbnailDeletion =
+                        UndoBarCallbackHost.dispatchPendingClosure(this, cleanupThumbnails);
             }
             for (Tab tab : tabsToClose) {
-                finalizeTabClosure(tab, finalizeUndoableClosure, params.tabClosingSource);
+                finalizeTabClosure(
+                        tab,
+                        finalizeUndoableClosure,
+                        params.tabClosingSource,
+                        deferThumbnailDeletion);
             }
         }
 
@@ -2367,10 +2385,37 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                         || shouldGroupWithParentForTabListInterface);
     }
 
+    private void removeTabThumbnails(@TabId int[] tabIds) {
+        TabContentManager tabContentManager = mTabContentManager;
+        if (tabContentManager == null) return;
+        for (@TabId int tabId : tabIds) {
+            tabContentManager.removeTabThumbnail(tabId);
+        }
+    }
+
+    private void remapOrRemoveRestoredThumbnails(
+            UndoClosureSnapshot snapshot, @TabId int[] restoredIds) {
+        TabContentManager tabContentManager = mTabContentManager;
+        if (tabContentManager == null) return;
+        assert restoredIds.length == snapshot.tabs.size();
+        for (int i = 0; i < snapshot.tabs.size(); i++) {
+            @TabId int oldTabId = snapshot.tabs.get(i).id;
+            @TabId int newTabId = restoredIds[i];
+            if (newTabId != Tab.INVALID_TAB_ID) {
+                tabContentManager.remapTabThumbnail(oldTabId, newTabId);
+            } else {
+                tabContentManager.removeTabThumbnail(oldTabId);
+            }
+        }
+    }
+
     private void finalizeTabClosure(
-            Tab tab, boolean notifyTabClosureCommitted, @TabClosingSource int closingSource) {
+            Tab tab,
+            boolean notifyTabClosureCommitted,
+            @TabClosingSource int closingSource,
+            boolean deferThumbnailDeletion) {
         decrementClosingTabsCount();
-        if (mTabContentManager != null) {
+        if (!deferThumbnailDeletion && mTabContentManager != null) {
             mTabContentManager.removeTabThumbnail(tab.getId());
         }
 

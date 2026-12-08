@@ -52,7 +52,7 @@ public final class UndoClosureSnapshotFactory {
      *     TabRestoreEntryId#INVALID_TAB_RESTORE_ENTRY_ID} if none.
      * @param undoCallback Optional {@link UndoClosureCallback} invoked after the closure is undone,
      *     receiving a mapping from pre-close tab IDs to restored tab IDs.
-     * @return The immutable snapshot representing the closure state.
+     * @return The snapshot representing the closure state.
      */
     public static UndoClosureSnapshot captureFromTabModel(
             TabModel tabModel,
@@ -139,7 +139,7 @@ public final class UndoClosureSnapshotFactory {
      * @param tabs The archived tabs being closed.
      * @param syncIds The sync identifiers of the archived saved tab groups being closed.
      * @param tabGroupSyncService The service used to look up saved tab group details.
-     * @return The immutable snapshot representing the closure state.
+     * @return The snapshot representing the closure state.
      */
     public static UndoClosureSnapshot captureArchived(
             List<Tab> tabs,
@@ -167,13 +167,14 @@ public final class UndoClosureSnapshotFactory {
 
     /**
      * Captures a {@link UndoClosureSnapshot.ClosureKind#ARCHIVED} snapshot combining an optional
-     * archived-tab closure snapshot with closed archived saved tab groups.
+     * archived-tab closure snapshot with closed archived saved tab groups. Any deferred cleanup
+     * runnable attached to {@code tabSnapshot} is transferred to the returned snapshot.
      *
      * @param tabSnapshot The pre-captured tab closure snapshot, or {@code null} if no archived tabs
      *     were saved for undo.
      * @param syncIds The sync identifiers of the archived saved tab groups being closed.
      * @param tabGroupSyncService The service used to look up saved tab group details.
-     * @return The immutable snapshot representing the closure state.
+     * @return The snapshot representing the closure state.
      */
     public static UndoClosureSnapshot captureArchivedSavedGroups(
             @Nullable UndoClosureSnapshot tabSnapshot,
@@ -187,7 +188,12 @@ public final class UndoClosureSnapshotFactory {
                         ? tabSnapshot.entryId
                         : TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID;
 
-        return createArchived(closedTabs, entryId, syncIds, tabGroupSyncService);
+        UndoClosureSnapshot archivedSnapshot =
+                createArchived(closedTabs, entryId, syncIds, tabGroupSyncService);
+        if (tabSnapshot != null) {
+            tabSnapshot.transferCleanupTo(archivedSnapshot);
+        }
+        return archivedSnapshot;
     }
 
     private static UndoClosureSnapshot createArchived(

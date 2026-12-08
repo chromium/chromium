@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.tabmodel.undo;
 
-import org.chromium.base.Callback;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.UserData;
@@ -23,9 +22,29 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
  */
 @NullMarked
 public final class UndoBarCallbackHost implements UserData {
+    /**
+     * Callback invoked with an {@link UndoClosureSnapshot} when an undoable tab closure completes.
+     */
+    @FunctionalInterface
+    public interface UndoBarCallback {
+        /**
+         * Handles an undoable tab closure snapshot.
+         *
+         * @param snapshot The snapshot of the undoable closure.
+         * @return {@code true} to accept responsibility for {@code snapshot} and its deferred
+         *     cleanup callback (the accepting callback must invoke {@link
+         *     UndoClosureSnapshot#cleanup()} on terminal drop/dismiss without restoring; when
+         *     multiple controllers share a profile-scoped {@code TabModel}, coordinate via {@link
+         *     UndoClosureSnapshot#claim()} and {@link UndoClosureSnapshot#isClaimed()} so unclaimed
+         *     references do not run cleanup prematurely); {@code false} to decline ownership, in
+         *     which case the callback must not invoke {@link UndoClosureSnapshot#cleanup()}.
+         */
+        boolean onUndoableClosure(UndoClosureSnapshot snapshot);
+    }
+
     private static final Class<UndoBarCallbackHost> USER_DATA_KEY = UndoBarCallbackHost.class;
 
-    private final ObserverList<Callback<UndoClosureSnapshot>> mCallbacks = new ObserverList<>();
+    private final ObserverList<UndoBarCallback> mCallbacks = new ObserverList<>();
     private @Nullable UndoClosureSnapshot mPendingSnapshot;
 
     private UndoBarCallbackHost() {}
@@ -35,7 +54,7 @@ public final class UndoBarCallbackHost implements UserData {
      * with undo support on {@code tabModel}. No-ops if {@code tabModel} does not provide a {@link
      * UserDataHost}.
      */
-    public static void addCallback(TabModel tabModel, Callback<UndoClosureSnapshot> callback) {
+    public static void addCallback(TabModel tabModel, UndoBarCallback callback) {
         ThreadUtils.assertOnUiThread();
         UserDataHost userDataHost = tabModel.getUserDataHost();
         if (userDataHost == null) return;
@@ -50,7 +69,7 @@ public final class UndoBarCallbackHost implements UserData {
      * Unregisters a previously registered undo-bar callback from {@code tabModel}. No-ops if {@code
      * tabModel} has no attached host.
      */
-    public static void removeCallback(TabModel tabModel, Callback<UndoClosureSnapshot> callback) {
+    public static void removeCallback(TabModel tabModel, UndoBarCallback callback) {
         ThreadUtils.assertOnUiThread();
         UndoBarCallbackHost host = from(tabModel);
         if (host != null) {
@@ -80,20 +99,34 @@ public final class UndoBarCallbackHost implements UserData {
 
     /**
      * Dispatches and clears any pending {@link UndoClosureSnapshot} stored on {@code tabModel} to
-     * registered undo-bar callbacks. No-ops if {@code tabModel} has no attached host or no pending
-     * snapshot.
+     * all registered undo-bar callbacks, attaching {@code cleanupRunnable} for deferred disposal if
+     * any callback accepts ownership. If no callback accepts ownership, disarms {@code
+     * cleanupRunnable} without running it and returns {@code false}.
+     *
+     * @param tabModel The model whose pending closure should be dispatched.
+     * @param cleanupRunnable Deferred cleanup runnable to attach to the snapshot while owned by an
+     *     accepting callback.
+     * @return Whether any registered callback accepted ownership of the pending snapshot.
      */
-    public static void dispatchPendingClosure(TabModel tabModel) {
+    public static boolean dispatchPendingClosure(TabModel tabModel, Runnable cleanupRunnable) {
         ThreadUtils.assertOnUiThread();
         UndoBarCallbackHost host = from(tabModel);
-        if (host == null) return;
+        if (host == null) return false;
         UndoClosureSnapshot snapshot = host.mPendingSnapshot;
         host.mPendingSnapshot = null;
-        if (snapshot != null) {
-            for (Callback<UndoClosureSnapshot> callback : host.mCallbacks) {
-                callback.onResult(snapshot);
+        if (snapshot == null || host.mCallbacks.isEmpty()) return false;
+
+        snapshot.setCleanupRunnable(cleanupRunnable);
+        boolean accepted = false;
+        for (UndoBarCallback callback : host.mCallbacks) {
+            if (callback.onUndoableClosure(snapshot)) {
+                accepted = true;
             }
         }
+        if (!accepted) {
+            snapshot.cancelCleanup();
+        }
+        return accepted;
     }
 
     private static @Nullable UndoBarCallbackHost from(TabModel tabModel) {

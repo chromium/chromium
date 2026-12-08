@@ -9,7 +9,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.content.Context;
 import android.util.ArraySet;
 
-import org.chromium.base.Callback;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -20,6 +19,7 @@ import org.chromium.chrome.browser.tab.TabRestoreEntryId;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost.UndoBarCallback;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshotFactory;
@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -44,8 +45,9 @@ import java.util.function.Supplier;
 @NullMarked
 public class SavedTabGroupUndoBarController extends UndoBarController
         implements UndoBarExplicitTrigger, Destroyable {
-    private final Callback<UndoClosureSnapshot> mUndoBarCallback = this::onUndoableClosure;
+    private final UndoBarCallback mUndoBarCallback = this::onUndoableClosure;
     private final Supplier<Destroyable> mLeaseSupplier;
+    private final BooleanSupplier mIsDialogShowingSupplier;
     private final @Nullable TabGroupSyncService mTabGroupSyncService;
     private final List<Destroyable> mLeases = new ArrayList<>();
     private @Nullable UndoClosureSnapshot mPendingSnapshot;
@@ -60,16 +62,20 @@ public class SavedTabGroupUndoBarController extends UndoBarController
      * @param snackbarManageable The holder class to get the manager that helps to show up snackbar.
      * @param tabGroupSyncService The {@link TabGroupSyncService} to handle synced tab group
      *     actions.
+     * @param isDialogShowingSupplier Supplies whether the Archived Tabs dialog owning this
+     *     controller is currently showing.
      */
     public SavedTabGroupUndoBarController(
             Context context,
             TabModelSelector tabModelSelector,
             Supplier<Destroyable> leaseSupplier,
             SnackbarManageable snackbarManageable,
-            @Nullable TabGroupSyncService tabGroupSyncService) {
+            @Nullable TabGroupSyncService tabGroupSyncService,
+            BooleanSupplier isDialogShowingSupplier) {
         super(context, tabModelSelector, snackbarManageable);
         mLeaseSupplier = leaseSupplier;
         mTabGroupSyncService = tabGroupSyncService;
+        mIsDialogShowingSupplier = isDialogShowingSupplier;
         UndoBarCallbackHost.addCallback(
                 mTabModelSelector.getModel(/* incognito= */ false), mUndoBarCallback);
     }
@@ -79,10 +85,17 @@ public class SavedTabGroupUndoBarController extends UndoBarController
      * and saved to {@code TabRestoreService}.
      *
      * @param snapshot The pre-captured {@link UndoClosureSnapshot} for the archived tab closure.
+     * @return {@code true} if this controller accepted the snapshot.
      */
-    private void onUndoableClosure(UndoClosureSnapshot snapshot) {
-        if (!ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
+    private boolean onUndoableClosure(UndoClosureSnapshot snapshot) {
+        if (!ChromeFeatureList.sUndoableTabClosureRework.isEnabled()
+                || !mIsDialogShowingSupplier.getAsBoolean()
+                || !mSnackbarManageable.getSnackbarManager().canShowSnackbar()) {
+            return false;
+        }
+        cleanupIfUnclaimed(mPendingSnapshot);
         mPendingSnapshot = snapshot;
+        return true;
     }
 
     /**
@@ -98,6 +111,7 @@ public class SavedTabGroupUndoBarController extends UndoBarController
 
         boolean reworkEnabled = ChromeFeatureList.sUndoableTabClosureRework.isEnabled();
         if (!mSnackbarManageable.getSnackbarManager().canShowSnackbar()) {
+            assert pendingSnapshot == null;
             if (!reworkEnabled) {
                 for (Tab tab : tabs) {
                     TabModel model = mTabModelSelector.getModelForTabId(tab.getId());
@@ -109,10 +123,14 @@ public class SavedTabGroupUndoBarController extends UndoBarController
 
         UndoClosureSnapshot snapshot;
         if (!reworkEnabled) {
+            assert pendingSnapshot == null;
             snapshot =
                     UndoClosureSnapshotFactory.captureArchived(
                             tabs, savedTabGroupSyncIds, mTabGroupSyncService);
         } else if (savedTabGroupSyncIds.isEmpty()) {
+            if (pendingSnapshot != null) {
+                pendingSnapshot.claim();
+            }
             snapshot = pendingSnapshot;
         } else {
             snapshot =
@@ -133,9 +151,9 @@ public class SavedTabGroupUndoBarController extends UndoBarController
     public void destroy() {
         UndoBarCallbackHost.removeCallback(
                 mTabModelSelector.getModel(/* incognito= */ false), mUndoBarCallback);
+        cleanupIfUnclaimed(mPendingSnapshot);
         mPendingSnapshot = null;
-        clearEventQueue();
-        mSnackbarManageable.getSnackbarManager().dismissSnackbars(this);
+        clearAndDismissUndoBars();
         List<Destroyable> leases = new ArrayList<>(mLeases);
         mLeases.clear();
         for (Destroyable lease : leases) {
@@ -159,6 +177,8 @@ public class SavedTabGroupUndoBarController extends UndoBarController
                     mContext,
                     mSnackbarManageable.getSnackbarManager(),
                     /* tabGroupUiActionHandler= */ null);
+        } else {
+            snapshot.cleanup();
         }
     }
 
@@ -212,13 +232,20 @@ public class SavedTabGroupUndoBarController extends UndoBarController
     private @Nullable UndoClosureSnapshot consumePendingSnapshot(List<Tab> tabs) {
         UndoClosureSnapshot pending = mPendingSnapshot;
         mPendingSnapshot = null;
+        if (pending == null) return null;
         if (!tabs.isEmpty()
-                && pending != null
                 && pending.entryId != TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID
                 && matchesClosedTabs(pending, tabs)) {
             return pending;
         }
+        cleanupIfUnclaimed(pending);
         return null;
+    }
+
+    private static void cleanupIfUnclaimed(@Nullable UndoClosureSnapshot snapshot) {
+        if (snapshot != null && !snapshot.isClaimed()) {
+            snapshot.cleanup();
+        }
     }
 
     private static boolean matchesClosedTabs(UndoClosureSnapshot snapshot, List<Tab> tabs) {

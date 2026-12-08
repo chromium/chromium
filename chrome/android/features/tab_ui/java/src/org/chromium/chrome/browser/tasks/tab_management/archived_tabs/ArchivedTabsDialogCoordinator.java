@@ -579,7 +579,8 @@ public class ArchivedTabsDialogCoordinator implements SnackbarManager.SnackbarMa
                                 mArchivedTabModelOrchestrator.acquireLease(
                                         LeaseReason.ARCHIVED_TABS_DIALOG),
                         /* snackbarManageable= */ this,
-                        tabGroupSyncService);
+                        tabGroupSyncService,
+                        /* isDialogShowingSupplier= */ this::isShowing);
         mTabSwitcherView = tabSwitcherView;
 
         // Inflate the dialog view and hook it up

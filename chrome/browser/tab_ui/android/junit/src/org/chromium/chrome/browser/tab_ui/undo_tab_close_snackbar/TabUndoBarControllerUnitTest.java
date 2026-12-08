@@ -36,6 +36,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.CallbackUtils;
 import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -90,6 +91,7 @@ public class TabUndoBarControllerUnitTest {
     @Captor private ArgumentCaptor<Boolean> mReselectCaptor;
 
     private final List<Snackbar> mShownSnackbars = new ArrayList<>();
+    private final List<UndoClosureSnapshot> mDispatchedSnapshots = new ArrayList<>();
 
     private Context mContext;
     private UserDataHost mUserDataHost;
@@ -140,6 +142,9 @@ public class TabUndoBarControllerUnitTest {
     @After
     public void tearDown() {
         mController.destroy();
+        for (UndoClosureSnapshot snapshot : mDispatchedSnapshots) {
+            snapshot.cancelCleanup();
+        }
         assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
         mUserDataHost.destroy();
         mUserActionTester.tearDown();
@@ -534,9 +539,10 @@ public class TabUndoBarControllerUnitTest {
         assertEquals(2, mShownSnackbars.size());
     }
 
-    private static void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+    private void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+        mDispatchedSnapshots.add(snapshot);
         UndoBarCallbackHost.setPendingClosure(tabModel, snapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(tabModel);
+        UndoBarCallbackHost.dispatchPendingClosure(tabModel, CallbackUtils.emptyRunnable());
     }
 
     private static UndoClosureSnapshot createSnapshot(

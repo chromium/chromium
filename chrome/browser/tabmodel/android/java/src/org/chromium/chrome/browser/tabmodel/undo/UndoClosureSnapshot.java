@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.tabmodel.undo;
 import androidx.annotation.IntDef;
 
 import org.chromium.base.Token;
+import org.chromium.base.lifetime.LifetimeAssert;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.TabId;
@@ -22,7 +23,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** An immutable snapshot of the state required to show the undo snackbar. */
+/**
+ * A snapshot of the state required to show the undo snackbar. Data fields are immutable, and an
+ * optional one-shot UI-thread cleanup runnable can be attached for deferred resource disposal when
+ * the undo bar is dismissed without restoring.
+ */
 @NullMarked
 public final class UndoClosureSnapshot {
     /** The kind of closure event a snapshot was captured from. */
@@ -210,8 +215,16 @@ public final class UndoClosureSnapshot {
      */
     public final @Nullable UndoClosureCallback undoCallback;
 
+    // UI-thread-only deferred cleanup runnable owned by the undo controller accepting this
+    // snapshot, invoked when the undo affordance is dismissed without restoring.
+    private @Nullable Runnable mCleanupRunnable;
+    private @Nullable LifetimeAssert mCleanupLifetimeAssert;
+
+    // UI-thread-only flag tracking whether an undo controller has queued this snapshot.
+    private boolean mIsClaimed;
+
     /**
-     * Constructs an immutable snapshot.
+     * Constructs a closure snapshot.
      *
      * @param kind The kind of closure event this snapshot represents.
      * @param tabs The list of closed tabs.
@@ -263,7 +276,7 @@ public final class UndoClosureSnapshot {
      * @param entryId The TabRestoreService entry id.
      * @param closingSource The UI surface from which the tab closure originated.
      * @param undoCallback Optional callback invoked after the closed tabs are restored on undo.
-     * @return The immutable snapshot.
+     * @return The created snapshot.
      */
     public static UndoClosureSnapshot forTabModel(
             List<ClosedTab> tabs,
@@ -297,7 +310,7 @@ public final class UndoClosureSnapshot {
      * @param savedGroupTitle The title of the archived saved group, if applicable.
      * @param savedGroupTabCount The tab count of the archived saved group, if applicable.
      * @param entryId The TabRestoreService entry id.
-     * @return The immutable snapshot.
+     * @return The created snapshot.
      */
     public static UndoClosureSnapshot forArchived(
             List<ClosedTab> tabs,
@@ -340,5 +353,79 @@ public final class UndoClosureSnapshot {
             }
         }
         return false;
+    }
+
+    /**
+     * Attaches a one-shot UI-thread cleanup runnable for deferred resource disposal if this
+     * snapshot is dismissed without restoring. Must only be called once per snapshot.
+     *
+     * @param cleanupRunnable The deferred cleanup runnable.
+     */
+    public void setCleanupRunnable(Runnable cleanupRunnable) {
+        assert mCleanupRunnable == null && mCleanupLifetimeAssert == null;
+        mCleanupRunnable = cleanupRunnable;
+        mCleanupLifetimeAssert = LifetimeAssert.create(this);
+    }
+
+    /**
+     * Disarms any attached deferred cleanup runnable without running it. Must be called on the UI
+     * thread.
+     */
+    public void cancelCleanup() {
+        clearCleanupRunnable();
+    }
+
+    /**
+     * Runs and clears any attached deferred cleanup runnable. Safe to call multiple times;
+     * subsequent calls are no-ops. Must be called on the UI thread.
+     */
+    public void cleanup() {
+        Runnable cleanup = clearCleanupRunnable();
+        if (cleanup != null) {
+            cleanup.run();
+        }
+    }
+
+    /**
+     * Marks this snapshot as claimed once queued by an undo controller. Controllers sharing a
+     * profile-scoped {@code TabModel} mark a snapshot claimed once queued so other controllers
+     * holding a pending reference do not run {@link #cleanup()} prematurely. Must be called on the
+     * UI thread.
+     */
+    public void claim() {
+        mIsClaimed = true;
+    }
+
+    /**
+     * Returns whether an undo controller sharing a profile-scoped {@code TabModel} has already
+     * claimed and queued this snapshot, so other controllers holding a pending reference do not run
+     * {@link #cleanup()} prematurely.
+     */
+    public boolean isClaimed() {
+        return mIsClaimed;
+    }
+
+    /**
+     * Transfers any attached deferred cleanup runnable and its lifetime ownership to {@code target}
+     * without running it. Must be called on the UI thread.
+     *
+     * @param target The snapshot receiving cleanup ownership.
+     */
+    void transferCleanupTo(UndoClosureSnapshot target) {
+        if (mCleanupRunnable == null) return;
+        assert target.mCleanupRunnable == null && target.mCleanupLifetimeAssert == null;
+        target.mCleanupRunnable = mCleanupRunnable;
+        target.mCleanupLifetimeAssert = mCleanupLifetimeAssert;
+        mCleanupRunnable = null;
+        mCleanupLifetimeAssert = null;
+    }
+
+    private @Nullable Runnable clearCleanupRunnable() {
+        Runnable cleanupRunnable = mCleanupRunnable;
+        if (cleanupRunnable == null) return null;
+        mCleanupRunnable = null;
+        // Keep mCleanupLifetimeAssert non-null so setCleanupRunnable() rejects re-arming.
+        LifetimeAssert.destroy(mCleanupLifetimeAssert);
+        return cleanupRunnable;
     }
 }

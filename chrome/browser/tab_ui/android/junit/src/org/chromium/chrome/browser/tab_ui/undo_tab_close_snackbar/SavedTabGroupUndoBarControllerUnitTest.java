@@ -34,6 +34,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.CallbackUtils;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -84,6 +85,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
     @Mock private Tab mSecondTab;
 
     private final List<Snackbar> mShownSnackbars = new ArrayList<>();
+    private final List<UndoClosureSnapshot> mDispatchedSnapshots = new ArrayList<>();
 
     private Context mContext;
     private UserDataHost mUserDataHost;
@@ -120,13 +122,22 @@ public class SavedTabGroupUndoBarControllerUnitTest {
                             return mLease;
                         },
                         mSnackbarManageable,
-                        mTabGroupSyncService);
+                        mTabGroupSyncService,
+                        () -> true);
         assertTrue(UndoBarCallbackHost.hasCallbacks(mTabModel));
     }
 
     @After
     public void tearDown() {
         mController.destroy();
+        for (Snackbar snackbar : mShownSnackbars) {
+            if (snackbar.getActionData() instanceof UndoBarContent barContent) {
+                barContent.snapshot.cancelCleanup();
+            }
+        }
+        for (UndoClosureSnapshot snapshot : mDispatchedSnapshots) {
+            snapshot.cancelCleanup();
+        }
         assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
         mUserDataHost.destroy();
     }
@@ -348,9 +359,10 @@ public class SavedTabGroupUndoBarControllerUnitTest {
         verify(mLease, times(2)).destroy();
     }
 
-    private static void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+    private void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+        mDispatchedSnapshots.add(snapshot);
         UndoBarCallbackHost.setPendingClosure(tabModel, snapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(tabModel);
+        UndoBarCallbackHost.dispatchPendingClosure(tabModel, CallbackUtils.emptyRunnable());
     }
 
     private static UndoClosureSnapshot createSnapshot(@TabRestoreEntryId int entryId) {

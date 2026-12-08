@@ -44,7 +44,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Callback;
+import org.chromium.base.CallbackUtils;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
@@ -73,6 +73,7 @@ import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
 import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost.UndoBarCallback;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
@@ -2166,7 +2167,7 @@ public class TabCollectionTabModelImplUnitTest {
         UndoClosureSnapshot snapshot =
                 createSnapshot(ENTRY_ID, createClosedTab(/* id= */ 1, /* wasSelected= */ false));
         UndoBarCallbackHost.setPendingClosure(mTabModel, snapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(mTabModel);
+        UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
         assertTrue(received.isEmpty());
 
         // Repeated destroy() is a safe no-op.
@@ -2190,20 +2191,25 @@ public class TabCollectionTabModelImplUnitTest {
         List<UndoClosureSnapshot> selfSnapshots = new ArrayList<>();
         List<UndoClosureSnapshot> trailingSnapshots = new ArrayList<>();
 
-        Callback<UndoClosureSnapshot> peerCallback =
-                snapshot -> fail("Removed callback should not be invoked");
-        Callback<UndoClosureSnapshot> selfCallback =
+        UndoBarCallback peerCallback =
+                snapshot -> {
+                    fail("Removed callback should not be invoked");
+                    return false;
+                };
+        UndoBarCallback selfCallback =
                 snapshot -> {
                     events.add("selfCallback");
                     selfSnapshots.add(snapshot);
                     assertNull(mTabModel.getTabById(tab1.getId()));
                     assertEquals(1, mTabModel.getCount());
                     UndoBarCallbackHost.removeCallback(mTabModel, peerCallback);
+                    return false;
                 };
-        Callback<UndoClosureSnapshot> trailingCallback =
+        UndoBarCallback trailingCallback =
                 snapshot -> {
                     events.add("trailingCallback");
                     trailingSnapshots.add(snapshot);
+                    return true;
                 };
 
         UndoBarCallbackHost.addCallback(mTabModel, selfCallback);
@@ -2271,10 +2277,13 @@ public class TabCollectionTabModelImplUnitTest {
                         ENTRY_ID + 1,
                         createClosedTab(/* id= */ tab2.getId(), /* wasSelected= */ false));
         UndoBarCallbackHost.setPendingClosure(mTabModel, secondSnapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(mTabModel);
+        UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
         assertEquals(List.of(firstSnapshot, secondSnapshot), selfSnapshots);
         assertEquals(List.of(firstSnapshot, secondSnapshot), trailingSnapshots);
         assertSame(secondSnapshot, selfSnapshots.get(1));
+        for (UndoClosureSnapshot snapshot : trailingSnapshots) {
+            snapshot.cancelCleanup();
+        }
     }
 
     private void setUpHiddenGroupRestore(MockTab... reopenedTabs) {
