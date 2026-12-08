@@ -125,8 +125,10 @@ public class ContextualSearchTriggerTest extends ContextualSearchInstrumentation
     @Feature({"ContextualSearch"})
     // Previously flaky and disabled 4/2021.  https://crbug.com/40750236
     public void testTapGestureOnSpecialCharacterDoesntSelect() throws Exception {
+        @PanelState int initialState = mPanel.getPanelState();
         clickNode("question-mark");
-        Assert.assertNull(getSelectedText());
+        assertPanelStillInState(initialState);
+        Assert.assertTrue(TextUtils.isEmpty(getSelectedText()));
         assertPanelClosedOrUndefined();
         assertLoadedNoUrl();
     }
