@@ -4833,5 +4833,112 @@ TEST_P(GpuImageDecodeCacheTest, FailedUploadAfterConcurrentSuccessfulUpload) {
   }
 }
 
+TEST_P(GpuImageDecodeCacheTest, ByteSizeOverflowFailsGracefully) {
+  auto cache = CreateCache();
+  const uint32_t client_id = cache->GenerateClientId();
+
+  // Dimensions whose decoded byte size exceeds SK_MaxS32 so SkImageInfo
+  // reports SIZE_MAX on overflow.
+  SkImageInfo image_info = SkImageInfo::Make(
+      65536, 65536, color_type_, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
+  ASSERT_TRUE(SkImageInfo::ByteSizeOverflowed(image_info.computeMinByteSize()));
+
+  auto generator = sk_make_sp<FakePaintImageGenerator>(
+      image_info, std::vector<FrameMetadata>{FrameMetadata()},
+      /*allocate_discardable_memory=*/false);
+  PaintImage paint_image = PaintImageBuilder::WithDefault()
+                               .set_id(PaintImage::GetNextId())
+                               .set_paint_image_generator(std::move(generator))
+                               .TakePaintImage();
+  DrawImageWithTarget draw_image = CreateDrawImageInternal(paint_image);
+
+  EXPECT_EQ(cache->GetDrawImageSizeForTesting(draw_image), 0u);
+
+  // At-raster decode path (matches GetDecodedImageForDraw ->
+  // DecodeImageIfNecessary).
+  {
+    viz::RasterContextProvider::ScopedRasterContextLock context_lock(
+        context_provider());
+    DecodedDrawImage decoded_draw_image =
+        cache->GetDecodedImageForDraw(draw_image);
+    EXPECT_FALSE(decoded_draw_image.transfer_cache_entry_id().has_value());
+    cache->DrawWithImageFinished(draw_image, decoded_draw_image);
+  }
+  EXPECT_EQ(cache->GetWorkingSetBytesForTesting(), 0u);
+  EXPECT_EQ(cache->GetNumCacheEntriesForTesting(), 0u);
+
+  // Task-based decode path.
+  ImageDecodeCache::TaskResult result = cache->GetTaskForImageAndRef(
+      client_id, draw_image, ImageDecodeCache::TracingInfo());
+  ASSERT_TRUE(result.need_unref);
+  ASSERT_TRUE(result.task);
+  TestTileTaskRunner::ProcessTask(result.task->dependencies()[0].get());
+  TestTileTaskRunner::ProcessTask(result.task.get());
+
+  {
+    viz::RasterContextProvider::ScopedRasterContextLock context_lock(
+        context_provider());
+    DecodedDrawImage decoded_draw_image =
+        cache->GetDecodedImageForDraw(draw_image);
+    EXPECT_FALSE(decoded_draw_image.transfer_cache_entry_id().has_value());
+    cache->DrawWithImageFinished(draw_image, decoded_draw_image);
+  }
+  cache->UnrefImage(draw_image);
+
+  EXPECT_EQ(cache->GetWorkingSetBytesForTesting(), 0u);
+  EXPECT_EQ(cache->GetNumCacheEntriesForTesting(), 0u);
+}
+
+TEST_P(GpuImageDecodeCacheTest, GainmapByteSizeOverflowDecodesBaseImage) {
+  auto cache = CreateCache();
+  const uint32_t client_id = cache->GenerateClientId();
+
+  SkImageInfo base_info = SkImageInfo::Make(
+      16, 32, kN32_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
+  SkImageInfo gain_info =
+      SkImageInfo::Make(65536, 65536, kN32_SkColorType, kPremul_SkAlphaType,
+                        SkColorSpace::MakeSRGB());
+  ASSERT_TRUE(SkImageInfo::ByteSizeOverflowed(gain_info.computeMinByteSize()));
+
+  auto base_generator = sk_make_sp<FakePaintImageGenerator>(
+      base_info, std::vector<FrameMetadata>{FrameMetadata()},
+      /*allocate_discardable_memory=*/true);
+  auto gain_generator = sk_make_sp<FakePaintImageGenerator>(
+      gain_info, std::vector<FrameMetadata>{FrameMetadata()},
+      /*allocate_discardable_memory=*/false);
+  PaintImage paint_image =
+      PaintImageBuilder::WithDefault()
+          .set_id(PaintImage::GetNextId())
+          .set_paint_image_generator(std::move(base_generator))
+          .set_gainmap_paint_image_generator(std::move(gain_generator),
+                                             SkGainmapInfo())
+          .set_decoding_mode(PaintImage::DecodingMode::kUnspecified)
+          .TakePaintImage();
+
+  DrawImageWithTarget draw_image = CreateDrawImageInternal(paint_image);
+  ImageDecodeCache::TaskResult result = cache->GetTaskForImageAndRef(
+      client_id, draw_image, ImageDecodeCache::TracingInfo());
+  ASSERT_TRUE(result.need_unref);
+  ASSERT_TRUE(result.task);
+
+  TestTileTaskRunner::ProcessTask(result.task->dependencies()[0].get());
+  TestTileTaskRunner::ProcessTask(result.task.get());
+
+  viz::RasterContextProvider::ScopedRasterContextLock context_lock(
+      context_provider());
+  DecodedDrawImage decoded_draw_image =
+      cache->GetDecodedImageForDraw(draw_image);
+  ASSERT_TRUE(decoded_draw_image.transfer_cache_entry_id().has_value());
+
+  auto* entry = GetLastTransferredCacheEntry();
+  ASSERT_TRUE(entry->image());
+  EXPECT_FALSE(entry->gainmap_image());
+  EXPECT_EQ(base_info.width(), entry->image()->width());
+  EXPECT_EQ(base_info.height(), entry->image()->height());
+
+  cache->DrawWithImageFinished(draw_image, decoded_draw_image);
+  cache->UnrefImage(draw_image);
+}
+
 }  // namespace
 }  // namespace cc

@@ -25,6 +25,7 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/numerics/safe_math.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
@@ -763,14 +764,21 @@ void GpuImageDecodeCache::UploadedImageData::ReportUsageStats() const {
 
 GpuImageDecodeCache::ImageInfo::ImageInfo() = default;
 
-GpuImageDecodeCache::ImageInfo::ImageInfo(const SkImageInfo& rgba)
-    : rgba(rgba), size(rgba.computeMinByteSize()) {
-  DCHECK(!SkImageInfo::ByteSizeOverflowed(size));
+GpuImageDecodeCache::ImageInfo::ImageInfo(const SkImageInfo& rgba) {
+  const size_t computed_size = rgba.computeMinByteSize();
+  if (computed_size != 0 && !SkImageInfo::ByteSizeOverflowed(computed_size)) {
+    this->rgba = rgba;
+    this->size = computed_size;
+  }
 }
 
-GpuImageDecodeCache::ImageInfo::ImageInfo(const SkYUVAPixmapInfo& yuva)
-    : yuva(yuva), size(yuva.computeTotalBytes()) {
-  DCHECK(!SkImageInfo::ByteSizeOverflowed(size));
+GpuImageDecodeCache::ImageInfo::ImageInfo(const SkYUVAPixmapInfo& yuva) {
+  const size_t computed_size = yuva.computeTotalBytes();
+  if (computed_size != 0 && !SkImageInfo::ByteSizeOverflowed(computed_size) &&
+      base::IsValueInRangeForNumericType<int64_t>(computed_size)) {
+    this->yuva = yuva;
+    this->size = computed_size;
+  }
 }
 
 GpuImageDecodeCache::ImageInfo::ImageInfo(const ImageInfo&) = default;
@@ -1948,6 +1956,10 @@ void GpuImageDecodeCache::DecodeImageIfNecessary(
       }
       const auto aux_image_index = AuxImageIndex(aux_image);
       const auto info = image_data->GetImageInfo(aux_image);
+      if (info.size == 0) {
+        DLOG(ERROR) << "Image byte size is zero or overflowed.";
+        break;
+      }
 
       // Allocate the backing memory for the decode.
       auto* allocator = base::DiscardableMemoryAllocator::GetInstance();
