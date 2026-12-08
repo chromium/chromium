@@ -81,10 +81,8 @@ import org.chromium.chrome.browser.layouts.components.VirtualView.VirtualViewPri
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
-import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
-import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -106,7 +104,6 @@ import org.chromium.components.content_capture.OnscreenContentProvider;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.components.prefs.PrefService;
-import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.UiUtils;
@@ -252,8 +249,6 @@ public class CompositorViewHolder extends FrameLayout
 
     private boolean mControlsResizeView;
     private boolean mInGesture;
-    private boolean mInTouch;
-    private boolean mContentViewScrolling;
 
     private @Nullable ApplicationViewportInsetTracker mApplicationBottomInsetSupplier;
 
@@ -394,59 +389,37 @@ public class CompositorViewHolder extends FrameLayout
                         }
                     });
 
-    private final TabObserver mTabObserver =
-            new TabObserver() {
+    private final ForegroundTabHolder.Listener mForegroundTabListener =
+            new ForegroundTabHolder.Listener() {
                 @Override
-                public void onContentChanged(Tab tab) {
+                public void onContentChanged() {
                     CompositorViewHolder.this.onContentChanged();
                 }
 
                 @Override
-                public void onContentViewScrollingStateChanged(boolean scrolling) {
-                    mContentViewScrolling = scrolling;
-                    updateInMotion();
-                    if (!scrolling) updateContentViewChildrenDimension();
-                }
-
-                @Override
-                public void onWillShowBrowserControls(Tab tab, boolean viewTransitionOptIn) {
+                public void onWillShowBrowserControls(boolean viewTransitionOptIn) {
                     CompositorViewHolder.this.onWillShowBrowserControls(viewTransitionOptIn);
                 }
 
                 @Override
-                public void onVirtualKeyboardModeChanged(
-                        Tab tab, @VirtualKeyboardMode.EnumType int mode) {
+                public void onVirtualKeyboardModeChanged(@VirtualKeyboardMode.EnumType int mode) {
                     updateVirtualKeyboardMode(mode);
                 }
 
                 @Override
-                public void onDidFinishNavigationInPrimaryMainFrame(
-                        Tab tab, NavigationHandle navigation) {
-                    if (!navigation.isSameDocument() && navigation.hasCommitted()) {
-                        WebContents webContents = tab.getWebContents();
-                        assert webContents != null;
-                        updateVirtualKeyboardMode(webContents.getVirtualKeyboardMode());
-                    }
-                }
-
-                @Override
-                public void onTouchDown() {
-                    mInTouch = true;
-                    updateInMotion();
-                }
-
-                @Override
-                public void onTouchUp() {
-                    mInTouch = false;
-                    updateInMotion();
-                }
-
-                @Override
-                public void onHidden(Tab tab, @TabHidingType int reason) {
-                    mContentViewScrolling = false;
-                    mInTouch = false;
+                public void onHidden() {
                     mInGesture = false;
                     updateInMotion();
+                }
+
+                @Override
+                public void onMotionStateChanged() {
+                    updateInMotion();
+                }
+
+                @Override
+                public void onContentViewScrollingStopped() {
+                    updateContentViewChildrenDimension();
                 }
             };
 
@@ -488,7 +461,9 @@ public class CompositorViewHolder extends FrameLayout
         super(c, attrs);
         mForegroundTabHolder =
                 new ForegroundTabHolder(
-                        mTabObserver, /* hierarchyChangeListener= */ this, mEventOffsetHandler);
+                        mForegroundTabListener,
+                        /* hierarchyChangeListener= */ this,
+                        mEventOffsetHandler);
         internalInit();
     }
 
@@ -1067,7 +1042,7 @@ public class CompositorViewHolder extends FrameLayout
 
     private void updateInMotion() {
         // TODO(crbug.com/40244051): Track fling as well.
-        boolean inMotion = mContentViewScrolling || mInTouch;
+        boolean inMotion = mForegroundTabHolder.isInMotion();
         mInMotionSupplier.set(inMotion);
         mForegroundTabHolder.setDeferKeepScreenOnChanges(inMotion);
     }
@@ -1654,7 +1629,7 @@ public class CompositorViewHolder extends FrameLayout
 
         // TODO(crbug.com/415825206): Revisit when requestNewFrame is set to true, it currently
         // depends on the controls' hidden ratio, but I don't think that's right.
-        boolean scrollingWithBciv = mInGesture || mContentViewScrolling;
+        boolean scrollingWithBciv = mInGesture || mForegroundTabHolder.isContentViewScrolling();
         if ((requestNewFrame || topControlsMinHeightChanged || bottomControlsMinHeightChanged)
                 && !scrollingWithBciv) {
             requestRender();
@@ -1699,7 +1674,7 @@ public class CompositorViewHolder extends FrameLayout
      * gesture.
      */
     private void tryUpdateControlsAndWebContentsSizing() {
-        if (mInGesture || mContentViewScrolling) return;
+        if (mInGesture || mForegroundTabHolder.isContentViewScrolling()) return;
         boolean controlsResizeViewChanged = false;
         if (mBrowserControlsManager != null) {
             // Update content viewport size only if the browser controls are not moving, i.e. not
@@ -2371,8 +2346,7 @@ public class CompositorViewHolder extends FrameLayout
         if (getForegroundTab() != tab) {
             // Reset the geometrychange event flag so it can fire on the current active tab.
             mHasKeyboardGeometryChangeFired = false;
-            mContentViewScrolling = false;
-            mInTouch = false;
+            mForegroundTabHolder.resetMotionState();
             mInGesture = false;
             updateInMotion();
             if (tab != null) mCompositorView.onTabChanged();
@@ -2871,6 +2845,6 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     public void setContentViewScrollingStateForTesting(boolean scrolling) {
-        mContentViewScrolling = scrolling;
+        mForegroundTabHolder.setContentViewScrollingForTesting(scrolling); // IN-TEST
     }
 }

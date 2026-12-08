@@ -27,3 +27,7 @@ Rules for new code:
   visible tab.
 - The holder outlives its tab. If state in the holder must not carry over to
   the next tab, reset it in `ForegroundTabHolder#setTab()`.
+- `ForegroundTabHolder` observes its tab. To handle another `TabObserver`
+  callback for the visible tab, add it to the observer in `ForegroundTabHolder`.
+  If `CompositorViewHolder` has to act on it, add a method to
+  `ForegroundTabHolder.Listener`. Do not add a second `TabObserver`.

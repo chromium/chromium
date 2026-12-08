@@ -10,9 +10,13 @@ import android.view.ViewGroup;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.components.embedder_support.view.ContentView;
+import org.chromium.content_public.browser.NavigationHandle;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.EventOffsetHandler;
+import org.chromium.ui.mojom.VirtualKeyboardMode;
 
 /**
  * Holds the states that {@link CompositorViewHolder} keeps for one foreground tab. A foreground tab
@@ -26,12 +30,110 @@ import org.chromium.ui.base.EventOffsetHandler;
  * <p>{@link CompositorViewHolder} keeps a holder for as long as it lives. It calls {@link
  * #setTab(Tab)} when the foreground tab changes. The holder has no tab while {@link
  * CompositorViewHolder} shows none.
+ *
+ * <p>The holder observes its tab. It tells its {@link Listener} about the events that {@link
+ * CompositorViewHolder} acts on.
  */
 @NullMarked
 final class ForegroundTabHolder {
-    private final TabObserver mTabObserver;
+    /** Notified of the events of the foreground tab that {@link CompositorViewHolder} acts on. */
+    interface Listener {
+        /** See {@link TabObserver#onContentChanged(Tab)}. */
+        void onContentChanged();
+
+        /** See {@link TabObserver#onWillShowBrowserControls(Tab, boolean)}. */
+        void onWillShowBrowserControls(boolean viewTransitionOptIn);
+
+        /**
+         * Called when the page of the foreground tab changes its virtual keyboard mode, and when a
+         * navigation to a new document commits in the foreground tab.
+         *
+         * @param mode The virtual keyboard mode of the foreground tab.
+         */
+        void onVirtualKeyboardModeChanged(@VirtualKeyboardMode.EnumType int mode);
+
+        /**
+         * Called when the foreground tab is hidden. The holder has cleared its scrolling and touch
+         * state before this call.
+         */
+        void onHidden();
+
+        /**
+         * Called when the content of the foreground tab starts or stops scrolling, and when a touch
+         * on it starts or ends.
+         */
+        void onMotionStateChanged();
+
+        /**
+         * Called when the content of the foreground tab stops scrolling, after {@link
+         * #onMotionStateChanged()}.
+         */
+        void onContentViewScrollingStopped();
+    }
+
+    private final Listener mListener;
     private final ViewGroup.OnHierarchyChangeListener mHierarchyChangeListener;
     private final EventOffsetHandler mEventOffsetHandler;
+
+    /**
+     * Observes the foreground tab. Keeps {@link #mContentViewScrolling} and {@link #mInTouch} up to
+     * date, and tells {@link #mListener} about the events that {@link CompositorViewHolder} acts
+     * on.
+     */
+    private final TabObserver mTabObserver =
+            new TabObserver() {
+                @Override
+                public void onContentChanged(Tab tab) {
+                    mListener.onContentChanged();
+                }
+
+                @Override
+                public void onContentViewScrollingStateChanged(boolean scrolling) {
+                    mContentViewScrolling = scrolling;
+                    mListener.onMotionStateChanged();
+                    if (!scrolling) mListener.onContentViewScrollingStopped();
+                }
+
+                @Override
+                public void onWillShowBrowserControls(Tab tab, boolean viewTransitionOptIn) {
+                    mListener.onWillShowBrowserControls(viewTransitionOptIn);
+                }
+
+                @Override
+                public void onVirtualKeyboardModeChanged(
+                        Tab tab, @VirtualKeyboardMode.EnumType int mode) {
+                    mListener.onVirtualKeyboardModeChanged(mode);
+                }
+
+                @Override
+                public void onDidFinishNavigationInPrimaryMainFrame(
+                        Tab tab, NavigationHandle navigation) {
+                    if (!navigation.isSameDocument() && navigation.hasCommitted()) {
+                        WebContents webContents = tab.getWebContents();
+                        assert webContents != null;
+                        mListener.onVirtualKeyboardModeChanged(
+                                webContents.getVirtualKeyboardMode());
+                    }
+                }
+
+                @Override
+                public void onTouchDown() {
+                    mInTouch = true;
+                    mListener.onMotionStateChanged();
+                }
+
+                @Override
+                public void onTouchUp() {
+                    mInTouch = false;
+                    mListener.onMotionStateChanged();
+                }
+
+                @Override
+                public void onHidden(Tab tab, @TabHidingType int reason) {
+                    resetMotionState();
+                    mListener.onHidden();
+                }
+            };
 
     /** The foreground tab, or null while {@link CompositorViewHolder} shows no tab. */
     private @Nullable Tab mTab;
@@ -52,35 +154,42 @@ final class ForegroundTabHolder {
      */
     private @Nullable ContentView mTrackedContentView;
 
+    /** Whether the content of the foreground tab is scrolling. */
+    private boolean mContentViewScrolling;
+
+    /** Whether a touch on the content of the foreground tab is in progress. */
+    private boolean mInTouch;
+
     /**
      * Creates a holder that has no tab.
      *
-     * @param tabObserver Observes the foreground tab.
+     * @param listener Notified of the events of the foreground tab.
      * @param hierarchyChangeListener Notified when a view is added to or removed from the
      *     ContentView of the foreground tab.
      * @param eventOffsetHandler Handles the offsets of drag events for the ContentView of the
      *     foreground tab.
      */
     ForegroundTabHolder(
-            TabObserver tabObserver,
+            Listener listener,
             ViewGroup.OnHierarchyChangeListener hierarchyChangeListener,
             EventOffsetHandler eventOffsetHandler) {
-        mTabObserver = tabObserver;
+        mListener = listener;
         mHierarchyChangeListener = hierarchyChangeListener;
         mEventOffsetHandler = eventOffsetHandler;
     }
 
     /**
-     * Sets the foreground tab. Moves the tab observer from the previous tab to {@code tab}. Removes
-     * the listeners from the ContentView of the previous tab and stops deferring its keep-screen-on
-     * changes. Then tracks the view of {@code tab} and, if the tab has a ContentView, adds the
-     * listeners to it.
+     * Sets the foreground tab. Moves the tab observer from the previous tab to {@code tab} and
+     * resets the scrolling and touch state. Removes the listeners from the ContentView of the
+     * previous tab and stops deferring its keep-screen-on changes. Then tracks the view of {@code
+     * tab} and, if the tab has a ContentView, adds the listeners to it.
      *
      * @param tab The new foreground tab, or null if no tab is shown.
      */
     void setTab(@Nullable Tab tab) {
         if (mTab != null) mTab.removeObserver(mTabObserver);
         if (tab != null) tab.addObserver(mTabObserver);
+        resetMotionState();
         clearViewStateListener();
         mTab = tab;
         mTrackedTabView = tab != null ? tab.getView() : null;
@@ -100,6 +209,29 @@ final class ForegroundTabHolder {
     /** Tracks the view that the tab has now. Call this after the tab swapped its view. */
     void updateTrackedTabView() {
         mTrackedTabView = mTab != null ? mTab.getView() : null;
+    }
+
+    /** Returns whether the content of the foreground tab is scrolling. */
+    boolean isContentViewScrolling() {
+        return mContentViewScrolling;
+    }
+
+    /** Returns whether the content of the foreground tab is scrolling or being touched. */
+    boolean isInMotion() {
+        return mContentViewScrolling || mInTouch;
+    }
+
+    /**
+     * Clears the scrolling and touch state. Does not call {@link Listener#onMotionStateChanged()},
+     * so the caller has to handle the change.
+     */
+    void resetMotionState() {
+        mContentViewScrolling = false;
+        mInTouch = false;
+    }
+
+    void setContentViewScrollingForTesting(boolean scrolling) {
+        mContentViewScrolling = scrolling;
     }
 
     /**
