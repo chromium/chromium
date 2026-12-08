@@ -27,7 +27,7 @@
 
 #if defined(THREAD_SANITIZER)
 #include "base/numerics/safe_conversions.h"
-#include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer_util.h"
+#include "third_party/blink/renderer/platform/wtf/atomic_operations.h"
 #else
 #include <atomic>
 #endif

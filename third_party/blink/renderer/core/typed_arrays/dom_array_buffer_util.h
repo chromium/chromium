@@ -21,10 +21,6 @@
 #include "third_party/blink/renderer/platform/bindings/union_base.h"
 #include "v8/include/v8-forward.h"
 
-#if !defined(THREAD_SANITIZER)
-#include <atomic>
-#endif
-
 namespace blink {
 
 class ExceptionState;
@@ -98,26 +94,6 @@ CORE_EXPORT std::pair<ArrayBufferContents, base::span<uint8_t>>
 TransferArrayBufferView(v8::Isolate* isolate,
                         DOMArrayBufferView* view,
                         ExceptionState& exception_state);
-
-// Copies non-overlapping spans of the same size from `src` (which may be
-// concurrently mutated by another thread, such as a `SharedArrayBuffer`
-// backing store) into `dst`. `dst` must be exclusively owned by the caller.
-//
-// In normal builds this performs an inline `memcpy()` followed by a compiler
-// memory barrier so the compiler cannot bypass the copy and re-read `src`.
-// Under TSan, `src` is read with relaxed atomics so concurrent atomic/Wasm/
-// TypedArray writes from another thread do not trigger TSan data-race reports
-// against `__tsan_memcpy`.
-#if defined(THREAD_SANITIZER)
-CORE_EXPORT void MemcpyFromUntrustedSharedMemory(base::span<uint8_t> dst,
-                                                 base::span<const uint8_t> src);
-#else
-inline void MemcpyFromUntrustedSharedMemory(base::span<uint8_t> dst,
-                                            base::span<const uint8_t> src) {
-  dst.copy_from_nonoverlapping(src);
-  std::atomic_signal_fence(std::memory_order_acq_rel);
-}
-#endif
 
 }  // namespace blink
 

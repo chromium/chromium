@@ -7,10 +7,12 @@
 
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <type_traits>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "build/build_config.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_export.h"
 
@@ -362,6 +364,27 @@ UNSAFE_BUFFER_USAGE ALWAYS_INLINE void AtomicMemzero(void* buf) {
     UNSAFE_BUFFERS(AtomicMemzero(buf, bytes));
   }
 }
+
+// Copies non-overlapping spans of the same size from `src` (which may be
+// concurrently mutated by another thread, such as a `SharedArrayBuffer`
+// backing store or V8 sandbox buffer) into `dst`. `dst` must be exclusively
+// owned by the caller.
+//
+// In normal builds this performs an inline `memcpy()` followed by a compiler
+// memory barrier so the compiler cannot bypass the copy and re-read `src`.
+// Under TSan, `src` is read with relaxed atomics so concurrent atomic/Wasm/
+// TypedArray writes from another thread do not trigger TSan data-race reports
+// against `__tsan_memcpy`.
+#if defined(THREAD_SANITIZER)
+WTF_EXPORT void MemcpyFromUntrustedSharedMemory(base::span<uint8_t> dst,
+                                                base::span<const uint8_t> src);
+#else
+inline void MemcpyFromUntrustedSharedMemory(base::span<uint8_t> dst,
+                                            base::span<const uint8_t> src) {
+  dst.copy_from_nonoverlapping(src);
+  std::atomic_signal_fence(std::memory_order_acq_rel);
+}
+#endif
 
 // Swaps values using atomic writes.
 template <typename T>
