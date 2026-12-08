@@ -22,7 +22,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
@@ -31,8 +30,7 @@ import org.chromium.chrome.browser.password_manager.ManagePasswordsReferrer;
 import org.chromium.chrome.browser.password_manager.PasswordCheckReferrer;
 import org.chromium.chrome.browser.password_manager.PasswordManagerHelper;
 import org.chromium.chrome.browser.password_manager.PasswordStoreBridge;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.pwd_check_wrapper.PasswordCheckController;
 import org.chromium.chrome.browser.pwd_check_wrapper.PasswordCheckController.PasswordCheckResult;
 import org.chromium.chrome.browser.pwd_check_wrapper.PasswordCheckController.PasswordStorageType;
@@ -44,7 +42,9 @@ import org.chromium.chrome.browser.safety_check.SafetyCheckProperties.SafeBrowsi
 import org.chromium.chrome.browser.safety_check.SafetyCheckProperties.UpdatesState;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.sync.SyncService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.common.ContentUrlConstants;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -151,7 +151,7 @@ class SafetyCheckMediator {
         int MAX_VALUE = EXTENSIONS_REVIEW_THROUGH_CARET_NAVIGATION;
     }
 
-    private final SharedPreferencesManager mPreferenceManager;
+    private final PrefService mPrefService;
     private final @Nullable SyncService mSyncService;
 
     /**
@@ -202,7 +202,8 @@ class SafetyCheckMediator {
         mBridge = bridge;
         mSyncService = syncService;
         mHandler = handler;
-        mPreferenceManager = ChromeSharedPreferences.getInstance();
+        // Incognito shares the original profile's last run timestamp.
+        mPrefService = UserPrefs.get(bridge.getProfile().getOriginalProfile());
         mPasswordCheckController =
                 passwordCheckControllerFactory.create(
                         syncService, passwordStoreBridge, passwordManagerHelper);
@@ -252,8 +253,7 @@ class SafetyCheckMediator {
         // Get the timestamp of the last run.
         mSafetyCheckModel.set(
                 SafetyCheckProperties.LAST_RUN_TIMESTAMP,
-                mPreferenceManager.readLong(
-                        ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP, 0));
+                mPrefService.getLong(Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP));
     }
 
     private static Intent createPlayStoreIntent() {
@@ -269,9 +269,7 @@ class SafetyCheckMediator {
      */
     public void setInitialState() {
         long currentTime = System.currentTimeMillis();
-        long lastRun =
-                mPreferenceManager.readLong(
-                        ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP, 0);
+        long lastRun = mPrefService.getLong(Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP);
         if (currentTime - lastRun < RESET_TO_NULL_AFTER_MS) {
             mShowSafePasswordState = true;
             // Rerun the updates and Safe Browsing checks.
@@ -317,8 +315,7 @@ class SafetyCheckMediator {
         // Record the absolute start time for showing when the last Safety check was performed.
         long currentTime = System.currentTimeMillis();
         mSafetyCheckModel.set(SafetyCheckProperties.LAST_RUN_TIMESTAMP, currentTime);
-        mPreferenceManager.writeLong(
-                ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP, currentTime);
+        mPrefService.setLong(Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP, currentTime);
         // Set the checking state for all elements.
         setPasswordsState(mPasswordsCheckAccountStorageModel, PasswordsState.CHECKING);
         setPasswordsState(mPasswordsCheckLocalStorageModel, PasswordsState.CHECKING);

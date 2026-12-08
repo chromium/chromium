@@ -776,10 +776,6 @@ public final class ChromePreferenceKeys {
     public static final String SETTINGS_DEVELOPER_TRACING_CATEGORIES = "tracing_categories";
     public static final String SETTINGS_DEVELOPER_TRACING_MODE = "tracing_mode";
 
-    /** Stores the timestamp of the last performed Safety check. */
-    public static final String SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP =
-            "Chrome.SafetyCheck.LastRunTimestamp";
-
     public static final String SETTINGS_WEBSITE_FAILED_BUILD_VERSION =
             "ManagedSpace.FailedBuildVersion";
 
@@ -1129,7 +1125,8 @@ public final class ChromePreferenceKeys {
                 SERIAL_NOTIFICATION_IDS,
                 SETUP_LIST_COMPLETED_KEY_PREFIX.pattern(),
                 SETTINGS_RECENT_SEARCH_ENTRIES,
-                SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP,
+                // Migrated 12/2026 to safety_check::prefs::kSafetyCheckLastRunTimestamp.
+                "Chrome.SafetyCheck.LastRunTimestamp",
                 // Migrated 11/2026 to prefs::kSharingLastSharedComponentName.
                 "Chrome.Sharing.LastSharedComponentName",
                 SHARING_TABS_WITH_OS,

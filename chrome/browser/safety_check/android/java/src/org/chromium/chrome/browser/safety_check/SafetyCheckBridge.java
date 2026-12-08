@@ -21,6 +21,11 @@ public class SafetyCheckBridge {
         mProfile = profile;
     }
 
+    /** Returns the {@link Profile} this bridge was constructed for. */
+    Profile getProfile() {
+        return mProfile;
+    }
+
     /** Returns whether the user is signed in for the purposes of password check. */
     boolean userSignedIn() {
         return SafetyCheckBridgeJni.get().userSignedIn(mProfile);

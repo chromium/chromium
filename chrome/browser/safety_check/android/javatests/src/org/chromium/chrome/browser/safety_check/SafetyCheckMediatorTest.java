@@ -41,7 +41,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRule;
@@ -58,8 +57,7 @@ import org.chromium.chrome.browser.password_manager.PasswordManagerHelperJni;
 import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridge;
 import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridgeJni;
 import org.chromium.chrome.browser.password_manager.PasswordStoreBridge;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.pwd_check_wrapper.FakePasswordCheckControllerFactory;
 import org.chromium.chrome.browser.pwd_check_wrapper.PasswordCheckController.PasswordCheckResult;
@@ -72,9 +70,11 @@ import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.UserSelectableType;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.BrowserContextHandle;
 import org.chromium.google_apis.gaia.GaiaId;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -110,6 +110,7 @@ public class SafetyCheckMediatorTest {
 
     @Mock private SafetyCheckBridge.Natives mSafetyCheckBridge;
     @Mock private Profile mProfile;
+    private final PrefService mPrefService = PrefService.createForTesting();
     @Mock private SafetyCheckUpdatesDelegate mUpdatesDelegate;
     @Mock private SettingsNavigation mSettingsNavigation;
     @Mock private SyncService mSyncService;
@@ -222,6 +223,7 @@ public class SafetyCheckMediatorTest {
         PasswordManagerUtilBridgeJni.setInstanceForTesting(mPasswordManagerUtilBridgeNativeMock);
         PasswordManagerHelperJni.setInstanceForTesting(mPasswordManagerHelperNativeMock);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         configureMockSyncService();
 
         SettingsNavigationFactory.setInstanceForTesting(mSettingsNavigation);
@@ -416,10 +418,7 @@ public class SafetyCheckMediatorTest {
     @Test
     public void testNullStateLessThan10MinsPasswordsSafeState() {
         // Ran just now.
-        SharedPreferencesManager preferenceManager = ChromeSharedPreferences.getInstance();
-        preferenceManager.writeLong(
-                ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP,
-                System.currentTimeMillis());
+        mPrefService.setLong(Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP, System.currentTimeMillis());
         // Safe Browsing: on.
         doReturn(SafeBrowsingStatus.ENABLED_STANDARD)
                 .when(mSafetyCheckBridge)
@@ -451,10 +450,7 @@ public class SafetyCheckMediatorTest {
     @Test
     public void testNullStateLessThan10MinsNoSavedPasswords() {
         // Ran just now.
-        SharedPreferencesManager preferenceManager = ChromeSharedPreferences.getInstance();
-        preferenceManager.writeLong(
-                ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP,
-                System.currentTimeMillis());
+        mPrefService.setLong(Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP, System.currentTimeMillis());
         // Safe Browsing: disabled by admin.
         doReturn(SafeBrowsingStatus.DISABLED_BY_ADMIN)
                 .when(mSafetyCheckBridge)
@@ -486,10 +482,7 @@ public class SafetyCheckMediatorTest {
     @Test
     public void testNullStateLessThan10MinsPasswordsUnsafeState() {
         // Ran just now.
-        SharedPreferencesManager preferenceManager = ChromeSharedPreferences.getInstance();
-        preferenceManager.writeLong(
-                ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP,
-                System.currentTimeMillis());
+        mPrefService.setLong(Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP, System.currentTimeMillis());
         // Safe Browsing: off.
         doReturn(SafeBrowsingStatus.DISABLED)
                 .when(mSafetyCheckBridge)
@@ -520,9 +513,8 @@ public class SafetyCheckMediatorTest {
     @Test
     public void testNullStateMoreThan10MinsPasswordsSafeState() {
         // Ran 20 mins ago.
-        SharedPreferencesManager preferenceManager = ChromeSharedPreferences.getInstance();
-        preferenceManager.writeLong(
-                ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP,
+        mPrefService.setLong(
+                Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP,
                 System.currentTimeMillis() - (20 * 60 * 1000));
         // Safe Browsing: on.
         doReturn(SafeBrowsingStatus.ENABLED_STANDARD)
@@ -554,9 +546,8 @@ public class SafetyCheckMediatorTest {
     @Test
     public void testNullStateMoreThan10MinsPasswordsUnsafeState() {
         // Ran 20 mins ago.
-        SharedPreferencesManager preferenceManager = ChromeSharedPreferences.getInstance();
-        preferenceManager.writeLong(
-                ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP,
+        mPrefService.setLong(
+                Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP,
                 System.currentTimeMillis() - (20 * 60 * 1000));
         // Safe Browsing: off.
         doReturn(SafeBrowsingStatus.DISABLED)

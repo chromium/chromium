@@ -18,6 +18,7 @@
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
+#include "components/safety_check/safety_check_pref_names.h"
 
 namespace android {
 
@@ -53,6 +54,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(prefs::kReaderModeActionSuppressionCount, 0);
   registry->RegisterInt64Pref(prefs::kReaderModeActionSuppressionEndTimestamp,
                               -1);
+  registry->RegisterInt64Pref(safety_check::prefs::kSafetyCheckLastRunTimestamp,
+                              0);
   registry->RegisterStringPref(prefs::kSharingLastSharedComponentName,
                                std::string());
   registry->RegisterInt64Pref(prefs::kSyncErrorMessageShownAtTime, 0);
@@ -110,6 +113,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.RequestDesktopSiteGlobalSetting.DefaultEnabled",
        prefs::kDesktopSiteGlobalSettingDefaultEnabled, kBoolean},
+      // Added 12/2026.
+      {"Chrome.SafetyCheck.LastRunTimestamp",
+       safety_check::prefs::kSafetyCheckLastRunTimestamp, kLong},
       // Added 12/2026.
       {"Chrome.Sharing.LastSharedComponentName",
        prefs::kSharingLastSharedComponentName, kString},

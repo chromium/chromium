@@ -16,6 +16,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
 import org.hamcrest.Matchers;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -35,8 +36,7 @@ import org.chromium.chrome.browser.password_manager.PasswordManagerHelperJni;
 import org.chromium.chrome.browser.password_manager.PasswordManagerTestHelper;
 import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridge;
 import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridgeJni;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.safety_check.SafetyCheckProperties.SafeBrowsingState;
 import org.chromium.chrome.browser.safety_check.SafetyCheckProperties.UpdatesState;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
@@ -45,6 +45,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.UserSelectableType;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.google_apis.gaia.GaiaId;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -82,8 +83,6 @@ public class SafetyCheckSettingsFragmentTest {
 
     @Before
     public void setUp() {
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         PasswordManagerUtilBridgeJni.setInstanceForTesting(mPasswordManagerUtilBridgeNativeMock);
         PasswordManagerHelperJni.setInstanceForTesting(mPasswordManagerHelperNativeMock);
@@ -94,6 +93,16 @@ public class SafetyCheckSettingsFragmentTest {
         when(mBackendSupportHelperMock.isBackendPresent()).thenReturn(true);
         // The password manager is always available in Safety Check after login db deprecation.
         configurePasswordManagerUtilBridge();
+    }
+
+    @After
+    public void tearDown() {
+        // The pref is per-profile and outlives the test, so reset it for the next test.
+        if (mFragment == null) return;
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        UserPrefs.get(mFragment.getProfile())
+                                .clearPref(Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP));
     }
 
     @Test
@@ -338,9 +347,11 @@ public class SafetyCheckSettingsFragmentTest {
         assertEquals(false, mFragment.shouldRunSafetyCheckImmediately());
         assertEquals(
                 0,
-                ChromeSharedPreferences.getInstance()
-                        .readLong(
-                                ChromePreferenceKeys.SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP, 0));
+                (long)
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () ->
+                                        UserPrefs.get(mFragment.getProfile())
+                                                .getLong(Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP)));
     }
 
     @Test
@@ -352,11 +363,8 @@ public class SafetyCheckSettingsFragmentTest {
         CriteriaHelper.pollUiThread(
                 () -> {
                     Criteria.checkThat(
-                            ChromeSharedPreferences.getInstance()
-                                    .readLong(
-                                            ChromePreferenceKeys
-                                                    .SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP,
-                                            0),
+                            UserPrefs.get(mFragment.getProfile())
+                                    .getLong(Pref.SAFETY_CHECK_LAST_RUN_TIMESTAMP),
                             Matchers.not(0));
                 });
     }

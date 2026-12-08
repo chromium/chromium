@@ -971,6 +971,7 @@ if (is_android) {
       "//components/safe_browsing/core/browser:referring_app_info",
       "//components/safe_browsing/core/browser/password_protection:password_protection_metrics_util",
       "//components/safe_browsing/core/browser/utils",
+      "//components/safety_check:pref_names",
       "//components/saved_tab_groups/public:conversion_utils",
       "//components/search_engines/android:jni_headers",
       "//components/security_state/content/android",
