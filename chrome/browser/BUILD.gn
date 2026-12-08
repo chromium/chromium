@@ -3267,6 +3267,7 @@ source_set("browser") {
       "//chrome/browser/ui/webui/cr_components/theme_color_picker:impl",
       "//chrome/browser/ui/webui/customize_buttons",
       "//chrome/browser/ui/webui/customize_buttons:impl",
+      "//chrome/browser/ui/webui/customize_toolbar",
       "//chrome/browser/ui/webui/data_sharing",
       "//chrome/browser/ui/webui/data_sharing:impl",
       "//chrome/browser/ui/webui/downloads",
@@ -3307,7 +3308,6 @@ source_set("browser") {
       "//chrome/browser/ui/webui/side_panel/bookmarks:impl",
       "//chrome/browser/ui/webui/side_panel/comments",
       "//chrome/browser/ui/webui/side_panel/comments:impl",
-      "//chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar",
       "//chrome/browser/ui/webui/side_panel/customize_chrome/wallpaper_search",
       "//chrome/browser/ui/webui/side_panel/history",
       "//chrome/browser/ui/webui/side_panel/history:impl",
@@ -3390,6 +3390,7 @@ source_set("browser") {
   if (!is_android || enable_webui_ntp) {
     public_deps += [
       "//chrome/browser/ui/webui/customize_buttons:mojo_bindings",
+      "//chrome/browser/ui/webui/customize_toolbar:mojo_bindings",
       "//chrome/browser/ui/webui/new_tab_page:mojo_bindings",
       "//chrome/browser/ui/webui/new_tab_page_third_party:mojo_bindings",
       "//chrome/browser/ui/webui/side_panel/customize_chrome:mojo_bindings",
