@@ -22,7 +22,6 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.base.PathUtils;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
@@ -112,7 +111,6 @@ public class DownloadDirectoryProvider {
                             defaultDirectory,
                             DirectoryOption.DownloadLocationDirectoryType.DEFAULT);
             dirs.add(defaultOption);
-            recordDirectoryType(DirectoryOption.DownloadLocationDirectoryType.DEFAULT);
 
             // Retrieve additional directories, i.e. the external SD card directory. This doesn't
             // include the legacy directories on Q+.
@@ -125,17 +123,11 @@ public class DownloadDirectoryProvider {
                             : secondaryStorageInfo.directoriesPreR;
             assumeNonNull(secondaryDirs);
             if (secondaryDirs.isEmpty()) return dirs;
-            boolean hasAddtionalDirectory = false;
             for (File file : secondaryDirs) {
                 if (file == null) continue;
                 dirs.add(
                         toDirectoryOption(
                                 file, DirectoryOption.DownloadLocationDirectoryType.ADDITIONAL));
-                hasAddtionalDirectory = true;
-            }
-
-            if (hasAddtionalDirectory) {
-                recordDirectoryType(DirectoryOption.DownloadLocationDirectoryType.ADDITIONAL);
             }
 
             return dirs;
@@ -366,12 +358,5 @@ public class DownloadDirectoryProvider {
         mExternalSDCardReceiver = new ExternalSDCardReceiver();
         ContextUtils.registerProtectedBroadcastReceiver(
                 ContextUtils.getApplicationContext(), mExternalSDCardReceiver, filter);
-    }
-
-    private void recordDirectoryType(@DirectoryOption.DownloadLocationDirectoryType int type) {
-        RecordHistogram.recordEnumeratedHistogram(
-                "MobileDownload.Location.DirectoryType",
-                type,
-                DirectoryOption.DownloadLocationDirectoryType.NUM_ENTRIES);
     }
 }

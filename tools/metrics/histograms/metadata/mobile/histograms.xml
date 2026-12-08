@@ -1018,17 +1018,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="MobileDownload.Location.DirectoryType"
-    enum="DownloadLocationDirectoryType" expires_after="2023-02-16">
-  <owner>dtrainor@chromium.org</owner>
-  <owner>qinmin@chromium.org</owner>
-  <summary>
-    Records the directory type shown when a user opens download location dialog
-    or download location setting. This is recorded when the directory provider
-    generates a list of available directories.
-  </summary>
-</histogram>
-
 <histogram name="MobileDownload.Location.Setting.DirectoryType"
     enum="DownloadLocationDirectoryType" expires_after="2023-02-16">
   <owner>qinmin@chromium.org</owner>
