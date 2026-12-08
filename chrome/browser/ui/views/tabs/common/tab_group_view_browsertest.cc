@@ -83,6 +83,21 @@
 #include "ui/ozone/public/ozone_platform.h"
 #endif
 
+namespace {
+
+// A collapsed group's header doesn't paint its trailing separator next to a
+// hovered tab, and fades it in with the tab's hover animation. Tab views take
+// their hover state from the real mouse cursor, which can be anywhere on
+// screen, e.g. over the tab strip on Windows bots, so tests reset the hover
+// state of the tab following the group before checking the separator.
+void ResetTabHoverState(views::View* view) {
+  auto* const tab_view = views::AsViewClass<TabView>(view);
+  ASSERT_NE(tab_view, nullptr);
+  tab_view->HideHover(TabStyle::HideHoverStyle::kImmediate);
+}
+
+}  // namespace
+
 class TabGroupViewTestBase
     : public TabStripBrowserTestMixin<InProcessBrowserTest> {
  public:
@@ -755,6 +770,10 @@ IN_PROC_BROWSER_TEST_P(TabGroupViewTest,
   // shown.
   EXPECT_TRUE(
       base::test::RunUntil([&]() { return !grouped_tab->GetVisible(); }));
+  ResetTabHoverState(
+      root_node()
+          ->GetNodeForHandle(model->GetTabAtIndex(2)->GetHandle())
+          ->view());
   EXPECT_EQ(group_view->GetSeparatorOpacities().right, 1.0f);
 }
 
@@ -782,6 +801,11 @@ IN_PROC_BROWSER_TEST_P(TabGroupViewTest,
   group_view_a->ToggleCollapsedState(
       ToggleTabGroupCollapsedStateOrigin::kMenuAction);
   RunScheduledLayouts();
+  views::View* const adjacent_tab =
+      root_node()
+          ->GetNodeForHandle(model->GetTabAtIndex(2)->GetHandle())
+          ->view();
+  ResetTabHoverState(adjacent_tab);
   ASSERT_EQ(group_view_a->GetSeparatorOpacities().right, 1.0f);
 
   // Group A is shrunk away while Group B is focused, so it doesn't paint a
@@ -806,6 +830,7 @@ IN_PROC_BROWSER_TEST_P(TabGroupViewTest,
   // Once focus mode is fully exited, the separator is shown again.
   FinishFocusMotion();
   ASSERT_FALSE(model->GetFocusedGroup().has_value());
+  ResetTabHoverState(adjacent_tab);
   EXPECT_EQ(group_view_a->GetSeparatorOpacities().right, 1.0f);
 }
 
@@ -2617,17 +2642,19 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
   }));
   tab_strip_view->GetWidget()->LayoutRootViewIfNecessary();
 
-  // Both groups are collapsed -> both show their trailing separator.
-  EXPECT_EQ(group_view1->GetSeparatorOpacities().right, 1.0f);
-  EXPECT_EQ(group_view2->GetSeparatorOpacities().right, 1.0f);
-
-  // The tab following Group 2 must not paint a leading separator on top of the
-  // one painted by Group 2's header.
   auto* tab5 = views::AsViewClass<TabView>(
       root_node()
           ->GetNodeForHandle(GetTabStripModel()->GetTabAtIndex(5)->GetHandle())
           ->view());
   ASSERT_NE(tab5, nullptr);
+
+  // Both groups are collapsed -> both show their trailing separator.
+  ResetTabHoverState(tab5);
+  EXPECT_EQ(group_view1->GetSeparatorOpacities().right, 1.0f);
+  EXPECT_EQ(group_view2->GetSeparatorOpacities().right, 1.0f);
+
+  // The tab following Group 2 must not paint a leading separator on top of the
+  // one painted by Group 2's header.
   EXPECT_EQ(tab5->tab_styling()->GetSeparatorOpacitiesForTesting().left, 0.0f);
 
   // The separators are painted by the parent container, so the group view
@@ -2770,6 +2797,10 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
   ASSERT_EQ(group_view->parent(), container);
 
   ToggleCollapse(group_view, /*expected_collapsed=*/true);
+  ResetTabHoverState(
+      root_node()
+          ->GetNodeForHandle(GetTabStripModel()->GetTabAtIndex(2)->GetHandle())
+          ->view());
   ASSERT_EQ(group_view->GetSeparatorOpacities().right, 1.0f);
   const gfx::Rect separator_rect = group_view->ConvertRectToParent(
       group_view->GetSeparatorReferenceBounds());
