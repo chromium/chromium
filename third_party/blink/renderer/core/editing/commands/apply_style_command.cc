@@ -1199,7 +1199,7 @@ void ApplyStyleCommand::ReplaceWithSpanOrRemoveIfWithoutAttributes(
   if (HasNoAttributeOrOnlyStyleAttribute(elem, kStyleAttributeShouldBeEmpty))
     RemoveNodePreservingChildren(elem, editing_state);
   else
-    ReplaceElementWithSpanPreservingChildrenAndAttributes(elem);
+    ReplaceElementWithSpanPreservingChildrenAndAttributes(elem, editing_state);
 }
 
 bool ApplyStyleCommand::RemoveImplicitlyStyledElement(

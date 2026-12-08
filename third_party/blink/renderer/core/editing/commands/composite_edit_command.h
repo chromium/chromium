@@ -175,7 +175,8 @@ class CORE_EXPORT CompositeEditCommand : public EditCommand {
                           ShouldAssumeContentIsAlwaysEditable =
                               ShouldAssumeContentIsAlwaysEditable(false));
   HTMLSpanElement* ReplaceElementWithSpanPreservingChildrenAndAttributes(
-      HTMLElement*);
+      HTMLElement*,
+      EditingState*);
   void RemoveNodePreservingChildren(
       Node*,
       EditingState*,

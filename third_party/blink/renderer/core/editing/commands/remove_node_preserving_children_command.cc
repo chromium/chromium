@@ -25,7 +25,9 @@
 
 #include "third_party/blink/renderer/core/editing/commands/remove_node_preserving_children_command.h"
 
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node.h"
+#include "third_party/blink/renderer/core/editing/commands/editing_state.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 
 namespace blink {
@@ -44,6 +46,8 @@ RemoveNodePreservingChildrenCommand::RemoveNodePreservingChildrenCommand(
 void RemoveNodePreservingChildrenCommand::DoApply(EditingState* editing_state) {
   ABORT_EDITING_COMMAND_IF(!node_->parentNode());
   ABORT_EDITING_COMMAND_IF(!IsEditable(*node_->parentNode()));
+  ABORT_EDITING_COMMAND_IF(!GetDocument().IsActive() ||
+                           node_->GetDocument() != GetDocument());
   auto* container_node = DynamicTo<ContainerNode>(node_.Get());
   if (container_node) {
     NodeVector children;
@@ -51,17 +55,30 @@ void RemoveNodePreservingChildrenCommand::DoApply(EditingState* editing_state) {
 
     for (auto& current_child : children) {
       Node* child = current_child.Release();
+      ABORT_EDITING_COMMAND_IF(child->parentNode() != container_node);
       RemoveNode(child, editing_state,
                  should_assume_content_is_always_editable_);
       if (editing_state->IsAborted())
         return;
+      ABORT_EDITING_COMMAND_IF(
+          !GetDocument().IsActive() || !node_->isConnected() ||
+          node_->GetDocument() != GetDocument() || child->parentNode() ||
+          child->GetDocument() != GetDocument());
       InsertNodeBefore(child, node_, editing_state,
                        should_assume_content_is_always_editable_);
       if (editing_state->IsAborted())
         return;
+      ABORT_EDITING_COMMAND_IF(!GetDocument().IsActive() ||
+                               !node_->isConnected() ||
+                               node_->GetDocument() != GetDocument());
     }
   }
   RemoveNode(node_, editing_state, should_assume_content_is_always_editable_);
+  if (editing_state->IsAborted()) {
+    return;
+  }
+  ABORT_EDITING_COMMAND_IF(!GetDocument().IsActive() ||
+                           node_->GetDocument() != GetDocument());
 }
 
 void RemoveNodePreservingChildrenCommand::Trace(Visitor* visitor) const {
