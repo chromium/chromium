@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_PERMISSIONS_ANDROID_PERMISSION_PROMPT_PERMISSION_DIALOG_H_
 #define COMPONENTS_PERMISSIONS_ANDROID_PERMISSION_PROMPT_PERMISSION_DIALOG_H_
 
+#include "base/functional/callback_helpers.h"
 #include "components/permissions/android/permission_prompt/permission_prompt_android.h"
 
 namespace content {
@@ -37,6 +38,8 @@ class PermissionDialog : public PermissionPromptAndroid {
 
  private:
   bool IsUpgradeToPrecise() const;
+
+  base::ScopedClosureRunner prompt_showing_scope_;
 };
 
 }  // namespace permissions

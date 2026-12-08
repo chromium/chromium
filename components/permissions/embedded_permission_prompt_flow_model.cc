@@ -10,6 +10,7 @@
 #include "components/content_settings/core/browser/permission_settings_registry.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "components/permissions/permission_uma_constants.h"
 #include "components/permissions/permission_uma_util.h"
 #include "components/permissions/permissions_client.h"
@@ -323,6 +324,16 @@ void EmbeddedPermissionPromptFlowModel::DismissScrim() {
 PermissionPrompt::Delegate*
 EmbeddedPermissionPromptFlowModel::GetPermissionPromptDelegate() const {
   return delegate_;
+}
+
+void EmbeddedPermissionPromptFlowModel::EnsurePromptShowingScope() {
+  if (prompt_showing_scope_) {
+    return;
+  }
+  if (auto* observer =
+          PermissionPromptObserver::FromWebContents(web_contents_)) {
+    prompt_showing_scope_ = observer->CreatePromptShowingScope();
+  }
 }
 
 std::vector<std::unique_ptr<PermissionRequest>>

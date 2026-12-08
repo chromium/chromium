@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/safe_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -116,6 +117,11 @@ class EmbeddedPermissionPromptFlowModel {
   PromptContentScrim* EnsureContentScrim();
   PromptContentScrim* prompt_content_scrim() { return content_scrim_.get(); }
 
+  // Acquires a `PermissionPromptObserver` prompt-showing scope for this flow
+  // if not already held, keeping the prompt marked open across multi-screen
+  // transitions until the flow model is destroyed.
+  void EnsurePromptShowingScope();
+
   std::vector<std::unique_ptr<PermissionRequest>> TakePostponedRequests();
 
  private:
@@ -139,6 +145,8 @@ class EmbeddedPermissionPromptFlowModel {
   RequestTypeForUma overall_request_type_for_uma_ = RequestTypeForUma::UNKNOWN;
 
   std::unique_ptr<PromptContentScrim> content_scrim_;
+
+  base::ScopedClosureRunner prompt_showing_scope_;
 
   base::WeakPtrFactory<EmbeddedPermissionPromptFlowModel> weak_factory_{this};
 };

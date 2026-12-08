@@ -299,6 +299,7 @@ source_set("unit_tests") {
       "//components/bookmarks/browser",
       "//components/contextual_search:public",
       "//components/omnibox/common:features",
+      "//components/permissions:permission_prompt_observer",
       "//components/variations",
       "//ui/webui/resources/cr_components/composebox:mojo_bindings",
     ]

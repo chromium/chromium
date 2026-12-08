@@ -2198,7 +2198,9 @@ void SearchboxHandler::OnPermissionPromptChanged(bool is_showing,
                              height > 0 ? height + kPromptHeightBuffer : 0);
   }
 
-  page_->OnPermissionPromptChanged(is_showing, size_with_buffer);
+  if (page_) {
+    page_->OnPermissionPromptChanged(is_showing, size_with_buffer);
+  }
 
   if (omnibox_delegate_) {
     omnibox_delegate_->OnEmbeddedPermissionDialogChanged(is_showing,

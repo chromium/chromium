@@ -53,6 +53,7 @@ EmbeddedPermissionPromptAndroid::Create(content::WebContents* web_contents,
       prompt->permission_dialog_delegate()->IsJavaDelegateDestroyed()) {
     return nullptr;
   }
+  prompt->prompt_model_->EnsurePromptShowingScope();
   return prompt;
 }
 
@@ -60,7 +61,6 @@ PermissionPromptDisposition
 EmbeddedPermissionPromptAndroid::GetPromptDisposition() const {
   return PermissionPromptDisposition::ELEMENT_ANCHORED_BUBBLE;
 }
-
 
 std::optional<gfx::Rect>
 EmbeddedPermissionPromptAndroid::GetViewBoundsInScreen() const {
@@ -288,7 +288,6 @@ int EmbeddedPermissionPromptAndroid::GetIconId() const {
   }
   return PermissionPromptAndroid::GetIconId();
 }
-
 
 PermissionRequest::AnnotatedMessageText
 EmbeddedPermissionPromptAndroid::GetDialogAnnotatedMessageTextWithOrigin(

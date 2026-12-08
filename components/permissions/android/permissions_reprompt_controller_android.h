@@ -7,9 +7,11 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <tuple>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "content/public/browser/web_contents_user_data.h"
 
@@ -75,8 +77,19 @@ class PermissionsRepromptControllerAndroid
 
   using PermissionsContextSet = std::set<ContentSettingsType>;
   using RequestCallbacksList = std::vector<RepromptPermissionRequestCallback>;
-  std::map<RequestKey, std::pair<PermissionsContextSet, RequestCallbacksList>>
-      pending_callbacks_;
+  struct PendingRequest {
+    PendingRequest(PermissionsContextSet context_set,
+                   RequestCallbacksList callbacks,
+                   base::ScopedClosureRunner prompt_showing_scope);
+    PendingRequest(PendingRequest&&) noexcept;
+    PendingRequest& operator=(PendingRequest&&) noexcept;
+    ~PendingRequest();
+
+    PermissionsContextSet context_set;
+    RequestCallbacksList callbacks;
+    base::ScopedClosureRunner prompt_showing_scope;
+  };
+  std::map<RequestKey, PendingRequest> pending_callbacks_;
 
   base::WeakPtrFactory<PermissionsRepromptControllerAndroid> weak_factory_{
       this};

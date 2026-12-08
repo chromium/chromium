@@ -6,6 +6,7 @@
 
 #include "base/android/jni_string.h"
 #include "components/permissions/android/permission_prompt/permission_dialog_delegate.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/strings/grit/ui_strings.h"
@@ -31,6 +32,10 @@ std::unique_ptr<PermissionDialog> PermissionDialog::Create(
   if (!prompt->permission_dialog_delegate() ||
       prompt->permission_dialog_delegate()->IsJavaDelegateDestroyed()) {
     return nullptr;
+  }
+  if (auto* observer =
+          PermissionPromptObserver::FromWebContents(web_contents)) {
+    prompt->prompt_showing_scope_ = observer->CreatePromptShowingScope();
   }
   return prompt;
 }

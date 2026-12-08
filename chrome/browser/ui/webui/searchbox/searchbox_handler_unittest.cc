@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/string_util.h"
@@ -65,6 +66,7 @@
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "components/search/ntp_features.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
@@ -917,6 +919,58 @@ TEST_F(RealboxHandlerTest, OnPermissionPromptChanged) {
     testing::Mock::VerifyAndClearExpectations(&page_);
     testing::Mock::VerifyAndClearExpectations(&delegate);
   }
+}
+
+TEST_F(RealboxHandlerTest,
+       UnboundPageDoesNotCrashOnPermissionPromptNotification) {
+  MockSearchboxHandlerDelegate delegate;
+  RealboxHandlerPublic unbound_handler(
+      mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+      mojo::PendingRemote<searchbox::mojom::Page>(), profile(),
+      web_contents_.get(),
+      base::BindLambdaForTesting(
+          []() -> contextual_search::ContextualSearchSessionHandle* {
+            return nullptr;
+          }));
+  unbound_handler.set_delegate(&delegate);
+
+  EXPECT_CALL(delegate,
+              OnEmbeddedPermissionDialogChanged(true, gfx::Size(140, 240)));
+  unbound_handler.OnPermissionPromptChanged(true, gfx::Size(100, 200));
+
+  EXPECT_CALL(delegate,
+              OnEmbeddedPermissionDialogChanged(false, gfx::Size(0, 0)));
+  unbound_handler.OnPermissionPromptChanged(false, gfx::Size(0, 0));
+}
+
+TEST_F(RealboxHandlerTest, PromptShowingScopeCombinesOverlappingSources) {
+  auto* observer = permissions::PermissionPromptObserver::FromWebContents(
+      web_contents_.get());
+  ASSERT_NE(nullptr, observer);
+
+  EXPECT_CALL(page_, OnPermissionPromptChanged(true, gfx::Size(0, 0))).Times(1);
+  observer->NotifyPermissionPromptChanged(true, gfx::Size());
+  page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  // Starting a prompt-showing scope (such as an Android OS permission reprompt)
+  // while a prompt is already showing does not emit a duplicate notification,
+  // and closing the initial prompt keeps `is_showing` true until the scope
+  // finishes.
+  EXPECT_CALL(page_, OnPermissionPromptChanged(testing::_, testing::_))
+      .Times(0);
+  base::ScopedClosureRunner prompt_showing_scope =
+      observer->CreatePromptShowingScope();
+  observer->NotifyPermissionPromptChanged(false, gfx::Size());
+  page_.FlushForTesting();
+  EXPECT_TRUE(observer->is_showing());
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  EXPECT_CALL(page_, OnPermissionPromptChanged(false, gfx::Size(0, 0)))
+      .Times(1);
+  prompt_showing_scope.RunAndReset();
+  page_.FlushForTesting();
+  EXPECT_FALSE(observer->is_showing());
 }
 
 TEST_F(RealboxHandlerTest, GetDriveDisclaimerStatus) {
