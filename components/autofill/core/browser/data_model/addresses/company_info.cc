@@ -37,6 +37,10 @@ FieldTypeSet CompanyInfo::GetSupportedTypes() const {
   return supported_types;
 }
 
+bool CompanyInfo::IsSettableType(FieldType type) const {
+  return type == COMPANY_NAME;
+}
+
 void CompanyInfo::GetMatchingTypes(std::u16string_view text,
                                    const base::i18n::LanguageTag& app_locale,
                                    FieldTypeSet* matching_types) const {

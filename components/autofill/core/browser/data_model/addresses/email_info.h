@@ -50,6 +50,7 @@ class EmailInfo : public FormGroup {
  private:
   // FormGroup:
   FieldTypeSet GetSupportedTypes() const override;
+  bool IsSettableType(FieldType type) const override;
 
   std::u16string email_;
 };

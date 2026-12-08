@@ -131,6 +131,7 @@ class Address : public FormGroup {
 
   // FormGroup:
   FieldTypeSet GetSupportedTypes() const override;
+  bool IsSettableType(FieldType type) const override;
 
   // Updates the address' country, builds the hierarchy model corresponding to
   // `country_code` and transfers the content of the old data model into the new

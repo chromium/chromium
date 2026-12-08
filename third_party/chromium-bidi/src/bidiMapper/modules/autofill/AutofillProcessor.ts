@@ -39,7 +39,8 @@ import {parseSharedId} from '../script/SharedId.js';
  */
 const CDP_FIELD_TYPES: Record<Autofill.FieldName, string | null> = {
   [Autofill.FieldName.Name]: 'NAME_FULL',
-  [Autofill.FieldName.HonorificPrefix]: 'NAME_HONORIFIC_PREFIX',
+  // Chromium does not store honorific prefixes.
+  [Autofill.FieldName.HonorificPrefix]: null,
   [Autofill.FieldName.GivenName]: 'NAME_FIRST',
   [Autofill.FieldName.AdditionalName]: 'NAME_MIDDLE',
   [Autofill.FieldName.FamilyName]: 'NAME_LAST',
@@ -60,10 +61,13 @@ const CDP_FIELD_TYPES: Record<Autofill.FieldName, string | null> = {
   [Autofill.FieldName.CountryName]: null,
   [Autofill.FieldName.PostalCode]: 'ADDRESS_HOME_ZIP',
   [Autofill.FieldName.Tel]: 'PHONE_HOME_WHOLE_NUMBER',
-  [Autofill.FieldName.TelCountryCode]: 'PHONE_HOME_COUNTRY_CODE',
-  [Autofill.FieldName.TelNational]: 'PHONE_HOME_CITY_AND_NUMBER',
-  [Autofill.FieldName.TelAreaCode]: 'PHONE_HOME_CITY_CODE',
-  [Autofill.FieldName.TelLocal]: 'PHONE_HOME_NUMBER',
+  // Chromium only stores whole phone numbers, and derives their parts from
+  // them, so the parts cannot be passed on their own. Fields for the parts are
+  // filled from `Tel`.
+  [Autofill.FieldName.TelCountryCode]: null,
+  [Autofill.FieldName.TelNational]: null,
+  [Autofill.FieldName.TelAreaCode]: null,
+  [Autofill.FieldName.TelLocal]: null,
   [Autofill.FieldName.Email]: 'EMAIL_ADDRESS',
 };
 

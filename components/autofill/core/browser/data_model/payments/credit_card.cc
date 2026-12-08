@@ -1191,6 +1191,24 @@ FieldTypeSet CreditCard::GetSupportedTypes() const {
   return supported_types;
 }
 
+bool CreditCard::IsSettableType(FieldType type) const {
+  // Unlike the supported types, these include the CVCs, and exclude
+  // `CREDIT_CARD_TYPE`, which is derived from the number.
+  static constexpr FieldTypeSet kSettableTypes{
+      CREDIT_CARD_NAME_FULL,
+      CREDIT_CARD_NAME_FIRST,
+      CREDIT_CARD_NAME_LAST,
+      CREDIT_CARD_NUMBER,
+      CREDIT_CARD_EXP_MONTH,
+      CREDIT_CARD_EXP_2_DIGIT_YEAR,
+      CREDIT_CARD_EXP_4_DIGIT_YEAR,
+      CREDIT_CARD_EXP_DATE_2_DIGIT_YEAR,
+      CREDIT_CARD_EXP_DATE_4_DIGIT_YEAR,
+      CREDIT_CARD_VERIFICATION_CODE,
+      CREDIT_CARD_STANDALONE_VERIFICATION_CODE};
+  return kSettableTypes.contains(type);
+}
+
 std::u16string CreditCard::GetInfo(
     FieldType type,
     const base::i18n::LanguageTag& app_locale) const {

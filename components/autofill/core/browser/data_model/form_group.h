@@ -83,9 +83,27 @@ class FormGroup {
   // Returns true iff the string associated with `type` is nonempty.
   bool HasInfo(FieldType type) const;
 
-  // Returns the set of `FieldType`s for which `SetInfo()` and friends may be
-  // called.
+  // Returns the `FieldType`s that this `FormGroup` exposes for generic
+  // operations based on `GetInfo()`, like `GetMatchingTypes()`,
+  // `GetNonEmptyTypes()` and logging. They may depend on the state of the
+  // `FormGroup`, like the country of an address.
+  //
+  // `GetInfo()` and `GetRawInfo()` may be called for all of these types, but:
+  // - Not all of them can be set. For example, the parts of a phone number
+  //   crash `SetRawInfo()`, and `CREDIT_CARD_TYPE` and synthesized address
+  //   types are read-only. See `IsSettableType()`.
+  // - Not all types that can be read or set are returned. For example, the
+  //   CVCs and `EMAIL_OR_LOYALTY_MEMBERSHIP_ID` are omitted, so that
+  //   `GetMatchingTypes()` doesn't return them.
   virtual FieldTypeSet GetSupportedTypes() const = 0;
+
+  // Returns whether `SetRawInfo()` and `SetInfo()` accept `type`. For other
+  // types, they ignore the value, or crash, like for the parts of a phone
+  // number. For accepted types, they may still normalize or drop the value,
+  // like a phone number or a country that can't be parsed.
+  // TODO(crbug.com/590764751) - to resolve the overlap with
+  // `GetSupportedTypes()`.
+  virtual bool IsSettableType(FieldType type) const = 0;
 };
 
 LogBuffer& operator<<(LogBuffer& buffer, const FormGroup& form_group);

@@ -189,10 +189,15 @@ describe('AutofillProcessor', () => {
   });
 
   for (const name of [
+    'honorific-prefix',
     'honorific-suffix',
     'nickname',
     'address-level4',
     'country-name',
+    'tel-country-code',
+    'tel-national',
+    'tel-area-code',
+    'tel-local',
   ] as const) {
     it(`throws for unsupported field "${name}"`, async () => {
       await assertRejectsWith(

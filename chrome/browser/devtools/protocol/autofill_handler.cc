@@ -89,6 +89,18 @@ std::optional<std::string> GetRenderFrameDevtoolsToken(
   return result;
 }
 
+// Returns the country of the address with `fields`, or the legacy country if
+// it has none.
+autofill::AddressCountryCode GetCountryCode(
+    const protocol::Array<protocol::Autofill::AddressField>& fields) {
+  for (const auto& field : fields) {
+    if (field->GetName() == "ADDRESS_HOME_COUNTRY") {
+      return autofill::AddressCountryCode(field->GetValue());
+    }
+  }
+  return autofill::i18n_model_definition::kLegacyHierarchyCountryCode;
+}
+
 }  // namespace
 
 AutofillHandler::AutofillHandler(protocol::UberDispatcher* dispatcher,
@@ -258,16 +270,8 @@ void AutofillHandler::ContinueTrigger(
         /*blocked_fields=*/{});
   }
   if (address) {
-    std::string country_code =
-        autofill::i18n_model_definition::kLegacyHierarchyCountryCodeString;
-    for (const auto& field : *address->GetFields()) {
-      if (field->GetName() == "ADDRESS_HOME_COUNTRY") {
-        country_code = field->GetValue();
-        break;
-      }
-    }
-    autofill::AddressCountryCode address_country_code(country_code);
-    autofill::AutofillProfile tmp_autofill_profile(address_country_code);
+    autofill::AutofillProfile tmp_autofill_profile(
+        GetCountryCode(*address->GetFields()));
     for (const auto& field : *address->GetFields()) {
       std::string field_name = field->GetName();
       std::string field_value = field->GetValue();
@@ -279,6 +283,12 @@ void AutofillHandler::ContinueTrigger(
         callback->sendFailure(
             Response::InvalidRequest("Unsupported field type: " + field_name));
         return;
+      }
+      // Skip the types that the profile can't store. Unlike non-address types,
+      // they aren't rejected, since which address types can be stored depends
+      // on the address model of the profile's country.
+      if (!tmp_autofill_profile.IsSettableType(field_type)) {
+        continue;
       }
       tmp_autofill_profile.SetRawInfo(field_type,
                                       base::UTF8ToUTF16(field_value));
@@ -316,8 +326,17 @@ void AutofillHandler::SetAddresses(
   base::ListValue profiles;
 
   for (const auto& address : *addresses) {
+    // Skip the types that the profile can't store, like `Trigger()` does.
+    const autofill::AutofillProfile country_profile(
+        GetCountryCode(*address->GetFields()));
     base::DictValue address_fields;
     for (const auto& field : *address->GetFields()) {
+      const autofill::FieldType field_type =
+          autofill::TypeNameToFieldType(field->GetName());
+      if (IsAddressType(field_type) &&
+          !country_profile.IsSettableType(field_type)) {
+        continue;
+      }
       address_fields.Set(field->GetName(), field->GetValue());
     }
     profiles.Append(std::move(address_fields));
@@ -325,23 +344,26 @@ void AutofillHandler::SetAddresses(
 
   std::optional<std::vector<autofill::AutofillProfile>> autofill_profiles =
       autofill::AutofillProfilesFromJSON(&profiles);
-  if (autofill_profiles) {
-    const base::i18n::LanguageTag locale =
-        base::i18n::GetKnownLanguageTag("en-US");
-    for (autofill::AutofillProfile& profile : *autofill_profiles) {
-      const std::u16string test_address_country =
-          profile.GetInfo(autofill::FieldType::ADDRESS_HOME_COUNTRY, locale);
-      // The current test address for Germany is based on the old model. If the
-      // new model is enabled we should not offer it in the list of
-      // available addresses.
-      // TODO(b/40270486): Offer a test address version for when the new model
-      // is enabled.
-      if (test_address_country == u"Germany") {
-        continue;
-      }
-      profile.set_is_devtools_testing_profile(true);
-      test_address_for_countries.push_back(profile);
+  if (!autofill_profiles) {
+    std::move(callback)->sendFailure(
+        Response::InvalidParams("Invalid address fields"));
+    return;
+  }
+  const base::i18n::LanguageTag locale =
+      base::i18n::GetKnownLanguageTag("en-US");
+  for (autofill::AutofillProfile& profile : *autofill_profiles) {
+    const std::u16string test_address_country =
+        profile.GetInfo(autofill::FieldType::ADDRESS_HOME_COUNTRY, locale);
+    // The current test address for Germany is based on the old model. If the
+    // new model is enabled we should not offer it in the list of
+    // available addresses.
+    // TODO(b/40270486): Offer a test address version for when the new model
+    // is enabled.
+    if (test_address_country == u"Germany") {
+      continue;
     }
+    profile.set_is_devtools_testing_profile(true);
+    test_address_for_countries.push_back(profile);
   }
 
   autofill::ContentAutofillDriver* autofill_driver = GetAutofillDriver();

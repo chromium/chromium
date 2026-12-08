@@ -219,11 +219,13 @@ class AddressComponent {
   // Sets the value corresponding to the storage type of this AddressComponent.
   virtual void SetValue(std::u16string value, VerificationStatus status);
 
-  // Sets the value for the specified field type.
-  // - If `invalidate_child_nodes` is false (default), checks if the node is
-  //   read-only.
-  // - If `invalidate_child_nodes` is true, ignores read-only status and clears
-  //   child nodes after setting.
+  // Returns whether `SetValueForType()` sets the value for `field_type`, which
+  // requires a node for it that isn't read-only.
+  bool CanSetValueForType(FieldType field_type) const;
+
+  // Sets the value for the specified field type, and clears the child nodes of
+  // its node if `invalidate_child_nodes` is true. Does nothing and returns
+  // false if `CanSetValueForType()` is false.
   bool SetValueForType(FieldType field_type,
                        std::u16string_view value,
                        const VerificationStatus& status,

@@ -808,6 +808,36 @@ TEST_F(ManualTestingImportTest, LoadProfilesFromFile_PhoneNumberTypes) {
   EXPECT_FALSE(LoadProfilesFromFile(file_path).has_value());
 }
 
+// Regression test for crbug.com/583955902.
+TEST_F(ManualTestingImportTest, LoadProfilesFromFile_UsernameAndEmailAddress) {
+  base::FilePath file_path = GetFilePath();
+  base::WriteFile(file_path, R"({
+    "profiles" : [
+      {
+        "USERNAME_AND_EMAIL_ADDRESS" : "john@example.com"
+      }
+    ]
+  })");
+  // Expect that the import fails gracefully (rather than crashes).
+  EXPECT_FALSE(LoadProfilesFromFile(file_path).has_value());
+}
+
+// Tests that the conversion fails for a type that the profile's country can't
+// store, instead of dropping its value.
+TEST_F(ManualTestingImportTest,
+       LoadProfilesFromFile_Invalid_TypeNotInCountryModel) {
+  base::FilePath file_path = GetFilePath();
+  base::WriteFile(file_path, R"({
+    "profiles" : [
+      {
+        "ADDRESS_HOME_COUNTRY" : "US",
+        "ADDRESS_HOME_LANDMARK" : "Red tree"
+      }
+    ]
+  })");
+  EXPECT_FALSE(LoadProfilesFromFile(file_path).has_value());
+}
+
 class ManualTestingImportTesti18n : public ManualTestingImportTest {
  private:
   base::test::ScopedFeatureList features_{features::kAutofillUseINAddressModel};

@@ -91,6 +91,7 @@ class NameInfo : public FormGroup {
   // Return the verification status of a structured name value.
   VerificationStatus GetVerificationStatus(FieldType type) const override;
   FieldTypeSet GetSupportedTypes() const override;
+  bool IsSettableType(FieldType type) const override;
 
   // Derives all missing tokens in the structured representation of the name by
   // either parsing missing tokens from their assigned parent or by formatting

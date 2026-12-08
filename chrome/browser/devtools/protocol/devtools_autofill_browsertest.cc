@@ -26,6 +26,9 @@
 #include "components/autofill/content/browser/test_autofill_manager_injector.h"
 #include "components/autofill/content/browser/test_content_autofill_client.h"
 #include "components/autofill/content/common/mojom/autofill_driver.mojom.h"
+#include "components/autofill/core/browser/data_model/addresses/autofill_i18n_api.h"
+#include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
+#include "components/autofill/core/browser/field_type_util.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
@@ -431,6 +434,59 @@ IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, SetAddresses) {
             u"Erika-mann");
   ASSERT_EQ(res[1].GetAddress().GetRawInfo(FieldType::ADDRESS_HOME_LINE2),
             u"Faria lima");
+}
+
+// Tests that `Autofill.setAddresses` skips the address types that the profile
+// can't store, like `Autofill.trigger` does, and fails for other types.
+IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, SetAddressesWithUnsupportedTypes) {
+  embedded_test_server()->ServeFilesFromSourceDirectory(
+      "chrome/test/data/autofill");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_test_server()->GetURL("/autofill_creditcard_form.html")));
+  Attach();
+
+  EXPECT_TRUE(main_autofill_manager().WaitForFormsSeen(1));
+
+  auto set_us_address_with_field = [&](std::string_view name,
+                                       std::string_view value) {
+    base::DictValue params;
+    params.Set(
+        "addresses",
+        base::ListValue().Append(base::DictValue().Set(
+            "fields",
+            base::ListValue()
+                .Append(base::DictValue()
+                            .Set("name", "ADDRESS_HOME_COUNTRY")
+                            .Set("value", "US"))
+                .Append(base::DictValue()
+                            .Set("name", "ADDRESS_HOME_CITY")
+                            .Set("value", "Mountain View"))
+                .Append(
+                    base::DictValue().Set("name", name).Set("value", value)))));
+    SendCommandSync("Autofill.setAddresses", std::move(params));
+  };
+
+  // The US address model has no landmark, and the parts of a phone number can't
+  // be set at all.
+  for (std::string_view name :
+       {"ADDRESS_HOME_LANDMARK", "PHONE_HOME_COUNTRY_CODE"}) {
+    SCOPED_TRACE(name);
+    set_us_address_with_field(name, "1");
+    ASSERT_TRUE(result()) << *error()->FindStr("message");
+    base::span<const AutofillProfile> test_addresses =
+        main_autofill_manager().client().GetTestAddresses();
+    ASSERT_EQ(test_addresses.size(), 1u);
+    EXPECT_EQ(test_addresses[0].GetRawInfo(ADDRESS_HOME_CITY),
+              u"Mountain View");
+  }
+
+  // Non-address types fail, and leave the test addresses unchanged.
+  set_us_address_with_field("LOYALTY_MEMBERSHIP_ID", "1234567890");
+  ASSERT_TRUE(error());
+  EXPECT_EQ(error()->FindStr("message"), "Invalid address fields");
+  EXPECT_EQ(main_autofill_manager().client().GetTestAddresses().size(), 1u);
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, TriggerCreditCardInIframe) {
@@ -997,6 +1053,59 @@ IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest,
   EXPECT_TRUE(error());
   EXPECT_EQ(*error()->FindString("message"),
             "Unsupported field type: LOYALTY_MEMBERSHIP_ID");
+}
+
+// Tests that `Autofill.trigger` skips the address types that the profile can't
+// store, like the parts of a phone number, instead of crashing the browser.
+IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest,
+                       TriggerAddressWithUnsettableTypes) {
+  embedded_test_server()->ServeFilesFromSourceDirectory(
+      "chrome/test/data/autofill");
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url =
+      embedded_test_server()->GetURL("/autofill_address_enabled.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  Attach();
+
+  EXPECT_TRUE(main_autofill_manager().WaitForFormsSeen(1));
+
+  const int backend_node_id = GetBackendNodeIdByIdAttribute("street-address");
+  auto trigger_with_address_field = [&](std::string_view name,
+                                        std::string_view value) {
+    base::DictValue params;
+    params.Set("fieldId", backend_node_id);
+    params.Set(
+        "address",
+        base::DictValue().Set(
+            "fields",
+            base::ListValue().Append(
+                base::DictValue().Set("name", name).Set("value", value))));
+    SendCommandSync("Autofill.trigger", std::move(params));
+  };
+
+  // Without a country, `Autofill.trigger` uses the legacy address model.
+  const AutofillProfile autofill_profile(
+      i18n_model_definition::kLegacyHierarchyCountryCode);
+  for (FieldType type : FieldTypeSet::all()) {
+    if (!IsAddressType(type) || autofill_profile.IsSettableType(type)) {
+      continue;
+    }
+    const std::string name = FieldTypeToString(type);
+    SCOPED_TRACE(name);
+    trigger_with_address_field(name, "1");
+    EXPECT_TRUE(result()) << *error()->FindStr("message");
+  }
+
+  // The browser is still alive, and fills the whole phone number.
+  trigger_with_address_field("PHONE_HOME_WHOLE_NUMBER", "+16505551234");
+  ASSERT_TRUE(result()) << *error()->FindStr("message");
+  EXPECT_THAT(content::EvalJs(web_contents(),
+                              "document.getElementById('phone').value"
+                              ".replace(/\\D/g, '')")
+                  .ExtractString(),
+              testing::EndsWith("6505551234"));
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, TriggerAddressAutofillInIframe) {

@@ -2160,6 +2160,54 @@ TEST_F(AutofillProfileTest, Compare_StructuredTypes) {
   }
 }
 
+// Tests that `IsSettableType()` is true exactly for the types that
+// `SetRawInfo()` stores a value for, which depend on the profile's country.
+TEST_F(AutofillProfileTest, IsSettableType) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillUseINAddressModel};
+  const AutofillProfile profile(
+      i18n_model_definition::kLegacyHierarchyCountryCode);
+  EXPECT_TRUE(profile.IsSettableType(NAME_FULL));
+  EXPECT_TRUE(profile.IsSettableType(EMAIL_ADDRESS));
+  EXPECT_TRUE(profile.IsSettableType(EMAIL_OR_LOYALTY_MEMBERSHIP_ID));
+  EXPECT_TRUE(profile.IsSettableType(PHONE_HOME_WHOLE_NUMBER));
+  EXPECT_TRUE(profile.IsSettableType(ADDRESS_HOME_LINE1));
+  // Setting these crashes.
+  EXPECT_FALSE(profile.IsSettableType(PHONE_HOME_COUNTRY_CODE));
+  EXPECT_FALSE(profile.IsSettableType(PHONE_HOME_CITY_AND_NUMBER));
+  EXPECT_FALSE(profile.IsSettableType(USERNAME_AND_EMAIL_ADDRESS));
+  // Setting these does nothing.
+  EXPECT_FALSE(profile.IsSettableType(NAME_HONORIFIC_PREFIX));
+  EXPECT_FALSE(profile.IsSettableType(CREDIT_CARD_NUMBER));
+  // Address types depend on the country's address model, and synthesized
+  // types are read-only.
+  EXPECT_TRUE(profile.IsSettableType(ADDRESS_HOME_DEPENDENT_LOCALITY));
+  EXPECT_FALSE(AutofillProfile(AddressCountryCode("US"))
+                   .IsSettableType(ADDRESS_HOME_DEPENDENT_LOCALITY));
+  EXPECT_TRUE(AutofillProfile(AddressCountryCode("MX"))
+                  .IsSettableType(ADDRESS_HOME_LANDMARK));
+  EXPECT_FALSE(AutofillProfile(AddressCountryCode("IN"))
+                   .IsSettableType(ADDRESS_HOME_STREET_LOCATION_AND_LANDMARK));
+
+  for (const char* country : {"XX", "US", "MX", "BR", "DE", "IN"}) {
+    for (FieldType type : FieldTypeSet::all()) {
+      SCOPED_TRACE(testing::Message() << "country=" << country << " type="
+                                      << FieldTypeToStringView(type));
+      AutofillProfile country_profile{AddressCountryCode(country)};
+      if (country_profile.IsSettableType(type)) {
+        country_profile.SetRawInfo(type,
+                                   type == ADDRESS_HOME_COUNTRY ? u"DE" : u"1");
+        EXPECT_TRUE(country_profile.HasRawInfo(type));
+      } else if (GroupTypeOfFieldType(type) != FieldTypeGroup::kPhone &&
+                 GroupTypeOfFieldType(type) != FieldTypeGroup::kEmail) {
+        // The other types that don't crash are ignored.
+        country_profile.SetRawInfo(type, u"1");
+        EXPECT_FALSE(country_profile.HasRawInfo(type));
+      }
+    }
+  }
+}
+
 TEST_F(AutofillProfileTest, SetRawInfoPreservesLineBreaks) {
   AutofillProfile profile(i18n_model_definition::kLegacyHierarchyCountryCode);
   profile.SetRawInfo(ADDRESS_HOME_STREET_ADDRESS,

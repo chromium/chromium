@@ -35,7 +35,6 @@
 #include "components/autofill/core/browser/data_model/addresses/autofill_structured_address_component.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
-#include "components/autofill/core/browser/field_type_util.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/network/autofill_ai/autofill_ai_personal_context_access_manager_impl.h"
 #include "url/gurl.h"
@@ -171,11 +170,7 @@ std::optional<AutofillProfile> MakeProfile(const base::DictValue& dict) {
       }
     }
     const FieldType type = TypeNameToFieldType(key);
-    // For phone numbers, only the PHONE_HOME_WHOLE_NUMBER is stored internally
-    // and as a result, setting partial phone number is prohibited.
-    if (!IsAddressType(type) ||
-        (GroupTypeOfFieldType(type) == FieldTypeGroup::kPhone &&
-         type != PHONE_HOME_WHOLE_NUMBER)) {
+    if (!profile.IsSettableType(type)) {
       LOG(ERROR) << "Invalid address type " << key << ".";
       return std::nullopt;
     }

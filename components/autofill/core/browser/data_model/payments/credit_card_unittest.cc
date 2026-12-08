@@ -1755,6 +1755,22 @@ TEST(CreditCardTest, CreditCardVerificationCode) {
   EXPECT_EQ(card.cvc(), u"999");
 }
 
+// Tests that `IsSettableType()` is true for the types that `SetRawInfo()`
+// stores a value for, which differ from the supported types.
+TEST(CreditCardTest, IsSettableType) {
+  const CreditCard card;
+  EXPECT_TRUE(card.IsSettableType(CREDIT_CARD_NAME_FULL));
+  EXPECT_TRUE(card.IsSettableType(CREDIT_CARD_NUMBER));
+  EXPECT_TRUE(card.IsSettableType(CREDIT_CARD_EXP_MONTH));
+  EXPECT_TRUE(card.IsSettableType(CREDIT_CARD_EXP_DATE_4_DIGIT_YEAR));
+  // The CVCs aren't supported types.
+  EXPECT_TRUE(card.IsSettableType(CREDIT_CARD_VERIFICATION_CODE));
+  EXPECT_TRUE(card.IsSettableType(CREDIT_CARD_STANDALONE_VERIFICATION_CODE));
+  // The network is derived from the number, see the `CreditCardType` test.
+  EXPECT_FALSE(card.IsSettableType(CREDIT_CARD_TYPE));
+  EXPECT_FALSE(card.IsSettableType(NAME_FULL));
+}
+
 // Tests that the card in only deletable if it is expired before the threshold.
 TEST(CreditCardTest, IsDeletable) {
   // Set up an arbitrary time, as setup the current time to just above the

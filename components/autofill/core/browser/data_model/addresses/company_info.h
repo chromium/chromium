@@ -54,6 +54,7 @@ class CompanyInfo : public FormGroup {
  private:
   // FormGroup:
   FieldTypeSet GetSupportedTypes() const override;
+  bool IsSettableType(FieldType type) const override;
   void GetMatchingTypes(std::u16string_view text,
                         const base::i18n::LanguageTag& app_locale,
                         FieldTypeSet* matching_types) const override;

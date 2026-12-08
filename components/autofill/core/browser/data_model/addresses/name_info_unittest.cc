@@ -1478,6 +1478,22 @@ TEST_F(NameInfoTest, MergingNotSupportedAlternativeNames) {
   EXPECT_THAT(result.GetRawInfo(ALTERNATIVE_FULL_NAME), IsEmpty());
 }
 
+// Tests that `IsSettableType()` is false for the types that the name can't
+// store, including the types of other groups.
+TEST_F(NameInfoTest, IsSettableType) {
+  const NameInfo name(/*alternative_names_supported=*/false);
+  EXPECT_TRUE(name.IsSettableType(NAME_FULL));
+  EXPECT_TRUE(name.IsSettableType(NAME_LAST_SECOND));
+  EXPECT_FALSE(name.IsSettableType(NAME_HONORIFIC_PREFIX));
+  EXPECT_FALSE(name.IsSettableType(ALTERNATIVE_FULL_NAME));
+  EXPECT_FALSE(name.IsSettableType(ADDRESS_HOME_CITY));
+  EXPECT_FALSE(name.IsSettableType(UNKNOWN_TYPE));
+
+  const NameInfo name_with_alternative(/*alternative_names_supported=*/true);
+  EXPECT_TRUE(name_with_alternative.IsSettableType(ALTERNATIVE_FULL_NAME));
+  EXPECT_FALSE(name_with_alternative.IsSettableType(ADDRESS_HOME_CITY));
+}
+
 TEST_F(NameInfoTest, AssigningNameInfoWithAlternativeName) {
   NameInfo us_profile =
       CreateNameInfo(u"John", u"H.", u"Doe", u"", u"", u"", u"",

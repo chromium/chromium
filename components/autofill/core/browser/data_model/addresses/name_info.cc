@@ -635,6 +635,14 @@ FieldTypeSet NameInfo::GetSupportedTypes() const {
   return supported_types;
 }
 
+bool NameInfo::IsSettableType(FieldType type) const {
+  if (GroupTypeOfFieldType(type) != FieldTypeGroup::kName ||
+      (IsAlternativeNameType(type) && !IsAlternativeNameSupported())) {
+    return false;
+  }
+  return GetRootForType(type)->CanSetValueForType(type);
+}
+
 std::u16string NameInfo::GetInfo(
     FieldType type,
     const base::i18n::LanguageTag& app_locale) const {

@@ -201,6 +201,7 @@ class AutofillProfile : public FormGroup {
                                      VerificationStatus status) override;
   VerificationStatus GetVerificationStatus(const FieldType type) const override;
   FieldTypeSet GetSupportedTypes() const override;
+  bool IsSettableType(FieldType type) const override;
 
   // Calculates the ranking score used for ranking the profile suggestion.
   double GetRankingScore(base::Time current_time) const;

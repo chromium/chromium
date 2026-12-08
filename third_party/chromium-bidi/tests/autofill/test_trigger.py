@@ -59,6 +59,17 @@ ADDRESS_FORM = """
 """
 
 
+# A form with a field for each of two phone number parts.
+PHONE_PARTS_FORM = """
+<form>
+  <input id="given-name" autocomplete="given-name">
+  <input id="family-name" autocomplete="family-name">
+  <input id="{0}" autocomplete="{0}">
+  <input id="{1}" autocomplete="{1}">
+</form>
+"""
+
+
 async def get_field_values(websocket, context_id):
     """Returns the values of all the inputs in the context, keyed by input id."""
     result = await execute_command(
@@ -125,3 +136,45 @@ async def test_autofill_trigger_address(websocket, context_id, html, query_selec
         "address-level1": "CA",
         "postal-code": "94102",
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "parts",
+    [
+        {"tel-country-code": "1", "tel-national": "6505551234"},
+        {"tel-area-code": "650", "tel-local": "5551234"},
+    ],
+    ids=["country-code-and-national", "area-code-and-local"],
+)
+async def test_autofill_trigger_address_phone_number_parts(
+    websocket, context_id, html, query_selector, parts
+):
+    # Chromium only stores whole phone numbers, so the parts can't be passed on
+    # their own, but fields for them are filled from the whole number, as they
+    # are for a stored address.
+    await goto_url(websocket, context_id, html(PHONE_PARTS_FORM.format(*parts)))
+    element = await query_selector("#given-name")
+
+    result = await execute_command(
+        websocket,
+        {
+            "method": "autofill.trigger",
+            "params": {
+                "context": context_id,
+                "element": element,
+                "address": {
+                    "fields": [
+                        {"name": "given-name", "value": "John"},
+                        {"name": "family-name", "value": "Smith"},
+                        {"name": "tel", "value": "+16505551234"},
+                    ]
+                },
+            },
+        },
+    )
+    assert result == {}
+
+    values = await get_field_values(websocket, context_id)
+    assert values["given-name"] == "John"
+    assert {name: "".join(filter(str.isdigit, values[name])) for name in parts} == parts

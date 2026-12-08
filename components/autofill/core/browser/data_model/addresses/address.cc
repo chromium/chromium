@@ -208,6 +208,10 @@ FieldTypeSet Address::GetSupportedTypes() const {
   return GetRoot().GetSupportedTypes();
 }
 
+bool Address::IsSettableType(FieldType type) const {
+  return GetRoot().CanSetValueForType(type);
+}
+
 std::u16string Address::GetInfo(FieldType type,
                                 const base::i18n::LanguageTag& locale) const {
   if (type == ADDRESS_HOME_COUNTRY) {

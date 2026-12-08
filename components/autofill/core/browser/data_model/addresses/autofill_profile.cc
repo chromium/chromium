@@ -418,6 +418,11 @@ FieldTypeSet AutofillProfile::GetSupportedTypes() const {
   return supported_types;
 }
 
+bool AutofillProfile::IsSettableType(FieldType type) const {
+  const FormGroup* form_group = FormGroupForType(type);
+  return form_group && form_group->IsSettableType(type);
+}
+
 FieldType AutofillProfile::GetStorableTypeOf(FieldType type) const {
   const FieldTypeGroup group = GroupTypeOfFieldType(type);
   if (group == FieldTypeGroup::kAddress) {

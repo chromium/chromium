@@ -133,6 +133,7 @@ class PhoneNumber : public FormGroup {
  private:
   // FormGroup:
   FieldTypeSet GetSupportedTypes() const override;
+  bool IsSettableType(FieldType type) const override;
 
   // Updates the cached parsed number if the number has changed substantially.
   void UpdateCacheIfNeeded(const base::i18n::LanguageTag& app_locale) const;

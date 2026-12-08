@@ -196,6 +196,7 @@ class CreditCard : public FormGroup {
                                      const base::i18n::LanguageTag& app_locale,
                                      VerificationStatus status) override;
   VerificationStatus GetVerificationStatus(FieldType type) const override;
+  bool IsSettableType(FieldType type) const override;
 
   // Special method to set value for HTML5 month input type.
   void SetInfoForMonthInputType(const std::u16string& value);

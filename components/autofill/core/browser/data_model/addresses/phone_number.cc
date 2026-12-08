@@ -88,6 +88,11 @@ FieldTypeSet PhoneNumber::GetSupportedTypes() const {
   return supported_types;
 }
 
+bool PhoneNumber::IsSettableType(FieldType type) const {
+  // The other phone number types are derived from the whole number.
+  return type == PHONE_HOME_WHOLE_NUMBER;
+}
+
 std::u16string PhoneNumber::GetRawInfo(FieldType type) const {
   DCHECK_EQ(FieldTypeGroup::kPhone, GroupTypeOfFieldType(type));
   if (type == PHONE_HOME_WHOLE_NUMBER)
@@ -103,12 +108,10 @@ void PhoneNumber::SetRawInfoWithVerificationStatus(FieldType type,
                                                    std::u16string_view value,
                                                    VerificationStatus status) {
   DCHECK_EQ(FieldTypeGroup::kPhone, GroupTypeOfFieldType(type));
-  if (type != PHONE_HOME_WHOLE_NUMBER) {
-    // Only full phone numbers should be set directly. The browser is
-    // intentionally caused to crash to prevent all users from setting raw info
-    // to the non-storable fields.
-    NOTREACHED();
-  }
+  // Only full phone numbers should be set directly. The browser is
+  // intentionally caused to crash to prevent all users from setting raw info
+  // to the non-storable fields.
+  CHECK(IsSettableType(type));
 
   number_ = value;
 
