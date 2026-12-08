@@ -491,4 +491,21 @@ suite('PermissionChipTest', function() {
         LhsChipIdentifier.kPermissionRequest,
         toolbarUiHandler.getArgs('onLhsChipCollapseAnimationEnded')[0]);
   });
+
+  // The browser uses chip focus for pane traversal (F6).
+  test('Report focus changes', async function() {
+    chip.chipState = createBaseState();
+    await microtasksFinished();
+
+    // Dispatch the events, since the test page may not have window focus, so
+    // focus() wouldn't fire them.
+    chip.$.chip.dispatchEvent(new FocusEvent('focus'));
+    chip.$.chip.dispatchEvent(new FocusEvent('blur'));
+    assertDeepEquals(
+        [
+          {identifier: LhsChipIdentifier.kPermissionRequest, focused: true},
+          {identifier: LhsChipIdentifier.kPermissionRequest, focused: false},
+        ],
+        toolbarUiHandler.getArgs('onLhsChipFocusChanged'));
+  });
 });

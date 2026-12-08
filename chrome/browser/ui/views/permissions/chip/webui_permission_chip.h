@@ -85,6 +85,10 @@ class WebUIPermissionChip : public PermissionChipInterface {
   bool OnClickedIfCurrent(bool is_pointer_interaction, uint32_t state_token);
   void OnMouseEntered();
   void OnMouseExited();
+  void OnFocusChanged(bool focused);
+
+  // Whether the chip has focus in the WebUI, as last reported by it.
+  bool HasFocus() const { return has_focus_; }
 
   // Returns the declarative target state for the WebUI frontend.
   // Note: For animations, this returns what the UI *should* transition to
@@ -145,6 +149,7 @@ class WebUIPermissionChip : public PermissionChipInterface {
   bool is_animating_ = false;
   std::u16string accessibility_name_;
   bool is_mouse_hovered_ = false;
+  bool has_focus_ = false;
 
   raw_ptr<BubbleOwnerDelegate> bubble_owner_ = nullptr;
 

@@ -240,6 +240,10 @@ export interface BrowserProxy extends PermissionChipDelegate {
   browserControlsHandler: BrowserControlsServiceInterface;
   toolbarUIHandler: ToolbarUIServiceInterface;
 
+  // Optional in PermissionChipDelegate, but the toolbar always reports chip
+  // focus, for pane traversal.
+  onChipFocusChanged(identifier: LhsChipIdentifier, focused: boolean): void;
+
   /**
    * Returns the parsed and cached initial toolbar state reader.
    */
@@ -318,6 +322,10 @@ export class BrowserProxyImpl implements BrowserProxy {
 
   onChipCollapseAnimationEnded(id: LhsChipIdentifier) {
     this.toolbarUIHandler.onLhsChipCollapseAnimationEnded(id);
+  }
+
+  onChipFocusChanged(id: LhsChipIdentifier, focused: boolean) {
+    this.toolbarUIHandler.onLhsChipFocusChanged(id, focused);
   }
 
   getInitialState(): InitialStateReader {

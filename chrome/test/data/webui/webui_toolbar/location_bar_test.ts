@@ -5,11 +5,12 @@
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {OmniboxTextColor, SecurityChipRole} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
-import type {LocationBarElement, LocationBarState} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {BrowserProxyImpl, FocusRequestTarget, LhsChipIdentifier, OmniboxTextColor, SecurityChipRole} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import type {FocusRequestListener, LocationBarElement, LocationBarState} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
+import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
 import {simulatePointerPress} from './test_util.js';
 
 suite('LocationBar', function() {
@@ -434,5 +435,31 @@ suite('LocationBar', function() {
       document.documentElement.style.removeProperty(
           '--duration-selected-keyword-separator-fade-in');
     }
+  });
+});
+
+suite('LocationBarPermissionChipFocusRequest', function() {
+  // The browser assumes that the request chip takes focus, so the WebUI reports
+  // if it can't.
+  test('Reports failing to focus the request chip', async () => {
+    const focusRequestListeners: FocusRequestListener[] = [];
+    const browserProxy = new TestToolbarBrowserProxy();
+    browserProxy.addFocusRequestListener = (listener) => {
+      focusRequestListeners.push(listener);
+      return 1;
+    };
+    BrowserProxyImpl.setInstance(browserProxy);
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    document.body.appendChild(document.createElement('location-bar'));
+    await microtasksFinished();
+    assertTrue(focusRequestListeners.length > 0);
+
+    // There is no request chip to focus.
+    for (const listener of focusRequestListeners) {
+      listener(FocusRequestTarget.kPermissionRequestChip);
+    }
+    assertDeepEquals(
+        [{identifier: LhsChipIdentifier.kPermissionRequest, focused: false}],
+        browserProxy.toolbarUIHandler.getArgs('onLhsChipFocusChanged'));
   });
 });

@@ -209,7 +209,7 @@ suite('PermissionDashboardTest', function() {
         '#request-chip');
     assertTrue(!!request);
 
-    dashboard.focusRequestChip();
+    assertTrue(dashboard.focusRequestChip());
     assertEquals(request, dashboard.shadowRoot.activeElement);
     assertEquals(request.$.chip, request.shadowRoot.activeElement);
     assertTrue(request.$.chip.matches(':focus-visible'));

@@ -1895,6 +1895,14 @@ void WebUIToolbarWebView::OnLhsChipPointerExited(
   }
 }
 
+void WebUIToolbarWebView::OnLhsChipFocusChanged(
+    toolbar_ui_api::mojom::LhsChipIdentifier identifier,
+    bool focused) {
+  if (location_bar_) {
+    location_bar_->OnLhsChipFocusChanged(identifier, focused);
+  }
+}
+
 void WebUIToolbarWebView::OnLhsChipExpandAnimationEnded(
     toolbar_ui_api::mojom::LhsChipIdentifier identifier) {
   if (location_bar_) {

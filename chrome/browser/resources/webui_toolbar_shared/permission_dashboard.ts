@@ -41,10 +41,15 @@ export class PermissionDashboardElement extends CrLitElement {
   accessor permissionBubblesKeyboardNavigable: boolean = false;
 
   // Focuses the request chip. This is keyboard focus (e.g. from pane
-  // traversal), so it shows a focus ring.
-  focusRequestChip() {
-    this.shadowRoot.querySelector<PermissionChipElement>('#request-chip')
-        ?.focus({focusVisible: true});
+  // traversal), so it shows a focus ring. Returns whether the chip has focus.
+  focusRequestChip(): boolean {
+    const chip =
+        this.shadowRoot.querySelector<PermissionChipElement>('#request-chip');
+    if (!chip) {
+      return false;
+    }
+    chip.focus({focusVisible: true});
+    return chip.shadowRoot.activeElement === chip.$.chip;
   }
 }
 

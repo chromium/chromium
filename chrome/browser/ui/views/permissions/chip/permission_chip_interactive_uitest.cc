@@ -27,6 +27,7 @@
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/location_bar/location_icon_test_accessor.h"
+#include "chrome/browser/ui/views/location_bar/webui_location_bar.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
@@ -69,6 +70,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
 #include "ui/events/base_event_utils.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/test_event.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
@@ -1258,9 +1260,44 @@ class QuietChipWebUILocationBarInteractiveTest
                            base::StrCat({kRequestChipJs, script})) == true;
   }
 
-  bool IsRequestChipFocused() {
+  // Returns whether the request chip has focus in the WebUI and, as reported by
+  // it, in the browser, or doesn't have focus in either if `focused` is false.
+  bool RequestChipFocusIs(bool focused) {
     return IsRequestChip(
-        ".shadowRoot.activeElement?.id === 'chip' && document.hasFocus()");
+               ".shadowRoot.activeElement?.id === 'chip' && "
+               "document.hasFocus()") == focused &&
+           GetBrowserView()
+                   ->toolbar()
+                   ->GetWebUIToolbarViewForTesting()
+                   ->GetLocationBar()
+                   ->IsPermissionChipFocused() == focused;
+  }
+
+  bool IsToolbarFocused() {
+    return GetBrowserView()->toolbar()->Contains(
+        GetBrowserView()->GetFocusManager()->GetFocusedView());
+  }
+
+  // Shows a quiet request chip, without a prompt bubble, and moves focus to the
+  // web contents.
+  void ShowQuietRequestChip() {
+    ASSERT_TRUE(
+        ui_test_utils::NavigateToURL(browser(), GURL("https://example.com")));
+    SetCannedUiDecision(Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
+                                             Decision::ShowNoWarning()));
+    test_api_->AddSimpleRequest(GetActiveMainFrame(),
+                                permissions::RequestType::kNotifications);
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return test_api_->manager()
+                 ->current_request_prompt_disposition_for_testing() ==
+             permissions::PermissionPromptDisposition::
+                 LOCATION_BAR_LEFT_QUIET_CHIP;
+    }));
+    ASSERT_FALSE(GetChipController()->IsBubbleShowing());
+    ASSERT_TRUE(base::test::RunUntil(
+        [&] { return IsRequestChip("?.hasAttribute('visible')"); }));
+    FocusWebContents();
+    ASSERT_TRUE(RequestChipFocusIs(false));
   }
 
  private:
@@ -1271,44 +1308,53 @@ class QuietChipWebUILocationBarInteractiveTest
 // request chip as a pane right before the toolbar, in both directions.
 IN_PROC_BROWSER_TEST_F(QuietChipWebUILocationBarInteractiveTest,
                        PaneTraversalFocusesRequestChip) {
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL("https://example.com")));
-  SetCannedUiDecision(Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                           Decision::ShowNoWarning()));
-  test_api_->AddSimpleRequest(GetActiveMainFrame(),
-                              permissions::RequestType::kNotifications);
-  ASSERT_TRUE(base::test::RunUntil([&] {
-    return test_api_->manager()
-               ->current_request_prompt_disposition_for_testing() ==
-           permissions::PermissionPromptDisposition::
-               LOCATION_BAR_LEFT_QUIET_CHIP;
-  }));
-  ASSERT_FALSE(GetChipController()->IsBubbleShowing());
-  ASSERT_TRUE(base::test::RunUntil(
-      [&] { return IsRequestChip("?.hasAttribute('visible')"); }));
-
-  FocusWebContents();
-  ASSERT_FALSE(IsRequestChipFocused());
+  ShowQuietRequestChip();
 
   ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
-  EXPECT_TRUE(base::test::RunUntil([&] { return IsRequestChipFocused(); }));
+  EXPECT_TRUE(base::test::RunUntil([&] { return RequestChipFocusIs(true); }));
 
   // The chip is a pane of its own, so F6 again moves focus to the toolbar.
   // Which control in the toolbar gets focus depends on which ones are WebUI.
   ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
-  EXPECT_TRUE(base::test::RunUntil([&] {
-    return !IsRequestChipFocused() &&
-           GetBrowserView()->toolbar()->Contains(
-               GetBrowserView()->GetFocusManager()->GetFocusedView());
-  }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return RequestChipFocusIs(false) && IsToolbarFocused(); }));
 
   // Shift+F6 moves focus back to the chip, and again wraps around to the last
   // pane, the web contents.
   ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_PREVIOUS_PANE));
-  EXPECT_TRUE(base::test::RunUntil([&] { return IsRequestChipFocused(); }));
+  EXPECT_TRUE(base::test::RunUntil([&] { return RequestChipFocusIs(true); }));
   ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_PREVIOUS_PANE));
   ui_test_utils::WaitForViewFocus(
       browser(), GetBrowserView()->GetActiveContentsWebView(), true);
+}
+
+// When focus moves on from the request chip within the WebUI, e.g. with Tab,
+// it's in the toolbar pane, so F6 moves on to the next pane.
+IN_PROC_BROWSER_TEST_F(QuietChipWebUILocationBarInteractiveTest,
+                       TabFromRequestChipMovesToToolbarPane) {
+  ShowQuietRequestChip();
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  ASSERT_TRUE(base::test::RunUntil([&] { return RequestChipFocusIs(true); }));
+
+  ASSERT_TRUE(ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_TAB, false,
+                                              false, false, false));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return RequestChipFocusIs(false) && IsToolbarFocused(); }));
+
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return RequestChipFocusIs(false) && !IsToolbarFocused(); }));
+}
+
+// F6 pressed again before the WebUI reports that the request chip has focus
+// still moves on to the toolbar, like with the Views location bar.
+IN_PROC_BROWSER_TEST_F(QuietChipWebUILocationBarInteractiveTest,
+                       RepeatedPaneTraversalMovesOnFromRequestChip) {
+  ShowQuietRequestChip();
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return RequestChipFocusIs(false) && IsToolbarFocused(); }));
 }
 
 class QuietChipFailFastInteractiveTest

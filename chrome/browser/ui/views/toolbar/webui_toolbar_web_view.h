@@ -298,6 +298,9 @@ class WebUIToolbarWebView
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override;
   void OnLhsChipPointerExited(
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override;
+  void OnLhsChipFocusChanged(
+      toolbar_ui_api::mojom::LhsChipIdentifier identifier,
+      bool focused) override;
   void OnLhsChipExpandAnimationEnded(
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override;
   void OnLhsChipCollapseAnimationEnded(

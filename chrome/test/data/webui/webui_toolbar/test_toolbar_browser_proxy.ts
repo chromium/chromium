@@ -43,6 +43,7 @@ export class TestToolbarUiHandler extends TestBrowserProxy implements
       'onLhsChipCollapseAnimationEnded',
       'onLhsChipDrag',
       'onLhsChipExpandAnimationEnded',
+      'onLhsChipFocusChanged',
       'onLhsChipMousePressed',
       'onLhsChipPointerEntered',
       'onLhsChipPointerExited',
@@ -156,6 +157,10 @@ export class TestToolbarUiHandler extends TestBrowserProxy implements
 
   onLhsChipPointerExited(identifier: LhsChipIdentifier) {
     this.methodCalled('onLhsChipPointerExited', identifier);
+  }
+
+  onLhsChipFocusChanged(identifier: LhsChipIdentifier, focused: boolean) {
+    this.methodCalled('onLhsChipFocusChanged', {identifier, focused});
   }
 
   onLhsChipExpandAnimationEnded(identifier: LhsChipIdentifier) {
@@ -345,6 +350,10 @@ export class TestToolbarBrowserProxy extends TestBrowserProxy implements
 
   onChipCollapseAnimationEnded(id: LhsChipIdentifier) {
     this.toolbarUIHandler.onLhsChipCollapseAnimationEnded(id);
+  }
+
+  onChipFocusChanged(id: LhsChipIdentifier, focused: boolean) {
+    this.toolbarUIHandler.onLhsChipFocusChanged(id, focused);
   }
 
   showContextMenu(

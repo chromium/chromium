@@ -83,6 +83,9 @@ class ToolbarUIService : public toolbar_ui_api::mojom::ToolbarUIService {
         toolbar_ui_api::mojom::LhsChipIdentifier identifier) = 0;
     virtual void OnLhsChipPointerExited(
         toolbar_ui_api::mojom::LhsChipIdentifier identifier) = 0;
+    virtual void OnLhsChipFocusChanged(
+        toolbar_ui_api::mojom::LhsChipIdentifier identifier,
+        bool focused) = 0;
     virtual void OnLhsChipExpandAnimationEnded(
         toolbar_ui_api::mojom::LhsChipIdentifier identifier) = 0;
     virtual void OnLhsChipCollapseAnimationEnded(
@@ -192,6 +195,9 @@ class ToolbarUIService : public toolbar_ui_api::mojom::ToolbarUIService {
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override;
   void OnLhsChipPointerExited(
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override;
+  void OnLhsChipFocusChanged(
+      toolbar_ui_api::mojom::LhsChipIdentifier identifier,
+      bool focused) override;
   void OnLhsChipExpandAnimationEnded(
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override;
   void OnLhsChipCollapseAnimationEnded(

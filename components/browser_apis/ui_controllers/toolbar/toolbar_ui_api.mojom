@@ -200,6 +200,9 @@ interface ToolbarUIService {
   // fired.
   OnLhsChipPointerExited(LhsChipIdentifier identifier);
 
+  // Called when an LHS permission chip gains or loses focus.
+  OnLhsChipFocusChanged(LhsChipIdentifier identifier, bool focused);
+
   // Called when an expand animation finishes.
   OnLhsChipExpandAnimationEnded(LhsChipIdentifier identifier);
 

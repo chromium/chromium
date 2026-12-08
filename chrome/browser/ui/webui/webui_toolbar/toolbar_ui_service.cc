@@ -282,6 +282,14 @@ void ToolbarUIService::OnLhsChipPointerExited(
   }
 }
 
+void ToolbarUIService::OnLhsChipFocusChanged(
+    toolbar_ui_api::mojom::LhsChipIdentifier identifier,
+    bool focused) {
+  if (delegate_) {
+    delegate_->OnLhsChipFocusChanged(identifier, focused);
+  }
+}
+
 void ToolbarUIService::OnLhsChipExpandAnimationEnded(
     toolbar_ui_api::mojom::LhsChipIdentifier identifier) {
   if (delegate_) {

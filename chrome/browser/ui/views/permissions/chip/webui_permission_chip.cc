@@ -503,6 +503,10 @@ void WebUIPermissionChip::OnMouseExited() {
   is_mouse_hovered_ = false;
 }
 
+void WebUIPermissionChip::OnFocusChanged(bool focused) {
+  has_focus_ = focused;
+}
+
 toolbar_ui_api::mojom::PermissionChipStatePtr WebUIPermissionChip::GetState()
     const {
   auto state = toolbar_ui_api::mojom::PermissionChipState::New();

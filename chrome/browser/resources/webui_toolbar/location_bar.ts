@@ -15,7 +15,7 @@ import {CrLitElement, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {PressHandler} from '/shared/toolbar_button.js';
 import type {OverflowMenuItem} from '/shared/toolbar_ui_api.mojom-webui.js';
-import {FocusRequestTarget, PageActionId} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
+import {FocusRequestTarget, LhsChipIdentifier, PageActionId} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import type {LocationBarState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 
 import type {ToolbarAppElement} from './app.js';
@@ -139,8 +139,12 @@ export class LocationBarElement extends CrLitElement implements
   // Handles focus requests for the permission request chip, e.g. from pane
   // traversal.
   private onFocusRequest_(target: FocusRequestTarget) {
-    if (target === FocusRequestTarget.kPermissionRequestChip) {
-      this.shadowRoot.querySelector('permission-dashboard')?.focusRequestChip();
+    if (target === FocusRequestTarget.kPermissionRequestChip &&
+        !this.shadowRoot.querySelector('permission-dashboard')
+             ?.focusRequestChip()) {
+      // The browser assumes that the chip takes focus, so tell it otherwise.
+      this.browserProxy_.onChipFocusChanged(
+          LhsChipIdentifier.kPermissionRequest, false);
     }
   }
 

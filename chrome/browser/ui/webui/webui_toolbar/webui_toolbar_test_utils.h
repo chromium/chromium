@@ -147,6 +147,10 @@ class MockToolbarUIServiceDelegate
               (toolbar_ui_api::mojom::LhsChipIdentifier),
               (override));
   MOCK_METHOD(void,
+              OnLhsChipFocusChanged,
+              (toolbar_ui_api::mojom::LhsChipIdentifier, bool),
+              (override));
+  MOCK_METHOD(void,
               OnLhsChipExpandAnimationEnded,
               (toolbar_ui_api::mojom::LhsChipIdentifier),
               (override));
