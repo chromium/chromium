@@ -2,6 +2,17 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+source_set("header_configurations") {
+  sources = [
+    "gemini_header_configurations.h",
+    "gemini_header_configurations.mm",
+  ]
+  deps = [
+    "//base",
+    "//ios/chrome/browser/assistant/ui:detent",
+  ]
+}
+
 source_set("ui") {
   sources = [
     "gemini_container_consumer.h",
@@ -71,15 +82,18 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "gemini_container_view_controller_unittest.mm",
+    "gemini_header_configurations_unittest.mm",
     "gemini_modal_content_view_controller_unittest.mm",
     "gemini_ui_utils_unittest.mm",
   ]
   deps = [
+    ":header_configurations",
     ":ui",
     "//base",
     "//base/test:test_support",
     "//components/strings:components_strings_grit",
     "//ios/chrome/app/strings:ios_strings_grit",
+    "//ios/chrome/browser/assistant/ui:detent",
     "//ios/chrome/browser/intelligence/actor/ui",
     "//ios/chrome/browser/intelligence/bwg/metrics",
     "//ios/chrome/browser/intelligence/bwg/utils:constants",

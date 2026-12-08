@@ -7,6 +7,7 @@
 #import "base/check.h"
 #import "base/notreached.h"
 #import "base/time/time.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actuation_worklog_display_mode.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -67,17 +68,7 @@ GeminiContainerUIState::WorklogDisplayMode() const {
   if (!actuating) {
     return std::nullopt;
   }
-  // The minimized detent only shows the header, the medium detent shows the
-  // compact worklog and the large detent shows the header above the
-  // conversation.
-  switch (detent) {
-    case AssistantContainerDetent::kMinimized:
-      return ActuationWorklogDisplayModeMinimized;
-    case AssistantContainerDetent::kMedium:
-      return ActuationWorklogDisplayModeCompact;
-    case AssistantContainerDetent::kLarge:
-      return ActuationWorklogDisplayModeExpanded;
-  }
+  return ActuationWorklogDisplayModeForDetent(detent);
 }
 
 #pragma mark - GeminiContainerUIStateManager

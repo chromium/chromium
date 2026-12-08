@@ -22,6 +22,7 @@ source_set("container_mediator") {
   ]
   deps = [
     ":actor_task_store",
+    ":actuation_worklog_display_mode",
     "//base",
     "//components/feature_engagement/public",
     "//components/prefs",
@@ -70,6 +71,39 @@ source_set("container_mediator") {
     "//ui/base",
   ]
   frameworks = [ "CoreLocation.framework" ]
+}
+
+source_set("header_source") {
+  sources = [ "gemini_header_source.h" ]
+}
+
+source_set("actuation_header_source") {
+  sources = [
+    "gemini_actuation_header_source.h",
+    "gemini_actuation_header_source.mm",
+  ]
+  public_deps = [ ":header_source" ]
+  deps = [
+    ":actuation_worklog_display_mode",
+    "//base",
+    "//ios/chrome/browser/assistant/ui:detent",
+    "//ios/chrome/browser/intelligence/actor/coordinator:actor_task_data_source",
+    "//ios/chrome/browser/intelligence/actor/ui",
+    "//ios/chrome/browser/intelligence/bwg/ui:header_configurations",
+    "//ios/chrome/browser/intelligence/ui",
+  ]
+}
+
+source_set("actuation_worklog_display_mode") {
+  sources = [
+    "gemini_actuation_worklog_display_mode.h",
+    "gemini_actuation_worklog_display_mode.mm",
+  ]
+  public_deps = [ "//ios/chrome/browser/intelligence/actor/ui" ]
+  deps = [
+    "//base",
+    "//ios/chrome/browser/assistant/ui:detent",
+  ]
 }
 
 source_set("actuation_worklog_builders") {
@@ -231,6 +265,7 @@ source_set("unit_tests") {
   sources = [
     "gemini_actor_task_store_manager_unittest.mm",
     "gemini_actor_task_store_unittest.mm",
+    "gemini_actuation_header_source_unittest.mm",
     "gemini_actuation_worklog_builders_unittest.mm",
     "gemini_confirmation_card_view_provider_unittest.mm",
     "gemini_container_coordinator_unittest.mm",
@@ -245,6 +280,7 @@ source_set("unit_tests") {
 
   deps = [
     ":actor_task_store",
+    ":actuation_header_source",
     ":actuation_worklog_builders",
     ":confirmation_card_view_provider",
     ":container_mediator",
@@ -307,6 +343,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/intelligence/bwg/model:tab_helper",
     "//ios/chrome/browser/intelligence/bwg/model:test_support",
     "//ios/chrome/browser/intelligence/bwg/ui",
+    "//ios/chrome/browser/intelligence/bwg/ui:header_configurations",
     "//ios/chrome/browser/intelligence/bwg/utils:constants",
     "//ios/chrome/browser/intelligence/bwg/utils:prefs",
     "//ios/chrome/browser/intelligence/bwg/utils:test_support",
