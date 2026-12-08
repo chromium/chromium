@@ -265,7 +265,12 @@ void WebEngineContentBrowserClient::
         int render_frame_id,
         const std::optional<url::Origin>& request_initiator_origin,
         NonNetworkURLLoaderFactoryMap* factories) {
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+  // Only documents served from a content directory may load content-directory
+  // subresources. Cross-directory loads remain allowed because built-in apps
+  // share resources across top-level directories (see crbug.com/502292086).
+  if (request_initiator_origin &&
+      request_initiator_origin->scheme() == kFuchsiaDirScheme &&
+      base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kEnableContentDirectories)) {
     factories->emplace(kFuchsiaDirScheme,
                        ContentDirectoryLoaderFactory::Create());
