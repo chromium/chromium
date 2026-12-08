@@ -1430,6 +1430,12 @@ void DesktopNativeWidgetAura::ScheduleLayout() {
 
 void DesktopNativeWidgetAura::SetCursor(const ui::Cursor& cursor) {
   cursor_ = cursor;
+  // The drag-and-drop client owns the cursor during a drag session.
+  aura::client::DragDropClient* drag_drop_client =
+      aura::client::GetDragDropClient(host_->window());
+  if (drag_drop_client && drag_drop_client->IsDragDropInProgress()) {
+    return;
+  }
   aura::client::CursorClient* cursor_client =
       aura::client::GetCursorClient(host_->window());
   if (cursor_client) {

@@ -2385,6 +2385,30 @@ TEST_P(WaylandDataDragControllerTest, TouchDragEndsTouchSequence) {
   EXPECT_THAT(touch_events, ::testing::ElementsAre(EventType::kTouchCancelled));
 }
 
+// Releasing pressed pointer buttons when a drag ends after wl_pointer.leave
+// must not leave the origin window falsely pointer-focused (e.g. when the drop
+// lands on the desktop or another application with no subsequent enter).
+TEST_P(WaylandDataDragControllerTest,
+       CancelDragAfterPointerLeaveDoesNotRestorePointerFocus) {
+  FocusAndPressLeftPointerButton(window_.get(), &delegate_);
+  ASSERT_EQ(window_.get(),
+            connection_->window_manager()->GetCurrentPointerFocusedWindow());
+
+  ScheduleTestTask(base::BindLambdaForTesting([&]() {
+    SendPointerLeave(window_.get(), &delegate_);
+    ASSERT_EQ(nullptr,
+              connection_->window_manager()->GetCurrentPointerFocusedWindow());
+    EXPECT_CALL(*drop_handler(), OnDragLeave).Times(1);
+    EXPECT_CALL(drag_finished_callback_, Run(DragOperation::kNone)).Times(1);
+    SendDndCancelled();
+  }));
+
+  RunMouseDragWithSampleData(window_.get(), DragDropTypes::DRAG_COPY);
+
+  EXPECT_EQ(nullptr,
+            connection_->window_manager()->GetCurrentPointerFocusedWindow());
+}
+
 INSTANTIATE_TEST_SUITE_P(XdgVersionStableTest,
                          WaylandDataDragControllerTest,
                          Values(wl::ServerConfig{}));

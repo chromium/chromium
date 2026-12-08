@@ -15,8 +15,10 @@
 #include "ui/aura/client/capture_client.h"
 #include "ui/aura/client/cursor_client.h"
 #include "ui/aura/client/drag_drop_client_observer.h"
+#include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/env.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_event_dispatcher.h"
 #include "ui/aura/window_tracker.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
@@ -25,6 +27,7 @@
 #include "ui/base/dragdrop/drop_target_event.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/compositor/layer.h"
+#include "ui/display/screen.h"
 #include "ui/ozone/public/ozone_platform.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/widget/widget.h"
@@ -129,6 +132,21 @@ void PerformDrop(aura::client::DragDropDelegate::DropCallback drop_cb,
                            /*drag_image_layer_owner=*/nullptr);
   }
   std::ignore = drag_cancel.Release();
+}
+
+// Returns true for cursor types that DesktopDragDropClientOzone (or its Linux
+// subclass) sets for an in-progress drag session.
+bool IsDragCursor(ui::mojom::CursorType type) {
+  switch (type) {
+    case ui::mojom::CursorType::kGrabbing:
+    case ui::mojom::CursorType::kDndNone:
+    case ui::mojom::CursorType::kDndMove:
+    case ui::mojom::CursorType::kDndCopy:
+    case ui::mojom::CursorType::kDndLink:
+      return true;
+    default:
+      return false;
+  }
 }
 
 }  // namespace
@@ -258,10 +276,48 @@ DragOperation DesktopDragDropClientOzone::StartDragAndDrop(
     }
   }
 
-  if (cursor_client) {
-    cursor_client->SetCursor(initial_cursor);
-  }
+  const bool drag_started = drag_context_->started;
   drag_context_.reset();
+
+  if (!drag_started) {
+    if (window_tracker.Contains(root_window)) {
+      if (auto* post_drag_cursor_client =
+              aura::client::GetCursorClient(root_window)) {
+        post_drag_cursor_client->SetCursor(initial_cursor);
+      }
+    }
+  } else {
+    // Do not restore `initial_cursor`: the drag may have ended over a different
+    // view or window whose cursor has already been updated (e.g. on Wayland,
+    // where wl_pointer.enter can arrive before the nested drag loop unwinds).
+    // Clear any remaining drag cursor, then synthesize a mouse move on
+    // whichever window is under the cursor so that it can set its own cursor.
+    // The synthesized move is asynchronous and may be skipped, so the drag
+    // cursor is cleared unconditionally.
+    if (window_tracker.Contains(root_window)) {
+      if (auto* post_drag_cursor_client =
+              aura::client::GetCursorClient(root_window);
+          post_drag_cursor_client &&
+          IsDragCursor(post_drag_cursor_client->GetCursor().type())) {
+        post_drag_cursor_client->SetCursor(ui::mojom::CursorType::kNull);
+      }
+    }
+    display::Screen* screen = display::Screen::Get();
+    gfx::Point cursor_point =
+        screen ? screen->GetCursorScreenPoint() : gfx::Point();
+    aura::Window* window_under_cursor =
+        screen ? screen->GetWindowAtScreenPoint(cursor_point) : nullptr;
+    if (window_under_cursor && window_under_cursor->GetHost()) {
+      aura::Window* target_root = window_under_cursor->GetRootWindow();
+      if (auto* screen_position_client =
+              aura::client::GetScreenPositionClient(target_root)) {
+        screen_position_client->ConvertPointFromScreen(target_root,
+                                                       &cursor_point);
+      }
+      window_under_cursor->GetHost()->dispatcher()->OnCursorMovedToRootLocation(
+          cursor_point);
+    }
+  }
 
   return selected_operation_;
 }
@@ -286,7 +342,7 @@ void DesktopDragDropClientOzone::DragCancel() {
 }
 
 bool DesktopDragDropClientOzone::IsDragDropInProgress() {
-  return drag_context_.get();
+  return drag_context_ && !drag_context_->finished;
 }
 
 void DesktopDragDropClientOzone::AddObserver(
@@ -419,10 +475,16 @@ DesktopDragDropClientOzone::GetLocationDelegate() {
 }
 
 void DesktopDragDropClientOzone::OnDragStarted() {
+  if (drag_context_) {
+    drag_context_->started = true;
+  }
   observers_.Notify(&aura::client::DragDropClientObserver::OnDragStarted);
 }
 
 void DesktopDragDropClientOzone::OnDragFinished(DragOperation operation) {
+  if (drag_context_) {
+    drag_context_->finished = true;
+  }
   selected_operation_ = operation;
   observers_.Notify(&aura::client::DragDropClientObserver::OnDropCompleted,
                     operation);

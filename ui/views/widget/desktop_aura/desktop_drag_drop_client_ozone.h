@@ -79,6 +79,13 @@ class VIEWS_EXPORT DesktopDragDropClientOzone
     // The offset of |drag_widget_| relative to the mouse position.
     gfx::Vector2d offset;
 
+    // Set once the platform confirms the drag started (OnDragStarted).
+    bool started = false;
+
+    // Set once the platform signals the drag ended (OnDragFinished), while the
+    // nested drag run loop is still unwinding.
+    bool finished = false;
+
 #if BUILDFLAG(IS_LINUX)
     // The last received drag location.  The drag widget is moved asynchronously
     // so its position is updated when the UI thread has time for that.  When

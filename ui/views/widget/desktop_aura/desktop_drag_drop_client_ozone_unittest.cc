@@ -17,24 +17,34 @@
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/aura/client/cursor_client.h"
+#include "ui/aura/client/drag_drop_client.h"
 #include "ui/aura/client/drag_drop_delegate.h"
 #include "ui/aura/env.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_event_dispatcher.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/base/cursor/platform_cursor.h"
 #include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
 #include "ui/base/data_transfer_policy/data_transfer_policy_controller.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
+#include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/compositor/layer_type.h"
+#include "ui/events/event.h"
+#include "ui/events/event_utils.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/platform_window/platform_window.h"
 #include "ui/platform_window/wm/wm_drag_handler.h"
 #include "ui/platform_window/wm/wm_drop_handler.h"
 #include "ui/views/test/views_test_base.h"
+#include "ui/views/view.h"
 #include "ui/views/views_delegate.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
 #include "ui/views/widget/desktop_aura/desktop_window_tree_host_platform.h"
@@ -116,6 +126,9 @@ class FakePlatformWindow : public ui::PlatformWindow, public ui::WmDragHandler {
                  base::OnceClosure drag_started_callback,
                  WmDragHandler::DragFinishedCallback drag_finished_callback,
                  WmDragHandler::LocationDelegate* delegate) override {
+    if (start_drag_fails_) {
+      return false;
+    }
     drag_started_callback_ = std::move(drag_started_callback);
     drag_finished_callback_ = std::move(drag_finished_callback);
     source_data_ = std::make_unique<OSExchangeData>(data.provider().Clone());
@@ -175,8 +188,17 @@ class FakePlatformWindow : public ui::PlatformWindow, public ui::WmDragHandler {
     callback_during_drag_ = std::move(callback);
   }
 
+  void set_callback_after_drag_finished(base::RepeatingClosure callback) {
+    callback_after_drag_finished_ = std::move(callback);
+  }
+
+  void set_start_drag_fails(bool fail) { start_drag_fails_ = fail; }
+
   void CloseDrag(DragOperation operation) {
     std::move(drag_finished_callback_).Run(operation);
+    if (callback_after_drag_finished_) {
+      callback_after_drag_finished_.Run();
+    }
     drag_loop_quit_closure_.Run();
   }
 
@@ -198,6 +220,8 @@ class FakePlatformWindow : public ui::PlatformWindow, public ui::WmDragHandler {
   std::unique_ptr<ui::OSExchangeData> source_data_;
   base::RepeatingClosure drag_loop_quit_closure_;
   base::RepeatingClosure callback_during_drag_;
+  base::RepeatingClosure callback_after_drag_finished_;
+  bool start_drag_fails_ = false;
   int modifiers_ = 0;
 };
 
@@ -339,6 +363,8 @@ class DesktopDragDropClientOzoneTest : public ViewsTestBase {
   }
 
   Widget* widget() { return widget_.get(); }
+
+  DesktopDragDropClientOzone* client() { return client_.get(); }
 
   base::WeakPtr<DesktopDragDropClientOzoneTest> GetWeakPtr() {
     return weak_factory_.GetWeakPtr();
@@ -852,6 +878,116 @@ TEST_F(DesktopDragDropClientOzoneTest, CaptureReleaseDestroysDragSource) {
 
   EXPECT_EQ(DragOperation::kNone,
             StartDragAndDrop(ui::DragDropTypes::DRAG_COPY));
+}
+
+namespace {
+
+class FixedCursorView : public View {
+  METADATA_HEADER(FixedCursorView, View)
+
+ public:
+  explicit FixedCursorView(ui::mojom::CursorType cursor) : cursor_(cursor) {}
+
+  ui::Cursor GetCursor(const ui::MouseEvent& event) override {
+    return ui::Cursor(cursor_);
+  }
+
+ private:
+  const ui::mojom::CursorType cursor_;
+};
+
+BEGIN_METADATA(FixedCursorView)
+END_METADATA
+
+}  // namespace
+
+// Verifies that once OnDragFinished() runs, IsDragDropInProgress() is false so
+// a pointer enter arriving before StartDrag() unwinds can update the cursor,
+// and StartDragAndDrop() does not clobber that cursor with the pre-drag cursor.
+TEST_F(DesktopDragDropClientOzoneTest,
+       CursorUpdatedAfterDragFinishedNotClobbered) {
+  View* cursor_view = widget()->GetContentsView()->AddChildView(
+      std::make_unique<FixedCursorView>(ui::mojom::CursorType::kHand));
+  cursor_view->SetBoundsRect(widget()->GetContentsView()->GetLocalBounds());
+  ASSERT_FALSE(cursor_view->GetLocalBounds().IsEmpty());
+  gfx::Point enter_point = cursor_view->GetLocalBounds().CenterPoint();
+  View::ConvertPointToWidget(cursor_view, &enter_point);
+
+  aura::Window* root_window = widget()->GetNativeWindow()->GetRootWindow();
+  auto* cursor_client = aura::client::GetCursorClient(root_window);
+  ASSERT_TRUE(cursor_client);
+  cursor_client->SetCursor(ui::mojom::CursorType::kGrab);
+  ASSERT_EQ(ui::mojom::CursorType::kGrab,
+            widget()->GetNativeWindow()->GetHost()->last_cursor().type());
+
+  aura::client::DragDropClient* old_drag_drop_client =
+      aura::client::GetDragDropClient(root_window);
+  aura::client::SetDragDropClient(root_window, client());
+  base::ScopedClosureRunner restore_drag_drop_client(
+      base::BindLambdaForTesting([&]() {
+        aura::client::SetDragDropClient(root_window, old_drag_drop_client);
+      }));
+
+  platform_window_->set_callback_after_drag_finished(
+      base::BindLambdaForTesting([&]() {
+        EXPECT_FALSE(aura::client::GetDragDropClient(root_window)
+                         ->IsDragDropInProgress());
+        ui::MouseEvent entered(ui::EventType::kMouseEntered, enter_point,
+                               enter_point, ui::EventTimeForNow(), ui::EF_NONE,
+                               ui::EF_NONE);
+        std::ignore =
+            root_window->GetHost()->dispatcher()->OnEventFromSource(&entered);
+        EXPECT_EQ(ui::mojom::CursorType::kHand,
+                  cursor_client->GetCursor().type());
+      }));
+
+  dragdrop_delegate_->SetOperation(DragOperation::kCopy);
+  EXPECT_EQ(DragOperation::kCopy,
+            StartDragAndDrop(ui::DragDropTypes::DRAG_COPY));
+  EXPECT_EQ(ui::mojom::CursorType::kHand, cursor_client->GetCursor().type());
+}
+
+// Verifies that when the platform refuses to start the drag, StartDragAndDrop()
+// restores the pre-drag cursor instead of leaving kGrabbing set.
+TEST_F(DesktopDragDropClientOzoneTest, CursorRestoredWhenDragFailsToStart) {
+  aura::Window* root_window = widget()->GetNativeWindow()->GetRootWindow();
+  auto* cursor_client = aura::client::GetCursorClient(root_window);
+  ASSERT_TRUE(cursor_client);
+  cursor_client->SetCursor(ui::mojom::CursorType::kGrab);
+
+  platform_window_->set_start_drag_fails(true);
+  EXPECT_EQ(DragOperation::kNone,
+            StartDragAndDrop(ui::DragDropTypes::DRAG_COPY));
+  EXPECT_EQ(ui::mojom::CursorType::kGrab, cursor_client->GetCursor().type());
+}
+
+// Verifies that Widget::SetCursor() does not overwrite the drag cursor while a
+// drag is in progress.
+TEST_F(DesktopDragDropClientOzoneTest, WidgetCursorIgnoredDuringDrag) {
+  aura::Window* root_window = widget()->GetNativeWindow()->GetRootWindow();
+  auto* cursor_client = aura::client::GetCursorClient(root_window);
+  ASSERT_TRUE(cursor_client);
+
+  aura::client::DragDropClient* old_drag_drop_client =
+      aura::client::GetDragDropClient(root_window);
+  aura::client::SetDragDropClient(root_window, client());
+  base::ScopedClosureRunner restore_drag_drop_client(
+      base::BindLambdaForTesting([&]() {
+        aura::client::SetDragDropClient(root_window, old_drag_drop_client);
+      }));
+
+  platform_window_->set_callback_during_drag(base::BindLambdaForTesting([&]() {
+    const ui::mojom::CursorType drag_cursor = cursor_client->GetCursor().type();
+    widget()->SetCursor(ui::Cursor(ui::mojom::CursorType::kHand));
+    EXPECT_EQ(drag_cursor, cursor_client->GetCursor().type());
+  }));
+
+  dragdrop_delegate_->SetOperation(DragOperation::kCopy);
+  EXPECT_EQ(DragOperation::kCopy,
+            StartDragAndDrop(ui::DragDropTypes::DRAG_COPY));
+  // The drag cursor is cleared once the drag ends.
+  EXPECT_NE(ui::mojom::CursorType::kGrabbing,
+            cursor_client->GetCursor().type());
 }
 
 }  // namespace views

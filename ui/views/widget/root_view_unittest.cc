@@ -12,9 +12,12 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/platform/ax_platform_node.h"
+#include "ui/base/cursor/cursor.h"
+#include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -26,6 +29,7 @@
 #include "ui/views/context_menu_controller.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/ax_event_counter.h"
+#include "ui/views/test/mock_native_widget.h"
 #include "ui/views/test/test_views.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/views_test_utils.h"
@@ -1464,5 +1468,58 @@ TEST_F(RootViewTest, AnnounceTextAsPolite_SequentialAnnouncementsUpdateName) {
 }
 
 #endif  // !BUILDFLAG(IS_MAC)
+
+namespace {
+
+class CursorView : public View {
+ public:
+  explicit CursorView(ui::mojom::CursorType cursor) : cursor_(cursor) {}
+
+  ui::Cursor GetCursor(const ui::MouseEvent& event) override {
+    return ui::Cursor(cursor_);
+  }
+
+ private:
+  const ui::mojom::CursorType cursor_;
+};
+
+}  // namespace
+
+// Verifies that MouseEntered updates the widget cursor even without a
+// subsequent MouseMoved (e.g. Wayland wl_pointer.enter after DnD), while still
+// ignoring non-client enter events.
+TEST_F(RootViewTest, MouseEnteredUpdatesCursor) {
+  Widget widget;
+  Widget::InitParams params =
+      CreateParams(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                   Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+  auto native_widget =
+      std::make_unique<testing::NiceMock<MockNativeWidget>>(&widget);
+  params.native_widget = native_widget.get();
+  widget.Init(std::move(params));
+
+  auto* root_view = static_cast<internal::RootView*>(widget.GetRootView());
+  root_view->SetBounds(0, 0, 100, 100);
+  View* child = widget.SetContentsView(
+      std::make_unique<CursorView>(ui::mojom::CursorType::kIBeam));
+  child->SetBounds(0, 0, 100, 100);
+
+  EXPECT_CALL(*native_widget,
+              SetCursor(ui::Cursor(ui::mojom::CursorType::kIBeam)))
+      .Times(1);
+  ui::MouseEvent entered(ui::EventType::kMouseEntered, gfx::Point(10, 10),
+                         gfx::Point(10, 10), ui::EventTimeForNow(), ui::EF_NONE,
+                         ui::EF_NONE);
+  root_view->OnMouseEntered(entered);
+  testing::Mock::VerifyAndClearExpectations(native_widget.get());
+
+  EXPECT_CALL(*native_widget, SetCursor(testing::_)).Times(0);
+  ui::MouseEvent non_client_entered(
+      ui::EventType::kMouseEntered, gfx::Point(10, 10), gfx::Point(10, 10),
+      ui::EventTimeForNow(), ui::EF_IS_NON_CLIENT, ui::EF_NONE);
+  root_view->OnMouseEntered(non_client_entered);
+
+  widget.OnNativeWidgetDestroying();
+}
 
 }  // namespace views::test
