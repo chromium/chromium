@@ -19,6 +19,7 @@ namespace contextual_tasks {
 BASE_DECLARE_FEATURE(kContextualTasks);
 BASE_DECLARE_FEATURE(kContextualTasksPrivateApiNoAnimation);
 BASE_DECLARE_FEATURE(kContextualTasksSidePanel);
+BASE_DECLARE_FEATURE(kContextualTasksSidePanelContentHeight);
 BASE_DECLARE_FEATURE(kContextualTasksSidePanelDefaultRight);
 BASE_DECLARE_FEATURE(kContextualTasksEphemeralBrandedEntryPoint);
 BASE_DECLARE_FEATURE(kContextualTasksUpdatedEntryPoints);
@@ -800,6 +801,11 @@ extern const char kContextualTasksName[];
 extern const char kContextualTasksDescription[];
 extern const char kContextualTasksSidePanelName[];
 extern const char kContextualTasksSidePanelDescription[];
+inline constexpr char kContextualTasksSidePanelContentHeightName[] =
+    "Contextual Tasks Side Panel Content Height";
+inline constexpr char kContextualTasksSidePanelContentHeightDescription[] =
+    "Aligns the Contextual Tasks side panel height with the primary web "
+    "contents below the browser toolbar.";
 extern const char kContextualTasksSidePanelDefaultRightName[];
 extern const char kContextualTasksSidePanelDefaultRightDescription[];
 extern const char kContextualTasksContextLibraryName[];

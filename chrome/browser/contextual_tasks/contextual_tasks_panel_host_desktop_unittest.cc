@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/test/base/testing_profile.h"
@@ -108,6 +109,33 @@ class ContextualTasksPanelHostDesktopTest : public ChromeViewsTestBase {
   NiceMock<MockSidePanelUI> mock_side_panel_ui_{unowned_user_data_host_};
   std::unique_ptr<ContextualTasksPanelHostDesktop> panel_host_;
 };
+
+TEST_F(ContextualTasksPanelHostDesktopTest,
+       RegistersToolbarHeightEntryByDefault) {
+  auto* entry = side_panel_registry_->GetEntryForKey(
+      SidePanelEntry::Key(SidePanelEntry::Id::kContextualTasks));
+  ASSERT_NE(entry, nullptr);
+  EXPECT_EQ(entry->type(), SidePanelType::kToolbar);
+}
+
+TEST_F(ContextualTasksPanelHostDesktopTest,
+       RegistersContentHeightEntryWhenFlagEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      kContextualTasksSidePanelContentHeight);
+
+  // Re-create the registry and host so entry registration observes the flag.
+  panel_host_.reset();
+  side_panel_registry_.reset();
+  side_panel_registry_ =
+      std::make_unique<SidePanelRegistry>(browser_window_.get());
+  panel_host_ =
+      std::make_unique<ContextualTasksPanelHostDesktop>(browser_window_.get());
+
+  auto* entry = side_panel_registry_->GetEntryForKey(
+      SidePanelEntry::Key(SidePanelEntry::Id::kContextualTasks));
+  ASSERT_NE(entry, nullptr);
+  EXPECT_EQ(entry->type(), SidePanelType::kContent);
+}
 
 TEST_F(ContextualTasksPanelHostDesktopTest, ShowCallsSidePanelUI) {
   NiceMock<MockContextualTasksPanelHostObserver> observer;

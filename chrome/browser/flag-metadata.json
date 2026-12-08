@@ -2557,6 +2557,11 @@
     "expiry_milestone": 165
   },
   {
+    "name": "contextual-tasks-side-panel-content-height",
+    "owners": [ "mercerd@google.com", "chrome-contextual-tasks-eng@google.com" ],
+    "expiry_milestone": 165
+  },
+  {
     "name": "contextual-tasks-side-panel-default-right",
     "owners": [ "juanmojica@google.com", "chrome-contextual-tasks-eng@google.com" ],
     "expiry_milestone": 165

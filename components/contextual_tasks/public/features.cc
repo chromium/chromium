@@ -102,6 +102,11 @@ BASE_FEATURE(kContextualTasksSidePanel,
 #endif
 );
 
+// Aligns the contextual tasks side panel height with the primary web contents
+// below the browser toolbar.
+BASE_FEATURE(kContextualTasksSidePanelContentHeight,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Aligns the contextual tasks side panel to the right hand side by default.
 BASE_FEATURE(kContextualTasksSidePanelDefaultRight,
              base::FEATURE_DISABLED_BY_DEFAULT);
