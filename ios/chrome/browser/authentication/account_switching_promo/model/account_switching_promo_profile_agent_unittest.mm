@@ -10,6 +10,7 @@
 #import <optional>
 #import <string>
 #import <utility>
+#import <vector>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
@@ -1123,5 +1124,55 @@ TEST_F(AccountSwitchingPromoProfileAgentNoServiceTest,
   [profile_state addAgent:agent];
 
   EXPECT_FALSE(agent.targetIdentity);
+  [profile_state removeAgent:agent];
+}
+
+using AccountSwitchingPromoProfileAgentLazyAuthServiceTest = PlatformTest;
+
+// Tests that attaching the agent before `AuthenticationService` is created
+// does not trigger a CHECK failure.
+// Regression test for crbug.com/594657032.
+TEST_F(AccountSwitchingPromoProfileAgentLazyAuthServiceTest,
+       DoesNotReenterAuthenticationServiceCreationOnStartup) {
+  web::WebTaskEnvironment task_environment;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state;
+  TestProfileManagerIOS profile_manager;
+  TestProfileIOS::Builder builder;
+  builder.AddTestingFactory(AuthenticationServiceFactory::GetInstance(),
+                            AuthenticationServiceFactory::GetDefaultFactory());
+  builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                            base::BindOnce(&CreateTestSyncService));
+  builder.AddTestingFactory(
+      AccountPreviewDataServiceFactory::GetInstance(),
+      base::BindOnce(&std::make_unique<signin::TestAccountPreviewDataService>));
+  TestProfileIOS* profile =
+      profile_manager.AddProfileWithBuilder(std::move(builder));
+
+  // Create `IdentityManager` before adding a device identity and while
+  // `AuthenticationService` has not been created yet, so that
+  // `AuthenticationService::Initialize()` synchronously reloads credentials and
+  // notifies `IdentityManager` observers.
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  signin::TestIdentityManagerObserver identity_manager_observer(
+      identity_manager);
+  FakeSystemIdentityManager::FromSystemIdentityManager(
+      GetApplicationContext()->GetSystemIdentityManager())
+      ->AddIdentity([FakeSystemIdentity fakeIdentity1]);
+  ASSERT_TRUE(identity_manager_observer.BatchChangeRecords().empty());
+
+  ProfileState* profile_state = [[ProfileState alloc] initWithAppState:nil];
+  SetProfileStateInitStage(profile_state, ProfileInitStage::kProfileLoaded);
+  profile_state.profile = profile;
+  AccountSwitchingPromoProfileAgent* agent =
+      [[AccountSwitchingPromoProfileAgent alloc] init];
+  [profile_state addAgent:agent];
+  SetProfileStateInitStage(profile_state, ProfileInitStage::kFinal);
+
+  // Trigger `AuthenticationService` creation after the agent has started
+  // observing `IdentityManager` and verify it does not reenter
+  // `AuthenticationServiceFactory::GetForProfile()`.
+  AuthenticationServiceFactory::GetForProfile(profile);
+  EXPECT_FALSE(identity_manager_observer.BatchChangeRecords().empty());
   [profile_state removeAgent:agent];
 }

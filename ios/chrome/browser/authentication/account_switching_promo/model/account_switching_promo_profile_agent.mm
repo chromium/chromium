@@ -47,12 +47,11 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios_util.h"
 #import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
-#import "ios/chrome/browser/signin/model/authentication_service.h"
-#import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/signin/model/system_identity.h"
+#import "ios/chrome/browser/signin/model/system_identity_util.h"
 
 namespace {
 constexpr base::TimeDelta kMinDaysSinceLastSignin = base::Days(28);
@@ -97,14 +96,19 @@ BOOL gPromoAlreadyEvaluated = NO;
   if (!accountPreviewDataService) {
     return nil;
   }
-  AuthenticationService* authService =
-      AuthenticationServiceFactory::GetForProfile(profile);
-  id<SystemIdentity> primaryIdentity = authService->GetPrimaryIdentity();
-  if (!primaryIdentity || authService->HasPrimaryIdentityManaged()) {
-    return nil;
-  }
   signin::IdentityManager* identityManager =
       IdentityManagerFactory::GetForProfile(profile);
+  ChromeAccountManagerService* accountManagerService =
+      ChromeAccountManagerServiceFactory::GetForProfile(profile);
+  id<SystemIdentity> primaryIdentity =
+      GetPrimarySystemIdentity(identityManager, accountManagerService);
+  if (!primaryIdentity ||
+      identityManager
+              ->FindExtendedAccountInfo(identityManager->GetPrimaryAccountInfo(
+                  signin::ConsentLevel::kSignin))
+              .IsManaged() == signin::Tribool::kTrue) {
+    return nil;
+  }
   if (supervised_user::IsPrimaryAccountSubjectToParentalControls(
           identityManager) != signin::Tribool::kFalse) {
     return nil;
@@ -121,8 +125,8 @@ BOOL gPromoAlreadyEvaluated = NO;
     return nil;
   }
   id<SystemIdentity> targetIdentity =
-      ChromeAccountManagerServiceFactory::GetForProfile(profile)
-          ->GetIdentityOnDeviceWithGaiaID(switchingPref->gaia_id);
+      accountManagerService->GetIdentityOnDeviceWithGaiaID(
+          switchingPref->gaia_id);
   if (!targetIdentity || targetIdentity.gaiaId == primaryIdentity.gaiaId) {
     // Early return: no distinct switching candidate identity in the profile.
     return nil;
@@ -337,9 +341,9 @@ BOOL gPromoAlreadyEvaluated = NO;
   }
 
   ProfileIOS* profile = self.profileState.profile;
-  id<SystemIdentity> primaryIdentity =
-      AuthenticationServiceFactory::GetForProfile(profile)
-          ->GetPrimaryIdentity();
+  id<SystemIdentity> primaryIdentity = GetPrimarySystemIdentity(
+      IdentityManagerFactory::GetForProfile(profile),
+      ChromeAccountManagerServiceFactory::GetForProfile(profile));
   signin::MaybeRecordAccountSwitchingRetention(
       *profile->GetPrefs(),
       primaryIdentity ? primaryIdentity.gaiaId : GaiaId());
@@ -361,9 +365,9 @@ BOOL gPromoAlreadyEvaluated = NO;
   // `targetIdentity` is non-nil only if the profile is loaded and has a
   // primary identity.
   ProfileIOS* profile = self.profileState.profile;
-  id<SystemIdentity> primaryIdentity =
-      AuthenticationServiceFactory::GetForProfile(profile)
-          ->GetPrimaryIdentity();
+  id<SystemIdentity> primaryIdentity = GetPrimarySystemIdentity(
+      IdentityManagerFactory::GetForProfile(profile),
+      ChromeAccountManagerServiceFactory::GetForProfile(profile));
 
   if (switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.Get()) {
     return YES;
