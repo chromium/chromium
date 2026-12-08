@@ -80,6 +80,12 @@
 #include "ash/constants/ash_switches.h"
 #endif
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/tabs/split_tab_metrics.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/split_tabs/split_tab_visual_data.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
@@ -773,6 +779,49 @@ IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, GetRecentlyClosedWindow) {
   EXPECT_FALSE(api_test_utils::GetBoolean(*tab1, "pinned"));
   EXPECT_FALSE(api_test_utils::GetBoolean(*tab1, "active"));
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, GetRecentlyClosedSplit) {
+  TabStripModel* tab_strip_model =
+      browser_window_interface()->GetTabStripModel();
+  ASSERT_TRUE(tab_strip_model);
+
+  NavigateToURLInNewTab(GURL("chrome://version/"));
+  NavigateToURLInNewTab(GURL("chrome://credits/"));
+  ASSERT_EQ(3, tab_strip_model->count());
+
+  tab_strip_model->ActivateTabAt(1);
+  tab_strip_model->AddToNewSplit(
+      {2}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  tab_strip_model->CloseSelectedTabs();
+
+  sessions::TabRestoreService* service =
+      TabRestoreServiceFactory::GetForProfile(GetProfile());
+  ASSERT_TRUE(service);
+  ASSERT_FALSE(service->entries().empty());
+  ASSERT_EQ(sessions::tab_restore::Type::SPLIT,
+            service->entries().front()->type);
+
+  std::optional<base::Value> result = utils::RunFunctionAndReturnSingleResult(
+      CreateFunction<SessionsGetRecentlyClosedFunction>(true).get(), "[]",
+      GetProfile());
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_list());
+  EXPECT_EQ(2u, result->GetList().size());
+
+  const base::DictValue* session0 = result->GetList()[0].GetIfDict();
+  const base::DictValue* session1 = result->GetList()[1].GetIfDict();
+  ASSERT_TRUE(session0);
+  ASSERT_TRUE(session1);
+  const base::DictValue* tab0 = session0->FindDict("tab");
+  const base::DictValue* tab1 = session1->FindDict("tab");
+  ASSERT_TRUE(tab0);
+  ASSERT_TRUE(tab1);
+  EXPECT_EQ("chrome://version/", api_test_utils::GetString(*tab0, "url"));
+  EXPECT_EQ("chrome://credits/", api_test_utils::GetString(*tab1, "url"));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, GetRecentlyClosedIncognito) {
   base::ListValue sessions(
