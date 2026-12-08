@@ -966,7 +966,7 @@ Called by update_extension_histograms.py.-->
   <int value="110" label="TABS_GETCURRENT"/>
   <int value="111" label="FONTSETTINGS_CLEARDEFAULTFIXEDFONTSIZE"/>
   <int value="112" label="MEDIAPLAYERPRIVATE_CLOSEWINDOW"/>
-  <int value="113" label="WEBREQUESTINTERNAL_ADDEVENTLISTENER"/>
+  <int value="113" label="DELETED_WEBREQUESTINTERNAL_ADDEVENTLISTENER"/>
   <int value="114" label="DELETED_CLOUDPRINTPRIVATE_GETPRINTERS"/>
   <int value="115" label="STORAGE_SET"/>
   <int value="116" label="FONTSETTINGS_GETDEFAULTFONTSIZE"/>

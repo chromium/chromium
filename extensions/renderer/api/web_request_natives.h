@@ -43,13 +43,10 @@ class WebRequestNatives : public ObjectBackedNativeHandler {
   void AllowAsyncResponsesForAllEvents(
       const v8::FunctionCallbackInfo<v8::Value>& args);
 
-  void IsPerContextEventDispatchEnabled(
-      const v8::FunctionCallbackInfo<v8::Value>& args);
-
   // TrackListener(eventName, id, filter, webViewInstanceId, isBlocking,
-  // isAsyncBlocking): records a per-context listener's matching data under
-  // `id`, parsing its `webRequest.RequestFilter`. A listener whose filter
-  // fails to parse is not tracked.
+  // isAsyncBlocking): records a listener's matching data under `id`, parsing
+  // its `webRequest.RequestFilter`. A listener whose filter fails to parse is
+  // not tracked.
   void TrackListener(const v8::FunctionCallbackInfo<v8::Value>& args);
 
   // UntrackListener(id): drops the recorded matching data for a removed
@@ -70,8 +67,8 @@ class WebRequestNatives : public ObjectBackedNativeHandler {
   // no responses; those travel through webRequestInternal.eventHandled.
   void ReportEventHandlingDone(const v8::FunctionCallbackInfo<v8::Value>& args);
 
-  // Tracked per-context listeners, keyed by the JS-assigned listener ID,
-  // which is unique within the context across all events.
+  // Tracked listeners, keyed by the JS-assigned listener ID, which is unique
+  // within the context across all events.
   base::flat_map<int, TrackedListener> tracked_listeners_;
 
   // The bindings system of the context's thread.

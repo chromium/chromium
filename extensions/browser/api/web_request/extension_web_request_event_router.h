@@ -36,7 +36,6 @@
 #include "extensions/common/mojom/web_request_host.mojom.h"
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "net/base/completion_once_callback.h"
-#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_database.mojom-forward.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -272,29 +271,14 @@ class WebRequestEventRouter : public KeyedService,
   void OnRequestWillBeDestroyed(content::BrowserContext* browser_context,
                                 const WebRequestInfo* request);
 
-  // Called when an event listener handles a blocking event and responds.
-  // `browser_context` is the responding listener's context; the blocked
-  // request may belong to the cross browser context (a spanning-mode
-  // extension responding to an off-the-record request).
-  void OnEventHandled(content::BrowserContext* browser_context,
-                      const ExtensionId& extension_id,
-                      const std::string& event_name,
-                      const std::string& sub_event_name,
-                      uint64_t request_id,
-                      int render_process_id,
-                      int web_view_instance_id,
-                      int worker_thread_id,
-                      int64_t service_worker_version_id,
-                      std::unique_ptr<EventResponse> response);
-
-  // Called when a blocking listener for a given target context and
-  // parent event name (not a sub-event name) responds to a dispatched event.
-  // It does NOT resolve the target: resolution is signaled separately by
-  // `OnEventHandlingDone()`, because the context may have multiple listeners
-  // for the same parent event name. `extra_info_spec` holds the options the
-  // responding listener was registered with. `browser_context` is the
-  // responding target's context; the blocked request may belong to the
-  // cross browser context.
+  // Called when a blocking listener for a given target context and event name
+  // responds to a dispatched event. It does NOT resolve the target: resolution
+  // is signaled separately by `OnEventHandlingDone()`, because the context may
+  // have multiple listeners for the same event name. `extra_info_spec` holds
+  // the options the responding listener was registered with.
+  // `browser_context` is the responding target's context; the blocked request
+  // may belong to the cross browser context (a spanning-mode extension
+  // responding to an off-the-record request).
   void OnEventHandledForTarget(content::BrowserContext* browser_context,
                                const ExtensionId& extension_id,
                                const std::string& event_name,
@@ -321,9 +305,9 @@ class WebRequestEventRouter : public KeyedService,
                            int64_t service_worker_version_id);
 
   // Adds a listener to the given event. `event_name` specifies the event being
-  // listened to. `sub_event_name` is an internal event uniquely generated in
-  // the extension process to correspond to the given filter and
-  // extra_info_spec. It returns true on success, false on failure.
+  // listened to. `sub_event_name` must equal `event_name`; per-listener
+  // sub-event names are no longer supported. It returns true on success, false
+  // on failure.
   bool AddEventListener(content::BrowserContext* browser_context,
                         const ExtensionId& extension_id,
                         const std::string& extension_name,
@@ -530,11 +514,9 @@ class WebRequestEventRouter : public KeyedService,
     events::HistogramValue histogram_value = events::UNKNOWN;
     RequestFilter filter;
     int extra_info_spec = 0;
-    absl::flat_hash_set<uint64_t> blocked_requests;
   };
 
   using RawListeners = std::vector<EventListener*>;
-  using ListenerIDs = std::vector<EventListener::ID>;
   using Listeners = std::vector<std::unique_ptr<EventListener>>;
   using ListenerMap = std::map<std::string, Listeners>;
   using BlockedRequestMap = std::map<uint64_t, BlockedRequest>;
@@ -748,18 +730,18 @@ class WebRequestEventRouter : public KeyedService,
       std::optional<int> extra_info_spec = std::nullopt,
       std::optional<int> web_view_instance_id = std::nullopt);
 
-  // Replaces inactive listeners for the same extension id and sub-event name.
-  // Returns the number of exact registration matches preserved.
+  // Removes the inactive listener with the same registration as
+  // `replacement_listener`, if any, so that `replacement_listener` can take its
+  // place. Returns the number of listeners removed.
   size_t ReplaceInactiveListeners(Listeners& inactive_listeners,
                                   const ExtensionId& extension_id,
                                   const std::string& sub_event_name,
                                   BrowserContextID browser_context_id,
-                                  EventListener& replacement_listener);
+                                  const EventListener& replacement_listener);
 
-  // Cleans up for a listener being removed, unblocking any requests and
-  // updating counts as appropriate.
-  void CleanUpForListener(EventListener& listener,
-                          ListenerUpdateType removal_type);
+  // Cleans up for a listener being removed, updating the listener counts and
+  // clearing the cache.
+  void CleanUpForListener(const EventListener& listener);
 
   // Ensures that future callbacks for `request` are ignored so that it can be
   // destroyed safely.
@@ -770,16 +752,9 @@ class WebRequestEventRouter : public KeyedService,
                      const RawListeners& listener_ids,
                      std::unique_ptr<WebRequestEventDetails> event_details);
 
-  void DispatchEventToListeners(
-      content::BrowserContext* browser_context,
-      std::unique_ptr<ListenerIDs> listener_ids,
-      uint64_t request_id,
-      std::unique_ptr<WebRequestEventDetails> event_details);
-
-  // Dispatches one event per dispatch target to the per-context
-  // (parent-event named) `listeners`, recording a pending target for each
-  // target that contains blocking listeners. Returns the number of blocking
-  // targets recorded.
+  // Dispatches one event per dispatch target of `listeners`, recording a
+  // pending target for each target that contains blocking listeners. Returns
+  // the number of blocking targets recorded.
   int DispatchEventToTargets(content::BrowserContext* browser_context,
                              const WebRequestInfo* request,
                              const RawListeners& listeners,
@@ -899,11 +874,7 @@ class WebRequestEventRouter : public KeyedService,
   // count reaches 0, we stop blocking the request and proceed it using the
   // method requested by the extension with the highest precedence. Precedence
   // is decided by extension install time.
-  void DecrementBlockCount(const ExtensionId& extension_id,
-                           const std::string& event_name,
-                           uint64_t request_id,
-                           std::unique_ptr<EventResponse> response,
-                           int extra_info_spec);
+  void DecrementBlockCount(const std::string& event_name, uint64_t request_id);
 
   // Processes the generated deltas from `blocked_requests_` on the specified
   // request. `browser_context` is the context that owns the blocked request. If

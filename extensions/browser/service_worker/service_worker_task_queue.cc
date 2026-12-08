@@ -208,11 +208,6 @@ void ServiceWorkerTaskQueue::RendererDidInitializeServiceWorkerContext(
   }
 
   if (BackgroundInfo::HasAsyncListenerRegistration(extension)) {
-    // Asynchronous listener registration does not support sub-event-named
-    // listeners (e.g. "webRequest.onBeforeRequest/s1"), which exist only in
-    // legacy webRequest per-listener dispatch mode.
-    CHECK(base::FeatureList::IsEnabled(
-        extensions_features::kWebRequestPerContextEventDispatch));
     if (EventRouter* event_router = EventRouter::Get(browser_context_)) {
       event_router->listener_registration_phases().Start(
           extension_id, *browser_context_, service_worker_token);

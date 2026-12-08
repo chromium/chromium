@@ -7,12 +7,10 @@
 #include <utility>
 
 #include "base/check_op.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "extensions/common/api/web_request/web_request_constants.h"
-#include "extensions/common/extension_features.h"
 #include "extensions/renderer/bindings/api_binding_util.h"
 #include "extensions/renderer/ipc_message_sender.h"
 #include "extensions/renderer/script_context.h"
@@ -32,10 +30,6 @@ WebRequestEventHandlingTracker::GetBlockingDispatchInfo(
     std::optional<ExtensionId> extension_id,
     const std::string& event_name,
     const base::ListValue& event_args) {
-  if (!base::FeatureList::IsEnabled(
-          extensions_features::kWebRequestPerContextEventDispatch)) {
-    return std::nullopt;
-  }
   if (!base::StartsWith(event_name, "webRequest.") &&
       !base::StartsWith(event_name, "webViewInternal.")) {
     return std::nullopt;

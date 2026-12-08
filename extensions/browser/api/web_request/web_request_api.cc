@@ -18,13 +18,13 @@
 #include "base/json/json_writer.h"
 #include "base/lazy_instance.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
-#include "base/types/optional_util.h"
 #include "base/values.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "components/safe_browsing/core/common/features.h"
@@ -258,13 +258,12 @@ ParseListenerRegistration(const EventListenerInfo& details) {
   return result;
 }
 
-// Validates that `details.event_name` matches the session's registration
-// protocol: parent event names for per-context dispatch, sub-event names for
-// legacy dispatch. A mismatch can only come from a misbehaving renderer;
-// reports a bad message and returns false.
-bool ValidateListenerProtocol(const EventListenerInfo& details,
-                              bool per_context_dispatch) {
-  if (EventRouter::IsSubEventName(details.event_name) == per_context_dispatch) {
+// Validates that `details.event_name` is not a sub-event name. `EventRouter`
+// routes sub-event notifications to base-event observers, and webRequest does
+// not use them, so one can only come from a misbehaving renderer. Reports a
+// bad message and returns false.
+bool ValidateListenerProtocol(const EventListenerInfo& details) {
+  if (EventRouter::IsSubEventName(details.event_name)) {
     bad_message::ReceivedBadMessage(
         details.render_process_id.GetUnsafeValue(),
         bad_message::WRA_INVALID_LISTENER_REGISTRATION);
@@ -472,9 +471,7 @@ WebRequestAPI::TestObserver::~TestObserver() = default;
 void WebRequestAPI::OnListenerAdded(const EventListenerInfo& details) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  const bool per_context_dispatch = base::FeatureList::IsEnabled(
-      extensions_features::kWebRequestPerContextEventDispatch);
-  if (!ValidateListenerProtocol(details, per_context_dispatch)) {
+  if (!ValidateListenerProtocol(details)) {
     return;
   }
 
@@ -482,8 +479,7 @@ void WebRequestAPI::OnListenerAdded(const EventListenerInfo& details) {
   if (!registration.has_value()) {
     // TODO(crbug.com/494684626): the renderer does not validate URL patterns,
     // so a parse failure can come from a legitimate extension. Report an error,
-    // not a bad message. Validate URL patterns at addListener time once the
-    // legacy path is gone.
+    // not a bad message. Validate URL patterns at addListener time instead.
     // TODO(crbug.com/477654111): this validation should happen at the
     // EventRouter layer. Currently, it's possible for an invalid listener to be
     // added at the EventRouter layer, and for the validation to then fail here.
@@ -639,41 +635,26 @@ void WebRequestAPI::OnListenerRemoved(const EventListenerInfo& details) {
   // instead, and not have two different code paths. This is a huge undertaking
   // unfortunately, so we'll resort to two code paths for now.
 
-  // Note that details.event_name includes the sub-event details (e.g. "/123").
-  const std::string& sub_event_name = details.event_name;
-
-  const bool per_context_dispatch = base::FeatureList::IsEnabled(
-      extensions_features::kWebRequestPerContextEventDispatch);
-  if (!ValidateListenerProtocol(details, per_context_dispatch)) {
+  if (!ValidateListenerProtocol(details)) {
     return;
   }
 
-  // Per-context registrations use the parent event name, shared by all
-  // of the extension's listeners for that event, so the registration's
-  // (filter, extraInfo) pair (and, for webview listeners, the
-  // `web_view_instance_id`) is needed to narrow the removal to the right one.
-  std::optional<WebRequestEventRouter::RequestFilter> filter;
-  std::optional<int> extra_info_spec;
-  std::optional<int> web_view_instance_id;
-  if (per_context_dispatch) {
-    auto registration = ParseListenerRegistration(details);
-    if (!registration.has_value()) {
-      // TODO(crbug.com/494684626): the addition was rejected the same way (see
-      // `OnListenerAdded()`), so there is no listener to remove. Once URL
-      // patterns are validated at addListener time, a parse failure here can
-      // only come from a misbehaving renderer; treat it as a bad message.
-      return;
-    }
-    filter = std::move(registration->filter);
-    extra_info_spec = registration->extra_info_spec;
-    web_view_instance_id = registration->web_view_instance_id;
+  auto registration = ParseListenerRegistration(details);
+  if (!registration.has_value()) {
+    // TODO(crbug.com/494684626): the addition was rejected the same way (see
+    // `OnListenerAdded()`), so there is no listener to remove. Once URL
+    // patterns are validated at addListener time, a parse failure here can
+    // only come from a misbehaving renderer; treat it as a bad message.
+    return;
   }
+
+  // Removing synchronously is safe even if a blocking handler removes itself:
+  // in-flight responses and completion signals operate on the request's
+  // per-target state rather than the EventListener record.
 
   // The way we handle the listener removal depends on whether this was a
   // lazy listener registration (indicated by a null browser context on
   // `details`).
-  base::OnceClosure remove_listener;
-
   if (details.is_lazy) {
     // This is a removed lazy listener. This happens when an extension uses
     // removeListener() in its lazy context to forcibly remove a listener
@@ -683,69 +664,26 @@ void WebRequestAPI::OnListenerRemoved(const EventListenerInfo& details) {
     // registration shared for both the on- and off-the-record contexts, so we
     // use the original context (associated with this KeyedService) to remove
     // the listener from both contexts.
-    // Note that we unwrap the raw_ptr BrowserContext instance using
-    // raw_ptr::get() so we truly have a raw pointer to bind into the callback.
-    remove_listener = base::BindOnce(
-        &WebRequestAPI::RemoveLazyListener, weak_factory_.GetWeakPtr(),
-        browser_context_.get(), details.extension_id, sub_event_name,
-        std::move(filter), extra_info_spec);
-  } else {
-    // This was an active listener registration.
-    auto update_type = WebRequestEventRouter::ListenerUpdateType::kRemove;
-    if (details.service_worker_version_id !=
-        blink::mojom::kInvalidServiceWorkerVersionId) {
-      // This was a listener removed for a service worker, but it wasn't the
-      // lazy listener registration. In this case, we only deactivate the
-      // listener (rather than removing it).
-      update_type = WebRequestEventRouter::ListenerUpdateType::kDeactivate;
-    }
-
-    // Note that we unwrap the raw_ptr BrowserContext instance using
-    // raw_ptr::get() so we truly have a raw pointer to bind into the callback.
-    remove_listener = base::BindOnce(
-        &WebRequestAPI::UpdateActiveListener, weak_factory_.GetWeakPtr(),
-        base::UnsafeDanglingUntriaged(details.browser_context.get()),
-        update_type, details.extension_id, sub_event_name,
-        details.render_process_id, details.worker_thread_id,
-        details.service_worker_version_id, std::move(filter), extra_info_spec,
-        web_view_instance_id);
+    RemoveLazyListener(browser_context_, details.extension_id,
+                       details.event_name, registration->filter,
+                       registration->extra_info_spec);
+    return;
   }
 
-  if (per_context_dispatch) {
-    // Remove synchronously, not via `PostTask` like the legacy branch below.
-    //
-    // NOTE: Deferring would be wrong here. A parent named registration has no
-    // unique name, so if the extension re-added an identical listener before a
-    // deferred removal task ran, the task could not tell the two apart and
-    // would delete the new listener. A legacy removal names a unique sub-event,
-    // so it can never delete a re-added listener by mistake.
-    //
-    // SUBTLE: Deferring is also not needed here. When a handler removes its own
-    // listener and then returns a blocking response (or settles an async
-    // handler), both individual responses and the final resolution signal
-    // operate directly on the request's per-target state, not on the
-    // EventListener record. Even when those signals arrive after
-    // `removeListener()` has executed synchronously, the EventListener record
-    // does not need to outlive the removal.
-    std::move(remove_listener).Run();
-  } else if (ExtensionRegistry::Get(details.browser_context)
-                 ->enabled_extensions()
-                 .GetByID(details.extension_id)) {
-    // The extension is still enabled, so this listener removal was likely
-    // initiated by a call from the extension itself. If the listener removal is
-    // performed synchronously, the listener will be removed before the
-    // handler's result can be processed. This `PostTask` is necessary, even
-    // though we are already on the UI thread, to defer the removal until after
-    // the event handling is complete.
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, std::move(remove_listener));
-  } else {
-    // The extension has been unloaded or disabled, so this removal is part of
-    // the teardown process. In this case, there are no running handlers to
-    // worry about, so we can remove the listener synchronously for immediate
-    // cleanup.
-    std::move(remove_listener).Run();
+  // This was an active listener registration.
+  auto update_type = WebRequestEventRouter::ListenerUpdateType::kRemove;
+  if (details.service_worker_version_id !=
+      blink::mojom::kInvalidServiceWorkerVersionId) {
+    // This was a listener removed for a service worker, but it wasn't the
+    // lazy listener registration. In this case, we only deactivate the
+    // listener (rather than removing it).
+    update_type = WebRequestEventRouter::ListenerUpdateType::kDeactivate;
   }
+  UpdateActiveListener(
+      details.browser_context, update_type, details.extension_id,
+      details.event_name, details.render_process_id, details.worker_thread_id,
+      details.service_worker_version_id, registration->filter,
+      registration->extra_info_spec, registration->web_view_instance_id);
 }
 
 void WebRequestAPI::OnListenerUpdated(const EventListenerInfo& details) {
@@ -1205,41 +1143,38 @@ void WebRequestAPI::OnExtensionUnloaded(
 }
 
 void WebRequestAPI::UpdateActiveListener(
-    void* browser_context_id,
+    content::BrowserContext* browser_context,
     WebRequestEventRouter::ListenerUpdateType update_type,
     const ExtensionId& extension_id,
     const std::string& sub_event_name,
     content::ChildProcessId render_process_id,
     int worker_thread_id,
     int64_t service_worker_version_id,
-    const std::optional<WebRequestEventRouter::RequestFilter>& filter,
-    std::optional<int> extra_info_spec,
-    std::optional<int> web_view_instance_id) {
-  if (!ExtensionsBrowserClient::Get()->IsValidContext(browser_context_id)) {
+    const WebRequestEventRouter::RequestFilter& filter,
+    int extra_info_spec,
+    int web_view_instance_id) {
+  if (!ExtensionsBrowserClient::Get()->IsValidContext(browser_context)) {
     return;
   }
-
-  content::BrowserContext* browser_context =
-      reinterpret_cast<content::BrowserContext*>(browser_context_id);
   WebRequestEventRouter::Get(browser_context)
-      ->UpdateActiveListener(
-          browser_context, update_type, extension_id, sub_event_name,
-          render_process_id, worker_thread_id, service_worker_version_id,
-          base::OptionalToPtr(filter), extra_info_spec, web_view_instance_id);
+      ->UpdateActiveListener(browser_context, update_type, extension_id,
+                             sub_event_name, render_process_id,
+                             worker_thread_id, service_worker_version_id,
+                             &filter, extra_info_spec, web_view_instance_id);
 }
 
 void WebRequestAPI::RemoveLazyListener(
     content::BrowserContext* browser_context,
     const ExtensionId& extension_id,
     const std::string& sub_event_name,
-    const std::optional<WebRequestEventRouter::RequestFilter>& filter,
-    std::optional<int> extra_info_spec) {
+    const WebRequestEventRouter::RequestFilter& filter,
+    int extra_info_spec) {
   if (!ExtensionsBrowserClient::Get()->IsValidContext(browser_context)) {
     return;
   }
   WebRequestEventRouter::Get(browser_context)
       ->RemoveLazyListener(browser_context, extension_id, sub_event_name,
-                           base::OptionalToPtr(filter), extra_info_spec);
+                           &filter, extra_info_spec);
 }
 
 // Special QuotaLimitHeuristic for WebRequestHandlerBehaviorChangedFunction.
@@ -1312,178 +1247,40 @@ void ClearCacheQuotaHeuristic::OnPageLoad(Bucket* bucket) {
   bucket->DeductToken();
 }
 
-ExtensionFunction::ResponseAction
-WebRequestInternalAddEventListenerFunction::Run() {
-  EXTENSION_FUNCTION_VALIDATE(args().size() == 6);
-
-  // Argument 0 is the callback, which we don't use here.
-  WebRequestEventRouter::RequestFilter filter;
-  EXTENSION_FUNCTION_VALIDATE(args()[1].is_dict());
-  // Failure + an empty error string means a fatal error.
-  std::string error;
-  EXTENSION_FUNCTION_VALIDATE(
-      filter.InitFromValue(args()[1].GetDict(), &error) || !error.empty());
-  if (!error.empty()) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  int extra_info_spec = 0;
-  if (HasOptionalArgument(2)) {
-    EXTENSION_FUNCTION_VALIDATE(
-        ExtraInfoSpec::InitFromValue(args()[2], &extra_info_spec));
-  }
-
-  const auto& event_name_value = args()[3];
-  const auto& sub_event_name_value = args()[4];
-  const auto& web_view_instance_id_value = args()[5];
-  EXTENSION_FUNCTION_VALIDATE(event_name_value.is_string());
-  EXTENSION_FUNCTION_VALIDATE(sub_event_name_value.is_string());
-  EXTENSION_FUNCTION_VALIDATE(web_view_instance_id_value.is_int());
-  std::string event_name = event_name_value.GetString();
-  std::string sub_event_name = sub_event_name_value.GetString();
-  int web_view_instance_id = web_view_instance_id_value.GetInt();
-
-  int render_process_id = source_process_id();
-
-  const Extension* extension = ExtensionRegistry::Get(browser_context())
-                                   ->enabled_extensions()
-                                   .GetByID(extension_id_safe());
-  std::string extension_name =
-      extension ? extension->name() : extension_id_safe();
-
-  if (extra_info_spec & ExtraInfoSpec::SECURITY_INFO) {
-    if (extension && extension->is_platform_app()) {
-      // The security info should not be available in Chrome Apps.
-      return RespondNow(Error(keys::kSecurityInfoAPINotAvailable));
-    }
-
-    if (extension) {
-      if (!base::FeatureList::IsEnabled(
-              extensions_features::kWebRequestSecurityInfo)) {
-        return RespondNow(Error(keys::kSecurityInfoFlagAbsentInExtensions));
-      }
-    } else if (!GetContextData()->HasControlledFrameCapability()) {
-      // Available only in extensions and Controlled Frame.
-      return RespondNow(Error(keys::kSecurityInfoAPINotAvailable));
-    }
-  }
-
-  if (web_view_instance_id) {
-    // If a web view ID has been supplied and the call is from an extension
-    // (i.e. not from WebUI), we require the extension to have the webview
-    // permission.
-    if (extension && !extension->permissions_data()->HasAPIPermission(
-                         mojom::APIPermissionID::kWebView)) {
-      return RespondNow(Error("Missing webview permission."));
-    }
-
-    if (!event_name.starts_with("webViewInternal.")) {
-      return RespondNow(Error("Invalid event name for webview."));
-    }
-  } else {
-    auto has_blocking_permission = [&extension, &event_name]() {
-      if (extension->permissions_data()->HasAPIPermission(
-              APIPermissionID::kWebRequestBlocking)) {
-        return true;
-      }
-
-      return event_name == keys::kOnAuthRequiredEvent &&
-             extension->permissions_data()->HasAPIPermission(
-                 APIPermissionID::kWebRequestAuthProvider);
-    };
-
-    // We check automatically whether the extension has the 'webRequest'
-    // permission. For blocking calls we require the additional permission
-    // 'webRequestBlocking' or 'webRequestAuthProvider'.
-    bool is_blocking = extra_info_spec & (ExtraInfoSpec::BLOCKING |
-                                          ExtraInfoSpec::ASYNC_BLOCKING);
-    if (is_blocking && !has_blocking_permission()) {
-      return RespondNow(Error(keys::kBlockingPermissionRequired));
-    }
-
-    // We allow to subscribe to patterns that are broader than the host
-    // permissions. E.g., we could subscribe to http://www.example.com/*
-    // while having host permissions for http://www.example.com/foo/* and
-    // http://www.example.com/bar/*.
-    // For this reason we do only a coarse check here to warn the extension
-    // developer if they do something obviously wrong.
-    if (extension->permissions_data()
-            ->GetEffectiveHostPermissions()
-            .is_empty() &&
-        extension->permissions_data()
-            ->withheld_permissions()
-            .explicit_hosts()
-            .is_empty()) {
-      return RespondNow(Error(keys::kHostPermissionsRequired));
-    }
-  }
-
-  bool success =
-      WebRequestEventRouter::Get(browser_context())
-          ->AddEventListener(
-              browser_context(), extension_id_safe(), extension_name,
-              event_name, sub_event_name, std::move(filter), extra_info_spec,
-              render_process_id, web_view_instance_id, worker_thread_id(),
-              service_worker_version_id(), /*is_lazy=*/false);
-  EXTENSION_FUNCTION_VALIDATE(success);
-
-  helpers::ClearCacheOnNavigation();
-
-  return RespondNow(NoArguments());
-}
-
 void WebRequestInternalEventHandledFunction::RouteEventResponse(
     const std::string& event_name,
-    const std::string& sub_event_name,
     uint64_t request_id,
     int render_process_id,
     int web_view_instance_id,
     int extra_info_spec,
     std::unique_ptr<WebRequestEventRouter::EventResponse> response) {
-  WebRequestEventRouter* router = WebRequestEventRouter::Get(browser_context());
-  if (base::FeatureList::IsEnabled(
-          extensions_features::kWebRequestPerContextEventDispatch)) {
-    // Per-context dispatch: the renderer sends the parent event name.
-    // Append this listener's response to the pending dispatch target without
-    // resolving it; the target is resolved by a separate completion signal
-    // (`WebRequestHost.EventHandlingDone`).
-    // TODO(crbug.com/379869738): Remove FromUnsafeValue.
-    router->OnEventHandledForTarget(
-        browser_context(), extension_id_safe(), event_name, request_id,
-        content::ChildProcessId::FromUnsafeValue(render_process_id),
-        web_view_instance_id, worker_thread_id(), service_worker_version_id(),
-        extra_info_spec, std::move(response));
-    return;
-  }
-
-  // Legacy per-listener dispatch: the sub-event name identifies the single
-  // responding listener.
-  router->OnEventHandled(browser_context(), extension_id_safe(), event_name,
-                         sub_event_name, request_id, render_process_id,
-                         web_view_instance_id, worker_thread_id(),
-                         service_worker_version_id(), std::move(response));
+  // Append this listener's response to the pending dispatch target without
+  // resolving it; the target is resolved by a separate completion signal
+  // (`WebRequestHost.EventHandlingDone`).
+  // TODO(crbug.com/379869738): Remove FromUnsafeValue.
+  WebRequestEventRouter::Get(browser_context())
+      ->OnEventHandledForTarget(
+          browser_context(), extension_id_safe(), event_name, request_id,
+          content::ChildProcessId::FromUnsafeValue(render_process_id),
+          web_view_instance_id, worker_thread_id(), service_worker_version_id(),
+          extra_info_spec, std::move(response));
 }
 
 ExtensionFunction::ResponseAction
 WebRequestInternalEventHandledFunction::Run() {
-  EXTENSION_FUNCTION_VALIDATE(args().size() >= 5);
+  EXTENSION_FUNCTION_VALIDATE(args().size() == 5);
   const auto& event_name_value = args()[0];
-  const auto& sub_event_name_value = args()[1];
-  const auto& request_id_str_value = args()[2];
-  const auto& web_view_instance_id_value = args()[3];
+  const auto& request_id_str_value = args()[1];
+  const auto& web_view_instance_id_value = args()[2];
   EXTENSION_FUNCTION_VALIDATE(event_name_value.is_string());
-  EXTENSION_FUNCTION_VALIDATE(sub_event_name_value.is_string());
   EXTENSION_FUNCTION_VALIDATE(request_id_str_value.is_string());
   EXTENSION_FUNCTION_VALIDATE(web_view_instance_id_value.is_int());
   std::string event_name = event_name_value.GetString();
-  std::string sub_event_name = sub_event_name_value.GetString();
   std::string request_id_str = request_id_str_value.GetString();
   int web_view_instance_id = web_view_instance_id_value.GetInt();
 
-  bool per_context_dispatch = base::FeatureList::IsEnabled(
-      extensions_features::kWebRequestPerContextEventDispatch);
-  EXTENSION_FUNCTION_VALIDATE(EventRouter::IsSubEventName(sub_event_name) !=
-                              per_context_dispatch);
+  // The browser dispatches webRequest events only under parent event names.
+  EXTENSION_FUNCTION_VALIDATE(!EventRouter::IsSubEventName(event_name));
 
   uint64_t request_id;
   EXTENSION_FUNCTION_VALIDATE(
@@ -1491,148 +1288,140 @@ WebRequestInternalEventHandledFunction::Run() {
 
   int render_process_id = source_process_id();
 
-  // For per-context dispatch the renderer also sends the responding
-  // listener's `extraInfoSpec` as an optional argument: the response
-  // delta must be computed with the listener's own spec.
-  // Legacy callers omit it (the sub-event name identifies the listener,
-  // for which we can use the registered spec).
+  // The response delta must be computed with the responding listener's own
+  // `extraInfoSpec`.
   int extra_info_spec = 0;
-  if (HasOptionalArgument(5)) {
-    EXTENSION_FUNCTION_VALIDATE(
-        ExtraInfoSpec::InitFromValue(args()[5], &extra_info_spec));
-  }
+  EXTENSION_FUNCTION_VALIDATE(
+      ExtraInfoSpec::InitFromValue(args()[4], &extra_info_spec));
 
   std::unique_ptr<WebRequestEventRouter::EventResponse> response;
-  if (HasOptionalArgument(4)) {
-    EXTENSION_FUNCTION_VALIDATE(args()[4].is_dict());
-    const base::DictValue& dict_value = args()[4].GetDict();
+  EXTENSION_FUNCTION_VALIDATE(args()[3].is_dict());
+  const base::DictValue& dict_value = args()[3].GetDict();
 
-    if (!dict_value.empty()) {
-      base::Time install_time = GetLastUpdateTime(
-          ExtensionPrefs::Get(browser_context()), extension_id_safe());
-      response = std::make_unique<WebRequestEventRouter::EventResponse>(
-          extension_id_safe(), install_time);
+  if (!dict_value.empty()) {
+    base::Time install_time = GetLastUpdateTime(
+        ExtensionPrefs::Get(browser_context()), extension_id_safe());
+    response = std::make_unique<WebRequestEventRouter::EventResponse>(
+        extension_id_safe(), install_time);
+  }
+
+  const base::Value* redirect_url_value = dict_value.Find("redirectUrl");
+  const base::Value* auth_credentials_value =
+      dict_value.Find(keys::kAuthCredentialsKey);
+  const base::Value* request_headers_value = dict_value.Find("requestHeaders");
+  const base::Value* response_headers_value =
+      dict_value.Find("responseHeaders");
+
+  const base::Value* cancel_value = dict_value.Find("cancel");
+  if (cancel_value) {
+    // Don't allow cancel mixed with other keys.
+    if (dict_value.size() != 1) {
+      RouteEventResponse(event_name, request_id, render_process_id,
+                         web_view_instance_id, extra_info_spec,
+                         std::move(response));
+      return RespondNow(Error(keys::kInvalidBlockingResponse));
     }
 
-    const base::Value* redirect_url_value = dict_value.Find("redirectUrl");
-    const base::Value* auth_credentials_value =
-        dict_value.Find(keys::kAuthCredentialsKey);
-    const base::Value* request_headers_value =
-        dict_value.Find("requestHeaders");
-    const base::Value* response_headers_value =
-        dict_value.Find("responseHeaders");
+    EXTENSION_FUNCTION_VALIDATE(cancel_value->is_bool());
+    response->cancel = cancel_value->GetBool();
+  }
 
-    const base::Value* cancel_value = dict_value.Find("cancel");
-    if (cancel_value) {
-      // Don't allow cancel mixed with other keys.
-      if (dict_value.size() != 1) {
-        RouteEventResponse(event_name, sub_event_name, request_id,
-                           render_process_id, web_view_instance_id,
-                           extra_info_spec, std::move(response));
-        return RespondNow(Error(keys::kInvalidBlockingResponse));
-      }
-
-      EXTENSION_FUNCTION_VALIDATE(cancel_value->is_bool());
-      response->cancel = cancel_value->GetBool();
+  if (redirect_url_value) {
+    EXTENSION_FUNCTION_VALIDATE(redirect_url_value->is_string());
+    std::string new_url_str = redirect_url_value->GetString();
+    response->new_url = GURL(new_url_str);
+    if (!response->new_url.is_valid()) {
+      RouteEventResponse(event_name, request_id, render_process_id,
+                         web_view_instance_id, extra_info_spec,
+                         std::move(response));
+      return RespondNow(Error(keys::kInvalidRedirectUrl, new_url_str));
     }
-
-    if (redirect_url_value) {
-      EXTENSION_FUNCTION_VALIDATE(redirect_url_value->is_string());
-      std::string new_url_str = redirect_url_value->GetString();
-      response->new_url = GURL(new_url_str);
-      if (!response->new_url.is_valid()) {
-        RouteEventResponse(event_name, sub_event_name, request_id,
-                           render_process_id, web_view_instance_id,
-                           extra_info_spec, std::move(response));
-        return RespondNow(Error(keys::kInvalidRedirectUrl, new_url_str));
-      }
-      if (response->new_url.SchemeIsFile() &&
-          !util::AllowFileAccess(extension_id_safe(), browser_context())) {
-        response->new_url = GURL();
-        RouteEventResponse(event_name, sub_event_name, request_id,
-                           render_process_id, web_view_instance_id,
-                           extra_info_spec, std::move(response));
-        return RespondNow(Error(keys::kFileUrlRedirectDisallowed));
-      }
-    }
-
-    const bool has_request_headers = request_headers_value != nullptr;
-    const bool has_response_headers = response_headers_value != nullptr;
-    if (has_request_headers || has_response_headers) {
-      if (has_request_headers && has_response_headers) {
-        // Allow only one of the keys, not both.
-        RouteEventResponse(event_name, sub_event_name, request_id,
-                           render_process_id, web_view_instance_id,
-                           extra_info_spec, std::move(response));
-        return RespondNow(Error(keys::kInvalidHeaderKeyCombination));
-      }
-
-      const base::ListValue* headers_value = nullptr;
-      std::unique_ptr<net::HttpRequestHeaders> request_headers;
-      std::unique_ptr<helpers::ResponseHeaders> response_headers;
-      if (has_request_headers) {
-        request_headers = std::make_unique<net::HttpRequestHeaders>();
-        headers_value = dict_value.FindList(keys::kRequestHeadersKey);
-      } else {
-        response_headers = std::make_unique<helpers::ResponseHeaders>();
-        headers_value = dict_value.FindList(keys::kResponseHeadersKey);
-      }
-      EXTENSION_FUNCTION_VALIDATE(headers_value);
-
-      for (const base::Value& elem : *headers_value) {
-        EXTENSION_FUNCTION_VALIDATE(elem.is_dict());
-        const base::DictValue& header_value = elem.GetDict();
-        std::string name;
-        std::string value;
-        if (!FromHeaderDictionary(header_value, &name, &value)) {
-          std::string serialized_header =
-              base::WriteJson(header_value).value_or("");
-          RouteEventResponse(event_name, sub_event_name, request_id,
-                             render_process_id, web_view_instance_id,
-                             extra_info_spec, std::move(response));
-          return RespondNow(Error(keys::kInvalidHeader, serialized_header));
-        }
-        if (!net::HttpUtil::IsValidHeaderName(name)) {
-          RouteEventResponse(event_name, sub_event_name, request_id,
-                             render_process_id, web_view_instance_id,
-                             extra_info_spec, std::move(response));
-          return RespondNow(Error(keys::kInvalidHeaderName));
-        }
-        if (!net::HttpUtil::IsValidHeaderValue(value)) {
-          RouteEventResponse(event_name, sub_event_name, request_id,
-                             render_process_id, web_view_instance_id,
-                             extra_info_spec, std::move(response));
-          return RespondNow(Error(keys::kInvalidHeaderValue, name));
-        }
-        if (has_request_headers) {
-          request_headers->SetHeader(name, value);
-        } else {
-          response_headers->push_back(helpers::ResponseHeader(name, value));
-        }
-      }
-      if (has_request_headers) {
-        response->request_headers = std::move(request_headers);
-      } else {
-        response->response_headers = std::move(response_headers);
-      }
-    }
-
-    if (auth_credentials_value) {
-      const base::DictValue* credentials_value =
-          auth_credentials_value->GetIfDict();
-      EXTENSION_FUNCTION_VALIDATE(credentials_value);
-      const std::string* username =
-          credentials_value->FindString(keys::kUsernameKey);
-      const std::string* password =
-          credentials_value->FindString(keys::kPasswordKey);
-      EXTENSION_FUNCTION_VALIDATE(username);
-      EXTENSION_FUNCTION_VALIDATE(password);
-      response->auth_credentials = net::AuthCredentials(
-          base::UTF8ToUTF16(*username), base::UTF8ToUTF16(*password));
+    if (response->new_url.SchemeIsFile() &&
+        !util::AllowFileAccess(extension_id_safe(), browser_context())) {
+      response->new_url = GURL();
+      RouteEventResponse(event_name, request_id, render_process_id,
+                         web_view_instance_id, extra_info_spec,
+                         std::move(response));
+      return RespondNow(Error(keys::kFileUrlRedirectDisallowed));
     }
   }
 
-  RouteEventResponse(event_name, sub_event_name, request_id, render_process_id,
+  const bool has_request_headers = request_headers_value != nullptr;
+  const bool has_response_headers = response_headers_value != nullptr;
+  if (has_request_headers || has_response_headers) {
+    if (has_request_headers && has_response_headers) {
+      // Allow only one of the keys, not both.
+      RouteEventResponse(event_name, request_id, render_process_id,
+                         web_view_instance_id, extra_info_spec,
+                         std::move(response));
+      return RespondNow(Error(keys::kInvalidHeaderKeyCombination));
+    }
+
+    const base::ListValue* headers_value = nullptr;
+    std::unique_ptr<net::HttpRequestHeaders> request_headers;
+    std::unique_ptr<helpers::ResponseHeaders> response_headers;
+    if (has_request_headers) {
+      request_headers = std::make_unique<net::HttpRequestHeaders>();
+      headers_value = dict_value.FindList(keys::kRequestHeadersKey);
+    } else {
+      response_headers = std::make_unique<helpers::ResponseHeaders>();
+      headers_value = dict_value.FindList(keys::kResponseHeadersKey);
+    }
+    EXTENSION_FUNCTION_VALIDATE(headers_value);
+
+    for (const base::Value& elem : *headers_value) {
+      EXTENSION_FUNCTION_VALIDATE(elem.is_dict());
+      const base::DictValue& header_value = elem.GetDict();
+      std::string name;
+      std::string value;
+      if (!FromHeaderDictionary(header_value, &name, &value)) {
+        std::string serialized_header =
+            base::WriteJson(header_value).value_or("");
+        RouteEventResponse(event_name, request_id, render_process_id,
+                           web_view_instance_id, extra_info_spec,
+                           std::move(response));
+        return RespondNow(Error(keys::kInvalidHeader, serialized_header));
+      }
+      if (!net::HttpUtil::IsValidHeaderName(name)) {
+        RouteEventResponse(event_name, request_id, render_process_id,
+                           web_view_instance_id, extra_info_spec,
+                           std::move(response));
+        return RespondNow(Error(keys::kInvalidHeaderName));
+      }
+      if (!net::HttpUtil::IsValidHeaderValue(value)) {
+        RouteEventResponse(event_name, request_id, render_process_id,
+                           web_view_instance_id, extra_info_spec,
+                           std::move(response));
+        return RespondNow(Error(keys::kInvalidHeaderValue, name));
+      }
+      if (has_request_headers) {
+        request_headers->SetHeader(name, value);
+      } else {
+        response_headers->push_back(helpers::ResponseHeader(name, value));
+      }
+    }
+    if (has_request_headers) {
+      response->request_headers = std::move(request_headers);
+    } else {
+      response->response_headers = std::move(response_headers);
+    }
+  }
+
+  if (auth_credentials_value) {
+    const base::DictValue* credentials_value =
+        auth_credentials_value->GetIfDict();
+    EXTENSION_FUNCTION_VALIDATE(credentials_value);
+    const std::string* username =
+        credentials_value->FindString(keys::kUsernameKey);
+    const std::string* password =
+        credentials_value->FindString(keys::kPasswordKey);
+    EXTENSION_FUNCTION_VALIDATE(username);
+    EXTENSION_FUNCTION_VALIDATE(password);
+    response->auth_credentials = net::AuthCredentials(
+        base::UTF8ToUTF16(*username), base::UTF8ToUTF16(*password));
+  }
+
+  RouteEventResponse(event_name, request_id, render_process_id,
                      web_view_instance_id, extra_info_spec,
                      std::move(response));
   return RespondNow(NoArguments());

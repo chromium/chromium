@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/containers/fixed_flat_map.h"
-#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -64,7 +63,6 @@
 #include "extensions/common/api/web_request/web_request_filter.h"
 #include "extensions/common/api/web_request/web_request_resource_type.h"
 #include "extensions/common/event_args.h"
-#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/mojom/event_dispatcher.mojom.h"
 
@@ -575,12 +573,9 @@ void WebRequestEventRouter::EventHandlingDone(
   if (!process) {
     return;
   }
-  // The browser starts per-context webRequest event dispatches only when the
-  // feature is enabled, and only for parent event names, so a well-behaved
-  // renderer never sends anything else.
-  if (!base::FeatureList::IsEnabled(
-          extensions_features::kWebRequestPerContextEventDispatch) ||
-      EventRouter::IsSubEventName(event_name)) {
+  // The browser dispatches webRequest events only under parent event names, so
+  // a well-behaved renderer never sends anything else.
+  if (EventRouter::IsSubEventName(event_name)) {
     bad_message::ReceivedBadMessage(
         process, bad_message::WER_UNEXPECTED_EVENT_HANDLING_DONE);
     return;
@@ -645,17 +640,15 @@ struct WebRequestEventRouter::BlockedRequest {
 
   // The number of blocking sources that we are awaiting a response from.
   // A source is one of:
-  //  - a blocking listener registered with a legacy per-listener sub-event
-  //    name (resolved by `OnEventHandled()`),
-  //  - a dispatch target with blocking listeners under per-context
-  //    dispatch (resolved by `OnEventHandlingDone()`),
+  //  - a dispatch target with blocking listeners (resolved by
+  //    `OnEventHandlingDone()`),
   //  - a not-yet-ready declarative rules registry (see
   //    `ProcessDeclarativeRules()`).
   int num_blocking_sources = 0;
 
   // The dispatch targets that still owe a completion signal
   // (`OnEventHandlingDone()`) for this request, for the stage recorded in
-  // `event`. Only used for per-context dispatch.
+  // `event`.
   PendingTargetMap pending_targets;
 
   // The callback to call when we get a response from all event handlers.
@@ -1018,10 +1011,9 @@ int WebRequestEventRouter::OnBeforeRequest(
 
   // Handle Declarative Net Request API rules matched in this request phase.
   // In case the request is blocked or redirected, we un-block the request and
-  // ignore any subsequent responses from webRequestBlocking listeners. Note: We
-  // don't remove the request from the `EventListener::blocked_requests` set of
-  // any blocking listeners it was dispatched to, since the listener's response
-  // will be ignored in `DecrementBlockCount` anyway.
+  // ignore any subsequent responses from webRequestBlocking listeners. Note:
+  // Clearing the blocked request also drops its pending dispatch targets, so
+  // their late responses find no blocked request and are ignored.
   declarative_net_request::RulesetManager* ruleset_manager =
       declarative_net_request::RulesMonitorService::Get(browser_context)
           ->ruleset_manager();
@@ -1617,37 +1609,9 @@ bool WebRequestEventRouter::DispatchEvent(
     const WebRequestInfo* request,
     const RawListeners& listeners,
     std::unique_ptr<WebRequestEventDetails> event_details) {
-  // Per-context dispatch enabled, renderers register listeners under the
-  // parent event name and each dispatch target receives one event per
-  // matching request.
-  const bool per_context_dispatch = base::FeatureList::IsEnabled(
-      extensions_features::kWebRequestPerContextEventDispatch);
-  for (const EventListener* listener : listeners) {
-    CHECK_NE(EventRouter::IsSubEventName(listener->id.sub_event_name),
-             per_context_dispatch);
-  }
-
-  int num_blocking_sources = 0;
-
-  if (per_context_dispatch) {
-    num_blocking_sources = DispatchEventToTargets(browser_context, request,
-                                                  listeners, *event_details);
-  } else {
-    // TODO(mpcomplete): Consider consolidating common (extension_id,json_args)
-    // pairs into a single message sent to a list of sub_event_names.
-    auto listeners_to_dispatch = std::make_unique<ListenerIDs>();
-    listeners_to_dispatch->reserve(listeners.size());
-    for (EventListener* listener : listeners) {
-      listeners_to_dispatch->push_back(listener->id);
-      if (listener->IsBlocking()) {
-        listener->blocked_requests.insert(request->id);
-        ++num_blocking_sources;
-      }
-    }
-
-    DispatchEventToListeners(browser_context, std::move(listeners_to_dispatch),
-                             request->id, std::move(event_details));
-  }
+  // Each dispatch target receives one event per matching request.
+  const int num_blocking_sources = DispatchEventToTargets(
+      browser_context, request, listeners, *event_details);
 
   if (num_blocking_sources > 0) {
     BlockedRequest& blocked_request =
@@ -1660,122 +1624,6 @@ bool WebRequestEventRouter::DispatchEvent(
   }
 
   return false;
-}
-
-void WebRequestEventRouter::DispatchEventToListeners(
-    content::BrowserContext* browser_context,
-    std::unique_ptr<ListenerIDs> listener_ids,
-    uint64_t request_id,
-    std::unique_ptr<WebRequestEventDetails> event_details) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  DCHECK(!listener_ids->empty());
-  DCHECK(event_details.get());
-
-  std::string event_name =
-      EventRouter::GetBaseEventName((*listener_ids)[0].sub_event_name);
-  DCHECK(IsWebRequestEvent(event_name));
-
-  BrowserContextData& data = data_[GetBrowserContextID(browser_context)];
-
-  // Gather all potential sources for listeners. They may be in:
-  // - The active listeners for this context.
-  // - The inactive listeners for this context.
-  // - The active listeners for the cross-browser context.
-  // - The inactive listeners for the cross-browser context.
-  Listeners& active_listeners = data.active_listeners[event_name];
-  Listeners& inactive_listeners = data.inactive_listeners[event_name];
-  Listeners* cross_active_listeners = nullptr;
-  Listeners* cross_inactive_listeners = nullptr;
-  content::BrowserContext* const cross_context =
-      GetCrossBrowserContext(browser_context);
-  if (cross_context) {
-    auto& cross_data = data_[GetBrowserContextID(cross_context)];
-    cross_active_listeners = &cross_data.active_listeners[event_name];
-    cross_inactive_listeners = &cross_data.inactive_listeners[event_name];
-  }
-
-  for (const EventListener::ID& id : *listener_ids) {
-    // Look for the event listener in the different listener sources.
-    bool is_active = !id.render_process_id.is_null();
-    Listeners* on_the_record_listeners =
-        is_active ? &active_listeners : &inactive_listeners;
-    Listeners* cross_listeners =
-        is_active ? cross_active_listeners : cross_inactive_listeners;
-
-    bool crosses_incognito = false;
-    const EventListener* listener =
-        FindEventListenerInContainer(id, *on_the_record_listeners);
-    if (!listener && cross_listeners) {
-      listener = FindEventListenerInContainer(id, *cross_listeners);
-      crosses_incognito = true;
-    }
-
-    // It's possible the listener was removed. If so, bail.
-    if (!listener) {
-      continue;
-    }
-
-    DCHECK(listener->id == id);
-
-    // Check that the listener's process is also still valid. This only applies
-    // for active listeners.
-    content::RenderProcessHost* render_process = nullptr;
-    if (is_active) {
-      render_process = content::RenderProcessHost::FromID(id.render_process_id);
-      if (!render_process) {
-        continue;  // The process for an active listener shut down. Bail.
-      }
-    }
-
-    // Filter out the optional keys that this listener didn't request.
-    scoped_refptr<EventArgs> args_filtered = base::MakeRefCounted<EventArgs>();
-
-    args_filtered->data.Append(event_details->GetFilteredDict(
-        listener->extra_info_spec, PermissionHelper::Get(browser_context),
-        listener->id.extension_id, crosses_incognito));
-
-    if (is_active) {
-      DCHECK(render_process);
-      // TODO(devlin): Upgrade this to a CHECK().
-      if (ExtensionsBrowserClient::Get()->IsValidContext(browser_context)) {
-        // Active listeners use a bespoke dispatching mechanism.
-        // TODO(devlin): Now that the webRequest API is entirely handled on the
-        // UI thread (it used to be on the IO thread), can we just use the
-        // regular event dispatching code for this case, as well?
-        EventRouter::Get(id.browser_context)
-            ->DispatchEventToSender(
-                render_process, id.browser_context,
-                /*host_id=*/
-                mojom::HostID(mojom::HostID::HostType::kExtensions,
-                              listener->id.extension_id),
-                listener->histogram_value, listener->id.sub_event_name,
-                listener->id.worker_thread_id,
-                listener->id.service_worker_version_id,
-                std::move(args_filtered), mojom::EventFilteringInfo::New());
-      }
-    } else {
-      DCHECK_EQ(-1, id.service_worker_version_id);
-      // In the event of a lazy listener, we go through normal extension
-      // event dispatching code, which is responsible for waking up the
-      // lazy context.
-      auto event =
-          std::make_unique<Event>(listener->histogram_value, id.sub_event_name,
-                                  std::move(args_filtered), id.browser_context);
-      // Add a callback to the event in case we find we cannot dispatch to the
-      // extension listener (as can happen if the extension fails to re-register
-      // the event listener synchronously). If this happens, we treat the event
-      // as handled so as to not block indefinitely.
-      // TODO(crbug.com/379869738): Remove GetUnsafeValue.
-      event->cannot_dispatch_callback = base::BindRepeating(
-          &WebRequestEventRouter::OnEventHandled,
-          weak_ptr_factory_.GetWeakPtr(), id.browser_context, id.extension_id,
-          event_name, id.sub_event_name, request_id,
-          id.render_process_id.GetUnsafeValue(), id.web_view_instance_id,
-          id.worker_thread_id, id.service_worker_version_id, nullptr);
-      EventRouter::Get(id.browser_context)
-          ->DispatchEventToExtension(id.extension_id, std::move(event));
-    }
-  }
 }
 
 // static
@@ -1827,8 +1675,6 @@ int WebRequestEventRouter::DispatchEventToTargets(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   DCHECK(!listeners.empty());
 
-  // Per-context registrations carry the parent event name; `DispatchEvent()`
-  // validated the shape of every listener in `listeners`.
   const std::string event_name = listeners[0]->id.sub_event_name;
   DCHECK(IsWebRequestEvent(event_name));
 
@@ -1950,63 +1796,6 @@ int WebRequestEventRouter::DispatchEventToTargets(
   }
 
   return num_blocking_targets;
-}
-
-void WebRequestEventRouter::OnEventHandled(
-    content::BrowserContext* browser_context,
-    const ExtensionId& extension_id,
-    const std::string& event_name,
-    const std::string& sub_event_name,
-    uint64_t request_id,
-    int render_process_id,
-    int web_view_instance_id,
-    int worker_thread_id,
-    int64_t service_worker_version_id,
-    std::unique_ptr<EventResponse> response) {
-  auto data_it = data_.find(GetBrowserContextID(browser_context));
-  if (data_it == data_.end()) {
-    // The listener's context has already been shut down, and a late response
-    // should not reinstantiate its data.
-    return;
-  }
-  BrowserContextData& context_data = data_it->second;
-  // TODO(crbug.com/379869738): Remove FromUnsafeValue.
-  EventListener::ID id(
-      browser_context, extension_id, sub_event_name,
-      content::ChildProcessId::FromUnsafeValue(render_process_id),
-      web_view_instance_id, worker_thread_id, service_worker_version_id);
-  EventListener* listener = nullptr;
-
-  // Check if the "handled" event was for an inactive listener (indicated by
-  // having neither a render process nor service worker version). This happens
-  // when we fail to dispatch an event to a lazy service worker listener.
-  // In this case, we still treat the event as handled, because otherwise the
-  // request will hang indefinitely.
-  if (render_process_id == -1 &&
-      service_worker_version_id ==
-          blink::mojom::kInvalidServiceWorkerVersionId) {
-    listener = FindEventListenerInContainer(
-        id, context_data.inactive_listeners[event_name]);
-  } else {
-    listener = FindEventListenerInContainer(
-        id, context_data.active_listeners[event_name]);
-  }
-
-  // This might happen, for example, if the extension has been unloaded.
-  if (!listener) {
-    return;
-  }
-
-  // Check if this listener was a blocking listener. We only decrement the
-  // block count if it was. This prevents a scenario where a non-blocking
-  // listener that fails to re-register upon wake-up (via
-  // `cannot_dispatch_callback`) causes the request to resume before other
-  // blocking listeners have responded. See crbug.com/412695438.
-  if (listener->IsBlocking() &&
-      listener->blocked_requests.erase(request_id) > 0) {
-    DecrementBlockCount(extension_id, event_name, request_id,
-                        std::move(response), listener->extra_info_spec);
-  }
 }
 
 void WebRequestEventRouter::OnEventHandledForTarget(
@@ -2179,7 +1968,6 @@ void WebRequestEventRouter::ResolvePendingTarget(
     const DispatchTargetKey& target_key,
     const std::string& event_name,
     uint64_t request_id) {
-  const ExtensionId extension_id = target_key.extension_id;
   if (blocked_request.pending_targets.erase(target_key) == 0) {
     // The target was already resolved. Several independent triggers can
     // resolve a pending target, in any order:
@@ -2197,9 +1985,7 @@ void WebRequestEventRouter::ResolvePendingTarget(
     // require some additional tracking on the browser side.
     return;
   }
-  DecrementBlockCount(extension_id, event_name, request_id,
-                      /*response=*/nullptr,
-                      /*extra_info_spec=*/0);
+  DecrementBlockCount(event_name, request_id);
 }
 
 void WebRequestEventRouter::AppendResponseDelta(
@@ -2272,8 +2058,6 @@ void WebRequestEventRouter::RenderProcessHostDestroyed(
 
 void WebRequestEventRouter::ObserveProcessManager(
     content::BrowserContext* browser_context) {
-  CHECK(base::FeatureList::IsEnabled(
-      extensions_features::kWebRequestPerContextEventDispatch));
   ProcessManager* process_manager = ProcessManager::Get(browser_context);
   if (process_manager &&
       !process_manager_observations_.IsObservingSource(process_manager)) {
@@ -2283,8 +2067,6 @@ void WebRequestEventRouter::ObserveProcessManager(
 
 void WebRequestEventRouter::ObserveRenderProcessHost(
     content::RenderProcessHost* host) {
-  CHECK(base::FeatureList::IsEnabled(
-      extensions_features::kWebRequestPerContextEventDispatch));
   if (!render_process_host_observations_.IsObservingSource(host)) {
     render_process_host_observations_.AddObservation(host);
   }
@@ -2293,8 +2075,6 @@ void WebRequestEventRouter::ObserveRenderProcessHost(
 void WebRequestEventRouter::ResolvePendingTargetsForTeardown(
     base::FunctionRef<bool(const DispatchTargetKey&)> matches) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  CHECK(base::FeatureList::IsEnabled(
-      extensions_features::kWebRequestPerContextEventDispatch));
   // Collect the matches first: resolution mutates `pending_targets` and
   // `blocked_requests_`. Scan every entry: a target and the request that it
   // blocks can belong to different contexts (spanning-mode incognito).
@@ -2337,7 +2117,9 @@ bool WebRequestEventRouter::AddEventListener(
     return false;
   }
 
-  if (event_name != EventRouter::GetBaseEventName(sub_event_name)) {
+  // Listeners are registered under their event name. Per-listener sub-event
+  // names (e.g. "webRequest.onBeforeRequest/s1") are no longer supported.
+  if (sub_event_name != event_name) {
     return false;
   }
 
@@ -2348,27 +2130,19 @@ bool WebRequestEventRouter::AddEventListener(
       browser_context, extension_id, sub_event_name,
       content::ChildProcessId::FromUnsafeValue(render_process_id),
       web_view_instance_id, worker_thread_id, service_worker_version_id);
-  // For per-context registrations the sub-event name equals the event
-  // name, so it no longer distinguishes between an extension's listeners;
-  // their identity additionally includes the (filter, extra_info_spec) pair,
-  // which narrows the lookups below.
-  const bool per_context_dispatch =
-      !EventRouter::IsSubEventName(sub_event_name);
-  const RequestFilter* registration_filter =
-      per_context_dispatch ? &filter : nullptr;
-  const std::optional<int> registration_extra_info_spec =
-      per_context_dispatch ? std::optional<int>(extra_info_spec) : std::nullopt;
 
+  // The sub-event name equals the event name, so it does not distinguish
+  // between an extension's listeners; their identity additionally includes the
+  // (filter, extra_info_spec) pair, which narrows the lookups below.
   if (is_lazy) {
-    if (FindEventListenerBySubEventName(
-            browser_context_id, extension_id, event_name, sub_event_name,
-            registration_filter, registration_extra_info_spec)) {
+    if (FindEventListenerBySubEventName(browser_context_id, extension_id,
+                                        event_name, sub_event_name, &filter,
+                                        extra_info_spec)) {
       // If listener is already active, we shouldn't add it to the inactive
       // list. NOTE: we return true since this was a no-op and not a failure.
       return true;
     }
-  } else if (FindEventListener(id, registration_filter,
-                               registration_extra_info_spec)) {
+  } else if (FindEventListener(id, &filter, extra_info_spec)) {
     // This is likely an abuse of the API by a malicious extension.
     return false;
   }
@@ -2380,11 +2154,8 @@ bool WebRequestEventRouter::AddEventListener(
   listener->extra_info_spec = extra_info_spec;
 
   if (is_lazy) {
-    // Replace any inactive listener that already exists for this sub-event
-    // name. This handles the case where prefs accumulated multiple filters
-    // under one sub-event-name in older builds. `ReplaceInactiveListeners`
-    // keeps exact registration matches and cleans up stale mismatches.
-    // See crbug.com/502402731.
+    // Replace any inactive listener that already exists for this
+    // registration, rather than keeping a duplicate.
     auto& inactive = data_[browser_context_id].inactive_listeners[event_name];
     bool has_exact_registration_match =
         ReplaceInactiveListeners(inactive, extension_id, sub_event_name,
@@ -2411,11 +2182,7 @@ bool WebRequestEventRouter::AddEventListener(
       service_worker_version_id != blink::mojom::kInvalidServiceWorkerVersionId;
   if (is_service_worker_listener) {
     auto& listeners = data_[browser_context_id].inactive_listeners[event_name];
-    // Search for any listener with the same sub-event name.
-    // NOTE: The sub-event name will be the same for any listener registered in
-    // the *same order* in the extension. In practice, this should pretty much
-    // always be the case, because we require listeners to be set up
-    // synchronously.
+    // Replace the inactive listener for the same registration, if any.
     is_reactivated =
         ReplaceInactiveListeners(listeners, extension_id, sub_event_name,
                                  browser_context_id, *listener) > 0u;
@@ -2542,8 +2309,7 @@ size_t WebRequestEventRouter::ReplaceInactiveListeners(
     const ExtensionId& extension_id,
     const std::string& sub_event_name,
     BrowserContextID browser_context_id,
-    EventListener& replacement_listener) {
-  // Keep pending requests only when the replacement is the same registration.
+    const EventListener& replacement_listener) {
   Listeners matching_listeners = RemoveMatchingListeners(
       inactive_listeners, extension_id, sub_event_name, std::nullopt,
       std::nullopt, std::nullopt, browser_context_id,
@@ -2551,28 +2317,6 @@ size_t WebRequestEventRouter::ReplaceInactiveListeners(
   // Only a single exact registration should ever match. It's possible no
   // listener will match if this is a new listener in a worker context.
   DCHECK_LE(matching_listeners.size(), 1u);
-  if (replacement_listener.IsBlocking() && !matching_listeners.empty()) {
-    replacement_listener.blocked_requests.swap(
-        matching_listeners.front()->blocked_requests);
-  }
-
-  // Whether records still left under `sub_event_name` after the
-  // replacement above are stale depends on the naming scheme:
-  // - Legacy: the sub-event name identifies a single listener, so any
-  //   remaining record is stale relative to the replacement; remove it
-  //   before it can block requests forever.
-  // - Per-context: the sub-event name equals the event name and is shared
-  //   by all of the extension's listeners for that event, so the remaining
-  //   records are simply other (still valid) registrations; keep them.
-  if (EventRouter::IsSubEventName(sub_event_name)) {
-    Listeners stale_listeners = RemoveMatchingListeners(
-        inactive_listeners, extension_id, sub_event_name, std::nullopt,
-        std::nullopt, std::nullopt, browser_context_id);
-    for (const auto& stale_listener : stale_listeners) {
-      CleanUpForListener(*stale_listener, ListenerUpdateType::kRemove);
-    }
-  }
-
   return matching_listeners.size();
 }
 
@@ -2622,7 +2366,7 @@ void WebRequestEventRouter::RemoveLazyListener(
   DCHECK_LE(removed_listeners.size(), 2u);
 
   for (const auto& listener : removed_listeners) {
-    CleanUpForListener(*listener, ListenerUpdateType::kRemove);
+    CleanUpForListener(*listener);
   }
 }
 
@@ -2651,10 +2395,9 @@ void WebRequestEventRouter::UpdateActiveListener(
   }
 
   for (auto& listener : matching_listeners) {
-    CleanUpForListener(*listener, update_type);
-
     // If this is only deactivating the listener, reset the process-specific
-    // bits for the listener and move it to inactive listeners.
+    // bits for the listener and move it to inactive listeners. The listener
+    // stays registered, so the listener counts are still correct.
     if (update_type == ListenerUpdateType::kDeactivate) {
       listener->id.worker_thread_id = kMainThreadId;
       listener->id.service_worker_version_id =
@@ -2666,40 +2409,22 @@ void WebRequestEventRouter::UpdateActiveListener(
       // `RemoveLazyListener`.
       DCHECK_EQ(service_worker_version_id,
                 blink::mojom::kInvalidServiceWorkerVersionId);
+      CleanUpForListener(*listener);
     }
   }
 }
 
-void WebRequestEventRouter::CleanUpForListener(EventListener& listener,
-                                               ListenerUpdateType update_type) {
+void WebRequestEventRouter::CleanUpForListener(const EventListener& listener) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  std::string event_name =
-      EventRouter::GetBaseEventName(listener.id.sub_event_name);
 
-  // Unblock any request that this event listener may have been blocking.
-  // Note that we do this even for deactivations, since if the service worker
-  // is shut down (which would happen if it reached the hard lifetime timeout),
-  // it won't be able to respond to the request.
-  // TODO(crbug.com/40107353): This likely won't be sufficient, since it
-  // means requests can leak through.
-  for (uint64_t blocked_request_id : listener.blocked_requests) {
-    DecrementBlockCount(listener.id.extension_id, event_name,
-                        blocked_request_id, nullptr, 0 /* extra_info_spec */);
+  if (listener.HasExtraHeaders()) {
+    DecrementExtraHeadersListenerCount(listener.id.browser_context);
   }
-  listener.blocked_requests.clear();
-
-  // Update the extra headers count and clear the cache only if the listener is
-  // fully removed; otherwise, these values are still correct.
-  if (update_type == ListenerUpdateType::kRemove) {
-    if (listener.HasExtraHeaders()) {
-      DecrementExtraHeadersListenerCount(listener.id.browser_context);
-    }
-    if (listener.HasSecurityInfo()) {
-      DecrementSecurityInfoListenerCount(listener.id.browser_context);
-    }
-
-    helpers::ClearCacheOnNavigation();
+  if (listener.HasSecurityInfo()) {
+    DecrementSecurityInfoListenerCount(listener.id.browser_context);
   }
+
+  helpers::ClearCacheOnNavigation();
 }
 
 void WebRequestEventRouter::RemoveWebViewEventListeners(
@@ -2722,14 +2447,9 @@ void WebRequestEventRouter::RemoveWebViewEventListeners(
         ++iter;
         continue;
       }
-      CleanUpForListener(**iter, ListenerUpdateType::kRemove);
+      CleanUpForListener(**iter);
       iter = listeners.erase(iter);
     }
-  }
-
-  if (!base::FeatureList::IsEnabled(
-          extensions_features::kWebRequestPerContextEventDispatch)) {
-    return;
   }
 
   // The <webview> goes away; nothing else can resolve its pending targets.
@@ -3180,30 +2900,21 @@ void WebRequestEventRouter::GetMatchingListenersForRequest(
   }
 }
 
-void WebRequestEventRouter::DecrementBlockCount(
-    const ExtensionId& extension_id,
-    const std::string& event_name,
-    uint64_t request_id,
-    std::unique_ptr<EventResponse> response,
-    int extra_info_spec) {
+void WebRequestEventRouter::DecrementBlockCount(const std::string& event_name,
+                                                uint64_t request_id) {
   // It's possible that this request was deleted, or cancelled by a previous
-  // event handler or handled by Declarative Net Request API. If so, ignore this
-  // response.
+  // event handler or handled by Declarative Net Request API. If so, there is
+  // nothing left to unblock.
   BlockedRequest* blocked_request = GetBlockedRequest(request_id);
   if (!blocked_request) {
     return;
   }
 
-  // Ensure that the response is for the event we are blocked on.
+  // Ensure that the blocking source is for the event we are blocked on.
   DCHECK_EQ(blocked_request->event, GetEventTypeFromEventName(event_name));
 
   int num_blocking_sources = --blocked_request->num_blocking_sources;
   CHECK_GE(num_blocking_sources, 0);
-
-  if (response) {
-    AppendResponseDelta(*blocked_request, extension_id, event_name, *response,
-                        extra_info_spec);
-  }
 
   if (num_blocking_sources == 0) {
     // All pending targets must be resolved by the time the last blocking
@@ -3512,8 +3223,7 @@ void WebRequestEventRouter::OnRulesRegistryReady(void* browser_context_id,
   ProcessDeclarativeRules(browser_context, event_name, blocked_request->request,
                           request_stage,
                           blocked_request->original_response_headers.get());
-  DecrementBlockCount(std::string(), event_name, request_id, nullptr,
-                      0 /* extra_info_spec */);
+  DecrementBlockCount(event_name, request_id);
 }
 
 bool WebRequestEventRouter::GetAndSetSignaled(

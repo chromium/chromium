@@ -2,43 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-var CHECK = requireNative('logging').CHECK;
-var idGeneratorNatives = requireNative('id_generator');
 var utils = require('utils');
 var webRequestInternal = getInternalApi('webRequestInternal');
 var webRequestNatives = requireNative('web_request_natives');
 const allowAsyncResponsesForAllEvents =
     webRequestNatives.AllowAsyncResponsesForAllEvents();
-const isServiceWorkerContext =
-    requireNative('service_worker_natives').IsServiceWorkerContext();
-const usePerContextEventDispatch =
-    webRequestNatives.IsPerContextEventDispatchEnabled();
-
-// Returns an ID that is either globally unique (in this process) or unique
-// within this given context. Note that we use separate prefixes ('g' and 's')
-// to ensure there are no collisions between these two groups.
-function getGloballyUniqueSubEventName(eventName) {
-  return eventName + '/g' + idGeneratorNatives.GetNextId();
-}
-function getScopedUniqueSubEventName(eventName) {
-  return eventName + '/s' + idGeneratorNatives.GetNextScopedId();
-}
-
-// A sub-event-name uses a suffix with an additional identifier. For service
-// worker contexts, we use a context-specific identifier; this allows multiple
-// runs of the service worker script to produce subevents with the same IDs.
-// For non-service worker contexts, we need to use a global identifier. This is
-// because there may be multiple contexts, each with listeners (such as multiple
-// webviews [https://crbug.com/1309302] or multiple frames
-// [https://crbug.com/1297276]) that run in the same process. This would result
-// in collisions between the event listener IDs in the webRequest API. This
-// isn't an issue with service worker contexts because, even though they run in
-// the same process, they have additional identifiers of the service worker
-// thread and version.
-function getUniqueSubEventName(eventName) {
-  return isServiceWorkerContext ? getScopedUniqueSubEventName(eventName) :
-                                  getGloballyUniqueSubEventName(eventName);
-}
 
 function hasExtraInfo(extraInfo, option) {
   return !!extraInfo && $Array.indexOf(extraInfo, option) >= 0;
@@ -47,8 +15,8 @@ function hasExtraInfo(extraInfo, option) {
 // ----------------------------------------------------------------------------
 // Per-context dispatch.
 //
-// When WebRequestPerContextEventDispatch is enabled, the browser dispatches
-// matching events once per context, and JS matches context listeners locally.
+// The browser dispatches matching events once per context, and JS matches
+// context listeners locally.
 //
 // For events the browser awaits, this reports each response through
 // "webRequestInternal.eventHandled" and signals completion when every
@@ -175,11 +143,9 @@ function maybeReportEventHandlingDone(dispatch) {
 function decrementBlockCount(dispatch, response, extraInfoSpec) {
   try {
     if (response !== undefined && response !== null) {
-      // TODO(crbug.com/494684626): Drop the subEventName parameter with the
-      // legacy per-listener path. Until then, pass `eventName` for both.
       webRequestInternal.eventHandled(
-          dispatch.eventName, dispatch.eventName, dispatch.requestId,
-          dispatch.instanceId, response, extraInfoSpec || []);
+          dispatch.eventName, dispatch.requestId, dispatch.instanceId, response,
+          extraInfoSpec || []);
     }
   } finally {
     // Decrement the block count even if `eventHandled()` throws (e.g., on an
@@ -324,14 +290,8 @@ function getOrCreateParentEvent(eventName) {
 // WebRequestEventImpl object. This is used for special webRequest events
 // with extra parameters.
 //
-// With per-context dispatch (usePerContextEventDispatch), listeners register
-// with the browser under the parent event name, and renderer bindings match
-// and dispatch to listeners locally.
-//
-// Otherwise, each invocation of addListener creates a new named sub-event.
-// That sub-event is associated with the extra parameters in the browser
-// process, so that only it is dispatched when the main event occurs matching
-// the extra parameters.
+// Listeners register with the browser under the parent event name, and
+// renderer bindings match and dispatch to listeners locally.
 //
 // Note: this is not used for the onActionIgnored event.
 //
@@ -351,8 +311,7 @@ function WebRequestEventImpl(eventName, opt_argSchemas, opt_extraArgSchemas,
   this.argSchemas = opt_argSchemas;
   this.extraArgSchemas = opt_extraArgSchemas;
   this.webViewInstanceId = opt_webViewInstanceId || 0;
-  this.subEvents = [];  // Legacy sub-event dispatch.
-  this.listeners = [];  // Per-context dispatch.
+  this.listeners = [];
 }
 $Object.setPrototypeOf(WebRequestEventImpl.prototype, null);
 
@@ -363,97 +322,17 @@ WebRequestEventImpl.prototype.hasListener = function(cb) {
 
 // Test if any callbacks are registered fur thus event.
 WebRequestEventImpl.prototype.hasListeners = function() {
-  if (usePerContextEventDispatch) {
-    return this.listeners.length > 0;
-  }
-  return this.subEvents.length > 0;
+  return this.listeners.length > 0;
 };
 
 // Registers a callback to be called when this event is dispatched. If
 // opt_filter is specified, then the callback is only called for events that
 // match the given filters. If opt_extraInfo is specified, the given optional
 // info is sent to the callback.
+//
+// The listener is registered with the browser under the parent event, and
+// recorded locally for dispatch matching.
 WebRequestEventImpl.prototype.addListener = function(
-    cb, opt_filter, opt_extraInfo) {
-  if (usePerContextEventDispatch) {
-    this.addListenerContextDispatch_(cb, opt_filter, opt_extraInfo);
-    return;
-  }
-
-  // NOTE(benjhayden) New APIs should not use this subEventName trick! It does
-  // not play well with event pages. See downloads.onDeterminingFilename and
-  // ExtensionDownloadsEventRouter for an alternative approach.
-  var subEventName = getUniqueSubEventName(this.eventName);
-  // Note: this could fail to validate, in which case we would not add the
-  // subEvent listener.
-  bindingUtil.validateCustomSignature(this.eventName,
-                                      $Array.slice(arguments, 1));
-
-  var supportsFilters = true;
-  var supportsLazyListeners = true;
-  var subEvent = bindingUtil.createCustomEvent(
-      subEventName, supportsFilters, supportsLazyListeners);
-
-  var subEventCallback = cb;
-  if (hasExtraInfo(opt_extraInfo, 'blocking')) {
-    var eventName = this.eventName;
-    var webViewInstanceId = this.webViewInstanceId;
-    subEventCallback = function() {
-      var requestId = arguments[0].requestId;
-
-      function sendEventHandledWithResult(result) {
-        webRequestInternal.eventHandled(
-            eventName, subEventName, requestId, webViewInstanceId, result);
-      }
-      function handleHandlerError(e) {
-        webRequestInternal.eventHandled(
-            eventName, subEventName, requestId, webViewInstanceId);
-        throw e;
-      }
-
-      try {
-        let result = $Function.apply(cb, null, arguments);
-        if (allowAsyncResponsesForAllEvents &&
-            result instanceof $Promise.self) {
-          $Promise.catch(
-              $Promise.then(result, (asyncResult) => {
-                sendEventHandledWithResult(asyncResult);
-              }),
-              (e) => {
-                handleHandlerError(e);
-              });
-        } else {
-          sendEventHandledWithResult(result);
-        }
-      } catch (e) {
-        handleHandlerError(e);
-      }
-    };
-  } else if (hasExtraInfo(opt_extraInfo, 'asyncBlocking')) {
-    var eventName = this.eventName;
-    var webViewInstanceId = this.webViewInstanceId;
-    subEventCallback = function() {
-      var details = arguments[0];
-      var requestId = details.requestId;
-      var handledCallback = function(response) {
-        webRequestInternal.eventHandled(
-            eventName, subEventName, requestId, webViewInstanceId, response);
-      };
-      $Function.apply(cb, null, [details, handledCallback]);
-    };
-  }
-  $Array.push(
-      this.subEvents,
-      {subEvent: subEvent, callback: cb, subEventCallback: subEventCallback});
-
-  subEvent.addListener(
-      subEventCallback, opt_filter,
-      {extraInfo: opt_extraInfo, webViewInstanceId: this.webViewInstanceId});
-};
-
-// addListener() for per-context dispatch: registers the listener with the
-// browser under the parent event and records it locally for dispatch matching.
-WebRequestEventImpl.prototype.addListenerContextDispatch_ = function(
     cb, opt_filter, opt_extraInfo) {
   bindingUtil.validateCustomSignature(
       this.eventName, $Array.slice(arguments, 1));
@@ -496,50 +375,23 @@ WebRequestEventImpl.prototype.addListenerContextDispatch_ = function(
 
 // Unregisters a callback.
 WebRequestEventImpl.prototype.removeListener = function(cb) {
-  var idx;
-  if (usePerContextEventDispatch) {
-    const parentEvent = parentEvents[this.eventName];
-    while ((idx = this.findListener_(cb)) >= 0) {
-      const listener = this.listeners[idx];
-      parentEvent.removeListener(listener.placeholder);
-      webRequestNatives.UntrackListener(listener.id);
-      $Array.splice(this.listeners, idx, 1);
-      delete trackedListeners[listener.id];
-    }
-    return;
-  }
-
+  const parentEvent = parentEvents[this.eventName];
+  let idx;
   while ((idx = this.findListener_(cb)) >= 0) {
-    var e = this.subEvents[idx];
-    e.subEvent.removeListener(e.subEventCallback);
-    if (e.subEvent.hasListeners()) {
-      console.error(
-          'Internal error: webRequest subEvent has orphaned listeners.');
-    }
-    $Array.splice(this.subEvents, idx, 1);
+    const listener = this.listeners[idx];
+    parentEvent.removeListener(listener.placeholder);
+    webRequestNatives.UntrackListener(listener.id);
+    $Array.splice(this.listeners, idx, 1);
+    delete trackedListeners[listener.id];
   }
 };
 
 WebRequestEventImpl.prototype.findListener_ = function(cb) {
-  if (usePerContextEventDispatch) {
-    for (let i = 0; i < this.listeners.length; ++i) {
-      if (this.listeners[i].callback === cb) {
-        return i;
-      }
-    }
-    return -1;
-  }
-
-  for (var i in this.subEvents) {
-    var e = this.subEvents[i];
-    if (e.callback === cb) {
-      if (e.subEvent.hasListener(e.subEventCallback)) {
-        return i;
-      }
-      console.error('Internal error: webRequest subEvent has no callback.');
+  for (let i = 0; i < this.listeners.length; ++i) {
+    if (this.listeners[i].callback === cb) {
+      return i;
     }
   }
-
   return -1;
 };
 

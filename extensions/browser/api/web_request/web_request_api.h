@@ -19,7 +19,6 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
@@ -348,37 +347,29 @@ class WebRequestAPI : public BrowserContextKeyedAPI,
                            const Extension* extension,
                            UnloadedExtensionReason reason) override;
 
-  // This a proxy API for the tasks that are posted. It is either called
-  // when the task is run and forwards to the corresponding member function
-  // in ExtensionWebRequestEventRouter, or not, if the owning BrowserContext
-  // goes away or the WeakPtr instance bound in the callback is invalidated.
-  // For per-context (parent event named) registrations, `filter`,
-  // `extra_info_spec`, and `web_view_instance_id` narrow the update to a
-  // single registration.
+  // Forwards to the corresponding member function in WebRequestEventRouter,
+  // unless `browser_context` is no longer valid. `filter`, `extra_info_spec`,
+  // and `web_view_instance_id` narrow the update to a single registration.
   void UpdateActiveListener(
-      void* browser_context_id,
+      content::BrowserContext* browser_context,
       WebRequestEventRouter::ListenerUpdateType update_type,
       const ExtensionId& extension_id,
       const std::string& sub_event_name,
       content::ChildProcessId render_process_id,
       int worker_thread_id,
       int64_t service_worker_version_id,
-      const std::optional<WebRequestEventRouter::RequestFilter>& filter,
-      std::optional<int> extra_info_spec,
-      std::optional<int> web_view_instance_id);
+      const WebRequestEventRouter::RequestFilter& filter,
+      int extra_info_spec,
+      int web_view_instance_id);
 
-  // This a proxy API for the tasks that are posted. It is either called
-  // when the task is run and forwards to the corresponding member function
-  // in ExtensionWebRequestEventRouter, or not, if the owning BrowserContext
-  // goes away or the WeakPtr instance bound in the callback is invalidated.
-  // For per-context (parent event named) registrations, `filter` and
+  // Forwards to the corresponding member function in WebRequestEventRouter,
+  // unless `browser_context` is no longer valid. `filter` and
   // `extra_info_spec` narrow the removal to a single registration.
-  void RemoveLazyListener(
-      content::BrowserContext* browser_context,
-      const ExtensionId& extension_id,
-      const std::string& sub_event_name,
-      const std::optional<WebRequestEventRouter::RequestFilter>& filter,
-      std::optional<int> extra_info_spec);
+  void RemoveLazyListener(content::BrowserContext* browser_context,
+                          const ExtensionId& extension_id,
+                          const std::string& sub_event_name,
+                          const WebRequestEventRouter::RequestFilter& filter,
+                          int extra_info_spec);
 
   // Internal implementation of MaybeProxyURLLoaderFactory that returns a
   // detailed reason, ProxyDecision, to tell why the proxy is used.
@@ -430,8 +421,6 @@ class WebRequestAPI : public BrowserContextKeyedAPI,
 
   base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver>
       extension_registry_observation_{this};
-
-  base::WeakPtrFactory<WebRequestAPI> weak_factory_{this};
 };
 
 template <>
@@ -463,19 +452,6 @@ class WebRequestInternalFunction : public ExtensionFunction {
   }
 };
 
-class WebRequestInternalAddEventListenerFunction
-    : public WebRequestInternalFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("webRequestInternal.addEventListener",
-                             WEBREQUESTINTERNAL_ADDEVENTLISTENER)
-
- protected:
-  ~WebRequestInternalAddEventListenerFunction() override = default;
-
-  // ExtensionFunction:
-  ResponseAction Run() override;
-};
-
 class WebRequestInternalEventHandledFunction
     : public WebRequestInternalFunction {
  public:
@@ -486,18 +462,11 @@ class WebRequestInternalEventHandledFunction
   ~WebRequestInternalEventHandledFunction() override = default;
 
  private:
-  // Routes a blocking response to the matching `WebRequestEventRouter` method,
-  // based on the `WebRequestPerContextEventDispatch` feature:
-  // - If disabled, the legacy per-listener sub-event name identifies the
-  //   responding listener; this method routes to `OnEventHandled()`.
-  // - If enabled, the per-context parent event name is used; this method
-  //   routes to `OnEventHandledForTarget()`, carrying the responding
-  //   listener's `extra_info_spec`.
-  // Used both on the success path and to unblock the request when a response
-  // failed validation.
+  // Forwards a blocking response to
+  // `WebRequestEventRouter::OnEventHandledForTarget()`, carrying the
+  // responding listener's `extra_info_spec`.
   void RouteEventResponse(
       const std::string& event_name,
-      const std::string& sub_event_name,
       uint64_t request_id,
       int render_process_id,
       int web_view_instance_id,

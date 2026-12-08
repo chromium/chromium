@@ -10,7 +10,6 @@
 #include <string>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/values.h"
@@ -18,7 +17,6 @@
 #include "extensions/common/api/web_request/web_request_filter.h"
 #include "extensions/common/api/web_request/web_request_resource_type.h"
 #include "extensions/common/extension.h"
-#include "extensions/common/extension_features.h"
 #include "extensions/common/manifest.h"
 #include "extensions/renderer/api/web_request_event_handling_tracker.h"
 #include "extensions/renderer/native_extension_bindings_system.h"
@@ -47,7 +45,7 @@ std::optional<WebRequestParsedFilter> ParseListenerFilter(
   // The parse error is unused here: the browser rejects the listener's
   // registration with the same error, surfacing it to the developer there.
   // TODO(crbug.com/494684626): consider reporting the error synchronously at
-  // addListener time instead, once the legacy registration path is gone.
+  // addListener time instead.
   std::string error;
   if (!parsed.InitFromValue(*dict, &error)) {
     return std::nullopt;
@@ -68,10 +66,6 @@ void WebRequestNatives::AddRoutes() {
   RouteHandlerFunction(
       "AllowAsyncResponsesForAllEvents",
       base::BindRepeating(&WebRequestNatives::AllowAsyncResponsesForAllEvents,
-                          base::Unretained(this)));
-  RouteHandlerFunction(
-      "IsPerContextEventDispatchEnabled",
-      base::BindRepeating(&WebRequestNatives::IsPerContextEventDispatchEnabled,
                           base::Unretained(this)));
   RouteHandlerFunction("TrackListener",
                        base::BindRepeating(&WebRequestNatives::TrackListener,
@@ -99,13 +93,6 @@ void WebRequestNatives::AllowAsyncResponsesForAllEvents(
       Manifest::IsPolicyLocation(extension->location());
 
   args.GetReturnValue().Set(always_allowed_async_handlers);
-}
-
-void WebRequestNatives::IsPerContextEventDispatchEnabled(
-    const v8::FunctionCallbackInfo<v8::Value>& args) {
-  CHECK_EQ(0, args.Length());
-  args.GetReturnValue().Set(base::FeatureList::IsEnabled(
-      extensions_features::kWebRequestPerContextEventDispatch));
 }
 
 void WebRequestNatives::TrackListener(

@@ -19,49 +19,21 @@
     ],
     "functions": [
       {
-        "name": "addEventListener",
-        "type": "function",
-        "description": "Used internally to implement the special form of addListener for the webRequest events.",
-        "parameters": [
-          {"type": "function", "name": "callback"},
-          {
-            "$ref": "webRequest.RequestFilter",
-            "name": "filter",
-            "description": "A set of filters that restricts the events that will be sent to this listener."
-          },
-          {
-            "type": "array",
-            "optional": true,
-            "name": "extraInfoSpec",
-            "description": "Array of extra information that should be passed to the listener function.",
-            "items": {
-              "$ref": "AddEventListenerOptions"
-            }
-          },
-          {"type": "string", "name": "eventName"},
-          {"type": "string", "name": "subEventName"},
-          {"type": "integer", "name": "webViewInstanceId"}
-        ]
-      },
-      {
         "name": "eventHandled",
         "type": "function",
         "description": "Used internally to send a response for a blocked event.",
         "parameters": [
           {"type": "string", "name": "eventName"},
-          {"type": "string", "name": "subEventName"},
           {"type": "string", "name": "requestId"},
           {"type": "integer", "name": "webViewInstanceId"},
           {
             "$ref": "webRequest.BlockingResponse",
-            "optional": true,
             "name": "response"
           },
           {
             "type": "array",
-            "optional": true,
             "name": "extraInfoSpec",
-            "description": "For per-context dispatch, the extra information the responding listener was registered with. Legacy per-listener calls omit it: the subEventName identifies the listener and its registered spec.",
+            "description": "The extra information the responding listener was registered with.",
             "items": {
               "$ref": "AddEventListenerOptions"
             }

@@ -138,37 +138,32 @@ base::debug::CrashKeyString* GetEventNameCrashKey() {
   return crash_key;
 }
 
-// Returns whether a persisted filtered registration for `event_name` matches
-// the active webRequest dispatch mode.
+// Returns whether `event_name` is a persisted webRequest registration under a
+// per-listener sub-event name (e.g. "webRequest.onBeforeRequest/s1"). Older
+// versions persisted webRequest listeners this way; current versions use parent
+// event names (e.g. "webRequest.onBeforeRequest") and can't dispatch to them.
 //
-// When per-context dispatch is enabled, listeners use parent event names
-// (e.g. "webRequest.onBeforeRequest"). When disabled, they use sub-event
-// names (e.g. "webRequest.onBeforeRequest/s1").
+// Such entries are left in prefs; they are cleaned up on the extension's next
+// update.
 //
-// Mismatched entries remain in prefs so a flag flip or rollback is lossless;
-// they are cleaned up on the extension's next update.
-bool EventMatchesDispatchMode(std::string_view event_name) {
-  if (!event_name.starts_with(kWebRequestEventPrefix)) {
-    // Only webRequest registrations depend on the dispatch mode.
-    return true;
-  }
-  const bool parent_named = !event_name.contains('/');
-  return parent_named ==
-         base::FeatureList::IsEnabled(
-             extensions_features::kWebRequestPerContextEventDispatch);
+// TODO(crbug.com/494684626): Remove this in M166, along with the wake-up for
+// legacy registrations in `EventRouter::OnExtensionLoaded()`.
+bool IsLegacyWebRequestSubEventName(std::string_view event_name) {
+  return event_name.starts_with(kWebRequestEventPrefix) &&
+         event_name.contains('/');
 }
 
-// Returns a copy of `filtered_events` containing only entries that match the
-// active dispatch mode.
-base::DictValue GetFilteredEventsMatchingDispatchMode(
+// Returns a copy of `filtered_events` excluding legacy webRequest
+// registrations; see `IsLegacyWebRequestSubEventName()`.
+base::DictValue ExcludeLegacyWebRequestEvents(
     const base::DictValue& filtered_events) {
-  base::DictValue matching_events;
+  base::DictValue result;
   for (const auto [event_name, filters] : filtered_events) {
-    if (EventMatchesDispatchMode(event_name)) {
-      matching_events.Set(event_name, filters.Clone());
+    if (!IsLegacyWebRequestSubEventName(event_name)) {
+      result.Set(event_name, filters.Clone());
     }
   }
-  return matching_events;
+  return result;
 }
 
 // Returns whether `filtered_events` contains any webRequest registration.
@@ -1913,45 +1908,34 @@ void EventRouter::OnExtensionLoaded(content::BrowserContext* browser_context,
                                          /*is_for_service_worker=*/true,
                                          registered_worker_events);
 
-  // Restore only the filtered registrations that match the active dispatch
-  // mode; see `EventMatchesDispatchMode()`.
-  // TODO(crbug.com/494684626): remove once the legacy path is gone.
+  // Restore the filtered registrations, skipping legacy webRequest ones; see
+  // `IsLegacyWebRequestSubEventName()`.
   bool has_persisted_web_request_events = false;
-  bool has_matching_web_request_events = false;
-  const base::DictValue* filtered_events =
-      GetFilteredEvents(extension->id(), RegisteredEventType::kLazy);
-  if (filtered_events) {
-    const base::DictValue matching_events =
-        GetFilteredEventsMatchingDispatchMode(*filtered_events);
+  bool has_loaded_web_request_events = false;
+  for (RegisteredEventType type :
+       {RegisteredEventType::kLazy, RegisteredEventType::kServiceWorker}) {
+    const base::DictValue* filtered_events =
+        GetFilteredEvents(extension->id(), type);
+    if (!filtered_events) {
+      continue;
+    }
+    const base::DictValue events_to_load =
+        ExcludeLegacyWebRequestEvents(*filtered_events);
     has_persisted_web_request_events |=
         HasFilteredWebRequestEvents(*filtered_events);
-    has_matching_web_request_events |=
-        HasFilteredWebRequestEvents(matching_events);
-    listeners_.LoadFilteredLazyListeners(browser_context, extension->id(),
-                                         /*is_for_service_worker=*/false,
-                                         matching_events);
+    has_loaded_web_request_events |=
+        HasFilteredWebRequestEvents(events_to_load);
+    listeners_.LoadFilteredLazyListeners(
+        browser_context, extension->id(),
+        /*is_for_service_worker=*/type == RegisteredEventType::kServiceWorker,
+        events_to_load);
   }
 
-  const base::DictValue* filtered_worker_events =
-      GetFilteredEvents(extension->id(), RegisteredEventType::kServiceWorker);
-  if (filtered_worker_events) {
-    const base::DictValue matching_events =
-        GetFilteredEventsMatchingDispatchMode(*filtered_worker_events);
-    has_persisted_web_request_events |=
-        HasFilteredWebRequestEvents(*filtered_worker_events);
-    has_matching_web_request_events |=
-        HasFilteredWebRequestEvents(matching_events);
-    listeners_.LoadFilteredLazyListeners(browser_context, extension->id(),
-                                         /*is_for_service_worker=*/true,
-                                         matching_events);
-  }
-
-  // If all persisted webRequest registrations were skipped due to a dispatch
-  // mode mismatch, the extension would never wake for incoming requests. Wake
-  // its lazy context once so it can re-register listeners under the active
-  // dispatch mode; subsequent loads will find valid registrations and will not
-  // wake the context again.
-  if (has_persisted_web_request_events && !has_matching_web_request_events &&
+  // If all persisted webRequest registrations were legacy ones, the extension
+  // would never wake for incoming requests. Wake its lazy context once so it
+  // can re-register its listeners under parent event names; subsequent loads
+  // will find those registrations and will not wake the context again.
+  if (has_persisted_web_request_events && !has_loaded_web_request_events &&
       BackgroundInfo::HasLazyContext(extension)) {
     const auto context_id =
         LazyContextId::ForExtension(browser_context, extension);
@@ -2237,11 +2221,10 @@ void EventRouter::ResetLazyServiceWorkerListeners(
     }
   }
 
-  // Filter `filtered_events` by active dispatch mode, matching
-  // `OnExtensionLoaded()`.
+  // Skip legacy webRequest registrations, matching `OnExtensionLoaded()`.
   listeners_.ReplaceLazyServiceWorkerListeners(
       browser_context_, extension_id, to_keep.events,
-      GetFilteredEventsMatchingDispatchMode(to_keep.filtered_events));
+      ExcludeLegacyWebRequestEvents(to_keep.filtered_events));
 }
 
 void EventRouter::BindServiceWorkerEventDispatcher(
