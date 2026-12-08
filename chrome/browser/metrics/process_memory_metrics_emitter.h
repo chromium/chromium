@@ -40,6 +40,32 @@ class ProcessMemoryMetricsEmitter
   struct PageInfo;
   struct ProcessInfo;
 
+  // Point-in-time classification of a renderer process for
+  // Memory.Renderer.PrivateMemoryFootprint.ByType.{RendererType}. Ordered by
+  // priority when a process hosts multiple frame or worker types.
+  // LINT.IfChange(RendererProcessType)
+  enum class RendererType {
+    kMainFrameVisible,
+    kMainFrameHidden,
+    kNonTabWebUIVisible,
+    kNonTabWebUIHidden,
+    kSubframeAdVisible,
+    kSubframeAdHiddenOnVisiblePage,
+    kSubframeAdOnHiddenPage,
+    kSubframeNoAdVisible,
+    kSubframeNoAdHiddenOnVisiblePage,
+    kSubframeNoAdOnHiddenPage,
+    kBFCache,
+    kPrerender,
+    kWorkerService,
+    kWorkerOther,
+    kSpeculativeOrPendingDeletion,
+    kSpare,
+    kEmpty,
+    kUnknown,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/memory/histograms.xml:RendererProcessType)
+
   // Use this constructor to emit UKM and UMA from all processes, i.e.
   // browser process, gpu process, and all renderers.
   ProcessMemoryMetricsEmitter();
@@ -115,6 +141,7 @@ struct ProcessMemoryMetricsEmitter::ProcessInfo {
   base::ProcessId pid;
   std::vector<PageInfo> page_infos;
   base::TimeTicks launch_time;
+  RendererType renderer_type = RendererType::kUnknown;
 };
 
 #endif  // CHROME_BROWSER_METRICS_PROCESS_MEMORY_METRICS_EMITTER_H_

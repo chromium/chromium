@@ -17,6 +17,8 @@
 #include "base/process/process_handle.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "build/build_config.h"
+#include "components/performance_manager/public/graph/page_node.h"
+#include "components/performance_manager/public/graph/worker_node.h"
 #include "components/performance_manager/test_support/graph_test_harness.h"
 #include "components/performance_manager/test_support/mock_graphs.h"
 #include "components/services/paint_preview_compositor/public/mojom/paint_preview_compositor.mojom.h"
@@ -50,6 +52,8 @@ using performance_manager::FrameNodeImpl;
 using performance_manager::PageNodeImpl;
 using performance_manager::TestNodeWrapper;
 using performance_manager::TestProcessNodeImpl;
+using performance_manager::WorkerNode;
+using performance_manager::WorkerNodeImpl;
 
 using MetricMap = base::flat_map<const char*, int64_t>;
 using UkmEntry = ukm::builders::Memory_Experimental;
@@ -1187,6 +1191,9 @@ TEST_F(ProcessMemoryMetricsEmitterTest, RendererAndTotalHistogramsAreRecorded) {
       1);
   histograms.ExpectUniqueSample("Memory.Renderer.PrivateMemoryFootprint",
                                 kTestRendererPrivateMemoryFootprint, 2);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.MainFrame.Hidden",
+      kTestRendererPrivateMemoryFootprint, 2);
   histograms.ExpectUniqueSample("Memory.Renderer.SharedMemoryFootprint",
                                 kTestRendererSharedMemoryFootprint, 2);
   histograms.ExpectUniqueSample("Memory.Renderer.ResidentSet",
@@ -1263,6 +1270,10 @@ TEST_F(ProcessMemoryMetricsEmitterTest,
 
   // Histograms should only be emitted when measuring all processes.
   histograms.ExpectTotalCount("Memory.Renderer.PrivateMemoryFootprint", 0);
+  histograms.ExpectTotalCount(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.MainFrame.Hidden", 0);
+  histograms.ExpectTotalCount(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.MainFrame.Visible", 0);
 }
 
 TEST_F(ProcessMemoryMetricsEmitterTest, GpuHistogramsAreRecorded) {
@@ -1514,4 +1525,359 @@ TEST_F(ProcessMemoryMetricsEmitterTest, FirstPartyNtpMemoryMetrics) {
             kTestRendererPrivateMemoryFootprint,
         1);
   }
+}
+
+TEST_F(ProcessMemoryMetricsEmitterTest, RendererPrivateMemoryFootprintByType) {
+  using performance_manager::FrameNode;
+
+  struct TestRenderer {
+    base::ProcessId pid;
+    int pmf_mb;
+  };
+
+  // Distinct PID/PMF (MB) pairs per classification bucket so expectations can
+  // be validated directly against each setup block.
+  constexpr TestRenderer kMainFrameVisible{301, 101};
+  constexpr TestRenderer kMainFrameHidden{321, 121};
+  constexpr TestRenderer kNonTabWebUIVisible{302, 102};
+  constexpr TestRenderer kNonTabWebUIHidden{322, 122};
+  constexpr TestRenderer kSubframeAdVisible{303, 103};
+  constexpr TestRenderer kSubframeAdHiddenOnVisiblePage{323, 123};
+  constexpr TestRenderer kSubframeAdOnHiddenPage{333, 133};
+  constexpr TestRenderer kSubframeNoAdVisible{304, 104};
+  constexpr TestRenderer kSubframeNoAdHiddenOnVisiblePage{324, 124};
+  constexpr TestRenderer kSubframeNoAdOnHiddenPage{334, 134};
+  constexpr TestRenderer kWorkerService{305, 105};
+  constexpr TestRenderer kWorkerDedicated{306, 106};
+  constexpr TestRenderer kWorkerShared{316, 116};
+  constexpr TestRenderer kSpeculative{307, 107};
+  constexpr TestRenderer kEmpty{308, 108};
+  constexpr TestRenderer kUnknown{399, 109};
+  // PID 401 is treated as an extension process by
+  // ProcessMemoryMetricsEmitterFake.
+  constexpr TestRenderer kExtension{401, 199};
+
+  base::HistogramTester histograms;
+  GlobalMemoryDumpPtr global_dump(
+      memory_instrumentation::mojom::GlobalMemoryDump::New());
+  global_dump->aggregated_metrics =
+      memory_instrumentation::mojom::AggregatedMetrics::New();
+
+  // Helper to populate a renderer dump with a distinct PMF value so each
+  // classification bucket can be verified independently.
+  auto add_renderer_dump = [&](TestRenderer renderer) {
+    MetricMap metrics = GetExpectedRendererMetrics();
+    metrics["PrivateMemoryFootprint"] = renderer.pmf_mb;
+    PopulateRendererMetrics(global_dump, metrics, renderer.pid);
+  };
+
+  // Destroy child nodes (subframes, main frames, workers) before page and
+  // process nodes.
+  std::vector<TestNodeWrapper<TestProcessNodeImpl>> process_nodes;
+  std::vector<TestNodeWrapper<PageNodeImpl>> page_nodes;
+  std::vector<TestNodeWrapper<FrameNodeImpl>> main_frame_nodes;
+  std::vector<TestNodeWrapper<FrameNodeImpl>> subframe_nodes;
+  std::vector<TestNodeWrapper<WorkerNodeImpl>> worker_nodes;
+
+  auto make_process = [&](base::ProcessId pid) -> TestProcessNodeImpl* {
+    auto node = CreateNode<TestProcessNodeImpl>();
+    node->SetProcessWithPid(pid);
+    TestProcessNodeImpl* ptr = node.get();
+    process_nodes.push_back(std::move(node));
+    return ptr;
+  };
+  base::ProcessId next_parent_pid = 500;
+  auto make_parent_process = [&]() -> TestProcessNodeImpl* {
+    return make_process(next_parent_pid++);
+  };
+  auto make_page = [&](performance_manager::PageType type,
+                       bool is_visible = false) -> PageNodeImpl* {
+    auto node = CreateNode<PageNodeImpl>();
+    node->SetType(type);
+    node->SetIsVisible(is_visible);
+    PageNodeImpl* ptr = node.get();
+    page_nodes.push_back(std::move(node));
+    return ptr;
+  };
+
+  // 1a. MainFrame.Visible: regular active main frame (visible) + hidden
+  //     NonTabWebUI main frame in the same process (MainFrame.Visible wins).
+  {
+    auto* proc = make_process(kMainFrameVisible.pid);
+    auto* tab_page = make_page(performance_manager::PageType::kTab, true);
+    auto* webui_page =
+        make_page(performance_manager::PageType::kNonTabWebUI, false);
+    auto tab_frame = CreateFrameNodeAutoId(proc, tab_page);
+    tab_frame->SetVisibility(FrameNode::Visibility::kVisible);
+    main_frame_nodes.push_back(std::move(tab_frame));
+    main_frame_nodes.push_back(CreateFrameNodeAutoId(proc, webui_page));
+    add_renderer_dump(kMainFrameVisible);
+  }
+
+  // 1b. MainFrame.Hidden: active main frame, not visible.
+  {
+    auto* proc = make_process(kMainFrameHidden.pid);
+    auto* tab_page = make_page(performance_manager::PageType::kTab, false);
+    auto tab_frame = CreateFrameNodeAutoId(proc, tab_page);
+    tab_frame->SetVisibility(FrameNode::Visibility::kNotVisible);
+    main_frame_nodes.push_back(std::move(tab_frame));
+    add_renderer_dump(kMainFrameHidden);
+  }
+
+  // 2a. NonTabWebUI.Visible: all active outermost main frames are NonTabWebUI,
+  //     at least one visible (also has an active ad subframe to verify
+  //     NonTabWebUI beats Subframe.Ad).
+  {
+    auto* proc = make_process(kNonTabWebUIVisible.pid);
+    auto* webui_page =
+        make_page(performance_manager::PageType::kNonTabWebUI, true);
+    auto main_frame = CreateFrameNodeAutoId(proc, webui_page);
+    main_frame->SetVisibility(FrameNode::Visibility::kVisible);
+    auto ad_subframe =
+        CreateFrameNodeAutoId(proc, webui_page, main_frame.get());
+    ad_subframe->SetIsAdFrame(true);
+    subframe_nodes.push_back(std::move(ad_subframe));
+    main_frame_nodes.push_back(std::move(main_frame));
+    add_renderer_dump(kNonTabWebUIVisible);
+  }
+
+  // 2b. NonTabWebUI.Hidden: all active outermost main frames are NonTabWebUI,
+  //     none visible.
+  {
+    auto* proc = make_process(kNonTabWebUIHidden.pid);
+    auto* webui_page =
+        make_page(performance_manager::PageType::kNonTabWebUI, false);
+    auto main_frame = CreateFrameNodeAutoId(proc, webui_page);
+    main_frame->SetVisibility(FrameNode::Visibility::kNotVisible);
+    main_frame_nodes.push_back(std::move(main_frame));
+    add_renderer_dump(kNonTabWebUIHidden);
+  }
+
+  // 3a. Subframe.Ad.Visible: no active main frame; has an active ad subframe
+  //     (hidden), an active visible non-ad subframe, and a service worker.
+  {
+    auto* parent_proc = make_parent_process();
+    auto* page = make_page(performance_manager::PageType::kTab, true);
+    auto parent_main = CreateFrameNodeAutoId(parent_proc, page);
+
+    auto* proc = make_process(kSubframeAdVisible.pid);
+    auto ad_sub = CreateFrameNodeAutoId(proc, page, parent_main.get());
+    ad_sub->SetIsAdFrame(true);
+    ad_sub->SetVisibility(FrameNode::Visibility::kNotVisible);
+    auto non_ad_sub = CreateFrameNodeAutoId(proc, page, parent_main.get());
+    non_ad_sub->SetVisibility(FrameNode::Visibility::kVisible);
+    worker_nodes.push_back(
+        CreateNode<WorkerNodeImpl>(WorkerNode::WorkerType::kService, proc));
+    subframe_nodes.push_back(std::move(ad_sub));
+    subframe_nodes.push_back(std::move(non_ad_sub));
+    main_frame_nodes.push_back(std::move(parent_main));
+    add_renderer_dump(kSubframeAdVisible);
+  }
+
+  // 3b. Subframe.Ad.HiddenOnVisiblePage: ad subframe not visible on a visible
+  //     page.
+  {
+    auto* parent_proc = make_parent_process();
+    auto* page = make_page(performance_manager::PageType::kTab, true);
+    auto parent_main = CreateFrameNodeAutoId(parent_proc, page);
+
+    auto* proc = make_process(kSubframeAdHiddenOnVisiblePage.pid);
+    auto ad_sub = CreateFrameNodeAutoId(proc, page, parent_main.get());
+    ad_sub->SetIsAdFrame(true);
+    ad_sub->SetVisibility(FrameNode::Visibility::kNotVisible);
+    subframe_nodes.push_back(std::move(ad_sub));
+    main_frame_nodes.push_back(std::move(parent_main));
+    add_renderer_dump(kSubframeAdHiddenOnVisiblePage);
+  }
+
+  // 3c. Subframe.Ad.OnHiddenPage: ad subframe on a hidden page.
+  {
+    auto* parent_proc = make_parent_process();
+    auto* page = make_page(performance_manager::PageType::kTab, false);
+    auto parent_main = CreateFrameNodeAutoId(parent_proc, page);
+
+    auto* proc = make_process(kSubframeAdOnHiddenPage.pid);
+    auto ad_sub = CreateFrameNodeAutoId(proc, page, parent_main.get());
+    ad_sub->SetIsAdFrame(true);
+    ad_sub->SetVisibility(FrameNode::Visibility::kNotVisible);
+    subframe_nodes.push_back(std::move(ad_sub));
+    main_frame_nodes.push_back(std::move(parent_main));
+    add_renderer_dump(kSubframeAdOnHiddenPage);
+  }
+
+  // 4a. Subframe.NoAd.Visible: visible non-ad subframe + inactive main frame
+  //     (active subframe beats inactive main frame).
+  {
+    auto* parent_proc = make_parent_process();
+    auto* page = make_page(performance_manager::PageType::kTab, true);
+    auto parent_main = CreateFrameNodeAutoId(parent_proc, page);
+
+    auto* proc = make_process(kSubframeNoAdVisible.pid);
+    auto non_ad_sub = CreateFrameNodeAutoId(proc, page, parent_main.get());
+    non_ad_sub->SetVisibility(FrameNode::Visibility::kVisible);
+    auto* other_page = make_page(performance_manager::PageType::kTab, false);
+    auto inactive_main = CreateSpeculativeFrameNodeAutoId(proc, other_page);
+    subframe_nodes.push_back(std::move(non_ad_sub));
+    main_frame_nodes.push_back(std::move(inactive_main));
+    main_frame_nodes.push_back(std::move(parent_main));
+    add_renderer_dump(kSubframeNoAdVisible);
+  }
+
+  // 4b. Subframe.NoAd.HiddenOnVisiblePage: non-ad subframe not visible on a
+  //     visible page.
+  {
+    auto* parent_proc = make_parent_process();
+    auto* page = make_page(performance_manager::PageType::kTab, true);
+    auto parent_main = CreateFrameNodeAutoId(parent_proc, page);
+
+    auto* proc = make_process(kSubframeNoAdHiddenOnVisiblePage.pid);
+    auto non_ad_sub = CreateFrameNodeAutoId(proc, page, parent_main.get());
+    non_ad_sub->SetVisibility(FrameNode::Visibility::kNotVisible);
+    subframe_nodes.push_back(std::move(non_ad_sub));
+    main_frame_nodes.push_back(std::move(parent_main));
+    add_renderer_dump(kSubframeNoAdHiddenOnVisiblePage);
+  }
+
+  // 4c. Subframe.NoAd.OnHiddenPage: non-ad subframe on a hidden page.
+  {
+    auto* parent_proc = make_parent_process();
+    auto* page = make_page(performance_manager::PageType::kTab, false);
+    auto parent_main = CreateFrameNodeAutoId(parent_proc, page);
+
+    auto* proc = make_process(kSubframeNoAdOnHiddenPage.pid);
+    auto non_ad_sub = CreateFrameNodeAutoId(proc, page, parent_main.get());
+    non_ad_sub->SetVisibility(FrameNode::Visibility::kNotVisible);
+    subframe_nodes.push_back(std::move(non_ad_sub));
+    main_frame_nodes.push_back(std::move(parent_main));
+    add_renderer_dump(kSubframeNoAdOnHiddenPage);
+  }
+
+  // 5. Worker.Service: no active frames; has a service worker, a dedicated
+  //    worker, and an inactive frame (Worker.Service must win).
+  {
+    auto* proc = make_process(kWorkerService.pid);
+    auto* page = make_page(performance_manager::PageType::kTab);
+    main_frame_nodes.push_back(CreateSpeculativeFrameNodeAutoId(proc, page));
+    worker_nodes.push_back(
+        CreateNode<WorkerNodeImpl>(WorkerNode::WorkerType::kDedicated, proc));
+    worker_nodes.push_back(
+        CreateNode<WorkerNodeImpl>(WorkerNode::WorkerType::kService, proc));
+    add_renderer_dump(kWorkerService);
+  }
+
+  // 6a. Worker.Other: no active frames, no service workers; dedicated worker.
+  {
+    auto* proc = make_process(kWorkerDedicated.pid);
+    worker_nodes.push_back(
+        CreateNode<WorkerNodeImpl>(WorkerNode::WorkerType::kDedicated, proc));
+    add_renderer_dump(kWorkerDedicated);
+  }
+
+  // 6b. Worker.Other: shared worker.
+  {
+    auto* proc = make_process(kWorkerShared.pid);
+    worker_nodes.push_back(
+        CreateNode<WorkerNodeImpl>(WorkerNode::WorkerType::kShared, proc));
+    add_renderer_dump(kWorkerShared);
+  }
+
+  // 7. SpeculativeOrPendingDeletion: no active frames, no workers; inactive
+  //    frame only.
+  {
+    auto* proc = make_process(kSpeculative.pid);
+    auto* page = make_page(performance_manager::PageType::kTab);
+    main_frame_nodes.push_back(CreateSpeculativeFrameNodeAutoId(proc, page));
+    add_renderer_dump(kSpeculative);
+  }
+
+  // 8. Empty: no frames, no workers, not spare.
+  {
+    make_process(kEmpty.pid);
+    add_renderer_dump(kEmpty);
+  }
+
+  // 9. Unknown: renderer PID in memory dump not present in graph.
+  add_renderer_dump(kUnknown);
+
+  // 10. Extension process: must NOT emit
+  //     Memory.Renderer.PrivateMemoryFootprint.ByType.*.
+  {
+    auto* proc = make_process(kExtension.pid);
+    auto* ext_page = make_page(performance_manager::PageType::kExtension);
+    main_frame_nodes.push_back(CreateFrameNodeAutoId(proc, ext_page));
+    add_renderer_dump(kExtension);
+  }
+
+  auto emitter =
+      base::MakeRefCounted<ProcessMemoryMetricsEmitterFake>(test_ukm_recorder_);
+  emitter->ReceivedMemoryDump(
+      emitter->GetProcessToPageInfoMap(graph()),
+      memory_instrumentation::mojom::RequestOutcome::kSuccess,
+      GlobalMemoryDump::MoveFrom(std::move(global_dump)));
+
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.MainFrame.Visible",
+      kMainFrameVisible.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.MainFrame.Hidden",
+      kMainFrameHidden.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.NonTabWebUI.Visible",
+      kNonTabWebUIVisible.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.NonTabWebUI.Hidden",
+      kNonTabWebUIHidden.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Subframe.Ad.Visible",
+      kSubframeAdVisible.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Subframe.Ad."
+      "HiddenOnVisiblePage",
+      kSubframeAdHiddenOnVisiblePage.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Subframe.Ad.OnHiddenPage",
+      kSubframeAdOnHiddenPage.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Subframe.NoAd.Visible",
+      kSubframeNoAdVisible.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Subframe.NoAd."
+      "HiddenOnVisiblePage",
+      kSubframeNoAdHiddenOnVisiblePage.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Subframe.NoAd."
+      "OnHiddenPage",
+      kSubframeNoAdOnHiddenPage.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Worker.Service",
+      kWorkerService.pmf_mb, 1);
+  histograms.ExpectBucketCount(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Worker.Other",
+      kWorkerDedicated.pmf_mb, 1);
+  histograms.ExpectBucketCount(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Worker.Other",
+      kWorkerShared.pmf_mb, 1);
+  histograms.ExpectTotalCount(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Worker.Other", 2);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType."
+      "SpeculativeOrPendingDeletion",
+      kSpeculative.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Empty", kEmpty.pmf_mb, 1);
+  histograms.ExpectUniqueSample(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Unknown", kUnknown.pmf_mb,
+      1);
+  histograms.ExpectTotalCount(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.BFCache", 0);
+  histograms.ExpectTotalCount(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Prerender", 0);
+  histograms.ExpectTotalCount(
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Spare", 0);
+
+  // Verify 1:1 partition with Memory.Renderer.PrivateMemoryFootprint (16
+  // non-extension renderers; `kExtension` is recorded under Extension only).
+  histograms.ExpectTotalCount("Memory.Renderer.PrivateMemoryFootprint", 16);
+  histograms.ExpectUniqueSample("Memory.Extension.PrivateMemoryFootprint",
+                                kExtension.pmf_mb, 1);
 }

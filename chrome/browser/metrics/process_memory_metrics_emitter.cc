@@ -42,9 +42,13 @@
 #include "components/performance_manager/public/graph/graph_operations.h"
 #include "components/performance_manager/public/graph/page_node.h"
 #include "components/performance_manager/public/graph/process_node.h"
+#include "components/performance_manager/public/graph/worker_node.h"
 #include "components/performance_manager/public/performance_manager.h"
+#include "components/performance_manager/public/render_frame_host_proxy.h"
+#include "components/performance_manager/public/render_process_host_proxy.h"
 #include "components/services/paint_preview_compositor/public/mojom/paint_preview_compositor.mojom.h"
 #include "content/public/browser/audio_service_info.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/content_switches.h"
@@ -1261,6 +1265,51 @@ void EmitBrowserMemoryMetrics(const GlobalMemoryDump::ProcessDump& pmd,
   builder.Record(ukm_recorder);
 }
 
+constexpr std::string_view RendererTypeToString(
+    ProcessMemoryMetricsEmitter::RendererType type) {
+  switch (type) {
+    case ProcessMemoryMetricsEmitter::RendererType::kMainFrameVisible:
+      return "MainFrame.Visible";
+    case ProcessMemoryMetricsEmitter::RendererType::kMainFrameHidden:
+      return "MainFrame.Hidden";
+    case ProcessMemoryMetricsEmitter::RendererType::kNonTabWebUIVisible:
+      return "NonTabWebUI.Visible";
+    case ProcessMemoryMetricsEmitter::RendererType::kNonTabWebUIHidden:
+      return "NonTabWebUI.Hidden";
+    case ProcessMemoryMetricsEmitter::RendererType::kSubframeAdVisible:
+      return "Subframe.Ad.Visible";
+    case ProcessMemoryMetricsEmitter::RendererType::
+        kSubframeAdHiddenOnVisiblePage:
+      return "Subframe.Ad.HiddenOnVisiblePage";
+    case ProcessMemoryMetricsEmitter::RendererType::kSubframeAdOnHiddenPage:
+      return "Subframe.Ad.OnHiddenPage";
+    case ProcessMemoryMetricsEmitter::RendererType::kSubframeNoAdVisible:
+      return "Subframe.NoAd.Visible";
+    case ProcessMemoryMetricsEmitter::RendererType::
+        kSubframeNoAdHiddenOnVisiblePage:
+      return "Subframe.NoAd.HiddenOnVisiblePage";
+    case ProcessMemoryMetricsEmitter::RendererType::kSubframeNoAdOnHiddenPage:
+      return "Subframe.NoAd.OnHiddenPage";
+    case ProcessMemoryMetricsEmitter::RendererType::kBFCache:
+      return "BFCache";
+    case ProcessMemoryMetricsEmitter::RendererType::kPrerender:
+      return "Prerender";
+    case ProcessMemoryMetricsEmitter::RendererType::kWorkerService:
+      return "Worker.Service";
+    case ProcessMemoryMetricsEmitter::RendererType::kWorkerOther:
+      return "Worker.Other";
+    case ProcessMemoryMetricsEmitter::RendererType::
+        kSpeculativeOrPendingDeletion:
+      return "SpeculativeOrPendingDeletion";
+    case ProcessMemoryMetricsEmitter::RendererType::kSpare:
+      return "Spare";
+    case ProcessMemoryMetricsEmitter::RendererType::kEmpty:
+      return "Empty";
+    case ProcessMemoryMetricsEmitter::RendererType::kUnknown:
+      return "Unknown";
+  }
+}
+
 void EmitRendererMemoryMetrics(
     const GlobalMemoryDump::ProcessDump& pmd,
     const ProcessMemoryMetricsEmitter::PageInfo* page_info,
@@ -1268,6 +1317,7 @@ void EmitRendererMemoryMetrics(
     int number_of_extensions,
     const std::optional<base::TimeDelta>& uptime,
     FirstPartyNtpState ntp_state,
+    ProcessMemoryMetricsEmitter::RendererType renderer_type,
     bool record_uma) {
   // If the renderer doesn't host a single page, no page_info will be passed in,
   // and there's no single URL to associate its memory with.
@@ -1285,6 +1335,10 @@ void EmitRendererMemoryMetrics(
   EmitProcessUmaAndUkm(pmd, process_type, uptime, record_uma, &builder);
 
   if (record_uma && number_of_extensions == 0) {
+    MEMORY_METRICS_HISTOGRAM_MB(
+        base::StrCat({"Memory.Renderer.PrivateMemoryFootprint.ByType.",
+                      RendererTypeToString(renderer_type)}),
+        pmd.os_dump().private_footprint_kb / kKiB);
     switch (ntp_state) {
       case FirstPartyNtpState::kVisible:
         MEMORY_METRICS_HISTOGRAM_MB(
@@ -1638,10 +1692,12 @@ void ProcessMemoryMetricsEmitter::ReceivedMemoryDump(
             (blink_gc_bytes - blink_gc_allocated_objects_bytes) / kKiB;
 
         int number_of_extensions = GetNumberOfExtensions(pmd.pid());
+        const RendererType renderer_type =
+            process_info ? process_info->renderer_type : RendererType::kUnknown;
         EmitRendererMemoryMetrics(
             pmd, single_page_info, GetUkmRecorder(), number_of_extensions,
             GetProcessUptime(now, process_info), renderer_ntp_state,
-            emit_metrics_for_all_processes);
+            renderer_type, emit_metrics_for_all_processes);
         break;
       }
       case memory_instrumentation::mojom::ProcessType::GPU: {
@@ -1829,6 +1885,135 @@ bool HostsMainFrame(const ProcessNode* process, const PageNode* page) {
   return main_frame->GetProcessNode() == process;
 }
 
+ProcessMemoryMetricsEmitter::RendererType ClassifyRendererProcess(
+    const ProcessNode* process_node) {
+  using RendererType = ProcessMemoryMetricsEmitter::RendererType;
+
+  const auto frame_nodes = process_node->GetFrameNodes();
+
+  bool has_active_frame = false;
+  bool has_active_main_frame = false;
+  bool has_non_webui_active_main_frame = false;
+  bool has_visible_active_main_frame = false;
+  bool has_active_ad_subframe = false;
+  bool has_visible_active_subframe = false;
+  bool has_active_subframe_on_visible_page = false;
+
+  // Inspect active frames hosted in the process.
+  for (const FrameNode* frame_node : frame_nodes) {
+    if (!frame_node->IsActive()) {
+      continue;
+    }
+    has_active_frame = true;
+    const bool is_frame_visible =
+        frame_node->GetVisibility() == FrameNode::Visibility::kVisible;
+    if (frame_node->GetParentOrOuterDocumentOrEmbedder() == nullptr) {
+      has_active_main_frame = true;
+      if (frame_node->GetPageNode()->GetType() !=
+          performance_manager::PageType::kNonTabWebUI) {
+        has_non_webui_active_main_frame = true;
+      }
+      if (is_frame_visible) {
+        has_visible_active_main_frame = true;
+      }
+    } else {
+      if (frame_node->IsAdFrame()) {
+        has_active_ad_subframe = true;
+      }
+      if (is_frame_visible) {
+        has_visible_active_subframe = true;
+      } else if (frame_node->GetPageNode()->IsVisible()) {
+        has_active_subframe_on_visible_page = true;
+      }
+    }
+  }
+
+  // Classify the process based on its active frames, if any.
+  if (has_active_frame) {
+    if (has_active_main_frame) {
+      if (has_non_webui_active_main_frame) {
+        return has_visible_active_main_frame ? RendererType::kMainFrameVisible
+                                             : RendererType::kMainFrameHidden;
+      }
+      return has_visible_active_main_frame ? RendererType::kNonTabWebUIVisible
+                                           : RendererType::kNonTabWebUIHidden;
+    }
+    if (has_active_ad_subframe) {
+      if (has_visible_active_subframe) {
+        return RendererType::kSubframeAdVisible;
+      }
+      return has_active_subframe_on_visible_page
+                 ? RendererType::kSubframeAdHiddenOnVisiblePage
+                 : RendererType::kSubframeAdOnHiddenPage;
+    }
+    if (has_visible_active_subframe) {
+      return RendererType::kSubframeNoAdVisible;
+    }
+    return has_active_subframe_on_visible_page
+               ? RendererType::kSubframeNoAdHiddenOnVisiblePage
+               : RendererType::kSubframeNoAdOnHiddenPage;
+  }
+
+  // Classify based on BFCache or prerender frames, if any. Checked before
+  // workers because a BFCached or prerendered document can keep dedicated or
+  // shared workers alive in the same process.
+  if (!frame_nodes.empty()) {
+    bool has_prerender_frame = false;
+    for (const FrameNode* frame_node : frame_nodes) {
+      const performance_manager::RenderFrameHostProxy& rfh_proxy =
+          frame_node->GetRenderFrameHostProxy();
+      if (!rfh_proxy.is_valid()) {
+        continue;
+      }
+      if (content::RenderFrameHost* rfh = rfh_proxy.Get()) {
+        // Use IsInLifecycleState() rather than GetLifecycleState(), which
+        // crashes on speculative RenderFrameHosts.
+        if (rfh->IsInLifecycleState(content::RenderFrameHost::LifecycleState::
+                                        kInBackForwardCache)) {
+          return RendererType::kBFCache;
+        }
+        if (rfh->IsInLifecycleState(
+                content::RenderFrameHost::LifecycleState::kPrerendering)) {
+          has_prerender_frame = true;
+        }
+      }
+    }
+    if (has_prerender_frame) {
+      return RendererType::kPrerender;
+    }
+  }
+
+  // Classify the process based on its workers, if any.
+  const auto worker_nodes = process_node->GetWorkerNodes();
+  if (!worker_nodes.empty()) {
+    for (const performance_manager::WorkerNode* worker_node : worker_nodes) {
+      if (worker_node->GetWorkerType() ==
+          performance_manager::WorkerNode::WorkerType::kService) {
+        return RendererType::kWorkerService;
+      }
+    }
+    return RendererType::kWorkerOther;
+  }
+
+  // Classify based on remaining inactive frames (speculative or pending
+  // deletion).
+  if (!frame_nodes.empty()) {
+    return RendererType::kSpeculativeOrPendingDeletion;
+  }
+
+  // Classify a process with no frames or workers.
+  const performance_manager::RenderProcessHostProxy& rph_proxy =
+      process_node->GetRenderProcessHostProxy();
+  if (rph_proxy.is_valid()) {
+    if (content::RenderProcessHost* rph = rph_proxy.Get();
+        rph && rph->IsSpare()) {
+      return RendererType::kSpare;
+    }
+  }
+
+  return RendererType::kEmpty;
+}
+
 }  // namespace
 
 absl::flat_hash_map<base::ProcessId, ProcessMemoryMetricsEmitter::ProcessInfo>
@@ -1870,6 +2055,8 @@ ProcessMemoryMetricsEmitter::GetProcessToPageInfoMap(
     if (process_node->GetProcessType() != content::PROCESS_TYPE_RENDERER) {
       continue;
     }
+
+    process_info.renderer_type = ClassifyRendererProcess(process_node);
 
     base::flat_set<const PageNode*> page_nodes =
         performance_manager::GraphOperations::GetAssociatedPageNodes(

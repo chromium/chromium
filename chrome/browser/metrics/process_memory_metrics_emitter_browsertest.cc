@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <set>
+#include <string_view>
+#include <vector>
 
 #include "base/barrier_closure.h"
 #include "base/feature_list.h"
@@ -18,6 +20,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/tracing/trace_event_analyzer.h"
 #include "base/threading/thread_restrictions.h"
@@ -32,10 +35,17 @@
 #include "chrome/test/base/tracing.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/network_service_util.h"
+#include "content/public/browser/preloading_trigger_type.h"
+#include "content/public/browser/prerender_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/site_instance.h"
+#include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/scoped_accessibility_mode_override.h"
 #include "content/public/test/test_utils.h"
 #include "extensions/buildflags/buildflags.h"
@@ -48,6 +58,7 @@
 #include "services/resource_coordinator/public/cpp/memory_instrumentation/os_metrics.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
@@ -928,3 +939,115 @@ IN_PROC_BROWSER_TEST_F(ProcessMemoryMetricsEmitterTest,
       "Memory.Experimental.Browser2.Custom.AXPlatformWinGhostNodeCount");
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+IN_PROC_BROWSER_TEST_F(ProcessMemoryMetricsEmitterTest,
+                       RendererPrivateMemoryFootprintByType) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+
+  // Navigate to a.com and spawn a dedicated worker, then navigate cross-site
+  // to b.com so a.com's renderer (with its frozen dedicated worker) enters
+  // BackForwardCache while b.com's renderer hosts the active MainFrame.
+  const GURL url_a = embedded_test_server()->GetURL("a.com", "/title1.html");
+  const GURL url_b = embedded_test_server()->GetURL("b.com", "/title2.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url_a));
+  ASSERT_EQ("ready", content::EvalJs(web_contents, R"(
+    new Promise((resolve) => {
+      const blob = new Blob(['postMessage("ready");'],
+                            {type: 'application/javascript'});
+      window.worker = new Worker(URL.createObjectURL(blob));
+      window.worker.onmessage = (e) => resolve(e.data);
+    });
+  )"));
+  content::RenderFrameHostWrapper rfh_a(web_contents->GetPrimaryMainFrame());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url_b));
+  if (content::BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    ASSERT_FALSE(rfh_a.IsDestroyed());
+    ASSERT_TRUE(rfh_a->IsInLifecycleState(
+        content::RenderFrameHost::LifecycleState::kInBackForwardCache));
+  }
+
+  // Trigger an embedder prerender for c.com in a dedicated renderer process.
+  const GURL url_c = embedded_test_server()->GetURL("c.com", "/title3.html");
+  std::unique_ptr<content::PrerenderHandle> prerender_handle =
+      content::test::PrerenderTestHelper::AddEmbedderTriggeredPrerenderAsync(
+          *web_contents, url_c, content::PreloadingTriggerType::kEmbedder,
+          "DirectURLInput",
+          ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                    ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
+  ASSERT_TRUE(prerender_handle);
+  content::test::PrerenderTestHelper::WaitForPrerenderLoadCompletion(
+      *web_contents, url_c);
+
+  // Warm up a spare renderer (or reuse an existing one) and wait until its OS
+  // process is ready so it is included in the memory dump.
+  auto& spare_manager = content::SpareRenderProcessHostManager::Get();
+  spare_manager.WarmupSpare(profile());
+  ASSERT_FALSE(spare_manager.GetSpares().empty());
+  content::RenderProcessHost* spare_rph = spare_manager.GetSpares().front();
+  ASSERT_TRUE(spare_rph->IsSpare());
+  if (!spare_rph->IsReady()) {
+    base::RunLoop spare_ready_loop;
+    spare_rph->PostTaskWhenProcessIsReady(spare_ready_loop.QuitClosure());
+    spare_ready_loop.Run();
+  }
+
+  std::vector<std::string_view> expected_histograms = {
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.MainFrame.Visible",
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Prerender",
+      "Memory.Renderer.PrivateMemoryFootprint.ByType.Spare",
+  };
+  if (content::BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    expected_histograms.push_back(
+        "Memory.Renderer.PrivateMemoryFootprint.ByType.BFCache");
+  }
+
+  std::unique_ptr<base::HistogramTester> histogram_tester;
+  auto get_num_samples = [&](std::string_view name) {
+    return histogram_tester->GetAllSamples(name).size();
+  };
+
+  // Poll until all expected renderers have registered with
+  // memory_instrumentation and are included in the global memory dump.
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    histogram_tester = std::make_unique<base::HistogramTester>();
+    base::RunLoop run_loop;
+    auto emitter = base::MakeRefCounted<ProcessMemoryMetricsEmitterFake>(
+        run_loop.QuitClosure(), test_ukm_recorder_.get());
+    emitter->FetchAndEmitProcessMemoryMetrics();
+    run_loop.Run();
+    return std::ranges::all_of(expected_histograms, [&](std::string_view name) {
+      return get_num_samples(name) >= 1u;
+    });
+  }));
+
+  for (std::string_view name : expected_histograms) {
+    EXPECT_GE(get_num_samples(name), 1u) << name;
+  }
+  if (content::BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    // a.com's BFCached renderer hosts a frozen dedicated worker, so it must be
+    // classified under BFCache rather than Worker.Other.
+    EXPECT_EQ(get_num_samples(
+                  "Memory.Renderer.PrivateMemoryFootprint.ByType.Worker.Other"),
+              0u);
+  }
+
+  // Verify 1:1 partition: total samples across all ByType variants must equal
+  // Memory.Renderer.PrivateMemoryFootprint.
+  const base::HistogramTester::CountsMap by_type_counts =
+      histogram_tester->GetTotalCountsForPrefix(
+          "Memory.Renderer.PrivateMemoryFootprint.ByType.");
+  base::HistogramBase::Count32 by_type_total = 0;
+  for (const auto& [name, count] : by_type_counts) {
+    by_type_total += count;
+  }
+  std::unique_ptr<base::HistogramSamples> renderer_pmf_samples =
+      histogram_tester->GetHistogramSamplesSinceCreation(
+          "Memory.Renderer.PrivateMemoryFootprint");
+  ASSERT_TRUE(renderer_pmf_samples);
+  EXPECT_EQ(renderer_pmf_samples->TotalCount(), by_type_total);
+}

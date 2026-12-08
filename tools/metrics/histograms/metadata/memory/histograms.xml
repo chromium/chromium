@@ -2845,6 +2845,84 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Memory.Renderer.PrivateMemoryFootprint.ByType.{RendererType}"
+    units="MB" expires_after="2027-12-01">
+  <owner>fdoray@chromium.org</owner>
+  <owner>catan-team@chromium.org</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    A rough estimate of the private memory footprint of a renderer process
+    classified as {RendererType} at the time the memory dump is requested.
+    Partitions Memory.Renderer.PrivateMemoryFootprint into mutually exclusive
+    renderer types (excluding extension processes, which are recorded under
+    Memory.Extension.PrivateMemoryFootprint).
+
+    Recorded at Poisson sampled time intervals with a mean of 5 minutes on
+    Android and 30 minutes on other platforms.
+  </summary>
+<!-- LINT.IfChange(RendererProcessType) -->
+
+  <token key="RendererType">
+    <variant name="BFCache"
+        summary="no active frames; at least one frame in BackForwardCache"/>
+    <variant name="Empty"
+        summary="no frames, no workers, and not a spare renderer"/>
+    <variant name="MainFrame.Hidden"
+        summary="at least one active outermost main frame not exclusively in
+                 NonTabWebUI pages, none visible"/>
+    <variant name="MainFrame.Visible"
+        summary="at least one active outermost main frame not exclusively in
+                 NonTabWebUI pages, with at least one visible"/>
+    <variant name="NonTabWebUI.Hidden"
+        summary="at least one active outermost main frame, all belonging to
+                 NonTabWebUI pages, none visible"/>
+    <variant name="NonTabWebUI.Visible"
+        summary="at least one active outermost main frame, all belonging to
+                 NonTabWebUI pages, with at least one visible"/>
+    <variant name="Prerender"
+        summary="no active frames or BFCache frames; at least one
+                 prerendering frame"/>
+    <variant name="Spare"
+        summary="no frames or workers; spare renderer process"/>
+    <variant name="SpeculativeOrPendingDeletion"
+        summary="no active, BFCache, or prerender frames, and no workers;
+                 hosts remaining inactive frames (speculative or pending
+                 deletion)"/>
+    <variant name="Subframe.Ad.HiddenOnVisiblePage"
+        summary="no active outermost main frame; at least one active ad
+                 subframe; none visible, but at least one is on a visible
+                 page"/>
+    <variant name="Subframe.Ad.OnHiddenPage"
+        summary="no active outermost main frame; at least one active ad
+                 subframe; all active frames are on hidden pages"/>
+    <variant name="Subframe.Ad.Visible"
+        summary="no active outermost main frame; at least one active ad
+                 subframe; at least one active frame is visible"/>
+    <variant name="Subframe.NoAd.HiddenOnVisiblePage"
+        summary="no active outermost main frame; at least one active subframe
+                 and none are ad frames; none visible, but at least one is on
+                 a visible page"/>
+    <variant name="Subframe.NoAd.OnHiddenPage"
+        summary="no active outermost main frame; at least one active subframe
+                 and none are ad frames; all active frames are on hidden
+                 pages"/>
+    <variant name="Subframe.NoAd.Visible"
+        summary="no active outermost main frame; at least one active subframe
+                 and none are ad frames; at least one active frame is visible"/>
+    <variant name="Unknown"
+        summary="renderer process missing from the PerformanceManager graph
+                 snapshot taken when requesting the dump"/>
+    <variant name="Worker.Other"
+        summary="no active, BFCache, or prerender frames, and no service
+                 workers; hosts a dedicated or shared worker"/>
+    <variant name="Worker.Service"
+        summary="no active, BFCache, or prerender frames; at least one
+                 service worker"/>
+  </token>
+<!-- LINT.ThenChange(//chrome/browser/metrics/process_memory_metrics_emitter.h:RendererProcessType) -->
+
+</histogram>
+
 <histogram
     name="Memory.Renderer.PrivateMemoryFootprint.{RendererLifecycleState}"
     units="MB" expires_after="2027-04-01">
