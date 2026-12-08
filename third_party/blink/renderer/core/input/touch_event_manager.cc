@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/input/touch_event_manager.h"
 
 #include <array>
+#include <cmath>
 #include <memory>
 
 #include "third_party/blink/public/common/input/web_coalesced_input_event.h"
@@ -277,10 +278,14 @@ Touch* TouchEventManager::CreateDomTouch(
       gfx::SizeF(transformed_event.width / 2.f, transformed_event.height / 2.f),
       scale_factor);
 
+  // WebPointerProperties::force uses NaN when force is unsupported, but
+  // Touch.force must be 0 when unknown per the Touch Events spec.
+  const float force =
+      std::isnan(transformed_event.force) ? 0.0f : transformed_event.force;
   return MakeGarbageCollected<Touch>(
       target_frame, touch_node, point_attr->event_.id,
       transformed_event.PositionInScreen(), document_point, adjusted_radius,
-      transformed_event.rotation_angle, transformed_event.force);
+      transformed_event.rotation_angle, force);
 }
 
 WebCoalescedInputEvent TouchEventManager::GenerateWebCoalescedInputEvent() {

@@ -4,9 +4,13 @@
 
 #include "third_party/blink/renderer/core/input/touch_event_manager.h"
 
+#include <limits>
+#include <optional>
+
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/events/pointer_event.h"
 #include "third_party/blink/renderer/core/events/touch_event.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
@@ -52,6 +56,26 @@ class CheckEventListenerCallback final : public NativeEventListener {
 
  private:
   bool event_received_ = false;
+};
+
+class RecordForceListener final : public NativeEventListener {
+ public:
+  void Invoke(ExecutionContext*, Event* event) override {
+    if (auto* touch_event = DynamicTo<TouchEvent>(event)) {
+      ASSERT_GT(touch_event->changedTouches()->length(), 0u);
+      touch_force = touch_event->changedTouches()->item(0)->force();
+    } else if (auto* pointer_event = DynamicTo<PointerEvent>(event)) {
+      pointer_pressure = pointer_event->pressure();
+    }
+  }
+
+  void Reset() {
+    touch_force.reset();
+    pointer_pressure.reset();
+  }
+
+  std::optional<float> touch_force;
+  std::optional<float> pointer_pressure;
 };
 
 TEST_F(TouchEventManagerTest, LostTouchDueToInnerIframeRemove) {
@@ -217,6 +241,52 @@ TEST_F(TouchEventManagerTest, IntraFlushShadowRemovalDoesNotLeak) {
         << (target && target->ToNode() ? target->ToNode()->DebugName()
                                        : String("null"));
   }
+}
+
+TEST_F(TouchEventManagerTest, TouchForceNormalization) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <body style='padding: 0px; width: 400px; height: 400px;'></body>
+  )HTML");
+
+  auto* listener = MakeGarbageCollected<RecordForceListener>();
+  for (const auto& type :
+       {event_type_names::kTouchstart, event_type_names::kTouchmove,
+        event_type_names::kTouchend, event_type_names::kPointerdown,
+        event_type_names::kPointermove, event_type_names::kPointerup}) {
+    GetDocument().body()->addEventListener(type, listener);
+  }
+
+  auto dispatch = [&](WebInputEvent::Type type, float force,
+                      int modifiers = WebInputEvent::kLeftButtonDown) {
+    listener->Reset();
+    WebPointerEvent event = CreateTouchPointerEvent(type);
+    event.force = force;
+    event.moved_beyond_slop_region = true;
+    event.SetModifiers(modifiers);
+    GetEventHandler().HandlePointerEvent(event, Vector<WebPointerEvent>(),
+                                         Vector<WebPointerEvent>());
+    GetEventHandler().DispatchBufferedTouchEvents();
+  };
+
+  const float kNaN = std::numeric_limits<float>::quiet_NaN();
+
+  // Unknown (NaN) force normalizes to 0 in Touch.force, while
+  // PointerEvent.pressure reports 0.5 while active and 0 on release.
+  dispatch(WebInputEvent::Type::kPointerDown, kNaN);
+  EXPECT_EQ(listener->pointer_pressure, 0.5f);
+  EXPECT_EQ(listener->touch_force, 0.0f);
+
+  // Known finite force passes through unchanged.
+  dispatch(WebInputEvent::Type::kPointerMove, 0.42f);
+  EXPECT_EQ(listener->pointer_pressure, 0.42f);
+  EXPECT_EQ(listener->touch_force, 0.42f);
+
+  dispatch(WebInputEvent::Type::kPointerUp, kNaN, WebInputEvent::kNoModifiers);
+  EXPECT_EQ(listener->pointer_pressure, 0.0f);
+  EXPECT_EQ(listener->touch_force, 0.0f);
 }
 
 }  // namespace blink
