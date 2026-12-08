@@ -646,8 +646,6 @@ bool IsAccessTokenRequiredForFeature(ModelBasedCapabilityKey feature) {
     case ModelBasedCapabilityKey::kContextualCueing:
     case ModelBasedCapabilityKey::kUpdaterChat:
     case ModelBasedCapabilityKey::kContextHub:
-    case ModelBasedCapabilityKey::kReadAloudSynthesize:
-    case ModelBasedCapabilityKey::kReadAloudGenerateText:
     case ModelBasedCapabilityKey::kSmartSelectionSuggestions:
     case ModelBasedCapabilityKey::kTtc:
     case ModelBasedCapabilityKey::kQuickAnswers:
@@ -664,6 +662,10 @@ bool IsAccessTokenRequiredForFeature(ModelBasedCapabilityKey feature) {
     case ModelBasedCapabilityKey::kPasswordChangeSubmission:
       return !base::FeatureList::IsEnabled(
           features::kOptimizationGuideBypassPasswordChangeAuth);
+    case ModelBasedCapabilityKey::kReadAloudSynthesize:
+    case ModelBasedCapabilityKey::kReadAloudGenerateText:
+      return !base::FeatureList::IsEnabled(
+          features::kOptimizationGuideBypassReadAloudAuth);
   }
 }
 

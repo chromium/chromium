@@ -8,8 +8,10 @@
 
 #include "base/command_line.h"
 #include "base/test/scoped_command_line.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test.pb.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/core/optimization_guide_util.h"
 #include "components/optimization_guide/proto/model_execution.pb.h"
 #include "net/http/http_request_headers.h"
@@ -123,6 +125,25 @@ TEST(RemoteModelExecutionCommonTest, AppendHeadersIfNeededWithSwitch) {
 
   EXPECT_TRUE(request.headers.HasHeader(
       kOptimizationGuideModelExecutionDebugLogsHeaderKey));
+}
+
+TEST(RemoteModelExecutionCommonTest,
+     IsAccessTokenRequiredForReadAloudDefaultRequiresToken) {
+  EXPECT_TRUE(IsAccessTokenRequiredForFeature(
+      ModelBasedCapabilityKey::kReadAloudSynthesize));
+  EXPECT_TRUE(IsAccessTokenRequiredForFeature(
+      ModelBasedCapabilityKey::kReadAloudGenerateText));
+}
+
+TEST(RemoteModelExecutionCommonTest,
+     IsAccessTokenRequiredForReadAloudBypassFlagSkipsToken) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kOptimizationGuideBypassReadAloudAuth);
+
+  EXPECT_FALSE(IsAccessTokenRequiredForFeature(
+      ModelBasedCapabilityKey::kReadAloudSynthesize));
+  EXPECT_FALSE(IsAccessTokenRequiredForFeature(
+      ModelBasedCapabilityKey::kReadAloudGenerateText));
 }
 
 }  // namespace
