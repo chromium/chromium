@@ -38,6 +38,10 @@ class LoginHandlerAndroid : public LoginHandler {
                      std::move(auth_required_callback)) {}
 
   ~LoginHandlerAndroid() override {
+    // Unregister and invalidate weak pointers before closing the dialog so
+    // re-entrant callbacks cannot observe this handler while it is being
+    // destroyed.
+    PrepareForDestruction();
     // LoginHandler cannot call CloseDialog because the subclass will already
     // have been destructed.
     CloseDialog();
