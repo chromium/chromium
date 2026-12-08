@@ -149,6 +149,7 @@ optimize_ts("navigation_listeners_js") {
 source_set("wk_navigation_util") {
   deps = [
     "//base",
+    "//ios/web:navigation_resources",
     "//ios/web/common",
     "//ios/web/public",
     "//url",

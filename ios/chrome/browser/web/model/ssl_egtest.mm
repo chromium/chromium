@@ -54,6 +54,27 @@
   [ChromeEarlGrey waitForWebStateContainingText:"Echo"];
 }
 
+// Tests reloading a bad SSL interstitial (which commits via
+// `loadHTMLString:baseURL:` without `dontLoad`) and proceeding without a UIKit
+// touch, matching VoiceOver and keyboard activations where
+// `is_user_interacting()` is false.
+- (void)testReloadBadSSLAndProceedWithoutTouch {
+  // Clear the initial interstitial DOM so the subsequent text wait confirms
+  // the reloaded error page committed and injected its HTML.
+  [ChromeEarlGrey
+      evaluateJavaScriptForSideEffect:@"document.body.textContent = '';"];
+  [ChromeEarlGrey reload];
+  [ChromeEarlGrey waitForWebStateContainingText:l10n_util::GetStringUTF8(
+                                                    IDS_SSL_V2_HEADING)];
+
+  // Trigger "Details" and "Proceed" via JavaScript without touching the
+  // WebView.
+  [ChromeEarlGrey evaluateJavaScriptForSideEffect:
+                      @"document.getElementById('details-button').click();"
+                       "document.getElementById('proceed-link').click();"];
+  [ChromeEarlGrey waitForWebStateContainingText:"Echo"];
+}
+
 // Tests loading a bad ssl page and tapping "Back to safety". The bad ssl page
 // is loaded from the NTP to prevent https://crbug.com/1067250 from regressing.
 TAG_SMOKE_TEST(SSLTestCase, testBackToSafetyFromBadSSL);

@@ -44,6 +44,7 @@ source_set("unit_tests") {
     "//base",
     "//ios/web",
     "//ios/web/public/js_messaging",
+    "//ios/web/public/test:util",
     "//ios/web/public/test/fakes",
     "//testing/gtest",
     "//url",

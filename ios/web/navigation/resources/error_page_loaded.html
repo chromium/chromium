@@ -16,6 +16,13 @@
           window.onpageshow = load;
         }, {once: true});
       } else {
+        // Reload if this document is restored from the back-forward cache,
+        // where this inline script does not re-run.
+        window.addEventListener('pageshow', function(event) {
+          if (event.persisted) {
+            load();
+          }
+        });
         load();
       }
     </script>

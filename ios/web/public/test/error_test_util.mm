@@ -4,13 +4,16 @@
 
 #import "ios/web/public/test/error_test_util.h"
 
+#import "base/check.h"
 #import "base/ios/ios_util.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "ios/net/protocol_handler_util.h"
+#import "ios/web/navigation/crw_error_page_helper.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/util/error_translation_util.h"
+#import "net/base/apple/url_conversions.h"
 #import "net/base/net_errors.h"
 #import "url/gurl.h"
 
@@ -72,6 +75,20 @@ std::string GetErrorText(WebState* web_state,
                             "%d otr: %d cert_status: %d",
                             web_state, url.spec().c_str(), error_text.c_str(),
                             is_post, is_off_the_record, cert_status);
+}
+
+GURL CreateErrorPageFileURL(const GURL& failed_url) {
+  CHECK(failed_url.is_valid());
+  NSURL* ns_failed_url = net::NSURLWithGURL(failed_url);
+  CHECK(ns_failed_url);
+  NSDictionary* user_info = @{
+    NSURLErrorFailingURLErrorKey : ns_failed_url,
+  };
+  NSError* error = [NSError errorWithDomain:NSURLErrorDomain
+                                       code:NSURLErrorBadURL
+                                   userInfo:user_info];
+  CRWErrorPageHelper* helper = [[CRWErrorPageHelper alloc] initWithError:error];
+  return net::GURLWithNSURL(helper.errorPageFileURL);
 }
 
 }  // namespace testing

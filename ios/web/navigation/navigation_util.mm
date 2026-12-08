@@ -5,6 +5,7 @@
 #import "ios/web/public/navigation/navigation_util.h"
 
 #import "base/strings/utf_string_conversions.h"
+#import "ios/web/navigation/crw_error_page_helper.h"
 #import "ios/web/navigation/proto_util.h"
 #import "ios/web/public/session/proto/metadata.pb.h"
 #import "ios/web/public/session/proto/navigation.pb.h"
@@ -82,6 +83,10 @@ proto::WebStateStorage CreateWebStateStorage(
   page_metadata.set_page_url(virtual_url.empty() ? item.url() : virtual_url);
 
   return storage;
+}
+
+bool IsErrorPageFileURL(const GURL& url) {
+  return [CRWErrorPageHelper isErrorPageFileURL:url];
 }
 
 }  // namespace web

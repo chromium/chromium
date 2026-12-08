@@ -4,9 +4,14 @@
 
 #import "ios/components/security_interstitials/ios_security_interstitial_java_script_feature.h"
 
+#import <optional>
+
 #import "base/strings/string_number_conversions.h"
 #import "ios/components/security_interstitials/ios_blocking_page_tab_helper.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/navigation/navigation_util.h"
+#import "url/gurl.h"
+#import "url/origin.h"
 
 namespace security_interstitials {
 
@@ -45,16 +50,17 @@ void IOSSecurityInterstitialJavaScriptFeature::ScriptMessageReceived(
     return;
   }
 
-  // Security interstitials are committed at local file:// URLs. Ignore
-  // messages sent from web origins (e.g., http:// or https://).
-  if (!script_message.request_url() ||
-      !script_message.request_url()->SchemeIsFile()) {
-    return;
-  }
-
-  // Interstitial commands are only sent in response to user taps on the
-  // interstitial page.
-  if (!script_message.is_user_interacting()) {
+  // Security interstitials are committed at `ios/web`'s local error page
+  // `file://` URL. Ignore messages sent from web origins or arbitrary
+  // `file://` URLs, or when the committed security origin does not match the
+  // request URL.
+  // Do not gate on `is_user_interacting()`: it relies on UIKit touch tracking
+  // (`CRWTouchTrackingRecognizer`) and is false for VoiceOver, Switch Control,
+  // Voice Control, and external keyboard activations.
+  const std::optional<GURL> request_url = script_message.request_url();
+  if (!request_url || !web::IsErrorPageFileURL(*request_url) ||
+      !script_message.security_origin().IsSameOriginWith(
+          url::Origin::Create(*request_url))) {
     return;
   }
 

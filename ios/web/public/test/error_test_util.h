@@ -46,6 +46,10 @@ std::string GetErrorText(WebState* web_state,
                          bool is_off_the_record,
                          net::CertStatus cert_status);
 
+// Returns the local error page `file://` URL that `ios/web` generates for
+// `failed_url`. `failed_url` must be valid.
+GURL CreateErrorPageFileURL(const GURL& failed_url);
+
 }  // namespace testing
 }  // namespace web
 
