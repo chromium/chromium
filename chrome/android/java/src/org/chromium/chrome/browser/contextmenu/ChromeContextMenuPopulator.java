@@ -535,18 +535,21 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
 
     @VisibleForTesting
     boolean shouldShowAskGeminiForLink() {
-        return UrlUtilities.isHttpOrHttps(mParams.getLinkUrl())
+        return mMode == ContextMenuMode.NORMAL
+                && UrlUtilities.isHttpOrHttps(mParams.getLinkUrl())
                 && GlicContextMenuUtils.shouldShowAskGeminiForLink(getProfile(), mContext);
     }
 
     @VisibleForTesting
     boolean shouldShowAskGeminiForPage() {
-        return GlicContextMenuUtils.shouldShowAskGeminiForPage(getProfile(), mContext);
+        return mMode == ContextMenuMode.NORMAL
+                && GlicContextMenuUtils.shouldShowAskGeminiForPage(getProfile(), mContext);
     }
 
     @VisibleForTesting
     boolean shouldShowAskGeminiForImage() {
-        return GlicContextMenuUtils.shouldShowAskGeminiForImage(getProfile());
+        return mMode == ContextMenuMode.NORMAL
+                && GlicContextMenuUtils.shouldShowAskGeminiForImage(getProfile());
     }
 
     /** Returns the Glic invocation source of the "Ask Gemini" item for this menu's target. */

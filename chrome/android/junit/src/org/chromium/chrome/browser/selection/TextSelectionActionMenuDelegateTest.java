@@ -119,6 +119,7 @@ public class TextSelectionActionMenuDelegateTest {
         when(mGlicMetricsJni.getMetricsInfix(any())).thenReturn("Consumer");
 
         mTab = MockTab.createAndInitialize(1, mProfile);
+        mTab.setIsTabInBrowser(true);
         mTab.setUrl(new GURL("https://example.com"));
         mTab.getUserDataHost().setUserData(ReaderModeManager.class, mReaderModeManager);
 
@@ -404,6 +405,21 @@ public class TextSelectionActionMenuDelegateTest {
                         /* isSelectionPassword= */ false,
                         /* isSelectionReadOnly= */ true,
                         /* selectedText= */ "test");
+
+        assertNull(findItem(items, R.id.contextmenu_ask_gemini));
+    }
+
+    @Test
+    public void testAskGemini_notShownWhenNotInBrowser() {
+        enableAskGeminiForSelection();
+        mTab.setIsTabInBrowser(false);
+
+        List<SelectionMenuItem> items =
+                mDelegate.getAdditionalMenuItems(
+                        MenuType.FLOATING,
+                        /* isSelectionPassword= */ false,
+                        /* isSelectionReadOnly= */ false,
+                        /* selectedText= */ "selected text");
 
         assertNull(findItem(items, R.id.contextmenu_ask_gemini));
     }

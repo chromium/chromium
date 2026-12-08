@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.contextmenu;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -23,9 +24,11 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.TriState;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.blink_public.common.ContextMenuDataMediaFlags;
 import org.chromium.blink_public.common.ContextMenuDataMediaType;
@@ -34,6 +37,7 @@ import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulator.Contex
 import org.chromium.chrome.browser.download.DownloadUtils;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
@@ -59,6 +63,7 @@ import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 /** Robolectric unit tests for {@link ChromeContextMenuPopulator} Glic entry point metrics. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -111,11 +116,16 @@ public class ChromeContextMenuPopulatorUnitTest {
     }
 
     private ChromeContextMenuPopulator createPopulator(ContextMenuParams params) {
+        return createPopulator(ContextMenuMode.NORMAL, params);
+    }
+
+    private ChromeContextMenuPopulator createPopulator(
+            @ContextMenuMode int mode, ContextMenuParams params) {
         return new ChromeContextMenuPopulator(
                 mItemDelegate,
                 () -> mShareDelegate,
                 List.of(),
-                ContextMenuMode.NORMAL,
+                mode,
                 ContextUtils.getApplicationContext(),
                 params,
                 mNativeDelegate);
@@ -345,5 +355,53 @@ public class ChromeContextMenuPopulatorUnitTest {
 
         verify(mGlicKeyedService).invoke(mTab, GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK);
         watcher.assertExpected();
+    }
+
+    private void assertHiddenOutsideNormalMode(
+            ContextMenuParams params, Predicate<ChromeContextMenuPopulator> shouldShow) {
+        assertFalse(shouldShow.test(createPopulator(ContextMenuMode.CUSTOM_TAB, params)));
+        assertFalse(shouldShow.test(createPopulator(ContextMenuMode.WEB_APP, params)));
+        assertFalse(shouldShow.test(createPopulator(ContextMenuMode.NETWORK_BOUND_TAB, params)));
+        assertFalse(shouldShow.test(createPopulator(ContextMenuMode.THIN_WEB_VIEW, params)));
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU, ChromeFeatureList.TAB_BOTTOM_SHEET})
+    public void testShouldShowAskGeminiForLink_hiddenOutsideNormalMode() {
+        GlicEnabling.setEnabledForTesting(true);
+        ContextMenuParams params = createLinkParams();
+
+        assertTrue(createPopulator(ContextMenuMode.NORMAL, params).shouldShowAskGeminiForLink());
+        assertHiddenOutsideNormalMode(
+                params, ChromeContextMenuPopulator::shouldShowAskGeminiForLink);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":show_on_page/true",
+        ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL,
+    })
+    public void testShouldShowAskGeminiForPage_hiddenOutsideNormalMode() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        GlicEnabling.setEnabledForTesting(true);
+        ContextMenuParams params = createPageParams(JUnitTestGURLs.EXAMPLE_URL);
+
+        assertTrue(createPopulator(ContextMenuMode.NORMAL, params).shouldShowAskGeminiForPage());
+        assertHiddenOutsideNormalMode(
+                params, ChromeContextMenuPopulator::shouldShowAskGeminiForPage);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":show_on_image_mobile/true",
+        ChromeFeatureList.TAB_BOTTOM_SHEET,
+    })
+    public void testShouldShowAskGeminiForImage_hiddenOutsideNormalMode() {
+        GlicEnabling.setEnabledForTesting(true);
+        ContextMenuParams params = createImageParams();
+
+        assertTrue(createPopulator(ContextMenuMode.NORMAL, params).shouldShowAskGeminiForImage());
+        assertHiddenOutsideNormalMode(
+                params, ChromeContextMenuPopulator::shouldShowAskGeminiForImage);
     }
 }

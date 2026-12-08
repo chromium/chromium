@@ -390,7 +390,7 @@ public class TextSelectionActionMenuDelegate implements SelectionActionMenuDeleg
     private boolean shouldShowAskGeminiForSelection(
             boolean isSelectionPassword, String selectedText) {
         if (TextUtils.isEmpty(selectedText) || isSelectionPassword) return false;
-        if (mTab.isDestroyed()) return false;
+        if (mTab.isDestroyed() || !mTab.isTabInBrowser()) return false;
         return GlicContextMenuUtils.shouldShowAskGeminiForSelection(
                 mTab.getProfile(), mTab.getContext());
     }
