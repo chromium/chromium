@@ -3391,14 +3391,8 @@ are declared in tools/grit/grit_args.gni.
       <message name="IDS_INSTALL_PWA_DIALOG_INSTALLING" desc="Text shown when the app is installing.">
         Installing app…
       </message>
-      <message name="IDS_WEB_APP_DETAILED_INSTALL_DIALOG_DESCRIPTION_TITLE" desc="Title above app description to explain the content below is from this app">
-        From the app
-      </message>
       <message name="IDS_DIY_APP_INSTALL_DIALOG_TITLE" desc="Title of the DIY app install dialog">
         Install this page as an app
-      </message>
-      <message name="IDS_DIY_APP_INSTALL_DIALOG_SUBTITLE" desc="Subtitle of the DIY app install dialog containing information about how the app opens">
-        Apps open in a window
       </message>
       <message name="IDS_WEB_APP_INSTALL_PIN_TO_SHELF" desc="Checkbox label to pin the web app to the shelf during installation.">
         Pin to shelf

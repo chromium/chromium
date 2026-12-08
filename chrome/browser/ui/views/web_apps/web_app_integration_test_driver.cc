@@ -1480,10 +1480,6 @@ void WebAppIntegrationTestDriver::InstallMenuOption(Site site) {
   BrowserAddedWaiter browser_added_waiter;
   WebAppTestInstallWithOsHooksObserver install_observer(profile());
   install_observer.BeginListening();
-  base::AutoReset<web_app::InstallDialogDeactivateAction>
-      dont_close_bubble_on_deactivate =
-          web_app::SetPwaInstallationDialogDeactivateActionForTesting(
-              web_app::InstallDialogDeactivateAction::kKeepOpen);
 
   CHECK(chrome::ExecuteCommand(browser(), IDC_INSTALL_PWA));
 
@@ -1549,11 +1545,6 @@ void WebAppIntegrationTestDriver::InstallOmniboxIcon(InstallableSite site) {
         app_id = installed_app_id;
         run_loop.Quit();
       }));
-
-  base::AutoReset<web_app::InstallDialogDeactivateAction>
-      dont_close_bubble_on_deactivate =
-          web_app::SetPwaInstallationDialogDeactivateActionForTesting(
-              web_app::InstallDialogDeactivateAction::kKeepOpen);
 
   BrowserAddedWaiter browser_added_waiter;
   ASSERT_TRUE(

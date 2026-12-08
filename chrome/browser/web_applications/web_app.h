@@ -198,8 +198,7 @@ class WebApp {
   // Represents the last time the Badging API was used.
   const base::Time& last_badging_time() const { return last_badging_time_; }
   // Represents the last time this app is launched. This can be unset if the app
-  // has not been launched at all, like after installation when
-  // `kWebAppInstallDialog` is enabled.
+  // has not been launched at all, such as right after installation.
   const std::optional<base::Time>& last_launch_time() const {
     return last_launch_time_;
   }

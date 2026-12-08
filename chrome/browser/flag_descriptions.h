@@ -4877,10 +4877,6 @@ inline constexpr char kWebAppInstallationApiDescription[] =
     "Enables the Web App Installation API which allows web apps to be "
     "installed programmatically using navigator.install().";
 
-inline constexpr char kWebAppInstallDialogName[] = "Web App install dialog";
-inline constexpr char kWebAppInstallDialogDescription[] =
-    "Enables the new web app install dialog.";
-
 inline constexpr char kWebAppInstallDialogWinPinName[] =
     "Enable PWA install dialog pinning option";
 inline constexpr char kWebAppInstallDialogWinPinDescription[] =

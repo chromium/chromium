@@ -21,7 +21,6 @@
 #include "components/webapps/common/web_app_id.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/interaction/element_identifier.h"
-#include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/native_ui_types.h"
 
 static_assert(BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
@@ -55,7 +54,6 @@ enum class NotSupportedReason {
 };
 
 class IsolatedWebAppInstallerCoordinator;
-class WebAppScreenshotFetcher;
 struct WebAppInstallInfo;
 
 // Callback used to indicate whether a user has accepted the installation of a
@@ -147,18 +145,6 @@ SetPwaInstallationAutoRespondForTesting(InstallDialogTestResponse response);
 
 InstallDialogTestResponse GetPwaInstallationDialogAutoResponseForTesting();
 
-enum class InstallDialogDeactivateAction {
-  kClose,
-  kKeepOpen,
-};
-
-base::AutoReset<InstallDialogDeactivateAction>
-SetPwaInstallationDialogDeactivateActionForTesting(
-    InstallDialogDeactivateAction action);
-
-InstallDialogDeactivateAction
-GetPwaInstallationDialogDeactivateActionForTesting();
-
 enum class CreateShortcutDialogCheckState {
   kDefault,
   kChecked,
@@ -182,43 +168,7 @@ enum class PwaInProductHelpState {
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kSimpleInstallDialogAppTitle);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kSimpleInstallDialogIconView);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kSimpleInstallDialogAppInfoLabel);
-
-// Shows the PWA installation confirmation bubble anchored off the PWA install
-// icon in the omnibox.
-//
-// |web_app_info| is the WebAppInstallInfo to be installed.
-// |callback| is called when install bubble closed.
-// |iph_state| records whether PWA install iph is shown before Install bubble is
-// shown.
-void ShowSimpleInstallDialogForWebApps(
-    content::WebContents* web_contents,
-    std::unique_ptr<WebAppInstallInfo> web_app_info,
-    std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker,
-    AppInstallationAcceptanceCallback callback,
-    PwaInProductHelpState iph_state = PwaInProductHelpState::kNotShown,
-    bool show_initiating_origin = false);
-
-// Shows the PWA install dialog for apps that are not installable, AKA, DIY
-// apps.
-void ShowDiyAppInstallDialog(
-    content::WebContents* web_contents,
-    std::unique_ptr<WebAppInstallInfo> web_app_info,
-    std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker,
-    AppInstallationAcceptanceCallback callback,
-    PwaInProductHelpState iph_state = PwaInProductHelpState::kNotShown);
-
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kDetailedInstallDialogImageContainer);
-
-// Shows the Web App detailed install dialog.
-// The dialog shows app's detailed information including screenshots. Users then
-// confirm or cancel install in this dialog.
-void ShowWebAppDetailedInstallDialog(
-    content::WebContents* web_contents,
-    std::unique_ptr<WebAppInstallInfo> web_app_info,
-    std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker,
-    AppInstallationAcceptanceCallback callback,
-    base::WeakPtr<WebAppScreenshotFetcher> screenshot_fetcher,
-    PwaInProductHelpState iph_state = PwaInProductHelpState::kNotShown);
 
 // Creates and shows a dialog that requests the consent from the user to
 // install the requested apps as sub apps to the named parent app. This is

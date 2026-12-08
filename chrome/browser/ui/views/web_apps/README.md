@@ -20,22 +20,25 @@ Backend Command (scheduled by WebAppCommandScheduler)
 WebAppUiManagerImpl (chrome/browser/ui/web_applications/)
          │
          ▼ (calls web_app_dialog_utils)
-Views Dialog Delegate (views::DialogDelegateView / BubbleDialogDelegateView)
-         │ (anchored to BrowserView / LocationBarView)
+Views Dialog (`ui::DialogModel` / `WebAppModalDialogDelegate` / `DialogDelegateView`)
+         │ (tab-modal via WebContents or browser-modal via BrowserView)
          ▼ (user confirms or dismisses)
 Result Callback ──► Resumes Command execution in WebAppCommandManager
 ```
 
-- **Anchoring & Modality:** Dialogs in this directory subclass
-  `views::DialogDelegateView` or `views::BubbleDialogDelegateView`. They are
-  typically anchored to either the browser window's location bar (for omnibox
-  install prompts) or centered over the `BrowserView` (for modal permission or
-  update confirmation dialogs).
+- **Anchoring & Modality:** Dialogs in this directory either use
+  `ui::DialogModel` with `WebAppModalDialogDelegate` (e.g.,
+  `WebAppInstallFlowDialogDelegate`) or subclass `views::DialogDelegateView` /
+  `views::BubbleDialogDelegateView`. Install prompts such as
+  `WebAppInstallFlowDialogDelegate` are tab-modal via
+  `constrained_window::ShowWebModalDialogViews()`, while window-scoped prompts
+  (e.g., update review, uninstall, or sub-apps dialogs) are browser-modal over
+  the `BrowserView`.
 - **Callback Loop:** UI dialogs do not mutate backend databases directly.
-  Instead, when the user accepts or cancels a prompt (e.g.
-  `WebAppInstallDialogDelegate`), the dialog executes a callback that signals
-  the backend command (like `FetchManifestAndInstallCommand`) to proceed with
-  installation or abort cleanly.
+  Instead, when the user accepts or cancels a prompt (e.g.,
+  `WebAppInstallFlowDialogDelegate`), the dialog executes a callback that
+  signals the backend command (like `FetchManifestAndInstallCommand`) to proceed
+  with installation or abort cleanly.
 
 ### 2. Custom Titlebar & Frame Toolbar Hierarchy (`frame_toolbar/`)
 

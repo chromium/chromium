@@ -12,7 +12,6 @@
 #include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/check_is_test.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -41,7 +40,6 @@
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_screenshot_fetcher.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/grit/browser_resources.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/webapps/browser/banners/app_banner_manager.h"
@@ -175,74 +173,44 @@ void OnWebAppInstallShowInstallDialog(
                 .SetAppId(app_id));
       }
 #endif
-      if (base::FeatureList::IsEnabled(features::kWebAppInstallDialog)) {
-        InstallDialogType install_type = kSimple;
-        if (screenshot_fetcher) {
-          install_type = kDetailed;
-        } else if (web_app_info->is_diy_app) {
-          install_type = kDiy;
-        }
+      InstallDialogType install_type = kSimple;
+      if (screenshot_fetcher) {
+        install_type = kDetailed;
+      } else if (web_app_info->is_diy_app) {
+        install_type = kDiy;
+      }
 
-        // Bind the standard dialog showing function. This callback accepts the
-        // folder image and label, which may be computed asynchronously on Mac.
-        auto show_dialog = base::BindOnce(
-            &ShowWebAppInstallFlowDialog, initiator_web_contents->GetWeakPtr(),
-            std::move(web_app_info), std::move(install_tracker),
-            std::move(web_app_acceptance_callback), iph_state,
-            screenshot_fetcher, show_initiating_origin, install_type, os_type);
+      // Bind the standard dialog showing function. This callback accepts the
+      // folder image and label, which may be computed asynchronously on Mac.
+      auto show_dialog = base::BindOnce(
+          &ShowWebAppInstallFlowDialog, initiator_web_contents->GetWeakPtr(),
+          std::move(web_app_info), std::move(install_tracker),
+          std::move(web_app_acceptance_callback), iph_state, screenshot_fetcher,
+          show_initiating_origin, install_type, os_type);
 
 #if BUILDFLAG(IS_MAC)
-        // On macOS, generating the folder icon involves heavy image
-        // manipulation (overlaying the Chrome Apps launcher icon onto the
-        // system folder icon). To avoid blocking the UI thread, we fetch this
-        // icon asynchronously on the thread pool.
-        auto show_dialog_with_image = base::BindOnce(
-            [](base::OnceCallback<void(std::optional<ui::ImageModel>,
-                                       std::optional<std::u16string>)>
-                   show_dialog_callback,
-               gfx::Image folder_image) {
-              RunOrCaptureInstallDialogShow(base::BindOnce(
-                  std::move(show_dialog_callback),
-                  ui::ImageModel::FromImage(folder_image),
-                  shell_integration::GetAppShortcutsSubdirName()));
-            },
-            std::move(show_dialog));
-        GetMacAppsFolderImageAsync(kLargeImageSize,
-                                   std::move(show_dialog_with_image));
+      // On macOS, generating the folder icon involves heavy image
+      // manipulation (overlaying the Chrome Apps launcher icon onto the
+      // system folder icon). To avoid blocking the UI thread, we fetch this
+      // icon asynchronously on the thread pool.
+      auto show_dialog_with_image = base::BindOnce(
+          [](base::OnceCallback<void(std::optional<ui::ImageModel>,
+                                     std::optional<std::u16string>)>
+                 show_dialog_callback,
+             gfx::Image folder_image) {
+            RunOrCaptureInstallDialogShow(
+                base::BindOnce(std::move(show_dialog_callback),
+                               ui::ImageModel::FromImage(folder_image),
+                               shell_integration::GetAppShortcutsSubdirName()));
+          },
+          std::move(show_dialog));
+      GetMacAppsFolderImageAsync(kLargeImageSize,
+                                 std::move(show_dialog_with_image));
 #else
-        RunOrCaptureInstallDialogShow(
-            base::BindOnce(std::move(show_dialog), std::nullopt, std::nullopt));
+      RunOrCaptureInstallDialogShow(
+          base::BindOnce(std::move(show_dialog), std::nullopt, std::nullopt));
 #endif
-        return;
-      }
-
-      // The UI methods below expect a callback that takes only 2 arguments, but
-      // WebAppInstallationAcceptanceCallback now takes 3 arguments. We use this
-      // adapter to pass a dummy result callback.
-      auto launch_app_on_install_success =
-          AdaptToLaunchOnInstallSuccess(std::move(web_app_acceptance_callback));
-
-      if (screenshot_fetcher) {
-        ShowWebAppDetailedInstallDialog(
-            initiator_web_contents, std::move(web_app_info),
-            std::move(install_tracker),
-            std::move(launch_app_on_install_success), screenshot_fetcher,
-            iph_state);
-        return;
-      } else if (web_app_info->is_diy_app) {
-        ShowDiyAppInstallDialog(initiator_web_contents, std::move(web_app_info),
-                                std::move(install_tracker),
-                                std::move(launch_app_on_install_success),
-                                iph_state);
-        return;
-      } else {
-        ShowSimpleInstallDialogForWebApps(
-            initiator_web_contents, std::move(web_app_info),
-            std::move(install_tracker),
-            std::move(launch_app_on_install_success), iph_state,
-            show_initiating_origin);
-        return;
-      }
+      return;
     }
 #if BUILDFLAG(IS_CHROMEOS)
     case WebAppInstallFlow::kCreateShortcut: {

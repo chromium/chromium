@@ -144,8 +144,7 @@ WebAppToolbarButtonContainer::WebAppToolbarButtonContainer(
   // launch after installing, next to the origin display. Filter out
   // preinstalled apps by default, even though the user can still uninstall
   // them.
-  if (base::FeatureList::IsEnabled(features::kWebAppInstallDialog) &&
-      app_controller->CanUserUninstall() &&
+  if (app_controller->CanUserUninstall() &&
       !app_controller->IsPreinstalledOnly() &&
       !app_controller->IsIsolatedWebApp() &&
       app_controller->IsFirstLaunchAfterInstall()) {

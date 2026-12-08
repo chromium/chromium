@@ -17,13 +17,6 @@ GetMutablePwaInstallationDialogAutoResponseForTesting() {
   return &g_auto_response;
 }
 
-InstallDialogDeactivateAction*
-GetMutablePwaInstallationDialogDeactivateActionForTesting() {
-  static InstallDialogDeactivateAction g_deactivate_action =
-      InstallDialogDeactivateAction::kClose;
-  return &g_deactivate_action;
-}
-
 CreateShortcutDialogCheckState*
 GetMutableCreateShortcutDialogCheckStateForTesting() {
   static CreateShortcutDialogCheckState g_check_state =
@@ -42,19 +35,6 @@ SetPwaInstallationAutoRespondForTesting(InstallDialogTestResponse response) {
 
 InstallDialogTestResponse GetPwaInstallationDialogAutoResponseForTesting() {
   return *GetMutablePwaInstallationDialogAutoResponseForTesting();  // IN-TEST
-}
-
-base::AutoReset<InstallDialogDeactivateAction>
-SetPwaInstallationDialogDeactivateActionForTesting(  // IN-TEST
-    InstallDialogDeactivateAction action) {
-  return base::AutoReset<InstallDialogDeactivateAction>(
-      GetMutablePwaInstallationDialogDeactivateActionForTesting(),  // IN-TEST
-      action);
-}
-
-InstallDialogDeactivateAction
-GetPwaInstallationDialogDeactivateActionForTesting() {
-  return *GetMutablePwaInstallationDialogDeactivateActionForTesting();  // IN-TEST
 }
 
 base::AutoReset<CreateShortcutDialogCheckState>
