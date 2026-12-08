@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/inspector/inspector_animation_agent.h"
 
+#include <cmath>
 #include <memory>
 
 #include "base/location.h"
@@ -58,6 +59,12 @@
 namespace blink {
 
 namespace {
+
+// Bounds for non-zero document timeline playback rates. The timeline divides
+// and multiplies its current time by the playback rate, so rates outside of
+// this range can saturate base::TimeTicks and base::TimeDelta to infinity.
+constexpr double kMinNonZeroPlaybackRate = 1.0e-6;
+constexpr double kMaxPlaybackRate = 1.0e6;
 
 double NormalizedDuration(
     V8UnionCSSNumericValueOrStringOrUnrestrictedDouble* duration) {
@@ -359,6 +366,13 @@ protocol::Response InspectorAnimationAgent::getPlaybackRate(
 
 protocol::Response InspectorAnimationAgent::setPlaybackRate(
     double playback_rate) {
+  if (!std::isfinite(playback_rate) ||
+      (playback_rate != 0 &&
+       (std::abs(playback_rate) < kMinNonZeroPlaybackRate ||
+        std::abs(playback_rate) > kMaxPlaybackRate))) {
+    return protocol::Response::InvalidParams(
+        "playbackRate must be 0 or have a magnitude between 1e-6 and 1e6");
+  }
   for (LocalFrame* frame : *inspected_frames_)
     frame->GetDocument()->Timeline().SetPlaybackRate(playback_rate);
   playback_rate_.Set(playback_rate);

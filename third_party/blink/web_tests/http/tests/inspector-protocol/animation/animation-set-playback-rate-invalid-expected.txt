@@ -1,0 +1,15 @@
+Tests that Animation.setPlaybackRate rejects playback rates that would overflow the document timeline.
+setPlaybackRate(1e-308): error: playbackRate must be 0 or have a magnitude between 1e-6 and 1e6
+setPlaybackRate(1e+308): error: playbackRate must be 0 or have a magnitude between 1e-6 and 1e6
+setPlaybackRate(1): success
+setPlaybackRate(-1e-308): error: playbackRate must be 0 or have a magnitude between 1e-6 and 1e6
+setPlaybackRate(1e-7): error: playbackRate must be 0 or have a magnitude between 1e-6 and 1e6
+setPlaybackRate(-10000000): error: playbackRate must be 0 or have a magnitude between 1e-6 and 1e6
+playbackRate: 1
+setPlaybackRate(0.000001): success
+setPlaybackRate(1000000): success
+setPlaybackRate(0): success
+setPlaybackRate(0.5): success
+playbackRate: 0.5
+setPlaybackRate(1): success
+
