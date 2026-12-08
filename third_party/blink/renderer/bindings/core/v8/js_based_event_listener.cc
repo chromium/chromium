@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/js_based_event_listener.h"
 
 #include "third_party/blink/renderer/bindings/core/v8/binding_security.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_state_impl.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -180,7 +181,8 @@ void JSBasedEventListener::Invoke(
   // Step 8: If |global| is a Window object, then:
   if (window) {
     // Step 8-1: Set |current_event| to |global|’s current event.
-    current_event = window->CurrentEvent();
+    current_event =
+        static_cast<ScriptStateImpl*>(script_state_of_listener)->CurrentEvent();
 
     // Step 8-2: If |struct|’s invocation-target-in-shadow-tree is false (i.e.,
     // event's target is in a shadow tree), then set |global|’s current
@@ -192,7 +194,8 @@ void JSBasedEventListener::Invoke(
                event->RawTarget()->ToNode()->IsInShadowTree());
 
     if (!in_shadow_tree) {
-      window->SetCurrentEvent(event);
+      static_cast<ScriptStateImpl*>(script_state_of_listener)
+          ->SetCurrentEvent(event);
     }
   }
 
@@ -224,8 +227,10 @@ void JSBasedEventListener::Invoke(
 
   // Step 12: If |global| is a Window object, then set |global|’s current event
   // to |current_event|.
-  if (window)
-    window->SetCurrentEvent(current_event);
+  if (window) {
+    static_cast<ScriptStateImpl*>(script_state_of_listener)
+        ->SetCurrentEvent(current_event);
+  }
 }
 
 SourceLocation* JSBasedEventListener::GetSourceLocation(EventTarget& target) {

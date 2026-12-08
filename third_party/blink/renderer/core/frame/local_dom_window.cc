@@ -56,9 +56,11 @@
 #include "third_party/blink/renderer/bindings/core/v8/capture_source_location.h"
 #include "third_party/blink/renderer/bindings/core/v8/isolated_world_csp.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_controller.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_state_impl.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_scroll_to_options.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_union_event_undefined.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_void_function.h"
 #include "third_party/blink/renderer/bindings/core/v8/window_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/window_proxy_manager.h"
@@ -314,26 +316,13 @@ void LocalDOMWindow::AcceptLanguagesChanged() {
   DispatchEvent(*Event::Create(event_type_names::kLanguagechange));
 }
 
-ScriptValue LocalDOMWindow::event(ScriptState* script_state) {
-  // If current event is null, or belongs to a different world than the
-  // calling one (mirroring the check made before event listeners are
-  // invoked, see JSBasedEventListener::Invoke()), return undefined.
-  if (!current_event_ ||
-      !current_event_->CanBeDispatchedInWorld(script_state->World())) {
-    return ScriptValue(script_state->GetIsolate(),
-                       v8::Undefined(script_state->GetIsolate()));
+V8UnionEventOrUndefined::Ret LocalDOMWindow::event(ScriptState* script_state) {
+  if (Event* current_event =
+          static_cast<ScriptStateImpl*>(script_state)->CurrentEvent()) {
+    CHECK(current_event->CanBeDispatchedInWorld(script_state->World()));
+    return V8UnionEventOrUndefined::Ret(script_state, current_event);
   }
-
-  return ScriptValue(script_state->GetIsolate(),
-                     ToV8Traits<Event>::ToV8(script_state, CurrentEvent()));
-}
-
-Event* LocalDOMWindow::CurrentEvent() const {
-  return current_event_.Get();
-}
-
-void LocalDOMWindow::SetCurrentEvent(Event* new_event) {
-  current_event_ = new_event;
+  return V8UnionEventOrUndefined::Ret(script_state, ToV8UndefinedGenerator());
 }
 
 TrustedTypePolicyFactory* LocalDOMWindow::GetTrustedTypesForWorld(
@@ -2643,7 +2632,6 @@ void LocalDOMWindow::Trace(Visitor* visitor) const {
   visitor->Trace(viewport_);
   visitor->Trace(visualViewport_);
   visitor->Trace(event_listener_observers_);
-  visitor->Trace(current_event_);
   visitor->Trace(trusted_types_map_);
   visitor->Trace(input_method_controller_);
   visitor->Trace(spell_checker_);

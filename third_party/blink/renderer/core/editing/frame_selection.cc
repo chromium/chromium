@@ -266,8 +266,8 @@ void FrameSelection::SetSelection(const SelectionInDomTree& selection,
 
 // If a selection range is programmatically set (e.g. via setSelectionRange)
 // to the same range, we notify the selection controller so that subsequent
-// mouse releases do not collapse it. However, if this occurs during a mouse
-// or touch release event (mouseup, click, pointerup, touchend), the user is
+// mouse releases do not collapse it. However, if this occurs while
+// dispatching mouse release events (pointerup, mouseup, click), the user is
 // clicking on an already-selected range, so the selection should still
 // collapse as expected.
 void FrameSelection::MaybeNotifyEventHandlerForSelectionChange(
@@ -279,16 +279,10 @@ void FrameSelection::MaybeNotifyEventHandlerForSelectionChange(
   if (!options.ShouldNotifySelectionControllerOfUnchangedSelection()) {
     return;
   }
-  if (LocalDOMWindow* window = frame_->DomWindow()) {
-    if (Event* current_event = window->CurrentEvent()) {
-      const AtomicString& type = current_event->type();
-      if (type == event_type_names::kMouseup ||
-          type == event_type_names::kClick ||
-          type == event_type_names::kPointerup ||
-          type == event_type_names::kTouchend) {
-        return;
-      }
-    }
+  if (frame_->GetEventHandler()
+          .GetSelectionController()
+          .IsDispatchingMouseReleaseEvents()) {
+    return;
   }
   NotifyEventHandlerForSelectionChange();
 }

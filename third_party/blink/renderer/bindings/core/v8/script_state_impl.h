@@ -14,6 +14,7 @@ class EventLoop;
 }  // namespace scheduler
 
 class DOMWrapperWorld;
+class Event;
 class ExecutionContext;
 
 // This is a helper class to resolve a layering violation. ScripState should
@@ -33,10 +34,18 @@ class ScriptStateImpl final : public ScriptState {
     return execution_context_.Get();
   }
 
+  // https://dom.spec.whatwg.org/#window-current-event
+  // Tracked per ScriptStateImpl (1:1 with v8::Context / Window realm) so each
+  // DOMWrapperWorld has its own current event without map lookups. Only
+  // populated for Window realms; nullptr represents "undefined".
+  Event* CurrentEvent() const { return current_event_.Get(); }
+  void SetCurrentEvent(Event* event) { current_event_ = event; }
+
  private:
   scheduler::EventLoop& GetEventLoop() const override;
 
   WeakMember<ExecutionContext> execution_context_;
+  Member<Event> current_event_;
 };
 
 }  // namespace blink

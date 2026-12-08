@@ -31,6 +31,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
@@ -1334,6 +1335,8 @@ WebInputEventResult EventHandler::HandleMouseReleaseEvent(
                                                             *frame_)) {
     event_result = WebInputEventResult::kHandledSuppressed;
   } else {
+    base::AutoReset<bool> dispatching_release =
+        GetSelectionController().ScopedMouseReleaseEventDispatch();
     event_result = DispatchMousePointerEvent(
         WebInputEvent::Type::kPointerUp, mev.InnerPossiblyPseudoElement(),
         mev.Event(), Vector<WebMouseEvent>(), Vector<WebMouseEvent>(),

@@ -53,6 +53,7 @@
 #include "third_party/blink/renderer/core/frame/window_or_worker_global_scope.h"
 #include "third_party/blink/renderer/core/html/closewatcher/close_watcher.h"
 #include "third_party/blink/renderer/core/loader/frame_loader.h"
+#include "third_party/blink/renderer/platform/bindings/union_base.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -98,6 +99,7 @@ class SourceLocation;
 class StyleMedia;
 class TrustedTypePolicyFactory;
 class V8FrameRequestCallback;
+class V8UnionEventOrUndefined;
 struct WebPictureInPictureWindowOptions;
 class WindowAgent;
 
@@ -485,9 +487,9 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
   void AcceptLanguagesChanged();
 
   // https://dom.spec.whatwg.org/#dom-window-event
-  ScriptValue event(ScriptState*);
-  Event* CurrentEvent() const;
-  void SetCurrentEvent(Event*);
+  // Current event state is stored per ScriptStateImpl (1:1 with Window realm /
+  // DOMWrapperWorld).
+  bindings::OptimizedReturnProxy<V8UnionEventOrUndefined> event(ScriptState*);
 
   TrustedTypePolicyFactory* GetTrustedTypesForWorld(
       const DOMWrapperWorld&) const;
@@ -701,10 +703,6 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
   DelegatedCapabilityRequestToken digital_credentials_create_token_;
   DelegatedCapabilityRequestToken digital_credentials_get_token_;
   DelegatedCapabilityRequestToken popup_request_token_;
-
-  // https://dom.spec.whatwg.org/#window-current-event
-  // We represent the "undefined" value as nullptr.
-  Member<Event> current_event_;
 
   // Store TrustedTypesPolicyFactory, per DOMWrapperWorld.
   mutable HeapHashMap<Member<const DOMWrapperWorld>,

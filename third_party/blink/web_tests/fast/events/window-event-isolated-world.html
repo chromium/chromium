@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<title>window.event is only exposed to the world the event belongs to</title>
+<title>window.event is isolated per DOMWrapperWorld</title>
 <script src="../../resources/testharness.js"></script>
 <script src="../../resources/testharnessreport.js"></script>
 <x-probe id="probe"></x-probe>
@@ -8,8 +8,10 @@
 
 // Records what the main world observes as window.event when a custom element
 // reaction re-enters the main world synchronously from inside an event
-// listener that runs in another world.
+// listener.
 const mainWorldSaw = new Map();
+const mainWorldTargets = new Map();
+let onProbeTrigger = null;
 
 class XProbe extends HTMLElement {
   static get observedAttributes() {
@@ -17,73 +19,530 @@ class XProbe extends HTMLElement {
   }
   attributeChangedCallback(name, oldValue, newValue) {
     mainWorldSaw.set(newValue, window.event);
+    mainWorldTargets.set(newValue, window.event ? window.event.target : null);
+    if (onProbeTrigger) {
+      onProbeTrigger(newValue);
+    }
   }
 }
 customElements.define('x-probe', XProbe);
 
-function isolatedWorldScript() {
+let mainWorldSharedEvent;
+let mainWorldMutationSaw = 'uninitialized';
+let resolveMutationDone;
+const mutationDone = new Promise(resolve => {
+  resolveMutationDone = resolve;
+});
+
+const probeElement = document.getElementById('probe');
+new MutationObserver(() => {
+  mainWorldMutationSaw = window.event;
+  resolveMutationDone();
+}).observe(probeElement, {
+  attributes: true,
+  attributeFilter: ['data-mo-trigger'],
+});
+
+document.addEventListener('test-custom', () => {
+  mainWorldSharedEvent = window.event;
+});
+
+function isolatedWorldSyncScript() {
   const probe = document.getElementById('probe');
   const report = (key, value) => {
     document.documentElement.setAttribute('data-isolated-' + key, value);
   };
 
   const cases = [
-    ['error-event', new ErrorEvent('test-error')],
+    ['error-event', document, new ErrorEvent('test-error')],
     [
       'rejection-event',
+      document,
       new PromiseRejectionEvent('test-rejection', {promise: Promise.resolve()})
     ],
-    ['custom-event', new CustomEvent('test-custom')],
+    [
+      'custom-event',
+      document,
+      new CustomEvent('test-custom', {detail: 'sample_data'})
+    ],
+    ['event-target', new EventTarget(), new Event('test-target')],
+    ['xhr-event', new XMLHttpRequest(), new ProgressEvent('load')],
+    [
+      'blob-event',
+      new EventTarget(),
+      new BlobEvent('dataavailable', {data: new Blob(['sample_data'])})
+    ],
   ];
-  for (const [key, event] of cases) {
+  for (const [key, target, event] of cases) {
     const listener = () => {
-      report(key, String(window.event === event));
+      report(key, String(window.event === event &&
+                         window.event.target === target));
       // Re-enter the main world synchronously through a custom element
-      // reaction while this world's event is the window's current event.
+      // reaction while this world's event is active.
       probe.setAttribute('trigger', key);
     };
-    document.addEventListener(event.type, listener);
-    document.dispatchEvent(event);
-    document.removeEventListener(event.type, listener);
+    target.addEventListener(event.type, listener);
+    target.dispatchEvent(event);
+    target.removeEventListener(event.type, listener);
+    report(key + '-after', String(window.event === undefined));
   }
+
+  // Inline <script> execution during an isolated-world listener must also not
+  // observe the isolated world's event.
+  const inlineTarget = new EventTarget();
+  inlineTarget.addEventListener('inline-check', () => {
+    const s = document.createElement('script');
+    s.textContent = 'window.__inlineScriptSawEvent = window.event;';
+    document.body.appendChild(s);
+    s.remove();
+  });
+  inlineTarget.dispatchEvent(new Event('inline-check'));
 }
 
 test(() => {
   assert_own_property(window, 'testRunner',
                       'this test requires content_shell');
+  window.__inlineScriptSawEvent = 'uninitialized';
   testRunner.evaluateScriptInIsolatedWorld(
-      1, `(${isolatedWorldScript.toString()})();`);
+      1, `(${isolatedWorldSyncScript.toString()})();`);
 
   const isolatedWorldSaw = key =>
       document.documentElement.getAttribute('data-isolated-' + key);
-  assert_equals(isolatedWorldSaw('error-event'), 'true',
-                'the isolated world sees its own ErrorEvent');
-  assert_equals(isolatedWorldSaw('rejection-event'), 'true',
-                'the isolated world sees its own PromiseRejectionEvent');
-  assert_equals(isolatedWorldSaw('custom-event'), 'true',
-                'the isolated world sees its own CustomEvent');
+  for (const [key, description] of [
+    ['error-event', 'an ErrorEvent'],
+    ['rejection-event', 'a PromiseRejectionEvent'],
+    ['custom-event', 'a CustomEvent'],
+    ['event-target', 'an Event on a non-Node EventTarget'],
+    ['xhr-event', 'a ProgressEvent on XMLHttpRequest'],
+    ['blob-event', 'a BlobEvent'],
+  ]) {
+    assert_equals(isolatedWorldSaw(key), 'true',
+                  `the isolated world sees its own ${key}`);
+    assert_equals(isolatedWorldSaw(key + '-after'), 'true',
+                  `the isolated world clears window.event after ${key}`);
+    assert_true(mainWorldSaw.has(key),
+                `custom element reaction ran synchronously for ${key}`);
+    assert_equals(mainWorldSaw.get(key), undefined,
+                  `${description} in an isolated world is not exposed to ` +
+                  'main-world custom element reactions');
+  }
 
-  assert_equals(mainWorldSaw.get('error-event'), undefined,
-                'an ErrorEvent bound to an isolated world is not exposed ' +
-                'to the main world');
-  assert_equals(mainWorldSaw.get('rejection-event'), undefined,
-                'a PromiseRejectionEvent bound to an isolated world is not ' +
-                'exposed to the main world');
-  assert_true(mainWorldSaw.get('custom-event') instanceof CustomEvent,
-              'an event with no world binding stays visible across worlds');
-  assert_equals(mainWorldSaw.get('custom-event').type, 'test-custom');
-}, 'window.event does not expose events bound to another world');
+  assert_equals(window.__inlineScriptSawEvent, undefined,
+                'inline script executed during an isolated-world listener ' +
+                'does not observe the isolated world event');
+
+  // A main-world listener on a shared DOM target still observes its own
+  // window.event for an event dispatched from an isolated world.
+  assert_true(mainWorldSharedEvent instanceof CustomEvent,
+              'a main-world listener still sees a cross-world CustomEvent');
+  assert_equals(mainWorldSharedEvent.type, 'test-custom');
+  assert_equals(window.event, undefined);
+}, 'window.event does not expose synchronous isolated-world listener events');
+
+promise_test(async () => {
+  assert_own_property(window, 'testRunner',
+                      'this test requires content_shell');
+
+  const fileReaderDone = new Promise(resolve => {
+    document.addEventListener('file-reader-isolated-done', resolve, {once: true});
+  });
+
+  function isolatedAsyncScript() {
+    const probe = document.getElementById('probe');
+
+    // Task-dispatched MessagePort delivery (V8 recursion depth 0):
+    // MutationObserver microtasks run before JSBasedEventListener restores
+    // window.event.
+    const channel = new MessageChannel();
+    channel.port1.onmessage = e => {
+      const ok = window.event === e && window.event.target === channel.port1;
+      document.documentElement.setAttribute(
+          'data-isolated-port-task', String(ok));
+      probe.setAttribute('trigger', 'port-task');
+      probe.setAttribute('data-mo-trigger', 'port-task');
+      channel.port1.close();
+      channel.port2.close();
+    };
+    channel.port2.postMessage('ping');
+
+    // Async FileReader load event.
+    const reader = new FileReader();
+    reader.addEventListener('load', e => {
+      const ok = window.event === e &&
+                 window.event.target === reader &&
+                 window.event.target.result === 'sample_reader_data';
+      document.documentElement.setAttribute(
+          'data-isolated-filereader-ok', String(ok));
+      probe.setAttribute('trigger', 'file-reader-load');
+      document.dispatchEvent(new Event('file-reader-isolated-done'));
+    });
+    reader.readAsText(new Blob(['sample_reader_data'], {type: 'text/plain'}));
+  }
+
+  testRunner.evaluateScriptInIsolatedWorld(
+      1, `(${isolatedAsyncScript.toString()})();`);
+
+  await Promise.all([mutationDone, fileReaderDone]);
+
+  assert_equals(
+      document.documentElement.getAttribute('data-isolated-port-task'), 'true',
+      'isolated world sees its own task-dispatched MessagePort event');
+  assert_equals(
+      mainWorldSaw.get('port-task'), undefined,
+      'isolated-world MessagePort event is not exposed to custom element');
+  assert_equals(
+      mainWorldMutationSaw, undefined,
+      'isolated-world MessagePort event is not exposed to MutationObserver');
+
+  assert_equals(
+      document.documentElement.getAttribute('data-isolated-filereader-ok'),
+      'true',
+      'isolated world FileReader listener sees its own load event');
+  assert_equals(
+      mainWorldSaw.get('file-reader-load'), undefined,
+      'isolated-world FileReader load event is not exposed to main world');
+  assert_equals(
+      mainWorldTargets.get('file-reader-load'), null,
+      'isolated-world FileReader target is not exposed to main world');
+}, 'window.event does not expose task-dispatched isolated-world events');
 
 test(() => {
+  assert_own_property(window, 'testRunner',
+                      'this test requires content_shell');
+
+  // 1. Main world outer -> isolated world inner -> main world custom element.
+  testRunner.evaluateScriptInIsolatedWorld(1, `(() => {
+    document.addEventListener('test-nested-inner', e => {
+      document.documentElement.setAttribute(
+          'data-nested-isolated-ok', String(window.event === e));
+      document.getElementById('probe').setAttribute('trigger', 'nested-outer');
+    }, {once: true});
+  })();`);
+
+  const outerEvent = new Event('test-nested-outer');
+  let eventBeforeInner;
+  let eventAfterInner;
+  document.addEventListener('test-nested-outer', () => {
+    eventBeforeInner = window.event;
+    document.dispatchEvent(new Event('test-nested-inner'));
+    eventAfterInner = window.event;
+  }, {once: true});
+  document.dispatchEvent(outerEvent);
+
+  assert_equals(eventBeforeInner, outerEvent);
+  assert_equals(
+      document.documentElement.getAttribute('data-nested-isolated-ok'), 'true',
+      'nested isolated-world listener sees its own event');
+  assert_equals(mainWorldSaw.get('nested-outer'), outerEvent,
+                'main world preserves its outer window.event across nested ' +
+                'isolated-world dispatch');
+  assert_equals(eventAfterInner, outerEvent);
+  assert_equals(window.event, undefined);
+
+  // 1b. A throwing isolated-world listener still restores its own world's
+  // window.event without clobbering an active main-world outer event.
+  testRunner.evaluateScriptInIsolatedWorld(1, `(() => {
+    window.addEventListener('error', e => e.preventDefault(), {once: true});
+    document.addEventListener('test-nested-throw', () => {
+      throw new Error('isolated listener failure');
+    }, {once: true});
+  })();`);
+  const outerThrowEvent = new Event('test-outer-for-throw');
+  let outerEventAfterThrow;
+  document.addEventListener('test-outer-for-throw', () => {
+    document.dispatchEvent(new Event('test-nested-throw'));
+    outerEventAfterThrow = window.event;
+  }, {once: true});
+  document.dispatchEvent(outerThrowEvent);
+  testRunner.evaluateScriptInIsolatedWorld(1, `(() => {
+    document.documentElement.setAttribute(
+        'data-isolated-after-throw', String(window.event));
+  })();`);
+  assert_equals(outerEventAfterThrow, outerThrowEvent,
+                'main world preserves outer window.event when nested ' +
+                'isolated-world listener throws');
+  assert_equals(
+      document.documentElement.getAttribute('data-isolated-after-throw'),
+      'undefined',
+      'throwing isolated-world listener clears its own window.event');
+  assert_equals(window.event, undefined);
+
+  // 2. Isolated world outer -> main world inline onclick.
+  window.inlineClickSawType = null;
+  const button = document.createElement('button');
+  button.setAttribute('onclick',
+                      'window.inlineClickSawType = window.event?.type ?? null');
+  document.body.appendChild(button);
+  try {
+    testRunner.evaluateScriptInIsolatedWorld(1, `(() => {
+      const outer = new Event('isolated-outer');
+      const target = new EventTarget();
+      target.addEventListener('isolated-outer', () => {
+        document.querySelector('button').click();
+        document.documentElement.setAttribute(
+            'data-isolated-after-inline-click', String(window.event === outer));
+      });
+      target.dispatchEvent(outer);
+    })();`);
+    assert_equals(window.inlineClickSawType, 'click',
+                  'main-world inline onclick sees its own click event');
+    assert_equals(
+        document.documentElement.getAttribute(
+            'data-isolated-after-inline-click'),
+        'true',
+        'isolated world preserves its outer event across main-world click');
+  } finally {
+    button.remove();
+  }
+
+  // 3. Two distinct isolated worlds across shadow-tree dispatch (where step 8-2
+  // skips updating current event).
+  const host = document.createElement('div');
+  host.id = 'shadow-host';
+  const shadow = host.attachShadow({mode: 'open'});
+  const inner = document.createElement('span');
+  inner.id = 'shadow-inner';
+  shadow.appendChild(inner);
+  document.body.appendChild(host);
+  try {
+    testRunner.evaluateScriptInIsolatedWorld(2, `(() => {
+      const shadowInner = document.getElementById('shadow-host')
+                              .shadowRoot.getElementById('shadow-inner');
+      shadowInner.addEventListener('shadow-ping', () => {
+        document.documentElement.setAttribute(
+            'data-world2-shadow-saw', String(window.event));
+      }, {once: true});
+    })();`);
+    testRunner.evaluateScriptInIsolatedWorld(1, `(() => {
+      const target = new EventTarget();
+      const shadowInner = document.getElementById('shadow-host')
+                              .shadowRoot.getElementById('shadow-inner');
+      target.addEventListener('world1-only', event => {
+        shadowInner.dispatchEvent(new Event('shadow-ping'));
+        document.documentElement.setAttribute(
+            'data-world1-preserved-after-shadow',
+            String(window.event === event));
+      });
+      target.dispatchEvent(new Event('world1-only'));
+      document.documentElement.setAttribute(
+          'data-world1-after-dispatch', String(window.event));
+    })();`);
+    assert_equals(
+        document.documentElement.getAttribute('data-world2-shadow-saw'),
+        'undefined',
+        'isolated world 2 does not observe isolated world 1 window.event');
+    assert_equals(
+        document.documentElement.getAttribute(
+            'data-world1-preserved-after-shadow'),
+        'true',
+        'isolated world 1 preserves window.event across world 2 shadow ' +
+        'dispatch');
+    assert_equals(
+        document.documentElement.getAttribute('data-world1-after-dispatch'),
+        'undefined',
+        'isolated world 1 restores window.event after dispatch');
+  } finally {
+    host.remove();
+  }
+}, 'nested cross-world and shadow-tree dispatches isolate window.event');
+
+test(() => {
+  assert_own_property(window, 'testRunner',
+                      'this test requires content_shell');
+  const iframe = document.createElement('iframe');
+  document.body.appendChild(iframe);
+  try {
+    const childWin = iframe.contentWindow;
+    const childDoc = iframe.contentDocument;
+    childWin.eval(`
+      window.parentEventSaw = 'not-called';
+      class XChildProbe extends HTMLElement {
+        static get observedAttributes() { return ['trigger']; }
+        attributeChangedCallback() {
+          window.parentEventSaw = window.parent.event;
+        }
+      }
+      customElements.define('x-child-probe', XChildProbe);
+    `);
+    const childProbe = childDoc.createElement('x-child-probe');
+    childProbe.id = 'child-probe';
+    childDoc.body.appendChild(childProbe);
+
+    testRunner.evaluateScriptInIsolatedWorld(1, `(() => {
+      const target = new EventTarget();
+      target.addEventListener('load', () => {
+        document.querySelector('iframe')
+            .contentDocument.getElementById('child-probe')
+            .setAttribute('trigger', '1');
+      });
+      target.dispatchEvent(new ProgressEvent('load'));
+    })();`);
+
+    assert_equals(childWin.parentEventSaw, undefined,
+                  'same-origin child frame does not observe parent isolated ' +
+                  'world event via window.parent.event');
+  } finally {
+    iframe.remove();
+  }
+}, 'window.parent.event does not expose parent isolated-world events');
+
+test(() => {
+  assert_own_property(window, 'testRunner',
+                      'this test requires content_shell');
+  const getter = Object.getOwnPropertyDescriptor(window, 'event').get;
+  assert_throws_js(TypeError, () => getter.call(Window.prototype));
+  assert_throws_js(TypeError, () => getter.call(Object.create(window)));
+
+  const iframe = document.createElement('iframe');
+  iframe.id = 'detach-test-iframe';
+  document.body.appendChild(iframe);
+  try {
+    const childWin = iframe.contentWindow;
+    const childDoc = iframe.contentDocument;
+
+    const mainChildEvent = new Event('main-child');
+    let parentRealmSaw;
+    let parentRealmSawChild;
+    childDoc.addEventListener('main-child', () => {
+      parentRealmSaw = getter.call(window);
+      parentRealmSawChild = getter.call(childWin);
+    }, {once: true});
+    childWin.__borrowedGetter = getter;
+    childWin.eval(`
+      document.addEventListener('main-child', () => {
+        window.__childListenerSawSelf = window.__borrowedGetter.call(window);
+        window.__childListenerSawParent =
+            window.__borrowedGetter.call(window.parent);
+      }, {once: true});
+    `);
+    childDoc.dispatchEvent(mainChildEvent);
+    assert_equals(parentRealmSaw, mainChildEvent,
+                  'parent-realm listener sets parent window.event');
+    assert_equals(parentRealmSawChild, undefined,
+                  'parent-realm listener does not set child window.event');
+    assert_equals(childWin.__childListenerSawSelf, mainChildEvent,
+                  'borrowed getter on same-origin child window reads its event');
+    assert_equals(childWin.__childListenerSawParent, undefined,
+                  'child-realm listener does not set parent window.event');
+    assert_equals(getter.call(childWin), undefined);
+
+    let postDetachChildMainEvent = 'not-called';
+    onProbeTrigger = value => {
+      if (value === 'post-detach') {
+        postDetachChildMainEvent = getter.call(childWin);
+      }
+    };
+
+    testRunner.evaluateScriptInIsolatedWorld(1, `(() => {
+      const frame = document.getElementById('detach-test-iframe');
+      const childWin = frame.contentWindow;
+      childWin.__detachArgs = {frame, parentDoc: document};
+      childWin.eval('(' + (() => {
+        const {frame, parentDoc} = window.__detachArgs;
+        const target = new EventTarget();
+        target.addEventListener('detach-mid-listener', e => {
+          frame.remove();
+          parentDoc.documentElement.setAttribute(
+              'data-detached-listener-saw',
+              String(window.event === e && window.event.target === target));
+          parentDoc.getElementById('probe').setAttribute(
+              'trigger', 'post-detach');
+        }, {once: true});
+        target.dispatchEvent(new Event('detach-mid-listener'));
+        parentDoc.documentElement.setAttribute(
+            'data-detached-after', String(window.event));
+      }).toString() + ')()');
+    })();`);
+
+    assert_equals(
+        document.documentElement.getAttribute('data-detached-listener-saw'),
+        'true',
+        'isolated-world listener still sees its own detached child event');
+    assert_equals(
+        document.documentElement.getAttribute('data-detached-after'),
+        'undefined',
+        'Step 12 clears detached window current_event');
+    assert_equals(mainWorldSaw.get('post-detach'), undefined,
+                  'detached isolated-world listener does not leak to main world');
+    assert_equals(
+        postDetachChildMainEvent, undefined,
+        'detached child main world does not observe isolated-world event');
+  } finally {
+    onProbeTrigger = null;
+    iframe.remove();
+  }
+}, 'borrowed window.event getter and mid-listener detach remain isolated');
+
+test(() => {
+  const probe = document.getElementById('probe');
   let seen;
   const event = new ErrorEvent('test-main-error');
   const listener = () => {
     seen = window.event;
+    probe.setAttribute('trigger', 'main-world-error');
   };
   document.addEventListener('test-main-error', listener);
   document.dispatchEvent(event);
   document.removeEventListener('test-main-error', listener);
   assert_equals(seen, event,
                 'window.event exposes an ErrorEvent to its own world');
+  assert_equals(mainWorldSaw.get('main-world-error'), event,
+                'same-world custom element reaction sees main-world event');
 }, 'window.event still exposes same-world events');
+
+promise_test(async () => {
+  const probe = document.getElementById('probe');
+  const reader = new FileReader();
+  let seenEvent;
+  let listenerWindowEvent;
+  const done = new Promise(resolve => {
+    reader.onload = e => {
+      seenEvent = e;
+      listenerWindowEvent = window.event;
+      probe.setAttribute('trigger', 'main-file-reader-load');
+      resolve();
+    };
+  });
+  reader.readAsText(new Blob(['main_world_data'], {type: 'text/plain'}));
+  await done;
+  assert_equals(listenerWindowEvent, seenEvent);
+  assert_equals(mainWorldSaw.get('main-file-reader-load'), seenEvent);
+  assert_equals(mainWorldTargets.get('main-file-reader-load'), reader);
+}, 'window.event still exposes same-world FileReader load event');
+
+promise_test(async () => {
+  assert_own_property(window, 'testRunner',
+                      'this test requires content_shell');
+
+  const reply = await new Promise(resolve => {
+    const onMessage = event => {
+      if (event.data !== 'transfer-port') {
+        return;
+      }
+      window.removeEventListener('message', onMessage);
+      assert_equals(window.event, event);
+      const transferredPort = event.ports[0];
+      assert_true(transferredPort instanceof MessagePort);
+      transferredPort.onmessage = replyEvent => {
+        assert_equals(window.event, replyEvent);
+        transferredPort.close();
+        resolve(replyEvent.data);
+      };
+      transferredPort.postMessage('ping');
+    };
+    window.addEventListener('message', onMessage);
+
+    testRunner.evaluateScriptInIsolatedWorld(1, `(() => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = e => {
+        channel.port1.postMessage('ack:' + e.data);
+        channel.port1.close();
+      };
+      window.postMessage('transfer-port', '*', [channel.port2]);
+    })();`);
+  });
+
+  assert_equals(reply, 'ack:ping',
+                'explicitly transferred MessagePort still works across worlds');
+}, 'explicit cross-world MessagePort transfer via window.postMessage works');
 </script>

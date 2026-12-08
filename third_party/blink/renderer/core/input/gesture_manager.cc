@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/input/gesture_manager.h"
 
+#include "base/auto_reset.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_pointer_event.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
@@ -367,69 +368,75 @@ WebInputEventResult GestureManager::HandleGestureTap(
       static_cast<WebInputEvent::Modifiers>(
           modifiers | WebInputEvent::Modifiers::kIsCompatibilityEventForTouch),
       gesture_event.TimeStamp());
-  WebInputEventResult mouse_up_event_result =
-      suppress_mouse_events_from_gestures_
-          ? WebInputEventResult::kHandledSuppressed
-          : mouse_event_manager_->SetElementUnderMouseAndDispatchMouseEvent(
-                current_hit_test.InnerPossiblyPseudoElement(),
-                event_type_names::kMouseup, fake_mouse_up);
-
+  WebInputEventResult mouse_up_event_result = WebInputEventResult::kNotHandled;
   WebInputEventResult click_event_result = WebInputEventResult::kNotHandled;
-  if (tapped_element) {
-    if (current_hit_test.InnerNode()) {
-      Node* inner_up_node = current_hit_test.InnerPossiblyPseudoNode()
-                                ? current_hit_test.InnerPossiblyPseudoNode()
-                                : current_hit_test.InnerNode();
-      Node* click_target_node = inner_up_node->CommonAncestor(
-          *tapped_element, event_handling_util::ParentForClickEvent);
-      auto* click_target_element = DynamicTo<Element>(click_target_node);
-      PointerId pointer_id = GetPointerIdFromWebGestureEvent(gesture_event);
-      fake_mouse_up.id = pointer_id;
-      fake_mouse_up.pointer_type = gesture_event.primary_pointer_type;
+  {
+    base::AutoReset<bool> dispatching_release =
+        selection_controller_->ScopedMouseReleaseEventDispatch();
+    mouse_up_event_result =
+        suppress_mouse_events_from_gestures_
+            ? WebInputEventResult::kHandledSuppressed
+            : mouse_event_manager_->SetElementUnderMouseAndDispatchMouseEvent(
+                  current_hit_test.InnerPossiblyPseudoElement(),
+                  event_type_names::kMouseup, fake_mouse_up);
 
-      PointerEventFactory::PointerTarget* pointer_down_target =
-          pointer_event_manager_->GetPointerDownTarget(pointer_id);
-      PointerEventFactory::PointerTarget* pointer_up_target =
-          pointer_event_manager_->GetPointerUpTarget(pointer_id);
-      if (!pointer_down_target || !pointer_up_target) {
-        // The browser didn't send any pointer events for this touch, so we need
-        // to fake the information for light dismiss. This can happen when the
-        // page has no pointerdown/pointerup event handlers. It's possible for
-        // one of these targets to be null while the other is non-null:
-        // http://crbug.com/545643615
-        // TODO(crbug.com/465787221): We should prevent this from happening by
-        // making pointerdown/pointerup get fired when there is a popover or
-        // dialog in the page which may be light dismissed.
-        MouseEventInit* init_for_coords =
-            MakeGarbageCollected<MouseEventInit>();
-        MouseEvent::SetCoordinatesFromWebPointerProperties(
-            fake_mouse_up.FlattenTransform(),
-            frame_->GetDocument()->domWindow(), init_for_coords);
-        if (!pointer_down_target) {
-          pointer_down_target =
-              MakeGarbageCollected<PointerEventFactory::PointerTarget>(
-                  click_target_element, init_for_coords->clientX(),
-                  init_for_coords->clientY());
+    if (tapped_element) {
+      if (current_hit_test.InnerNode()) {
+        Node* inner_up_node = current_hit_test.InnerPossiblyPseudoNode()
+                                  ? current_hit_test.InnerPossiblyPseudoNode()
+                                  : current_hit_test.InnerNode();
+        Node* click_target_node = inner_up_node->CommonAncestor(
+            *tapped_element, event_handling_util::ParentForClickEvent);
+        auto* click_target_element = DynamicTo<Element>(click_target_node);
+        PointerId pointer_id = GetPointerIdFromWebGestureEvent(gesture_event);
+        fake_mouse_up.id = pointer_id;
+        fake_mouse_up.pointer_type = gesture_event.primary_pointer_type;
+
+        PointerEventFactory::PointerTarget* pointer_down_target =
+            pointer_event_manager_->GetPointerDownTarget(pointer_id);
+        PointerEventFactory::PointerTarget* pointer_up_target =
+            pointer_event_manager_->GetPointerUpTarget(pointer_id);
+        if (!pointer_down_target || !pointer_up_target) {
+          // The browser didn't send any pointer events for this touch, so we
+          // need to fake the information for light dismiss. This can happen
+          // when the page has no pointerdown/pointerup event handlers. It's
+          // possible for one of these targets to be null while the other is
+          // non-null: http://crbug.com/545643615
+          // TODO(crbug.com/465787221): We should prevent this from happening by
+          // making pointerdown/pointerup get fired when there is a popover or
+          // dialog in the page which may be light dismissed.
+          MouseEventInit* init_for_coords =
+              MakeGarbageCollected<MouseEventInit>();
+          MouseEvent::SetCoordinatesFromWebPointerProperties(
+              fake_mouse_up.FlattenTransform(),
+              frame_->GetDocument()->domWindow(), init_for_coords);
+          if (!pointer_down_target) {
+            pointer_down_target =
+                MakeGarbageCollected<PointerEventFactory::PointerTarget>(
+                    click_target_element, init_for_coords->clientX(),
+                    init_for_coords->clientY());
+          }
+          if (!pointer_up_target) {
+            pointer_up_target =
+                MakeGarbageCollected<PointerEventFactory::PointerTarget>(
+                    click_target_element, init_for_coords->clientX(),
+                    init_for_coords->clientY());
+          }
         }
-        if (!pointer_up_target) {
-          pointer_up_target =
-              MakeGarbageCollected<PointerEventFactory::PointerTarget>(
-                  click_target_element, init_for_coords->clientX(),
-                  init_for_coords->clientY());
+
+        click_event_result =
+            mouse_event_manager_->SetElementUnderMouseAndDispatchMouseEvent(
+                click_target_element, event_type_names::kClick, fake_mouse_up,
+                pointer_down_target, pointer_up_target);
+        pointer_event_manager_->RemovePointerTargets(pointer_id);
+
+        // Dispatching a JS event could have detached the frame.
+        if (frame_->View()) {
+          frame_->View()->RegisterTapEvent(tapped_element);
         }
       }
-
-      click_event_result =
-          mouse_event_manager_->SetElementUnderMouseAndDispatchMouseEvent(
-              click_target_element, event_type_names::kClick, fake_mouse_up,
-              pointer_down_target, pointer_up_target);
-      pointer_event_manager_->RemovePointerTargets(pointer_id);
-
-      // Dispatching a JS event could have detached the frame.
-      if (frame_->View())
-        frame_->View()->RegisterTapEvent(tapped_element);
+      mouse_event_manager_->SetMouseDownElement(nullptr);
     }
-    mouse_event_manager_->SetMouseDownElement(nullptr);
   }
 
   if (mouse_up_event_result == WebInputEventResult::kNotHandled) {
