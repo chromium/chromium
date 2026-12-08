@@ -124,12 +124,11 @@ bool ValidateGeoposition(const device::mojom::blink::Geoposition& position) {
          position.accuracy >= 0. && !position.timestamp.is_null();
 }
 
-#if BUILDFLAG(IS_ANDROID)
-// On Android, `enableHighAccuracy` previously always returned a precise
-// location. With the `ApproximateGeolocationPermissionEnabled` feature, the
-// location provider reuses the same accuracy setting but can return precise or
-// approximate locations. To ensure consistent accuracy for sites before and
-// after this feature, we override the accuracy setting here.
+// `enableHighAccuracy` previously always returned a precise location. With the
+// `ApproximateGeolocationPermissionEnabled` feature, the location provider
+// reuses the same accuracy setting but can return precise or approximate
+// locations. To ensure consistent accuracy for sites before and after this
+// feature, we override the accuracy setting here.
 PositionOptions* OverrideAccuracyHint(const PositionOptions* options) {
   PositionOptions* copied_options = PositionOptions::Create();
   copied_options->setTimeout(options->timeout());
@@ -140,7 +139,6 @@ PositionOptions* OverrideAccuracyHint(const PositionOptions* options) {
   }
   return copied_options;
 }
-#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
@@ -241,24 +239,22 @@ void Geolocation::getCurrentPositionForBindings(
     V8PositionCallback* success_callback,
     V8PositionErrorCallback* error_callback,
     const PositionOptions* v8_options) {
-  const PositionOptions* options =
-#if BUILDFLAG(IS_ANDROID)
-      RuntimeEnabledFeatures::ApproximateGeolocationPermissionEnabled()
-          ? OverrideAccuracyHint(v8_options)
-          : v8_options;
-#else
-      v8_options;
-#endif
-  if (options->enableHighAccuracy()) {
+  if (v8_options->enableHighAccuracy()) {
     UseCounter::Count(GetExecutionContext(),
                       WebFeature::kGeolocationGetCurrentPositionHighAccuracy);
   }
 
   if (RuntimeEnabledFeatures::ApproximateGeolocationWebVisibleAPIEnabled() &&
-      options->accuracyMode().AsEnum() == V8AccuracyMode::Enum::kApproximate) {
+      v8_options->accuracyMode().AsEnum() ==
+          V8AccuracyMode::Enum::kApproximate) {
     UseCounter::Count(GetExecutionContext(),
                       WebFeature::kGeolocationAccuracyModeApproximate);
   }
+
+  const PositionOptions* options =
+      RuntimeEnabledFeatures::ApproximateGeolocationPermissionEnabled()
+          ? OverrideAccuracyHint(v8_options)
+          : v8_options;
 
   if (!GetFrame())
     return;
@@ -292,24 +288,22 @@ int Geolocation::watchPositionForBindings(
     V8PositionCallback* success_callback,
     V8PositionErrorCallback* error_callback,
     const PositionOptions* v8_options) {
-  const PositionOptions* options =
-#if BUILDFLAG(IS_ANDROID)
-      RuntimeEnabledFeatures::ApproximateGeolocationPermissionEnabled()
-          ? OverrideAccuracyHint(v8_options)
-          : v8_options;
-#else
-      v8_options;
-#endif
-  if (options->enableHighAccuracy()) {
+  if (v8_options->enableHighAccuracy()) {
     UseCounter::Count(GetExecutionContext(),
                       WebFeature::kGeolocationWatchPositionHighAccuracy);
   }
 
   if (RuntimeEnabledFeatures::ApproximateGeolocationWebVisibleAPIEnabled() &&
-      options->accuracyMode().AsEnum() == V8AccuracyMode::Enum::kApproximate) {
+      v8_options->accuracyMode().AsEnum() ==
+          V8AccuracyMode::Enum::kApproximate) {
     UseCounter::Count(GetExecutionContext(),
                       WebFeature::kGeolocationAccuracyModeApproximate);
   }
+
+  const PositionOptions* options =
+      RuntimeEnabledFeatures::ApproximateGeolocationPermissionEnabled()
+          ? OverrideAccuracyHint(v8_options)
+          : v8_options;
 
   if (!GetFrame())
     return 0;

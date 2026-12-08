@@ -26,6 +26,10 @@
 #include "services/device/public/mojom/geolocation_internals.mojom.h"
 #include "services/device/public/mojom/geoposition.mojom.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "services/device/geolocation/location_coarsener.h"
+#endif
+
 #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
 #include "base/scoped_observation.h"
 #endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
@@ -175,9 +179,6 @@ class GeolocationProviderImpl
   static constexpr char kSystemPermissionDeniedErrorTechnical[] =
       "User has not allowed access to system location";
 
-  static constexpr base::TimeDelta kApproximateGeolocationUpdateInterval =
-      base::Minutes(15);
-
  private:
   friend struct base::DefaultSingletonTraits<GeolocationProviderImpl>;
   GeolocationProviderImpl();
@@ -200,6 +201,10 @@ class GeolocationProviderImpl
 
   // Updates the providers on the geolocation thread, which must be running.
   void InformProvidersPermissionGranted();
+
+  // Handles a location update posted from the geolocation thread on the main
+  // thread, dropping it when test overrides are active.
+  void OnLocationUpdateOnMainThread(mojom::GeopositionResultPtr result);
 
   // Notifies all registered clients that a position update is available.
   void NotifyClients(mojom::GeopositionResultPtr result);
@@ -267,14 +272,19 @@ class GeolocationProviderImpl
   mojom::GeopositionResultPtr result_;
   // When the `kApproximateGeolocationPermission` feature is enabled, these
   // fields store the most recent high and low accuracy geoposition results
-  // respectively. This ensures that callbacks registered with a specific
-  // accuracy level receive the correct location updates.
+  // respectively. `high_accuracy_result_` only stores precise positions
+  // (`is_precise = true`) or errors; `low_accuracy_result_` stores approximate
+  // positions (`is_precise = false`) or errors.
   mojom::GeopositionResultPtr high_accuracy_result_;
   mojom::GeopositionResultPtr low_accuracy_result_;
-  // The time when the last low accuracy result was notified.
-  base::TimeTicks last_low_accuracy_result_time_;
+#if !BUILDFLAG(IS_ANDROID)
+  // Coarsens precise geopositions for low-accuracy clients on platforms
+  // without OS-level location coarsening.
+  LocationCoarsener location_coarsener_;
+#endif
 
-  // True only in testing, where we want to use a custom position.
+  // True only in testing, where we want to use a custom position. Main thread
+  // only.
   bool ignore_location_updates_ = false;
 
   // Used to PostTask()s from the geolocation thread to caller thread.

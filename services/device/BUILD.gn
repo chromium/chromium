@@ -280,6 +280,8 @@ source_set("tests") {
     ]
     deps += [ ":device_service_jni_headers" ]
   } else {
+    sources += [ "geolocation/location_coarsener_unittest.cc" ]
+    deps += [ "//third_party/s2cellid" ]
     if (!(is_ios && target_platform == "tvos")) {
       sources += [ "battery/battery_monitor_impl_unittest.cc" ]
       deps += [ "//services/device/battery" ]

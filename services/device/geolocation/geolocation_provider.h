@@ -47,12 +47,13 @@ class GeolocationProvider {
   //
   // Overrides the location for automation/testing. Suppresses any further
   // updates from the actual providers and sends an update with the overridden
-  // position to all registered clients.
+  // position to all registered clients. Passing null clears any active override
+  // and restores normal operation.
   //
-  // Do not use this function in unit tests. The function instantiates the
-  // singleton geolocation stack in the background and manipulates it to report
-  // a fake location. Neither step can be undone, breaking unit test isolation
-  // (https://crbug.com/125931).
+  // Do not use this function in unit tests without clearing the override
+  // afterwards. The function instantiates the singleton geolocation stack in
+  // the background and manipulates it to report a fake location, which can
+  // break test isolation if not cleared (https://crbug.com/125931).
   virtual void OverrideLocationForTesting(
       mojom::GeopositionResultPtr result) = 0;
 

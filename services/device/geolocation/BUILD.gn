@@ -75,11 +75,14 @@ source_set("geolocation") {
     deps += [ ":geolocation_jni_headers" ]
   } else {
     sources += [
+      "location_coarsener.cc",
+      "location_coarsener.h",
       "network_location_provider.cc",
       "network_location_provider.h",
       "wifi_data_provider_common.cc",
       "wifi_data_provider_common.h",
     ]
+    deps += [ "//third_party/s2cellid" ]
   }
 
   if (is_apple) {

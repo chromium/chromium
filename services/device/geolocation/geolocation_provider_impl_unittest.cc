@@ -80,6 +80,12 @@ class GeolocationProviderTest : public testing::Test {
 
   ~GeolocationProviderTest() override = default;
 
+  void TearDown() override {
+    if (auto* p = GeolocationProviderImpl::GetInstanceIfExistsForTesting()) {
+      p->OverrideLocationForTesting(nullptr);
+    }
+  }
+
   GeolocationProviderImpl* provider() {
     return GeolocationProviderImpl::GetInstance();
   }
@@ -158,6 +164,7 @@ class GeolocationProviderApproxGeoTest : public GeolocationProviderTest {
     precise_position_result_->get_position()->is_precise = true;
     precise_position_result_->get_position()->timestamp = base::Time::Now();
 
+#if BUILDFLAG(IS_ANDROID)
     // Create an approximate position result.
     approximate_position_result_ =
         mojom::GeopositionResult::NewPosition(mojom::Geoposition::New());
@@ -166,10 +173,13 @@ class GeolocationProviderApproxGeoTest : public GeolocationProviderTest {
     approximate_position_result_->get_position()->accuracy = 100.0;
     approximate_position_result_->get_position()->is_precise = false;
     approximate_position_result_->get_position()->timestamp = base::Time::Now();
+#endif
   }
 
   device::mojom::GeopositionResultPtr precise_position_result_;
+#if BUILDFLAG(IS_ANDROID)
   device::mojom::GeopositionResultPtr approximate_position_result_;
+#endif
 
  private:
   base::test::ScopedFeatureList feature_list_;
@@ -312,6 +322,74 @@ TEST_F(GeolocationProviderTest, OverrideLocationForTesting) {
   subscription = {};
   // Wait for the providers to be stopped now that all clients are gone.
   EXPECT_FALSE(ProvidersStarted());
+}
+
+TEST_F(GeolocationProviderTest, ClearOverrideLocationForTesting) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // Set an override.
+  provider()->OverrideLocationForTesting(error_result_->Clone());
+
+  // Clear the override.
+  provider()->OverrideLocationForTesting(nullptr);
+
+  // The cached position should be cleared.
+  EXPECT_FALSE(provider()->GetCachedPosition());
+
+  // Adding a callback should not synchronously invoke it with the cleared
+  // override.
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  base::CallbackListSubscription subscription =
+      provider()->AddLocationUpdateCallback(mock_callback.Get(), false);
+
+  // Wait for the providers to be stopped now that all clients are gone.
+  subscription = {};
+  EXPECT_FALSE(ProvidersStarted());
+}
+
+// Verifies that when the `kApproximateGeolocationPermission` feature is
+// disabled, GeolocationProviderImpl operates in legacy mode and does not
+// coarsen location updates: a precise position fix (geographic coordinate
+// estimate with high accuracy, e.g. 15m) reported by the underlying location
+// provider is passed through unchanged to all registered clients, even if they
+// requested low accuracy (enable_high_accuracy = false).
+TEST_F(GeolocationProviderTest, FeatureDisabledPreservesPreciseFix) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      content_settings::features::kApproximateGeolocationPermission);
+
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_accuracy_callback;
+  EXPECT_CALL(low_accuracy_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        low_accuracy_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription low_accuracy_subscription =
+      provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+
+  auto precise_result =
+      mojom::GeopositionResult::NewPosition(mojom::Geoposition::New());
+  precise_result->get_position()->latitude = 37.4219999;
+  precise_result->get_position()->longitude = -122.0840575;
+  precise_result->get_position()->accuracy = 15.0;
+  precise_result->get_position()->is_precise = true;
+  precise_result->get_position()->timestamp = base::Time::Now();
+
+  SendMockLocation(*precise_result);
+  auto result = low_accuracy_future.Take();
+  EXPECT_TRUE(result->is_position());
+  EXPECT_TRUE(result->get_position()->is_precise);
+  EXPECT_DOUBLE_EQ(result->get_position()->latitude, 37.4219999);
+  EXPECT_DOUBLE_EQ(result->get_position()->longitude, -122.0840575);
+  EXPECT_DOUBLE_EQ(result->get_position()->accuracy, 15.0);
 }
 
 namespace {
@@ -489,6 +567,7 @@ TEST_F(GeolocationProviderApproxGeoTest, PreciseOnlyMode) {
             precise_position_result_->get_position());
 }
 
+#if BUILDFLAG(IS_ANDROID)
 TEST_F(GeolocationProviderApproxGeoTest, ApproximateOnlyMode) {
   SetFakeLocationProviderManager();
   SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
@@ -511,6 +590,7 @@ TEST_F(GeolocationProviderApproxGeoTest, ApproximateOnlyMode) {
   EXPECT_EQ(low_accuracy_future.Get()->get_position(),
             approximate_position_result_->get_position());
 }
+#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(GeolocationProviderApproxGeoTest, ErrorBroadcast) {
   SetFakeLocationProviderManager();
@@ -538,9 +618,15 @@ TEST_F(GeolocationProviderApproxGeoTest, ErrorBroadcast) {
       provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
                                             /*enable_high_accuracy=*/false);
 
-  // When there are both high and low accuracy callbacks, it should use
+#if BUILDFLAG(IS_ANDROID)
+  // When there are both high and low accuracy callbacks, Android uses
   // approximate accuracy.
   EXPECT_FALSE(GetIsRunningPrecise());
+#else
+  // On Desktop with `kApproximateGeolocationPermission` enabled, the provider
+  // always runs in precise mode when any client is active.
+  EXPECT_TRUE(GetIsRunningPrecise());
+#endif
 
   SendMockLocation(*error_result_);
   EXPECT_EQ(high_accuracy_future.Get()->get_error(),
@@ -577,7 +663,9 @@ TEST_F(GeolocationProviderApproxGeoTest, ConcurrentMode) {
       provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
                                             /*enable_high_accuracy=*/false);
 
-  // Ensure that we are running approximate accuracy in concurrent mode.
+#if BUILDFLAG(IS_ANDROID)
+  // Ensure that we are running approximate accuracy in concurrent mode on
+  // Android.
   EXPECT_FALSE(GetIsRunningPrecise());
 
   // Send an approximate location update. Both low-accuracy and high-accuracy
@@ -587,8 +675,65 @@ TEST_F(GeolocationProviderApproxGeoTest, ConcurrentMode) {
             approximate_position_result_->get_position()->latitude);
   EXPECT_EQ(high_accuracy_future.Get()->get_position()->latitude,
             approximate_position_result_->get_position()->latitude);
+#else
+  // On Desktop with `kApproximateGeolocationPermission` enabled, the provider
+  // always runs in precise mode when any client is active.
+  EXPECT_TRUE(GetIsRunningPrecise());
+
+  // Send a precise location update. High accuracy client receives the precise
+  // fix, while low accuracy client receives a coarsened fix.
+  SendMockLocation(*precise_position_result_);
+  auto high_result = high_accuracy_future.Take();
+  EXPECT_TRUE(high_result->is_position());
+  EXPECT_TRUE(high_result->get_position()->is_precise);
+  EXPECT_EQ(high_result->get_position()->latitude,
+            precise_position_result_->get_position()->latitude);
+  EXPECT_EQ(high_result->get_position()->longitude,
+            precise_position_result_->get_position()->longitude);
+  EXPECT_EQ(high_result->get_position()->accuracy,
+            precise_position_result_->get_position()->accuracy);
+
+  auto low_result = low_accuracy_future.Take();
+  EXPECT_TRUE(low_result->is_position());
+  EXPECT_FALSE(low_result->get_position()->is_precise);
+  EXPECT_NE(low_result->get_position()->latitude,
+            precise_position_result_->get_position()->latitude);
+  EXPECT_GE(low_result->get_position()->accuracy, 2000.0);
+#endif
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(GeolocationProviderApproxGeoTest,
+       ApproximateOnlyModeCoarsensPreciseFix) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_accuracy_callback;
+  EXPECT_CALL(low_accuracy_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        low_accuracy_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription low_accuracy_subscription =
+      provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+
+  EXPECT_TRUE(GetIsRunningPrecise());
+
+  // When the provider returns a precise position, the low accuracy client
+  // receives a coarsened position.
+  SendMockLocation(*precise_position_result_);
+  auto result = low_accuracy_future.Take();
+  EXPECT_TRUE(result->is_position());
+  EXPECT_FALSE(result->get_position()->is_precise);
+  EXPECT_NE(result->get_position()->latitude,
+            precise_position_result_->get_position()->latitude);
+  EXPECT_GE(result->get_position()->accuracy, 2000.0);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
 TEST_F(GeolocationProviderApproxGeoTest,
        AddHighAccuracyCallbackWithLowAccuracyCache) {
   SetFakeLocationProviderManager();
@@ -608,8 +753,9 @@ TEST_F(GeolocationProviderApproxGeoTest,
   SendMockLocation(*approximate_position_result_);
   EXPECT_TRUE(low_accuracy_future.Wait());
 
-  // 2. Add a high accuracy callback. It should receive the cached approximate
-  // location result immediately.
+  // 2. Add a high accuracy callback while the low accuracy subscription is
+  // still active. On Android, concurrent mode runs in approximate mode, so the
+  // high accuracy callback immediately receives the cached approximate result.
   base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
       high_accuracy_callback;
   TestFuture<mojom::GeopositionResultPtr> high_accuracy_future;
@@ -620,16 +766,496 @@ TEST_F(GeolocationProviderApproxGeoTest,
   base::CallbackListSubscription high_accuracy_subscription =
       provider()->AddLocationUpdateCallback(high_accuracy_callback.Get(),
                                             /*enable_high_accuracy=*/true);
+  EXPECT_FALSE(GetIsRunningPrecise());
   EXPECT_EQ(high_accuracy_future.Get()->get_position()->latitude,
             approximate_position_result_->get_position()->latitude);
 }
 
-TEST_F(GeolocationProviderApproxGeoTest, ThrottlingApproximateUpdates) {
+TEST_F(GeolocationProviderApproxGeoTest,
+       HighAccuracyCacheClearedWhenHighAccuracyClientsDisconnect) {
   SetFakeLocationProviderManager();
   SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
 
-  base::test::TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
+  // 1. High-accuracy client receives a precise fix.
+  TestFuture<mojom::GeopositionResultPtr> high_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback;
+  EXPECT_CALL(high_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_sub =
+      provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+  SendMockLocation(*precise_position_result_);
+  ASSERT_TRUE(high_future.Take()->is_position());
 
+  // 2. Keep a low-accuracy client subscribed while the high-accuracy client
+  // disconnects so `high_accuracy_result_` is cleared while `low_sub` stays
+  // active.
+  base::CallbackListSubscription low_sub =
+      provider()->AddLocationUpdateCallback(base::DoNothing(),
+                                            /*enable_high_accuracy=*/false);
+  high_sub = {};
+
+  EXPECT_FALSE(provider()->GetCachedPosition());
+
+  // 3. A subsequent high-accuracy client must not receive the stale precise
+  // fix synchronously.
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback2;
+  EXPECT_CALL(high_callback2, Run).Times(0);
+  base::CallbackListSubscription high_sub2 =
+      provider()->AddLocationUpdateCallback(high_callback2.Get(),
+                                            /*enable_high_accuracy=*/true);
+  EXPECT_TRUE(ProvidersStarted());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       OverrideLocationForTestingBeforeSubscribe) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // Override with a precise position while no clients are subscribed
+  // (`is_running_precise_` is false).
+  provider()->OverrideLocationForTesting(precise_position_result_->Clone());
+
+  {
+    TestFuture<mojom::GeopositionResultPtr> high_future;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        high_callback;
+    EXPECT_CALL(high_callback, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          high_future.SetValue(result.Clone());
+        });
+    base::CallbackListSubscription high_sub =
+        provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                              /*enable_high_accuracy=*/true);
+    ASSERT_TRUE(high_future.IsReady());
+    auto high_result = high_future.Take();
+    ASSERT_TRUE(high_result->is_position());
+    EXPECT_TRUE(high_result->get_position()->is_precise);
+    EXPECT_EQ(high_result->get_position(),
+              precise_position_result_->get_position());
+  }
+  EXPECT_FALSE(ProvidersStarted());
+
+#if !BUILDFLAG(IS_ANDROID)
+  // On Desktop, a low-accuracy client subscribing next must still receive a
+  // coarsened position derived from the overridden `high_accuracy_result_`.
+  // `OnClientsChanged()` skipped clearing `high_accuracy_result_` when
+  // `high_sub` disconnected (0 active clients) because
+  // `ignore_location_updates_` is true. Android does not derive low-accuracy
+  // fixes from `high_accuracy_result_`.
+  {
+    TestFuture<mojom::GeopositionResultPtr> low_future;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        low_callback;
+    EXPECT_CALL(low_callback, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          low_future.SetValue(result.Clone());
+        });
+    base::CallbackListSubscription low_sub =
+        provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                              /*enable_high_accuracy=*/false);
+    ASSERT_TRUE(low_future.IsReady());
+    auto low_result = low_future.Take();
+    ASSERT_TRUE(low_result->is_position());
+    EXPECT_FALSE(low_result->get_position()->is_precise);
+    EXPECT_NE(low_result->get_position()->latitude,
+              precise_position_result_->get_position()->latitude);
+    EXPECT_GE(low_result->get_position()->accuracy, 2000.0);
+  }
+  EXPECT_FALSE(ProvidersStarted());
+#endif
+}
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       OverrideLocationForTestingClearsStaleCaches) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // 1. Override with a precise position.
+  provider()->OverrideLocationForTesting(precise_position_result_->Clone());
+
+#if BUILDFLAG(IS_ANDROID)
+  // 2. Back-to-back override with an approximate position must clear the stale
+  // `high_accuracy_result_`.
+  provider()->OverrideLocationForTesting(approximate_position_result_->Clone());
+
+  auto cached = provider()->GetCachedPosition();
+  ASSERT_TRUE(cached);
+  ASSERT_TRUE(cached->is_position());
+  EXPECT_EQ(cached->get_position(),
+            approximate_position_result_->get_position());
+
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback;
+  EXPECT_CALL(high_callback, Run).Times(0);
+  base::CallbackListSubscription high_sub =
+      provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+  EXPECT_TRUE(ProvidersStarted());
+#else
+  // 2. Subscribe and disconnect a low-accuracy client so `low_accuracy_result_`
+  // caches the coarsened position for the first override.
+  {
+    TestFuture<mojom::GeopositionResultPtr> low_future1;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        low_callback1;
+    EXPECT_CALL(low_callback1, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          low_future1.SetValue(result.Clone());
+        });
+    base::CallbackListSubscription low_sub1 =
+        provider()->AddLocationUpdateCallback(low_callback1.Get(),
+                                              /*enable_high_accuracy=*/false);
+    ASSERT_TRUE(low_future1.IsReady());
+    auto low_result1 = low_future1.Take();
+    ASSERT_TRUE(low_result1->is_position());
+    EXPECT_FALSE(low_result1->get_position()->is_precise);
+  }
+  EXPECT_FALSE(ProvidersStarted());
+
+  // 3. Back-to-back override with a moved precise position while no clients are
+  // subscribed must clear the stale `low_accuracy_result_`.
+  auto second_precise = precise_position_result_.Clone();
+  second_precise->get_position()->latitude = 45.0;
+  provider()->OverrideLocationForTesting(second_precise->Clone());
+
+  auto cached = provider()->GetCachedPosition();
+  ASSERT_TRUE(cached);
+  ASSERT_TRUE(cached->is_position());
+  EXPECT_TRUE(cached->get_position()->is_precise);
+  EXPECT_EQ(cached->get_position(), second_precise->get_position());
+
+  {
+    TestFuture<mojom::GeopositionResultPtr> low_future2;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        low_callback2;
+    EXPECT_CALL(low_callback2, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          low_future2.SetValue(result.Clone());
+        });
+    base::CallbackListSubscription low_sub2 =
+        provider()->AddLocationUpdateCallback(low_callback2.Get(),
+                                              /*enable_high_accuracy=*/false);
+    ASSERT_TRUE(low_future2.IsReady());
+    auto low_result2 = low_future2.Take();
+    ASSERT_TRUE(low_result2->is_position());
+    EXPECT_FALSE(low_result2->get_position()->is_precise);
+    EXPECT_GT(low_result2->get_position()->latitude, 40.0);
+    EXPECT_GE(low_result2->get_position()->accuracy, 2000.0);
+  }
+  EXPECT_FALSE(ProvidersStarted());
+#endif
+}
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       OverrideLocationForTestingIgnoresInFlightProviderUpdate) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback;
+  EXPECT_CALL(high_callback, Run).Times(0);
+  base::CallbackListSubscription high_sub =
+      provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+
+  // Queue a provider update and flush only the geolocation thread so the update
+  // is already posted to `main_task_runner_` before overriding.
+  auto provider_result = precise_position_result_.Clone();
+  provider_result->get_position()->latitude = 45.0;
+  SendMockLocation(*provider_result);
+  provider()->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&high_callback);
+
+  // Override on the main thread; the override must be delivered synchronously.
+  TestFuture<mojom::GeopositionResultPtr> high_future;
+  EXPECT_CALL(high_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_future.SetValue(result.Clone());
+      });
+  provider()->OverrideLocationForTesting(precise_position_result_->Clone());
+  ASSERT_TRUE(high_future.IsReady());
+  auto override_result = high_future.Take();
+  ASSERT_TRUE(override_result->is_position());
+  EXPECT_EQ(override_result->get_position(),
+            precise_position_result_->get_position());
+  testing::Mock::VerifyAndClearExpectations(&high_callback);
+
+  // Neither the already-queued update nor a new provider update may clobber the
+  // override when `main_task_runner_` drains.
+  EXPECT_CALL(high_callback, Run).Times(0);
+  SendMockLocation(*provider_result);
+  TestFuture<void> flush_future;
+  provider()->task_runner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+                                              flush_future.GetCallback());
+  ASSERT_TRUE(flush_future.Wait());
+
+  auto cached = provider()->GetCachedPosition();
+  ASSERT_TRUE(cached);
+  ASSERT_TRUE(cached->is_position());
+  EXPECT_EQ(cached->get_position(), precise_position_result_->get_position());
+
+  // Clearing the override must restore normal provider updates.
+  testing::Mock::VerifyAndClearExpectations(&high_callback);
+  provider()->OverrideLocationForTesting(nullptr);
+  EXPECT_FALSE(provider()->GetCachedPosition());
+
+  EXPECT_CALL(high_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_future.SetValue(result.Clone());
+      });
+  SendMockLocation(*provider_result);
+  auto resumed = high_future.Take();
+  ASSERT_TRUE(resumed->is_position());
+  EXPECT_EQ(resumed->get_position(), provider_result->get_position());
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(GeolocationProviderApproxGeoTest,
+       AddLowAccuracyCallbackWithHighAccuracyCache) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // 1. Send a precise location update to populate the high accuracy cache.
+  TestFuture<mojom::GeopositionResultPtr> high_accuracy_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_accuracy_callback;
+  EXPECT_CALL(high_accuracy_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_accuracy_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_accuracy_subscription =
+      provider()->AddLocationUpdateCallback(high_accuracy_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+  SendMockLocation(*precise_position_result_);
+  EXPECT_TRUE(high_accuracy_future.Wait());
+  EXPECT_TRUE(high_accuracy_future.Get()->get_position()->is_precise);
+
+  // 2. Add a low accuracy callback. It should immediately receive a coarsened
+  // position derived from the cached high accuracy result.
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_accuracy_callback;
+  TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
+  EXPECT_CALL(low_accuracy_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        low_accuracy_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription low_accuracy_subscription =
+      provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+  auto low_result = low_accuracy_future.Take();
+  EXPECT_TRUE(low_result->is_position());
+  EXPECT_FALSE(low_result->get_position()->is_precise);
+  EXPECT_NE(low_result->get_position()->latitude,
+            precise_position_result_->get_position()->latitude);
+  EXPECT_GE(low_result->get_position()->accuracy, 2000.0);
+
+  // Verify GetCachedPosition() also returns this coarsened position.
+  auto cached_result = provider()->GetCachedPosition();
+  ASSERT_TRUE(cached_result);
+  ASSERT_TRUE(cached_result->is_position());
+  EXPECT_FALSE(cached_result->get_position()->is_precise);
+  EXPECT_DOUBLE_EQ(cached_result->get_position()->latitude,
+                   low_result->get_position()->latitude);
+  EXPECT_DOUBLE_EQ(cached_result->get_position()->longitude,
+                   low_result->get_position()->longitude);
+}
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       LowAccuracyDerivedFromHighAccuracyAfterErrorRecovery) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // 1. High-accuracy client connects and receives a transient error.
+  base::test::TestFuture<mojom::GeopositionResultPtr> high_accuracy_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_accuracy_callback;
+  EXPECT_CALL(high_accuracy_callback, Run)
+      .WillRepeatedly([&](const mojom::GeopositionResult& result) {
+        high_accuracy_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_accuracy_subscription =
+      provider()->AddLocationUpdateCallback(high_accuracy_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+  SendMockLocation(*error_result_);
+  auto error_result = high_accuracy_future.Take();
+  EXPECT_TRUE(error_result->is_error());
+
+  // 2. Provider recovers with a valid precise fix.
+  SendMockLocation(*precise_position_result_);
+  auto precise_result = high_accuracy_future.Take();
+  EXPECT_TRUE(precise_result->is_position());
+  EXPECT_TRUE(precise_result->get_position()->is_precise);
+
+  ASSERT_TRUE(provider()->GetCachedPosition());
+  ASSERT_TRUE(provider()->GetCachedPosition()->is_position());
+  EXPECT_EQ(provider()->GetCachedPosition()->get_position(),
+            precise_position_result_->get_position());
+
+  // 3. Connect a low-accuracy client. It should immediately derive a coarsened
+  // position from the active precise fix instead of receiving the stale error.
+  base::test::TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_accuracy_callback;
+  EXPECT_CALL(low_accuracy_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        low_accuracy_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription low_accuracy_subscription =
+      provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+  auto result = low_accuracy_future.Take();
+  ASSERT_TRUE(result->is_position());
+  EXPECT_FALSE(result->get_position()->is_precise);
+  EXPECT_NE(result->get_position()->latitude,
+            precise_position_result_->get_position()->latitude);
+  EXPECT_GE(result->get_position()->accuracy, 2000.0);
+}
+
+// On Desktop with `kApproximateGeolocationPermission` enabled, low-accuracy
+// sessions keep the provider running in precise mode so `high_accuracy_result_`
+// is populated alongside the coarsened `low_accuracy_result_` and can be reused
+// by joining high-accuracy clients without restarting the provider.
+TEST_F(GeolocationProviderApproxGeoTest,
+       HighAccuracyClientReusesPreciseCacheFromActiveLowAccuracySession) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // 1. Subscribe only a low-accuracy client; on Desktop, the provider runs in
+  // precise mode and caches both the precise fix and its coarsened version.
+  TestFuture<mojom::GeopositionResultPtr> low_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_callback;
+  EXPECT_CALL(low_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        low_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription low_sub =
+      provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+  EXPECT_TRUE(GetIsRunningPrecise());
+
+  SendMockLocation(*precise_position_result_);
+  auto low_result = low_future.Take();
+  ASSERT_TRUE(low_result->is_position());
+  EXPECT_FALSE(low_result->get_position()->is_precise);
+  EXPECT_NE(low_result->get_position()->latitude,
+            precise_position_result_->get_position()->latitude);
+  EXPECT_GE(low_result->get_position()->accuracy, 2000.0);
+
+  // 2. A high-accuracy client joining while `low_sub` is active immediately
+  // receives the cached precise fix.
+  TestFuture<mojom::GeopositionResultPtr> high_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback;
+  EXPECT_CALL(high_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_sub =
+      provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+  EXPECT_TRUE(GetIsRunningPrecise());
+  ASSERT_TRUE(high_future.IsReady());
+  auto high_result = high_future.Take();
+  ASSERT_TRUE(high_result->is_position());
+  EXPECT_TRUE(high_result->get_position()->is_precise);
+  EXPECT_EQ(high_result->get_position(),
+            precise_position_result_->get_position());
+
+  // 3. Disconnecting `high_sub` while `low_sub` remains active keeps the
+  // provider in precise mode: `GetCachedPosition()` continues returning the
+  // coarsened fix, and a subsequent high-accuracy client still receives the
+  // live precise cache immediately.
+  high_sub = {};
+  EXPECT_TRUE(GetIsRunningPrecise());
+  auto cached = provider()->GetCachedPosition();
+  ASSERT_TRUE(cached);
+  ASSERT_TRUE(cached->is_position());
+  EXPECT_FALSE(cached->get_position()->is_precise);
+
+  TestFuture<mojom::GeopositionResultPtr> high_future2;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback2;
+  EXPECT_CALL(high_callback2, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_future2.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_sub2 =
+      provider()->AddLocationUpdateCallback(high_callback2.Get(),
+                                            /*enable_high_accuracy=*/true);
+  ASSERT_TRUE(high_future2.IsReady());
+  EXPECT_EQ(high_future2.Take()->get_position(),
+            precise_position_result_->get_position());
+
+  // 4. Disconnecting all clients stops the provider and clears all caches.
+  high_sub2 = {};
+  low_sub = {};
+  EXPECT_FALSE(ProvidersStarted());
+  EXPECT_FALSE(GetIsRunningPrecise());
+  EXPECT_FALSE(provider()->GetCachedPosition());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(GeolocationProviderApproxGeoTest,
+       CoarseFallbackDoesNotSatisfySubsequentHighAccuracyClient) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // 1. High-accuracy client receives an approximate fallback (`is_precise =
+  // false`), which is forwarded without storing it in `high_accuracy_result_`.
+  TestFuture<mojom::GeopositionResultPtr> high_future1;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback1;
+  EXPECT_CALL(high_callback1, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_future1.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_sub1 =
+      provider()->AddLocationUpdateCallback(high_callback1.Get(),
+                                            /*enable_high_accuracy=*/true);
+  EXPECT_TRUE(GetIsRunningPrecise());
+
+  SendMockLocation(*approximate_position_result_);
+  ASSERT_FALSE(high_future1.Take()->get_position()->is_precise);
+
+  // 2. A second high-accuracy client subscribing while running in precise mode
+  // must NOT synchronously receive the coarse fallback.
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback2;
+  EXPECT_CALL(high_callback2, Run).Times(0);
+  base::CallbackListSubscription high_sub2 =
+      provider()->AddLocationUpdateCallback(high_callback2.Get(),
+                                            /*enable_high_accuracy=*/true);
+  EXPECT_TRUE(ProvidersStarted());
+
+  // 3. Because no low-accuracy client was subscribed when the coarse fallback
+  // arrived, `low_accuracy_result_` was not populated: neither
+  // GetCachedPosition() nor a new low-accuracy subscriber receives it.
+  EXPECT_FALSE(provider()->GetCachedPosition());
+
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_callback;
+  EXPECT_CALL(low_callback, Run).Times(0);
+  base::CallbackListSubscription low_sub =
+      provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+  EXPECT_TRUE(ProvidersStarted());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       ApproximateUpdatesDeliveredWithoutThrottling) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
   base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
       low_accuracy_callback;
   EXPECT_CALL(low_accuracy_callback, Run)
@@ -640,121 +1266,467 @@ TEST_F(GeolocationProviderApproxGeoTest, ThrottlingApproximateUpdates) {
       provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
                                             /*enable_high_accuracy=*/false);
 
-  // 1. First approximate update should be delivered.
+  auto flush_geolocation_thread = [&]() {
+    TestFuture<void> flush_future;
+    provider()->task_runner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+                                                flush_future.GetCallback());
+    ASSERT_TRUE(flush_future.Wait());
+  };
+
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, consecutive approximate fixes are delivered immediately without
+  // advancing time.
   SendMockLocation(*approximate_position_result_);
   auto result1 = low_accuracy_future.Take();
-  EXPECT_TRUE(result1->is_position());
+  ASSERT_TRUE(result1->is_position());
   EXPECT_EQ(result1->get_position()->latitude,
             approximate_position_result_->get_position()->latitude);
 
-  // 2. Subsequent update within 15 minutes should be ignored.
   auto second_approx_result = approximate_position_result_.Clone();
   second_approx_result->get_position()->latitude = 5.0;
   SendMockLocation(*second_approx_result);
-
-  // Deterministically flush the Geolocation thread and then the Main thread.
-  // Since SendMockLocation posts to Geolocation, which then posts back to Main,
-  // a PostTaskAndReply to Geolocation will arrive at Main AFTER the
-  // location update has been processed.
-  base::test::TestFuture<void> flush_future;
-  provider()->task_runner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
-                                              flush_future.GetCallback());
-  EXPECT_TRUE(flush_future.Wait());
-  EXPECT_FALSE(low_accuracy_future.IsReady());
-
-  // 3. Fast-forward 14 minutes (still within 15 mins) - still ignored.
-  task_environment_.FastForwardBy(base::Minutes(14));
-  SendMockLocation(*second_approx_result);
-  base::test::TestFuture<void> flush_future2;
-  provider()->task_runner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
-                                              flush_future2.GetCallback());
-  EXPECT_TRUE(flush_future2.Wait());
-  EXPECT_FALSE(low_accuracy_future.IsReady());
-
-  // 4. Fast-forward past 15 minutes - next update should be accepted.
-  task_environment_.FastForwardBy(base::Minutes(2));  // Total 16 mins
-  SendMockLocation(*second_approx_result);
+  flush_geolocation_thread();
+  ASSERT_TRUE(low_accuracy_future.IsReady());
   auto result2 = low_accuracy_future.Take();
-  EXPECT_TRUE(result2->is_position());
+  ASSERT_TRUE(result2->is_position());
   EXPECT_EQ(result2->get_position()->latitude, 5.0);
+#else
+  // On Desktop, consecutive moved precise fixes immediately notify an active
+  // low-accuracy subscriber with updated coarsened positions without advancing
+  // time.
+  TestFuture<mojom::GeopositionResultPtr> high_accuracy_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_accuracy_callback;
+  EXPECT_CALL(high_accuracy_callback, Run)
+      .WillRepeatedly([&](const mojom::GeopositionResult& result) {
+        high_accuracy_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_accuracy_subscription =
+      provider()->AddLocationUpdateCallback(high_accuracy_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
 
-  // 5. Error should always be delivered and reset throttling.
-  SendMockLocation(*error_result_);
-  auto result3 = low_accuracy_future.Take();
-  EXPECT_TRUE(result3->is_error());
+  SendMockLocation(*precise_position_result_);
+  ASSERT_TRUE(high_accuracy_future.Take()->is_position());
+  auto coarsened1 = low_accuracy_future.Take();
+  ASSERT_TRUE(coarsened1->is_position());
+  EXPECT_FALSE(coarsened1->get_position()->is_precise);
+  EXPECT_GE(coarsened1->get_position()->accuracy, 2000.0);
 
-  // Since last successful result was just replaced by an error,
-  // the next successful result should be delivered immediately.
-  auto third_approx_result = approximate_position_result_.Clone();
-  third_approx_result->get_position()->latitude = 7.0;
-  SendMockLocation(*third_approx_result);
-  auto result4 = low_accuracy_future.Take();
-  EXPECT_TRUE(result4->is_position());
-  EXPECT_EQ(result4->get_position()->latitude, 7.0);
+  auto moved_precise_result = precise_position_result_.Clone();
+  moved_precise_result->get_position()->latitude = 45.0;
+  SendMockLocation(*moved_precise_result);
+  flush_geolocation_thread();
+  ASSERT_TRUE(high_accuracy_future.IsReady());
+  EXPECT_DOUBLE_EQ(high_accuracy_future.Take()->get_position()->latitude, 45.0);
+  ASSERT_TRUE(low_accuracy_future.IsReady());
+  auto coarsened2 = low_accuracy_future.Take();
+  ASSERT_TRUE(coarsened2->is_position());
+  EXPECT_FALSE(coarsened2->get_position()->is_precise);
+  EXPECT_NE(coarsened2->get_position()->latitude,
+            coarsened1->get_position()->latitude);
+  EXPECT_GE(coarsened2->get_position()->accuracy, 2000.0);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
-TEST_F(GeolocationProviderApproxGeoTest, ThrottlePersistsAcrossClientChurn) {
+TEST_F(GeolocationProviderApproxGeoTest,
+       LowAccuracyCacheClearedOnClientDisconnect) {
   SetFakeLocationProviderManager();
   SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
 
-  // 1. Subscribe a low-accuracy client and get an initial fix.
+  // 1. Subscribe a low-accuracy client, receive an initial fix, and disconnect.
   {
     base::test::TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
     base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
         low_accuracy_callback;
     EXPECT_CALL(low_accuracy_callback, Run)
-        .WillRepeatedly([&](const mojom::GeopositionResult& result) {
+        .WillOnce([&](const mojom::GeopositionResult& result) {
           low_accuracy_future.SetValue(result.Clone());
         });
     base::CallbackListSubscription low_accuracy_subscription =
         provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
                                               /*enable_high_accuracy=*/false);
-
+#if BUILDFLAG(IS_ANDROID)
     SendMockLocation(*approximate_position_result_);
-    auto result = low_accuracy_future.Take();
-    EXPECT_TRUE(result->is_position());
-    EXPECT_EQ(result->get_position()->latitude,
-              approximate_position_result_->get_position()->latitude);
+#else
+    SendMockLocation(*precise_position_result_);
+#endif
+    ASSERT_TRUE(low_accuracy_future.Take()->is_position());
   }
-  // At this point, the subscription is destroyed, and client count drops to 0.
+  EXPECT_FALSE(ProvidersStarted());
 
-  // 2. Resubscribe a new low-accuracy client. It should receive the cached fix.
+  // 2. Cached approximate position is cleared immediately when no clients
+  // remain.
+  EXPECT_FALSE(provider()->GetCachedPosition());
+
+  // 3. A new high-accuracy subscriber does not receive the prior cached
+  // position and receives a fresh precise fix.
   {
-    base::test::TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        high_accuracy_callback;
+    EXPECT_CALL(high_accuracy_callback, Run).Times(0);
+    base::CallbackListSubscription high_accuracy_subscription =
+        provider()->AddLocationUpdateCallback(high_accuracy_callback.Get(),
+                                              /*enable_high_accuracy=*/true);
+    EXPECT_TRUE(GetIsRunningPrecise());
+    EXPECT_TRUE(ProvidersStarted());
+
+    TestFuture<mojom::GeopositionResultPtr> high_accuracy_future;
+    EXPECT_CALL(high_accuracy_callback, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          high_accuracy_future.SetValue(result.Clone());
+        });
+    SendMockLocation(*precise_position_result_);
+    auto high_result = high_accuracy_future.Take();
+    ASSERT_TRUE(high_result->is_position());
+    EXPECT_TRUE(high_result->get_position()->is_precise);
+    EXPECT_EQ(high_result->get_position(),
+              precise_position_result_->get_position());
+  }
+  EXPECT_FALSE(ProvidersStarted());
+  EXPECT_FALSE(GetIsRunningPrecise());
+
+  // An in-flight precise update arriving after all clients disconnect must not
+  // re-populate `high_accuracy_result_`.
+  SendMockLocation(*precise_position_result_);
+  TestFuture<void> flush_future;
+  provider()->task_runner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+                                              flush_future.GetCallback());
+  ASSERT_TRUE(flush_future.Wait());
+  EXPECT_FALSE(provider()->GetCachedPosition());
+
+  // 4. A new low-accuracy subscriber also does not receive the prior position
+  // and receives a fresh fix.
+  {
     base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
         low_accuracy_callback;
-    EXPECT_CALL(low_accuracy_callback, Run)
-        .WillRepeatedly([&](const mojom::GeopositionResult& result) {
-          low_accuracy_future.SetValue(result.Clone());
-        });
+    EXPECT_CALL(low_accuracy_callback, Run).Times(0);
     base::CallbackListSubscription low_accuracy_subscription =
         provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
                                               /*enable_high_accuracy=*/false);
+#if BUILDFLAG(IS_ANDROID)
+    EXPECT_FALSE(GetIsRunningPrecise());
+#else
+    EXPECT_TRUE(GetIsRunningPrecise());
+#endif
+    EXPECT_TRUE(ProvidersStarted());
 
-    auto result = low_accuracy_future.Take();
-    EXPECT_TRUE(result->is_position());
-    EXPECT_EQ(result->get_position()->latitude,
-              approximate_position_result_->get_position()->latitude);
-
-    // 3. Send a DIFFERENT location fix within the 15-minute window.
-    // It should be throttled (NOT received).
-    auto second_approx_result = approximate_position_result_.Clone();
-    second_approx_result->get_position()->latitude = 5.0;
-    SendMockLocation(*second_approx_result);
-
-    base::test::TestFuture<void> flush_future;
-    provider()->task_runner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
-                                                flush_future.GetCallback());
-    EXPECT_TRUE(flush_future.Wait());
-    EXPECT_FALSE(low_accuracy_future.IsReady());
-
-    // 4. Fast-forward past 15 minutes - next update should be accepted.
-    task_environment_.FastForwardBy(base::Minutes(16));
-    SendMockLocation(*second_approx_result);
-    auto result2 = low_accuracy_future.Take();
-    EXPECT_TRUE(result2->is_position());
-    EXPECT_EQ(result2->get_position()->latitude, 5.0);
+    TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
+    EXPECT_CALL(low_accuracy_callback, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          low_accuracy_future.SetValue(result.Clone());
+        });
+#if BUILDFLAG(IS_ANDROID)
+    auto fresh_approx_result = approximate_position_result_.Clone();
+    fresh_approx_result->get_position()->latitude = 5.0;
+    SendMockLocation(*fresh_approx_result);
+    auto low_result = low_accuracy_future.Take();
+    ASSERT_TRUE(low_result->is_position());
+    EXPECT_EQ(low_result->get_position()->latitude, 5.0);
+#else
+    auto fresh_precise_result = precise_position_result_.Clone();
+    fresh_precise_result->get_position()->latitude = 45.0;
+    SendMockLocation(*fresh_precise_result);
+    auto low_result = low_accuracy_future.Take();
+    ASSERT_TRUE(low_result->is_position());
+    EXPECT_FALSE(low_result->get_position()->is_precise);
+    EXPECT_GT(low_result->get_position()->latitude, 40.0);
+    EXPECT_GE(low_result->get_position()->accuracy, 2000.0);
+#endif
   }
+  EXPECT_FALSE(ProvidersStarted());
+}
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       LowAccuracyCacheClearedWhenLowAccuracyClientsDisconnect) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  TestFuture<mojom::GeopositionResultPtr> high_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback;
+  EXPECT_CALL(high_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_sub =
+      provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+
+  TestFuture<mojom::GeopositionResultPtr> low_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_callback;
+  EXPECT_CALL(low_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        low_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription low_sub =
+      provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+
+#if BUILDFLAG(IS_ANDROID)
+  SendMockLocation(*approximate_position_result_);
+  ASSERT_TRUE(low_future.Take()->is_position());
+  ASSERT_TRUE(high_future.Take()->is_position());
+
+  // Disconnect the low-accuracy client while the high-accuracy client stays
+  // active. `low_accuracy_result_` must be cleared.
+  low_sub = {};
+  EXPECT_TRUE(GetIsRunningPrecise());
+  EXPECT_FALSE(provider()->GetCachedPosition());
+
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_callback2;
+  EXPECT_CALL(low_callback2, Run).Times(0);
+  base::CallbackListSubscription low_sub2 =
+      provider()->AddLocationUpdateCallback(low_callback2.Get(),
+                                            /*enable_high_accuracy=*/false);
+  EXPECT_TRUE(ProvidersStarted());
+#else
+  SendMockLocation(*precise_position_result_);
+  ASSERT_TRUE(high_future.Take()->is_position());
+  ASSERT_TRUE(low_future.Take()->is_position());
+
+  auto cached_before = provider()->GetCachedPosition();
+  ASSERT_TRUE(cached_before);
+  ASSERT_TRUE(cached_before->is_position());
+  EXPECT_FALSE(cached_before->get_position()->is_precise);
+
+  // Disconnect the low-accuracy client while the high-accuracy client stays
+  // active. `low_accuracy_result_` must be cleared so GetCachedPosition()
+  // returns the active precise position rather than a frozen approximate fix.
+  low_sub = {};
+  auto cached_after = provider()->GetCachedPosition();
+  ASSERT_TRUE(cached_after);
+  ASSERT_TRUE(cached_after->is_position());
+  EXPECT_TRUE(cached_after->get_position()->is_precise);
+  EXPECT_EQ(cached_after->get_position(),
+            precise_position_result_->get_position());
+#endif
+}
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(GeolocationProviderApproxGeoTest,
+       ReentrantLowAccuracyDisconnectDuringConcurrentApproximateUpdate) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  TestFuture<mojom::GeopositionResultPtr> high_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback;
+  EXPECT_CALL(high_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_sub =
+      provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+
+  TestFuture<mojom::GeopositionResultPtr> low_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_callback;
+  base::CallbackListSubscription low_sub;
+  EXPECT_CALL(low_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        low_sub = {};
+        low_future.SetValue(result.Clone());
+      });
+  low_sub = provider()->AddLocationUpdateCallback(
+      low_callback.Get(), /*enable_high_accuracy=*/false);
+
+  // Re-entrantly disconnecting `low_sub` inside `low_callback` clears
+  // `low_accuracy_result_`, yet `high_callback` must still receive the
+  // approximate update safely without crashing.
+  SendMockLocation(*approximate_position_result_);
+  auto low_result = low_future.Take();
+  ASSERT_TRUE(low_result->is_position());
+  EXPECT_EQ(low_result->get_position(),
+            approximate_position_result_->get_position());
+  auto high_result = high_future.Take();
+  ASSERT_TRUE(high_result->is_position());
+  EXPECT_EQ(high_result->get_position(),
+            approximate_position_result_->get_position());
+  EXPECT_FALSE(provider()->GetCachedPosition());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       TransientErrorClearedOnClientDisconnect) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // 1. Subscribe a low-accuracy client and send an error.
+  {
+    base::test::TestFuture<mojom::GeopositionResultPtr> error_future;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        error_callback;
+    EXPECT_CALL(error_callback, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          error_future.SetValue(result.Clone());
+        });
+    base::CallbackListSubscription subscription =
+        provider()->AddLocationUpdateCallback(error_callback.Get(),
+                                              /*enable_high_accuracy=*/false);
+    SendMockLocation(*error_result_);
+    EXPECT_TRUE(error_future.Wait());
+    EXPECT_TRUE(error_future.Get()->is_error());
+  }
+
+  // 2. All clients disconnected. Verify error in low_accuracy_result_ was
+  // cleared so a subsequent subscriber in a new session does not receive the
+  // stale error.
+  EXPECT_FALSE(provider()->GetCachedPosition());
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      new_callback;
+  EXPECT_CALL(new_callback, Run).Times(0);
+  base::CallbackListSubscription new_subscription =
+      provider()->AddLocationUpdateCallback(new_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+  EXPECT_TRUE(ProvidersStarted());
+}
+
+TEST_F(GeolocationProviderApproxGeoTest, StaleErrorClearedOnPositionRecovery) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // 1. Low-accuracy client receives an error, then recovers with a valid
+  // position while no high-accuracy client is subscribed.
+  {
+    TestFuture<mojom::GeopositionResultPtr> low_future;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        low_callback;
+    EXPECT_CALL(low_callback, Run)
+        .WillRepeatedly([&](const mojom::GeopositionResult& result) {
+          low_future.SetValue(result.Clone());
+        });
+    base::CallbackListSubscription low_sub =
+        provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                              /*enable_high_accuracy=*/false);
+
+    SendMockLocation(*error_result_);
+    EXPECT_TRUE(low_future.Take()->is_error());
+
+#if BUILDFLAG(IS_ANDROID)
+    const auto& recovery_position = *approximate_position_result_;
+#else
+    const auto& recovery_position = *precise_position_result_;
+#endif
+    SendMockLocation(recovery_position);
+    ASSERT_TRUE(low_future.Take()->is_position());
+
+    // A newly added high-accuracy client must synchronously receive the
+    // recovered position rather than a stale error in `high_accuracy_result_`.
+    TestFuture<mojom::GeopositionResultPtr> high_future;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        high_callback;
+    EXPECT_CALL(high_callback, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          high_future.SetValue(result.Clone());
+        });
+    base::CallbackListSubscription high_sub =
+        provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                              /*enable_high_accuracy=*/true);
+    ASSERT_TRUE(high_future.IsReady());
+    auto high_result = high_future.Take();
+    ASSERT_TRUE(high_result->is_position());
+    EXPECT_EQ(high_result->get_position(), recovery_position.get_position());
+  }
+  EXPECT_FALSE(ProvidersStarted());
+  provider()->clear_cached_positions_for_testing();
+
+  // 2. High-accuracy client receives an error, then recovers with a precise
+  // position while no low-accuracy client is subscribed.
+  TestFuture<mojom::GeopositionResultPtr> high_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback;
+  EXPECT_CALL(high_callback, Run)
+      .WillRepeatedly([&](const mojom::GeopositionResult& result) {
+        high_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_sub =
+      provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+
+  SendMockLocation(*error_result_);
+  EXPECT_TRUE(high_future.Take()->is_error());
+
+  SendMockLocation(*precise_position_result_);
+  ASSERT_TRUE(high_future.Take()->is_position());
+
+  // GetCachedPosition() must return the recovered precise position rather than
+  // a stale error in `low_accuracy_result_`.
+  ASSERT_TRUE(provider()->GetCachedPosition());
+  ASSERT_TRUE(provider()->GetCachedPosition()->is_position());
+  EXPECT_EQ(provider()->GetCachedPosition()->get_position(),
+            precise_position_result_->get_position());
+
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, a newly added low-accuracy client must not synchronously
+  // receive the stale error while waiting for an OS approximate fix.
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_callback;
+  EXPECT_CALL(low_callback, Run).Times(0);
+  base::CallbackListSubscription low_sub =
+      provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+  EXPECT_TRUE(ProvidersStarted());
+#endif
+}
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       CachedErrorPreservedAcrossPartialClientTransitions) {
+  SetFakeLocationProviderManager();
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+
+  // 1. Subscribe a high-accuracy client and broadcast an error.
+  TestFuture<mojom::GeopositionResultPtr> high_future1;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback1;
+  EXPECT_CALL(high_callback1, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        high_future1.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription high_sub1 =
+      provider()->AddLocationUpdateCallback(high_callback1.Get(),
+                                            /*enable_high_accuracy=*/true);
+
+  SendMockLocation(*error_result_);
+  auto high_err1 = high_future1.Take();
+  ASSERT_TRUE(high_err1->is_error());
+  EXPECT_EQ(high_err1->get_error(), error_result_->get_error());
+
+  auto expect_cached_error = [&](bool enable_high_accuracy) {
+    mojom::GeopositionResultPtr received;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        callback;
+    EXPECT_CALL(callback, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          received = result.Clone();
+        });
+    base::CallbackListSubscription sub = provider()->AddLocationUpdateCallback(
+        callback.Get(), enable_high_accuracy);
+    ASSERT_TRUE(received);
+    ASSERT_TRUE(received->is_error());
+    EXPECT_EQ(received->get_error(), error_result_->get_error());
+  };
+
+  // 2. Adding and removing a second high-accuracy client while
+  // `low_accuracy_callbacks_` is empty must not wipe `low_accuracy_result_`.
+  ASSERT_NO_FATAL_FAILURE(expect_cached_error(/*enable_high_accuracy=*/true));
+
+  // 3. A low-accuracy client joining must synchronously receive the cached
+  // error (and on Android, switching to approximate mode must not wipe
+  // `high_accuracy_result_`). Its disconnect while `high_sub1` stays active
+  // must not wipe `low_accuracy_result_`.
+  ASSERT_NO_FATAL_FAILURE(expect_cached_error(/*enable_high_accuracy=*/false));
+
+  // 4. Verify both caches preserved the error after the partial disconnect and
+  // Android approximate-to-precise transition.
+  ASSERT_NO_FATAL_FAILURE(expect_cached_error(/*enable_high_accuracy=*/false));
+  EXPECT_TRUE(GetIsRunningPrecise());
+  ASSERT_NO_FATAL_FAILURE(expect_cached_error(/*enable_high_accuracy=*/true));
+
+  high_sub1 = {};
+  EXPECT_FALSE(ProvidersStarted());
 }
 
 #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
@@ -983,6 +1955,172 @@ TEST_F(GeolocationProviderTest,
 
   subscription2 = {};
   EXPECT_FALSE(ProvidersStarted());
+}
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       SystemPermissionDeniedAndGrantedCaches) {
+  // 1. Set system permission to kDenied before initializing the manager to
+  // isolate OnClientsChanged() error caching when initialized in kDenied.
+  SetSystemPermission(LocationSystemPermissionStatus::kDenied);
+  SetFakeLocationProviderManager();
+
+  {
+    TestFuture<mojom::GeopositionResultPtr> low_error_future;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        low_callback;
+    EXPECT_CALL(low_callback, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          low_error_future.SetValue(result.Clone());
+        });
+    base::CallbackListSubscription sub =
+        provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                              /*enable_high_accuracy=*/false);
+    EXPECT_EQ(low_error_future.Get()->get_error(), error_result_->get_error());
+  }
+
+  {
+    TestFuture<mojom::GeopositionResultPtr> high_error_future;
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        high_callback;
+    EXPECT_CALL(high_callback, Run)
+        .WillOnce([&](const mojom::GeopositionResult& result) {
+          high_error_future.SetValue(result.Clone());
+        });
+    base::CallbackListSubscription sub =
+        provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                              /*enable_high_accuracy=*/true);
+    EXPECT_EQ(high_error_future.Get()->get_error(), error_result_->get_error());
+  }
+
+  // 2. With 0 active clients, transition kAllowed -> kDenied so
+  // OnSystemPermissionUpdated(kDenied) caches the error without any client
+  // disconnect occurring afterward, then transition kDenied -> kAllowed to
+  // isolate OnSystemPermissionUpdated(kAllowed) clearing all cached errors.
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+  SetSystemPermission(LocationSystemPermissionStatus::kDenied);
+  ASSERT_TRUE(provider()->GetCachedPosition());
+  EXPECT_TRUE(provider()->GetCachedPosition()->is_error());
+
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+  EXPECT_FALSE(provider()->GetCachedPosition());
+
+  {
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        low_callback;
+    EXPECT_CALL(low_callback, Run).Times(0);
+    base::CallbackListSubscription sub =
+        provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                              /*enable_high_accuracy=*/false);
+    EXPECT_TRUE(ProvidersStarted());
+  }
+  {
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        high_callback;
+    EXPECT_CALL(high_callback, Run).Times(0);
+    base::CallbackListSubscription sub =
+        provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                              /*enable_high_accuracy=*/true);
+    EXPECT_TRUE(ProvidersStarted());
+  }
+}
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       AccuracyModePreservedAcrossSystemPermissionGrant) {
+  SetFakeLocationProviderManager();
+  auto get_provider_state = [&]() {
+    TestFuture<mojom::GeolocationDiagnostics::ProviderState> state_future;
+    provider()->task_runner()->PostTaskAndReplyWithResult(
+        FROM_HERE,
+        base::BindOnce(&FakeLocationProvider::state,
+                       base::Unretained(location_provider_manager())),
+        state_future.GetCallback());
+    return state_future.Get();
+  };
+
+  // 1. Subscribe a high-accuracy client while OS permission is kNotDetermined,
+  // then grant kAllowed. The provider must start in high-accuracy mode.
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      high_callback;
+  EXPECT_CALL(high_callback, Run).Times(0);
+  base::CallbackListSubscription high_sub =
+      provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                            /*enable_high_accuracy=*/true);
+  EXPECT_TRUE(GetIsRunningPrecise());
+  EXPECT_FALSE(ProvidersStarted());
+
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+  EXPECT_EQ(get_provider_state(),
+            mojom::GeolocationDiagnostics::ProviderState::kHighAccuracy);
+
+  // 2. Deny OS permission, disconnect the high-accuracy client (resetting
+  // `is_running_precise_` to false), and subscribe a low-accuracy client while
+  // OS permission is kDenied. On Desktop with
+  // `kApproximateGeolocationPermission` enabled, `OnClientsChanged()` must
+  // still set `is_running_precise_` to true before returning early on kDenied
+  // so granting kAllowed starts the provider in high-accuracy mode.
+  TestFuture<mojom::GeopositionResultPtr> denied_future;
+  EXPECT_CALL(high_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        denied_future.SetValue(result.Clone());
+      });
+  SetSystemPermission(LocationSystemPermissionStatus::kDenied);
+  EXPECT_TRUE(denied_future.Take()->is_error());
+  high_sub = {};
+  EXPECT_FALSE(GetIsRunningPrecise());
+  EXPECT_FALSE(ProvidersStarted());
+
+  TestFuture<mojom::GeopositionResultPtr> low_error_future;
+  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+      low_callback;
+  EXPECT_CALL(low_callback, Run)
+      .WillOnce([&](const mojom::GeopositionResult& result) {
+        low_error_future.SetValue(result.Clone());
+      });
+  base::CallbackListSubscription low_sub =
+      provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                            /*enable_high_accuracy=*/false);
+  EXPECT_TRUE(low_error_future.Take()->is_error());
+  EXPECT_TRUE(GetIsRunningPrecise());
+  EXPECT_FALSE(ProvidersStarted());
+
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+  EXPECT_EQ(get_provider_state(),
+            mojom::GeolocationDiagnostics::ProviderState::kHighAccuracy);
+}
+
+TEST_F(GeolocationProviderApproxGeoTest,
+       SystemPermissionAllowedAfterUndeterminedClearsErrorCache) {
+  SetFakeLocationProviderManager();
+
+  // Transition kAllowed -> kNotDetermined with 0 active clients so
+  // OnSystemPermissionUpdated(kNotDetermined) caches kPermissionDenied.
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+  SetSystemPermission(LocationSystemPermissionStatus::kNotDetermined);
+  ASSERT_TRUE(provider()->GetCachedPosition());
+  EXPECT_TRUE(provider()->GetCachedPosition()->is_error());
+
+  // Transitioning kNotDetermined -> kAllowed must clear the cached error slots.
+  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+  EXPECT_FALSE(provider()->GetCachedPosition());
+
+  {
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        low_callback;
+    EXPECT_CALL(low_callback, Run).Times(0);
+    base::CallbackListSubscription sub =
+        provider()->AddLocationUpdateCallback(low_callback.Get(),
+                                              /*enable_high_accuracy=*/false);
+    EXPECT_TRUE(ProvidersStarted());
+  }
+  {
+    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+        high_callback;
+    EXPECT_CALL(high_callback, Run).Times(0);
+    base::CallbackListSubscription sub =
+        provider()->AddLocationUpdateCallback(high_callback.Get(),
+                                              /*enable_high_accuracy=*/true);
+    EXPECT_TRUE(ProvidersStarted());
+  }
 }
 #endif  // BUILDFLAG(IS_APPLE) ||
         // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
