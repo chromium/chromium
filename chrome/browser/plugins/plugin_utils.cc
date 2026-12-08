@@ -23,8 +23,10 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/mime_handler/mime_handler_registry.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest_handlers/mime_types_handler.h"
+#include "extensions/common/permissions/permissions_data.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -59,6 +61,7 @@ bool IsExtensionAllowedForMimeType(
     Profile* profile,
     const extensions::MimeHandlerRegistry& registry,
     const extensions::ExtensionId& extension_id,
+    const GURL& response_url,
     const std::string& mime_type,
     bool embedded) {
   if (!IsExtensionAllowedInProfile(profile, extension_id, mime_type)) {
@@ -72,7 +75,16 @@ bool IsExtensionAllowedForMimeType(
     return false;
   }
 
-  if (!MimeTypesHandler::Get(*extension)) {
+  const MimeTypesHandler* handler = MimeTypesHandler::Get(*extension);
+  if (!handler) {
+    return false;
+  }
+
+  // Only public handlers are checked. Allowlisted handlers are Chrome's own
+  // viewers.
+  if (!handler->IsPluginExtension() &&
+      !extension->permissions_data()->CanReceiveMimeHandlerResponse(
+          response_url)) {
     return false;
   }
 
@@ -105,6 +117,7 @@ void PluginUtils::GetPluginContentSetting(
 // static
 std::string PluginUtils::GetExtensionIdForMimeType(
     content::BrowserContext* browser_context,
+    const GURL& response_url,
     const std::string& mime_type,
     bool embedded) {
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -118,7 +131,7 @@ std::string PluginUtils::GetExtensionIdForMimeType(
   for (const extensions::ExtensionId& extension_id :
        registry->GetHandlersForMimeType(mime_type, browser_context)) {
     if (IsExtensionAllowedForMimeType(profile, *registry, extension_id,
-                                      mime_type, embedded)) {
+                                      response_url, mime_type, embedded)) {
       return extension_id;
     }
   }

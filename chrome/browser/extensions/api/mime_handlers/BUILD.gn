@@ -50,7 +50,15 @@ source_set("browser_tests") {
     "//services/network/public/cpp:web_platform",
     "//services/network/public/mojom",
     "//testing/gmock",
+    "//ui/webui:test_support",
   ]
+
+  if (is_chromeos) {
+    deps += [
+      "//chrome/browser/ash/file_manager:test_support",
+      "//chrome/browser/ash/fileapi",
+    ]
+  }
 
   if (enable_pdf) {
     sources += [ "mime_handler_fallback_browsertest.cc" ]

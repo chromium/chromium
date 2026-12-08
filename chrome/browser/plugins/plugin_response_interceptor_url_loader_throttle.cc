@@ -181,8 +181,12 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
   }
 
   if (extension_id.empty()) {
+    // TODO(crbug.com/582829087): Only the response URL is checked, not the
+    // redirect hops. Check the hops once the throttle keeps the URL of each
+    // redirect.
     extension_id = PluginUtils::GetExtensionIdForMimeType(
-        web_contents->GetBrowserContext(), response_head->mime_type, embedded);
+        web_contents->GetBrowserContext(), response_url,
+        response_head->mime_type, embedded);
   }
 
   if (extension_id.empty()) {

@@ -4,6 +4,7 @@
 
 import("//build/config/ui.gni")
 import("//extensions/buildflags/buildflags.gni")
+import("//pdf/features.gni")
 
 assert(enable_extensions_core)
 assert(toolkit_views)
@@ -377,6 +378,7 @@ source_set("browser_tests") {
       "//extensions/common",
       "//extensions/common:extension_features",
       "//net:test_support",
+      "//pdf:buildflags",
       "//testing/gmock",
       "//testing/gtest",
       "//ui/base/interaction",
@@ -390,6 +392,9 @@ source_set("browser_tests") {
     }
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
+    }
+    if (enable_pdf) {
+      deps += [ "//chrome/browser/pdf:pdf_extension_test_utils" ]
     }
   }
 

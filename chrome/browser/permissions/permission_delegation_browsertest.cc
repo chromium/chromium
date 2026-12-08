@@ -338,9 +338,10 @@ class MimeHandlerPermissionEmbeddingBrowserTest
         LoadExtension(test_data_dir_.AppendASCII("generic_mime_handler")
                           .AppendASCII("embeddable"));
     ASSERT_TRUE(extension);
+    const GURL pdf_url = embedded_test_server()->GetURL("/test.pdf");
     ASSERT_EQ(extension->id(), PluginUtils::GetExtensionIdForMimeType(
-                                   browser()->GetProfile(), "application/pdf",
-                                   /*embedded=*/true))
+                                   browser()->GetProfile(), pdf_url,
+                                   "application/pdf", /*embedded=*/true))
         << "embeddable variant must be the chosen handler for embedded "
            "application/pdf; check `can_embed` in its manifest";
   }

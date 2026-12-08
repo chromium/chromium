@@ -7499,7 +7499,7 @@ bool ChromeContentBrowserClient::ShouldForceDownloadResource(
         quickoffice::kQuickOfficeForceFileDownloadEnabled);
     if (force_download) {
       std::string extension_id = PluginUtils::GetExtensionIdForMimeType(
-          browser_context, mime_type, /*embedded=*/false);
+          browser_context, url, mime_type, /*embedded=*/false);
 
       if (extension_misc::IsQuickOfficeExtension(extension_id)) {
         return true;

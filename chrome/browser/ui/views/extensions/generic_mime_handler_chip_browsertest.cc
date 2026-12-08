@@ -7,6 +7,7 @@
 
 #include "base/files/file_path.h"
 #include "base/path_service.h"
+#include "base/strings/strcat.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/extensions/extension_apitest.h"
@@ -17,12 +18,19 @@
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view_base.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/chrome_test_path_utils.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/dns/mock_host_resolver.h"
+#include "pdf/buildflags.h"
 #include "ui/events/test/test_event.h"
+
+#if BUILDFLAG(ENABLE_PDF)
+#include "chrome/browser/pdf/pdf_extension_test_util.h"
+#endif  // BUILDFLAG(ENABLE_PDF)
 
 namespace extensions {
 
@@ -145,21 +153,26 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerChipBrowserTest,
   ExpectExtensionChipNotShowing(browser(), kMimeHandlerExtensionName);
 }
 
-// When the MIME-handled resource is served from `chrome-extension://`,
-// the chip names the URL-owner extension, not the handler extension.
+#if BUILDFLAG(ENABLE_PDF)
+// The built-in PDF viewer shows a PDF served from another extension's
+// `chrome-extension://` URL, and the chip names the URL-owner extension.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerChipBrowserTest,
                        IndicatorNamesOwnerExtensionForExtensionServedPdf) {
   ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
   const Extension* owner_extension = LoadExtension(PdfOwnerExtensionDir());
   ASSERT_TRUE(owner_extension);
 
-  ResultCatcher catcher;
-  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(),
-                            owner_extension->GetResourceURL("test.pdf")));
-  ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(
+      NavigateToURL(web_contents, owner_extension->GetResourceURL("test.pdf")));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return pdf_extension_test_util::GetOnlyPdfPluginFrame(web_contents);
+  }));
+  ASSERT_TRUE(pdf_extension_test_util::EnsurePDFHasLoaded(web_contents));
 
   ExpectExtensionChipShowing(browser(), kPdfOwnerExtensionName);
 }
+#endif  // BUILDFLAG(ENABLE_PDF)
 
 // When the MIME-handler extension also owns the URL (self-served PDF
 // bundled inside the handler extension itself), the chip names that
@@ -182,7 +195,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerChipBrowserTest,
 // the MIME handler intercepts, the chip names the URL-owner
 // extension of the top-level frame, not the handler.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerChipBrowserTest,
-                       IndicatorNamesOwnerForEmbeddedExtensionPdf) {
+                       IndicatorNamesOwnerForPdfEmbeddedInExtensionPage) {
   ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
 
   TestExtensionDir owner_dir;
@@ -191,11 +204,11 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerChipBrowserTest,
     "version": "1.0",
     "manifest_version": 3
   })");
-  owner_dir.WriteFile(FILE_PATH_LITERAL("host.html"),
-                      R"(<!DOCTYPE html><iframe src="bundled.pdf"></iframe>)");
-  owner_dir.CopyFileTo(
-      test_data_dir_.AppendASCII(kTestExtensionDir).AppendASCII("test.pdf"),
-      FILE_PATH_LITERAL("bundled.pdf"));
+  owner_dir.WriteFile(
+      FILE_PATH_LITERAL("host.html"),
+      base::StrCat({R"(<!DOCTYPE html><iframe src=")",
+                    embedded_test_server()->GetURL(kTestPdfPath).spec(),
+                    R"("></iframe>)"}));
 
   const Extension* owner_extension = LoadExtension(owner_dir.UnpackedPath());
   ASSERT_TRUE(owner_extension);

@@ -7,11 +7,13 @@
 #include <string>
 #include <vector>
 
+#include "base/base64.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -37,20 +39,27 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/webui_config_map.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/download_test_observer.h"
 #include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
+#include "content/public/test/web_ui_browsertest_util.h"
 #include "extensions/browser/mime_handler/mime_handler_registry.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_delegate.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/stream_container.h"
+#include "extensions/browser/permissions/permissions_updater.h"
+#include "extensions/browser/permissions_manager.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest_handlers/mime_types_handler.h"
+#include "extensions/common/url_pattern.h"
+#include "extensions/common/url_pattern_set.h"
+#include "extensions/test/permissions_manager_waiter.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/base/net_errors.h"
@@ -63,11 +72,20 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/webui/untrusted_web_ui_browsertest_util.h"
+#include "url/origin.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "chrome/browser/pdf/pdf_extension_test_util.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ash/file_manager/file_manager_test_util.h"
+#include "chrome/browser/ash/file_system_provider/fake_provided_file_system.h"
+#include "chrome/browser/ash/fileapi/external_file_url_util.h"
+#include "content/public/common/url_constants.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace extensions {
 
@@ -80,6 +98,7 @@ constexpr char kIframeHostPath[] = "/iframe_host.html";
 constexpr char kHeaderProbePdfPath[] = "/header-probe.pdf";
 constexpr char kAuthTokenHeaderName[] = "X-Auth-Token";
 constexpr char kCspHeaderName[] = "Content-Security-Policy";
+constexpr char kBlockedHost[] = "blocked.test";
 
 // A strict policy whose `default-src 'none'` would block the embedder
 // document's inline styles and `fetch()` calls if it applied to that document.
@@ -120,8 +139,11 @@ HandlePdfWithExtraResponseHeaders(
 class GenericMimeHandlerBrowserTest : public ExtensionApiTest {
  public:
   GenericMimeHandlerBrowserTest() {
+    // kExtensionsMenuAccessControl makes user site blocks apply.
     scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{extensions_features::kApiMimeHandler},
+        /*enabled_features=*/{extensions_features::kApiMimeHandler,
+                              extensions_features::
+                                  kExtensionsMenuAccessControl},
         /*disabled_features=*/{});
   }
 
@@ -138,17 +160,16 @@ class GenericMimeHandlerBrowserTest : public ExtensionApiTest {
         test_data_dir.AppendASCII("pdf"));
     embedded_test_server()->ServeFilesFromDirectory(
         test_data_dir_.AppendASCII(kTestExtensionDir));
-    // Reuse the shared test PDF as the probe response body, so it is a real,
-    // valid document.
-    std::string pdf_body;
+    // A real document, served as the probe response body and loaded by tests
+    // that build their own PDF URL.
     {
       base::ScopedAllowBlockingForTesting allow_blocking;
       ASSERT_TRUE(base::ReadFileToString(
           test_data_dir_.AppendASCII(kTestExtensionDir).AppendASCII("test.pdf"),
-          &pdf_body));
+          &test_pdf_bytes_));
     }
     embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
-        &HandlePdfWithExtraResponseHeaders, std::move(pdf_body)));
+        &HandlePdfWithExtraResponseHeaders, test_pdf_bytes_));
     ASSERT_TRUE(StartEmbeddedTestServer());
   }
 
@@ -178,6 +199,54 @@ class GenericMimeHandlerBrowserTest : public ExtensionApiTest {
       }
     });
     return extension_frame;
+  }
+
+#if BUILDFLAG(ENABLE_PDF)
+  // Waits until the active tab shows the built-in PDF viewer, at the top level
+  // or in a frame, then until the PDF has loaded in it.
+  testing::AssertionResult WaitForBuiltInViewer() {
+    content::WebContents* web_contents = GetActiveWebContents();
+    if (!base::test::RunUntil([&] {
+          return pdf_extension_test_util::GetOnlyPdfPluginFrame(web_contents) !=
+                 nullptr;
+        })) {
+      content::RenderFrameHost* handler_frame = FindMimeHandlerExtensionFrame();
+      return testing::AssertionFailure()
+             << "no built-in PDF viewer in " << web_contents->GetVisibleURL()
+             << ", MIME handler frame: "
+             << (handler_frame ? handler_frame->GetLastCommittedURL() : GURL());
+    }
+    content::RenderFrameHost* extension_host =
+        pdf_extension_test_util::GetOnlyPdfExtensionHost(web_contents);
+    if (!extension_host) {
+      return testing::AssertionFailure() << "no built-in PDF viewer frame";
+    }
+    return pdf_extension_test_util::EnsurePDFHasLoaded(
+        extension_host->GetParent());
+  }
+#endif  // BUILDFLAG(ENABLE_PDF)
+
+  // Blocks `kBlockedHost` as the user does in the extensions menu.
+  void BlockSiteForUser() {
+    PermissionsManager* permissions_manager =
+        PermissionsManager::Get(profile());
+    PermissionsManagerWaiter waiter(permissions_manager);
+    permissions_manager->AddUserRestrictedSite(
+        url::Origin::Create(embedded_test_server()->GetURL(kBlockedHost, "/")));
+    waiter.WaitForUserPermissionsSettingsChange();
+  }
+
+  // Blocks `extension` on `kBlockedHost`, as the `runtime_blocked_hosts`
+  // setting of the ExtensionSettings policy does.
+  void BlockSiteByPolicy(const Extension& extension) {
+    URLPatternSet blocked_hosts;
+    blocked_hosts.AddPattern(
+        URLPattern(Extension::kValidHostPermissionSchemes,
+                   base::StrCat({"*://", kBlockedHost, "/*"})));
+    PermissionsManagerWaiter waiter(PermissionsManager::Get(profile()));
+    PermissionsUpdater(profile()).SetPolicyHostRestrictions(
+        &extension, blocked_hosts, URLPatternSet());
+    waiter.WaitForExtensionPermissionsUpdate();
   }
 
   // Loads the test extension, navigates to `url` (a resource the handler
@@ -224,6 +293,15 @@ class GenericMimeHandlerBrowserTest : public ExtensionApiTest {
         content::JsReplace(
             "fetch($1, {mode: 'no-cors'}).then(() => true, () => false)", url));
   }
+
+  // Returns the ID of the extension that handles a PDF response from `url`.
+  ExtensionId GetPdfHandlerId(const GURL& url, bool embedded) {
+    return PluginUtils::GetExtensionIdForMimeType(profile(), url, kPdfMimeType,
+                                                  embedded);
+  }
+
+  // The bytes of the test extension's test.pdf.
+  std::string test_pdf_bytes_;
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -478,16 +556,13 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
 // for top-level navigations but bypassed for embedded loads.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        EmbeddedLoadHonorsCanEmbed) {
+  const GURL pdf_url = embedded_test_server()->GetURL(kTestPdfPath);
   const Extension* extension = LoadExtension(
       test_data_dir_.AppendASCII("generic_mime_handler_no_embed"));
   ASSERT_TRUE(extension);
 
-  EXPECT_EQ(extension->id(),
-            PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                   /*embedded=*/false));
-  EXPECT_NE(extension->id(),
-            PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                   /*embedded=*/true));
+  EXPECT_EQ(extension->id(), GetPdfHandlerId(pdf_url, /*embedded=*/false));
+  EXPECT_NE(extension->id(), GetPdfHandlerId(pdf_url, /*embedded=*/true));
 }
 
 // With the handler disabled via options, the navigation-path lookup
@@ -496,6 +571,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
 // frame owned by this handler.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        DisabledHandlerFallsBackOnNavigation) {
+  const GURL pdf_url = embedded_test_server()->GetURL(kTestPdfPath);
   const Extension* extension =
       LoadExtension(test_data_dir_.AppendASCII("generic_mime_handler"));
   ASSERT_TRUE(extension);
@@ -504,9 +580,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
   auto* registry = MimeHandlerRegistry::Get(profile());
   ASSERT_TRUE(registry);
   ASSERT_EQ(extension->id(), GetHandlerForMimeType(kPdfMimeType));
-  ASSERT_EQ(extension->id(),
-            PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                   /*embedded=*/false));
+  ASSERT_EQ(extension->id(), GetPdfHandlerId(pdf_url, /*embedded=*/false));
 
   // Disable for the PDF MIME type.
   registry->SetEnabledForMimeType(extension->id(), kPdfMimeType, false,
@@ -517,11 +591,9 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
   // application/pdf in this browsertest profile.
   EXPECT_EQ(extension_misc::kPdfExtensionId, GetHandlerForMimeType(kPdfMimeType));
   EXPECT_EQ(extension_misc::kPdfExtensionId,
-            PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                   /*embedded=*/false));
+            GetPdfHandlerId(pdf_url, /*embedded=*/false));
 
   // Navigate. The extension must NOT own any frame in the resulting page.
-  const GURL pdf_url = embedded_test_server()->GetURL("/test.pdf");
   content::WebContents* web_contents = GetActiveWebContents();
   ASSERT_TRUE(NavigateToURL(web_contents, pdf_url));
 
@@ -543,6 +615,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
 // navigation path.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        DisableViaApiFallsBackOnNextNavigation) {
+  const GURL pdf_url = embedded_test_server()->GetURL(kTestPdfPath);
   const Extension* extension =
       LoadExtension(test_data_dir_.AppendASCII("generic_mime_handler"));
   ASSERT_TRUE(extension);
@@ -570,13 +643,11 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
   // application/pdf in this browsertest profile.
   EXPECT_EQ(extension_misc::kPdfExtensionId, GetHandlerForMimeType(kPdfMimeType));
   EXPECT_EQ(extension_misc::kPdfExtensionId,
-            PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                   /*embedded=*/false));
+            GetPdfHandlerId(pdf_url, /*embedded=*/false));
 
   // Second navigation: plain /test.pdf. The extension must NOT own any
   // frame (built-in PDF or native fallback handles the response).
-  ASSERT_TRUE(
-      NavigateToURL(web_contents, embedded_test_server()->GetURL("/test.pdf")));
+  ASSERT_TRUE(NavigateToURL(web_contents, pdf_url));
 
   // Walk only the active (primary) frame tree. The first navigation's
   // document may still be retained in the BackForwardCache and would be
@@ -598,6 +669,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
 // next handler by precedence.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        DisablingEmbedViaApiKeepsOnlyTopLevelLoads) {
+  const GURL pdf_url = embedded_test_server()->GetURL(kTestPdfPath);
   const Extension* extension =
       LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir));
   ASSERT_TRUE(extension);
@@ -609,12 +681,9 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
       embedded_test_server()->GetURL("/test.pdf?action=disable-embedded")));
   ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
 
-  EXPECT_EQ(extension->id(),
-            PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                   /*embedded=*/false));
+  EXPECT_EQ(extension->id(), GetPdfHandlerId(pdf_url, /*embedded=*/false));
   EXPECT_EQ(extension_misc::kPdfExtensionId,
-            PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                   /*embedded=*/true));
+            GetPdfHandlerId(pdf_url, /*embedded=*/true));
 
   ASSERT_TRUE(NavigateToURL(web_contents,
                             embedded_test_server()->GetURL(kIframeHostPath)));
@@ -628,6 +697,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
 // embed, or to the built-in viewer when no handler may embed.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        EmbeddedLoadFollowsStoredCanEmbedByPrecedence) {
+  const GURL pdf_url = embedded_test_server()->GetURL(kTestPdfPath);
   const Extension* backup_handler =
       LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir));
   ASSERT_TRUE(backup_handler);
@@ -646,8 +716,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
     registry->SetCanEmbedForMimeType(backup_handler->id(), kPdfMimeType, true,
                                      profile());
     EXPECT_EQ(preferred_handler->id(),
-              PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                     /*embedded=*/true));
+              GetPdfHandlerId(pdf_url, /*embedded=*/true));
   }
 
   {
@@ -658,8 +727,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
     registry->SetCanEmbedForMimeType(backup_handler->id(), kPdfMimeType, true,
                                      profile());
     EXPECT_EQ(backup_handler->id(),
-              PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                     /*embedded=*/true));
+              GetPdfHandlerId(pdf_url, /*embedded=*/true));
   }
 
   {
@@ -670,11 +738,9 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
     registry->SetCanEmbedForMimeType(backup_handler->id(), kPdfMimeType, false,
                                      profile());
     EXPECT_EQ(extension_misc::kPdfExtensionId,
-              PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                     /*embedded=*/true));
+              GetPdfHandlerId(pdf_url, /*embedded=*/true));
     EXPECT_EQ(preferred_handler->id(),
-              PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                     /*embedded=*/false));
+              GetPdfHandlerId(pdf_url, /*embedded=*/false));
   }
 
   {
@@ -687,8 +753,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
     registry->SetCanEmbedForMimeType(backup_handler->id(), kPdfMimeType, true,
                                      profile());
     EXPECT_EQ(backup_handler->id(),
-              PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                     /*embedded=*/true));
+              GetPdfHandlerId(pdf_url, /*embedded=*/true));
   }
 }
 
@@ -697,6 +762,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
 // session should open PDFs in the extension again.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        SplitModeIncognitoChangeLastsForIncognitoSession) {
+  const GURL pdf_url = embedded_test_server()->GetURL(kTestPdfPath);
   TestExtensionDir extension_dir;
   extension_dir.WriteManifest(R"({
     "name": "Split mode MIME handler",
@@ -721,12 +787,10 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
   Profile* incognito_profile = incognito_browser->GetProfile();
   {
     // Before any change, both profiles are expected to use the extension.
-    EXPECT_EQ(extension->id(),
-              PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                     /*embedded=*/false));
-    EXPECT_EQ(extension->id(),
-              PluginUtils::GetExtensionIdForMimeType(
-                  incognito_profile, kPdfMimeType, /*embedded=*/false));
+    EXPECT_EQ(extension->id(), GetPdfHandlerId(pdf_url, /*embedded=*/false));
+    EXPECT_EQ(extension->id(), PluginUtils::GetExtensionIdForMimeType(
+                                   incognito_profile, pdf_url, kPdfMimeType,
+                                   /*embedded=*/false));
   }
 
   {
@@ -741,11 +805,10 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
         embedded_test_server()->GetURL("/test.pdf?action=disable")));
     ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
     EXPECT_EQ(extension_misc::kPdfExtensionId,
-              PluginUtils::GetExtensionIdForMimeType(
-                  incognito_profile, kPdfMimeType, /*embedded=*/false));
-    EXPECT_EQ(extension->id(),
-              PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
+              PluginUtils::GetExtensionIdForMimeType(incognito_profile, pdf_url,
+                                                     kPdfMimeType,
                                                      /*embedded=*/false));
+    EXPECT_EQ(extension->id(), GetPdfHandlerId(pdf_url, /*embedded=*/false));
   }
 
   {
@@ -755,9 +818,9 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
     ASSERT_TRUE(base::test::RunUntil(
         [&] { return !profile()->HasPrimaryOTRProfile(); }));
     Profile* next_incognito_profile = CreateIncognitoBrowser()->GetProfile();
-    EXPECT_EQ(extension->id(),
-              PluginUtils::GetExtensionIdForMimeType(
-                  next_incognito_profile, kPdfMimeType, /*embedded=*/false));
+    EXPECT_EQ(extension->id(), PluginUtils::GetExtensionIdForMimeType(
+                                   next_incognito_profile, pdf_url,
+                                   kPdfMimeType, /*embedded=*/false));
   }
 }
 
@@ -766,19 +829,18 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
 // built-in PDF viewer.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        AlwaysOpenPdfExternallySuppressesGenericHandler) {
+  const GURL pdf_url = embedded_test_server()->GetURL(kTestPdfPath);
   ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
   profile()->GetPrefs()->SetBoolean(prefs::kPluginsAlwaysOpenPdfExternally,
                                     true);
 
-  EXPECT_EQ(std::string(),
-            PluginUtils::GetExtensionIdForMimeType(profile(), kPdfMimeType,
-                                                   /*embedded=*/false));
+  EXPECT_EQ(std::string(), GetPdfHandlerId(pdf_url, /*embedded=*/false));
 
   // The built-in viewer also registers "text/pdf", so the preference has to
   // cover that MIME type as well.
-  EXPECT_EQ(std::string(),
-            PluginUtils::GetExtensionIdForMimeType(profile(), "text/pdf",
-                                                   /*embedded=*/false));
+  EXPECT_EQ(std::string(), PluginUtils::GetExtensionIdForMimeType(
+                               profile(), pdf_url, "text/pdf",
+                               /*embedded=*/false));
 
   content::DownloadTestObserverTerminal download_observer(
       profile()->GetDownloadManager(), /*wait_count=*/1,
@@ -786,8 +848,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
 
   // The response is downloaded, so no navigation commits in the tab and
   // content::NavigateToURL() would report failure.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL(kTestPdfPath)));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), pdf_url));
 
   // Assert rather than expect: if the handler still claims the response
   // there is no download and the wait below would hang until timeout.
@@ -839,12 +900,169 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
   // Finally, uninstall `next_handler` and check that the built-in PDF viewer
   // shows the document.
   UninstallExtension(next_handler->id());
-  content::WebContents* web_contents = GetActiveWebContents();
-  ASSERT_TRUE(base::test::RunUntil([&] {
-    return pdf_extension_test_util::GetOnlyPdfPluginFrame(web_contents);
-  }));
-  EXPECT_TRUE(pdf_extension_test_util::EnsurePDFHasLoaded(web_contents));
+  EXPECT_TRUE(WaitForBuiltInViewer());
 #endif  // BUILDFLAG(ENABLE_PDF)
+}
+
+#if BUILDFLAG(ENABLE_PDF)
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       UserBlockedSitePdfGoesToBuiltInViewer) {
+  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
+  BlockSiteForUser();
+
+  ASSERT_TRUE(NavigateToURL(
+      GetActiveWebContents(),
+      embedded_test_server()->GetURL(kBlockedHost, kTestPdfPath)));
+  EXPECT_TRUE(WaitForBuiltInViewer());
+}
+
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       OtherExtensionPdfGoesToBuiltInViewer) {
+  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
+  const Extension* other_extension =
+      LoadExtension(base::PathService::CheckedGet(chrome::DIR_TEST_DATA)
+                        .AppendASCII("pdf/extension_with_pdf"));
+  ASSERT_TRUE(other_extension);
+
+  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(),
+                            other_extension->GetResourceURL("test.pdf")));
+  EXPECT_TRUE(WaitForBuiltInViewer());
+}
+
+// A chrome-untrusted:// page shows a PDF as a blob: URL that it made, as the
+// ChromeOS Files app does for Quick View. No extension may access that page.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       UntrustedPageBlobPdfGoesToBuiltInViewer) {
+  static constexpr char kUntrustedHost[] = "pdf-host";
+  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
+  content::TestUntrustedDataSourceHeaders headers;
+  headers.child_src = "child-src blob:;";
+  content::WebUIConfigMap::GetInstance().AddUntrustedWebUIConfig(
+      std::make_unique<ui::TestUntrustedWebUIConfig>(kUntrustedHost, headers));
+
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(
+      web_contents, content::GetChromeUntrustedUIURL(
+                        base::StrCat({kUntrustedHost, "/title1.html"}))));
+  ASSERT_TRUE(content::ExecJs(
+      web_contents,
+      content::JsReplace(
+          "const bytes = Uint8Array.from(atob($1), c => c.charCodeAt(0));"
+          "const f = document.createElement('iframe');"
+          "f.src = URL.createObjectURL("
+          "    new Blob([bytes], {type: 'application/pdf'}));"
+          "document.body.appendChild(f);",
+          base::Base64Encode(test_pdf_bytes_))));
+  EXPECT_TRUE(WaitForBuiltInViewer());
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+// A PDF on a FileSystemProvider volume, such as OneDrive, opens as an
+// externalfile: URL. No extension may access such a URL.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       ExternalFilePdfGoesToBuiltInViewer) {
+  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
+  file_manager::test::FakeProvidedFileSystemOneDrive* file_system =
+      file_manager::test::MountFakeProvidedFileSystemOneDrive(profile());
+  ASSERT_TRUE(file_system);
+  // The fake file system serves reads only for `kFakeFilePath`, so that file
+  // holds the PDF.
+  const base::FilePath pdf_path(ash::file_system_provider::kFakeFilePath);
+  ash::file_system_provider::FakeEntry* entry = file_system->GetEntry(pdf_path);
+  ASSERT_TRUE(entry);
+  entry->contents = test_pdf_bytes_;
+  *entry->metadata->size = test_pdf_bytes_.size();
+  *entry->metadata->mime_type = kPdfMimeType;
+  const GURL external_file_url = ash::CreateExternalFileURLFromPath(
+      profile(), file_system->GetFileSystemInfo().mount_path().Append(
+                     pdf_path.BaseName()));
+  ASSERT_TRUE(external_file_url.SchemeIs(content::kExternalFileScheme));
+
+  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(), external_file_url));
+  EXPECT_TRUE(WaitForBuiltInViewer());
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(ENABLE_PDF)
+
+// The handler is expected to get a PDF from an allowed site even when a
+// blocked page embeds it.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       EmbeddedPdfFromAllowedSiteInBlockedPageGoesToHandler) {
+  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
+  BlockSiteForUser();
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(
+      web_contents, embedded_test_server()->GetURL(kBlockedHost, "/echo")));
+
+  ResultCatcher catcher;
+  ASSERT_TRUE(content::ExecJs(
+      web_contents,
+      content::JsReplace(
+          "const f = document.createElement('iframe');"
+          "f.src = $1;"
+          "document.body.appendChild(f);",
+          embedded_test_server()->GetURL("a.test", kTestPdfPath))));
+  EXPECT_TRUE(catcher.GetNextResult()) << catcher.message();
+}
+
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       BlockedSiteSkipsHandlerForTopLevelAndEmbeddedLoads) {
+  const Extension* handler =
+      LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir));
+  ASSERT_TRUE(handler);
+  const GURL pdf_url =
+      embedded_test_server()->GetURL(kBlockedHost, kTestPdfPath);
+  ASSERT_EQ(handler->id(), GetPdfHandlerId(pdf_url, /*embedded=*/false));
+  ASSERT_EQ(handler->id(), GetPdfHandlerId(pdf_url, /*embedded=*/true));
+
+  BlockSiteForUser();
+
+  EXPECT_EQ(extension_misc::kPdfExtensionId,
+            GetPdfHandlerId(pdf_url, /*embedded=*/false));
+  EXPECT_EQ(extension_misc::kPdfExtensionId,
+            GetPdfHandlerId(pdf_url, /*embedded=*/true));
+}
+
+// A policy block applies to one extension, so the next handler by precedence
+// is expected to take the PDF.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       PolicyBlockedHandlerHandsPdfToNextPublicHandler) {
+  const Extension* next_handler = LoadExtension(
+      test_data_dir_.AppendASCII(kTestExtensionDir).AppendASCII("embeddable"));
+  ASSERT_TRUE(next_handler);
+  const Extension* handler =
+      LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir));
+  ASSERT_TRUE(handler);
+  const GURL pdf_url =
+      embedded_test_server()->GetURL(kBlockedHost, kTestPdfPath);
+  ASSERT_EQ(handler->id(), GetPdfHandlerId(pdf_url, /*embedded=*/false));
+
+  BlockSiteByPolicy(*handler);
+
+  EXPECT_EQ(next_handler->id(), GetPdfHandlerId(pdf_url, /*embedded=*/false));
+}
+
+// The built-in PDF viewer is a `kComponent` extension and passes
+// `CanReceiveMimeHandlerResponse()` anyway, so this uses an allowlisted handler
+// that is not `kComponent`.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       AllowlistedHandlerIgnoresHostBlocks) {
+  static constexpr char kCsvMimeType[] = "text/csv";
+  const Extension* handler =
+      LoadExtension(test_data_dir_.AppendASCII("mime_handler_view"));
+  ASSERT_TRUE(handler);
+  ASSERT_EQ(extension_misc::kMimeHandlerPrivateTestExtensionId, handler->id());
+  const GURL csv_url =
+      embedded_test_server()->GetURL(kBlockedHost, "/data.csv");
+  ASSERT_EQ(handler->id(),
+            PluginUtils::GetExtensionIdForMimeType(
+                profile(), csv_url, kCsvMimeType, /*embedded=*/false));
+
+  BlockSiteByPolicy(*handler);
+
+  EXPECT_EQ(handler->id(),
+            PluginUtils::GetExtensionIdForMimeType(
+                profile(), csv_url, kCsvMimeType, /*embedded=*/false));
 }
 
 // Verifies that every permissions policy feature is enabled on the
