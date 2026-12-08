@@ -11,12 +11,8 @@ export function getHtml(this: SettingsOffersAndLoyaltyCardsPageElement) {
 <settings-subpage page-title="$i18n{offersAndLoyaltyCardsCardTitle}"
     class="multi-card" route-path="${this.routePath}">
   <div class="card">
-    <!-- TODO(crbug.com/582000259): Once crrev.com/c/8806023 lands, use a
-         synthetic pref via policy_utils.ts (with no-set-pref and
-         no-extension-indicator), like the sibling subpages, so that the toggle
-         reflects enterprise policies. -->
     <settings-toggle-button id="optInToggle"
-        pref-key="autofill.offers_and_loyalty_cards_enabled"
+        pref-key="generated.autofill.offers_and_loyalty_cards_enabled"
         label="$i18n{offersAndLoyaltyCardsOptInToggleLabel}"
         sub-label="$i18n{offersAndLoyaltyCardsOptInToggleSubLabel}">
     </settings-toggle-button>

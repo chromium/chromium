@@ -9,6 +9,7 @@
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/autofill/generated_find_and_fill_with_gemini_pref.h"
+#include "chrome/browser/autofill/generated_offers_and_loyalty_cards_pref.h"
 #include "chrome/browser/content_settings/generated_cookie_prefs.h"
 #include "chrome/browser/content_settings/generated_javascript_optimizer_pref.h"
 #include "chrome/browser/content_settings/generated_permission_prompting_behavior_pref.h"
@@ -127,6 +128,9 @@ void GeneratedPrefs::CreatePrefs() {
       std::make_unique<GeneratedHttpsFirstModePref>(profile_);
   prefs_[autofill::kGeneratedFindAndFillWithGeminiPref] =
       std::make_unique<autofill::GeneratedFindAndFillWithGeminiPref>(profile_);
+  prefs_[autofill::kGeneratedOffersAndLoyaltyCardsPref] =
+      std::make_unique<autofill::GeneratedOffersAndLoyaltyCardsPref>(
+          profile_->GetPrefs());
 }
 
 }  // namespace settings_private

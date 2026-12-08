@@ -15,20 +15,22 @@ import {createLoyaltyCardEntry, createWalletDirectOfferEntry, TestPaymentsManage
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 
 const OFFERS_AND_LOYALTY_CARDS_ENABLED_PREF_KEY =
-    'autofill.offers_and_loyalty_cards_enabled';
+    'generated.autofill.offers_and_loyalty_cards_enabled';
 
 suite('OffersAndLoyaltyCardsPage', function() {
   let paymentsManager: TestPaymentsManager;
   let openWindowProxy: TestOpenWindowProxy;
+  let prefsBrowserProxy: TestPrefsBrowserProxy;
   let prefService: PrefService;
 
   setup(async function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    PrefsBrowserProxy.setInstance(new TestPrefsBrowserProxy([{
+    prefsBrowserProxy = new TestPrefsBrowserProxy([{
       key: OFFERS_AND_LOYALTY_CARDS_ENABLED_PREF_KEY,
       type: chrome.settingsPrivate.PrefType.BOOLEAN,
       value: true,
-    }]));
+    }]);
+    PrefsBrowserProxy.setInstance(prefsBrowserProxy);
     PrefService.resetInstanceForTesting();
     prefService = PrefService.getInstance();
     await prefService.whenInitialized();
@@ -99,6 +101,27 @@ suite('OffersAndLoyaltyCardsPage', function() {
     assertTrue(
         prefService.getPref<boolean>(OFFERS_AND_LOYALTY_CARDS_ENABLED_PREF_KEY)
             .value);
+  });
+
+  // The generated pref is enforced when offers and loyalty cards are blocked
+  // by enterprise policy.
+  test('OptInToggleEnforcedByPolicy', async function() {
+    const page = await setupPage();
+    assertFalse(!!page.$.optInToggle.shadowRoot.querySelector(
+        'cr-policy-pref-indicator'));
+
+    prefsBrowserProxy.fakeApi.sendPrefChanges([{
+      key: OFFERS_AND_LOYALTY_CARDS_ENABLED_PREF_KEY,
+      value: false,
+      enforcement: chrome.settingsPrivate.Enforcement.ENFORCED,
+      controlledBy: chrome.settingsPrivate.ControlledBy.USER_POLICY,
+    }]);
+    await microtasksFinished();
+
+    assertTrue(!!page.$.optInToggle.shadowRoot.querySelector(
+        'cr-policy-pref-indicator'));
+    assertTrue(page.$.optInToggle.controlDisabled());
+    assertFalse(page.$.optInToggle.checked);
   });
 
   test('ShowsHeader', async function() {

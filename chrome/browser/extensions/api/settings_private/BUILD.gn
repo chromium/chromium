@@ -69,6 +69,7 @@ if (enable_extensions) {
       "//chrome/browser:browser_process",
       "//chrome/browser:browser_process_platform_part",
       "//chrome/browser/autofill:generated_find_and_fill_with_gemini_pref",
+      "//chrome/browser/autofill:generated_offers_and_loyalty_cards_pref",
       "//chrome/browser/content_settings",
       "//chrome/browser/extensions:settings_api_helpers",
       "//chrome/browser/glic",
