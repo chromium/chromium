@@ -422,6 +422,7 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
     }
 
     private void showTabGroupColorPickerPopup(View anchorView) {
+        dismissColorIconPopupWindow();
         PopupWindow.OnDismissListener onDismissListener =
                 () -> {
                     assumeNonNull(mTabGroupColorPickerCoordinator);
@@ -430,6 +431,7 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
                                     mTabGroupColorPickerCoordinator
                                             .getSelectedColorSupplier()
                                             .get()));
+                    mColorIconPopupWindow = null;
                 };
 
         List<Integer> colors = TabGroupColorPickerUtils.getTabGroupColorIdList();
@@ -445,10 +447,7 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
                         mModel.get(TabGridDialogProperties.IS_INCOGNITO),
                         TabGroupColorPickerLayoutType.DOUBLE_ROW,
                         () -> {
-                            if (mColorIconPopupWindow != null) {
-                                mColorIconPopupWindow.dismiss();
-                                mColorIconPopupWindow = null;
-                            }
+                            dismissColorIconPopupWindow();
                             onDismissListener.onDismiss();
                         });
         mTabGroupColorPickerCoordinator.setSelectedColorItem(
@@ -479,10 +478,19 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
                                 new ViewRectProvider(anchorView))
                         .addOnDismissListener(onDismissListener)
                         .setFocusable(true)
+                        .setTouchModal(true)
+                        .setOutsideTouchable(true)
                         .setHorizontalOverlapAnchor(true)
                         .setVerticalOverlapAnchor(true)
                         .build();
         mColorIconPopupWindow.show();
+    }
+
+    private void dismissColorIconPopupWindow() {
+        if (mColorIconPopupWindow != null) {
+            mColorIconPopupWindow.dismiss();
+            mColorIconPopupWindow = null;
+        }
     }
 
     /** Destroy any members that needs clean up. */
@@ -502,10 +510,7 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
             mTabListEditorDataProvider.destroy();
         }
 
-        if (mColorIconPopupWindow != null) {
-            mColorIconPopupWindow.dismiss();
-            mColorIconPopupWindow = null;
-        }
+        dismissColorIconPopupWindow();
         if (mTabLabeller != null) {
             mTabLabeller.destroy();
         }
@@ -586,6 +591,7 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
 
     @Override
     public void prepareHiding() {
+        dismissColorIconPopupWindow();
         mTabListCoordinator.prepareHiding();
     }
 
