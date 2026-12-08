@@ -7,7 +7,6 @@
 #include <memory>
 #include <optional>
 
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
@@ -15,7 +14,6 @@
 #include "chrome/browser/personal_context/personal_context_eligibility_service_factory.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/personal_context/core/personal_context_eligibility_service.h"
-#include "components/personal_context/core/personal_context_features.h"
 #include "components/personal_context/core/personal_context_service.h"
 #include "components/personal_context/core/personal_context_types.h"
 #include "content/public/test/browser_task_environment.h"
@@ -37,30 +35,16 @@ class PersonalContextServiceFactoryTest : public testing::Test {
     return builder.Build();
   }
 
-  base::test::ScopedFeatureList scoped_feature_list_;
   content::BrowserTaskEnvironment task_environment_;
 };
 
-TEST_F(PersonalContextServiceFactoryTest, CreatesServiceWithFlagEnabled) {
-  scoped_feature_list_.InitAndEnableFeature(
-      personal_context::features::kPersonalContext);
+TEST_F(PersonalContextServiceFactoryTest, CreatesService) {
   std::unique_ptr<TestingProfile> profile = BuildProfile();
   EXPECT_NE(nullptr,
             PersonalContextServiceFactory::GetForProfile(profile.get()));
 }
 
-TEST_F(PersonalContextServiceFactoryTest, CreatesNoServiceWithFlagDisabled) {
-  scoped_feature_list_.InitAndDisableFeature(
-      personal_context::features::kPersonalContext);
-  std::unique_ptr<TestingProfile> profile = BuildProfile();
-  EXPECT_EQ(nullptr,
-            PersonalContextServiceFactory::GetForProfile(profile.get()));
-}
-
-TEST_F(PersonalContextServiceFactoryTest,
-       CreatesNoServiceForIncognitoWithFlagEnabled) {
-  scoped_feature_list_.InitAndEnableFeature(
-      personal_context::features::kPersonalContext);
+TEST_F(PersonalContextServiceFactoryTest, CreatesNoServiceForIncognito) {
   std::unique_ptr<TestingProfile> profile = BuildProfile();
   Profile* otr_profile = profile->GetOffTheRecordProfile(
       Profile::OTRProfileID::PrimaryID(), /*create_if_needed=*/true);
@@ -69,8 +53,6 @@ TEST_F(PersonalContextServiceFactoryTest,
 
 class PersonalContextEligibilityServiceFactoryTest : public testing::Test {
  protected:
-  base::test::ScopedFeatureList scoped_feature_list_{
-      features::kPersonalContext};
   content::BrowserTaskEnvironment task_environment_;
 };
 

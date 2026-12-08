@@ -12,7 +12,6 @@
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/personal_context/core/country_type.h"
 #import "components/personal_context/core/personal_context_eligibility_service_impl.h"
-#import "components/personal_context/core/personal_context_features.h"
 #import "components/variations/service/variations_service.h"
 #import "ios/chrome/browser/account_settings/model/ios_account_setting_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -45,11 +44,6 @@ IOSPersonalContextEligibilityServiceFactory::
 std::unique_ptr<KeyedService>
 IOSPersonalContextEligibilityServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
-  if (!base::FeatureList::IsEnabled(
-          personal_context::features::kPersonalContext)) {
-    return nullptr;
-  }
-
   account_settings::AccountSettingService* account_settings_service =
       IOSAccountSettingServiceFactory::GetForProfile(profile);
   signin::IdentityManager* identity_manager =

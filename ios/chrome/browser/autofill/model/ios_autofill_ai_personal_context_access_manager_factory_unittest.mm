@@ -6,7 +6,6 @@
 
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/common/autofill_features.h"
-#import "components/personal_context/core/personal_context_features.h"
 #import "ios/chrome/browser/personal_context/model/ios_personal_context_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -34,15 +33,11 @@ class IOSAutofillAiPersonalContextAccessManagerFactoryTest
 };
 
 // Tests that AutofillAiPersonalContextAccessManager is instantiated for a
-// regular profile when both the kAutofillAmbientAutofill and kPersonalContext
-// feature flags are enabled.
+// regular profile when the kAutofillAmbientAutofill feature flag is enabled.
 TEST_F(IOSAutofillAiPersonalContextAccessManagerFactoryTest,
-       CheckServiceNotNullWhenFeaturesEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      /*enabled_features=*/{autofill::features::kAutofillAmbientAutofill,
-                            personal_context::features::kPersonalContext},
-      /*disabled_features=*/{});
+       CheckServiceNotNullWhenAmbientAutofillEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      autofill::features::kAutofillAmbientAutofill);
   std::unique_ptr<TestProfileIOS> profile = BuildProfile();
 
   EXPECT_NE(nullptr,
@@ -55,24 +50,8 @@ TEST_F(IOSAutofillAiPersonalContextAccessManagerFactoryTest,
 TEST_F(IOSAutofillAiPersonalContextAccessManagerFactoryTest,
        CheckServiceNullWhenAmbientAutofillDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      /*enabled_features=*/{personal_context::features::kPersonalContext},
-      /*disabled_features=*/{autofill::features::kAutofillAmbientAutofill});
-  std::unique_ptr<TestProfileIOS> profile = BuildProfile();
-
-  EXPECT_EQ(nullptr,
-            IOSAutofillAiPersonalContextAccessManagerFactory::GetForProfile(
-                profile.get()));
-}
-
-// Tests that AutofillAiPersonalContextAccessManager is not instantiated
-// (returns nullptr) when the kPersonalContext feature flag is disabled.
-TEST_F(IOSAutofillAiPersonalContextAccessManagerFactoryTest,
-       CheckServiceNullWhenPersonalContextDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      /*enabled_features=*/{autofill::features::kAutofillAmbientAutofill},
-      /*disabled_features=*/{personal_context::features::kPersonalContext});
+  scoped_feature_list.InitAndDisableFeature(
+      autofill::features::kAutofillAmbientAutofill);
   std::unique_ptr<TestProfileIOS> profile = BuildProfile();
 
   EXPECT_EQ(nullptr,
@@ -84,11 +63,8 @@ TEST_F(IOSAutofillAiPersonalContextAccessManagerFactoryTest,
 // Off-The-Record (Incognito) profile.
 TEST_F(IOSAutofillAiPersonalContextAccessManagerFactoryTest,
        CheckServiceNullForIncognitoProfile) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      /*enabled_features=*/{autofill::features::kAutofillAmbientAutofill,
-                            personal_context::features::kPersonalContext},
-      /*disabled_features=*/{});
+  base::test::ScopedFeatureList scoped_feature_list(
+      autofill::features::kAutofillAmbientAutofill);
   std::unique_ptr<TestProfileIOS> profile = BuildProfile();
   ProfileIOS* otr_profile = profile->GetOffTheRecordProfile();
 

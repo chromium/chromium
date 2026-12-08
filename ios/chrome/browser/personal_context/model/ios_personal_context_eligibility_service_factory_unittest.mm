@@ -4,9 +4,7 @@
 
 #import "ios/chrome/browser/personal_context/model/ios_personal_context_eligibility_service_factory.h"
 
-#import "base/test/scoped_feature_list.h"
 #import "components/personal_context/core/personal_context_eligibility_service.h"
-#import "components/personal_context/core/personal_context_features.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -24,28 +22,11 @@ class IOSPersonalContextEligibilityServiceFactoryTest : public PlatformTest {
 };
 
 // Tests that PersonalContextEligibilityService is instantiated for a regular
-// profile when the kPersonalContext feature flag is enabled.
-TEST_F(IOSPersonalContextEligibilityServiceFactoryTest,
-       CheckServiceNotNullWhenFeatureEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      personal_context::features::kPersonalContext);
+// profile.
+TEST_F(IOSPersonalContextEligibilityServiceFactoryTest, CheckServiceNotNull) {
   std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
 
   EXPECT_NE(nullptr, IOSPersonalContextEligibilityServiceFactory::GetForProfile(
-                         profile.get()));
-}
-
-// Tests that PersonalContextEligibilityService is not instantiated (returns
-// nullptr) when the kPersonalContext feature flag is disabled.
-TEST_F(IOSPersonalContextEligibilityServiceFactoryTest,
-       CheckServiceNullWhenFeatureDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      personal_context::features::kPersonalContext);
-  std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
-
-  EXPECT_EQ(nullptr, IOSPersonalContextEligibilityServiceFactory::GetForProfile(
                          profile.get()));
 }
 
@@ -54,9 +35,6 @@ TEST_F(IOSPersonalContextEligibilityServiceFactoryTest,
 // ProfileSelection::kOriginalOnly policy.
 TEST_F(IOSPersonalContextEligibilityServiceFactoryTest,
        CheckServiceNullForIncognitoProfile) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      personal_context::features::kPersonalContext);
   std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
   ProfileIOS* otr_profile = profile->GetOffTheRecordProfile();
 

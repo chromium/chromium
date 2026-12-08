@@ -9,7 +9,6 @@
 #import "components/autofill/core/common/autofill_debug_features.h"
 #import "components/autofill/core/common/autofill_features.h"
 #import "components/personal_context/core/personal_context_debug_features.h"
-#import "components/personal_context/core/personal_context_features.h"
 #import "components/personal_context/core/personal_context_prefs.h"
 #import "components/signin/internal/identity_manager/account_capabilities_constants.h"
 #import "components/strings/grit/components_strings.h"
@@ -125,8 +124,6 @@ void SetUpEligibleUser() {
   config.features_enabled_and_params.push_back(
       {autofill::features::debug::kAutofillOverridePredictions,
        {{"spec", kPassportOverrideParam}}});
-  config.features_enabled.push_back(
-      personal_context::features::kPersonalContext);
   config.features_enabled.push_back(
       personal_context::features::debug::
           kAutofillAmbientAutofillSkipEligibilityChecks);

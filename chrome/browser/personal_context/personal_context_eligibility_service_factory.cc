@@ -16,7 +16,6 @@
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "components/personal_context/core/country_type.h"
 #include "components/personal_context/core/personal_context_eligibility_service_impl.h"
-#include "components/personal_context/core/personal_context_features.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/variations/service/variations_service.h"
 #include "components/variations/service/variations_service_utils.h"
@@ -67,11 +66,6 @@ PersonalContextEligibilityServiceFactory::
 std::unique_ptr<KeyedService>
 PersonalContextEligibilityServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  if (!base::FeatureList::IsEnabled(
-          personal_context::features::kPersonalContext)) {
-    return nullptr;
-  }
-
   Profile* profile = Profile::FromBrowserContext(context);
 
   account_settings::AccountSettingService* account_settings_service =

@@ -10,11 +10,6 @@
 
 namespace personal_context::features {
 
-// The main feature flag for the Personal Context service. When disabled,
-// all Personal Context features and services are turned off. Enabled by default
-// and kept around as a kill-switch.
-BASE_DECLARE_FEATURE(kPersonalContext);
-
 // Controls whether the Personal Context non-eligibility UMA metric is logged.
 BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(
     kPersonalContextLogNonEligibilityUma);

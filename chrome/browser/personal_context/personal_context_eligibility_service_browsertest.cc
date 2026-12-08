@@ -26,7 +26,6 @@
 #include "components/personal_context/core/country_type.h"
 #include "components/personal_context/core/personal_context_debug_features.h"
 #include "components/personal_context/core/personal_context_eligibility_service_impl.h"
-#include "components/personal_context/core/personal_context_features.h"
 #include "components/personal_context/core/personal_context_prefs.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
@@ -83,10 +82,8 @@ class PersonalContextEligibilityServiceImplBrowserTest
 
   // Configure feature before the main browser process is started
   void SetUp() override {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::kPersonalContext},
-        /*disabled_features=*/{
-            features::debug::kPersonalContextForceEnablementState});
+    scoped_feature_list_.InitAndDisableFeature(
+        features::debug::kPersonalContextForceEnablementState);
     InProcessBrowserTest::SetUp();
   }
 

@@ -284,7 +284,6 @@ source_set("unit_tests") {
     "//components/infobars/core",
     "//components/password_manager/core/browser:test_support",
     "//components/password_manager/ios",
-    "//components/personal_context/core:features",
     "//components/prefs:test_support",
     "//components/security_state/ios",
     "//components/strings:components_strings__strings_grit",

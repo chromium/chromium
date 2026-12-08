@@ -8,8 +8,6 @@
 
 namespace personal_context::features {
 
-BASE_FEATURE(kPersonalContext, base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kPersonalContextLogNonEligibilityUma,
                                        base::FEATURE_ENABLED_FOR_COUNTRIES,
                                        "us");

@@ -11,7 +11,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/personal_context/personal_context_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -19,7 +18,6 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/personal_context/core/context_memory_error.h"
-#include "components/personal_context/core/personal_context_features.h"
 #include "components/personal_context/core/personal_context_types.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/url_loader_interceptor.h"
@@ -40,12 +38,6 @@ class PersonalContextServiceImplBrowserTest : public InProcessBrowserTest {
  public:
   PersonalContextServiceImplBrowserTest() = default;
   ~PersonalContextServiceImplBrowserTest() override = default;
-
-  // Configure feature before the main browser process is started
-  void SetUp() override {
-    scoped_feature_list_.InitAndEnableFeature(features::kPersonalContext);
-    InProcessBrowserTest::SetUp();
-  }
 
   // Register the service factory callbacks prior to construction of services
   void SetUpInProcessBrowserTestFixture() override {
@@ -175,7 +167,6 @@ class PersonalContextServiceImplBrowserTest : public InProcessBrowserTest {
   base::HistogramTester histogram_tester_;
 
  private:
-  base::test::ScopedFeatureList scoped_feature_list_;
   base::CallbackListSubscription create_services_subscription_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;

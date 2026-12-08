@@ -435,8 +435,7 @@ class SingleClientDeviceInfoSyncTestWithPersonalContext
  public:
   SingleClientDeviceInfoSyncTestWithPersonalContext() {
     feature_list_.InitWithFeatures(
-        {personal_context::features::kPersonalContext,
-         personal_context::features::kPersonalContextHandleEncryptedPayloads,
+        {personal_context::features::kPersonalContextHandleEncryptedPayloads,
          personal_context::features::kAutofillAmbientAutofillPassport,
          personal_context::features::kAutofillAmbientAutofillDriversLicense},
         {});

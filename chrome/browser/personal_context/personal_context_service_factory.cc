@@ -4,13 +4,11 @@
 
 #include "chrome/browser/personal_context/personal_context_service_factory.h"
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/personal_context/personal_context_eligibility_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
-#include "components/personal_context/core/personal_context_features.h"
 #include "components/personal_context/core/personal_context_service_impl.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
@@ -18,11 +16,6 @@ namespace {
 
 std::unique_ptr<KeyedService> BuildPersonalContextService(
     content::BrowserContext* context) {
-  if (!base::FeatureList::IsEnabled(
-          personal_context::features::kPersonalContext)) {
-    return nullptr;
-  }
-
   Profile* profile = Profile::FromBrowserContext(context);
   return std::make_unique<personal_context::PersonalContextServiceImpl>(
       profile->GetURLLoaderFactory(),

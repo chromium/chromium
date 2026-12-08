@@ -79,12 +79,7 @@ proto::FetchContextResponse BuildFetchContextResponse(std::string_view output) {
 
 class PersonalContextServiceImplTest : public testing::Test {
  public:
-  PersonalContextServiceImplTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {features::kPersonalContext,
-         features::kPersonalContextHandleEncryptedPayloads},
-        {});
-  }
+  PersonalContextServiceImplTest() = default;
   ~PersonalContextServiceImplTest() override = default;
 
   void SetUp() override {
@@ -125,11 +120,12 @@ class PersonalContextServiceImplTest : public testing::Test {
   }
 
  protected:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      features::kPersonalContextHandleEncryptedPayloads};
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
       variations::VariationsIdsProvider::Mode::kUseSignedInState};
-  base::test::ScopedFeatureList scoped_feature_list_;
   signin::IdentityTestEnvironment identity_test_env_;
   TestingPrefServiceSimple pref_service_;
   syncer::FakeDeviceInfoSyncService fake_sync_service_;

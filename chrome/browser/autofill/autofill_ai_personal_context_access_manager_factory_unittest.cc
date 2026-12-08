@@ -9,7 +9,6 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/autofill/core/browser/network/autofill_ai/autofill_ai_personal_context_access_manager.h"
 #include "components/autofill/core/common/autofill_features.h"
-#include "components/personal_context/core/personal_context_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -17,12 +16,7 @@ namespace autofill {
 
 class AutofillAiPersonalContextAccessManagerFactoryTest : public testing::Test {
  public:
-  AutofillAiPersonalContextAccessManagerFactoryTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {features::kAutofillAmbientAutofill,
-         personal_context::features::kPersonalContext},
-        {});
-  }
+  AutofillAiPersonalContextAccessManagerFactoryTest() = default;
   ~AutofillAiPersonalContextAccessManagerFactoryTest() override = default;
 
  protected:
@@ -34,7 +28,8 @@ class AutofillAiPersonalContextAccessManagerFactoryTest : public testing::Test {
     return builder.Build();
   }
 
-  base::test::ScopedFeatureList scoped_feature_list_;
+  base::test::ScopedFeatureList scoped_feature_list_{
+      features::kAutofillAmbientAutofill};
   content::BrowserTaskEnvironment task_environment_;
 };
 

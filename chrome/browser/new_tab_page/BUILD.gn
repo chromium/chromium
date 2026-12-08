@@ -219,7 +219,6 @@ source_set("unit_tests") {
     "//components/feature_engagement/public",
     "//components/feature_engagement/test:test_support",
     "//components/keyed_service/core",
-    "//components/personal_context/core",
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/search",

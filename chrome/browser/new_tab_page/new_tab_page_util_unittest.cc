@@ -22,7 +22,6 @@
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/personal_context/core/personal_context_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/signin/public/base/consent_level.h"
@@ -209,10 +208,9 @@ TEST_F(NewTabPageUtilTest,
        IsLaunchpadWidgetEnabled_FalseWhenPersonalContextServiceUnavailable) {
   base::test::ScopedFeatureList features;
   features.InitWithFeatures(
-      {ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad},
-      {personal_context::features::kPersonalContext});
+      {ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad}, {});
   PersonalContextServiceFactory::GetInstance()->SetTestingFactory(
-      profile(), PersonalContextServiceFactory::GetDefaultFactory());
+      profile(), PersonalContextServiceFactory::TestingFactory());
   identity_test_env()->SetCookieAccounts(
       {{"user@gmail.com", signin::GetTestGaiaIdForEmail("user@gmail.com")}});
 
