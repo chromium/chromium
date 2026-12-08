@@ -337,7 +337,7 @@ class JNI_ZERO_TRIVIAL_ABI JavaRefBase<jobject> {
   // TODO(torne): replace usage and remove this.
   bool is_null() const { return obj_ == nullptr; }
 
-  bool IsSameObject(JNIEnv* env, const JavaRef<jobject>& other) const;
+  bool IsSameObject(JNIEnv* env, JavaRef<jobject> other) const;
 
   // Allows calling methods as another type, or to pass to a function as
   // another type, but does not allow assignment to a ScopedJavaLocalRef.
@@ -466,7 +466,7 @@ class JNI_ZERO_TRIVIAL_ABI JavaRefTypedBase : public Base {
     }
   }
 
-  void Set(JNIEnv* env, size_t index, const JavaRef<jobject>& value) const
+  void Set(JNIEnv* env, size_t index, JavaRef<jobject> value) const
     requires std::is_same_v<T, jobjectArray>;
 
   template <typename U>
@@ -1064,9 +1064,8 @@ class JNI_ZERO_TRIVIAL_ABI LeakedJavaGlobalRef
 
 namespace internal {
 
-inline bool JavaRefBase<jobject>::IsSameObject(
-    JNIEnv* env,
-    const JavaRef<jobject>& other) const {
+inline bool JavaRefBase<jobject>::IsSameObject(JNIEnv* env,
+                                               JavaRef<jobject> other) const {
   return env->IsSameObject(obj_, other.obj());
 }
 
@@ -1074,7 +1073,7 @@ template <typename T, typename Base>
   requires IsJobject<T>
 inline void JavaRefTypedBase<T, Base>::Set(JNIEnv* env,
                                            size_t index,
-                                           const JavaRef<jobject>& value) const
+                                           JavaRef<jobject> value) const
   requires std::is_same_v<T, jobjectArray>
 {
   env->SetObjectArrayElement(this->obj(), static_cast<int32_t>(index),

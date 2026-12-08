@@ -53,7 +53,7 @@ ScopedJavaLocalRef<jobject> ListSet(JNIEnv* env,
 template <typename V>
   requires(!IsJavaRef<V>)
 inline ScopedJavaLocalRef<jobject> ListSet(JNIEnv* env,
-                                           const JavaRef<jobject>& list,
+                                           JavaRef<jobject> list,
                                            int32_t idx,
                                            const V& value) {
   return ListSet(env, list, idx, ToJniType(env, value));
@@ -68,8 +68,9 @@ bool CollectionAdd(JNIEnv* env,
 // Helper that calls ToJniType on the value before calling CollectionAdd.
 template <typename V>
   requires(!IsJavaRef<V>)
-inline ScopedJavaLocalRef<jobject>
-CollectionAdd(JNIEnv* env, const JavaRef<jobject>& collection, const V& value) {
+inline ScopedJavaLocalRef<jobject> CollectionAdd(JNIEnv* env,
+                                                 JavaRef<jobject> collection,
+                                                 const V& value) {
   return CollectionAdd(env, collection, ToJniType(env, value));
 }
 
@@ -102,7 +103,7 @@ ScopedJavaLocalRef<jobject> MapPut(JNIEnv* env,
 template <typename K, typename V>
   requires(!IsJavaRef<K> || !IsJavaRef<V>)
 inline ScopedJavaLocalRef<jobject> MapPut(JNIEnv* env,
-                                          const JavaRef<jobject>& map,
+                                          JavaRef<jobject> map,
                                           const K& key,
                                           const V& value) {
   return MapPut(env, map, ToJniType(env, key), ToJniType(env, value));
