@@ -216,3 +216,22 @@ when running `autoninja`:
   $ run_in_virtual_path autoninja -C out/Default chrome
   ```
 
+## Relocating a Snapshot or Moved Checkout
+
+As an alternative to path virtualization, if you clone a built checkout (e.g.
+with `btrfs subvolume snapshot`) or move it to a new path, you can rewrite the
+paths in `.siso_fs_state` in place (available since siso v1.6.12):
+
+```shell
+$ siso fs relocate -C out/Default
+```
+
+Subsequent `autoninja` runs can then reuse existing outputs directly without
+`run_in_virtual_path`. If auto-detection is ambiguous, pass
+`-from <old_workspace_root>`.
+
+Note: This only rewrites `.siso_fs_state`, so it will not work properly if
+build artifacts embed absolute checkout paths. It should work for Linux,
+ChromeOS (Ash-Chrome), and Android builds, which do not embed absolute paths
+in build artifacts as of writing.
+
