@@ -133,6 +133,9 @@ class MimeHandlerOverrideContentBrowserClient
     : public FirstPartyOverrideContentBrowserClient {
  public:
   void SetEffectiveTopFrame(RenderFrameHost* rfh) { effective_top_ = rfh; }
+  void SetSecureContextRootUrl(std::optional<GURL> url) {
+    secure_context_root_url_ = std::move(url);
+  }
 
   RenderFrameHost* GetEffectiveTopFrameForPartitioning(
       RenderFrameHost* render_frame_host) override {
@@ -144,11 +147,15 @@ class MimeHandlerOverrideContentBrowserClient
   bool IsSecureContextRoot(RenderFrameHost* parent_frame,
                            FrameTreeNodeId frame_tree_node_id,
                            const GURL& url) override {
+    if (secure_context_root_url_) {
+      return url == *secure_context_root_url_;
+    }
     return url.SchemeIs("chrome-extension");
   }
 
  private:
   raw_ptr<RenderFrameHost> effective_top_ = nullptr;
+  std::optional<GURL> secure_context_root_url_;
 };
 
 // A test class that forces kOriginKeyedProcessesByDefault off for tests that
@@ -1990,6 +1997,7 @@ class RenderFrameHostImplMimeHandlerTest : public RenderFrameHostImplTest {
     feature_list_.InitAndEnableFeature(
         net::features::kThirdPartyStoragePartitioning);
     url::AddStandardScheme("chrome-extension", url::SCHEME_WITH_HOST);
+    url::AddSecureScheme("chrome-extension");
     previous_client_ = SetBrowserClientForTesting(&modified_client_);
   }
 
@@ -2239,6 +2247,48 @@ TEST_F(RenderFrameHostImplMimeHandlerTest,
           ->frame_tree_node()
           ->current_replication_state()
           .is_secure_context_root);
+}
+
+// `FrameTreeNode::AreAncestorsSecure()` must consult the commit-time replicated
+// `is_secure_context_root` bit rather than re-querying
+// `ContentBrowserClient::IsSecureContextRoot()` with the current URL, so that
+// same-document navigations cannot cause browser/renderer divergence.
+TEST_F(RenderFrameHostImplMimeHandlerTest,
+       AreAncestorsSecureUsesCommitTimeSecureContextRoot) {
+  constexpr char kHttpEmbedderUrl[] = "http://embedder.com/doc.pdf";
+  modified_client_.SetSecureContextRootUrl(GURL(kExtensionUrl));
+  Subtree tree = BuildEmbedderExtensionGrandchild(
+      GURL(kHttpEmbedderUrl), GURL(kExtensionUrl), GURL(kGrandchildUrl));
+  ASSERT_TRUE(tree.extension_frame->frame_tree_node()
+                  ->current_replication_state()
+                  .is_secure_context_root);
+  EXPECT_TRUE(tree.grandchild_frame->frame_tree_node()->AreAncestorsSecure());
+
+  // Same-document navigation changes `GetLastCommittedURL()` so a live
+  // `IsSecureContextRoot()` query returns false, while the commit-time
+  // replicated bit stays true.
+  NavigationSimulator::CreateRendererInitiated(
+      GURL(std::string(kExtensionUrl) + "#frag"), tree.extension_frame)
+      ->CommitSameDocument();
+  ASSERT_TRUE(tree.extension_frame->frame_tree_node()
+                  ->current_replication_state()
+                  .is_secure_context_root);
+  EXPECT_TRUE(tree.grandchild_frame->frame_tree_node()->AreAncestorsSecure());
+}
+
+// A secure-context root with an untrustworthy origin must still make
+// `AreAncestorsSecure()` return false for its descendants.
+TEST_F(RenderFrameHostImplMimeHandlerTest,
+       UntrustworthySecureContextRootAncestorsNotSecure) {
+  constexpr char kHttpRootUrl[] = "http://root.example/page.html";
+  modified_client_.SetSecureContextRootUrl(GURL(kHttpRootUrl));
+  TestRenderFrameHost* root = CommitEmbedder(GURL(kHttpRootUrl));
+  TestRenderFrameHost* child =
+      AppendAndMaybeCommit(root, "child", GURL(kGrandchildUrl));
+  ASSERT_TRUE(root->frame_tree_node()
+                  ->current_replication_state()
+                  .is_secure_context_root);
+  EXPECT_FALSE(child->frame_tree_node()->AreAncestorsSecure());
 }
 
 // Turns on the DBSC JS API, so that each commit computes

@@ -858,10 +858,12 @@ bool FrameTreeNode::AreAncestorsSecure() {
       return false;
     }
     // Stop walking at an embedder-identified secure-context root; see
-    // `ContentBrowserClient::IsSecureContextRoot()`.
-    if (GetContentClient()->browser()->IsSecureContextRoot(
-            frame->GetParent(), frame->GetFrameTreeNodeId(),
-            frame->GetLastCommittedURL())) {
+    // `ContentBrowserClient::IsSecureContextRoot()`. Consult the commit-time
+    // replicated bit so this stays aligned with Blink and
+    // `NavigationPolicyContainerBuilder` across same-document navigations.
+    if (frame->browsing_context_state()
+            ->current_replication_state()
+            .is_secure_context_root) {
       return true;
     }
     frame = frame->GetParent();
