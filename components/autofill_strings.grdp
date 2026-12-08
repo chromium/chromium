@@ -1877,6 +1877,9 @@ You can remove this suggestion from Chrome. Your original source won't be delete
       Open <ph name="APP_NAME">%1$s<ex>Gmail</ex></ph> source: <ph name="TITLE">%2$s<ex>Flight to San Francisco</ex></ph>
     </message>
     <!-- TODO(crbug.com/578938007): Revise and translate these strings. -->
+    <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_TITLE" desc="Title for the Autofill AI attribution verification bottom sheet shown after filling sensitive personal information on Android. $1 is the localized entity type name (e.g. Passport)." translateable="false">
+      <ph name="ENTITY_TYPE">$1<ex>Passport</ex></ph> filled with Gemini
+    </message>
     <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_FULL_HEIGHT" desc="Accessibility announcement read by TalkBack when the Autofill AI attribution verification bottom sheet opens at full height." formatter_data="android_java" is_accessibility_with_no_ui="true" translateable="false">
       Sheet to verify autofilled info opened at full height
     </message>

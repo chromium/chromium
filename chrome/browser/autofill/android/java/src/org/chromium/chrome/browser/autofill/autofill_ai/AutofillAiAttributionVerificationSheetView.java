@@ -32,6 +32,7 @@ import java.util.List;
             new BottomSheetType.Builder().setUserInitiated(true).setModal(false).build();
 
     private final ScrollView mScrollView;
+    private final TextView mTitleView;
     private final LinearLayout mAttributesCard;
     private @Nullable Runnable mDismissHandler;
 
@@ -42,6 +43,8 @@ import java.util.List;
                                 .inflate(
                                         R.layout.autofill_ai_attribution_verification_sheet,
                                         /* root= */ null);
+        mTitleView =
+                mScrollView.findViewById(R.id.autofill_ai_attribution_verification_sheet_title);
         mAttributesCard =
                 mScrollView.findViewById(
                         R.id.autofill_ai_attribution_verification_sheet_attributes);
@@ -49,6 +52,10 @@ import java.util.List;
 
     void setDismissHandler(Runnable dismissHandler) {
         mDismissHandler = dismissHandler;
+    }
+
+    void setTitle(String title) {
+        mTitleView.setText(title);
     }
 
     void setAttributes(List<EntityAttributeUpdateDetails> attributes) {

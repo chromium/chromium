@@ -44,6 +44,7 @@ public class AutofillAiAttributionVerificationSheetBridge
 
     @CalledByNative
     public void requestShowContent(
+            @JniType("std::u16string") String title,
             @JniType("std::vector<autofill::EntityAttributeUpdateDetails>")
                     List<EntityAttributeUpdateDetails> attributes) {
         if (mNativeBridge == null) {
@@ -65,7 +66,7 @@ public class AutofillAiAttributionVerificationSheetBridge
         mCoordinator =
                 new AutofillAiAttributionVerificationSheetCoordinator(
                         context, bottomSheetController, /* delegate= */ this);
-        mCoordinator.requestShowContent(attributes);
+        mCoordinator.requestShowContent(title, attributes);
     }
 
     @Override

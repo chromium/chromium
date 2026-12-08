@@ -63,13 +63,14 @@ public class AutofillAiAttributionVerificationSheetCoordinator {
 
     /**
      * Requests showing and expanding the attribution verification bottom sheet with the given
-     * entity {@code attributes}. If {@link BottomSheetController} rejects the request, {@link
-     * Delegate#onDismissed()} is invoked immediately.
+     * {@code title} and entity {@code attributes}. If {@link BottomSheetController} rejects the
+     * request, {@link Delegate#onDismissed()} is invoked immediately.
      *
+     * @param title The localized sheet header title.
      * @param attributes The entity attribute label/value pairs to display in the sheet.
      */
-    public void requestShowContent(List<EntityAttributeUpdateDetails> attributes) {
-        mMediator.requestShowContent(attributes);
+    public void requestShowContent(String title, List<EntityAttributeUpdateDetails> attributes) {
+        mMediator.requestShowContent(title, attributes);
     }
 
     /**

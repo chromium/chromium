@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetCoordinator.Delegate;
@@ -41,11 +42,12 @@ import java.util.List;
         return mModel;
     }
 
-    void requestShowContent(List<EntityAttributeUpdateDetails> attributes) {
+    void requestShowContent(String title, List<EntityAttributeUpdateDetails> attributes) {
         if (mIsShowing) {
             return;
         }
         mIsShowing = true;
+        mModel.set(TITLE, title);
         mModel.set(ATTRIBUTES, attributes);
         if (!mBottomSheetController.requestShowContent(mBottomSheetContent, /* animate= */ true)) {
             mBottomSheetController.hideContent(mBottomSheetContent, /* animate= */ false);

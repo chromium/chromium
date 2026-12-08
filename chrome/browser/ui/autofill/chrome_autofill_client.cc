@@ -1858,6 +1858,9 @@ void ChromeAutofillClient::ShowAutofillAiAttributionVerification(
             web_contents());
   }
   autofill_ai_attribution_verification_sheet_bridge_->RequestShowContent(
+      l10n_util::GetStringFUTF16(
+          IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_TITLE,
+          entity.type().GetNameForI18n()),
       EntityAttributeUpdateDetails::GetUpdatedAttributesDetails(
           entity, /*old_entity=*/std::nullopt, GetAppLocale()),
       std::move(decision_cb));

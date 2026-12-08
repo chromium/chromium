@@ -17,10 +17,12 @@ import java.util.List;
     static final ReadableObjectPropertyKey<Runnable> DISMISS_HANDLER =
             new ReadableObjectPropertyKey<>("dismiss_handler");
 
+    static final WritableObjectPropertyKey<String> TITLE = new WritableObjectPropertyKey<>("title");
+
     static final WritableObjectPropertyKey<List<EntityAttributeUpdateDetails>> ATTRIBUTES =
             new WritableObjectPropertyKey<>("attributes");
 
-    static final PropertyKey[] ALL_KEYS = {DISMISS_HANDLER, ATTRIBUTES};
+    static final PropertyKey[] ALL_KEYS = {DISMISS_HANDLER, TITLE, ATTRIBUTES};
 
     private AutofillAiAttributionVerificationSheetProperties() {}
 }

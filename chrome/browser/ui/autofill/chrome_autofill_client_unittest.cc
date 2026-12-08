@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -1346,7 +1347,8 @@ class MockAutofillAiAttributionVerificationSheetBridge
 
   MOCK_METHOD(void,
               RequestShowContent,
-              (const std::vector<EntityAttributeUpdateDetails>&,
+              (const std::u16string&,
+               const std::vector<EntityAttributeUpdateDetails>&,
                AutofillClient::AutofillAiVerificationDecisionCallback),
               (override));
 };
@@ -1363,13 +1365,17 @@ TEST_F(ChromeAutofillClientTest,
 
   const EntityInstance entity = test::GetPassportEntityInstance(
       {.record_type = EntityInstance::RecordType::kPersonalContext});
+  const std::u16string expected_title = l10n_util::GetStringFUTF16(
+      IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_TITLE,
+      entity.type().GetNameForI18n());
   const std::vector<EntityAttributeUpdateDetails> expected_attributes =
       EntityAttributeUpdateDetails::GetUpdatedAttributesDetails(
           entity, /*old_entity=*/std::nullopt, client()->GetAppLocale());
   ASSERT_FALSE(expected_attributes.empty());
 
-  EXPECT_CALL(*bridge_ptr, RequestShowContent(expected_attributes, _))
-      .WillOnce(base::test::RunOnceCallback<1>(
+  EXPECT_CALL(*bridge_ptr,
+              RequestShowContent(expected_title, expected_attributes, _))
+      .WillOnce(base::test::RunOnceCallback<2>(
           AutofillClient::AutofillAiVerificationDecision::kConfirm));
 
   base::MockCallback<AutofillClient::AutofillAiVerificationDecisionCallback>

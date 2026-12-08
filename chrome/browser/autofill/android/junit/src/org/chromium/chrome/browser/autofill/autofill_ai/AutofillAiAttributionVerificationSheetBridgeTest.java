@@ -18,6 +18,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
 import org.jni_zero.JniRawPtr;
 import org.junit.After;
@@ -47,6 +48,8 @@ import java.util.List;
 public class AutofillAiAttributionVerificationSheetBridgeTest {
     private static final long NATIVE_BRIDGE = 12345L;
     private static final long OTHER_NATIVE_BRIDGE = 67890L;
+    private static final String SAMPLE_TITLE = "Passport filled with Gemini";
+    private static final String OTHER_TITLE = "Driver's license filled with Gemini";
     private static final List<EntityAttributeUpdateDetails> SAMPLE_ATTRIBUTES =
             List.of(
                     new EntityAttributeUpdateDetails(
@@ -94,11 +97,12 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
 
     @Test
     public void testRequestShowContent_showsAndExpandsSheet() {
-        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
+        mBridge.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
 
         AutofillAiAttributionVerificationSheetCoordinator coordinator =
                 mBridge.getCoordinatorForTesting();
         assertNotNull(coordinator);
+        assertEquals(SAMPLE_TITLE, coordinator.getPropertyModelForTesting().get(TITLE));
         assertEquals(SAMPLE_ATTRIBUTES, coordinator.getPropertyModelForTesting().get(ATTRIBUTES));
         verify(mBottomSheetController)
                 .requestShowContent(eq(coordinator.getViewForTesting()), /* animate= */ eq(true));
@@ -107,15 +111,16 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
 
     @Test
     public void testRequestShowContent_calledMultipleTimes_destroysPreviousCoordinator() {
-        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
+        mBridge.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
         AutofillAiAttributionVerificationSheetCoordinator firstCoordinator =
                 mBridge.getCoordinatorForTesting();
         assertNotNull(firstCoordinator);
 
-        mBridge.requestShowContent(OTHER_ATTRIBUTES);
+        mBridge.requestShowContent(OTHER_TITLE, OTHER_ATTRIBUTES);
         AutofillAiAttributionVerificationSheetCoordinator secondCoordinator =
                 mBridge.getCoordinatorForTesting();
         assertNotNull(secondCoordinator);
+        assertEquals(OTHER_TITLE, secondCoordinator.getPropertyModelForTesting().get(TITLE));
         assertEquals(
                 OTHER_ATTRIBUTES, secondCoordinator.getPropertyModelForTesting().get(ATTRIBUTES));
 
@@ -134,7 +139,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
                 new AutofillAiAttributionVerificationSheetBridge(
                         nativeBridge, windowWithoutController);
 
-        bridge.requestShowContent(SAMPLE_ATTRIBUTES);
+        bridge.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
 
         verify(mBridgeNatives).onDismissed(nativeBridge);
         assertNull(bridge.getCoordinatorForTesting());
@@ -152,7 +157,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
         AutofillAiAttributionVerificationSheetBridge bridge =
                 new AutofillAiAttributionVerificationSheetBridge(nativeBridge, window);
 
-        bridge.requestShowContent(SAMPLE_ATTRIBUTES);
+        bridge.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
 
         verify(mBridgeNatives).onDismissed(nativeBridge);
         assertNull(bridge.getCoordinatorForTesting());
@@ -161,7 +166,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
 
     @Test
     public void testOnDismissed_notifiesNativeAndClearsCoordinator() {
-        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
+        mBridge.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
         assertNotNull(mBridge.getCoordinatorForTesting());
 
         mBridge.onDismissed();
@@ -172,7 +177,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
 
     @Test
     public void testDestroy_hidesCoordinatorWithoutNotifyingNative() {
-        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
+        mBridge.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
         AutofillAiAttributionVerificationSheetCoordinator coordinator =
                 mBridge.getCoordinatorForTesting();
         assertNotNull(coordinator);
@@ -204,7 +209,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
     @Test
     public void testRequestShowContent_whenNativeDestroyed_doesNothing() {
         mBridge.destroy();
-        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
+        mBridge.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
 
         assertNull(mBridge.getCoordinatorForTesting());
         verifyNoInteractions(mBottomSheetController);

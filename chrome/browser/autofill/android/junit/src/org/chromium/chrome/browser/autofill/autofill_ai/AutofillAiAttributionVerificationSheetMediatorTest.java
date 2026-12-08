@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -40,6 +41,8 @@ import java.util.List;
 /** Unit tests for {@link AutofillAiAttributionVerificationSheetMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AutofillAiAttributionVerificationSheetMediatorTest {
+    private static final String SAMPLE_TITLE = "Passport filled with Gemini";
+    private static final String OTHER_TITLE = "Driver's license filled with Gemini";
     private static final List<EntityAttributeUpdateDetails> SAMPLE_ATTRIBUTES =
             List.of(
                     new EntityAttributeUpdateDetails(
@@ -75,6 +78,7 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
     @Test
     public void testInitialModel() {
         assertNotNull(mModel.get(DISMISS_HANDLER));
+        assertNull(mModel.get(TITLE));
         assertNull(mModel.get(ATTRIBUTES));
     }
 
@@ -83,9 +87,10 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
         when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
                 .thenReturn(true);
 
-        mMediator.requestShowContent(SAMPLE_ATTRIBUTES);
-        mMediator.requestShowContent(OTHER_ATTRIBUTES);
+        mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
+        mMediator.requestShowContent(OTHER_TITLE, OTHER_ATTRIBUTES);
 
+        assertEquals(SAMPLE_TITLE, mModel.get(TITLE));
         assertEquals(SAMPLE_ATTRIBUTES, mModel.get(ATTRIBUTES));
         InOrder inOrder = Mockito.inOrder(mBottomSheetController);
         inOrder.verify(mBottomSheetController)
@@ -101,7 +106,7 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
         when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
                 .thenReturn(false);
 
-        mMediator.requestShowContent(SAMPLE_ATTRIBUTES);
+        mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
         mModel.get(DISMISS_HANDLER).run();
 
         verify(mBottomSheetController)
@@ -120,7 +125,7 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
                             return true;
                         });
 
-        mMediator.requestShowContent(SAMPLE_ATTRIBUTES);
+        mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
         mModel.get(DISMISS_HANDLER).run();
 
         verify(mBottomSheetController, never()).expandSheet();
@@ -131,7 +136,7 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
     public void testDismissHandler_whenShowing_notifiesDelegateOnceWithoutRehiding() {
         when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
                 .thenReturn(true);
-        mMediator.requestShowContent(SAMPLE_ATTRIBUTES);
+        mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
 
         mModel.get(DISMISS_HANDLER).run();
         mModel.get(DISMISS_HANDLER).run();
@@ -158,7 +163,7 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
                         })
                 .when(mBottomSheetController)
                 .hideContent(eq(mBottomSheetContent), eq(false));
-        mMediator.requestShowContent(SAMPLE_ATTRIBUTES);
+        mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
 
         mMediator.destroy();
         mMediator.destroy();

@@ -4,10 +4,12 @@
 
 #include "chrome/browser/ui/android/autofill/autofill_ai_attribution_verification_sheet_bridge.h"
 
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/android/jni_android.h"
+#include "base/android/jni_string.h"
 #include "base/check_deref.h"
 #include "chrome/browser/autofill/android/entity_attribute_update_details_android.h"
 #include "components/autofill/core/browser/ui/autofill_ai/entity_attribute_update_details.h"
@@ -36,6 +38,7 @@ AutofillAiAttributionVerificationSheetBridge::
 }
 
 void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
+    const std::u16string& title,
     const std::vector<EntityAttributeUpdateDetails>& attributes,
     AutofillClient::AutofillAiVerificationDecisionCallback decision_cb) {
   ResetJavaBridge();
@@ -69,7 +72,7 @@ void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
           env, jni_zero::MakeRaw(this), window_android);
   java_bridge_.Reset(bridge);
   Java_AutofillAiAttributionVerificationSheetBridge_requestShowContent(
-      env, bridge, attributes);
+      env, bridge, title, attributes);
 }
 
 void AutofillAiAttributionVerificationSheetBridge::OnDismissed() {

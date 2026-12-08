@@ -63,7 +63,8 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
             ChromeRenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(2)
+                    .setRevision(3)
+                    .setDescription("Add sheet title header above attributes card")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 
@@ -110,6 +111,7 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
     @Feature({"RenderTest"})
     public void testPassportEntityAttributes() throws IOException {
         showBottomSheet(
+                "Passport filled with Gemini",
                 List.of(
                         createAttribute("Name", "Alex Park"),
                         createAttribute("Country", "United States"),
@@ -128,6 +130,7 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
     @Feature({"RenderTest"})
     public void testLongLabelsAndValuesWrapWithoutTruncation() throws IOException {
         showBottomSheet(
+                "National identification document filled with Gemini",
                 List.of(
                         createAttribute(
                                 "Issuing authority and registration office",
@@ -142,7 +145,7 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
                 bottomSheetView, "autofill_ai_attribution_verification_sheet_long_values");
     }
 
-    private void showBottomSheet(List<EntityAttributeUpdateDetails> attributes) {
+    private void showBottomSheet(String title, List<EntityAttributeUpdateDetails> attributes) {
         runOnUiThreadBlocking(
                 () -> {
                     mCoordinator =
@@ -150,7 +153,7 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
                                     mActivityTestRule.getActivity(),
                                     mBottomSheetController,
                                     mDelegate);
-                    mCoordinator.requestShowContent(attributes);
+                    mCoordinator.requestShowContent(title, attributes);
                 });
         BottomSheetTestSupport.waitForState(mBottomSheetController, SheetState.FULL);
     }

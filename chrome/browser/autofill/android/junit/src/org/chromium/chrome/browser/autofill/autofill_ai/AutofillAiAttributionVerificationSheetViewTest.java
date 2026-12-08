@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
 import android.view.View;
 import android.widget.LinearLayout;
@@ -118,6 +119,23 @@ public class AutofillAiAttributionVerificationSheetViewTest {
         assertNotEquals(
                 mView.getSheetClosedAccessibilityStringId(),
                 mView.getSheetHiddenAccessibilityStringId());
+    }
+
+    @Test
+    public void testSetTitle_updatesHeadingText() {
+        TextView titleView =
+                mView.getContentView()
+                        .findViewById(R.id.autofill_ai_attribution_verification_sheet_title);
+        assertEquals(View.VISIBLE, titleView.getVisibility());
+        assertTrue(titleView.isAccessibilityHeading());
+
+        mModel.set(TITLE, "Passport filled with Gemini");
+        assertEquals(View.VISIBLE, titleView.getVisibility());
+        assertEquals("Passport filled with Gemini", titleView.getText().toString());
+
+        mModel.set(TITLE, "Driver's license filled with Gemini");
+        assertEquals(View.VISIBLE, titleView.getVisibility());
+        assertEquals("Driver's license filled with Gemini", titleView.getText().toString());
     }
 
     @Test
