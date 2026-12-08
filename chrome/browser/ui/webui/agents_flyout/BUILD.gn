@@ -33,8 +33,12 @@ source_set("impl") {
     "//chrome/browser/agents",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/agents_flyout:resources",
+    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/webui:theme_source",
+    "//chrome/browser/ui/webui:webui_util",
     "//chrome/common",
+    "//components/sessions",
+    "//components/tabs:public",
     "//ui/webui",
   ]
 }
@@ -50,7 +54,9 @@ source_set("unit_tests") {
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",
     "//content/test:test_support",
+    "//extensions/common",
     "//mojo/public/cpp/bindings",
+    "//testing/gmock",
     "//testing/gtest",
     "//url",
   ]

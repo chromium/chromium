@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_WEBUI_AGENTS_FLYOUT_AGENTS_FLYOUT_UI_H_
 
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "chrome/browser/ui/webui/agents_flyout/agents_flyout.mojom.h"
@@ -52,6 +53,10 @@ class AgentsFlyoutUI : public TopChromeWebUIController,
 
   // Shows the WebUI in its embedder (e.g. a bubble), if any.
   void ShowUI();
+  void CloseUI();
+  // Returns the extension API ID of the active tab in the window hosting this
+  // WebUI, if any.
+  std::optional<int> GetActiveTabId();
 
   std::unique_ptr<AgentsFlyoutPageHandler> page_handler_;
   mojo::Receiver<agents_flyout::mojom::PageHandlerFactory>

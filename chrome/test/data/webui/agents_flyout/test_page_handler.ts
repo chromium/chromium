@@ -14,7 +14,14 @@ export class TestPageHandler extends TestBrowserProxy implements
   onShowUI: (() => void)|null = null;
 
   constructor() {
-    super(['getAgents', 'showUI']);
+    super([
+      'getAgents',
+      'showUI',
+      'newConversation',
+      'chatAboutTab',
+      'openConversation',
+      'openShortcut',
+    ]);
   }
 
   setAgents(agents: Agent[]) {
@@ -43,5 +50,21 @@ export class TestPageHandler extends TestBrowserProxy implements
   showUI() {
     this.onShowUI?.();
     this.methodCalled('showUI');
+  }
+
+  newConversation(extensionId: string) {
+    this.methodCalled('newConversation', extensionId);
+  }
+
+  chatAboutTab(extensionId: string) {
+    this.methodCalled('chatAboutTab', extensionId);
+  }
+
+  openConversation(extensionId: string, conversationId: string) {
+    this.methodCalled('openConversation', [extensionId, conversationId]);
+  }
+
+  openShortcut(extensionId: string, shortcutId: string) {
+    this.methodCalled('openShortcut', [extensionId, shortcutId]);
   }
 }

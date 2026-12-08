@@ -5,6 +5,7 @@
 #include "chrome/browser/agents/agent_service.h"
 
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -386,6 +387,66 @@ TEST_F(AgentServiceTest, SetShortcuts) {
   ASSERT_NE(nullptr, agent);
   EXPECT_THAT(agent->shortcuts, testing::ElementsAre(testing::Field(
                                     &Agent::Shortcut::title, u"Second")));
+}
+
+TEST_F(AgentServiceTest, NotifyFlyoutAction) {
+  using FlyoutAction = AgentService::FlyoutAction;
+  class FlyoutObserver : public AgentService::Observer {
+   public:
+    void OnAgentsChanged() override {}
+    void OnFlyoutAction(const extensions::ExtensionId& extension_id,
+                        const FlyoutAction& action) override {
+      actions.emplace_back(extension_id, action.type, action.id);
+    }
+    std::vector<
+        std::tuple<extensions::ExtensionId, FlyoutAction::Type, std::string>>
+        actions;
+  };
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_extension);
+  const extensions::ExtensionId& id = agent_extension->id();
+  Agent::Conversation conversation;
+  conversation.id = "c";
+  service->SetConversations(id, {conversation});
+  Agent::Shortcut shortcut;
+  shortcut.id = "s";
+  service->SetShortcuts(id, {shortcut});
+
+  FlyoutObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  EXPECT_TRUE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kNewConversation}));
+  EXPECT_TRUE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kChatAboutTab, .tab_id = 1}));
+  EXPECT_TRUE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kOpenConversation, .id = "c"}));
+  EXPECT_TRUE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kOpenShortcut, .id = "s"}));
+  // Unknown agents and IDs are ignored.
+  EXPECT_FALSE(service->NotifyFlyoutAction(
+      "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      {.type = FlyoutAction::Type::kNewConversation}));
+  EXPECT_FALSE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kOpenConversation, .id = "s"}));
+  EXPECT_FALSE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kOpenShortcut, .id = "c"}));
+
+  EXPECT_THAT(
+      observer.actions,
+      testing::ElementsAre(
+          std::make_tuple(id, FlyoutAction::Type::kNewConversation, ""),
+          std::make_tuple(id, FlyoutAction::Type::kChatAboutTab, ""),
+          std::make_tuple(id, FlyoutAction::Type::kOpenConversation, "c"),
+          std::make_tuple(id, FlyoutAction::Type::kOpenShortcut, "s")));
 }
 
 TEST_F(AgentServiceTest, LoadsExtensionIcon) {

@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_SERVICE_H_
 #define CHROME_BROWSER_AGENTS_AGENT_SERVICE_H_
 
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -36,10 +38,33 @@ namespace agents {
 class AgentService : public KeyedService,
                      public extensions::ExtensionRegistryObserver {
  public:
+  // An action the user took in an agent's flyout.
+  struct FlyoutAction {
+    enum class Type {
+      kNewConversation,
+      kChatAboutTab,
+      kOpenConversation,
+      kOpenShortcut,
+    };
+
+    Type type = Type::kNewConversation;
+    // The agent-provided ID of the conversation or shortcut, for
+    // kOpenConversation and kOpenShortcut.
+    std::string id;
+    // The extension API ID of the tab to chat about, for kChatAboutTab. Unset
+    // if there is no such tab.
+    std::optional<int> tab_id;
+  };
+
   class Observer : public base::CheckedObserver {
    public:
     // Called when an agent is added, removed, or updated.
     virtual void OnAgentsChanged() = 0;
+
+    // Called when the user takes `action` in the flyout of the agent backed by
+    // `extension_id`.
+    virtual void OnFlyoutAction(const extensions::ExtensionId& extension_id,
+                                const FlyoutAction& action) {}
   };
 
   explicit AgentService(content::BrowserContext* context);
@@ -64,6 +89,13 @@ class AgentService : public KeyedService,
   // observers if they changed. Returns false if there is no such agent.
   bool SetShortcuts(const extensions::ExtensionId& extension_id,
                     std::vector<Agent::Shortcut> shortcuts);
+
+  // Notifies observers that the user took `action` in the flyout of the agent
+  // backed by `extension_id`. Returns false without notifying if there is no
+  // such agent, or if `action` names a conversation or shortcut the agent
+  // doesn't have.
+  bool NotifyFlyoutAction(const extensions::ExtensionId& extension_id,
+                          const FlyoutAction& action);
 
   // Replaces the agents and notifies observers. Extensions loaded or unloaded
   // afterwards still add and remove agents.

@@ -8,7 +8,7 @@ import type {Agent, Conversation} from 'chrome://agents-flyout.top-chrome/agents
 import {browserProxyFactory, ConversationStatus} from 'chrome://agents-flyout.top-chrome/agents_flyout.mojom-webui.js';
 import type {AgentsFlyoutAppElement} from 'chrome://agents-flyout.top-chrome/app.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestPageHandler} from './test_page_handler.js';
@@ -216,6 +216,45 @@ suite('AgentsFlyoutApp', function() {
     })]);
     assertEquals(2, app.shadowRoot.querySelectorAll('.conversation').length);
     assertEquals(0, app.shadowRoot.querySelectorAll('.date').length);
+  });
+
+  test('ClickingHeaderButtonsNotifiesHandler', async function() {
+    await createApp([createAgent()]);
+    app.shadowRoot.querySelector<HTMLElement>('#newConversation')!.click();
+    assertEquals(
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        await handler.whenCalled('newConversation'));
+    app.shadowRoot.querySelector<HTMLElement>('#chatAboutTab')!.click();
+    assertEquals(
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        await handler.whenCalled('chatAboutTab'));
+  });
+
+  test('ClickingItemsNotifiesHandler', async function() {
+    await createApp([createAgent({
+      conversations: [
+        createConversation({id: 'c1'}),
+        createConversation({id: 'c2'}),
+      ],
+      shortcuts: [{id: 's1', title: 'S1'}, {id: 's2', title: 'S2'}],
+    })]);
+    app.shadowRoot.querySelectorAll<HTMLElement>('.conversation')[1]!.click();
+    assertDeepEquals(
+        ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'c2'],
+        await handler.whenCalled('openConversation'));
+    app.shadowRoot.querySelectorAll<HTMLElement>('.shortcut')[0]!.click();
+    assertDeepEquals(
+        ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 's1'],
+        await handler.whenCalled('openShortcut'));
+  });
+
+  test('ClickingWithoutAgentDoesNothing', async function() {
+    await createApp([]);
+    app.shadowRoot.querySelector<HTMLElement>('#newConversation')!.click();
+    app.shadowRoot.querySelector<HTMLElement>('#chatAboutTab')!.click();
+    await microtasksFinished();
+    assertEquals(0, handler.getCallCount('newConversation'));
+    assertEquals(0, handler.getCallCount('chatAboutTab'));
   });
 
   test('RendersUntrustedStringsAsText', async function() {

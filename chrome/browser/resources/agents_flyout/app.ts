@@ -86,6 +86,41 @@ export class AgentsFlyoutAppElement extends CrLitElement {
     handler.showUI();
   }
 
+  protected onNewConversationClick_() {
+    if (this.agent_) {
+      browserProxyFactory.getInstance().handler.newConversation(
+          this.agent_.extensionId);
+    }
+  }
+
+  protected onChatAboutTabClick_() {
+    if (this.agent_) {
+      browserProxyFactory.getInstance().handler.chatAboutTab(
+          this.agent_.extensionId);
+    }
+  }
+
+  protected onConversationClick_(e: Event) {
+    const conversation = this.agent_?.conversations[this.getIndex_(e)];
+    if (this.agent_ && conversation) {
+      browserProxyFactory.getInstance().handler.openConversation(
+          this.agent_.extensionId, conversation.id);
+    }
+  }
+
+  protected onShortcutClick_(e: Event) {
+    const shortcut = this.agent_?.shortcuts[this.getIndex_(e)];
+    if (this.agent_ && shortcut) {
+      browserProxyFactory.getInstance().handler.openShortcut(
+          this.agent_.extensionId, shortcut.id);
+    }
+  }
+
+  // Returns the index of the clicked list item, from its `data-index`.
+  private getIndex_(e: Event): number {
+    return Number((e.currentTarget as HTMLElement).dataset['index']);
+  }
+
   protected getStatusClass_(status: ConversationStatus): string {
     switch (status) {
       case ConversationStatus.kOngoing:

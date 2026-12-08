@@ -73,4 +73,22 @@ interface PageHandler {
 
   // Notifies the embedder that the page is ready to be shown.
   ShowUI();
+
+  // The methods below are called when the user clicks the corresponding item
+  // in the flyout. Each forwards the action to the agent backed by
+  // `extension_id` and closes the flyout.
+  //
+  // Trust: the browser forwards an action only if `extension_id` names an
+  // existing agent and the conversation or shortcut ID is one that agent
+  // provided, and only to that agent's own extension. The IDs are opaque to
+  // the browser and are only echoed back to the agent that set them.
+
+  // Starts a new conversation.
+  NewConversation(string extension_id);
+  // Starts a conversation about the active tab of the flyout's window.
+  ChatAboutTab(string extension_id);
+  // Opens the conversation with `conversation_id`.
+  OpenConversation(string extension_id, string conversation_id);
+  // Opens the shortcut with `shortcut_id`.
+  OpenShortcut(string extension_id, string shortcut_id);
 };

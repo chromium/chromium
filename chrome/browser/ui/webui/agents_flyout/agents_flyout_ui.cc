@@ -10,12 +10,16 @@
 #include "base/functional/bind.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/agents_flyout/agents_flyout_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/agents_flyout_resources.h"
 #include "chrome/grit/agents_flyout_resources_map.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/sessions/content/session_tab_helper.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
@@ -73,13 +77,36 @@ void AgentsFlyoutUI::CreatePageHandler(
     mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver) {
   page_handler_ = std::make_unique<AgentsFlyoutPageHandler>(
       std::move(receiver), *Profile::FromWebUI(web_ui()),
-      base::BindRepeating(&AgentsFlyoutUI::ShowUI, base::Unretained(this)));
+      base::BindRepeating(&AgentsFlyoutUI::ShowUI, base::Unretained(this)),
+      base::BindRepeating(&AgentsFlyoutUI::CloseUI, base::Unretained(this)),
+      base::BindRepeating(&AgentsFlyoutUI::GetActiveTabId,
+                          base::Unretained(this)));
 }
 
 void AgentsFlyoutUI::ShowUI() {
   if (auto embedder = this->embedder()) {
     embedder->ShowUI();
   }
+}
+
+void AgentsFlyoutUI::CloseUI() {
+  if (auto embedder = this->embedder()) {
+    embedder->CloseUI();
+  }
+}
+
+std::optional<int> AgentsFlyoutUI::GetActiveTabId() {
+  BrowserWindowInterface* browser =
+      webui::GetBrowserWindowInterface(web_ui()->GetWebContents());
+  tabs::TabInterface* tab =
+      browser ? browser->GetActiveTabInterface() : nullptr;
+  if (!tab) {
+    return std::nullopt;
+  }
+  // Matches extensions::ExtensionTabUtil::GetTabId().
+  const SessionID tab_id =
+      sessions::SessionTabHelper::IdForTab(tab->GetContents());
+  return tab_id.is_valid() ? std::make_optional(tab_id.id()) : std::nullopt;
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(AgentsFlyoutUI)

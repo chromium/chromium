@@ -91,6 +91,34 @@ bool AgentService::SetShortcuts(const extensions::ExtensionId& extension_id,
   return true;
 }
 
+bool AgentService::NotifyFlyoutAction(
+    const extensions::ExtensionId& extension_id,
+    const FlyoutAction& action) {
+  const Agent* agent = GetAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  switch (action.type) {
+    case FlyoutAction::Type::kNewConversation:
+    case FlyoutAction::Type::kChatAboutTab:
+      break;
+    case FlyoutAction::Type::kOpenConversation:
+      if (!std::ranges::contains(agent->conversations, action.id,
+                                 &Agent::Conversation::id)) {
+        return false;
+      }
+      break;
+    case FlyoutAction::Type::kOpenShortcut:
+      if (!std::ranges::contains(agent->shortcuts, action.id,
+                                 &Agent::Shortcut::id)) {
+        return false;
+      }
+      break;
+  }
+  observers_.Notify(&Observer::OnFlyoutAction, extension_id, action);
+  return true;
+}
+
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   std::ranges::sort(agents, {}, &Agent::extension_id);
   agents_ = std::move(agents);

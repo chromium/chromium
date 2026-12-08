@@ -37,6 +37,16 @@ ul {
   border-top: 1px solid var(--color-sys-divider);
 }
 
+.conversation,
+.shortcut {
+  cursor: pointer;
+}
+
+.conversation:hover,
+.shortcut:hover {
+  background: var(--color-sys-state-hover);
+}
+
 .conversation {
   align-items: flex-start;
   display: flex;
