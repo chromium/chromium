@@ -12,6 +12,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/input/input_constants.h"
 #include "components/input/render_input_router.h"
 #include "content/browser/devtools/devtools_manager.h"
@@ -34,6 +35,13 @@
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/test/test_future.h"
+#include "services/device/public/cpp/test/test_wake_lock_provider.h"
+#include "services/device/public/mojom/wake_lock_context.mojom.h"
+#include "third_party/blink/public/common/frame/frame_policy.h"
+#endif
 
 namespace content {
 namespace {
@@ -140,6 +148,53 @@ class RecordingDevToolsManagerDelegate : public DevToolsManagerDelegate {
   raw_ptr<BrowserContext> not_inspectable_browser_context_ = nullptr;
 };
 
+#if BUILDFLAG(IS_ANDROID)
+// A separate provider per WebContents lets tests tell which page holds the
+// lock.
+class WakeLockTestWebContents : public TestWebContents,
+                                private device::mojom::WakeLockContext {
+ public:
+  explicit WakeLockTestWebContents(BrowserContext* context)
+      : TestWebContents(context) {}
+
+  static std::unique_ptr<WakeLockTestWebContents> Create(
+      BrowserContext* context,
+      bool initially_hidden = false) {
+    auto contents = std::make_unique<WakeLockTestWebContents>(context);
+    CreateParams params(context);
+    params.initially_hidden = initially_hidden;
+    contents->Init(params, blink::FramePolicy());
+    return contents;
+  }
+
+  int ActiveDisplayLocks() {
+    base::RunLoop().RunUntilIdle();
+    base::test::TestFuture<int32_t> count;
+    provider_.GetActiveWakeLocksForTests(
+        device::mojom::WakeLockType::kPreventDisplaySleep, count.GetCallback());
+    return count.Get();
+  }
+
+  int locks_created() const { return locks_created_; }
+
+ private:
+  device::mojom::WakeLockContext* GetWakeLockContext() override { return this; }
+
+  void GetWakeLock(
+      device::mojom::WakeLockType type,
+      device::mojom::WakeLockReason reason,
+      const std::string& description,
+      mojo::PendingReceiver<device::mojom::WakeLock> receiver) override {
+    ++locks_created_;
+    provider_.GetWakeLockWithoutContext(type, reason, description,
+                                        std::move(receiver));
+  }
+
+  device::TestWakeLockProvider provider_;
+  int locks_created_ = 0;
+};
+#endif  // BUILDFLAG(IS_ANDROID)
+
 class ForceCreationObserver : public DevToolsAgentHostObserver {
  public:
   bool ShouldForceDevToolsAgentHostCreation() override { return true; }
@@ -235,6 +290,65 @@ TEST_F(DevToolsAgentHostImplTest, NoUnresponsiveDialogInInspectedContents) {
 
   contents()->SetDelegate(nullptr);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(DevToolsAgentHostImplTest, AttachAfterWebContentsDestroyed) {
+  auto contents = TestWebContents::Create(browser_context(), nullptr);
+  auto agent_host = DevToolsAgentHost::GetOrCreateFor(contents.get());
+  contents.reset();
+  ASSERT_EQ(nullptr, agent_host->GetWebContents());
+
+  TestDevToolsClientHost client_host;
+  client_host.InspectAgentHost(agent_host.get());
+  EXPECT_TRUE(agent_host->IsAttached());
+  client_host.Close();
+  EXPECT_FALSE(agent_host->IsAttached());
+}
+
+TEST_F(DevToolsAgentHostImplTest, AttachWhileWebContentsDisconnected) {
+  auto contents = WakeLockTestWebContents::Create(browser_context());
+  auto agent_host = DevToolsAgentHost::GetOrCreateFor(contents.get());
+  agent_host->DisconnectWebContents();
+  ASSERT_EQ(nullptr, agent_host->GetWebContents());
+
+  TestDevToolsClientHost client_host;
+  client_host.InspectAgentHost(agent_host.get());
+  EXPECT_TRUE(agent_host->IsAttached());
+  agent_host->ConnectWebContents(contents.get());
+  EXPECT_EQ(1, contents->ActiveDisplayLocks());
+  client_host.Close();
+  EXPECT_EQ(0, contents->ActiveDisplayLocks());
+}
+
+TEST_F(DevToolsAgentHostImplTest, MoveWakeLockToNewWebContents) {
+  auto first = WakeLockTestWebContents::Create(browser_context());
+  auto second = WakeLockTestWebContents::Create(browser_context());
+  auto agent_host = DevToolsAgentHost::GetOrCreateFor(first.get());
+  TestDevToolsClientHost client_host;
+  client_host.InspectAgentHost(agent_host.get());
+  EXPECT_EQ(1, first->ActiveDisplayLocks());
+
+  agent_host->DisconnectWebContents();
+  EXPECT_EQ(0, first->ActiveDisplayLocks());
+  agent_host->ConnectWebContents(second.get());
+  EXPECT_EQ(1, second->ActiveDisplayLocks());
+  client_host.Close();
+  EXPECT_EQ(0, second->ActiveDisplayLocks());
+}
+
+TEST_F(DevToolsAgentHostImplTest, NoWakeLockOnHiddenReconnectOrDetach) {
+  auto hidden = WakeLockTestWebContents::Create(browser_context(),
+                                                /*initially_hidden=*/true);
+  auto agent_host = DevToolsAgentHost::GetOrCreateFor(web_contents());
+  agent_host->DisconnectWebContents();
+  TestDevToolsClientHost client_host;
+  client_host.InspectAgentHost(agent_host.get());
+  agent_host->ConnectWebContents(hidden.get());
+  EXPECT_EQ(0, hidden->locks_created());
+  client_host.Close();
+  EXPECT_EQ(0, hidden->locks_created());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 class TestExternalAgentDelegate : public DevToolsExternalAgentProxyDelegate {
  public:

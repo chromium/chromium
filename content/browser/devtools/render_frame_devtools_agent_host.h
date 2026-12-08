@@ -187,7 +187,7 @@ class CONTENT_EXPORT RenderFrameDevToolsAgentHost
   void UpdateFrameAlive();
 
 #if BUILDFLAG(IS_ANDROID)
-  device::mojom::WakeLock* GetWakeLock();
+  void RequestWakeLock();
 #endif
 
   void UpdateResourceLoaderFactories();
