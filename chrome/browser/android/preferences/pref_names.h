@@ -95,6 +95,12 @@ inline constexpr char kReaderModeActionSuppressionCount[] =
 inline constexpr char kReaderModeActionSuppressionEndTimestamp[] =
     "reader_mode.action_suppression_end_timestamp";
 
+// String containing a JSON array of the most recent settings search results
+// the user opened. Empty if there are none. Migrated from the Android
+// SharedPreferences key "Chrome.Settings.RecentSearchEntries".
+inline constexpr char kSettingsSearchRecentEntries[] =
+    "settings_search.recent_entries";
+
 // String containing the flattened ComponentName of the app that was last used
 // to share from Chrome. Empty if no app has been used yet. Migrated from the
 // Android SharedPreferences key "Chrome.Sharing.LastSharedComponentName".

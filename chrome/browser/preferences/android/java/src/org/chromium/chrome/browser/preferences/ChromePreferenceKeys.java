@@ -783,9 +783,6 @@ public final class ChromePreferenceKeys {
     public static final String SETTINGS_WEBSITE_FAILED_BUILD_VERSION =
             "ManagedSpace.FailedBuildVersion";
 
-    public static final String SETTINGS_RECENT_SEARCH_ENTRIES =
-            "Chrome.Settings.RecentSearchEntries";
-
     /** Stores whether opened tabs can be shared with OS. */
     public static final String SHARING_TABS_WITH_OS = "Chrome.Tab.ShareTabsWithOs";
 
@@ -1127,7 +1124,8 @@ public final class ChromePreferenceKeys {
                 SEARCH_WIDGET_SEARCH_ENGINE_URL,
                 SERIAL_NOTIFICATION_IDS,
                 SETUP_LIST_COMPLETED_KEY_PREFIX.pattern(),
-                SETTINGS_RECENT_SEARCH_ENTRIES,
+                // Migrated 12/2026 to prefs::kSettingsSearchRecentEntries.
+                "Chrome.Settings.RecentSearchEntries",
                 // Migrated 12/2026 to safety_check::prefs::kSafetyCheckLastRunTimestamp.
                 "Chrome.SafetyCheck.LastRunTimestamp",
                 // Migrated 11/2026 to prefs::kSharingLastSharedComponentName.

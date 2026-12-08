@@ -71,6 +71,8 @@ import org.chromium.components.autofill.AutofillProfile;
 import org.chromium.components.autofill.ScanCreditCardPromptEntryPoint;
 import org.chromium.components.autofill.VirtualCardEnrollmentState;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.test.util.modaldialog.FakeModalDialogManager;
 
@@ -222,6 +224,7 @@ public class AutofillLocalCardEditorTest {
         ProfileManagerUtilsJni.setInstanceForTesting(mMockProfileManagerUtilsJni);
         ChromeBrowserInitializer.setForTesting(mMockInitializer);
         ProfileManager.setLastUsedProfileForTesting(mMockProfile);
+        UserPrefs.setPrefServiceForTesting(mMockProfile, PrefService.createForTesting());
         when(mMockProfile.getOriginalProfile()).thenReturn(mMockProfile);
         ActorKeyedServiceFactory.setForTesting(mMockActorKeyedService);
         mActionTester = new UserActionTester();

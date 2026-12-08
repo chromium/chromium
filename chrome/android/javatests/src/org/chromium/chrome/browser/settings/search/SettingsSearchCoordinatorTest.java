@@ -33,6 +33,8 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.MultiColumnSettings;
 import org.chromium.chrome.browser.settings.SettingsActivityInterface;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
@@ -48,8 +50,25 @@ public class SettingsSearchCoordinatorTest {
 
     @After
     public void tearDown() {
+        // Get the activity's profile before finishing it, then clear the recent searches it saved.
+        Profile profile = ThreadUtils.runOnUiThreadBlocking(this::getActivityProfile);
         mSettingsTestRule.finishActivity();
-        ThreadUtils.runOnUiThreadBlocking(RecentSearchQueue::deleteDiskData);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    if (profile != null) {
+                        RecentSearchQueue.deleteDiskData(profile);
+                    }
+                    RecentSearchQueue.resetForTesting();
+                });
+    }
+
+    private @Nullable Profile getActivityProfile() {
+        if (!(mSettingsTestRule.getActivity() instanceof SettingsActivityInterface activity)) {
+            return null;
+        }
+        return activity.getMainFragment() instanceof ChromeBaseSettingsFragment fragment
+                ? fragment.getProfile()
+                : null;
     }
 
     private @Nullable SettingsActivityInterface getSettingsActivity() {
@@ -158,14 +177,18 @@ public class SettingsSearchCoordinatorTest {
         SettingsActivityInterface activity = waitForSettingsActivity();
         SettingsSearchCoordinator searchCoordinator =
                 (SettingsSearchCoordinator) activity.getSearchCoordinator();
-        assertFalse(searchCoordinator.hasRecentSearchEntriesForTesting());
+        assertFalse(
+                ThreadUtils.runOnUiThreadBlocking(
+                        searchCoordinator::hasRecentSearchEntriesForTesting));
 
         // Search for 'Privacy Guide'.
         int titleId = R.string.privacy_guide_pref_title;
         String query = activity.getString(titleId);
         performSearch(query);
         onView(withText(titleId)).perform(click());
-        assertTrue(searchCoordinator.hasRecentSearchEntriesForTesting());
+        assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(
+                        searchCoordinator::hasRecentSearchEntriesForTesting));
 
         mSettingsTestRule.getActivity().finish();
         ApplicationTestUtils.waitForActivityState(mSettingsTestRule.getActivity(), Stage.DESTROYED);

@@ -15,27 +15,31 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 /** Unit tests for {@link RecentSearchQueue}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @NullMarked
 public class RecentSearchQueueTest {
-    private static final String PREF_KEY = ChromePreferenceKeys.SETTINGS_RECENT_SEARCH_ENTRIES;
+    private static final String PREF_KEY = Pref.SETTINGS_SEARCH_RECENT_ENTRIES;
 
-    private SharedPreferencesManager mPreferences;
+    private TestProfile mProfile;
+    private PrefService mPreferences;
     private RecentSearchQueue mQueue;
 
     @Before
     public void setUp() {
+        mProfile = TestProfile.createRegular();
+        mPreferences = PrefService.createForTesting();
+        UserPrefs.setPrefServiceForTesting(mProfile, mPreferences);
         resetQueue();
-        mPreferences = ChromeSharedPreferences.getInstance();
-        mQueue = RecentSearchQueue.getInstance();
+        mQueue = RecentSearchQueue.getInstance(mProfile);
     }
 
     @After
@@ -48,18 +52,18 @@ public class RecentSearchQueueTest {
         mQueue.add(createEntry("one"));
         mQueue.add(createEntry("two"));
 
-        assertFalse(mPreferences.contains(PREF_KEY));
+        assertFalse(mPreferences.hasPrefPath(PREF_KEY));
 
         mQueue.flushIfDirty();
 
-        JSONArray entries = new JSONArray(mPreferences.readString(PREF_KEY, ""));
+        JSONArray entries = new JSONArray(mPreferences.getString(PREF_KEY));
         assertEquals(2, entries.length());
         assertEquals("one", entries.getJSONObject(0).getString("key"));
         assertEquals("two", entries.getJSONObject(1).getString("key"));
 
-        assertTrue(mPreferences.removeKeySync(PREF_KEY));
+        mPreferences.clearPref(PREF_KEY);
         mQueue.flushIfDirty();
-        assertFalse(mPreferences.contains(PREF_KEY));
+        assertFalse(mPreferences.hasPrefPath(PREF_KEY));
     }
 
     @Test
@@ -68,13 +72,13 @@ public class RecentSearchQueueTest {
         mQueue.flushIfDirty();
         mQueue.persistToDiskAndReset();
 
-        mQueue = RecentSearchQueue.getInstance();
+        mQueue = RecentSearchQueue.getInstance(mProfile);
         mQueue.restoreFromDisk();
         assertEquals(1, mQueue.size());
 
-        assertTrue(mPreferences.removeKeySync(PREF_KEY));
+        mPreferences.clearPref(PREF_KEY);
         mQueue.flushIfDirty();
-        assertFalse(mPreferences.contains(PREF_KEY));
+        assertFalse(mPreferences.hasPrefPath(PREF_KEY));
     }
 
     @Test
@@ -85,10 +89,10 @@ public class RecentSearchQueueTest {
         mQueue.clearAndPersist();
 
         assertTrue(mQueue.isEmpty());
-        assertEquals("[]", mPreferences.readString(PREF_KEY, ""));
+        assertEquals("[]", mPreferences.getString(PREF_KEY));
 
         mQueue.persistToDiskAndReset();
-        mQueue = RecentSearchQueue.getInstance();
+        mQueue = RecentSearchQueue.getInstance(mProfile);
         mQueue.restoreFromDisk();
         assertTrue(mQueue.isEmpty());
     }
@@ -97,11 +101,11 @@ public class RecentSearchQueueTest {
     public void testDeleteDiskDataClearsPendingMutation() {
         mQueue.add(createEntry("deleted"));
 
-        RecentSearchQueue.deleteDiskData();
+        RecentSearchQueue.deleteDiskData(mProfile);
         mQueue.flushIfDirty();
 
         assertTrue(mQueue.isEmpty());
-        assertFalse(mPreferences.contains(PREF_KEY));
+        assertFalse(mPreferences.hasPrefPath(PREF_KEY));
     }
 
     @Test
@@ -110,10 +114,36 @@ public class RecentSearchQueueTest {
 
         mQueue.persistToDiskAndReset();
 
-        mQueue = RecentSearchQueue.getInstance();
+        mQueue = RecentSearchQueue.getInstance(mProfile);
         mQueue.restoreFromDisk();
         assertEquals(1, mQueue.size());
         assertTrue(mQueue.containsKey("final"));
+    }
+
+    @Test
+    public void testIncognitoSharesOriginalProfileQueue() {
+        TestProfile incognito = TestProfile.createIncognito(mProfile);
+        assertTrue(RecentSearchQueue.getInstance(incognito) == mQueue);
+    }
+
+    @Test
+    public void testProfilesDoNotShareQueues() {
+        TestProfile otherProfile = TestProfile.createRegular("Profile 1");
+        UserPrefs.setPrefServiceForTesting(otherProfile, PrefService.createForTesting());
+        RecentSearchQueue otherQueue = RecentSearchQueue.getInstance(otherProfile);
+        assertTrue(otherQueue != mQueue);
+
+        mQueue.add(createEntry("default"));
+        otherQueue.add(createEntry("other"));
+
+        assertEquals(1, mQueue.size());
+        assertTrue(mQueue.containsKey("default"));
+        assertEquals(1, otherQueue.size());
+        assertTrue(otherQueue.containsKey("other"));
+
+        RecentSearchQueue.deleteDiskData(otherProfile);
+        assertTrue(otherQueue.isEmpty());
+        assertEquals(1, mQueue.size());
     }
 
     private static SettingsIndexData.Entry createEntry(String key) {
@@ -121,9 +151,8 @@ public class RecentSearchQueueTest {
                 .build();
     }
 
-    private static void resetQueue() {
-        RecentSearchQueue.deleteDiskData();
-        RecentSearchQueue.getInstance().persistToDiskAndReset();
-        RecentSearchQueue.deleteDiskData();
+    private void resetQueue() {
+        RecentSearchQueue.deleteDiskData(mProfile);
+        RecentSearchQueue.resetForTesting();
     }
 }

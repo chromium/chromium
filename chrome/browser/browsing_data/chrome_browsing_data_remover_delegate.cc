@@ -1203,7 +1203,7 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
 
       // Deletes the recent search entries for Android Settings.
       Java_RecentSearchQueue_deleteDiskData(
-          base::android::AttachCurrentThread());
+          base::android::AttachCurrentThread(), profile_->GetJavaObject());
     }
 #endif
 

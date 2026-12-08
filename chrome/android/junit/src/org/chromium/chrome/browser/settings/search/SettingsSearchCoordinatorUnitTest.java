@@ -95,7 +95,6 @@ import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.LocalizationUtils;
@@ -132,8 +131,6 @@ public class SettingsSearchCoordinatorUnitTest {
     private @Mock SyncService mSyncService;
     private @Mock Tracker mTracker;
     private @Mock DefaultBrowserPromoUtils mDefaultBrowserPromoUtils;
-    private @Mock UserPrefs.Natives mUserPrefsJni;
-    private @Mock PrefService mPrefService;
     private @Mock ActivityResultTracker mActivityResultTracker;
     private boolean mActivityStarted;
     @Mock private ModalDialogManager mModalDialogManager;
@@ -144,6 +141,8 @@ public class SettingsSearchCoordinatorUnitTest {
 
     @Before
     public void setUp() {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         mActivityController = Robolectric.buildActivity(TestFragmentActivity.class).create();
         mActivity = mActivityController.get();
         mActivity.setTheme(R.style.Theme_Chromium_Settings);
@@ -219,7 +218,7 @@ public class SettingsSearchCoordinatorUnitTest {
         AccessibilityState.setDelegateForTesting(null);
         LocalizationUtils.setRtlForTesting(false);
         SettingsIndexDataHolder.resetForTesting();
-        RecentSearchQueue.getInstance().clear();
+        RecentSearchQueue.getInstance(mProfile).clear();
         if (mActivityStarted) {
             mActivityController.pause().stop().destroy();
         }
@@ -1223,8 +1222,8 @@ public class SettingsSearchCoordinatorUnitTest {
                                 "ManageSyncSettings")
                         .build();
         indexData.addEntry(themeEntry.id, themeEntry);
-        RecentSearchQueue.getInstance().add(themeEntry);
-        RecentSearchQueue.getInstance().add(signOutEntry);
+        RecentSearchQueue.getInstance(mProfile).add(themeEntry);
+        RecentSearchQueue.getInstance(mProfile).add(signOutEntry);
 
         setUpMultiColumnSettings();
         mUseMultiColumn = true;
@@ -1921,8 +1920,6 @@ public class SettingsSearchCoordinatorUnitTest {
 
     private MainSettings attachRealMainSettings() {
         setUpMainSettingsDependencies();
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
-        when(mUserPrefsJni.get(any())).thenReturn(mPrefService);
         when(mIdentityServicesProvider.getIdentityManager(any())).thenReturn(mIdentityManager);
         AccountManagerFacadeProvider.setInstanceForTests(mAccountManagerFacade);
         when(mAccountManagerFacade.getAccounts()).thenReturn(new Promise<>());
@@ -1964,6 +1961,7 @@ public class SettingsSearchCoordinatorUnitTest {
     @DisableFeatures({
         ChromeFeatureList.AUTOFILL_AI_WITH_DATA_SCHEMA,
         ChromeFeatureList.SETTINGS_IA_REORGANIZATION,
+        ChromeFeatureList.TTC,
         SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT,
         SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING,
         SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS,
@@ -2027,6 +2025,7 @@ public class SettingsSearchCoordinatorUnitTest {
         ChromeFeatureList.AUTOFILL_AI_WITH_DATA_SCHEMA,
         ChromeFeatureList.SETTINGS_IA_REORGANIZATION,
         ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX,
+        ChromeFeatureList.TTC,
         SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT,
         SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING,
         SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS,

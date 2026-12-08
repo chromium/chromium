@@ -54,6 +54,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                               -1);
   registry->RegisterInt64Pref(safety_check::prefs::kSafetyCheckLastRunTimestamp,
                               0);
+  registry->RegisterStringPref(prefs::kSettingsSearchRecentEntries,
+                               std::string());
   registry->RegisterStringPref(prefs::kSharingLastSharedComponentName,
                                std::string());
   registry->RegisterInt64Pref(prefs::kSyncErrorMessageShownAtTime, 0);
@@ -111,6 +113,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.SafetyCheck.LastRunTimestamp",
        safety_check::prefs::kSafetyCheckLastRunTimestamp, kLong},
+      // Added 12/2026.
+      {"Chrome.Settings.RecentSearchEntries",
+       prefs::kSettingsSearchRecentEntries, kString},
       // Added 12/2026.
       {"Chrome.Sharing.LastSharedComponentName",
        prefs::kSharingLastSharedComponentName, kString},

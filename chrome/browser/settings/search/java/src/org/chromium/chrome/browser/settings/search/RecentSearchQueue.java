@@ -10,12 +10,12 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import org.chromium.base.Log;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -29,15 +29,23 @@ public class RecentSearchQueue extends LinkedHashMap<String, SettingsIndexData.E
     private static final String TAG = "RecentSearchQueue";
     private static final int MAX_SIZE = 3;
 
-    private @Nullable static RecentSearchQueue sInstance;
+    // Incognito shares the original profile's recent searches.
+    private static final ProfileKeyedMap<RecentSearchQueue> sInstances =
+            new ProfileKeyedMap<>(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
+                    ProfileKeyedMap.noRequiredCleanupAction());
+
+    // Always an original profile, since sInstances redirects to it.
+    private final Profile mProfile;
     private boolean mDirty;
 
-    /** Returns {@link RecentSearchQueue} instance. */
-    public static RecentSearchQueue getInstance() {
-        if (sInstance == null) {
-            sInstance = new RecentSearchQueue();
-        }
-        return sInstance;
+    private RecentSearchQueue(Profile profile) {
+        mProfile = profile;
+    }
+
+    /** Returns the {@link RecentSearchQueue} instance for {@code profile}. */
+    public static RecentSearchQueue getInstance(Profile profile) {
+        return sInstances.getForProfile(profile, RecentSearchQueue::new);
     }
 
     private void addInternal(SettingsIndexData.Entry entry) {
@@ -74,13 +82,18 @@ public class RecentSearchQueue extends LinkedHashMap<String, SettingsIndexData.E
     }
 
     @CalledByNative
-    public static void deleteDiskData() {
-        if (sInstance != null) {
-            sInstance.clearInternal();
-            sInstance.mDirty = false;
+    public static void deleteDiskData(Profile profile) {
+        RecentSearchQueue instance = sInstances.getForProfile(profile);
+        if (instance != null) {
+            instance.clearInternal();
+            instance.mDirty = false;
         }
-        SharedPreferencesManager preferencesManager = ChromeSharedPreferences.getInstance();
-        preferencesManager.removeKey(ChromePreferenceKeys.SETTINGS_RECENT_SEARCH_ENTRIES);
+        UserPrefs.get(profile.getOriginalProfile()).clearPref(Pref.SETTINGS_SEARCH_RECENT_ENTRIES);
+    }
+
+    /** Drops the queues of all profiles without persisting them. */
+    public static void resetForTesting() {
+        sInstances.destroy();
     }
 
     /** Persists pending user mutations, if any. */
@@ -92,9 +105,8 @@ public class RecentSearchQueue extends LinkedHashMap<String, SettingsIndexData.E
             var obj = entry.toJsonObject();
             if (obj != null) jsonArray.put(obj);
         }
-        SharedPreferencesManager preferencesManager = ChromeSharedPreferences.getInstance();
-        preferencesManager.writeString(
-                ChromePreferenceKeys.SETTINGS_RECENT_SEARCH_ENTRIES, jsonArray.toString());
+        UserPrefs.get(mProfile)
+                .setString(Pref.SETTINGS_SEARCH_RECENT_ENTRIES, jsonArray.toString());
         mDirty = false;
     }
 
@@ -102,7 +114,7 @@ public class RecentSearchQueue extends LinkedHashMap<String, SettingsIndexData.E
     public void persistToDiskAndReset() {
         flushIfDirty();
         clearInternal();
-        sInstance = null;
+        RecentSearchQueue unused = sInstances.removeForProfile(mProfile);
     }
 
     /**
@@ -111,10 +123,7 @@ public class RecentSearchQueue extends LinkedHashMap<String, SettingsIndexData.E
      * @throws IllegalArgumentException if there's an error retrieving the data.
      */
     public void restoreFromDisk() throws IllegalArgumentException {
-        SharedPreferencesManager preferencesManager = ChromeSharedPreferences.getInstance();
-        String data =
-                preferencesManager.readString(
-                        ChromePreferenceKeys.SETTINGS_RECENT_SEARCH_ENTRIES, "");
+        String data = UserPrefs.get(mProfile).getString(Pref.SETTINGS_SEARCH_RECENT_ENTRIES);
         JSONArray jsonArray;
         try {
             jsonArray = new JSONArray(data);

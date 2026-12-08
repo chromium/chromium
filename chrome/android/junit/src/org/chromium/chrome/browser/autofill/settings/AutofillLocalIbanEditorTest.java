@@ -59,6 +59,8 @@ import org.chromium.chrome.browser.settings.SettingsIntentUtil;
 import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.components.autofill.IbanRecordType;
 import org.chromium.components.autofill.payments.Iban;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.test.util.modaldialog.FakeModalDialogManager;
 
@@ -98,6 +100,7 @@ public class AutofillLocalIbanEditorTest {
         ChromeBrowserInitializer.setForTesting(mMockInitializer);
         ProfileManagerUtilsJni.setInstanceForTesting(mMockProfileManagerUtilsJni);
         ProfileManager.setLastUsedProfileForTesting(mMockProfile);
+        UserPrefs.setPrefServiceForTesting(mMockProfile, PrefService.createForTesting());
         when(mMockProfile.getOriginalProfile()).thenReturn(mMockProfile);
         ActorKeyedServiceFactory.setForTesting(mMockActorKeyedService);
 

@@ -56,6 +56,8 @@ import org.chromium.chrome.browser.profiles.ProfileManagerUtils;
 import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.components.browser_ui.settings.CustomDividerFragment;
 import org.chromium.components.browser_ui.settings.PaddedItemDecorationWithDivider;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.display.DisplayUtil;
 
 import java.util.concurrent.TimeoutException;
@@ -77,6 +79,7 @@ public class SettingsActivityUnitTest {
         ProfileManagerUtils.setFlushPersistentDataCallbackForTesting(() -> {});
         ChromeBrowserInitializer.setForTesting(mInitializer);
         ProfileManager.setLastUsedProfileForTesting(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         ActorKeyedServiceFactory.setForTesting(mActorKeyedService);
         SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();

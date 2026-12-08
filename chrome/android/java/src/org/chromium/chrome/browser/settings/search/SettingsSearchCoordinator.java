@@ -1398,7 +1398,7 @@ public class SettingsSearchCoordinator
         updateOptionsMenuVisibility();
         adjustTalkbackTraversalOrder(searchBox);
         logExitReason();
-        RecentSearchQueue.getInstance().flushIfDirty();
+        RecentSearchQueue.getInstance(mProfile).flushIfDirty();
     }
 
     private void logExitReason() {
@@ -1546,7 +1546,7 @@ public class SettingsSearchCoordinator
     @VisibleForTesting(otherwise = PRIVATE)
     ArrayList<SettingsIndexData.Entry> getRecentSearchesInIndex() {
         ArrayList<SettingsIndexData.Entry> entries = new ArrayList<>();
-        var recentSearches = RecentSearchQueue.getInstance().values();
+        var recentSearches = RecentSearchQueue.getInstance(mProfile).values();
         if (recentSearches.isEmpty()) return entries;
 
         SettingsIndexData indexData = ensureIndexBuilt(mActivity, mProfile);
@@ -1573,7 +1573,7 @@ public class SettingsSearchCoordinator
     }
 
     public void deleteRecentSearches() {
-        RecentSearchQueue.getInstance().clearAndPersist();
+        RecentSearchQueue.getInstance(mProfile).clearAndPersist();
         clearFragment(R.drawable.settings_zero_state, /* addToBackStack= */ false, emptyRunnable());
     }
 
@@ -2152,7 +2152,7 @@ public class SettingsSearchCoordinator
         RecordHistogram.recordEnumeratedHistogram(
                 "Settings.Search.ExitReason", ExitReason.CLICKED_RESULT, ExitReason.COUNT);
         mExitReasonLogged = true; // Avoid double-logging when search is exited
-        RecentSearchQueue.getInstance().add(entry);
+        RecentSearchQueue.getInstance(mProfile).add(entry);
         EditText queryEdit = requireViewById(R.id.search_query);
         KeyboardUtils.hideAndroidSoftKeyboard(queryEdit);
         if (preferenceFragment == null) {
@@ -2225,7 +2225,7 @@ public class SettingsSearchCoordinator
     }
 
     public void onStop() {
-        RecentSearchQueue.getInstance().flushIfDirty();
+        RecentSearchQueue.getInstance(mProfile).flushIfDirty();
     }
 
     public void onSaveInstanceState(Bundle outState) {
@@ -2257,7 +2257,7 @@ public class SettingsSearchCoordinator
         mHandler.removeCallbacksAndMessages(null);
         mContainmentHelper.destroy();
 
-        RecentSearchQueue.getInstance().persistToDiskAndReset();
+        RecentSearchQueue.getInstance(mProfile).persistToDiskAndReset();
         if (mFragmentState != FS_SETTINGS) {
             logExitReason();
         }
@@ -2266,14 +2266,14 @@ public class SettingsSearchCoordinator
 
     private void restoreRecentSearches() {
         try {
-            RecentSearchQueue.getInstance().restoreFromDisk();
+            RecentSearchQueue.getInstance(mProfile).restoreFromDisk();
         } catch (IllegalArgumentException e) {
             ChromePureJavaExceptionReporter.reportJavaException(e);
         }
     }
 
     boolean hasRecentSearchEntriesForTesting() {
-        return !RecentSearchQueue.getInstance().isEmpty();
+        return !RecentSearchQueue.getInstance(mProfile).isEmpty();
     }
 
     void setUseMultiColumnForTesting(boolean useMultiColumn) {
