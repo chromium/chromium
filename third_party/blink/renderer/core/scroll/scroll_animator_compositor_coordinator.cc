@@ -40,10 +40,10 @@ void ScrollAnimatorCompositorCoordinator::Dispose() {
 
 void ScrollAnimatorCompositorCoordinator::DetachElement() {
   DCHECK(!element_detached_);
+  element_detached_ = true;
   if (RuntimeEnabledFeatures::ProgrammaticScrollPromiseEnabled()) {
     CancelAnimation();
   }
-  element_detached_ = true;
   ReattachCompositorAnimationIfNeeded(
       GetScrollableArea()->GetCompositorAnimationTimeline());
 }
@@ -137,7 +137,11 @@ void ScrollAnimatorCompositorCoordinator::CancelAnimation() {
       run_state_ = RunState::kWaitingToCancelOnCompositor;
 
       // Get serviced the next time compositor updates are allowed.
-      GetScrollableArea()->RegisterForAnimation();
+      // TODO(crbug.com/589800514): This is a minimal fix for merge - a more
+      // structural fix will follow.
+      if (!element_detached_) {
+        GetScrollableArea()->RegisterForAnimation();
+      }
   }
 }
 
