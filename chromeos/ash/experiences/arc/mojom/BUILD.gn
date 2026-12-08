@@ -7,6 +7,7 @@ import("//mojo/public/tools/bindings/mojom.gni")
 assert(is_chromeos)
 
 mojom("mojom") {
+  generate_legacy_js = false
   sources = [
     "adbd.mojom",
     "anr.mojom",
@@ -365,14 +366,10 @@ mojom("media") {
 mojom("camera_intent") {
   sources = [ "camera_intent.mojom" ]
   webui_module_path = "/chromeos/ash/experiences/arc/mojom"
-
-  # Since this is a dependency of the very large target above that is still
-  # generating legacy JS bindings/closure targets, generate legacy bindings
-  # here as well.
-  generate_legacy_js_bindings = true
 }
 
 mojom("notifications") {
+  generate_legacy_js = false
   sources = [
     "bitmap.mojom",
     "notifications.mojom",
