@@ -294,11 +294,6 @@ BASE_DECLARE_FEATURE(kManagedProfileRequiredInterstitial);
 // Enables WebUI migration for chrome://management on Android Mobile.
 BASE_DECLARE_FEATURE(kMigrateManagementPageToWebUIOnMobile);
 
-// Cocoa to views migration.
-#if BUILDFLAG(IS_MAC)
-BASE_DECLARE_FEATURE(kViewsJSAppModalDialog);
-#endif
-
 #if BUILDFLAG(IS_MAC)
 // When enabled, a new browser window does not activate the input method for
 // its focused location bar until the window has presented its first frame.

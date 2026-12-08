@@ -393,10 +393,6 @@ BASE_FEATURE(kMigrateManagementPageToWebUIOnMobile,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 #if BUILDFLAG(IS_MAC)
-BASE_FEATURE(kViewsJSAppModalDialog, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
-
-#if BUILDFLAG(IS_MAC)
 BASE_FEATURE(kMacDeferInputContextUntilFirstPaint,
              base::FEATURE_DISABLED_BY_DEFAULT);
 #endif
