@@ -86,6 +86,7 @@ struct Credential {
   string source_site_or_app;
   // The origin for which this credential was requested.
   // @glic_optional
+  // @glic_type LegacyOrigin
   url.mojom.Origin request_origin;
   // @glic_ignore
   string display_origin;

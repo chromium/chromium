@@ -9,10 +9,11 @@
 import type {                        //
              AdditionalContextPart,  //
              ImageOriginAnnotations, //
-             InvocationPayload,      //
+             LegacyOrigin,           //
              Point,                  //
              Rect,                   //
              ResponseStopCause,      //
+             SerializedOrigin,       //
 } from './glic_api.js';
 
 export enum OpenSignInTabResult {
@@ -1551,7 +1552,7 @@ export declare interface AdditionalContext {
   // relationship persists as tab contents change.
   tabId?: string;
   // Origin of the frame where the data came from (if it came from a frame).
-  origin?: string;
+  origin?: LegacyOrigin;
   // url of the frame where the data came from (if it came from a frame).
   frameUrl?: string;
   // The parts of the context.
@@ -1610,7 +1611,7 @@ export declare interface WebPageData {
 // Text information about a web document.
 export declare interface DocumentData {
   // Origin of the document.
-  origin: string;
+  origin: LegacyOrigin;
   // The innerText of the document at its current state.
   // Currently includes embedded same-origin iframes.
   innerText?: string;
@@ -1621,7 +1622,7 @@ export declare interface DocumentData {
 // Information about a PDF document.
 export declare interface PdfDocumentData {
   // Origin of the PDF document. This may not match the origin of the tab.
-  origin: string;
+  origin: LegacyOrigin;
   // Raw PDF bytes.
   pdfData?: ReadableStream<Uint8Array>;
   // Whether the the PDF size exceeds the requested limit. If true, pdf data is
@@ -1741,7 +1742,7 @@ export declare interface ImageInfo {
   // Caption of the image if available.
   caption?: string;
   // Security origin of the image resource.
-  sourceOrigin?: string;
+  sourceOrigin?: SerializedOrigin;
   // Source URL of the image.
   url: string;
   // The image encoding format represented as a MIME type (e.g., image/jpeg).
@@ -1839,7 +1840,7 @@ export declare interface Credential {
   // formatted for display.
   sourceSiteOrApp: string;
   // The origin for which this credential was requested.
-  requestOrigin?: string;
+  requestOrigin?: LegacyOrigin;
   // The login method for this credential.
   type?: CredentialType;
 }
@@ -1976,6 +1977,14 @@ export declare interface ScrollToSelector {
   exactText?: ScrollToTextSelector;
   textFragment?: ScrollToTextFragmentSelector;
   node?: ScrollToNodeSelector;
+}
+
+// Union representing source-specific payloads.
+export declare interface InvocationPayload {
+  universalCart?: UniversalCartPayload;
+  skillsPayload?: SkillsPayload;
+  experimentalTriggering?: ExperimentalTriggeringPayload;
+  captureRegion?: CaptureRegionPayload;
 }
 
 // A region captured by the user from a document in a tab.

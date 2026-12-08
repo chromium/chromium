@@ -1878,6 +1878,8 @@ struct CaptureRegionPayload {
   bool capture_region_handoff;
 };
 
+// @generate glic_api
+// Union representing source-specific payloads.
 union InvocationPayload {
   UniversalCartPayload universal_cart;
 
@@ -2110,6 +2112,7 @@ struct AdditionalContext {
   // @glic_type string
   int32? tab_id;
   // Origin of the frame where the data came from (if it came from a frame).
+  // @glic_type LegacyOrigin
   url.mojom.Origin? origin;
   // url of the frame where the data came from (if it came from a frame).
   url.mojom.Url? frameUrl;
@@ -2397,6 +2400,7 @@ struct WebPageData {
 // Text information about a web document.
 struct DocumentData {
   // Origin of the document.
+  // @glic_type LegacyOrigin
   url.mojom.Origin origin;
   // The innerText of the document at its current state.
   // Currently includes embedded same-origin iframes.
@@ -2411,6 +2415,7 @@ struct DocumentData {
 // Information about a PDF document.
 struct PdfDocumentData {
   // Origin of the PDF document. This may not match the origin of the tab.
+  // @glic_type LegacyOrigin
   url.mojom.Origin origin;
   // Raw PDF bytes.
   // @glic_type ReadableStream<Uint8Array>

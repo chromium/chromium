@@ -76,6 +76,7 @@ export import GmailOtpOptInRequest = generated.GmailOtpOptInRequest;
 export import GmailOtpOptInResponse = generated.GmailOtpOptInResponse;
 export import ImageBytesResult = generated.ImageBytesResult;
 export import ImageInfo = generated.ImageInfo;
+export import InvocationPayload = generated.InvocationPayload;
 export import InvokeOptions = generated.InvokeOptions;
 export import MetaTag = generated.MetaTag;
 export import OnResponseStoppedDetails = generated.OnResponseStoppedDetails;
@@ -248,14 +249,6 @@ export declare interface AdditionalContextPart {
   region?: CapturedRegion;
   pendingRegion?: PendingCapturedRegion;
   parentConversationMetadata?: ParentConversationMetadata;
-}
-
-/** Union representing source-specific payloads. */
-export declare interface InvocationPayload {
-  universalCart?: UniversalCartPayload;
-  skillsPayload?: SkillsPayload;
-  experimentalTriggering?: ExperimentalTriggeringPayload;
-  captureRegion?: CaptureRegionPayload;
 }
 
 /**
@@ -1882,6 +1875,23 @@ export declare interface Point {
   y: number;
 }
 
+/**
+ * A serialized web origin formatted as `scheme://host[:port]` (including the
+ * port whenever non-zero, e.g. `:443` for `https`), or `''` if the scheme is
+ * empty. Opaque origins serialize as `'null'`.
+ */
+export type SerializedOrigin = string;
+
+/**
+ * A serialized web origin formatted as `scheme://host[:port]` (including the
+ * port whenever non-zero), except opaque origins serialize as `''` (when the
+ * scheme is empty) or as their precursor `scheme://host[:port]` instead of
+ * `'null'`.
+ *
+ * @deprecated Prefer `SerializedOrigin` for new fields.
+ */
+export type LegacyOrigin = string;
+
 /** An encoded journal. */
 export declare interface Journal {
   /** Encoded journal data. */
@@ -2247,7 +2257,7 @@ export declare interface GlicApiBootMessage {
 export declare interface UserConfirmationDialogRequest {
   // If present, the actor is requesting the user confirm that it can
   // navigate or act on the provided origin.
-  navigationOrigin?: string;
+  navigationOrigin?: LegacyOrigin;
   // If present, true when the navigationOrigin in a request is on the
   // Optimization Guide blocklist.
   forBlocklistedOrigin?: boolean;
@@ -2273,7 +2283,7 @@ export declare interface NavigationConfirmationRequest {
   // ID of the actor's task.
   taskId: number;
   // Origin to request the actor navigate to.
-  navigationOrigin: string;
+  navigationOrigin: LegacyOrigin;
 
   // The WebClient must call this function to respond back to the browser when
   // the confirmation request has a decision.
