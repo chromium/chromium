@@ -27,6 +27,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_FONT_FACE_CACHE_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_FONT_FACE_CACHE_H_
 
+#include <optional>
+
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/css/css_segmented_font_face.h"
 #include "third_party/blink/renderer/platform/fonts/font_selection_types.h"
@@ -34,6 +36,7 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
 #include "third_party/blink/renderer/platform/wtf/linked_hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_hash.h"
 
 namespace blink {
@@ -89,12 +92,19 @@ class CORE_EXPORT FontFaceCache final : public GarbageCollected<FontFaceCache> {
     wtf_size_t size() const { return map_.size(); }
 
     void AddFontFace(FontFace* font_face, bool css_connected);
+    void AddFontFace(FontFace* font_face,
+                     const FontSelectionCapabilities& capabilities,
+                     bool css_connected);
     bool IsEmpty() const { return map_.empty(); }
 
     // Returns true if the font face was found and removed. Handles the case
     // where the font face's current capabilities differ from the stored key
     // (e.g., after a descriptor update).
     bool RemoveFontFace(FontFace* font_face);
+
+    // Returns true if the font face was found under |capabilities| and removed.
+    bool RemoveFontFace(FontFace* font_face,
+                        const FontSelectionCapabilities& capabilities);
 
     void Trace(Visitor*) const;
 
@@ -145,24 +155,39 @@ class CORE_EXPORT FontFaceCache final : public GarbageCollected<FontFaceCache> {
 
    public:
     void AddFontFace(FontFace* font_face, bool css_connected);
-    void Clear() { map_.clear(); }
+    void AddFontFace(FontFace* font_face,
+                     const AtomicString& family,
+                     const FontSelectionCapabilities& capabilities,
+                     bool css_connected);
+    void Clear();
     CapabilitiesSet* Find(const AtomicString& family) const;
     bool IsEmpty() const { return map_.empty(); }
     // Returns true if |font_face| is removed from |map_|. Handles the case
     // where the font face's family name differs from the stored key (e.g.,
     // after a setFamily descriptor update).
     bool RemoveFontFace(FontFace* font_face);
+    // Removes |font_face| using the family and capabilities recorded at
+    // insertion time, without re-evaluating descriptors. Returns the stored
+    // family name if |font_face| was found and removed, or std::nullopt
+    // otherwise.
+    std::optional<AtomicString> RemoveFontFaceByStoredKey(FontFace* font_face);
 
     size_t GetNumSegmentedFacesForTesting() const;
 
     void Trace(Visitor*) const;
 
    private:
+    struct StoredFaceKey {
+      AtomicString family;
+      FontSelectionCapabilities capabilities;
+    };
+
     using Map = HeapHashMap<String,
                             Member<CapabilitiesSet>,
                             DeprecatedCaseFoldingHashTraits<String>>;
 
     Map map_;
+    HeapHashMap<Member<FontFace>, StoredFaceKey> face_keys_;
   };
 
   // All incoming faces added from JS or CSS, bucketed per family.
@@ -182,6 +207,10 @@ class CORE_EXPORT FontFaceCache final : public GarbageCollected<FontFaceCache> {
   // StyleEngine, which clears all those faces from the FontCache which are
   // originating from CSS, as opposed to those originating from JS.
   HeapLinkedHashSet<Member<FontFace>> css_connected_font_faces_;
+
+  // True while evaluating font-face descriptors, forbidding re-entrant cache
+  // mutations.
+  bool is_mutation_forbidden_ = false;
 };
 
 }  // namespace blink

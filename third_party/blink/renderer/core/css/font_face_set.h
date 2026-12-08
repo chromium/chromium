@@ -157,6 +157,10 @@ class CORE_EXPORT FontFaceSet : public EventTarget,
 
   void HandlePendingEventsAndPromises();
   void FireLoadingEvent();
+
+  // True while syncing `non_css_connected_faces_` with `FontFaceCache`,
+  // forbidding re-entrant mutations to `FontFaceSet`.
+  bool is_mutation_forbidden_ = false;
 };
 
 }  // namespace blink
