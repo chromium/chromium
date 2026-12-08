@@ -12,6 +12,9 @@ details. For implementation details, see the comments in
 * [Build Config](./build_config.md): Pertinent GN args, buildflags, and
   macros.
 
+* [Memory Tagging](./memory_tagging.md): Hardware memory tagging (MTE) design,
+  tag lifecycle, and type-safe tagging API.
+
 * [Chrome-External Builds](./external_builds.md): Further considerations
   for standalone PartitionAlloc, plus an embedder's guide for some extra
   GN args.
