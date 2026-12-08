@@ -580,7 +580,6 @@ tflite_static_library("mediapipe_core") {
     "//third_party/re2",
     "//third_party/tensorflow-text",
     "//third_party/zlib",
-    "//third_party/zlib:minizip",
   ]
 
   if (is_android) {
@@ -620,7 +619,6 @@ tflite_static_library("mediapipe_core_api2") {
     "//third_party/re2",
     "//third_party/tensorflow-text",
     "//third_party/zlib",
-    "//third_party/zlib:minizip",
   ]
 
   configs_to_remove = [ "//build/config/compiler:chromium_code" ]
@@ -706,12 +704,12 @@ tflite_static_library("mediapipe_tasks") {
     ":stamp_metadata_parser_version",
     "//third_party/abseil-cpp:absl",
     "//third_party/gemmlowp",
+    "//third_party/minizip",
     "//third_party/protobuf:protobuf_lite",
     "//third_party/re2",
     "//third_party/sentencepiece",
     "//third_party/tensorflow-text",
     "//third_party/zlib",
-    "//third_party/zlib:minizip",
   ]
 
   configs_to_remove = [ "//build/config/compiler:chromium_code" ]

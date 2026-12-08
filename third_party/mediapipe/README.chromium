@@ -143,3 +143,7 @@ Here's the set of functions that were added to the generated file:
 `MP_ASSIGN_OR_RETURN` in `status_macros.h` (and includes it from `ret_check.h`)
 for backwards compatibility with internal consumers that have not yet migrated
 to `ABSL_RETURN_IF_ERROR` / `ABSL_ASSIGN_OR_RETURN`.
+
+* use-chromium-minizip-path.patch - Includes minizip from
+third_party/minizip/src/, where Chromium keeps it, instead of zlib's
+contrib/minizip/.

@@ -21,8 +21,8 @@ limitations under the License.
 
 #include "absl/status/status.h"    // from @com_google_absl
 #include "absl/status/statusor.h"  // from @com_google_absl
-#include "contrib/minizip/ioapi.h"
-#include "contrib/minizip/zip.h"
+#include "third_party/minizip/src/ioapi.h"
+#include "third_party/minizip/src/zip.h"
 #include "flatbuffers/flatbuffers.h"  // from @flatbuffers
 #include "mediapipe/tasks/cc/common.h"
 #include "mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.h"

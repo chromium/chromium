@@ -1,0 +1,101 @@
+From 6e13e7ae33c80ef3d2d9cb3f08bc28afef33c41e Mon Sep 17 00:00:00 2001
+From: Maksim Sisov <msisov@igalia.com>
+Date: Mon, 30 Nov 2026 15:22:13 +0200
+Subject: [PATCH] Include minizip from Chromium's third_party/minizip/src/
+
+Chromium keeps minizip in third_party/minizip/src/, not in zlib's
+contrib/minizip/.
+---
+ .../src/mediapipe/tasks/cc/metadata/metadata_populator.cc     | 4 ++--
+ .../tasks/cc/metadata/utils/zip_readonly_mem_file.cc          | 2 +-
+ .../mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.h | 2 +-
+ .../src/mediapipe/tasks/cc/metadata/utils/zip_utils.cc        | 4 ++--
+ .../tasks/cc/metadata/utils/zip_writable_mem_file.cc          | 2 +-
+ .../mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.h | 2 +-
+ 6 files changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/metadata_populator.cc b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/metadata_populator.cc
+index 4f21d67d47dba..20a4b86699604 100644
+--- a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/metadata_populator.cc
++++ b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/metadata_populator.cc
+@@ -21,8 +21,8 @@ limitations under the License.
+ 
+ #include "absl/status/status.h"    // from @com_google_absl
+ #include "absl/status/statusor.h"  // from @com_google_absl
+-#include "contrib/minizip/ioapi.h"
+-#include "contrib/minizip/zip.h"
++#include "third_party/minizip/src/ioapi.h"
++#include "third_party/minizip/src/zip.h"
+ #include "flatbuffers/flatbuffers.h"  // from @flatbuffers
+ #include "mediapipe/tasks/cc/common.h"
+ #include "mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.h"
+diff --git a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.cc b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.cc
+index 55fc14f7189bb..8b51ea8eaaf83 100644
+--- a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.cc
++++ b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.cc
+@@ -19,7 +19,7 @@ limitations under the License.
+ #include <cstring>
+ 
+ #include "absl/strings/string_view.h"  // from @com_google_absl
+-#include "contrib/minizip/ioapi.h"
++#include "third_party/minizip/src/ioapi.h"
+ 
+ namespace mediapipe {
+ namespace tasks {
+diff --git a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.h b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.h
+index bbd72eae1fad6..84cfe78f4acd4 100644
+--- a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.h
++++ b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.h
+@@ -19,7 +19,7 @@ limitations under the License.
+ #include <cstdlib>
+ 
+ #include "absl/strings/string_view.h"  // from @com_google_absl
+-#include "contrib/minizip/ioapi.h"
++#include "third_party/minizip/src/ioapi.h"
+ 
+ namespace mediapipe {
+ namespace tasks {
+diff --git a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_utils.cc b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_utils.cc
+index 6acb9f781b27b..ce82e3665ef72 100644
+--- a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_utils.cc
++++ b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_utils.cc
+@@ -23,8 +23,8 @@ limitations under the License.
+ #include "absl/status/status.h"            // from @com_google_absl
+ #include "absl/status/status_macros.h"     // from @com_google_absl
+ #include "absl/status/statusor.h"          // from @com_google_absl
+-#include "contrib/minizip/ioapi.h"
+-#include "contrib/minizip/unzip.h"
++#include "third_party/minizip/src/ioapi.h"
++#include "third_party/minizip/src/unzip.h"
+ #include "mediapipe/tasks/cc/common.h"
+ #include "mediapipe/tasks/cc/metadata/utils/zip_readonly_mem_file.h"
+ 
+diff --git a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.cc b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.cc
+index 6b5cccb0e7ee7..909dab9208a7c 100644
+--- a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.cc
++++ b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.cc
+@@ -19,7 +19,7 @@ limitations under the License.
+ #include <cstring>
+ 
+ #include "absl/strings/string_view.h"  // from @com_google_absl
+-#include "contrib/minizip/ioapi.h"
++#include "third_party/minizip/src/ioapi.h"
+ 
+ namespace mediapipe {
+ namespace tasks {
+diff --git a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.h b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.h
+index 47f000b2e6853..5eae593753a07 100644
+--- a/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.h
++++ b/third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils/zip_writable_mem_file.h
+@@ -20,7 +20,7 @@ limitations under the License.
+ #include <string>
+ 
+ #include "absl/strings/string_view.h"  // from @com_google_absl
+-#include "contrib/minizip/ioapi.h"
++#include "third_party/minizip/src/ioapi.h"
+ 
+ namespace mediapipe {
+ namespace tasks {
+-- 
+2.56.0
+
