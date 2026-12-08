@@ -542,7 +542,7 @@ However, one key conceptual detail is worth highlighting here:
   * Foreground tabs are all tabs that are visible, but at most one of them is the active/current tab.
 * The corresponding APIs will be:
   * `TabModelSelector#getCurrentTab()`
-  * `TabModelSelector#getForegroundTabs()`
+  * `TabModelSelector#getForegroundTabsSupplier()`
   * `TabModel#getCurrentTabSupplier()`
   * `TabModel#getForegroundTabsSupplier()`
 * The "foreground tabs vs active tab" distinction will keep all features relying on the active tab working, such as Omnibox, back/forward navigation, tab-scoped side panels, etc.
@@ -1115,7 +1115,7 @@ flowchart TB
     CVH -- "owns" --> CV_J
   end
 
-  TMS["TabModelSelector (Java)<br/><br/><b>New: getForegroundTabs() -><br/>[Tab 0] or [Tab 0, Tab 1]</b>"]
+  TMS["TabModelSelector (Java)<br/><br/><b>New: getForegroundTabsSupplier() -><br/>[Tab 0] or [Tab 0, Tab 1]</b>"]
 
   subgraph LayoutManagement["Layout Management (Java)"]
     LM["LayoutManagerImpl"]

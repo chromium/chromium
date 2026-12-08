@@ -14,7 +14,7 @@ Keep Split View separated into three layers with strict responsibilities:
 
 ### `foregroundTabs` versus `currentTab`
 
-* `foregroundTabs` (`TabModelSelector#getForegroundTabs()`, `TabModel#getForegroundTabsSupplier()`): Contains the ordered list of all visible tabs (1 tab in single-tab mode, 2 tabs in Split View) and always includes the active tab. Use `foregroundTabs` for components that render or observe Split View visibility.
+* `foregroundTabs` (`TabModelSelector#getForegroundTabsSupplier()`, `TabModel#getForegroundTabsSupplier()`): Contains the ordered list of all visible tabs (1 tab in single-tab mode, 2 tabs in Split View) and always includes the active tab. Use `foregroundTabs` for components that render or observe Split View visibility.
 * `currentTab` (`TabModelSelector#getCurrentTab()`, `TabModel#getCurrentTabSupplier()`): Identifies the single active tab (at most 1). Preserve `currentTab` semantics so single-tab-scoped features (Omnibox, back and forward navigation, tab-scoped side panels) continue operating on the active tab.
 
 ### Single-compositor in-place rendering

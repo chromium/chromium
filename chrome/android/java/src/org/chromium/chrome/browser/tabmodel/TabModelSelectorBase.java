@@ -32,6 +32,7 @@ import org.chromium.content_public.browser.LoadUrlParams;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -55,6 +56,7 @@ public abstract class TabModelSelectorBase
     private final SettableMonotonicObservableSupplier<TabModel> mTabModelSupplier =
             ObservableSuppliers.createMonotonic();
     private final NullableObservableSupplier<Tab> mCurrentTabSupplier;
+    private final NonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier;
     private final NonNullObservableSupplier<Integer> mCurrentModelTabCountSupplier;
 
     private final ObserverList<TabModelSelectorObserver> mObservers = new ObserverList<>();
@@ -87,6 +89,9 @@ public abstract class TabModelSelectorBase
         mTabModelSupplier.addSyncObserverAndPostIfNonNull(mIncognitoReauthDialogDelegateCallback);
         mCurrentTabSupplier =
                 mTabModelSupplier.createTransitiveNullable(TabModel::getCurrentTabSupplier);
+        mForegroundTabsSupplier =
+                mTabModelSupplier.createTransitiveNonNull(
+                        Collections.emptyList(), TabModel::getForegroundTabsSupplier);
         mCurrentModelTabCountSupplier =
                 mTabModelSupplier.createTransitiveNonNull(0, TabModel::getTabCountSupplier);
     }
@@ -197,6 +202,11 @@ public abstract class TabModelSelectorBase
     @Override
     public NullableObservableSupplier<Tab> getCurrentTabSupplier() {
         return mCurrentTabSupplier;
+    }
+
+    @Override
+    public NonNullObservableSupplier<List<Tab>> getForegroundTabsSupplier() {
+        return mForegroundTabsSupplier;
     }
 
     @Override

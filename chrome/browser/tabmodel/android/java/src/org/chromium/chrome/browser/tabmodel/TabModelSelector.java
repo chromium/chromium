@@ -72,6 +72,22 @@ public interface TabModelSelector {
     NullableObservableSupplier<Tab> getCurrentTabSupplier();
 
     /**
+     * Returns a supplier for the foreground {@link Tab}s in the current model, in pane order. This
+     * will update as the current tab model changes so it will always contain the foreground tabs of
+     * the current model. To observe the foreground tabs of a specific model, add an observer to
+     * {@link TabModel#getForegroundTabsSupplier()} directly.
+     *
+     * <p>The supplied list is unmodifiable and contains:
+     *
+     * <ul>
+     *   <li>an empty list when the selector is uninitialized or no tab is active,
+     *   <li>a single-element list containing the active tab when it is not in a Split View, or
+     *   <li>the ordered tabs of the active tab's Split View when the active tab is in a Split View.
+     * </ul>
+     */
+    NonNullObservableSupplier<List<Tab>> getForegroundTabsSupplier();
+
+    /**
      * Returns a supplier for the current tab count in the current model. This will update as the
      * current tab model changes so it will always contain the tab count of the current model. If
      * the tab count of a specific model is desired add an observer to that {@link TabModel}
