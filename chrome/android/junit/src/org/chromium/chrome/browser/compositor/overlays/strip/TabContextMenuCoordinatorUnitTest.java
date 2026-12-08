@@ -158,6 +158,8 @@ import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
+import org.chromium.components.web_distiller.core.WebDistillerUrlUtils;
+import org.chromium.components.web_distiller.core.WebDistillerUrlUtilsJni;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.KeyboardVisibilityDelegate;
@@ -339,6 +341,7 @@ public class TabContextMenuCoordinatorUnitTest {
     @Mock private KeyboardShortcuts.Natives mKeyboardShortcutsJniMock;
     @Mock private MenuModelBridge mMenuModelBridge;
     @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJni;
+    @Mock private WebDistillerUrlUtils.Natives mWebDistillerUrlUtilsJni;
     @Mock private Profile mProfile;
     @Mock private Tracker mTracker;
     @Mock private TabGroupListBottomSheetCoordinator mBottomSheetCoordinator;
@@ -3150,6 +3153,31 @@ public class TabContextMenuCoordinatorUnitTest {
         ListItem copyLinksItem = findItemByMenuId(modelList, R.id.copy_links_menu_id);
         assertNotNull(copyLinksItem);
         assertFalse(copyLinksItem.model.get(ENABLED));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testCopyLinks_readerMode_copiesOriginalUrl() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        WebDistillerUrlUtilsJni.setInstanceForTesting(mWebDistillerUrlUtilsJni);
+        GURL distilledUrl = new GURL("chrome-distiller://abc/?url=https%3A%2F%2Fexample.com");
+        when(mTab1.getUrl()).thenReturn(distilledUrl);
+        when(mWebDistillerUrlUtilsJni.isDistilledPage(distilledUrl.getSpec())).thenReturn(true);
+        when(mWebDistillerUrlUtilsJni.getOriginalUrlFromDistillerUrl(distilledUrl.getSpec()))
+                .thenReturn(EXAMPLE_URL);
+
+        var modelList = new ModelList();
+        mTabContextMenuCoordinator.configureMenuItemsForTesting(
+                modelList, new AnchorInfo(TAB_ID, List.of(TAB_ID)));
+
+        ListItem copyLinksItem = findItemByMenuId(modelList, R.id.copy_links_menu_id);
+        assertNotNull(copyLinksItem);
+        assertTrue(copyLinksItem.model.get(ENABLED));
+
+        mOnItemClickedCallback.onClick(
+                R.id.copy_links_menu_id, new AnchorInfo(TAB_ID, List.of(TAB_ID)), null, null);
+        verify(mClipboard)
+                .copyUrlsToClipboard(List.of(EXAMPLE_URL), /* isSensitive= */ false, "Link copied");
     }
 
     @Test

@@ -7,10 +7,12 @@ package org.chromium.chrome.browser.compositor.overlays.strip;
 import android.content.Context;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.browser_ui.widget.ListItemBuilder;
 import org.chromium.components.embedder_support.util.UrlUtilities;
+import org.chromium.components.web_distiller.core.WebDistillerUrlUtils;
 import org.chromium.ui.base.Clipboard;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.url.GURL;
@@ -23,16 +25,24 @@ import java.util.List;
 final class TabCopyLinksUtils {
     private TabCopyLinksUtils() {}
 
-    private static boolean isCopyableUrl(GURL url) {
-        return url.isValid() && UrlUtilities.isHttpOrHttps(url);
+    /**
+     * Returns the copyable HTTP/HTTPS URL of {@code tab}, unwrapping Reader Mode URLs when needed,
+     * or {@code null} if {@code tab} has no copyable URL.
+     */
+    private static @Nullable GURL getCopyableUrl(Tab tab) {
+        GURL url = tab.getUrl();
+        if (WebDistillerUrlUtils.isDistilledPage(url)) {
+            url = WebDistillerUrlUtils.getOriginalUrlFromDistillerUrl(url);
+        }
+        return url.isValid() && UrlUtilities.isHttpOrHttps(url) ? url : null;
     }
 
     /** Returns the valid HTTP/HTTPS URLs of {@code tabs}, in tab order. */
     private static List<GURL> getCopyableUrls(List<Tab> tabs) {
         List<GURL> urls = new ArrayList<>();
         for (Tab tab : tabs) {
-            GURL url = tab.getUrl();
-            if (isCopyableUrl(url)) {
+            GURL url = getCopyableUrl(tab);
+            if (url != null) {
                 urls.add(url);
             }
         }
@@ -42,7 +52,7 @@ final class TabCopyLinksUtils {
     /** Returns whether at least one of {@code tabs} has a copyable URL. */
     private static boolean hasCopyableUrl(List<Tab> tabs) {
         for (Tab tab : tabs) {
-            if (isCopyableUrl(tab.getUrl())) return true;
+            if (getCopyableUrl(tab) != null) return true;
         }
         return false;
     }
