@@ -488,6 +488,12 @@ BASE_FEATURE(kWebViewSaveStateIncludeHeaders, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebViewSetDownloadFaviconsEnabled,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch for not logging WebViewCachedFlags reads to
+// Variations.FeatureAccessEarly. This is itself a cached flag, so disabling it
+// takes effect on the next WebView launch.
+BASE_FEATURE(kWebViewSkipCachedFlagsEarlyAccessLogging,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Whether to skip shouldInterceptRequest and other checks for prefetch
 // requests.
 BASE_FEATURE(kWebViewSkipInterceptsForPrefetch,

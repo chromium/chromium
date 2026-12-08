@@ -11,6 +11,7 @@ import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.android_webview.common.AwFeatures;
 import org.chromium.android_webview.common.WebViewCachedFlags;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
@@ -193,10 +194,16 @@ public class WebViewCachedFlagsTest {
                 new WebViewCachedFlags(
                         sharedPrefs,
                         Map.of(
-                                "Foo", WebViewCachedFlags.DefaultState.DISABLED,
-                                "Bar", WebViewCachedFlags.DefaultState.DISABLED,
-                                "Baz", WebViewCachedFlags.DefaultState.ENABLED,
-                                "Back", WebViewCachedFlags.DefaultState.ENABLED),
+                                AwFeatures.WEBVIEW_SKIP_CACHED_FLAGS_EARLY_ACCESS_LOGGING,
+                                WebViewCachedFlags.DefaultState.ENABLED,
+                                "Foo",
+                                WebViewCachedFlags.DefaultState.DISABLED,
+                                "Bar",
+                                WebViewCachedFlags.DefaultState.DISABLED,
+                                "Baz",
+                                WebViewCachedFlags.DefaultState.ENABLED,
+                                "Back",
+                                WebViewCachedFlags.DefaultState.ENABLED),
                         Map.of(),
                         false);
 
@@ -204,18 +211,19 @@ public class WebViewCachedFlagsTest {
         int barHash = WebViewCachedFlags.hashFieldTrialName("Bar");
         int backHash = WebViewCachedFlags.hashFieldTrialName("Back");
 
-        // Before startup is completed, both histograms should be logged for Foo.
+        // By default, cached flags are not logged to Variations.FeatureAccessEarly, even before
+        // startup is completed, because Finch still controls them through the cache.
         try (HistogramWatcher ignoredEarly =
                 HistogramWatcher.newBuilder()
                         .expectIntRecord("Variations.FeatureAccess", fooHash)
-                        .expectIntRecord("Variations.FeatureAccessEarly", fooHash)
+                        .expectNoRecords("Variations.FeatureAccessEarly")
                         .build()) {
             cachedFlags.isCachedFeatureEnabled("Foo");
             // Calling it a second time should not log the histogram again.
             cachedFlags.isCachedFeatureEnabled("Foo");
         }
 
-        // After startup is completed, only Variations.FeatureAccess is logged for Bar.
+        // After startup is completed, Variations.FeatureAccess is still logged.
         cachedFlags.onStartupCompleted();
         try (HistogramWatcher ignoredLate =
                 HistogramWatcher.newBuilder()
@@ -234,6 +242,57 @@ public class WebViewCachedFlagsTest {
                         .expectNoRecords("Variations.FeatureAccessEarly")
                         .build()) {
             cachedFlags.isCachedFeatureEnabled("Back");
+        }
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    public void testFeatureAccessEarlyHistogramWithKillSwitchDisabled() {
+        // The previous run cached the kill switch as disabled, which restores logging cached flag
+        // reads before startup to Variations.FeatureAccessEarly.
+        InMemorySharedPreferences sharedPrefs = new InMemorySharedPreferences();
+        sharedPrefs
+                .edit()
+                .putStringSet(CACHED_ENABLED_FLAGS_PREF, Set.of())
+                .putStringSet(
+                        CACHED_DISABLED_FLAGS_PREF,
+                        Set.of(AwFeatures.WEBVIEW_SKIP_CACHED_FLAGS_EARLY_ACCESS_LOGGING))
+                .apply();
+        WebViewCachedFlags cachedFlags =
+                new WebViewCachedFlags(
+                        sharedPrefs,
+                        Map.of(
+                                AwFeatures.WEBVIEW_SKIP_CACHED_FLAGS_EARLY_ACCESS_LOGGING,
+                                WebViewCachedFlags.DefaultState.ENABLED,
+                                "Foo",
+                                WebViewCachedFlags.DefaultState.DISABLED,
+                                "Bar",
+                                WebViewCachedFlags.DefaultState.DISABLED),
+                        Map.of(),
+                        false);
+
+        int fooHash = WebViewCachedFlags.hashFieldTrialName("Foo");
+        int barHash = WebViewCachedFlags.hashFieldTrialName("Bar");
+
+        // Before startup is completed, both histograms are logged for Foo.
+        try (HistogramWatcher ignoredEarly =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Variations.FeatureAccess", fooHash)
+                        .expectIntRecord("Variations.FeatureAccessEarly", fooHash)
+                        .build()) {
+            cachedFlags.isCachedFeatureEnabled("Foo");
+            // Calling it a second time should not log the histograms again.
+            cachedFlags.isCachedFeatureEnabled("Foo");
+        }
+
+        // After startup is completed, only Variations.FeatureAccess is logged for Bar.
+        cachedFlags.onStartupCompleted();
+        try (HistogramWatcher ignoredLate =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Variations.FeatureAccess", barHash)
+                        .expectNoRecords("Variations.FeatureAccessEarly")
+                        .build()) {
+            cachedFlags.isCachedFeatureEnabled("Bar");
         }
     }
 

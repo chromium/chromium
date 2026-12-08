@@ -1663,6 +1663,10 @@ public final class ProductionSupportedFlagList {
                 "Allows Webview to allocate and share a single shared context for all the"
                         + " webview instances."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_SKIP_CACHED_FLAGS_EARLY_ACCESS_LOGGING,
+                "When enabled, reads of WebView cached flags are not logged to"
+                        + " Variations.FeatureAccessEarly."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_SKIP_INTERCEPTS_FOR_PREFETCH,
                 "Skip shouldInterceptRequest and other checks for prefetch requests."),
         Flag.baseFeature(
