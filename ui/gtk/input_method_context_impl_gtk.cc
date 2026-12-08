@@ -350,13 +350,20 @@ void InputMethodContextImplGtk::UpdateFocus(
     ui::TextInputType old_type,
     const TextInputClientAttributes& new_client_attributes,
     ui::TextInputClient::FocusReason reason) {
-  type_ = new_client_attributes.input_type;
+  // ibus/fcitx on X11 only turn IME off for NONE/PASSWORD, so an active IME
+  // swallows the digits a date/time sub-field consumes directly.
+  ui::TextInputType new_type = new_client_attributes.input_type;
+  if (new_type == ui::TEXT_INPUT_TYPE_DATE_TIME_FIELD) {
+    new_type = ui::TEXT_INPUT_TYPE_NONE;
+  }
 
-  // We only focus when the focus is in a textfield.
-  if (old_type != ui::TEXT_INPUT_TYPE_NONE) {
+  // We only focus when the focus is in a textfield. `old_type` is the
+  // unmapped type, so pair focus in/out on the previous `type_` instead.
+  if (type_ != ui::TEXT_INPUT_TYPE_NONE) {
     gtk_im_context_focus_out(gtk_context_);
   }
-  if (new_client_attributes.input_type != ui::TEXT_INPUT_TYPE_NONE) {
+  type_ = new_type;
+  if (new_type != ui::TEXT_INPUT_TYPE_NONE) {
     gtk_im_context_focus_in(gtk_context_);
   }
 

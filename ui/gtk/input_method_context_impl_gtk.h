@@ -62,6 +62,8 @@ class COMPONENT_EXPORT(GTK) InputMethodContextImplGtk
   ui::XkbComposer& xkb_composer_for_testing() { return xkb_composer_; }
 #endif
 
+  ui::TextInputType type_for_testing() const { return type_; }
+
  private:
   // GtkIMContext event handlers.  They are shared among |gtk_context_simple_|
   // and |gtk_multicontext_|.

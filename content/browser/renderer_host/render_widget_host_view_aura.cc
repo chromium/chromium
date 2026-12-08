@@ -1940,8 +1940,19 @@ void RenderWidgetHostViewAura::InsertImage(const GURL& src) {
 }
 
 ui::TextInputType RenderWidgetHostViewAura::GetTextInputType() const {
-  if (text_input_manager_ && text_input_manager_->GetTextInputState())
-    return text_input_manager_->GetTextInputState()->type;
+  if (text_input_manager_ && text_input_manager_->GetTextInputState()) {
+    ui::TextInputType type = text_input_manager_->GetTextInputState()->type;
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+    // Windows IMEs (IMM/TSF) and InputMethodAsh only disable themselves for
+    // NONE/PASSWORD, so an active IME swallows the digit keys a date/time
+    // sub-field consumes itself (crbug.com/592258123). TextInputState keeps
+    // the real type.
+    if (type == ui::TEXT_INPUT_TYPE_DATE_TIME_FIELD) {
+      return ui::TEXT_INPUT_TYPE_NONE;
+    }
+#endif
+    return type;
+  }
   return ui::TEXT_INPUT_TYPE_NONE;
 }
 

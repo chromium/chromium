@@ -322,4 +322,20 @@ TEST(InputMethodContextImplGtkTest, ComposeUsesXkbComposeTable) {
   EXPECT_EQ(delegate.committed_text(), u"\u0100");
 }
 
+// ibus/fcitx on X11 only turn IME off for NONE/PASSWORD, so a focused
+// date/time picker sub-field must reach the GTK context as NONE.
+TEST(InputMethodContextImplGtkTest, DateTimeFieldIsTreatedAsNone) {
+  base::test::TaskEnvironment task_environment;
+  GtkUiPlatformStub platform;
+  TestInputMethodContextDelegate delegate;
+  InputMethodContextImplGtk context(&delegate, &platform);
+
+  ui::LinuxInputMethodContext::TextInputClientAttributes attrs;
+  attrs.input_type = ui::TEXT_INPUT_TYPE_DATE_TIME_FIELD;
+  context.UpdateFocus(/*has_client=*/true, ui::TEXT_INPUT_TYPE_NONE, attrs,
+                      ui::TextInputClient::FOCUS_REASON_OTHER);
+
+  EXPECT_EQ(context.type_for_testing(), ui::TEXT_INPUT_TYPE_NONE);
+}
+
 }  // namespace gtk
