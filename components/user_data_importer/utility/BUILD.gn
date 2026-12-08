@@ -49,6 +49,7 @@ source_set("safari_data_importer") {
     ":utility",
     ":zip_ffi_glue",
     "//base",
+    "//components/autofill/core/browser",
     "//components/autofill/core/common",
     "//components/bookmarks/browser",
     "//components/bookmarks/common",
@@ -61,6 +62,7 @@ source_set("safari_data_importer") {
     "//components/reading_list/core",
     "//components/strings",
     "//components/user_data_importer/common",
+    "//url",
   ]
 }
 

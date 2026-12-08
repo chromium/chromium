@@ -20,6 +20,8 @@
 #include "base/types/expected_macros.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
+#include "components/autofill/core/browser/foundations/autofill_client.h"
+#include "components/autofill/core/browser/permissions/autofill_policy_service.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
@@ -36,6 +38,7 @@
 #include "components/user_data_importer/utility/importer_metrics_recorder.h"
 #include "components/user_data_importer/utility/parsing_ffi/lib.rs.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -230,6 +233,23 @@ bool IsImportBlockedByEnablingPolicy(const PrefService* pref_service,
                                      const char* pref_name) {
   return pref_service->IsManagedPreference(pref_name) &&
          !pref_service->GetBoolean(pref_name);
+}
+
+// Returns true if importing payment cards is blocked by enterprise policy.
+bool IsPaymentCardImportBlockedByPolicy(const PrefService* pref_service) {
+  // The deprecated AutofillCreditCardEnabled policy.
+  if (IsImportBlockedByEnablingPolicy(
+          pref_service, autofill::prefs::kAutofillCreditCardEnabled)) {
+    return true;
+  }
+
+  // The AutofillSettings policy, which replaces it. Imported cards are not
+  // tied to a website, so only a rule which blocks payment methods on every
+  // website applies. The empty URL selects those rules.
+  return autofill::AutofillPolicyService::
+      IsAutofillTypeDisabledByEnterprisePolicy(
+          *pref_service, GURL(),
+          autofill::AutofillClient::AutofillPolicyDataCategory::kPayments);
 }
 }  // namespace
 
@@ -598,8 +618,7 @@ void SafariDataImporter::PreparePasswords(std::string csv_data) {
 
 void SafariDataImporter::PreparePaymentCards(
     SafariDataImporter::BlockingWorker::PaymentCardParseResult result) {
-  if (IsImportBlockedByEnablingPolicy(
-          pref_service_, autofill::prefs::kAutofillCreditCardEnabled)) {
+  if (IsPaymentCardImportBlockedByPolicy(pref_service_)) {
     // TODO(crbug.com/407587751): Signal to UI that payment cards import is
     // blocked by policy.
     client_->OnPaymentCardsReady(
@@ -787,8 +806,7 @@ void SafariDataImporter::OnPasswordImportCompleted(
 }
 
 void SafariDataImporter::ContinueImportPaymentCards() {
-  if (IsImportBlockedByEnablingPolicy(
-          pref_service_, autofill::prefs::kAutofillCreditCardEnabled) ||
+  if (IsPaymentCardImportBlockedByPolicy(pref_service_) ||
       cards_to_import_.empty()) {
     client_->OnPaymentCardsImported(/* count= */ 0);
     return;

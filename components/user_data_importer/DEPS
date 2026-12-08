@@ -3,6 +3,7 @@ include_rules = [
   "+components/autofill/core/browser/data_manager/payments",
   "+components/autofill/core/browser/data_model/payments",
   "+components/autofill/core/browser/foundations",
+  "+components/autofill/core/browser/permissions",
   "+components/autofill/core/common",
   "+components/bookmarks/browser",
   "+components/bookmarks/common",

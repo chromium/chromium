@@ -4,6 +4,9 @@
 
 #include "components/user_data_importer/utility/safari_data_importer.h"
 
+#include <cstddef>
+#include <string_view>
+
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -16,12 +19,15 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_clock_override.h"
 #include "base/test/task_environment.h"
 #include "base/time/default_clock.h"
+#include "base/values.h"
 #include "build/blink_buildflags.h"
 #include "components/affiliations/core/browser/fake_affiliation_service.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
+#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
@@ -175,6 +181,8 @@ class SafariDataImporterTest : public testing::Test {
         bookmarks::prefs::kEditBookmarksEnabled, true);
     pref_service_.registry()->RegisterBooleanPref(
         autofill::prefs::kAutofillCreditCardEnabled, true);
+    pref_service_.registry()->RegisterListPref(
+        autofill::prefs::kAutofillTypesBlocked);
 
 #if BUILDFLAG(IS_IOS)
     auto parser = MakeBookmarkParser();
@@ -1430,6 +1438,125 @@ TEST_F(SafariDataImporterTest, ImportPaymentCardsBlockedByPolicy) {
                   .payments_data_manager()
                   .GetCreditCards()
                   .empty());
+}
+
+// Test fixture which enables the AutofillSettings enterprise policy, which
+// replaces the AutofillCreditCardEnabled policy.
+class SafariDataImporterAutofillSettingsPolicyTest
+    : public SafariDataImporterTest {
+ protected:
+  // Sets the AutofillSettings policy to block `blocked_type` on the websites
+  // which match `url_pattern`.
+  void SetAutofillSettingsPolicy(std::string_view url_pattern,
+                                 std::string_view blocked_type) {
+    pref_service_.SetManagedPref(
+        autofill::prefs::kAutofillTypesBlocked,
+        base::ListValue().Append(
+            base::DictValue()
+                .Set(autofill::prefs::kAutofillBlockedTypesUrlPatternKey,
+                     url_pattern)
+                .Set(autofill::prefs::kAutofillBlockedTypesBlockedTypesKey,
+                     base::ListValue().Append(blocked_type))));
+  }
+
+  // Prepares the import of a single valid payment card.
+  void PrepareValidPaymentCard() {
+    PreparePaymentCards({PaymentCardEntry{.card_number = "4417123456789113",
+                                          .card_name = "Test Card",
+                                          .cardholder_name = "Test Name",
+                                          .card_expiration_month = 12,
+                                          .card_expiration_year = 2032}});
+  }
+
+  // Completes the import and expects `imported_cards` payment cards to be
+  // reported to the client and stored.
+  void CompleteImportAndExpectPaymentCards(size_t imported_cards) {
+    EXPECT_CALL(client_, OnPasswordsImported(_));
+    EXPECT_CALL(client_, OnBookmarksImported(0));
+    EXPECT_CALL(client_, OnHistoryImported(0));
+    EXPECT_CALL(client_, OnPaymentCardsImported(imported_cards));
+
+    CompleteImport({});
+
+    EXPECT_THAT(autofill_client()
+                    ->GetPersonalDataManager()
+                    .payments_data_manager()
+                    .GetCreditCards(),
+                SizeIs(imported_cards));
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_{
+      autofill::features::kAutofillEnableAutofillSettingsEnterprisePolicy};
+};
+
+// Tests that payment card import is blocked when the AutofillSettings policy
+// blocks payment methods on every website.
+TEST_F(SafariDataImporterAutofillSettingsPolicyTest,
+       PaymentCardsBlockedOnAllWebsites) {
+  SetAutofillSettingsPolicy(
+      "*", autofill::prefs::kAutofillBlockedTypesPaymentsValue);
+
+  EXPECT_CALL(client_, OnPaymentCardsReady(
+                           IsError(ImportPreparationError::kBlockedByPolicy)));
+  PrepareValidPaymentCard();
+
+  CompleteImportAndExpectPaymentCards(0u);
+}
+
+// Tests that payment card import is blocked when the AutofillSettings policy
+// blocks every data type on every website.
+TEST_F(SafariDataImporterAutofillSettingsPolicyTest,
+       AllTypesBlockedOnAllWebsites) {
+  SetAutofillSettingsPolicy("*",
+                            autofill::prefs::kAutofillBlockedTypesAllValue);
+
+  EXPECT_CALL(client_, OnPaymentCardsReady(
+                           IsError(ImportPreparationError::kBlockedByPolicy)));
+  PrepareValidPaymentCard();
+
+  CompleteImportAndExpectPaymentCards(0u);
+}
+
+// Tests that payment cards are imported when the AutofillSettings policy only
+// blocks payment methods on some websites, since imported cards are not tied
+// to a website.
+TEST_F(SafariDataImporterAutofillSettingsPolicyTest,
+       PaymentCardsBlockedOnSomeWebsites) {
+  SetAutofillSettingsPolicy(
+      "[*.]example.com", autofill::prefs::kAutofillBlockedTypesPaymentsValue);
+
+  EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(1u)));
+  PrepareValidPaymentCard();
+
+  CompleteImportAndExpectPaymentCards(1u);
+}
+
+// Tests that payment cards are imported when the AutofillSettings policy
+// blocks a data type other than payment methods.
+TEST_F(SafariDataImporterAutofillSettingsPolicyTest,
+       OtherTypeBlockedOnAllWebsites) {
+  SetAutofillSettingsPolicy(
+      "*", autofill::prefs::kAutofillBlockedTypesContactInfoValue);
+
+  EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(1u)));
+  PrepareValidPaymentCard();
+
+  CompleteImportAndExpectPaymentCards(1u);
+}
+
+// Tests that the deprecated AutofillCreditCardEnabled policy still blocks
+// payment card import when the AutofillSettings policy is supported.
+TEST_F(SafariDataImporterAutofillSettingsPolicyTest,
+       PaymentCardsBlockedByDeprecatedPolicy) {
+  pref_service_.SetManagedPref(autofill::prefs::kAutofillCreditCardEnabled,
+                               base::Value(false));
+
+  EXPECT_CALL(client_, OnPaymentCardsReady(
+                           IsError(ImportPreparationError::kBlockedByPolicy)));
+  PrepareValidPaymentCard();
+
+  CompleteImportAndExpectPaymentCards(0u);
 }
 
 }  // namespace user_data_importer
