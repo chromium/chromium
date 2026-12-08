@@ -35,6 +35,7 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/to_vector.h"
 #include "base/debug/crash_logging.h"
@@ -44,6 +45,7 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/not_fatal_until.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/time/default_tick_clock.h"
@@ -1459,7 +1461,7 @@ void DocumentLoader::BodyDataReceivedImpl(BodyData& data) {
   TRACE_EVENT("loading", "DocumentLoader::HandleData",
               perfetto::Flow::FromPointer(this), "length", encoded_data.size());
 
-  DCHECK(!frame_->GetPage()->Paused());
+  CHECK(!frame_->GetPage()->Paused(), base::NotFatalUntil::M165);
   time_of_last_data_received_ = clock_->NowTicks();
 
   if (loading_main_document_from_mhtml_archive_) {
@@ -1580,10 +1582,15 @@ void DocumentLoader::FinishedLoading(base::TimeTicks finish_time) {
   body_loader_.reset();
   virtual_time_pauser_.UnpauseVirtualTime();
 
-  DCHECK(commit_reason_ == CommitReason::kInitialization ||
-         !frame_->GetPage()->Paused() ||
-         MainThreadDebugger::Instance(frame_->DomWindow()->GetIsolate())
-             ->IsPaused());
+  if (!frame_) {
+    return;
+  }
+
+  CHECK(commit_reason_ == CommitReason::kInitialization ||
+            !frame_->GetPage()->Paused() ||
+            MainThreadDebugger::Instance(frame_->DomWindow()->GetIsolate())
+                ->IsPaused(),
+        base::NotFatalUntil::M165);
 
   if (loading_main_document_from_mhtml_archive_ && state_ < kCommitted) {
     // The browser process should block any navigation to an MHTML archive
@@ -1607,9 +1614,6 @@ void DocumentLoader::FinishedLoading(base::TimeTicks finish_time) {
   if (response_end_time.is_null())
     response_end_time = clock_->NowTicks();
   GetTiming().SetResponseEnd(response_end_time);
-
-  if (!frame_)
-    return;
 
   if (parser_) {
     if (parser_blocked_count_) {
