@@ -6020,11 +6020,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "glic-spark-settings-accessible-labels",
-    "owners": [ "rosiey@chromium.org", "//chrome/browser/glic/OWNERS" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "glic-ssr",
     "owners": [
       "bryantchandler@chromium.org",

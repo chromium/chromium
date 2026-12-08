@@ -1273,37 +1273,24 @@ void AddGlicStrings(content::WebUIDataSource* html_source, Profile* profile) {
           application_locale)
           .spec();
 
-  if (base::FeatureList::IsEnabled(
-          features::kGlicSparkSettingsAccessibleLabels)) {
-    html_source->AddString(
-        "glicExperimentalTriggeringSublabel",
-        l10n_util::GetStringFUTF16(
-            IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_SUB_LABEL_V2,
-            base::UTF8ToUTF16(experimental_triggering_learn_more_url),
-            base::EscapeForHTML(l10n_util::GetStringUTF16(
-                IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_SUB_LABEL_LEARN_MORE_LINK_LABEL)),
-            base::EscapeForHTML(
-                l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
-    html_source->AddString(
-        "glicExperimentalTriggeringConsider3",
-        l10n_util::GetStringFUTF16(
-            IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_CONSIDER_3_V2,
-            base::UTF8ToUTF16(experimental_triggering_safety_url),
-            base::EscapeForHTML(l10n_util::GetStringUTF16(
-                IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_CONSIDER_REVIEW_RISKS_LINK_LABEL)),
-            base::EscapeForHTML(
-                l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
-  } else {
-    html_source->AddString(
-        "glicExperimentalTriggeringSublabel",
-        l10n_util::GetStringUTF16(
-            IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_SUB_LABEL));
-    html_source->AddString(
-        "glicExperimentalTriggeringConsider3",
-        l10n_util::GetStringFUTF16(
-            IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_CONSIDER_3,
-            base::UTF8ToUTF16(experimental_triggering_safety_url)));
-  }
+  html_source->AddString(
+      "glicExperimentalTriggeringSublabel",
+      l10n_util::GetStringFUTF16(
+          IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_SUB_LABEL_V2,
+          base::UTF8ToUTF16(experimental_triggering_learn_more_url),
+          base::EscapeForHTML(l10n_util::GetStringUTF16(
+              IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_SUB_LABEL_LEARN_MORE_LINK_LABEL)),
+          base::EscapeForHTML(
+              l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
+  html_source->AddString(
+      "glicExperimentalTriggeringConsider3",
+      l10n_util::GetStringFUTF16(
+          IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_CONSIDER_3_V2,
+          base::UTF8ToUTF16(experimental_triggering_safety_url),
+          base::EscapeForHTML(l10n_util::GetStringUTF16(
+              IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_CONSIDER_REVIEW_RISKS_LINK_LABEL)),
+          base::EscapeForHTML(
+              l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
 
   html_source->AddBoolean(
       "glicExtensionsFeatureEnabled",

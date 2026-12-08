@@ -312,8 +312,6 @@ BASE_FEATURE(kGlicWebPasteEligibilityCheck, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicCrossProfileTransfer, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicTabGroups, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kGlicSparkSettingsAccessibleLabels,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicStructuredYieldMetadata, base::FEATURE_ENABLED_BY_DEFAULT);
 

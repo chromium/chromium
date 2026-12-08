@@ -1966,11 +1966,6 @@ inline constexpr char kGlicContextMenuBelowSearchName[] =
 inline constexpr char kGlicContextMenuBelowSearchDescription[] =
     "Places the Glic (Ask Gemini) context menu entry point below the Search "
     "option.";
-inline constexpr char kGlicSparkSettingsAccessibleLabelsName[] =
-    "Glic Spark Settings Accessible Labels";
-inline constexpr char kGlicSparkSettingsAccessibleLabelsDescription[] =
-    "Enables screen reader accessible labels for links in the Gemini Spark "
-    "settings page.";
 
 inline constexpr char kGlicDefaultTabContextSettingName[] =
     "Glic Default Tab Context Setting";
