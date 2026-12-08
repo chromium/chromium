@@ -114,6 +114,34 @@ public class KeyboardShortcutsUnitTest {
     }
 
     @Test
+    public void testDuplicateTab_AltShiftD() {
+        KeyEvent event =
+                createKeyEvent(KeyEvent.KEYCODE_D, KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON);
+        doReturn(true)
+                .when(mController)
+                .onMenuOrKeyboardAction(eq(R.id.duplicate_tab_menu_id), eq(false));
+
+        assertFalse(
+                KeyboardShortcuts.onKeyDown(
+                        event,
+                        /* isCurrentTabVisible= */ false,
+                        /* tabSwitchingEnabled= */ true,
+                        mTabModelSelector,
+                        mController));
+        assertFalse(
+                KeyboardShortcuts.onKeyDown(
+                        event,
+                        /* isCurrentTabVisible= */ true,
+                        /* tabSwitchingEnabled= */ false,
+                        mTabModelSelector,
+                        mController));
+        verify(mController, never()).onMenuOrKeyboardAction(anyInt(), anyBoolean());
+
+        assertTrue(onKeyDown(event));
+        verify(mController).onMenuOrKeyboardAction(eq(R.id.duplicate_tab_menu_id), eq(false));
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_KEYBOARD_SHORTCUT_OPEN_FILE)
     public void testOpenFile_CtrlO_TriggersOpenFileDialog() {
         KeyEvent event =

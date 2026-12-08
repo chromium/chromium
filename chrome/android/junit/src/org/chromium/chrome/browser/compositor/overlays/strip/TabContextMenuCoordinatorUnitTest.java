@@ -4376,11 +4376,7 @@ public class TabContextMenuCoordinatorUnitTest {
     @Feature("Tab Strip Context Menu")
     @EnableFeatures(ChromeFeatureList.ANDROID_KEYBOARD_SHORTCUT_HINTS)
     public void testShortcutText_populatedWhenEnabled() {
-        DeviceInput.setSupportsAlphabeticKeyboardForTesting(true);
-        KeyboardShortcutsJni.setInstanceForTesting(mKeyboardShortcutsJniMock);
-        when(mKeyboardShortcutsJniMock.getShortcutTextForCommandId(anyInt())).thenReturn("");
-        when(mKeyboardShortcutsJniMock.getShortcutTextForCommandId(ChromeCommandIds.CLOSE_TAB))
-                .thenReturn("Ctrl+W");
+        enableShortcutHints();
         addSingleTab();
 
         var modelList = new ModelList();
@@ -4391,11 +4387,41 @@ public class TabContextMenuCoordinatorUnitTest {
         assertNotNull(closeItem);
         assertEquals("Ctrl+W", closeItem.model.get(ListMenuItemProperties.SHORTCUT_TEXT));
 
+        ListItem duplicateItem = findItemByMenuId(modelList, R.id.duplicate_tab_menu_id);
+        assertNotNull(duplicateItem);
+        assertEquals("Alt+Shift+D", duplicateItem.model.get(ListMenuItemProperties.SHORTCUT_TEXT));
+
         // Verify that an item without a keyboard shortcut (also built via buildListItem) does not
         // set SHORTCUT_TEXT.
         ListItem shareItem = findItemByMenuId(modelList, R.id.share_tab);
         assertNotNull(shareItem);
         assertNull(shareItem.model.get(ListMenuItemProperties.SHORTCUT_TEXT));
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @Feature("Tab Strip Context Menu")
+    @EnableFeatures(ChromeFeatureList.ANDROID_KEYBOARD_SHORTCUT_HINTS)
+    public void testShortcutText_duplicateOmittedForMultipleTabs() {
+        enableShortcutHints();
+
+        var modelList = new ModelList();
+        mTabContextMenuCoordinator.configureMenuItemsForTesting(
+                modelList, new AnchorInfo(TAB_ID, List.of(TAB_ID, TAB_ID_2)));
+
+        ListItem duplicateItem = findItemByMenuId(modelList, R.id.duplicate_tab_menu_id);
+        assertNotNull(duplicateItem);
+        assertNull(duplicateItem.model.get(ListMenuItemProperties.SHORTCUT_TEXT));
+    }
+
+    private void enableShortcutHints() {
+        DeviceInput.setSupportsAlphabeticKeyboardForTesting(true);
+        KeyboardShortcutsJni.setInstanceForTesting(mKeyboardShortcutsJniMock);
+        when(mKeyboardShortcutsJniMock.getShortcutTextForCommandId(anyInt())).thenReturn("");
+        when(mKeyboardShortcutsJniMock.getShortcutTextForCommandId(ChromeCommandIds.CLOSE_TAB))
+                .thenReturn("Ctrl+W");
+        when(mKeyboardShortcutsJniMock.getShortcutTextForCommandId(ChromeCommandIds.DUPLICATE_TAB))
+                .thenReturn("Alt+Shift+D");
     }
 
     /** Enables the Glic feature and injects a mock {@link GlicKeyedService} for testing. */

@@ -5129,6 +5129,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                     tab.openFile();
                 }
             }
+        } else if (id == R.id.duplicate_tab_menu_id) {
+            if (currentTab == null) return false;
+            return getCurrentTabModel().duplicateTab(currentTab) != null;
         } else {
             return super.onMenuOrKeyboardAction(id, fromMenu, menuItemData, triggeringMotion);
         }

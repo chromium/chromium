@@ -311,6 +311,16 @@ public class BrowserCommandDelegateUnitTest {
     }
 
     @Test
+    public void testDuplicateTab() {
+        assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.DUPLICATE_TAB));
+        verify(mController).onMenuOrKeyboardAction(eq(R.id.duplicate_tab_menu_id), eq(false));
+
+        assertFalse(mCustomTabDelegate.isCommandEnabled(ChromeCommandIds.DUPLICATE_TAB));
+        mIsCurrentTabVisible = false;
+        assertFalse(mTabbedDelegate.isCommandEnabled(ChromeCommandIds.DUPLICATE_TAB));
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testFullscreen_EnabledWhenFeatureOnAndTabVisible() {
         assertTrue(mTabbedDelegate.isCommandEnabled(ChromeCommandIds.FULLSCREEN));

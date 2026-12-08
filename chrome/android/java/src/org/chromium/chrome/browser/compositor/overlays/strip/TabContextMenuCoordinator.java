@@ -740,7 +740,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         if (ChromeFeatureList.sTabCopyLinks.isEnabled()) {
             itemList.add(TabCopyLinksUtils.createCopyLinksItem(mActivity, tabs, isIncognito));
         }
-        itemList.add(createDuplicateTabsItem(isIncognito));
+        itemList.add(createDuplicateTabsItem(isIncognito, /* showShortcutText= */ true));
         itemList.add(createPinUnpinTabItem(tabs, isIncognito));
         itemList.add(createMuteUnmuteSiteItem(tabs, isIncognito));
         itemList.add(buildMenuDivider(isIncognito));
@@ -779,7 +779,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         if (ChromeFeatureList.sTabCopyLinks.isEnabled()) {
             itemList.add(TabCopyLinksUtils.createCopyLinksItem(mActivity, tabs, isIncognito));
         }
-        itemList.add(createDuplicateTabsItem(isIncognito));
+        // Alt+Shift+D only duplicates the active tab, so omit the hint for multi-select.
+        itemList.add(createDuplicateTabsItem(isIncognito, /* showShortcutText= */ false));
         itemList.add(createPinUnpinTabItem(tabs, isIncognito));
         itemList.add(createMuteUnmuteSiteItem(tabs, isIncognito));
         itemList.add(buildMenuDivider(isIncognito));
@@ -1019,13 +1020,18 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         return buildListItem(R.string.share, R.id.share_tab, isIncognito);
     }
 
-    private ListItem createDuplicateTabsItem(boolean isIncognito) {
+    private ListItem createDuplicateTabsItem(boolean isIncognito, boolean showShortcutText) {
         String title = mActivity.getResources().getString(R.string.duplicate_tab_menu_item);
 
         return new ListItemBuilder()
                 .withTitle(title)
                 .withMenuId(R.id.duplicate_tab_menu_id)
                 .withIsIncognito(isIncognito)
+                .withShortcutText(
+                        showShortcutText
+                                ? KeyboardShortcuts.getShortcutText(
+                                        mActivity, R.id.duplicate_tab_menu_id)
+                                : null)
                 .build();
     }
 

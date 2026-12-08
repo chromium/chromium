@@ -34,6 +34,7 @@ public final class ChromeCommandIds {
     public static final int SELECT_TAB_6 = IDC_SELECT_TAB_6;
     public static final int SELECT_TAB_7 = IDC_SELECT_TAB_7;
     public static final int SELECT_LAST_TAB = IDC_SELECT_LAST_TAB;
+    public static final int DUPLICATE_TAB = IDC_DUPLICATE_TAB;
     public static final int RESTORE_TAB = IDC_RESTORE_TAB;
     public static final int FULLSCREEN = IDC_FULLSCREEN;
     public static final int EXIT = IDC_EXIT;

@@ -165,6 +165,7 @@ public class BrowserCommandDelegate {
             case ChromeCommandIds.SELECT_TAB_6:
             case ChromeCommandIds.SELECT_TAB_7:
             case ChromeCommandIds.SELECT_LAST_TAB:
+            case ChromeCommandIds.DUPLICATE_TAB:
             case ChromeCommandIds.BOOKMARK_ALL_TABS:
             case ChromeCommandIds.SHOW_BOOKMARK_MANAGER:
             case ChromeCommandIds.SHOW_DOWNLOADS:
@@ -302,6 +303,8 @@ public class BrowserCommandDelegate {
                 return R.id.select_tab_7;
             case ChromeCommandIds.SELECT_LAST_TAB:
                 return R.id.select_last_tab;
+            case ChromeCommandIds.DUPLICATE_TAB:
+                return R.id.duplicate_tab_menu_id;
             case ChromeCommandIds.RESTORE_TAB:
                 return R.id.open_recently_closed_tab;
             case ChromeCommandIds.FULLSCREEN:
