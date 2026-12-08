@@ -128,6 +128,34 @@ class ChromeFileSystemAccessPermissionContext
     kMaxValue = kDismissed
   };
 
+  // Target path category under `*/.git` for sensitive-entry write checks.
+  //
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(GitWritePath)
+  enum class GitWritePath {
+    kObjects = 0,
+    kRefs = 1,
+    kReftable = 2,
+    kLogs = 3,
+    kIndex = 4,
+    kPackedRefs = 5,
+    kShallow = 6,
+    kHead = 7,
+    kOrigHead = 8,
+    kFetchHead = 9,
+    kMergeHead = 10,
+    kCherryPickHead = 11,
+    kRevertHead = 12,
+    kMergeMsg = 13,
+    kMergeMode = 14,
+    kCommitEditmsg = 15,
+    kOtherBlocked = 16,
+    kMaxValue = kOtherBlocked,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/storage/enums.xml:FileSystemAccessGitWritePath)
+
   // Represents the blocking behavior for the certain `BlockPathRule`.
   enum class BlockType {
     // All children of the given path are blocked as well.

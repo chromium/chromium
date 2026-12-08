@@ -213,6 +213,30 @@ chromium-metrics-reviews@google.com.
   <int value="17" label="MOJO_RESULT_SHOULD_WAIT"/>
 </enum>
 
+<!-- LINT.IfChange(FileSystemAccessGitWritePath) -->
+
+<enum name="FileSystemAccessGitWritePath">
+  <int value="0" label=".git/objects (excluding objects/info)"/>
+  <int value="1" label=".git/refs"/>
+  <int value="2" label=".git/reftable"/>
+  <int value="3" label=".git/logs"/>
+  <int value="4" label=".git/index or index.lock"/>
+  <int value="5" label=".git/packed-refs (.lock, .new)"/>
+  <int value="6" label=".git/shallow (.lock)"/>
+  <int value="7" label=".git/HEAD (.lock)"/>
+  <int value="8" label=".git/ORIG_HEAD (.lock)"/>
+  <int value="9" label=".git/FETCH_HEAD"/>
+  <int value="10" label=".git/MERGE_HEAD"/>
+  <int value="11" label=".git/CHERRY_PICK_HEAD"/>
+  <int value="12" label=".git/REVERT_HEAD"/>
+  <int value="13" label=".git/MERGE_MSG"/>
+  <int value="14" label=".git/MERGE_MODE"/>
+  <int value="15" label=".git/COMMIT_EDITMSG"/>
+  <int value="16" label="Other blocked .git path"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/file_system_access/chrome_file_system_access_permission_context.h:GitWritePath) -->
+
 <enum name="FileSystemAccessPermissionRequestOutcome">
   <int value="0" label="Blocked by Content Setting"/>
   <int value="1" label="Blocked from invalid frame"/>

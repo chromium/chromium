@@ -1386,6 +1386,24 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Storage.FileSystemAccess.GitWritePath"
+    enum="FileSystemAccessGitWritePath" expires_after="2027-07-11">
+  <owner>leimy@chromium.org</owner>
+  <owner>src/content/browser/file_system_access/OWNERS</owner>
+  <summary>
+    Records the target path category under */.git when
+    ChromeFileSystemAccessPermissionContext checks write access (save picker or
+    programmatic write) against a */.git suffix rule. Emitted once per write
+    check evaluated against */.git, distinguishing each allowlisted entry (to
+    measure compatibility impact on web-based Git clients before tightening or
+    removing the allowlist) and grouping already-blocked */.git paths into a
+    single aggregate kOtherBlocked bucket. Note that emitting an allowlisted
+    bucket does not guarantee the write was allowed, as another blocklist rule
+    (such as a blocked ancestor directory like ~/.ssh/.git/HEAD) or a subsequent
+    check may still block it.
+  </summary>
+</histogram>
+
 <histogram name="Storage.FileSystemAccess.InotifyWatchCount" units="count"
     expires_after="2027-07-11">
   <owner>mych@chromium.org</owner>

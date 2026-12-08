@@ -2659,6 +2659,137 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   }
 }
 
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       ConfirmSensitiveEntryAccess_GitWritePathMetrics) {
+  using GitWritePath = ChromeFileSystemAccessPermissionContext::GitWritePath;
+  constexpr char kHistogramName[] = "Storage.FileSystemAccess.GitWritePath";
+
+#if defined(FILE_PATH_USES_DRIVE_LETTERS)
+  base::FilePath root(FILE_PATH_LITERAL("c:\\"));
+#else
+  base::FilePath root(FILE_PATH_LITERAL("/"));
+#endif
+  const base::FilePath git_dir = root.AppendASCII("repo").AppendASCII(".git");
+
+  struct TestCase {
+    // Target path to check against the sensitive-entry blocklist.
+    base::FilePath path;
+    // Handle type passed to `ConfirmSensitiveEntryAccess`.
+    HandleType handle_type;
+    // Expected result for write triggers (`kSave` and `kProgrammaticWrite`).
+    SensitiveDirectoryResult expected_result;
+    // Expected histogram bucket recorded for write triggers.
+    GitWritePath expected_bucket;
+  };
+  const TestCase kCases[] = {
+      {git_dir.AppendASCII("objects"), HandleType::kDirectory,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kObjects},
+      {git_dir.AppendASCII("objects").AppendASCII("ab").AppendASCII("cd1234"),
+       HandleType::kFile, SensitiveDirectoryResult::kAllowed,
+       GitWritePath::kObjects},
+      {git_dir.AppendASCII("refs").AppendASCII("heads").AppendASCII("main"),
+       HandleType::kFile, SensitiveDirectoryResult::kAllowed,
+       GitWritePath::kRefs},
+      {git_dir.AppendASCII("reftable").AppendASCII("tables.list"),
+       HandleType::kFile, SensitiveDirectoryResult::kAllowed,
+       GitWritePath::kReftable},
+      {git_dir.AppendASCII("logs").AppendASCII("HEAD"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kLogs},
+      {git_dir.AppendASCII("index"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kIndex},
+      {git_dir.AppendASCII("index.lock"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kIndex},
+      {git_dir.AppendASCII("packed-refs"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kPackedRefs},
+      {git_dir.AppendASCII("packed-refs.lock"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kPackedRefs},
+      {git_dir.AppendASCII("packed-refs.new"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kPackedRefs},
+      {git_dir.AppendASCII("shallow"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kShallow},
+      {git_dir.AppendASCII("shallow.lock"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kShallow},
+      {git_dir.AppendASCII("HEAD"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kHead},
+      {git_dir.AppendASCII("HEAD.lock"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kHead},
+      {git_dir.AppendASCII("ORIG_HEAD"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kOrigHead},
+      {git_dir.AppendASCII("ORIG_HEAD.lock"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kOrigHead},
+      {git_dir.AppendASCII("FETCH_HEAD"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kFetchHead},
+      {git_dir.AppendASCII("MERGE_HEAD"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kMergeHead},
+      {git_dir.AppendASCII("CHERRY_PICK_HEAD"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kCherryPickHead},
+      {git_dir.AppendASCII("REVERT_HEAD"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kRevertHead},
+      {git_dir.AppendASCII("MERGE_MSG"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kMergeMsg},
+      {git_dir.AppendASCII("MERGE_MODE"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kMergeMode},
+      {git_dir.AppendASCII("COMMIT_EDITMSG"), HandleType::kFile,
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kCommitEditmsg},
+      {git_dir, HandleType::kDirectory, SensitiveDirectoryResult::kAbort,
+       GitWritePath::kOtherBlocked},
+      {git_dir.AppendASCII("config"), HandleType::kFile,
+       SensitiveDirectoryResult::kAbort, GitWritePath::kOtherBlocked},
+      {git_dir.AppendASCII("hooks").AppendASCII("pre-commit"),
+       HandleType::kFile, SensitiveDirectoryResult::kAbort,
+       GitWritePath::kOtherBlocked},
+      {git_dir.AppendASCII("objects").AppendASCII("info").AppendASCII(
+           "alternates"),
+       HandleType::kFile, SensitiveDirectoryResult::kAbort,
+       GitWritePath::kOtherBlocked},
+      // Nested `.git` under an allowlisted subtree is blocked by the outer
+      // `.git` rule and short-circuits before evaluating the inner `.git`,
+      // emitting a single `kOtherBlocked` sample.
+      {git_dir.AppendASCII("refs")
+           .AppendASCII("evil")
+           .AppendASCII(".git")
+           .AppendASCII("HEAD"),
+       HandleType::kFile, SensitiveDirectoryResult::kAbort,
+       GitWritePath::kOtherBlocked},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.path.value());
+    for (AccessTrigger write_trigger :
+         {AccessTrigger::kSave, AccessTrigger::kProgrammaticWrite}) {
+      base::HistogramTester histograms;
+      EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                    permission_context(), PathInfo(test_case.path),
+                    test_case.handle_type, write_trigger),
+                test_case.expected_result);
+      histograms.ExpectUniqueSample(kHistogramName, test_case.expected_bucket,
+                                    1);
+    }
+    for (AccessTrigger read_trigger :
+         {AccessTrigger::kOpen, AccessTrigger::kProgrammaticRead}) {
+      base::HistogramTester histograms;
+      EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                    permission_context(), PathInfo(test_case.path),
+                    test_case.handle_type, read_trigger),
+                SensitiveDirectoryResult::kAllowed);
+      histograms.ExpectTotalCount(kHistogramName, 0);
+    }
+  }
+
+  // Non-`.git` writes do not emit any samples.
+  const base::FilePath non_git_file =
+      root.AppendASCII("repo").AppendASCII("file.txt");
+  for (AccessTrigger write_trigger :
+       {AccessTrigger::kSave, AccessTrigger::kProgrammaticWrite}) {
+    base::HistogramTester histograms;
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(permission_context(),
+                                              PathInfo(non_git_file),
+                                              HandleType::kFile, write_trigger),
+              SensitiveDirectoryResult::kAllowed);
+    histograms.ExpectTotalCount(kHistogramName, 0);
+  }
+}
+
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ConfirmSensitiveEntryAccess_ContentUri) {
@@ -3002,6 +3133,76 @@ TEST_F(ChromeFileSystemAccessPermissionContextSymbolicLinkCheckTest,
                 HandleType::kFile, AccessTrigger::kOpen),
             SensitiveDirectoryResult::kAbort);
 #endif  // BUILDFLAG(IS_POSIX)
+}
+
+TEST_F(ChromeFileSystemAccessPermissionContextSymbolicLinkCheckTest,
+       ConfirmSensitiveEntryAccess_GitWritePathMetricsSymlink) {
+  using GitWritePath = ChromeFileSystemAccessPermissionContext::GitWritePath;
+  constexpr char kHistogramName[] = "Storage.FileSystemAccess.GitWritePath";
+
+  const base::FilePath root = temp_dir_.GetPath();
+  const base::FilePath repo_dir = root.AppendASCII("repo");
+  const base::FilePath repo_git = repo_dir.AppendASCII(".git");
+  const base::FilePath repo_objects = repo_git.AppendASCII("objects");
+  const base::FilePath shared_hooks = root.AppendASCII("shared-hooks");
+  ASSERT_TRUE(base::CreateDirectory(repo_objects));
+  ASSERT_TRUE(base::CreateDirectory(shared_hooks));
+
+  ScopedHomeDirOverride home_override = OverrideHomeDir(root);
+  ResetBlockPath();
+
+  const base::FilePath repo_link = root.AppendASCII("repo_link");
+  CreateSymbolicLinkResult result =
+      CreateSymbolicLinkForTesting(repo_dir, repo_link);
+  if (result == CreateSymbolicLinkResult::kUnsupported) {
+    GTEST_SKIP();
+  }
+  ASSERT_EQ(result, CreateSymbolicLinkResult::kSucceeded);
+  const base::FilePath git_hooks = repo_git.AppendASCII("hooks");
+  const base::FilePath git_info = repo_git.AppendASCII("info");
+  ASSERT_EQ(CreateSymbolicLinkForTesting(shared_hooks, git_hooks),
+            CreateSymbolicLinkResult::kSucceeded);
+  ASSERT_EQ(CreateSymbolicLinkForTesting(repo_objects, git_info),
+            CreateSymbolicLinkResult::kSucceeded);
+
+  struct TestCase {
+    // Target path to check against the sensitive-entry blocklist.
+    base::FilePath path;
+    // Expected result for write triggers (`kSave` and `kProgrammaticWrite`).
+    SensitiveDirectoryResult expected_result;
+    // Expected single histogram bucket recorded for write triggers.
+    GitWritePath expected_bucket;
+  };
+  const TestCase kCases[] = {
+      // Both normalized and pre-symlink paths match `*/.git` and are
+      // allowlisted; emit only one sample.
+      {repo_link.AppendASCII(".git").AppendASCII("HEAD"),
+       SensitiveDirectoryResult::kAllowed, GitWritePath::kHead},
+      // Blocked on the normalized path; emit one `kOtherBlocked` sample.
+      {repo_link.AppendASCII(".git").AppendASCII("config"),
+       SensitiveDirectoryResult::kAbort, GitWritePath::kOtherBlocked},
+      // Normalized path escapes `.git`, but pre-symlink path is blocked.
+      {git_hooks.AppendASCII("pre-commit"), SensitiveDirectoryResult::kAbort,
+       GitWritePath::kOtherBlocked},
+      // Normalized path resolves to allowlisted `objects/`, while pre-symlink
+      // path is blocked `info/`; prefer the blocking bucket once.
+      {git_info.AppendASCII("ab"), SensitiveDirectoryResult::kAbort,
+       GitWritePath::kOtherBlocked},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.path.value());
+    for (AccessTrigger write_trigger :
+         {AccessTrigger::kSave, AccessTrigger::kProgrammaticWrite}) {
+      base::HistogramTester histograms;
+      EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                    permission_context(), PathInfo(test_case.path),
+                    HandleType::kFile, write_trigger),
+                test_case.expected_result);
+      histograms.ExpectUniqueSample(kHistogramName, test_case.expected_bucket,
+                                    1);
+    }
+  }
 }
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
