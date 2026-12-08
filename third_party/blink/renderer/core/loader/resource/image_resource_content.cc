@@ -649,8 +649,12 @@ void ImageResourceContent::Changed(const blink::Image* image) {
 }
 
 bool ImageResourceContent::IsCorsSameOrigin() const {
+  auto* image = GetImage();
+  if (image->IsSVGImage() && IsDataUrl()) {
+    return info_->IsCorsSameOrigin(ImageResourceInfo::kHasSingleSecurityOrigin);
+  }
   return info_->IsCorsSameOrigin(
-      GetImage()->HasSingleSecurityOrigin()
+      image->HasSingleSecurityOrigin()
           ? ImageResourceInfo::kHasSingleSecurityOrigin
           : ImageResourceInfo::kHasMultipleSecurityOrigin);
 }
