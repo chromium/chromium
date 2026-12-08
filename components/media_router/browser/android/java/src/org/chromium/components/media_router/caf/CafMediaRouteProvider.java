@@ -11,6 +11,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.mediarouter.media.MediaRouter;
 
 import com.google.android.gms.cast.framework.CastSession;
+import com.google.android.gms.cast.framework.media.RemoteMediaClient;
 
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
@@ -159,6 +160,14 @@ public class CafMediaRouteProvider extends CafBaseMediaRouteProvider {
         mLastRemovedRouteRecord = null;
         super.handleSessionStart(session, sessionId);
 
+        // super.handleSessionStart() notifies native of the new route, which may synchronously
+        // terminate it and end the Cast session (e.g. if the requesting frame is no longer active).
+        CastSession currentSession = sessionController().getSession();
+        if (currentSession != session) {
+            mLastRemovedRouteRecord = null;
+            return;
+        }
+
         for (ClientRecord clientRecord : mClientIdToRecords.values()) {
             // Should be exactly one instance of MediaRoute/ClientRecord at this moment.
             assert sessionController().getSink() != null;
@@ -170,29 +179,32 @@ public class CafMediaRouteProvider extends CafBaseMediaRouteProvider {
         }
 
         mMessageHandler.onSessionStarted();
-        assumeNonNull(assumeNonNull(sessionController().getSession()).getRemoteMediaClient())
-                .requestStatus();
+        RemoteMediaClient remoteMediaClient = currentSession.getRemoteMediaClient();
+        if (remoteMediaClient != null) {
+            remoteMediaClient.requestStatus();
+        }
     }
 
     @Override
     protected void addRoute(
             MediaRoute route, String origin, int tabId, int nativeRequestId, boolean wasLaunched) {
-        super.addRoute(route, origin, tabId, nativeRequestId, wasLaunched);
         CastMediaSource source = CastMediaSource.from(route.getSourceId());
         assumeNonNull(source);
         final String clientId = source.getClientId();
 
-        if (clientId == null || mClientIdToRecords.containsKey(clientId)) return;
+        if (clientId != null && !mClientIdToRecords.containsKey(clientId)) {
+            mClientIdToRecords.put(
+                    clientId,
+                    new ClientRecord(
+                            route.id,
+                            clientId,
+                            source.getApplicationId(),
+                            source.getAutoJoinPolicy(),
+                            origin,
+                            tabId));
+        }
 
-        mClientIdToRecords.put(
-                clientId,
-                new ClientRecord(
-                        route.id,
-                        clientId,
-                        source.getApplicationId(),
-                        source.getAutoJoinPolicy(),
-                        origin,
-                        tabId));
+        super.addRoute(route, origin, tabId, nativeRequestId, wasLaunched);
     }
 
     @Override

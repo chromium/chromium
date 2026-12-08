@@ -373,23 +373,22 @@ public abstract class CafBaseMediaRouteProvider
         mHasActiveSession = true;
         sessionController().attachToCastSession(session);
         sessionController().onSessionStarted();
-        assumeNonNull(mPendingCreateRouteRequestInfo);
 
-        MediaSink sink = mPendingCreateRouteRequestInfo.sink;
-        MediaSource source = mPendingCreateRouteRequestInfo.getMediaSource();
+        CreateRouteRequestInfo requestInfo = assumeNonNull(mPendingCreateRouteRequestInfo);
+        // Clear the pending request before notifying native so a synchronous route termination
+        // during addRoute() is not ignored by handleSessionEnd().
+        mPendingCreateRouteRequestInfo = null;
+
+        MediaSink sink = requestInfo.sink;
+        MediaSource source = requestInfo.getMediaSource();
         MediaRoute route =
-                new MediaRoute(
-                        sink.getId(),
-                        source.getSourceId(),
-                        mPendingCreateRouteRequestInfo.presentationId);
+                new MediaRoute(sink.getId(), source.getSourceId(), requestInfo.presentationId);
         addRoute(
                 route,
-                mPendingCreateRouteRequestInfo.origin,
-                mPendingCreateRouteRequestInfo.tabId,
-                mPendingCreateRouteRequestInfo.nativeRequestId,
+                requestInfo.origin,
+                requestInfo.tabId,
+                requestInfo.nativeRequestId,
                 /* wasLaunched= */ true);
-
-        mPendingCreateRouteRequestInfo = null;
     }
 
     private void handleSessionEnd() {

@@ -38,10 +38,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
-import org.mockito.invocation.InvocationOnMock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
-import org.mockito.stubbing.Answer;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
@@ -266,21 +264,7 @@ public class CafMediaRouteProviderTest {
     public void testOnSessionStarted() {
         InOrder inOrder = inOrder(mSessionController, mRemoteMediaClient);
 
-        doReturn(mSink).when(mSessionController).getSink();
-        doReturn(mCastSession).when(mSessionManager).getCurrentCastSession();
-        doReturn(null).when(mSessionController).getSession();
-        doAnswer(
-                        new Answer<>() {
-                            @Override
-                            public Void answer(InvocationOnMock invocation) {
-                                doReturn(invocation.getArguments()[0])
-                                        .when(mSessionController)
-                                        .getSession();
-                                return null;
-                            }
-                        })
-                .when(mSessionController)
-                .attachToCastSession(any(CastSession.class));
+        setUpSessionStart();
 
         // Prepare the pending create route request so super.onSessionStarted() behaves correctly.
         mProvider.createRoute(
@@ -302,6 +286,57 @@ public class CafMediaRouteProviderTest {
                 .sendReceiverActionToClient(mRoute1.id, mSink, "client-id-1", "cast");
         verify(mMessageHandler)
                 .sendReceiverActionToClient(mRoute2.id, mSink, "client-id-2", "cast");
+    }
+
+    @Test
+    public void testOnSessionStarted_reentrantCloseRouteDuringStart() {
+        setUpSessionStart();
+        doReturn("source-id-1").when(mSource1).getSourceId();
+        doAnswer(
+                        invocation -> {
+                            mProvider.closeRoute(invocation.getArgument(0));
+                            return null;
+                        })
+                .when(mManager)
+                .onRouteCreated(anyString(), anyString(), anyInt(), eq(mProvider), anyBoolean());
+        doAnswer(
+                        invocation -> {
+                            // Mirror GMS CastSession.disconnect() clearing RemoteMediaClient and
+                            // notifying session end synchronously.
+                            doReturn(null).when(mCastSession).getRemoteMediaClient();
+                            mProvider.onSessionEnded(mCastSession, 0);
+                            return null;
+                        })
+                .when(mSessionController)
+                .endSession();
+
+        mProvider.createRoute(
+                "source-id-1", "cast-route", "presentation-id", "origin", 1, false, 1);
+        mProvider.onSessionStarted(mCastSession, "session-id");
+
+        verify(mSessionController).endSession();
+        verify(mRemoteMediaClient, never()).requestStatus();
+        verify(mMessageHandler, never())
+                .sendReceiverActionToClient(
+                        anyString(), any(MediaSink.class), anyString(), anyString());
+        verify(mMessageHandler, never()).onSessionStarted();
+        assertTrue(mProvider.mRoutes.isEmpty());
+        assertTrue(mProvider.getClientIdToRecords().isEmpty());
+        assertNull(mProvider.mLastRemovedRouteRecord);
+    }
+
+    @Test
+    public void testOnSessionStarted_nullRemoteMediaClient() {
+        setUpSessionStart();
+        doReturn("source-id-1").when(mSource1).getSourceId();
+        doReturn(null).when(mCastSession).getRemoteMediaClient();
+
+        mProvider.createRoute(
+                "source-id-1", "cast-route", "presentation-id", "origin", 1, false, 1);
+        mProvider.onSessionStarted(mCastSession, "session-id");
+
+        verify(mMessageHandler).onSessionStarted();
+        verify(mRemoteMediaClient, never()).requestStatus();
     }
 
     @Test
@@ -464,6 +499,30 @@ public class CafMediaRouteProviderTest {
         verify(mMessageHandler).teardown();
         assertTrue(mProvider.getClientIdToRecords().isEmpty());
         assertNull(mProvider.mLastRemovedRouteRecord);
+    }
+
+    private void setUpSessionStart() {
+        doReturn(mSink).when(mSessionController).getSink();
+        doReturn(mCastSession).when(mSessionManager).getCurrentCastSession();
+        doReturn(null).when(mSessionController).getSession();
+        doAnswer(
+                        invocation -> {
+                            doReturn(invocation.getArgument(0))
+                                    .when(mSessionController)
+                                    .getSession();
+                            doReturn(true).when(mSessionController).isConnected();
+                            return null;
+                        })
+                .when(mSessionController)
+                .attachToCastSession(any(CastSession.class));
+        doAnswer(
+                        invocation -> {
+                            doReturn(null).when(mSessionController).getSession();
+                            doReturn(false).when(mSessionController).isConnected();
+                            return null;
+                        })
+                .when(mSessionController)
+                .detachFromCastSession();
     }
 
     private void verifyJoinRouteRequestError(InOrder inOrder, String error, int nativeRequestId) {
