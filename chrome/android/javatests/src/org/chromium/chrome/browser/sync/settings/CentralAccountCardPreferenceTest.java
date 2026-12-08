@@ -11,6 +11,9 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
@@ -19,8 +22,12 @@ import android.graphics.drawable.Drawable;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.core.view.ViewCompat;
 import androidx.preference.PreferenceViewHolder;
 import androidx.test.annotation.UiThreadTest;
 import androidx.test.filters.SmallTest;
@@ -48,8 +55,8 @@ import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.test.util.TestAccounts;
 
 /**
- * Tests for the AI tier pill of {@link CentralAccountCardPreference} and the card's description.
- * The pill's look is checked by {@link CentralAccountCardPreferenceRenderTest}.
+ * Tests for the AI tier pill of {@link CentralAccountCardPreference}, the card's description and
+ * the avatar's button. Their look is checked by {@link CentralAccountCardPreferenceRenderTest}.
  */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.PER_CLASS)
@@ -69,6 +76,9 @@ public class CentralAccountCardPreferenceTest {
     @Mock private AiSubscriptionTierNames.Natives mTierNamesJni;
 
     private Context mContext;
+
+    // What tapping the avatar does. Null, the default, makes the avatar a plain image.
+    private @Nullable Runnable mOnAvatarClicked;
 
     @Before
     public void setUp() {
@@ -289,6 +299,129 @@ public class CentralAccountCardPreferenceTest {
         assertNull(view.findViewById(R.id.central_account_texts).getContentDescription());
     }
 
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testAvatarIsPlainImageWithoutEntryPoint() {
+        View view = bind(createProfileData(FULL_NAME, /* hasAiTierRing= */ false, /* tier= */ 0));
+
+        ImageView avatar = view.findViewById(R.id.central_account_image);
+        assertFalse(avatar.isClickable());
+        assertFalse(avatar.isFocusable());
+        assertNull(avatar.getForeground());
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, avatar.getImportantForAccessibility());
+        assertNull(avatar.getContentDescription());
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testAvatarIsButtonWithEntryPoint() {
+        mOnAvatarClicked = mock(Runnable.class);
+
+        View view = bind(createProfileData(FULL_NAME, /* hasAiTierRing= */ false, /* tier= */ 0));
+
+        ImageView avatar = view.findViewById(R.id.central_account_image);
+        assertTrue(avatar.isClickable());
+        assertTrue(avatar.isFocusable());
+        assertNotNull(avatar.getForeground());
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, avatar.getImportantForAccessibility());
+        assertEquals(
+                mContext.getString(R.string.account_settings_change_avatar_description),
+                avatar.getContentDescription().toString());
+        AccessibilityNodeInfo info = avatar.createAccessibilityNodeInfo();
+        assertEquals(Button.class.getName(), info.getClassName());
+        verifyNoInteractions(mOnAvatarClicked);
+
+        avatar.performClick();
+
+        verify(mOnAvatarClicked).run();
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testAvatarButtonIsSeparateStopFromCardDescription() {
+        mOnAvatarClicked = mock(Runnable.class);
+        when(mTierNamesJni.getShortName(1)).thenReturn(TIER_SHORT_NAME);
+        when(mTierNamesJni.getFullName(1)).thenReturn(TIER_FULL_NAME);
+
+        View view = bind(createProfileData(FULL_NAME, /* hasAiTierRing= */ true, /* tier= */ 1));
+
+        // The texts are one stop with the membership, the avatar another one.
+        assertDescription(
+                view,
+                mContext.getString(
+                        R.string.account_settings_card_description_with_tier,
+                        FULL_NAME,
+                        EMAIL,
+                        TIER_FULL_NAME));
+        ImageView avatar = view.findViewById(R.id.central_account_image);
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, avatar.getImportantForAccessibility());
+        assertTrue(avatar.isClickable());
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testRebindMakesAvatarPlainImageAgain() {
+        mOnAvatarClicked = mock(Runnable.class);
+        CentralAccountCardPreference preference =
+                createPreference(
+                        createProfileData(FULL_NAME, /* hasAiTierRing= */ false, /* tier= */ 0));
+        PreferenceViewHolder holder = createViewHolder(preference);
+        preference.onBindViewHolder(holder);
+        ImageView avatar = holder.itemView.findViewById(R.id.central_account_image);
+        assertTrue(avatar.isClickable());
+        Drawable foreground = avatar.getForeground();
+        assertNotNull(foreground);
+
+        // Rebinding a tappable avatar keeps its foreground ripple drawable.
+        preference.onBindViewHolder(holder);
+        assertSame(foreground, avatar.getForeground());
+
+        // A view holder may be reused by a card without the entry point.
+        mOnAvatarClicked = null;
+        createPreference(createProfileData(FULL_NAME, /* hasAiTierRing= */ false, /* tier= */ 0))
+                .onBindViewHolder(holder);
+
+        assertFalse(avatar.isClickable());
+        assertFalse(avatar.isFocusable());
+        assertFalse(avatar.hasOnClickListeners());
+        assertNull(avatar.getForeground());
+        assertNull(avatar.getAccessibilityDelegate());
+        assertNull(ViewCompat.getAccessibilityDelegate(avatar));
+        assertEquals(ImageView.class.getName(), avatar.getAccessibilityClassName());
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, avatar.getImportantForAccessibility());
+        assertNull(avatar.getContentDescription());
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testSetOnAvatarClickedTogglesButtonState() {
+        Runnable onAvatarClicked = mock(Runnable.class);
+        CentralAccountCardPreference preference =
+                createPreference(
+                        createProfileData(FULL_NAME, /* hasAiTierRing= */ false, /* tier= */ 0));
+        PreferenceViewHolder holder = createViewHolder(preference);
+        preference.onBindViewHolder(holder);
+        ImageView avatar = holder.itemView.findViewById(R.id.central_account_image);
+        assertFalse(avatar.isClickable());
+
+        preference.setOnAvatarClicked(onAvatarClicked);
+        preference.onBindViewHolder(holder);
+        assertTrue(avatar.isClickable());
+        avatar.performClick();
+        verify(onAvatarClicked).run();
+
+        preference.setOnAvatarClicked(null);
+        preference.onBindViewHolder(holder);
+        assertFalse(avatar.isClickable());
+        assertFalse(avatar.isFocusable());
+        assertNull(avatar.getForeground());
+    }
+
     private static void assertNoAiTierPill(View view) {
         TextView pill = view.findViewById(R.id.central_account_ai_tier_pill);
         assertEquals(View.GONE, pill.getVisibility());
@@ -365,7 +498,7 @@ public class CentralAccountCardPreferenceTest {
         CentralAccountCardPreference preference =
                 new CentralAccountCardPreference(mContext, /* attrs= */ null);
         preference.setSelectable(false);
-        preference.initialize(TestAccounts.ACCOUNT1.getId(), mProfileDataCache);
+        preference.initialize(TestAccounts.ACCOUNT1.getId(), mProfileDataCache, mOnAvatarClicked);
         return preference;
     }
 

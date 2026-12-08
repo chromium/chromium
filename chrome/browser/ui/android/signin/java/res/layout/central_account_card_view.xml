@@ -29,6 +29,8 @@ found in the LICENSE file.
             android:layout_height="wrap_content"
             android:layout_marginBottom="3dp">
 
+            <!-- Tappable when the avatar customization entry point is
+                 enabled; CentralAccountCardPreference sets that up. -->
             <ImageView
                 android:id="@+id/central_account_image"
                 android:layout_width=

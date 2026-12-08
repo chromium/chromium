@@ -2453,6 +2453,9 @@ Your Google account may have other forms of browsing history like searches and a
       <message name="IDS_ACCOUNT_SETTINGS_TITLE" desc="Title for the account settings page. [CHAR_LIMIT=32]">
         Account
       </message>
+      <message name="IDS_ACCOUNT_SETTINGS_CHANGE_AVATAR_DESCRIPTION" is_accessibility_with_no_ui="true" desc="Spoken by screen readers, but not visually rendered, for the user's avatar with the edit badge at the top of the Account settings page. Tapping the avatar opens the Google Account screen where the user can change their profile picture.">
+        Change profile picture
+      </message>
       <message name="IDS_ACCOUNT_SETTINGS_CARD_DESCRIPTION_WITH_TIER" is_accessibility_with_no_ui="true" desc="Read by screen readers for the card at the top of the Account settings page, which shows the user's name, email and the name of their AI subscription.">
         <ph name="USER_NAME">%1$s<ex>Jessica Doe</ex></ph>, <ph name="EMAIL">%2$s<ex>jessica@gmail.com</ex></ph>. <ph name="SUBSCRIPTION_NAME">%3$s<ex>Tier name</ex></ph> membership.
       </message>

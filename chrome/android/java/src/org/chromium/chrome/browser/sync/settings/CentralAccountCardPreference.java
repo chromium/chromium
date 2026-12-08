@@ -9,14 +9,20 @@ import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.Pair;
 import android.view.View;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceViewHolder;
 
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
@@ -29,8 +35,21 @@ import org.chromium.google_apis.gaia.CoreAccountId;
 @NullMarked
 public class CentralAccountCardPreference extends Preference
         implements ProfileDataCache.Observer, ContainmentItem {
+    /** Announces the avatar as a button to screen readers while it opens the picker. */
+    private static final AccessibilityDelegateCompat BUTTON_ROLE_DELEGATE =
+            new AccessibilityDelegateCompat() {
+                @Override
+                public void onInitializeAccessibilityNodeInfo(
+                        View host, AccessibilityNodeInfoCompat info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.setClassName(Button.class.getName());
+                }
+            };
+
     private DisplayableProfileData mPrimaryAccount;
     private ProfileDataCache mProfileDataCache;
+    // Opens the Google Account profile picture picker. Null when the avatar isn't tappable.
+    private @Nullable Runnable mOnAvatarClicked;
     private final boolean mAiTierRingEnabled;
 
     public CentralAccountCardPreference(Context context, AttributeSet attrs) {
@@ -50,15 +69,36 @@ public class CentralAccountCardPreference extends Preference
     }
 
     /**
-     * Initialize the dependencies for the CentralAccountCardPreference.
+     * Initialize the dependencies for the CentralAccountCardPreference with a non-tappable avatar.
      *
      * <p>Must be called before the preference is attached, which is called from the containing
      * settings screen's onViewCreated method.
      */
     @Initializer
     public void initialize(CoreAccountId primaryAccountId, ProfileDataCache profileDataCache) {
+        initialize(primaryAccountId, profileDataCache, /* onAvatarClicked= */ null);
+    }
+
+    /**
+     * Initialize the dependencies for the CentralAccountCardPreference.
+     *
+     * <p>Must be called before the preference is attached, which is called from the containing
+     * settings screen's onViewCreated method.
+     *
+     * @param primaryAccountId The account shown by the card.
+     * @param profileDataCache The cache the card reads the account's profile data from. When the
+     *     avatar is tappable, the cache is expected to draw the edit badge on it.
+     * @param onAvatarClicked Run when the user taps the avatar, or null if the avatar isn't
+     *     tappable.
+     */
+    @Initializer
+    public void initialize(
+            CoreAccountId primaryAccountId,
+            ProfileDataCache profileDataCache,
+            @Nullable Runnable onAvatarClicked) {
         mPrimaryAccount = profileDataCache.getById(primaryAccountId);
         mProfileDataCache = profileDataCache;
+        mOnAvatarClicked = onAvatarClicked;
     }
 
     @Override
@@ -75,12 +115,23 @@ public class CentralAccountCardPreference extends Preference
         mProfileDataCache.removeObserver(this);
     }
 
+    /**
+     * Updates whether tapping the avatar opens the Google Account profile picture picker. Clearing
+     * the handler makes the avatar a plain image again.
+     */
+    public void setOnAvatarClicked(@Nullable Runnable onAvatarClicked) {
+        if (mOnAvatarClicked == onAvatarClicked) return;
+        mOnAvatarClicked = onAvatarClicked;
+        notifyChanged();
+    }
+
     @Override
     public void onBindViewHolder(PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
 
         ImageView imageView = (ImageView) holder.findViewById(R.id.central_account_image);
         imageView.setImageDrawable(mPrimaryAccount.getImage());
+        bindAvatarEntryPoint(imageView);
 
         Pair<String, String> primaryAndSecondaryText = getPrimaryAndSecondaryText(mPrimaryAccount);
 
@@ -99,6 +150,44 @@ public class CentralAccountCardPreference extends Preference
         // Only the ring layout has the AI tier pill.
         if (mAiTierRingEnabled) {
             bindAiTierPill(holder, primaryAndSecondaryText);
+        }
+    }
+
+    /**
+     * Makes the avatar a button that opens the Google Account profile picture picker, or a plain
+     * image when it has nothing to open. The edit badge that tells users about the button is part
+     * of the image, drawn by the {@link ProfileDataCache}.
+     */
+    private void bindAvatarEntryPoint(ImageView imageView) {
+        Runnable onAvatarClicked = mOnAvatarClicked;
+        boolean tappable = onAvatarClicked != null;
+        imageView.setOnClickListener(onAvatarClicked == null ? null : v -> onAvatarClicked.run());
+        imageView.setClickable(tappable);
+        imageView.setFocusable(tappable);
+        if (tappable) {
+            if (imageView.getForeground() == null) {
+                imageView.setForeground(
+                        AppCompatResources.getDrawable(
+                                getContext(), R.drawable.central_account_avatar_ripple));
+            }
+        } else {
+            imageView.setForeground(null);
+        }
+        imageView.setImportantForAccessibility(
+                tappable
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        imageView.setContentDescription(
+                tappable
+                        ? getContext()
+                                .getString(R.string.account_settings_change_avatar_description)
+                        : null);
+        if (tappable) {
+            ViewCompat.setAccessibilityDelegate(imageView, BUTTON_ROLE_DELEGATE);
+        } else {
+            // ViewCompat.setAccessibilityDelegate(view, null) replaces an existing
+            // AccessibilityDelegateCompat with an empty wrapper instead of clearing it.
+            imageView.setAccessibilityDelegate(null);
         }
     }
 
