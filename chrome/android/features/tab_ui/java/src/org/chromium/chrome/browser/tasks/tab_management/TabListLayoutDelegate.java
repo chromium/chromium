@@ -142,10 +142,7 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
         int headerIndex = mModelList.indexFromTabGroupId(tabGroupId);
         if (headerIndex == TabModel.INVALID_TAB_INDEX) return null;
 
-        List<Tab> tabs =
-                mMediator
-                        .getCurrentTabModelChecked()
-                        .getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
+        List<Tab> tabs = mMediator.getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
         if (tabs.isEmpty()) return null;
 
         return Pair.create(headerIndex, tabs.get(0));

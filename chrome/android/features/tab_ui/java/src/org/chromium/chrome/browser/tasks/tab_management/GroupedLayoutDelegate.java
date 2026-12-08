@@ -59,8 +59,7 @@ class GroupedLayoutDelegate extends TabListLayoutDelegate {
     int getAlertStateForGroupHeader(Token tabGroupId) {
         @TabAlert int stateToReturn = TabAlert.NONE;
         int statePriority = TabUtils.getTabAlertPriority(stateToReturn);
-        TabModel tabModel = mMediator.getCurrentTabModelChecked();
-        List<Tab> groupTabs = tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
+        List<Tab> groupTabs = mMediator.getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
         for (Tab tab : groupTabs) {
             @TabAlert int currentState = getAlertStateForTab(tab);
             int currentPriority = TabUtils.getTabAlertPriority(currentState);

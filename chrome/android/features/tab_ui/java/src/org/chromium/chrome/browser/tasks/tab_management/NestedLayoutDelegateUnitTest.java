@@ -259,8 +259,10 @@ public class NestedLayoutDelegateUnitTest {
     @Test
     public void testGetIndexAndTabForTabGroupId_EmptyTabsInGroup() {
         addGroupHeaderToModelList(TAB1_ID);
+        // The mediator, not the current TabModel, says which tabs are in the group.
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of());
+                .thenReturn(List.of(mTab1));
+        when(mMediator.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(List.of());
 
         assertNull(mDelegate.getIndexAndTabForTabGroupId(TAB_GROUP_ID));
     }
@@ -268,7 +270,7 @@ public class NestedLayoutDelegateUnitTest {
     @Test
     public void testGetIndexAndTabForTabGroupId_Success() {
         addGroupHeaderToModelList(TAB1_ID);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
+        when(mMediator.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(mTab1));
 
         Pair<Integer, Tab> result = mDelegate.getIndexAndTabForTabGroupId(TAB_GROUP_ID);
