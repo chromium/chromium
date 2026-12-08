@@ -1404,7 +1404,6 @@ if (_is_default_toolchain) {
       "//base:base_java",
       "//base:base_java_test_support",
       "//chrome/android:chrome_java",
-      "//chrome/browser/android/intents:java",
       "//chrome/browser/download/android:file_provider_java",
       "//chrome/browser/profiles/android:java",
       "//components/download/public/common:public_java",

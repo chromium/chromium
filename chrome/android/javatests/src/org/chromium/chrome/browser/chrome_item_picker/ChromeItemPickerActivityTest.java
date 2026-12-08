@@ -37,8 +37,8 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -68,7 +68,7 @@ public class ChromeItemPickerActivityTest {
         Context context = ContextUtils.getApplicationContext();
         Intent intent = new Intent(context, ChromeItemPickerActivity.class);
         intent.putExtra(ChromeItemPickerExtras.EXTRA_IS_INCOGNITO_BRANDED, isIncognito);
-        intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, TEST_WINDOW_ID);
+        intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, TEST_WINDOW_ID);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         return intent;
@@ -169,7 +169,7 @@ public class ChromeItemPickerActivityTest {
 
         Intent intent = new Intent(hostActivity, ChromeItemPickerActivity.class);
         intent.putExtra(ChromeItemPickerExtras.EXTRA_IS_INCOGNITO_BRANDED, false);
-        // Omit BrowserIntentUtils.EXTRA_WINDOW_ID to trigger ApplicationStatus same-task activity
+        // Omit IntentHandler.EXTRA_WINDOW_ID to trigger ApplicationStatus same-task activity
         // lookup.
 
         ChromeItemPickerActivity activity =

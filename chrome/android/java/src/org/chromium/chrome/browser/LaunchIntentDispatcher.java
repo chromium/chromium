@@ -59,7 +59,6 @@ import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.handoff.HandoffController;
 import org.chromium.chrome.browser.handoff.HandoffUtils;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
@@ -277,7 +276,7 @@ public class LaunchIntentDispatcher {
                 return Action.FINISH_ACTIVITY;
             }
             MultiWindowUtils.finishPersistedAppTask(currentActivity, targetWindowId);
-            bringToFrontIntent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, targetWindowId);
+            bringToFrontIntent.putExtra(IntentHandler.EXTRA_WINDOW_ID, targetWindowId);
             // Without this the launch below targets whichever task is on top rather than the
             // one holding the resolved window.
             bringToFrontIntent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);

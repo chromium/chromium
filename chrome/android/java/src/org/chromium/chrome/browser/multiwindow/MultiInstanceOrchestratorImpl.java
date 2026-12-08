@@ -28,7 +28,6 @@ import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTabsTask;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -497,12 +496,11 @@ import java.util.function.Supplier;
                                     targetActivityClass);
                     if (additionalUrls != null && !additionalUrls.isEmpty()) {
                         intent.putExtra(
-                                BrowserIntentUtils.EXTRA_ADDITIONAL_URLS,
+                                IntentHandler.EXTRA_ADDITIONAL_URLS,
                                 new ArrayList<>(additionalUrls));
                         if (openInTabGroup) {
                             intent.putExtra(
-                                    BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP,
-                                    true);
+                                    IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
                         }
                     }
                     return intent;
@@ -643,8 +641,8 @@ import java.util.function.Supplier;
         }
 
         addOpenUrlInNewWindowIntentExtras(sourceActivity, intent, isIncognitoWindow);
-        if (preferNew) intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, true);
-        else intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
+        if (preferNew) intent.putExtra(IntentHandler.EXTRA_PREFER_NEW, true);
+        else intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, windowId);
         MultiInstanceManager.onMultiInstanceModeStarted();
         sourceActivity.startActivity(intent);
     }
@@ -677,7 +675,7 @@ import java.util.function.Supplier;
         if (MultiWindowUtils.isMultiInstanceApi31Enabled()) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-            intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, isIncognitoWindow);
+            intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, isIncognitoWindow);
         }
     }
 

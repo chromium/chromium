@@ -9,7 +9,6 @@ include_rules = [
   "+chrome/browser/actor/android",
   "+chrome/browser/android/browserservices/intents",
   "+chrome/browser/android/crypto",
-  "+chrome/browser/android/intents",
   "+chrome/browser/android/lifecycle",
   "+chrome/browser/auxiliary_search",
   "+chrome/browser/back_press/android",

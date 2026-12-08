@@ -32,12 +32,12 @@ import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.UserActionTester;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.IntentRecordingActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkEditActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkFolderPickerActivity;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
@@ -114,8 +114,7 @@ public class BookmarkManagerOpenerTest {
         assertNotNull(phoneIntent);
         assertEquals(
                 parentTabId,
-                phoneIntent.getIntExtra(
-                        BrowserIntentUtils.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID));
+                phoneIntent.getIntExtra(IntentHandler.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID));
 
         doReturn(true).when(mProfile).isOffTheRecord();
         IntentRecordingActivity bookmarkActivity = buildIntentRecordingActivity();
@@ -125,11 +124,10 @@ public class BookmarkManagerOpenerTest {
         assertEquals("chrome-native://bookmarks/folder/3", tabIntent.getDataString());
         assertEquals(
                 parentTabId,
-                tabIntent.getIntExtra(BrowserIntentUtils.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID));
+                tabIntent.getIntExtra(IntentHandler.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID));
         assertTrue(
                 tabIntent.getBooleanExtra(
-                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB,
-                        /* defaultValue= */ false));
+                        IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, /* defaultValue= */ false));
         assertEquals(mActivity.getComponentName(), tabIntent.getComponent());
     }
 
@@ -144,8 +142,7 @@ public class BookmarkManagerOpenerTest {
 
         Intent intent = getActivityStartedIntent(activity);
         assertEquals(activity.getComponentName(), intent.getComponent());
-        assertEquals(
-                7, intent.getIntExtra(BrowserIntentUtils.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID));
+        assertEquals(7, intent.getIntExtra(IntentHandler.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID));
     }
 
     @Test
@@ -158,8 +155,7 @@ public class BookmarkManagerOpenerTest {
 
         Intent intent = getActivityStartedIntent(activity);
         assertEquals(activity.getComponentName(), intent.getComponent());
-        assertEquals(
-                Tab.INVALID_TAB_ID, intent.getIntExtra(BrowserIntentUtils.EXTRA_PARENT_TAB_ID, 0));
+        assertEquals(Tab.INVALID_TAB_ID, intent.getIntExtra(IntentHandler.EXTRA_PARENT_TAB_ID, 0));
     }
 
     @Test

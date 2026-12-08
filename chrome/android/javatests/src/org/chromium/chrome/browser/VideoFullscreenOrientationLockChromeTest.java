@@ -26,7 +26,6 @@ import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.media.MediaViewerUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -141,7 +140,7 @@ public class VideoFullscreenOrientationLockChromeTest {
                         /* allowShareAction= */ true,
                         /* isIncognito= */ false,
                         mActivityTestRule.getActivity());
-        BrowserIntentUtils.startActivityForTrustedIntent(/* context= */ null, intent);
+        IntentHandler.startActivityForTrustedIntent(intent);
         waitUntilUnlocked();
 
         // Sometimes the web page doesn't transition out of fullscreen until we exit the download

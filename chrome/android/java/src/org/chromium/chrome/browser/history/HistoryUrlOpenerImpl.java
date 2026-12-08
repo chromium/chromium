@@ -15,9 +15,9 @@ import android.provider.Browser;
 import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.ActivityUtils;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.url.GURL;
 
 import java.util.ArrayList;
@@ -44,13 +44,13 @@ public final class HistoryUrlOpenerImpl implements HistoryUrlOpener {
         if (HistoryFeatures.isAppSpecificHistoryEnabled() && mLaunchedForApp && !createNewTab) {
             Intent intent = new Intent(ACTION_VIEW, Uri.parse(url.getSpec()));
             intent.putExtra(
-                    BrowserIntentUtils.EXTRA_PAGE_TRANSITION_TYPE,
+                    IntentHandler.EXTRA_PAGE_TRANSITION_TYPE,
                     HistoryContentManager.PAGE_TRANSITION_TYPE);
             mActivity.setResult(Activity.RESULT_OK, intent);
             mActivity.finish();
         } else {
-            BrowserIntentUtils.startActivityForTrustedIntent(
-                    /* context= */ null, getOpenUrlIntent(url, isIncognito, createNewTab));
+            IntentHandler.startActivityForTrustedIntent(
+                    getOpenUrlIntent(url, isIncognito, createNewTab));
         }
     }
 
@@ -65,8 +65,8 @@ public final class HistoryUrlOpenerImpl implements HistoryUrlOpener {
         }
 
         Intent intent = getOpenUrlIntent(urls.get(0), isIncognito, /* createNewTab= */ true);
-        intent.putExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS, additionalUrls);
-        BrowserIntentUtils.startActivityForTrustedIntent(/* context= */ null, intent);
+        intent.putExtra(IntentHandler.EXTRA_ADDITIONAL_URLS, additionalUrls);
+        IntentHandler.startActivityForTrustedIntent(intent);
     }
 
     @Override
@@ -84,13 +84,13 @@ public final class HistoryUrlOpenerImpl implements HistoryUrlOpener {
 
         // Set other intent extras.
         if (isIncognito != null) {
-            viewIntent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, isIncognito);
+            viewIntent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, isIncognito);
         } else if (createNewTab) {
             viewIntent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
         } else {
             viewIntent.putExtra(
-                    BrowserIntentUtils.EXTRA_TAB_OPEN_TYPE,
-                    BrowserIntentUtils.TabOpenType.CLOBBER_CURRENT_TAB);
+                    IntentHandler.EXTRA_TAB_OPEN_TYPE,
+                    IntentHandler.TabOpenType.CLOBBER_CURRENT_TAB);
         }
 
         return viewIntent;
@@ -106,19 +106,19 @@ public final class HistoryUrlOpenerImpl implements HistoryUrlOpener {
                 Browser.EXTRA_APPLICATION_ID, activity.getApplicationContext().getPackageName());
         viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         viewIntent.putExtra(
-                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_TYPE,
+                IntentHandler.EXTRA_PAGE_TRANSITION_TYPE,
                 HistoryContentManager.PAGE_TRANSITION_TYPE);
         // Determine component or class name.
         ComponentName component;
         if (activity instanceof HistoryActivity) { // phone
             component =
                     IntentUtils.safeGetParcelableExtra(
-                            activity.getIntent(), BrowserIntentUtils.EXTRA_PARENT_COMPONENT);
+                            activity.getIntent(), IntentHandler.EXTRA_PARENT_COMPONENT);
         } else { // tablet
             component = activity.getComponentName();
         }
         if (component != null) {
-            BrowserIntentUtils.setNonAliasedComponentForMainBrowsingActivity(viewIntent, component);
+            ActivityUtils.setNonAliasedComponentForMainBrowsingActivity(viewIntent, component);
         } else {
             viewIntent.setClass(activity, ChromeLauncherActivity.class);
         }

@@ -36,7 +36,6 @@ import org.chromium.chrome.browser.customtabs.CustomTabsFeatureUsage.CustomTabsF
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.util.WindowFeatures;
 import org.chromium.components.browser_ui.widget.TintedDrawable;
 
@@ -136,7 +135,7 @@ public class IncognitoCustomTabIntentDataProvider extends BrowserServicesIntentD
 
     private static boolean isIncognitoRequested(Intent intent) {
         return IntentUtils.safeGetBooleanExtra(
-                intent, BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false);
+                intent, IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false);
     }
 
     private static boolean isForPopup(Intent intent) {
@@ -187,7 +186,7 @@ public class IncognitoCustomTabIntentDataProvider extends BrowserServicesIntentD
 
     public static void addIncognitoExtrasForChromeFeatures(
             Intent intent, @IncognitoCctCallerId int chromeCallerId) {
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
         intent.putExtra(IntentHandler.EXTRA_INCOGNITO_CCT_CALLER_ID, chromeCallerId);
     }
 

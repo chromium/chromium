@@ -72,7 +72,6 @@ import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
 import org.chromium.chrome.browser.customtabs.CustomTabsIntentTestUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -515,10 +514,10 @@ public class IntentHandlerRobolectricTest {
         assertEquals(intent.getData(), Uri.parse(getOriginalNativeNtpUrl()));
         assertTrue(intent.getBooleanExtra(Browser.EXTRA_CREATE_NEW_TAB, false));
         assertTrue(IntentHandler.wasIntentSenderChrome(intent));
-        assertTrue(intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertTrue(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
 
         intent = IntentHandler.createTrustedOpenNewTabIntent(context, false);
-        assertFalse(intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true));
+        assertFalse(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true));
     }
 
     @Test
@@ -530,14 +529,12 @@ public class IntentHandlerRobolectricTest {
         assertEquals(
                 Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK,
                 intent.getFlags());
-        assertTrue(intent.getBooleanExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, false));
+        assertTrue(intent.getBooleanExtra(IntentHandler.EXTRA_PREFER_NEW, false));
         assertTrue(IntentHandler.wasIntentSenderChrome(intent));
-        assertTrue(
-                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+        assertTrue(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
 
         intent = IntentHandler.createTrustedOpenNewWindowIntent(context, false);
-        assertFalse(
-                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
+        assertFalse(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
     }
 
     /** Test that IntentHandler#shouldIgnoreIntent() returns false for Webapp launch intents. */
@@ -567,7 +564,7 @@ public class IntentHandlerRobolectricTest {
     @Feature({"Android-AppBase"})
     public void testShouldIgnoreIncognitoIntent() {
         Intent intent = new Intent(GOOGLE_URL);
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
         assertTrue(IntentHandler.shouldIgnoreIntent(intent, null));
     }
 
@@ -592,7 +589,7 @@ public class IntentHandlerRobolectricTest {
     @Feature({"Android-AppBase"})
     public void testShouldIgnoreIncognitoIntent_customTab() {
         Intent intent = new Intent(GOOGLE_URL);
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
         assertFalse(IntentHandler.shouldIgnoreIntent(intent, /* isCustomTab= */ true));
     }
 

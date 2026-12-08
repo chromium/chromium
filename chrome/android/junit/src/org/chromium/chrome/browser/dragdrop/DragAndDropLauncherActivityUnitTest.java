@@ -34,7 +34,6 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -113,7 +112,7 @@ public class DragAndDropLauncherActivityUnitTest {
                 intent.getCategories().contains(Intent.CATEGORY_BROWSABLE));
         assertFalse(
                 "Intent should not contain the EXTRA_WINDOW_ID.",
-                intent.hasExtra(BrowserIntentUtils.EXTRA_WINDOW_ID));
+                intent.hasExtra(IntentHandler.EXTRA_WINDOW_ID));
     }
 
     @Test
@@ -123,11 +122,11 @@ public class DragAndDropLauncherActivityUnitTest {
                         mContext, mLinkUrl, 3, UrlIntentSource.LINK);
         assertTrue(
                 "Intent should contain the EXTRA_WINDOW_ID.",
-                intent.hasExtra(BrowserIntentUtils.EXTRA_WINDOW_ID));
+                intent.hasExtra(IntentHandler.EXTRA_WINDOW_ID));
         assertEquals(
                 "The EXTRA_WINDOW_ID intent extra value should match.",
                 3,
-                intent.getIntExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, -1));
+                intent.getIntExtra(IntentHandler.EXTRA_WINDOW_ID, -1));
         assertEquals(
                 "The EXTRA_URL_SOURCE intent extra value should match.",
                 UrlIntentSource.LINK,
@@ -217,7 +216,7 @@ public class DragAndDropLauncherActivityUnitTest {
                         dropData, mActivity, sourceWindowId, /* destWindowId= */ 2);
         assertTrue(
                 "Incognito extra should be true",
-                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+                intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
     }
 
     @Test
@@ -237,7 +236,7 @@ public class DragAndDropLauncherActivityUnitTest {
                         dropData, mActivity, sourceWindowId, /* destWindowId= */ 2);
         assertFalse(
                 "Incognito extra should be false",
-                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+                intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
     }
 
     private void testGetTabOrGroupIntent(boolean isGroupDrag, int destWindowId) {
@@ -282,12 +281,12 @@ public class DragAndDropLauncherActivityUnitTest {
         if (destWindowId == TabWindowManager.INVALID_WINDOW_ID) {
             assertFalse(
                     "Intent should not contain the EXTRA_WINDOW_ID.",
-                    intent.hasExtra(BrowserIntentUtils.EXTRA_WINDOW_ID));
+                    intent.hasExtra(IntentHandler.EXTRA_WINDOW_ID));
         } else {
             assertEquals(
                     "The EXTRA_WINDOW_ID intent extra value should match.",
                     destWindowId,
-                    intent.getIntExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, -1));
+                    intent.getIntExtra(IntentHandler.EXTRA_WINDOW_ID, -1));
         }
         if (isGroupDrag) {
             assertEquals(

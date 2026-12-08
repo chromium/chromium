@@ -26,6 +26,7 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
@@ -33,7 +34,6 @@ import org.chromium.chrome.browser.firstrun.FirstRunFlowSequencer;
 import org.chromium.chrome.browser.init.BrowserParts;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.init.EmptyBrowserParts;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
@@ -131,7 +131,7 @@ public class BookmarkWidgetProxy extends Activity {
         return pendingBookmarkId.equals(
                 BookmarkWidgetServiceImpl.parseBookmarkId(
                         IntentUtils.safeGetStringExtra(
-                                intent, BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID)));
+                                intent, IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID)));
     }
 
     @Override
@@ -180,7 +180,7 @@ public class BookmarkWidgetProxy extends Activity {
         BookmarkId bookmarkId =
                 BookmarkWidgetServiceImpl.parseBookmarkId(
                         IntentUtils.safeGetStringExtra(
-                                intent, BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+                                intent, IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         if (bookmarkId == null) {
             Log.w(TAG, "Ignoring bookmark widget URL with missing or invalid bookmark ID.");
             finish();
@@ -368,7 +368,7 @@ public class BookmarkWidgetProxy extends Activity {
         view.putExtra(WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB, true);
 
         if (bookmarkId != null) {
-            view.putExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId);
+            view.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId);
         }
 
         IntentUtils.addTrustedIntentExtras(view);

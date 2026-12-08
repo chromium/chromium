@@ -101,7 +101,6 @@ import org.chromium.chrome.browser.device_reauth.ReauthenticatorBridge;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridge;
@@ -1835,8 +1834,7 @@ public class ManageSyncSettingsTest {
                 /* openAsWindow= */ false,
                 allOf(
                         IntentMatchers.hasData(UrlConstantResolver.getOriginalNtpUrl()),
-                        IntentMatchers.hasExtra(
-                                BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true)));
+                        IntentMatchers.hasExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true)));
     }
 
     @Test
@@ -1847,7 +1845,7 @@ public class ManageSyncSettingsTest {
                 /* openAsWindow= */ true,
                 allOf(
                         IntentMatchers.hasExtra(
-                                BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true),
+                                IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true),
                         IntentMatchers.hasExtra(
                                 IntentHandler.EXTRA_NEW_WINDOW_APP_SOURCE,
                                 NewWindowAppSource.SETTINGS)));
@@ -1893,7 +1891,7 @@ public class ManageSyncSettingsTest {
                     allOf(
                             IntentMatchers.hasData(ManageSyncSettings.INCOGNITO_HELP_URL),
                             IntentMatchers.hasExtra(
-                                    BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false)));
+                                    IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false)));
         } finally {
             Intents.release();
         }

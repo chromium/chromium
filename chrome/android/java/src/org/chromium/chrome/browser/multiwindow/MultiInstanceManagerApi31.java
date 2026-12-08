@@ -38,12 +38,12 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceState.MultiInstanceStateObserver;
 import org.chromium.chrome.browser.multiwindow.TabbedStartupWindowPolicyDelegate.StartupMode;
@@ -657,7 +657,7 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
                 (ActivityManager)
                         ContextUtils.getApplicationContext()
                                 .getSystemService(Context.ACTIVITY_SERVICE);
-        String launchActivityName = BrowserIntentUtils.MAIN_LAUNCHER_ACTIVITY_NAME;
+        String launchActivityName = ChromeTabbedActivity.MAIN_LAUNCHER_ACTIVITY_NAME;
         if (activityManager != null) {
             sState =
                     MultiInstanceState.maybeCreate(
@@ -893,7 +893,7 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
                         mActivity, instanceId, /* preferNew= */ false, openAdjacently, source);
         if (IncognitoUtils.shouldOpenIncognitoAsWindow()) {
             intent.putExtra(
-                    BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW,
+                    IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW,
                     ChromeMultiInstancePersistentStore.readProfileType(instanceId)
                             == SupportedProfileType.OFF_THE_RECORD);
         }

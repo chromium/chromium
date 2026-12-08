@@ -20,8 +20,8 @@ import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 
 import java.util.ArrayList;
 import java.util.concurrent.TimeoutException;
@@ -106,7 +106,7 @@ public class CustomTabsIntentTestUtils {
      */
     public static Intent createMinimalIncognitoCustomTabIntent(Context context, String url) {
         Intent intent = createMinimalCustomTabIntent(context, url);
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
         return intent;
     }
 

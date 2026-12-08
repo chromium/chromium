@@ -51,7 +51,6 @@ import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
@@ -480,7 +479,7 @@ public class ChromeLauncherActivityTest {
             Assert.assertTrue(mTabbedActivity.mOnNewIntentCalled);
             Assert.assertFalse(decoyWindowActivity.mOnNewIntentCalled);
             Assert.assertFalse(
-                    launcherActivity.getIntent().hasExtra(BrowserIntentUtils.EXTRA_WINDOW_ID));
+                    launcherActivity.getIntent().hasExtra(IntentHandler.EXTRA_WINDOW_ID));
             histogramWatcher.assertExpected();
         } finally {
             decoyWindowActivity.finish();
@@ -517,7 +516,7 @@ public class ChromeLauncherActivityTest {
         Assert.assertEquals(
                 TEST_WINDOW_ID,
                 launchedIntent.getIntExtra(
-                        BrowserIntentUtils.EXTRA_WINDOW_ID, TabWindowManager.INVALID_WINDOW_ID));
+                        IntentHandler.EXTRA_WINDOW_ID, TabWindowManager.INVALID_WINDOW_ID));
         Assert.assertNotEquals(0, launchedIntent.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         histogramWatcher.assertExpected();
     }
@@ -547,7 +546,7 @@ public class ChromeLauncherActivityTest {
         verify(staleAppTask, never()).finishAndRemoveTask();
         Intent launchedIntent = Shadows.shadowOf(launcherActivity).getNextStartedActivity();
         Assert.assertNotNull(launchedIntent);
-        Assert.assertFalse(launchedIntent.hasExtra(BrowserIntentUtils.EXTRA_WINDOW_ID));
+        Assert.assertFalse(launchedIntent.hasExtra(IntentHandler.EXTRA_WINDOW_ID));
         histogramWatcher.assertExpected();
     }
 

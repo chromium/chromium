@@ -30,7 +30,6 @@ import org.chromium.chrome.browser.app.download.home.DownloadActivity;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.download.DownloadManagerService;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.offlinepages.OfflinePageOrigin;
 import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -93,12 +92,11 @@ public class OfflinePageDownloadBridge {
         intent.putExtra(
                 Browser.EXTRA_APPLICATION_ID, activity.getApplicationContext().getPackageName());
         intent.putExtra(
-                BrowserIntentUtils.EXTRA_TAB_OPEN_TYPE,
-                BrowserIntentUtils.TabOpenType.CLOBBER_CURRENT_TAB);
+                IntentHandler.EXTRA_TAB_OPEN_TYPE, IntentHandler.TabOpenType.CLOBBER_CURRENT_TAB);
         intent.setPackage(activity.getApplicationContext().getPackageName());
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
-        BrowserIntentUtils.startActivityForTrustedIntent(/* context= */ null, intent);
+        IntentHandler.startActivityForTrustedIntent(intent);
     }
 
     /**
@@ -141,7 +139,7 @@ public class OfflinePageDownloadBridge {
         intent.putExtra(CustomTabIntentDataProvider.EXTRA_UI_TYPE, CustomTabsUiType.OFFLINE_PAGE);
         // TODO(crbug.com/40731212): Pass isIncognito boolean here after finding a way not to
         // reload the downloaded page for Incognito CCT.
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false);
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false);
 
         IntentUtils.addTrustedIntentExtras(intent);
         if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

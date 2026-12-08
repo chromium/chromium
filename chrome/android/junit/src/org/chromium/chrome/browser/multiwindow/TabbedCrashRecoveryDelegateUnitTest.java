@@ -59,7 +59,6 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -1412,8 +1411,7 @@ public class TabbedCrashRecoveryDelegateUnitTest {
             Intent intent = shadowActivity.getNextStartedActivity();
             assertNotNull(intent);
             assertEquals(
-                    expectedWindowIds[i],
-                    intent.getIntExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, -1));
+                    expectedWindowIds[i], intent.getIntExtra(IntentHandler.EXTRA_WINDOW_ID, -1));
             assertEquals(
                     NewWindowAppSource.CRASH_RECOVERY,
                     intent.getIntExtra(IntentHandler.EXTRA_NEW_WINDOW_APP_SOURCE, -1));

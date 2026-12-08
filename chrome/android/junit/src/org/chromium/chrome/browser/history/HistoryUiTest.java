@@ -83,6 +83,7 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.download.home.DownloadActivity;
 import org.chromium.chrome.browser.back_press.BackPressHelper;
 import org.chromium.chrome.browser.back_press.BackPressManager;
@@ -96,7 +97,6 @@ import org.chromium.chrome.browser.history.FilterSheetCoordinator.FilterItem;
 import org.chromium.chrome.browser.history.HistoryContentManager.ActorFilter;
 import org.chromium.chrome.browser.history.HistoryProvider.TimePeriodOption;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -912,7 +912,7 @@ public class HistoryUiTest {
 
         assertThat(intent, hasData(mItem1.getUrl()));
         Assert.assertEquals(
-                intent.getSerializableExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS),
+                intent.getSerializableExtra(IntentHandler.EXTRA_ADDITIONAL_URLS),
                 Arrays.asList(mItem2.getUrl().getSpec()));
     }
 
@@ -924,25 +924,25 @@ public class HistoryUiTest {
                 urlOpener.getOpenUrlIntent(
                         mItem1.getUrl(), /* isIncognito= */ null, /* createNewTab= */ false);
         assertEquals(mItem1.getUrl().getSpec(), intent.getDataString());
-        assertFalse(intent.hasExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB));
+        assertFalse(intent.hasExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB));
         assertFalse(intent.hasExtra(Browser.EXTRA_CREATE_NEW_TAB));
         assertEquals(
-                BrowserIntentUtils.TabOpenType.CLOBBER_CURRENT_TAB,
-                intent.getIntExtra(BrowserIntentUtils.EXTRA_TAB_OPEN_TYPE, -1));
+                IntentHandler.TabOpenType.CLOBBER_CURRENT_TAB,
+                intent.getIntExtra(IntentHandler.EXTRA_TAB_OPEN_TYPE, -1));
         assertEquals(
                 PageTransition.AUTO_BOOKMARK,
-                intent.getIntExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_TYPE, -1));
+                intent.getIntExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, -1));
 
         intent =
                 urlOpener.getOpenUrlIntent(
                         mItem2.getUrl(), /* isIncognito= */ true, /* createNewTab= */ true);
         assertEquals(mItem2.getUrl().getSpec(), intent.getDataString());
-        assertTrue(intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertTrue(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
         assertFalse(intent.hasExtra(Browser.EXTRA_CREATE_NEW_TAB));
-        assertFalse(intent.hasExtra(BrowserIntentUtils.EXTRA_TAB_OPEN_TYPE));
+        assertFalse(intent.hasExtra(IntentHandler.EXTRA_TAB_OPEN_TYPE));
         assertEquals(
                 PageTransition.AUTO_BOOKMARK,
-                intent.getIntExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_TYPE, -1));
+                intent.getIntExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, -1));
     }
 
     @Test

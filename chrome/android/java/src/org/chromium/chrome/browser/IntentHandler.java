@@ -59,7 +59,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.gsa.GSAUtils;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils.TabOpenType;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator;
 import org.chromium.chrome.browser.pdf.PdfUtils;
@@ -116,6 +115,23 @@ public class IntentHandler {
 
     /** The pinned state of the tab to be created. */
     private static final String EXTRA_PINNED_STATE = "com.android.chrome.pinned_state";
+
+    /** The tab id of the parent tab, if any. */
+    public static final String EXTRA_PARENT_TAB_ID = "com.android.chrome.parent_tab_id";
+
+    /**
+     * ComponentName of the parent Activity. Can be used by an Activity launched on top of another
+     * Activity (e.g. BookmarkActivity) to intent back into the Activity it sits on top of.
+     */
+    public static final String EXTRA_PARENT_COMPONENT =
+            "org.chromium.chrome.browser.parent_component";
+
+    /** Transition type is only set internally by a first-party app and has to be signed. */
+    public static final String EXTRA_PAGE_TRANSITION_TYPE = "com.google.chrome.transition_type";
+
+    /** Transition bookmark id is only set internally by a first-party app and has to be signed. */
+    public static final String EXTRA_PAGE_TRANSITION_BOOKMARK_ID =
+            "com.google.chrome.transition_bookmark_id";
 
     /** An extra to indicate that the intent was created by Send Tab To Self. */
     public static final String EXTRA_FROM_SEND_TAB_TO_SELF =
@@ -205,19 +221,50 @@ public class IntentHandler {
     public static final String EXTRA_REFERRER_ID = "org.chromium.chrome.browser.referrer_id";
 
     /**
-     * An extra for identifying the referrer policy to be used. TODO(yusufo): Move this to support
-     * library.
+     * An extra for identifying the referrer policy to be used.
+     * TODO(yusufo): Move this to support library.
      */
     public static final String EXTRA_REFERRER_POLICY =
             "android.support.browser.extra.referrer_policy";
+
+    /**
+     * Extra specifying additional URLs that should each be opened in a new background tab
+     * immediately following the primary URL from the intent data, ordered as they should appear in
+     * the tab strip. If {@link #EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP} is present and true, these
+     * will be opened in a tab group with the primary tab.
+     */
+    public static final String EXTRA_ADDITIONAL_URLS =
+            "org.chromium.chrome.browser.additional_urls";
+
+    /**
+     * Extra specifying that additional urls opened should be part of a tab group parented to the
+     * root url of the intent. Only valid if EXTRA_ADDITIONAL_URLS is present.
+     */
+    public static final String EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP =
+            "org.chromium.chrome.browser.open_additional_urls_in_tab_group";
+
+    /** Extra specifying the title of the tab group to be created. */
+    public static final String EXTRA_TAB_GROUP_TITLE =
+            "org.chromium.chrome.browser.tab_group_title";
 
     /** Extra specifying to show regular overview mode. */
     public static final String EXTRA_OPEN_REGULAR_OVERVIEW_MODE =
             "org.chromium.chrome.browser.open_regular_overview_mode";
 
+    /**
+     * For multi-window, passes the id of the window. On Android S, this is synonymous with the id
+     * of 'activity instance' among multiple instances that can be chosen on instance switcher UI,
+     * ranging from 0 ~ max_instances - 1. -1 for an invalid id.
+     */
+    public static final String EXTRA_WINDOW_ID = "org.chromium.chrome.browser.window_id";
+
     /** Extra to indicate a new window creation source. */
     public static final String EXTRA_NEW_WINDOW_APP_SOURCE =
             "org.chromium.chrome.browser.new_window_app_source";
+
+    /** Extra to indicate the launch type of the tab to be created. */
+    private static final String EXTRA_TAB_LAUNCH_TYPE =
+            "org.chromium.chrome.browser.tab_launch_type";
 
     /** A hash code for the URL to verify intent data hasn't been modified. */
     public static final String EXTRA_DATA_HASH_CODE = "org.chromium.chrome.browser.data_hash";
@@ -237,6 +284,12 @@ public class IntentHandler {
      */
     public static final String EXTRA_FROM_OPEN_IN_BROWSER =
             "com.android.chrome.from_open_in_browser";
+
+    /**
+     * A boolean to indicate that the Intent prefer a fresh new Chrome instance, not with tabs
+     * from one of the existing disk files.
+     */
+    public static final String EXTRA_PREFER_NEW = "com.android.chrome.prefer_new";
 
     /**
      * Interested entities within Chrome relying on launching Incognito CCT should set this in their
@@ -441,10 +494,56 @@ public class IntentHandler {
         int NUM_ENTRIES = 6;
     }
 
+    /** Intent extra to open an incognito tab. */
+    public static final String EXTRA_OPEN_NEW_INCOGNITO_TAB =
+            "com.google.android.apps.chrome.EXTRA_OPEN_NEW_INCOGNITO_TAB";
+
+    /** Intent extra to open an incognito window. */
+    public static final String EXTRA_OPEN_NEW_INCOGNITO_WINDOW =
+            "com.google.android.apps.chrome.EXTRA_OPEN_NEW_INCOGNITO_WINDOW";
+
+    public static final String EXTRA_TAB_OPEN_TYPE =
+            "com.google.android.apps.chrome.EXTRA_TAB_OPEN_TYPE";
+
     /** Scheme used by web pages to start up Chrome without an explicit Intent. */
     public static final String GOOGLECHROME_SCHEME = "googlechrome";
 
     private static boolean sTestIntentsEnabled;
+
+    @IntDef({
+        TabOpenType.OPEN_NEW_TAB,
+        TabOpenType.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB,
+        TabOpenType.REUSE_APP_ID_MATCHING_TAB_ELSE_NEW_TAB,
+        TabOpenType.CLOBBER_CURRENT_TAB,
+        TabOpenType.BRING_TAB_TO_FRONT,
+        TabOpenType.OPEN_NEW_INCOGNITO_TAB,
+        TabOpenType.REUSE_TAB_MATCHING_ID_ELSE_NEW_TAB,
+        TabOpenType.BRING_TAB_GROUP_TO_FRONT,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface TabOpenType {
+        int OPEN_NEW_TAB = 0;
+        // Tab is reused only if the URLs perfectly match.
+        int REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB = 1;
+        // Tab is reused only if there's an existing tab opened by the same app ID.
+        int REUSE_APP_ID_MATCHING_TAB_ELSE_NEW_TAB = 2;
+        int CLOBBER_CURRENT_TAB = 3;
+        int BRING_TAB_TO_FRONT = 4;
+        // Opens a new incognito tab.
+        int OPEN_NEW_INCOGNITO_TAB = 5;
+        // Tab is reused only if the tab ID exists (tab ID is specified with the integer extra
+        // REUSE_TAB_MATCHING_ID_STRING), and if the tab matches either the requested URL, or
+        // the URL provided in the REUSE_TAB_ORIGINAL_URL_STRING extra.
+        // Otherwise, the URL is opened in a new tab. REUSE_TAB_ORIGINAL_URL_STRING can be used if
+        // the intent url is a result of a redirect, so that a tab pointing at the original URL can
+        // be reused.
+        int REUSE_TAB_MATCHING_ID_ELSE_NEW_TAB = 6;
+        // Bring a tab group to the foreground and open the tab group dialog on suggestion click.
+        int BRING_TAB_GROUP_TO_FRONT = 7;
+
+        String REUSE_TAB_MATCHING_ID_STRING = "REUSE_TAB_MATCHING_ID";
+        String REUSE_TAB_ORIGINAL_URL_STRING = "REUSE_TAB_ORIGINAL_URL";
+    }
 
     @IntDef({
         BringToFrontSource.ACTIVATE_TAB,
@@ -787,20 +886,63 @@ public class IntentHandler {
     }
 
     /**
+     * Start activity for the given trusted Intent.
+     *
+     * To make sure the intent is not dropped by Chrome, we send along an authentication token to
+     * identify ourselves as a trusted sender. The method {@link #shouldIgnoreIntent} validates the
+     * token.
+     */
+    public static void startActivityForTrustedIntent(Intent intent) {
+        startActivityForTrustedIntentInternal(null, intent, null);
+    }
+
+    /**
+     * Start activity for the given trusted Intent.
+     *
+     * To make sure the intent is not dropped by Chrome, we send along an authentication token to
+     * identify ourselves as a trusted sender. The method {@link #shouldIgnoreIntent} validates the
+     * token.
+     */
+    public static void startActivityForTrustedIntent(Context context, Intent intent) {
+        startActivityForTrustedIntentInternal(context, intent, null);
+    }
+
+    /**
      * Start the activity that handles launching tabs in Chrome given the trusted intent.
      *
-     * <p>This allows specifying URLs that chrome:// handles internally, but does not expose in
+     * This allows specifying URLs that chrome:// handles internally, but does not expose in
      * intent-filters for global use.
      *
-     * <p>To make sure the intent is not dropped by Chrome, we send along an authentication token to
+     * To make sure the intent is not dropped by Chrome, we send along an authentication token to
      * identify ourselves as a trusted sender. The method {@link #shouldIgnoreIntent} validates the
      * token.
      */
     public static void startChromeLauncherActivityForTrustedIntent(Intent intent) {
-        // Specify the exact component that will handle creating a new tab. This allows specifying
+        // Specify the exact component that will handle creating a new tab.  This allows specifying
         // URLs that are not exposed in the intent filters (i.e. chrome://).
-        BrowserIntentUtils.startActivityForTrustedIntentWithComponent(
-                /* context= */ null, intent, ChromeLauncherActivity.class.getName());
+        startActivityForTrustedIntentInternal(null, intent, ChromeLauncherActivity.class.getName());
+    }
+
+    private static void startActivityForTrustedIntentInternal(
+            @Nullable Context context, Intent intent, @Nullable String componentClassName) {
+        Context appContext = context == null ? ContextUtils.getApplicationContext() : context;
+        // The caller might want to re-use the Intent, so we'll use a copy.
+        Intent copiedIntent = new Intent(intent);
+
+        if (componentClassName != null) {
+            assert copiedIntent.getComponent() == null;
+            // Specify the exact component that will handle creating a new tab.  This allows
+            // specifying URLs that are not exposed in the intent filters (i.e. chrome://).
+            copiedIntent.setComponent(
+                    new ComponentName(appContext.getPackageName(), componentClassName));
+        }
+
+        // Because we are starting this activity from the application context, we need
+        // FLAG_ACTIVITY_NEW_TASK on pre-N versions of Android.  On N+ we can get away with
+        // specifying a task ID or not specifying an options bundle.
+        assert (copiedIntent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0;
+        IntentUtils.addTrustedIntentExtras(copiedIntent);
+        appContext.startActivity(copiedIntent);
     }
 
     /**
@@ -981,8 +1123,7 @@ public class IntentHandler {
         // Determine if this intent came from a trustworthy source (Chrome).
         boolean isFromChrome = wasIntentSenderChrome(intent);
 
-        if (IntentUtils.safeGetBooleanExtra(
-                        intent, BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false)
+        if (IntentUtils.safeGetBooleanExtra(intent, EXTRA_OPEN_NEW_INCOGNITO_TAB, false)
                 && !isAllowedIncognitoIntent(isFromChrome, isCustomTab, intent)) {
             return true;
         }
@@ -1125,16 +1266,14 @@ public class IntentHandler {
     public static @TabOpenType int getTabOpenType(Intent intent) {
         if (IntentUtils.isTrustedIntentFromSelf(intent)) {
             @TabOpenType
-            int tabOpenType =
-                    IntentUtils.safeGetIntExtra(intent, BrowserIntentUtils.EXTRA_TAB_OPEN_TYPE, -1);
+            int tabOpenType = IntentUtils.safeGetIntExtra(intent, EXTRA_TAB_OPEN_TYPE, -1);
             if (tabOpenType != -1) return tabOpenType;
         }
         if (IntentUtils.safeGetBooleanExtra(
                 intent, WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB, false)) {
             return TabOpenType.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB;
         }
-        if (IntentUtils.safeGetBooleanExtra(
-                intent, BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false)) {
+        if (IntentUtils.safeGetBooleanExtra(intent, EXTRA_OPEN_NEW_INCOGNITO_TAB, false)) {
             return TabOpenType.OPEN_NEW_INCOGNITO_TAB;
         }
         if (getBringTabToFrontId(intent) != Tab.INVALID_TAB_ID) {
@@ -1483,15 +1622,14 @@ public class IntentHandler {
     }
 
     /**
-     * Keeps track of pending incognito URL to be loaded and ensures we allow to load it if it comes
-     * back to us. This is a method for dispatching incognito URL intents from Chrome that may or
-     * may not end up in Chrome.
-     *
+     * Keeps track of pending incognito URL to be loaded and ensures we allow to load it if it
+     * comes back to us. This is a method for dispatching incognito URL intents from Chrome that
+     * may or may not end up in Chrome.
      * @param intent The intent that will be sent.
      */
     public static void setPendingIncognitoUrl(Intent intent) {
         if (intent.getData() != null) {
-            intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+            intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
             sPendingIncognitoUrl = intent.getDataString();
         }
     }
@@ -1517,20 +1655,17 @@ public class IntentHandler {
      */
     public static int getTransitionTypeFromIntent(Intent intent, int defaultTransition) {
         if (!IntentUtils.isTrustedIntentFromSelf(intent)) return defaultTransition;
-        if (!intent.hasExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_TYPE)) {
-            return defaultTransition;
-        }
+        if (!intent.hasExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE)) return defaultTransition;
         return IntentUtils.safeGetIntExtra(
-                intent, BrowserIntentUtils.EXTRA_PAGE_TRANSITION_TYPE, PageTransition.LINK);
+                intent, IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, PageTransition.LINK);
     }
 
     /**
      * Sets the launch type in a tab creation intent.
-     *
      * @param intent The Intent to be set.
      */
     public static void setTabLaunchType(Intent intent, @TabLaunchType int type) {
-        intent.putExtra(BrowserIntentUtils.EXTRA_TAB_LAUNCH_TYPE, type);
+        intent.putExtra(EXTRA_TAB_LAUNCH_TYPE, type);
     }
 
     /**
@@ -1539,8 +1674,7 @@ public class IntentHandler {
      *     chosen downstream.
      */
     public static @Nullable @TabLaunchType Integer getTabLaunchType(Intent intent) {
-        return IntentUtils.safeGetSerializableExtra(
-                intent, BrowserIntentUtils.EXTRA_TAB_LAUNCH_TYPE);
+        return IntentUtils.safeGetSerializableExtra(intent, EXTRA_TAB_LAUNCH_TYPE);
     }
 
     /**
@@ -1630,14 +1764,14 @@ public class IntentHandler {
         if (componentName == null) {
             intent.setClass(ContextUtils.getApplicationContext(), ChromeLauncherActivity.class);
         } else {
-            BrowserIntentUtils.setNonAliasedComponentForMainBrowsingActivity(intent, componentName);
+            ActivityUtils.setNonAliasedComponentForMainBrowsingActivity(intent, componentName);
         }
         IntentHandler.setIntentExtraHeaders(
                 asyncParams.getLoadUrlParams().getExtraHeaders(), intent);
 
         IntentHandler.setTabId(intent, assignedTabId);
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, isIncognito);
-        intent.putExtra(BrowserIntentUtils.EXTRA_PARENT_TAB_ID, parentId);
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, isIncognito);
+        intent.putExtra(IntentHandler.EXTRA_PARENT_TAB_ID, parentId);
         IntentHandler.setTabLaunchType(intent, launchType);
 
         boolean isChromeUi = (launchType == TabLaunchType.FROM_CHROME_UI);
@@ -1675,7 +1809,7 @@ public class IntentHandler {
         newIntent.setClass(context, ChromeLauncherActivity.class);
         newIntent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
         newIntent.putExtra(Browser.EXTRA_APPLICATION_ID, context.getPackageName());
-        newIntent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, incognito);
+        newIntent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, incognito);
         IntentUtils.addTrustedIntentExtras(newIntent);
 
         return newIntent;
@@ -1694,11 +1828,11 @@ public class IntentHandler {
     }
 
     /**
-     * Creates a trusted {@link Intent} that redirects or converts an existing source intent to
-     * launch in a new Incognito ChromeTabbedActivity window.
+     * Creates a trusted {@link Intent} that redirects or converts an existing source intent
+     * to launch in a new Incognito ChromeTabbedActivity window.
      *
-     * <p>If the source intent contains data, it is cloned to preserve the payload, and the
-     * necessary Incognito content routing flags are applied. Otherwise, a clean new Incognito
+     * If the source intent contains data, it is cloned to preserve the payload, and
+     * the necessary Incognito content routing flags are applied. Otherwise, a clean new Incognito
      * window intent is returned.
      *
      * @param context A {@link Context} to access class and package information.
@@ -1707,10 +1841,9 @@ public class IntentHandler {
      */
     public static Intent createTrustedRedirectToIncognitoWindowIntent(
             Context context, @Nullable Intent sourceIntent) {
-        Intent intent =
-                createBaseTrustedNewWindowIntent(context, /* incognito= */ true, sourceIntent);
+        Intent intent = createBaseTrustedNewWindowIntent(context, /*incognito=*/ true, sourceIntent);
         if (sourceIntent != null && sourceIntent.getData() != null) {
-            intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+            intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
         }
         return intent;
     }
@@ -1724,8 +1857,8 @@ public class IntentHandler {
         intent.setClass(context, ChromeLauncherActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, true);
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, incognito);
+        intent.putExtra(IntentHandler.EXTRA_PREFER_NEW, true);
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, incognito);
 
         IntentUtils.addTrustedIntentExtras(intent);
         return intent;
@@ -1980,7 +2113,7 @@ public class IntentHandler {
             // Attach bookmark id to the params if it's present in the intent.
             String bookmarkIdString =
                     IntentUtils.safeGetStringExtra(
-                            intent, BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID);
+                            intent, IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID);
             if (!TextUtils.isEmpty(bookmarkIdString)) {
                 BookmarkId bookmarkId = BookmarkId.getBookmarkIdFromString(bookmarkIdString);
                 if (bookmarkId.getType() == BookmarkType.NORMAL) {
@@ -2011,8 +2144,7 @@ public class IntentHandler {
      */
     public static boolean hasAnyIncognitoExtra(@Nullable Bundle extras) {
         if (extras == null) return false;
-        return IntentUtils.safeGetBoolean(
-                        extras, BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false)
+        return IntentUtils.safeGetBoolean(extras, EXTRA_OPEN_NEW_INCOGNITO_TAB, false)
                 || IntentUtils.safeGetBoolean(
                         extras, EXTRA_INVOKED_FROM_LAUNCH_NEW_INCOGNITO_TAB, false)
                 || IntentUtils.safeGetBoolean(extras, EXTRA_ENABLE_EPHEMERAL_BROWSING, false);

@@ -51,7 +51,6 @@ import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
@@ -1559,7 +1558,7 @@ public class TabGroupUiUtilsUnitTest {
         assertEquals(
                 2,
                 intent.getIntExtra(
-                        BrowserIntentUtils.EXTRA_WINDOW_ID, TabWindowManager.INVALID_WINDOW_ID));
+                        IntentHandler.EXTRA_WINDOW_ID, TabWindowManager.INVALID_WINDOW_ID));
         assertEquals(syncId, IntentHandler.getBringTabGroupToFrontId(intent));
         verify(mUiActionHandler, never()).openTabGroup(any(), anyInt());
     }

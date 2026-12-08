@@ -18,10 +18,10 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkEditActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkFolderPickerActivity;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -147,15 +147,15 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
         intent.setData(Uri.parse(url));
         // Lets BookmarkActivity reopen the manager as a child tab if the display becomes tablet
         // width.
-        intent.putExtra(BrowserIntentUtils.EXTRA_PARENT_TAB_ID, parentTabId);
+        intent.putExtra(IntentHandler.EXTRA_PARENT_TAB_ID, parentTabId);
         if (activity != null) {
             // Start from an existing activity.
-            intent.putExtra(BrowserIntentUtils.EXTRA_PARENT_COMPONENT, activity.getComponentName());
+            intent.putExtra(IntentHandler.EXTRA_PARENT_COMPONENT, activity.getComponentName());
             activity.startActivity(intent);
         } else {
             // Start a new task.
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            BrowserIntentUtils.startActivityForTrustedIntent(/* context= */ null, intent);
+            IntentHandler.startActivityForTrustedIntent(intent);
         }
     }
 

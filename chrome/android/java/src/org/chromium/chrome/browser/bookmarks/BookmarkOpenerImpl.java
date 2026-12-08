@@ -21,9 +21,9 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.ActivityUtils;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -117,7 +117,7 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
         if (tabLaunchType != null) {
             IntentHandler.setTabLaunchType(intent, tabLaunchType);
             if (tabLaunchType == TabLaunchType.FROM_LONGPRESS_BACKGROUND_IN_GROUP) {
-                intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
+                intent.putExtra(IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
             }
         }
         if (extras != null) {
@@ -133,13 +133,13 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
         if (mMultiInstanceManager != null) {
             int windowId = mMultiInstanceManager.getCurrentInstanceId();
             if (windowId != MultiInstanceManager.INVALID_WINDOW_ID) {
-                intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
+                intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, windowId);
                 if (MultiWindowUtils.launchIntentInInstance(intent, windowId)) {
                     return;
                 }
             }
         }
-        BrowserIntentUtils.startActivityForTrustedIntent(mContext, intent);
+        IntentHandler.startActivityForTrustedIntent(mContext, intent);
     }
 
     @Override
@@ -148,7 +148,7 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
         Intent intent = createBatchOpenIntent(bookmarkIds, incognito);
         if (intent == null) return false;
 
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, incognito);
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, incognito);
 
         Activity activity = ContextUtils.activityFromContext(mContext);
         if (activity != null) {
@@ -160,13 +160,13 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
 
             if (MultiWindowUtils.isMultiInstanceApi31Enabled()) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-                intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, true);
+                intent.putExtra(IntentHandler.EXTRA_PREFER_NEW, true);
             }
         }
 
         if (extras != null) intent.putExtras(extras);
 
-        BrowserIntentUtils.startActivityForTrustedIntent(mContext, intent);
+        IntentHandler.startActivityForTrustedIntent(mContext, intent);
 
         return true;
     }
@@ -199,8 +199,8 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
 
         Intent intent =
                 createBasicOpenIntent(firstItem, incognito, /* opensNewTabByDefault= */ true);
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, incognito);
-        intent.putExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS, additionalUrls);
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, incognito);
+        intent.putExtra(IntentHandler.EXTRA_ADDITIONAL_URLS, additionalUrls);
         return intent;
     }
 
@@ -220,10 +220,10 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
             List<BookmarkId> bookmarkIds, boolean incognito, @Nullable String title) {
         Bundle extras = new Bundle();
         if (title != null) {
-            extras.putString(BrowserIntentUtils.EXTRA_TAB_GROUP_TITLE, title);
+            extras.putString(IntentHandler.EXTRA_TAB_GROUP_TITLE, title);
         }
-        extras.putBoolean(BrowserIntentUtils.EXTRA_DISABLE_INITIALIZE_RENDERER, true);
-        extras.putBoolean(BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
+        extras.putBoolean(IntentHandler.EXTRA_DISABLE_INITIALIZE_RENDERER, true);
+        extras.putBoolean(IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
         return openBookmarksInNewTabs(
                 bookmarkIds, incognito, TabLaunchType.FROM_BOOKMARK_BAR_BACKGROUND, extras);
     }
@@ -237,7 +237,7 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
         if (bookmarksToOpen.isEmpty()) return false;
 
         Bundle extras = new Bundle();
-        extras.putBoolean(BrowserIntentUtils.EXTRA_DISABLE_INITIALIZE_RENDERER, true);
+        extras.putBoolean(IntentHandler.EXTRA_DISABLE_INITIALIZE_RENDERER, true);
         return openBookmarksInNewTabs(bookmarksToOpen, incognito, tabLaunchType, extras);
     }
 
@@ -276,14 +276,11 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
         intent.putExtra(
                 Browser.EXTRA_APPLICATION_ID, mContext.getApplicationContext().getPackageName());
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        intent.putExtra(
-                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_TYPE, PageTransition.AUTO_BOOKMARK);
-        intent.putExtra(
-                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, item.getId().toString());
+        intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, PageTransition.AUTO_BOOKMARK);
+        intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, item.getId().toString());
 
         if (mComponentName != null) {
-            BrowserIntentUtils.setNonAliasedComponentForMainBrowsingActivity(
-                    intent, mComponentName);
+            ActivityUtils.setNonAliasedComponentForMainBrowsingActivity(intent, mComponentName);
         } else {
             // If no parent component name is available (e.g. BookmarkActivity launched without a
             // parent activity), send the intent through ChromeLauncherActivity instead to avoid
@@ -297,13 +294,13 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
         if (item.getId().getType() == BookmarkType.READING_LIST) {
             IntentHandler.setTabLaunchType(intent, TabLaunchType.FROM_READING_LIST);
             intent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
-            intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, incognito);
+            intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, incognito);
         } else if (opensNewTabByDefault) {
             intent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
         } else {
             intent.putExtra(
-                    BrowserIntentUtils.EXTRA_TAB_OPEN_TYPE,
-                    BrowserIntentUtils.TabOpenType.CLOBBER_CURRENT_TAB);
+                    IntentHandler.EXTRA_TAB_OPEN_TYPE,
+                    IntentHandler.TabOpenType.CLOBBER_CURRENT_TAB);
         }
 
         IntentUtils.addTrustedIntentExtras(intent);

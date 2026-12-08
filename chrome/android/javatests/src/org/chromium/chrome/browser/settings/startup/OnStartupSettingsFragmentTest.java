@@ -48,12 +48,12 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.homepage.settings.HomepageSettings;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.SessionStartupPref;
 import org.chromium.chrome.browser.multiwindow.TabbedStartupCoordinator;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -868,7 +868,7 @@ public class OnStartupSettingsFragmentTest {
             sSettingsTestRule.finishActivity();
         }
         sSettingsTestRule.startSettingsActivity();
-        sSettingsTestRule.getActivity().getIntent().putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, 1);
+        sSettingsTestRule.getActivity().getIntent().putExtra(IntentHandler.EXTRA_WINDOW_ID, 1);
     }
 
     private void setRestoreOnStartupPref(@SessionStartupPref int startupType) {

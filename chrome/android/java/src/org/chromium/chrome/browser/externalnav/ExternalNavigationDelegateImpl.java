@@ -40,7 +40,6 @@ import org.chromium.chrome.browser.browserservices.TwaValidator;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.glic.GlicEnabling;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.open_in_app.OpenInAppDelegate;
 import org.chromium.chrome.browser.open_in_app.OpenInAppUtils;
 import org.chromium.chrome.browser.password_manager.CctPasswordSavingMetricsRecorderBridge;
@@ -183,7 +182,7 @@ public class ExternalNavigationDelegateImpl implements ExternalNavigationDelegat
     public void maybeSetWindowId(Intent intent) {
         Context context = getAvailableContext();
         if (!(context instanceof ChromeTabbedActivity2)) return;
-        intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, 2);
+        intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, 2);
     }
 
     @Override

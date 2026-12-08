@@ -69,7 +69,6 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.flags.ActivityType;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.media.AutoPictureInPictureTabHelper;
 import org.chromium.chrome.browser.media.DocumentPictureInPictureActivity;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -312,7 +311,7 @@ public class PopupCreatorImplUnitTest {
         IntentUtils.safePutBinderExtra(sourceIntent, CustomTabsIntent.EXTRA_SESSION, session);
         PendingIntent sessionId = mock(PendingIntent.class);
         sourceIntent.putExtra(CustomTabsIntent.EXTRA_SESSION_ID, sessionId);
-        sourceIntent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+        sourceIntent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
         sourceIntent.putExtra("untrusted_extra", "malicious_payload");
         when(provider.getIntent()).thenReturn(sourceIntent);
 
@@ -350,7 +349,7 @@ public class PopupCreatorImplUnitTest {
                         TrustedWebActivityIntentBuilder.EXTRA_ADDITIONAL_TRUSTED_ORIGINS));
         assertFalse(
                 "EXTRA_OPEN_NEW_INCOGNITO_TAB must not be forwarded",
-                sentIntent.hasExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB));
+                sentIntent.hasExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB));
         assertFalse(
                 "untrusted_extra must not be forwarded", sentIntent.hasExtra("untrusted_extra"));
         assertTrue(
