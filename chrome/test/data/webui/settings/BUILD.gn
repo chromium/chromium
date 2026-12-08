@@ -52,6 +52,7 @@ build_webui_tests("build") {
     "controlled_radio_button_test.ts",
     "cookies_page_test.ts",
     "cr_policy_pref_indicator_test.ts",
+    "deep_link_test.ts",
     "device_tab_visibility_page_test.ts",
     "dictation_page_test.ts",
     "do_not_track_toggle_test.ts",
