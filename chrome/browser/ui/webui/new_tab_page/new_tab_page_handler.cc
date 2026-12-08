@@ -45,6 +45,7 @@
 #include "chrome/browser/new_tab_page/microsoft_auth/microsoft_auth_service_factory.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
@@ -511,18 +512,20 @@ NewTabPageHandler::NewTabPageHandler(
   }
 
   pref_change_registrar_.Init(profile_->GetPrefs());
-  pref_change_registrar_.Add(
-      prefs::kNtpModulesVisible,
-      base::BindRepeating(&NewTabPageHandler::UpdateDisabledModules,
-                          base::Unretained(this)));
-  pref_change_registrar_.Add(
-      prefs::kNtpDisabledModules,
-      base::BindRepeating(&NewTabPageHandler::UpdateDisabledModules,
-                          base::Unretained(this)));
-  pref_change_registrar_.Add(
-      prefs::kNtpHiddenModules,
-      base::BindRepeating(&NewTabPageHandler::UpdateDisabledModules,
-                          base::Unretained(this)));
+  if (!base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+    pref_change_registrar_.Add(
+        prefs::kNtpModulesVisible,
+        base::BindRepeating(&NewTabPageHandler::UpdateDisabledModules,
+                            base::Unretained(this)));
+    pref_change_registrar_.Add(
+        prefs::kNtpDisabledModules,
+        base::BindRepeating(&NewTabPageHandler::UpdateDisabledModules,
+                            base::Unretained(this)));
+    pref_change_registrar_.Add(
+        prefs::kNtpHiddenModules,
+        base::BindRepeating(&NewTabPageHandler::UpdateDisabledModules,
+                            base::Unretained(this)));
+  }
 
 #if !BUILDFLAG(IS_ANDROID)
   // `kSeedColorChangeCount` is registered by ThemeColorPickerHandler, which is
@@ -662,19 +665,23 @@ void NewTabPageHandler::SetModulesDisabled(
     return;
   }
 
-  ScopedListPrefUpdate update(profile_->GetPrefs(), prefs::kNtpDisabledModules);
-  base::ListValue& list = update.Get();
-  for (const auto& module_id : module_ids) {
-    if (disabled) {
-      if (!list.contains(module_id)) {
-        list.Append(module_id);
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+    ntp::SetWidgetModulesDisabled(profile_->GetPrefs(), module_ids, disabled);
+  } else {
+    ScopedListPrefUpdate update(profile_->GetPrefs(),
+                                prefs::kNtpDisabledModules);
+    base::ListValue& list = update.Get();
+    for (const auto& module_id : module_ids) {
+      if (disabled) {
+        if (!list.contains(module_id)) {
+          list.Append(module_id);
+        }
+      } else {
+        list.EraseValue(base::Value(module_id));
       }
-    } else {
-      list.EraseValue(base::Value(module_id));
     }
+    DisableModuleListAutoRemoval(profile_, module_ids);
   }
-
-  DisableModuleListAutoRemoval(profile_, module_ids);
 
   // We're not recording a user interaction if the modules were disabled due to
   // feature optimization auto removal.
@@ -717,7 +724,9 @@ void NewTabPageHandler::UpdateDisabledModules() {
 
 void NewTabPageHandler::OnModulesLoadedWithData(
     const std::vector<std::string>& module_ids) {
-  UpdateModulesStaleness(profile_, module_ids);
+  if (!base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+    UpdateModulesStaleness(profile_, module_ids);
+  }
 
   for (const auto& module_id : module_ids) {
     IncrementDictPrefKeyCount(prefs::kNtpModulesLoadedCountDict, module_id);
@@ -791,10 +800,12 @@ void NewTabPageHandler::GetModulesEligibleForRemoval(
   callback = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
       std::move(callback), std::vector<std::string>());
 
-  // (1) Skip modules removal if the feature flag is not enabled.
+  // (1) Skip modules removal if the feature flag is not enabled or when the
+  // widget platform is enabled (widgets are out of scope for auto-removal).
   std::vector<std::string> removal_eligible_module_ids;
   if (!base::FeatureList::IsEnabled(
-          ntp_features::kNtpFeatureOptimizationModuleRemoval)) {
+          ntp_features::kNtpFeatureOptimizationModuleRemoval) ||
+      base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
     return;
   }
 
@@ -1379,7 +1390,9 @@ void NewTabPageHandler::MaybeShowWebstoreToast() {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 void NewTabPageHandler::RecordModuleInteraction(const std::string& module_id) {
-  DisableModuleAutoRemoval(profile_, module_id);
+  if (!base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+    DisableModuleAutoRemoval(profile_, module_id);
+  }
   IncrementDictPrefKeyCount(prefs::kNtpModulesInteractedCountDict, module_id);
 }
 

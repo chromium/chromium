@@ -45,6 +45,13 @@ inline constexpr char kWidgetColSpanKey[] = "col_span";
 inline constexpr char kWidgetRowSpanKey[] = "row_span";
 inline constexpr char kWidgetEnabledKey[] = "enabled";
 
+// Updates the `enabled` state of `module_ids` in the active preset stored in
+// `ntp_prefs::kNtpWidgetPlatformPresets`. Re-enabled modules preserve their
+// saved size and are moved to the end of the layout.
+void SetWidgetModulesDisabled(PrefService* pref_service,
+                              const std::vector<std::string>& module_ids,
+                              bool disabled);
+
 }  // namespace ntp
 
 // Handles Mojo requests for NTP widget platform layout, presets (backed by

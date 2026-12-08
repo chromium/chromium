@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -165,6 +166,57 @@ void SavePresetLayout(PrefService* pref_service,
 }
 
 }  // namespace
+
+namespace ntp {
+
+void SetWidgetModulesDisabled(PrefService* pref_service,
+                              const std::vector<std::string>& module_ids,
+                              bool disabled) {
+  CHECK(pref_service);
+  if (module_ids.empty()) {
+    return;
+  }
+
+  const base::DictValue& current =
+      pref_service->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  const std::optional<std::string> active_preset_id =
+      GetStoredActivePresetId(current);
+  if (!active_preset_id.has_value()) {
+    return;
+  }
+
+  std::vector<WidgetLayoutItemPtr> items =
+      ReadPresetLayout(current, *active_preset_id);
+  bool layout_modified = false;
+  for (const std::string& module_id : module_ids) {
+    auto it = std::ranges::find(
+        items, module_id,
+        [](const WidgetLayoutItemPtr& item) { return item->module_id; });
+    if (it != items.end()) {
+      if ((*it)->enabled != !disabled) {
+        (*it)->enabled = !disabled;
+        if (!disabled) {
+          std::rotate(it, std::next(it), items.end());
+        }
+        layout_modified = true;
+      }
+    } else {
+      items.push_back(WidgetLayoutItem::New(
+          module_id,
+          WidgetSize::New(kDefaultWidgetColSpan, kDefaultWidgetRowSpan),
+          !disabled));
+      layout_modified = true;
+    }
+  }
+
+  if (!layout_modified) {
+    return;
+  }
+
+  SavePresetLayout(pref_service, *active_preset_id, items);
+}
+
+}  // namespace ntp
 
 WidgetPlatformPageHandler::WidgetPlatformPageHandler(
     mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>

@@ -32,6 +32,7 @@
 #include "chrome/browser/new_tab_page/microsoft_auth/microsoft_auth_service_observer.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
@@ -2041,7 +2042,6 @@ TEST_F(NewTabPageHandlerTest, RealboxContextMenuAnimation) {
         "Omnibox.ContextMenu.AnimationShown.NTP", false, 2);
   }
 }
-
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(NewTabPageHandlerTest, OnColorProviderChangedUpdatesAndDeduplicates) {
   new_tab_page::mojom::ThemePtr theme;
@@ -2092,3 +2092,135 @@ TEST_F(NewTabPageHandlerTest, OnColorProviderChangedUpdatesAndDeduplicates) {
   EXPECT_EQ(SkColorSetRGB(0x11, 0x22, 0x33), theme->background_color);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
+
+class NewTabPageHandlerWidgetPlatformTest : public NewTabPageHandlerTest {
+ public:
+  void SetUp() override {
+    scoped_feature_list_.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+    NewTabPageHandlerTest::SetUp();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+TEST_F(NewTabPageHandlerWidgetPlatformTest,
+       SetModulesDisabledUpdatesWidgetPlatformPresets) {
+  // Legacy module visibility/disabled/hidden prefs are not observed when
+  // `kNtpWidgetPlatform` is enabled.
+  EXPECT_CALL(mock_page_, SetDisabledModules).Times(0);
+  profile_->GetPrefs()->SetBoolean(prefs::kNtpModulesVisible, false);
+  profile_->GetPrefs()->SetList(
+      prefs::kNtpDisabledModules,
+      base::ListValue().Append(ntp_modules::kDriveModuleId));
+  profile_->GetPrefs()->SetList(
+      prefs::kNtpHiddenModules,
+      base::ListValue().Append(ntp_modules::kGoogleCalendarModuleId));
+  mock_page_.FlushForTesting();
+
+  // Toggling modules while `active_preset_id` is unset does not persist
+  // changes to `kNtpWidgetPlatformPresets`, `kNtpDisabledModules`, or
+  // auto-removal prefs.
+  handler_->SetModulesDisabled({ntp_modules::kDriveModuleId},
+                               /*disabled=*/false, /*is_user_action=*/false);
+  mock_page_.FlushForTesting();
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpWidgetPlatformPresets)
+                  .empty());
+  EXPECT_EQ(profile_->GetPrefs()->GetList(prefs::kNtpDisabledModules),
+            base::ListValue().Append(ntp_modules::kDriveModuleId));
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict)
+                  .empty());
+
+  // With an active preset set, enabling a module updates
+  // `kNtpWidgetPlatformPresets` without modifying `kNtpDisabledModules` or
+  // auto-removal prefs.
+  profile_->GetPrefs()->SetDict(
+      ntp_prefs::kNtpWidgetPlatformPresets,
+      base::DictValue()
+          .Set(ntp::kWidgetPlatformActivePresetIdKey,
+               ntp::kClassicWidgetPresetId)
+          .Set(ntp::kWidgetPlatformPresetsKey,
+               base::DictValue().Set(
+                   ntp::kClassicWidgetPresetId,
+                   base::DictValue().Set(ntp::kWidgetPresetLayoutKey,
+                                         base::ListValue()))));
+
+  handler_->SetModulesDisabled({ntp_modules::kDriveModuleId},
+                               /*disabled=*/false, /*is_user_action=*/true);
+  mock_page_.FlushForTesting();
+
+  EXPECT_EQ(profile_->GetPrefs()->GetList(prefs::kNtpDisabledModules),
+            base::ListValue().Append(ntp_modules::kDriveModuleId));
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict)
+                  .empty());
+  const base::DictValue& presets_dict =
+      profile_->GetPrefs()->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  EXPECT_THAT(presets_dict.FindString(ntp::kWidgetPlatformActivePresetIdKey),
+              testing::Pointee(testing::Eq(ntp::kClassicWidgetPresetId)));
+  const base::ListValue* layout =
+      presets_dict.FindDict(ntp::kWidgetPlatformPresetsKey)
+          ->FindDict(ntp::kClassicWidgetPresetId)
+          ->FindList(ntp::kWidgetPresetLayoutKey);
+  ASSERT_TRUE(layout);
+  ASSERT_EQ(layout->size(), 1u);
+  EXPECT_THAT((*layout)[0].GetDict().FindString(ntp::kWidgetIdKey),
+              testing::Pointee(testing::Eq(ntp_modules::kDriveModuleId)));
+  EXPECT_EQ((*layout)[0].GetDict().FindBool(ntp::kWidgetEnabledKey), true);
+  EXPECT_EQ(1, profile_->GetPrefs()
+                   ->GetDict(prefs::kNtpModulesInteractedCountDict)
+                   .FindInt(ntp_modules::kDriveModuleId)
+                   .value_or(0));
+
+  // Disabling flips `enabled` back to false in `kNtpWidgetPlatformPresets`.
+  handler_->SetModulesDisabled({ntp_modules::kDriveModuleId},
+                               /*disabled=*/true, /*is_user_action=*/false);
+  mock_page_.FlushForTesting();
+
+  const base::ListValue* updated_layout =
+      profile_->GetPrefs()
+          ->GetDict(ntp_prefs::kNtpWidgetPlatformPresets)
+          .FindDict(ntp::kWidgetPlatformPresetsKey)
+          ->FindDict(ntp::kClassicWidgetPresetId)
+          ->FindList(ntp::kWidgetPresetLayoutKey);
+  ASSERT_TRUE(updated_layout);
+  ASSERT_EQ(updated_layout->size(), 1u);
+  EXPECT_EQ((*updated_layout)[0].GetDict().FindBool(ntp::kWidgetEnabledKey),
+            false);
+}
+
+TEST_F(NewTabPageHandlerWidgetPlatformTest, ModulesOutOfScopeForAutoRemoval) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      {{ntp_features::kNtpFeatureOptimizationModuleRemoval,
+        {{"StaleModulesCountThreshold", "14"}}}},
+      {});
+
+  {
+    ScopedDictPrefUpdate update(profile_->GetPrefs(),
+                                ntp_prefs::kNtpModuleStalenessCountDict);
+    update->Set(ntp_modules::kDriveModuleId, 100);
+  }
+
+  // Widgets are never eligible for auto-removal even above the threshold.
+  base::test::TestFuture<const std::vector<std::string>&> future;
+  handler_->GetModulesEligibleForRemoval(future.GetCallback());
+  EXPECT_THAT(future.Get(), testing::IsEmpty());
+
+  // Loading widgets does not update staleness tracking, while still recording
+  // loaded counts.
+  handler_->OnModulesLoadedWithData({ntp_modules::kDriveModuleId});
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetTime(ntp_prefs::kNtpLastModuleStalenessUpdate)
+                  .is_null());
+  EXPECT_EQ(100, profile_->GetPrefs()
+                     ->GetDict(ntp_prefs::kNtpModuleStalenessCountDict)
+                     .FindInt(ntp_modules::kDriveModuleId)
+                     .value_or(0));
+  EXPECT_EQ(1, profile_->GetPrefs()
+                   ->GetDict(prefs::kNtpModulesLoadedCountDict)
+                   .FindInt(ntp_modules::kDriveModuleId)
+                   .value_or(0));
+}

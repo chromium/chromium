@@ -20,6 +20,7 @@
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/extensions/settings_api_helpers.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
@@ -637,6 +638,11 @@ void CustomizeChromePageHandler::SetModulesVisible(bool visible) {
 
 void CustomizeChromePageHandler::SetModuleDisabled(const std::string& module_id,
                                                    bool disabled) {
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+    ntp::SetWidgetModulesDisabled(profile_->GetPrefs(), {module_id}, disabled);
+    NotifyCustomizationApplied();
+    return;
+  }
   DisableModuleAutoRemoval(profile_, module_id);
   ScopedListPrefUpdate update(profile_->GetPrefs(), prefs::kNtpDisabledModules);
   base::ListValue& list = update.Get();
