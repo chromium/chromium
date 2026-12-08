@@ -1,1 +1,1 @@
-chromeos-chrome-arm-161.0.8204.0_pre1763715_rc-r1-merged.afdo.bz2
+chromeos-chrome-arm-161.0.8207.0_pre1764258_rc-r1-merged.afdo.bz2
