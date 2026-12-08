@@ -94,14 +94,6 @@ RequestPriority GetHighestPriority(const T& transactions) {
   return highest;
 }
 
-const scoped_refptr<base::SingleThreadTaskRunner>& TaskRunner(
-    net::RequestPriority priority) {
-  if (features::kNetTaskSchedulerHttpCache.Get()) {
-    return net::GetTaskRunner(priority);
-  }
-  return base::SingleThreadTaskRunner::GetCurrentDefault();
-}
-
 // LINT.IfChange(LogicalInvalidationMatchResult)
 enum class LogicalInvalidationMatchResult {
   kMatchedStale = 0,
@@ -438,7 +430,7 @@ HttpCache::ActiveEntry::GetTaskRunner() const {
   if (writers_) {
     highest = std::max(highest, writers_->priority());
   }
-  return TaskRunner(highest);
+  return HttpCache::GetTaskRunner(highest);
 }
 
 //-----------------------------------------------------------------------------
@@ -1430,7 +1422,7 @@ void HttpCache::DoomEntryValidationNoMatch(scoped_refptr<ActiveEntry> entry) {
     // reversal.
     transaction->CancelEntryLockTimeout();
 
-    TaskRunner(transaction->priority())
+    GetTaskRunner(transaction->priority())
         ->PostTask(FROM_HERE, base::BindOnce(transaction->cache_io_callback(),
                                              ERR_CACHE_RACE));
   }
@@ -1915,6 +1907,15 @@ void HttpCache::OnNoVarySearchCacheLoadComplete(
   if (max_size >= 1) {
     no_vary_search_cache_->SetMaxSize(max_size);
   }
+}
+
+// static
+const scoped_refptr<base::SingleThreadTaskRunner>& HttpCache::GetTaskRunner(
+    RequestPriority priority) {
+  if (base::FeatureList::IsEnabled(features::kNetTaskSchedulerHttpCache)) {
+    return net::GetTaskRunner(priority);
+  }
+  return base::SingleThreadTaskRunner::GetCurrentDefault();
 }
 
 HttpCache::InvalidationFilter::InvalidationFilter() = default;

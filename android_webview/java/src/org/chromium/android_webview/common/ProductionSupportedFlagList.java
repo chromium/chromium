@@ -852,8 +852,10 @@ public final class ProductionSupportedFlagList {
                 "Schedules tasks related to the navigation network responses on a higher "
                         + "priority task queue."),
         Flag.baseFeature(NetFeatures.NET_TASK_SCHEDULER),
-        Flag.baseFeature(NetFeatures.NET_TASK_SCHEDULER2),
         Flag.baseFeature(NetFeatures.NET_TASK_SCHEDULER_HOST_RESOLVER),
+        Flag.baseFeature(NetFeatures.NET_TASK_SCHEDULER_HTTP_CACHE),
+        Flag.baseFeature(NetFeatures.NET_TASK_SCHEDULER_QUIC),
+        Flag.baseFeature(NetFeatures.NET_TASK_SCHEDULER_SIMPLE_DISK_CACHE),
         Flag.baseFeature(
                 NetworkServiceFeatures.NETWORK_CONTEXT_DIRECT_RECEIVER,
                 "Bind NetworkContext as a DirectReceiver, allowing NetworkContext and all mojoms"
@@ -1045,6 +1047,7 @@ public final class ProductionSupportedFlagList {
                 "When enabled, Profile#preconnect configures the client-side initial RTT on"
                         + " uncached QUIC sessions to reduce the initial handshake Probe Timeout"
                         + " (PTO) delay."),
+        Flag.baseFeature(NetFeatures.QUIC_SET_PRIORITY_TO_INTERNAL_STREAM),
         Flag.baseFeature(
                 NetFeatures.QUIC_SLOW_TIMER_BASED_ON_RTT,
                 "Enables the QUIC slow timer to be based on the network RTT"),

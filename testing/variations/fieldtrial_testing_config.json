@@ -13956,15 +13956,13 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_SpdyDrainFix",
+                    "name": "Enabled_All",
                     "enable_features": [
-                        "DrainSpdySessionSynchronouslyOnRemoteEndpointDisconnect",
-                        "NetTaskScheduler"
-                    ],
-                    "disable_features": [
-                        "NetTaskScheduler2",
                         "NetTaskSchedulerHostResolver",
-                        "NetworkServicePerPriorityTaskQueues"
+                        "NetTaskSchedulerQuic",
+                        "NetTaskSchedulerSimpleDiskCache",
+                        "NetworkServicePerPriorityTaskQueues",
+                        "QuicSetPriorityToInternalStream"
                     ]
                 }
             ]

@@ -57,6 +57,7 @@
 class GURL;
 
 namespace base {
+class SingleThreadTaskRunner;
 class Time;
 }
 
@@ -664,6 +665,12 @@ class NET_EXPORT HttpCache : public HttpTransactionFactory {
   static std::optional<std::string> GenerateCacheKeyInternal(
       const HttpRequestInfo& request,
       bool include_url);
+
+  // Returns the prioritized `base::SingleThreadTaskRunner` matching `priority`
+  // if `features::kNetTaskSchedulerHttpCache` is enabled. Falls back to the
+  // current default `base::SingleThreadTaskRunner`.
+  static const scoped_refptr<base::SingleThreadTaskRunner>& GetTaskRunner(
+      RequestPriority priority);
 
   // Generates a cache key for `request_info` and informs the backend it should
   // consider it used if it exists.

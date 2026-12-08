@@ -908,17 +908,7 @@ BASE_FEATURE_PARAM(bool,
 BASE_FEATURE(kNetworkServicePerPriorityTaskQueues,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kNetTaskScheduler2, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE_PARAM(bool,
-                   kNetTaskSchedulerHttpCache,
-                   &kNetTaskScheduler2,
-                   "http_cache",
-                   false);
-BASE_FEATURE_PARAM(bool,
-                   kNetTaskSchedulerHttpCacheTransaction,
-                   &kNetTaskScheduler2,
-                   "http_cache_transaction",
-                   false);
+BASE_FEATURE(kNetTaskSchedulerHttpCache, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enable by default with a 50ms additional delay on Desktop and Android based
 // on DelayMainJobFollowup experiment results. Keep disabled on iOS where it

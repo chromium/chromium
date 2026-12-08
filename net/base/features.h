@@ -911,12 +911,9 @@ NET_EXPORT BASE_DECLARE_FEATURE_PARAM(bool, kNetTaskSchedulerURLRequestJob);
 NET_EXPORT BASE_DECLARE_FEATURE_PARAM(bool,
                                       kNetTaskSchedulerURLRequestRedirectJob);
 
-NET_EXPORT BASE_DECLARE_FEATURE(kNetTaskScheduler2);
-NET_EXPORT BASE_DECLARE_FEATURE_PARAM(bool, kNetTaskSchedulerHttpCache);
-NET_EXPORT BASE_DECLARE_FEATURE_PARAM(bool,
-                                      kNetTaskSchedulerHttpCacheTransaction);
-
-
+// When enabled, `HttpCache` and `HttpCache::Transaction` use the Net Task
+// Scheduler.
+NET_EXPORT BASE_DECLARE_FEATURE(kNetTaskSchedulerHttpCache);
 
 // If enabled, we will add an additional delay to the main job in
 // HttpStreamFactoryJobController.
