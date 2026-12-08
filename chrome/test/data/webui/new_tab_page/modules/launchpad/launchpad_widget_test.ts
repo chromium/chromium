@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrButtonElement, DisableModuleEvent, LaunchpadAction, LaunchpadSourceReference, LaunchpadTask, LaunchpadWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
+import type {CrButtonElement, DisableModuleEvent, LaunchpadAction, LaunchpadPageRemote, LaunchpadSourceReference, LaunchpadTask, LaunchpadTasksGenerationMetadata, LaunchpadWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
 import {launchpadDescriptor, LaunchpadPageHandlerRemote, launchpadProxyFactory, LaunchpadTaskStatus, MAX_URLS_TO_OPEN_IN_TAB_GROUP, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
 import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://new-tab-page/new_tab_page.js';
 import {getAnnouncerInstance, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
@@ -13,6 +13,27 @@ import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {installMock} from '../../test_support.js';
+
+const FIXED_NOW_MS = Date.UTC(2026, 11, 4, 12, 0, 0);
+const INITIAL_LOAD_SHIMMER_DELAY_MS = 400;
+const RELATIVE_TIME_UPDATE_INTERVAL_MS = 60_000;
+
+function createMojoTime(timestampMs: number) {
+  return {
+    internalValue: BigInt(timestampMs) * 1000n + 11644473600000000n,
+  };
+}
+
+function createMetadata(
+    overrides: Partial<LaunchpadTasksGenerationMetadata> = {}):
+    LaunchpadTasksGenerationMetadata {
+  return {
+    isGenerating: false,
+    lastGenerationTime: null,
+    hasError: false,
+    ...overrides,
+  };
+}
 
 function createGmailRef(
     messageUrl: string, subject = 'Mail'): LaunchpadSourceReference {
@@ -81,19 +102,29 @@ function createTask(overrides: Partial<LaunchpadTask> = {}): LaunchpadTask {
 }
 
 suite('NewTabPageModulesLaunchpadWidgetTest', () => {
+  let callbackRemote: LaunchpadPageRemote;
   let handler: TestMock<LaunchpadPageHandlerRemote>&LaunchpadPageHandlerRemote;
   let windowProxy: TestMock<WindowProxy>;
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    loadTimeData.overrideValues({launchpadCanActOnWeb: false});
+    loadTimeData.overrideValues({
+      launchpadCanActOnWeb: false,
+      userGivenName: '',
+    });
     windowProxy = installMock(WindowProxy);
     windowProxy.setResultFor('now', 0);
+    windowProxy.setResultFor('currentTimeMs', FIXED_NOW_MS);
+    let nextTimerId = 1;
+    windowProxy.setResultMapperFor('setTimeout', () => nextTimerId++);
     handler = TestMock.fromClass(LaunchpadPageHandlerRemote);
+    handler.setResultFor(
+        'getTasks', Promise.resolve({tasks: [], metadata: createMetadata()}));
     handler.setResultFor(
         'openUrlsInTabGroup', Promise.resolve({success: true}));
     handler.setResultFor('runTask', Promise.resolve({success: true}));
-    const {instance} = launchpadProxyFactory.createForTest(handler);
+    const {instance, remote} = launchpadProxyFactory.createForTest(handler);
+    callbackRemote = remote;
     launchpadProxyFactory.setInstance(instance);
     // TODO(crbug.com/592754522): Stub ariaNotify() so force-accessibility
     // Linux builds (ATK < 2.50) do not hit a DCHECK in AXTree when layout
@@ -105,9 +136,30 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     const module =
         await launchpadDescriptor.initialize(0) as LaunchpadWidgetElement;
     assertTrue(!!module);
+    windowProxy.resetResolver('setTimeout');
+    windowProxy.resetResolver('clearTimeout');
     document.body.append(module);
     await microtasksFinished();
     return module;
+  }
+
+  async function pushTasks(tasks: LaunchpadTask[]) {
+    callbackRemote.onTasksChanged(tasks);
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+  }
+
+  async function pushMetadata(
+      overrides: Partial<LaunchpadTasksGenerationMetadata> = {}) {
+    callbackRemote.onTasksGenerationStateChanged(createMetadata(overrides));
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+  }
+
+  function findTimeoutCall(durationMs: number): [() => void, number]|undefined {
+    const calls =
+        windowProxy.getArgs('setTimeout') as Array<[() => void, number]>;
+    return calls.findLast(([, duration]) => duration === durationMs);
   }
 
   function normalizeText(element: HTMLElement): string {
@@ -117,6 +169,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
   test('shows zero state greeting and empty card by default', async () => {
     const module = await createLaunchpadWidget();
 
+    assertEquals(1, handler.getCallCount('getTasks'));
     assertTrue(isVisible(module.$.moduleHeader));
     assertEquals(
         loadTimeData.getString('modulesLaunchpadTitle'),
@@ -141,33 +194,42 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertFalse(isVisible(module.$.generatingCard));
     assertFalse(isVisible(module.$.taskList));
 
-    module.userName = 'Camille';
-    await microtasksFinished();
+    // Populated userGivenName from loadTimeData is trimmed into greeting.
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({userGivenName: '  Camille  '});
+    const namedModule = await createLaunchpadWidget();
     assertEquals(
-        'Hi Camille 👋 You’re all caught up', normalizeText(module.$.greeting));
+        'Hi Camille 👋 You’re all caught up',
+        normalizeText(namedModule.$.greeting));
 
-    module.userName = '   ';
-    await microtasksFinished();
-    assertEquals('You’re all caught up', normalizeText(module.$.greeting));
+    // Whitespace-only userGivenName falls back to anonymous greeting.
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({userGivenName: '   '});
+    const blankNameModule = await createLaunchpadWidget();
+    assertEquals(
+        'You’re all caught up', normalizeText(blankNameModule.$.greeting));
   });
 
   test(
       'renders task cards, populated greeting, and see more link', async () => {
         loadTimeData.overrideValues({launchpadCanActOnWeb: true});
-        const module = await createLaunchpadWidget();
         const singleTask: LaunchpadTask[] = [
           createTask({
             id: '1',
             title: 'Check in for your flight from LAX-OGG',
             description:
                 'Qatar Airways QR 572, confirmation ABJE48, passport required',
+            score: 0.9,
             actions: [createBrowserTaskAction(
                 'https://example.com/checkin', 'Check in for flight QR 572',
                 'Check-in')],
           }),
         ];
-        module.tasks = singleTask;
-        await microtasksFinished();
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: singleTask,
+          metadata: createMetadata(),
+        }));
+        const module = await createLaunchpadWidget();
 
         assertTrue(isVisible(module.$.greeting));
         assertEquals(
@@ -187,29 +249,37 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             'See more Chrome Launchpad to-dos',
             module.$.taskList.$.seeMoreLink.getAttribute('aria-label'));
 
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({
+          launchpadCanActOnWeb: true,
+          userGivenName: 'Camille',
+        });
         const tasks: LaunchpadTask[] = [
           ...singleTask,
           createTask({
             id: '2',
             title: 'RSVP to Maya\'s birthday party',
             description: 'Saturday, June 7 at 6 PM',
+            score: 0.8,
             actions: [createBrowserTaskAction(
                 'https://example.com/rsvp', 'RSVP to Maya birthday party',
                 'RSVP')],
           }),
         ];
-        module.userName = 'Camille';
-        module.tasks = tasks;
-        await microtasksFinished();
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+        const namedModule = await createLaunchpadWidget();
 
-        assertTrue(isVisible(module.$.greeting));
+        assertTrue(isVisible(namedModule.$.greeting));
         assertEquals(
             'Hi Camille 👋 You have 2 to-dos to catch up on',
-            normalizeText(module.$.greeting));
-        assertFalse(isVisible(module.$.emptyStateCard));
-        assertTrue(isVisible(module.$.taskList));
+            normalizeText(namedModule.$.greeting));
+        assertFalse(isVisible(namedModule.$.emptyStateCard));
+        assertTrue(isVisible(namedModule.$.taskList));
 
-        const items = module.$.taskList.shadowRoot.querySelectorAll(
+        const items = namedModule.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item');
         assertEquals(tasks.length, items.length);
 
@@ -250,41 +320,73 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
               item.$.moreActionsButton.getAttribute('aria-label'));
         }
 
-        const usageFired = eventToPromise('usage', module);
+        const usageFired = eventToPromise('usage', namedModule);
         const listenerOptions: AddEventListenerOptions = {once: true};
-        module.$.taskList.$.seeMoreLink.addEventListener(
+        namedModule.$.taskList.$.seeMoreLink.addEventListener(
             'click', e => e.preventDefault(), listenerOptions);
-        module.$.taskList.$.seeMoreLink.click();
+        namedModule.$.taskList.$.seeMoreLink.click();
         await usageFired;
 
-        module.tasks = [];
-        await microtasksFinished();
-        assertTrue(isVisible(module.$.greeting));
+        await pushTasks([]);
+        assertTrue(isVisible(namedModule.$.greeting));
         assertEquals(
             'Hi Camille 👋 You’re all caught up',
+            normalizeText(namedModule.$.greeting));
+        assertTrue(isVisible(namedModule.$.emptyStateCard));
+        assertFalse(isVisible(namedModule.$.taskList));
+      });
+
+  test(
+      'filters active tasks, sorts by score then title, and caps list at 3',
+      async () => {
+        const tasks: LaunchpadTask[] = [
+          createTask({id: 'low', title: 'Low Score', score: 0.2}),
+          createTask({
+            id: 'done',
+            title: 'Completed High Score',
+            status: LaunchpadTaskStatus.kCompleted,
+            score: 1.0,
+          }),
+          createTask({id: 'tie-b', title: 'Beta Task', score: 0.8}),
+          createTask({
+            id: 'dismissed',
+            title: 'Dismissed High Score',
+            status: LaunchpadTaskStatus.kDismissed,
+            score: 0.99,
+          }),
+          createTask({id: 'top', title: 'Top Priority', score: 0.95}),
+          createTask({id: 'tie-a', title: 'Alpha Task', score: 0.8}),
+          createTask({id: 'mid', title: 'Middle Score', score: 0.5}),
+        ];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+
+        const module = await createLaunchpadWidget();
+
+        // Greeting reflects all 5 active tasks, excluding completed/dismissed.
+        assertEquals(
+            'You have 5 to-dos to catch up on',
             normalizeText(module.$.greeting));
-        assertTrue(isVisible(module.$.emptyStateCard));
-        assertFalse(isVisible(module.$.taskList));
+        assertTrue(isVisible(module.$.taskList.$.seeMore));
+
+        const items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
+            'ntp-launchpad-task-item'));
+        assertEquals(3, items.length);
+        assertDeepEquals(
+            ['Top Priority', 'Alpha Task', 'Beta Task'],
+            items.map(item => item.$.title.textContent.trim()));
       });
 
   test('shows generating loading card while generating', async () => {
-    loadTimeData.overrideValues({launchpadCanActOnWeb: true});
-    const module = await createLaunchpadWidget();
-    const tasks: LaunchpadTask[] = [
-      createTask({
-        id: '1',
-        title: 'Check in for your flight from LAX-OGG',
-        description: 'Qatar Airways QR 572',
-        actions: [createBrowserTaskAction(
-            'https://example.com/checkin', 'Check in for flight', 'Check-in')],
-      }),
-    ];
     const announced =
         eventToPromise('cr-a11y-announcer-messages-sent', document.body);
-    module.tasks = tasks;
-    module.isRunningInitialGeneration = true;
-    module.isRefreshing = true;
-    await microtasksFinished();
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: [],
+      metadata: createMetadata({isGenerating: true}),
+    }));
+    const module = await createLaunchpadWidget();
 
     assertTrue(isVisible(module.$.moduleHeader));
     assertFalse(isVisible(module.$.headerActions));
@@ -302,26 +404,140 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertDeepEquals(
         ['Generating your to-dos…'], announcementEvent.detail.messages);
 
-    module.isRefreshing = false;
-    module.isRunningInitialGeneration = false;
-    await microtasksFinished();
+    // Receiving tasks before generation completes keeps the initial shimmer
+    // latched without flashing the refresh spinner or announcing again.
+    let extraAnnouncements = 0;
+    const onAnnouncement = () => {
+      extraAnnouncements++;
+    };
+    document.body.addEventListener(
+        'cr-a11y-announcer-messages-sent', onAnnouncement);
+    try {
+      const tasks: LaunchpadTask[] = [
+        createTask({
+          id: '1',
+          title: 'Check in for your flight from LAX-OGG',
+          description: 'Qatar Airways QR 572',
+        }),
+      ];
+      await pushTasks(tasks);
+      assertTrue(isVisible(module.$.generatingCard));
+      assertFalse(isVisible(module.$.refreshingStatus));
+      assertEquals(0, extraAnnouncements);
+
+      await pushMetadata({
+        isGenerating: false,
+        lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+      });
+    } finally {
+      document.body.removeEventListener(
+          'cr-a11y-announcer-messages-sent', onAnnouncement);
+    }
+
+    assertEquals(0, extraAnnouncements);
     assertTrue(isVisible(module.$.headerActions));
     assertTrue(isVisible(module.$.greeting));
     assertFalse(isVisible(module.$.generatingCard));
     assertTrue(isVisible(module.$.taskList));
+    assertEquals('Updated just now', normalizeText(module.$.updatedText));
   });
+
+  test(
+      'delays initial-load shimmer by 400ms to avoid warm-cache flash',
+      async () => {
+        // Fast warm-cache hit resolves before 400ms: no shimmer or
+        // announcement.
+        const fastResolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', fastResolver.promise);
+        let announcements = 0;
+        const onAnnouncement = () => {
+          announcements++;
+        };
+        document.body.addEventListener(
+            'cr-a11y-announcer-messages-sent', onAnnouncement);
+        try {
+          const fastModule = await createLaunchpadWidget();
+          assertTrue(isVisible(fastModule.$.moduleHeader));
+          assertFalse(isVisible(fastModule.$.headerActions));
+          assertFalse(isVisible(fastModule.$.greeting));
+          assertFalse(isVisible(fastModule.$.generatingCard));
+          assertFalse(isVisible(fastModule.$.emptyStateCard));
+          assertFalse(isVisible(fastModule.$.taskList));
+          assertTrue(!!findTimeoutCall(INITIAL_LOAD_SHIMMER_DELAY_MS));
+
+          fastResolver.resolve({
+            tasks: [createTask({id: 'warm-1', title: 'Warm Cache Task'})],
+            metadata: createMetadata(
+                {lastGenerationTime: createMojoTime(FIXED_NOW_MS)}),
+          });
+          await microtasksFinished();
+
+          assertEquals(0, announcements);
+          assertTrue(windowProxy.getCallCount('clearTimeout') >= 1);
+          assertFalse(isVisible(fastModule.$.generatingCard));
+          assertTrue(isVisible(fastModule.$.headerActions));
+          assertTrue(isVisible(fastModule.$.greeting));
+          assertTrue(isVisible(fastModule.$.taskList));
+        } finally {
+          document.body.removeEventListener(
+              'cr-a11y-announcer-messages-sent', onAnnouncement);
+        }
+
+        // Slow cold miss exceeding 400ms transitions into #generatingCard.
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const slowResolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', slowResolver.promise);
+
+        const slowModule = await createLaunchpadWidget();
+        assertFalse(isVisible(slowModule.$.generatingCard));
+
+        const shimmerTimeout = findTimeoutCall(INITIAL_LOAD_SHIMMER_DELAY_MS);
+        assertTrue(!!shimmerTimeout);
+        const announced =
+            eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+        shimmerTimeout[0]();
+        await microtasksFinished();
+
+        assertTrue(isVisible(slowModule.$.generatingCard));
+        assertFalse(isVisible(slowModule.$.headerActions));
+        const announcementEvent: CrA11yAnnouncerMessagesSentEvent =
+            await announced;
+        assertDeepEquals(
+            ['Generating your to-dos…'], announcementEvent.detail.messages);
+
+        slowResolver.resolve({
+          tasks: [createTask({id: 'cold-1', title: 'Cold Server Task'})],
+          metadata: createMetadata(
+              {lastGenerationTime: createMojoTime(FIXED_NOW_MS)}),
+        });
+        await microtasksFinished();
+        assertFalse(isVisible(slowModule.$.generatingCard));
+        assertTrue(isVisible(slowModule.$.taskList));
+      });
 
   test(
       'shows header refresh status and adapts layout across widths',
       async () => {
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [],
+          metadata: createMetadata({
+            lastGenerationTime: createMojoTime(FIXED_NOW_MS - 5 * 60 * 1000),
+          }),
+        }));
         const module = await createLaunchpadWidget();
-        module.lastUpdatedText = 'Updated 5m ago';
-        await microtasksFinished();
 
         for (const width of ['728px', '460px']) {
           module.style.width = width;
-          module.isRefreshing = false;
-          await microtasksFinished();
+          await pushMetadata({
+            isGenerating: false,
+            lastGenerationTime: createMojoTime(FIXED_NOW_MS - 5 * 60 * 1000),
+          });
 
           assertEquals('18px', getComputedStyle(module.$.greeting).fontSize);
           assertTrue(isVisible(module.$.updatedText));
@@ -331,8 +547,10 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
           const refreshAnnounced =
               eventToPromise('cr-a11y-announcer-messages-sent', document.body);
-          module.isRefreshing = true;
-          await microtasksFinished();
+          await pushMetadata({
+            isGenerating: true,
+            lastGenerationTime: createMojoTime(FIXED_NOW_MS - 5 * 60 * 1000),
+          });
 
           assertFalse(isVisible(module.$.updatedText));
           assertFalse(isVisible(module.$.refreshButton));
@@ -347,8 +565,10 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         for (const width of ['459px', '360px', '312px']) {
           module.style.width = width;
-          module.isRefreshing = false;
-          await microtasksFinished();
+          await pushMetadata({
+            isGenerating: false,
+            lastGenerationTime: createMojoTime(FIXED_NOW_MS - 5 * 60 * 1000),
+          });
 
           assertEquals('15px', getComputedStyle(module.$.greeting).fontSize);
           assertFalse(isVisible(module.$.updatedText));
@@ -356,8 +576,10 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
           const refreshAnnounced =
               eventToPromise('cr-a11y-announcer-messages-sent', document.body);
-          module.isRefreshing = true;
-          await microtasksFinished();
+          await pushMetadata({
+            isGenerating: true,
+            lastGenerationTime: createMojoTime(FIXED_NOW_MS - 5 * 60 * 1000),
+          });
 
           assertTrue(isVisible(module.$.refreshingStatus));
           assertTrue(isVisible(module.$.refreshSpinner));
@@ -368,14 +590,260 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         }
       });
 
+  test(
+      'formats relative timestamps, handles null or invalid times, and ticks ' +
+          'every 60s',
+      async () => {
+        const module = await createLaunchpadWidget();
+        assertFalse(isVisible(module.$.updatedText));
+
+        // Null and out-of-range Mojo timestamps keep updatedText hidden.
+        for (const invalidTime
+                 of [null,
+                     {internalValue: 0n},
+                     {internalValue: -1n},
+                     {internalValue: 9223372036854775807n},
+        ]) {
+          await pushMetadata({lastGenerationTime: invalidTime});
+          assertFalse(isVisible(module.$.updatedText));
+        }
+
+        // Valid timestamps format compactly and tick on the 60s timer.
+        await pushMetadata({lastGenerationTime: createMojoTime(FIXED_NOW_MS)});
+        assertEquals('Updated just now', normalizeText(module.$.updatedText));
+
+        const tickTimer = findTimeoutCall(RELATIVE_TIME_UPDATE_INTERVAL_MS);
+        assertTrue(!!tickTimer);
+        windowProxy.setResultFor('currentTimeMs', FIXED_NOW_MS + 60 * 1000);
+        tickTimer[0]();
+        await microtasksFinished();
+        assertEquals('Updated 1m ago', normalizeText(module.$.updatedText));
+
+        // Hour and day formatting.
+        windowProxy.setResultFor('currentTimeMs', FIXED_NOW_MS);
+        await pushMetadata({
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 60 * 1000),
+        });
+        assertEquals('Updated 2h ago', normalizeText(module.$.updatedText));
+
+        await pushMetadata({
+          lastGenerationTime:
+              createMojoTime(FIXED_NOW_MS - 3 * 24 * 60 * 60 * 1000),
+        });
+        assertEquals('Updated 3d ago', normalizeText(module.$.updatedText));
+      });
+
+  test(
+      'ignores stale getTasks replies across observer updates and disconnect',
+      async () => {
+        const getTasksResolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', getTasksResolver.promise);
+        const module = await createLaunchpadWidget();
+
+        // Observer delivers live tasks and metadata before getTasks resolves.
+        await pushTasks([createTask({id: 'live-1', title: 'Live Task'})]);
+        await pushMetadata({
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+        });
+        assertTrue(isVisible(module.$.taskList));
+        assertEquals(
+            'Live Task',
+            module.$.taskList.shadowRoot
+                .querySelector(
+                    'ntp-launchpad-task-item')!.$.title.textContent.trim());
+
+        // Stale getTasks resolution must not clobber live state.
+        getTasksResolver.resolve({
+          tasks: [createTask({id: 'stale-1', title: 'Stale Task'})],
+          metadata: createMetadata({lastGenerationTime: null}),
+        });
+        await microtasksFinished();
+        assertEquals(
+            'Live Task',
+            module.$.taskList.shadowRoot
+                .querySelector(
+                    'ntp-launchpad-task-item')!.$.title.textContent.trim());
+        assertEquals('Updated just now', normalizeText(module.$.updatedText));
+
+        // Disconnect removes observer listeners and cancels pending 60s timer.
+        windowProxy.resetResolver('clearTimeout');
+        module.remove();
+        assertEquals(1, windowProxy.getCallCount('clearTimeout'));
+
+        await pushTasks([createTask({id: 'after-1', title: 'After Remove'})]);
+        assertEquals(
+            'Live Task',
+            module.$.taskList.shadowRoot
+                .querySelector(
+                    'ntp-launchpad-task-item')!.$.title.textContent.trim());
+      });
+
+  test(
+      'suppresses refresh spinner announcement while awaiting initial load',
+      async () => {
+        const getTasksResolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', getTasksResolver.promise);
+        const module = await createLaunchpadWidget();
+        assertFalse(isVisible(module.$.headerActions));
+
+        // Observer reports an in-place refresh while getTasks() is still
+        // pending: #headerActions is hidden so no refresh announcement fires,
+        // and exceeding the 400ms delay announces only initial generation.
+        const shimmerAnnounced =
+            eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+        await pushMetadata({
+          isGenerating: true,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+        });
+        assertFalse(isVisible(module.$.headerActions));
+        assertFalse(isVisible(module.$.refreshingStatus));
+
+        const shimmerTimeout = findTimeoutCall(INITIAL_LOAD_SHIMMER_DELAY_MS);
+        assertTrue(!!shimmerTimeout);
+        shimmerTimeout[0]();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.generatingCard));
+        const shimmerEvent: CrA11yAnnouncerMessagesSentEvent =
+            await shimmerAnnounced;
+        assertDeepEquals(
+            ['Generating your to-dos…'], shimmerEvent.detail.messages);
+
+        // Once getTasks() resolves while still generating, the header becomes
+        // visible and announces the active refresh once.
+        const refreshAnnounced =
+            eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+        getTasksResolver.resolve({
+          tasks: [createTask({id: 'cached-1', title: 'Cached Task'})],
+          metadata: createMetadata({
+            isGenerating: true,
+            lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+          }),
+        });
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.headerActions));
+        assertTrue(isVisible(module.$.refreshingStatus));
+        const refreshEvent: CrA11yAnnouncerMessagesSentEvent =
+            await refreshAnnounced;
+        assertDeepEquals(['Refreshing to-dos'], refreshEvent.detail.messages);
+      });
+
+  test(
+      'defers initial vs refresh latching until getTasks resolves',
+      async () => {
+        // Early {isGenerating: true, lastGenerationTime: null} before
+        // getTasks() resolves must not prematurely latch 'initial' and hide
+        // cached tasks behind #generatingCard.
+        const cachedResolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', cachedResolver.promise);
+        const module = await createLaunchpadWidget();
+        assertFalse(isVisible(module.$.generatingCard));
+
+        const refreshAnnounced =
+            eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+        await pushMetadata({isGenerating: true, lastGenerationTime: null});
+        assertFalse(isVisible(module.$.generatingCard));
+        assertFalse(isVisible(module.$.headerActions));
+        assertFalse(isVisible(module.$.refreshingStatus));
+
+        cachedResolver.resolve({
+          tasks: [createTask({id: 'cached-1', title: 'Cached Task'})],
+          metadata:
+              createMetadata({isGenerating: true, lastGenerationTime: null}),
+        });
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.generatingCard));
+        assertTrue(isVisible(module.$.taskList));
+        assertTrue(isVisible(module.$.headerActions));
+        assertTrue(isVisible(module.$.refreshingStatus));
+        const refreshEvent: CrA11yAnnouncerMessagesSentEvent =
+            await refreshAnnounced;
+        assertDeepEquals(['Refreshing to-dos'], refreshEvent.detail.messages);
+
+        // When getTasks() resolves with an empty cache and null timestamp, the
+        // deferred cycle latches to 'initial' and shows #generatingCard.
+        module.remove();
+        const emptyResolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', emptyResolver.promise);
+        const emptyModule = await createLaunchpadWidget();
+
+        const initialAnnounced =
+            eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+        await pushMetadata({isGenerating: true, lastGenerationTime: null});
+        assertFalse(isVisible(emptyModule.$.generatingCard));
+
+        emptyResolver.resolve({
+          tasks: [],
+          metadata:
+              createMetadata({isGenerating: true, lastGenerationTime: null}),
+        });
+        await microtasksFinished();
+        assertTrue(isVisible(emptyModule.$.generatingCard));
+        assertFalse(isVisible(emptyModule.$.headerActions));
+        assertFalse(isVisible(emptyModule.$.taskList));
+        const initialEvent: CrA11yAnnouncerMessagesSentEvent =
+            await initialAnnounced;
+        assertDeepEquals(
+            ['Generating your to-dos…'], initialEvent.detail.messages);
+      });
+
+  test(
+      'recovers from getTasks failure and ignores late rejection after remove',
+      async () => {
+        const getTasksResolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', getTasksResolver.promise);
+        const module = await createLaunchpadWidget();
+        const shimmerTimeout = findTimeoutCall(INITIAL_LOAD_SHIMMER_DELAY_MS);
+        assertTrue(!!shimmerTimeout);
+        shimmerTimeout[0]();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.generatingCard));
+
+        getTasksResolver.reject(new Error('Mojo failure'));
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.headerActions));
+        assertTrue(isVisible(module.$.greeting));
+        assertTrue(isVisible(module.$.emptyStateCard));
+        assertFalse(isVisible(module.$.generatingCard));
+
+        // Disconnect while initial fetch + 400ms shimmer timer are in flight.
+        module.remove();
+        const pendingResolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', pendingResolver.promise);
+        const removedModule = await createLaunchpadWidget();
+        windowProxy.resetResolver('clearTimeout');
+        removedModule.remove();
+        assertTrue(windowProxy.getCallCount('clearTimeout') >= 1);
+        pendingResolver.reject(new Error('Late failure'));
+        await microtasksFinished();
+        assertFalse(isVisible(removedModule.$.generatingCard));
+      });
+
   test('renders structured action labels and autobrowse gating', async () => {
-    const module = await createLaunchpadWidget();
-    const tasks: LaunchpadTask[] = [
+    const firstBatch: LaunchpadTask[] = [
       createTask({
         id: 'human-custom',
         title: 'Register Breville espresso machine recall',
         description:
             'Model 1G2G heating element recall, qualifies for free replacement',
+        score: 0.9,
         actions: [createHumanAction(
             'https://example.com/recall', '  Register now  ')],
       }),
@@ -383,19 +851,43 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         id: 'human-default',
         title: 'Pay electricity bill',
         description: 'Due Friday',
+        score: 0.8,
         actions: [createHumanAction('https://example.com/bill', '   ')],
       }),
       createTask({
         id: 'refs-single',
         title: 'Review single email',
+        score: 0.7,
         actions: [createViewReferencesAction([
           createGmailRef('https://mail.google.com/mail/u/0/#inbox/1'),
           createHistoryRef('chrome://settings'),
         ])],
       }),
+    ];
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: firstBatch,
+      metadata: createMetadata(),
+    }));
+    const module = await createLaunchpadWidget();
+
+    let items = module.$.taskList.shadowRoot.querySelectorAll(
+        'ntp-launchpad-task-item');
+    assertEquals(3, items.length);
+    const firstExpectedLabels = ['Register now', 'Open tab', 'Open tab'];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]!;
+      assertTrue(isVisible(item.$.taskActions));
+      assertTrue(isVisible(item.$.ctaButton));
+      assertEquals(firstExpectedLabels[i], item.$.ctaButton.textContent.trim());
+      assertEquals(firstExpectedLabels[i], item.$.ctaButton.title);
+      assertEquals(null, item.shadowRoot.querySelector('#autoBrowseButton'));
+    }
+
+    const secondBatch: LaunchpadTask[] = [
       createTask({
         id: 'refs-multi',
         title: 'Plan trip',
+        score: 0.9,
         actions: [createViewReferencesAction([
           createGmailRef('https://mail.google.com/mail/u/0/#inbox/2'),
           createHistoryRef('https://example.com/hotels'),
@@ -405,6 +897,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       createTask({
         id: 'refs-custom',
         title: 'Review sources',
+        score: 0.8,
         actions: [createViewReferencesAction(
             [
               createHistoryRef('https://example.com/a'),
@@ -415,31 +908,24 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       createTask({
         id: 'browser-task',
         title: 'Book apartment tour',
+        score: 0.7,
         actions: [createBrowserTaskAction(
             'https://example.com/tour', 'Book an apartment tour', '')],
       }),
     ];
-    module.tasks = tasks;
-    await microtasksFinished();
+    await pushTasks(secondBatch);
 
-    const items = module.$.taskList.shadowRoot.querySelectorAll(
+    items = module.$.taskList.shadowRoot.querySelectorAll(
         'ntp-launchpad-task-item');
-    assertEquals(6, items.length);
-
-    const expectedLabels = [
-      'Register now',
-      'Open tab',
-      'Open tab',
-      'Open tabs',
-      'Open sources',
-      'Open tab',
-    ];
+    assertEquals(3, items.length);
+    const secondExpectedLabels = ['Open tabs', 'Open sources', 'Open tab'];
     for (let i = 0; i < items.length; i++) {
       const item = items[i]!;
       assertTrue(isVisible(item.$.taskActions));
       assertTrue(isVisible(item.$.ctaButton));
-      assertEquals(expectedLabels[i], item.$.ctaButton.textContent.trim());
-      assertEquals(expectedLabels[i], item.$.ctaButton.title);
+      assertEquals(
+          secondExpectedLabels[i], item.$.ctaButton.textContent.trim());
+      assertEquals(secondExpectedLabels[i], item.$.ctaButton.title);
       // With launchpadCanActOnWeb=false, autobrowse is hidden for all actions.
       assertEquals(null, item.shadowRoot.querySelector('#autoBrowseButton'));
     }
@@ -450,17 +936,18 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       createTask({
         id: 'human-with-ab-enabled',
         title: 'Pay bill',
+        score: 0.9,
         actions: [createHumanAction('https://example.com/bill', 'Pay')],
       }),
       createTask({
         id: 'browser-with-ab-enabled',
         title: 'Book apartment tour',
+        score: 0.8,
         actions: [createBrowserTaskAction(
             'https://example.com/tour', 'Book an apartment tour', 'Book')],
       }),
     ];
-    module.tasks = updatedTasks;
-    await microtasksFinished();
+    await pushTasks(updatedTasks);
 
     const updatedItems = module.$.taskList.shadowRoot.querySelectorAll(
         'ntp-launchpad-task-item');
@@ -473,7 +960,6 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
   });
 
   test('invokes HumanAction via WindowProxy and fires usage', async () => {
-    const module = await createLaunchpadWidget();
     const tasks: LaunchpadTask[] = [
       createTask({
         id: 'human-click',
@@ -482,8 +968,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             [createHumanAction('https://example.com/recall', 'Register now')],
       }),
     ];
-    module.tasks = tasks;
-    await microtasksFinished();
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks,
+      metadata: createMetadata(),
+    }));
+    const module = await createLaunchpadWidget();
 
     const item =
         module.$.taskList.shadowRoot.querySelector('ntp-launchpad-task-item')!;
@@ -499,11 +988,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       'invokes ViewReferencesAction directly for one URL and via ' +
           'openUrlsInTabGroup with fallback for multiple URLs',
       async () => {
-        const module = await createLaunchpadWidget();
         const tasks: LaunchpadTask[] = [
           createTask({
             id: 'refs-single',
             title: 'Review single email',
+            score: 0.9,
             actions: [createViewReferencesAction([
               createGmailRef('https://mail.google.com/mail/u/0/#inbox/1'),
               createHistoryRef('https://mail.google.com/mail/u/0/#inbox/1'),
@@ -513,6 +1002,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           createTask({
             id: 'refs-multi',
             title: 'Plan trip',
+            score: 0.8,
             actions: [createViewReferencesAction([
               createGmailRef('https://mail.google.com/mail/u/0/#inbox/2'),
               createHistoryRef('https://example.com/hotels'),
@@ -523,14 +1013,18 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           createTask({
             id: 'refs-empty-title',
             title: '   ',
+            score: 0.7,
             actions: [createViewReferencesAction([
               createHistoryRef('https://example.com/a'),
               createHistoryRef('https://example.com/b'),
             ])],
           }),
         ];
-        module.tasks = tasks;
-        await microtasksFinished();
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+        const module = await createLaunchpadWidget();
 
         const items = module.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item');
@@ -597,8 +1091,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             actions: [createViewReferencesAction(manyRefs)],
           }),
         ];
-        module.tasks = manyTasks;
-        await microtasksFinished();
+        await pushTasks(manyTasks);
 
         handler.resetResolver('openUrlsInTabGroup');
         handler.setResultFor(
@@ -620,7 +1113,6 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
   test('invokes BrowserTaskAction CTA and runTask', async () => {
     loadTimeData.overrideValues({launchpadCanActOnWeb: true});
-    const module = await createLaunchpadWidget();
     const tasks: LaunchpadTask[] = [
       createTask({
         id: 'ab-1',
@@ -630,8 +1122,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             'Book an apartment tour at https://example.com/tour', 'Book')],
       }),
     ];
-    module.tasks = tasks;
-    await microtasksFinished();
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks,
+      metadata: createMetadata(),
+    }));
+    const module = await createLaunchpadWidget();
 
     const item =
         module.$.taskList.shadowRoot.querySelector('ntp-launchpad-task-item')!;
@@ -646,15 +1141,13 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertFalse(autoBrowseButton.disabled);
 
     // Disabled while parent widget is refreshing (disableRunTask=true).
-    module.isRefreshing = true;
-    await microtasksFinished();
+    await pushMetadata({isGenerating: true});
     assertTrue(autoBrowseButton.disabled);
     autoBrowseButton.click();
     await microtasksFinished();
     assertEquals(0, handler.getCallCount('runTask'));
 
-    module.isRefreshing = false;
-    await microtasksFinished();
+    await pushMetadata({isGenerating: false});
     assertFalse(autoBrowseButton.disabled);
 
     // In-flight runTask invocation disables button and blocks duplicate clicks
@@ -688,40 +1181,59 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
   test('hides taskActions when actions are empty or invalid', async () => {
     loadTimeData.overrideValues({launchpadCanActOnWeb: true});
-    const module = await createLaunchpadWidget();
-    const tasks: LaunchpadTask[] = [
-      createTask({id: 'empty', title: 'No actions', actions: []}),
+    const firstBatch: LaunchpadTask[] = [
+      createTask({id: 'empty', title: 'No actions', score: 0.9, actions: []}),
       createTask({
         id: 'bad-human',
         title: 'Bad human URL',
+        score: 0.8,
         actions: [createHumanAction('javascript:alert(1)', 'Click')],
       }),
       createTask({
         id: 'bad-refs',
         title: 'Bad refs',
+        score: 0.7,
         actions: [createViewReferencesAction([
           createHistoryRef('chrome://settings'),
         ])],
       }),
+    ];
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: firstBatch,
+      metadata: createMetadata(),
+    }));
+    const module = await createLaunchpadWidget();
+
+    let items = module.$.taskList.shadowRoot.querySelectorAll(
+        'ntp-launchpad-task-item');
+    assertEquals(3, items.length);
+    for (const item of items) {
+      assertFalse(isVisible(item.$.taskActions));
+      assertEquals(null, item.shadowRoot.querySelector('#autoBrowseButton'));
+      assertFalse(isVisible(item.$.ctaButton));
+    }
+
+    const secondBatch: LaunchpadTask[] = [
       createTask({
         id: 'empty-prompt',
         title: 'Empty browser task prompt',
+        score: 0.9,
         actions:
             [createBrowserTaskAction('https://example.com/ok', '   ', 'Run')],
       }),
       createTask({
         id: 'bad-ab-url',
         title: 'Bad browser task URL',
+        score: 0.8,
         actions:
             [createBrowserTaskAction('file:///etc/passwd', 'Run task', 'Run')],
       }),
     ];
-    module.tasks = tasks;
-    await microtasksFinished();
+    await pushTasks(secondBatch);
 
-    const items = module.$.taskList.shadowRoot.querySelectorAll(
+    items = module.$.taskList.shadowRoot.querySelectorAll(
         'ntp-launchpad-task-item');
-    assertEquals(5, items.length);
+    assertEquals(2, items.length);
     for (const item of items) {
       assertFalse(isVisible(item.$.taskActions));
       assertEquals(null, item.shadowRoot.querySelector('#autoBrowseButton'));
@@ -731,7 +1243,6 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
   test('preserves special characters in task title aria-labels', async () => {
     loadTimeData.overrideValues({launchpadCanActOnWeb: true});
-    const module = await createLaunchpadWidget();
     const title = '<CLOH< Check in & confirm';
     const tasks: LaunchpadTask[] = [
       createTask({
@@ -742,8 +1253,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             'https://example.com/open', 'Check in & confirm', 'Open')],
       }),
     ];
-    module.tasks = tasks;
-    await microtasksFinished();
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks,
+      metadata: createMetadata(),
+    }));
+    const module = await createLaunchpadWidget();
 
     const item =
         module.$.taskList.shadowRoot.querySelector('ntp-launchpad-task-item')!;
@@ -764,12 +1278,12 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       'adapts task card layout and reading flow across responsive widths',
       async () => {
         loadTimeData.overrideValues({launchpadCanActOnWeb: true});
-        const module = await createLaunchpadWidget();
         const tasks: LaunchpadTask[] = [
           createTask({
             id: '7',
             title: 'Book Grandview Complex apartment tour on Zillow',
             description: '2BR/2BA matches your saved filters, Fri 2:00 PM open',
+            score: 0.9,
             actions: [createBrowserTaskAction(
                 'https://example.com/zillow', 'Book apartment tour',
                 'A very long localized call to action label that must ' +
@@ -779,13 +1293,17 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             id: '8',
             title: 'Check in for your flight from LAX-OGG',
             description: 'Qatar Airways QR 572, confirmation ABJE48',
+            score: 0.8,
             actions: [createBrowserTaskAction(
                 'https://example.com/flight', 'Check in for flight',
                 'Another long localized call to action label that truncates')],
           }),
         ];
-        module.tasks = tasks;
-        await microtasksFinished();
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+        const module = await createLaunchpadWidget();
 
         const items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item'));
