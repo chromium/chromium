@@ -35,6 +35,16 @@ export function getHtml(this: SettingsDictationPageElement) {
           @shortcut-updated="${this.onShortcutUpdated_}">
       </cr-shortcut-input>
     </div>
+    ${this.showOnDeviceSetting_ ? html`
+      <settings-toggle-button id="useOnDeviceModel" class="hr"
+          pref-key="browser.voice_typing_on_device_enabled"
+          label="$i18n{dictationOnDeviceLabel}"
+          sub-label="${this.onDeviceSublabel_}"
+          sub-label-with-link="${this.onDeviceSublabelWithLink_}"
+          ?disabled="${!this.isOnDeviceSupported_}"
+          @sub-label-link-clicked="${this.onOnDeviceSubLabelLinkClicked_}">
+      </settings-toggle-button>
+    ` : ''}
   </div>
 </settings-subpage>
 <!--_html_template_end_-->`;

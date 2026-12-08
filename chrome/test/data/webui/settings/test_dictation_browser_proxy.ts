@@ -9,11 +9,13 @@ export class TestDictationBrowserProxy extends TestBrowserProxy implements
     DictationBrowserProxy {
   private setDictationShortcutResult_: boolean = true;
   private dictationShortcut_: string = '';
+  private onDeviceModelSupported_: boolean = false;
 
   constructor() {
     super([
       'getDictationShortcut',
       'setDictationShortcut',
+      'getOnDeviceModelSupported',
     ]);
   }
 
@@ -30,11 +32,20 @@ export class TestDictationBrowserProxy extends TestBrowserProxy implements
     return Promise.resolve(this.setDictationShortcutResult_);
   }
 
+  getOnDeviceModelSupported(): Promise<boolean> {
+    this.methodCalled('getOnDeviceModelSupported');
+    return Promise.resolve(this.onDeviceModelSupported_);
+  }
+
   setDictationShortcutResult(result: boolean) {
     this.setDictationShortcutResult_ = result;
   }
 
   setDictationShortcutValue(shortcut: string) {
     this.dictationShortcut_ = shortcut;
+  }
+
+  setOnDeviceModelSupported(supported: boolean) {
+    this.onDeviceModelSupported_ = supported;
   }
 }

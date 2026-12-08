@@ -4224,4 +4224,15 @@
   <message name="IDS_SETTINGS_DICTATION_SHORTCUT_CLEAR_LABEL" translateable="false" desc="Accessibility label for the clear keyboard shortcut button icon.">
     Clear keyboard shortcut
   </message>
+  <message name="IDS_SETTINGS_DICTATION_ON_DEVICE_LABEL" translateable="false" desc="Label for the toggle to use an on-device speech recognition model in Dictation settings page.">
+    Use on-device model
+  </message>
+  <message name="IDS_SETTINGS_DICTATION_ON_DEVICE_SUBLABEL" translateable="false" desc="Sublabel for the toggle to use an on-device speech recognition model in Dictation settings page.">
+    Turning this on will download a local Live Caption and Transcription Model.
+  </message>
+  <if expr="_google_chrome">
+    <message name="IDS_SETTINGS_DICTATION_ON_DEVICE_SUBLABEL_WITH_LINK" translateable="false" desc="Sublabel with a link to On-device AI settings for the toggle to use an on-device speech recognition model in Dictation settings page.">
+      Turning this on will download a local Live Caption and Transcription Model. You can manage all your on-device models <ph name="BEGIN_LINK">&lt;a href="$1"&gt;</ph>here<ph name="END_LINK">&lt;/a&gt;</ph>.
+    </message>
+  </if>
 </grit-part>

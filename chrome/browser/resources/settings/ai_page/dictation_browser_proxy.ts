@@ -10,6 +10,7 @@ import {sendWithPromise} from 'chrome://resources/js/cr.js';
 export interface DictationBrowserProxy {
   getDictationShortcut(): Promise<string>;
   setDictationShortcut(shortcut: string): Promise<boolean>;
+  getOnDeviceModelSupported(): Promise<boolean>;
 }
 
 /**
@@ -22,6 +23,10 @@ export class DictationBrowserProxyImpl implements DictationBrowserProxy {
 
   setDictationShortcut(shortcut: string): Promise<boolean> {
     return sendWithPromise('setDictationShortcut', shortcut);
+  }
+
+  getOnDeviceModelSupported(): Promise<boolean> {
+    return sendWithPromise('getOnDeviceModelSupported');
   }
 
   static getInstance(): DictationBrowserProxy {

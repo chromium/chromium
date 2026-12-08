@@ -691,6 +691,10 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
   bool show_dictation_control =
       dictation_keyed_service &&
       dictation_keyed_service->ShouldShowSettingsPage();
+  html_source->AddBoolean(
+      "showDictationOnDeviceSetting",
+      show_dictation_control &&
+          base::FeatureList::IsEnabled(dictation::kDictationOnDeviceSetting));
 
   std::pair<const std::string_view, bool> optimization_guide_features[] = {
       {"showComposeControl", compose_visible},
