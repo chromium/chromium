@@ -1829,7 +1829,7 @@ deps = {
   },
 
   'src/docs/website': {
-    'url': Var('chromium_git') + '/website.git' + '@' + '235d921ed7d5fc845744b745ca4673bac975994c',
+    'url': Var('chromium_git') + '/website.git' + '@' + '9881154718b307cee53492b146681bbafecbd6c7',
   },
 
   'src/ios/third_party/earl_grey2/src': {
