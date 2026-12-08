@@ -27,15 +27,10 @@ MediaDrmOriginIdManagerFactory* MediaDrmOriginIdManagerFactory::GetInstance() {
 }
 
 MediaDrmOriginIdManagerFactory::MediaDrmOriginIdManagerFactory()
-    // No service for Incognito mode.
+    // No service for Incognito or Guest mode.
     : ProfileKeyedServiceFactory(
           "MediaDrmOriginIdManager",
-          ProfileSelections::Builder()
-              .WithRegular(ProfileSelection::kOriginalOnly)
-              // TODO(crbug.com/40257657): Check if this service is needed in
-              // Guest mode.
-              .WithGuest(ProfileSelection::kOriginalOnly)
-              .Build()) {}
+          ProfileSelections::BuildForRegularProfile()) {}
 
 MediaDrmOriginIdManagerFactory::~MediaDrmOriginIdManagerFactory() = default;
 
