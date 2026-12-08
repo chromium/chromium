@@ -88,9 +88,9 @@ class InputStateModel {
   void Initialize();
 
   // Updates the searchbox configuration. If `config` contains new or updated
-  // configuration, repopulates allowed tools, models, and inputs, and notifies
-  // subscribers. Returns true if the configuration changed and subscribers
-  // were notified.
+  // configuration, or clears a previously populated configuration, repopulates
+  // allowed tools, models, and inputs, and notifies subscribers. Returns true
+  // if the configuration changed and subscribers were notified.
   bool UpdateConfig(const omnibox::SearchboxConfig& config);
 
   // Updates the identity state and re-evaluates allowed and disabled inputs

@@ -2762,4 +2762,43 @@ TEST_F(InputStateModelDynamicAimTest, GetFulfillmentDecision) {
   EXPECT_EQ(decision.url_params, (UrlParams{{"udm", "50"}}));
 }
 
+TEST_F(InputStateModelTest, UpdateConfig_PopulatedToEmptyClearsState) {
+  omnibox::SearchboxConfig populated_config;
+  populated_config.mutable_rule_set();
+  populated_config.add_model_configs()->set_model(
+      omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+  populated_config.add_tool_configs()->set_tool(
+      omnibox::ToolMode::TOOL_MODE_CANVAS);
+
+  auto model = std::make_unique<InputStateModel>(
+      session_handle_, populated_config, active_url_,
+      /*is_off_the_record=*/false, /*is_signed_in=*/false,
+      /*browser_identity_matches_aim_identity=*/false);
+  model->SetActiveTool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  ASSERT_TRUE(model->has_valid_config());
+  ASSERT_EQ(model->GetInputState().active_tool,
+            omnibox::ToolMode::TOOL_MODE_CANVAS);
+
+  int notify_count = 0;
+  base::CallbackListSubscription subscription =
+      model->Subscribe(base::BindRepeating(
+          [](int* count, const InputState&) { (*count)++; }, &notify_count));
+
+  // Transitioning from populated to empty clears tools and models.
+  omnibox::SearchboxConfig empty_config;
+  EXPECT_TRUE(model->UpdateConfig(empty_config));
+  EXPECT_EQ(1, notify_count);
+  EXPECT_FALSE(model->has_valid_config());
+  EXPECT_TRUE(model->GetInputState().allowed_tools.empty());
+  EXPECT_TRUE(model->GetInputState().allowed_models.empty());
+  EXPECT_EQ(model->GetInputState().active_tool,
+            omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  EXPECT_EQ(model->GetInputState().active_model,
+            omnibox::ModelMode::MODEL_MODE_UNSPECIFIED);
+
+  // A subsequent empty to empty update remains a no-op.
+  EXPECT_FALSE(model->UpdateConfig(empty_config));
+  EXPECT_EQ(1, notify_count);
+}
+
 }  // namespace contextual_search

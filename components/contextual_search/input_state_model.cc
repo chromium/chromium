@@ -403,11 +403,12 @@ void InputStateModel::SetDrivePickerAvailable(bool available) {
 }
 
 bool InputStateModel::UpdateConfig(const SearchboxConfig& config) {
-  if (!IsConfigPopulated(&config)) {
+  const bool is_populated = IsConfigPopulated(&config);
+  if (!is_populated && !has_valid_config_) {
     return false;
   }
   std::string serialized = config.SerializeAsString();
-  if (has_valid_config_ && serialized == serialized_config_) {
+  if (is_populated && has_valid_config_ && serialized == serialized_config_) {
     return false;
   }
 
