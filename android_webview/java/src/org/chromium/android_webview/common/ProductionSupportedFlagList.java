@@ -784,6 +784,10 @@ public final class ProductionSupportedFlagList {
                 "Enables the Happy Eyeballs slow timer to be based on the network RTT"),
         Flag.baseFeature(ContentFeatures.ISOLATES_PRIORITY_USE_PROCESS_PRIORITY),
         Flag.baseFeature(
+                ContentFeatures.ISOLATES_PRIORITY_USER_VISIBLE_AS_BEST_EFFORT,
+                "Maps user-visible process priority to best-effort V8 isolate priority when"
+                        + " IsolatesPriorityUseProcessPriority is enabled."),
+        Flag.baseFeature(
                 "KeepChildProcessAfterIPCReset",
                 "When enabled, child process will not terminate itself when IPC is reset."),
         Flag.baseFeature(
