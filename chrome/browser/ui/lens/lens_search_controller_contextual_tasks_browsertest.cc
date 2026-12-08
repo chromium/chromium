@@ -16,6 +16,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
@@ -1319,9 +1320,20 @@ class ContextualTasksLensInteractionWebUiComposeboxBrowserTest
   }
 };
 
+// This test turns off the rearchitecture flags, so the Contextual Tasks WebUI
+// runs its legacy composebox app. On Linux ASan that page takes 12-35 seconds
+// to load and the test takes 40-90 seconds, so it hits the 90 second test
+// launcher timeout.
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_SubsequentRegionSelectionFromComposeboxAddsVisualSelection \
+  DISABLED_SubsequentRegionSelectionFromComposeboxAddsVisualSelection
+#else
+#define MAYBE_SubsequentRegionSelectionFromComposeboxAddsVisualSelection \
+  SubsequentRegionSelectionFromComposeboxAddsVisualSelection
+#endif
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksLensInteractionWebUiComposeboxBrowserTest,
-    SubsequentRegionSelectionFromComposeboxAddsVisualSelection) {
+    MAYBE_SubsequentRegionSelectionFromComposeboxAddsVisualSelection) {
   // Wait for the page to be painted to prevent flakiness when screenshotting.
   WaitForPaint();
 
