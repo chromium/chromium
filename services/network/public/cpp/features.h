@@ -459,6 +459,34 @@ BASE_DECLARE_FEATURE(kEnforceStorageAccessApiRestrictions);
 COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
 BASE_DECLARE_FEATURE(kStageNetToMojoBuffer);
 
+// Primary kill-switch and rollout feature for Moderation of unLinkable
+// Endorsements (MoLE):
+// https://github.com/Moderation-of-unLinkable-Endorsements
+// https://chromestatus.com/feature/5159473248337920
+COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+BASE_DECLARE_FEATURE(kMole);
+
+// Duration for which a site's moderator binding is locked in.
+// TODO(crbug.com/592296875): Finalize min/max lock-in duration bounds before
+// Origin Trial.
+COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kMoleLockInDuration);
+
+// Maximum number of active moderators allowed per site.
+// TODO(crbug.com/592296875): Enforce the joint Private State Token + MOLE
+// provider slot cap (<= 2 combined per top-level site) before Origin Trial.
+COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+BASE_DECLARE_FEATURE_PARAM(int, kMoleMaxModeratorsPerSite);
+
+// Sliding window duration for the per-site MOLE presentation rate limit.
+COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kMolePresentationCooldownWindow);
+
+// Maximum number of MOLE presentations allowed per (site, moderator) within
+// `kMolePresentationCooldownWindow`.
+COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+BASE_DECLARE_FEATURE_PARAM(int, kMoleMaxPresentationsPerSiteWindow);
+
 }  // namespace network::features
 
 #endif  // SERVICES_NETWORK_PUBLIC_CPP_FEATURES_H_
