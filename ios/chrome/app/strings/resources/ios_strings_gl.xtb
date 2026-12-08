@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Eliminar contrasinal</translation>
 <translation id="1517166097004694782">Ocultar Continuar con esta pestana</translation>
 <translation id="1520027731907768768">Recibe alertas se os produtos que segues baixan de prezo.</translation>
-<translation id="1521366073263497277">Vai á túa grade de pestanas</translation>
 <translation id="1523567067736644845">Desbloquea o dispositivo para mostrar o contrasinal</translation>
 <translation id="1524563461097350801">Non, grazas</translation>
 <translation id="1531038290222364269">Mostrar as pestanas</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Crea unha clave de acceso para</translation>
 <translation id="3380352560400387991">Este sitio está tentando abrir unha aplicación. Con esta acción, sairás do modo de incógnito.</translation>
 <translation id="3391765987934722383">Mantente ao tanto de todas as baixadas de prezo</translation>
-<translation id="3392923070107623576">Organízate creando grupos de pestanas</translation>
 <translation id="3404232721752787413">Gardar en Google Fotos</translation>
 <translation id="3406506285180498376">Compartir páxina…</translation>
 <translation id="340669334496430859">Última modificación</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Mantén a túa navegación privada</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> min</translation>
 <translation id="344589138074534176">Máis información sobre Google Lens</translation>
-<translation id="3449029510150690417">Crea un grupo de pestanas e asígnalle un nome e unha cor</translation>
 <translation id="345348365500626747">Enderezo atopado</translation>
 <translation id="3453878468834191501">A pestana actual compartirase con Gemini cando inicies un novo chat. <ph name="BEGIN_LINK" />Máis información sobre a IA e a privacidade<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Usa Live con Gemini para facer preguntas sobre unha páxina, intercambiar ideas en voz alta e manter unha conversa.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Buscar coa cámara</translation>
 <translation id="4158491215857439601">Xestor de contrasinais</translation>
 <translation id="4159430626587776301">Consulta recensións de produtos que buscases recentemente</translation>
-<translation id="4161488339191275792">Crea grupos de pestanas para organizar as pestanas abertas</translation>
 <translation id="4163699139741158298">{count,plural, =1{Gardouse o marcador en {title}. Está gardado só neste dispositivo.}other{Gardáronse {count} marcadores en {title}. Están gardados só neste dispositivo.}}</translation>
 <translation id="4164514562270305824">Eliminar descargas automaticamente</translation>
 <translation id="4165986682804962316">Configuración do sitio</translation>
@@ -1558,7 +1554,6 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="5859715514067755465">Avanzar</translation>
 <translation id="5860491529813859533">Activar</translation>
 <translation id="5868644772996939262">Autocompletar os contrasinais e claves de acceso</translation>
-<translation id="5873179562631407582">Mantén premidas as pestanas abertas</translation>
 <translation id="5887400589839399685">Gardouse a tarxeta</translation>
 <translation id="5888889603768021126">Iniciouse sesión con</translation>
 <translation id="5889333064153755823">Eliminar datos navegación</translation>
@@ -1660,7 +1655,6 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="6187302354554850004">Última sincronización: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Creado o <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Mensaxes non lidas</translation>
-<translation id="6192388920090306326">Viaxe a Tokyo</translation>
 <translation id="6193448654517602979">Selecciona pestanas</translation>
 <translation id="6196207969502475924">Busca por voz</translation>
 <translation id="6198252989419008588">Cambiar PIN</translation>
@@ -1881,7 +1875,6 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="6782311720357312958">Pregúntalle a Google</translation>
 <translation id="6782531425936234573">Exportar datos</translation>
 <translation id="6789665473250283877">Quitar <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Toca Engadir pestana ao grupo novo</translation>
 <translation id="6794476726485507147">Escolle unha data e unha hora na que recibir unha notificación de recordatorio para volver visitar esta páxina</translation>
 <translation id="6797543908718012274">Activar o modo de lectura</translation>
 <translation id="6806550742467879742">Ferramentas de páxina</translation>
@@ -2207,7 +2200,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="7812377703891978671">Para acceder a todo o historial de navegación, selecciona <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
 <translation id="78146569776629510">Descargas</translation>
 <translation id="7815852444315004084">Ocultar por agora</translation>
-<translation id="7825973332242257878">Grupos de pestanas</translation>
 <translation id="7828344837949522075">Mostrar suxestión</translation>
 <translation id="7839994177130598711">Os membros da túa familia agora poden usar o teu nome de usuario e contrasinal para iniciar sesión en <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> se usan o xestor de contrasinais de Google.</translation>
 <translation id="7841180087127694526">Buscar texto copiado</translation>

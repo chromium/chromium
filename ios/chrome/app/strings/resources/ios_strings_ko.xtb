@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">비밀번호 삭제</translation>
 <translation id="1517166097004694782">'이 탭으로 계속' 숨기기</translation>
 <translation id="1520027731907768768">추적하는 제품의 가격 인하 알림을 받습니다.</translation>
-<translation id="1521366073263497277">탭 그리드로 이동합니다.</translation>
 <translation id="1523567067736644845">비밀번호를 표시하려면 잠금 해제하세요.</translation>
 <translation id="1524563461097350801">나중에</translation>
 <translation id="1531038290222364269">탭 표시</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">다음의 패스키 생성</translation>
 <translation id="3380352560400387991">사이트에서 애플리케이션을 열려고 합니다. 이렇게 하면 시크릿 모드가 종료됩니다.</translation>
 <translation id="3391765987934722383">가격 인하 알림을 받으세요</translation>
-<translation id="3392923070107623576">탭 그룹을 만들어 깔끔하게 정리</translation>
 <translation id="3404232721752787413">Google 포토에 저장</translation>
 <translation id="3406506285180498376">페이지 공유…</translation>
 <translation id="340669334496430859">마지막으로 수정한 날짜</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">인터넷 사용 기록을 비공개로 유지하세요.</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" />분</translation>
 <translation id="344589138074534176">Google 렌즈 자세히 알아보기</translation>
-<translation id="3449029510150690417">이름 및 색상을 지정하여 새로운 탭 그룹을 생성합니다.</translation>
 <translation id="345348365500626747">주소 찾음</translation>
 <translation id="3453878468834191501">새 채팅을 시작하면 현재 탭이 Gemini와 공유됩니다. <ph name="BEGIN_LINK" />AI 및 개인 정보 보호에 대해 자세히 알아보기<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Gemini Live 대화로 페이지에 관해 질문하고, 소리 내어 브레인스토밍하고, 대화를 주고받을 수 있습니다.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">카메라로 검색</translation>
 <translation id="4158491215857439601">비밀번호 관리자</translation>
 <translation id="4159430626587776301">최근에 탐색한 제품의 리뷰 보기</translation>
-<translation id="4161488339191275792">탭 그룹을 만들어 열려 있는 탭을 정리하세요</translation>
 <translation id="4163699139741158298">{count,plural, =1{북마크가 "{title}"에 저장되었습니다. 이 기기에만 저장됩니다.}other{북마크 {count}개가 "{title}"에 저장되었습니다. 이 기기에만 저장됩니다.}}</translation>
 <translation id="4164514562270305824">다운로드 자동 삭제하기</translation>
 <translation id="4165986682804962316">사이트 설정</translation>
@@ -1558,7 +1554,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="5859715514067755465">앞으로 이동</translation>
 <translation id="5860491529813859533">사용</translation>
 <translation id="5868644772996939262">비밀번호 및 패스키 자동 완성</translation>
-<translation id="5873179562631407582">열려 있는 탭을 길게 탭합니다.</translation>
 <translation id="5887400589839399685">카드 저장됨</translation>
 <translation id="5888889603768021126">다음을 사용하여 로그인함</translation>
 <translation id="5889333064153755823">인터넷 사용 기록 삭제</translation>
@@ -1660,7 +1655,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="6187302354554850004">최근 동기화: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319"><ph name="DATE" />에 생성됨</translation>
 <translation id="6189413832092199491">읽지않음</translation>
-<translation id="6192388920090306326">도쿄 여행</translation>
 <translation id="6193448654517602979">탭 선택</translation>
 <translation id="6196207969502475924">음성 검색</translation>
 <translation id="6198252989419008588">PIN 변경</translation>
@@ -1881,7 +1875,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="6782311720357312958">Google에 물어보기</translation>
 <translation id="6782531425936234573">데이터 내보내기</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" /> 삭제</translation>
-<translation id="6791425686608802741">'새 그룹에 탭 추가'를 탭합니다.</translation>
 <translation id="6794476726485507147">이 페이지를 다시 방문하도록 알림을 받을 날짜와 시간을 선택하세요.</translation>
 <translation id="6797543908718012274">읽기 모드 사용 설정</translation>
 <translation id="6806550742467879742">페이지 도구</translation>
@@ -2207,7 +2200,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="7812377703891978671"><ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />을(를) 선택하여 모든 방문 기록에 액세스할 수 있습니다.</translation>
 <translation id="78146569776629510">다운로드</translation>
 <translation id="7815852444315004084">지금 숨기기</translation>
-<translation id="7825973332242257878">탭 그룹</translation>
 <translation id="7828344837949522075">추천 표시</translation>
 <translation id="7839994177130598711">이제 가족 구성원이 Google 비밀번호 관리자를 사용하여 <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />에 로그인할 때 내 사용자 이름과 비밀번호를 사용할 수 있습니다</translation>
 <translation id="7841180087127694526">복사한 텍스트 검색</translation>

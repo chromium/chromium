@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Fshi fjalëkalimin</translation>
 <translation id="1517166097004694782">Fshih "Vazhdo me këtë skedë"</translation>
 <translation id="1520027731907768768">Merr sinjalizime për uljet e çmimeve për produktet që monitoron.</translation>
-<translation id="1521366073263497277">Shto te rrjeta e skedave</translation>
 <translation id="1523567067736644845">Shkyç për të shfaqur fjalëkalimin</translation>
 <translation id="1524563461097350801">Jo, faleminderit</translation>
 <translation id="1531038290222364269">Shfaq skedat</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Krijo një çelës kalimi për</translation>
 <translation id="3380352560400387991">Ky sajt po përpiqet të hapë një aplikacion. Kjo do të të largojë nga modaliteti "i fshehtë".</translation>
 <translation id="3391765987934722383">Mos humb asnjë rënie çmimi</translation>
-<translation id="3392923070107623576">Qëndro i organizuar duke krijuar grupe skedash</translation>
 <translation id="3404232721752787413">Ruaj te "Fotografitë e Google"</translation>
 <translation id="3406506285180498376">Ndaj faqen…</translation>
 <translation id="340669334496430859">Ndryshuar për herë të fundit</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Mbaje shfletimin privat</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> min</translation>
 <translation id="344589138074534176">Mëso më shumë rreth "Lentes së Google"</translation>
-<translation id="3449029510150690417">Krijo grupin e ri të skedave duke i dhënë një emër dhe ngjyrë</translation>
 <translation id="345348365500626747">Adresa u gjet</translation>
 <translation id="3453878468834191501">Skeda aktuale ndahet me Gemini kur ti fillon një bisedë të re. <ph name="BEGIN_LINK" />Mëso më shumë rreth IA-së dhe privatësisë<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Kalo drejtpërdrejt me Gemini për të pyetur për një faqe, për të gjeneruar ide me zë të lartë dhe për të biseduar.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Kërko me kamerë</translation>
 <translation id="4158491215857439601">Menaxheri i fjalëkalimeve</translation>
 <translation id="4159430626587776301">Shiko komentet për produktet që ke shfletuar së fundi</translation>
-<translation id="4161488339191275792">Krijo grupe skedash për të organizuar skedat e hapura</translation>
 <translation id="4163699139741158298">{count,plural, =1{Faqeshënuesi u ruajt te "{title}". Ai është ruajtur vetëm në këtë pajisje.}other{{count} faqeshënues u ruajtën te "{title}". Ata janë ruajtur vetëm në këtë pajisje.}}</translation>
 <translation id="4164514562270305824">Fshi automatikisht shkarkimet</translation>
 <translation id="4165986682804962316">Cilësimet e sajtit</translation>
@@ -1558,7 +1554,6 @@ Handoff duhet gjithashtu të jetë i aktivizuar në seksionin "Të përgjithshme
 <translation id="5859715514067755465">Shko përpara</translation>
 <translation id="5860491529813859533">Aktivizo</translation>
 <translation id="5868644772996939262">Plotëso automatikisht fjalëkalimet dhe çelësat e kalimit</translation>
-<translation id="5873179562631407582">Trokit dhe mbaj shtypur çdo skedë të hapur</translation>
 <translation id="5887400589839399685">Karta u ruajt</translation>
 <translation id="5888889603768021126">Identifikuar me</translation>
 <translation id="5889333064153755823">Fshi të dhënat e shfletimit</translation>
@@ -1660,7 +1655,6 @@ Handoff duhet gjithashtu të jetë i aktivizuar në seksionin "Të përgjithshme
 <translation id="6187302354554850004">Sinkronizimi i fundit: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Krijuar më <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Të palexuara</translation>
-<translation id="6192388920090306326">Udhëtim në Tokio</translation>
 <translation id="6193448654517602979">Zgjidh skedat</translation>
 <translation id="6196207969502475924">Kërkimi me zë</translation>
 <translation id="6198252989419008588">Ndrysho kodin PIN</translation>
@@ -1881,7 +1875,6 @@ Handoff duhet gjithashtu të jetë i aktivizuar në seksionin "Të përgjithshme
 <translation id="6782311720357312958">Pyet Google</translation>
 <translation id="6782531425936234573">Eksporto të dhënat</translation>
 <translation id="6789665473250283877">Hiq <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Trokit te "Shto skedën te grupi i ri"</translation>
 <translation id="6794476726485507147">Zgjidh një datë dhe orë për të marrë një njoftim rikujtues për të rivizituar këtë faqe</translation>
 <translation id="6797543908718012274">Aktivizo "Modalitetin e leximit"</translation>
 <translation id="6806550742467879742">Veglat e faqes</translation>
@@ -2207,7 +2200,6 @@ Mund ta rinisësh në çdo kohë.</translation>
 <translation id="7812377703891978671">Mund të kesh qasje tek i gjithë historiku i shfletimit duke zgjedhur "<ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />".</translation>
 <translation id="78146569776629510">Shkarkimet</translation>
 <translation id="7815852444315004084">Fshih për momentin</translation>
-<translation id="7825973332242257878">Grupet e skedave</translation>
 <translation id="7828344837949522075">Shfaq sugjerimin</translation>
 <translation id="7839994177130598711">Anëtarët e familjes mund të përdorin tani emrin e përdoruesit dhe fjalëkalimin tënd kur përdorin "Menaxherin e fjalëkalimeve të Google" për t'u identifikuar në <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />.</translation>
 <translation id="7841180087127694526">Kërko për tekstin e kopjuar</translation>

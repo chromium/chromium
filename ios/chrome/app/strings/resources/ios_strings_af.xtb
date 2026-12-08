@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Vee wagwoord uit</translation>
 <translation id="1517166097004694782">Versteek “Gaan voort met hierdie oortjie”</translation>
 <translation id="1520027731907768768">Ontvang opletberigte oor prysverlagings vir produkte wat jy naspoor.</translation>
-<translation id="1521366073263497277">Gaan na jou oortjierooster toe</translation>
 <translation id="1523567067736644845">Ontsluit om wagwoord te wys</translation>
 <translation id="1524563461097350801">Nee, dankie</translation>
 <translation id="1531038290222364269">Wys oortjies</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Skep ’n toegangsleutel vir</translation>
 <translation id="3380352560400387991">Hierdie werf probeer om ’n app oop te maak. Dit sal jou uit Incognito neem.</translation>
 <translation id="3391765987934722383">Moenie ’n prysverlaging misloop nie</translation>
-<translation id="3392923070107623576">Skep oortjiegroepe om georganiseerd te bly</translation>
 <translation id="3404232721752787413">Stoor in Google Foto’s</translation>
 <translation id="3406506285180498376">Deel bladsy …</translation>
 <translation id="340669334496430859">Laas gewysig</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Hou jou blaaiery privaat</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> min.</translation>
 <translation id="344589138074534176">Kry meer inligting oor Google Lens</translation>
-<translation id="3449029510150690417">Skep jou nuwe oortjiegroep deur dit ’n naam en kleur te gee</translation>
 <translation id="345348365500626747">Adres gevind</translation>
 <translation id="3453878468834191501">Die huidige oortjie word met Gemini gedeel wanneer jy ’n nuwe klets begin. <ph name="BEGIN_LINK" />Kry meer inligting oor KI en privaatheid<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Gebruik Live met Gemini om oor ’n bladsy te vra, hardop ’n dinkskrum te hou, en heen en weer te gesels.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Soek met kamera</translation>
 <translation id="4158491215857439601">Wagwoordbestuurder</translation>
 <translation id="4159430626587776301">Kyk na resensies vir produkte waardeur jy onlangs geblaai het</translation>
-<translation id="4161488339191275792">Skep oortjiegroepe om jou oop oortjies te organiseer</translation>
 <translation id="4163699139741158298">{count,plural, =1{Boekmerk is gestoor na “{title}”. Dit word net op hierdie toestel gestoor.}other{{count} boekmerke is gestoor na “{title}”. Hulle word net op hierdie toestel gestoor.}}</translation>
 <translation id="4164514562270305824">Vee aflaaie outomaties uit</translation>
 <translation id="4165986682804962316">Werfinstellings</translation>
@@ -1558,7 +1554,6 @@ Oorgee moet ook in die Algemene afdeling van Instellings geaktiveer word, en jou
 <translation id="5859715514067755465">Vorentoe</translation>
 <translation id="5860491529813859533">Skakel aan</translation>
 <translation id="5868644772996939262">Outovul wagwoorde en toegangsleutels</translation>
-<translation id="5873179562631407582">Tik en hou enige oop oortjies</translation>
 <translation id="5887400589839399685">Kaart is gestoor</translation>
 <translation id="5888889603768021126">Aangemeld met</translation>
 <translation id="5889333064153755823">Vee blaaierdata uit</translation>
@@ -1660,7 +1655,6 @@ Oorgee moet ook in die Algemene afdeling van Instellings geaktiveer word, en jou
 <translation id="6187302354554850004">Laas gesinkroniseer: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Geskep op <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Nie gelees nie</translation>
-<translation id="6192388920090306326">Reis na Tokyo</translation>
 <translation id="6193448654517602979">Kies oortjies</translation>
 <translation id="6196207969502475924">Stemsoektog</translation>
 <translation id="6198252989419008588">Verander PIN</translation>
@@ -1881,7 +1875,6 @@ Oorgee moet ook in die Algemene afdeling van Instellings geaktiveer word, en jou
 <translation id="6782311720357312958">Vra vir Google</translation>
 <translation id="6782531425936234573">Voer data uit</translation>
 <translation id="6789665473250283877">Verwyder <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Tik op “Voeg oortjie by nuwe groep”</translation>
 <translation id="6794476726485507147">Kies ’n datum en tyd om ’n onthounotakennisgewing te kry om hierdie bladsy weer te besoek</translation>
 <translation id="6797543908718012274">Skakel Leesmodus aan</translation>
 <translation id="6806550742467879742">Bladsynutsgoed</translation>
@@ -2207,7 +2200,6 @@ Jy kan enige tyd herbegin.</translation>
 <translation id="7812377703891978671">Jy kan toegang tot al jou blaaigeskiedenis kry deur <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" /> te kies.</translation>
 <translation id="78146569776629510">Aflaaie</translation>
 <translation id="7815852444315004084">Versteek vir eers</translation>
-<translation id="7825973332242257878">Oortjiegroepe</translation>
 <translation id="7828344837949522075">Wys voorstel</translation>
 <translation id="7839994177130598711">Jou gesinslede kan nou jou gebruikersnaam en wagwoord gebruik wanneer hulle Google Wagwoordbestuurder gebruik om by <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> aan te meld.</translation>
 <translation id="7841180087127694526">Soek vir gekopieerde teks</translation>

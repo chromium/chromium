@@ -146,6 +146,7 @@ Weitere Einstellungen, bei denen Daten zur Verbesserung von Chrome verwendet wer
 <translation id="1515901671075971249">Tastenkombinationen für die Tab-Navigation</translation>
 <translation id="1516966594427080024">Neues Fenster im Inkognitomodus öffnen</translation>
 <translation id="152204906462707884">Browserverlauf schnell löschen und mehr Kontrolle über deine Privatsphäre erhalten</translation>
+<translation id="1531038290222364269">Tabs anzeigen</translation>
 <translation id="153446405401665083">Neue Chrome-Version verfügbar</translation>
 <translation id="1537160738459068682">Entwicklertools-Elemente öffnen</translation>
 <translation id="1540012742443808215">Adressleiste derzeit oben</translation>
@@ -2137,6 +2138,7 @@ Wenn du diese Einstellung ändern möchtest, <ph name="BEGIN_LINK" />lösche die
 <translation id="9027728231343310283">Für <ph name="SITE" /> rückgängig machen</translation>
 <translation id="9035378196785279980">Verschieben in\u2026</translation>
 <translation id="9038316201889095704">„Auf Seite suchen“ ist deaktiviert, solange es nicht gespeicherte Änderungen gibt.</translation>
+<translation id="9038940927403120310">Vollbildmodus starten oder beenden</translation>
 <translation id="904146253922032365">Gedrückt halten, um Tabs vertikal anzuzeigen</translation>
 <translation id="9042893549633094279">Datenschutz und Sicherheit</translation>
 <translation id="9047347135558855162">Schnell eine Suche in Chrome starten</translation>

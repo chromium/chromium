@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Izbris gesla</translation>
 <translation id="1517166097004694782">Skrij »Nadaljuj s tem zavihkom«</translation>
 <translation id="1520027731907768768">Prejemanje opozoril o znižanju cen za izdelke, ki jih spremljate.</translation>
-<translation id="1521366073263497277">Odpiranje mreže zavihkov</translation>
 <translation id="1523567067736644845">Odklenite za prikaz gesla</translation>
 <translation id="1524563461097350801">Ne, hvala</translation>
 <translation id="1531038290222364269">Prikaz zavihkov</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Ustvarjanje ključa za dostop za aplikacijo</translation>
 <translation id="3380352560400387991">To spletno mesto poskuša odpreti aplikacijo. S tem dejanjem se bo zaprl anonimni način.</translation>
 <translation id="3391765987934722383">Ne zamudite znižanja cene</translation>
-<translation id="3392923070107623576">Ostanite organizirani z ustvarjanjem skupin zavihkov</translation>
 <translation id="3404232721752787413">Shrani v Google Foto</translation>
 <translation id="3406506285180498376">Deljenje strani …</translation>
 <translation id="340669334496430859">Zadnja sprememba</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Poskrbite za zasebno brskanje</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> min</translation>
 <translation id="344589138074534176">Preberite več o Googlu Lens</translation>
-<translation id="3449029510150690417">Ustvarite novo skupino zavihkov tako, da ji dodelite ime in barvo</translation>
 <translation id="345348365500626747">Naslov je bil najden</translation>
 <translation id="3453878468834191501">Trenutni zavihek se deli z Geminijem, ko začnete nov klepet. <ph name="BEGIN_LINK" />Preberite več o umetni inteligenci in zasebnosti<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Uporabite način Live z Geminijem, če želite vprašati o strani, na glas pretehtati svoje zamisli in razpravljati.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Iskanje s fotoaparatom</translation>
 <translation id="4158491215857439601">Upravitelj gesel</translation>
 <translation id="4159430626587776301">Oglejte si mnenja za izdelke, ki ste jih nedavno pregledovali</translation>
-<translation id="4161488339191275792">Ustvarite skupine zavihkov in organizirajte odprte zavihke</translation>
 <translation id="4163699139741158298">{count,plural, =1{Zaznamek je shranjen v »{title}«. Shranjen je samo v tej napravi.}one{{count} zaznamek je shranjen v »{title}«. Shranjen je oziroma so samo v tej napravi.}two{{count} zaznamka sta shranjena v »{title}«. Shranjena sta oziroma so samo v tej napravi.}few{{count} zaznamki so shranjeni v »{title}«. Shranjeni so samo v tej napravi.}other{{count} zaznamkov je shranjenih v »{title}«. Shranjeni so samo v tej napravi.}}</translation>
 <translation id="4164514562270305824">Samodejni izbris prenosov</translation>
 <translation id="4165986682804962316">Nastavitve spletnih mest</translation>
@@ -1558,7 +1554,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="5859715514067755465">Naprej</translation>
 <translation id="5860491529813859533">Vklopi</translation>
 <translation id="5868644772996939262">Samodejno izpolnjevanje gesel in ključev za dostop</translation>
-<translation id="5873179562631407582">Pridržite poljubne odprte zavihke</translation>
 <translation id="5887400589839399685">Kartica je shranjena</translation>
 <translation id="5888889603768021126">Prijavljeni ste s storitvijo</translation>
 <translation id="5889333064153755823">Brisanje podatkov brskanja</translation>
@@ -1660,7 +1655,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6187302354554850004">Nazadnje sinhronizirano: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Ustvarjeno dne <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Neprebrano</translation>
-<translation id="6192388920090306326">Potovanje v Tokio</translation>
 <translation id="6193448654517602979">Izberite zavihke</translation>
 <translation id="6196207969502475924">Glasovno iskanje</translation>
 <translation id="6198252989419008588">Spremeni PIN</translation>
@@ -1881,7 +1875,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6782311720357312958">Postavljanje vprašanj Googlu</translation>
 <translation id="6782531425936234573">Izvoz podatkov</translation>
 <translation id="6789665473250283877">Odstrani <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Dotaknite se »Dodaj zavihek novi skupini«</translation>
 <translation id="6794476726485507147">Izberite datum in uro, ko želite prejeti opomnik za vnovični obisk te strani</translation>
 <translation id="6797543908718012274">Vklop načina za branje</translation>
 <translation id="6806550742467879742">Orodja za stran</translation>
@@ -2207,7 +2200,6 @@ Kadar koli lahko znova začnete.</translation>
 <translation id="7812377703891978671">Do celotne zgodovine brskanja lahko dostopate tako, da izberete <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
 <translation id="78146569776629510">Prenosi</translation>
 <translation id="7815852444315004084">Zaenkrat skrij</translation>
-<translation id="7825973332242257878">Skupine zavihkov</translation>
 <translation id="7828344837949522075">Prikaz predloga</translation>
 <translation id="7839994177130598711">Družinski člani lahko zdaj uporabijo vaše uporabniško ime in geslo pri uporabi Googlovega upravitelja gesel za prijavo na <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />.</translation>
 <translation id="7841180087127694526">Iskanje besedila, ki ste ga kopirali</translation>

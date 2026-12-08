@@ -723,6 +723,7 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="1798726622311813209">Creditcards en betaalpassen</translation>
 <translation id="1802687198411089702">De pagina reageert niet. Je kunt wachten tot deze reageert of de pagina afsluiten.</translation>
 <translation id="1803287124763873748">Inloggen op telefoon?</translation>
+<translation id="1803357771926359311">Dit kan van invloed zijn op je chatgeschiedenis of instellingen.</translation>
 <translation id="1803531841600994172">Taal om naartoe te vertalen</translation>
 <translation id="1803703903842028149">Creditcards en pinpassen en IBAN's</translation>
 <translation id="180441032496361123">Klik om <ph name="SEARCH_ENGINE_NAME" /> te activeren</translation>
@@ -1701,6 +1702,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="2871029453856004998">Deze app is mogelijk gevaarlijk en is geblokkeerd door Google</translation>
 <translation id="2871733351037274014">Pagina's vooraf laden</translation>
 <translation id="2871813825302180988">Dit account wordt al gebruikt op dit apparaat.</translation>
+<translation id="2872736500963950098">Je organisatie heeft een update uitgevoerd voor het beleid voor Gemini Enterprise in Chrome</translation>
 <translation id="2874939134665556319">Vorig nummer</translation>
 <translation id="2875698561019555027">(Chrome-foutpagina's)</translation>
 <translation id="2876369937070532032">Verzendt URL's van bepaalde pagina's die je bezoekt naar Google wanneer je beveiliging risico loopt</translation>
@@ -3320,6 +3322,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="4593021220803146968">&amp;Ga naar <ph name="URL" /></translation>
 <translation id="4593962599442730215">Je voorkeuren wijzigen</translation>
 <translation id="4595560905247879544">Apps en extensies kunnen alleen worden aangepast door de beheerder (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Dit kan van invloed zijn op je chatgeschiedenis of instellingen</translation>
 <translation id="4598345735110653698">Toegangssleutels beheren</translation>
 <translation id="4600978165652322776">Er is een netwerkfout opgetreden. Check je internetverbinding en netwerkinstellingen.</translation>
 <translation id="4601095002996233687">Uitgebreide scans voor verdachte downloads.</translation>
@@ -3438,6 +3441,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="4715631922189108923">Gebruikersnaam bewerken</translation>
 <translation id="47158868804223727">Klik op de groepsnaam om de groep uit te vouwen of samen te vouwen</translation>
 <translation id="471759229191973607">Thema wijzigen</translation>
+<translation id="4721436080211542611">Je organisatie heeft het beleid voor Gemini Enterprise in Chrome aangepast en vereist dat je je browser opnieuw start om door te gaan.</translation>
 <translation id="4722332387043141878">Sites gebruiken de bewegings- en lichtsensoren van je apparaat meestal voor functies zoals virtual reality of fitnesstracking</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Groep verwijderen}other{Groepen verwijderen}}</translation>
 <translation id="4722735765955348426">Wachtwoord voor <ph name="USERNAME" /></translation>
@@ -4553,6 +4557,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="5990386583461751448">Vertaald</translation>
 <translation id="5991039386730545918">Het geselecteerde kleurenthema voor de pagina wordt alleen gebruikt als hoog contrast van het systeem aanstaat</translation>
 <translation id="5992652489368666106">Geen rand</translation>
+<translation id="599463189994396731">Bestanden die je opent of die met je zijn gedeeld, worden hier getoond</translation>
 <translation id="5996490984199062729">Je profiel is niet ingesteld</translation>
 <translation id="5997337190805127100">Meer informatie over sitetoegang</translation>
 <translation id="5997562608469198702">Details tonen voor <ph name="MODEL_CATEGORY" /></translation>
@@ -6455,6 +6460,7 @@ Bewaar je sleutelbestand op een veilige plaats. Je hebt het bestand nodig om nie
 <translation id="8053390638574070785">Laad pagina opnieuw</translation>
 <translation id="8054517699425078995">Dit type bestand kan schade toebrengen aan je apparaat. Wil je <ph name="FILE_NAME" /> toch blijven gebruiken?</translation>
 <translation id="8054883179223321715">Beschikbaar voor specifieke videosites</translation>
+<translation id="8056380829138945153">Google Lens en AI-modus tonen</translation>
 <translation id="8058655154417507695">Vervaljaar</translation>
 <translation id="8058859727260002063">Gewijzigd in <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Schokkerig</translation>
@@ -7398,6 +7404,7 @@ Op <ph name="BEGIN_LINK2" />policies.google.com<ph name="END_LINK2" /> vind je m
 <translation id="9084064520949870008">Openen als venster</translation>
 <translation id="9084383457260170045">Geïsoleerde web-apps kunnen vragen om smartcardlezers te beheren</translation>
 <translation id="9085256200913095638">Geselecteerd tabblad dupliceren</translation>
+<translation id="9087278630667466898">Nog geen bestanden</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> is geblokkeerd op basis van bedrijfsbeleid</translation>
 <translation id="90885733430013283">Wifi-SSID</translation>
 <translation id="9088578317174654338">Blad onderaan voor Gemini gesloten.</translation>

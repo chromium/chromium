@@ -3,6 +3,8 @@
 <translationbundle lang="sv">
 <translation id="1149198577555059081">Sök eller ange webbadress</translation>
 <translation id="1324575488877808473">Öppna Chrome om du vill se dina mest besökta webbplatser här.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> slutfört</translation>
+<translation id="1733575483418126769">Välkommen till Chrome</translation>
 <translation id="1861587787412926934">Standard</translation>
 <translation id="2378341468609349249">Sök efter lösenord</translation>
 <translation id="2513892053093488070">Röstsökning</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome Dino-spelet</translation>
 <translation id="2922313168575194078">Sök efter dina sparade lösenord på ett säkert sätt i Google Lösenordshantering</translation>
 <translation id="302608144225178783">Hoppa in i Chrome Dino-spelet från startskärmen.</translation>
+<translation id="3225461661985537006">Logga in för att komma åt dina bokmärken med mera</translation>
 <translation id="3296938369177810197">Röstsökning</translation>
 <translation id="3464120926993669599">Inkognitosökning</translation>
 <translation id="3501428580460217920">Sök eller navigera på en ny inkognitoflik i Chrome.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Sök i Chrome med rösten.</translation>
 <translation id="405442954313519726">Sök eller navigera på en ny flik, i inkognitoläge, med rösten eller med en QR-kod.</translation>
 <translation id="4557098988773644458">Hoppa in i Chrome Dino-spelet</translation>
+<translation id="4577530973874109012">Slutför konfigureringen och få ut mesta möjliga av Chrome</translation>
 <translation id="4678859075583681103">Påbörja en ny sökning eller öppna webbplatserna du brukar besöka från iPhone-startsidan.</translation>
 <translation id="4962772945748414465">Öppna WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Sök med din favoritsökmotor i Chrome</translation>
 <translation id="5277852985315196237">Sök eller ange webbadress</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">Inget konto</translation>
+<translation id="5663795073875845683">Få åtkomst till dina flikar och din historik på flera enheter</translation>
 <translation id="5683557219437283801">Röstsökning</translation>
 <translation id="6022659036123304283">Anpassa Chrome</translation>
 <translation id="6179961764474023795">Snabbåtgärder</translation>
@@ -41,11 +46,14 @@
 ange webbadress</translation>
 <translation id="7317302007099170473">Skanna QR-kod</translation>
 <translation id="744668050028871192">Sök</translation>
+<translation id="7716555760202003175">Nästan klart!</translation>
 <translation id="7730705312376865830">Genvägar för Chrome</translation>
 <translation id="8104498668011127805">Hoppa in i Chrome Dino-spelet</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Inkognitosökning</translation>
 <translation id="8310150944719146950">Konto</translation>
+<translation id="8450805861012624275">Slutför ett steg till för att få ut mesta möjliga av Chrome</translation>
+<translation id="8545037963906753110">Konfigurationsförlopp för Chrome</translation>
 <translation id="8564942608461410346">Sök med din favoritsökmotor i Chrome</translation>
 <translation id="8858765528951093286">Kontot som användes med widgeten har tagits bort. Tryck på Redigera widget om du vill välja ett annat konto.</translation>
 <translation id="9175676375569833962">Sök

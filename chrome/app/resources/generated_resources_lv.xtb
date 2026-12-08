@@ -723,6 +723,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="1798726622311813209">Kredītkartes un debetkartes</translation>
 <translation id="1802687198411089702">Lapa nereaģē. Varat uzgaidīt vai iziet no lapas.</translation>
 <translation id="1803287124763873748">Vai pierakstīties tālrunī?</translation>
+<translation id="1803357771926359311">Var tikt ietekmēta jūsu tērzēšanas vēsture vai iestatījumi.</translation>
 <translation id="1803531841600994172">Valoda, kurā jātulko saturs</translation>
 <translation id="1803703903842028149">Kredītkartes, debetkartes un IBAN numuri</translation>
 <translation id="180441032496361123">Noklikšķiniet, lai aktivizētu meklētājprogrammu <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1701,6 +1702,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="2871029453856004998">Šī lietotne ir potenciāli bīstama, un Google to bloķēja.</translation>
 <translation id="2871733351037274014">Lapu iepriekšēja ielāde</translation>
 <translation id="2871813825302180988">Šis konts jau tiek izmantots šajā ierīcē.</translation>
+<translation id="2872736500963950098">Jūsu organizācija ir atjauninājusi savas politikas attiecībā uz Gemini Enterprise pārlūkā Chrome</translation>
 <translation id="2874939134665556319">Iepriekšējais ieraksts</translation>
 <translation id="2875698561019555027">(Chrome kļūdu lapas)</translation>
 <translation id="2876369937070532032">Nosūta Google serveriem dažu apmeklēto lapu vietrāžus URL, ja jūsu drošība ir apdraudēta</translation>
@@ -3321,6 +3323,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="4593021220803146968">Doties uz <ph name="URL" /></translation>
 <translation id="4593962599442730215">Varat mainīt preferences.</translation>
 <translation id="4595560905247879544">Lietotnes un paplašinājumus var pārveidot tikai pārvaldnieks (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Var tikt ietekmēta jūsu tērzēšanas vēsture vai iestatījumi.</translation>
 <translation id="4598345735110653698">Pārvaldīt piekļuves atslēgas</translation>
 <translation id="4600978165652322776">Radās tīkla kļūda. Pārbaudiet interneta savienojumu un tīkla iestatījumus.</translation>
 <translation id="4601095002996233687">Detalizēta aizdomīgu lejupielāžu pārbaude.</translation>
@@ -3439,6 +3442,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="4715631922189108923">Rediģēt lietotājvārdu</translation>
 <translation id="47158868804223727">Lai grupu izvērstu vai sakļautu, noklikšķiniet uz grupas nosaukuma</translation>
 <translation id="471759229191973607">Mainīt motīvu</translation>
+<translation id="4721436080211542611">Jūsu organizācija ir atjauninājusi savas politikas attiecībā uz Gemini Enterprise pārlūkā Chrome, un jums ir atkārtoti jāpalaiž pārlūks, lai turpinātu darbu.</translation>
 <translation id="4722332387043141878">Parasti vietnēs ierīces kustību un gaismas sensori tiek izmantoti, lai nodrošinātu noteiktas funkcijas, piemēram, virtuālo realitāti vai fitnesa aktivitāšu uzskaiti.</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Dzēst grupu}zero{Dzēst grupas}one{Dzēst grupas}other{Dzēst grupas}}</translation>
 <translation id="4722735765955348426">Parole lietotājvārdam <ph name="USERNAME" /></translation>
@@ -4555,6 +4559,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5990386583461751448">Tulkojums</translation>
 <translation id="5991039386730545918">Atlasītais lapu krāsu motīvs tiek izmantots tikai tad, kad sistēmā ir ieslēgts liels kontrasts.</translation>
 <translation id="5992652489368666106">Bez apmales</translation>
+<translation id="599463189994396731">Šeit tiek rādīti faili, kurus atverat vai kuri ir kopīgoti ar jums.</translation>
 <translation id="5996490984199062729">Profils nav iestatīts</translation>
 <translation id="5997337190805127100">Plašāka informācija par vietnes piekļuvi</translation>
 <translation id="5997562608469198702">Rādīt detalizētu informāciju par modeli <ph name="MODEL_CATEGORY" /></translation>
@@ -6461,6 +6466,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8053390638574070785">Atkārtoti ielādēt šo lapu</translation>
 <translation id="8054517699425078995">Šāda veida fails var kaitēt jūsu ierīcei. Vai tomēr vēlaties saglabāt failu <ph name="FILE_NAME" />?</translation>
 <translation id="8054883179223321715">Pieejama konkrētām videoklipu vietnēm</translation>
+<translation id="8056380829138945153">Rādīt Google Lens un MI režīmu</translation>
 <translation id="8058655154417507695">Derīguma termiņa gads</translation>
 <translation id="8058859727260002063">Mainīts uz: “<ph name="USER_EMAIL" />”.</translation>
 <translation id="8058986560951482265">Raustīgs attēls</translation>
@@ -7403,6 +7409,7 @@ Tā var ietvert informāciju par ierīcē instalēto programmatūru, failiem, p�
 <translation id="9084064520949870008">Atvērt kā logu</translation>
 <translation id="9084383457260170045">Izolētas tīmekļa lietotnes var pieprasīt atļauju kontrolēt viedkaršu lasītājus.</translation>
 <translation id="9085256200913095638">Dublēt atlasīto cilni</translation>
+<translation id="9087278630667466898">Vēl nav neviena faila</translation>
 <translation id="9088234649737575428">Spraudnis <ph name="PLUGIN_NAME" /> tika bloķēts saskaņā ar uzņēmuma politiku</translation>
 <translation id="90885733430013283">Wi-Fi SSID</translation>
 <translation id="9088578317174654338">Gemini ekrāna apakšdaļas lapa ir aizvērta.</translation>

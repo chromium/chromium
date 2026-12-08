@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Удалить пароль</translation>
 <translation id="1517166097004694782">Скрыть "Снова открыть эту вкладку"</translation>
 <translation id="1520027731907768768">Уведомления о скидках на отслеживаемые товары</translation>
-<translation id="1521366073263497277">Перейдите на страницу вкладок.</translation>
 <translation id="1523567067736644845">Чтобы посмотреть пароль, разблокируйте устройство.</translation>
 <translation id="1524563461097350801">Нет, спасибо</translation>
 <translation id="1531038290222364269">Показать вкладки</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Создайте ключ доступа для сайта</translation>
 <translation id="3380352560400387991">Этот сайт пытается открыть приложение. Это приведет к выходу из режима инкогнито.</translation>
 <translation id="3391765987934722383">Не упустите скидку</translation>
-<translation id="3392923070107623576">Упорядочивайте вкладки.</translation>
 <translation id="3404232721752787413">Сохранить в Google Фото</translation>
 <translation id="3406506285180498376">Поделиться страницей</translation>
 <translation id="340669334496430859">Последнее изменение</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Защищайте свою конфиденциальность.</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> мин.</translation>
 <translation id="344589138074534176">Подробнее о Google Объективе…</translation>
-<translation id="3449029510150690417">Создайте новую группу вкладок, укажите ее название и цвет.</translation>
 <translation id="345348365500626747">Адрес найден</translation>
 <translation id="3453878468834191501">Когда вы начинаете новый чат, у Gemini появляется доступ к открытой вкладке. Подробнее <ph name="BEGIN_LINK" />об ИИ и конфиденциальности<ph name="END_LINK" />…</translation>
 <translation id="3459644598174926977">В режиме Live можно задавать вопросы о странице, обсуждать идеи и просто общаться</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Искать с помощью камеры</translation>
 <translation id="4158491215857439601">Менеджер паролей</translation>
 <translation id="4159430626587776301">Отзывы на недавно просмотренные товары</translation>
-<translation id="4161488339191275792">Упорядочивайте открытые вкладки, добавляя их в группы.</translation>
 <translation id="4163699139741158298">{count,plural, =1{Закладка сохранена в папке "{title}" (только на этом устройстве).}one{{count} закладка сохранена в папке "{title}" (только на этом устройстве).}few{{count} закладки сохранено в папке "{title}" (только на этом устройстве).}many{{count} закладок сохранено в папке "{title}" (только на этом устройстве).}other{{count} закладки сохранено в папке "{title}" (только на этом устройстве).}}</translation>
 <translation id="4164514562270305824">Автоудаление скачанных файлов</translation>
 <translation id="4165986682804962316">Настройки сайтов</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">Вперед</translation>
 <translation id="5860491529813859533">Включить</translation>
 <translation id="5868644772996939262">Автозаполнение паролей и ключей доступа</translation>
-<translation id="5873179562631407582">Нажмите на любую открытую вкладку и удерживайте ее.</translation>
 <translation id="5887400589839399685">Карта сохранена</translation>
 <translation id="5888889603768021126">Выполнен вход через</translation>
 <translation id="5889333064153755823">Удалить данные о работе в браузере</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">Послед. синхр.: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Дата создания: <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Непрочитанные</translation>
-<translation id="6192388920090306326">Поездка в Токио</translation>
 <translation id="6193448654517602979">Выбрать вкладки</translation>
 <translation id="6196207969502475924">Голосовой поиск</translation>
 <translation id="6198252989419008588">Изменить PIN-код</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">Спросить Google</translation>
 <translation id="6782531425936234573">Экспортировать данные</translation>
 <translation id="6789665473250283877">Не использовать инструмент "<ph name="TOOL_NAME" />"</translation>
-<translation id="6791425686608802741">Выберите "Добавить вкладку в новую группу".</translation>
 <translation id="6794476726485507147">Выберите дату и время, когда хотите получить напоминание о необходимости вернуться на эту страницу.</translation>
 <translation id="6797543908718012274">Включить режим чтения</translation>
 <translation id="6806550742467879742">Для этой страницы</translation>
@@ -2207,7 +2200,6 @@
 <translation id="7812377703891978671">Чтобы открыть историю браузера, выберите "<ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />".</translation>
 <translation id="78146569776629510">Скачанные файлы</translation>
 <translation id="7815852444315004084">Скрыть</translation>
-<translation id="7825973332242257878">Группы вкладок</translation>
 <translation id="7828344837949522075">Показывать подсказки</translation>
 <translation id="7839994177130598711">Теперь участники вашей семейной группы могут использовать ваши имя пользователя и пароль при входе в аккаунт на сайте <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> с помощью Google Менеджера паролей.</translation>
 <translation id="7841180087127694526">Поиск скопированного текста</translation>

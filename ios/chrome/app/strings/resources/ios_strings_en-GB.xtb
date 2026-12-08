@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Delete password</translation>
 <translation id="1517166097004694782">Hide 'Continue with this tab'</translation>
 <translation id="1520027731907768768">Receive price drop alerts for products that you track.</translation>
-<translation id="1521366073263497277">Go to your tab grid</translation>
 <translation id="1523567067736644845">Unlock to show password</translation>
 <translation id="1524563461097350801">No, thanks</translation>
 <translation id="1531038290222364269">Show tabs</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Create a passkey for</translation>
 <translation id="3380352560400387991">This site is trying to open an application. This will take you out of Incognito.</translation>
 <translation id="3391765987934722383">Don't miss a price drop</translation>
-<translation id="3392923070107623576">Stay organised by creating tab groups</translation>
 <translation id="3404232721752787413">Save in Google Photos</translation>
 <translation id="3406506285180498376">Share page…</translation>
 <translation id="340669334496430859">Last modified</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Keep your browsing private</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> min</translation>
 <translation id="344589138074534176">Learn more about Google Lens</translation>
-<translation id="3449029510150690417">Create your new tab group by giving it a name and colour</translation>
 <translation id="345348365500626747">Address found</translation>
 <translation id="3453878468834191501">The current tab is shared with Gemini when you start a new chat. <ph name="BEGIN_LINK" />Learn more about AI and privacy<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Go Live with Gemini to ask about a page, brainstorm out loud and talk back and forth.</translation>
@@ -847,6 +844,7 @@
 <translation id="3610866916973186448">Yes, delete</translation>
 <translation id="3616161326314492065">Take photos and share with Gemini to create and remix images.</translation>
 <translation id="3622175633937495219">Search history (<ph name="COUNT" /> found)</translation>
+<translation id="3622367523017909177">Gemini needs your help with this step</translation>
 <translation id="3625008969091706597">You can swipe the edge to go back.</translation>
 <translation id="362709345066740529">Customise your cards, feed and more here</translation>
 <translation id="3630104167004786843">Don't get updates</translation>
@@ -1005,7 +1003,6 @@
 <translation id="4154753961803534698">Search with camera</translation>
 <translation id="4158491215857439601">Password Manager</translation>
 <translation id="4159430626587776301">See reviews for products that you've recently browsed</translation>
-<translation id="4161488339191275792">Create tab groups to organise your open tabs</translation>
 <translation id="4163699139741158298">{count,plural, =1{Bookmark saved to ‘{title}’. It is saved only to this device.}other{{count} bookmarks saved to ‘{title}’. They are saved only to this device.}}</translation>
 <translation id="4164514562270305824">Auto-delete downloads</translation>
 <translation id="4165986682804962316">Site settings</translation>
@@ -1558,7 +1555,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="5859715514067755465">Forward</translation>
 <translation id="5860491529813859533">Turn on</translation>
 <translation id="5868644772996939262">AutoFill Passwords and Passkeys</translation>
-<translation id="5873179562631407582">Tap and hold any open tabs</translation>
 <translation id="5887400589839399685">Card saved</translation>
 <translation id="5888889603768021126">Signed in with</translation>
 <translation id="5889333064153755823">Delete browsing data</translation>
@@ -1660,7 +1656,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6187302354554850004">Last synced: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Created on <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Unread</translation>
-<translation id="6192388920090306326">Trip to Tokyo</translation>
 <translation id="6193448654517602979">Select tabs</translation>
 <translation id="6196207969502475924">Voice search</translation>
 <translation id="6198252989419008588">Change PIN</translation>
@@ -1881,7 +1876,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6782311720357312958">Ask Google</translation>
 <translation id="6782531425936234573">Export data</translation>
 <translation id="6789665473250283877">Remove <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Tap 'Add tab to new group'</translation>
 <translation id="6794476726485507147">Choose a date and time to receive a reminder notification to revisit this page</translation>
 <translation id="6797543908718012274">Turn on reading mode</translation>
 <translation id="6806550742467879742">Page tools</translation>
@@ -2207,7 +2201,6 @@ You can restart at any time.</translation>
 <translation id="7812377703891978671">You can access all your browsing history by selecting <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
 <translation id="78146569776629510">Downloads</translation>
 <translation id="7815852444315004084">Hide for now</translation>
-<translation id="7825973332242257878">Tab groups</translation>
 <translation id="7828344837949522075">Show suggestion</translation>
 <translation id="7839994177130598711">Your family members can now use your username and password when they use Google Password Manager to sign in to <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />.</translation>
 <translation id="7841180087127694526">Search for copied text</translation>

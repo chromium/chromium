@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">刪除密碼</translation>
 <translation id="1517166097004694782">隱藏「繼續使用這個分頁」</translation>
 <translation id="1520027731907768768">接收追蹤產品的降價快訊。</translation>
-<translation id="1521366073263497277">前往分頁方格</translation>
 <translation id="1523567067736644845">必須解鎖才能查看密碼</translation>
 <translation id="1524563461097350801">不用了，謝謝</translation>
 <translation id="1531038290222364269">顯示分頁</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">使用以下名稱建立密碼金鑰：</translation>
 <translation id="3380352560400387991">這個網站正在嘗試開啟某個應用程式，這會使你退出無痕模式。</translation>
 <translation id="3391765987934722383">別錯過降價資訊</translation>
-<translation id="3392923070107623576">建立分頁群組，讓一切井然有序</translation>
 <translation id="3404232721752787413">儲存到 Google 相簿</translation>
 <translation id="3406506285180498376">分享網頁…</translation>
 <translation id="340669334496430859">上次修改時間</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">保護瀏覽隱私</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> 分鐘</translation>
 <translation id="344589138074534176">進一步瞭解 Google 智慧鏡頭</translation>
-<translation id="3449029510150690417">為新分頁群組命名並選擇顏色，即可建立群組</translation>
 <translation id="345348365500626747">找到地址</translation>
 <translation id="3453878468834191501">發起新對話時，系統會與 Gemini 分享目前分頁。<ph name="BEGIN_LINK" />進一步瞭解 AI 和隱私權<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">使用 Gemini Live 詢問網頁內容、腦力激盪及流暢對話。</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">透過相機搜尋</translation>
 <translation id="4158491215857439601">密碼管理工具</translation>
 <translation id="4159430626587776301">查看最近瀏覽產品的評論</translation>
-<translation id="4161488339191275792">建立分頁群組，方便整理已開啟的分頁</translation>
 <translation id="4163699139741158298">{count,plural, =1{這個書籤已儲存到「{title}」，且只會儲存在這部裝置。}other{{count} 個書籤已儲存到「{title}」，且只會儲存在這部裝置。}}</translation>
 <translation id="4164514562270305824">自動刪除下載內容</translation>
 <translation id="4165986682804962316">網站設定</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">繼續</translation>
 <translation id="5860491529813859533">開啟</translation>
 <translation id="5868644772996939262">自動填入密碼和密碼金鑰</translation>
-<translation id="5873179562631407582">按住任何開啟的分頁</translation>
 <translation id="5887400589839399685">已儲存卡片</translation>
 <translation id="5888889603768021126">目前登入身分</translation>
 <translation id="5889333064153755823">刪除瀏覽資料</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">上次同步處理時間：<ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">建立時間：<ph name="DATE" /></translation>
 <translation id="6189413832092199491">未讀取</translation>
-<translation id="6192388920090306326">東京之旅</translation>
 <translation id="6193448654517602979">選取分頁</translation>
 <translation id="6196207969502475924">語音搜尋</translation>
 <translation id="6198252989419008588">變更 PIN 碼</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">問問 Google</translation>
 <translation id="6782531425936234573">匯出資料</translation>
 <translation id="6789665473250283877">移除「<ph name="TOOL_NAME" />」</translation>
-<translation id="6791425686608802741">輕觸「將分頁加入新群組」</translation>
 <translation id="6794476726485507147">選擇要接收提醒通知的日期和時間，以便再次瀏覽這個頁面</translation>
 <translation id="6797543908718012274">開啟閱讀模式</translation>
 <translation id="6806550742467879742">網頁工具</translation>
@@ -2207,7 +2200,6 @@
 <translation id="7812377703891978671">選取「<ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />」可存取所有瀏覽記錄。</translation>
 <translation id="78146569776629510">下載</translation>
 <translation id="7815852444315004084">暫時隱藏</translation>
-<translation id="7825973332242257878">分頁群組</translation>
 <translation id="7828344837949522075">顯示建議</translation>
 <translation id="7839994177130598711">現在起，當家庭成員透過 Google 密碼管理工具登入 <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> 時，可以直接使用你的使用者名稱和密碼。</translation>
 <translation id="7841180087127694526">搜尋複製的文字</translation>

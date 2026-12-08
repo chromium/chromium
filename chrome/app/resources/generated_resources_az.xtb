@@ -2428,6 +2428,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3619115746895587757">Kappuçino</translation>
 <translation id="3619294456800709762">Saytlar şəkildə şəkil rejiminə avtomatik daxil ola bilər</translation>
 <translation id="3620136223548713675">Coğrafi məkan</translation>
+<translation id="3620199734340040152">Əlaqəli ayarlar</translation>
 <translation id="3621841019087952625">Sonra ayarlayın</translation>
 <translation id="3623318122257816196">Daxil olduğunuz saytlar digər saytlardan şəkil, reklam və mətn kimi kontent daxil edə bilər. Sayta baxdıqda digər saytlar haqqınızda yadda saxlanılan məlumatdan istifadə üçün icazə istəyə bilər.</translation>
 <translation id="362333465072914957">Sertifikat Təşkilatının sertifikat verməsi gözlənilir</translation>
@@ -2729,6 +2730,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3899457911440165602">Sertifikatı silərkən xəta baş verdi</translation>
 <translation id="3900966090527141178">Parolları eskport edin</translation>
 <translation id="3904572359926093799">Bölünmüş görünüşün ölçüsünü dəyişdirmək üçün tutacaq (sürüklənə bilir)</translation>
+<translation id="3908715699339898190">Sİ oxutması</translation>
 <translation id="3909456989251621103">Server sertifikatını silsəniz, Chrome artıq serverləri müəyyən etmək üçün ondan istifadə etməyəcək.</translation>
 <translation id="3909701002594999354">Bütün &amp;Nizamlayıcıları Göstərin</translation>
 <translation id="3909791450649380159">Kəsin</translation>
@@ -3727,6 +3729,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="5020008942039547742">Başqa pəncərə seçin</translation>
 <translation id="5020146655450187658">Oflaynsınız. Gemini-ın sizi daxil edə biləcəyi saytları idarə etmək üçün internet bağlantısını yoxlayın.</translation>
 <translation id="5021500396464456616">Bu keçidi göndərən şəxslə əlaqə saxlayın</translation>
+<translation id="5022002733221273941">Səhifə kontenti</translation>
 <translation id="5024511550058813796">Bütün sinxronlaşdırılmış cihazlarınızda tarixçəniz olacaq, beləliklə, gördüyünüz işə davam edə bilərsiniz</translation>
 <translation id="5024992827689317672">Data silindi</translation>
 <translation id="5026572062076949786">nizamlayıcılar, fərdiləşdirmə, dil, məxfilik, standartlar, təkmil</translation>
@@ -5911,6 +5914,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7425037327577270384">Yazmağa kömək edin</translation>
 <translation id="7427348830195639090">Arxa Fon Səhifəsi: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">Bu profil idarə olunur</translation>
+<translation id="7428628421298269695">Səs daxiletməsi istifadə edin</translation>
 <translation id="7429568074268678162"><ph name="FILENAME" /> təhlükəli ola bilər. Chrome-un yoxlamasını istəyirsinizsə, parol əlavə edin və ya onu birbaşa endirin.</translation>
 <translation id="7431719494109538750">HID cihazları tapılmadı</translation>
 <translation id="7431991332293347422">Axtarış tarixçəsinin Axtarış və sairəni necə fərdiləşdirdiyinə nəzarət edin</translation>
@@ -6584,6 +6588,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8189257540098107776">Google Parol Menecerinə daxil olmaq mümkün deyil</translation>
 <translation id="8191230140820435481">Tətbiqlər, artırmalar və temalarınızı idarə edin</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> ekranınızın məzmununu paylaşmaq istəyir.</translation>
+<translation id="8192987867137903606">Səs daxiletməsini dayandırın</translation>
 <translation id="8193195501228940758">Silin: <ph name="WEBSITE" /></translation>
 <translation id="8197673340773315084">İş və ya Şəxsi kimi ad və ya etiket əlavə edin</translation>
 <translation id="8198181050118789419">Tema: <ph name="THEME_NAME" /></translation>

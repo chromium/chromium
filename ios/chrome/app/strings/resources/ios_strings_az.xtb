@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Parolu silin</translation>
 <translation id="1517166097004694782">"Bu tab ilə davam edin" seçimini gizlədin</translation>
 <translation id="1520027731907768768">İzlədiyiniz məhsullar ilə bağlı qiymət endirimi xəbərdarlıqları alın.</translation>
-<translation id="1521366073263497277">Tab panelinə keçin</translation>
 <translation id="1523567067736644845">Parolu göstərmək üçün kiliddən çıxarın</translation>
 <translation id="1524563461097350801">Xeyr, təşəkkürlər</translation>
 <translation id="1531038290222364269">Tabları göstərin</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Bunun üçün parol yaradın</translation>
 <translation id="3380352560400387991">Bu sayt tətbiqi açmağa çalışır. Anonim rejimdən çıxacaqsınız.</translation>
 <translation id="3391765987934722383">Endirimi qaçırmayın</translation>
-<translation id="3392923070107623576">Tab qrupları yaradaraq nizamlı qalın</translation>
 <translation id="3404232721752787413">Google Fotoda yadda saxlayın</translation>
 <translation id="3406506285180498376">Səhifəni paylaşın…</translation>
 <translation id="340669334496430859">Son dəyişiklik:</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Axtarışı məxfi saxlayın</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> dəq</translation>
 <translation id="344589138074534176">Google Linza haqqında ətraflı məlumat əldə edin</translation>
-<translation id="3449029510150690417">Ad və rəng əlavə edərək yeni tab qrupunuzu yaradın</translation>
 <translation id="345348365500626747">Ünvan tapıldı</translation>
 <translation id="3453878468834191501">Yeni çata başladığınız zaman cari tab Gemini ilə paylaşılır. <ph name="BEGIN_LINK" />Sİ və məxfilik haqqında ətraflı məlumat<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Səhifə haqqında sual vermək, yüksək səslə fikir mübadiləsi aparmaq və qarşılıqlı danışmaq üçün Gemini Live rejiminə keçin.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Kamera ilə axtarın</translation>
 <translation id="4158491215857439601">Parol meneceri</translation>
 <translation id="4159430626587776301">Bu yaxınlarda baxdığınız məhsullar üçün rəylərə nəzər salın</translation>
-<translation id="4161488339191275792">Açıq tabları nizamlamaq üçün tab qrupları yaradın</translation>
 <translation id="4163699139741158298">{count,plural, =1{Əlfəcin "{title}" bölməsində yadda saxlandı. O, yalnız bu cihazda yadda saxlanır.}other{{count} əlfəcin "{title}" bölməsində yadda saxlandı. Onlar yalnız bu cihazda yadda saxlanır.}}</translation>
 <translation id="4164514562270305824">Endirmələri avtomatik silin</translation>
 <translation id="4165986682804962316">Sayt ayarları</translation>
@@ -1558,7 +1554,6 @@ Handoff Ayarların Ümumi bölməsindən də aktiv edilə bilər və cihazların
 <translation id="5859715514067755465">Yönləndirin</translation>
 <translation id="5860491529813859533">Aktiv edin</translation>
 <translation id="5868644772996939262">Parol və giriş açarlarını avtomatik doldurun</translation>
-<translation id="5873179562631407582">İstənilən açıq tablara toxunub saxlayın</translation>
 <translation id="5887400589839399685">Kart yadda saxlanıldı</translation>
 <translation id="5888889603768021126">Bununla daxil olunub</translation>
 <translation id="5889333064153755823">Baxış datasını silin</translation>
@@ -1660,7 +1655,6 @@ Handoff Ayarların Ümumi bölməsindən də aktiv edilə bilər və cihazların
 <translation id="6187302354554850004">Son sinxronizasiya: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Yaradılıb: <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Oxunmamış</translation>
-<translation id="6192388920090306326">Tokioya səfər</translation>
 <translation id="6193448654517602979">Tablar seçin</translation>
 <translation id="6196207969502475924">Səsli Axtarış</translation>
 <translation id="6198252989419008588">PİN kodu dəyişdirin</translation>
@@ -1881,7 +1875,6 @@ Handoff Ayarların Ümumi bölməsindən də aktiv edilə bilər və cihazların
 <translation id="6782311720357312958">Google-dan soruşun</translation>
 <translation id="6782531425936234573">Datanı eksport edin</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" /> alətini silin</translation>
-<translation id="6791425686608802741">"Yeni qrupa tab əlavə edin" üzərinə toxunun</translation>
 <translation id="6794476726485507147">Bu səhifəyə yenidən daxil olmaq məqsədilə xatırladıcı bildirişi almaq üçün tarix və vaxt seçin</translation>
 <translation id="6797543908718012274">Oxu rejimini aktivləşdirin</translation>
 <translation id="6806550742467879742">Səhifə alətləri</translation>
@@ -2207,7 +2200,6 @@ Kompüterinizdə davam etmək üçün <ph name="OTHER_EMAIL" /> hesabına keçin
 <translation id="7812377703891978671"><ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" /> seçərək brauzer tarixçəsinə daxil ola bilərsiniz.</translation>
 <translation id="78146569776629510">Endirmələr</translation>
 <translation id="7815852444315004084">Hələlik Gizlədin</translation>
-<translation id="7825973332242257878">Tab qrupları</translation>
 <translation id="7828344837949522075">Təklif göstərilsin</translation>
 <translation id="7839994177130598711">Ailə üzvləriniz Google Parol Meneceri ilə <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> veb-saytına daxil olduqda istifadəçi adı və parolunuzdan istifadə edə bilər.</translation>
 <translation id="7841180087127694526">Kopİyalanmış mətni axtarın</translation>

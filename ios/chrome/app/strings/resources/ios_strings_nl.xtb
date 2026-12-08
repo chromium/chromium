@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Wachtwoord verwijderen</translation>
 <translation id="1517166097004694782">Doorgaan met dit tabblad verbergen</translation>
 <translation id="1520027731907768768">Krijg meldingen over prijsdalingen voor producten die je volgt.</translation>
-<translation id="1521366073263497277">Naar het tabbladraster</translation>
 <translation id="1523567067736644845">Ontgrendel om het wachtwoord te tonen</translation>
 <translation id="1524563461097350801">Nee, bedankt</translation>
 <translation id="1531038290222364269">Tabbladen tonen</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Maak een toegangssleutel voor</translation>
 <translation id="3380352560400387991">Deze site probeert een app te openen. Hiermee verlaat je de incognitomodus.</translation>
 <translation id="3391765987934722383">Mis geen prijsdalingen</translation>
-<translation id="3392923070107623576">Houd alles overzichtelijk door tabbladgroepen te maken</translation>
 <translation id="3404232721752787413">Opslaan in Google Foto's</translation>
 <translation id="3406506285180498376">Pagina delen…</translation>
 <translation id="340669334496430859">Laatst gewijzigd</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Houd je browsen privé</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> min.</translation>
 <translation id="344589138074534176">Meer informatie over Google Lens</translation>
-<translation id="3449029510150690417">Maak een nieuwe tabbladgroep door deze een naam en kleur te geven</translation>
 <translation id="345348365500626747">Adres gevonden</translation>
 <translation id="3453878468834191501">Het huidige tabblad wordt gedeeld met Gemini als je een nieuwe chat start. <ph name="BEGIN_LINK" />Meer informatie over AI en privacy<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Ga Live met Gemini om vragen te stellen over een pagina, hardop te brainstormen en een gesprek te voeren.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Zoeken met camera</translation>
 <translation id="4158491215857439601">Wachtwoordmanager</translation>
 <translation id="4159430626587776301">Bekijk reviews voor producten die je recent hebt doorzocht</translation>
-<translation id="4161488339191275792">Maak tabbladgroepen om je geopende tabbladen te ordenen</translation>
 <translation id="4163699139741158298">{count,plural, =1{Bookmark opgeslagen in {title}. Deze wordt alleen op dit apparaat opgeslagen.}other{{count} bookmarks opgeslagen in {title}. Deze worden alleen op dit apparaat opgeslagen.}}</translation>
 <translation id="4164514562270305824">Downloads automatisch verwijderen</translation>
 <translation id="4165986682804962316">Site-instellingen</translation>
@@ -1558,7 +1554,6 @@ Handoff moet ook aanstaan in het gedeelte Algemeen van Instellingen en je appara
 <translation id="5859715514067755465">Vooruit</translation>
 <translation id="5860491529813859533">Aanzetten</translation>
 <translation id="5868644772996939262">Wachtwoorden en toegangssleutels automatisch invullen</translation>
-<translation id="5873179562631407582">Houd je vinger op een geopend tabblad</translation>
 <translation id="5887400589839399685">Kaart opgeslagen</translation>
 <translation id="5888889603768021126">Ingelogd met</translation>
 <translation id="5889333064153755823">Browsegegevens verwijderen</translation>
@@ -1660,7 +1655,6 @@ Handoff moet ook aanstaan in het gedeelte Algemeen van Instellingen en je appara
 <translation id="6187302354554850004">Laatst gesynchroniseerd: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Gemaakt op <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Ongelezen</translation>
-<translation id="6192388920090306326">Reis naar Tokio</translation>
 <translation id="6193448654517602979">Tabbladen selecteren</translation>
 <translation id="6196207969502475924">Gesproken zoekopdrachten</translation>
 <translation id="6198252989419008588">Pincode wijzigen</translation>
@@ -1881,7 +1875,6 @@ Handoff moet ook aanstaan in het gedeelte Algemeen van Instellingen en je appara
 <translation id="6782311720357312958">Vragen stellen aan Google</translation>
 <translation id="6782531425936234573">Gegevens exporteren</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" /> verwijderen</translation>
-<translation id="6791425686608802741">Tik op Tabblad toevoegen aan nieuwe groep</translation>
 <translation id="6794476726485507147">Kies een datum en tijd waarop je een herinneringsmelding wilt krijgen om deze pagina opnieuw te bezoeken</translation>
 <translation id="6797543908718012274">Leesmodus aanzetten</translation>
 <translation id="6806550742467879742">Paginahulpmiddelen</translation>
@@ -2207,7 +2200,6 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="7812377703891978671">Je krijgt toegang tot je hele browsegeschiedenis door <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" /> te selecteren.</translation>
 <translation id="78146569776629510">Downloads</translation>
 <translation id="7815852444315004084">Voorlopig verbergen</translation>
-<translation id="7825973332242257878">Tabbladgroepen</translation>
 <translation id="7828344837949522075">Suggestie tonen</translation>
 <translation id="7839994177130598711">Je gezinsleden kunnen nu je gebruikersnaam en wachtwoord gebruiken als ze Google Wachtwoordmanager gebruiken om in te loggen bij <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />.</translation>
 <translation id="7841180087127694526">Zoeken naar gekopieerde tekst</translation>

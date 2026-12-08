@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">পাসওয়ার্ড মুছুন</translation>
 <translation id="1517166097004694782">"এই ট্যাবে চালিয়ে যান" বিকল্প লুকান</translation>
 <translation id="1520027731907768768">আপনার ট্র্যাক করা প্রোডাক্টের দাম কমা সংক্রান্ত অ্যালার্ট পান।</translation>
-<translation id="1521366073263497277">আপনার ট্যাব গ্রিডে যান</translation>
 <translation id="1523567067736644845">পাসওয়ার্ড দেখার জন্য আনলক করুন</translation>
 <translation id="1524563461097350801">না থাক</translation>
 <translation id="1531038290222364269">ট্যাব দেখুন</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">এর জন্য পাসকী তৈরি করুন</translation>
 <translation id="3380352560400387991">এই সাইট কোনও অ্যাপ্লিকেশন খোলার চেষ্টা করছে। এটি করলে আপনাকে ছদ্মবেশী মোড ছেড়ে বেরিয়ে যেতে হবে।</translation>
 <translation id="3391765987934722383">দাম কমার কোনও সুযোগ মিস করবেন না</translation>
-<translation id="3392923070107623576">ট্যাব গ্রুপ তৈরি করে সাজিয়ে রাখুন</translation>
 <translation id="3404232721752787413">Google Photos-এ সেভ করুন</translation>
 <translation id="3406506285180498376">পৃষ্ঠা শেয়ার করুন…</translation>
 <translation id="340669334496430859">শেষবার পরিবর্তন করা হয়েছে</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">আপনার ব্রাউজিং ব্যক্তিগত রাখুন</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> মিনিট</translation>
 <translation id="344589138074534176">Google Lens সম্পর্কে আরও জানুন</translation>
-<translation id="3449029510150690417">নাম ও রং যোগ দিয়ে আপনার নতুন ট্যাব গ্রুপ তৈরি করুন</translation>
 <translation id="345348365500626747">ঠিকানা পাওয়া গেছে</translation>
 <translation id="3453878468834191501">আপনি নতুন চ্যাট শুরু করলে, বর্তমান ট্যাবটি Gemini-র সাথে শেয়ার করা হয়। <ph name="BEGIN_LINK" />AI ও গোপনীয়তা সম্পর্কে আরও জানুন<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">কোনও পৃষ্ঠা সম্পর্কে জিজ্ঞাসা করতে, উচ্চস্বরে ব্রেনস্টর্ম করতে এবং কথোপকথন চালাতে Gemini-র সাথে Live-এ যান।</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">ক্যামেরা ব্যবহার করে সার্চ করুন</translation>
 <translation id="4158491215857439601">Password Manager</translation>
 <translation id="4159430626587776301">আপনি সম্প্রতি ব্রাউজ করেছেন এমন প্রোডাক্টের জন্য রিভিউ দেখুন</translation>
-<translation id="4161488339191275792">খোলা ট্যাব সাজাতে ট্যাব গ্রুপ তৈরি করুন</translation>
 <translation id="4163699139741158298">{count,plural, =1{"{title}"-এ বুকমার্ক সেভ করা হয়েছে। এটি শুধু এই ডিভাইসেই সেভ করা হয়।}one{{count}টি বুকমার্ক {title}-এ সেভ করা হয়েছে। এটি শুধু এই ডিভাইসেই সেভ করা হয়।}other{{count}টি বুকমার্ক {title}-এ সেভ করা হয়েছে। এটি শুধু এই ডিভাইসেই সেভ করা হয়।}}</translation>
 <translation id="4164514562270305824">ডাউনলোড করা ফাইলগুলি অটোমেটিক মুছে ফেলুন</translation>
 <translation id="4165986682804962316">সাইটের সেটিংস</translation>
@@ -1559,7 +1555,6 @@
 <translation id="5859715514067755465">ফরওয়ার্ড করা</translation>
 <translation id="5860491529813859533">চালু করুন</translation>
 <translation id="5868644772996939262">পাসওয়ার্ড ও পাসকী অটোফিল করুন</translation>
-<translation id="5873179562631407582">খোলা যেকোনও ট্যাব ট্যাপ করে ধরে থাকুন</translation>
 <translation id="5887400589839399685">কার্ড সেভ করা হয়েছে</translation>
 <translation id="5888889603768021126">এর মাধ্যমে সাইন-ইন করেছেন</translation>
 <translation id="5889333064153755823">ব্রাউজ করা ডেটা মুছে দিন</translation>
@@ -1661,7 +1656,6 @@
 <translation id="6187302354554850004">শেষে সিঙ্ক হয়েছে: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319"><ph name="DATE" /> তারিখে তৈরি করা হয়েছে</translation>
 <translation id="6189413832092199491">অপঠিত</translation>
-<translation id="6192388920090306326">টোকিওতে ট্রিপ</translation>
 <translation id="6193448654517602979">ট্যাব বেছে নিন</translation>
 <translation id="6196207969502475924">ভয়েস সার্চ</translation>
 <translation id="6198252989419008588">পিন পরিবর্তন করুন</translation>
@@ -1882,7 +1876,6 @@
 <translation id="6782311720357312958">Google-কে জিজ্ঞাসা করুন</translation>
 <translation id="6782531425936234573">ডেটা এক্সপোর্ট করুন</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" /> সরান</translation>
-<translation id="6791425686608802741">"নতুন গ্রুপে ট্যাব যোগ করুন" বিকল্পে ট্যাপ করুন</translation>
 <translation id="6794476726485507147">এই পৃষ্ঠা আবার ঘুরে দেখতে তারিখ ও সময় বেছে নিয়ে একটি রিমাইন্ডার বিজ্ঞপ্তি পান</translation>
 <translation id="6797543908718012274">রিডিং মোড চালু করুন</translation>
 <translation id="6806550742467879742">পেজ টুল</translation>
@@ -2208,7 +2201,6 @@
 <translation id="7812377703891978671">আপনি নিজের সব ব্রাউজিং ইতিহাস <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" /> বোতাম বেছে নেওয়ার মাধ্যমে অ্যাক্সেস করতে পারবেন।</translation>
 <translation id="78146569776629510">ডাউনলোড</translation>
 <translation id="7815852444315004084">এখনকার মতো লুকান</translation>
-<translation id="7825973332242257878">ট্যাব গ্রুপ</translation>
 <translation id="7828344837949522075">সাজেশন দেখুন</translation>
 <translation id="7839994177130598711">Google Password Manager ব্যবহার করে <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />-এ সাইন-ইন করার সময় আপনার পরিবারের সদস্যরা এখন আপনার ইউজারনেম ও পাসওয়ার্ড ব্যবহার করতে পারবেন।</translation>
 <translation id="7841180087127694526">কপি করা টেক্সট সার্চ করুন</translation>

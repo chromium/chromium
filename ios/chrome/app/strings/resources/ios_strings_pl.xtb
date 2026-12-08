@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Usuń hasło</translation>
 <translation id="1517166097004694782">Ukryj opcję „Kontynuuj na tej karcie”</translation>
 <translation id="1520027731907768768">Otrzymuj alerty o obniżkach cen produktów, które śledzisz.</translation>
-<translation id="1521366073263497277">Otwórz siatkę kart</translation>
 <translation id="1523567067736644845">Odblokuj, aby pokazać hasło</translation>
 <translation id="1524563461097350801">Nie, dziękuję</translation>
 <translation id="1531038290222364269">Pokaż karty</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Tworzenie klucza dostępu dla:</translation>
 <translation id="3380352560400387991">Ta witryna próbuje otworzyć aplikację. Spowoduje to wyjście z trybu incognito.</translation>
 <translation id="3391765987934722383">Nie przegap obniżki ceny</translation>
-<translation id="3392923070107623576">Większy porządek dzięki grupom kart</translation>
 <translation id="3404232721752787413">Zapisz w Zdjęciach Google</translation>
 <translation id="3406506285180498376">Udostępnij stronę…</translation>
 <translation id="340669334496430859">Ostatnia modyfikacja</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Zadbaj o prywatność podczas przeglądania</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> min</translation>
 <translation id="344589138074534176">Więcej informacji o Obiektywie Google</translation>
-<translation id="3449029510150690417">Utwórz nową grupę kart, nadając jej nazwę i kolor</translation>
 <translation id="345348365500626747">Adres znaleziony</translation>
 <translation id="3453878468834191501">Gdy rozpoczynasz nowy czat, bieżąca karta jest udostępniana Gemini. <ph name="BEGIN_LINK" />Więcej informacji o AI i prywatności<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Rozmawiaj w trybie Live z Gemini, aby zadawać pytania o stronę, przeprowadzać burzę mózgów i prowadzić dyskusje.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Wyszukaj przy użyciu aparatu</translation>
 <translation id="4158491215857439601">Menedżer haseł</translation>
 <translation id="4159430626587776301">Wyświetlaj opinie o ostatnio przeglądanych produktach</translation>
-<translation id="4161488339191275792">Twórz grupy kart, aby porządkować otwarte karty</translation>
 <translation id="4163699139741158298">{count,plural, =1{Zakładka została zapisana w folderze „{title}” tylko na tym urządzeniu.}few{{count} zakładki zostały zapisane w folderze „{title}” tylko na tym urządzeniu.}many{{count} zakładek zostało zapisanych w folderze „{title}” tylko na tym urządzeniu.}other{{count} zakładki zostało zapisane w folderze „{title}” tylko na tym urządzeniu.}}</translation>
 <translation id="4164514562270305824">Automatycznie usuwaj pobrane pliki</translation>
 <translation id="4165986682804962316">Ustawienia witryn</translation>
@@ -1558,7 +1554,6 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="5859715514067755465">Dalej</translation>
 <translation id="5860491529813859533">Włącz</translation>
 <translation id="5868644772996939262">Autouzupełnianie haseł i kluczy dostępu</translation>
-<translation id="5873179562631407582">Naciśnij i przytrzymaj dowolne otwarte karty</translation>
 <translation id="5887400589839399685">Zapisano kartę</translation>
 <translation id="5888889603768021126">Zalogowano za pomocą</translation>
 <translation id="5889333064153755823">Usuń dane przeglądania</translation>
@@ -1660,7 +1655,6 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="6187302354554850004">Ostatnia synchronizacja: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Utworzono <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Nieprzeczytane</translation>
-<translation id="6192388920090306326">Podróż do Tokio</translation>
 <translation id="6193448654517602979">Wybierz karty</translation>
 <translation id="6196207969502475924">Wyszukiwanie głosowe</translation>
 <translation id="6198252989419008588">Zmień kod PIN</translation>
@@ -1881,7 +1875,6 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="6782311720357312958">Zapytaj Google</translation>
 <translation id="6782531425936234573">Eksportuj dane</translation>
 <translation id="6789665473250283877">Usuń <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Kliknij „Dodaj kartę do nowej grupy”</translation>
 <translation id="6794476726485507147">Wybierz datę i godzinę, o której chcesz otrzymać przypomnienie, aby powrócić tę stronę</translation>
 <translation id="6797543908718012274">Włącz Tryb czytania</translation>
 <translation id="6806550742467879742">Narzędzia strony</translation>
@@ -2207,7 +2200,6 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="7812377703891978671">Aby uzyskać dostęp do całej historii przeglądania, wybierz <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
 <translation id="78146569776629510">Pobrane</translation>
 <translation id="7815852444315004084">Na razie ukryj</translation>
-<translation id="7825973332242257878">Grupy kart</translation>
 <translation id="7828344837949522075">Pokaż sugestię</translation>
 <translation id="7839994177130598711">Członkowie grupy rodzinnej mogą teraz korzystać z Twojej nazwy użytkownika i Twojego hasła podczas logowania się na stronie <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> za pomocą Menedżera haseł Google.</translation>
 <translation id="7841180087127694526">Wyszukaj skopiowany tekst</translation>

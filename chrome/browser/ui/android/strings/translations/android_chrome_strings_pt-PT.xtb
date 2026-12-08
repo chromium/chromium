@@ -146,6 +146,7 @@ Para ver mais definições que usam dados para melhorar a sua experiência do Ch
 <translation id="1515901671075971249">Atalhos de navegação de separadores</translation>
 <translation id="1516966594427080024">Abra uma nova janela no Modo de navegação anónima</translation>
 <translation id="152204906462707884">Elimine rapidamente o histórico de navegação e tenha mais controlo sobre a sua privacidade</translation>
+<translation id="1531038290222364269">Mostrar separadores</translation>
 <translation id="153446405401665083">Está disponível uma nova versão do Chrome</translation>
 <translation id="1537160738459068682">Abrir elementos das Ferramentas para programadores</translation>
 <translation id="1540012742443808215">A barra de endereço está atualmente na parte superior</translation>
@@ -497,6 +498,7 @@ Só alguém com a sua frase de acesso pode ler os dados encriptados. A Google n�
 <translation id="2909615210195135082">Plataforma de notificações da Google</translation>
 <translation id="2912247081180973411">Fechar janelas</translation>
 <translation id="2912345083818861431">Use o bloqueio de ecrã para ver os separadores anónimos abertos</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />, <ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">Ir para definições</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" />, separador com som desativado</translation>
 <translation id="2923908459366352541">O nome é inválido</translation>
@@ -1430,6 +1432,7 @@ Por exemplo, alguns Sites podem responder a este pedido ao mostrar-lhe anúncios
 <translation id="6481963882741794338">Associe o Chrome e outros serviços Google para personalização e outras finalidades</translation>
 <translation id="6482749332252372425">A transferência de <ph name="FILE_NAME" /> falhou devido à falta de espaço de armazenamento.</translation>
 <translation id="6486420406192123355">Este ficheiro PDF é de um site que está a usar uma ligação insegura</translation>
+<translation id="6492860247065516547">Use a sua câmara para tirar e partilhar fotos com o Gemini. Quando tira fotos com o Gemini, as fotos são armazenadas no histórico do Gemini (se estiver ativado). Os seus dados não são usados para melhorar os modelos de IA generativa.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Ficheiro transferido}other{# transferências concluídas}}</translation>
 <translation id="6502991525169604759">Sem as suas alterações</translation>
 <translation id="6508722015517270189">Reiniciar o Chrome</translation>

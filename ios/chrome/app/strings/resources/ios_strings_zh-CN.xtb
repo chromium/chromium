@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">删除密码</translation>
 <translation id="1517166097004694782">隐藏“继续使用此标签页”</translation>
 <translation id="1520027731907768768">接收所跟踪商品的降价提醒。</translation>
-<translation id="1521366073263497277">前往标签页网格</translation>
 <translation id="1523567067736644845">解锁即可显示密码</translation>
 <translation id="1524563461097350801">不用了</translation>
 <translation id="1531038290222364269">显示标签页</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">使用以下名称创建通行密钥</translation>
 <translation id="3380352560400387991">此网站正在尝试打开某款应用。这会使您退出无痕模式。</translation>
 <translation id="3391765987934722383">别错过降价</translation>
-<translation id="3392923070107623576">创建标签页分组，让一切井井有条</translation>
 <translation id="3404232721752787413">保存到 Google 相册</translation>
 <translation id="3406506285180498376">分享页面…</translation>
 <translation id="340669334496430859">上次修改时间</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">让浏览记录不留痕迹</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" />分钟</translation>
 <translation id="344589138074534176">详细了解 Google 智能镜头</translation>
-<translation id="3449029510150690417">为新标签页分组命名并选择颜色，即可创建该标签页分组</translation>
 <translation id="345348365500626747">找到地址</translation>
 <translation id="3453878468834191501">开始新对话时，系统会与 Gemini 分享当前标签页。<ph name="BEGIN_LINK" />详细了解 AI 和隐私权<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">开启 Gemini Live，就网页内容提问、随心畅谈灵感，展开实时互动对话。</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">拍照搜索</translation>
 <translation id="4158491215857439601">密码管理工具</translation>
 <translation id="4159430626587776301">查看您最近浏览过的商品的评价</translation>
-<translation id="4161488339191275792">创建标签页分组即可整理打开的标签页</translation>
 <translation id="4163699139741158298">{count,plural, =1{书签已保存到“{title}”，而且只保存在此设备上。}other{{count} 个书签已保存到“{title}”，而且只保存在此设备上。}}</translation>
 <translation id="4164514562270305824">自动删除下载内容</translation>
 <translation id="4165986682804962316">网站设置</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">前进</translation>
 <translation id="5860491529813859533">开启</translation>
 <translation id="5868644772996939262">自动填充密码和通行密钥</translation>
-<translation id="5873179562631407582">按住任意打开的标签页</translation>
 <translation id="5887400589839399685">已保存卡片</translation>
 <translation id="5888889603768021126">所用登录身份</translation>
 <translation id="5889333064153755823">删除浏览数据</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">上次同步时间：<ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">创建日期：<ph name="DATE" /></translation>
 <translation id="6189413832092199491">未读</translation>
-<translation id="6192388920090306326">东京之旅</translation>
 <translation id="6193448654517602979">选择标签页</translation>
 <translation id="6196207969502475924">语音搜索</translation>
 <translation id="6198252989419008588">更改 PIN</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">问问 Google</translation>
 <translation id="6782531425936234573">导出数据</translation>
 <translation id="6789665473250283877">移除“<ph name="TOOL_NAME" />”</translation>
-<translation id="6791425686608802741">点按“添加到新标签页组”</translation>
 <translation id="6794476726485507147">选择日期和时间即可接收通知，提醒您再次访问此页面</translation>
 <translation id="6797543908718012274">开启阅读模式</translation>
 <translation id="6806550742467879742">网页工具</translation>
@@ -2207,7 +2200,6 @@
 <translation id="7812377703891978671">您可选择“<ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />”来访问您的所有浏览记录。</translation>
 <translation id="78146569776629510">下载内容</translation>
 <translation id="7815852444315004084">暂时隐藏</translation>
-<translation id="7825973332242257878">标签页分组</translation>
 <translation id="7828344837949522075">显示建议</translation>
 <translation id="7839994177130598711">现在，您的家庭成员可在使用 Google 密码管理工具登录 <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> 时使用您的用户名和密码。</translation>
 <translation id="7841180087127694526">搜索复制的文字</translation>

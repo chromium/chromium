@@ -146,6 +146,7 @@ Siirry <ph name="BEGIN_LINK2" />Googlen palveluihin<ph name="END_LINK2" />, jos 
 <translation id="1515901671075971249">Välilehtien navigoinnin pikanäppäimet</translation>
 <translation id="1516966594427080024">Avaa uusi ikkuna incognito-tilassa</translation>
 <translation id="152204906462707884">Poista selaushistoria nopeasti ja hallitse yksityisyyttäsi paremmin</translation>
+<translation id="1531038290222364269">Näytä välilehdet</translation>
 <translation id="153446405401665083">Chromen uusi versio on saatavilla</translation>
 <translation id="1537160738459068682">Avaa Kehittäjän työkalut ‑elementit</translation>
 <translation id="1540012742443808215">Osoitepalkki on yläreunassa</translation>
@@ -2137,6 +2138,7 @@ Jos haluat muuttaa tätä asetusta, <ph name="BEGIN_LINK" />poista tilin Chrome-
 <translation id="9027728231343310283">Kumoa <ph name="SITE" /></translation>
 <translation id="9035378196785279980">Siirrä\u2026</translation>
 <translation id="9038316201889095704">Sivulta haku on poistettu käytöstä, kun on tallentamattomia muutoksia.</translation>
+<translation id="9038940927403120310">Koko näytön tila päälle/pois</translation>
 <translation id="904146253922032365">Näytä välilehdet pystysuunnassa koskettamalla pitkään</translation>
 <translation id="9042893549633094279">Yksityisyys ja turvallisuus</translation>
 <translation id="9047347135558855162">Aloita haku nopeasti Chromessa</translation>

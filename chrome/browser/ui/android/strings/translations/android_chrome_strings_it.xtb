@@ -146,6 +146,7 @@ Per altre impostazioni che utilizzano i dati per migliorare la tua esperienza co
 <translation id="1515901671075971249">Scorciatoie di navigazione tra le schede</translation>
 <translation id="1516966594427080024">Apri una nuova finestra in modalità Incognito</translation>
 <translation id="152204906462707884">Elimina rapidamente la cronologia di navigazione e assumi maggiore controllo sulla tua privacy</translation>
+<translation id="1531038290222364269">Mostra schede</translation>
 <translation id="153446405401665083">È disponibile una nuova versione di Chrome</translation>
 <translation id="1537160738459068682">Apri Elementi degli Strumenti per sviluppatori</translation>
 <translation id="1540012742443808215">Al momento la barra degli indirizzi è in alto</translation>
@@ -497,6 +498,7 @@ Solo chi conosce la tua passphrase può leggere i tuoi dati criptati. La passphr
 <translation id="2909615210195135082">Piattaforma per le notifiche Google</translation>
 <translation id="2912247081180973411">Chiudi finestre</translation>
 <translation id="2912345083818861431">Utilizza il blocco schermo per vedere le schede Incognito aperte</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />, <ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">Passa alle impostazioni</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" />, scheda con audio disattivato</translation>
 <translation id="2923908459366352541">Nome non valido</translation>
@@ -2137,6 +2139,7 @@ Per modificare questa impostazione, <ph name="BEGIN_LINK" />elimina i dati di Ch
 <translation id="9027728231343310283">Annulla <ph name="SITE" /></translation>
 <translation id="9035378196785279980">Sposta in\u2026</translation>
 <translation id="9038316201889095704">La funzionalità Trova nella pagina è disattivata se sono presenti modifiche non salvate.</translation>
+<translation id="9038940927403120310">Passa alla o esci dalla modalità a schermo intero</translation>
 <translation id="904146253922032365">Tocca e tieni premuto per mostrare le schede verticalmente</translation>
 <translation id="9042893549633094279">Privacy e sicurezza</translation>
 <translation id="9047347135558855162">Avvia rapidamente una ricerca in Chrome</translation>

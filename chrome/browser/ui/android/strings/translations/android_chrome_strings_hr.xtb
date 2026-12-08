@@ -146,6 +146,7 @@ Više postavki koje upotrebljavaju podatke za poboljšanje vašeg doživljaja u 
 <translation id="1515901671075971249">Prečaci za kretanje karticama</translation>
 <translation id="1516966594427080024">Otvaranje novog prozora u anonimnom načinu</translation>
 <translation id="152204906462707884">Brzo izbrišite povijest pregledavanja i preuzmite veću kontrolu nad svojom privatnošću</translation>
+<translation id="1531038290222364269">Prikažite kartice</translation>
 <translation id="153446405401665083">Dostupna je nova verzija preglednika Chrome</translation>
 <translation id="1537160738459068682">Otvaranje elemenata alata za razvojne programere</translation>
 <translation id="1540012742443808215">Adresna traka trenutačno je pri vrhu</translation>
@@ -497,6 +498,7 @@ Vaše šifrirane podatke može pročitati samo osoba koja ima vašu šifru. Šif
 <translation id="2909615210195135082">Googleova platforma za obavijesti</translation>
 <translation id="2912247081180973411">Zatvori prozore</translation>
 <translation id="2912345083818861431">Upotreba zaključavanja zaslona za prikaz otvorenih anonimnih kartica</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />, <ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">Idite na postavke</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" />, kartica s isključenim zvukom</translation>
 <translation id="2923908459366352541">Naziv nije važeći</translation>
@@ -2137,6 +2139,7 @@ Kako biste promijenili tu postavku, <ph name="BEGIN_LINK" />izbrišite podatke C
 <translation id="9027728231343310283">Poništi <ph name="SITE" /></translation>
 <translation id="9035378196785279980">Premjesti u mapu\u2026</translation>
 <translation id="9038316201889095704">Pretraživanje unutar stranice onemogućeno je dok postoje nespremljene promjene.</translation>
+<translation id="9038940927403120310">Otvaranje ili zatvaranje prikaza na cijelom zaslonu</translation>
 <translation id="904146253922032365">Dodirnite i zadržite za okomiti prikaz kartica</translation>
 <translation id="9042893549633094279">Privatnost i sigurnost</translation>
 <translation id="9047347135558855162">Brzo pokrenite pretraživanje u Chromeu</translation>

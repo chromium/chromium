@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">パスワードを削除</translation>
 <translation id="1517166097004694782">[このタブを続行] を非表示にする</translation>
 <translation id="1520027731907768768">追跡している商品の値下げアラートを受け取ります。</translation>
-<translation id="1521366073263497277">タブグリッドに移動します</translation>
 <translation id="1523567067736644845">パスワードを表示するにはロックを解除してください</translation>
 <translation id="1524563461097350801">スキップ</translation>
 <translation id="1531038290222364269">タブを表示</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">次のパスキーを作成</translation>
 <translation id="3380352560400387991">このサイトはアプリケーションを開こうとしています。シークレット モードを終了します。</translation>
 <translation id="3391765987934722383">値下げ情報をチェック</translation>
-<translation id="3392923070107623576">タブグループを作成して情報を整理</translation>
 <translation id="3404232721752787413">Google フォトに保存</translation>
 <translation id="3406506285180498376">ページを共有…</translation>
 <translation id="340669334496430859">最終更新日</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">ブラウジングのプライバシーを保護</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" />分</translation>
 <translation id="344589138074534176">Google レンズの詳細</translation>
-<translation id="3449029510150690417">名前と色を指定して新しいタブグループを作成します</translation>
 <translation id="345348365500626747">住所が見つかりました</translation>
 <translation id="3453878468834191501">新しいチャットを開始すると、現在のタブが Gemini と共有されます。<ph name="BEGIN_LINK" />AI とプライバシーの詳細<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Gemini と Live で会話して、ページについての質問やブレインストーミングを声でやり取りできます。</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">カメラで検索</translation>
 <translation id="4158491215857439601">パスワード マネージャー</translation>
 <translation id="4159430626587776301">最近閲覧した商品のレビューが表示されます</translation>
-<translation id="4161488339191275792">タブグループを作成して、開いているタブを整理できます</translation>
 <translation id="4163699139741158298">{count,plural, =1{ブックマークを「{title}」に保存しました。このデバイスにのみ保存されます。}other{{count} 件のブックマークを「{title}」に保存しました。このデバイスにのみ保存されます。}}</translation>
 <translation id="4164514562270305824">ダウンロードを自動削除</translation>
 <translation id="4165986682804962316">サイトの設定</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">進む</translation>
 <translation id="5860491529813859533">オンにする</translation>
 <translation id="5868644772996939262">パスワードとパスキーを自動入力</translation>
-<translation id="5873179562631407582">開いているタブを長押しします</translation>
 <translation id="5887400589839399685">カードが保存されました</translation>
 <translation id="5888889603768021126">ログインに使用した ID プロバイダ</translation>
 <translation id="5889333064153755823">閲覧履歴データの削除</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">最終同期: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">作成: <ph name="DATE" /></translation>
 <translation id="6189413832092199491">未読</translation>
-<translation id="6192388920090306326">東京旅行</translation>
 <translation id="6193448654517602979">タブを選択</translation>
 <translation id="6196207969502475924">音声検索</translation>
 <translation id="6198252989419008588">PIN を変更</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">Google で調べる</translation>
 <translation id="6782531425936234573">データをエクスポート</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" /> を削除</translation>
-<translation id="6791425686608802741">[新しいグループに追加] をタップします</translation>
 <translation id="6794476726485507147">このページに再度アクセスするリマインダーの通知を受け取る日時を選択してください</translation>
 <translation id="6797543908718012274">リーディング モードをオンにする</translation>
 <translation id="6806550742467879742">ページツール</translation>
@@ -2207,7 +2200,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="7812377703891978671">[<ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />] を選択すると、すべての閲覧履歴にアクセスできます。</translation>
 <translation id="78146569776629510">ダウンロード</translation>
 <translation id="7815852444315004084">今は表示しない</translation>
-<translation id="7825973332242257878">タブグループ</translation>
 <translation id="7828344837949522075">提案を表示</translation>
 <translation id="7839994177130598711">ファミリー メンバーが Google パスワード マネージャーを使用して <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> にログインする際に、あなたのユーザー名とパスワードを使用できるようになりました。</translation>
 <translation id="7841180087127694526">コピーしたテキストを検索</translation>

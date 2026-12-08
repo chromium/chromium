@@ -732,6 +732,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="1798726622311813209">Krediet- en debietkaarte</translation>
 <translation id="1802687198411089702">Hierdie bladsy reageer nie. Jy kan daarvoor wag of uitgaan.</translation>
 <translation id="1803287124763873748">Meld aan op foon?</translation>
+<translation id="1803357771926359311">Jou kletsgeskiedenis of -instellings kan dalk geraak word.</translation>
 <translation id="1803531841600994172">Taal om in te vertaal</translation>
 <translation id="1803703903842028149">Krediet- en debietkaarte en IBAN’s</translation>
 <translation id="180441032496361123">Klik om <ph name="SEARCH_ENGINE_NAME" /> te aktiveer</translation>
@@ -1714,6 +1715,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="2871029453856004998">Hierdie app is moontlik gevaarlik en is deur Google geblokkeer</translation>
 <translation id="2871733351037274014">Laai bladsye vooraf</translation>
 <translation id="2871813825302180988">Hierdie rekening word reeds op hierdie toestel gebruik.</translation>
+<translation id="2872736500963950098">Jou organisasie het hul beleide vir Gemini Enterprise in Chrome opgedateer</translation>
 <translation id="2874939134665556319">Vorige snit</translation>
 <translation id="2875698561019555027">(Chrome-foutbladsye)</translation>
 <translation id="2876369937070532032">Stuur URL'e van sommige bladsye wat jy besoek aan Google wanneer jou sekuriteit bedreig word</translation>
@@ -3336,6 +3338,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="4593021220803146968">Gaan na <ph name="URL" /></translation>
 <translation id="4593962599442730215">Verander jou voorkeure</translation>
 <translation id="4595560905247879544">Programme en uitbreidings kan slegs deur die bestuurder (<ph name="CUSTODIAN_NAME" />) gewysig word.</translation>
+<translation id="4595827772758283031">Jou kletsgeskiedenis of -instellings kan dalk geraak word</translation>
 <translation id="4598345735110653698">Bestuur toegangsleutels</translation>
 <translation id="4600978165652322776">'n Netwerkfout het voorgekom. Gaan jou internetverbinding en netwerkinstellings na.</translation>
 <translation id="4601095002996233687">Omvattende skanderings vir verdagte aflaaie.</translation>
@@ -3454,6 +3457,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="4715631922189108923">Wysig gebruikernaam</translation>
 <translation id="47158868804223727">Klik die groepnaam om dit uit of in te vou</translation>
 <translation id="471759229191973607">Verander tema</translation>
+<translation id="4721436080211542611">Jou organisasie het hul beleide vir Gemini Enterprise in Chrome opgedateer en vereis dat jy jou blaaier herbegin om voort te gaan.</translation>
 <translation id="4722332387043141878">Werwe gebruik gewoonlik jou toestel se beweging- en ligsensors vir kenmerke soos virtuele realiteit of fiksheidnasporing</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Vee groep uit}other{Vee groepe uit}}</translation>
 <translation id="4722735765955348426">Wagwoord vir <ph name="USERNAME" /></translation>
@@ -4575,6 +4579,7 @@ Maak seker jy wys nie enige sensitiewe inligting nie.</translation>
 <translation id="5990386583461751448">Vertaal</translation>
 <translation id="5991039386730545918">Jou gekose bladsykleurtema word net gebruik terwyl stelselhoëkontras aan is</translation>
 <translation id="5992652489368666106">Geen rand nie</translation>
+<translation id="599463189994396731">Lêers wat jy oopmaak of wat met jou gedeel word, verskyn hier</translation>
 <translation id="5996490984199062729">Jou profiel is nie opgestel nie</translation>
 <translation id="5997337190805127100">Kom meer te wete oor werftoegang</translation>
 <translation id="5997562608469198702">Wys besonderhede vir <ph name="MODEL_CATEGORY" /></translation>
@@ -6476,6 +6481,7 @@ Hou jou sleutellêer op 'n veilige plek. Jy gaan dit nodig hê om nuwe weergawes
 <translation id="8053390638574070785">Herlaai hierdie bladsy</translation>
 <translation id="8054517699425078995">Hierdie tipe lêer kan jou toestel beskadig. Wil jy <ph name="FILE_NAME" /> nog hou?</translation>
 <translation id="8054883179223321715">Beskikbaar vir spesifieke videowerwe</translation>
+<translation id="8056380829138945153">Wys Google Lens en KI-modus</translation>
 <translation id="8058655154417507695">Vervaljaar</translation>
 <translation id="8058859727260002063">Het na <ph name="USER_EMAIL" /> verander</translation>
 <translation id="8058986560951482265">Rukkerig</translation>
@@ -7418,6 +7424,7 @@ Dit kan inligting oor geïnstalleerde sagteware, lêers, jou blaaier, die toeste
 <translation id="9084064520949870008">Maak as venster oop</translation>
 <translation id="9084383457260170045">Geïsoleerde webapps kan vra om slimkaartlesers te beheer</translation>
 <translation id="9085256200913095638">Dupliseer geselekteerde oortjie</translation>
+<translation id="9087278630667466898">Nog geen lêers nie</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> word deur ondernemingbeleid geblokkeer</translation>
 <translation id="90885733430013283">Wi-Fi-SSID</translation>
 <translation id="9088578317174654338">Gemini se onderste blad is toegemaak.</translation>

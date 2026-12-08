@@ -3,6 +3,8 @@
 <translationbundle lang="pt-PT">
 <translation id="1149198577555059081">Pesquisar ou escrever URL</translation>
 <translation id="1324575488877808473">Abra o Chrome para ver os sites mais visitados aqui.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> concluído</translation>
+<translation id="1733575483418126769">Damos-lhe as boas-vindas ao Chrome</translation>
 <translation id="1861587787412926934">Predefinição</translation>
 <translation id="2378341468609349249">Pesquise palavras-passe</translation>
 <translation id="2513892053093488070">Pesquisa por voz</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Jogo Chrome Dino</translation>
 <translation id="2922313168575194078">Pesquise as suas palavras-passe guardadas no Gestor de Palavras-passe da Google em segurança</translation>
 <translation id="302608144225178783">Aceda ao jogo Chrome Dino a partir do ecrã principal.</translation>
+<translation id="3225461661985537006">Inicie sessão para aceder aos marcadores e muito mais</translation>
 <translation id="3296938369177810197">Pesquisa por voz</translation>
 <translation id="3464120926993669599">Pesquisa na Navegação anónima</translation>
 <translation id="3501428580460217920">Pesquise ou navegue num novo separador de navegação anónima no Chrome.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Pesquise no Chrome com a sua voz.</translation>
 <translation id="405442954313519726">Pesquise ou navegue num novo separador, no Modo de navegação anónima, através da sua voz ou com um código QR.</translation>
 <translation id="4557098988773644458">Aceder ao jogo Chrome Dino</translation>
+<translation id="4577530973874109012">Conclua a configuração para tirar o máximo partido do Chrome</translation>
 <translation id="4678859075583681103">Inicie uma nova pesquisa ou abra os seus sites mais visitados a partir da página inicial do iPhone.</translation>
 <translation id="4962772945748414465">Abrir WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Pesquise no Chrome com o seu motor de pesquisa favorito.</translation>
 <translation id="5277852985315196237">Pesquise ou introduza o URL</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">Sem conta</translation>
+<translation id="5663795073875845683">Aceda aos seus separadores e histórico em todos os dispositivos</translation>
 <translation id="5683557219437283801">Pesquisa por voz</translation>
 <translation id="6022659036123304283">Personalize o Google Chrome</translation>
 <translation id="6179961764474023795">Ações rápidas</translation>
@@ -41,11 +46,14 @@
 introduza o URL</translation>
 <translation id="7317302007099170473">Ler código QR</translation>
 <translation id="744668050028871192">Pesquisa</translation>
+<translation id="7716555760202003175">Está quase!</translation>
 <translation id="7730705312376865830">Atalhos do Chrome</translation>
 <translation id="8104498668011127805">Aceder ao jogo Chrome Dino</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Pesquisa na Navegação anónima</translation>
 <translation id="8310150944719146950">Conta</translation>
+<translation id="8450805861012624275">Conclua mais um passo para tirar o máximo partido do Chrome</translation>
+<translation id="8545037963906753110">Progresso da configuração do Chrome</translation>
 <translation id="8564942608461410346">Pesquise no Chrome com o seu motor de pesquisa favorito.</translation>
 <translation id="8858765528951093286">A conta usada com o widget foi removida. Para selecionar uma conta diferente, toque em Editar widget.</translation>
 <translation id="9175676375569833962">Pesquise

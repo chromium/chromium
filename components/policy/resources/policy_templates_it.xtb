@@ -803,6 +803,13 @@ Se la policy non viene configurata, il relativo comportamento viene determinato 
       Per informazioni dettagliate sui pattern <ph name="URL_LABEL" /> validi, visita la pagina https://chromeenterprise.google/policies/url-patterns. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti.</translation>
 <translation id="1539343118617844331">Scuola</translation>
 <translation id="154021430160122148">Configura l'URL dell'applicazione web <ph name="GEMINI_ENTERPRISE_PRODUCT_NAME" /> (BETA)</translation>
+<translation id="1541482833074577368">Questa policy è deprecata a partire dalla versione M156; usa <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> al suo posto.
+
+Per mantenere il comportamento attuale di disattivazione di <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" />, configura <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> con "url_pattern" impostato su "*" e "blocked_types" impostato su ["payments", "deals_and_rewards"]. "deals_and_rewards" è supportato a partire da Chrome 161. Chrome dalla versione 157 alla 160 lo ignora, ma Chrome dalla versione 154 alla 156 rifiuta l'intera policy se presente, quindi utilizza ["payments"] per queste versioni.
+
+Se la policy è impostata su True o se non viene configurata, gli utenti possono controllare i suggerimenti di compilazione automatica per le carte di credito nella UI.
+
+Se la policy è impostata su False, la compilazione automatica non fornisce mai suggerimenti, né compila i dati della carta di credito, né salva dati aggiuntivi della carta di credito che gli utenti potrebbero inviare durante la navigazione sul web.</translation>
 <translation id="1542491165152947087">Consenti agli utenti di attivare o disattivare sul loro dispositivo l'impostazione di <ph name="PRIVACY_SANDBOX_NAME" /> relativa agli argomenti degli annunci.</translation>
 <translation id="1542958897137600427">Attiva il provisioning dei certificati client</translation>
 <translation id="1550295162561011575">L'impostazione di questa policy consente agli amministratori di configurare l'automazione per il lancio di app sui dispositivi <ph name="PRODUCT_NAME" />. Queste app possono essere lanciate al momento dell'accesso dell'utente oppure insieme da Avvio app.</translation>
@@ -3628,6 +3635,15 @@ Se la policy è impostata su Disattivata o non è impostata, il menu Accessibili
 Se questa policy viene impostata su 1, le policy <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> e <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> verranno applicate a livello di utente, anche se l'utente non è affiliato.</translation>
 <translation id="3152135410085709340">Consenti l'accesso ai file locali per gli URL file:// su questi siti nel visualizzatore PDF</translation>
 <translation id="3152425128389603870">Rendi disponibile la modalità Desktop unificato e attivala per impostazione predefinita</translation>
+<translation id="3159066598097162633">Questa policy configura il certificato client gestito di cui viene fatto il provisioning quando l'opzione <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> è attivata.
+
+Il campo <ph name="COMMON_NAME_SOURCE_FIELD" /> specifica l'origine del Subject Common Name (CN) del certificato:
+
+- Se non è configurato o se è impostato su <ph name="DEVICE_ID_VALUE" />, il Subject Common Name del certificato viene impostato sull'ID dispositivo virtuale del browser gestito.
+
+- Se viene impostato su <ph name="COMPUTER_NAME_VALUE" />, il Common Name del soggetto del certificato corrisponde al nome host della macchina. Su <ph name="ANDROID_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> utilizza il nome del dispositivo (utilizzando il modello hardware se non impostato o <ph name="DEVICE_ID_VALUE" /> se non è disponibile). Su <ph name="IOS_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> utilizza la chiave <ph name="DEVICE_NAME_KEY" /> di configurazione dell'app gestita MDM (utilizzando <ph name="DEVICE_ID_VALUE" /> se non impostata o vuota).
+
+Questa policy non ha effetto se <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> è disattivata o non è configurata.</translation>
 <translation id="3159375329008977062">L'utente è abilitato a importare/esportare contenitori Crostini tramite l'interfaccia</translation>
 <translation id="3163880369487075383">Questa policy consente di stabilire se è possibile cancellare window.name per le navigazioni
 cross-site di primo livello che determinano la creazione di un nuovo gruppo di contesto di navigazione
@@ -4253,6 +4269,15 @@ Se la policy non viene configurata per un sito, la policy di <ph name="DEFAULT_W
 
 Ciò sostituisce la policy <ph name="WINDOW_PLACEMENT_ALLOWED_FOR_URLS_POLICY_NAME" /> obsoleta.</translation>
 <translation id="3568762199045490351">La funzione JavaScript setTimeout() con timeout di 0 ms verrà impostata su 1 ms.</translation>
+<translation id="3571041729497998928">Questa policy configura il certificato client gestito di cui viene fatto il provisioning quando l'opzione <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> è attivata.
+
+Il campo <ph name="COMMON_NAME_SOURCE_FIELD" /> specifica l'origine del Common Name (CN) del soggetto del certificato:
+
+- Se non è configurato o se è impostato su <ph name="PROFILE_ID_VALUE" />, il Common Name del soggetto del certificato corrisponde all'ID del profilo del browser.
+
+- Se viene impostato su <ph name="COMPUTER_NAME_VALUE" />, il Common Name del soggetto del certificato corrisponde al nome host della macchina quando l'utente ha dato il consenso alla condivisione degli indicatori del dispositivo o è affiliato al browser gestito; in caso contrario, viene utilizzato l'ID del profilo del browser (<ph name="PROFILE_ID_VALUE" />). Su <ph name="ANDROID_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> utilizza il nome del dispositivo (utilizzando il modello hardware quando non è configurato o <ph name="PROFILE_ID_VALUE" /> se non è disponibile) quando consentito. Su <ph name="IOS_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> utilizza la chiave <ph name="DEVICE_NAME_KEY" /> di configurazione dell'app gestita MDM (utilizzando <ph name="PROFILE_ID_VALUE" /> se non impostata o vuota). Nota: l'impostazione di questa proprietà su <ph name="COMPUTER_NAME_VALUE" /> utilizza un parametro a livello di dispositivo in un certificato con ambito profilo; ciò comporta rischi per la privacy sui dispositivi non gestiti o condivisi, poiché il nome host della macchina (o il nome del dispositivo su <ph name="ANDROID_NAME" /> o il nome del dispositivo MDM su <ph name="IOS_NAME" />) verrà incluso nel certificato.
+
+Questa policy non ha effetto se <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> è disattivata o non è configurata.</translation>
 <translation id="3574450691573438824">Disattiva il caricamento dei log di sistema del dispositivo</translation>
 <translation id="357461884473178606">Elenco dei server proxy che consentono tutti gli schemi di autenticazione HTTP</translation>
 <translation id="3575011234198230041">Autenticazione HTTP</translation>
@@ -5608,6 +5633,29 @@ Ora, la presenza di questi caratteri farà sì che l'intera stringa di cookie ve
 Se questa policy viene impostata su True (valore predefinito), il nuovo comportamento viene attivato.
 
 Se questa policy viene impostata su False, viene attivato il comportamento precedente.</translation>
+<translation id="4489261656264197196">Configurando questa policy, puoi specificare quali tipi di dati della Compilazione automatica bloccare per determinati pattern URL.
+
+La policy è strutturata come un elenco di dizionari. Ogni dizionario deve contenere:
+* "url_pattern": un pattern URL delle impostazioni dei contenuti per il frame principale (ad es. "https://[*.]example.com").
+* "blocked_types": un elenco di stringhe che rappresentano le categorie di dati della Compilazione automatica da bloccare.
+
+I valori supportati per "blocked_types" sono:
+* "contact_info": impedisce la compilazione e il salvataggio dei dati di contatto.
+* "payments": impedisce la compilazione e il salvataggio di carte di credito e metodi di pagamento.
+* "identity_docs": impedisce la compilazione e il salvataggio di documenti di identità (ad es. passaporto, patente di guida, documento di identità nazionale).
+* "travel": impedisce la compilazione e il salvataggio di informazioni di viaggio (ad es. prenotazioni di voli, immatricolazioni di veicoli).
+* "shopping": impedisce la compilazione e il salvataggio di informazioni sugli acquisti (ad es. ordini online, spedizioni).
+* "deals_and_rewards": blocca la compilazione delle offerte di Google Wallet (ad es. codici promozionali) e delle carte fedeltà (supportata a partire da Chrome 161 e versioni successive su Windows, macOS, Linux e ChromeOS, ma non ancora su Android o iOS).
+* "all": impedisce la compilazione e il salvataggio di tutti i tipi di dati della compilazione automatica.
+
+Se un tipo di dati è bloccato per un sito, su quel sito vengono disattivate sia la generazione di suggerimenti sia il prompt di salvataggio o importazione di nuovi dati di quel tipo.
+
+Se un URL corrisponde a più voci di pattern nell'elenco, i tipi bloccati di tutte le voci corrispondenti vengono combinati (unione tramite merge). I pattern URL non validi nell'elenco verranno ignorati.
+
+Se questa policy non viene configurata, nessun tipo di dati della compilazione automatica verrà bloccato per dominio.
+
+Per informazioni dettagliate sui pattern URL validi, consulta la pagina:
+https://chromeenterprise.google/policies/url-patterns. È supportato il carattere jolly *, questo pattern corrisponde a qualsiasi URL, con qualsiasi schema, porta e percorso.</translation>
 <translation id="4491607814095953976">Scegli se è possibile o meno disattivare l'impostazione di <ph name="PRIVACY_SANDBOX_NAME" /> relativa alla misurazione degli annunci</translation>
 <translation id="4492287494009043413">Disabilita l'acquisizione di screenshot</translation>
 <translation id="4494132853995232608">DTC wilco</translation>
@@ -6793,6 +6841,13 @@ Se la policy viene attivata o se non viene configurata, la funzionalità Generat
 
 Se la policy viene disattivata, la funzionalità Generatore codice QR viene disabilitata.</translation>
 <translation id="5170018694841697392">Non viene forzato l'uso di SafeSearch nella Ricerca Google</translation>
+<translation id="5171392554778260359">Questa policy consente agli amministratori di configurare il colore del tema di <ph name="PRODUCT_NAME" />. La stringa di input deve essere una stringa di colore esadecimale valido corrispondente al formato "#RRGGBB".
+
+      L'impostazione della policy su un colore esadecimale valido fa sì che venga automaticamente generato e applicato al browser un tema basato su quel colore. Gli utenti non potranno modificare il tema impostato dalla policy.
+
+      Lasciare la policy non impostata consente agli utenti di modificare il tema del browser come preferiscono.
+
+      Nota: su Android, la policy viene applicata al browser solo dopo il riavvio.</translation>
 <translation id="5172109919208094208">Questa policy fornisce un elenco di siti che gli utenti possono cercare rapidamente utilizzando le scorciatoie nella barra degli indirizzi. Gli utenti possono avviare una ricerca digitando nella barra degli indirizzi la scorciatoia o @scorciatoia (ad esempio @lavoro) e premendo la barra spaziatrice o il tasto Tab.
 
 I seguenti campi sono obbligatori per ogni sito: <ph name="NAME_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="SHORTCUT_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="URL_SITE_SEARCH_SETTINGS_FIELD" />.

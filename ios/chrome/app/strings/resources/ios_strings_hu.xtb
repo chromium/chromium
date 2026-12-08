@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Jelszó törlése</translation>
 <translation id="1517166097004694782">A „Folytatás ezen a lapon” beállítás elrejtése</translation>
 <translation id="1520027731907768768">Árcsökkenési értesítéseket kaphat az Ön által nyomon követett termékekkel kapcsolatban.</translation>
-<translation id="1521366073263497277">Ugorjon a laprácshoz.</translation>
 <translation id="1523567067736644845">Oldja fel a jelszó megjelenítéséhez</translation>
 <translation id="1524563461097350801">Köszönöm, nem</translation>
 <translation id="1531038290222364269">Lapok megjelenítése</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Azonosítókulcs létrehozása a következő számára:</translation>
 <translation id="3380352560400387991">Ez a webhely egy alkalmazást próbál megnyitni. Ezzel kilép az inkognitó módból.</translation>
 <translation id="3391765987934722383">Ne maradjon le az árcsökkenésekről</translation>
-<translation id="3392923070107623576">Lapcsoportok létrehozása a lapok rendszerezéséhez</translation>
 <translation id="3404232721752787413">Mentés a Google Fotókba</translation>
 <translation id="3406506285180498376">Oldal megosztása…</translation>
 <translation id="340669334496430859">Utolsó módosítás</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">A böngészés privát jellegének megőrzése</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> perc</translation>
 <translation id="344589138074534176">További információ a Google Lensről</translation>
-<translation id="3449029510150690417">Új lapcsoport létrehozásához adjon meg nevet és válasszon színt.</translation>
 <translation id="345348365500626747">Cím megtalálva</translation>
 <translation id="3453878468834191501">Az aktuális lap meg lesz osztva a Geminivel, amikor Ön új csevegést indít. <ph name="BEGIN_LINK" />További információ az AI-ról és az adatvédelemről<ph name="END_LINK" />.</translation>
 <translation id="3459644598174926977">Az Élőben a Geminivel funkcióval kérdéseket tehet fel egy oldallal kapcsolatban, hangosan ötletelhet, és természetes beszélgetést folytathat.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Keresés kamerával</translation>
 <translation id="4158491215857439601">Jelszókezelő</translation>
 <translation id="4159430626587776301">A legutóbb megtekintett termékekről szóló vélemények megtekintése</translation>
-<translation id="4161488339191275792">Létrehozhat lapcsoportokat a megnyitott lapok rendszerezéséhez.</translation>
 <translation id="4163699139741158298">{count,plural, =1{Könyvjelző mentve ide: „{title}”. Csak erre az eszközre van mentve.}other{{count} könyvjelző mentve ide: „{title}”. Csak erre az eszközre vannak mentve.}}</translation>
 <translation id="4164514562270305824">Letöltések automatikus törlése</translation>
 <translation id="4165986682804962316">Webhelybeállítások</translation>
@@ -1558,7 +1554,6 @@ Az Átadást engedélyezni kell a Beállítások általános részében is, és 
 <translation id="5859715514067755465">Előre</translation>
 <translation id="5860491529813859533">Bekapcsolás</translation>
 <translation id="5868644772996939262">Jelszavak és azonosítókulcsok automatikus kitöltése</translation>
-<translation id="5873179562631407582">Tartsa lenyomva az ujját bármelyik megnyitott lapon.</translation>
 <translation id="5887400589839399685">Kártya elmentve</translation>
 <translation id="5888889603768021126">Bejelentkezve a következővel:</translation>
 <translation id="5889333064153755823">Böngészési adatok törlése</translation>
@@ -1660,7 +1655,6 @@ Az Átadást engedélyezni kell a Beállítások általános részében is, és 
 <translation id="6187302354554850004">Utolsó szinkron.: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Létrehozás dátuma: <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Olvasatlan</translation>
-<translation id="6192388920090306326">Utazás Tokióba</translation>
 <translation id="6193448654517602979">Lapok kiválasztása</translation>
 <translation id="6196207969502475924">Hangalapú keresés</translation>
 <translation id="6198252989419008588">PIN-kód megváltoztatása</translation>
@@ -1881,7 +1875,6 @@ Az Átadást engedélyezni kell a Beállítások általános részében is, és 
 <translation id="6782311720357312958">Kérdezés a Google-tól</translation>
 <translation id="6782531425936234573">Adatok exportálása</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" /> eltávolítása</translation>
-<translation id="6791425686608802741">Koppintson a „Lap hozzáadása új csoporthoz” lehetőségre.</translation>
 <translation id="6794476726485507147">Válasszon ki egy dátumot és időpontot, hogy emlékeztető értesítést kapjon az oldal újbóli felkereséséhez</translation>
 <translation id="6797543908718012274">Olvasási mód bekapcsolása</translation>
 <translation id="6806550742467879742">Oldaleszközök</translation>
@@ -2207,7 +2200,6 @@ Bármikor újraindíthatja.</translation>
 <translation id="7812377703891978671">Az összes böngészési előzményéhez hozzáférhet az <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" /> kiválasztásával.</translation>
 <translation id="78146569776629510">Letöltések</translation>
 <translation id="7815852444315004084">Elrejtés ideiglenesen</translation>
-<translation id="7825973332242257878">Lapcsoportok</translation>
 <translation id="7828344837949522075">Javaslat megjelenítése</translation>
 <translation id="7839994177130598711">A családtagok mostantól használhatják az Ön felhasználónevét és jelszavát, amikor a Google Jelszókezelővel jelentkeznek be a(z) <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> oldalon.</translation>
 <translation id="7841180087127694526">Másolt szöveg keresése</translation>

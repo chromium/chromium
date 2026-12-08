@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">പാസ്‌വേഡ് ഇല്ലാതാക്കുക</translation>
 <translation id="1517166097004694782">"ഈ ടാബിൽ തുടരുക" മറയ്ക്കുക</translation>
 <translation id="1520027731907768768">നിങ്ങൾ ട്രാക്ക് ചെയ്യുന്ന ഉൽപ്പന്നങ്ങളുടെ വിലക്കുറവുമായി ബന്ധപ്പെട്ട അലേർട്ടുകൾ നേടുക.</translation>
-<translation id="1521366073263497277">ടാബ് ഗ്രിഡിലേക്ക് പോകുക</translation>
 <translation id="1523567067736644845">പാസ്‌വേഡ് കാണിക്കാൻ അൺലോക്ക് ചെയ്യുക</translation>
 <translation id="1524563461097350801">വേണ്ട</translation>
 <translation id="1531038290222364269">ടാബുകൾ കാണിക്കുക</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">ഇനിപ്പറയുന്നതിനായി ഒരു പാസ്‌കീ സൃഷ്‌ടിക്കുക</translation>
 <translation id="3380352560400387991">ഒരു ആപ്പ് തുറക്കാൻ ഈ സൈറ്റ് ശ്രമിക്കുന്നു. ഇത് നിങ്ങളെ അദൃശ്യ മോഡിന് പുറത്തെത്തിക്കും.</translation>
 <translation id="3391765987934722383">വിലക്കുറവ് നഷ്ടപ്പെടുത്തരുത്</translation>
-<translation id="3392923070107623576">ടാബ് ഗ്രൂപ്പുകൾ സൃഷ്ടിക്കുന്നതിലൂടെ ഓർഗനൈസ് ചെയ്ത നിലയിൽ തുടരുക</translation>
 <translation id="3404232721752787413">Google Photos-ൽ സംരക്ഷിക്കുക</translation>
 <translation id="3406506285180498376">പേജ് പങ്കിടുക…</translation>
 <translation id="340669334496430859">അവസാനം പരിഷ്‌കരിച്ചത്</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">നിങ്ങളുടെ ബ്രൗസിംഗ് സ്വകാര്യമായി നിലനിർത്തുക</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> മി.</translation>
 <translation id="344589138074534176">Google Lens സംബന്ധിച്ച് കൂടുതലറിയുക</translation>
-<translation id="3449029510150690417">പേരും നിറവും നൽകി നിങ്ങളുടെ പുതിയ ടാബ് ഗ്രൂപ്പ് സൃഷ്ടിക്കുക</translation>
 <translation id="345348365500626747">വിലാസം കണ്ടെത്തി</translation>
 <translation id="3453878468834191501">നിങ്ങൾ ഒരു പുതിയ ചാറ്റ് ആരംഭിക്കുമ്പോൾ നിലവിലെ ടാബ് Gemini-യുമായി പങ്കിടുന്നു. <ph name="BEGIN_LINK" />AI-യെയും സ്വകാര്യതയെയും കുറിച്ച് കൂടുതലറിയുക<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">ഒരു പേജിനെ കുറിച്ച് ചോദിക്കാനും ബ്രെയിൻസ്റ്റോം ചെയ്യാനും ആശയവിനിമയം നടത്താനും Gemini-യിൽ Live ചാറ്റ് ചെയ്യൂ.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">ക്യാമറ ഉപയോഗിച്ച് തിരയുക</translation>
 <translation id="4158491215857439601">Password Manager</translation>
 <translation id="4159430626587776301">നിങ്ങൾ അടുത്തിടെ ബ്രൗസ് ചെയ്ത ഉൽപ്പന്നങ്ങളുടെ റിവ്യൂകൾ കാണുക</translation>
-<translation id="4161488339191275792">നിങ്ങളുടെ തുറന്ന ടാബുകൾ ഓർഗനൈസ് ചെയ്യാൻ ടാബ് ഗ്രൂപ്പുകൾ സൃഷ്ടിക്കുക</translation>
 <translation id="4163699139741158298">{count,plural, =1{"{title}" എന്നതിലേക്ക് ബുക്ക്‌മാർക്ക് സംരക്ഷിച്ചു. ഈ ഉപകരണത്തിൽ മാത്രമാണ് ഇത് സംരക്ഷിച്ചിരിക്കുന്നത്.}other{"{title}" എന്നതിലേക്ക് {count} ബുക്ക്‌മാർക്കുകൾ സംരക്ഷിച്ചു. ഈ ഉപകരണത്തിൽ മാത്രമാണ് ഇവ സംരക്ഷിച്ചിരിക്കുന്നത്.}}</translation>
 <translation id="4164514562270305824">ഡൗൺലോഡുകൾ സ്വയമേവ ഇല്ലാതാക്കുക</translation>
 <translation id="4165986682804962316">സൈറ്റ് ക്രമീകരണങ്ങൾ</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">മുന്നോട്ട് പോകുക</translation>
 <translation id="5860491529813859533">ഓൺ ചെയ്യുക</translation>
 <translation id="5868644772996939262">പാസ്‌വേഡുകളും പാസ്‌കീകളും സ്വയമേവ പൂരിപ്പിക്കൽ</translation>
-<translation id="5873179562631407582">തുറന്നിരിക്കുന്ന ഏതെങ്കിലും ടാബുകൾ ടാപ്പ് ചെയ്‌ത് പിടിക്കുക</translation>
 <translation id="5887400589839399685">കാർഡ് സംരക്ഷിച്ചു</translation>
 <translation id="5888889603768021126">ഇതുപയോഗിച്ച് സൈൻ ഇൻ ചെയ്തു</translation>
 <translation id="5889333064153755823">ബ്രൗസിംഗ് ഡാറ്റ ഇല്ലാതാക്കുക</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">അവസാനം സമന്വയിപ്പിച്ചത്: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319"><ph name="DATE" />-ന് സൃഷ്‌ടിച്ചത്</translation>
 <translation id="6189413832092199491">വായിക്കാത്തവ</translation>
-<translation id="6192388920090306326">ടോക്കിയോയിലേക്കുള്ള ട്രിപ്പ്</translation>
 <translation id="6193448654517602979">തിരഞ്ഞെടുക്കൂ</translation>
 <translation id="6196207969502475924">ശബ്ദ തിരയൽ</translation>
 <translation id="6198252989419008588">PIN മാറ്റുക</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">Google-നോട് ചോദിക്കുക</translation>
 <translation id="6782531425936234573">ഡാറ്റ എക്‌സ്‌പോർട്ട് ചെയ്യുക</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" /> നീക്കം ചെയ്യുക</translation>
-<translation id="6791425686608802741">"പുതിയ ഗ്രൂപ്പിലേക്ക് ടാബ് ചേർക്കുക" ടാപ്പ് ചെയ്യുക</translation>
 <translation id="6794476726485507147">ഈ പേജ് വീണ്ടും സന്ദർശിക്കാനുള്ള റിമൈൻഡർ അറിയിപ്പ് ലഭിക്കാൻ ഒരു തീയതിയും സമയവും തിരഞ്ഞെടുക്കുക</translation>
 <translation id="6797543908718012274">റീഡിംഗ് മോഡ് ഓണാക്കുക</translation>
 <translation id="6806550742467879742">പേജ് ടൂളുകൾ</translation>
@@ -2207,7 +2200,6 @@
 <translation id="7812377703891978671"><ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" /> തിരഞ്ഞെടുക്കുന്നതിലൂടെ നിങ്ങളുടെ എല്ലാ ബ്രൗസിംഗ് ചരിത്രവും ആക്‌സസ് ചെയ്യാൻ കഴിയും.</translation>
 <translation id="78146569776629510">ഡൗൺലോഡുകൾ</translation>
 <translation id="7815852444315004084">ഇപ്പോഴത്തേക്ക് മറയ്ക്കുക</translation>
-<translation id="7825973332242257878">ടാബ് ഗ്രൂപ്പുകൾ</translation>
 <translation id="7828344837949522075">നിർദ്ദേശം കാണിക്കുക</translation>
 <translation id="7839994177130598711">നിങ്ങളുടെ കുടുംബാംഗങ്ങൾക്ക് ഇപ്പോൾ, <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> എന്നതിലേക്ക് സൈൻ ഇൻ ചെയ്യാൻ Google Password Manager ഉപയോഗിക്കുമ്പോൾ നിങ്ങളുടെ ഉപയോക്തൃനാമവും പാസ്‌വേഡും ഉപയോഗിക്കാനാകും.</translation>
 <translation id="7841180087127694526">പകർത്തിയ ടെക്‌സ്‌റ്റ് തിരയുക</translation>

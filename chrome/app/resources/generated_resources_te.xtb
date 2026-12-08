@@ -730,6 +730,7 @@
 <translation id="1798726622311813209">క్రెడిట్ &amp; డెబిట్ కార్డ్‌లు</translation>
 <translation id="1802687198411089702">పేజీ ప్రతిస్పందించడం లేదు. మీరు దాని కోసం వేచి ఉండవచ్చు లేదా మూసివేయవచ్చు.</translation>
 <translation id="1803287124763873748">ఫోన్‌లో సైన్ ఇన్ చేయాలా?</translation>
+<translation id="1803357771926359311">మీ చాట్ హిస్టరీ లేదా సెట్టింగ్‌లు ప్రభావితం కావచ్చు.</translation>
 <translation id="1803531841600994172">అనువదించాల్సిన భాష</translation>
 <translation id="1803703903842028149">క్రెడిట్, డెబిట్ కార్డ్‌లు, IBANలు</translation>
 <translation id="180441032496361123"><ph name="SEARCH_ENGINE_NAME" />‌ను యాక్టివేట్ చేయడానికి క్లిక్ చేయండి</translation>
@@ -1712,6 +1713,7 @@
 <translation id="2871029453856004998">ఈ యాప్ ప్రమాదకరమైనది కావచ్చు, Google బ్లాక్ చేసింది</translation>
 <translation id="2871733351037274014">పేజీలను ప్రీ - లోడ్ చేయండి</translation>
 <translation id="2871813825302180988">ఈ ఖాతా ఈ పరికరంలో ఇప్పటికే ఉపయోగించబడుతోంది.</translation>
+<translation id="2872736500963950098">మీ సంస్థ Chromeలో Gemini Enterprise కోసం దాని పాలసీలను అప్‌డేట్ చేసింది</translation>
 <translation id="2874939134665556319">మునుపటి ట్రాక్</translation>
 <translation id="2875698561019555027">(Chrome ఎర్రర్ పేజీలు)</translation>
 <translation id="2876369937070532032">మీ భద్రతకు ప్రమాదం పొంచి ఉన్నప్పుడు, మీరు సందర్శించే కొన్ని పేజీల URLలను Googleకు పంపుతుంది</translation>
@@ -3334,6 +3336,7 @@
 <translation id="4593021220803146968"><ph name="URL" />కు &amp;వెళ్ళండి</translation>
 <translation id="4593962599442730215">మీ ప్రాధాన్యతలను మార్చుకోండి</translation>
 <translation id="4595560905247879544">యాప్‌లు మరియు ఎక్స్‌టెన్షన్‌లను నిర్వాహకుడు (<ph name="CUSTODIAN_NAME" />) మాత్రమే ఎడిట్ చేయగలరు.</translation>
+<translation id="4595827772758283031">మీ చాట్ హిస్టరీ లేదా సెట్టింగ్‌లు ప్రభావితం కావచ్చు</translation>
 <translation id="4598345735110653698">పాస్-కీలను మేనేజ్ చేయండి</translation>
 <translation id="4600978165652322776">ఒక నెట్‌వర్క్ ఎర్రర్ ఏర్పడింది. మీ ఇంటర్నెట్ కనెక్షన్‌ను, నెట్‌వర్క్ సెట్టింగ్‌లను చెక్ చేయండి.</translation>
 <translation id="4601095002996233687">అనుమానాస్పద డౌన్‌లోడ్‌ల కోసం లోతైన స్కాన్‌లు చేయండి.</translation>
@@ -3452,6 +3455,7 @@
 <translation id="4715631922189108923">యూజర్‌నేమ్‌ను ఎడిట్ చేయండి</translation>
 <translation id="47158868804223727">గ్రూప్ పేరుపై క్లిక్ చేసి, దాన్ని విస్తరించండి లేదా కుదించండి</translation>
 <translation id="471759229191973607">రూపాన్ని మార్చండి</translation>
+<translation id="4721436080211542611">మీ సంస్థ Chromeలో Gemini Enterprise కోసం దాని పాలసీలను అప్‌డేట్ చేసింది, కొనసాగించడానికి మీరు మీ బ్రౌజర్‌ను రీ-లాంచ్ చేయాలి.</translation>
 <translation id="4722332387043141878">వర్చువల్ రియాలిటీ లేదా ఫిట్‌నెస్ ట్రాకింగ్ వంటి ఫీచర్‌ల కోసం సాధారణంగా సైట్‌లు డివైజ్ తాలూకు మోషన్, లైట్ సెన్సార్‌లను ఉపయోగించుకుంటాయి</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{గ్రూప్‌ను తొలగించు}other{గ్రూప్‌లను తొలగించు}}</translation>
 <translation id="4722735765955348426"><ph name="USERNAME" /> కోసం పాస్‌వర్డ్</translation>
@@ -4571,6 +4575,7 @@
 <translation id="5990386583461751448">అనువదించబడింది</translation>
 <translation id="5991039386730545918">సిస్టమ్ అధిక కాంట్రాస్ట్ ఆన్‌లో ఉన్నప్పుడు మాత్రమే మీరు ఎంచుకున్న పేజీ కలర్ థీమ్ వర్తిస్తుంది</translation>
 <translation id="5992652489368666106">అంచులు లేవు</translation>
+<translation id="599463189994396731">మీరు తెరిచే లేదా మీతో షేర్ చేసిన ఫైల్స్ ఇక్కడ కనిపిస్తాయి</translation>
 <translation id="5996490984199062729">మీ ప్రొఫైల్ సెటప్ కాలేదు</translation>
 <translation id="5997337190805127100">సైట్ యాక్సెస్ గురించి మరింత తెలుసుకోండి</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" /> వివరాలను చూడండి</translation>
@@ -6470,6 +6475,7 @@
 <translation id="8053390638574070785">ఈ పేజీని మళ్లీ లోడ్ చేయి</translation>
 <translation id="8054517699425078995">ఈ రకమైన ఫైల్ మీ పరికరానికి హాని కలిగించవచ్చు. ఏది ఏమైనా <ph name="FILE_NAME" />ను ఉంచాలని అనుకుంటున్నారా?</translation>
 <translation id="8054883179223321715">నిర్దిష్ట వీడియో సైట్‌ల కోసం అందుబాటులో ఉంది</translation>
+<translation id="8056380829138945153">Google Lens, AI మోడ్‌ను చూడండి</translation>
 <translation id="8058655154417507695">గడువు ముగింపు సంవత్సరం</translation>
 <translation id="8058859727260002063"><ph name="USER_EMAIL" />కు మార్చబడింది</translation>
 <translation id="8058986560951482265">మధ్యమధ్యలో అంతరాయాలు</translation>
@@ -7412,6 +7418,7 @@
 <translation id="9084064520949870008">విండో లాగా తెరువు</translation>
 <translation id="9084383457260170045">ఐసోలేటెడ్ వెబ్ యాప్‌లు స్మార్ట్ కార్డ్ రీడర్‌లను కంట్రోల్ చేయమని అడగవచ్చు.</translation>
 <translation id="9085256200913095638">ఎంపిక చేసిన ట్యాబ్‌కు నకిలీని రూపొందించు</translation>
+<translation id="9087278630667466898">ఇంకా ఫైల్‌లు లేవు</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> ఎంటర్‌ప్రైజ్ విధానం వలన బ్లాక్ చేయబడింది</translation>
 <translation id="90885733430013283">Wi-Fi SSID</translation>
 <translation id="9088578317174654338">Gemini దిగువున ఉన్న షీట్ మూసివేయడం జరిగింది.</translation>

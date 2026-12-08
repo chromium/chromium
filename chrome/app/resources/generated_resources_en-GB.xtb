@@ -98,6 +98,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1094158807129647987">Ask About “<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">Google Password Manager on the web</translation>
 <translation id="1097016918605049747">This page couldn't be translated</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Share}=1{Share (1)}other{Share (#)}}</translation>
 <translation id="1099962274138857708">Image copied from <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">Review task. Ask Gemini</translation>
 <translation id="1100504063505580045">Current icon</translation>
@@ -249,6 +250,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1239841552505950173">Launch application</translation>
 <translation id="1241066500170667906">Select experiment state for <ph name="EXPERIMENT_NAME" /></translation>
 <translation id="1241968867980182121">Close top view</translation>
+<translation id="1242021766834951264">Share tabs with Gemini</translation>
 <translation id="1242044645101871359">Sign in again</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> wants to reset your settings.</translation>
 <translation id="1243314992276662751">Upload</translation>
@@ -371,6 +373,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1396139853388185343">Error setting up printer</translation>
 <translation id="1398853756734560583">Maximise</translation>
 <translation id="1402426911829176748">Connecting to your device</translation>
+<translation id="1404030265605479999">Gemini only sees selected tabs</translation>
 <translation id="1405779994569073824">Crashed.</translation>
 <translation id="1407135791313364759">Open all</translation>
 <translation id="1407970155431887387">Click to open Edit dialogue for <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -551,6 +554,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1601560923496285236">Apply</translation>
 <translation id="1603116295689434284">Chrome System Information</translation>
 <translation id="1603914832182249871">(Incognito)</translation>
+<translation id="1604656450599422676">Not useful audio</translation>
 <translation id="1605744057217831567">See all site data and permissions</translation>
 <translation id="1606379448341930963">To pick up where you left off, sign in to the same account on both devices</translation>
 <translation id="1606566847233779212">Remove the specific sites that you added?</translation>
@@ -1605,6 +1609,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="2744221223678373668">Shared</translation>
 <translation id="2744919074068076548">Open split view</translation>
 <translation id="2745080116229976798">Microsoft Qualified Subordination</translation>
+<translation id="2747970947836470432">Share tabs with <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">Check Grammar With Spelling</translation>
 <translation id="2750602041558385535">Unverified download blocked</translation>
 <translation id="2751320815618312249">+ <ph name="NUM" /> more</translation>
@@ -2042,6 +2047,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3209703592917353472">A site you visit can save info about what you're doing so that it works as expected – for example, to keep you signed in to a site or to save items in your shopping basket. Often sites save this info temporarily on your device.</translation>
 <translation id="3210736980143419785">Couldn’t finish download</translation>
 <translation id="321084946921799184">Yellow and white</translation>
+<translation id="3212691651066766046">Hover or select a tab to preview</translation>
 <translation id="321367297115597343">Add a bookmark to this folder</translation>
 <translation id="3213681682237645841">Downloading <ph name="LANGUAGE" /> voices…</translation>
 <translation id="3217843140356091325">Create shortcut?</translation>
@@ -2921,6 +2927,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4120817667028078560">Path too long</translation>
 <translation id="4124823734405044952">Your security key has been reset</translation>
 <translation id="4124935795427217608">Unicorn</translation>
+<translation id="4125194502694636697">Site only sees selected tabs</translation>
 <translation id="412730574613779332">Speedy</translation>
 <translation id="4130199216115862831">Device Log</translation>
 <translation id="4130948219446157616">Close bottom view</translation>
@@ -4615,6 +4622,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6027945736510816438">Did you mean <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Add fingerprint</translation>
 <translation id="6032715498678347852">To give an extension access to this site, click it.</translation>
+<translation id="6034356080386006056">Other windows</translation>
 <translation id="6037727536002947990">Zion National Park</translation>
 <translation id="6038929619733116134">Block if site shows intrusive or misleading ads</translation>
 <translation id="6040143037577758943">Close</translation>
@@ -4683,6 +4691,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="611080676871930948">Send feedback about reading mode</translation>
 <translation id="611445235536308485">Untitled task</translation>
 <translation id="6119008366402292080">No printer available</translation>
+<translation id="6120683816534325867">Scroll tabs backwards</translation>
 <translation id="6121773125605585883">View password with username <ph name="USERNAME" /> for <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">Email (optional):</translation>
 <translation id="6122095009389448667">Continue blocking this site from seeing the clipboard</translation>
@@ -5068,6 +5077,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6543442716664192638">Create profile?</translation>
 <translation id="654871471440386944">Turn on caret browsing?</translation>
 <translation id="6549689063733911810">Recent</translation>
+<translation id="6550289909915742225">Deals and rewards</translation>
 <translation id="6550675742724504774">Options</translation>
 <translation id="6550790536557204077">Your <ph name="BEGIN_LINK" />profile is managed<ph name="END_LINK" /> by <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">Does not protect you against dangerous websites, downloads and extensions. Your Safe Browsing settings in other Google products won't be affected.</translation>
@@ -5402,6 +5412,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="6874986444867497677">The installation could not be completed. Please try again or close this window.</translation>
 <translation id="6876155724392614295">Cycle</translation>
 <translation id="6876469544038980967">Not helpful</translation>
+<translation id="6877400790008150835">Useful audio</translation>
 <translation id="6878422606530379992">Sensors allowed</translation>
 <translation id="6878862640969460273">Landscape</translation>
 <translation id="6880587130513028875">Images were blocked on this page.</translation>
@@ -5679,6 +5690,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="718427252411067142">To stop others from using your password, open the app to change your password</translation>
 <translation id="718512729823942418">No microphone available</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> can't open this folder because it contains system files</translation>
+<translation id="7186467208993616698">Scroll tabs forward</translation>
 <translation id="7186568385131859684">Control how browsing history is used with your other data across Google services</translation>
 <translation id="7186903260115204164">Add freehand drawings, signatures and highlights with the new Draw tool</translation>
 <translation id="7186935534137027449">App command</translation>
@@ -5690,6 +5702,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7191063546666816478">Some supported links will still open in <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> and <ph name="NUMBER_OF_OTHER_APPS" /> other apps.</translation>
 <translation id="7191631508323321927">Hallway</translation>
 <translation id="7191632649590906354">Your family members can now use your username and password when they use Google Password Manager. Tell them to go to <ph name="WEBSITE" /> to sign in.</translation>
+<translation id="7193316103691252734">No matching tabs</translation>
 <translation id="7193374945610105795">No passwords saved for <ph name="ORIGIN" /></translation>
 <translation id="7193887851827841439">Save an image of the video frame from Media controls</translation>
 <translation id="7194343495483122559">Expand tabs</translation>
@@ -6075,6 +6088,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7612989789287281429">Signing you in…</translation>
 <translation id="76131528886466333">Install Google Search for Microsoft Edge extension</translation>
 <translation id="7613308212159091597">Focused on <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">No open tabs available</translation>
 <translation id="7616964248951412133">Sites use this feature to capture and use the input of your mouse, like for games or remote desktop apps</translation>
 <translation id="7617648809369507487">Use quieter messaging</translation>
 <translation id="7620049858153799769">Conversations about shared tabs may be seen by human reviewers to improve Gemini.</translation>

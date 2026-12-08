@@ -732,6 +732,7 @@
 <translation id="1798726622311813209">کارت‌های اعتباری و نقدی</translation>
 <translation id="1802687198411089702">صفحه پاسخ نمی‌دهد. می‌توانید منتظر بمانید یا خارج شوید.</translation>
 <translation id="1803287124763873748">در تلفن به سیستم وارد می‌شوید؟</translation>
+<translation id="1803357771926359311">ممکن است سابقه گپ یا تنظیمات شما تحت‌تأثیر قرار بگیرد.</translation>
 <translation id="1803531841600994172">زبانی که می‌خواهید به آن ترجمه کنید</translation>
 <translation id="1803703903842028149">‏کارت‌های اعتباری و نقدی و IBAN</translation>
 <translation id="180441032496361123">برای فعال‌سازی <ph name="SEARCH_ENGINE_NAME" /> کلیک کنید</translation>
@@ -1713,6 +1714,7 @@
 <translation id="2871029453856004998">‏این برنامه بالقوه خطرناک است و Google آن را مسدود کرده است</translation>
 <translation id="2871733351037274014">پیش‌بارکردن صفحات</translation>
 <translation id="2871813825302180988">از این حساب از قبل در این دستگاه استفاده می‌شود.</translation>
+<translation id="2872736500963950098">‏سازمانتان خط‌مشی‌های خود را برای «Gemini Enterprise در Chrome» به‌روز کرده است</translation>
 <translation id="2874939134665556319">آهنگ قبلی</translation>
 <translation id="2875698561019555027">‏(صفحه‌های خطای Chrome)</translation>
 <translation id="2876369937070532032">‏اگر امنیتتان درخطر باشد، نشانی وب برخی از صفحه‌هایی را که بازدید می‌کنید به Google می‌فرستد</translation>
@@ -3335,6 +3337,7 @@
 <translation id="4593021220803146968">&amp;رفتن به <ph name="URL" /></translation>
 <translation id="4593962599442730215">تغییر اولویت‌ها</translation>
 <translation id="4595560905247879544">برنامه‌ها و افزونه‌ها فقط توسط مدیر (<ph name="CUSTODIAN_NAME" />) قابل تغییر هستند.</translation>
+<translation id="4595827772758283031">ممکن است سابقه گپ یا تنظیمات شما تحت‌تأثیر قرار بگیرد</translation>
 <translation id="4598345735110653698">مدیریت گذرکلیدها</translation>
 <translation id="4600978165652322776">یک خطای شبکه روی داد. اتصال اینترنت و تنظیمات شبکه را بررسی کنید.</translation>
 <translation id="4601095002996233687">اسکن‌های عمیق برای شناسایی بارگیری‌های مشکوک.</translation>
@@ -3453,6 +3456,7 @@
 <translation id="4715631922189108923">ویرایش نام کاربری</translation>
 <translation id="47158868804223727">روی نام گروه کلیک کنید تا گسترده یا جمع شود</translation>
 <translation id="471759229191973607">تغییر زمینه</translation>
+<translation id="4721436080211542611">‏سازمانتان خط‌مشی‌های خود را برای «Gemini Enterprise در Chrome» به‌روز کرده است و از شما می‌خواهد برای ادامه دادن، مرورگرتان را راه‌اندازی مجدد کنید.</translation>
 <translation id="4722332387043141878">سایت‌ها معمولاً برای ارائه ویژگی‌هایی مثل واقعیت مجازی یا ردگیری تناسب اندام از حسگرهای حرکتی و نوری دستگاه استفاده می‌کنند</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{حذف «گروه»}one{حذف «گروه»}other{حذف «گروه‌ها»}}</translation>
 <translation id="4722735765955348426">گذرواژه <ph name="USERNAME" /></translation>
@@ -4573,6 +4577,7 @@
 <translation id="5990386583461751448">ترجمه‌شده</translation>
 <translation id="5991039386730545918">مضمون رنگ صفحه انتخابی شما فقط زمانی استفاده می‌شود که کنتراست بالای سیستم روشن باشد</translation>
 <translation id="5992652489368666106">بدون حاشیه</translation>
+<translation id="599463189994396731">فایل‌هایی که باز می‌کنید یا با شما هم‌رسانی شده‌اند اینجا نشان داده می‌شوند</translation>
 <translation id="5996490984199062729">نمایه‌تان هنوز راه‌اندازی نشده است</translation>
 <translation id="5997337190805127100">درباره دسترسی به سایت بیشتر بدانید</translation>
 <translation id="5997562608469198702">نشان دادن جزئیات <ph name="MODEL_CATEGORY" /></translation>
@@ -6477,6 +6482,7 @@
 <translation id="8053390638574070785">تازه سازی این صفحه</translation>
 <translation id="8054517699425078995">این نوع فایل می‌تواند به دستگاه شما آسیب برساند. با این حال می‌خواهید <ph name="FILE_NAME" /> را نگه دارید؟</translation>
 <translation id="8054883179223321715">دردسترس برای بعضی از سایت‌های ویدیویی</translation>
+<translation id="8056380829138945153">‏نشان دادن «لنز Google» و «حالت هوشواره‌ای»</translation>
 <translation id="8058655154417507695">سال انقضا</translation>
 <translation id="8058859727260002063">به <ph name="USER_EMAIL" /> تغییر کرد</translation>
 <translation id="8058986560951482265">جریان نامنظم</translation>
@@ -7419,6 +7425,7 @@
 <translation id="9084064520949870008">بازکردن به‌عنوان پنجره</translation>
 <translation id="9084383457260170045">برنامه‌های وب مجزا می‌توانند کنترل کردن کارت‌خوان‌های هوشمند را درخواست کنند</translation>
 <translation id="9085256200913095638">تکرار برگه انتخابی</translation>
+<translation id="9087278630667466898">هنوز فایلی وجود ندارد</translation>
 <translation id="9088234649737575428">خط‌مشی شرکت <ph name="PLUGIN_NAME" /> را مسدود کرده است</translation>
 <translation id="90885733430013283">WiFi SSID</translation>
 <translation id="9088578317174654338">‏برگ زیرین Gemini بسته شد.</translation>

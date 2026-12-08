@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">מחיקת סיסמה</translation>
 <translation id="1517166097004694782">הסתרת האפשרות 'המשך הגלישה בכרטיסייה הזו'</translation>
 <translation id="1520027731907768768">קבלת התראות על ירידות במחיר של המוצרים שבמעקב.</translation>
-<translation id="1521366073263497277">מעבר לתצוגת הכרטיסיות</translation>
 <translation id="1523567067736644845">צריך לבטל את הנעילה כדי להציג את הסיסמה</translation>
 <translation id="1524563461097350801">לא, תודה</translation>
 <translation id="1531038290222364269">הצגת כרטיסיות</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">יצירה של מפתח גישה בשביל</translation>
 <translation id="3380352560400387991">האתר הזה מנסה לפתוח אפליקציה. הפעולה הזו תוציא אותך ממצב פרטי.</translation>
 <translation id="3391765987934722383">לא כדאי לפספס ירידה במחיר</translation>
-<translation id="3392923070107623576">אפשר ליצור קבוצות של כרטיסיות כדי לשמור על הסדר</translation>
 <translation id="3404232721752787413">‏שמירה ב-Google Photos</translation>
 <translation id="3406506285180498376">שיתוף הדף…</translation>
 <translation id="340669334496430859">תאריך השינוי האחרון</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">שמירה על פרטיות הגלישה</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> דק'</translation>
 <translation id="344589138074534176">‏מידע נוסף על Google Lens</translation>
-<translation id="3449029510150690417">כדי ליצור קבוצת כרטיסיות חדשה, צריך לתת לה שם וצבע</translation>
 <translation id="345348365500626747">הכתובת נמצאה</translation>
 <translation id="3453878468834191501">‏הכרטיסייה הנוכחית תשותף עם Gemini בתחילת שיחה חדשה. <ph name="BEGIN_LINK" />למידע נוסף על AI ופרטיות<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">‏אפשר לעבור למצב Live עם Gemini כדי לשאול על דף מסוים, לעשות סיעור מוחות בקול רם או פשוט לנהל שיחה.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">חיפוש באמצעות המצלמה</translation>
 <translation id="4158491215857439601">מנהל הסיסמאות</translation>
 <translation id="4159430626587776301">הצגת ביקורות על מוצרים שעיינת בהם לאחרונה</translation>
-<translation id="4161488339191275792">אפשר ליצור קבוצות של כרטיסיות כדי לארגן את הכרטיסיות הפתוחות</translation>
 <translation id="4163699139741158298">{count,plural, =1{הסימנייה נשמרה בתיקייה ‘{title}'. היא שמורה רק במכשיר הזה.}one{‫{count} סימניות נשמרו בתיקייה ‘{title}'. הן שמורות רק במכשיר הזה.}two{‫{count} סימניות נשמרו בתיקייה ‘{title}'. הן שמורות רק במכשיר הזה.}other{‫{count} סימניות נשמרו בתיקייה ‘{title}'. הן שמורות רק במכשיר הזה.}}</translation>
 <translation id="4164514562270305824">מחיקה אוטומטית של הורדות</translation>
 <translation id="4165986682804962316">הגדרות לאתרים</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">קדימה</translation>
 <translation id="5860491529813859533">הפעלה</translation>
 <translation id="5868644772996939262">מילוי אוטומטי של סיסמאות ומפתחות גישה</translation>
-<translation id="5873179562631407582">לוחצים לחיצה ארוכה על כרטיסיות פתוחות</translation>
 <translation id="5887400589839399685">הכרטיס נשמר</translation>
 <translation id="5888889603768021126">נכנסת באמצעות</translation>
 <translation id="5889333064153755823">מחיקת נתוני הגלישה</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">סונכרן לאחרונה: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">נוצר בתאריך <ph name="DATE" /></translation>
 <translation id="6189413832092199491">פריטים שלא נקראו</translation>
-<translation id="6192388920090306326">נסיעה לטוקיו</translation>
 <translation id="6193448654517602979">בחירת כרטיסיות</translation>
 <translation id="6196207969502475924">חיפוש קולי</translation>
 <translation id="6198252989419008588">שינוי קוד אימות</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">‏יש לך שאלה ל-Google?</translation>
 <translation id="6782531425936234573">ייצוא נתונים</translation>
 <translation id="6789665473250283877">הסרה של <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">לוחצים על "הוספת הכרטיסייה לקבוצה חדשה"</translation>
 <translation id="6794476726485507147">אפשר לבחור תאריך ושעה לתזכורת לחזור לדף הזה</translation>
 <translation id="6797543908718012274">הפעלת מצב הקריאה</translation>
 <translation id="6806550742467879742">כלים בדף</translation>
@@ -2207,7 +2200,6 @@
 <translation id="7812377703891978671">כדי לגשת לכל היסטוריית הגלישה, אפשר ללחוץ על <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
 <translation id="78146569776629510">הורדות</translation>
 <translation id="7815852444315004084">להסתיר בינתיים</translation>
-<translation id="7825973332242257878">קבוצות של כרטיסיות</translation>
 <translation id="7828344837949522075">הצגת הצעות</translation>
 <translation id="7839994177130598711">‏עכשיו החברים בקבוצה המשפחתית יכולים להשתמש בשם המשתמש ובסיסמה שלך כשהם משתמשים במנהל הסיסמאות של Google כדי להיכנס אל <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />.</translation>
 <translation id="7841180087127694526">חיפוש טקסט שהועתק</translation>

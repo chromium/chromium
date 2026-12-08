@@ -732,6 +732,7 @@
 <translation id="1798726622311813209">כרטיסי אשראי וכרטיסי חיוב מיידי</translation>
 <translation id="1802687198411089702">הדף לא מגיב. אפשר לחכות או לצאת.</translation>
 <translation id="1803287124763873748">להיכנס לחשבון בטלפון?</translation>
+<translation id="1803357771926359311">יכול להיות שזה ישפיע על היסטוריית השיחות או ההגדרות שלך.</translation>
 <translation id="1803531841600994172">שפת היעד של התרגום</translation>
 <translation id="1803703903842028149">‏כרטיסי אשראי, כרטיסי חיוב מיידי ומספרי IBAN</translation>
 <translation id="180441032496361123">צריך ללחוץ כדי להפעיל את <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1713,6 +1714,7 @@
 <translation id="2871029453856004998">‏האפליקציה הזו עלולה להיות מסוכנת והיא נחסמה על ידי Google</translation>
 <translation id="2871733351037274014">טעינה מראש של דפים</translation>
 <translation id="2871813825302180988">חשבון זה כבר נמצא בשימוש במכשיר זה.</translation>
+<translation id="2872736500963950098">‏הארגון שלך עדכן את כללי המדיניות של Gemini Enterprise ב-Chrome</translation>
 <translation id="2874939134665556319">הרצועה הקודמת</translation>
 <translation id="2875698561019555027">‏(דפי שגיאה ב-Chrome)</translation>
 <translation id="2876369937070532032">‏שולחת ל-Google כתובות URL של חלק מהדפים שאליהם נכנסת, אם מתגלה סיכון אבטחה</translation>
@@ -3336,6 +3338,7 @@
 <translation id="4593021220803146968">&amp;מעבר אל <ph name="URL" /></translation>
 <translation id="4593962599442730215">לשינוי ההעדפות</translation>
 <translation id="4595560905247879544">רק המנהל (<ph name="CUSTODIAN_NAME" />) יכול לשנות יישומים ותוספים.</translation>
+<translation id="4595827772758283031">יכול להיות שזה ישפיע על היסטוריית השיחות או ההגדרות שלך</translation>
 <translation id="4598345735110653698">ניהול מפתחות הגישה</translation>
 <translation id="4600978165652322776">הייתה שגיאה בחיבור לרשת. צריך לבדוק את החיבור לאינטרנט והגדרות הרשת.</translation>
 <translation id="4601095002996233687">סריקות מעמיקות לאיתור הורדות חשודות.</translation>
@@ -3454,6 +3457,7 @@
 <translation id="4715631922189108923">עריכת שם המשתמש</translation>
 <translation id="47158868804223727">לוחצים על שם הקבוצה כדי להרחיב או לכווץ אותה</translation>
 <translation id="471759229191973607">שינוי העיצוב</translation>
+<translation id="4721436080211542611">‏הארגון עדכן את כללי המדיניות לגבי Gemini Enterprise. כדי להמשיך, צריך להפעיל מחדש את הדפדפן.</translation>
 <translation id="4722332387043141878">בדרך כלל, אתרים משתמשים בחיישני התנועה והאור של המכשיר כדי לאפשר תכונות כמו מציאות מדומה או מעקב אחר הכושר</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{מחיקת קבוצה}one{מחיקת קבוצות}two{מחיקת קבוצות}other{מחיקת קבוצות}}</translation>
 <translation id="4722735765955348426">הסיסמה של <ph name="USERNAME" /></translation>
@@ -4574,6 +4578,7 @@
 <translation id="5990386583461751448">מתורגם</translation>
 <translation id="5991039386730545918">ערכת הצבעים שנבחרה לדף משמשת רק כשהניגודיות הגבוהה של המערכת מופעלת</translation>
 <translation id="5992652489368666106">ללא שוליים</translation>
+<translation id="599463189994396731">כאן מופיעים קבצים שפתחת או ששותפו איתך</translation>
 <translation id="5996490984199062729">הפרופיל שלך לא הוגדר</translation>
 <translation id="5997337190805127100">מידע נוסף על גישה לאתרים</translation>
 <translation id="5997562608469198702">הצגת הפרטים של <ph name="MODEL_CATEGORY" /></translation>
@@ -6480,6 +6485,7 @@
 <translation id="8053390638574070785">טעינת הדף מחדש</translation>
 <translation id="8054517699425078995">קובץ מסוג זה יכול לפגוע במכשיר שלך. האם לשמור את <ph name="FILE_NAME" /> בכל זאת?</translation>
 <translation id="8054883179223321715">זמין עבור אתרי וידאו מסוימים</translation>
+<translation id="8056380829138945153">‏הצגת Google Lens ומצב AI</translation>
 <translation id="8058655154417507695">שנת תפוגה</translation>
 <translation id="8058859727260002063">עברת לחשבון <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">קופצני</translation>
@@ -7422,6 +7428,7 @@
 <translation id="9084064520949870008">פתיחה כחלון</translation>
 <translation id="9084383457260170045">‏אפליקציות אינטרנט מבודדות (IWA) יכולות לבקש לשלוט בקוראי כרטיסים חכמים</translation>
 <translation id="9085256200913095638">שכפול הכרטיסייה שנבחרה</translation>
+<translation id="9087278630667466898">עדיין אין קבצים</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> חסום לפי מדיניות הארגון</translation>
 <translation id="90885733430013283">‏SSID של Wi-Fi</translation>
 <translation id="9088578317174654338">‏הגיליון התחתון של Gemini סגור.</translation>

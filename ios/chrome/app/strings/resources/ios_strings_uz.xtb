@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Parolni o‘chirish</translation>
 <translation id="1517166097004694782">"Shu varaqda davom etish" modulini yopish</translation>
 <translation id="1520027731907768768">Kuzatuvdagi mahsulotlar narxi tushganda xabar olish.</translation>
-<translation id="1521366073263497277">Varaqlar sahifasini oching</translation>
 <translation id="1523567067736644845">Parolni chiqarish uchun ekran qulfini yeching</translation>
 <translation id="1524563461097350801">Kerak emas</translation>
 <translation id="1531038290222364269">Varaqlarni koʻratish</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Sayt uchun kirish kalitini yarating</translation>
 <translation id="3380352560400387991">Bu sayt ilovani ochishga urinmoqda. Bunda Inkognito rejimi tark etiladi.</translation>
 <translation id="3391765987934722383">Narx tushishini oʻtkazib yubormang</translation>
-<translation id="3392923070107623576">Varaqlar guruhi yaratib, sahifalarni tartibga soling</translation>
 <translation id="3404232721752787413">Google Photos xizmatiga saqlash</translation>
 <translation id="3406506285180498376">Sahifani ulashish…</translation>
 <translation id="340669334496430859">Oxirgi oʻzgarish</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Internetni maxfiy kezing</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> daq</translation>
 <translation id="344589138074534176">Google Lens haqida batafsil</translation>
-<translation id="3449029510150690417">Nom va rang tanlab, yangi varaqlar guruhini yarating</translation>
 <translation id="345348365500626747">Manzil aniqlandi</translation>
 <translation id="3453878468834191501">Yangi chat boshlaganingizda joriy varaq Gemini bilan ulashiladi. <ph name="BEGIN_LINK" />AI va maxfiylik haqida batafsil<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Sahifa haqida savol berish, gʻoyalarni muhokama qilib, ularni tezroq yaxshilash uchun Gemini bilan Live muloqot qiling.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Kamera bilan qidirish</translation>
 <translation id="4158491215857439601">Parollar menejeri</translation>
 <translation id="4159430626587776301">Yaqinda ochilgan mahsulotlarning sharhlari</translation>
-<translation id="4161488339191275792">Ochilgan sahifalarni tartiblash uchun varaqlar guruhini yarating</translation>
 <translation id="4163699139741158298">{count,plural, =1{Bukmark "{title}" jildiga saqlandi. U faqat shu qurilmada saqlanadi.}other{{count} ta bukmark "{title}" jildiga saqlandi. Ular faqat shu qurilmada saqlanadi.}}</translation>
 <translation id="4164514562270305824">Yuklanmalarni avtomatik oʻchirish</translation>
 <translation id="4165986682804962316">Sayt sozlamalari</translation>
@@ -1558,7 +1554,6 @@ Handoff funksiyasini faqatgina Chrome sozlamalarida emas, balki qurilma sozlamal
 <translation id="5859715514067755465">Oldinga oʻtkazish</translation>
 <translation id="5860491529813859533">Yoqish</translation>
 <translation id="5868644772996939262">Parol va kalitlarni avtomatik kiritish</translation>
-<translation id="5873179562631407582">Istalgan ochiq varaqni tanlab, ustiga bosib turing</translation>
 <translation id="5887400589839399685">Karta saqlandi</translation>
 <translation id="5888889603768021126">Kirilgan hisob:</translation>
 <translation id="5889333064153755823">Brauzer maʼlumotlarini oʻchirish</translation>
@@ -1660,7 +1655,6 @@ Handoff funksiyasini faqatgina Chrome sozlamalarida emas, balki qurilma sozlamal
 <translation id="6187302354554850004">Oxirgi sinxronizatsiya: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Yaratilgan: <ph name="DATE" /></translation>
 <translation id="6189413832092199491">O‘qilmagan</translation>
-<translation id="6192388920090306326">Tokiyoga sayohat</translation>
 <translation id="6193448654517602979">Varaqlarni tanlang</translation>
 <translation id="6196207969502475924">Ovozli qidiruv</translation>
 <translation id="6198252989419008588">PIN-kodni o‘zgartirish</translation>
@@ -1881,7 +1875,6 @@ Handoff funksiyasini faqatgina Chrome sozlamalarida emas, balki qurilma sozlamal
 <translation id="6782311720357312958">Ask Google</translation>
 <translation id="6782531425936234573">Maʼlumotlarni eksport qilish</translation>
 <translation id="6789665473250283877">Olib tashlash: <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">“Varaqni yangi guruhga kiritish” bandini tanlang</translation>
 <translation id="6794476726485507147">Bu saytga qayta kirish haqida eslatma olish uchun sana va vaqtni tanlang</translation>
 <translation id="6797543908718012274">Mutolaa rejimini yoqish</translation>
 <translation id="6806550742467879742">Sahifani boshqarish vositalari</translation>
@@ -2207,7 +2200,6 @@ Istalgan vaqtda qayta ishga tushirishingiz mumkin.</translation>
 <translation id="7812377703891978671">Barcha ochilgan veb-sahifalar tarixini ochish uchun <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />ni tanlang.</translation>
 <translation id="78146569776629510">Yuklanmalar</translation>
 <translation id="7815852444315004084">Hozircha berkitish</translation>
-<translation id="7825973332242257878">Varaqlar guruhi</translation>
 <translation id="7828344837949522075">Taklifni chiqarish</translation>
 <translation id="7839994177130598711">Endi oilangiz aʼzolari <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> saytiga kirishda Google Parollar menejeri orqali login va parolingizdan foydalanishi mumkin.</translation>
 <translation id="7841180087127694526">Nusxalangan matnni qidirish</translation>

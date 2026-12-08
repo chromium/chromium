@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">პაროლის წაშლა</translation>
 <translation id="1517166097004694782">„ამ ჩანართით გაგრძელების“ დამალვა</translation>
 <translation id="1520027731907768768">მიიღეთ გაფრთხილებები იმ პროდუქტების ფასების კლების შესახებ, რომლებსაც თვალს ადევნებთ.</translation>
-<translation id="1521366073263497277">თქვენი ჩანართების ბადეში გადასვლა</translation>
 <translation id="1523567067736644845">განბლოკეთ პაროლის სანახავად</translation>
 <translation id="1524563461097350801">არა, გმადლობთ</translation>
 <translation id="1531038290222364269">ჩანართების ჩვენება</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">შექმენით წვდომის გასაღები ანგარიშისთვის</translation>
 <translation id="3380352560400387991">ეს საიტი ცდილობს, გახსნას აპი. აღნიშნული გაგიყვანთ ინკოგნიტო რეჟიმიდან.</translation>
 <translation id="3391765987934722383">არ გამოტოვოთ ფასის დაწევა</translation>
-<translation id="3392923070107623576">იყავით ორგანიზებული ჩანართების ჯგუფების მეშვეობით</translation>
 <translation id="3404232721752787413">Google Photos-ში შენახვა</translation>
 <translation id="3406506285180498376">გვერდის გაზიარება…</translation>
 <translation id="340669334496430859">ბოლო ცვლილება</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">შეინარჩუნეთ კონფიდენციალურობა დათვალიერებისას</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> წთ</translation>
 <translation id="344589138074534176">შეიტყვეთ მეტი Google Lens-ის შესახებ</translation>
-<translation id="3449029510150690417">შექმენით ჩანართების ახალი ჯგუფი, დაარქვით მას სახელი და მიანიჭეთ ფერი</translation>
 <translation id="345348365500626747">მისამართი ნაპოვნია</translation>
 <translation id="3453878468834191501">მიმდინარე ჩანართი გაზიარდება Gemini-სთან, როცა ახალ ჩეთს დაიწყებთ. <ph name="BEGIN_LINK" />შეიტყვეთ მეტი ხელოვნური ინტელექტისა და კონფიდენციალურობის შესახებ<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Gemini-სთან პირდაპირი საუბარი, რათა იკითხოთ გვერდის შესახებ, ხმამაღლა მოაწყოთ ბრეინსტორმინგი და ისაუბროთ ორმხრივად.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">კამერით ძიება</translation>
 <translation id="4158491215857439601">პაროლების მმართველი</translation>
 <translation id="4159430626587776301">იხილეთ თქვენ მიერ ბოლოს დათვალიერებული პროდუქტების მიმოხილვები</translation>
-<translation id="4161488339191275792">შექმენით ჩანართების ჯგუფები გახსნილი ჩანართების ორგანიზებისთვის</translation>
 <translation id="4163699139741158298">{count,plural, =1{სანიშნე შენახულია „{title}“-ში. ის შენახულია მხოლოდ ამ მოწყობილობაზე.}other{{count} სანიშნე შენახულია „{title}“-ში. ისინი შენახულია მხოლოდ ამ მოწყობილობაზე.}}</translation>
 <translation id="4164514562270305824">ჩამოტვირთვების ავტომატური წაშლა</translation>
 <translation id="4165986682804962316">საიტის პარამეტრები</translation>
@@ -1558,7 +1554,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="5859715514067755465">წინ</translation>
 <translation id="5860491529813859533">ჩართვა</translation>
 <translation id="5868644772996939262">პაროლებისა და წვდომის გასაღებების ავტომატური შევსება</translation>
-<translation id="5873179562631407582">ხანგრძლივად შეეხეთ რომელიმე გახსნილ ჩანართს</translation>
 <translation id="5887400589839399685">ბარათი შენახულია</translation>
 <translation id="5888889603768021126">შესვლისთვის გამოყენებული იყო</translation>
 <translation id="5889333064153755823">დათვალიერების მონაცემების წაშლა</translation>
@@ -1660,7 +1655,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="6187302354554850004">ბოლო სინქრონიზაცია: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">შექმნის თარიღი: <ph name="DATE" /></translation>
 <translation id="6189413832092199491">წაუკითხავი</translation>
-<translation id="6192388920090306326">მოგზაურობა ტოკიოში</translation>
 <translation id="6193448654517602979">აირჩიეთ ჩანართები</translation>
 <translation id="6196207969502475924">ხმოვანი ძიება</translation>
 <translation id="6198252989419008588">შეცვალეთ PIN-ი</translation>
@@ -1881,7 +1875,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="6782311720357312958">Google-ისთვის კითხვა</translation>
 <translation id="6782531425936234573">მონაცემების ექსპორტი</translation>
 <translation id="6789665473250283877">წაიშალოს <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">შეეხეთ: „ჩანართის დამატება ახალ ჯგუფში“</translation>
 <translation id="6794476726485507147">აირჩიეთ თარიღი და დრო, რომ მიიღოთ შეხსენების შეტყობინება გვერდის მონახულების შესახებ</translation>
 <translation id="6797543908718012274">წაკითხვის რეჟიმის ჩართვა</translation>
 <translation id="6806550742467879742">გვერდის ხელსაწყოები</translation>
@@ -2207,7 +2200,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="7812377703891978671">ვების დათვალიერების მთელ ისტორიაზე წვდომისთვის აირჩიეთ <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
 <translation id="78146569776629510">ჩამოტვირთვები</translation>
 <translation id="7815852444315004084">ამჯერად დამალვა</translation>
-<translation id="7825973332242257878">ჩანართების ჯგუფები</translation>
 <translation id="7828344837949522075">შემოთავაზების ჩვენება</translation>
 <translation id="7839994177130598711">თქვენს ოჯახის წევრებს ახლა შეუძლიათ თქვენი მომხმარებლის სახლისა და პაროლის გამოყენება, როცა <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />-ში შესასვლელად ისინი ისარგებლებენ Google პაროლების მმართველით.</translation>
 <translation id="7841180087127694526">კოპირებული ტექსტის ძიება</translation>

@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">Päivitä &amp;Chrome käynnistämällä se uudelleen</translation>
 <translation id="1289911795790071537">Avaa haku Chromella</translation>
 <translation id="1290883685122687410">Käyttöönottovirhe: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Jos haluat käyttää tätä profiilia Hae Chromella ‑ominaisuudessa, avaa Chrome ja kirjaudu sisään</translation>
 <translation id="1330562121671411446">Tunnista kieli</translation>
 <translation id="1333654552732143316">Käynnistä Chrome</translation>
 <translation id="1341711321000856656">Voit vaihtaa profiilia nähdäksesi toisen Chrome-profiilin salasanat</translation>
@@ -225,6 +226,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="3100998948628680988">Nimeä Chrome-profiilisi</translation>
 <translation id="310459126943037700">Tehtävien lopettaminen epäonnistui.</translation>
 <translation id="3112458742631356345">Chrome on estänyt tämän latauksen, koska tiedostoa ei ladata usein, ja se saattaa olla haitallinen</translation>
+<translation id="3119234755690025886">Näytä Chrome-sivustojen pikakuvakkeet</translation>
 <translation id="3119573284443908657">Chrome on estänyt tämän latauksen, koska arkistotiedosto sisältää muita tiedostoja, jotka voivat piilottaa haittaohjelmia</translation>
 <translation id="3124332159330678621">Tee Chromesta näköisesi muokkaamalla selaimen tyyliä</translation>
 <translation id="3125851611828811913">Hae ja kysy kysymyksiä mistä tahansa, vaikka Chrome olisi pienennettynä. Sallii Chromen toimia taustalla.</translation>

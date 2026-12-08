@@ -2914,6 +2914,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="5841007907672481419">From <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">This language is not yet supported.
     <ph name="BEGIN_LINK" />Learn more<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Your organisation monitors network traffic</translation>
 <translation id="5848445080378515710">Once you review your order, you must sign into or create an account with <ph name="BNPL_ISSUER_NAME" />. This account will be automatically linked in Google Wallet.</translation>
 <translation id="5848916806551637625">Pix account will be linked to <ph name="ACCOUNT_EMAIL" />. To turn off Pix code detection, go to <ph name="BEGIN_LINK1" />Chrome settings<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Tab list</translation>
@@ -3342,6 +3343,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Dual punch left</translation>
 <translation id="6550245281449521513">Mouse lock not allowed</translation>
+<translation id="6550289909915742225">Deals and rewards</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, new</translation>
 <translation id="6552244083450538912">Your activity might be visible to: websites that you visit, your employer or school, your Internet service provider</translation>
 <translation id="6552566579578780089">Payments</translation>
@@ -4633,6 +4635,7 @@ Additional details:
 <translation id="8755125092386286553">A4 x 9</translation>
 <translation id="875657606603537618">embedded content</translation>
 <translation id="8757526089434340176">Google Pay offer available</translation>
+<translation id="8757610766390556726">Fill deals and rewards</translation>
 <translation id="8758529215314160755">You can edit your name in your <ph name="BEGIN_LINK" />Google Account<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">This card has expired</translation>
 <translation id="87601671197631245">This site uses an outdated security configuration, which may expose your information (for example, passwords, messages or credit cards) when it is sent to this site.</translation>

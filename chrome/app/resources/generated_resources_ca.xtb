@@ -723,6 +723,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1798726622311813209">Targetes de crèdit i de dèbit</translation>
 <translation id="1802687198411089702">La pàgina no respon. Pots esperar que respongui o pots sortir-ne.</translation>
 <translation id="1803287124763873748">Vols iniciar la sessió al telèfon?</translation>
+<translation id="1803357771926359311">És possible que l'historial de xats o la configuració es vegin afectats.</translation>
 <translation id="1803531841600994172">Idioma d'arribada de la traducció</translation>
 <translation id="1803703903842028149">Targetes de crèdit i de dèbit i IBAN</translation>
 <translation id="180441032496361123">Fes clic per activar <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1701,6 +1702,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="2871029453856004998">Aquesta aplicació és potencialment perillosa i Google l'ha bloquejat</translation>
 <translation id="2871733351037274014">Precàrrega de pàgines</translation>
 <translation id="2871813825302180988">Aquest compte ja s'utilitza en aquest dispositiu.</translation>
+<translation id="2872736500963950098">La teva organització ha actualitzat les seves polítiques per a Gemini Enterprise a Chrome</translation>
 <translation id="2874939134665556319">Pista anterior</translation>
 <translation id="2875698561019555027">(Pàgines d'error de Chrome)</translation>
 <translation id="2876369937070532032">Envia a Google els URL d'algunes de les pàgines que visites quan la teva seguretat està en risc</translation>
@@ -3320,6 +3322,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4593021220803146968">&amp;Vés a <ph name="URL" /></translation>
 <translation id="4593962599442730215">Canvia les teves preferències</translation>
 <translation id="4595560905247879544">Només el gestor (<ph name="CUSTODIAN_NAME" />) pot modificar les aplicacions i les extensions.</translation>
+<translation id="4595827772758283031">És possible que l'historial de xats o la configuració es vegin afectats</translation>
 <translation id="4598345735110653698">Gestiona les claus d'accés</translation>
 <translation id="4600978165652322776">S'ha produït un error de la xarxa. Comprova la connexió a Internet i la configuració de la xarxa.</translation>
 <translation id="4601095002996233687">Anàlisis detallades per comprovar si hi ha baixades sospitoses.</translation>
@@ -3438,6 +3441,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4715631922189108923">Edita el nom d'usuari</translation>
 <translation id="47158868804223727">Fes clic al nom del grup per desplegar-lo o replegar-lo</translation>
 <translation id="471759229191973607">Canvia el tema</translation>
+<translation id="4721436080211542611">La teva organització ha actualitzat les seves polítiques per a Gemini Enterprise a Chrome i requereix que reiniciïs el navegador per continuar.</translation>
 <translation id="4722332387043141878">Els llocs web solen utilitzar els sensors de moviment i de llum del dispositiu per a funcions com ara la realitat virtual o el seguiment de fitnes</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Suprimeix el grup}other{Suprimeix els grups}}</translation>
 <translation id="4722735765955348426">Contrasenya per a <ph name="USERNAME" /></translation>
@@ -4555,6 +4559,7 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="5990386583461751448">Traduïda</translation>
 <translation id="5991039386730545918">El tema de colors de pàgina seleccionat només s'utilitza mentre el contrast alt del sistema està activat</translation>
 <translation id="5992652489368666106">Sense vores</translation>
+<translation id="599463189994396731">Els fitxers que obris o que es comparteixin amb tu es mostraran aquí</translation>
 <translation id="5996490984199062729">El teu perfil no s'ha configurat</translation>
 <translation id="5997337190805127100">Més informació sobre l'accés als llocs web</translation>
 <translation id="5997562608469198702">Mostra els detalls de <ph name="MODEL_CATEGORY" /></translation>
@@ -6457,6 +6462,7 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8053390638574070785">Torna a carregar aquesta pàgina</translation>
 <translation id="8054517699425078995">Aquest tipus de fitxer pot malmetre el vostre dispositiu. Voleu conservar <ph name="FILE_NAME" /> de totes maneres?</translation>
 <translation id="8054883179223321715">Disponible per a llocs web de vídeo concrets</translation>
+<translation id="8056380829138945153">Mostra Google Lens i el mode IA</translation>
 <translation id="8058655154417507695">Any de caducitat</translation>
 <translation id="8058859727260002063">S'ha canviat a <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">S'entretalla</translation>
@@ -7399,6 +7405,7 @@ Obtén informació sobre les dades que Google recull i sobre el motiu pel qual h
 <translation id="9084064520949870008">Obre com a finestra</translation>
 <translation id="9084383457260170045">Les aplicacions web aïllades poden sol·licitar controlar els lectors de targetes intel·ligents</translation>
 <translation id="9085256200913095638">Duplica la pestanya seleccionada</translation>
+<translation id="9087278630667466898">Encara no hi ha cap fitxer</translation>
 <translation id="9088234649737575428">La política d'empresa té el connector <ph name="PLUGIN_NAME" /> bloquejat</translation>
 <translation id="90885733430013283">SSID de la Wi-Fi</translation>
 <translation id="9088578317174654338">El full inferior de Gemini s'ha tancat.</translation>

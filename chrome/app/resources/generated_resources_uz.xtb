@@ -2428,6 +2428,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="3619115746895587757">Kappuchino</translation>
 <translation id="3619294456800709762">Saytlar tasvir ustida tasvir rejimiga avtomatik kirishi mumkin</translation>
 <translation id="3620136223548713675">Geolokatsiya</translation>
+<translation id="3620199734340040152">Aloqador sozlamalar</translation>
 <translation id="3621841019087952625">Keyinroq sozlash</translation>
 <translation id="3623318122257816196">Siz kirgan saytlar boshqa saytlardagi kontentni, masalan, rasmlar, reklamalar va matnlarni joylashtirishi mumkin. Mazkur boshqa saytlar saytni kezishda saqlangan shaxsiy maʼlumotlaringizdan foydalanishga ruxsat soʻraydi</translation>
 <translation id="362333465072914957">Sertikatlash markazi sertifikatni tasdiqlashi kutilmoqda</translation>
@@ -2729,6 +2730,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="3899457911440165602">Sertifikatni oʻchirishda xato</translation>
 <translation id="3900966090527141178">Parollarni eksport qilish</translation>
 <translation id="3904572359926093799">Ajratilgan rejim oʻlcham dastagi (tortish mumkin)</translation>
+<translation id="3908715699339898190">AI ijrosi</translation>
 <translation id="3909456989251621103">Server sertifikati oʻchirilsa, Chrome undan serverlarni aniqlashda foydalana olmaydi.</translation>
 <translation id="3909701002594999354">Barcha tugmalarni chiqarish</translation>
 <translation id="3909791450649380159">&amp;Kesib olish</translation>
@@ -3728,6 +3730,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="5020008942039547742">Boshqa oynani tanlang</translation>
 <translation id="5020146655450187658">Internetga ulanmagansiz. Gemini hisobingizdan kirishi mumkin saytlarni boshqarish uchun internet aloqasini tekshiring.</translation>
 <translation id="5021500396464456616">Bu havolani yuborgan shaxsga murojaat qiling</translation>
+<translation id="5022002733221273941">Sahifa kontenti</translation>
 <translation id="5024511550058813796">Brauzer tarixingiz barcha qurilmalaringizda sinxronlanadi va ishni qolgan joyingizdan davom ettira olasiz</translation>
 <translation id="5024992827689317672">Axborot oʻchirildi</translation>
 <translation id="5026572062076949786">sozlamalar, moslash, til, maxfiylik, standart, qoʻshimcha</translation>
@@ -5912,6 +5915,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7425037327577270384">Yozishda yordam ber</translation>
 <translation id="7427348830195639090">Orqa fon sahifasi: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">Bu profil domen boshqaruvida</translation>
+<translation id="7428628421298269695">Ovoz bilan yozish</translation>
 <translation id="7429568074268678162"><ph name="FILENAME" /> fayli xavfli boʻlishi mumkin. Chrome uni tasdiqlashini xohlasangiz parol qoʻshing. Shuningdek, bu faylni bevosita yuklab olishingiz mumkin.</translation>
 <translation id="7431719494109538750">Hech qanday HID qurilmasi topilmadi</translation>
 <translation id="7431991332293347422">Moslashtirilgan qidiruv, reklama va boshqa tashriflar tarixi parametrlarini tanlang</translation>
@@ -6585,6 +6589,7 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="8189257540098107776">Google Parollar menejeri serveriga ulanmadi</translation>
 <translation id="8191230140820435481">Ilovalar, kengaytmalar va mavzularni boshqarish</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> ekraningiz kontentini ulashmoqchi</translation>
+<translation id="8192987867137903606">Ovoz bilan yozishni toʻxtatish</translation>
 <translation id="8193195501228940758">Olib tashlash: <ph name="WEBSITE" /></translation>
 <translation id="8197673340773315084">Ish va shaxsiy kabi nom yoki yorliq qoʻshing</translation>
 <translation id="8198181050118789419">Mavzu: <ph name="THEME_NAME" /></translation>

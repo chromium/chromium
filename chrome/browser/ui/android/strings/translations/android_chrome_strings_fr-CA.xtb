@@ -146,6 +146,7 @@ Afin d'accéder à plus de paramètres utilisant des données pour améliorer vo
 <translation id="1515901671075971249">Raccourcis de navigation d'onglets</translation>
 <translation id="1516966594427080024">Ouvrir une nouvelle fenêtre en mode de navigation privée</translation>
 <translation id="152204906462707884">Supprimez rapidement votre historique de navigation et reprenez le contrôle de votre confidentialité</translation>
+<translation id="1531038290222364269">Afficher les onglets</translation>
 <translation id="153446405401665083">Une nouvelle version de Chrome est offerte</translation>
 <translation id="1537160738459068682">Ouvrir les éléments des outils pour les développeurs</translation>
 <translation id="1540012742443808215">La barre d'adresse est présentement en haut</translation>
@@ -2137,6 +2138,7 @@ Pour modifier ce paramètre, <ph name="BEGIN_LINK" />supprimez les données Chro
 <translation id="9027728231343310283">Annuler la révocation de l'autorisation de <ph name="SITE" /></translation>
 <translation id="9035378196785279980">Déplacer vers\u2026</translation>
 <translation id="9038316201889095704">La recherche dans la page est désactivée lorsqu'il y a des modifications non enregistrées.</translation>
+<translation id="9038940927403120310">Passer au mode Plein écran ou le quitter</translation>
 <translation id="904146253922032365">Maintenez le doigt sur l'écran pour afficher les onglets verticalement</translation>
 <translation id="9042893549633094279">Confidentialité et sécurité</translation>
 <translation id="9047347135558855162">Lancez rapidement une recherche dans Chrome</translation>

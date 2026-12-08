@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Supprimer le mot de passe</translation>
 <translation id="1517166097004694782">Masquer "Continuer avec cet onglet"</translation>
 <translation id="1520027731907768768">Recevez des alertes en cas de baisse de prix des produits que vous suivez.</translation>
-<translation id="1521366073263497277">Accédez à la grille d'onglets</translation>
 <translation id="1523567067736644845">Déverrouillez pour afficher le mot de passe</translation>
 <translation id="1524563461097350801">Non, merci</translation>
 <translation id="1531038290222364269">Afficher les onglets</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Créer une clé d'accès pour</translation>
 <translation id="3380352560400387991">Ce site essaie d'ouvrir une appli. Vous allez quitter le mode navigation privée.</translation>
 <translation id="3391765987934722383">Ne manquez pas une baisse de prix</translation>
-<translation id="3392923070107623576">Restez organisé en créant des groupes d'onglets</translation>
 <translation id="3404232721752787413">Enregistrer dans Google Photos</translation>
 <translation id="3406506285180498376">Partager la page…</translation>
 <translation id="340669334496430859">Dernière modification</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Protégez la confidentialité de votre navigation</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> min</translation>
 <translation id="344589138074534176">En savoir plus sur Google Lens</translation>
-<translation id="3449029510150690417">Créez votre groupe d'onglets en lui attribuant un nom et une couleur</translation>
 <translation id="345348365500626747">Adresse trouvée</translation>
 <translation id="3453878468834191501">L'onglet actuel est partagé avec Gemini lorsque vous démarrez une nouvelle discussion. <ph name="BEGIN_LINK" />En savoir plus sur l'IA et la confidentialité<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Lancez Live avec Gemini pour poser des questions sur une page, faire un brainstorming à voix haute et échanger de vive voix.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Rechercher avec l'appareil photo</translation>
 <translation id="4158491215857439601">Gestionnaire de mots de passe</translation>
 <translation id="4159430626587776301">Affichez les avis sur les produits que vous avez récemment consultés</translation>
-<translation id="4161488339191275792">Créez des groupes d'onglets pour organiser vos onglets ouverts</translation>
 <translation id="4163699139741158298">{count,plural, =1{Favori enregistré dans "{title}". Il n'est enregistré que sur cet appareil.}one{{count} favori enregistré dans "{title}". Il n'est enregistré que sur cet appareil.}other{{count} favoris enregistrés dans "{title}". Ils ne sont enregistrés que sur cet appareil.}}</translation>
 <translation id="4164514562270305824">Supprimer automatiquement les téléchargements</translation>
 <translation id="4165986682804962316">Paramètres des sites</translation>
@@ -1558,7 +1554,6 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="5859715514067755465">Suivant</translation>
 <translation id="5860491529813859533">Activer</translation>
 <translation id="5868644772996939262">Saisir automatiquement les mots de passe et les clés d'accès</translation>
-<translation id="5873179562631407582">Appuyez de manière prolongée sur un onglet ouvert</translation>
 <translation id="5887400589839399685">Carte enregistrée</translation>
 <translation id="5888889603768021126">Connecté avec</translation>
 <translation id="5889333064153755823">Supprimer les données de navigation</translation>
@@ -1660,7 +1655,6 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="6187302354554850004">Dernière synchro : <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Créé le <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Non lu</translation>
-<translation id="6192388920090306326">Voyage à Tokyo</translation>
 <translation id="6193448654517602979">Sélectionner des onglets</translation>
 <translation id="6196207969502475924">Recherche vocale</translation>
 <translation id="6198252989419008588">Modifier le code</translation>
@@ -1881,7 +1875,6 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="6782311720357312958">Demander à Google</translation>
 <translation id="6782531425936234573">Exporter des données</translation>
 <translation id="6789665473250283877">Supprimer <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Appuyez sur "Ajouter l'onglet à un nouveau groupe"</translation>
 <translation id="6794476726485507147">Sélectionnez quand vous envoyer un rappel vous invitant à revenir sur cette page</translation>
 <translation id="6797543908718012274">Activer le mode Lecture</translation>
 <translation id="6806550742467879742">Outils de page</translation>
@@ -2207,7 +2200,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="7812377703891978671">Vous pouvez accéder à tout votre historique de navigation en sélectionnant <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
 <translation id="78146569776629510">Téléchargements</translation>
 <translation id="7815852444315004084">Masquer pour le moment</translation>
-<translation id="7825973332242257878">Groupes d'onglets</translation>
 <translation id="7828344837949522075">Afficher la suggestion</translation>
 <translation id="7839994177130598711">Les membres de votre famille peuvent désormais se connecter à <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> avec votre nom d'utilisateur et votre mot de passe en utilisant le Gestionnaire de mots de passe de Google.</translation>
 <translation id="7841180087127694526">Rechercher le texte copié</translation>

@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">Reinicia per actualitzar &amp;Chrome</translation>
 <translation id="1289911795790071537">Obre la cerca amb Chrome</translation>
 <translation id="1290883685122687410">Error de configuració: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Per utilitzar aquest perfil amb Cerca amb Chrome, obre Chrome i inicia la sessió</translation>
 <translation id="1330562121671411446">Detecta l'idioma</translation>
 <translation id="1333654552732143316">Inicia Chrome</translation>
 <translation id="1341711321000856656">Pots canviar de perfil per veure les contrasenyes d'un altre perfil de Chrome</translation>
@@ -225,6 +226,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="3100998948628680988">Posa nom al teu perfil de Chrome</translation>
 <translation id="310459126943037700">No s'han pogut finalitzar les tasques.</translation>
 <translation id="3112458742631356345">Chrome ha bloquejat aquesta baixada perquè el fitxer no se sol baixar i pot ser perillós</translation>
+<translation id="3119234755690025886">Mostra les dreceres de llocs web de Chrome</translation>
 <translation id="3119573284443908657">Chrome ha bloquejat aquesta baixada perquè el fitxer d'arxiu inclou altres fitxers que poden amagar programari maliciós</translation>
 <translation id="3124332159330678621">Personalitza Chrome per renovar l'aspecte del navegador</translation>
 <translation id="3125851611828811913">Fes cerques i preguntes des de qualsevol lloc, fins i tot si Chrome està minimitzat. Permet que Chrome s'executi en segon pla.</translation>

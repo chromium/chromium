@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Xóa mật khẩu</translation>
 <translation id="1517166097004694782">Ẩn tuỳ chọn "Tiếp tục trên thẻ này"</translation>
 <translation id="1520027731907768768">Nhận thông báo khi sản phẩm bạn theo dõi giảm giá.</translation>
-<translation id="1521366073263497277">Chuyển đến lưới thẻ</translation>
 <translation id="1523567067736644845">Mở khoá để hiển thị mật khẩu</translation>
 <translation id="1524563461097350801">Không, cảm ơn</translation>
 <translation id="1531038290222364269">Hiển thị thẻ</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Tạo một khoá truy cập cho</translation>
 <translation id="3380352560400387991">Trang web này đang tìm cách mở một ứng dụng. Thao tác này sẽ đưa bạn ra khỏi chế độ ẩn danh.</translation>
 <translation id="3391765987934722383">Đừng bỏ lỡ đợt giảm giá</translation>
-<translation id="3392923070107623576">Sắp xếp bằng cách tạo các nhóm thẻ</translation>
 <translation id="3404232721752787413">Lưu vào Google Photos</translation>
 <translation id="3406506285180498376">Chia sẻ trang…</translation>
 <translation id="340669334496430859">Lần sửa đổi gần nhất</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Duyệt web ở chế độ riêng tư</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> phút</translation>
 <translation id="344589138074534176">Tìm hiểu thêm về Google Ống kính</translation>
-<translation id="3449029510150690417">Tạo nhóm thẻ mới bằng cách đặt tên và màu cho nhóm thẻ</translation>
 <translation id="345348365500626747">Đã tìm thấy địa chỉ</translation>
 <translation id="3453878468834191501">Thẻ hiện tại sẽ được chia sẻ với Gemini khi bạn bắt đầu một cuộc trò chuyện mới. <ph name="BEGIN_LINK" />Tìm hiểu thêm về AI và quyền riêng tư<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Nói chuyện với Gemini bằng tính năng Live để hỏi về một trang, cùng lên ý tưởng và trò chuyện hai chiều.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Tìm bằng camera</translation>
 <translation id="4158491215857439601">Trình quản lý mật khẩu</translation>
 <translation id="4159430626587776301">Xem bài đánh giá về những sản phẩm bạn đã xem gần đây</translation>
-<translation id="4161488339191275792">Tạo nhóm thẻ để sắp xếp các thẻ đang mở</translation>
 <translation id="4163699139741158298">{count,plural, =1{Đã lưu dấu trang vào "{title}". Dấu trang đó chỉ được lưu trên thiết bị này.}other{Đã lưu {count} dấu trang vào "{title}". Các dấu trang đó chỉ được lưu trên thiết bị này.}}</translation>
 <translation id="4164514562270305824">Tự động xoá tệp đã tải xuống</translation>
 <translation id="4165986682804962316">Cài đặt trang web</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">Tiếp theo</translation>
 <translation id="5860491529813859533">Bật</translation>
 <translation id="5868644772996939262">Tự động điền mật khẩu và khoá truy cập</translation>
-<translation id="5873179562631407582">Nhấn và giữ bất kỳ thẻ đang mở nào</translation>
 <translation id="5887400589839399685">Đã lưu thẻ</translation>
 <translation id="5888889603768021126">Đã đăng nhập bằng</translation>
 <translation id="5889333064153755823">Xoá dữ liệu duyệt web</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">Đồng bộ hóa lần gần đây nhất: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Ngày tạo: <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Chưa đọc</translation>
-<translation id="6192388920090306326">Chuyến đi đến Tokyo</translation>
 <translation id="6193448654517602979">Chọn các thẻ</translation>
 <translation id="6196207969502475924">Tìm kiếm bằng giọng nói</translation>
 <translation id="6198252989419008588">Thay đổi mã PIN</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">Hỏi Google</translation>
 <translation id="6782531425936234573">Xuất dữ liệu</translation>
 <translation id="6789665473250283877">Xoá <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Nhấn vào "Thêm thẻ vào nhóm mới"</translation>
 <translation id="6794476726485507147">Chọn ngày và giờ bạn muốn nhận thông báo nhắc nhở truy cập lại trang này</translation>
 <translation id="6797543908718012274">Bật Chế độ đọc</translation>
 <translation id="6806550742467879742">Công cụ trang</translation>
@@ -2207,7 +2200,6 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="7812377703891978671">Bạn có thể truy cập vào toàn bộ nhật ký duyệt web của mình bằng cách chọn <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
 <translation id="78146569776629510">Nội dung tải xuống</translation>
 <translation id="7815852444315004084">Tạm ẩn</translation>
-<translation id="7825973332242257878">Nhóm thẻ</translation>
 <translation id="7828344837949522075">Hiển thị đề xuất</translation>
 <translation id="7839994177130598711">Giờ đây, các thành viên gia đình bạn có thể sử dụng tên người dùng và mật khẩu của bạn khi dùng Trình quản lý mật khẩu của Google để đăng nhập vào <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />.</translation>
 <translation id="7841180087127694526">Tìm kiếm văn bản đã sao chép</translation>

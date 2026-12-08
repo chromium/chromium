@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">Перезапустити, щоб оновити &amp;Chrome</translation>
 <translation id="1289911795790071537">Відкрити пошук у Chrome</translation>
 <translation id="1290883685122687410">Помилка налаштування: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Щоб використовувати цей профіль у пошуку в Chrome, відкрийте цей вебпереглядач і ввійдіть в обліковий запис</translation>
 <translation id="1330562121671411446">Визначити мову</translation>
 <translation id="1333654552732143316">Запустити Chrome</translation>
 <translation id="1341711321000856656">Щоб переглянути паролі з іншого профілю Chrome, перейдіть у нього</translation>
@@ -225,6 +226,7 @@
 <translation id="3100998948628680988">Додайте назву свого профілю Chrome</translation>
 <translation id="310459126943037700">Не вдалося завершити завдання.</translation>
 <translation id="3112458742631356345">Веб-переглядач Chrome заблокував завантаження, оскільки цей файл зазвичай не завантажують і він може бути небезпечним</translation>
+<translation id="3119234755690025886">Показувати ярлики сайтів у Chrome</translation>
 <translation id="3119573284443908657">Вебпереглядач Chrome заблокував завантаження, оскільки в цьому архіві є файли, які можуть містити зловмисне програмне забезпечення</translation>
 <translation id="3124332159330678621">Налаштуйте вигляд веб-переглядача Chrome</translation>
 <translation id="3125851611828811913">Шукайте інформацію і ставте запитання будь-де, навіть якщо Chrome згорнуто. Дозволяє Chrome працювати у фоновому режимі.</translation>

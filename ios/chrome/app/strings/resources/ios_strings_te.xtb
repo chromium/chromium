@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">పాస్‌వర్డ్‌ను తొలగించండి</translation>
 <translation id="1517166097004694782">"ఈ ట్యాబ్‌తో కొనసాగించండి"ని దాచండి</translation>
 <translation id="1520027731907768768">మీరు ట్రాక్ చేసే ప్రోడక్ట్‌ల కోసం ధర తగ్గుదల అలర్ట్‌లను స్వీకరించండి.</translation>
-<translation id="1521366073263497277">మీ ట్యాబ్ గ్రిడ్‌కు వెళ్లండి</translation>
 <translation id="1523567067736644845">పాస్‌వర్డ్‌ను చూడటానికి అన్‌లాక్ చేయండి</translation>
 <translation id="1524563461097350801">వద్దు, ధన్యవాదాలు</translation>
 <translation id="1531038290222364269">ట్యాబ్‌లను చూడండి</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">కింది వాటి కోసం పాస్-కీని క్రియేట్ చేయండి</translation>
 <translation id="3380352560400387991">ఈ సైట్ యాప్‌ను తెరవడానికి ట్రై చేస్తోంది. ఇది మిమ్మల్ని అజ్ఞాత మోడ్ నుండి బయటకు తీసుకువెళుతుంది.</translation>
 <translation id="3391765987934722383">ధర తగ్గింపును మిస్ కావద్దు</translation>
-<translation id="3392923070107623576">ట్యాబ్ గ్రూపులను క్రియేట్ చేయడం ద్వారా ఆర్గనైజ్డ్‌గా ఉండండి</translation>
 <translation id="3404232721752787413">Google Photosలో సేవ్ చేయండి</translation>
 <translation id="3406506285180498376">పేజీని షేర్ చేయండి…</translation>
 <translation id="340669334496430859">చివరిగా ఎడిట్ చేసినది</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">మీ బ్రౌజింగ్‌ను ప్రైవేట్‌గా ఉంచండి</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> నిమి</translation>
 <translation id="344589138074534176">Google Lens గురించి మరింత తెలుసుకోండి</translation>
-<translation id="3449029510150690417">మీ కొత్త ట్యాబ్ గ్రూప్‌ను క్రియేట్ చేసి, దానికి పేరును, రంగును ఇవ్వండి</translation>
 <translation id="345348365500626747">అడ్రస్ దొరికింది</translation>
 <translation id="3453878468834191501">మీరు కొత్త చాట్‌ను ప్రారంభించినప్పుడు, ప్రస్తుత ట్యాబ్‌లోని కంటెంట్ Geminiతో షేర్ అవుతుంది. <ph name="BEGIN_LINK" />AI, గోప్యత గురించి మరింత తెలుసుకోండి<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">ఏదైనా పేజీ గురించి అడగడానికి, కొత్త ఆలోచనల కోసం చర్చించడానికి, నేరుగా సంభాషించడానికి Geminiతో Liveలో మాట్లాడండి.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">కెమెరాతో సెర్చ్ చేయండి</translation>
 <translation id="4158491215857439601">Password Manager</translation>
 <translation id="4159430626587776301">మీరు ఇటీవల బ్రౌజ్ చేసిన ప్రోడక్ట్‌ల రివ్యూలను చూడండి</translation>
-<translation id="4161488339191275792">మీ తెరిచిన ట్యాబ్‌లను ఆర్గనైజ్ చేయడానికి ట్యాబ్ గ్రూప్‌లను క్రియేట్ చేయండి</translation>
 <translation id="4163699139741158298">{count,plural, =1{బుక్‌మార్క్ "{title}"కు సేవ్ అయింది. ఇది ఈ డివైజ్‌లో మాత్రమే సేవ్ అవుతుంది.}other{{count} బుక్‌మార్క్‌లు "{title}"లో సేవ్ అయ్యాయి. అవి ఈ డివైజ్‌లో మాత్రమే సేవ్ అవుతాయి.}}</translation>
 <translation id="4164514562270305824">డౌన్‌లోడ్‌లను ఆటోమేటిక్‌గా తొలగించండి</translation>
 <translation id="4165986682804962316">సైట్ సెట్టింగ్‌లు</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">మందుకు వెళ్లండి</translation>
 <translation id="5860491529813859533">ఆన్ చేయండి</translation>
 <translation id="5868644772996939262">ఆటోఫిల్ పాస్‌వర్డ్‌లు, పాస్-కీలు</translation>
-<translation id="5873179562631407582">ఏవైనా తెరిచి ఉన్న ట్యాబ్‌లను ట్యాప్ చేసి ఉంచండి</translation>
 <translation id="5887400589839399685">కార్డ్ సేవ్ అయింది</translation>
 <translation id="5888889603768021126">దీనితో సైన్ ఇన్ చేశారు</translation>
 <translation id="5889333064153755823">బ్రౌజింగ్ డేటాను తొలగించండి</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">చివరగా సింక్ చేసింది: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319"><ph name="DATE" />‌ తేదీన క్రియేట్ చేయబడింది</translation>
 <translation id="6189413832092199491">చదవనివి</translation>
-<translation id="6192388920090306326">టోక్యో ట్రిప్</translation>
 <translation id="6193448654517602979">ట్యాబ్‌లను ఎంచుకోండి</translation>
 <translation id="6196207969502475924">వాయిస్ శోధన</translation>
 <translation id="6198252989419008588">పిన్ మార్పు</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">Googleను అడగండి</translation>
 <translation id="6782531425936234573">డేటాను ఎగుమతి చేయండి</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" />‌ను తీసివేయండి</translation>
-<translation id="6791425686608802741">"కొత్త గ్రూప్‌నకు ట్యాబ్‌ను జోడించు" ట్యాప్ చేయండి</translation>
 <translation id="6794476726485507147">ఈ పేజీని మళ్లీ చూడటానికి రిమైండర్ నోటిఫికేషన్‌ను స్వీకరించడానికి తేదీ, సమయాన్ని ఎంచుకోండి</translation>
 <translation id="6797543908718012274">రీడింగ్ మోడ్‌ను ఆన్ చేయండి</translation>
 <translation id="6806550742467879742">పేజీ టూల్స్</translation>
@@ -2207,7 +2200,6 @@
 <translation id="7812377703891978671"><ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />‌ను ఎంచుకోవడం ద్వారా మీ మొత్తం బ్రౌజింగ్ హిస్టరీని మీరు యాక్సెస్ చేయవచ్చు.</translation>
 <translation id="78146569776629510">డౌన్‌లోడ్‌లు</translation>
 <translation id="7815852444315004084">ప్రస్తుతానికి దాచండి</translation>
-<translation id="7825973332242257878">ట్యాబ్ గ్రూప్‌లు</translation>
 <translation id="7828344837949522075">సూచనను చూడండి</translation>
 <translation id="7839994177130598711">మీ ఫ్యామిలీ మెంబర్‌లు, <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />‌కు సైన్ ఇన్ చేయడానికి Google Password Managerను ఉపయోగించినప్పుడు, వారు ఇప్పుడు మీ యూజర్‌నేమ్‌ను, పాస్‌వర్డ్‌ను ఉపయోగించవచ్చు.</translation>
 <translation id="7841180087127694526">కాపీ చేసిన టెక్స్ట్ కోసం సెర్చ్ చేయండి</translation>

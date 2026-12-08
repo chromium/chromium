@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">Taaskäivitage &amp;Chrome'i värskendamiseks</translation>
 <translation id="1289911795790071537">Ava otsing Chrome'iga</translation>
 <translation id="1290883685122687410">Seadistuse viga: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Selle profiili kasutamiseks funktsiooniga Otsing Chrome'iga avage Chrome ja logige sisse.</translation>
 <translation id="1330562121671411446">Keele tuvastamine</translation>
 <translation id="1333654552732143316">Kävita Chrome</translation>
 <translation id="1341711321000856656">Saate lülituda, et näha paroole teiselt Chrome'i profiililt</translation>
@@ -227,6 +228,7 @@ Kui see leht ei tööta ootuspäraselt, proovige optimeerimine lubada.</translat
 <translation id="3100998948628680988">Andke oma Chrome'i profiilile nimi</translation>
 <translation id="310459126943037700">Ülesande (ülesannete) lõpetamine ebaõnnestus.</translation>
 <translation id="3112458742631356345">Chrome blokeeris selle allalaadimise, kuna seda faili ei laadita sageli alla ja see võib olla ohtlik</translation>
+<translation id="3119234755690025886">Chrome'i saidi otseteede kuvamine</translation>
 <translation id="3119573284443908657">Chrome blokeeris selle allalaadimise, kuna arhiivifail sisaldab muid faile, mis võivad peita pahavara</translation>
 <translation id="3124332159330678621">Oma brauserile uue ilme andmiseks saate Chrome'i kohandada</translation>
 <translation id="3125851611828811913">Otsige ja esitage küsimusi kõikjal, isegi kui Chrome on minimeeritud. Lubab Chrome’il taustal töötada.</translation>

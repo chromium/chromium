@@ -2913,6 +2913,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> वरील</translation>
 <translation id="5843987376989109187">या भाषेला अद्याप सपोर्ट नाही.
     <ph name="BEGIN_LINK" />अधिक जाणून घ्या<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">तुमची संस्था नेटवर्क ट्रॅफिकचे निरीक्षण करते</translation>
 <translation id="5848445080378515710">तुम्ही तुमच्या ऑर्डरचे पुनरावलोकन केल्यानंतर, तुम्ही <ph name="BNPL_ISSUER_NAME" /> खात्यामध्ये साइन इन करणे किंवा ते तयार करणे आवश्यक आहे. हे खाते Google Wallet मध्ये आपोआप लिंक केले जाईल.</translation>
 <translation id="5848916806551637625">Pix खाते <ph name="ACCOUNT_EMAIL" /> शी लिंक केले जाईल. Pix कोड डिटेक्ट करणे बंद करण्यासाठी, <ph name="BEGIN_LINK1" />Chrome सेटिंग्ज<ph name="END_LINK1" /> वर जा.</translation>
 <translation id="5851548754964597211">टॅब सूची</translation>
@@ -3342,6 +3343,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">ड्युअल पंच लेफ्ट</translation>
 <translation id="6550245281449521513">माउस लॉकला अनुमती नाही</translation>
+<translation id="6550289909915742225">डील आणि रिवॉर्ड</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, नवीन</translation>
 <translation id="6552244083450538912">तुमची ॲक्टिव्हिटी पुढील लोकांना दृश्यमान असू शकते: तुम्ही भेट दिलेल्या वेबसाइट, तुमचा नियोक्ता किंवा शाळा, तुमचा इंटरनेट सेवा पुरवठादार</translation>
 <translation id="6552566579578780089">पेमेंट</translation>
@@ -4633,6 +4635,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">एंबेड केलेला आशय</translation>
 <translation id="8757526089434340176">Google Pay ऑफर उपलब्ध</translation>
+<translation id="8757610766390556726">डील आणि रिवॉर्ड भरा</translation>
 <translation id="8758529215314160755">तुम्ही तुमच्या <ph name="BEGIN_LINK" />Google खाते<ph name="END_LINK" /> <ph name="ACCOUNT" /> मध्ये तुमचे नाव संपादित करू शकता</translation>
 <translation id="8759274551635299824">या कार्डची मुदत संपली आहे</translation>
 <translation id="87601671197631245">ही साइट एक्सपायर झालेली सुरक्षितता कॉन्फिगरेशन वापरत आहे ज्यामुळे कदाचित तुमची माहिती (उदाहरणार्थ, पासवर्ड, मेसेज किंवा क्रेडिट कार्डे) या साइटला पाठवल्यानंतर ती उघड होऊ शकते.</translation>

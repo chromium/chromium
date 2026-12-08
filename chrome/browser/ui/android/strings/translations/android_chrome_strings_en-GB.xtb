@@ -146,6 +146,7 @@ For more settings that use data to improve your Chrome experience, go to <ph nam
 <translation id="1515901671075971249">Tab navigation shortcuts</translation>
 <translation id="1516966594427080024">Open a new window in Incognito mode</translation>
 <translation id="152204906462707884">Quickly delete your browsing history and take more control over your privacy</translation>
+<translation id="1531038290222364269">Show tabs</translation>
 <translation id="153446405401665083">New version of Chrome is available</translation>
 <translation id="1537160738459068682">Open Developer Tools elements</translation>
 <translation id="1540012742443808215">Address bar currently on top</translation>
@@ -1431,6 +1432,7 @@ For example, some websites may respond to this request by showing you ads that a
 <translation id="6481963882741794338">Link Chrome and other Google services for personalisation and other purposes</translation>
 <translation id="6482749332252372425"><ph name="FILE_NAME" /> download failed due to lack of storage space.</translation>
 <translation id="6486420406192123355">This PDF file is from a site using an insecure connection</translation>
+<translation id="6492860247065516547">Use your camera to take and share photos with Gemini. When you take photos with Gemini, the photos are stored in Gemini history (if it's on). Your data is not used to improve generative AI models.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{File downloaded}other{# downloads complete}}</translation>
 <translation id="6502991525169604759">Without your changes</translation>
 <translation id="6508722015517270189">Restart Chrome</translation>

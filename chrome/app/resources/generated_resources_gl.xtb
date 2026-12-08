@@ -723,6 +723,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1798726622311813209">Tarxetas de crédito e débito</translation>
 <translation id="1802687198411089702">A páxina non responde. Podes esperar ou saír da páxina.</translation>
 <translation id="1803287124763873748">Queres iniciar sesión no teléfono?</translation>
+<translation id="1803357771926359311">É posible que o teu historial de chats ou a configuración se vexan afectados.</translation>
 <translation id="1803531841600994172">Idioma ao que queres traducir</translation>
 <translation id="1803703903842028149">Tarxetas de crédito e débito e IBAN</translation>
 <translation id="180441032496361123">Facer clic para activar <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1701,6 +1702,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="2871029453856004998">Esta aplicación é potencialmente perigosa, polo que Google bloqueouna</translation>
 <translation id="2871733351037274014">Precargar páxinas</translation>
 <translation id="2871813825302180988">Esta conta xa se está utilizando neste dispositivo.</translation>
+<translation id="2872736500963950098">A túa organización actualizou as súas políticas para Gemini Enterprise en Chrome</translation>
 <translation id="2874939134665556319">Pista anterior</translation>
 <translation id="2875698561019555027">(Páxinas de erro de Chrome)</translation>
 <translation id="2876369937070532032">Enviar a Google os URL das páxinas que visitas cando a túa seguranza corra perigo</translation>
@@ -3323,6 +3325,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4593021220803146968">&amp;Ir a <ph name="URL" /></translation>
 <translation id="4593962599442730215">Cambiar as túas preferencias</translation>
 <translation id="4595560905247879544">Só o xestor (<ph name="CUSTODIAN_NAME" />) pode modificar as aplicacións e as extensións.</translation>
+<translation id="4595827772758283031">O teu historial de chats ou a configuración poderían verse afectados</translation>
 <translation id="4598345735110653698">Xestionar claves de acceso</translation>
 <translation id="4600978165652322776">Produciuse un erro na rede. Comproba a túa conexión a Internet e a configuración da rede.</translation>
 <translation id="4601095002996233687">Análises minuciosas para detectar descargas sospeitosas.</translation>
@@ -3441,6 +3444,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4715631922189108923">Editar nome de usuario</translation>
 <translation id="47158868804223727">Fai clic no nome do grupo para despregalo ou contraelo</translation>
 <translation id="471759229191973607">Cambiar tema</translation>
+<translation id="4721436080211542611">A túa organización actualizou as súas políticas para Gemini Enterprise en Chrome e require que reinicies o navegador para continuar.</translation>
 <translation id="4722332387043141878">Os sitios adoitan usar os sensores de movemento e de luz do dispositivo para ofrecerche determinadas funcións (por exemplo, as relacionadas coa realidade virtual ou co seguimento da forma física)</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Eliminar grupo}other{Eliminar grupos}}</translation>
 <translation id="4722735765955348426">Contrasinal de <ph name="USERNAME" /></translation>
@@ -4558,6 +4562,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="5990386583461751448">Páxina traducida</translation>
 <translation id="5991039386730545918">O tema de cor seleccionado da páxina só se usará cando estea activado o alto contraste do sistema</translation>
 <translation id="5992652489368666106">Sen bordos</translation>
+<translation id="599463189994396731">Os ficheiros que abras ou que se compartan contigo mostraranse aquí</translation>
 <translation id="5996490984199062729">Non tes o perfil configurado</translation>
 <translation id="5997337190805127100">Máis información sobre o acceso aos sitios</translation>
 <translation id="5997562608469198702">Mostrar os detalles de <ph name="MODEL_CATEGORY" /></translation>
@@ -6459,6 +6464,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8053390638574070785">Volver cargar esta páxina</translation>
 <translation id="8054517699425078995">Este tipo de ficheiro pode danar o teu dispositivo. Queres manter <ph name="FILE_NAME" /> igualmente?</translation>
 <translation id="8054883179223321715">Dispoñible para determinados sitios de vídeos</translation>
+<translation id="8056380829138945153">Mostrar Google Lens e o modo IA</translation>
 <translation id="8058655154417507695">Ano de caducidade</translation>
 <translation id="8058859727260002063">Cambiouse o nome a <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Entrecortado</translation>
@@ -7401,6 +7407,7 @@ Consulta máis información sobre os datos que recompila Google e por que o fai 
 <translation id="9084064520949870008">Abrir como ventá</translation>
 <translation id="9084383457260170045">As aplicacións web illadas poderán pedir permiso para controlar os lectores de tarxetas intelixentes</translation>
 <translation id="9085256200913095638">Duplicar pestana seleccionada</translation>
+<translation id="9087278630667466898">Aínda non hai ficheiros</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> está bloqueado pola política da empresa</translation>
 <translation id="90885733430013283">SSID da wifi</translation>
 <translation id="9088578317174654338">Pechouse o panel inferior de Gemini.</translation>

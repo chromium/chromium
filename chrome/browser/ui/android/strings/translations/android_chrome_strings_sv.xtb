@@ -146,6 +146,7 @@ Du hittar fler inställningar som använder data för att förbättra Chrome-upp
 <translation id="1515901671075971249">Kortkommandon för flikar</translation>
 <translation id="1516966594427080024">Öppna ett nytt fönster i inkognitoläge</translation>
 <translation id="152204906462707884">Radera snabbt din webbhistorik och ta mer kontroll över din integritet</translation>
+<translation id="1531038290222364269">Visa flikar</translation>
 <translation id="153446405401665083">En ny version av Chrome är tillgänglig</translation>
 <translation id="1537160738459068682">Öppna element i utvecklarverktygen</translation>
 <translation id="1540012742443808215">Adressfältet är för närvarande högst upp</translation>
@@ -497,6 +498,7 @@ Din krypterade data kan endast läsas av en person som har din lösenfras. Löse
 <translation id="2909615210195135082">Googles aviseringsplattform</translation>
 <translation id="2912247081180973411">Stäng fönster</translation>
 <translation id="2912345083818861431">Använd skärmlåset för att se öppna inkognitoflikar</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />, <ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">Öppna Inställningar</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" />, flik med ljud av</translation>
 <translation id="2923908459366352541">Namnet är ogiltigt</translation>

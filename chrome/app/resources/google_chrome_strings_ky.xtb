@@ -33,6 +33,7 @@
 <translation id="1278833599417554002">&amp;Chrome'ду жаңыртуу үчүн кайра иштетиңиз</translation>
 <translation id="1289911795790071537">Chrome менен издөө</translation>
 <translation id="1290883685122687410">Тууралоо катасы: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Бул профилди Chrome менен издөө үчүн Chrome'ду ачып, аккаунтуңузга кириңиз</translation>
 <translation id="1330562121671411446">Тил тандоо</translation>
 <translation id="1333654552732143316">Chrome'ду иштетүү</translation>
 <translation id="1341711321000856656">Башка Chrome профилинен сырсөздөрдү көрүү үчүн которулсаңыз болот</translation>
@@ -229,6 +230,7 @@
 <translation id="3100998948628680988">Chrome профилиңиздин аталышын коюңуз</translation>
 <translation id="310459126943037700">Жасалчу иш(-тер) аткарылган жок.</translation>
 <translation id="3112458742631356345">Файл аз жүктөлүп алынып, кооптуу болушу мүмкүн болгондуктан, Chrome бул жүктөп алууну бөгөттөдү</translation>
+<translation id="3119234755690025886">Chrome'догу сайттардын ыкчам баскычтарын көрсөтүү</translation>
 <translation id="3119573284443908657">Архив файлында кесепеттүү программаны жашыра турган башка файлдар камтылгандыктан, Chrome бул жүктөп алууну бөгөттөдү</translation>
 <translation id="3124332159330678621">Chrome'ду ыңгайлаштырып, серепчинин көрүнүшүн жаңыртыңыз</translation>
 <translation id="3125851611828811913">Chrome кичирейтилсе да, каалаган жерден издеп, суроолорду бересиз. Chrome'гo фондо иштөө мүмкүнчүлүгүн берет.</translation>

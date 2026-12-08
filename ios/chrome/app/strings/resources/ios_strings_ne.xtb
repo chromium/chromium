@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">पासवर्ड मेट्नुहोस्</translation>
 <translation id="1517166097004694782">"यो ट्याब प्रयोग गरेर जारी राख्नुहोस्" लुकाउनुहोस्</translation>
 <translation id="1520027731907768768">आफूले ट्र्याक गरेका उत्पादनको मूल्य घट्दा पठाइने अलर्टहरू प्राप्त गर्नुहोस्।</translation>
-<translation id="1521366073263497277">आफ्नो ट्याब ग्रिडमा जानुहोस्</translation>
 <translation id="1523567067736644845">पासवर्ड देखाउन अनलक गर्नुहोस्</translation>
 <translation id="1524563461097350801">पर्दैन, धन्यवाद</translation>
 <translation id="1531038290222364269">ट्याबहरू देखाउनुहोस्</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">निम्न URL का लागि पासकी बनाउनुहोस्</translation>
 <translation id="3380352560400387991">यो साइटले बारम्बार कुनै एप खोल्ने प्रयास गरिरहेको छ। यसले तपाईंलाई इन्कोग्निटो मोडमा लैजाने छ।</translation>
 <translation id="3391765987934722383">मूल्य घटेको कुराका बारेमा जानकारी नछुटाउनुहोस्</translation>
-<translation id="3392923070107623576">ट्याब समूहहरू बनाएर ट्याबहरू व्यवस्थित गर्नुहोस्</translation>
 <translation id="3404232721752787413">Google Photos मा सेभ गर्नुहोस्</translation>
 <translation id="3406506285180498376">पेज सेयर गर्नुहोस्…</translation>
 <translation id="340669334496430859">पछिल्लो पटक परिमार्जन गरिएको समय</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">आफ्नो ब्राउजिङ गोप्य राख्नुहोस्</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> मिनेट</translation>
 <translation id="344589138074534176">Google लेन्सका बारेमा थप जान्नुहोस्</translation>
-<translation id="3449029510150690417">आफ्नो नयाँ ट्याब समूह बनाउनुहोस् र यसको नाम राख्नुका साथै यसको रङ चयन गर्नुहोस्</translation>
 <translation id="345348365500626747">ठेगाना भेटिएको छ</translation>
 <translation id="3453878468834191501">तपाईंले नयाँ च्याट सुरु गर्दा हालको ट्याब Gemini सँग सेयर गरिन्छ। <ph name="BEGIN_LINK" />AI र गोपनीयताका बारेमा थप जान्नुहोस्<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">पेजका बारेमा प्रश्न सोध्न, आइडियाहरू फुराउन र दोहोरो कुरा गर्न Gemini सँग लाइभ कुराकानी गर्नुहोस्।</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">क्यामेरा प्रयोग गरी खोज्नुहोस्</translation>
 <translation id="4158491215857439601">पासवर्ड म्यानेजर</translation>
 <translation id="4159430626587776301">आफूले हालसालै ब्राउज गरेका उत्पादनसम्बन्धी रिभ्यूहरू हेर्नुहोस्</translation>
-<translation id="4161488339191275792">आफ्ना खुला ट्याबहरू व्यवस्थित गर्न ट्याब समूहहरू बनाउनुहोस्</translation>
 <translation id="4163699139741158298">{count,plural, =1{यो बुकमार्क "{title}" मा सेभ गरिएको छ। यो बुकमार्क यो डिभाइसमा मात्र सेभ गरिएको छ।}other{{count} वटा बुकमार्क "{title}" मा सेभ गरिएका छन्। यी बुकमार्क यो डिभाइसमा मात्र सेभ गरिएका छन्।}}</translation>
 <translation id="4164514562270305824">डाउनलोड गरिएका सामग्री स्वतः मेट्नुहोस्</translation>
 <translation id="4165986682804962316">साइट सेटिङहरू</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">फर्वार्ड गर्नुहोस्</translation>
 <translation id="5860491529813859533">अन गर्नुहोस्</translation>
 <translation id="5868644772996939262">पासवर्ड तथा पासकीहरू अटोफिल गर्नुहोस्</translation>
-<translation id="5873179562631407582">कुनै पनि खुला ट्याबमा ट्याप गरी थिचिरहनुहोस्</translation>
 <translation id="5887400589839399685">कार्ड सेभ गरियो</translation>
 <translation id="5888889603768021126">यसमार्फत साइन इन गरिएको</translation>
 <translation id="5889333064153755823">ब्राउजिङ डेटा मेटाउनुहोस्</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">पछिल्लोपटक सिंक भएको: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319"><ph name="DATE" /> मा बनाइएको</translation>
 <translation id="6189413832092199491">नपढिएको</translation>
-<translation id="6192388920090306326">टोकियोसम्मको यात्रा</translation>
 <translation id="6193448654517602979">ट्याबहरू चयन गर्नुहोस्</translation>
 <translation id="6196207969502475924">आवाज खोज</translation>
 <translation id="6198252989419008588">PIN परिवर्तन गर्नुहोस्</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">Google लाई सोध्नुहोस्</translation>
 <translation id="6782531425936234573">डेटा एक्स्पोर्ट गर्नुहोस्</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" /> हटाउनुहोस्</translation>
-<translation id="6791425686608802741">"ट्याब नयाँ समूहमा हाल्नुहोस्" मा ट्याप गर्नुहोस्</translation>
 <translation id="6794476726485507147">यो पेज पुनः खोल्ने रिमाइन्डर नोटिफिकेसन प्राप्त गर्न कुनै मिति र समय छान्नुहोस्</translation>
 <translation id="6797543908718012274">रिडिङ मोड अन गर्नुहोस्</translation>
 <translation id="6806550742467879742">पेजसम्बन्धी टुलहरू</translation>
@@ -2207,7 +2200,6 @@
 <translation id="7812377703891978671">तपाईं <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" /> चयन गरी आफ्नो सबै ब्राउजिङ हिस्ट्री एक्सेस गर्न सक्नुहुन्छ।</translation>
 <translation id="78146569776629510">डाउनलोड गरिएका सामग्रीहरू</translation>
 <translation id="7815852444315004084">अहिलेका लागि लुकाउनुहोस्</translation>
-<translation id="7825973332242257878">ट्याब समूहहरू</translation>
 <translation id="7828344837949522075">सिफारिस देखाउनुहोस्</translation>
 <translation id="7839994177130598711">तपाईंका परिवारका सदस्य अब Google पासवर्ड म्यानेजर प्रयोग गरेर <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> मा साइन इन गर्न तपाईंको युजरनेम र पासवर्ड प्रयोग गर्न सक्नुहुन्छ।</translation>
 <translation id="7841180087127694526">कपी गरिएको टेक्स्ट खोज्नुहोस्</translation>

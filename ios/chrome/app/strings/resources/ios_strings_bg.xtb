@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Изтриване на паролата</translation>
 <translation id="1517166097004694782">Скриване на „Продължаване с този раздел“</translation>
 <translation id="1520027731907768768">Получавайте сигнали за понижение на цената за продукти, които следите.</translation>
-<translation id="1521366073263497277">Към мрежата с раздели</translation>
 <translation id="1523567067736644845">Отключете, за да видите паролата</translation>
 <translation id="1524563461097350801">Не, благодаря</translation>
 <translation id="1531038290222364269">Показване на разделите</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Създайте ключ за достъп за</translation>
 <translation id="3380352560400387991">Този сайт се опитва да отвори приложение. Това действие ще изключи режима „инкогнито“.</translation>
 <translation id="3391765987934722383">Не пропускайте понижение на цената</translation>
-<translation id="3392923070107623576">Бъдете организирани с помощта на групи раздели</translation>
 <translation id="3404232721752787413">Запазване в Google Снимки</translation>
 <translation id="3406506285180498376">Споделяне на страницата…</translation>
 <translation id="340669334496430859">Последна промяна</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Запазете сърфирането си частно</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> мин</translation>
 <translation id="344589138074534176">Научете повече за Google Обектив</translation>
-<translation id="3449029510150690417">Създайте нова група раздели, като ѝ зададете име и цвят</translation>
 <translation id="345348365500626747">Адресът е намерен</translation>
 <translation id="3453878468834191501">Текущият раздел се споделя с Gemini, когато започнете нов разговор. <ph name="BEGIN_LINK" />Научете повече за AI и поверителността<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Активирайте „Live с Gemini“, за да задавате въпроси за дадена страница, да генерирате идеи на глас и да разговаряте с Gemini.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Търсене с камерата</translation>
 <translation id="4158491215857439601">Мениджър на пароли</translation>
 <translation id="4159430626587776301">Вижте отзиви за продукти, които сте разгледали наскоро</translation>
-<translation id="4161488339191275792">Създавайте групи раздели, за да организирате отворените си раздели</translation>
 <translation id="4163699139741158298">{count,plural, =1{Отметката е запазена в(ъв) „{title}“. Тя е запазена само на това устройство.}other{{count} отметки са запазени в(ъв) „{title}“. Те са запазени само на това устройство.}}</translation>
 <translation id="4164514562270305824">Автоматично изтриване на изтеглянията</translation>
 <translation id="4165986682804962316">Настройки за сайта</translation>
@@ -1558,7 +1554,6 @@
 <translation id="5859715514067755465">Напред</translation>
 <translation id="5860491529813859533">Включване</translation>
 <translation id="5868644772996939262">Автоматично попълване на пароли и ключове за достъп</translation>
-<translation id="5873179562631407582">Докоснете и задръжте отворен раздел</translation>
 <translation id="5887400589839399685">Картата бе запазена</translation>
 <translation id="5888889603768021126">Влезли сте със:</translation>
 <translation id="5889333064153755823">Изтриване на данните за сърфирането</translation>
@@ -1660,7 +1655,6 @@
 <translation id="6187302354554850004">Последно синхр.: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Създадено на <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Непрочетени</translation>
-<translation id="6192388920090306326">Пътуване до Токио</translation>
 <translation id="6193448654517602979">Избиране на раздели</translation>
 <translation id="6196207969502475924">Гласово търсене</translation>
 <translation id="6198252989419008588">Промяна на ПИН</translation>
@@ -1881,7 +1875,6 @@
 <translation id="6782311720357312958">Попитайте Google</translation>
 <translation id="6782531425936234573">Експортиране на данни</translation>
 <translation id="6789665473250283877">Премахване на <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Докоснете „Добавяне на раздела към нова група“</translation>
 <translation id="6794476726485507147">Изберете дата и час, когато да получите известие с напомняне да посетите отново тази страница</translation>
 <translation id="6797543908718012274">Включване на режима на четене</translation>
 <translation id="6806550742467879742">Инструменти за страницата</translation>
@@ -2207,7 +2200,6 @@
 <translation id="7812377703891978671">Имате достъп до цялата си история на сърфиране, като изберете „<ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />“.</translation>
 <translation id="78146569776629510">Изтегляния</translation>
 <translation id="7815852444315004084">Скриване засега</translation>
-<translation id="7825973332242257878">Групи раздели</translation>
 <translation id="7828344837949522075">Показване на предложението</translation>
 <translation id="7839994177130598711">Членовете на семейството ви вече могат да използват потребителското име и паролата ви, когато ползват Google Мениджър на пароли за вход в(ъв) <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" />.</translation>
 <translation id="7841180087127694526">Търсене на копирания текст</translation>

@@ -731,6 +731,7 @@
 <translation id="1798726622311813209">Credit- ja debit-kortit</translation>
 <translation id="1802687198411089702">Tämä sivu ei vastaa. Voit odottaa sitä tai sulkea sen.</translation>
 <translation id="1803287124763873748">Kirjaudutaanko sisään puhelimella?</translation>
+<translation id="1803357771926359311">Muutos voi vaikuttaa keskusteluhistoriaan tai asetuksiin.</translation>
 <translation id="1803531841600994172">Kieli, johon käännetään</translation>
 <translation id="1803703903842028149">Credit- ja debit-kortit sekä IBAN-numerot</translation>
 <translation id="180441032496361123">Aktivoi <ph name="SEARCH_ENGINE_NAME" /> klikkaamalla</translation>
@@ -1713,6 +1714,7 @@
 <translation id="2871029453856004998">Tämä sovellus voi olla vaarallinen, ja Google on estänyt sen</translation>
 <translation id="2871733351037274014">Sivujen esilataus</translation>
 <translation id="2871813825302180988">Tämä tili on jo käytössä tässä laitteessa.</translation>
+<translation id="2872736500963950098">Organisaatio on päivittänyt käytännöt Gemini Enterpriselle Chromessa</translation>
 <translation id="2874939134665556319">Edellinen kappale</translation>
 <translation id="2875698561019555027">(Chromen virhesivut)</translation>
 <translation id="2876369937070532032">Lähettää joidenkin avattujen sivujen URL-osoitteet Googlelle, kun turvallisuutesi on vaarassa</translation>
@@ -3332,6 +3334,7 @@
 <translation id="4593021220803146968">&amp;Siirry osoitteeseen <ph name="URL" /></translation>
 <translation id="4593962599442730215">Muuta valintoja</translation>
 <translation id="4595560905247879544">Vain ylläpitäjä (<ph name="CUSTODIAN_NAME" />) voi muokata sovelluksia ja laajennuksia.</translation>
+<translation id="4595827772758283031">Muutos voi vaikuttaa keskusteluhistoriaan tai asetuksiin</translation>
 <translation id="4598345735110653698">Ylläpidä avainkoodeja</translation>
 <translation id="4600978165652322776">Tapahtui verkkovirhe. Tarkista internetyhteys ja verkkoasetukset.</translation>
 <translation id="4601095002996233687">Yksityiskohtaiset tarkistukset epäilyttäville latauksille.</translation>
@@ -3450,6 +3453,7 @@
 <translation id="4715631922189108923">Muokkaa käyttäjätunnusta</translation>
 <translation id="47158868804223727">Laajenna tai tiivistä ryhmä klikkaamalla sen nimeä</translation>
 <translation id="471759229191973607">Vaihda teema</translation>
+<translation id="4721436080211542611">Organisaatio on päivittänyt Gemini Enterprise -käytännöt Chromessa ja edellyttää, että käynnistät selaimen uudelleen, jotta voit jatkaa.</translation>
 <translation id="4722332387043141878">Sivustot käyttävät yleensä laitteen liike- ja valoantureita esim. virtuaalitodellisuuteen tai aktiivisuuden seurantaan</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Poista ryhmä}other{Poista ryhmät}}</translation>
 <translation id="4722735765955348426">Salasana: <ph name="USERNAME" /></translation>
@@ -4570,6 +4574,7 @@ Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <translation id="5990386583461751448">Käännetty</translation>
 <translation id="5991039386730545918">Valittua sivun väriteemaa käytetään vain, kun järjestelmän suuri kontrasti on päällä</translation>
 <translation id="5992652489368666106">Ei reunusta</translation>
+<translation id="599463189994396731">Avaamasi tai sinulle jaetut tiedostot näkyvät täällä</translation>
 <translation id="5996490984199062729">Profiiliasi ei ole luotu</translation>
 <translation id="5997337190805127100">Lisätietoja sivustojen käyttöoikeuksista</translation>
 <translation id="5997562608469198702">Näytä tiedot: <ph name="MODEL_CATEGORY" /></translation>
@@ -6472,6 +6477,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8053390638574070785">Lataa tämä sivu uudelleen</translation>
 <translation id="8054517699425078995">Tämäntyyppinen tiedosto voi vahingoittaa laitettasi. Haluatko silti säilyttää tiedoston <ph name="FILE_NAME" />?</translation>
 <translation id="8054883179223321715">Saatavilla tietyille videosivustoille</translation>
+<translation id="8056380829138945153">Näytä Google Lens ja tekoälytila</translation>
 <translation id="8058655154417507695">Viimeinen voimassaolovuosi</translation>
 <translation id="8058859727260002063">Tervehdyksen nimi on nyt <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Nykivä</translation>
@@ -7414,6 +7420,7 @@ Tällaisia tietoja voivat olla esimerkiksi asennetut ohjelmistot, tiedostot, sel
 <translation id="9084064520949870008">Avaa ikkunassa</translation>
 <translation id="9084383457260170045">Eristetyt verkkosovellukset voivat pyytää lupaa hallita älykortinlukijoita.</translation>
 <translation id="9085256200913095638">Kopioi valittu välilehti</translation>
+<translation id="9087278630667466898">Ei tiedostoja</translation>
 <translation id="9088234649737575428">Yrityskäytäntö estää laajennuksen <ph name="PLUGIN_NAME" />.</translation>
 <translation id="90885733430013283">Wi-Fi SSID</translation>
 <translation id="9088578317174654338">Geminin alapaneeli suljettu.</translation>

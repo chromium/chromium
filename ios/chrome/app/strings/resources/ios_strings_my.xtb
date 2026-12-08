@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">စကားဝှက်ကို ဖျက်ရန်</translation>
 <translation id="1517166097004694782">"ဤတဘ်ဖြင့် ရှေ့ဆက်ရန်" ကို ဖျောက်နိုင်သည်</translation>
 <translation id="1520027731907768768">သင်ခြေရာခံနေသည့် ကုန်ပစ္စည်းများအတွက် ဈေးကျသည့် သတိပေးချက်များ ရယူရန်။</translation>
-<translation id="1521366073263497277">တဘ်ဇယားကွက်သို့ သွားပါ</translation>
 <translation id="1523567067736644845">စကားဝှက်ပြရန် ဖွင့်ပါ</translation>
 <translation id="1524563461097350801">မလိုပါ</translation>
 <translation id="1531038290222364269">တဘ်များ ပြပါ</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">အောက်ပါအတွက် လျှို့ဝှက်ကီး ပြုလုပ်ခြင်း</translation>
 <translation id="3380352560400387991">ဤဝဘ်ဆိုက်က အပလီကေးရှင်းတစ်ခုကို ဖွင့်ရန် ကြိုးပမ်းနေသည်။ ၎င်းက သင့်ကို ရုပ်ဖျက်မုဒ်မှ ထွက်သွားစေမည်။</translation>
 <translation id="3391765987934722383">ဈေးကျချိန်ကို မလွတ်ပါစေနှင့်</translation>
-<translation id="3392923070107623576">တဘ်အုပ်စုများ ပြုလုပ်ခြင်းဖြင့် အစီအစဉ်တကျ ပြုလုပ်ရန်</translation>
 <translation id="3404232721752787413">Google Photos တွင် သိမ်းရန်</translation>
 <translation id="3406506285180498376">စာမျက်နှာကို မျှဝေရန်…</translation>
 <translation id="340669334496430859">နောက်ဆုံး မွမ်းမံခဲ့ချိန်</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">သင်ဘရောက်စ်လုပ်သည့်အရာကို သီးသန့်အမြဲထားရန်</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> မိနစ်</translation>
 <translation id="344589138074534176">Google Lens အကြောင်း ပိုမိုလေ့လာရန်</translation>
-<translation id="3449029510150690417">သင်၏တဘ်အုပ်စုအသစ်ကို အမည်ပေးပြီး အရောင်ခြယ်၍ ပြုလုပ်ပါ</translation>
 <translation id="345348365500626747">လိပ်စာတွေ့ပြီ</translation>
 <translation id="3453878468834191501">ချတ်အသစ် စတင်သောအခါ လက်ရှိတဘ်ကို Gemini နှင့် မျှဝေသည်။ <ph name="BEGIN_LINK" />AI နှင့် ကိုယ်ရေးအချက်အလက် လုံခြုံမှုအကြောင်း ပိုလေ့လာရန်<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">စာမျက်နှာအကြောင်း မေးရန်၊ အသံထွက်၍ စုပေါင်းတိုင်ပင်ဆွေးနွေးရန်နှင့် အပြန်အလှန်စကားပြောရန် Gemini နှင့် တိုက်ရိုက်ပြောဆိုနိုင်သည်။</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">ကင်မရာဖြင့် ရှာရန်</translation>
 <translation id="4158491215857439601">စကားဝှက်မန်နေဂျာ</translation>
 <translation id="4159430626587776301">မကြာသေးမီက ဘရောက်စ်လုပ်ထားသည့် ကုန်ပစ္စည်းများအတွက် သုံးသပ်ချက်များကို ကြည့်ပါ</translation>
-<translation id="4161488339191275792">သင်၏ ဖွင့်ထားသောတဘ်များကို စီစဉ်ရန်အတွက် တဘ်အုပ်စုများ ပြုလုပ်ပါ</translation>
 <translation id="4163699139741158298">{count,plural, =1{လိပ်စာကို “{title}” တွင် သိမ်းလိုက်သည်။ ၎င်းကို ဤစက်တွင်သာ သိမ်းသည်။}other{လိပ်စာ {count} ခုကို “{title}” တွင် သိမ်းလိုက်သည်။ ၎င်းတို့ကို ဤစက်တွင်သာ သိမ်းသည်။}}</translation>
 <translation id="4164514562270305824">ဒေါင်းလုဒ်များ အလိုအလျောက်ဖျက်ခြင်း</translation>
 <translation id="4165986682804962316">ဝက်ဆိုက် ဆက်တင်များ</translation>
@@ -1557,7 +1553,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="5859715514067755465">ရှေ့သို့</translation>
 <translation id="5860491529813859533">ဖွင့်ရန်</translation>
 <translation id="5868644772996939262">စကားဝှက်နှင့် လျှို့ဝှက်ကီးများ အော်တိုဖြည့်ခြင်း</translation>
-<translation id="5873179562631407582">ဖွင့်ထားသောတဘ် တစ်ခုခုကို တို့ပြီး ဖိထားပါ</translation>
 <translation id="5887400589839399685">ကတ်ကို သိမ်းပြီးပါပြီ</translation>
 <translation id="5888889603768021126">အောက်ပါဖြင့် လက်မှတ်ထိုးဝင်ထားသည်</translation>
 <translation id="5889333064153755823">ဖွင့်ကြည့်ထားသည့်မှတ်တမ်းဒေတာ ဖျက်ရန်</translation>
@@ -1659,7 +1654,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="6187302354554850004">နောက်ဆုံး ထပ်တူပြုခြင်း: <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319"><ph name="DATE" /> တွင် ပြုလုပ်ထားသည်</translation>
 <translation id="6189413832092199491">မဖတ်ရသေးသောစာ</translation>
-<translation id="6192388920090306326">တိုကျိုခရီးစဉ်</translation>
 <translation id="6193448654517602979">တဘ်ရွေးရန်</translation>
 <translation id="6196207969502475924">အသံဖြင့် ရှာဖွေမှု</translation>
 <translation id="6198252989419008588">ပင်နံပါတ် ပြောင်းလဲမည်</translation>
@@ -1880,7 +1874,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="6782311720357312958">Google ကို မေးရန်</translation>
 <translation id="6782531425936234573">ဒေတာထုတ်ယူရန်</translation>
 <translation id="6789665473250283877"><ph name="TOOL_NAME" /> ကို ဖယ်ရှားရန်</translation>
-<translation id="6791425686608802741">“အဖွဲ့အသစ်တွင် တဘ်ထည့်ရန်” ကို တို့ပါ</translation>
 <translation id="6794476726485507147">ဤစာမျက်နှာသို့ ပြန်ဝင်ကြည့်ရန်အတွက် သတိပေးသည့် အကြောင်းကြားချက် ရယူရန် ရက်စွဲနှင့် အချိန်ရွေးပါ</translation>
 <translation id="6797543908718012274">‘စာဖတ်မုဒ်’ ဖွင့်ရန်</translation>
 <translation id="6806550742467879742">စာမျက်နှာ တူးလ်များ</translation>
@@ -2206,7 +2199,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="7812377703891978671"><ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" /> ကို ရွေးခြင်းဖြင့် ကြည့်ရှုမှုမှတ်တမ်းအားလုံးကို ကြည့်နိုင်သည်။</translation>
 <translation id="78146569776629510">ဒေါင်းလုဒ်များ</translation>
 <translation id="7815852444315004084">ယခု ဖျောက်ထားရန်</translation>
-<translation id="7825973332242257878">တဘ်အုပ်စု</translation>
 <translation id="7828344837949522075">အကြံပြုချက် ပြပါ</translation>
 <translation id="7839994177130598711">မိသားစုဝင်များက <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> သို့ လက်မှတ်ထိုးဝင်ရန် Google Password Manager သုံးသောအခါ သင့်အသုံးပြုသူအမည်နှင့် စကားဝှက်ကို ယခုသုံးနိုင်သည်။</translation>
 <translation id="7841180087127694526">မိတ္တူကူးထားသော စာသားကို ရှာရန်</translation>

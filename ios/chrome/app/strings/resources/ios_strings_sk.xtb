@@ -183,7 +183,6 @@
 <translation id="1513858653616922153">Odstrániť heslo</translation>
 <translation id="1517166097004694782">Skryť možnosť Pokračovať s touto kartou</translation>
 <translation id="1520027731907768768">Dostávajte upozornenia na pokles cien produktov, ktoré sledujete.</translation>
-<translation id="1521366073263497277">Prejdite na mriežku kariet.</translation>
 <translation id="1523567067736644845">Ak si chcete zobraziť heslo, odomknite</translation>
 <translation id="1524563461097350801">Nie, ďakujem</translation>
 <translation id="1531038290222364269">Zobraziť karty</translation>
@@ -772,7 +771,6 @@
 <translation id="3378214228000661758">Vytvorte prístupový kľúč pre používateľa</translation>
 <translation id="3380352560400387991">Tento web sa pokúša otvoriť aplikáciu. Opustíte tým režim inkognito.</translation>
 <translation id="3391765987934722383">Nepremeškajte pokles ceny</translation>
-<translation id="3392923070107623576">Zachovajte si poriadok vytvorením skupín kariet</translation>
 <translation id="3404232721752787413">Uložiť vo Fotkách Google</translation>
 <translation id="3406506285180498376">Zdieľať stránku…</translation>
 <translation id="340669334496430859">Naposledy zmenené</translation>
@@ -787,7 +785,6 @@
 <translation id="3441673211568148613">Zachovajte si prehliadanie súkromné</translation>
 <translation id="3445288400492335833"><ph name="MINUTES" /> min</translation>
 <translation id="344589138074534176">Ďalšie informácie o funkcii Google Lens</translation>
-<translation id="3449029510150690417">Vytvorte novú skupinu kariet tak, že jej zadáte názov a farbu.</translation>
 <translation id="345348365500626747">Adresa bola nájdená</translation>
 <translation id="3453878468834191501">Aktuálna karta sa bude zdieľať s Gemini, keď začnete nový čet. <ph name="BEGIN_LINK" />Ďalšie informácie o umelej inteligencii a ochrane súkromia<ph name="END_LINK" /></translation>
 <translation id="3459644598174926977">Prejdite s Gemini na režim Live a pýtajte sa na stránku, brainstormujte nahlas a diskutujte.</translation>
@@ -1005,7 +1002,6 @@
 <translation id="4154753961803534698">Hľadať pomocou kamery</translation>
 <translation id="4158491215857439601">Správca hesiel</translation>
 <translation id="4159430626587776301">Pozrite si recenzie výrobkov, ktoré ste si nedávno prezerali</translation>
-<translation id="4161488339191275792">Usporiadajte si otvorené karty tak, že vytvoríte skupiny kariet</translation>
 <translation id="4163699139741158298">{count,plural, =1{Záložka bola uložená do priečinka {title}. Je uložená iba v tomto zariadení.}few{{count} záložky boli uložené do priečinka {title}. Sú uložené iba v tomto zariadení.}many{{count} bookmarks saved to "{title}". They are saved only to this device.}other{{count} záložiek bolo uložených do priečinka {title}. Sú uložené iba v tomto zariadení.}}</translation>
 <translation id="4164514562270305824">Automaticky odstraňovať stiahnuté súbory</translation>
 <translation id="4165986682804962316">Nastavenia webu</translation>
@@ -1558,7 +1554,6 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="5859715514067755465">Dopredu</translation>
 <translation id="5860491529813859533">Zapnúť</translation>
 <translation id="5868644772996939262">Automatické dopĺňanie hesiel a prístupových kľúčov</translation>
-<translation id="5873179562631407582">Pridržte ľubovoľné otvorené karty</translation>
 <translation id="5887400589839399685">Karta bola uložená</translation>
 <translation id="5888889603768021126">Prihlásenie cez poskytovateľa</translation>
 <translation id="5889333064153755823">Odstrániť dáta prehliadania</translation>
@@ -1660,7 +1655,6 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="6187302354554850004">Synchronizované <ph name="LAST_USED_TIME" /></translation>
 <translation id="6188737759358894319">Vytvorené: <ph name="DATE" /></translation>
 <translation id="6189413832092199491">Neprečítané</translation>
-<translation id="6192388920090306326">Cesta do Tokia</translation>
 <translation id="6193448654517602979">Vyberte karty</translation>
 <translation id="6196207969502475924">Hlasové vyhľadávanie</translation>
 <translation id="6198252989419008588">Zmeniť PIN</translation>
@@ -1881,7 +1875,6 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="6782311720357312958">Opýtať sa Googlu</translation>
 <translation id="6782531425936234573">Exportovať údaje</translation>
 <translation id="6789665473250283877">Odstrániť <ph name="TOOL_NAME" /></translation>
-<translation id="6791425686608802741">Klepnite na Pridať kartu do novej skupiny</translation>
 <translation id="6794476726485507147">Vyberte dátum a čas, kedy chcete dostať upozornenie s pripomenutím, aby ste sa na túto stránku vrátili</translation>
 <translation id="6797543908718012274">Zapnite režim čítania</translation>
 <translation id="6806550742467879742">Nástroje pre stránku</translation>
@@ -2194,7 +2187,7 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="7772948288262733182">Vitajte späť</translation>
 <translation id="777637629667389858">Keď sa prihlásite, chráni váš v službách Googlu.</translation>
 <translation id="7776604279034196531">Získajte prístup k režimu čítania na paneli s adresou, ak je k dispozícii</translation>
-<translation id="7780992949171378848">Odosielanie žiadostí webom o odhlásenie z používania vašich údajov</translation>
+<translation id="7780992949171378848">Posielať webom žiadosť o odhlásenie z používania vašich údajov</translation>
 <translation id="7781829728241885113">Včera</translation>
 <translation id="7788474973847076315">Odfotiť</translation>
 <translation id="7788868432173225918">Zavrieť rozbalené zobrazenie</translation>
@@ -2207,7 +2200,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="7812377703891978671">Prístup k celej histórii prehliadania získate výberom možnosti <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
 <translation id="78146569776629510">Stiahnuté</translation>
 <translation id="7815852444315004084">Skryť</translation>
-<translation id="7825973332242257878">Skupiny kariet</translation>
 <translation id="7828344837949522075">Zobraziť návrh</translation>
 <translation id="7839994177130598711">Členovia vašej rodiny môžu teraz používať vaše používateľské meno a heslo pri prihlasovaní na <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> pomocou Správcu hesiel Google.</translation>
 <translation id="7841180087127694526">Vyhľadať skopírovaný text</translation>
