@@ -65,11 +65,22 @@ message AvdSettings {
   map<string, string> avd_properties = 5;
 }
 
+// QEMU-specific settings used during AVD launch. They are passed to QEMU after
+// the "-qemu" emulator option.
+message AvdQemuLaunchSettings {
+  // Optional QEMU CPU model string passed via "-qemu -cpu <cpu_model>".
+  // When empty, the emulator uses its default CPU model (e.g. "android64").
+  string cpu_model = 1;
+}
+
 // settings used during AVD launch. Needed in both creation and deploy textpb.
 message AvdLaunchSettings {
   // The mode of hardware OpenGL ES emulation.
   // See "emulator -help-gpu" for a full list of modes.
   string gpu_mode = 1;
+
+  // QEMU-specific launch settings.
+  AvdQemuLaunchSettings qemu = 2;
 }
 
 message Avd {

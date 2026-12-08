@@ -60,4 +60,9 @@ avd_settings {
 
 avd_launch_settings {
   gpu_mode: "lavapipe"
+  qemu {
+    # Portable x86-64-v3 (AVX2/FMA/BMI1/BMI2) model compatible across Intel
+    # Skylake+ and AMD Zen 2+ swarming hosts for snapshot migration.
+    cpu_model: "Haswell-noTSX,-pcid,-invpcid,-erms,vendor=GenuineIntel"
+  }
 }

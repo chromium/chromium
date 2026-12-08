@@ -1549,6 +1549,17 @@ class _AvdInstance:
             else:
                 emulator_cmd.append('-no-window')
 
+            # Process the QEMU options.
+            qemu_options = []
+            qemu_settings = self._avd_config.avd_launch_settings.qemu
+            if qemu_settings.cpu_model:
+                qemu_options.extend(['-cpu', qemu_settings.cpu_model])
+
+            # Note that "-qemu" must be passed only once, and the QEMU options
+            # must be put at the end of the emulator command.
+            if qemu_options:
+                emulator_cmd.extend(['-qemu'] + qemu_options)
+
             # Need this for the qt config file to take effect.
             xdg_config_dirs = [self._avd_config.xdg_config_dir]
             if 'XDG_CONFIG_DIRS' in os.environ:

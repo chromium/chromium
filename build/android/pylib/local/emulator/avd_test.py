@@ -800,5 +800,81 @@ class AvdProcessRawSystemImageTest(unittest.TestCase):
         )
 
 
+class AvdStartCpuModelTest(unittest.TestCase):
+    _CONFIG_WITH_CPU_MODEL = """
+  emulator_package {
+    package_name: "emulator"
+    version: "1.0"
+  }
+  avd_package {
+    package_name: "avd"
+    version: "1.0"
+  }
+  avd_name: "android_37_desktop_x64"
+  avd_launch_settings {
+    gpu_mode: "lavapipe"
+    qemu {
+      cpu_model: "Haswell-noTSX,-pcid,-invpcid,-erms,vendor=GenuineIntel"
+    }
+  }
+  """
+
+    _CONFIG_WITHOUT_CPU_MODEL = """
+  emulator_package {
+    package_name: "emulator"
+    version: "1.0"
+  }
+  avd_package {
+    package_name: "avd"
+    version: "1.0"
+  }
+  avd_name: "android_37_desktop_x64"
+  avd_launch_settings {
+    gpu_mode: "lavapipe"
+  }
+  """
+
+    def _start_and_get_cmd(self, config_text):
+        with patch('builtins.open', mock_open(read_data=config_text)):
+            avd_config = avd.AvdConfig('/path/to/config.textpb')
+        instance = avd_config.CreateInstance()
+        try:
+            with (
+                patch.object(instance, 'HasSystemSnapshot', return_value=False),
+                patch('pylib.local.emulator.avd.socket.socket'),
+                patch(
+                    'pylib.local.emulator.avd.tempfile_ext.TemporaryFileName'
+                ),
+                patch(
+                    'pylib.local.emulator.avd.cmd_helper.Popen'
+                ) as mock_popen,
+                patch(
+                    'pylib.local.emulator.avd.timeout_retry.Run',
+                    return_value='emulator-5554',
+                ),
+            ):
+                instance.Start(ensure_system_settings=False)
+            return mock_popen.call_args[0][0]
+        finally:
+            if instance._output_file:
+                instance._output_file.close()
+
+    def testCpuModelFromLaunchSettings(self):
+        cmd = self._start_and_get_cmd(self._CONFIG_WITH_CPU_MODEL)
+        self.assertEqual(
+            cmd[-3:],
+            [
+                '-qemu',
+                '-cpu',
+                'Haswell-noTSX,-pcid,-invpcid,-erms,vendor=GenuineIntel',
+            ],
+        )
+
+    def testNoCpuModelOmitsQemuFlag(self):
+        cmd = self._start_and_get_cmd(self._CONFIG_WITHOUT_CPU_MODEL)
+        self.assertNotIn('-qemu', cmd)
+        self.assertNotIn('-cpu', cmd)
+
+
 if __name__ == "__main__":
     unittest.main()
