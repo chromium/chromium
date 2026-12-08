@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <limits>
-#include <map>
 #include <set>
 #include <string>
 #include <string_view>
@@ -316,7 +315,7 @@ bool VisitDatabase::FillVisitVectorWithOptions(sql::Statement& statement,
                                                const QueryOptions& options,
                                                VisitVector* visits) {
   using DedupeKey = std::pair<URLID, bool>;
-  std::map<DedupeKey, VisitRow> found_urls;
+  std::set<DedupeKey> found_urls;
 
   // Keeps track of the day that `found_urls` is holding the URLs for, in order
   // to handle removing per-day duplicates.
@@ -353,28 +352,9 @@ bool VisitDatabase::FillVisitVectorWithOptions(sql::Statement& statement,
       bool is_actor_visit = visit.source == SOURCE_ACTOR;
 
       // Make sure the (URLID, is_actor_visit) is unique.
-      DedupeKey key = std::make_pair(visit.url_id, is_actor_visit);
-      auto it = found_urls.find(key);
-
-      if (it != found_urls.end()) {
-#if defined(ANDROID)
-        // The visit with app ID is preferred. Replace the already added visit
-        // with a new one if it doesn't have an app ID but the new one does.
-        VisitRow& ov = it->second;
-        if (!ov.app_id && visit.app_id) {
-          // Match by `visit_id` rather than `url_id` and `source` so that under
-          // REMOVE_DUPLICATES_PER_DAY we replace the same day's visit instead
-          // of an earlier-processed day's visit in `visits`.
-          auto pos =
-              std::ranges::find(*visits, ov.visit_id, &VisitRow::visit_id);
-          CHECK(pos != visits->end());
-          *pos = visit;
-          found_urls[key] = visit;
-        }
-#endif
+      if (!found_urls.emplace(visit.url_id, is_actor_visit).second) {
         continue;
       }
-      found_urls[key] = visit;
     }
 
     if (static_cast<int>(visits->size()) >= options.EffectiveMaxCount()) {
