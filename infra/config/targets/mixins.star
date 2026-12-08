@@ -2515,12 +2515,12 @@ targets.mixin(
     name = "xcode_27_beta",
     args = [
         "--xcode-build-version",
-        "27c5035i",
+        "27c47",
     ],
     swarming = targets.swarming(
         named_caches = [
             swarming.cache(
-                name = "xcode_ios_27c5035i",
+                name = "xcode_ios_27c47",
                 path = "Xcode.app",
             ),
         ],

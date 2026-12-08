@@ -64,5 +64,5 @@
   },
   "builder_group": "tryserver.chromium.mac",
   "recipe": "chromium_trybot",
-  "xcode_build_version": "27c5035i"
+  "xcode_build_version": "27c47"
 }
