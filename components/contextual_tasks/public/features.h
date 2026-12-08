@@ -777,8 +777,11 @@ inline constexpr char kContextualTasksSearchCapabilitiesHeaderName[] =
 // Version 1.3: `lens_button.html` omits the host hover layer so the AIM host
 //              can expand the iframe to 46px to unclip the native keyboard
 //              focus ring.
+// Version 1.4: Adds `OnContextLibraryStateChanged` on
+//              `ClientToSearchMessage` to report the shared tab count
+//              displayed in the context library.
 inline constexpr char kContextualTasksSearchCapabilitiesDefaultVersion[] =
-    "1.3";
+    "1.4";
 
 extern const base::FeatureParam<std::string>
     kContextualTasksSearchCapabilitiesVersion;

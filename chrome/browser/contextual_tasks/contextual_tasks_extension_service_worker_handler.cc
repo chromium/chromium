@@ -73,6 +73,8 @@ const char* GetClientToSearchMessageName(
       return "OpenThreadsView";
     case lens::ClientToSearchMessage::kOnReopenedViaToolbarButton:
       return "OnReopenedViaToolbarButton";
+    case lens::ClientToSearchMessage::kOnContextLibraryStateChanged:
+      return "OnContextLibraryStateChanged";
     case lens::ClientToSearchMessage::EVENT_MESSAGE_NOT_SET:
       return "UnknownClientToSearchMessage";
   }
