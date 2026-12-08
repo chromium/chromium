@@ -37,6 +37,7 @@
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_types.h"
+#include "components/contextual_search/input_state_model.h"
 #include "components/contextual_search/input_state_model_routing.h"
 #include "components/contextual_search/internal/composebox_query_controller.h"
 #include "components/contextual_tasks/public/account_utils.h"
@@ -101,6 +102,36 @@ bool IsFuseboxEligibleForProfileInternal(Profile* profile) {
   AimEligibilityService* aim_service =
       AimEligibilityServiceFactory::GetForProfile(profile);
   return aim_service && aim_service->IsFuseboxEligible();
+}
+
+struct IdentityState {
+  bool is_signed_in = false;
+  bool browser_identity_matches_aim_identity = false;
+};
+
+IdentityState GetIdentityState(Profile* profile) {
+  IdentityState identity;
+  if (auto* ui_service =
+          profile ? contextual_tasks::ContextualTasksUiServiceFactory::
+                        GetForBrowserContext(profile)
+                  : nullptr) {
+    identity.is_signed_in =
+        ui_service->IsSignedInToBrowserWithValidCredentials();
+    identity.browser_identity_matches_aim_identity =
+        identity.is_signed_in && ui_service->IsUrlForPrimaryAccount(GURL());
+  } else if (profile && omnibox::kComposeboxDriveIdentityFallback.Get()) {
+    // `ContextualTasksUiService` is null when the Contextual Tasks UI is
+    // disabled. Fall back to `IdentityManager`.
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(profile);
+    identity.is_signed_in =
+        contextual_tasks::IsSignedInToBrowserWithValidCredentials(
+            identity_manager);
+    identity.browser_identity_matches_aim_identity =
+        identity.is_signed_in &&
+        contextual_tasks::IsUrlForPrimaryAccount(identity_manager, GURL());
+  }
+  return identity;
 }
 }  // namespace
 
@@ -727,33 +758,13 @@ void ComposeboxQueryControllerBridge::OnTaskChanged() {
 void ComposeboxQueryControllerBridge::InitializeInputStateModel() {
   AimEligibilityService* aim_service =
       AimEligibilityServiceFactory::GetForProfile(profile_);
-  auto* ui_service = profile_
-                         ? contextual_tasks::ContextualTasksUiServiceFactory::
-                               GetForBrowserContext(profile_)
-                         : nullptr;
-  bool is_signed_in = false;
-  bool browser_identity_matches_aim_identity = false;
-  if (ui_service) {
-    is_signed_in = ui_service->IsSignedInToBrowserWithValidCredentials();
-    browser_identity_matches_aim_identity =
-        is_signed_in && ui_service->IsUrlForPrimaryAccount(GURL());
-  } else if (profile_ && omnibox::kComposeboxDriveIdentityFallback.Get()) {
-    // ContextualTasksUiService is null when the Contextual Tasks UI is
-    // disabled. Fall back to IdentityManager.
-    signin::IdentityManager* identity_manager =
-        IdentityManagerFactory::GetForProfile(profile_);
-    is_signed_in = contextual_tasks::IsSignedInToBrowserWithValidCredentials(
-        identity_manager);
-    browser_identity_matches_aim_identity =
-        is_signed_in &&
-        contextual_tasks::IsUrlForPrimaryAccount(identity_manager, GURL());
-  }
+  IdentityState identity = GetIdentityState(profile_);
   const omnibox::SearchboxConfig* config_ptr =
       aim_service->GetSearchboxConfig();
   input_state_model_ = std::make_unique<contextual_search::InputStateModel>(
       *session_handle_, config_ptr ? *config_ptr : omnibox::SearchboxConfig(),
-      GURL(), profile_ ? profile_->IsOffTheRecord() : false, is_signed_in,
-      browser_identity_matches_aim_identity);
+      GURL(), profile_ ? profile_->IsOffTheRecord() : false,
+      identity.is_signed_in, identity.browser_identity_matches_aim_identity);
   if (omnibox::IsDynamicAimFulfillmentEnabledForAndroidOmnibox()) {
     EnableDynamicAimFulfillment(*input_state_model_,
                                 aim_service->GetMostRecentResponse());
