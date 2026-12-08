@@ -196,6 +196,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &download::features::kShowDownloadScanningState,
     &download::features::kSmartSuggestionForLargeDownloads,
     &feature_engagement::kIPHBookmarkBarVisibilityFeature,
+    &feature_engagement::kIPHNtpFuseboxAnimationFeature,
     &feature_engagement::kIPHTabSwitcherButtonFeature,
     &features::kAAPMBlocksWebGPU,
     &features::kAiOverlayDialog,

@@ -718,6 +718,7 @@ public abstract class ChromeFeatureList {
     public static final String IN_APP_UPDATE_FLOW = "InAppUpdateFlow";
     public static final String IN_APP_WINDOW_MANAGER_DEPRECATION = "InAppWindowManagerDeprecation";
     public static final String IPH_BOOKMARK_BAR_VISIBILITY = "IPH_BookmarkBarVisibility";
+    public static final String IPH_NTP_FUSEBOX_ANIMATION = "IPH_NtpFuseboxAnimation";
     public static final String KEYBOARD_ESC_BACK_NAVIGATION = "KeyboardEscBackNavigation";
     public static final String LENS_BYPASS_COMPRESSION_FOR_C2PA = "LensBypassCompressionForC2pa";
     public static final String LENS_OVERLAY_ANDROID = "LensOverlayAndroid";
@@ -1876,6 +1877,8 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(INLINE_PDF_V2_INCOGNITO, false);
     public static final MutableFlagWithSafeDefault sIphBookmarkBarVisibility =
             newMutableFlagWithSafeDefault(IPH_BOOKMARK_BAR_VISIBILITY, false);
+    public static final MutableFlagWithSafeDefault sIphNtpFuseboxAnimation =
+            newMutableFlagWithSafeDefault(IPH_NTP_FUSEBOX_ANIMATION, false);
     public static final MutableFlagWithSafeDefault sLongScreenshotsNoMemoryCheck =
             newMutableFlagWithSafeDefault(LONG_SCREENSHOTS_NO_MEMORY_CHECK, false);
     public static final MutableFlagWithSafeDefault sLongScreenshotsNumViewports =
@@ -2678,6 +2681,8 @@ public abstract class ChromeFeatureList {
             sFREStringChanges.newBooleanParam(FRE_STRING_CHANGES_SEAMLESSNESS, false);
     public static final MutableBooleanParamWithSafeDefault sInlinePdfV2EnableFormFilling =
             sInlinePdfV2.newBooleanParam("enable_form_filling", false);
+    public static final MutableBooleanParamWithSafeDefault sIphNtpFuseboxAnimationAnimateHintText =
+            sIphNtpFuseboxAnimation.newBooleanParam("x_animate_hint_text", false);
     public static final MutableIntParamWithSafeDefault sLongScreenshotsNumViewportsCriticalMemory =
             sLongScreenshotsNumViewports.newIntParam("num_viewports_critical_memory", 5);
     public static final MutableIntParamWithSafeDefault sLongScreenshotsNumViewportsModerateMemory =

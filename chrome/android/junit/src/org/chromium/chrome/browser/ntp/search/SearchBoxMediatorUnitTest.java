@@ -85,6 +85,8 @@ import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.test.util.MockitoHelper;
 import org.chromium.url.GURL;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /** Unit tests for {@link SearchBoxMediator}. */
@@ -1104,5 +1106,53 @@ public class SearchBoxMediatorUnitTest {
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
         watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimation_hintTextUnchangedByDefault() {
+        stubInitializedTracker(true);
+        List<String> observedHints = new ArrayList<>();
+        mPropertyModel.addObserver(
+                (source, propertyKey) -> {
+                    if (propertyKey == SearchBoxProperties.SEARCH_BOX_HINT_TEXT) {
+                        observedHints.add(
+                                mPropertyModel.get(SearchBoxProperties.SEARCH_BOX_HINT_TEXT));
+                    }
+                });
+
+        mMediator.maybeStartHintAnimation();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        assertTrue(observedHints.isEmpty());
+        assertRestingUIState();
+    }
+
+    @Test
+    @EnableFeatures({
+        ENABLE_NTP_PLUS_BUTTON,
+        ChromeFeatureList.IPH_NTP_FUSEBOX_ANIMATION + ":x_animate_hint_text/true"
+    })
+    public void testHintAnimation_cyclesHintTextWhenParamEnabled() {
+        stubInitializedTracker(true);
+        List<String> observedHints = new ArrayList<>();
+        mPropertyModel.addObserver(
+                (source, propertyKey) -> {
+                    if (propertyKey == SearchBoxProperties.SEARCH_BOX_HINT_TEXT) {
+                        observedHints.add(
+                                mPropertyModel.get(SearchBoxProperties.SEARCH_BOX_HINT_TEXT));
+                    }
+                });
+
+        mMediator.maybeStartHintAnimation();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        assertEquals(
+                List.of(
+                        mContext.getString(R.string.ntp_search_box_hint_make_a_plan),
+                        mContext.getString(R.string.ntp_search_box_hint_ask_about_tab),
+                        DEFAULT_HINT),
+                observedHints);
+        assertRestingUIState();
     }
 }

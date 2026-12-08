@@ -35,6 +35,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.composeplate.ComposeplateUtils;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.feed.FeedSurfaceScrollDelegate;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lens.LensController;
 import org.chromium.chrome.browser.lens.LensEntryPoint;
 import org.chromium.chrome.browser.lens.LensIntentParams;
@@ -557,6 +558,8 @@ class SearchBoxMediator implements DestroyObserver {
     }
 
     private AnimatorSet createHintAnimation(Tracker tracker) {
+        boolean animateHintText =
+                ChromeFeatureList.sIphNtpFuseboxAnimationAnimateHintText.getValue();
         String initialHint = mModel.get(SearchBoxProperties.SEARCH_BOX_HINT_TEXT);
         ColorStateList initialTint =
                 assumeNonNull(mModel.get(SearchBoxProperties.PLUS_BUTTON_TINT));
@@ -567,8 +570,6 @@ class SearchBoxMediator implements DestroyObserver {
                         mModel.get(SearchBoxProperties.APPLY_WHITE_BACKGROUND_AND_SHADOW)
                                 ? R.color.default_icon_color_blue_dark
                                 : R.color.default_icon_color_accent1_baseline);
-        String makeAPlanHint = mContext.getString(R.string.ntp_search_box_hint_make_a_plan);
-        String askAboutTabHint = mContext.getString(R.string.ntp_search_box_hint_ask_about_tab);
 
         Interpolator plusSpinInterpolator = PathInterpolatorCompat.create(0f, 0f, 0.08f, 1f);
         ObjectAnimator spin =
@@ -606,9 +607,13 @@ class SearchBoxMediator implements DestroyObserver {
         List<Animator> sequence = new ArrayList<>();
         sequence.add(spin);
         sequence.add(tintOut);
-        addHintCrossfade(sequence, makeAPlanHint, INITIAL_HINT_DELAY_MS);
-        addHintCrossfade(sequence, askAboutTabHint, HINT_HOLD_DURATION_MS);
-        addHintCrossfade(sequence, initialHint, HINT_HOLD_DURATION_MS);
+        if (animateHintText) {
+            String makeAPlanHint = mContext.getString(R.string.ntp_search_box_hint_make_a_plan);
+            String askAboutTabHint = mContext.getString(R.string.ntp_search_box_hint_ask_about_tab);
+            addHintCrossfade(sequence, makeAPlanHint, INITIAL_HINT_DELAY_MS);
+            addHintCrossfade(sequence, askAboutTabHint, HINT_HOLD_DURATION_MS);
+            addHintCrossfade(sequence, initialHint, HINT_HOLD_DURATION_MS);
+        }
 
         AnimatorSet animator = new AnimatorSet();
         animator.setStartDelay(HINT_ANIMATION_START_DELAY_MS);
@@ -625,8 +630,10 @@ class SearchBoxMediator implements DestroyObserver {
                         mModel.set(SearchBoxProperties.PLUS_BUTTON_ROTATION, 0f);
                         mModel.set(SearchBoxProperties.PLUS_BUTTON_SCALE, 1f);
                         mModel.set(SearchBoxProperties.PLUS_BUTTON_TINT, initialTint);
-                        mModel.set(SearchBoxProperties.HINT_TEXT_ALPHA, 1f);
-                        mModel.set(SearchBoxProperties.SEARCH_BOX_HINT_TEXT, initialHint);
+                        if (animateHintText) {
+                            mModel.set(SearchBoxProperties.HINT_TEXT_ALPHA, 1f);
+                            mModel.set(SearchBoxProperties.SEARCH_BOX_HINT_TEXT, initialHint);
+                        }
                         tracker.dismissed(FeatureConstants.NTP_FUSEBOX_ANIMATION_FEATURE);
                     }
                 });
