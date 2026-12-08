@@ -8,11 +8,13 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
@@ -23,6 +25,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "services/network/public/cpp/loading_params.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -37,8 +40,12 @@
 #include "third_party/blink/renderer/platform/loader/fetch/drained_data_pipe_client.h"
 #include "third_party/blink/renderer/platform/loader/testing/bytes_consumer_test_reader.h"
 #include "third_party/blink/renderer/platform/loader/testing/replaying_bytes_consumer.h"
+#include "third_party/blink/renderer/platform/scheduler/public/thread.h"
+#include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/test/fake_task_runner.h"
+#include "third_party/blink/renderer/platform/testing/scoped_scheduler_overrider.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "v8/include/v8-forward.h"
 
 namespace blink {
 
@@ -2645,6 +2652,731 @@ TEST_F(ResponseBodyLoaderTest,
   body_loader->Resume();
   EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
                     .total_bytes_buffered_for_testing());
+}
+
+// The tests below cover `kSynchronousPipeReadyFetchLookahead`: once the first
+// bytes of a drained body were reported from `OnStateChange()`, `BeginRead()`
+// synchronously reports readable bytes to the loader instead of making the
+// reader wait for a task.
+
+TEST_F(ResponseBodyLoaderTest, DrainedBytesConsumerReportsInBeginRead) {
+  for (const bool enabled : {false, true}) {
+    SCOPED_TRACE(enabled);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(kSynchronousPipeReadyFetchLookahead,
+                                      enabled);
+    auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+    auto* underlying =
+        MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+    auto* client = MakeGarbageCollected<TestClient>();
+    auto* body_loader =
+        MakeResponseBodyLoader(*underlying, *client, task_runner);
+    BytesConsumer& consumer = body_loader->DrainAsBytesConsumer();
+
+    // A notification that finds no bytes reports nothing, so it must not count
+    // as the first report.
+    underlying->TriggerOnStateChange();
+    underlying->Add(Command(Command::kData, "first"));
+    underlying->Add(Command(Command::kData, "second"));
+
+    // The first bytes wait for a task even though they are readable.
+    base::span<const char> buffer;
+    ASSERT_EQ(Result::kShouldWait, consumer.BeginRead(buffer));
+    EXPECT_EQ("", client->GetData());
+    task_runner->RunUntilIdle();
+    EXPECT_EQ("first", client->GetData());
+    ASSERT_EQ(Result::kOk, consumer.BeginRead(buffer));
+    EXPECT_EQ("first", String(base::as_bytes(buffer)));
+    EXPECT_EQ(Result::kOk, consumer.EndRead(buffer.size()));
+
+    // Only with the feature does `BeginRead()` synchronously report the bytes
+    // that follow.
+    if (enabled) {
+      ASSERT_EQ(Result::kOk, consumer.BeginRead(buffer));
+    } else {
+      ASSERT_EQ(Result::kShouldWait, consumer.BeginRead(buffer));
+      EXPECT_EQ("first", client->GetData());
+      task_runner->RunUntilIdle();
+      ASSERT_EQ(Result::kOk, consumer.BeginRead(buffer));
+    }
+    EXPECT_EQ("firstsecond", client->GetData());
+    EXPECT_EQ("second", String(base::as_bytes(buffer)));
+    EXPECT_EQ(Result::kOk, consumer.EndRead(buffer.size()));
+  }
+}
+
+// Every byte is reported once and in order when reports from `BeginRead()`,
+// reports from tasks and partial reads interleave on a data pipe that keeps
+// receiving bytes.
+TEST_F(ResponseBodyLoaderTest,
+       DrainedBytesConsumerReportsInBeginReadWithoutOverlap) {
+  base::test::ScopedFeatureList feature_list(
+      kSynchronousPipeReadyFetchLookahead);
+  mojo::ScopedDataPipeConsumerHandle consumer_end;
+  mojo::ScopedDataPipeProducerHandle producer_end;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_end, consumer_end));
+  auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+  DataPipeBytesConsumer::CompletionNotifier* completion_notifier = nullptr;
+  auto* underlying = MakeGarbageCollected<DataPipeBytesConsumer>(
+      task_runner, std::move(consumer_end), &completion_notifier);
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* body_loader = MakeResponseBodyLoader(*underlying, *client, task_runner);
+  BytesConsumer& consumer = body_loader->DrainAsBytesConsumer();
+
+  // A task reports "hello". The reader leaves "llo" unread.
+  WriteAllToPipe(producer_end.get(), "hello");
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, consumer.BeginRead(buffer));
+  task_runner->RunUntilIdle();
+  ASSERT_EQ(Result::kOk, consumer.BeginRead(buffer));
+  ASSERT_EQ("hello", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer.EndRead(2));
+
+  // While reported bytes are left, the reader gets those and nothing new is
+  // reported.
+  WriteAllToPipe(producer_end.get(), "world");
+  ASSERT_EQ(Result::kOk, consumer.BeginRead(buffer));
+  ASSERT_EQ("llo", String(base::as_bytes(buffer)));
+  EXPECT_EQ("hello", client->GetData());
+  EXPECT_EQ(Result::kOk, consumer.EndRead(3));
+
+  // `BeginRead()` reports "world". The reader leaves "d" unread.
+  ASSERT_EQ(Result::kOk, consumer.BeginRead(buffer));
+  ASSERT_EQ("world", String(base::as_bytes(buffer)));
+  EXPECT_EQ("helloworld", client->GetData());
+  EXPECT_EQ(Result::kOk, consumer.EndRead(4));
+
+  // A task reports only "!!", the part that `BeginRead()` has not reported.
+  WriteAllToPipe(producer_end.get(), "!!");
+  producer_end.reset();
+  completion_notifier->SignalComplete();
+  task_runner->RunUntilIdle();
+  EXPECT_EQ("helloworld!!", client->GetData());
+  ASSERT_EQ(Result::kOk, consumer.BeginRead(buffer));
+  EXPECT_EQ("d!!", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer.EndRead(buffer.size()));
+  EXPECT_EQ(Result::kDone, consumer.BeginRead(buffer));
+  task_runner->RunUntilIdle();
+  EXPECT_TRUE(client->LoadingIsFinished());
+  EXPECT_EQ("helloworld!!", client->GetData());
+}
+
+class NotificationCountingClient final
+    : public GarbageCollected<NotificationCountingClient>,
+      public BytesConsumer::Client {
+ public:
+  void OnStateChange() override { ++on_state_change_count_; }
+  String DebugName() const override { return "NotificationCountingClient"; }
+
+  int OnStateChangeCount() const { return on_state_change_count_; }
+
+ private:
+  int on_state_change_count_ = 0;
+};
+
+class DrainingReaderClient final
+    : public GarbageCollected<DrainingReaderClient>,
+      public BytesConsumer::Client {
+ public:
+  explicit DrainingReaderClient(BytesConsumer& consumer)
+      : consumer_(consumer) {}
+
+  void OnStateChange() override {
+    ++on_state_change_count_;
+    while (true) {
+      base::span<const char> buffer;
+      const BytesConsumer::Result result = consumer_->BeginRead(buffer);
+      if (result == BytesConsumer::Result::kOk) {
+        read_data_.Append(base::as_bytes(buffer));
+        EXPECT_EQ(BytesConsumer::Result::kOk,
+                  consumer_->EndRead(buffer.size()));
+        continue;
+      }
+      if (result == BytesConsumer::Result::kShouldWait) {
+        ++should_wait_count_;
+      }
+      break;
+    }
+  }
+  String DebugName() const override { return "DrainingReaderClient"; }
+
+  String ReadData() { return read_data_.ToString(); }
+  int OnStateChangeCount() const { return on_state_change_count_; }
+  int ShouldWaitCount() const { return should_wait_count_; }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(consumer_);
+    BytesConsumer::Client::Trace(visitor);
+  }
+
+ private:
+  const Member<BytesConsumer> consumer_;
+  StringBuilder read_data_;
+  int on_state_change_count_ = 0;
+  int should_wait_count_ = 0;
+};
+
+// Provides a drained body whose `BeginRead()` synchronously reports the next
+// bytes to the loader: the feature is enabled, and the first chunk was reported
+// from a task and has been read. Tests add the chunks that follow to the
+// underlying consumer and can run code inside the loader client's next
+// `DidReceiveData()`.
+class ResponseBodyLoaderSynchronousReportTest
+    : public ResponseBodyLoaderTestAllowDrainAsBytesConsumerInBFCache {
+ protected:
+  // Uses a new `underlying_`.
+  void DrainAndReadFirstChunk() {
+    task_runner_ = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+    underlying_ = MakeGarbageCollected<ReplayingBytesConsumer>(task_runner_);
+    underlying_->Add(Command(Command::kData, "first"));
+    DrainAndReadFirstChunk(*underlying_);
+  }
+
+  // Uses `underlying`, which runs on `task_runner_` and has "first" readable.
+  void DrainAndReadFirstChunk(BytesConsumer& underlying) {
+    on_next_receive_data_.Reset();
+    client_ = MakeGarbageCollected<CallbackResponseBodyLoaderClient>(
+        base::BindLambdaForTesting([this](base::span<const char>) {
+          if (on_next_receive_data_) {
+            std::move(on_next_receive_data_).Run();
+          }
+        }));
+    body_loader_ = MakeResponseBodyLoader(underlying, *client_, task_runner_);
+    consumer_ = &body_loader_->DrainAsBytesConsumer();
+    reader_ = MakeGarbageCollected<NotificationCountingClient>();
+    consumer_->SetClient(reader_);
+
+    base::span<const char> buffer;
+    ASSERT_EQ(Result::kShouldWait, consumer_->BeginRead(buffer));
+    task_runner_->RunUntilIdle();
+    ASSERT_EQ(1, reader_->OnStateChangeCount());
+    ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+    ASSERT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+    ASSERT_EQ("first", client_->GetReceivedData());
+  }
+
+  base::test::ScopedFeatureList feature_list_{
+      kSynchronousPipeReadyFetchLookahead};
+  scoped_refptr<scheduler::FakeTaskRunner> task_runner_;
+  Persistent<ReplayingBytesConsumer> underlying_;
+  Persistent<CallbackResponseBodyLoaderClient> client_;
+  Persistent<ResponseBodyLoader> body_loader_;
+  Persistent<BytesConsumer> consumer_;
+  Persistent<NotificationCountingClient> reader_;
+  base::OnceClosure on_next_receive_data_;
+};
+
+// A reader that keeps reading while bytes keep arriving gets at most
+// `network::kMaxNumConsumedBytesInTask` bytes reported by `BeginRead()` before
+// it has to wait for a task again.
+TEST_F(ResponseBodyLoaderSynchronousReportTest, ReportedBytesAreBounded) {
+  const size_t kMax = network::kMaxNumConsumedBytesInTask;
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, std::string(kMax - 1, 'a')));
+  underlying_->Add(Command(Command::kData, "bbb"));
+  underlying_->Add(Command(Command::kData, "c"));
+  const size_t first_size = client_->GetReceivedData().size();
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ(kMax - 1, buffer.size());
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+
+  // One byte is left of the bound, so only "b" is reported and handed out.
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("b", String(base::as_bytes(buffer)));
+  EXPECT_EQ(first_size + kMax, client_->GetReceivedData().size());
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+
+  // "bb" has to wait for a task...
+  ASSERT_EQ(Result::kShouldWait, consumer_->BeginRead(buffer));
+  EXPECT_EQ(first_size + kMax, client_->GetReceivedData().size());
+  task_runner_->RunUntilIdle();
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("bb", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+
+  // ...whose report lets `BeginRead()` report again.
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("c", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+  const std::string expected = "first" + std::string(kMax - 1, 'a') + "bbbc";
+  EXPECT_EQ(expected.size(), client_->GetReceivedData().size());
+  EXPECT_EQ(expected, client_->GetReceivedData());
+}
+
+// `BeginRead()` does not report while the loader is strictly suspended, keeps
+// `OnStateChange()` silent until `Resume()`, and resumes synchronous reporting
+// afterwards.
+TEST_F(ResponseBodyLoaderSynchronousReportTest,
+       NoReportWhileStrictlySuspended) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, "second"));
+  underlying_->Add(Command(Command::kData, "third"));
+  body_loader_->Suspend(LoaderFreezeMode::kStrict);
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, consumer_->BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ("first", client_->GetReceivedData());
+  EXPECT_EQ(1, reader_->OnStateChangeCount());
+
+  // "second" is reported from a task posted by `Resume()`, as without the
+  // feature.
+  body_loader_->Resume();
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+  EXPECT_EQ(2, reader_->OnStateChangeCount());
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("second", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("third", String(base::as_bytes(buffer)));
+  EXPECT_EQ("firstsecondthird", client_->GetReceivedData());
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+}
+
+// `BeginRead()` does not report synchronously while suspended for back/forward
+// cache, leaving buffer-limit accounting to the posted `OnStateChange()` task.
+TEST_F(ResponseBodyLoaderSynchronousReportTest,
+       NoReportWhileSuspendedForBFCache) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, "second"));
+  body_loader_->Suspend(LoaderFreezeMode::kBufferIncoming);
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, consumer_->BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+  EXPECT_EQ("first", client_->GetReceivedData());
+
+  // The `OnStateChange()` task posted by `BeginRead()` reports "second" even
+  // while still suspended for back/forward cache.
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+  EXPECT_EQ(2, reader_->OnStateChangeCount());
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("second", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+
+  // After resuming, `BeginRead()` reports subsequent chunks synchronously
+  // again.
+  body_loader_->Resume();
+  task_runner_->RunUntilIdle();
+  underlying_->Add(Command(Command::kData, "third"));
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("third", String(base::as_bytes(buffer)));
+  EXPECT_EQ("firstsecondthird", client_->GetReceivedData());
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+}
+
+// A read or drain from inside `DidReceiveData()` would use the underlying
+// consumer in the middle of the two-phase read that `BeginRead()` holds.
+TEST_F(ResponseBodyLoaderSynchronousReportTest, NestedReadOrDrainCrashes) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, "second"));
+  const struct {
+    const char* name;
+    base::RepeatingClosure call;
+  } nested_calls[] = {
+      {"BeginRead", base::BindLambdaForTesting([&] {
+         base::span<const char> nested_buffer;
+         std::ignore = consumer_->BeginRead(nested_buffer);
+       })},
+      {"EndRead", base::BindLambdaForTesting(
+                      [&] { std::ignore = consumer_->EndRead(0); })},
+      {"DrainAsBlobDataHandle", base::BindLambdaForTesting([&] {
+         std::ignore = consumer_->DrainAsBlobDataHandle();
+       })},
+      {"DrainAsFormData", base::BindLambdaForTesting([&] {
+         std::ignore = consumer_->DrainAsFormData();
+       })},
+      {"DrainAsDataPipe", base::BindLambdaForTesting([&] {
+         std::ignore = consumer_->DrainAsDataPipe(nullptr);
+       })},
+  };
+
+  base::span<const char> buffer;
+  for (const auto& nested_call : nested_calls) {
+    SCOPED_TRACE(nested_call.name);
+    on_next_receive_data_ = nested_call.call;
+    EXPECT_CHECK_DEATH_WITH(std::ignore = consumer_->BeginRead(buffer),
+                            "!in_synchronous_report_");
+  }
+
+  // The same read succeeds without a nested call.
+  on_next_receive_data_.Reset();
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+}
+
+TEST_F(ResponseBodyLoaderSynchronousReportTest, AbortDuringReport) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, "second"));
+  on_next_receive_data_ =
+      base::BindLambdaForTesting([&] { body_loader_->Abort(); });
+
+  // The reader gets the error from `BeginRead()` and is not notified on top of
+  // that, which would re-enter it from its own call.
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kError, consumer_->BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+  EXPECT_EQ(PublicState::kErrored, consumer_->GetPublicState());
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(1, reader_->OnStateChangeCount());
+
+  // An aborted loader sends no terminal signal.
+  EXPECT_EQ(0, client_->FinishCount());
+  EXPECT_EQ(0, client_->FailCount());
+  EXPECT_EQ(0, client_->CancelCount());
+
+  // The two-phase read on the underlying consumer has ended.
+  EXPECT_EQ(Result::kOk, underlying_->BeginRead(buffer));
+}
+
+TEST_F(ResponseBodyLoaderSynchronousReportTest, CancelDuringReport) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, "second"));
+  on_next_receive_data_ = base::BindLambdaForTesting([&] {
+    consumer_->Cancel();
+    // The underlying consumer must not be cancelled in its two-phase read,
+    // not even by a task that a nested run loop runs.
+    task_runner_->RunUntilIdle();
+    EXPECT_FALSE(underlying_->IsCancelled());
+    EXPECT_EQ(0, client_->CancelCount());
+  });
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kDone, consumer_->BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+  EXPECT_EQ(PublicState::kClosed, consumer_->GetPublicState());
+
+  // Cancellation runs asynchronously after `BeginRead()` has ended the
+  // underlying two-phase read.
+  EXPECT_FALSE(underlying_->IsCancelled());
+  EXPECT_EQ(0, client_->CancelCount());
+  ASSERT_EQ(Result::kOk, underlying_->BeginRead(buffer));
+  EXPECT_EQ(Result::kOk, underlying_->EndRead(0));
+
+  // The cancellation is carried out once, after the read.
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(1, reader_->OnStateChangeCount());
+  EXPECT_TRUE(underlying_->IsCancelled());
+  EXPECT_EQ(1, client_->CancelCount());
+  EXPECT_EQ(0, client_->FinishCount());
+  EXPECT_EQ(0, client_->FailCount());
+}
+
+// A loader strictly suspended inside `DidReceiveData()` makes the reader wait
+// until `Resume()`, and reports the bytes only once.
+TEST_F(ResponseBodyLoaderSynchronousReportTest, StrictSuspendDuringReport) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, "second"));
+  on_next_receive_data_ = base::BindLambdaForTesting(
+      [&] { body_loader_->Suspend(LoaderFreezeMode::kStrict); });
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, consumer_->BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(1, reader_->OnStateChangeCount());
+
+  body_loader_->Resume();
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(2, reader_->OnStateChangeCount());
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("second", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+}
+
+// Exhausting the synchronous report budget while `DidReceiveData()` strictly
+// suspends the loader still replenishes the budget when `Resume()` runs
+// `OnStateChange()` for those already-reported bytes.
+TEST_F(ResponseBodyLoaderSynchronousReportTest,
+       BudgetReplenishedAfterStrictSuspendAndResume) {
+  const size_t kMax = network::kMaxNumConsumedBytesInTask;
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, std::string(kMax, 'a')));
+  underlying_->Add(Command(Command::kData, "after"));
+  on_next_receive_data_ = base::BindLambdaForTesting(
+      [&] { body_loader_->Suspend(LoaderFreezeMode::kStrict); });
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, consumer_->BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+
+  // `Resume()` posts `OnStateChange()`, where the underlying consumer has only
+  // the already-reported bytes readable (`buffer.size() == lookahead_bytes_`).
+  body_loader_->Resume();
+  task_runner_->RunUntilIdle();
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ(kMax, buffer.size());
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+
+  // The task hop in `Resume()` replenished the budget, so the next chunk is
+  // reported synchronously instead of waiting for another task.
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("after", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+  EXPECT_EQ("first" + std::string(kMax, 'a') + "after",
+            client_->GetReceivedData());
+}
+
+// A loader suspended for back/forward cache inside `DidReceiveData()` still
+// returns the already-reported bytes immediately and reports them only once.
+TEST_F(ResponseBodyLoaderSynchronousReportTest, BFCacheSuspendDuringReport) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, "second"));
+  on_next_receive_data_ = base::BindLambdaForTesting(
+      [&] { body_loader_->Suspend(LoaderFreezeMode::kBufferIncoming); });
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("second", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+}
+
+// When `OnStateChange()` arrives and `DidReceiveData()` also strictly suspends
+// the loader, `BeginRead()` ends the two-phase read itself and discards the
+// deferred notification so resuming does not trigger a duplicate reader
+// `OnStateChange()`.
+TEST_F(ResponseBodyLoaderSynchronousReportTest,
+       StateChangeAndStrictSuspendDuringReport) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, "second"));
+  on_next_receive_data_ = base::BindLambdaForTesting([&] {
+    underlying_->TriggerOnStateChange();
+    body_loader_->Suspend(LoaderFreezeMode::kStrict);
+  });
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, consumer_->BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(1, reader_->OnStateChangeCount());
+
+  body_loader_->Resume();
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(2, reader_->OnStateChangeCount());
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("second", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(2, reader_->OnStateChangeCount());
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+}
+
+// A data pipe consumer holds an error that is signalled during a two-phase
+// read back until that read ends, which for a loader that `DidReceiveData()`
+// strictly suspends happens inside `BeginRead()`. The reader gets the error
+// from there, and the suspended loader reports the failure once, after it
+// resumes.
+TEST_F(ResponseBodyLoaderSynchronousReportTest,
+       StrictSuspendAndErrorDuringReport) {
+  mojo::ScopedDataPipeConsumerHandle consumer_end;
+  mojo::ScopedDataPipeProducerHandle producer_end;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_end, consumer_end));
+  task_runner_ = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+  DataPipeBytesConsumer::CompletionNotifier* completion_notifier = nullptr;
+  auto* underlying = MakeGarbageCollected<DataPipeBytesConsumer>(
+      task_runner_, std::move(consumer_end), &completion_notifier);
+  WriteAllToPipe(producer_end.get(), "first");
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk(*underlying));
+
+  WriteAllToPipe(producer_end.get(), "second");
+  on_next_receive_data_ = base::BindLambdaForTesting([&] {
+    body_loader_->Suspend(LoaderFreezeMode::kStrict);
+    completion_notifier->SignalError(BytesConsumer::Error("error"));
+  });
+  base::span<const char> buffer;
+  EXPECT_EQ(Result::kError, consumer_->BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+  EXPECT_EQ(1, reader_->OnStateChangeCount());
+
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(0, client_->FailCount());
+  body_loader_->Resume();
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(1, reader_->OnStateChangeCount());
+  EXPECT_EQ(1, client_->FailCount());
+  EXPECT_EQ(0, client_->FinishCount());
+  EXPECT_EQ(0, client_->CancelCount());
+}
+
+// A notification from the underlying consumer during the report must not make
+// the drained consumer read. It is handled after the reader's `EndRead()`.
+TEST_F(ResponseBodyLoaderSynchronousReportTest, StateChangeDuringReport) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, "second"));
+  on_next_receive_data_ =
+      base::BindLambdaForTesting([&] { underlying_->TriggerOnStateChange(); });
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("second", String(base::as_bytes(buffer)));
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+  EXPECT_EQ(1, reader_->OnStateChangeCount());
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+
+  // The deferred notification runs as a task, which reports "third".
+  underlying_->Add(Command(Command::kData, "third"));
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ("firstsecondthird", client_->GetReceivedData());
+  EXPECT_EQ(2, reader_->OnStateChangeCount());
+}
+
+// A reader looping `BeginRead()`/`EndRead()` inside `BytesConsumer::Client`'s
+// `OnStateChange()` gets `kShouldWait` on the follow-up chunk instead of
+// invoking `ReportSynchronously()`, so `OnStateChange()`'s own loop reports the
+// next chunk.
+TEST_F(ResponseBodyLoaderSynchronousReportTest,
+       BeginReadInsideOnStateChangeDoesNotReportSynchronously) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  consumer_->ClearClient();
+  auto* draining_reader =
+      MakeGarbageCollected<DrainingReaderClient>(*consumer_);
+  consumer_->SetClient(draining_reader);
+
+  underlying_->Add(Command(Command::kData, "second"));
+  underlying_->Add(Command(Command::kData, "third"));
+  underlying_->TriggerOnStateChange();
+
+  // Each chunk is reported and delivered by a separate iteration of
+  // `OnStateChange()`'s loop after `BeginRead()` returns `kShouldWait`.
+  EXPECT_EQ(2, draining_reader->OnStateChangeCount());
+  EXPECT_EQ(2, draining_reader->ShouldWaitCount());
+  EXPECT_EQ("secondthird", draining_reader->ReadData());
+  EXPECT_EQ("firstsecondthird", client_->GetReceivedData());
+}
+
+class YieldingThreadScheduler final : public ThreadScheduler {
+ public:
+  scoped_refptr<base::SingleThreadTaskRunner> V8TaskRunner() override {
+    return nullptr;
+  }
+  scoped_refptr<base::SingleThreadTaskRunner> CleanupTaskRunner() override {
+    return nullptr;
+  }
+  void Shutdown() override {}
+  bool ShouldYieldForHighPriorityWork() override {
+    ++should_yield_call_count_;
+    return should_yield_;
+  }
+  void PostIdleTask(const base::Location&, Thread::IdleTask) override {}
+  void PostDelayedIdleTask(const base::Location&,
+                           base::TimeDelta,
+                           Thread::IdleTask) override {}
+  void RemoveCancelledIdleTasks() override {}
+  base::TimeTicks MonotonicallyIncreasingVirtualTime() override {
+    return base::TimeTicks();
+  }
+  void AddTaskObserver(Thread::TaskObserver*) override {}
+  void RemoveTaskObserver(Thread::TaskObserver*) override {}
+  void SetV8Isolate(v8::Isolate*) override {}
+
+  void SetShouldYield(bool should_yield) { should_yield_ = should_yield; }
+  int ShouldYieldCallCount() const { return should_yield_call_count_; }
+
+ private:
+  bool should_yield_ = false;
+  int should_yield_call_count_ = 0;
+};
+
+// When high-priority work (such as user input or a gesture) is pending on the
+// thread scheduler, `BeginRead()` yields via `OnStateChange()` instead of
+// reporting synchronously.
+TEST_F(ResponseBodyLoaderSynchronousReportTest, YieldsForHighPriorityWork) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  YieldingThreadScheduler scheduler;
+  ScopedSchedulerOverrider scheduler_overrider(&scheduler, task_runner_);
+  underlying_->Add(Command(Command::kData, "second"));
+  underlying_->Add(Command(Command::kData, "third"));
+
+  // Pending high-priority work forces `BeginRead()` to wait for
+  // `OnStateChange()`.
+  scheduler.SetShouldYield(true);
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, consumer_->BeginRead(buffer));
+  EXPECT_EQ(1, scheduler.ShouldYieldCallCount());
+  EXPECT_EQ("first", client_->GetReceivedData());
+
+  task_runner_->RunUntilIdle();
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("second", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
+
+  // Once the scheduler no longer requests a yield, `BeginRead()` reports
+  // synchronously again.
+  scheduler.SetShouldYield(false);
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ(2, scheduler.ShouldYieldCallCount());
+  EXPECT_EQ("third", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+  EXPECT_EQ("firstsecondthird", client_->GetReceivedData());
+}
+
+// When `kSynchronousPipeReadyFetchLookahead` is disabled, `BeginRead()` does
+// not query the thread scheduler even when synchronous reporting would
+// otherwise be eligible.
+TEST_F(ResponseBodyLoaderTest, DoesNotQuerySchedulerWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kSynchronousPipeReadyFetchLookahead);
+  auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+  YieldingThreadScheduler scheduler;
+  ScopedSchedulerOverrider scheduler_overrider(&scheduler, task_runner);
+  auto* underlying = MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  underlying->Add(Command(Command::kData, "first"));
+  underlying->Add(Command(Command::kData, "second"));
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* body_loader = MakeResponseBodyLoader(*underlying, *client, task_runner);
+  BytesConsumer& consumer = body_loader->DrainAsBytesConsumer();
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, consumer.BeginRead(buffer));
+  task_runner->RunUntilIdle();
+  ASSERT_EQ(Result::kOk, consumer.BeginRead(buffer));
+  EXPECT_EQ("first", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer.EndRead(buffer.size()));
+
+  ASSERT_EQ(Result::kShouldWait, consumer.BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+  EXPECT_EQ(0, scheduler.ShouldYieldCallCount());
+  EXPECT_EQ("first", client->GetData());
+}
+
+// An empty readable chunk from the underlying consumer must not be reported
+// synchronously as zero bytes to `DidReceiveData()`; `BeginRead()` waits for
+// `OnStateChange()` instead.
+TEST_F(ResponseBodyLoaderSynchronousReportTest, DoesNotReportEmptyChunk) {
+  ASSERT_NO_FATAL_FAILURE(DrainAndReadFirstChunk());
+  underlying_->Add(Command(Command::kData, ""));
+  underlying_->Add(Command(Command::kData, "second"));
+  bool did_receive_data = false;
+  on_next_receive_data_ =
+      base::BindLambdaForTesting([&] { did_receive_data = true; });
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, consumer_->BeginRead(buffer));
+  EXPECT_THAT(buffer, testing::IsEmpty());
+  EXPECT_FALSE(did_receive_data);
+
+  task_runner_->RunUntilIdle();
+  EXPECT_TRUE(did_receive_data);
+  ASSERT_EQ(Result::kOk, consumer_->BeginRead(buffer));
+  EXPECT_EQ("second", String(base::as_bytes(buffer)));
+  EXPECT_EQ(Result::kOk, consumer_->EndRead(buffer.size()));
+  EXPECT_EQ("firstsecond", client_->GetReceivedData());
 }
 
 }  // namespace

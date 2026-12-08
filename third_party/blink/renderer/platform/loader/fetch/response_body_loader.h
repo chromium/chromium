@@ -29,6 +29,15 @@ namespace blink {
 PLATFORM_EXPORT BASE_DECLARE_FEATURE(
     kPreventReentrantResponseBodyLoaderStateChange);
 
+// When enabled, `BeginRead()` on a drained response body synchronously reports
+// bytes that are already readable in the underlying consumer to
+// `ResponseBodyLoader` instead of returning `kShouldWait` for a posted
+// `OnStateChange()` task. The first bytes of a body are still reported from
+// `OnStateChange()`, and each `OnStateChange()` task with readable bytes allows
+// at most `network::kMaxNumConsumedBytesInTask` bytes to be reported from
+// `BeginRead()`.
+PLATFORM_EXPORT BASE_DECLARE_FEATURE(kSynchronousPipeReadyFetchLookahead);
+
 class BackForwardCacheLoaderHelper;
 class ResponseBodyLoader;
 
@@ -59,8 +68,12 @@ class PLATFORM_EXPORT ResponseBodyLoaderDrainableInterface
   // Drains the response body and returns it. This function must not be called
   // when the load has already been started or aborted, or the body has already
   // been drained. Unlike DrainAsDataPipe, this function always succeeds.
-  // This ResponseBodyLoader will still monitor the loading signals, and report
-  // them back to the associated client asynchronously.
+  // This `ResponseBodyLoader` still monitors the loading signals and reports
+  // terminal signals and the initial data chunk to the associated client
+  // asynchronously. When `kSynchronousPipeReadyFetchLookahead` is enabled,
+  // subsequent `DidReceiveData()` notifications may run synchronously during
+  // `BytesConsumer::BeginRead()`, and `DidReceiveData()` must not re-enter
+  // `BeginRead()`, `EndRead()`, or `DrainAs*()` on the drained `BytesConsumer`.
   // Note that the drained BytesConsumer is subject to the freezing effect, and
   // the loading is cancelled when freezing is for back-forward cache.
   virtual BytesConsumer& DrainAsBytesConsumer() = 0;
