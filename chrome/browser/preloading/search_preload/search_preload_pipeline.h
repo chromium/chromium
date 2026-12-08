@@ -55,6 +55,8 @@ class SearchPreloadPipeline {
 
   // Cancels prerender if triggered.
   void CancelPrerender();
+  // Takes ownership of `prerender_handle_` if triggered.
+  std::unique_ptr<content::PrerenderHandle> TakePrerenderHandle();
 
   bool IsPrefetchAlive() const;
   bool IsPrerenderValid() const;

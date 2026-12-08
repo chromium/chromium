@@ -15,6 +15,7 @@
 #include "content/public/browser/preloading_data.h"
 #include "content/public/browser/preloading_trigger_type.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 #include "net/http/http_no_vary_search_data.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
 #include "ui/base/page_transition_types.h"
@@ -190,13 +191,22 @@ SearchPreloadSignalResult SearchPreloadPipeline::StartPrerender(
       /*prerender_navigation_handle_callback=*/
       page_load_metrics::NavigationInitiatorHolder::AttacherCallback(
           chrome_navigation_initiator::kOmniboxDefaultSearchEngine),
-      /*allow_reuse=*/false,
+      // TODO(crbug.com/594444108): Scope
+      // `PrerenderHostRegistry::FindAndTakePrerenderHostToReuse()` to
+      // compatible triggers, same-origin URLs, and matching prerender action
+      // types.
+      /*allow_reuse=*/features::kPrerender2ReuseSearchResultHost.Get(),
       /*navigation_ui_data=*/nullptr);
   return SearchPreloadSignalResult::kPrerenderTriggered;
 }
 
 void SearchPreloadPipeline::CancelPrerender() {
   prerender_handle_.reset();
+}
+
+std::unique_ptr<content::PrerenderHandle>
+SearchPreloadPipeline::TakePrerenderHandle() {
+  return std::move(prerender_handle_);
 }
 
 bool SearchPreloadPipeline::IsPrefetchAlive() const {

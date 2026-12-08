@@ -4,6 +4,9 @@
 
 #include "chrome/browser/preloading/search_preload/search_preload_pipeline_manager.h"
 
+#include <vector>
+
+#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/trace_event/trace_event.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
@@ -22,7 +25,9 @@
 #include "components/search_engines/template_url_service.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/preloading_data.h"
+#include "content/public/browser/prerender_handle.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 
 namespace {
 
@@ -294,13 +299,27 @@ SearchPreloadPipelineManager::TriggerPreloads(TriggerPreloadsData data) {
   std::optional<SearchPreloadSignalResult> signal_result_prerender =
       std::nullopt;
   if (data.prerender_url) {
-    // Unlike prefetch, we cancel the existing prerender and start new one if
-    // we have a signal for prerender. This behavior comes from DSE preload 1
-    // (`SearchPrefetchService`).
-    //
-    // TODO(https://crrev.com/421387697): Consider to use different policy.
+    // Keep references to existing prerender handles until `StartPrerender()`
+    // finishes when host reuse is enabled so that
+    // `PrerenderHostRegistry::FindAndTakePrerenderHostToReuse()` can reuse a
+    // previous `PrerenderHost` before it is destructed. When reuse is disabled,
+    // cancel them first so they do not count against the embedder prerender
+    // limit during `StartPrerender()`.
+    const bool can_reuse_prerender_host =
+        base::FeatureList::IsEnabled(features::kPrerender2ReuseHost) &&
+        features::kPrerender2ReuseSearchResultHost.Get();
+    std::vector<std::unique_ptr<content::PrerenderHandle>>
+        previous_prerender_handles;
     for (const auto& [key, value] : pipelines_) {
-      if (key != data.canonical_url) {
+      if (key == data.canonical_url) {
+        continue;
+      }
+
+      if (can_reuse_prerender_host) {
+        if (auto handle = value->TakePrerenderHandle()) {
+          previous_prerender_handles.push_back(std::move(handle));
+        }
+      } else {
         value->CancelPrerender();
       }
     }
