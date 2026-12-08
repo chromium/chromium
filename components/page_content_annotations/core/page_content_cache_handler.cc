@@ -4,8 +4,19 @@
 
 #include "components/page_content_annotations/core/page_content_cache_handler.h"
 
+#include <stdint.h>
+
+#include <memory>
+#include <optional>
+#include <set>
+#include <utility>
+
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/containers/flat_map.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/page_content_annotations/core/page_content_cache.h"
 #include "components/page_content_annotations/core/web_state_wrapper.h"
@@ -51,6 +62,7 @@ PageContentCacheHandler::~PageContentCacheHandler() = default;
 
 void PageContentCacheHandler::OnTabClosed(int64_t tab_id) {
   closed_tabs_.insert(tab_id);
+  last_extraction_times_.erase(tab_id);
   RecordExtractionAndCachingStatus(
       PageContentExtractionAndCachingStatus::kContentsDeletedOnTabClose);
   page_content_cache_->RemovePageContentForTab(tab_id);
@@ -62,15 +74,28 @@ void PageContentCacheHandler::OnTabCloseUndone(int64_t tab_id) {
   closed_tabs_.erase(tab_id);
 }
 
+void PageContentCacheHandler::UpdateTabId(int64_t old_tab_id,
+                                          int64_t new_tab_id) {
+  page_content_cache_->UpdateTabId(old_tab_id, new_tab_id);
+  if (old_tab_id == new_tab_id) {
+    return;
+  }
+  if (auto it = last_extraction_times_.find(old_tab_id);
+      it != last_extraction_times_.end()) {
+    const base::Time extraction_time = it->second;
+    last_extraction_times_.erase(it);
+    last_extraction_times_[new_tab_id] = extraction_time;
+  } else {
+    last_extraction_times_.erase(new_tab_id);
+  }
+}
+
 void PageContentCacheHandler::OnVisibilityChanged(
     std::optional<int64_t> tab_id,
     const WebStateWrapper& web_state,
     std::optional<optimization_guide::proto::PageContext> page_context,
     const base::Time& extraction_time) {
-  if (!tab_id || web_state.is_off_the_record || IsTabClosed(tab_id.value())) {
-    return;
-  }
-  if (web_state.visibility != PageContentVisibility::kHidden) {
+  if (!ShouldCachePageContent(tab_id, web_state, extraction_time)) {
     return;
   }
   if (!page_context) {
@@ -78,14 +103,15 @@ void PageContentCacheHandler::OnVisibilityChanged(
                                          kContentsNotAvailableWhenBackgrounded);
     return;
   }
+  last_extraction_times_[*tab_id] = extraction_time;
   // Even if background trigger is enabled, update the cache with available page
   // contents. This is to avoid losing context if tab was killed as soon as it
   // was hidden. If extraction succeeds, then cache would be updated again in
   // ProcessPageContentExtraction().
 
-  page_content_cache_->CachePageContent(*tab_id, web_state.last_committed_url,
-                                        web_state.navigation_timestamp,
-                                        extraction_time, *page_context);
+  page_content_cache_->CachePageContent(
+      *tab_id, web_state.last_committed_url, web_state.navigation_timestamp,
+      extraction_time, std::move(*page_context));
   RecordExtractionAndCachingStatus(PageContentExtractionAndCachingStatus::
                                        kContentsAvailableWhenBackgrounded);
 }
@@ -96,6 +122,7 @@ void PageContentCacheHandler::OnNewNavigation(
   if (!tab_id || web_state.is_off_the_record) {
     return;
   }
+  last_extraction_times_.erase(*tab_id);
   RecordExtractionAndCachingStatus(
       PageContentExtractionAndCachingStatus::kContentsDeletedOnTabUpdate);
   // Delete cached contents for the tab_id when page is updated.
@@ -105,25 +132,49 @@ void PageContentCacheHandler::OnNewNavigation(
 void PageContentCacheHandler::ProcessPageContentExtraction(
     std::optional<int64_t> tab_id,
     const WebStateWrapper& web_state,
-    const optimization_guide::proto::PageContext& page_context,
+    std::optional<optimization_guide::proto::PageContext> page_context,
     const base::Time& extraction_time) {
   if (!tab_id || web_state.is_off_the_record || IsTabClosed(tab_id.value())) {
+    CHECK(!ShouldCachePageContent(tab_id, web_state));
     return;
   }
 
   // This method only handles the case when extraction finishes when tab is
   // already backgrounded. We do not cache contents for active tab since it can
   // be extracted on demand.
+  CHECK_EQ(web_state.visibility == PageContentVisibility::kHidden,
+           ShouldCachePageContent(tab_id, web_state));
   if (web_state.visibility == PageContentVisibility::kHidden) {
+    CHECK(page_context);
     RecordExtractionAndCachingStatus(
         PageContentExtractionAndCachingStatus::kExtractionObservedInBackground);
-    page_content_cache_->CachePageContent(*tab_id, web_state.last_committed_url,
-                                          web_state.navigation_timestamp,
-                                          extraction_time, page_context);
+    last_extraction_times_[*tab_id] = extraction_time;
+    page_content_cache_->CachePageContent(
+        *tab_id, web_state.last_committed_url, web_state.navigation_timestamp,
+        extraction_time, std::move(*page_context));
   } else {
+    last_extraction_times_.erase(*tab_id);
     RecordExtractionAndCachingStatus(
         PageContentExtractionAndCachingStatus::kExtractionObservedInForeground);
   }
+}
+
+bool PageContentCacheHandler::ShouldCachePageContent(
+    std::optional<int64_t> tab_id,
+    const WebStateWrapper& web_state,
+    base::Time extraction_time) const {
+  if (!tab_id || web_state.is_off_the_record ||
+      web_state.visibility != PageContentVisibility::kHidden ||
+      IsTabClosed(*tab_id)) {
+    return false;
+  }
+  if (!extraction_time.is_null()) {
+    if (auto it = last_extraction_times_.find(*tab_id);
+        it != last_extraction_times_.end() && it->second == extraction_time) {
+      return false;
+    }
+  }
+  return true;
 }
 
 bool PageContentCacheHandler::IsTabClosed(int64_t tab_id) const {

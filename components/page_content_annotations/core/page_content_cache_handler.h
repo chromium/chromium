@@ -9,14 +9,15 @@
 
 #include <memory>
 #include <optional>
+#include <set>
 
-#include "base/scoped_observation.h"
+#include "base/containers/flat_map.h"
+#include "base/time/time.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/page_content_annotations/core/web_state_wrapper.h"
 
 namespace base {
 class FilePath;
-class TimeDelta;
 }  // namespace base
 
 namespace os_crypt_async {
@@ -45,6 +46,10 @@ class PageContentCacheHandler {
   // Called when a closed tab is undone.
   void OnTabCloseUndone(int64_t tab_id);
 
+  // Migrates any cached page content and tracking metadata from `old_tab_id` to
+  // `new_tab_id`. Both tab IDs must be positive.
+  void UpdateTabId(int64_t old_tab_id, int64_t new_tab_id);
+
   // Called when the visibility of a WebContents changes.
   void OnVisibilityChanged(
       std::optional<int64_t> tab_id,
@@ -56,11 +61,21 @@ class PageContentCacheHandler {
   void OnNewNavigation(std::optional<int64_t> tab_id,
                        const WebStateWrapper& web_state);
 
+  // `page_context` must be populated when
+  // `ShouldCachePageContent(tab_id, web_state)` is true, and may be
+  // `std::nullopt` otherwise.
   void ProcessPageContentExtraction(
       std::optional<int64_t> tab_id,
       const WebStateWrapper& web_state,
-      const optimization_guide::proto::PageContext& page_context,
+      std::optional<optimization_guide::proto::PageContext> page_context,
       const base::Time& extraction_time);
+
+  // Returns whether page content for `tab_id` and `web_state` (and, if
+  // non-null, `extraction_time`) should be cached. Callers can query this to
+  // avoid making unnecessary copies.
+  bool ShouldCachePageContent(std::optional<int64_t> tab_id,
+                              const WebStateWrapper& web_state,
+                              base::Time extraction_time = base::Time()) const;
 
   PageContentCache* page_content_cache() { return page_content_cache_.get(); }
 
@@ -72,6 +87,12 @@ class PageContentCacheHandler {
 
   // The set of tab IDs that are currently considered closed.
   std::set<int64_t> closed_tabs_;
+
+  // Maps tab ID to the extraction timestamp of the last page content write
+  // queued to `page_content_cache_`, used to skip redundant writes on repeat
+  // hides. Periodic TTL / max-tab eviction is not tracked, so an evicted tab
+  // will not be re-cached until its next navigation or refresh.
+  base::flat_map<int64_t, base::Time> last_extraction_times_;
 };
 
 }  // namespace page_content_annotations

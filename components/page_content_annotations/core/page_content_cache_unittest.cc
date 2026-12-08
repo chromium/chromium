@@ -8,6 +8,8 @@
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
 
 #include "base/files/scoped_temp_dir.h"
 #include "base/metrics/statistics_recorder.h"
@@ -15,11 +17,14 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "components/optimization_guide/core/optimization_guide_proto_util.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/browser/test_utils.h"
+#include "components/page_content_annotations/core/page_content_cache_handler.h"
+#include "components/page_content_annotations/core/web_state_wrapper.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -463,6 +468,225 @@ TEST_F(PageContentCacheTest, RecordPerformanceAndLatencyMetrics) {
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.PageContentCache.DeletePageContentOlderThanResult",
       true, 1);
+}
+
+class PageContentCacheHandlerTest : public testing::Test {
+ public:
+  void SetUp() override {
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    os_crypt_async_ = os_crypt_async::GetTestOSCryptAsyncForTesting();
+    handler_ = std::make_unique<PageContentCacheHandler>(
+        os_crypt_async_.get(), temp_dir_.GetPath(), base::Days(7));
+  }
+
+  void TearDown() override {
+    handler_.reset();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+  }
+
+ protected:
+  static constexpr char kStatusHistogram[] =
+      "OptimizationGuide.PageContentCache.ExtractionAndCachingStatus";
+  static constexpr char kAddResultHistogram[] =
+      "OptimizationGuide.PageContentCache.AddPageContentResult";
+  static constexpr int kExtractionObservedInForeground = 1;
+  static constexpr int kExtractionObservedInBackground = 2;
+  static constexpr int kContentsAvailableWhenBackgrounded = 3;
+
+  std::optional<std::string> GetCachedTitle(int64_t tab_id) {
+    base::test::TestFuture<
+        std::optional<optimization_guide::proto::PageContext>>
+        future;
+    handler_->page_content_cache()->GetPageContentForTab(tab_id,
+                                                         future.GetCallback());
+    auto cached = future.Take();
+    if (!cached) {
+      return std::nullopt;
+    }
+    return cached->annotated_page_content().main_frame_data().title();
+  }
+
+  WebStateWrapper MakeWebState(PageContentVisibility visibility,
+                               bool is_off_the_record = false) const {
+    return WebStateWrapper(is_off_the_record, GURL("https://example.com/"),
+                           base::Time::Now(), visibility);
+  }
+
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  base::ScopedTempDir temp_dir_;
+  std::unique_ptr<os_crypt_async::OSCryptAsync> os_crypt_async_;
+  std::unique_ptr<PageContentCacheHandler> handler_;
+};
+
+TEST_F(PageContentCacheHandlerTest, ShouldCachePageContent) {
+  const base::Time t1 = base::Time::Now();
+  const base::Time t2 = t1 + base::Seconds(1);
+  const WebStateWrapper hidden = MakeWebState(PageContentVisibility::kHidden);
+  const WebStateWrapper visible = MakeWebState(PageContentVisibility::kVisible);
+  const WebStateWrapper hidden_otr =
+      MakeWebState(PageContentVisibility::kHidden, /*is_off_the_record=*/true);
+
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden));
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, t1));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, visible));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, visible, t1));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(std::nullopt, hidden));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(std::nullopt, hidden, t1));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden_otr));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden_otr, t1));
+
+  // Closed tab is ineligible until close is undone.
+  handler_->OnTabClosed(1);
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden, t1));
+  handler_->OnTabCloseUndone(1);
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden));
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, t1));
+
+  // Once cached at t1, matching extraction_time returns false while omitted,
+  // null, or newer timestamps remain eligible.
+  handler_->OnVisibilityChanged(1, hidden, TestContent("v1"), t1);
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden));
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, base::Time()));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden, t1));
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, t2));
+}
+
+TEST_F(PageContentCacheHandlerTest, ProcessPageContentExtractionInForeground) {
+  base::HistogramTester histogram_tester;
+  const base::Time t1 = base::Time::Now();
+  const WebStateWrapper hidden = MakeWebState(PageContentVisibility::kHidden);
+  const WebStateWrapper visible = MakeWebState(PageContentVisibility::kVisible);
+
+  // Foreground extraction records telemetry without writing to the cache.
+  handler_->ProcessPageContentExtraction(1, visible, std::nullopt, t1);
+  EXPECT_EQ(GetCachedTitle(1), std::nullopt);
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kExtractionObservedInForeground, 1);
+  histogram_tester.ExpectTotalCount(kAddResultHistogram, 0);
+
+  // Foreground extraction clears any previously cached timestamp so a later
+  // hide with the same timestamp re-caches.
+  handler_->OnVisibilityChanged(1, hidden, TestContent("v1"), t1);
+  EXPECT_EQ(GetCachedTitle(1), "v1");
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden, t1));
+
+  handler_->ProcessPageContentExtraction(1, visible, std::nullopt, t1);
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, t1));
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kExtractionObservedInForeground, 2);
+
+  handler_->OnVisibilityChanged(1, hidden, TestContent("v2"), t1);
+  EXPECT_EQ(GetCachedTitle(1), "v2");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 2);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 2);
+}
+
+TEST_F(PageContentCacheHandlerTest,
+       OnVisibilityChangedSkipsDuplicateTimestamp) {
+  base::HistogramTester histogram_tester;
+  const base::Time t1 = base::Time::Now();
+  const base::Time t2 = t1 + base::Seconds(1);
+  const WebStateWrapper hidden = MakeWebState(PageContentVisibility::kHidden);
+  const WebStateWrapper visible = MakeWebState(PageContentVisibility::kVisible);
+
+  handler_->OnVisibilityChanged(1, hidden, TestContent("v1"), t1);
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden, t1));
+  EXPECT_EQ(GetCachedTitle(1), "v1");
+
+  // Repeat hide with the same timestamp is skipped.
+  handler_->OnVisibilityChanged(1, hidden, TestContent("dup"), t1);
+  EXPECT_EQ(GetCachedTitle(1), "v1");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 1);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 1);
+
+  // Newer extraction timestamp updates the cached entry.
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, t2));
+  handler_->OnVisibilityChanged(1, hidden, TestContent("v2"), t2);
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, t1));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden, t2));
+  EXPECT_EQ(GetCachedTitle(1), "v2");
+
+  // New navigation clears tracking so hiding re-caches.
+  handler_->OnNewNavigation(1, visible);
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, t2));
+  handler_->OnVisibilityChanged(1, hidden, TestContent("v3"), t2);
+  EXPECT_EQ(GetCachedTitle(1), "v3");
+
+  // Tab close + undo clears tracking so hiding re-caches.
+  handler_->OnTabClosed(1);
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden));
+  handler_->OnTabCloseUndone(1);
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, t2));
+  handler_->OnVisibilityChanged(1, hidden, TestContent("v4"), t2);
+  EXPECT_EQ(GetCachedTitle(1), "v4");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 4);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 4);
+}
+
+TEST_F(PageContentCacheHandlerTest,
+       BackgroundExtractionThenHideSkipsDuplicateWrite) {
+  base::HistogramTester histogram_tester;
+  const base::Time t1 = base::Time::Now();
+  const WebStateWrapper hidden = MakeWebState(PageContentVisibility::kHidden);
+
+  handler_->ProcessPageContentExtraction(1, hidden, TestContent("bg"), t1);
+  EXPECT_FALSE(handler_->ShouldCachePageContent(1, hidden, t1));
+  EXPECT_EQ(GetCachedTitle(1), "bg");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kExtractionObservedInBackground, 1);
+
+  handler_->OnVisibilityChanged(1, hidden, TestContent("dup"), t1);
+  EXPECT_EQ(GetCachedTitle(1), "bg");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 0);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 1);
+}
+
+TEST_F(PageContentCacheHandlerTest, UpdateTabIdMigratesTimestampTracking) {
+  base::HistogramTester histogram_tester;
+  const base::Time t1 = base::Time::Now();
+  const base::Time t2 = t1 + base::Seconds(1);
+  const WebStateWrapper hidden = MakeWebState(PageContentVisibility::kHidden);
+
+  handler_->OnVisibilityChanged(1, hidden, TestContent("t1"), t1);
+  EXPECT_EQ(GetCachedTitle(1), "t1");
+
+  // Migrate 1 -> 2: duplicate hide on tab 2 is skipped.
+  handler_->UpdateTabId(1, 2);
+  EXPECT_TRUE(handler_->ShouldCachePageContent(1, hidden, t1));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(2, hidden, t1));
+  handler_->OnVisibilityChanged(2, hidden, TestContent("dup"), t1);
+  EXPECT_EQ(GetCachedTitle(1), std::nullopt);
+  EXPECT_EQ(GetCachedTitle(2), "t1");
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 1);
+
+  // Self-update is a no-op.
+  handler_->UpdateTabId(2, 2);
+  EXPECT_FALSE(handler_->ShouldCachePageContent(2, hidden, t1));
+  EXPECT_EQ(GetCachedTitle(2), "t1");
+
+  // Migrating an untracked tab into 2 clears the stale entry for 2.
+  handler_->UpdateTabId(3, 2);
+  EXPECT_TRUE(handler_->ShouldCachePageContent(2, hidden, t1));
+  EXPECT_EQ(GetCachedTitle(2), std::nullopt);
+  handler_->OnVisibilityChanged(2, hidden, TestContent("t2"), t1);
+  EXPECT_EQ(GetCachedTitle(2), "t2");
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 2);
+
+  // Migrating a tracked tab into another tracked tab replaces the target's
+  // tracked timestamp.
+  handler_->OnVisibilityChanged(4, hidden, TestContent("t4"), t2);
+  handler_->UpdateTabId(4, 2);
+  EXPECT_TRUE(handler_->ShouldCachePageContent(4, hidden, t2));
+  EXPECT_TRUE(handler_->ShouldCachePageContent(2, hidden, t1));
+  EXPECT_FALSE(handler_->ShouldCachePageContent(2, hidden, t2));
+  EXPECT_EQ(GetCachedTitle(4), std::nullopt);
+  EXPECT_EQ(GetCachedTitle(2), "t4");
 }
 
 }  // namespace page_content_annotations

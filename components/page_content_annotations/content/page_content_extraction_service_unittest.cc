@@ -4,23 +4,48 @@
 
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
 
+#include <stdint.h>
+
+#include <memory>
 #include <optional>
+#include <string>
+#include <utility>
 
 #include "base/callback_list.h"
+#include "base/command_line.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/metrics/statistics_recorder.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "components/feature_engagement/test/mock_tracker.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
+#include "components/optimization_guide/core/optimization_guide_proto_util.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/browser/test_utils.h"
+#include "components/page_content_annotations/content/annotate_page_content_request.h"
+#include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
+#include "components/page_content_annotations/core/page_content_annotations_switches.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace page_content_annotations {
 
@@ -325,7 +350,7 @@ TEST_F(PageContentExtractionServiceTest,
   apc->data.mutable_main_frame_data()->set_title("Extracted title");
   service.OnPageContentExtracted(web_contents()->GetPrimaryPage(), apc,
                                  /*screenshot_data=*/{},
-                                 /*tab_id=*/std::nullopt);
+                                 /*tab_id=*/std::nullopt, base::Time::Now());
 
   EXPECT_EQ(1, notification_count);
   EXPECT_EQ(&web_contents()->GetPrimaryPage(), notified_page);
@@ -340,8 +365,215 @@ TEST_F(PageContentExtractionServiceTest,
 
   service.OnPageContentExtracted(web_contents()->GetPrimaryPage(), apc,
                                  /*screenshot_data=*/{},
-                                 /*tab_id=*/std::nullopt);
+                                 /*tab_id=*/std::nullopt, base::Time::Now());
   EXPECT_EQ(1, notification_count);
+}
+
+class PageContentExtractionServiceCacheTest
+    : public content::RenderViewHostTestHarness {
+ public:
+  PageContentExtractionServiceCacheTest()
+      : content::RenderViewHostTestHarness(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        /*enabled_features=*/
+        {{features::kPageContentCache,
+          {{"page_content_cache_use_user_engagement", "false"}}},
+         {features::kAnnotatedPageContentExtraction,
+          {{"capture_delay", "0s"}, {"triggering_mode", "on_load"}}}},
+        /*disabled_features=*/
+        {features::kPageContentExtractionUsingPageSettledMonitor});
+  }
+
+  void SetUp() override {
+    content::RenderViewHostTestHarness::SetUp();
+    scoped_command_line_.GetProcessCommandLine()->AppendSwitch(
+        switches::kPageContentAnnotationsSkipFCPWaitForTesting);
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    os_crypt_async_ = os_crypt_async::GetTestOSCryptAsyncForTesting();
+    service_ = std::make_unique<PageContentExtractionService>(
+        os_crypt_async_.get(), temp_dir_.GetPath(), &mock_tracker_);
+    ASSERT_TRUE(service_->IsOnDiskCacheEnabled());
+
+    tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(), &tab_);
+    request_ = std::make_unique<AnnotatedPageContentRequest>(
+        tab_, web_contents(), *service_,
+        base::BindRepeating(
+            [](PageContentExtractionServiceCacheTest* test,
+               content::WebContents&, const FetchPageContextOptions&,
+               std::unique_ptr<FetchPageProgressListener>,
+               FetchPageContextResultCallback callback) {
+              auto result = std::make_unique<FetchPageContextResult>();
+              optimization_guide::AIPageContentResult page_content;
+              page_content.proto.set_version(
+                  optimization_guide::kAnnotatedPageContentVersion);
+              page_content.proto.mutable_main_frame_data()->set_title(
+                  test->next_title_);
+              result->annotated_page_content_result =
+                  PageContentResultWithEndTime(std::move(page_content));
+              std::move(callback).Run(std::move(result));
+            },
+            base::Unretained(this)),
+        base::BindRepeating(
+            [](PageContentExtractionServiceCacheTest* test,
+               content::WebContents*) { return test->current_tab_id_; },
+            base::Unretained(this)));
+  }
+
+  void TearDown() override {
+    request_.reset();
+    service_.reset();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    os_crypt_async_.reset();
+    content::RenderViewHostTestHarness::TearDown();
+  }
+
+ protected:
+  static constexpr char kStatusHistogram[] =
+      "OptimizationGuide.PageContentCache.ExtractionAndCachingStatus";
+  static constexpr char kAddResultHistogram[] =
+      "OptimizationGuide.PageContentCache.AddPageContentResult";
+  static constexpr int kExtractionObservedInForeground = 1;
+  static constexpr int kExtractionObservedInBackground = 2;
+  static constexpr int kContentsAvailableWhenBackgrounded = 3;
+
+  void NavigateAndWaitForExtraction(const GURL& url) {
+    base::StatisticsRecorder::HistogramWaiter waiter(
+        "OptimizationGuide.PageContentExtraction.TriggerSource");
+    auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+        url, web_contents());
+    navigation->Start();
+    navigation->Commit();
+    waiter.Wait();
+  }
+
+  std::optional<std::string> GetCachedTitle(int64_t tab_id) {
+    base::test::TestFuture<
+        std::optional<optimization_guide::proto::PageContext>>
+        future;
+    service_->GetPageContentFromOnDiskCache(tab_id, future.GetCallback());
+    auto cached = future.Take();
+    if (!cached) {
+      return std::nullopt;
+    }
+    return cached->annotated_page_content().main_frame_data().title();
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  base::test::ScopedCommandLine scoped_command_line_;
+  base::ScopedTempDir temp_dir_;
+  std::unique_ptr<os_crypt_async::OSCryptAsync> os_crypt_async_;
+  feature_engagement::test::MockTracker mock_tracker_;
+  std::unique_ptr<PageContentExtractionService> service_;
+  tabs::MockTabInterface tab_;
+  std::optional<int64_t> current_tab_id_ = 1;
+  std::string next_title_ = "title 1";
+  std::unique_ptr<AnnotatedPageContentRequest> request_;
+};
+
+TEST_F(PageContentExtractionServiceCacheTest,
+       ForegroundExtractionAndVisibilityChangeCaching) {
+  base::HistogramTester histogram_tester;
+
+  // Visibility changes before any navigation commits do not crash and do not
+  // cache.
+  ASSERT_TRUE(web_contents()->GetController().IsInitialNavigation());
+  web_contents()->WasHidden();
+  EXPECT_EQ(GetCachedTitle(1), std::nullopt);
+  histogram_tester.ExpectTotalCount(kAddResultHistogram, 0);
+
+  web_contents()->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+
+  NavigateAndWaitForExtraction(GURL("https://example.com/1"));
+  EXPECT_EQ(GetCachedTitle(1), std::nullopt);
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kExtractionObservedInForeground, 1);
+  histogram_tester.ExpectTotalCount(kAddResultHistogram, 0);
+
+  // Null `web_contents` is a no-op.
+  service_->OnVisibilityChanged(1, /*web_contents=*/nullptr,
+                                content::Visibility::HIDDEN);
+  EXPECT_EQ(GetCachedTitle(1), std::nullopt);
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 0);
+  histogram_tester.ExpectTotalCount(kAddResultHistogram, 0);
+
+  // Hiding caches once; repeat hides skip duplicate writes.
+  web_contents()->WasHidden();
+  EXPECT_EQ(GetCachedTitle(1), "title 1");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 1);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 1);
+
+  web_contents()->WasOccluded();
+  web_contents()->WasHidden();
+  web_contents()->WasShown();
+  web_contents()->WasHidden();
+  EXPECT_EQ(GetCachedTitle(1), "title 1");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 1);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 1);
+
+  // A new navigation resets tracking and re-caches on the next hide.
+  web_contents()->WasShown();
+  next_title_ = "title 2";
+  NavigateAndWaitForExtraction(GURL("https://example.com/2"));
+  EXPECT_EQ(GetCachedTitle(1), std::nullopt);
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kExtractionObservedInForeground, 2);
+
+  web_contents()->WasHidden();
+  EXPECT_EQ(GetCachedTitle(1), "title 2");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 2);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 2);
+}
+
+TEST_F(PageContentExtractionServiceCacheTest,
+       BackgroundExtractionThenShowAndHideSkipsRewrite) {
+  base::HistogramTester histogram_tester;
+  // Advance mock time between extraction timestamp capture and caching inside
+  // `OnPageContentExtracted` to verify we match the cached timestamp rather
+  // than calling `base::Time::Now()`.
+  base::CallbackListSubscription sub = service_->Subscribe(
+      base::BindLambdaForTesting([&](content::Page&, const PageContent&) {
+        task_environment()->AdvanceClock(base::Seconds(1));
+      }));
+  next_title_ = "bg title";
+  web_contents()->WasHidden();
+  NavigateAndWaitForExtraction(GURL("https://example.com/bg"));
+
+  EXPECT_EQ(GetCachedTitle(1), "bg title");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kExtractionObservedInBackground, 1);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 1);
+
+  web_contents()->WasShown();
+  web_contents()->WasHidden();
+  EXPECT_EQ(GetCachedTitle(1), "bg title");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 0);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 1);
+}
+
+TEST_F(PageContentExtractionServiceCacheTest, UpdateTabIdSkipsDuplicateHide) {
+  base::HistogramTester histogram_tester;
+  web_contents()->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  NavigateAndWaitForExtraction(GURL("https://example.com/1"));
+
+  web_contents()->WasHidden();
+  EXPECT_EQ(GetCachedTitle(1), "title 1");
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 1);
+
+  service_->UpdateTabId(1, 2);
+  current_tab_id_ = 2;
+  web_contents()->WasShown();
+  web_contents()->WasHidden();
+  EXPECT_EQ(GetCachedTitle(1), std::nullopt);
+  EXPECT_EQ(GetCachedTitle(2), "title 1");
+  histogram_tester.ExpectBucketCount(kStatusHistogram,
+                                     kContentsAvailableWhenBackgrounded, 1);
+  histogram_tester.ExpectUniqueSample(kAddResultHistogram, true, 1);
 }
 
 }  // namespace

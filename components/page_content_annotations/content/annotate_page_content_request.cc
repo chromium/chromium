@@ -680,7 +680,7 @@ void AnnotatedPageContentRequest::OnPageContextFetched(
     // extraction, which may require storing the result to `cached_content_`.
     page_content_extraction_service_->OnPageContentExtracted(
         web_contents()->GetPrimaryPage(), page_content.value(), screenshot_data,
-        get_tab_id_callback_.Run(web_contents()));
+        get_tab_id_callback_.Run(web_contents()), extraction_time);
     ResolveAllCallbacksWith(/*result=*/std::nullopt);
     return;
   }
@@ -700,7 +700,7 @@ void AnnotatedPageContentRequest::OnPageContextFetched(
   page_content_extraction_service_->OnPageContentExtracted(
       web_contents()->GetPrimaryPage(), cached_content_->page_content,
       cached_content_->screenshot_data,
-      get_tab_id_callback_.Run(web_contents()));
+      get_tab_id_callback_.Run(web_contents()), extraction_time);
 
   RecordAnnotatedPageContentMetrics(cached_content_->page_content->data);
 
@@ -853,6 +853,10 @@ AnnotatedPageContentRequest::GetCachedContentAndEligibility(bool log_metrics) {
         cached_content_.has_value());
   }
   return cached_content_;
+}
+
+base::Time AnnotatedPageContentRequest::GetCachedExtractionTimestamp() const {
+  return cached_content_ ? cached_content_->extraction_timestamp : base::Time();
 }
 
 std::optional<bool> AnnotatedPageContentRequest::GetServerUploadEligibility() {

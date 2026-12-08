@@ -20,6 +20,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/supports_user_data.h"
+#include "base/time/time.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/page_content_annotations/content/producer.h"
@@ -288,14 +289,16 @@ class PageContentExtractionService : public KeyedService,
 
  protected:
   // Invoked when `page_content` (either the APC for a non-PDF page or the PDF
-  // text for a PDF page) is extracted for `page`. Notifies observers and
-  // `Producer<PageContent>` subscribers and, if enabled for non-PDF pages,
-  // updates the on-disk cache using `tab_id` and `screenshot_data`.
+  // text for a PDF page) is extracted for `page` at `extraction_time`. Notifies
+  // observers and `Producer<PageContent>` subscribers and, if enabled for
+  // non-PDF pages, updates the on-disk cache using `tab_id`, `screenshot_data`,
+  // and `extraction_time`.
   virtual void OnPageContentExtracted(
       content::Page& page,
       PageContent page_content,
       const std::vector<uint8_t>& screenshot_data,
-      std::optional<int64_t> tab_id);
+      std::optional<int64_t> tab_id,
+      base::Time extraction_time);
 
  private:
   friend class AnnotatedPageContentRequest;

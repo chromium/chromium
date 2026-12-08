@@ -77,9 +77,10 @@ class TestPageContentExtractionService : public PageContentExtractionService {
   void OnPageContentExtracted(content::Page& page,
                               PageContent page_content,
                               const std::vector<uint8_t>& screenshot_data,
-                              std::optional<int64_t> tab_id) override {
+                              std::optional<int64_t> tab_id,
+                              base::Time extraction_time) override {
     PageContentExtractionService::OnPageContentExtracted(
-        page, page_content, screenshot_data, tab_id);
+        page, page_content, screenshot_data, tab_id, extraction_time);
     extraction_count_++;
     if (RefCountedPDFTextPtr pdf_text_ptr =
             GetPDFTextPtrFromPageContent(page_content)) {
@@ -87,7 +88,7 @@ class TestPageContentExtractionService : public PageContentExtractionService {
     } else {
       last_extracted_content_ = ExtractedPageContentResult(
           GetAnnotatedPageContentPtrFromPageContent(std::move(page_content)),
-          base::Time::Now(), false, screenshot_data);
+          extraction_time, false, screenshot_data);
     }
 
     if (quit_closure_) {

@@ -219,7 +219,8 @@ void PageContentExtractionService::OnPageContentExtracted(
     content::Page& page,
     PageContent page_content,
     const std::vector<uint8_t>& screenshot_data,
-    std::optional<int64_t> tab_id) {
+    std::optional<int64_t> tab_id,
+    base::Time extraction_time) {
   for (auto& observer : observers_) {
     observer.OnPageContentExtracted(page, page_content);
   }
@@ -246,11 +247,14 @@ void PageContentExtractionService::OnPageContentExtracted(
     return;
   }
 
+  const WebStateWrapper web_state = ToWebStateWrapper(web_contents);
+  std::optional<optimization_guide::proto::PageContext> page_context;
+  if (page_content_cache_handler_->ShouldCachePageContent(tab_id, web_state)) {
+    page_context = ToPageContext(annotated_page_content_ptr->data, web_contents,
+                                 screenshot_data);
+  }
   page_content_cache_handler_->ProcessPageContentExtraction(
-      tab_id, ToWebStateWrapper(web_contents),
-      ToPageContext(annotated_page_content_ptr->data, web_contents,
-                    screenshot_data),
-      base::Time::Now());
+      tab_id, web_state, std::move(page_context), extraction_time);
 }
 
 std::optional<ExtractedPageContentResult>
@@ -329,8 +333,7 @@ void PageContentExtractionService::OnTabCloseUndone(int64_t tab_id) {
 void PageContentExtractionService::UpdateTabId(int64_t old_tab_id,
                                                int64_t new_tab_id) {
   if (is_page_content_cache_enabled_) {
-    page_content_cache_handler_->page_content_cache()->UpdateTabId(old_tab_id,
-                                                                   new_tab_id);
+    page_content_cache_handler_->UpdateTabId(old_tab_id, new_tab_id);
   }
 }
 
@@ -348,15 +351,28 @@ void PageContentExtractionService::OnVisibilityChanged(
     return;
   }
 
+  const base::Time extraction_time = request->GetCachedExtractionTimestamp();
+  if (extraction_time.is_null()) {
+    return;
+  }
+
+  const WebStateWrapper web_state = ToWebStateWrapper(web_contents);
+  if (!page_content_cache_handler_->ShouldCachePageContent(tab_id, web_state,
+                                                           extraction_time)) {
+    return;
+  }
+
   std::optional<ExtractedPageContentResult> extracted_result =
       request->GetCachedContentAndEligibility(/*log_metrics=*/false);
-  if (extracted_result) {
-    page_content_cache_handler_->OnVisibilityChanged(
-        tab_id, ToWebStateWrapper(web_contents),
-        ToPageContext(extracted_result->page_content->data, web_contents,
-                      std::move(extracted_result->screenshot_data)),
-        extracted_result->extraction_timestamp);
+  if (!extracted_result) {
+    return;
   }
+
+  page_content_cache_handler_->OnVisibilityChanged(
+      tab_id, web_state,
+      ToPageContext(extracted_result->page_content->data, web_contents,
+                    extracted_result->screenshot_data),
+      extracted_result->extraction_timestamp);
 }
 
 void PageContentExtractionService::OnNewNavigation(

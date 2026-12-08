@@ -86,7 +86,7 @@ class TestPageContentExtractionService : public PageContentExtractionService {
     auto apc_ptr =
         base::MakeRefCounted<RefCountedAnnotatedPageContent>(std::move(apc));
     OnPageContentExtracted(contents->GetPrimaryPage(), std::move(apc_ptr),
-                           /*screenshot_data=*/{}, tab_id);
+                           /*screenshot_data=*/{}, tab_id, base::Time::Now());
     return tab_id;
   }
 };

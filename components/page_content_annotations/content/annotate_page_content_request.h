@@ -15,6 +15,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/types/expected.h"
 #include "components/content_extraction/content/browser/inner_text.h"
@@ -118,6 +119,10 @@ class AnnotatedPageContentRequest : public content::WebContentsObserver {
   // for PDFs, the text extraction result is never cached).
   std::optional<ExtractedPageContentResult> GetCachedContentAndEligibility(
       bool log_metrics = true);
+
+  // Returns the extraction timestamp of the currently cached page content, or
+  // a null `base::Time` if no content is cached.
+  base::Time GetCachedExtractionTimestamp() const;
 
   // Returns whether the cached APC for `page` is eligible for server upload.
   // Will return nullopt if not available.
