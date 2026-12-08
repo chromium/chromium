@@ -48,6 +48,9 @@ void OpenGlicSettingsPageWithPromo(Profile* profile,
     browser = waap::CreateBrowserWindowAndRecordCreationSource(
         BrowserWindowCreateParams(profile, /*from_user_gesture=*/true),
         waap::NewWindowCreationSource::kNewEmptyWindow);
+    if (!browser) {
+      return;
+    }
   }
 
   const bool show_promo_bubble =

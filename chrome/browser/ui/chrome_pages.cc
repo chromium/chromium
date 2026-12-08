@@ -315,15 +315,17 @@ void ShowSiteSettingsFileSystemImpl(BrowserWindowInterface* browser,
   Navigate(&params);
 }
 
+// Returns an existing tabbed browser or creates one. Returns nullptr if none
+// exists and browser window creation is disallowed.
 BrowserWindowInterface* GetOrCreateBrowserForProfile(Profile* profile) {
   BrowserWindowInterface* browser =
       ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser();
-  if (!browser) {
-    return waap::CreateBrowserWindowAndRecordCreationSource(
-        BrowserWindowCreateParams(profile, true),
-        waap::NewWindowCreationSource::kNewEmptyWindow);
+  if (browser) {
+    return browser;
   }
-  return browser;
+  return waap::CreateBrowserWindowAndRecordCreationSource(
+      BrowserWindowCreateParams(profile, true),
+      waap::NewWindowCreationSource::kNewEmptyWindow);
 }
 
 }  // namespace
@@ -489,7 +491,9 @@ void ShowSettingsSubPageForProfile(Profile* profile,
   DCHECK(!chromeos::settings::IsOSSettingsSubPage(sub_page)) << sub_page;
 #endif
   BrowserWindowInterface* browser = GetOrCreateBrowserForProfile(profile);
-  ShowSettingsSubPageInTabbedBrowser(browser, sub_page);
+  if (browser) {
+    ShowSettingsSubPageInTabbedBrowser(browser, sub_page);
+  }
 }
 
 void ShowSettingsSubPageInTabbedBrowser(BrowserWindowInterface* browser,
@@ -506,7 +510,9 @@ void ShowSettingsSubPageInTabbedBrowser(BrowserWindowInterface* browser,
 void ShowPageWithPromoForProfile(Profile* profile,
                                  ShowPromoInPage::Params promo_params) {
   BrowserWindowInterface* browser = GetOrCreateBrowserForProfile(profile);
-  ShowPromoInPage::Start(browser, std::move(promo_params));
+  if (browser) {
+    ShowPromoInPage::Start(browser, std::move(promo_params));
+  }
 }
 
 void ShowContentSettingsExceptions(BrowserWindowInterface* browser,
@@ -743,8 +749,10 @@ void ShowEnterpriseManagementPageInTabbedBrowser(
 
 void ShowSharedTabGroupActivity(Profile* profile) {
   auto* browser = GetOrCreateBrowserForProfile(profile);
-  ShowSingletonTab(browser,
-                   GURL(data_sharing::features::kActivityLogsURL.Get()));
+  if (browser) {
+    ShowSingletonTab(browser,
+                     GURL(data_sharing::features::kActivityLogsURL.Get()));
+  }
 }
 
 #if !BUILDFLAG(IS_ANDROID)

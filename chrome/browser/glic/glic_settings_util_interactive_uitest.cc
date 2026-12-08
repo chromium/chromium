@@ -8,14 +8,20 @@
 #include "chrome/browser/compose/compose_enabling.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
+#include "components/policy/core/common/policy_pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/user_education/common/user_education_features.h"
 #include "content/public/test/browser_test.h"
@@ -126,6 +132,26 @@ class GlicSettingsUtilUiTest
 
 IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, OpenSettings) {
   RunTestSequence(VerifyOpensGlicSettings(glic::OpenGlicSettingsPage));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, RejectsIneligiblePromoWindow) {
+  Profile* profile = browser()->GetProfile();
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser(profile);
+  CloseBrowserSynchronously(browser());
+  IncognitoModePrefs::SetAvailability(
+      profile->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+  ASSERT_EQ(BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable,
+            GetBrowserWindowCreationStatusForProfile(*profile));
+  const int tab_count = incognito_browser->GetTabStripModel()->count();
+
+  glic::OpenGlicOsToggleSetting(profile);
+
+  EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(tab_count, incognito_browser->GetTabStripModel()->count());
+  // Check promo eligibility after the request so the probe doesn't consume a
+  // badge impression before the call under test.
+  EXPECT_TRUE(
+      UserEducationService::MaybeShowNewBadge(profile, features::kGlic));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, OpenOsToggleSetting) {

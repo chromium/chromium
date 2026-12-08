@@ -20,9 +20,9 @@
 
 void ShowSingletonTab(Profile* profile, const GURL& url) {
   chrome::ScopedTabbedBrowserDisplayer displayer(profile);
-  NavigateParams params(
-      GetSingletonTabNavigateParams(displayer.browser_window_interface(), url));
-  Navigate(&params);
+  if (auto* browser = displayer.browser_window_interface()) {
+    ShowSingletonTab(browser, url);
+  }
 }
 
 void ShowSingletonTab(BrowserWindowInterface* browser, const GURL& url) {
@@ -35,10 +35,9 @@ void ShowSingletonTabOverwritingNTP(
     const GURL& url,
     NavigateParams::PathBehavior path_behavior) {
   chrome::ScopedTabbedBrowserDisplayer displayer(profile);
-  NavigateParams params(
-      GetSingletonTabNavigateParams(displayer.browser_window_interface(), url));
-  params.path_behavior = path_behavior;
-  ShowSingletonTabOverwritingNTP(&params);
+  if (auto* browser = displayer.browser_window_interface()) {
+    ShowSingletonTabOverwritingNTP(browser, url, path_behavior);
+  }
 }
 
 void ShowSingletonTabOverwritingNTP(

@@ -288,9 +288,11 @@ bool AdjustNavigateParamsForURL(NavigateParams* params) {
     params->disposition = ui::mojom::WindowOpenDisposition::kSingletonTab;
     params->browser = GetOrCreateBrowser(
         profile, params->user_gesture, params->should_trigger_session_restore);
+    if (!params->browser) {
+      return false;
+    }
 #if BUILDFLAG(IS_CHROMEOS)
-    if (!params->browser ||
-        IsBrowserNavigationBlockedByLockedState(params->browser)) {
+    if (IsBrowserNavigationBlockedByLockedState(params->browser)) {
       params->browser = nullptr;
       return false;
     }
