@@ -13,7 +13,8 @@ namespace ukm {
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
-// Update tools/metrics/histograms/enums.xml when new entries are added.
+// Update tools/metrics/histograms/metadata/ukm/enums.xml when new entries are
+// added.
 enum class DroppedDataReason {
   NOT_DROPPED = 0,
   RECORDING_DISABLED = 1,
@@ -31,9 +32,10 @@ enum class DroppedDataReason {
   MSBB_CONSENT_DISABLED = 12,
   APPS_CONSENT_DISABLED = 13,
   EXTENSION_URL_INVALID = 14,
-  // Captures dropped entries due to UkmReduceAddEntryIPC feature.
-  RECORDING_DISABLED_REDUCE_ADDENTRYIPC = 15,
-  NUM_DROPPED_DATA_REASONS
+  // Not used anymore:
+  // RECORDING_DISABLED_REDUCE_ADDENTRYIPC = 15,
+  // Must stay one greater than the highest value above, retired ones included.
+  NUM_DROPPED_DATA_REASONS = 16
 };
 
 void METRICS_EXPORT RecordDroppedEntry(uint64_t event_hash,

@@ -1,11 +1,10 @@
-
 // Copyright 2023 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
 #include "services/metrics/ukm_recorder_factory_impl.h"
+
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
-#include "services/metrics/public/cpp/ukm_recorder_client_interface_registry.h"
 #include "services/metrics/ukm_recorder_interface.h"
 
 namespace metrics {
@@ -28,15 +27,8 @@ void UkmRecorderFactoryImpl::Create(
 }
 
 void UkmRecorderFactoryImpl::CreateUkmRecorder(
-    mojo::PendingReceiver<ukm::mojom::UkmRecorderInterface> receiver,
-    mojo::PendingRemote<ukm::mojom::UkmRecorderClientInterface> client_remote) {
+    mojo::PendingReceiver<ukm::mojom::UkmRecorderInterface> receiver) {
   metrics::UkmRecorderInterface::Create(ukm_recorder_, std::move(receiver));
-  // |client_remote| is null when kUkmReduceAddEntryIPC feature is disabled and
-  // thus UkmRecorderClientInterface is not attached.
-  if (client_remote.is_valid()) {
-    metrics::UkmRecorderClientInterfaceRegistry::AddClientToCurrentRegistry(
-        std::move(client_remote));
-  }
 }
 
 }  // namespace metrics

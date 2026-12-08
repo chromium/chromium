@@ -163,7 +163,6 @@ source_set("unit_tests") {
     "//components/sync_preferences:test_support",
     "//components/variations",
     "//net:test_support",
-    "//services/metrics",
     "//services/metrics/public/cpp:test_support",
     "//services/metrics/public/cpp:ukm_builders",
     "//testing/gtest",

@@ -35,7 +35,6 @@
 #include "components/ukm/ukm_recorder_impl.h"
 #include "components/ukm/ukm_rotation_scheduler.h"
 #include "services/metrics/public/cpp/delegating_ukm_recorder.h"
-#include "services/metrics/public/cpp/ukm_recorder_client_interface_registry.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "third_party/metrics_proto/ukm/report.pb.h"
 #include "third_party/metrics_proto/ukm/web_features.pb.h"
@@ -238,13 +237,10 @@ UkmService::UkmService(PrefService* pref_service,
                        metrics::MetricsServiceClient* client,
                        std::unique_ptr<metrics::UkmDemographicMetricsProvider>
                            demographics_provider)
-    : recorder_client_registry_(
-          std::make_unique<metrics::UkmRecorderClientInterfaceRegistry>()),
-      pref_service_(pref_service),
+    : pref_service_(pref_service),
       client_(client),
       demographics_provider_(std::move(demographics_provider)),
-      reporting_service_(client, pref_service, &logs_event_manager_),
-      task_runner_(base::SequencedTaskRunner::GetCurrentDefault()) {
+      reporting_service_(client, pref_service, &logs_event_manager_) {
   DCHECK(pref_service_);
   DCHECK(client_);
 
@@ -542,22 +538,6 @@ void UkmService::RegisterPrefs(PrefRegistrySimple* registry) {
 bool UkmService::ShouldUseMetricsConsentRestructure() const {
   return metrics::MetricsReportingChoiceService::
       ShouldUseMetricsConsentRestructure();
-}
-
-void UkmService::OnRecorderParametersChanged() {
-  task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(&UkmService::OnRecorderParametersChangedImpl,
-                                self_ptr_factory_.GetWeakPtr()));
-}
-
-void UkmService::OnRecorderParametersChangedImpl() {
-  auto params = mojom::UkmRecorderParameters::New();
-  params->is_enabled = recording_enabled();
-
-  std::set<uint64_t> events = GetObservedEventHashes();
-  params->event_hash_bypass_list.insert(params->event_hash_bypass_list.end(),
-                                        events.begin(), events.end());
-  recorder_client_registry_->SetRecorderParameters(std::move(params));
 }
 
 void UkmService::StartInitTask() {

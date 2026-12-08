@@ -12,7 +12,7 @@ namespace blink {
 
 // Class used to mock the UKM recorder living in the browser process and being
 // served UKM events over Mojo. When instantiated, this class will register
-// itself as the Mojo interface for the UkmRecorderInterface in the
+// itself as the Mojo interface for the UkmRecorderFactory in the
 // BrowserInterfaceBroker. It will then forward UKM logging events to a
 // TestUkmRecorder instance it owns and make it available for validation.
 // Consumers of this class should make sure to instantiate it before any other
@@ -28,10 +28,8 @@ class ScopedFakeUkmRecorder : public ukm::mojom::UkmRecorderInterface,
   void UpdateSourceURL(int64_t source_id, const std::string& url) override;
 
   // ukm::mojom::UkmRecorderFactory:
-  void CreateUkmRecorder(
-      mojo::PendingReceiver<ukm::mojom::UkmRecorderInterface> receiver,
-      mojo::PendingRemote<ukm::mojom::UkmRecorderClientInterface> client_remote)
-      override;
+  void CreateUkmRecorder(mojo::PendingReceiver<ukm::mojom::UkmRecorderInterface>
+                             receiver) override;
 
   void ResetRecorder();
   void SetHandle(mojo::ScopedMessagePipeHandle handle);

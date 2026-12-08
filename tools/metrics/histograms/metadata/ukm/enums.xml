@@ -62,7 +62,8 @@ chromium-metrics-reviews@google.com.
   <int value="13" label="Apps consent is disabled"/>
   <int value="14" label="Extension URL has an unexpected scheme"/>
   <int value="15"
-      label="Recording Disabled with UkmReduceAddEntryIPC experiment"/>
+      label="(Obsolete) Recording Disabled with UkmReduceAddEntryIPC
+             experiment. Removed in 2026/12."/>
 </enum>
 
 <enum name="UkmEventNameHash">

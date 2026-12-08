@@ -8,20 +8,16 @@
 #include <memory>
 
 #include "base/memory/weak_ptr.h"
-#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/metrics/public/cpp/metrics_export.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
-#include "services/metrics/public/cpp/ukm_recorder_impl_utils.h"
 #include "services/metrics/public/mojom/ukm_interface.mojom.h"
 
 namespace ukm {
 
 /**
  * A helper wrapper that lets UKM data be recorded on other processes with the
- * same interface that is used in the browser process. When feature
- * |kUkmReduceAddEntryIPC| is enabled, MojoUkmRecorder is able to decide whether
- * to send the UKM data to browser process or not.
+ * same interface that is used in the browser process.
  *
  * Usage Example:
  *
@@ -36,9 +32,7 @@ namespace ukm {
  *      .SetMyMetric(metric_value)
  *      .Record(ukm_recorder.get());
  */
-class METRICS_EXPORT MojoUkmRecorder
-    : public UkmRecorder,
-      public ukm::mojom::UkmRecorderClientInterface {
+class METRICS_EXPORT MojoUkmRecorder : public UkmRecorder {
  public:
   static std::unique_ptr<MojoUkmRecorder> Create(
       mojom::UkmRecorderFactory& factory);
@@ -56,9 +50,6 @@ class METRICS_EXPORT MojoUkmRecorder
   explicit MojoUkmRecorder(mojom::UkmRecorderFactory& factory);
 
  private:
-  bool ShouldDropEntry(const mojom::UkmEntry& entry);
-  void ClientDisconnected();
-
   // UkmRecorder:
   void UpdateAppURL(SourceId source_id,
                     const GURL& url,
@@ -72,15 +63,7 @@ class METRICS_EXPORT MojoUkmRecorder
                            const size_t max_feature_value) override;
   void MarkSourceForDeletion(ukm::SourceId source_id) override;
 
-  // UkmRecorderClientInterface:
-  void SetParameters(ukm::mojom::UkmRecorderParametersPtr params) override;
-
   mojo::Remote<mojom::UkmRecorderInterface> interface_;
-  mojo::Receiver<ukm::mojom::UkmRecorderClientInterface> receiver_{this};
-  // params_->event_hash_bypass_list needs to be sorted for ShouldDropEntry to
-  // work correctly, since a binary search is done for finding event hash of
-  // UkmEntry in event_hash_bypass_list.
-  ukm::mojom::UkmRecorderParametersPtr params_;
 
   base::WeakPtrFactory<MojoUkmRecorder> weak_factory_{this};
 };

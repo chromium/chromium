@@ -27,10 +27,8 @@ class UkmRecorderFactoryImpl : public ukm::mojom::UkmRecorderFactory {
 
  private:
   // ukm::mojom::UkmRecorderFactory:
-  void CreateUkmRecorder(
-      mojo::PendingReceiver<ukm::mojom::UkmRecorderInterface> receiver,
-      mojo::PendingRemote<ukm::mojom::UkmRecorderClientInterface> client_remote)
-      override;
+  void CreateUkmRecorder(mojo::PendingReceiver<ukm::mojom::UkmRecorderInterface>
+                             receiver) override;
 
   raw_ptr<ukm::UkmRecorder> ukm_recorder_;
 };

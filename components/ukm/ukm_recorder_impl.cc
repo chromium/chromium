@@ -224,7 +224,6 @@ void UkmRecorderImpl::UpdateRecording(ukm::UkmConsentState state) {
 
 void UkmRecorderImpl::EnableRecording() {
   recording_enabled_ = true;
-  OnRecorderParametersChanged();
 }
 
 void UkmRecorderImpl::DisableRecording() {
@@ -232,7 +231,6 @@ void UkmRecorderImpl::DisableRecording() {
   if (recording_enabled())
     recording_is_continuous_ = false;
   recording_enabled_ = false;
-  OnRecorderParametersChanged();
 }
 
 const builders::DecodeMap& UkmRecorderImpl::GetDecodeMap() const {
@@ -385,32 +383,24 @@ void UkmRecorderImpl::AddUkmRecorderObserver(
     const base::flat_set<uint64_t>& event_hashes,
     UkmRecorderObserver* observer) {
   DCHECK(observer);
-  {
-    base::AutoLock auto_lock(lock_);
-    auto [it, inserted] = observers_.try_emplace(event_hashes, nullptr);
-    if (inserted) {
-      it->second = base::MakeRefCounted<UkmRecorderObserverList>();
-    }
-    it->second->AddObserver(observer);
+  base::AutoLock auto_lock(lock_);
+  auto [it, inserted] = observers_.try_emplace(event_hashes, nullptr);
+  if (inserted) {
+    it->second = base::MakeRefCounted<UkmRecorderObserverList>();
   }
-  // Update the UkmRecorderParameters to capture a UKM event which is being
-  // observed by any UkmRecorderObserver in |observers_|.
-  OnRecorderParametersChanged();
+  it->second->AddObserver(observer);
 }
 
 void UkmRecorderImpl::RemoveUkmRecorderObserver(UkmRecorderObserver* observer) {
-  {
-    base::AutoLock auto_lock(lock_);
-    for (auto it = observers_.begin(); it != observers_.end();) {
-      if (it->second->RemoveObserver(observer) ==
-          UkmRecorderObserverList::RemoveObserverResult::kWasOrBecameEmpty) {
-        it = observers_.erase(it);
-      } else {
-        ++it;
-      }
+  base::AutoLock auto_lock(lock_);
+  for (auto it = observers_.begin(); it != observers_.end();) {
+    if (it->second->RemoveObserver(observer) ==
+        UkmRecorderObserverList::RemoveObserverResult::kWasOrBecameEmpty) {
+      it = observers_.erase(it);
+    } else {
+      ++it;
     }
   }
-  OnRecorderParametersChanged();
 }
 
 void UkmRecorderImpl::OnUkmAllowedStateChanged(UkmConsentState state) {
@@ -1301,15 +1291,6 @@ void UkmRecorderImpl::NotifyAllObservers(Method m, const Params&... params) {
   for (const auto& observer : observers_) {
     observer.second->Notify(FROM_HERE, m, params...);
   }
-}
-
-std::set<uint64_t> UkmRecorderImpl::GetObservedEventHashes() {
-  base::AutoLock lock(lock_);
-  std::set<uint64_t> hashes;
-  for (const auto& observer : observers_) {
-    hashes.insert(observer.first.begin(), observer.first.end());
-  }
-  return hashes;
 }
 
 }  // namespace ukm
