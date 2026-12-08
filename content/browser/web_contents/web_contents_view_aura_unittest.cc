@@ -2379,6 +2379,79 @@ TEST_F(WebContentsViewAuraTest,
   web_contents()->SetDelegate(nullptr);
 }
 
+// Regression test ensuring `drag_drop_client_owner_` is cleared as soon as
+// `StartDragAndDrop()` returns, even when `EndDrag()` is deferred. A later
+// `CancelDrag()` (e.g. from navigation or renderer termination) must not cancel
+// a new, unrelated drag running on the same `DragDropClient`, and a subsequent
+// drag must start cleanly once the deferred `EndDrag()` completes.
+TEST_F(WebContentsViewAuraTest,
+       CancelDragDoesNotCancelSubsequentDragAfterNativeLoop) {
+  NavigateAndCommit(GURL("https://example.com/"));
+
+  TestDragDropClient drag_drop_client(root_window());
+  TestDragEndedFrameWidget frame_widget(
+      BindFakeFrameWidgetInterfaces(main_rfh()));
+
+  WebContentsViewAura* view = GetView();
+  // Keep `drag_in_progress_` true so `EndDragAfterNativeLoop()` defers
+  // `EndDrag()` after `StartDragAndDrop()` returns.
+  view->drag_in_progress_ = true;
+
+  const gfx::Point location =
+      view->GetContentNativeView()->GetBoundsInScreen().CenterPoint();
+  aura::Env::GetInstance()->SetLastMouseLocation(location);
+  UpdateLeftMouseState(view->GetContentNativeView(),
+                       ui::EventType::kMousePressed);
+
+  DropData drop_data;
+  drop_data.text = u"First drag";
+  const blink::mojom::DragEventSourceInfo event_info(
+      location, ui::mojom::DragEventSource::kMouse);
+
+  view->StartDragging(
+      *main_rfh(), drop_data, blink::DragOperationsMask::kDragOperationCopy,
+      gfx::ImageSkia(), gfx::Vector2d(), gfx::Rect(), event_info);
+
+  // Even while `EndDrag()` is deferred (`did_initiate()` is still true), the
+  // native drag loop has returned so `drag_drop_client_owner_` must be cleared.
+  ASSERT_TRUE(view->drag_security_info_.did_initiate());
+  EXPECT_FALSE(view->drag_drop_client_owner_);
+
+  // Start a new, unrelated drag on the same DragDropClient (e.g. a tab drag).
+  drag_drop_client.DragCancel();
+  ASSERT_FALSE(drag_drop_client.IsDragDropInProgress());
+  drag_drop_client.StartDragAndDrop(std::make_unique<ui::OSExchangeData>(),
+                                    root_window(), root_window(), location,
+                                    ui::DragDropTypes::DRAG_MOVE,
+                                    ui::mojom::DragEventSource::kMouse);
+  ASSERT_TRUE(drag_drop_client.IsDragDropInProgress());
+
+  // `CancelDrag()` should not cancel the new drag on DragDropClient.
+  view->CancelDrag();
+  EXPECT_TRUE(drag_drop_client.IsDragDropInProgress());
+
+  // Complete the deferred `EndDrag()` and verify `view` can start a new drag.
+  view->end_drag_runner_.RunAndReset();
+  EXPECT_FALSE(view->drag_security_info_.did_initiate());
+
+  UpdateLeftMouseState(view->GetContentNativeView(),
+                       ui::EventType::kMouseReleased);
+  UpdateLeftMouseState(view->GetContentNativeView(),
+                       ui::EventType::kMousePressed);
+  const std::u16string second_drag_text = u"Second drag";
+  DropData second_drop_data;
+  second_drop_data.text = second_drag_text;
+  view->StartDragging(*main_rfh(), second_drop_data,
+                      blink::DragOperationsMask::kDragOperationCopy,
+                      gfx::ImageSkia(), gfx::Vector2d(), gfx::Rect(),
+                      event_info);
+  ASSERT_TRUE(drag_drop_client.GetDragDropData());
+  EXPECT_EQ(second_drag_text, drag_drop_client.GetDragDropData()->GetString());
+  EXPECT_FALSE(view->drag_drop_client_owner_);
+
+  view->end_drag_runner_.RunAndReset();
+}
+
 // Tests that a delayed enter-targeting reply after exit cannot restore drag
 // state or prevent drag-ended notifications when the native drag loop returns.
 TEST_F(WebContentsViewAuraSessionIdTest,

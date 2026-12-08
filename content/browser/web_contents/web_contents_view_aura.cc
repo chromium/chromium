@@ -867,8 +867,8 @@ void WebContentsViewAura::EndDrag(
     base::WeakPtr<RenderWidgetHostImpl> source_rwh_weak_ptr,
     DragOperation op,
     bool drag_started) {
+  CHECK(!drag_drop_client_owner_);
   drag_security_info_.OnDragEnded();
-  drag_drop_client_owner_.reset();
 
   if (!web_contents_)
     return;
@@ -1208,6 +1208,7 @@ void WebContentsViewAura::CancelDrag() {
   aura::client::DragDropClient* dnd_client =
       aura::client::GetDragDropClient(drag_drop_client_owner_.get());
   if (dnd_client && dnd_client->IsDragDropInProgress()) {
+    drag_drop_client_owner_.reset();
     dnd_client->DragCancel();
   }
 }
@@ -1334,7 +1335,6 @@ void WebContentsViewAura::StartDragging(
   }
 
   drag_security_info_.OnDragInitiated(source_rwh, drop_data);
-  drag_drop_client_owner_ = root_window->GetWeakPtrAsWindow();
 
   ui::TouchSelectionController* selection_controller = GetSelectionController();
   if (selection_controller)
@@ -1407,6 +1407,12 @@ void WebContentsViewAura::StartDragging(
               /*drag_started=*/false);
       return;
     }
+
+    CHECK(!drag_drop_client_owner_);
+    // Only keep `drag_drop_client_owner_` set for the duration of the native
+    // drag loop so `CancelDrag()` cannot cancel a later, unrelated drag if
+    // `EndDrag()` is deferred after `StartDragAndDrop()` returns.
+    drag_drop_client_owner_ = root_window->GetWeakPtrAsWindow();
     base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
     result_op =
         aura::client::GetDragDropClient(root_window)
@@ -1429,6 +1435,7 @@ void WebContentsViewAura::StartDragging(
   // |this| should still be alive at this point.
   CHECK(weak_this);
 
+  drag_drop_client_owner_.reset();
   EndDragAfterNativeLoop(std::move(source_rwh_weak_ptr), result_op);
 }
 

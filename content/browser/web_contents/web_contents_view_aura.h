@@ -231,6 +231,9 @@ class CONTENT_EXPORT WebContentsViewAura
   FRIEND_TEST_ALL_PREFIXES(
       WebContentsViewAuraTest,
       StartDraggingOutsideBoundsEndsDragWithoutCoordinates);
+  FRIEND_TEST_ALL_PREFIXES(
+      WebContentsViewAuraTest,
+      CancelDragDoesNotCancelSubsequentDragAfterNativeLoop);
   FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraSessionIdTest,
                            DragEnterCallbackAfterExitEndsSourceDrag);
   FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraSessionIdTest,
@@ -495,9 +498,9 @@ class CONTENT_EXPORT WebContentsViewAura
   // avoid sending the drag exited message after leaving the current view.
   GlobalRoutingID current_rvh_for_drag_;
 
-  // For drags INITIATED by this view: The security info for the drag, and if
-  // the drag is ongoing, a weak pointer to the aura::Window whose
-  // DragDropClient is being used to effect the drag.
+  // For drags INITIATED by this view: The security info for the drag, and while
+  // the native `StartDragAndDrop()` loop is active on the stack, a weak pointer
+  // to the aura::Window whose DragDropClient is being used to effect the drag.
   WebContentsViewDragSecurityInfo drag_security_info_;
   base::WeakPtr<aura::Window> drag_drop_client_owner_;
 
