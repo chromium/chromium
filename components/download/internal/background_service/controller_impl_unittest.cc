@@ -249,6 +249,7 @@ class DownloadServiceControllerImplTest : public testing::Test {
     DownloadParams params;
     params.client = DownloadClient::TEST;
     params.guid = base::Uuid::GenerateRandomV4().AsLowercaseString();
+    params.request_params.url = GURL("https://example.com/download");
     params.callback = start_callback_;
     return params;
   }
@@ -481,6 +482,67 @@ TEST_F(DownloadServiceControllerImplTest, SuccessfulInitWithExistingDownload) {
 
   task_runner_->RunUntilIdle();
   EXPECT_TRUE(init_callback_called_);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       PersistedEntriesWithUnsupportedUrlAreRemoved) {
+  Entry valid_entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  valid_entry.target_file_path =
+      base::FilePath(kDownloadDirPath).AppendASCII(valid_entry.guid);
+
+  Entry file_url_entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  file_url_entry.request_params.url = GURL("file:///etc/passwd");
+  file_url_entry.target_file_path =
+      base::FilePath(kDownloadDirPath).AppendASCII(file_url_entry.guid);
+
+  Entry chrome_url_entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  chrome_url_entry.request_params.url = GURL("chrome://settings");
+  chrome_url_entry.target_file_path =
+      base::FilePath(kDownloadDirPath).AppendASCII(chrome_url_entry.guid);
+
+  std::vector<Entry> entries = {valid_entry, file_url_entry, chrome_url_entry};
+  std::vector<DownloadMetaData> expected_downloads = {
+      util::BuildDownloadMetaData(&valid_entry, driver_)};
+
+  EXPECT_CALL(*client_,
+              OnServiceInitialized(false, testing::UnorderedElementsAreArray(
+                                              expected_downloads)));
+
+  InitializeController();
+  driver_->MakeReady();
+  store_->TriggerInit(true, std::make_unique<std::vector<Entry>>(entries));
+  file_monitor_->TriggerInit(true);
+  task_runner_->RunUntilIdle();
+
+  EXPECT_TRUE(init_callback_called_);
+  EXPECT_FALSE(driver_->Find(file_url_entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(chrome_url_entry.guid).has_value());
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       StartDownloadFailsWithUnsupportedUrl) {
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+
+  InitializeController();
+  store_->TriggerInit(true, std::make_unique<std::vector<Entry>>());
+  file_monitor_->TriggerInit(true);
+  driver_->MakeReady();
+  task_runner_->RunUntilIdle();
+
+  for (const char* url : {"file:///etc/passwd", "chrome://settings",
+                          "data:text/plain,hello", "not a url"}) {
+    SCOPED_TRACE(url);
+    DownloadParams params = MakeDownloadParams();
+    params.request_params.url = GURL(url);
+    EXPECT_CALL(
+        *this,
+        StartCallback(params.guid, DownloadParams::StartResult::INTERNAL_ERROR))
+        .Times(1);
+    controller_->StartDownload(std::move(params));
+    task_runner_->RunUntilIdle();
+  }
+
+  EXPECT_TRUE(store_->updated_entries().empty());
 }
 
 TEST_F(DownloadServiceControllerImplTest, UnknownFileDeletion) {

@@ -46,6 +46,7 @@
 #include "services/network/public/cpp/resource_request_body.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
+#include "url/gurl.h"
 
 namespace download {
 namespace {
@@ -108,6 +109,13 @@ bool CanActivateMoreDownloads(Configuration* config,
 bool CanResumeOrRetryEntry(const Entry& entry) {
   return !entry.has_upload_data &&
          base::EqualsCaseInsensitiveASCII(entry.request_params.method, "GET");
+}
+
+// The Download Service only supports HTTP(S) downloads. This is checked both
+// for new requests and for entries loaded from the database, since the
+// database lives on disk and its contents must not be trusted.
+bool IsSupportedUrl(const GURL& url) {
+  return url.is_valid() && url.SchemeIsHTTPOrHTTPS();
 }
 
 Model::EntryList GetRunnableEntries(const Model::EntryList& list) {
@@ -211,6 +219,7 @@ void ControllerImpl::StartDownload(DownloadParams params) {
   // TODO(dtrainor): Validate all input parameters.
   DCHECK_LE(base::Time::Now(), params.scheduling_params.cancel_time);
   if (!util::IsValidDownloadGuid(params.guid) ||
+      !IsSupportedUrl(params.request_params.url) ||
       !ValidateRequestHeaders(params.request_params.request_headers)) {
     HandleStartDownloadResponse(params.client, params.guid,
                                 DownloadParams::StartResult::INTERNAL_ERROR,
@@ -814,6 +823,7 @@ void ControllerImpl::SanitizeInitialEntries() {
   std::vector<std::string> guids_to_remove;
   for (Entry* entry : model_->PeekEntries()) {
     const bool valid_guid = util::IsValidDownloadGuid(entry->guid);
+    const bool valid_url = IsSupportedUrl(entry->request_params.url);
     const bool valid_headers =
         ValidateRequestHeaders(entry->request_params.request_headers);
     const bool valid_entry_path =
@@ -826,7 +836,7 @@ void ControllerImpl::SanitizeInitialEntries() {
     const bool valid_driver_path =
         !driver_entry.has_value() || IsValidDriverPath(*entry, *driver_entry);
 
-    if (!valid_guid || !valid_headers || !valid_entry_path ||
+    if (!valid_guid || !valid_url || !valid_headers || !valid_entry_path ||
         !valid_driver_path) {
       guids_to_remove.push_back(entry->guid);
     }
