@@ -8666,6 +8666,118 @@ TEST_P(PageContextWrapperTest, PopulatePageContext_AriaRole_ActionableMode) {
   }
 }
 
+// Tests that actionable mode preserves generic containers with explicit
+// semantic ARIA roles or explicit ARIA labels (including `aria-labeledby` and
+// `ariaLabelledByElements`), skips presentational/generic wrappers, and leaves
+// default mode unchanged in the serialized APC proto.
+TEST_P(PageContextWrapperTest,
+       PopulatePageContext_ApcV2_InterestingAriaContainers) {
+  if (!IsRefactored()) {
+    GTEST_SKIP() << "ApcV2 not supported for the non-refactored APC wrapper";
+  }
+
+  auto page_structure =
+      HtmlPage("InterestingAria",
+               RawHtml("<span id='ext-label' hidden>Specifications</span>"
+                       "<div role='heading'>Heading</div>"
+                       "<div role='toolbar'><p>Tools</p></div>"
+                       "<div aria-label='Filters'><p>Price</p></div>"
+                       "<div aria-labeledby='ext-label'><p>Legacy</p></div>"
+                       "<div id='idl-target'><p>IDL</p></div>"
+                       "<div role='none'><p>None</p></div>"
+                       "<div role='presentation'><p>Presentation</p></div>"
+                       "<div role='generic'><p>Generic</p></div>"));
+  std::string main_html = page_helper_->Build(page_structure);
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+  web::test::ExecuteJavaScript(
+      @"document.getElementById('idl-target').ariaLabelledByElements = "
+      @"[document.getElementById('ext-label')];",
+      web_state());
+
+  // Actionable mode emits CONTAINER nodes for semantic ARIA roles and explicit
+  // ARIA labels, while unwrapping presentational and generic wrappers.
+  PageContextWrapperConfig actionable_config =
+      PageContextWrapperConfigBuilder()
+          .SetUseRichExtraction(true)
+          .SetUseRichExtractionWithActionable(true)
+          .Build();
+  PageContextWrapperCallbackResponse actionable_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), actionable_config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_TRUE(actionable_response.has_value());
+  const auto& actionable_root =
+      actionable_response.value()->annotated_page_content().root_node();
+  ASSERT_EQ(actionable_root.children_nodes_size(), 8);
+
+  // 0: role="heading"
+  const auto& heading_attrs =
+      actionable_root.children_nodes(0).content_attributes();
+  EXPECT_EQ(heading_attrs.attribute_type(),
+            optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER);
+  EXPECT_EQ(heading_attrs.aria_role(),
+            optimization_guide::proto::AX_ROLE_HEADING);
+
+  // 1: role="toolbar"
+  const auto& toolbar_attrs =
+      actionable_root.children_nodes(1).content_attributes();
+  EXPECT_EQ(toolbar_attrs.attribute_type(),
+            optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER);
+  EXPECT_EQ(toolbar_attrs.aria_role(),
+            optimization_guide::proto::AX_ROLE_TOOLBAR);
+
+  // 2: aria-label="Filters"
+  const auto& label_attrs =
+      actionable_root.children_nodes(2).content_attributes();
+  EXPECT_EQ(label_attrs.attribute_type(),
+            optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER);
+  EXPECT_EQ(label_attrs.label(), "Filters");
+
+  // 3: aria-labeledby="ext-label"
+  const auto& labeledby_attrs =
+      actionable_root.children_nodes(3).content_attributes();
+  EXPECT_EQ(labeledby_attrs.attribute_type(),
+            optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER);
+  EXPECT_EQ(labeledby_attrs.label(), "Specifications");
+
+  // 4: IDL ariaLabelledByElements
+  const auto& idl_attrs =
+      actionable_root.children_nodes(4).content_attributes();
+  EXPECT_EQ(idl_attrs.attribute_type(),
+            optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER);
+  EXPECT_EQ(idl_attrs.label(), "Specifications");
+
+  // 5-7: role="none", role="presentation", role="generic" are skipped, leaving
+  // their child <p> elements directly under root.
+  for (int i : {5, 6, 7}) {
+    SCOPED_TRACE(i);
+    EXPECT_EQ(
+        actionable_root.children_nodes(i).content_attributes().attribute_type(),
+        optimization_guide::proto::CONTENT_ATTRIBUTE_PARAGRAPH);
+  }
+
+  // Default (non-actionable) mode skips all of these ARIA-only containers.
+  PageContextWrapperConfig default_config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+  PageContextWrapperCallbackResponse default_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), default_config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_TRUE(default_response.has_value());
+  const auto& default_root =
+      default_response.value()->annotated_page_content().root_node();
+  ASSERT_EQ(default_root.children_nodes_size(), 8);
+  for (int i = 0; i < default_root.children_nodes_size(); ++i) {
+    SCOPED_TRACE(i);
+    EXPECT_NE(
+        default_root.children_nodes(i).content_attributes().attribute_type(),
+        optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER);
+  }
+}
+
 // Tests extraction of geometry for fragmented elements (e.g. multi-line text).
 TEST_P(PageContextWrapperTest,
        PopulatePageContext_ApcV2_Geometry_Fragmentation) {

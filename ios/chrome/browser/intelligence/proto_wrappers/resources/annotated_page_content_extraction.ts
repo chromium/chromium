@@ -51,6 +51,10 @@ const tabIndexGetter =
     Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'tabIndex')?.get;
 const shadowRootGetter =
     Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRoot')?.get;
+const ariaLabelledByElementsGetter =
+    Object
+        .getOwnPropertyDescriptor(Element.prototype, 'ariaLabelledByElements')
+        ?.get;
 const tableCaptionGetter =
     Object.getOwnPropertyDescriptor(HTMLTableElement.prototype, 'caption')?.get;
 
@@ -146,6 +150,17 @@ function safeGetAttribute(element: Element, name: string): string|null {
 // `Element` prototype to prevent clobbering.
 function safeShadowRoot(element: Element): ShadowRoot|null {
   return shadowRootGetter ? shadowRootGetter.call(element) : element.shadowRoot;
+}
+
+// Returns the equivalent of `element.ariaLabelledByElements` by calling the
+// `Element` prototype getter directly to prevent DOM clobbering. Returns null
+// if the property is unsupported, unset, or not an array.
+function safeAriaLabelledByElements(element: Element): readonly Element[]|null {
+  if (!ariaLabelledByElementsGetter) {
+    return null;
+  }
+  const result = ariaLabelledByElementsGetter.call(element);
+  return Array.isArray(result) ? result : null;
 }
 
 // Returns the equivalent of `element.hasAttribute(name)` but directly calls the
@@ -644,6 +659,7 @@ const SECOND_TO_MS_RATIO = 1000;
 
 // ARIA Constants.
 const ARIA_LABELLEDBY = 'aria-labelledby';
+const ARIA_LABELEDBY = 'aria-labeledby';
 const ARIA_LABEL = 'aria-label';
 // Regex used to split aria strings.
 const SPACE_SEPARATOR = /\s+/;
@@ -915,6 +931,14 @@ function getAXRoleForAriaRole(roleString: string): AxRole {
     }
   }
   return AxRole.AX_ROLE_UNKNOWN;
+}
+
+/**
+ * Returns the explicit ARIA role for `element`, or `AX_ROLE_UNKNOWN` if none.
+ */
+function getExplicitAriaRole(element: Element): AxRole {
+  const roleStr = safeGetAttribute(element, ATTR_KEY_ROLE);
+  return roleStr ? getAXRoleForAriaRole(roleStr) : AxRole.AX_ROLE_UNKNOWN;
 }
 
 
@@ -1728,20 +1752,25 @@ function createViewportGeometry(viewportBox: Rect): PageContentGeometry {
 /**
  * Determines if an element should be treated as a generic container.
  * This is a fallback classification for elements that don't match specific
- * types but have structural significance (e.g., scrolling, positioning).
+ * types but have structural significance (e.g., scrolling, positioning, or
+ * interesting ARIA semantics in actionable mode).
  *
  * @param element The element to check.
  * @param interactiveNodeIds The set of interactive node IDs.
  * @param interactionInfo The pre-calculated interaction info for the element.
  * @param annotatedRoles The annotated roles for the element.
+ * @param ariaRole The pre-calculated explicit ARIA role (populated only in
+ *     actionable mode).
+ * @param ariaLabel The pre-calculated explicit ARIA label (populated only in
+ *     actionable mode).
  * @param styleCache The style cache to use for computing styles.
  * @return True if the element is a generic container, false otherwise.
  */
 function isGenericContainer(
     element: HTMLElement, interactiveNodeIds: InteractiveNodeIds,
     interactionInfo: PageContentNodeInteractionInfo|undefined,
-    annotatedRoles: PageContentAnnotatedRole[],
-    styleCache?: StyleCache): boolean {
+    annotatedRoles: PageContentAnnotatedRole[], ariaRole: AxRole|undefined,
+    ariaLabel: string|undefined, styleCache?: StyleCache): boolean {
   // Check if the element is an interactive node.
   const nodeId = getNodeId(element);
   const tagName = getStandardTagName(element);
@@ -1782,6 +1811,20 @@ function isGenericContainer(
         interactionInfo.isFocusable || hasOtherDisabledReasons) {
       return true;
     }
+  }
+
+  // In actionable mode (when `ariaRole` / `ariaLabel` are provided), preserve
+  // elements with a non-empty explicit ARIA label or an explicit ARIA role,
+  // excluding presentational (`role="none"` / `role="presentation"`) and
+  // generic (`role="generic"`) wrappers. Matches Blink's
+  // `ShouldSkipSingleNode()`.
+  if (ariaLabel) {
+    return true;
+  }
+  if (ariaRole !== undefined && ariaRole !== AxRole.AX_ROLE_UNKNOWN &&
+      ariaRole !== AxRole.AX_ROLE_NONE &&
+      ariaRole !== AxRole.AX_ROLE_GENERIC_CONTAINER) {
+    return true;
   }
 
   const style = getComputedStyleForElement(element, styleCache);
@@ -2702,8 +2745,9 @@ function getContentForIframeNode(
 
 /**
  * Populates the `label` attribute by extracting the accessible name
- * from `aria-labelledby` or `aria-label`, following the W3C spec where
- * `aria-labelledby` takes precedence.
+ * from `ariaLabelledByElements`, `aria-labelledby` / `aria-labeledby`, or
+ * `aria-label`, following the W3C spec where labelledby takes precedence.
+ * Note that `ElementInternals` is inaccessible from injected JS and skipped.
  *
  * TODO(crbug.com/494224739): Remove the following note when desktop's
  * implementation is updated to follow the W3C spec.
@@ -2719,25 +2763,42 @@ function getAriaLabel(element: HTMLElement, styleCache?: StyleCache): string|
     undefined {
   const accumulatedTexts: string[] = [];
 
-  // Process aria-labelledby.
-  const labelledBy = safeGetAttribute(element, ARIA_LABELLEDBY)?.trim();
-  if (labelledBy) {
-    const ids = labelledBy.split(SPACE_SEPARATOR);
-    // This will only work if the labelElement and the element share the same
-    // root. It won't work if the two elements are in different shadow DOMs.
-    // This follows the web standard.
-    const rootNode = safeGetRootNode(element) as Document | ShadowRoot;
-
-    for (const id of ids) {
-      if (!id) {
-        continue;
+  // Prefer IDL-reflected `ariaLabelledByElements` when set or reflected;
+  // otherwise resolve IDs from `aria-labelledby` (or the legacy
+  // `aria-labeledby` spelling when `aria-labelledby` is absent).
+  let labelElements: readonly Element[]|null =
+      safeAriaLabelledByElements(element);
+  if (labelElements === null) {
+    const labelledByAttr = safeHasAttribute(element, ARIA_LABELLEDBY) ?
+        safeGetAttribute(element, ARIA_LABELLEDBY) :
+        safeGetAttribute(element, ARIA_LABELEDBY);
+    const labelledBy = labelledByAttr?.trim();
+    if (labelledBy) {
+      const ids = labelledBy.split(SPACE_SEPARATOR);
+      // This will only work if the labelElement and the element share the same
+      // root. It won't work if the two elements are in different shadow DOMs.
+      // This follows the web standard.
+      const rootNode = safeGetRootNode(element) as Document | ShadowRoot;
+      const resolvedElements: Element[] = [];
+      for (const id of ids) {
+        if (!id) {
+          continue;
+        }
+        const labelElement = rootNode.getElementById?.(id);
+        if (labelElement) {
+          resolvedElements.push(labelElement);
+        }
       }
+      labelElements = resolvedElements;
+    }
+  }
 
-      const labelElement = rootNode.getElementById?.(id);
+  if (labelElements) {
+    for (const labelElement of labelElements) {
       // We use textContent instead of innerText
       // because elements referenced by aria-labelledby may not be visible.
-      let textContent = labelElement ? safeTextContent(labelElement) : '';
-      if (labelElement && textContent.trim().length > 0) {
+      let textContent = safeTextContent(labelElement);
+      if (textContent.trim().length > 0) {
         const style = getComputedStyleForElement(labelElement, styleCache);
         // TODO(crbug.com/513835087): Consider covering nested blocks with
         // similar text protections. Though note that this would appear to go
@@ -2750,7 +2811,7 @@ function getAriaLabel(element: HTMLElement, styleCache?: StyleCache): string|
     }
   }
 
-  // Process aria-label if aria-labelledby is not present.
+  // Process aria-label if labelledby produced no non-whitespace text.
   if (accumulatedTexts.length === 0) {
     let ariaLabel = safeGetAttribute(element, ARIA_LABEL);
     if (ariaLabel && ariaLabel.trim().length > 0) {
@@ -3550,12 +3611,17 @@ function getContentForCustomTableElement(
  * @param actionableMode Whether to extract actionable information.
  * @param annotatedRoles Pre-calculated annotated roles, if available.
  * @param styleCache The style cache to use for computing styles.
+ * @param precomputedAriaRole Pre-calculated explicit ARIA role, if available.
+ * @param precomputedAriaLabel Pre-calculated explicit ARIA label, if available
+ *     (`''` indicates already computed with no label; `undefined` indicates
+ *     not yet computed).
  */
 function populateCommonAttributes(
     element: HTMLElement, attributes: PageContentAttributes,
     interactionInfo: PageContentNodeInteractionInfo|undefined,
     paidContentContext: PaidContentExtractionContext, actionableMode: boolean,
-    annotatedRoles?: PageContentAnnotatedRole[], styleCache?: StyleCache) {
+    annotatedRoles?: PageContentAnnotatedRole[], styleCache?: StyleCache,
+    precomputedAriaRole?: AxRole, precomputedAriaLabel?: string) {
   if (interactionInfo) {
     attributes.nodeInteractionInfo = interactionInfo;
   }
@@ -3570,9 +3636,7 @@ function populateCommonAttributes(
     attributes.annotatedRoles.push(...rolesToAdd);
   }
   if (actionableMode) {
-    const roleStr = safeGetAttribute(element, ATTR_KEY_ROLE);
-    const ariaRole =
-        roleStr ? getAXRoleForAriaRole(roleStr) : AxRole.AX_ROLE_UNKNOWN;
+    const ariaRole = precomputedAriaRole ?? getExplicitAriaRole(element);
     // Match Blink: omit missing, empty, or invalid roles, but preserve explicit
     // presentational roles as AX_ROLE_NONE.
     if (ariaRole !== AxRole.AX_ROLE_UNKNOWN) {
@@ -3580,7 +3644,7 @@ function populateCommonAttributes(
     }
   }
 
-  const ariaLabel = getAriaLabel(element, styleCache);
+  const ariaLabel = precomputedAriaLabel ?? getAriaLabel(element, styleCache);
   if (ariaLabel) {
     attributes.label = ariaLabel;
   }
@@ -3667,16 +3731,16 @@ function getContentForElementNode(
   }
 
   // 4. Fallback: Generic Container.
+  let precomputedAriaRole: AxRole|undefined = undefined;
+  let precomputedAriaLabel: string|undefined = undefined;
   if (!contentNode) {
-    let shouldEmitContainer = isGenericContainer(
-        domNode, interactiveNodeIds, interactionInfo, annotatedRoles,
-        styleCache);
-    if (!shouldEmitContainer && actionableMode) {
-      const roleAttr = safeGetAttribute(domNode, ATTR_KEY_ROLE);
-      shouldEmitContainer = roleAttr !== null &&
-          isAriaRangeAxRole(getAXRoleForAriaRole(roleAttr));
+    if (actionableMode) {
+      precomputedAriaRole = getExplicitAriaRole(domNode);
+      precomputedAriaLabel = getAriaLabel(domNode, styleCache) ?? '';
     }
-    if (shouldEmitContainer) {
+    if (isGenericContainer(
+            domNode, interactiveNodeIds, interactionInfo, annotatedRoles,
+            precomputedAriaRole, precomputedAriaLabel, styleCache)) {
       contentNode = {
         childrenNodes: [],
         contentAttributes: {
@@ -3693,7 +3757,8 @@ function getContentForElementNode(
   if (contentNode) {
     populateCommonAttributes(
         domNode, contentNode.contentAttributes, interactionInfo,
-        paidContentContext, actionableMode, annotatedRoles, styleCache);
+        paidContentContext, actionableMode, annotatedRoles, styleCache,
+        precomputedAriaRole, precomputedAriaLabel);
     const attrs = contentNode.contentAttributes;
     const redactionDecision = attrs.formControlData?.redactionDecision;
     const allowAriaRangeData = redactionDecision === undefined ||

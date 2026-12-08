@@ -4061,6 +4061,64 @@ const base::DictValue* FindTextNodeByContent(const base::DictValue& node,
   return nullptr;
 }
 
+// Returns the deepest ancestor with `expected_type` in `node`'s subtree that
+// contains a text node with `expected_text`, or nullptr if none.
+const base::DictValue* FindDeepestNodeForText(
+    const base::DictValue& node,
+    optimization_guide::proto::ContentAttributeType expected_type,
+    std::string_view expected_text) {
+  const base::ListValue* children = node.FindList("childrenNodes");
+  if (children) {
+    for (const base::Value& child : *children) {
+      if (!child.is_dict()) {
+        continue;
+      }
+      if (const base::DictValue* match = FindDeepestNodeForText(
+              child.GetDict(), expected_type, expected_text)) {
+        return match;
+      }
+    }
+  }
+  std::optional<double> attr_type =
+      node.FindDoubleByDottedPath("contentAttributes.attributeType");
+  if (attr_type && static_cast<int>(*attr_type) == expected_type &&
+      FindTextNodeByContent(node, expected_text)) {
+    return &node;
+  }
+  return nullptr;
+}
+
+// Returns the deepest `CONTENT_ATTRIBUTE_CONTAINER` ancestor in `node`'s
+// subtree that contains a text node with `expected_text`, or nullptr if none.
+const base::DictValue* FindDeepestContainerForText(
+    const base::DictValue& node,
+    std::string_view expected_text) {
+  return FindDeepestNodeForText(
+      node, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER,
+      expected_text);
+}
+
+// Returns true if any node in `node`'s subtree has
+// `CONTENT_ATTRIBUTE_CONTAINER`.
+bool TreeContainsAnyContainer(const base::DictValue& node) {
+  std::optional<double> attr_type =
+      node.FindDoubleByDottedPath("contentAttributes.attributeType");
+  if (attr_type && static_cast<int>(*attr_type) ==
+                       optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER) {
+    return true;
+  }
+  const base::ListValue* children = node.FindList("childrenNodes");
+  if (!children) {
+    return false;
+  }
+  for (const base::Value& child : *children) {
+    if (child.is_dict() && TreeContainsAnyContainer(child.GetDict())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace
 
 // Tests that when `body`'s non-visible `overflow` propagates to the viewport,
@@ -4580,4 +4638,240 @@ TEST_F(PageContextExtractorJavaScriptFeatureCrashKeysTest,
   EXPECT_GT(child_walk_calls.intValue, 0);
   EXPECT_EQ(GetQueryParam(parent_phase_url, kCrashKeyApcCfg), "rich|none");
   EXPECT_EQ(GetQueryParam(parent_phase_url, kCrashKeyApcPhase), "tree_walk");
+}
+
+// Tests that actionable mode preserves generic containers with explicit
+// semantic ARIA roles or non-empty explicit ARIA labels (including
+// `aria-labeledby` and IDL-reflected `ariaLabelledByElements`), skips
+// presentational/generic wrappers, and leaves default mode unchanged.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       ExtractPageContext_ActionableModeEmitsElementsWithInterestingAria) {
+  web_state()->GetView().frame = CGRectMake(0, 0, 400, 800);
+  const std::string html = R"HTML(
+    <!DOCTYPE html>
+    <html>
+      <body>
+        <span id="ext-label" hidden>Specifications</span>
+        <span id="ext-label-2" hidden>Details</span>
+        <span id="blank-label" hidden>   </span>
+        <div style="height: 5000px"></div>
+        <div id="heading" role="heading" aria-level="3">HeadingText</div>
+        <div id="list" role="list">
+          <p>ListParentText</p>
+          <div id="listitem" role="listitem">ListItemText</div>
+        </div>
+        <div id="rowgroup" role="rowgroup"><p>RowGroupText</p></div>
+        <div id="tablist" role="tablist"><p>TabListText</p></div>
+        <div id="listbox" role="listbox"><p>ListBoxText</p></div>
+        <div id="inert-listbox" role="listbox" inert>
+          <p>InertListBoxText</p>
+        </div>
+        <div id="toolbar" role="toolbar"><p>ToolbarText</p></div>
+        <div id="group" role="group"><p>GroupText</p></div>
+        <div id="aria-img" role="img"><p>AriaImgText</p></div>
+        <div id="aria-label-div" aria-label="Filters">
+          <p>PriceRangeText</p>
+        </div>
+        <div id="aria-labelledby-div" aria-labelledby="ext-label">
+          <p>LabelledByText</p>
+        </div>
+        <div id="aria-labeledby-div" aria-labeledby="ext-label">
+          <p>LabeledByText</p>
+        </div>
+        <div id="idl-labelledby-div"><p>IdlLabelledByText</p></div>
+        <div id="whitespace-label-with-labelledby" aria-label="   "
+             aria-labelledby="blank-label ext-label ext-label-2">
+          <p>FallthroughText</p>
+        </div>
+        <div id="labeled-presentation" role="presentation"
+             aria-label="Labeled Wrapper"><p>LabeledPresentationText</p></div>
+        <div id="generic-focusable" role="generic" tabindex="0">
+          <p>GenericFocusableText</p>
+        </div>
+        <div id="plain-div"><p>PlainDivText</p></div>
+        <div id="role-none" role="none"><p>RoleNoneText</p></div>
+        <div id="role-presentation" role="presentation">
+          <p>RolePresentationText</p>
+        </div>
+        <div id="role-generic" role="generic"><p>RoleGenericText</p></div>
+        <div id="role-invalid" role="not-a-role"><p>RoleInvalidText</p></div>
+        <div id="whitespace-label" aria-label="   ">
+          <p>WhitespaceLabelText</p>
+        </div>
+        <div id="empty-labelledby" aria-labelledby="blank-label">
+          <p>EmptyLabelledByText</p>
+        </div>
+        <div id="missing-labelledby" aria-labelledby="does-not-exist">
+          <p>MissingLabelledByText</p>
+        </div>
+        <div id="unresolved-labelledby-precedence"
+             aria-labelledby="does-not-exist" aria-labeledby="ext-label">
+          <p>UnresolvedLabelledByPrecedenceText</p>
+        </div>
+        <div id="idl-empty-overrides-labeledby" aria-labeledby="ext-label">
+          <p>IdlEmptyOverridesLabeledByText</p>
+        </div>
+        <form id="clobbered-form" aria-label="Clobbered Form">
+          <input name="ariaLabelledByElements">
+          <p>ClobberedFormText</p>
+        </form>
+        <div id="title-only" title="Tooltip"><p>TitleOnlyText</p></div>
+        <iframe style="width: 200px; height: 100px;" srcdoc="
+          <html><body>
+            <span id='iframe-label' hidden>IframeLabel</span>
+            <div aria-labelledby='iframe-label'>
+              <p>IframeLabelledByText</p>
+            </div>
+          </body></html>
+        "></iframe>
+      </body>
+    </html>
+  )HTML";
+  web::test::LoadHtml(base::SysUTF8ToNSString(html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+  web::test::ExecuteJavaScript(
+      @"const extLabel = document.getElementById('ext-label');"
+      @"document.getElementById('idl-labelledby-div').ariaLabelledByElements ="
+      @"    [extLabel];"
+      @"document.getElementById('idl-empty-overrides-labeledby')"
+      @"    .ariaLabelledByElements = [];",
+      web_state());
+
+  constexpr base::TimeDelta kExtractionTimeout = base::Seconds(4);
+
+  // 1. Actionable mode preserves off-viewport elements with semantic ARIA
+  // roles or explicit ARIA labels and skips presentational/generic wrappers.
+  std::optional<base::Value> actionable_result = RunExtraction(
+      web_state()->GetPageWorldWebFramesManager()->GetMainWebFrame(),
+      /*include_cross_origin_frame_content=*/false,
+      /*use_rich_extraction=*/true,
+      /*use_rich_extraction_with_actionable=*/true,
+      /*extract_paid_content=*/false,
+      /*attempt_paid_content_json_fixing=*/false, "nonce_actionable",
+      kExtractionTimeout);
+  ASSERT_TRUE(actionable_result.has_value());
+  ASSERT_TRUE(actionable_result->is_dict());
+  const base::DictValue* actionable_root =
+      actionable_result->GetDict().FindDict("rootNode");
+  ASSERT_TRUE(actionable_root);
+
+  using optimization_guide::proto::AXRole;
+  struct RoleCase {
+    const char* marker_text;
+    AXRole expected_role;
+  };
+  const RoleCase kRoleCases[] = {
+      {"HeadingText", optimization_guide::proto::AX_ROLE_HEADING},
+      {"ListParentText", optimization_guide::proto::AX_ROLE_LIST},
+      {"ListItemText", optimization_guide::proto::AX_ROLE_LISTITEM},
+      {"RowGroupText", optimization_guide::proto::AX_ROLE_ROWGROUP},
+      {"TabListText", optimization_guide::proto::AX_ROLE_TABLIST},
+      {"ListBoxText", optimization_guide::proto::AX_ROLE_LISTBOX},
+      {"InertListBoxText", optimization_guide::proto::AX_ROLE_LISTBOX},
+      {"ToolbarText", optimization_guide::proto::AX_ROLE_TOOLBAR},
+      {"GroupText", optimization_guide::proto::AX_ROLE_GROUP},
+      {"AriaImgText", optimization_guide::proto::AX_ROLE_IMAGE},
+      {"GenericFocusableText",
+       optimization_guide::proto::AX_ROLE_GENERICCONTAINER},
+  };
+  for (const auto& test_case : kRoleCases) {
+    SCOPED_TRACE(test_case.marker_text);
+    const base::DictValue* container =
+        FindDeepestContainerForText(*actionable_root, test_case.marker_text);
+    ASSERT_TRUE(container);
+    std::optional<double> aria_role =
+        container->FindDoubleByDottedPath("contentAttributes.ariaRole");
+    ASSERT_TRUE(aria_role.has_value());
+    EXPECT_EQ(static_cast<int>(*aria_role),
+              static_cast<int>(test_case.expected_role));
+    EXPECT_TRUE(container->FindDictByDottedPath(
+        "contentAttributes.geometry.outerBoundingBox"));
+    EXPECT_FALSE(container->FindDictByDottedPath(
+        "contentAttributes.geometry.visibleBoundingBox"));
+  }
+
+  struct LabelCase {
+    const char* marker_text;
+    const char* expected_label;
+    std::optional<AXRole> expected_role;
+  };
+  const LabelCase kLabelCases[] = {
+      {"PriceRangeText", "Filters", std::nullopt},
+      {"LabelledByText", "Specifications", std::nullopt},
+      {"LabeledByText", "Specifications", std::nullopt},
+      {"IdlLabelledByText", "Specifications", std::nullopt},
+      {"FallthroughText", "Specifications Details", std::nullopt},
+      {"LabeledPresentationText", "Labeled Wrapper",
+       optimization_guide::proto::AX_ROLE_NONE},
+  };
+  for (const auto& test_case : kLabelCases) {
+    SCOPED_TRACE(test_case.marker_text);
+    const base::DictValue* container =
+        FindDeepestContainerForText(*actionable_root, test_case.marker_text);
+    ASSERT_TRUE(container);
+    std::optional<std::string_view> label =
+        container->FindStrByDottedPath("contentAttributes.label");
+    ASSERT_TRUE(label.has_value());
+    EXPECT_EQ(*label, test_case.expected_label);
+    if (test_case.expected_role.has_value()) {
+      std::optional<double> aria_role =
+          container->FindDoubleByDottedPath("contentAttributes.ariaRole");
+      ASSERT_TRUE(aria_role.has_value());
+      EXPECT_EQ(static_cast<int>(*aria_role),
+                static_cast<int>(*test_case.expected_role));
+    }
+    EXPECT_TRUE(container->FindDictByDottedPath(
+        "contentAttributes.geometry.outerBoundingBox"));
+    EXPECT_FALSE(container->FindDictByDottedPath(
+        "contentAttributes.geometry.visibleBoundingBox"));
+  }
+
+  for (const char* skipped_marker :
+       {"PlainDivText", "RoleNoneText", "RolePresentationText",
+        "RoleGenericText", "RoleInvalidText", "WhitespaceLabelText",
+        "EmptyLabelledByText", "MissingLabelledByText",
+        "UnresolvedLabelledByPrecedenceText", "IdlEmptyOverridesLabeledByText",
+        "TitleOnlyText"}) {
+    SCOPED_TRACE(skipped_marker);
+    EXPECT_TRUE(FindTextNodeByContent(*actionable_root, skipped_marker));
+    EXPECT_EQ(FindDeepestContainerForText(*actionable_root, skipped_marker),
+              nullptr);
+  }
+
+  // Verify DOM clobbering (`<input name="ariaLabelledByElements">` inside a
+  // `<form>`) does not break `safeAriaLabelledByElements()` or drop
+  // `aria-label`.
+  const base::DictValue* clobbered_form = FindDeepestNodeForText(
+      *actionable_root, optimization_guide::proto::CONTENT_ATTRIBUTE_FORM,
+      "ClobberedFormText");
+  ASSERT_TRUE(clobbered_form);
+  EXPECT_EQ(clobbered_form->FindStrByDottedPath("contentAttributes.label"),
+            "Clobbered Form");
+
+  // Verify cross-realm `aria-labelledby` resolution inside a same-origin
+  // iframe (where subframe elements come from a different JS realm).
+  const base::DictValue* iframe_container =
+      FindDeepestContainerForText(*actionable_root, "IframeLabelledByText");
+  ASSERT_TRUE(iframe_container);
+  EXPECT_EQ(iframe_container->FindStrByDottedPath("contentAttributes.label"),
+            "IframeLabel");
+
+  // 2. Default (non-actionable) mode should not emit extra CONTAINER nodes for
+  // any of these ARIA-only wrappers.
+  std::optional<base::Value> default_result = RunExtraction(
+      web_state()->GetPageWorldWebFramesManager()->GetMainWebFrame(),
+      /*include_cross_origin_frame_content=*/false,
+      /*use_rich_extraction=*/true,
+      /*use_rich_extraction_with_actionable=*/false,
+      /*extract_paid_content=*/false,
+      /*attempt_paid_content_json_fixing=*/false, "nonce_default",
+      kExtractionTimeout);
+  ASSERT_TRUE(default_result.has_value());
+  ASSERT_TRUE(default_result->is_dict());
+  const base::DictValue* default_root =
+      default_result->GetDict().FindDict("rootNode");
+  ASSERT_TRUE(default_root);
+  EXPECT_TRUE(FindTextNodeByContent(*default_root, "HeadingText"));
+  EXPECT_TRUE(FindTextNodeByContent(*default_root, "PriceRangeText"));
+  EXPECT_FALSE(TreeContainsAnyContainer(*default_root));
 }
