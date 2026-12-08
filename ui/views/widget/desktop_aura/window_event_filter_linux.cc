@@ -93,9 +93,9 @@ bool WindowEventFilterLinux::HandleMouseEventWithHitTest(
       case HTMINBUTTON:
       case HTMAXBUTTON:
       case HTCLOSE:
-        if (ui::OzonePlatform::GetInstance()
-                ->GetPlatformRuntimeProperties()
-                .supports_server_window_menus) {
+        if (wm_capabilities_.window_menu && ui::OzonePlatform::GetInstance()
+                                                ->GetPlatformRuntimeProperties()
+                                                .supports_server_window_menus) {
           desktop_window_tree_host_->ShowWindowControlsMenu(
               display::Screen::Get()->GetCursorScreenPoint());
           event->SetHandled();
@@ -150,8 +150,10 @@ void WindowEventFilterLinux::OnClickedCaption(ui::MouseEvent* event,
       event->SetHandled();
       break;
     case ui::LinuxUi::WindowFrameAction::kMinimize:
-      desktop_window_tree_host_->Minimize();
-      event->SetHandled();
+      if (wm_capabilities_.minimize) {
+        desktop_window_tree_host_->Minimize();
+        event->SetHandled();
+      }
       break;
     case ui::LinuxUi::WindowFrameAction::kToggleMaximize:
       MaybeToggleMaximizedState(content_window);
@@ -180,9 +182,9 @@ void WindowEventFilterLinux::OnClickedCaption(ui::MouseEvent* event,
       }
       // Fall back to the compositor's window menu when no view context menu
       // is available.
-      if (ui::OzonePlatform::GetInstance()
-              ->GetPlatformRuntimeProperties()
-              .supports_server_window_menus) {
+      if (wm_capabilities_.window_menu && ui::OzonePlatform::GetInstance()
+                                              ->GetPlatformRuntimeProperties()
+                                              .supports_server_window_menus) {
         desktop_window_tree_host_->ShowWindowControlsMenu(
             display::Screen::Get()->GetCursorScreenPoint());
         event->SetHandled();
@@ -193,7 +195,8 @@ void WindowEventFilterLinux::OnClickedCaption(ui::MouseEvent* event,
 }
 
 void WindowEventFilterLinux::MaybeToggleMaximizedState(aura::Window* window) {
-  if (!(window->GetProperty(aura::client::kResizeBehaviorKey) &
+  if (!wm_capabilities_.maximize ||
+      !(window->GetProperty(aura::client::kResizeBehaviorKey) &
         aura::client::kResizeBehaviorCanMaximize)) {
     return;
   }

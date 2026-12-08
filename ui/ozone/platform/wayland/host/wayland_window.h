@@ -589,6 +589,7 @@ class WaylandWindow : public PlatformWindow,
   struct PendingConfigureState {
     std::optional<PlatformWindowState> window_state;
     std::optional<WindowTiledEdges> tiled_edges;
+    std::optional<WindowManagerCapabilities> wm_capabilities;
     std::optional<gfx::Rect> bounds_dip;
     std::optional<gfx::Size> geometry_size_dip;
     std::optional<gfx::Size> size_px;

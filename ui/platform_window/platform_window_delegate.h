@@ -87,6 +87,11 @@ class COMPONENT_EXPORT(PLATFORM_WINDOW) PlatformWindowDelegate {
     // The tiled edges of the window.
     WindowTiledEdges tiled_edges;
 
+#if BUILDFLAG(IS_LINUX)
+    // Capabilities supported by the window manager for this window.
+    WindowManagerCapabilities wm_capabilities;
+#endif
+
     // Bounds in DIP. The origin of `bounds_dip` does not affect whether it
     // produces a new frame or not. Only the size of `bounds_dip` does.
     gfx::Rect bounds_dip;
@@ -150,6 +155,10 @@ class COMPONENT_EXPORT(PLATFORM_WINDOW) PlatformWindowDelegate {
 #if BUILDFLAG(IS_LINUX)
   // Notifies the delegate that the tiled state of the window edges has changed.
   virtual void OnWindowTiledStateChanged(WindowTiledEdges new_tiled_edges);
+
+  // Notifies the delegate that the window manager capabilities have changed.
+  virtual void OnWindowManagerCapabilitiesChanged(
+      WindowManagerCapabilities new_capabilities);
 #endif
 
   enum RotateDirection {
