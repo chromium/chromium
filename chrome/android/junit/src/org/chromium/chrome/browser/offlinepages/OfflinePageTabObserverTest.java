@@ -41,6 +41,7 @@ import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
+import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
@@ -60,6 +61,7 @@ public class OfflinePageTabObserverTest {
     @Mock private Tab mTab;
     @Mock private OfflinePageUtils.Internal mOfflinePageUtils;
     @Mock private WindowAndroid mWindowAndroid;
+    @Mock private NavigationHandle mNavigationHandle;
     private ChromeActivity mActivity;
     private WeakReference<Activity> mActivityRef;
 
@@ -686,5 +688,70 @@ public class OfflinePageTabObserverTest {
         assertFalse(observer.isObservingTab(mTab));
         assertFalse(observer.isLoadedTab(mTab));
         assertFalse(observer.wasSnackbarSeen(mTab));
+    }
+
+    @Test
+    @Feature({"OfflinePages"})
+    public void testOnDidFinishNavigation_stopsObservingWhenNoLongerOfflinePage() {
+        OfflinePageTabObserver observer = createObserver();
+
+        disconnect(observer, false);
+        showTab(null);
+        observer.startObservingTab(mTab);
+
+        assertTrue(observer.isObservingTab(mTab));
+        assertTrue(observer.isObservingNetworkChanges());
+
+        // Simulate onUrlUpdated firing before OfflinePageTabHelper clears offline state.
+        observer.onUrlUpdated(mTab);
+        assertTrue(observer.isObservingTab(mTab));
+        assertTrue(observer.isObservingNetworkChanges());
+
+        // OfflinePageTabHelper::DidFinishNavigation clears offline state before TabObserver runs.
+        doReturn(false).when(mOfflinePageUtils).isOfflinePage(any(Tab.class));
+
+        // Uncommitted navigation should not stop observing.
+        doReturn(false).when(mNavigationHandle).hasCommitted();
+        doReturn(false).when(mNavigationHandle).isSameDocument();
+        observer.onDidFinishNavigationInPrimaryMainFrame(mTab, mNavigationHandle);
+        assertTrue(observer.isObservingTab(mTab));
+        assertTrue(observer.isObservingNetworkChanges());
+
+        // Same-document navigation should not stop observing.
+        doReturn(true).when(mNavigationHandle).hasCommitted();
+        doReturn(true).when(mNavigationHandle).isSameDocument();
+        observer.onDidFinishNavigationInPrimaryMainFrame(mTab, mNavigationHandle);
+        assertTrue(observer.isObservingTab(mTab));
+        assertTrue(observer.isObservingNetworkChanges());
+
+        // Committed cross-document navigation away from offline page stops observing.
+        doReturn(true).when(mNavigationHandle).hasCommitted();
+        doReturn(false).when(mNavigationHandle).isSameDocument();
+        observer.onDidFinishNavigationInPrimaryMainFrame(mTab, mNavigationHandle);
+
+        assertFalse(observer.isObservingTab(mTab));
+        assertFalse(observer.isObservingNetworkChanges());
+        verify(mTab, times(1)).removeObserver(observer);
+        // Once from onUrlUpdated, once from onDidFinishNavigationInPrimaryMainFrame.
+        verify(mSnackbarManager, times(2)).dismissSnackbars(eq(mSnackbarController));
+    }
+
+    @Test
+    @Feature({"OfflinePages"})
+    public void testOnDidFinishNavigation_keepsObservingWhenStillOfflinePage() {
+        OfflinePageTabObserver observer = createObserver();
+
+        disconnect(observer, false);
+        showTab(null);
+        observer.startObservingTab(mTab);
+
+        doReturn(true).when(mNavigationHandle).hasCommitted();
+        doReturn(false).when(mNavigationHandle).isSameDocument();
+        observer.onDidFinishNavigationInPrimaryMainFrame(mTab, mNavigationHandle);
+
+        assertTrue(observer.isObservingTab(mTab));
+        assertTrue(observer.isObservingNetworkChanges());
+        verify(mTab, times(0)).removeObserver(observer);
+        verify(mSnackbarManager, times(0)).dismissSnackbars(eq(mSnackbarController));
     }
 }

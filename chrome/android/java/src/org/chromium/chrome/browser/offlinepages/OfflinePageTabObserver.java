@@ -33,6 +33,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorTabModelObserver;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManagerProvider;
+import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
@@ -219,6 +220,19 @@ public class OfflinePageTabObserver
         }
         // In case any snackbars are showing, dismiss them before we navigate away.
         mSnackbarManager.dismissSnackbars(mSnackbarController);
+    }
+
+    @Override
+    public void onDidFinishNavigationInPrimaryMainFrame(Tab tab, NavigationHandle navigation) {
+        if (!navigation.hasCommitted() || navigation.isSameDocument()) return;
+        // OfflinePageTabHelper updates offline page state in DidFinishNavigation, which runs after
+        // onUrlUpdated for navigation-state changes. Stop observing here if the tab navigated away
+        // from an offline page and onUrlUpdated observed stale offline state.
+        if (!OfflinePageUtils.isOfflinePage(tab)) {
+            Log.d(TAG, "onDidFinishNavigationInPrimaryMainFrame");
+            stopObservingTab(tab);
+            mSnackbarManager.dismissSnackbars(mSnackbarController);
+        }
     }
 
     void startObservingTab(Tab tab) {
