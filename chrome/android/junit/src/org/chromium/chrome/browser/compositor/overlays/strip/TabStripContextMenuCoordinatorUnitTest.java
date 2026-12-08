@@ -722,7 +722,7 @@ public class TabStripContextMenuCoordinatorUnitTest {
                 .thenReturn("Ctrl+Shift+D");
         when(mKeyboardShortcutsJniMock.getShortcutTextForCommandId(
                         ChromeCommandIds.TASK_MANAGER_SHORTCUT))
-                .thenReturn("Ctrl+Esc");
+                .thenReturn("Shift+Esc");
 
         mCoordinator.showMenu(mRectProvider, false, mActivity);
 
@@ -737,7 +737,7 @@ public class TabStripContextMenuCoordinatorUnitTest {
                 getItemModelAtPosition(2).get(ListMenuItemProperties.SHORTCUT_TEXT));
         assertNull(getItemModelAtPosition(3).get(ListMenuItemProperties.SHORTCUT_TEXT));
         assertEquals(
-                "Ctrl+Esc", getItemModelAtPosition(5).get(ListMenuItemProperties.SHORTCUT_TEXT));
+                "Shift+Esc", getItemModelAtPosition(5).get(ListMenuItemProperties.SHORTCUT_TEXT));
     }
 
     @Test

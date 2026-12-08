@@ -359,6 +359,26 @@ public class KeyboardShortcutsUnitTest {
     }
 
     @Test
+    @DisableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
+    public void testTaskManager_ShiftEscOnlyAndNoSpuriousEscUma() {
+        assertTrue(onKeyDown(KeyEvent.KEYCODE_ESCAPE, KeyEvent.META_SHIFT_ON));
+        verify(mController).onMenuOrKeyboardAction(eq(R.id.task_manager), eq(false));
+
+        assertFalse(onKeyDown(KeyEvent.KEYCODE_ESCAPE, KeyEvent.META_CTRL_ON));
+        try (HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Accessibility.Android.KeyboardShortcut.NoScreenReader8")
+                        .build()) {
+            assertFalse(onKeyDown(KeyEvent.KEYCODE_ESCAPE));
+            assertFalse(
+                    onKeyDown(
+                            KeyEvent.KEYCODE_ESCAPE,
+                            KeyEvent.META_META_ON | KeyEvent.META_SHIFT_ON));
+        }
+        verify(mController, times(1)).onMenuOrKeyboardAction(anyInt(), anyBoolean());
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testToggleImmersive_F11_EntersInOnKeyDownAndExitsInDispatchWhenFullscreen() {
         KeyEvent event = createKeyEvent(KeyEvent.KEYCODE_F11, /* metaState= */ 0);

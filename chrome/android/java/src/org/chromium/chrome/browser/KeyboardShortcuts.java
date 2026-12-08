@@ -747,7 +747,7 @@ public class KeyboardShortcuts {
                 new KeyCombo(KeyEvent.KEYCODE_C, (KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON)));
         new KeyboardShortcutDefinition(
                 KeyboardShortcutsSemanticMeaning.TASK_MANAGER,
-                new KeyCombo(KeyEvent.KEYCODE_ESCAPE, KeyEvent.META_CTRL_ON));
+                new KeyCombo(KeyEvent.KEYCODE_ESCAPE, KeyEvent.META_SHIFT_ON));
 
         // Webpage shortcuts (keyboard_shortcut_webpage_group_header).
         new KeyboardShortcutDefinition(
@@ -1098,7 +1098,7 @@ public class KeyboardShortcuts {
                     R.string.keyboard_shortcut_developer_group_header,
                     R.string.keyboard_shortcut_task_manager,
                     KeyEvent.KEYCODE_ESCAPE,
-                    KeyEvent.META_CTRL_ON);
+                    KeyEvent.META_SHIFT_ON);
         }
         // LINT.ThenChange(:KeyboardShortcutsHelperUnified)
         return new ArrayList<>(shortcutGroupsById.values());
@@ -1357,7 +1357,9 @@ public class KeyboardShortcuts {
                 && keyCode != KeyEvent.KEYCODE_F10
                 && keyCode != KeyEvent.KEYCODE_F11
                 && keyCode != KeyEvent.KEYCODE_FORWARD
-                && keyCode != KeyEvent.KEYCODE_REFRESH) {
+                && keyCode != KeyEvent.KEYCODE_REFRESH
+                && !(keyCode == KeyEvent.KEYCODE_ESCAPE
+                        && event.hasModifiers(KeyEvent.META_SHIFT_ON))) {
             return false;
         }
 
