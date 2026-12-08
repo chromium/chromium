@@ -175,6 +175,12 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
   //   but no such sources were available.
   std::optional<int> CountSourcesOfType(DesktopMediaList::Type type);
 
+  // Returns the message ID for the system audio toggle label. Used by the
+  // screen pane, and by the window pane when it offers system audio.
+  int GetLabelForShareSystemAudioToggle() const;
+  // Returns the message ID for the window pane's audio label, based on
+  // `window_audio_type_offered_`: a hint if no audio is offered, the
+  // application audio label, or GetLabelForShareSystemAudioToggle().
   int GetLabelForWindowPaneAudioToggle() const;
 
   // Returns true if `window_audio_type_offered_` is not

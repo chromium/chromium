@@ -30,6 +30,7 @@
 #include "chrome/browser/ui/views/desktop_capture/desktop_media_list_view.h"
 #include "chrome/browser/ui/views/desktop_capture/desktop_media_picker_views_test_api.h"
 #include "chrome/browser/ui/views/desktop_capture/desktop_media_source_view.h"
+#include "chrome/browser/ui/views/desktop_capture/share_audio_view.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/views/chrome_test_views_delegate.h"
 #include "components/enterprise/buildflags/buildflags.h"
@@ -554,9 +555,8 @@ INSTANTIATE_TEST_SUITE_P(
             .restrict_own_audio = false,
             .expected_legacy_label_id =
                 IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_SCREEN_WITH_MUTE_WARNING,
-            // TODO(crbug.com/592266455): Should include the mute warning.
             .expected_audio_selection_label_id =
-                IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX},
+                IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_WITH_MUTE_WARNING_CHECKBOX},
         SystemAudioLabelTestCase{
             .name = "SuppressAndRestrict",
             .suppress_local_audio_playback = true,
@@ -569,6 +569,17 @@ INSTANTIATE_TEST_SUITE_P(
     });
 
 }  // namespace
+
+TEST_F(DesktopMediaPickerViewsTest, ShareAudioViewWrapsLongLabel) {
+  ShareAudioView view(
+      l10n_util::GetStringUTF16(
+          IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_WITH_MUTE_WARNING_CHECKBOX),
+      /*audio_offered=*/true, AudioSharingToggleStyle::kBoxed,
+      base::RepeatingClosure());
+  const gfx::Size preferred_size = view.GetPreferredSize({});
+  EXPECT_GT(view.GetHeightForWidth(preferred_size.width() / 2),
+            preferred_size.height());
+}
 
 TEST_F(DesktopMediaPickerViewsTest, DoneCallbackCalledWhenWindowClosed) {
   GetPickerDialogView()->GetWidget()->Close();

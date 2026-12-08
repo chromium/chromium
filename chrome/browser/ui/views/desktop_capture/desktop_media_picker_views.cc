@@ -310,23 +310,6 @@ int GetHintId(bool is_system_audio_offered, bool is_window_audio_offered) {
   return IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_HINT_TAB;
 }
 
-int GetLabelForShareSystemAudioToggle(bool suppress_local_audio_playback,
-                                      bool restrict_own_audio) {
-  if (suppress_local_audio_playback) {
-    return IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_SCREEN_WITH_MUTE_WARNING;
-  }
-#if BUILDFLAG(IS_WIN)
-  // Due to an API limitation on Windows we must share all output audio
-  // devices when restrict_own_audio is used. We use another string for that
-  // scenario.
-  return restrict_own_audio
-             ? IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT
-             : IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
-#else
-  return IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
-#endif
-}
-
 // Returns the audio type for the window capture by taking into consideration
 // the `window_audio_type_requested_` and the system's capabilities.
 // Find more information at:
@@ -850,6 +833,27 @@ void DesktopMediaPickerDialogView::MaybeCreateReselectButtonForPane(
   reselect_button_ = SetExtraView(std::move(reselect_button));
 }
 
+int DesktopMediaPickerDialogView::GetLabelForShareSystemAudioToggle() const {
+  if (IsAudioSelectionFeatureEnabled()) {
+    return suppress_local_audio_playback_
+               ? IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_WITH_MUTE_WARNING_CHECKBOX
+               : IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX;
+  }
+  if (suppress_local_audio_playback_) {
+    return IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_SCREEN_WITH_MUTE_WARNING;
+  }
+#if BUILDFLAG(IS_WIN)
+  // Due to an API limitation on Windows we must share all output audio
+  // devices when restrict_own_audio_ is used. We use another string for that
+  // scenario.
+  return restrict_own_audio_
+             ? IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT
+             : IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
+#else
+  return IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
+#endif
+}
+
 int DesktopMediaPickerDialogView::GetLabelForWindowPaneAudioToggle() const {
   switch (window_audio_type_offered_) {
     case DesktopMediaID::AudioType::kNone:
@@ -858,8 +862,7 @@ int DesktopMediaPickerDialogView::GetLabelForWindowPaneAudioToggle() const {
     case DesktopMediaID::AudioType::kApplication:
       return IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_APPLICATION_AUDIO;
     case DesktopMediaID::AudioType::kSystem:
-      return GetLabelForShareSystemAudioToggle(suppress_local_audio_playback_,
-                                               restrict_own_audio_);
+      return GetLabelForShareSystemAudioToggle();
   }
   NOTREACHED();
 }
@@ -876,31 +879,18 @@ std::u16string DesktopMediaPickerDialogView::GetLabelForAudioToggle(
         GetHintId(is_screen_audio_offered_, IsWindowAudioOffered()));
   }
 
-  if (IsAudioSelectionFeatureEnabled()) {
-    if (category.type == DesktopMediaList::Type::kScreen ||
-        (category.type == DesktopMediaList::Type::kWindow &&
-         window_audio_type_offered_ ==
-             content::DesktopMediaID::AudioType::kSystem)) {
-      return l10n_util::GetStringUTF16(
-          IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX);
-    } else if (category.type == DesktopMediaList::Type::kWebContents) {
-      return l10n_util::GetStringUTF16(
-          IDS_DISPLAY_MEDIA_PICKER_SHARE_TAB_AUDIO_CHECKBOX);
-    }
-  }
-
   switch (category.type) {
-    case DesktopMediaList::Type::kScreen: {
-      return l10n_util::GetStringUTF16(GetLabelForShareSystemAudioToggle(
-          suppress_local_audio_playback_, restrict_own_audio_));
-    }
+    case DesktopMediaList::Type::kScreen:
+      return l10n_util::GetStringUTF16(GetLabelForShareSystemAudioToggle());
     case DesktopMediaList::Type::kWindow:
       // Check windowAudio preference, as we can select either window or system
       // audio
       return l10n_util::GetStringUTF16(GetLabelForWindowPaneAudioToggle());
     case DesktopMediaList::Type::kWebContents:
       return l10n_util::GetStringUTF16(
-          IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_TAB_AUDIO);
+          IsAudioSelectionFeatureEnabled()
+              ? IDS_DISPLAY_MEDIA_PICKER_SHARE_TAB_AUDIO_CHECKBOX
+              : IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_TAB_AUDIO);
     case DesktopMediaList::Type::kNone:
     case DesktopMediaList::Type::kCurrentTab:
       break;

@@ -40,6 +40,7 @@ ShareAudioView::ShareAudioView(const std::u16string& label_text,
       GetLayoutConstant(LayoutConstant::kPageInfoIconSize)));
 
   audio_toggle_label_ = AddChildView(std::make_unique<views::Label>());
+  audio_toggle_label_->SetMultiLine(true);
   audio_toggle_label_->SetHorizontalAlignment(
       gfx::HorizontalAlignment::ALIGN_LEFT);
   audio_toggle_label_->SetText(label_text);
