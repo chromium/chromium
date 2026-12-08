@@ -272,7 +272,6 @@ void LogOptInFlowHistogram(PriceTrackingPromoOptInFlow opt_in_flow) {
 // Enable push notifications and email notifications for price tracking.
 - (void)enablePriceTrackingNotificationsSettings {
   _prefService->SetBoolean(commerce::kPriceEmailNotificationsEnabled, true);
-  // TODO(crbug.com/368005246) Ensure sign out flows are handled correctly.
   id<SystemIdentity> identity = _authenticationService->GetPrimaryIdentity();
   _pushNotificationService->SetPreference(
       identity.gaiaId, PushNotificationClientId::kCommerce, true);
