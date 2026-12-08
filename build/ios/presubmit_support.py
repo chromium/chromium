@@ -671,3 +671,149 @@ def CheckTestExpectationsTestsExist(
                 )
             )
     return results
+
+
+_TEST_SOURCE_EXTENSIONS = ('.mm', '.m', '.swift')
+# Matches primary class definitions while excluding Objective-C categories such
+# as `@implementation Foo (Category)`.
+_PRIMARY_CLASS_DEF_PATTERN = re.compile(
+    r'(?:@implementation\s+(\w+)\b(?!\s*\()|\bclass\s+(\w+)\b)'
+)
+# Matches any class or Objective-C category where test methods may live.
+_CLASS_OR_CATEGORY_DEF_PATTERN = re.compile(
+    r'(?:@implementation|\bclass)\s+(\w+)\b'
+)
+
+
+def _StripLineComments(lines):
+    """Joins `lines` with `//` line comments stripped."""
+    return '\n'.join(re.sub(r'//.*', '', line) for line in lines)
+
+
+def _FindPrimaryClasses(text):
+    """Returns the set of primary class names defined in `text`."""
+    return {
+        m.group(1) or m.group(2)
+        for m in _PRIMARY_CLASS_DEF_PATTERN.finditer(text)
+    }
+
+
+def _LoadExpectationsByClass(input_api, file_paths, affected_by_path):
+    """Returns `{class_name: [_ExpectationLine, ...]}` for `file_paths`.
+
+    Uses `NewContents()` for any expectation file modified in this CL, and
+    reads unmodified files from disk.
+    """
+    repo_root = input_api.change.RepositoryRoot()
+    expected_by_class = {}
+    for file_path in file_paths:
+        norm_path = file_path.replace('\\', '/')
+        if norm_path in affected_by_path:
+            affected_file = affected_by_path[norm_path]
+            if affected_file.Action() == 'D':
+                continue
+            contents = affected_file.NewContents()
+        else:
+            abs_path = input_api.os_path.join(repo_root, file_path)
+            if not input_api.os_path.exists(abs_path):
+                continue
+            contents = input_api.ReadFile(abs_path).splitlines()
+        for entry in _ParseExpectationLines(norm_path, contents, set()):
+            class_name = entry.test_id.split('/', 1)[0]
+            expected_by_class.setdefault(class_name, []).append(entry)
+    return expected_by_class
+
+
+def CheckRemovedTestsInExpectations(input_api, output_api, file_paths):
+    """Warns when deleted or renamed tests leave stale expectations behind.
+
+    Scans modified or deleted `.mm`, `.m`, and `.swift` files for test classes
+    or methods that are still referenced by `file_paths` in this CL.
+    """
+    affected_files = list(input_api.AffectedFiles(include_deletes=True))
+    source_files = [
+        f
+        for f in affected_files
+        if f.LocalPath().endswith(_TEST_SOURCE_EXTENSIONS)
+    ]
+    if not any(f.Action() != 'A' and f.OldContents() for f in source_files):
+        return []
+
+    affected_by_path = {
+        f.LocalPath().replace('\\', '/'): f for f in affected_files
+    }
+    expected_by_class = _LoadExpectationsByClass(
+        input_api, file_paths, affected_by_path
+    )
+    if not expected_by_class:
+        return []
+
+    # Collect post-CL definitions across all affected source files (including
+    # newly added files) so moving a test between files does not warn.
+    new_primary_classes = set()
+    new_texts_by_class = {}
+    file_texts = []
+    for f in source_files:
+        new_text = (
+            '' if f.Action() == 'D' else _StripLineComments(f.NewContents())
+        )
+        if new_text:
+            new_primary_classes |= _FindPrimaryClasses(new_text)
+            for cls in set(_CLASS_OR_CATEGORY_DEF_PATTERN.findall(new_text)):
+                if cls in expected_by_class:
+                    new_texts_by_class.setdefault(cls, []).append(new_text)
+        if f.Action() != 'A' and f.OldContents():
+            old_text = _StripLineComments(f.OldContents())
+            file_texts.append((old_text, new_text))
+
+    removed_classes = set()
+    removed_methods = set()
+    for old_text, new_text in file_texts:
+        old_primary = _FindPrimaryClasses(old_text)
+        for cls in old_primary & expected_by_class.keys():
+            if cls not in new_primary_classes:
+                removed_classes.add(cls)
+
+        old_any_classes = set(_CLASS_OR_CATEGORY_DEF_PATTERN.findall(old_text))
+        for cls in old_any_classes & expected_by_class.keys():
+            if cls in removed_classes:
+                continue
+            for entry in expected_by_class[cls]:
+                _, _, method = entry.test_id.partition('/')
+                if not method:
+                    continue
+                if _MethodDefinedIn(method, old_text) and not _MethodDefinedIn(
+                    method, new_text
+                ):
+                    if not any(
+                        _MethodDefinedIn(method, other_new)
+                        for other_new in new_texts_by_class.get(cls, [])
+                    ):
+                        removed_methods.add((cls, method))
+
+    results = []
+    for cls, entries in expected_by_class.items():
+        if cls in removed_classes:
+            for entry in entries:
+                results.append(
+                    output_api.PresubmitPromptWarning(
+                        f"{entry.Location()}: Test class '{cls}' appears to "
+                        'have been deleted or renamed, leaving a stale '
+                        f'expectation:\n  {entry.text}\n'
+                        f'Update or remove this line in {entry.path}.'
+                    )
+                )
+            continue
+
+        for entry in entries:
+            _, _, method = entry.test_id.partition('/')
+            if method and (cls, method) in removed_methods:
+                results.append(
+                    output_api.PresubmitPromptWarning(
+                        f"{entry.Location()}: Test method '{cls}/{method}' "
+                        'appears to have been deleted or renamed, leaving a '
+                        f'stale expectation:\n  {entry.text}\n'
+                        f'Update or remove this line in {entry.path}.'
+                    )
+                )
+    return results

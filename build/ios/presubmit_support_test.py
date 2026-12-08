@@ -960,5 +960,227 @@ class CheckTestExpectationsTestsExistTest(unittest.TestCase):
                 self.assertNotIn(r'\b', pattern)
 
 
+class CheckRemovedTestsInExpectationsTest(unittest.TestCase):
+    """Tests `CheckRemovedTestsInExpectations`."""
+
+    _EXP_PATH = 'ios/testing/test_expectations.txt'
+
+    def setUp(self):
+        self.mock_input = MockInputApi()
+        self.mock_output = MockOutputApi()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.mock_input.change.RepositoryRoot = lambda: self.temp_dir.name
+        self.mock_input.ReadFile = lambda p, mode='r': open(p, mode).read()
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def _WriteExpectations(self, lines):
+        abs_path = os.path.join(self.temp_dir.name, self._EXP_PATH)
+        os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+        with open(abs_path, 'w') as f:
+            f.write('\n'.join(lines) + '\n')
+
+    def _Check(self, files):
+        self.mock_input.files = files
+        return presubmit_support.CheckRemovedTestsInExpectations(
+            self.mock_input, self.mock_output, (self._EXP_PATH,)
+        )
+
+    def testDeletedMethodWarns(self):
+        self._WriteExpectations(
+            [
+                'crbug.com/1 FooTestCase/testAlpha [ Pass Failure ]',
+                'crbug.com/2 FooTestCase/testBeta [ Failure ]',
+            ]
+        )
+        old = [
+            '@implementation FooTestCase',
+            '- (void)testAlpha {}',
+            '- (void)testBeta {}',
+            '@end',
+        ]
+        new = [
+            '@implementation FooTestCase',
+            '- (void)testBeta {}',
+            '@end',
+        ]
+        results = self._Check(
+            [MockFile('ios/foo_egtest.mm', new, old_contents=old, action='M')]
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual('warning', results[0].type)
+        self.assertIn("FooTestCase/testAlpha", results[0].message)
+        self.assertIn(f'{self._EXP_PATH}:1', results[0].message)
+
+    def testRenamedMethodWarns(self):
+        self._WriteExpectations(['crbug.com/1 FooTestCase/testOld [ Skip ]'])
+        old = ['@implementation FooTestCase', '- (void)testOld {}', '@end']
+        new = ['@implementation FooTestCase', '- (void)testNew {}', '@end']
+        results = self._Check(
+            [MockFile('ios/foo_egtest.mm', new, old_contents=old, action='M')]
+        )
+        self.assertEqual(len(results), 1)
+        self.assertIn('FooTestCase/testOld', results[0].message)
+
+    def testDeletedFileWarnsForClassAndMethodExpectations(self):
+        self._WriteExpectations(
+            [
+                'crbug.com/1 FooTestCase [ Failure ]',
+                'crbug.com/2 FooTestCase/testAlpha [ Pass Failure ]',
+                'crbug.com/3 OtherTestCase/testKeep [ Failure ]',
+            ]
+        )
+        old = ['@implementation FooTestCase', '- (void)testAlpha {}', '@end']
+        results = self._Check(
+            [MockFile('ios/foo_egtest.mm', [], old_contents=old, action='D')]
+        )
+        self.assertEqual(len(results), 2)
+        self.assertIn("Test class 'FooTestCase'", results[0].message)
+        self.assertIn(f'{self._EXP_PATH}:1', results[0].message)
+        self.assertIn(f'{self._EXP_PATH}:2', results[1].message)
+
+    def testUpdatingExpectationsInSameCLClearsWarning(self):
+        self._WriteExpectations(
+            ['crbug.com/1 FooTestCase/testAlpha [ Failure ]']
+        )
+        old = ['@implementation FooTestCase', '- (void)testAlpha {}', '@end']
+        new = ['@implementation FooTestCase', '@end']
+        results = self._Check(
+            [
+                MockFile(
+                    'ios/foo_egtest.mm', new, old_contents=old, action='M'
+                ),
+                MockFile(
+                    self._EXP_PATH,
+                    ['# Removed stale expectation'],
+                    old_contents=[
+                        'crbug.com/1 FooTestCase/testAlpha [ Failure ]'
+                    ],
+                    action='M',
+                ),
+            ]
+        )
+        self.assertEqual(len(results), 0)
+
+    def testMovingTestToNewFileDoesNotWarn(self):
+        self._WriteExpectations(
+            [
+                'crbug.com/1 FooTestCase [ Failure ]',
+                'crbug.com/2 FooTestCase/testAlpha [ Pass Failure ]',
+            ]
+        )
+        code = ['@implementation FooTestCase', '- (void)testAlpha {}', '@end']
+        results = self._Check(
+            [
+                MockFile(
+                    'ios/old_egtest.mm', [], old_contents=code, action='D'
+                ),
+                MockFile('ios/new_egtest.mm', code, action='A'),
+            ]
+        )
+        self.assertEqual(len(results), 0)
+
+    def testToggleDisabledPrefixDoesNotWarn(self):
+        self._WriteExpectations(
+            ['crbug.com/1 FooTestCase/testAlpha [ Pass Failure ]']
+        )
+        old = [
+            '@implementation FooTestCase',
+            '- (void)DISABLED_testAlpha {}',
+            '@end',
+        ]
+        new = ['@implementation FooTestCase', '- (void)testAlpha {}', '@end']
+        results = self._Check(
+            [MockFile('ios/foo_egtest.mm', new, old_contents=old, action='M')]
+        )
+        self.assertEqual(len(results), 0)
+
+    def testDeletingCategoryDoesNotFlagPrimaryClass(self):
+        self._WriteExpectations(
+            [
+                'crbug.com/1 FooTestCase [ Failure ]',
+                'crbug.com/2 FooTestCase/testFromCategory [ Failure ]',
+            ]
+        )
+        old_helper = [
+            '@implementation FooTestCase (Helper)',
+            '- (void)helperMethod {}',
+            '@end',
+        ]
+        results = self._Check(
+            [
+                MockFile(
+                    'ios/foo+helper.mm',
+                    [],
+                    old_contents=old_helper,
+                    action='D',
+                )
+            ]
+        )
+        self.assertEqual(len(results), 0)
+
+        old_cat_test = [
+            '@implementation FooTestCase (ExtraTests)',
+            '- (void)testFromCategory {}',
+            '@end',
+        ]
+        results = self._Check(
+            [
+                MockFile(
+                    'ios/foo+tests.mm',
+                    [],
+                    old_contents=old_cat_test,
+                    action='D',
+                )
+            ]
+        )
+        self.assertEqual(len(results), 1)
+        self.assertIn('FooTestCase/testFromCategory', results[0].message)
+
+    def testCommentedOutAndSwiftTestsWarn(self):
+        self._WriteExpectations(
+            [
+                'crbug.com/1 FooTestCase/testCommented [ Failure ]',
+                'crbug.com/2 SwiftTestCase/testSwift [ Failure ]',
+            ]
+        )
+        old_objc = [
+            '@implementation FooTestCase',
+            '- (void)testCommented {}',
+            '@end',
+        ]
+        new_objc = [
+            '@implementation FooTestCase',
+            '// - (void)testCommented {}',
+            '@end',
+        ]
+        old_swift = [
+            'final class SwiftTestCase {',
+            '  func testSwift() {}',
+            '}',
+        ]
+        new_swift = ['final class SwiftTestCase {', '}']
+        results = self._Check(
+            [
+                MockFile(
+                    'ios/foo_egtest.mm',
+                    new_objc,
+                    old_contents=old_objc,
+                    action='M',
+                ),
+                MockFile(
+                    'ios/swift_egtest.swift',
+                    new_swift,
+                    old_contents=old_swift,
+                    action='M',
+                ),
+            ]
+        )
+        self.assertEqual(len(results), 2)
+        self.assertIn('FooTestCase/testCommented', results[0].message)
+        self.assertIn('SwiftTestCase/testSwift', results[1].message)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1184,5 +1184,65 @@ class CheckSvgHasUpdatedPngTest(unittest.TestCase):
         self.assertEqual(results, [])
 
 
+class CheckRemovedTestsInExpectationsTest(unittest.TestCase):
+    """Tests `_CheckRemovedTestsInExpectations`."""
+
+    def setUp(self):
+        self.mock_input = PRESUBMIT_test_mocks.MockInputApi()
+        self.mock_output = PRESUBMIT_test_mocks.MockOutputApi()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.mock_input.PresubmitLocalPath = lambda: os.path.dirname(
+            os.path.abspath(__file__)
+        )
+        self.mock_input.change.RepositoryRoot = lambda: self.temp_dir.name
+        self.mock_input.ReadFile = lambda p, mode='r': open(p, mode).read()
+
+        exp_path = os.path.join(
+            self.temp_dir.name, 'ios', 'testing', 'test_expectations.txt'
+        )
+        os.makedirs(os.path.dirname(exp_path), exist_ok=True)
+        with open(exp_path, 'w') as f:
+            f.write('crbug.com/1 FooTestCase/testAlpha [ Pass Failure ]\n')
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def testRemovedTestMethodWarns(self):
+        old = ['@implementation FooTestCase', '- (void)testAlpha {}', '@end']
+        new = ['@implementation FooTestCase', '@end']
+        self.mock_input.files = [
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/foo_egtest.mm', new, old_contents=old, action='M'
+            )
+        ]
+        results = PRESUBMIT._CheckRemovedTestsInExpectations(
+            self.mock_input, self.mock_output
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual('warning', results[0].type)
+        self.assertIn('FooTestCase/testAlpha', results[0].message)
+
+    def testRemovedTestAndExpectationPasses(self):
+        old = ['@implementation FooTestCase', '- (void)testAlpha {}', '@end']
+        new = ['@implementation FooTestCase', '@end']
+        self.mock_input.files = [
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/foo_egtest.mm', new, old_contents=old, action='M'
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/testing/test_expectations.txt',
+                [],
+                old_contents=[
+                    'crbug.com/1 FooTestCase/testAlpha [ Pass Failure ]'
+                ],
+                action='M',
+            ),
+        ]
+        results = PRESUBMIT._CheckRemovedTestsInExpectations(
+            self.mock_input, self.mock_output
+        )
+        self.assertEqual(results, [])
+
+
 if __name__ == '__main__':
     unittest.main()

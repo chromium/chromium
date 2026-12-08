@@ -1126,6 +1126,26 @@ def _CheckEarlGreyHeaderDocstrings(input_api, output_api):
     return [output_api.PresubmitError(error_message, items=errors)]
 
 
+_TEST_EXPECTATIONS_FILES = ('ios/testing/test_expectations.txt',)
+
+
+def _CheckRemovedTestsInExpectations(input_api, output_api):
+    """Warns when deleted or renamed tests leave stale expectations behind."""
+    import sys
+
+    old_sys_path = sys.path[:]
+    try:
+        sys.path.append(
+            input_api.os_path.join(input_api.PresubmitLocalPath(), os.pardir)
+        )
+        from build.ios import presubmit_support
+    finally:
+        sys.path = old_sys_path
+    return presubmit_support.CheckRemovedTestsInExpectations(
+        input_api, output_api, _TEST_EXPECTATIONS_FILES
+    )
+
+
 def CheckChange(input_api, output_api):
     results = []
     results.extend(_CheckBugInToDo(input_api, output_api))
@@ -1155,6 +1175,7 @@ def CheckChange(input_api, output_api):
     results.extend(_CheckLargeImagesets(input_api, output_api))
     results.extend(_CheckSvgHasUpdatedPng(input_api, output_api))
     results.extend(_CheckEarlGreyHeaderDocstrings(input_api, output_api))
+    results.extend(_CheckRemovedTestsInExpectations(input_api, output_api))
     results.extend(input_api.canned_checks.RunRuff(input_api, output_api))
     results.extend(
         input_api.canned_checks.CheckPatchFormatted(
