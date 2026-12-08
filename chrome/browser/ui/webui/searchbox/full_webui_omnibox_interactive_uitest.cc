@@ -12991,6 +12991,37 @@ IN_PROC_BROWSER_TEST_F(FullWebUIOmniboxAimInteractiveTest,
       CheckShouldShowAimButton(false));
 }
 
+// Deleting a typed URL shows the AIM button again. The dropdown is closed
+// first, so that only clearing the text itself can update the button.
+IN_PROC_BROWSER_TEST_F(FullWebUIOmniboxAimInteractiveTest,
+                       AimButtonShownAfterClosingDropdownAndClearingTypedUrl) {
+  RunTestSequence(
+      SetAimEligibleResponse(),
+      OpenInitialTabAndFocusOmnibox(kTab1, GetTestPageUrl()),
+      WaitForPopupTransitionLockout(),
+      WaitForPopupState(OmniboxPopupState::kFull),
+      InputWebUIText("example.com"),
+      InAnyContext(WaitForJsConditionAt(
+          kPopupWebView, kPopupSearchbox,
+          "(el) => el && el.result?.input === 'example.com' && "
+          "!el.aimButtonVisible_")),
+      // Close the dropdown. The URL stays, so the button stays hidden.
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_ESCAPE, ui::EF_NONE)),
+      InAnyContext(WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
+                                        "el => !el.dropdownIsVisible")),
+      WaitForAutocompleteResultEmpty(), CheckUserInputInProgress(true),
+      CheckShouldShowAimButton(false),
+      InAnyContext(CheckJsResultAt(kPopupWebView, kPopupSearchbox,
+                                   "el => el.aimButtonVisible_", false)),
+      // Delete all of the text. The button should show again.
+      SelectAllWebUIInput(),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_BACK, ui::EF_NONE)),
+      InAnyContext(WaitForWebUIInputValue("")), CheckUserInputInProgress(true),
+      InAnyContext(WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
+                                        "el => el.aimButtonVisible_")),
+      CheckShouldShowAimButton(true));
+}
+
 class FullWebUIOmniboxSimplificationInteractiveTest
     : public FullWebUIOmniboxAimInteractiveTestBase {
  public:

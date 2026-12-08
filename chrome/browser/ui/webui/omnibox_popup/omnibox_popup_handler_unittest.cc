@@ -21,8 +21,10 @@
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller_test_support.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
+#include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
+#include "components/omnibox/browser/omnibox_popup_selection.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
@@ -420,6 +422,110 @@ TEST_F(OmniboxPopupHandlerTest, OnInputClearedSequenceGuard) {
   handler_->OnInputCleared(/*sequence_number=*/1);
   EXPECT_EQ(omnibox_controller->edit_model()->user_text(), u"");
   EXPECT_EQ(test_omnibox_view->GetText(), u"");
+
+  handler_.reset();
+}
+
+// Clearing a typed URL reruns autocomplete on empty text, dropping the stale
+// match (even after Escape already stopped autocomplete) so Enter can't open
+// it and the AI Mode button can show again.
+TEST_F(OmniboxPopupHandlerTest, OnInputClearedDropsTypedMatch) {
+  auto omnibox_controller = std::make_unique<OmniboxController>(
+      std::make_unique<TestOmniboxClient>());
+  auto test_omnibox_view =
+      std::make_unique<TestOmniboxView>(omnibox_controller.get());
+  OmniboxEditModel* model = omnibox_controller->edit_model();
+  model->set_view(test_omnibox_view.get());
+  testing::NiceMock<MockOmniboxPopupPage> local_page;
+  handler_ = std::make_unique<OmniboxPopupHandler>(
+      mojo::PendingReceiver<omnibox_popup::mojom::PageHandler>(),
+      local_page.BindAndGetRemote(), web_contents(), omnibox_controller.get());
+
+  test_omnibox_view->SetUserText(u"example.com");
+  model->StartAutocomplete(/*prevent_inline_autocomplete=*/false);
+  // Simulate closing the dropdown (e.g. pressing Escape) before clearing text.
+  omnibox_controller->StopAutocomplete(/*clear_result=*/true);
+  ASSERT_TRUE(model->CurrentMatch().destination_url.is_valid());
+  ASSERT_FALSE(AutocompleteMatch::IsSearchType(model->CurrentMatch().type));
+
+  handler_->OnInputCleared(/*sequence_number=*/0);
+
+  EXPECT_TRUE(model->user_input_in_progress());
+  EXPECT_EQ(std::u16string(), model->user_text());
+  EXPECT_EQ(std::u16string(), test_omnibox_view->GetText());
+  EXPECT_TRUE(
+      omnibox_controller->autocomplete_controller()->input().text().empty());
+  const AutocompleteMatch match = model->CurrentMatch();
+  EXPECT_FALSE(match.destination_url.is_valid());
+  EXPECT_TRUE(AutocompleteMatch::IsSearchType(match.type));
+
+  handler_.reset();
+}
+
+// After clearing typed text, Ctrl+Enter doesn't open a ".com" URL built from
+// the deleted input, even if `StopAutocomplete()` has not arrived yet.
+TEST_F(OmniboxPopupHandlerTest, OnInputClearedPreventsCtrlEnterNavigation) {
+  auto client = std::make_unique<TestOmniboxClient>();
+  auto* client_ptr = client.get();
+  auto omnibox_controller =
+      std::make_unique<OmniboxController>(std::move(client));
+  auto test_omnibox_view =
+      std::make_unique<TestOmniboxView>(omnibox_controller.get());
+  OmniboxEditModel* model = omnibox_controller->edit_model();
+  model->set_view(test_omnibox_view.get());
+  testing::NiceMock<MockOmniboxPopupPage> local_page;
+  handler_ = std::make_unique<OmniboxPopupHandler>(
+      mojo::PendingReceiver<omnibox_popup::mojom::PageHandler>(),
+      local_page.BindAndGetRemote(), web_contents(), omnibox_controller.get());
+
+  test_omnibox_view->SetUserText(u"google");
+  model->StartAutocomplete(/*prevent_inline_autocomplete=*/false);
+
+  handler_->OnInputCleared(/*sequence_number=*/0);
+
+  EXPECT_TRUE(omnibox_controller->autocomplete_controller()->result().empty());
+  EXPECT_CALL(*client_ptr, OnAutocompleteAccept(
+                               testing::_, testing::_, testing::_, testing::_,
+                               testing::_, testing::_, testing::_, testing::_,
+                               testing::_, testing::_, testing::_))
+      .Times(0);
+  model->OpenSelection(
+      OmniboxPopupSelection(OmniboxPopupSelection::kNoMatch,
+                            OmniboxPopupSelection::LineState::kCtrlEnter));
+
+  handler_.reset();
+}
+
+// Deleting the permanent text (when user input was not in progress) does not
+// rerun non-ZPS autocomplete, preserving the zero-prefix input.
+TEST_F(OmniboxPopupHandlerTest, OnInputClearedKeepsZeroSuggestInput) {
+  auto omnibox_controller = std::make_unique<OmniboxController>(
+      std::make_unique<TestOmniboxClient>());
+  auto test_omnibox_view =
+      std::make_unique<TestOmniboxView>(omnibox_controller.get());
+  OmniboxEditModel* model = omnibox_controller->edit_model();
+  model->set_view(test_omnibox_view.get());
+  testing::NiceMock<MockOmniboxPopupPage> local_page;
+  handler_ = std::make_unique<OmniboxPopupHandler>(
+      mojo::PendingReceiver<omnibox_popup::mojom::PageHandler>(),
+      local_page.BindAndGetRemote(), web_contents(), omnibox_controller.get());
+
+  AutocompleteInput zps_input(u"example.com", metrics::OmniboxEventProto::OTHER,
+                              ChromeAutocompleteSchemeClassifier(profile()));
+  zps_input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+  model->SetAutocompleteInput(zps_input);
+  omnibox_controller->StartAutocomplete(zps_input);
+  ASSERT_FALSE(model->user_input_in_progress());
+  ASSERT_TRUE(
+      omnibox_controller->autocomplete_controller()->input().IsZeroSuggest());
+
+  handler_->OnInputCleared(/*sequence_number=*/0);
+
+  EXPECT_TRUE(model->user_input_in_progress());
+  EXPECT_EQ(std::u16string(), model->user_text());
+  EXPECT_TRUE(model->GetStateForTabSwitch().autocomplete_input.IsZeroSuggest());
+  EXPECT_TRUE(
+      omnibox_controller->autocomplete_controller()->input().IsZeroSuggest());
 
   handler_.reset();
 }

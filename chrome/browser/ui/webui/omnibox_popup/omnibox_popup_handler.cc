@@ -165,15 +165,22 @@ void OmniboxPopupHandler::OnInputCleared(uint32_t sequence_number) {
   latest_selection_ = gfx::Range(0, 0);
   show_full_url_ = false;
   if (controller_ && controller_->edit_model()) {
-    controller_->edit_model()->SetUserText(std::u16string());
+    OmniboxEditModel* model = controller_->edit_model();
+    const bool was_user_input_in_progress = model->user_input_in_progress();
     // TODO(b/504668292): Vet if this setting of `SetWindowTextAndCaretPos` can
     // be removed. Right now `FullWebUIOmniboxInteractiveTest.ClearAndSwitchTab`
     // relies on this, since it checks if the Views Omnibox has the same string
     // as the WebUI Omnibox, but it might not be needed in production.
-    if (controller_->edit_model()->view()) {
-      controller_->edit_model()->view()->SetWindowTextAndCaretPos(
+    if (auto* view = model->view()) {
+      view->SetWindowTextAndCaretPos(
           /*text=*/std::u16string(), /*caret_pos=*/0, /*update_popup=*/false,
           /*notify_text_changed=*/false);
+    }
+    model->SetUserText(std::u16string());
+    // Rerun autocomplete on empty text for typed input (matching Views); keep
+    // zero-prefix suggestions when clearing permanent text.
+    if (was_user_input_in_progress) {
+      model->StartAutocomplete(/*prevent_inline_autocomplete=*/true);
     }
   }
 }
