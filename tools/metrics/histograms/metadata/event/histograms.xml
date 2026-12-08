@@ -682,16 +682,6 @@ chromium-metrics-reviews@google.com.
   <token key="Reason" variants="ScrollJankReasonV4"/>
 </histogram>
 
-<histogram name="Event.ScrollJank.EmptyGestureScrollUpdateFrame" enum="Boolean"
-    expires_after="2027-05-02">
-  <owner>oksamyt@google.com</owner>
-  <owner>woa-performance-team@google.com</owner>
-  <summary>
-    Whether an empty gesture scroll update caused a frame to be produced when it
-    is the only input (as a result of resampling).
-  </summary>
-</histogram>
-
 <histogram name="Event.ScrollJank.FrameStageScrollIdBasedCalculationIssues"
     enum="FrameStageScrollIdBasedCalculationIssues" expires_after="2027-05-23">
   <owner>petrcermak@chromium.org</owner>
