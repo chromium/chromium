@@ -554,6 +554,7 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/customtabs/apptabs/AppTabsPlaceholder.java",
   "java/src/org/chromium/chrome/browser/customtabs/apptabs/TabbedCctServiceApi.java",
   "java/src/org/chromium/chrome/browser/customtabs/apptabs/TabbedCctUiConfig.java",
+  "java/src/org/chromium/chrome/browser/customtabs/apptabs/ui/CustomTabAppTabsMediator.java",
   "java/src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityNavigationController.java",
   "java/src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityTabController.java",
   "java/src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityTabFactory.java",

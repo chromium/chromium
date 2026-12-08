@@ -812,6 +812,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/customtabs/apptabs/AppTabsPlaceholderUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/apptabs/TabbedCctServiceApiUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/apptabs/TabbedCctUiConfigUnitTest.java",
+      "src/org/chromium/chrome/browser/customtabs/apptabs/ui/CustomTabAppTabsMediatorUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityContentTestEnvironment.java",
       "src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityLaunchHandlerTest.java",
       "src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityNavigationControllerTest.java",
