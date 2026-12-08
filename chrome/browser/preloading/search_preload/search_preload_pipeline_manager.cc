@@ -4,6 +4,7 @@
 
 #include "chrome/browser/preloading/search_preload/search_preload_pipeline_manager.h"
 
+#include <algorithm>
 #include <vector>
 
 #include "base/feature_list.h"
@@ -340,6 +341,14 @@ void SearchPreloadPipelineManager::OnSearchPrewarmFinished() {
     auto signal_results = TriggerPreloads(std::move(trigger_data).value());
     RecordPreloadHistograms(std::move(signal_results));
   }
+}
+
+bool SearchPreloadPipelineManager::HasValidPrerender() const {
+  return std::ranges::any_of(
+      pipelines_,
+      [](const std::pair<GURL, std::unique_ptr<SearchPreloadPipeline>>& pair) {
+        return pair.second->IsPrerenderValid();
+      });
 }
 
 void SearchPreloadPipelineManager::RecordPreloadHistograms(

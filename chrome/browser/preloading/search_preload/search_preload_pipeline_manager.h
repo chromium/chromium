@@ -83,6 +83,9 @@ class SearchPreloadPipelineManager
 
   void OnSearchPrewarmFinished();
 
+  // Returns true if any managed pipeline currently holds a valid prerender.
+  bool HasValidPrerender() const;
+
  private:
   friend content::WebContentsUserData<SearchPreloadPipelineManager>;
   WEB_CONTENTS_USER_DATA_KEY_DECL();

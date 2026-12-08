@@ -4,6 +4,7 @@
 
 source_set("search_preload") {
   public = [
+    "search_preload_pipeline_manager.h",
     "search_preload_service.h",
     "search_preload_service_factory.h",
   ]
@@ -12,22 +13,21 @@ source_set("search_preload") {
     "search_preload_pipeline.cc",
     "search_preload_pipeline.h",
     "search_preload_pipeline_manager.cc",
-    "search_preload_pipeline_manager.h",
     "search_preload_service.cc",
-    "search_preload_service.h",
     "search_preload_service_factory.cc",
-    "search_preload_service_factory.h",
     "search_preload_signal_result.h",
   ]
 
-  public_deps = [ "//content/public/browser" ]
+  public_deps = [
+    "//chrome/browser/preloading/prerender",
+    "//content/public/browser",
+  ]
 
   deps = [
     "//base",
     "//chrome/browser/page_load_metrics",
     "//chrome/browser/preloading",
     "//chrome/browser/preloading/prefetch/search_prefetch",
-    "//chrome/browser/preloading/prerender",
     "//chrome/browser/preloading/search_preload:feature",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/search_engines",

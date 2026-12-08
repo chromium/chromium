@@ -19,15 +19,22 @@
 #include "chrome/browser/preloading/prerender/search_preload_progress_service.h"
 #include "chrome/browser/preloading/prerender/search_preload_progress_service_factory.h"
 #include "chrome/browser/preloading/scoped_prewarm_feature_list.h"
+#include "chrome/browser/preloading/search_preload/search_preload_features.h"
+#include "chrome/browser/preloading/search_preload/search_preload_pipeline_manager.h"
+#include "chrome/browser/preloading/search_preload/search_preload_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory_test_util.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/omnibox/browser/autocomplete_match.h"
+#include "components/omnibox/browser/autocomplete_result.h"
 #include "components/page_load_metrics/google/browser/search_preload_process_data.h"
 #include "components/page_load_metrics/google/browser/search_prewarm_outcome.h"
+#include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/prerender_handle.h"
+#include "content/public/browser/prerender_host_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -1034,6 +1041,99 @@ TEST_F(PrerenderManagerPageLoadAndTabSwitchAfterPaintTest,
   EXPECT_TRUE(otr_prerender_manager->HasSearchPrewarmTaskForTesting());
   EXPECT_TRUE(otr_service->HasOnGoingSearchPrewarm());
   EXPECT_FALSE(regular_service->HasOnGoingSearchPrewarm());
+}
+
+// Unit tests for `PrerenderManager` prewarm behavior with `DsePreload2`
+// enabled.
+class PrerenderManagerPrewarmWithDsePreload2Test
+    : public PrerenderManagerPrewarmTest {
+ public:
+  PrerenderManagerPrewarmWithDsePreload2Test() {
+    dse_preload2_feature_list_.InitAndEnableFeatureWithParameters(
+        features::kDsePreload2,
+        {{"kDsePreload2DeviceMemoryThresholdMiB", "0"}});
+  }
+  ~PrerenderManagerPrewarmWithDsePreload2Test() override = default;
+
+ private:
+  base::test::ScopedFeatureList dse_preload2_feature_list_;
+};
+
+// Verifies that `PrerenderManager::MaybeStartPrewarmSearchResult()` skips
+// duplicate prewarm while a `SearchPreload` prerender is valid and re-enables
+// prewarm once that prerender is invalidated.
+//
+// Scenario:
+//
+// - Trigger a `SearchPreload` prefetch + prerender via `SearchPreloadService`
+//   and wait for the prerender trigger.
+// - Call `MaybeStartPrewarmSearchResult()` and verify it returns `false` and
+//   records `PrewarmDecision::kAlreadyExists`.
+// - Cancel the prerender (leaving the pipeline entry alive via its prefetch),
+//   verify `HasValidPrerender()` becomes `false`, and verify
+//   `MaybeStartPrewarmSearchResult()` now returns `true` and records
+//   `PrewarmDecision::kReady`.
+TEST_F(PrerenderManagerPrewarmWithDsePreload2Test,
+       ActiveSearchPreloadPrerenderSuppressesDuplicatePrewarm) {
+  base::HistogramTester histogram_tester;
+  const GURL prewarm_url = GetUrl("/foo");
+  ASSERT_TRUE(prewarm_url.is_valid());
+  prerender_manager()->SetPrewarmUrlForTesting(prewarm_url);
+
+  const GURL search_suggestion_url = GetSearchSuggestionUrl("ca", "cat");
+  AutocompleteMatch match;
+  match.search_terms_args =
+      std::make_unique<TemplateURLRef::SearchTermsArgs>(u"cat");
+  match.search_terms_args->original_query = u"ca";
+  match.destination_url = search_suggestion_url;
+  match.keyword = u"ca";
+  match.allowed_to_be_default_match = true;
+  match.RecordAdditionalInfo("should_prefetch", "true");
+  match.RecordAdditionalInfo("should_prerender", "true");
+
+  AutocompleteResult autocomplete_result;
+  autocomplete_result.AppendMatches({match});
+
+  auto* search_preload_service = SearchPreloadService::GetForProfile(profile());
+  ASSERT_TRUE(search_preload_service);
+
+  const GURL expected_prerender_url = GetUrl("/title1.html?q=cat");
+  content::test::PrerenderHostRegistryObserver registry_observer(
+      *GetActiveWebContents());
+  search_preload_service->OnAutocompleteResultChanged(
+      /*initiator_web_contents=*/nullptr,
+      /*target_web_contents=*/GetActiveWebContents(), autocomplete_result);
+  registry_observer.WaitForTrigger(expected_prerender_url);
+
+  auto* pipeline_manager =
+      SearchPreloadPipelineManager::FromWebContents(GetActiveWebContents());
+  ASSERT_TRUE(pipeline_manager);
+  EXPECT_TRUE(pipeline_manager->HasValidPrerender());
+
+  const content::PrerenderHostId cat_host_id =
+      prerender_helper().GetHostForUrl(expected_prerender_url);
+  ASSERT_TRUE(cat_host_id);
+
+  EXPECT_FALSE(prerender_manager()->MaybeStartPrewarmSearchResult());
+  histogram_tester.ExpectUniqueSample(
+      "Prerender.Experimental.PrewarmDecision",
+      PrerenderManager::PrewarmDecision::kAlreadyExists, 1);
+
+  {
+    content::test::PrerenderHostObserver cat_observer(*GetActiveWebContents(),
+                                                      cat_host_id);
+    prerender_helper().CancelPrerenderedPage(cat_host_id);
+    cat_observer.WaitForDestroyed();
+  }
+
+  // Cancelling the prerender leaves the pipeline entry in `pipelines_` while
+  // invalidating its prerender handle, which must re-enable prewarm.
+  EXPECT_FALSE(pipeline_manager->HasValidPrerender());
+  EXPECT_TRUE(prerender_manager()->MaybeStartPrewarmSearchResult());
+  registry_observer.WaitForTrigger(prewarm_url);
+  histogram_tester.ExpectBucketCount("Prerender.Experimental.PrewarmDecision",
+                                     PrerenderManager::PrewarmDecision::kReady,
+                                     1);
 }
 
 }  // namespace
