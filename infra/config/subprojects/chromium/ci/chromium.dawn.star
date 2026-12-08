@@ -652,6 +652,14 @@ ci.thin_tester(
             "linux_nvidia_gtx_1660_stable",
         ],
         per_test_modifications = {
+            "webgpu_cts_compat_min_es31_tests": targets.mixin(
+                # CI-only since `webgpu_cts_compat_tests` largely provides the
+                # same test coverage and this hardware configuration is over
+                # capacity.
+                # TODO(crbug.com/559526702): Remove this if sufficient capacity
+                # becomes available again.
+                ci_only = True,
+            ),
             "webgpu_cts_tests": targets.mixin(
                 # Mostly equivalent test coverage is provided by the version
                 # with backend validation enabled and the GTX 1660 fleet is
@@ -1458,6 +1466,14 @@ ci.thin_tester(
             "linux_nvidia_gtx_1660_stable",
         ],
         per_test_modifications = {
+            "webgpu_cts_compat_min_es31_tests": targets.mixin(
+                # CI-only since `webgpu_cts_compat_tests` largely provides the
+                # same test coverage and this hardware configuration is over
+                # capacity.
+                # TODO(crbug.com/559526702): Remove this if sufficient capacity
+                # becomes available again.
+                ci_only = True,
+            ),
             "webgpu_cts_tests": targets.mixin(
                 # Mostly equivalent test coverage is provided by the version
                 # with backend validation enabled and the GTX 1660 fleet is
