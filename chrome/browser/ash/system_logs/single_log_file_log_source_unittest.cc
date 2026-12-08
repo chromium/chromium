@@ -6,13 +6,19 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_split.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/test_future.h"
+#include "base/test/test_waitable_event.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -52,8 +58,8 @@ class SingleLogFileLogSourceTest : public ::testing::Test {
   // system log directory.
   void InitializeSource(SingleLogFileLogSource::SupportedSource source_type) {
     source_ = std::make_unique<SingleLogFileLogSource>(source_type);
-    source_->log_file_dir_path_ = log_dir_.GetPath();
-    log_file_path_ = source_->log_file_dir_path_.Append(source_->source_name());
+    source_->SetLogFileDirPathForTesting(log_dir_.GetPath());
+    log_file_path_ = log_dir_.GetPath().Append(source_->source_name());
     ASSERT_TRUE(base::PathExists(log_file_path_)) << log_file_path_.value();
   }
 
@@ -93,6 +99,18 @@ class SingleLogFileLogSourceTest : public ::testing::Test {
                                   base::Unretained(this))
                        .Then(run_loop.QuitClosure()));
     run_loop.Run();
+  }
+
+  // Starts a logs fetch operation without waiting for it to complete.
+  void StartFetch(SysLogsSourceCallback callback) {
+    source_->Fetch(std::move(callback));
+  }
+
+  // Destroys |source_|.
+  void ResetSource() { source_.reset(); }
+
+  base::SequencedTaskRunner* source_task_runner() const {
+    return source_->task_runner_.get();
   }
 
   // Callback for fetching logs from |source_|. Overwrites the previous stored
@@ -453,6 +471,85 @@ TEST_F(SingleLogFileLogSourceTest, LongPartialLineEventuallySkipped) {
   EXPECT_EQ(3, num_callback_calls());
   EXPECT_EQ("<earlier logs truncated>\n<partial line>.. end\nLine 2\n",
             latest_response());
+}
+
+TEST_F(SingleLogFileLogSourceTest, OverlappingFetches) {
+  InitializeSource(SingleLogFileLogSource::SupportedSource::kMessages);
+
+  EXPECT_TRUE(AppendToFile(base::FilePath("messages"), "Hello world!\n"));
+
+  // Hold the source's task runner so both Fetch() calls are queued before
+  // either runs. Because reads are sequenced, the first reads the file and the
+  // second sees no additional data.
+  base::TestWaitableEvent allow_reads;
+  source_task_runner()->PostTask(
+      FROM_HERE, base::BindOnce(&base::TestWaitableEvent::Wait,
+                                base::Unretained(&allow_reads), FROM_HERE));
+
+  base::test::TestFuture<std::unique_ptr<SystemLogsResponse>> first_future;
+  base::test::TestFuture<std::unique_ptr<SystemLogsResponse>> second_future;
+  StartFetch(first_future.GetCallback());
+  StartFetch(second_future.GetCallback());
+  allow_reads.Signal();
+
+  std::unique_ptr<SystemLogsResponse> first_response = first_future.Take();
+  std::unique_ptr<SystemLogsResponse> second_response = second_future.Take();
+  ASSERT_EQ(1U, first_response->size());
+  EXPECT_EQ("Hello world!\n", first_response->begin()->second);
+  ASSERT_EQ(1U, second_response->size());
+  EXPECT_EQ("", second_response->begin()->second);
+
+  // Incremental reads continue to work afterwards.
+  EXPECT_TRUE(AppendToFile(base::FilePath("messages"), "Second line\n"));
+  FetchFromSource();
+  EXPECT_EQ(1, num_callback_calls());
+  EXPECT_EQ("Second line\n", latest_response());
+}
+
+TEST_F(SingleLogFileLogSourceTest, FetchCompletesAfterSourceDestroyed) {
+  InitializeSource(SingleLogFileLogSource::SupportedSource::kMessages);
+
+  EXPECT_TRUE(AppendToFile(base::FilePath("messages"), "Hello world!\n"));
+
+  // Hold the source's task runner so the source is destroyed while the fetch
+  // is still pending on the worker sequence. The read should still complete
+  // safely and deliver the data.
+  base::TestWaitableEvent allow_read;
+  source_task_runner()->PostTask(
+      FROM_HERE, base::BindOnce(&base::TestWaitableEvent::Wait,
+                                base::Unretained(&allow_read), FROM_HERE));
+
+  base::test::TestFuture<std::unique_ptr<SystemLogsResponse>> future;
+  StartFetch(future.GetCallback());
+  ResetSource();
+  allow_read.Signal();
+
+  std::unique_ptr<SystemLogsResponse> response = future.Take();
+  ASSERT_EQ(1U, response->size());
+  EXPECT_EQ("Hello world!\n", response->begin()->second);
+}
+
+TEST_F(SingleLogFileLogSourceTest, DestroyIdleSourceDoesNotBlockUIThread) {
+  InitializeSource(SingleLogFileLogSource::SupportedSource::kMessages);
+
+  EXPECT_TRUE(AppendToFile(base::FilePath("messages"), "Hello world!\n"));
+  FetchFromSource();
+  EXPECT_EQ(1, num_callback_calls());
+  EXPECT_EQ("Hello world!\n", latest_response());
+
+  // `source_` now holds an open base::File on `task_runner_`. Destroying it on
+  // the UI thread must post teardown to `task_runner_` rather than closing the
+  // file synchronously on the UI thread.
+  scoped_refptr<base::SequencedTaskRunner> runner = source_task_runner();
+  {
+    base::ScopedDisallowBlocking disallow_blocking;
+    ResetSource();
+  }
+
+  // Wait for the posted FileState destruction task to complete on `runner`.
+  base::RunLoop run_loop;
+  runner->PostTask(FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
 }
 
 }  // namespace system_logs

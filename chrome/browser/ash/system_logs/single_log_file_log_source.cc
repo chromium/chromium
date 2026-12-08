@@ -4,11 +4,17 @@
 
 #include "chrome/browser/ash/system_logs/single_log_file_log_source.h"
 
+#include <sys/types.h>
+
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
-#include "base/functional/bind.h"
 #include "base/process/process_info.h"
 #include "base/strings/string_split.h"
 #include "base/task/thread_pool.h"
@@ -81,50 +87,91 @@ void AppendToSystemLogsResponse(SystemLogsResponse* response,
 
 }  // namespace
 
-SingleLogFileLogSource::SingleLogFileLogSource(SupportedSource source_type)
-    : SystemLogsSource(GetLogFileSourceRelativeFilePathValue(source_type)),
-      source_type_(source_type),
-      log_file_dir_path_(kDefaultSystemLogDirPath),
-      max_read_size_(kMaxReadSize),
-      file_cursor_position_(0),
-      file_inode_(0) {}
+class SingleLogFileLogSource::FileState {
+ public:
+  explicit FileState(std::string source_name)
+      : source_name_(std::move(source_name)),
+        log_file_dir_path_(kDefaultSystemLogDirPath),
+        max_read_size_(kMaxReadSize) {}
 
-SingleLogFileLogSource::~SingleLogFileLogSource() = default;
+  FileState(const FileState&) = delete;
+  FileState& operator=(const FileState&) = delete;
 
-void SingleLogFileLogSource::Fetch(SysLogsSourceCallback callback) {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  CHECK(!callback.is_null(), base::NotFatalUntil::M160);
+  ~FileState() = default;
 
-  auto response = std::make_unique<SystemLogsResponse>();
-  auto* response_ptr = response.get();
+  void SetLogFileDirPath(base::FilePath log_file_dir_path) {
+    log_file_dir_path_ = std::move(log_file_dir_path);
+  }
 
-  base::ThreadPool::PostTaskAndReply(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-      base::BindOnce(&SingleLogFileLogSource::ReadFile,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     kMaxNumAllowedLogRotationsDuringFileRead, response_ptr),
-      base::BindOnce(std::move(callback), std::move(response)));
-}
+  void SetMaxReadSize(size_t max_read_size) { max_read_size_ = max_read_size; }
 
-void SingleLogFileLogSource::SetMaxReadSizeForTesting(
-    const size_t max_read_size) {
-  max_read_size_ = max_read_size;
-}
+  // Reads all available content from |file_| that has not already been read.
+  // Returns a SystemLogsResponse with a single entry having |source_name_| as
+  // key and the read log contents as value, or an empty response if the file
+  // could not be opened.
+  //
+  // Handles rotation of underlying log file by reading all remaining contents
+  // of old file and then opening and reading from new file.
+  //
+  // |num_rotations_allowed| limits the number of rotations that can take place
+  // before the function returns. This avoids this function never returning due
+  // to indefinitely repeated log file rotation. If this number is exceeded
+  // during a call, ReadFile() stops checking for log file rotation for the
+  // remainder of its execution. Any further rotation could result in missed log
+  // data.
+  std::unique_ptr<SystemLogsResponse> ReadFile(size_t num_rotations_allowed) {
+    auto response = std::make_unique<SystemLogsResponse>();
+    auto result_string = std::make_unique<std::string>();
+    // No bytes have been skipped yet, because the read hasn't started.
+    constexpr bool bytes_skipped = false;
+    ContinueReadFile(std::move(result_string), bytes_skipped,
+                     num_rotations_allowed, response.get());
+    return response;
+  }
 
-base::FilePath SingleLogFileLogSource::GetLogFilePath() const {
-  return log_file_dir_path_.Append(source_name());
-}
+ private:
+  // Returns the full path of the log file.
+  base::FilePath GetLogFilePath() const {
+    return log_file_dir_path_.Append(source_name_);
+  }
 
-void SingleLogFileLogSource::ReadFile(size_t num_rotations_allowed,
-                                      SystemLogsResponse* response) {
-  auto result_string = std::make_unique<std::string>();
-  // No bytes have been skipped yet, because the read hasn't started.
-  constexpr bool bytes_skipped = false;
-  ContinueReadFile(std::move(result_string), bytes_skipped,
-                   num_rotations_allowed, response);
-}
+  // Continues an in-progress file read.
+  //
+  // |result_string| stores accumulated logs read across file rotations to
+  // ensure at most |max_read_size_| bytes are read when combining data from
+  // multiple rotations for a log file into a single read.
+  //
+  // |bytes_skipped| is true when some bytes in the current read were skipped
+  // to avoid exceeding |max_read_size_|.
+  //
+  // See |ReadFile| for |num_rotations_allowed| and |response|.
+  void ContinueReadFile(std::unique_ptr<std::string> result_string,
+                        bool bytes_skipped,
+                        size_t num_rotations_allowed,
+                        SystemLogsResponse* response);
 
-void SingleLogFileLogSource::ContinueReadFile(
+  // Relative path of the log file under |log_file_dir_path_|. Doubles as the
+  // key under which the response is stored.
+  const std::string source_name_;
+
+  // Path to system log file directory.
+  base::FilePath log_file_dir_path_;
+
+  // The maximum size of a read from |file_|.
+  size_t max_read_size_;
+
+  // Keeps track of how much data has been read or skipped from |file_|.
+  size_t file_cursor_position_ = 0;
+
+  // Handle for reading the log file that is source of logging data.
+  base::File file_;
+
+  // File system inode value that was associated with |GetLogFilePath()| when
+  // it was originally opened for reading.
+  ino_t file_inode_ = 0;
+};
+
+void SingleLogFileLogSource::FileState::ContinueReadFile(
     std::unique_ptr<std::string> result_string,
     bool bytes_skipped,
     size_t num_rotations_allowed,
@@ -133,8 +180,9 @@ void SingleLogFileLogSource::ContinueReadFile(
   if (!file_.IsValid()) {
     file_.Initialize(GetLogFilePath(),
                      base::File::FLAG_OPEN | base::File::FLAG_READ);
-    if (!file_.IsValid())
+    if (!file_.IsValid()) {
       return;
+    }
 
     file_cursor_position_ = 0;
     file_inode_ = GetInodeValue(GetLogFilePath());
@@ -215,11 +263,40 @@ void SingleLogFileLogSource::ContinueReadFile(
     // Only write the log truncated sentinel value once we have something to
     // go after it, and any accumulation and rollover has been handled.
     if (bytes_skipped && result_string->size() > 0) {
-      AppendToSystemLogsResponse(response, source_name(), kLogTruncated);
+      AppendToSystemLogsResponse(response, source_name_, kLogTruncated);
     }
     // Pass it back to the callback.
-    AppendToSystemLogsResponse(response, source_name(), *result_string.get());
+    AppendToSystemLogsResponse(response, source_name_, *result_string.get());
   }
+}
+
+SingleLogFileLogSource::SingleLogFileLogSource(SupportedSource source_type)
+    : SystemLogsSource(GetLogFileSourceRelativeFilePathValue(source_type)),
+      source_type_(source_type),
+      task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
+          {base::MayBlock(), base::TaskPriority::BEST_EFFORT})),
+      file_state_(task_runner_, source_name()) {}
+
+SingleLogFileLogSource::~SingleLogFileLogSource() = default;
+
+void SingleLogFileLogSource::Fetch(SysLogsSourceCallback callback) {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
+  CHECK(!callback.is_null(), base::NotFatalUntil::M160);
+
+  file_state_.AsyncCall(&FileState::ReadFile)
+      .WithArgs(kMaxNumAllowedLogRotationsDuringFileRead)
+      .Then(std::move(callback));
+}
+
+void SingleLogFileLogSource::SetMaxReadSizeForTesting(
+    const size_t max_read_size) {
+  file_state_.AsyncCall(&FileState::SetMaxReadSize).WithArgs(max_read_size);
+}
+
+void SingleLogFileLogSource::SetLogFileDirPathForTesting(
+    const base::FilePath& log_file_dir_path) {
+  file_state_.AsyncCall(&FileState::SetLogFileDirPath)
+      .WithArgs(log_file_dir_path);
 }
 
 }  // namespace system_logs
