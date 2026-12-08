@@ -5,6 +5,7 @@
 #include "extensions/renderer/script_context.h"
 
 #include <algorithm>
+#include <string_view>
 
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
@@ -23,6 +24,7 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_api.h"
 #include "extensions/common/extension_urls.h"
+#include "extensions/common/features/feature.h"
 #include "extensions/common/manifest_handlers/sandboxed_page_info.h"
 #include "extensions/common/mojom/context_type.mojom.h"
 #include "extensions/common/mojom/match_origin_as_fallback.mojom-shared.h"
@@ -107,6 +109,19 @@ blink::WebDocumentLoader* CurrentDocumentLoader(
   auto& map = FrameDocumentLoaderMap();
   auto it = map.find(frame);
   return it == map.end() ? frame->GetDocumentLoader() : it->second;
+}
+
+bool IsTestApiName(std::string_view api_name) {
+  return api_name == "test" ||
+         base::StartsWith(api_name, "test.", base::CompareCase::SENSITIVE);
+}
+
+bool IsTestApiAllowedByCommandLine(mojom::ContextType context_type) {
+  const base::CommandLine* command_line =
+      base::CommandLine::ForCurrentProcess();
+  return command_line->HasSwitch(::switches::kTestType) ||
+         (command_line->HasSwitch(switches::kExtensionTestApiOnWebPages) &&
+          context_type == mojom::ContextType::kWebPage);
 }
 
 }  // namespace
@@ -303,13 +318,10 @@ Feature::Availability ScriptContext::GetAvailability(
   DCHECK(thread_checker_.CalledOnValidThread());
 
   // Special case #1: The `test` API depends on this being run in a test, in
-  // which case the kTestType switch is appended.
-  if (base::StartsWith(api_name, "test", base::CompareCase::SENSITIVE)) {
-    bool allowed = base::CommandLine::ForCurrentProcess()->HasSwitch(
-                       ::switches::kTestType) ||
-                   (base::CommandLine::ForCurrentProcess()->HasSwitch(
-                        switches::kExtensionTestApiOnWebPages) &&
-                    context_type_ == mojom::ContextType::kWebPage);
+  // which case the kTestType switch is appended (or kExtensionTestApiOnWebPages
+  // for web_page contexts).
+  if (IsTestApiName(api_name)) {
+    bool allowed = IsTestApiAllowedByCommandLine(context_type_);
     Feature::AvailabilityResult result =
         allowed ? Feature::AvailabilityResult::kIsAvailable
                 : Feature::AvailabilityResult::kMissingCommandLineSwitch;
@@ -383,6 +395,10 @@ bool ScriptContext::IsAnyFeatureAvailableToContext(
     const Feature& api,
     CheckAliasStatus check_alias) {
   DCHECK(thread_checker_.CalledOnValidThread());
+  if (IsTestApiName(api.name()) &&
+      !IsTestApiAllowedByCommandLine(context_type_)) {
+    return false;
+  }
   if (web_frame()) {
     return ExtensionAPI::GetSharedInstance()->IsAnyFeatureAvailableToContext(
         api, extension(), context_type(),

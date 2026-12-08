@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
@@ -27,6 +28,7 @@
 #include "extensions/common/extension_api.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
+#include "extensions/common/features/feature.h"
 #include "extensions/common/features/feature_provider.h"
 #include "extensions/common/manifest_constants.h"
 #include "extensions/common/manifest_handlers/content_capabilities_handler.h"
@@ -309,7 +311,9 @@ v8::Local<v8::Object> CreateFullBinding(
   v8::Local<v8::Object> root_binding;
   if ((*lower)->name() == root_name) {
     const Feature* feature = *lower;
-    if (script_context->IsAnyFeatureAvailableToContext(
+    if (!feature->IsInternal() &&
+        api_feature_provider->GetParent(*feature) == nullptr &&
+        script_context->IsAnyFeatureAvailableToContext(
             *feature, CheckAliasStatus::NOT_ALLOWED)) {
       // If this feature is an alias for a different API, use the other binding
       // as the basis for the API contents.
@@ -991,6 +995,7 @@ void NativeExtensionBindingsSystem::BindingAccessor(
   // We use info.Data() to store a real name here instead of using the
   // provided one to handle any weirdness from the caller (non-existent
   // strings, etc).
+  CHECK(info.Data()->IsValue() && info.Data().As<v8::Value>()->IsString());
   v8::Local<v8::String> api_name = info.Data().As<v8::String>();
   v8::Local<v8::Object> binding = GetAPIHelper(context, api_name);
   if (!binding.IsEmpty())
@@ -1001,6 +1006,7 @@ void NativeExtensionBindingsSystem::ThrowDeveloperModeRestrictedError(
     v8::Local<v8::Name> name,
     const v8::PropertyCallbackInfo<v8::Value>& info) {
   v8::Isolate* isolate = info.GetIsolate();
+  CHECK(info.Data()->IsValue() && info.Data().As<v8::Value>()->IsString());
   isolate->ThrowException(v8::Exception::Error(gin::StringToV8(
       isolate,
       base::StringPrintf(
