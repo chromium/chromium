@@ -2,3 +2,18 @@
 <div id="moduleElement">
   <slot id="slot"></slot>
 </div>
+${this.widgetPlatformEnabled ? html`
+  <div id="resizeHandle"
+      title="${this.getResizeTitle_()}"
+      @pointerdown="${this.onResizeHandlePointerdown_}"
+      @pointermove="${this.onResizeHandlePointermove_}"
+      @pointerup="${this.onResizeHandlePointerup_}"
+      @pointercancel="${this.onResizeHandlePointercancel_}"
+      @lostpointercapture="${this.onResizeHandleLostpointercapture_}">
+  </div>
+  ${this.resizing_ ? html`
+    <div id="resizeBadge">
+      ${this.getEffectiveColSpan_()} × ${this.getEffectiveRowSpan_()}
+    </div>
+  ` : ''}
+` : ''}
