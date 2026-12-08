@@ -178,9 +178,7 @@ void TreeScopeAdopter::MoveShadowTreeToNewDocument(
     shadow_root.ClearAdoptedStyleSheets();
   }
 
-  if (!shadow_root.IsUserAgent()) {
-    new_document.SetContainsShadowRoot();
-  }
+  new_document.SetContainsShadowRoot();
 
   shadow_root.SetDocument(new_document);
 
