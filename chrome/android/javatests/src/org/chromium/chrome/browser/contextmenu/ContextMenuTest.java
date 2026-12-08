@@ -1408,14 +1408,11 @@ public class ContextMenuTest {
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> !TabUtils.isUsingDesktopUserAgent(tab.getWebContents()));
 
-        if (needsSwitch) {
-            // Switching the user agent reloads the same URL.
-            Triggers.runOnUiThreadTo(
-                            () -> TabUtils.switchUserAgent(tab, /* switchToDesktop= */ true))
-                    .reach(WebPageStation.at(mTestUrl).loadedIn(tab));
-        } else {
-            ChromeTabUtils.waitForInteractable(tab);
-        }
+        if (!needsSwitch) return;
+
+        // Switching the user agent reloads the same URL.
+        Triggers.runOnUiThreadTo(() -> TabUtils.switchUserAgent(tab, /* switchToDesktop= */ true))
+                .reach(WebPageStation.at(mTestUrl).loadedIn(tab));
         mActivityTestRule.assertWaitForPageScaleFactorMatch(PAGE_SCALE_FACTOR);
     }
 

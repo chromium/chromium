@@ -27,17 +27,16 @@ import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.RequiresRestart;
-import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.device.DeviceConditions;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -79,6 +78,7 @@ public class OfflinePageAutoFetchTest {
                 }
             };
 
+    private WebPageStation mPage;
     private Profile mProfile;
     private OfflinePageBridge mOfflinePageBridge;
     private OfflinePageBridge.OfflinePageModelObserver mOfflinePageObserver;
@@ -157,7 +157,7 @@ public class OfflinePageAutoFetchTest {
 
     @Before
     public void setUp() throws Exception {
-        mActivityTestRule.startOnBlankPage();
+        mPage = mActivityTestRule.startOnBlankPage();
 
         AutoFetchNotifier.setTestHooksForTesting(new NotifierHooks());
 
@@ -365,8 +365,8 @@ public class OfflinePageAutoFetchTest {
 
         // Attempt to load the same URL in a new tab, and then close the tab.
         // This should not create a new request.
-        Tab newTab = attemptLoadPageInNewTab(testUrl);
-        closeTab(newTab);
+        mPage = mPage.openFakeLinkToWebPage(testUrl);
+        closeTab(mPage.getTab());
         Assert.assertEquals(1, OfflineTestUtil.getRequestsInQueue().length);
 
         // The original request should remain. Allow the request to complete.
@@ -462,18 +462,6 @@ public class OfflinePageAutoFetchTest {
                             new LoadUrlParams(
                                     url, PageTransition.TYPED | PageTransition.FROM_ADDRESS_BAR));
                 });
-    }
-
-    // Attempts to create a new tab and load |url| in it.
-    private Tab attemptLoadPageInNewTab(String url) throws Exception {
-        ChromeActivity activity = mActivityTestRule.getActivity();
-        Tab tab =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () ->
-                                activity.getTabCreator(false)
-                                        .launchUrl(url, TabLaunchType.FROM_LINK));
-        ChromeTabUtils.waitForInteractable(tab);
-        return tab;
     }
 
     private void closeTab(Tab tab) {

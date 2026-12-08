@@ -68,6 +68,7 @@ import org.chromium.base.Holder;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.PackageManagerUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
@@ -122,6 +123,9 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CctPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
+import org.chromium.chrome.test.transit.page.PageHitTestDataCondition;
+import org.chromium.chrome.test.transit.page.PageInteractableOrHiddenCondition;
+import org.chromium.chrome.test.transit.page.PageLoadStoppedCondition;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.browser.webapps.WebApkIntentDataProviderBuilder;
@@ -183,6 +187,7 @@ public class UrlOverridingTest {
     @Rule public CustomTabActivityTestRule mCustomTabActivityRule = new CustomTabActivityTestRule();
 
     private static final String BASE_PATH = "/chrome/test/data/android/url_overriding/";
+    private static final int PRE_CLICK_LOAD_TIMEOUT_MS = 20_000;
     private static final String HELLO_PAGE = BASE_PATH + "hello.html";
     // Real installed test WebAPK (JavatestsWebApk.apk), passes WebApkValidator.
     private static final String TEST_WEBAPK_PACKAGE_NAME = "org.chromium.webapk.test";
@@ -692,16 +697,19 @@ public class UrlOverridingTest {
             loadParams.setIsRendererInitiated(true);
             loadParams.setInitiatorOrigin(createExampleOrigin());
         }
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    tab.loadUrl(loadParams);
-                });
-
         int preClickFinishTarget = params.willLoadSubframe ? 2 : 1;
+        sourcePage
+                .runOnUiThreadTo(() -> tab.loadUrl(loadParams))
+                .withTimeout(PRE_CLICK_LOAD_TIMEOUT_MS)
+                .reach(
+                        WebPageStation.newBuilder()
+                                .inSameTab(sourcePage)
+                                .andWaitFor(
+                                        new PageLoadStoppedCondition(
+                                                tab, /* expectedUrl= */ null)));
         if (finishCallback.getCallCount() < preClickFinishTarget) {
             finishCallback.waitForCallback(0, preClickFinishTarget, 20, TimeUnit.SECONDS);
         }
-        ChromeTabUtils.waitForInteractable(tab);
 
         if (params.needClick) {
             int loadCount = loadCallback.getCallCount();
@@ -735,7 +743,11 @@ public class UrlOverridingTest {
                                 GURL.isEmptyOrInvalid(latestTabHolder.value.getUrl()),
                                 Matchers.is(false));
                     });
-            ChromeTabUtils.waitForInteractable(latestTabHolder.value);
+            Tab newTab = latestTabHolder.value;
+            Outcome.waitFor(
+                            new PageInteractableOrHiddenCondition(() -> newTab),
+                            new PageHitTestDataCondition(() -> newTab))
+                    .await();
         }
 
         if (params.shouldFailNavigation) {
@@ -780,8 +792,7 @@ public class UrlOverridingTest {
                     if (params.expectedFinalUrl == null) return;
                     if (params.createsNewTab && params.shouldLaunchExternalIntent) {
                         Criteria.checkThat(
-                                sourcePage.getTab().getUrl().getSpec(),
-                                Matchers.is(params.expectedFinalUrl));
+                                tab.getUrl().getSpec(), Matchers.is(params.expectedFinalUrl));
                     } else {
                         Criteria.checkThat(
                                 latestTab.getUrl().getSpec(), Matchers.is(params.expectedFinalUrl));
@@ -918,9 +929,9 @@ public class UrlOverridingTest {
         return packages.get(0).packageName;
     }
 
-    private void maybeCleanupIncognitoWindow(CtaPageStation page) {
-        if (page.getActivity().isIncognitoWindow()) {
-            ApplicationTestUtils.finishActivity(page.getActivity());
+    private void maybeCleanupIncognitoWindow(ChromeTabbedActivity activity) {
+        if (activity.isIncognitoWindow()) {
+            ApplicationTestUtils.finishActivity(activity);
         }
     }
 
@@ -1293,6 +1304,7 @@ public class UrlOverridingTest {
         // This will cause getActivityTab() in loadUrlAndWaitForIntentUrl to return an incognito tab
         // instead.
         IncognitoNewTabPageStation incognitoPage = initialCtaPage.openNewIncognitoTabOrWindowFast();
+        ChromeTabbedActivity incognitoActivity = incognitoPage.getActivity();
 
         String fallbackUrl = mTestServer.getURL(FALLBACK_LANDING_PATH);
         String fallbackUrlWithoutScheme = fallbackUrl.replace("https://", "");
@@ -1313,7 +1325,7 @@ public class UrlOverridingTest {
         loadUrlAndWaitForIntentUrl(params, incognitoPage);
 
         // Cleanup newly created incognito window when applicable.
-        maybeCleanupIncognitoWindow(incognitoPage);
+        maybeCleanupIncognitoWindow(incognitoActivity);
     }
 
     @Test
@@ -2127,6 +2139,7 @@ public class UrlOverridingTest {
         // This will cause getActivityTab() in loadUrlAndWaitForIntentUrl to return an incognito tab
         // instead.
         IncognitoNewTabPageStation incognitoPage = ctaPage.openNewIncognitoTabOrWindowFast();
+        ChromeTabbedActivity incognitoActivity = incognitoPage.getActivity();
 
         String fallbackUrl = mTestServer.getURL(FALLBACK_LANDING_PATH);
         String subframeUrl =
@@ -2183,7 +2196,7 @@ public class UrlOverridingTest {
         }
 
         // Cleanup newly created incognito window when applicable.
-        maybeCleanupIncognitoWindow(incognitoPage);
+        maybeCleanupIncognitoWindow(incognitoActivity);
     }
 
     @Test

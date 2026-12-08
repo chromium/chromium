@@ -30,7 +30,7 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.omnibox.UrlBar;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.chrome.test.transit.page.WebappPageStation;
 import org.chromium.chrome.test.util.browser.webapps.WebappTestPage;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
@@ -169,8 +169,9 @@ public class WebappDisplayModeTest {
                         .putExtra(WebappConstants.EXTRA_DISPLAY_MODE, displayMode)
                         .putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) Color.CYAN));
 
-        WebappActivity activity = mActivityTestRule.getActivity();
-        ChromeTabUtils.waitForInteractable(activity.getActivityTab());
-        return activity;
+        return WebappPageStation.at(url)
+                .shownIn(mActivityTestRule.getActivityTab())
+                .await()
+                .getActivity();
     }
 }
