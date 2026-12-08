@@ -20,6 +20,7 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/desktop_window_service.h"
@@ -32,6 +33,7 @@
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/prefs/pref_service.h"
+#include "components/search_engines/template_url_service.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/base_window.h"
 #include "ui/events/event_constants.h"
@@ -158,6 +160,13 @@ void OmniboxEverywhereController::SetTargetProfile(Profile* profile) {
   }
 
   target_profile_ = profile;
+  template_url_service_observation_.Reset();
+  if (target_profile_) {
+    if (TemplateURLService* template_url_service =
+            TemplateURLServiceFactory::GetForProfile(target_profile_)) {
+      template_url_service_observation_.Observe(template_url_service);
+    }
+  }
   background_mode_manager_->SetProfile(target_profile_);
 
   if (target_profile_) {
@@ -181,6 +190,14 @@ void OmniboxEverywhereController::OnProfileAdded(Profile* profile) {
 
 void OmniboxEverywhereController::OnProfileManagerDestroying() {
   profile_manager_observation_.Reset();
+}
+
+void OmniboxEverywhereController::OnTemplateURLServiceChanged() {
+  background_mode_manager_->OnDefaultSearchEngineChanged();
+}
+
+void OmniboxEverywhereController::OnTemplateURLServiceShuttingDown() {
+  template_url_service_observation_.Reset();
 }
 
 bool OmniboxEverywhereController::IsProfileEligible(Profile* profile) const {

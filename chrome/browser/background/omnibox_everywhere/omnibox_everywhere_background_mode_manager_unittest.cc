@@ -323,6 +323,7 @@ TEST_F(OmniboxEverywhereBackgroundModeManagerTest,
   // Switching to a non-Google search engine updates the status icon to the
   // generic search loupe.
   const gfx::Image other_icon = set_default_search_provider(false);
+  manager.OnDefaultSearchEngineChanged();
   EXPECT_TRUE(gfx::test::AreImagesEqual(other_icon, expected_loupe));
   const int count_after_other = status_icon->set_image_count();
   EXPECT_GT(count_after_other, 0);
@@ -334,6 +335,7 @@ TEST_F(OmniboxEverywhereBackgroundModeManagerTest,
 
   // Switching back to Google restores the Google icon.
   set_default_search_provider(true);
+  manager.OnDefaultSearchEngineChanged();
   const int count_after_google = status_icon->set_image_count();
   EXPECT_GT(count_after_google, count_after_other);
   EXPECT_TRUE(

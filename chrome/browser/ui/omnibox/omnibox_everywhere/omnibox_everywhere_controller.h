@@ -20,11 +20,13 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_ui_manager.h"
 #include "components/prefs/pref_member.h"
+#include "components/search_engines/template_url_service_observer.h"
 #include "ui/base/accelerators/global_accelerator_listener/global_accelerator_listener.h"
 #include "ui/gfx/native_ui_types.h"
 
 class Profile;
 class ScopedKeepAlive;
+class TemplateURLService;
 
 namespace omnibox_everywhere {
 
@@ -56,7 +58,8 @@ enum class InvocationSource {
 class OmniboxEverywhereController
     : public ui::GlobalAcceleratorListener::Observer,
       public ProfileManagerObserver,
-      public BrowserCollectionObserver {
+      public BrowserCollectionObserver,
+      public TemplateURLServiceObserver {
  public:
   explicit OmniboxEverywhereController(
       OmniboxEverywhereUIManager::ContentsWrapperFactory
@@ -143,6 +146,10 @@ class OmniboxEverywhereController
   // BrowserCollectionObserver:
   void OnBrowserActivated(BrowserWindowInterface* browser) override;
 
+  // TemplateURLServiceObserver:
+  void OnTemplateURLServiceChanged() override;
+  void OnTemplateURLServiceShuttingDown() override;
+
   // ui::GlobalAcceleratorListener::Observer:
   void OnKeyPressed(const ui::Accelerator& accelerator) override;
   void ExecuteCommand(const std::string& accelerator_group_id,
@@ -216,6 +223,8 @@ class OmniboxEverywhereController
       profile_manager_observation_{this};
   base::ScopedObservation<GlobalBrowserCollection, BrowserCollectionObserver>
       browser_collection_observation_{this};
+  base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>
+      template_url_service_observation_{this};
   raw_ptr<ui::GlobalAcceleratorListener> listener_ = nullptr;
 
   base::WeakPtrFactory<OmniboxEverywhereController> weak_factory_{this};
