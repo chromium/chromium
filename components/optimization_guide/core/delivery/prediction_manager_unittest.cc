@@ -16,6 +16,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
@@ -376,7 +377,7 @@ class TestPredictionManager : public PredictionManager {
       PredictionModelStore* prediction_model_store,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       PrefService* local_state,
-      const std::string& application_locale)
+      const base::i18n::LanguageTag& application_locale)
       : PredictionManager(
             prediction_model_store,
             url_loader_factory,
@@ -434,7 +435,7 @@ class PredictionManagerTestBase : public testing::Test {
 
     prediction_manager_ = std::make_unique<TestPredictionManager>(
         prediction_model_store_.get(), url_loader_factory_,
-        local_state_prefs_.get(), kTestLocale);
+        local_state_prefs_.get(), base::i18n::GetKnownLanguageTag(kTestLocale));
     prediction_manager_->GetPredictionModelFetchTimerForTesting()
         ->SetClockForTesting(task_environment_.GetMockClock());
     prediction_manager_->SetPredictionModelDownloadManagerForTesting(

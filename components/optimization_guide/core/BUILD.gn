@@ -517,6 +517,7 @@ static_library("prediction") {
     "delivery/profile_download_service_tracker.h",
   ]
   public_deps = [
+    "//base/i18n:language_tag",
     "//components/download/public/background_service:public",
     "//url",
   ]

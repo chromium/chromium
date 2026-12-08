@@ -27,7 +27,7 @@ OptimizationGuideGlobalState::OptimizationGuideGlobalState(
           &prediction_model_store_,
           shared_url_loader_factory,
           local_state,
-          std::string(application_locale_storage->GetTag().tag_string()),
+          application_locale_storage->GetTag(),
           OptimizationGuideLogger::GetInstance(),
           base::BindRepeating(&unzip::LaunchInProcessUnzipper)) {
   prediction_manager_.MaybeInitializeModelDownloads(

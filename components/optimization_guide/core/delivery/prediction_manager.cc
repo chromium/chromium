@@ -79,7 +79,7 @@ PredictionManager::PredictionManager(
     PredictionModelStore* prediction_model_store,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
     PrefService* local_state,
-    const std::string& application_locale,
+    const base::i18n::LanguageTag& application_locale,
     OptimizationGuideLogger* optimization_guide_logger,
     unzip::UnzipperFactory unzipper_factory)
     : registry_(optimization_guide_logger),
@@ -97,7 +97,8 @@ PredictionManager::PredictionManager(
               // `prediction_model_fetch_timer_` is owned by `this`.
               base::Unretained(this))),
       application_locale_(application_locale),
-      model_cache_key_(ClientCacheKey::FromLocale(application_locale_)) {
+      model_cache_key_(ClientCacheKey::FromLocale(
+          std::string(application_locale_.tag_string()))) {
   DCHECK(prediction_model_store_);
   LoadPredictionModels(GetRegisteredOptimizationTargets());
   LOCAL_HISTOGRAM_BOOLEAN(
@@ -276,7 +277,8 @@ void PredictionManager::FetchModels() {
 
   bool fetch_initiated =
       prediction_model_fetcher_->FetchOptimizationGuideServiceModels(
-          models_info, proto::CONTEXT_BATCH_UPDATE_MODELS, application_locale_,
+          models_info, proto::CONTEXT_BATCH_UPDATE_MODELS,
+          std::string(application_locale_.tag_string()),
           base::BindOnce(&PredictionManager::OnModelsFetched,
                          ui_weak_ptr_factory_.GetWeakPtr(), models_info));
 
@@ -347,7 +349,7 @@ void PredictionManager::UpdateModelMetadata(
         optimization_guide_common::mojom::LogSource::MODEL_MANAGEMENT,
         optimization_guide_logger_)
         << "Optimization Target: " << model.model_info().optimization_target()
-        << " for locale: " << application_locale_
+        << " for locale: " << application_locale_.tag_string()
         << " sharing models with locale: "
         << model.model_info().model_cache_key().locale();
   }
