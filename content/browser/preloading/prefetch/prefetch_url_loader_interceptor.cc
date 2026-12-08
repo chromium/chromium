@@ -5,7 +5,6 @@
 #include "content/browser/preloading/prefetch/prefetch_url_loader_interceptor.h"
 
 #include "base/check_is_test.h"
-#include "base/debug/dump_without_crashing.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_macros.h"
 #include "content/browser/loader/navigation_loader_interceptor.h"
@@ -269,21 +268,9 @@ void PrefetchURLLoaderInterceptor::OnGetPrefetchComplete(
     // ServiceWorker-controlled prefetch should be always non-redirecting.
     CHECK(serving_handle.IsEnd());
 
-    if (!service_worker_handle_for_navigation_ || !client_for_prefetch) {
-      // Do not intercept the request.
-      request_handler = PrefetchRequestHandler();
-    } else if (!service_worker_handle_for_navigation_->InitializeForRequest(
-                   url, top_frame_origin, client_for_prefetch.get())) {
-      // Make tests fail and report in production builds when
-      // `InitializeForRequest()` should fail, i.e. when top frame origin or
-      // storage key used for `client_for_prefetch` is wrong/mismatching.
-      // TODO(https://crbug.com/413207408): Monitor the reports and fix
-      // `ServiceWorkerClient::CalculateStorageKeyForUpdateUrls()` if there
-      // are actual mismatches.
-      CHECK(false, base::NotFatalUntil::M159);
-      base::debug::DumpWithoutCrashing();
-
-      // We anyway gracefully fallback to non-prefetch path.
+    if (!service_worker_handle_for_navigation_ || !client_for_prefetch ||
+        !service_worker_handle_for_navigation_->InitializeForRequest(
+            url, top_frame_origin, client_for_prefetch.get())) {
       // Do not intercept the request.
       request_handler = PrefetchRequestHandler();
     }

@@ -3,10 +3,13 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
@@ -2111,5 +2114,132 @@ IN_PROC_BROWSER_TEST_P(PrefetchActivationBeaconInterceptionBrowserTest,
   EXPECT_EQ(intercepted_beacon, GetParam());
 }
 
+// Registers `script_url` for `scope`, both resolved against the current
+// document, and waits until the service worker is activated.
+void RegisterAndActivateServiceWorker(Shell* shell,
+                                      std::string_view script_url,
+                                      std::string_view scope) {
+  ASSERT_EQ(true, EvalJs(shell, JsReplace(R"(
+    (async () => {
+      const registration =
+          await navigator.serviceWorker.register($1, {scope: $2});
+      const worker = registration.installing || registration.waiting ||
+                     registration.active;
+      if (worker.state !== 'activated') {
+        await new Promise(resolve => {
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'activated') {
+              resolve();
+            }
+          });
+        });
+      }
+      return true;
+    })()
+  )",
+                                          script_url, scope)));
+}
+
+// Reads the script URL of the service worker controlling the current document,
+// or "none" if the document is uncontrolled.
+std::string GetControllerScriptURL(Shell* shell) {
+  return EvalJs(shell,
+                "navigator.serviceWorker.controller ? "
+                "navigator.serviceWorker.controller.scriptURL : 'none'")
+      .ExtractString();
+}
+
+// A No-Vary-Search prefetch can be matched against a navigation URL that the
+// prefetch's service worker controller does not cover. Such a prefetch must not
+// be served: the navigation falls back to the non-prefetch path, where the
+// service worker covering the navigation URL takes control.
+// Regression test for https://crbug.com/526540644.
+IN_PROC_BROWSER_TEST_F(NavPrefetchBrowserTest, PrefetchOutOfScopeInheritance) {
+  const std::string url_a_path = "/service_worker/empty.html?test=a";
+  const std::string url_b_path = "/service_worker/empty.html?test=b";
+
+  ControllableHttpResponse response_a(embedded_test_server(), url_a_path);
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url_a = embedded_test_server()->GetURL(url_a_path);
+  const GURL url_b = embedded_test_server()->GetURL(url_b_path);
+
+  // Navigate to a page on the same origin, to register the service workers.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/service_worker/empty.html")));
+
+  // Two service workers with equal-length scopes, one for each URL. They differ
+  // only by a query parameter, which makes their script URLs distinguishable.
+  constexpr std::string_view kScript = "fetch_event_respond_with_fetch.js";
+  ASSERT_NO_FATAL_FAILURE(RegisterAndActivateServiceWorker(
+      shell(), base::StrCat({kScript, "?sw=a"}), "./empty.html?test=a"));
+  ASSERT_NO_FATAL_FAILURE(RegisterAndActivateServiceWorker(
+      shell(), base::StrCat({kScript, "?sw=b"}), "./empty.html?test=b"));
+
+  test::TestPrefetchWatcher test_prefetch_watcher;
+  StartPrefetch(url_a);
+  response_a.WaitForRequest();
+
+  // No-Vary-Search makes this prefetch a candidate for url_b as well.
+  response_a.Send(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Type: text/html\r\n"
+      "No-Vary-Search: params=(\"test\")\r\n"
+      "\r\n"
+      "<html><body>Prefetched</body></html>");
+  response_a.Done();
+  test_prefetch_watcher.WaitUntilPrefetchResponseCompleted(
+      render_frame_host_impl().GetDocumentToken(), url_a);
+
+  // The prefetch's controller is out of scope for url_b, so it is not served.
+  ASSERT_TRUE(NavigateToURLFromRenderer(shell(), url_b));
+  EXPECT_FALSE(test_prefetch_watcher.PrefetchUsedInLastNavigation());
+
+  // url_b is controlled by its own service worker, never by url_a's.
+  const std::string controller_url = GetControllerScriptURL(shell());
+  EXPECT_NE(controller_url.find("sw=b"), std::string::npos)
+      << "Actual controller: " << controller_url;
+  EXPECT_EQ(controller_url.find("sw=a"), std::string::npos);
+}
+
+// Companion to the test above: when a single service worker covers both the
+// prefetched URL and the navigation URL, the prefetch is served and its
+// controller is inherited.
+IN_PROC_BROWSER_TEST_F(NavPrefetchBrowserTest, PrefetchInScopeInheritance) {
+  const std::string url_a_path = "/service_worker/empty.html?test=a";
+  const std::string url_b_path = "/service_worker/empty.html?test=b";
+
+  ControllableHttpResponse response_a(embedded_test_server(), url_a_path);
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url_a = embedded_test_server()->GetURL(url_a_path);
+  const GURL url_b = embedded_test_server()->GetURL(url_b_path);
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/service_worker/empty.html")));
+
+  // A single service worker, whose scope covers both URLs.
+  constexpr std::string_view kScript = "fetch_event_respond_with_fetch.js";
+  ASSERT_NO_FATAL_FAILURE(
+      RegisterAndActivateServiceWorker(shell(), kScript, "./empty.html"));
+
+  test::TestPrefetchWatcher test_prefetch_watcher;
+  StartPrefetch(url_a);
+  response_a.WaitForRequest();
+
+  response_a.Send(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Type: text/html\r\n"
+      "No-Vary-Search: params=(\"test\")\r\n"
+      "\r\n"
+      "<html><body>Prefetched</body></html>");
+  response_a.Done();
+  test_prefetch_watcher.WaitUntilPrefetchResponseCompleted(
+      render_frame_host_impl().GetDocumentToken(), url_a);
+
+  ASSERT_TRUE(NavigateToURLFromRenderer(shell(), url_b));
+  EXPECT_TRUE(test_prefetch_watcher.PrefetchUsedInLastNavigation());
+  EXPECT_NE(GetControllerScriptURL(shell()).find(kScript), std::string::npos);
+}
 }  // namespace
 }  // namespace content

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/check_op.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/functional/bind.h"
 #include "content/browser/preloading/prefetch/prefetch_features.h"
 #include "content/browser/renderer_host/policy_container_host.h"
@@ -20,6 +21,7 @@
 #include "net/base/url_util.h"
 #include "net/cookies/site_for_cookies.h"
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
+#include "third_party/blink/public/common/service_worker/service_worker_scope_match.h"
 
 namespace content {
 
@@ -118,6 +120,29 @@ bool ServiceWorkerMainResourceHandle::InitializeForRequest(
     // later in the non-prefetch code path.
     if (client_for_prefetch->top_frame_origin() != top_frame_origin ||
         client_for_prefetch->key() != key) {
+      // Make tests fail and report in production builds when
+      // `InitializeForRequest()` should fail, i.e. when top frame origin or
+      // storage key used for `client_for_prefetch` is wrong/mismatching.
+      // TODO(https://crbug.com/413207408): Monitor the reports and fix
+      // `ServiceWorkerClient::CalculateStorageKeyForUpdateUrls()` if there
+      // are actual mismatches.
+      CHECK(false, base::NotFatalUntil::M159);
+      base::debug::DumpWithoutCrashing();
+      return false;
+    }
+    // Cross-URL prefetch matching (e.g. No-Vary-Search) can pair a navigation
+    // with a prefetch whose service worker controller does not cover `url`.
+    // Serving it would either put the document under an out-of-scope
+    // controller, or bypass the service worker that does cover `url`. Decline
+    // the prefetch so the navigation falls back to the non-prefetch path.
+    //
+    // We pass the same URL (`GetUrlForScopeMatch()`) as the `CHECK()` in
+    // `ServiceWorkerClient::AddMatchingRegistration()`, assuming the URL is
+    // HTTP(S) only.
+    if (client_for_prefetch->controller_registration() &&
+        !blink::ServiceWorkerScopeMatches(
+            client_for_prefetch->controller_registration()->scope(),
+            net::SimplifyUrlForRequest(url))) {
       return false;
     }
   }
@@ -136,15 +161,19 @@ bool ServiceWorkerMainResourceHandle::InitializeForRequest(
   service_worker_client()->UpdateUrls(url, std::move(top_frame_origin),
                                       std::move(key));
 
-  // Inherit the controller used for prefetching from `client_for_prefetch`.
   if (client_for_prefetch && client_for_prefetch->controller_registration()) {
-    service_worker_client()->AddMatchingRegistration(
-        client_for_prefetch->controller_registration());
     // `client_for_prefetch` shouldn't be in back forward cache because it's for
     // prefetch.
     CHECK(!client_for_prefetch->is_in_back_forward_cache());
+
+    // Inherit the controller used for prefetching from `client_for_prefetch`.
+    // The scope invariant this relies on is enforced by the CHECKs in the two
+    // calls below.
+    scoped_refptr<ServiceWorkerRegistration> registration =
+        client_for_prefetch->controller_registration();
+    service_worker_client()->AddMatchingRegistration(registration.get());
     service_worker_client()->SetControllerRegistration(
-        client_for_prefetch->controller_registration(),
+        registration,
         /*notify_controllerchange=*/false);
   }
 

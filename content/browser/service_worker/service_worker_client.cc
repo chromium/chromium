@@ -392,8 +392,8 @@ void ServiceWorkerClient::OnSkippedWaiting(
 void ServiceWorkerClient::AddMatchingRegistration(
     ServiceWorkerRegistration* registration) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(blink::ServiceWorkerScopeMatches(registration->scope(),
-                                          GetUrlForScopeMatch()));
+  CHECK(blink::ServiceWorkerScopeMatches(registration->scope(),
+                                         GetUrlForScopeMatch()));
   DCHECK(registration->key() == key());
   if (!IsEligibleForServiceWorkerController()) {
     return;
@@ -807,9 +807,7 @@ void ServiceWorkerClient::SetControllerRegistration(
   if (controller_registration) {
     CHECK(IsEligibleForServiceWorkerController());
     CHECK(controller_registration->active_version());
-    // TODO(https://crbug.com/526540644): CHECK-exclusion: Convert to CHECK once
-    // we are sure this isn't hit.
-    DCHECK(IsMatchingRegistration(controller_registration.get()));
+    CHECK(IsMatchingRegistration(controller_registration.get()));
   }
 
   controller_registration_ = controller_registration;
