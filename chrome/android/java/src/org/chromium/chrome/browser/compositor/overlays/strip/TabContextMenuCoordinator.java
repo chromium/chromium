@@ -1258,14 +1258,6 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                     TabMenuAction.DUPLICATE_TAB, isMultipleTabs, tabStripLayout);
         } else if (menuId == R.id.copy_links_menu_id) {
             // TODO(crbug.com/563067141): Add a `TabMenuAction` for "Copy link(s)".
-        } else if (menuId == R.id.close_all_tabs_menu_id) {
-            TabStripMenuMetricsUtils.recordTabMenuUserAction(
-                    TabMenuAction.CLOSE_ALL_TABS, /* isMultipleTabs= */ false, tabStripLayout);
-        } else if (menuId == R.id.close_all_incognito_tabs_menu_id) {
-            TabStripMenuMetricsUtils.recordTabMenuUserAction(
-                    TabMenuAction.CLOSE_ALL_INCOGNITO_TABS,
-                    /* isMultipleTabs= */ false,
-                    tabStripLayout);
         } else if (menuId == R.id.close_other_tabs_menu_id) {
             TabStripMenuMetricsUtils.recordTabMenuUserAction(
                     TabMenuAction.CLOSE_OTHER_TABS, isMultipleTabs, tabStripLayout);

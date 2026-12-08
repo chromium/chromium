@@ -4812,12 +4812,6 @@ should be able to be added at any place in this file.
     <variant name=".AddToTabGroup.MultiTab"
         summary="User opened the bottom sheet to add multiple tabs to a tab
                  group via the tab context menu on Vertical Tabs."/>
-    <variant name=".CloseAllIncognitoTabs"
-        summary="User closed all incognito tabs via the tab context menu on
-                 Vertical Tabs."/>
-    <variant name=".CloseAllTabs"
-        summary="User closed all tabs via the tab context menu on Vertical
-                 Tabs."/>
     <variant name=".CloseOtherTabs"
         summary="User closed other tabs via the tab context menu on Vertical
                  Tabs."/>
@@ -26470,12 +26464,6 @@ should be able to be added at any place in this file.
     <variant name=".AddToTabGroup.MultiTab"
         summary="User opened the bottom sheet to add multiple tabs to a new
                  or existing tab group, via the tab context menu on tab strip
-                 on Android."/>
-    <variant name=".CloseAllIncognitoTabs"
-        summary="User closed all incognito tabs via the tab context menu on
-                 tab strip on Android."/>
-    <variant name=".CloseAllTabs"
-        summary="User closed all tabs via the tab context menu on tab strip
                  on Android."/>
     <variant name=".CloseOtherTabs"
         summary="User closed other tabs via the tab context menu on tab strip

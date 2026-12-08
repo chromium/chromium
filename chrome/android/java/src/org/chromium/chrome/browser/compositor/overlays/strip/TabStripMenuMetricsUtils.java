@@ -35,8 +35,6 @@ public class TabStripMenuMetricsUtils {
         TabMenuAction.MUTE_SITE,
         TabMenuAction.UNMUTE_SITE,
         TabMenuAction.DUPLICATE_TAB,
-        TabMenuAction.CLOSE_ALL_TABS,
-        TabMenuAction.CLOSE_ALL_INCOGNITO_TABS,
         TabMenuAction.CLOSE_OTHER_TABS,
         TabMenuAction.CLOSE_TABS_BELOW,
         TabMenuAction.CLOSE_TABS_TO_THE_RIGHT,
@@ -67,8 +65,6 @@ public class TabStripMenuMetricsUtils {
         String MUTE_SITE = "MuteSite";
         String UNMUTE_SITE = "UnmuteSite";
         String DUPLICATE_TAB = "DuplicateTab";
-        String CLOSE_ALL_TABS = "CloseAllTabs";
-        String CLOSE_ALL_INCOGNITO_TABS = "CloseAllIncognitoTabs";
         String CLOSE_OTHER_TABS = "CloseOtherTabs";
         String CLOSE_TABS_BELOW = "CloseTabsBelow";
         String CLOSE_TABS_TO_THE_RIGHT = "CloseTabsToTheRight";
@@ -246,12 +242,6 @@ public class TabStripMenuMetricsUtils {
                                     ? "Android.VerticalTabs.TabMenu.DuplicateTab.MultiTab"
                                     : "Android.VerticalTabs.TabMenu.DuplicateTab");
                     break;
-                case TabMenuAction.CLOSE_ALL_TABS:
-                    RecordUserAction.record("Android.VerticalTabs.TabMenu.CloseAllTabs");
-                    break;
-                case TabMenuAction.CLOSE_ALL_INCOGNITO_TABS:
-                    RecordUserAction.record("Android.VerticalTabs.TabMenu.CloseAllIncognitoTabs");
-                    break;
                 case TabMenuAction.CLOSE_OTHER_TABS:
                     RecordUserAction.record(
                             isMultipleTabs
@@ -406,12 +396,6 @@ public class TabStripMenuMetricsUtils {
                             isMultipleTabs
                                     ? "MobileToolbarTabMenu.DuplicateTab.MultiTab"
                                     : "MobileToolbarTabMenu.DuplicateTab");
-                    break;
-                case TabMenuAction.CLOSE_ALL_TABS:
-                    RecordUserAction.record("MobileToolbarTabMenu.CloseAllTabs");
-                    break;
-                case TabMenuAction.CLOSE_ALL_INCOGNITO_TABS:
-                    RecordUserAction.record("MobileToolbarTabMenu.CloseAllIncognitoTabs");
                     break;
                 case TabMenuAction.CLOSE_OTHER_TABS:
                     RecordUserAction.record(
