@@ -945,14 +945,20 @@ auto AnyDimSize() {
   return fuzztest::OneOf(
       // This range is used for supporting seeds.
       fuzztest::InRange<uint32_t>(1, 224),
-      SmallBiasedInRange(1, std::numeric_limits<uint16_t>::max()));
+      SmallBiasedInRange(1, std::numeric_limits<uint16_t>::max()),
+      // Bias toward small dimensions to exercise 1-element, odd/unaligned, and
+      // small multi-dimensional tensor shapes across all operators.
+      fuzztest::InRange<uint32_t>(1, 8));
 }
 
 auto AnyDimSizeOrZero() {
   return fuzztest::OneOf(
       // This range is used for supporting seeds.
       fuzztest::InRange<uint32_t>(0, 224),
-      SmallBiasedInRange(0, std::numeric_limits<uint16_t>::max()));
+      SmallBiasedInRange(0, std::numeric_limits<uint16_t>::max()),
+      // Bias toward small values (including 0) to align padding and slice
+      // starts with smaller tensor dimensions.
+      fuzztest::InRange<uint32_t>(0, 8));
 }
 
 auto AnySize2d() {
