@@ -5,6 +5,7 @@
 #include "components/commerce/core/shopping_service.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -1032,9 +1034,14 @@ void ShoppingService::MergeProductInfoData(
   bool had_fallback_image = false;
 
   for (const auto [key, value] : on_page_data_map) {
+    const std::optional<std::string_view> str_value = value.GetIfStr();
+    if (!str_value || str_value->empty()) {
+      continue;
+    }
+
     if (base::CompareCaseInsensitiveASCII(key, kOgTitle) == 0) {
       if (info->title.empty()) {
-        info->title = value.GetStr();
+        info->title = *str_value;
         base::UmaHistogramEnumeration(
             "Commerce.ShoppingService.ProductInfo.FallbackDataContent",
             ProductInfoFallback::kTitle);
@@ -1048,7 +1055,7 @@ void ShoppingService::MergeProductInfoData(
       // retrieved from the proto received from optimization guide before this
       // callback runs.
       if (info->image_url.is_empty()) {
-        GURL og_url(value.GetStr());
+        GURL og_url(*str_value);
 
         // Only keep the local image if we're allowed to.
         if (base::FeatureList::IsEnabled(commerce::kCommerceAllowLocalImages)) {
@@ -1064,18 +1071,25 @@ void ShoppingService::MergeProductInfoData(
 
     } else if (base::CompareCaseInsensitiveASCII(key, kOgPriceCurrency) == 0) {
       if (info->amount_micros <= 0) {
+        const std::optional<std::string_view> amount_str =
+            on_page_data_map.FindStr(kOgPriceAmount);
         double amount = 0;
-        if (base::StringToDouble(*on_page_data_map.FindStr(kOgPriceAmount),
-                                 &amount)) {
-          // Currency is stored in micro-units rather than standard units, so we
-          // need to convert (open graph provides standard units).
-          info->amount_micros = amount * kToMicroCurrency;
-          info->currency_code = value.GetStr();
-          base::UmaHistogramEnumeration(
-              "Commerce.ShoppingService.ProductInfo.FallbackDataContent",
-              ProductInfoFallback::kPrice);
-          data_was_merged = true;
+        if (!amount_str || !base::StringToDouble(*amount_str, &amount)) {
+          continue;
         }
+        // Currency is stored in micro-units rather than standard units, so we
+        // need to convert (open graph provides standard units).
+        const double amount_micros = amount * kToMicroCurrency;
+        if (!std::isfinite(amount_micros) || amount_micros < 1.0 ||
+            !base::IsValueInRangeForNumericType<int64_t>(amount_micros)) {
+          continue;
+        }
+        info->amount_micros = static_cast<int64_t>(amount_micros);
+        info->currency_code = *str_value;
+        base::UmaHistogramEnumeration(
+            "Commerce.ShoppingService.ProductInfo.FallbackDataContent",
+            ProductInfoFallback::kPrice);
+        data_was_merged = true;
       }
     }
   }

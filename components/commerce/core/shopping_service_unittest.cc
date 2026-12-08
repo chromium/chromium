@@ -17,6 +17,7 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
+#include "components/commerce/core/commerce_constants.h"
 #include "components/commerce/core/commerce_feature_list.h"
 #include "components/commerce/core/commerce_utils.h"
 #include "components/commerce/core/feature_utils.h"
@@ -1245,6 +1246,121 @@ TEST_F(ShoppingServiceTest, TestDataMergeWithNoTitle) {
   MergeProductInfoData(&info, data_map);
 
   EXPECT_EQ(kTitle, info.title);
+}
+
+// Tests that non-string `title`, `image`, and `price:currency` values are
+// ignored without crashing or recording fallback metrics.
+TEST_F(ShoppingServiceTest, TestDataMergeIgnoresNonStringValues) {
+  test_features_.InitWithFeatures({kCommerceAllowLocalImages}, {});
+  base::HistogramTester histogram_tester;
+  ProductInfo info;
+  base::DictValue data_map;
+  data_map.Set(kOgTitle, 123);
+  data_map.Set(kOgImage, true);
+  data_map.Set(kOgPriceCurrency, 123);
+  data_map.Set(kOgPriceAmount, "19.99");
+
+  MergeProductInfoData(&info, data_map);
+
+  EXPECT_TRUE(info.title.empty());
+  EXPECT_TRUE(info.image_url.is_empty());
+  EXPECT_EQ(0, info.amount_micros);
+  EXPECT_TRUE(info.currency_code.empty());
+  histogram_tester.ExpectUniqueSample(
+      kImageAvailabilityHistogramName,
+      ProductImageAvailability::kNeitherAvailable, 1);
+  histogram_tester.ExpectTotalCount(
+      "Commerce.ShoppingService.ProductInfo.FallbackDataContent", 0);
+  histogram_tester.ExpectUniqueSample(
+      "Commerce.ShoppingService.ProductInfo.FallbackDataUsed", false, 1);
+}
+
+// Tests that empty `title`, `image`, and `price:currency` string values are
+// ignored without recording fallback histograms or image availability.
+TEST_F(ShoppingServiceTest, TestDataMergeIgnoresEmptyStringValues) {
+  test_features_.InitWithFeatures({kCommerceAllowLocalImages}, {});
+  base::HistogramTester histogram_tester;
+  ProductInfo info;
+  base::DictValue data_map;
+  data_map.Set(kOgTitle, "");
+  data_map.Set(kOgImage, "");
+  data_map.Set(kOgPriceCurrency, "");
+  data_map.Set(kOgPriceAmount, "19.99");
+
+  MergeProductInfoData(&info, data_map);
+
+  EXPECT_TRUE(info.title.empty());
+  EXPECT_TRUE(info.image_url.is_empty());
+  EXPECT_EQ(0, info.amount_micros);
+  EXPECT_TRUE(info.currency_code.empty());
+  histogram_tester.ExpectUniqueSample(
+      kImageAvailabilityHistogramName,
+      ProductImageAvailability::kNeitherAvailable, 1);
+  histogram_tester.ExpectTotalCount(
+      "Commerce.ShoppingService.ProductInfo.FallbackDataContent", 0);
+  histogram_tester.ExpectUniqueSample(
+      "Commerce.ShoppingService.ProductInfo.FallbackDataUsed", false, 1);
+}
+
+// Tests that a valid positive `price:amount` and `price:currency` are converted
+// to micro-units and merged when `info` has no price.
+TEST_F(ShoppingServiceTest, TestDataMergeConvertsValidPriceToMicros) {
+  base::HistogramTester histogram_tester;
+  ProductInfo info;
+  base::DictValue data_map;
+  data_map.Set(kOgPriceCurrency, "USD");
+  data_map.Set(kOgPriceAmount, "19.99");
+
+  MergeProductInfoData(&info, data_map);
+
+  EXPECT_EQ(19990000, info.amount_micros);
+  EXPECT_EQ("USD", info.currency_code);
+  histogram_tester.ExpectUniqueSample(
+      "Commerce.ShoppingService.ProductInfo.FallbackDataContent",
+      ProductInfoFallback::kPrice, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Commerce.ShoppingService.ProductInfo.FallbackDataUsed", true, 1);
+}
+
+// Tests that `price:currency` without `price:amount` is ignored without
+// crashing.
+TEST_F(ShoppingServiceTest, TestDataMergeIgnoresCurrencyWithoutAmount) {
+  ProductInfo info;
+  base::DictValue data_map;
+  data_map.Set(kOgPriceCurrency, "USD");
+
+  MergeProductInfoData(&info, data_map);
+
+  EXPECT_EQ(0, info.amount_micros);
+  EXPECT_TRUE(info.currency_code.empty());
+}
+
+// Tests that malformed, non-positive, sub-micro, and out-of-range
+// `price:amount` strings are ignored.
+TEST_F(ShoppingServiceTest, TestDataMergeIgnoresInvalidPriceAmounts) {
+  constexpr std::array<const char*, 10> kInvalidAmounts = {
+      "",      "abc",   "0",        "-5.00",
+      "1e-10", "NaN",   "Infinity", "9223372036854.776",
+      "1e20",  "1e308",
+  };
+
+  for (const char* amount_str : kInvalidAmounts) {
+    SCOPED_TRACE(amount_str);
+    base::HistogramTester histogram_tester;
+    ProductInfo info;
+    base::DictValue data_map;
+    data_map.Set(kOgPriceCurrency, "USD");
+    data_map.Set(kOgPriceAmount, amount_str);
+
+    MergeProductInfoData(&info, data_map);
+
+    EXPECT_EQ(0, info.amount_micros);
+    EXPECT_TRUE(info.currency_code.empty());
+    histogram_tester.ExpectTotalCount(
+        "Commerce.ShoppingService.ProductInfo.FallbackDataContent", 0);
+    histogram_tester.ExpectUniqueSample(
+        "Commerce.ShoppingService.ProductInfo.FallbackDataUsed", false, 1);
+  }
 }
 
 TEST_F(ShoppingServiceTest, TestShoppingListEligible_Policy) {
