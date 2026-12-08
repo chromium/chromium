@@ -107,10 +107,13 @@ VideoConferencePermissions VideoConferenceWebApp::GetPermissions() {
   return {has_camera_permission, has_microphone_permission};
 }
 
-bool VideoConferenceWebApp::IsInactiveExtension() {
-  return state_.is_extension &&
-         !(state_.is_capturing_camera || state_.is_capturing_microphone ||
-           state_.is_capturing_screen);
+bool VideoConferenceWebApp::IsCapturing() const {
+  return state_.is_capturing_camera || state_.is_capturing_microphone ||
+         state_.is_capturing_screen;
+}
+
+bool VideoConferenceWebApp::ShouldRemoveWhenInactive() const {
+  return (state_.is_extension || remove_on_capture_end_) && !IsCapturing();
 }
 
 void VideoConferenceWebApp::OnWebContentsFocused(
@@ -123,7 +126,14 @@ void VideoConferenceWebApp::WebContentsDestroyed() {
 }
 
 void VideoConferenceWebApp::PrimaryPageChanged(content::Page& page) {
-  remove_media_app_callback_.Run(state_.id);
+  if (!IsCapturing()) {
+    remove_media_app_callback_.Run(state_.id);
+    return;
+  }
+
+  // Defer removal until active capture stops so overlapping streams across a
+  // primary-page change do not lose tracking.
+  remove_on_capture_end_ = true;
 }
 
 void VideoConferenceWebApp::TitleWasSet(content::NavigationEntry* entry) {

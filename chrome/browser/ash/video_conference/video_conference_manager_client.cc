@@ -71,6 +71,14 @@ VideoConferenceAppType GetAppType(content::WebContents* contents) {
   return VideoConferenceAppType::kChromeTab;
 }
 
+// Returns true if `web_app` represents a live Glic page rather than an earlier
+// page whose removal is deferred until its active capture ends.
+bool IsGlicApp(content::WebContents* web_contents,
+               const VideoConferenceWebApp* web_app) {
+  return !web_app->remove_on_capture_end() &&
+         web_contents->GetURL() == chrome::kChromeUIGlicURL;
+}
+
 }  // namespace
 
 VideoConferenceManagerClientImpl::VideoConferenceManagerClientImpl(
@@ -182,15 +190,14 @@ void VideoConferenceManagerClientImpl::HandleMediaUsageUpdate() {
   bool has_media_app = false;
   bool glic_capturing_microphone = false;
 
-  for (auto pair : id_to_webcontents_) {
-    auto web_contents = pair.second;
-    if (web_contents->GetURL() == chrome::kChromeUIGlicURL) {
-      auto* web_app =
-          content::WebContentsUserData<VideoConferenceWebApp>::FromWebContents(
-              web_contents);
-      DCHECK(web_app)
-          << "WebContents with no corresponding VideoConferenceWebApp.";
+  for (auto [_, web_contents] : id_to_webcontents_) {
+    auto* web_app =
+        content::WebContentsUserData<VideoConferenceWebApp>::FromWebContents(
+            web_contents);
+    DCHECK(web_app)
+        << "WebContents with no corresponding VideoConferenceWebApp.";
 
+    if (IsGlicApp(web_contents, web_app)) {
       CHECK(!web_app->state().is_capturing_camera, base::NotFatalUntil::M161);
       glic_capturing_microphone |= web_app->state().is_capturing_microphone;
     } else {
@@ -247,7 +254,7 @@ VideoConferenceManagerClientImpl::GetMediaApps() {
     auto& app_state = web_app->state();
 
     // Do not treat glic as video conferencing media app.
-    if (web_contents->GetURL() == chrome::kChromeUIGlicURL) {
+    if (IsGlicApp(web_contents, web_app)) {
       continue;
     }
 
@@ -319,7 +326,7 @@ VideoConferenceManagerClientImpl::GetAggregatedPermissions() {
         << "WebContents with no corresponding VideoConferenceWebApp.";
 
     // Do not treat glic as video conferencing media app.
-    if (web_contents->GetURL() == chrome::kChromeUIGlicURL) {
+    if (IsGlicApp(web_contents, web_app)) {
       continue;
     }
 

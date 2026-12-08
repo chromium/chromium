@@ -94,7 +94,8 @@ class VideoConferenceManagerClientImpl : public VideoConferenceManagerClient {
   // this map. Entries are only added to this map when `VideoConferenceWebApp`s
   // are created and removed when:
   //    1. The `WebContents` is destroyed.
-  //    2. A `PrimaryPageChanged` event occurs for that webcontents.
+  //    2. A `PrimaryPageChanged` event occurs for that webcontents (deferred
+  //       until active capture stops if streams are still open).
   std::map<base::UnguessableToken, raw_ptr<content::WebContents>>
       id_to_webcontents_;
 

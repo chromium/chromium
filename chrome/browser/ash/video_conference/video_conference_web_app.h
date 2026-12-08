@@ -36,8 +36,8 @@ struct VideoConferencePermissions;
 // This class also tracks the destruction of its corresponding webcontents or a
 // change to the primary page for its `VideoConferenceManagerClient`.
 //
-// NOTE: we treat `PrimaryPageChanged()` as a new VcWebApp and hence remove the
-// old one from the client.
+// NOTE: we treat `PrimaryPageChanged()` as a new VcWebApp and remove the old
+// one from the client once it is no longer capturing.
 class VideoConferenceWebApp
     : public content::WebContentsObserver,
       public content::WebContentsUserData<VideoConferenceWebApp> {
@@ -54,9 +54,13 @@ class VideoConferenceWebApp
   // status for this app.
   VideoConferencePermissions GetPermissions();
 
-  // Returns bool indicating whether the VC webapp is an extension and is not
-  // capturing camera, microphone, or screen.
-  bool IsInactiveExtension();
+  // Returns true if camera, microphone, or screen capture is currently active.
+  bool IsCapturing() const;
+
+  // Returns true if the VC webapp should be removed from the client now that
+  // capture has stopped (either because it is an extension or because a
+  // primary-page change occurred while capture was active).
+  bool ShouldRemoveWhenInactive() const;
 
   // content::WebcontentsObserver overrides
   void OnWebContentsFocused(
@@ -70,12 +74,14 @@ class VideoConferenceWebApp
   void SetCapturingStatus(VideoConferenceMediaType device, bool is_capturing);
 
   VideoConferenceWebAppState& state() { return state_; }
+  bool remove_on_capture_end() const { return remove_on_capture_end_; }
 
  private:
   friend class WebContentsUserData<VideoConferenceWebApp>;
 
-  // `remove_media_app_callback` is called on `WebContentsDestroyed()` or
-  // `PrimaryPageChanged()`.
+  // `remove_media_app_callback` is called on `WebContentsDestroyed()`, on
+  // `PrimaryPageChanged()` when not capturing, or once capture stops after a
+  // `PrimaryPageChanged()` while capturing.
   VideoConferenceWebApp(
       content::WebContents* web_contents,
       base::UnguessableToken id,
@@ -95,6 +101,12 @@ class VideoConferenceWebApp
       client_update_callback_;
 
   VideoConferenceWebAppState state_;
+
+  // Set when `PrimaryPageChanged()` fires while capture is still active, so
+  // this entry stays tracked until capture ends and is then removed rather
+  // than reused for subsequent captures on the new page.
+  bool remove_on_capture_end_ = false;
+
   std::unique_ptr<VideoConferenceUkmHelper> vc_ukm_helper_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();

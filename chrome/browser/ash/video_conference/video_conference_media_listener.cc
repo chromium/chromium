@@ -59,9 +59,8 @@ void VideoConferenceMediaListener::OnIsCapturingVideoChanged(
     vc_app->SetCapturingStatus(VideoConferenceMediaType::kCamera,
                                is_capturing_video);
 
-    // Remove `vc_app` from client if it belongs to an extension which has
-    // stopped capturing.
-    if (vc_app->IsInactiveExtension()) {
+    // Remove `vc_app` from client if it should not persist once capture stops.
+    if (vc_app->ShouldRemoveWhenInactive()) {
       vc_app->WebContentsDestroyed();
       return;
     }
@@ -93,9 +92,8 @@ void VideoConferenceMediaListener::OnIsCapturingAudioChanged(
     vc_app->SetCapturingStatus(VideoConferenceMediaType::kMicrophone,
                                is_capturing_audio);
 
-    // Remove `vc_app` from client if it belongs to an extension which has
-    // stopped capturing.
-    if (vc_app->IsInactiveExtension()) {
+    // Remove `vc_app` from client if it should not persist once capture stops.
+    if (vc_app->ShouldRemoveWhenInactive()) {
       vc_app->WebContentsDestroyed();
       return;
     }
@@ -149,9 +147,8 @@ void VideoConferenceMediaListener::OnIsCapturingScreenChanged(
     vc_app->SetCapturingStatus(VideoConferenceMediaType::kScreen,
                                is_capturing_screen);
 
-    // Remove `vc_app` from client if it belongs to an extension which has
-    // stopped capturing.
-    if (vc_app->IsInactiveExtension()) {
+    // Remove `vc_app` from client if it should not persist once capture stops.
+    if (vc_app->ShouldRemoveWhenInactive()) {
       vc_app->WebContentsDestroyed();
       return;
     }
