@@ -23,6 +23,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.SplitTabData;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.HoverCardView;
 import org.chromium.chrome.browser.tasks.tab_management.TabOverflowMenuCoordinator;
@@ -234,6 +235,21 @@ public class StripLayoutUtils {
     public static boolean areTabsInSameSplit(StripLayoutTab tab1, StripLayoutTab tab2) {
         SplitTabId splitId = tab1.getSplitTabId();
         return splitId != null && splitId.equals(tab2.getSplitTabId());
+    }
+
+    /** Returns the {@link SplitTabData} for {@code tab}, or {@code null} if not in a Split View. */
+    public static @Nullable SplitTabData getSplitTabData(TabModel tabModel, Tab tab) {
+        SplitTabId splitId = tab.getSplitTabId();
+        return splitId != null ? tabModel.getSplitTabData(splitId) : null;
+    }
+
+    /**
+     * Returns the index of {@code tab} within its Split View (0 for start/leading pane, 1 for
+     * end/trailing pane), or {@code -1} if {@code tab} is not part of a Split View.
+     */
+    public static int getIndexOfTabInSplit(TabModel tabModel, Tab tab) {
+        SplitTabData splitData = getSplitTabData(tabModel, tab);
+        return splitData != null ? splitData.tabs.indexOf(tab) : -1;
     }
 
     /**

@@ -137,6 +137,7 @@ import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tab_ui.ActionConfirmationManager;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
+import org.chromium.chrome.browser.tabmodel.SplitTabData;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
@@ -171,6 +172,9 @@ import org.chromium.components.data_sharing.DataSharingUIDelegate;
 import org.chromium.components.data_sharing.SharedGroupTestHelper;
 import org.chromium.components.data_sharing.configs.DataSharingAvatarBitmapConfig;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabLayout;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
@@ -8476,6 +8480,119 @@ public class StripLayoutHelperTest {
 
         mStripLayoutHelper.tabModelSelected(false);
         assertFalse(mStripLayoutHelper.isLinkDropIndicatorVisible());
+    }
+
+    private SplitTabData addSplitTabs(Tab firstTab, Tab secondTab, SplitTabId splitId) {
+        SplitTabVisualData visualData =
+                new SplitTabVisualData(SplitTabLayout.SIDE_BY_SIDE, /* splitRatio= */ 0.5);
+        SplitTabData splitData =
+                new SplitTabData(splitId, List.of(firstTab, secondTab), visualData);
+        when(firstTab.getSplitTabId()).thenReturn(splitId);
+        when(secondTab.getSplitTabId()).thenReturn(splitId);
+        when(mModel.getSplitTabData(splitId)).thenReturn(splitData);
+        mStripLayoutHelper
+                .getTabModelObserverForTesting()
+                .onSplitTabAdded(splitId, splitData.tabs, splitData.visualData);
+        mStripLayoutHelper.finishAnimations();
+        return splitData;
+    }
+
+    @Test
+    public void testSplitView_OnSplitTabAddedAndRemoved() {
+        initializeTest(/* tabIndex= */ 0, /* numTabs= */ 4);
+        resizeStripAndUpdateLayout(STRIP_WIDTH);
+
+        Tab tab1 = mModel.getTabAt(1);
+        Tab tab2 = mModel.getTabAt(2);
+        SplitTabId splitId = SplitTabId.fromRawToken(new Token(77L, 88L));
+        SplitTabData splitData = addSplitTabs(tab1, tab2, splitId);
+        resizeStripAndUpdateLayout(STRIP_WIDTH);
+
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertEquals(splitId, stripTabs[1].getSplitTabId());
+        assertEquals(splitId, stripTabs[2].getSplitTabId());
+        assertEquals(StripLayoutTab.SplitViewPosition.START, stripTabs[1].getSplitViewPosition());
+        assertEquals(StripLayoutTab.SplitViewPosition.END, stripTabs[2].getSplitViewPosition());
+        assertFalse(
+                "Inner start divider between Split View panes must be hidden.",
+                stripTabs[2].isStartDividerVisible());
+
+        // Unsplit triggered while a pane is closing skips immediate resize animation so the close
+        // animation shrinks the closing pane from half-width instead of snapping to full width.
+        float splitHalfWidth = stripTabs[1].getWidth();
+        stripTabs[1].setWillClose(true);
+        when(tab1.getSplitTabId()).thenReturn(null);
+        when(tab2.getSplitTabId()).thenReturn(null);
+        when(mModel.getSplitTabData(splitId)).thenReturn(null);
+        mStripLayoutHelper
+                .getTabModelObserverForTesting()
+                .onSplitTabRemoved(splitId, splitData.tabs);
+        assertNull(stripTabs[1].getSplitTabId());
+        assertNull(stripTabs[2].getSplitTabId());
+        assertEquals(splitHalfWidth, stripTabs[1].getWidth(), EPSILON);
+        assertEquals(splitHalfWidth, stripTabs[2].getWidth(), EPSILON);
+        stripTabs[1].setWillClose(false);
+
+        // Normal unsplit restores full tab widths and inner divider.
+        splitData = addSplitTabs(tab1, tab2, splitId);
+        resizeStripAndUpdateLayout(STRIP_WIDTH);
+        when(tab1.getSplitTabId()).thenReturn(null);
+        when(tab2.getSplitTabId()).thenReturn(null);
+        when(mModel.getSplitTabData(splitId)).thenReturn(null);
+        mStripLayoutHelper
+                .getTabModelObserverForTesting()
+                .onSplitTabRemoved(splitId, splitData.tabs);
+        mStripLayoutHelper.finishAnimations();
+        resizeStripAndUpdateLayout(STRIP_WIDTH);
+        stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertNull(stripTabs[1].getSplitTabId());
+        assertNull(stripTabs[2].getSplitTabId());
+        assertEquals(StripLayoutTab.SplitViewPosition.NONE, stripTabs[1].getSplitViewPosition());
+        assertEquals(StripLayoutTab.SplitViewPosition.NONE, stripTabs[2].getSplitViewPosition());
+        assertTrue(
+                "Start divider should be restored after unsplit.",
+                stripTabs[2].isStartDividerVisible());
+    }
+
+    @Test
+    public void testSplitView_WidthUnderNormalAndCompressedStrip() {
+        initializeTest(/* tabIndex= */ 1, /* numTabs= */ 4);
+
+        Tab tab1 = mModel.getTabAt(1);
+        Tab tab2 = mModel.getTabAt(2);
+        addSplitTabs(tab1, tab2, SplitTabId.fromRawToken(new Token(91L, 92L)));
+        resizeStripAndUpdateLayout(STRIP_WIDTH_LANDSCAPE);
+
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+
+        // Unpinned Split View width matches 1 normal tab at full width (split 50/50).
+        float normalTabWidth = stripTabs[0].getWidth();
+        float expectedHalfWidth = StripLayoutUtils.getSplitHalfTabWidth(normalTabWidth);
+        assertEquals(expectedHalfWidth, stripTabs[1].getWidth(), EPSILON);
+        assertEquals(expectedHalfWidth, stripTabs[2].getWidth(), EPSILON);
+        float combinedSplitSpan =
+                (stripTabs[2].getDrawX() + stripTabs[2].getWidth()) - stripTabs[1].getDrawX();
+        assertEquals(normalTabWidth, combinedSplitSpan, EPSILON);
+
+        // Under intermediate compression (split clamps at 2x min width while standalone tabs share
+        // remaining width), standalone tabs stay between minTabWidth and minSplitWidth without
+        // overflowing the strip.
+        float minTabWidth = StripLayoutUtils.getMinTabWidthDp();
+        float minSplitWidth = 2f * minTabWidth - TAB_OVERLAP_WIDTH_DP;
+        resizeStripAndUpdateLayout(500.f);
+        stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertEquals(minTabWidth, stripTabs[1].getWidth(), EPSILON);
+        assertEquals(minTabWidth, stripTabs[2].getWidth(), EPSILON);
+        assertTrue(stripTabs[0].getWidth() > minTabWidth);
+        assertTrue(stripTabs[0].getWidth() < minSplitWidth);
+        assertEquals(0f, mStripLayoutHelper.getScrollOffsetLimitForTesting(), EPSILON);
+
+        // Under heavy width compression, both split halves and standalone tabs clamp to min width.
+        resizeStripAndUpdateLayout(250.f);
+        stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertEquals(minTabWidth, stripTabs[1].getWidth(), EPSILON);
+        assertEquals(minTabWidth, stripTabs[2].getWidth(), EPSILON);
+        assertEquals(minTabWidth, stripTabs[0].getWidth(), EPSILON);
     }
 
     private class TestTabRemover implements TabRemover {

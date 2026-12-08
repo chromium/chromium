@@ -140,6 +140,8 @@ import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.data_sharing.DataSharingService;
 import org.chromium.components.data_sharing.GroupData;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
@@ -453,6 +455,17 @@ public class StripLayoutHelper
                 @Override
                 public void willUndoTabClosure(List<Tab> tabs, boolean isAllTabs) {
                     finishAnimations();
+                }
+
+                @Override
+                public void onSplitTabAdded(
+                        SplitTabId splitId, List<Tab> tabs, SplitTabVisualData visualData) {
+                    onSplitTabStateChanged(tabs);
+                }
+
+                @Override
+                public void onSplitTabRemoved(SplitTabId splitId, List<Tab> tabs) {
+                    onSplitTabStateChanged(tabs);
                 }
             };
 
@@ -1094,7 +1107,7 @@ public class StripLayoutHelper
      * @return The effective width of a tab (accounting for overlap).
      */
     private float getEffectiveTabWidth(boolean isPinned) {
-        return getCachedTabWidth(isPinned) - TAB_OVERLAP_WIDTH_DP;
+        return (isPinned ? PINNED_TAB_WIDTH_DP : getUnpinnedTabWidth()) - TAB_OVERLAP_WIDTH_DP;
     }
 
     /** Returns the total effective width of pinned tabs. */
@@ -1133,7 +1146,7 @@ public class StripLayoutHelper
      * tabs.
      */
     private boolean isTabStripFull() {
-        return getCachedTabWidth(/* isPinned= */ false) < MAX_TAB_WIDTH_DP;
+        return getUnpinnedTabWidth() < MAX_TAB_WIDTH_DP;
     }
 
     private static float getButtonClickSlopDp(Context context) {
@@ -1642,6 +1655,7 @@ public class StripLayoutHelper
                 Tab tab = mModel.getTabById(stripTab.getTabId());
                 if (tab != null) {
                     stripTab.setIsPinned(tab.getIsPinned());
+                    syncSplitTabPosition(stripTab, tab);
                 }
             }
             mPinnedTabsBoundarySupplier.set(getPinnedTabsBoundary());
@@ -1963,6 +1977,46 @@ public class StripLayoutHelper
         StripLayoutTab newFocusedTab = findTabById(newFocusedTabId);
         if (newFocusedTab != null) {
             mTabDelegate.setIsTabActivated(newFocusedTab, /* isActivated= */ true);
+        }
+    }
+
+    private void onSplitTabStateChanged(List<Tab> tabs) {
+        if (mModel == null || !mTabStateInitialized) return;
+        syncSplitTabVisualState(tabs);
+        for (Tab tab : tabs) {
+            StripLayoutTab stripTab = findTabById(tab.getId());
+            if (stripTab != null && (stripTab.willClose() || stripTab.isDying())) {
+                // Closing a split pane triggers unsplit before #multipleTabsClosed; let the
+                // imminent close animation shrink the closing pane and expand the partner together.
+                mUpdateHost.requestUpdate();
+                return;
+            }
+        }
+        stopReorderMode(/* isDragCancelled= */ false);
+        finishAnimations();
+        rebuildStripTabs(/* deferAnimations= */ false);
+    }
+
+    private void syncSplitTabVisualState(List<Tab> tabs) {
+        for (Tab tab : tabs) {
+            StripLayoutTab stripTab = findTabById(tab.getId());
+            if (stripTab == null) continue;
+            syncSplitTabPosition(stripTab, tab);
+        }
+    }
+
+    private void syncSplitTabPosition(StripLayoutTab stripTab, Tab tab) {
+        SplitTabId splitId = tab.getSplitTabId();
+        stripTab.setSplitTabId(splitId);
+        if (splitId != null) {
+            @StripLayoutTab.SplitViewPosition
+            int splitViewPosition =
+                    switch (StripLayoutUtils.getIndexOfTabInSplit(assumeNonNull(mModel), tab)) {
+                        case 0 -> StripLayoutTab.SplitViewPosition.START;
+                        case 1 -> StripLayoutTab.SplitViewPosition.END;
+                        default -> StripLayoutTab.SplitViewPosition.NONE;
+                    };
+            stripTab.setSplitViewPosition(splitViewPosition);
         }
     }
 
@@ -2447,8 +2501,10 @@ public class StripLayoutHelper
             if (i > 0 && viewsOnStrip[i - 1] instanceof StripLayoutTab prevTab) {
                 boolean prevContainerHidden = StripLayoutTabDelegate.isTabHidden(prevTab);
                 boolean prevTabHasMargin = prevTab.getTrailingMargin() > 0;
+                boolean sameSplit = StripLayoutUtils.areTabsInSameSplit(prevTab, currTab);
                 boolean startDividerVisible =
                         !currTab.isDying()
+                                && !sameSplit
                                 && currContainerHidden
                                 && (prevContainerHidden || prevTabHasMargin);
                 currTab.setStartDividerVisible(startDividerVisible);
@@ -3788,8 +3844,8 @@ public class StripLayoutHelper
             boolean pendingClosureIsEndMostTab = isEndMostTab(tabId);
             if (pendingClosureIsEndMostTab) {
                 // Store the properties since the tab may be removed by the time we're resizing. We
-                // can't infer the width from #getCachedTabWidth when we're resizing, since we might
-                // call #computeAndUpdateTabWidth multiple times, changing the cached width.
+                // can't infer the width from #getUnpinnedTabWidth when we're resizing, since we
+                // might call #computeAndUpdateTabWidth multiple times, changing the cached width.
                 mClosingEndMostTabDrawX = tab.getDrawX();
                 mClosingEndMostTabWidth = tab.getWidth();
             }
@@ -4074,7 +4130,7 @@ public class StripLayoutHelper
                 mWidth,
                 mLeftMargin,
                 mRightMargin,
-                getCachedTabWidth(/* isPinned= */ false),
+                getUnpinnedTabWidth(),
                 TAB_OVERLAP_WIDTH_DP,
                 mGroupTitleOverlapWidth);
     }
@@ -4809,6 +4865,11 @@ public class StripLayoutHelper
             StripLayoutTabDelegate.setTabVisibility(tab, /* isVisible= */ true);
         }
 
+        Tab modelTab = getTabById(id);
+        if (modelTab != null) {
+            syncSplitTabPosition(tab, modelTab);
+        }
+
         pushPropertiesToTab(tab);
 
         return tab;
@@ -4818,6 +4879,7 @@ public class StripLayoutHelper
         if (tab == null) return;
         placeholderTab.setTabId(tab.getId());
         placeholderTab.setAlertState(tab.getAlertState());
+        syncSplitTabPosition(placeholderTab, tab);
         mTabDelegate.setIsTabPlaceholder(placeholderTab, false);
         setAccessibilityDescription(placeholderTab, tab);
     }
@@ -4825,10 +4887,10 @@ public class StripLayoutHelper
     private void pushPropertiesToTab(StripLayoutTab tab) {
         // The close button is visible by default except for pinned tabs. If it should be hidden on
         // tab creation, do not animate the fade-out. See (https://crbug.com/40231105).
+        float targetWidth = StripLayoutUtils.getTabWidth(tab, getUnpinnedTabWidth());
         boolean shouldShowCloseButton =
                 !tab.getIsPinned()
-                        && getCachedTabWidth(/* isPinned= */ false)
-                                >= StripLayoutTabDelegate.TAB_WIDTH_MEDIUM;
+                        && targetWidth >= StripLayoutTabDelegate.getCloseButtonWidthThreshold(tab);
         tab.setCanShowCloseButton(shouldShowCloseButton, false);
 
         // This is an effective width of 0 due to how we overlap tabs.
@@ -4872,19 +4934,6 @@ public class StripLayoutHelper
 
     private boolean isLiveTab(StripLayoutTab tab) {
         return !tab.isDraggedOffStrip() && !tab.isCollapsed() && !tab.isDying();
-    }
-
-    /** Returns the total number of unpinned tabs that are live. */
-    private int getNumLiveUnpinnedTabs() {
-        int numLiveTabs = 0;
-
-        for (int i = mStripTabs.length - 1; i >= 0; i--) {
-            final StripLayoutTab tab = mStripTabs[i];
-            if (tab.getIsPinned()) break;
-            if (isLiveTab(tab)) numLiveTabs++;
-        }
-
-        return numLiveTabs;
     }
 
     /** Returns the total number of pinned tabs that are live. */
@@ -4953,20 +5002,47 @@ public class StripLayoutHelper
     }
 
     private void computeCachedTabWidth() {
-        // 1. Compute the number of unpinned tabs and the available width for them.
-        int numTabs = Math.max(getNumLiveUnpinnedTabs(), 1);
+        // 1. Compute the number of live unpinned standalone tabs and Split Views. Each Split View
+        // occupies 1 normal tab slot at preferred width, while enforcing 2x minimum width when the
+        // strip is compressed.
+        int standaloneCount = 0;
+        int splitPairCount = 0;
+        for (int i = 0; i < mStripTabs.length; i++) {
+            final StripLayoutTab tab = mStripTabs[i];
+            if (tab.getIsPinned() || !isLiveTab(tab)) continue;
+            if (i + 1 < mStripTabs.length
+                    && StripLayoutUtils.areTabsInSameSplit(tab, mStripTabs[i + 1])
+                    && !mStripTabs[i + 1].getIsPinned()
+                    && isLiveTab(mStripTabs[i + 1])) {
+                splitPairCount++;
+                i++;
+            } else {
+                standaloneCount++;
+            }
+        }
+        int numTabUnits = Math.max(standaloneCount + splitPairCount, 1);
         float stripWidth = getAvailableTabWidthForResizing();
+        float minTabWidth = StripLayoutUtils.getMinTabWidthDp();
 
-        // 2. Compute additional width we gain from overlapping the tabs.
-        float overlapWidth = TAB_OVERLAP_WIDTH_DP * (numTabs - 1);
+        // 2. Compute additional width we gain from overlapping the tab units.
+        float overlapWidth = TAB_OVERLAP_WIDTH_DP * (numTabUnits - 1);
 
         // 3. Calculate the optimal tab width.
-        float optimalTabWidth = (stripWidth + overlapWidth) / numTabs;
+        float optimalTabWidth = (stripWidth + overlapWidth) / numTabUnits;
+
+        // If Split Views clamp at their 2x minimum width (2 * minTabWidth - overlap), deduct their
+        // clamped effective width so standalone tabs use the exact remaining space.
+        float minSplitWidth = 2f * minTabWidth - TAB_OVERLAP_WIDTH_DP;
+        if (splitPairCount > 0 && standaloneCount > 0 && optimalTabWidth < minSplitWidth) {
+            float splitEffectiveWidth = splitPairCount * 2f * (minTabWidth - TAB_OVERLAP_WIDTH_DP);
+            float remainingEffectiveWidth =
+                    (stripWidth - TAB_OVERLAP_WIDTH_DP) - splitEffectiveWidth;
+            optimalTabWidth = TAB_OVERLAP_WIDTH_DP + (remainingEffectiveWidth / standaloneCount);
+        }
 
         // 4. Calculate the realistic tab width.
         mCachedTabWidthSupplier.set(
-                MathUtils.clamp(
-                        optimalTabWidth, StripLayoutUtils.getMinTabWidthDp(), MAX_TAB_WIDTH_DP));
+                MathUtils.clamp(optimalTabWidth, minTabWidth, MAX_TAB_WIDTH_DP));
     }
 
     /**
@@ -5003,7 +5079,7 @@ public class StripLayoutHelper
             StripLayoutTab tab = mStripTabs[i];
             if (tab.isCollapsed()) continue;
 
-            float cachedTabWidth = getCachedTabWidth(tab.getIsPinned());
+            float targetTabWidth = StripLayoutUtils.getTabWidth(tab, getUnpinnedTabWidth());
             if (resizeAnimationList != null) {
                 // Handle animating a tab being closed for TabletTabStripAnimation.
                 if (tab.isDying()) {
@@ -5012,15 +5088,15 @@ public class StripLayoutHelper
                     continue;
                 }
 
-                if (cachedTabWidth > 0f && tab.getWidth() == cachedTabWidth) {
+                if (targetTabWidth > 0f && tab.getWidth() == targetTabWidth) {
                     // No need to create an animator to animate to the width we're already at.
                     continue;
                 }
 
                 resizeAnimationList.add(
-                        getViewWidthAnimator(tab, cachedTabWidth, ANIM_TAB_RESIZE_MS));
+                        getViewWidthAnimator(tab, targetTabWidth, ANIM_TAB_RESIZE_MS));
             } else {
-                mStripTabs[i].setWidth(cachedTabWidth);
+                mStripTabs[i].setWidth(targetTabWidth);
             }
         }
 
@@ -5271,11 +5347,10 @@ public class StripLayoutHelper
         }
         float optimalLeft = view.getIdealX();
         if (LocalizationUtils.isLayoutRtl() && view instanceof StripLayoutTab) {
-            optimalLeft += view.getWidth() - getCachedTabWidth(/* isPinned= */ false);
+            optimalLeft += view.getWidth() - getUnpinnedTabWidth();
         }
         final float deltaToFarLeft = leftBound - optimalLeft;
-        final float deltaToFarRight =
-                rightBound - getCachedTabWidth(/* isPinned= */ false) - optimalLeft;
+        final float deltaToFarRight = rightBound - getUnpinnedTabWidth() - optimalLeft;
 
         // 3. The following case means the view is already completely in the visible area of the
         // strip, i.e., it needs to be:
@@ -5685,17 +5760,8 @@ public class StripLayoutHelper
         return mReservedStartMargin;
     }
 
-    /**
-     * @param isPinned Whether the tab has been pinned.
-     * @return The width of a tab.
-     */
-    private float getCachedTabWidth(boolean isPinned) {
-        return isPinned ? PINNED_TAB_WIDTH_DP : assumeNonNull(mCachedTabWidthSupplier.get());
-    }
-
-    /** Returns The width of a tab. */
     float getUnpinnedTabWidth() {
-        return getCachedTabWidth(/* isPinned= */ false);
+        return assumeNonNull(mCachedTabWidthSupplier.get());
     }
 
     /**
@@ -6460,7 +6526,8 @@ public class StripLayoutHelper
                     tabIndex++;
                     continue;
                 }
-                final float halfTabWidth = getCachedTabWidth(tab.getIsPinned()) / 2;
+                final float halfTabWidth =
+                        StripLayoutUtils.getTabWidth(tab, getUnpinnedTabWidth()) / 2;
                 leftEdge = tab.getTouchTargetLeft();
                 rightEdge = tab.getTouchTargetRight();
 
@@ -6546,5 +6613,9 @@ public class StripLayoutHelper
 
     @Nullable TabUnderlineManager getTabUnderlineManagerForTesting() {
         return mTabUnderlineManager;
+    }
+
+    TabModelObserver getTabModelObserverForTesting() {
+        return mTabModelObserver;
     }
 }
