@@ -402,8 +402,7 @@ enum class PresentedState {
 }
 
 - (void)dismissBookmarksEditorAnimated:(BOOL)animated {
-  CHECK_EQ(PresentedState::BOOKMARK_EDITOR, self.currentPresentedState,
-           base::NotFatalUntil::M154);
+  CHECK_EQ(PresentedState::BOOKMARK_EDITOR, self.currentPresentedState);
   self.bookmarkEditorCoordinator.animatedDismissal = animated;
   [self stopBookmarksEditorCoordinator];
 }

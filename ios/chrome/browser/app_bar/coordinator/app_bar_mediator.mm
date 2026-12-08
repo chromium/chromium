@@ -10,12 +10,12 @@
 #import <set>
 
 #import "base/callback_list.h"
+#import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
-#import "base/notreached.h"
 #import "components/omnibox/browser/aim_eligibility_service.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/prefs/ios/pref_observer_bridge.h"
@@ -1594,15 +1594,9 @@ inline LayoutStateAssistantPassKey PassKey() {
       incognito ? _incognitoWebStateList : _regularWebStateList;
   int webStateListCount = webStateList->count();
 
-  // There are some circumstances where a new tab insertion can be erroniously
-  // triggered while another web state list mutation is happening. To ensure
-  // those bugs don't become crashes, check that the web state list is OK to
-  // mutate.
-  if (webStateList->IsMutating()) {
-    // Shouldn't have happened!
-    NOTREACHED(base::NotFatalUntil::M154) << "Reentrant web state insertion!";
-    return false;
-  }
+  // Check that the web state list is not already mutating before inserting a
+  // new tab.
+  CHECK(!webStateList->IsMutating()) << "Reentrant web state insertion!";
 
   CHECK(_URLLoader);
 
