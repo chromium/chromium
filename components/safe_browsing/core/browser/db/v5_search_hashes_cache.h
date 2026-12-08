@@ -49,7 +49,8 @@ class V5SearchHashesCache : public KeyedService,
   std::unordered_map<std::string, std::vector<V5::FullHash>> SearchCache(
       const std::set<std::string>& hash_prefixes) const;
 
-  // Adds the responses to the cache.
+  // Adds the responses to the cache. `cache_duration` is capped at 7 days, and
+  // negative durations are treated as 0 (immediately expired).
   void CacheSearchHashesResponse(
       const std::vector<std::string>& requested_hash_prefixes,
       const std::vector<V5::FullHash>& response_full_hashes,

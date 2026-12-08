@@ -4,6 +4,8 @@
 
 #include "components/safe_browsing/core/browser/db/v5_update_protocol_manager.h"
 
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -505,11 +507,16 @@ TEST_F(V5UpdateProtocolManagerTest, TestPostProcessingTimeAdjustment) {
 }
 
 TEST_F(V5UpdateProtocolManagerTest, TestResponseParsingMinimumWaitDuration) {
+  constexpr int64_t kSevenDaysSec = base::Days(7).InSeconds();
+  struct ProtoDuration {
+    int64_t seconds;
+    int32_t nanos;
+  };
   struct TestCase {
     std::string test_case_name;
-    std::vector<std::pair<ListIdentifier, std::optional<int>>>
+    std::vector<std::pair<ListIdentifier, std::optional<ProtoDuration>>>
         lists_and_durations;
-    base::expected<int, V5UpdateProtocolManager::V5ParseResult>
+    base::expected<base::TimeDelta, V5UpdateProtocolManager::V5ParseResult>
         expected_duration_or_error;
     std::optional<bool> has_unexpected_wait_duration;
   };
@@ -520,30 +527,62 @@ TEST_F(V5UpdateProtocolManagerTest, TestResponseParsingMinimumWaitDuration) {
 
   std::vector<TestCase> test_cases = {
       {"Valid wait duration",
-       {{malware, 60}},
-       60,
-       /*has_unexpected_wait_duration*/ false},
+       {{malware, ProtoDuration{60, 0}}},
+       base::Seconds(60),
+       /*has_unexpected_wait_duration=*/false},
       {"Unset wait duration",
        {{malware, std::nullopt}},
-       0,
-       /*has_unexpected_wait_duration*/ true},
+       base::TimeDelta(),
+       /*has_unexpected_wait_duration=*/true},
       {"Zero wait duration",
-       {{malware, 0}},
-       0,
-       /*has_unexpected_wait_duration*/ true},
+       {{malware, ProtoDuration{0, 0}}},
+       base::TimeDelta(),
+       /*has_unexpected_wait_duration=*/true},
       {"Negative wait duration",
-       {{malware, -60}},
+       {{malware, ProtoDuration{-60, 0}}},
        base::unexpected(
            V5UpdateProtocolManager::V5ParseResult::kNegativeDurationError),
-       /*has_unexpected_wait_duration*/ std::nullopt},
+       /*has_unexpected_wait_duration=*/std::nullopt},
+      {"Int64Min wait duration",
+       {{malware, ProtoDuration{std::numeric_limits<int64_t>::min(), 0}}},
+       base::unexpected(
+           V5UpdateProtocolManager::V5ParseResult::kNegativeDurationError),
+       /*has_unexpected_wait_duration=*/std::nullopt},
+      {"Negative sub-microsecond nanos",
+       {{malware, ProtoDuration{0, -500}}},
+       base::unexpected(
+           V5UpdateProtocolManager::V5ParseResult::kNegativeDurationError),
+       /*has_unexpected_wait_duration=*/std::nullopt},
+      {"Negative seconds with large positive nanos",
+       {{malware, ProtoDuration{-1, std::numeric_limits<int32_t>::max()}}},
+       base::unexpected(
+           V5UpdateProtocolManager::V5ParseResult::kNegativeDurationError),
+       /*has_unexpected_wait_duration=*/std::nullopt},
+      {"7 days plus nanos capped",
+       {{malware, ProtoDuration{kSevenDaysSec, 500000000}}},
+       base::Days(7),
+       /*has_unexpected_wait_duration=*/false},
+      {"Int64Max wait duration capped",
+       {{malware, ProtoDuration{std::numeric_limits<int64_t>::max(), 0}}},
+       base::Days(7),
+       /*has_unexpected_wait_duration=*/false},
       {"Multiple wait durations",
-       {{malware, 120}, {uws, 60}, {phishing, 180}},
-       60,
-       /*has_unexpected_wait_duration*/ false},
+       {{malware, ProtoDuration{120, 0}},
+        {uws, ProtoDuration{60, 0}},
+        {phishing, ProtoDuration{180, 0}}},
+       base::Seconds(60),
+       /*has_unexpected_wait_duration=*/false},
       {"Multiple wait durations with unset",
-       {{malware, 120}, {uws, std::nullopt}, {phishing, 180}},
-       0,
-       /*has_unexpected_wait_duration*/ true},
+       {{malware, ProtoDuration{120, 0}},
+        {uws, std::nullopt},
+        {phishing, ProtoDuration{180, 0}}},
+       base::TimeDelta(),
+       /*has_unexpected_wait_duration=*/true},
+      {"Multiple wait durations all exceeding cap",
+       {{malware, ProtoDuration{std::numeric_limits<int64_t>::max(), 0}},
+        {uws, ProtoDuration{base::Days(10).InSeconds(), 0}}},
+       base::Days(7),
+       /*has_unexpected_wait_duration=*/false},
   };
 
   for (const auto& test_case : test_cases) {
@@ -558,8 +597,8 @@ TEST_F(V5UpdateProtocolManagerTest, TestResponseParsingMinimumWaitDuration) {
       hash_list->set_name(GetV5ListName(list_id));
       if (duration_opt.has_value()) {
         V5::Duration* duration = hash_list->mutable_minimum_wait_duration();
-        duration->set_seconds(*duration_opt);
-        duration->set_nanos(0);
+        duration->set_seconds(duration_opt->seconds);
+        duration->set_nanos(duration_opt->nanos);
       }
       lists.push_back(
           V5UpdateProtocolManager::ListIdentifierAndVersion(list_id, "state"));
@@ -571,7 +610,7 @@ TEST_F(V5UpdateProtocolManagerTest, TestResponseParsingMinimumWaitDuration) {
         parsed = ParseUpdateResponse(pm.get(), response_data, lists);
     if (test_case.expected_duration_or_error.has_value()) {
       ASSERT_TRUE(parsed.has_value());
-      EXPECT_EQ(base::Seconds(test_case.expected_duration_or_error.value()),
+      EXPECT_EQ(test_case.expected_duration_or_error.value(),
                 parsed->minimum_wait_duration);
     } else {
       ASSERT_FALSE(parsed.has_value());

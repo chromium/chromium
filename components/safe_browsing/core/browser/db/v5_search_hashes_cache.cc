@@ -4,6 +4,8 @@
 
 #include "components/safe_browsing/core/browser/db/v5_search_hashes_cache.h"
 
+#include <algorithm>
+
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
@@ -18,6 +20,10 @@
 namespace safe_browsing {
 
 namespace {
+
+// Upper bound for server-supplied cache durations so an extreme value cannot
+// pin cache entries indefinitely.
+constexpr base::TimeDelta kMaxCacheDuration = base::Days(7);
 
 void LogCacheHitOrMiss(bool is_hit) {
   if (base::FeatureList::IsEnabled(kLocalListsUseSBv5)) {
@@ -102,14 +108,23 @@ void V5SearchHashesCache::CacheSearchHashesResponse(
     const std::vector<std::string>& requested_hash_prefixes,
     const std::vector<V5::FullHash>& response_full_hashes,
     const V5::Duration& cache_duration) {
+  base::TimeDelta cache_duration_time_delta;
+  // Per `V5::Duration`, non-zero `seconds` and `nanos` must have the same sign,
+  // so either field being negative indicates a negative or malformed duration.
+  if (cache_duration.seconds() < 0 || cache_duration.nanos() < 0) {
+    cache_duration_time_delta = base::TimeDelta();
+  } else {
+    cache_duration_time_delta =
+        std::min(base::Seconds(cache_duration.seconds()) +
+                     base::Nanoseconds(cache_duration.nanos()),
+                 kMaxCacheDuration);
+  }
+  base::Time expiration_time = base::Time::Now() + cache_duration_time_delta;
   // First, wipe all the results for the relevant hash prefixes, and set the
   // latest expiry.
   for (const auto& hash_prefix : requested_hash_prefixes) {
     FullHashesAndDetails entry;
-    base::TimeDelta cache_duration_time_delta =
-        base::Seconds(cache_duration.seconds()) +
-        base::Nanoseconds(cache_duration.nanos());
-    entry.expiration_time = base::Time::Now() + cache_duration_time_delta;
+    entry.expiration_time = expiration_time;
     cache_[hash_prefix] = entry;
     LogInitialCacheDurationOnSet(cache_duration_time_delta);
   }

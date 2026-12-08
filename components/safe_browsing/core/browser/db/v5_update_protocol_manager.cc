@@ -4,6 +4,7 @@
 
 #include "components/safe_browsing/core/browser/db/v5_update_protocol_manager.h"
 
+#include <algorithm>
 #include <optional>
 #include <utility>
 
@@ -31,6 +32,10 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 
 namespace {
+
+// Maximum time to wait before issuing the next update request when honoring a
+// server-supplied `minimum_wait_duration`.
+constexpr base::TimeDelta kMaxUpdateWaitDuration = base::Days(7);
 
 // Backoff policy for V5 update requests.
 // With initial_delay_ms = 30 minutes, multiply_factor = 2.0, and
@@ -406,16 +411,22 @@ V5UpdateProtocolManager::ParseUpdateResponse(
       return base::unexpected(V5ParseResult::kChecksumSizeError);
     }
 
-    // Save off the smallest minimum_wait_duration across lists and use that to
-    // determine when next to trigger an update request.
+    // Save off the smallest `minimum_wait_duration` across lists, capped at
+    // `kMaxUpdateWaitDuration`, and use that to determine when next to trigger
+    // an update request.
     std::optional<base::TimeDelta> list_minimum_wait_duration;
     if (hash_list.has_minimum_wait_duration()) {
       const auto& duration = hash_list.minimum_wait_duration();
-      list_minimum_wait_duration = base::Seconds(duration.seconds()) +
-                                   base::Nanoseconds(duration.nanos());
-      if (list_minimum_wait_duration->is_negative()) {
+      // Per `V5::Duration`, non-zero `seconds` and `nanos` must have the same
+      // sign, so either field being negative indicates a negative or malformed
+      // duration.
+      if (duration.seconds() < 0 || duration.nanos() < 0) {
         return base::unexpected(V5ParseResult::kNegativeDurationError);
       }
+      list_minimum_wait_duration =
+          std::min(base::Seconds(duration.seconds()) +
+                       base::Nanoseconds(duration.nanos()),
+                   kMaxUpdateWaitDuration);
     } else {
       // If minimum_wait_duration is unset (or 0, handled above), clients are
       // expected to fetch immediately. Note that this is not expected to happen

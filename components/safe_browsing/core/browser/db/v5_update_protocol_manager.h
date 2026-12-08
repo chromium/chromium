@@ -167,7 +167,8 @@ class V5UpdateProtocolManager : public SBUpdateProtocolManager {
   // `BatchGetHashListsResponse` protobuf.
   // Returns the mapping per requested `ListIdentifier` to the `HashList`
   // returned from the server if the parsing is successful, or a `V5ParseResult`
-  // error. Also returns the minimum wait duration across lists in the response.
+  // error. Also returns the minimum wait duration across lists in the response,
+  // capped at 7 days.
   base::expected<ParsedResponse, V5ParseResult> ParseUpdateResponse(
       const std::optional<std::string>& response_body,
       const std::vector<ListIdentifierAndVersion>&

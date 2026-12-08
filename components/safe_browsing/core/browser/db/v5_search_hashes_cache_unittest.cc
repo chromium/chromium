@@ -4,6 +4,9 @@
 
 #include "components/safe_browsing/core/browser/db/v5_search_hashes_cache.h"
 
+#include <cstdint>
+#include <limits>
+
 #include "base/command_line.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
@@ -41,7 +44,7 @@ class V5SearchHashesCacheTest : public PlatformTest,
       feature_list_.InitAndDisableFeature(kLocalListsUseSBv5);
     }
   }
-  V5::Duration CreateCacheDuration(int seconds, int nanos) {
+  V5::Duration CreateCacheDuration(int64_t seconds, int32_t nanos) {
     V5::Duration cache_duration;
     cache_duration.set_seconds(seconds);
     cache_duration.set_nanos(nanos);
@@ -381,6 +384,76 @@ TEST_P(V5SearchHashesCacheTest, TestCacheMatching_ExpirationNanos) {
   task_environment_.FastForwardBy(base::Nanoseconds(500000000));
   EXPECT_TRUE(cache->SearchCache({"aaaa"}).empty());
   CheckAndResetCacheHitsAndMisses(/*num_hits=*/0, /*num_misses=*/1);
+}
+
+TEST_P(V5SearchHashesCacheTest, TestCacheMatching_ExpirationUpperBound) {
+  constexpr int64_t kSevenDaysSec = base::Days(7).InSeconds();
+  const struct {
+    const char* name;
+    int64_t seconds;
+    int32_t nanos;
+  } test_cases[] = {
+      {"SevenDaysPlusNanos", kSevenDaysSec, 500000000},
+      {"Int64MaxSeconds", std::numeric_limits<int64_t>::max(), 0},
+  };
+
+  for (const auto& test_case : test_cases) {
+    SCOPED_TRACE(test_case.name);
+    histogram_tester_ = std::make_unique<base::HistogramTester>();
+    auto cache =
+        std::make_unique<V5SearchHashesCache>(/*history_service=*/nullptr);
+    cache->CacheSearchHashesResponse(
+        {"aaaa"},
+        {CreateBasicFullHash("aaaa1111111111111111111111111111",
+                             {V5::ThreatType::MALWARE})},
+        CreateCacheDuration(test_case.seconds, test_case.nanos));
+    CheckAndResetCacheDurationLogs(
+        /*initial_cache_duration_sec=*/kSevenDaysSec,
+        /*remaining_cache_duration_sec=*/std::nullopt);
+
+    task_environment_.FastForwardBy(base::Days(7) - base::Seconds(1));
+    EXPECT_FALSE(cache->SearchCache({"aaaa"}).empty());
+    CheckAndResetCacheDurationLogs(
+        /*initial_cache_duration_sec=*/std::nullopt,
+        /*remaining_cache_duration_sec=*/1);
+
+    task_environment_.FastForwardBy(base::Seconds(1));
+    EXPECT_TRUE(cache->SearchCache({"aaaa"}).empty());
+    ClearExpiredResultsHelper(cache);
+    EXPECT_EQ(GetNumCacheEntries(cache), 0);
+  }
+}
+
+TEST_P(V5SearchHashesCacheTest, TestCacheMatching_NegativeDuration) {
+  const struct {
+    const char* name;
+    int64_t seconds;
+    int32_t nanos;
+  } test_cases[] = {
+      {"NegativeSeconds", -300, 0},
+      {"Int64MinSeconds", std::numeric_limits<int64_t>::min(), 0},
+      {"NegativeSubMicrosecondNanos", 0, -500},
+      {"NegativeSecondsMaxNanos", -1, std::numeric_limits<int32_t>::max()},
+  };
+
+  for (const auto& test_case : test_cases) {
+    SCOPED_TRACE(test_case.name);
+    auto cache =
+        std::make_unique<V5SearchHashesCache>(/*history_service=*/nullptr);
+    histogram_tester_ = std::make_unique<base::HistogramTester>();
+    cache->CacheSearchHashesResponse(
+        {"aaaa"},
+        {CreateBasicFullHash("aaaa1111111111111111111111111111",
+                             {V5::ThreatType::MALWARE})},
+        CreateCacheDuration(test_case.seconds, test_case.nanos));
+    CheckAndResetCacheDurationLogs(
+        /*initial_cache_duration_sec=*/0,
+        /*remaining_cache_duration_sec=*/std::nullopt);
+
+    EXPECT_TRUE(cache->SearchCache({"aaaa"}).empty());
+    ClearExpiredResultsHelper(cache);
+    EXPECT_EQ(GetNumCacheEntries(cache), 0);
+  }
 }
 
 TEST_P(V5SearchHashesCacheTest, TestCacheMatching_Attributes) {
