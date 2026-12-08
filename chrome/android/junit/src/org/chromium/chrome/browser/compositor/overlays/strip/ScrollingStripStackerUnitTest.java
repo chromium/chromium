@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.compositor.overlays.strip;
 
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,7 +16,9 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.ui.base.LocalizationUtils;
 
 import java.util.Arrays;
@@ -111,5 +114,24 @@ public final class ScrollingStripStackerUnitTest {
         // Move the window with xOffset = TAB_WIDTH / 2, will make both up to TAB_2 and TAB_4
         // partially invisible. TAB_5 will still be invisible in this case.
         verifyViews(Arrays.asList(mView1, mView5));
+    }
+
+    @Test
+    public void testPushDrawPropertiesToViews_SplitPartnerKeptVisibleWhenHalfInBounds() {
+        SplitTabId splitId = SplitTabId.fromRawToken(new Token(1L, 2L));
+        when(mView3.getSplitTabId()).thenReturn(splitId);
+        when(mView4.getSplitTabId()).thenReturn(splitId);
+        when(mView3.getIdealX()).thenReturn(-WIDTH - 10f);
+        when(mView3.getDrawX()).thenReturn(-WIDTH - 10f);
+        when(mView3.getWidth()).thenReturn(WIDTH);
+        when(mView4.getIdealX()).thenReturn(10f);
+        when(mView4.getDrawX()).thenReturn(10f);
+        when(mView4.getWidth()).thenReturn(WIDTH);
+
+        mTarget.pushDrawPropertiesToViews(new StripLayoutView[] {mView3, mView4}, 0, 2 * WIDTH);
+
+        verify(mView3, never()).setVisible(false);
+        verify(mView3).setVisible(true);
+        verify(mView4).setVisible(true);
     }
 }

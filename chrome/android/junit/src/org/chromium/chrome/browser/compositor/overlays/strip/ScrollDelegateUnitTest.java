@@ -218,6 +218,54 @@ public class ScrollDelegateUnitTest {
     }
 
     @Test
+    public void testUpdateScrollOffsetLimits_SplitTabsUseHalfWidth() {
+        float cachedTabWidth = 228.f;
+        float overlap = StripLayoutUtils.TAB_OVERLAP_WIDTH_DP;
+        when(mTab1.isSplit()).thenReturn(true);
+        when(mTab2.isSplit()).thenReturn(true);
+
+        mViews = new StripLayoutView[] {mTab1, mTab2, mTab3};
+        // stripWidth = 250 - 5 - 5 = 240.
+        // totalViewWidth = (splitHalfWidth - overlap) * 2 + (cachedTabWidth - overlap) + overlap
+        //                = (228 - 28) + (228 - 28) + 28 = 428.
+        // expectedScrollOffsetLimit = 240 - 428 = -188.
+        mScrollDelegate.updateScrollOffsetLimits(
+                mViews,
+                /* width= */ 250.f,
+                LEFT_MARGIN,
+                RIGHT_MARGIN,
+                cachedTabWidth,
+                overlap,
+                overlap);
+        assertEquals(
+                /* message= */ "Split View should occupy one tab width in scroll limits.",
+                -188.f,
+                mScrollDelegate.getScrollOffsetLimitForTesting(),
+                /* delta= */ 0.001f);
+    }
+
+    @Test
+    public void testUpdateScrollOffsetLimits_PinnedTabUsesRealWidth() {
+        float cachedTabWidth = 108.f;
+        float overlap = StripLayoutUtils.TAB_OVERLAP_WIDTH_DP;
+        when(mTab1.getIsPinned()).thenReturn(true);
+        // Simulate a newly pinned tab still animating from 108dp down to PINNED_TAB_WIDTH_DP.
+        when(mTab1.getWidth()).thenReturn(108.f);
+
+        mViews = new StripLayoutView[] {mTab1, mTab2};
+        // stripWidth = 150 - 5 - 5 = 140.
+        // totalViewWidth = (108 - 28) + (108 - 28) + 28 = 188.
+        // expectedScrollOffsetLimit = 140 - 188 = -48.
+        mScrollDelegate.updateScrollOffsetLimits(
+                mViews, STRIP_WIDTH, LEFT_MARGIN, RIGHT_MARGIN, cachedTabWidth, overlap, overlap);
+        assertEquals(
+                /* message= */ "Pinned tab should use live width while resizing.",
+                -48.f,
+                mScrollDelegate.getScrollOffsetLimitForTesting(),
+                /* delta= */ 0.001f);
+    }
+
+    @Test
     public void testScrollDuration_Short() {
         // A "short" scroll distance has an absolute value less than 960.
         float scrollDelta = -500.f;

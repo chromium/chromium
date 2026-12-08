@@ -23,12 +23,29 @@ public class ScrollingStripStacker extends StripStacker {
 
             view.setDrawX(view.getIdealX() + view.getOffsetX());
             view.setDrawY(view.getOffsetY());
-            // visibility is based drawX - call this after setting drawX / Y.
-            setVisible(view, visibleLeftBound, visibleRightBound);
+        }
+        // Visibility is based on drawX - compute this after setting drawX / Y. Keep both halves of
+        // a Split View renderable whenever either half is visible so the unified container never
+        // clips out prematurely or evicts bitmaps mid-scroll.
+        for (int i = 0; i < indexOrderedViews.length; i++) {
+            StripLayoutView view = indexOrderedViews[i];
+            boolean viewVisible = isVisible(view, visibleLeftBound, visibleRightBound);
+            if (i + 1 < indexOrderedViews.length
+                    && view instanceof StripLayoutTab firstTab
+                    && indexOrderedViews[i + 1] instanceof StripLayoutTab secondTab
+                    && StripLayoutUtils.areTabsInSameSplit(firstTab, secondTab)) {
+                boolean anyVisible =
+                        viewVisible || isVisible(secondTab, visibleLeftBound, visibleRightBound);
+                firstTab.setVisible(anyVisible);
+                secondTab.setVisible(anyVisible);
+                i++;
+            } else {
+                view.setVisible(viewVisible);
+            }
         }
     }
 
-    private static void setVisible(
+    private static boolean isVisible(
             StripLayoutView view, float visibleLeftBound, float visibleRightBound) {
         float drawXAccountingPadding = 0f;
         float width = 0f;
@@ -48,14 +65,12 @@ public class ScrollingStripStacker extends StripStacker {
             width = view.getWidth();
             if (width < StripLayoutTab.MIN_WIDTH) {
                 // Hide the tab if its width is too small to properly display its favicon.
-                view.setVisible(false);
-                return;
+                return false;
             }
         } else {
             assert false : "Method should be invoked only for tabs and groups";
         }
-        view.setVisible(
-                (drawXAccountingPadding + width) >= visibleLeftBound
-                        && drawXAccountingPadding <= visibleRightBound);
+        return (drawXAccountingPadding + width) >= visibleLeftBound
+                && drawXAccountingPadding <= visibleRightBound;
     }
 }

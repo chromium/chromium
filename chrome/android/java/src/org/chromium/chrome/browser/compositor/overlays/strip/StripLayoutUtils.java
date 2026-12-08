@@ -27,6 +27,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.HoverCardView;
 import org.chromium.chrome.browser.tasks.tab_management.TabOverflowMenuCoordinator;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
@@ -223,6 +224,35 @@ public class StripLayoutUtils {
             if (!tab.isDying()) numLiveGroupedTabs++;
         }
         return numLiveGroupedTabs;
+    }
+
+    // ============================================================================================
+    // Split View helpers
+    // ============================================================================================
+
+    /** Returns whether {@code tab1} and {@code tab2} belong to the same Split View. */
+    public static boolean areTabsInSameSplit(StripLayoutTab tab1, StripLayoutTab tab2) {
+        SplitTabId splitId = tab1.getSplitTabId();
+        return splitId != null && splitId.equals(tab2.getSplitTabId());
+    }
+
+    /**
+     * Returns the width of each half of an unpinned Split View so the combined outer width matches
+     * {@code unpinnedTabWidthDp} at normal widths while enforcing {@code 2x} minimum width when
+     * compressed.
+     */
+    public static float getSplitHalfTabWidth(float unpinnedTabWidthDp) {
+        return Math.max(getMinTabWidthDp(), (unpinnedTabWidthDp + TAB_OVERLAP_WIDTH_DP) / 2.f);
+    }
+
+    /**
+     * Returns the target width for {@code tab} given the strip's {@code cachedTabWidth} for
+     * unpinned tabs, accounting for pinned and Split View tabs.
+     */
+    public static float getTabWidth(StripLayoutTab tab, float cachedTabWidth) {
+        if (tab.getIsPinned()) return PINNED_TAB_WIDTH_DP;
+        if (tab.isSplit()) return getSplitHalfTabWidth(cachedTabWidth);
+        return cachedTabWidth;
     }
 
     // ============================================================================================

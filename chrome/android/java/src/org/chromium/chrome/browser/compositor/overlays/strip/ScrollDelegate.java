@@ -198,7 +198,9 @@ public class ScrollDelegate {
             if (view instanceof final StripLayoutTab tab) {
                 boolean useRealWidth = tab.isCollapsed() || tab.isDying() || tab.getIsPinned();
                 float tabWidth =
-                        useRealWidth || cachedTabWidth == 0.f ? tab.getWidth() : cachedTabWidth;
+                        useRealWidth || cachedTabWidth == 0.f
+                                ? tab.getWidth()
+                                : StripLayoutUtils.getTabWidth(tab, cachedTabWidth);
                 totalViewWidth += (tabWidth - tabOverlapWidth);
             } else if (view instanceof StripLayoutGroupTitle groupTitle) {
                 float overlapWidth = groupTitleOverlapWidth;
