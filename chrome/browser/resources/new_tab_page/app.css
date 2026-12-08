@@ -30,6 +30,7 @@
   --ntp-module-layout-width: 360px;
   --ntp-module-border-radius: 16px;
   --ntp-module-item-border-radius: 12px;
+  --ntp-module-padding: 0;
   --ntp-protected-icon-background-color: transparent;
   --ntp-protected-icon-background-color-hovered: rgba(255, 255, 255, 0.1);
   --ntp-scrim-opacity_: 1;
@@ -62,6 +63,12 @@
 :host([ntp-realbox-next-enabled_]) {
   --cr-searchbox-height: 56px;
   --ntp-scrim-opacity_: 0.5;
+}
+
+:host([widget-platform-enabled]) {
+  --ntp-module-border-radius: 24px;
+  --ntp-module-item-border-radius: 16px;
+  --ntp-module-padding: 16px 16px 10px 16px;
 }
 
 @container rhsWrapper (min-width: 560px) {

@@ -39,6 +39,10 @@ cr-button:focus-visible {
   margin: 8px;
 }
 
+:host-context([widget-platform-enabled]) #tabGroups {
+  margin: 0;
+}
+
 #tabGroupsContainer {
   width: 100%;
 }

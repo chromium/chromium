@@ -17,6 +17,10 @@
   padding: 32px 40px;
 }
 
+:host-context([widget-platform-enabled]) #contents {
+  margin: 0;
+}
+
 :host([format='wide']) #contents {
   flex-direction: row;
   gap: 38px;

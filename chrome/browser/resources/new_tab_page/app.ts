@@ -578,6 +578,8 @@ export class AppElement extends AppElementBase {
 
   override connectedCallback() {
     super.connectedCallback();
+    this.toggleAttribute(
+        'widget-platform-enabled', this.widgetPlatformEnabled_);
     if (!this.enableThreadsRail_) {
       realboxCanShowSecondarySideMediaQueryList.addEventListener(
           'change', this.onRealboxCanShowSecondarySideChanged_);

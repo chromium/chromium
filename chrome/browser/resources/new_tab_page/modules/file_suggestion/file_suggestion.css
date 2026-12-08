@@ -30,6 +30,10 @@ a:focus-visible {
   margin: 8px;
 }
 
+:host-context([widget-platform-enabled]) #files {
+  margin: 0;
+}
+
 .file {
   align-items: center;
   display: flex;

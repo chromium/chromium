@@ -15,6 +15,10 @@
   margin: 8px;
 }
 
+:host-context([widget-platform-enabled]) {
+  margin: 0;
+}
+
 @media (forced-colors: active) {
   :host {
       /* Set outline since background isn't visible in hcm */
@@ -27,6 +31,11 @@
   display: flex;
   height: 20px;
   padding: 12px 12px 8px 12px;
+}
+
+:host-context([widget-platform-enabled]) #titleContainer {
+  height: 24px;
+  padding: 0 0 8px 0;
 }
 
 ::slotted([slot='title-icon']) {
@@ -43,6 +52,14 @@
   line-height: 20px;
   margin-block-start: 0;
   margin-block-end: 0;
+}
+
+:host-context([widget-platform-enabled]) #title {
+  font-weight: 500;
+  margin-inline-end: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #headerSpacer {

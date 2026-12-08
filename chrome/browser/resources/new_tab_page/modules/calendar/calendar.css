@@ -12,6 +12,18 @@
   padding: 0 8px;
 }
 
+:host-context([widget-platform-enabled]) {
+  padding: 0;
+}
+
+:host-context([widget-platform-enabled]) .row:first-child {
+  margin-top: 0;
+}
+
+:host-context([widget-platform-enabled]) .row:last-child {
+  margin-bottom: 0;
+}
+
 .row,
 .divider {
   background-color: var(--color-new-tab-page-module-item-background);

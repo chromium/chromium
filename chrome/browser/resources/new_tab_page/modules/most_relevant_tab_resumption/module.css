@@ -33,6 +33,10 @@ a:focus-visible {
   margin: 8px;
 }
 
+:host-context([widget-platform-enabled]) #urlVisits {
+  margin: 0;
+}
+
 .url-visit {
   align-items: center;
   display: flex;

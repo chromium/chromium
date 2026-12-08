@@ -286,3 +286,14 @@ ntp-module-header {
     border: 1px solid CanvasText;
   }
 }
+
+:host-context([widget-platform-enabled]) ntp-module-header,
+:host-context([widget-platform-enabled]) #generatingCard,
+:host-context([widget-platform-enabled]) #emptyStateCard,
+:host-context([widget-platform-enabled]) #taskList {
+  margin: 0;
+}
+
+:host-context([widget-platform-enabled]) #greeting {
+  margin-inline: 0;
+}
