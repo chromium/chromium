@@ -91,6 +91,16 @@
   }
 }
 
+// Deregisters the Remind Me Later promo if Chrome is likely the default
+// browser, since the reminder no longer applies. The promo is only registered
+// when the user taps "Remind Me Later".
+- (void)updateRemindMeLaterPromoRegistration {
+  if (IsChromeLikelyDefaultBrowser()) {
+    self.promosManager->DeregisterPromo(
+        promos_manager::Promo::DefaultBrowserRemindMeLater);
+  }
+}
+
 // Register Made for iOS Default Browser promo and otherwise, deregister.
 - (void)updateMadeForIOSPromoRegistration {
   if (!IsChromeLikelyDefaultBrowser()) {
@@ -429,6 +439,7 @@
   [self updateAllTabsPromoRegistration];
   [self updateMadeForIOSPromoRegistration];
   [self updateStaySafePromoRegistration];
+  [self updateRemindMeLaterPromoRegistration];
   if (IsDefaultBrowserPromoPropensityModelEnabled()) {
     [self checkSegmentationBeforeUpdatingGenericPromoRegistration];
   } else {

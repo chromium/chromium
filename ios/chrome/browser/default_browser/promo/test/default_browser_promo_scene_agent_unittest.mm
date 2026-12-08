@@ -237,6 +237,10 @@ class DefaultBrowserPromoSceneAgentTest : public PlatformTest {
     EXPECT_CALL(*promos_manager_.get(),
                 DeregisterPromo(promos_manager::Promo::StaySafeDefaultBrowser))
         .Times(1);
+    EXPECT_CALL(
+        *promos_manager_.get(),
+        DeregisterPromo(promos_manager::Promo::DefaultBrowserRemindMeLater))
+        .Times(1);
     EXPECT_CALL(*promos_manager_.get(),
                 DeregisterPromo(promos_manager::Promo::DefaultBrowser))
         .Times(1);
@@ -290,6 +294,40 @@ TEST_F(DefaultBrowserPromoSceneAgentTest,
 
   // All promos should be deregistered.
   VerifyAllDeregistration();
+
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  Mock::VerifyAndClearExpectations(promos_manager_.get());
+}
+
+// Tests that the Remind Me Later promo is deregistered when Chrome is likely
+// the default browser.
+TEST_F(DefaultBrowserPromoSceneAgentTest,
+       TestRemindMeLaterPromoDeregisteredWhenChromeLikelyDefault) {
+  LogOpenHTTPURLFromExternalURL();
+
+  VerifyPromoDeregistration(
+      {promos_manager::Promo::DefaultBrowserRemindMeLater});
+
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  Mock::VerifyAndClearExpectations(promos_manager_.get());
+}
+
+// Tests that the Remind Me Later promo is left untouched when Chrome is likely
+// not the default browser: it is neither deregistered, so the reminder still
+// shows, nor registered, since only the user's snooze registers it.
+TEST_F(DefaultBrowserPromoSceneAgentTest,
+       TestRemindMeLaterPromoKeptWhenChromeLikelyNotDefault) {
+  EXPECT_CALL(*promos_manager_.get(), RegisterPromoForSingleDisplay(_))
+      .Times(AnyNumber());
+  EXPECT_CALL(*promos_manager_.get(),
+              RegisterPromoForSingleDisplay(
+                  promos_manager::Promo::DefaultBrowserRemindMeLater))
+      .Times(0);
+  EXPECT_CALL(*promos_manager_.get(), DeregisterPromo(_)).Times(AnyNumber());
+  EXPECT_CALL(
+      *promos_manager_.get(),
+      DeregisterPromo(promos_manager::Promo::DefaultBrowserRemindMeLater))
+      .Times(0);
 
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
   Mock::VerifyAndClearExpectations(promos_manager_.get());
