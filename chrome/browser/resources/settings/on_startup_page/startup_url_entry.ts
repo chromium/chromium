@@ -63,7 +63,12 @@ export class SettingsStartupUrlEntryElement extends
   }
 
   accessor editable: boolean = false;
-  accessor model: StartupPageInfo;
+  accessor model: StartupPageInfo = {
+    modelIndex: -1,
+    title: '',
+    tooltip: '',
+    url: '',
+  };
 
   protected getMoreActionsTitle_(): string {
     return this.i18n('moreActionsFor', this.model.title);

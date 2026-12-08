@@ -39,8 +39,8 @@ export class ExtensionControlledMessageElement extends
   }
 
   accessor extensionName: string = '';
-  accessor extensionCanBeDisabled: boolean;
-  accessor extensionId: string;
+  accessor extensionCanBeDisabled: boolean = false;
+  accessor extensionId: string = '';
 
   protected getDisclaimerHtml_(): TrustedHTML {
     const disclaimerStringId = this.extensionCanBeDisabled ?

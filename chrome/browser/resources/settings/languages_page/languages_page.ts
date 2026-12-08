@@ -118,7 +118,7 @@ export class SettingsLanguagesPageElement extends
   protected accessor settingsRefresh2026Enabled_: boolean =
       loadTimeData.getString('settingsRefresh2026') !== '';
 
-  private languageHelper_: LanguageHelper;
+  private languageHelper_: LanguageHelper|null = null;
   private boundOnLanguagesChanged_: ((e: Event) => void)|null = null;
   private languageSettingsMetricsProxy_: LanguageSettingsMetricsProxy =
       LanguageSettingsMetricsProxyImpl.getInstance();
@@ -145,7 +145,7 @@ export class SettingsLanguagesPageElement extends
     super.disconnectedCallback();
 
     if (this.boundOnLanguagesChanged_) {
-      this.languageHelper_.removeEventListener(
+      this.languageHelper_!.removeEventListener(
           'languages-changed', this.boundOnLanguagesChanged_);
       this.boundOnLanguagesChanged_ = null;
     }
@@ -159,7 +159,7 @@ export class SettingsLanguagesPageElement extends
     this.prospectiveUILanguage_ = languages.prospectiveUILanguage ?? '';
     // </if>
     this.canEnableSomeSupportedLanguage_ = languages.supported.some(
-        language => this.languageHelper_.canEnableLanguage(language));
+        language => this.languageHelper_!.canEnableLanguage(language));
   }
 
   /**
@@ -170,14 +170,14 @@ export class SettingsLanguagesPageElement extends
     this.languageSettingsMetricsProxy_.recordPageImpressionMetric(
         LanguageSettingsPageImpressionType.ADD_LANGUAGE);
     this.addLanguagesDialogLanguages_ = this.supportedLanguages_.filter(
-        language => this.languageHelper_.canEnableLanguage(language));
+        language => this.languageHelper_!.canEnableLanguage(language));
     this.showAddLanguagesDialog_ = true;
   }
 
   protected onLanguagesAdded_(e: CustomEvent<string[]>) {
     const languagesToAdd = e.detail;
     languagesToAdd.forEach(languageCode => {
-      this.languageHelper_.enableLanguage(languageCode);
+      this.languageHelper_!.enableLanguage(languageCode);
       LanguageSettingsMetricsProxyImpl.getInstance().recordSettingsMetric(
           LanguageSettingsActionType.LANGUAGE_ADDED);
     });
@@ -329,9 +329,9 @@ export class SettingsLanguagesPageElement extends
     // simpler widget.
     assert((e.target as CrCheckboxElement).checked);
     this.isChangeInProgress_ = true;
-    this.languageHelper_.setProspectiveUiLanguage(
+    this.languageHelper_!.setProspectiveUiLanguage(
         this.detailLanguage_!.language.code);
-    this.languageHelper_.moveLanguageToFront(
+    this.languageHelper_!.moveLanguageToFront(
         this.detailLanguage_!.language.code);
     LanguageSettingsMetricsProxyImpl.getInstance().recordSettingsMetric(
         LanguageSettingsActionType.CHANGE_CHROME_LANGUAGE);
@@ -372,7 +372,7 @@ export class SettingsLanguagesPageElement extends
       this.showManagedLanguageDialog_ = true;
       return;
     }
-    this.languageHelper_.moveLanguageToFront(
+    this.languageHelper_!.moveLanguageToFront(
         this.detailLanguage_!.language.code);
     this.languageSettingsMetricsProxy_.recordSettingsMetric(
         LanguageSettingsActionType.LANGUAGE_LIST_REORDERED);
@@ -388,7 +388,7 @@ export class SettingsLanguagesPageElement extends
       this.showManagedLanguageDialog_ = true;
       return;
     }
-    this.languageHelper_.moveLanguage(
+    this.languageHelper_!.moveLanguage(
         this.detailLanguage_!.language.code, true /* upDirection */);
     this.languageSettingsMetricsProxy_.recordSettingsMetric(
         LanguageSettingsActionType.LANGUAGE_LIST_REORDERED);
@@ -404,7 +404,7 @@ export class SettingsLanguagesPageElement extends
       this.showManagedLanguageDialog_ = true;
       return;
     }
-    this.languageHelper_.moveLanguage(
+    this.languageHelper_!.moveLanguage(
         this.detailLanguage_!.language.code, false /* upDirection */);
     this.languageSettingsMetricsProxy_.recordSettingsMetric(
         LanguageSettingsActionType.LANGUAGE_LIST_REORDERED);
@@ -420,7 +420,7 @@ export class SettingsLanguagesPageElement extends
       this.showManagedLanguageDialog_ = true;
       return;
     }
-    this.languageHelper_.disableLanguage(this.detailLanguage_!.language.code);
+    this.languageHelper_!.disableLanguage(this.detailLanguage_!.language.code);
     this.languageSettingsMetricsProxy_.recordSettingsMetric(
         LanguageSettingsActionType.LANGUAGE_REMOVED);
   }

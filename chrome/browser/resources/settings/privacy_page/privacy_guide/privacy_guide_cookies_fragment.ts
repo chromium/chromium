@@ -40,7 +40,7 @@ export class PrivacyGuideCookiesFragmentElement extends CrLitElement {
 
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
-  private startStateBlock3PIncognito_: boolean;
+  private startStateBlock3PIncognito_: boolean = false;
 
   override connectedCallback() {
     super.connectedCallback();

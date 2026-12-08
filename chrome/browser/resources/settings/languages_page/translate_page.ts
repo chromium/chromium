@@ -88,7 +88,7 @@ export class SettingsTranslatePageElement extends
       chrome.languageSettingsPrivate.Language[] = [];
   protected accessor settingsRefresh2026Enabled_: boolean =
       loadTimeData.getString('settingsRefresh2026') !== '';
-  private languageHelper_: LanguageHelper;
+  private languageHelper_: LanguageHelper|null = null;
   private boundOnLanguagesChanged_: ((e: Event) => void)|null = null;
   private languageSettingsMetricsProxy_: LanguageSettingsMetricsProxy =
       LanguageSettingsMetricsProxyImpl.getInstance();
@@ -115,7 +115,7 @@ export class SettingsTranslatePageElement extends
     super.disconnectedCallback();
 
     if (this.boundOnLanguagesChanged_) {
-      this.languageHelper_.removeEventListener(
+      this.languageHelper_!.removeEventListener(
           'languages-changed', this.boundOnLanguagesChanged_);
       this.boundOnLanguagesChanged_ = null;
     }
@@ -148,7 +148,7 @@ export class SettingsTranslatePageElement extends
   }
 
   protected onTargetLanguageChange_() {
-    this.languageHelper_.setTranslateTargetLanguage(
+    this.languageHelper_!.setTranslateTargetLanguage(
         this.shadowRoot.querySelector<HTMLSelectElement>(
                            '#targetLanguage')!.value);
     this.languageSettingsMetricsProxy_.recordSettingsMetric(
@@ -222,7 +222,7 @@ export class SettingsTranslatePageElement extends
   protected onAlwaysTranslateLanguagesAdded_(e: CustomEvent<string[]>) {
     const languagesToAdd = e.detail;
     languagesToAdd.forEach(languageCode => {
-      this.languageHelper_.setLanguageAlwaysTranslateState(languageCode, true);
+      this.languageHelper_!.setLanguageAlwaysTranslateState(languageCode, true);
       this.languageSettingsMetricsProxy_.recordSettingsMetric(
           LanguageSettingsActionType.ADD_TO_ALWAYS_TRANSLATE);
     });
@@ -234,7 +234,7 @@ export class SettingsTranslatePageElement extends
   protected onRemoveAlwaysTranslateLanguageClick_(e: Event) {
     const target = e.currentTarget as HTMLElement;
     const languageCode = target.dataset['code']!;
-    this.languageHelper_.setLanguageAlwaysTranslateState(languageCode, false);
+    this.languageHelper_!.setLanguageAlwaysTranslateState(languageCode, false);
     this.languageSettingsMetricsProxy_.recordSettingsMetric(
         LanguageSettingsActionType.REMOVE_FROM_ALWAYS_TRANSLATE);
   }
@@ -266,7 +266,7 @@ export class SettingsTranslatePageElement extends
   protected onNeverTranslateLanguagesAdded_(e: CustomEvent<string[]>) {
     const languagesToAdd = e.detail;
     languagesToAdd.forEach(languageCode => {
-      this.languageHelper_.disableTranslateLanguage(languageCode);
+      this.languageHelper_!.disableTranslateLanguage(languageCode);
       this.languageSettingsMetricsProxy_.recordSettingsMetric(
           LanguageSettingsActionType.ADD_TO_NEVER_TRANSLATE);
     });
@@ -278,7 +278,7 @@ export class SettingsTranslatePageElement extends
   protected onRemoveNeverTranslateLanguageClick_(e: Event) {
     const target = e.currentTarget as HTMLElement;
     const languageCode = target.dataset['code']!;
-    this.languageHelper_.enableTranslateLanguage(languageCode);
+    this.languageHelper_!.enableTranslateLanguage(languageCode);
     this.languageSettingsMetricsProxy_.recordSettingsMetric(
         LanguageSettingsActionType.REMOVE_FROM_NEVER_TRANSLATE);
   }

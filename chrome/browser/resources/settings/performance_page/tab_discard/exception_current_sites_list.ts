@@ -69,7 +69,8 @@ export class ExceptionCurrentSitesListElement extends CrLitElement {
   private accessor updateIntervalMS_: number = 1000;
   accessor visible: boolean = true;
 
-  private onVisibilityChangedListener_: () => void;
+  private onVisibilityChangedListener_:
+      () => void = this.onVisibilityChanged_.bind(this);
   private updateIntervalID_: number|undefined = undefined;
 
   override async connectedCallback() {
@@ -81,7 +82,6 @@ export class ExceptionCurrentSitesListElement extends CrLitElement {
     }));
 
     this.onVisibilityChanged_();
-    this.onVisibilityChangedListener_ = this.onVisibilityChanged_.bind(this);
     document.addEventListener(
         'visibilitychange', this.onVisibilityChangedListener_);
   }

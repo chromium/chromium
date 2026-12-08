@@ -131,7 +131,7 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
     };
   }
 
-  accessor focusConfig: FocusConfig;
+  accessor focusConfig: FocusConfig|undefined;
   private accessor pageStatus_: PageStatus = PageStatus.CONFIGURE;
   accessor syncPrefs: SyncPrefs|null = null;
   protected accessor syncStatus_:
@@ -307,6 +307,9 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
   }
 
   private onFocusConfigChange_() {
+    if (!this.focusConfig) {
+      return;
+    }
     this.focusConfig.set(
         Router.getInstance().getRoutes().SYNC_ADVANCED.path, () => {
           const toFocus =

@@ -45,7 +45,10 @@ export class ExceptionEntryElement extends ExceptionEntryElementBase {
     };
   }
 
-  accessor entry: ExceptionEntry;
+  accessor entry: ExceptionEntry = {
+    site: '',
+    managed: false,
+  };
   protected accessor exceptionsManagedPref_: chrome.settingsPrivate.PrefObject|
       undefined;
   protected accessor settingsRefresh2026Enabled_: boolean =

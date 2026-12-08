@@ -38,7 +38,7 @@ export class PrivacyGuideMsbbFragmentElement extends CrLitElement {
 
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
-  private startStateMsbbOn_: boolean;
+  private startStateMsbbOn_: boolean = false;
 
   override connectedCallback() {
     super.connectedCallback();

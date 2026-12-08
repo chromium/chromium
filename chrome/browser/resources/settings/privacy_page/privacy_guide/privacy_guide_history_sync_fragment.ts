@@ -17,6 +17,7 @@ import {SignedInState, SyncBrowserProxyImpl, syncPrefsIndividualDataTypes} from 
 import {PrefService} from '/shared/settings/prefs2/pref_service.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {SettingsToggleButtonElement} from '../../controls/settings_toggle_button.js';
@@ -66,7 +67,7 @@ export class PrivacyGuideHistorySyncFragmentElement extends
 
   private syncBrowserProxy_: SyncBrowserProxy =
       SyncBrowserProxyImpl.getInstance();
-  private syncPrefs_: SyncPrefs;
+  private syncPrefs_: SyncPrefs|null = null;
   /*
    * |null| indicates that the value is currently unknown and that it will be
    * set with the next sync prefs update.
@@ -74,7 +75,7 @@ export class PrivacyGuideHistorySyncFragmentElement extends
   private syncAllCache_: boolean|null = null;
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
-  private startStateHistorySyncOn_: boolean;
+  private startStateHistorySyncOn_: boolean = false;
   /*
    * This is needed as the nature of SyncPrefs means there is a chance they are
    * not actually initialized before view-enter-start, so the pref value is read
@@ -120,6 +121,7 @@ export class PrivacyGuideHistorySyncFragmentElement extends
   }
 
   private onViewExitFinish_() {
+    assert(this.syncPrefs_);
     const endStateHistorySyncOn = this.syncPrefs_.typedUrlsSynced;
     let state: PrivacyGuideSettingsStates|null = null;
     if (this.startStateHistorySyncOn_) {
@@ -179,6 +181,7 @@ export class PrivacyGuideHistorySyncFragmentElement extends
   }
 
   protected onToggleChange_() {
+    assert(this.syncPrefs_);
     const checked = this.$.historyToggle.checked;
     if (!this.syncStatus_ ||
         this.syncStatus_.signedInState === SignedInState.SIGNED_IN) {
@@ -206,6 +209,7 @@ export class PrivacyGuideHistorySyncFragmentElement extends
     if (!this.syncAllCache_) {
       return false;
     }
+    assert(this.syncPrefs_);
     for (const datatype of syncPrefsIndividualDataTypes) {
       if (this.syncPrefs_[datatype as keyof SyncPrefs]) {
         continue;

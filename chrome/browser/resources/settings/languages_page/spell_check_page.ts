@@ -120,7 +120,7 @@ export class SettingsSpellCheckPageElement extends
       chrome.settingsPrivate.PrefObject<string[]>|undefined;
   protected accessor spellCheckLanguages_:
       Array<LanguageState|SpellCheckLanguageState> = [];
-  private languageHelper_: LanguageHelper;
+  private languageHelper_: LanguageHelper|null = null;
   private boundOnLanguagesChanged_: ((e: Event) => void)|null = null;
   // </if>
   private languageSettingsMetricsProxy_: LanguageSettingsMetricsProxy =
@@ -161,7 +161,7 @@ export class SettingsSpellCheckPageElement extends
     super.disconnectedCallback();
 
     if (this.boundOnLanguagesChanged_) {
-      this.languageHelper_.removeEventListener(
+      this.languageHelper_!.removeEventListener(
           'languages-changed', this.boundOnLanguagesChanged_);
       this.boundOnLanguagesChanged_ = null;
     }
@@ -313,7 +313,7 @@ export class SettingsSpellCheckPageElement extends
     }
 
     const enable = !item.spellCheckEnabled;
-    this.languageHelper_.toggleSpellCheck(item.language.code, enable);
+    this.languageHelper_!.toggleSpellCheck(item.language.code, enable);
 
     this.languageSettingsMetricsProxy_.recordSettingsMetric(
         enable ? LanguageSettingsActionType.ENABLE_SPELL_CHECK_FOR_LANGUAGE :
@@ -330,7 +330,7 @@ export class SettingsSpellCheckPageElement extends
     const item = this.spellCheckLanguages_[index];
     assert(item);
     assert(this.errorsGreaterThan_(item.downloadDictionaryFailureCount, 0));
-    this.languageHelper_.retryDownloadDictionary(item.language.code);
+    this.languageHelper_!.retryDownloadDictionary(item.language.code);
   }
 
   /**

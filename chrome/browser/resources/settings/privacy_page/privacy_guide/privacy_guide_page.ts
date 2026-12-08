@@ -103,9 +103,9 @@ export class SettingsPrivacyGuidePageElement extends PrivacyGuideBase {
     };
   }
 
-  private accessor privacyGuideStep_: PrivacyGuideStep;
-  protected accessor stepIndicatorModel_: StepIndicatorModel;
-  private accessor syncStatus_: SyncStatus;
+  private accessor privacyGuideStep_: PrivacyGuideStep|undefined;
+  protected accessor stepIndicatorModel_: StepIndicatorModel|undefined;
+  private accessor syncStatus_: SyncStatus|undefined;
   protected accessor translateMultiplier_: number = 1;
 
   private animationsEnabled_: boolean = true;
@@ -373,6 +373,7 @@ export class SettingsPrivacyGuidePageElement extends PrivacyGuideBase {
   }
 
   private navigateForward_() {
+    assert(this.privacyGuideStep_);
     const components =
         this.privacyGuideStepToComponentsMap_.get(this.privacyGuideStep_)!;
     if (components.isAvailable() && components.recordForwardNavigationMetrics) {
@@ -388,6 +389,7 @@ export class SettingsPrivacyGuidePageElement extends PrivacyGuideBase {
   }
 
   private navigateBackward_() {
+    assert(this.privacyGuideStep_);
     const components =
         this.privacyGuideStepToComponentsMap_.get(this.privacyGuideStep_)!;
     if (components.isAvailable() &&

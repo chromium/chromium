@@ -45,7 +45,7 @@ export class PrivacyGuideSafeBrowsingFragmentElement extends
 
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
-  private startStateEnhanced_: boolean;
+  private startStateEnhanced_: boolean = false;
   private enableHashPrefixRealTimeLookups_: boolean =
       loadTimeData.getBoolean('enableHashPrefixRealTimeLookups');
 
