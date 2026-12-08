@@ -7,6 +7,9 @@
 
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
@@ -19,6 +22,10 @@
 namespace content {
 class BrowserContext;
 }  // namespace content
+
+namespace gfx {
+class Image;
+}  // namespace gfx
 
 namespace agents {
 
@@ -66,8 +73,13 @@ class AgentService : public KeyedService,
   void RemoveObserver(Observer* observer);
 
  private:
-  // Adds an agent for `extension`, keeping `agents_` sorted.
+  // Adds an agent for `extension`, keeping `agents_` sorted, and starts loading
+  // its icon.
   void AddAgent(const extensions::Extension& extension);
+  // Updates the agent's icon and notifies observers if `image` is non-empty and
+  // `extension` is still the enabled extension for its ID.
+  void OnIconLoaded(scoped_refptr<const extensions::Extension> extension,
+                    const gfx::Image& image);
   // Like GetAgent(), but mutable. Private so that agents can't be changed
   // without notifying observers.
   Agent* GetMutableAgent(const extensions::ExtensionId& extension_id);
@@ -82,12 +94,14 @@ class AgentService : public KeyedService,
                            const extensions::Extension* extension,
                            extensions::UnloadedExtensionReason reason) override;
 
+  const raw_ptr<content::BrowserContext> context_;
   // Sorted by extension ID.
   std::vector<Agent> agents_;
   base::ObserverList<Observer> observers_;
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>
       registry_observation_{this};
+  base::WeakPtrFactory<AgentService> weak_ptr_factory_{this};
 };
 
 }  // namespace agents

@@ -66,7 +66,8 @@ struct Agent {
     std::u16string title;
   };
 
-  // Returns the placeholder icon used until agents provide their own.
+  // Returns the placeholder icon used while an agent's extension icon is
+  // loading, or when the extension declares none.
   static ui::ImageModel GetPlaceholderIcon();
 
   explicit Agent(extensions::ExtensionId extension_id);

@@ -8,16 +8,25 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
+#include "extensions/browser/image_loader.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_set.h"
 #include "extensions/common/manifest_handlers/manifest_url_handlers.h"
+#include "ui/base/models/image_model.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image.h"
 
 namespace agents {
 
 namespace {
+
+// Matches the 16 dip size used by extension action icons in the toolbar.
+constexpr int kAgentIconSizeDip = extension_misc::EXTENSION_ICON_BITTY;
 
 Agent CreateAgent(const extensions::Extension& extension) {
   Agent agent(extension.id());
@@ -29,9 +38,10 @@ Agent CreateAgent(const extensions::Extension& extension) {
 
 }  // namespace
 
-AgentService::AgentService(content::BrowserContext* context) {
+AgentService::AgentService(content::BrowserContext* context)
+    : context_(context) {
   extensions::ExtensionRegistry* registry =
-      extensions::ExtensionRegistry::Get(context);
+      extensions::ExtensionRegistry::Get(context_);
   registry_observation_.Observe(registry);
   for (const scoped_refptr<const extensions::Extension>& extension :
        registry->enabled_extensions()) {
@@ -94,6 +104,31 @@ void AgentService::AddAgent(const extensions::Extension& extension) {
   agents_.insert(std::ranges::lower_bound(agents_, extension.id(), {},
                                           &Agent::extension_id),
                  CreateAgent(extension));
+
+  extensions::ImageLoader::Get(context_)->LoadImageAtEveryScaleFactorAsync(
+      &extension, gfx::Size(kAgentIconSizeDip, kAgentIconSizeDip),
+      base::BindOnce(&AgentService::OnIconLoaded,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     base::WrapRefCounted(&extension)));
+}
+
+void AgentService::OnIconLoaded(
+    scoped_refptr<const extensions::Extension> extension,
+    const gfx::Image& image) {
+  if (image.IsEmpty()) {
+    return;
+  }
+  if (extensions::ExtensionRegistry::Get(context_)
+          ->enabled_extensions()
+          .GetByID(extension->id()) != extension.get()) {
+    return;
+  }
+  Agent* agent = GetMutableAgent(extension->id());
+  if (!agent) {
+    return;
+  }
+  agent->icon = ui::ImageModel::FromImage(image);
+  observers_.Notify(&Observer::OnAgentsChanged);
 }
 
 Agent* AgentService::GetMutableAgent(
@@ -103,6 +138,7 @@ Agent* AgentService::GetMutableAgent(
 
 void AgentService::Shutdown() {
   registry_observation_.Reset();
+  weak_ptr_factory_.InvalidateWeakPtrs();
 }
 
 void AgentService::OnExtensionLoaded(content::BrowserContext* browser_context,

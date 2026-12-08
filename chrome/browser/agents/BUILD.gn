@@ -43,7 +43,10 @@ source_set("impl") {
     "//components/vector_icons",
     "//extensions/browser",
     "//extensions/common",
+    "//ui/base",
     "//ui/color:color_headers",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
   ]
 }
 
@@ -105,6 +108,9 @@ source_set("unit_tests") {
     "//extensions/common",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
+    "//ui/gfx:test_support",
+    "//ui/gfx/geometry",
     "//url",
   ]
 

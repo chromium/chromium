@@ -9,6 +9,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
 #include "extensions/browser/extension_registry_factory.h"
+#include "extensions/browser/image_loader_factory.h"
 
 namespace agents {
 
@@ -28,6 +29,7 @@ AgentServiceFactory::AgentServiceFactory()
     : ProfileKeyedServiceFactory("AgentService",
                                  ProfileSelections::BuildForRegularProfile()) {
   DependsOn(extensions::ExtensionRegistryFactory::GetInstance());
+  DependsOn(extensions::ImageLoaderFactory::GetInstance());
 }
 
 AgentServiceFactory::~AgentServiceFactory() = default;

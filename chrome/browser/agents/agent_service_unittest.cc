@@ -8,8 +8,16 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/location.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "base/version_info/channel.h"
@@ -27,6 +35,9 @@
 #include "extensions/common/features/feature_channel.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/models/image_model.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "url/gurl.h"
 
 namespace agents {
@@ -62,6 +73,15 @@ class AgentServiceTest : public testing::Test {
     registry->RemoveEnabled(extension->id());
     registry->TriggerOnUnloaded(extension.get(),
                                 extensions::UnloadedExtensionReason::DISABLE);
+  }
+
+  void WaitForPendingIconLoads() {
+    // Wait for the ThreadPool image load and its UI-thread reply to finish.
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
   }
 
   base::test::ScopedFeatureList feature_list_;
@@ -340,6 +360,102 @@ TEST_F(AgentServiceTest, SetShortcuts) {
   ASSERT_NE(nullptr, agent);
   EXPECT_THAT(agent->shortcuts, testing::ElementsAre(testing::Field(
                                     &Agent::Shortcut::title, u"Second")));
+}
+
+TEST_F(AgentServiceTest, LoadsExtensionIcon) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  base::ScopedTempDir extension_dir;
+  ASSERT_TRUE(extension_dir.CreateUniqueTempDir());
+  scoped_refptr<base::RefCountedMemory> png_bytes =
+      gfx::test::CreatePNGBytes(128);
+  ASSERT_TRUE(base::WriteFile(extension_dir.GetPath().AppendASCII("icon.png"),
+                              *png_bytes));
+
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Agent With Icon")
+          .SetPath(extension_dir.GetPath())
+          .SetManifestKey("agent", base::DictValue())
+          .SetManifestKey("icons", base::DictValue().Set("128", "icon.png"))
+          .Build();
+  LoadExtension(extension);
+  ASSERT_EQ(1u, service->agents().size());
+  EXPECT_EQ(Agent::GetPlaceholderIcon(), service->agents()[0].icon);
+  EXPECT_EQ(1, observer.change_count());
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer.change_count() == 2; }));
+  const ui::ImageModel& icon = service->agents()[0].icon;
+  EXPECT_NE(Agent::GetPlaceholderIcon(), icon);
+  EXPECT_TRUE(icon.IsImage());
+  EXPECT_EQ(gfx::Size(16, 16), icon.Size());
+}
+
+TEST_F(AgentServiceTest, KeepsPlaceholderIconWhenExtensionHasNoIcons) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Agent Without Icon")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(extension);
+  ASSERT_EQ(1u, service->agents().size());
+  EXPECT_EQ(1, observer.change_count());
+
+  WaitForPendingIconLoads();
+  EXPECT_EQ(Agent::GetPlaceholderIcon(), service->agents()[0].icon);
+  EXPECT_EQ(1, observer.change_count());
+}
+
+TEST_F(AgentServiceTest, IgnoresStaleIconAfterReload) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  base::ScopedTempDir extension_dir;
+  ASSERT_TRUE(extension_dir.CreateUniqueTempDir());
+  scoped_refptr<base::RefCountedMemory> png_bytes =
+      gfx::test::CreatePNGBytes(128);
+  ASSERT_TRUE(base::WriteFile(extension_dir.GetPath().AppendASCII("icon.png"),
+                              *png_bytes));
+
+  scoped_refptr<const extensions::Extension> initial =
+      extensions::ExtensionBuilder("Agent With Icon")
+          .SetPath(extension_dir.GetPath())
+          .SetManifestKey("agent", base::DictValue())
+          .SetManifestKey("icons", base::DictValue().Set("128", "icon.png"))
+          .Build();
+  scoped_refptr<const extensions::Extension> reloaded =
+      extensions::ExtensionBuilder("Agent Without Icon")
+          .SetID(initial->id())
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+
+  LoadExtension(initial);
+  UnloadExtension(initial);
+  LoadExtension(reloaded);
+  ASSERT_EQ(1u, service->agents().size());
+  EXPECT_EQ(3, observer.change_count());
+
+  WaitForPendingIconLoads();
+  EXPECT_EQ(Agent::GetPlaceholderIcon(), service->agents()[0].icon);
+  EXPECT_EQ(3, observer.change_count());
 }
 
 }  // namespace
