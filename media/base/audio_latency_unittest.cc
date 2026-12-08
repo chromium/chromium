@@ -4,7 +4,9 @@
 
 #include "media/base/audio_latency.h"
 
-#include <stdint.h>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -123,7 +125,7 @@ class AudioLatencyTest : public testing::TestWithParam<AudioLatencyTestData> {
 // TODO(olka): extend unit tests, use real-world sample rates.
 
 TEST(AudioLatency, HighLatencyBufferSizes) {
-  for (int i = 6400; i <= 204800; i *= 2)
+  for (int i = 6400; i <= 204800; i *= 2) {
 #if BUILDFLAG(IS_WIN)
     EXPECT_EQ(2 * (i / 100),
               AudioLatency::GetHighLatencyBufferSize(i, i / 100));
@@ -131,11 +133,12 @@ TEST(AudioLatency, HighLatencyBufferSizes) {
     EXPECT_EQ(8 * (i / 100), AudioLatency::GetHighLatencyBufferSize(i, 32));
 #else
     EXPECT_EQ(2 * (i / 100), AudioLatency::GetHighLatencyBufferSize(i, 32));
-#endif  // BUILDFLAG(USE_CRAS)
+#endif
+  }
 }
 
 TEST(AudioLatency, InteractiveBufferSizes) {
-  // The |first| is a requested buffer size and and the |second| is a computed
+  // The `first` is a requested buffer size and the `second` is a computed
   // "interactive" buffer size from the method.
   std::vector<std::pair<int, int>> buffer_size_pairs = {
 #if BUILDFLAG(IS_ANDROID)
@@ -156,7 +159,7 @@ TEST(AudioLatency, InteractiveBufferSizes) {
     {2048, 2048}
   };
 
-  for (auto & buffer_size_pair : buffer_size_pairs) {
+  for (const auto& buffer_size_pair : buffer_size_pairs) {
     EXPECT_EQ(buffer_size_pair.second,
               AudioLatency::GetInteractiveBufferSize(buffer_size_pair.first));
   }
@@ -174,6 +177,16 @@ TEST(AudioLatency, RtcBufferSizes) {
     EXPECT_EQ(i / 100, AudioLatency::GetRtcBufferSize(i, 500));
 #endif  // BUILDFLAG(IS_WIN)
   }
+
+  // For sample rates not divisible by 100, the 10 ms default must match
+  // WebRTC's floor(sample_rate / 100) frame size rather than rounding to the
+  // nearest frame.
+  EXPECT_EQ(220, AudioLatency::GetRtcBufferSize(22050, 0));
+  EXPECT_EQ(110, AudioLatency::GetRtcBufferSize(11025, 0));
+#if BUILDFLAG(IS_ANDROID)
+  EXPECT_EQ(440, AudioLatency::GetRtcBufferSize(22050, 1));
+  EXPECT_EQ(220, AudioLatency::GetRtcBufferSize(11025, 1));
+#endif
 }
 
 TEST_P(AudioLatencyTest, ExactBufferSizes) {
@@ -208,4 +221,5 @@ INSTANTIATE_TEST_SUITE_P(
                     std::make_tuple(48000, 480, 480, 48000))
 #endif
 );
+
 }  // namespace media

@@ -12,15 +12,10 @@
 #include <numeric>
 
 #include "base/check_op.h"
-#include "base/logging.h"
+#include "base/notreached.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "media/base/limits.h"
 #include "media/media_buildflags.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#endif
 
 #if BUILDFLAG(IS_FUCHSIA)
 #include "base/fuchsia/scheduler.h"
@@ -28,26 +23,20 @@
 
 namespace media {
 
-// static
 bool AudioLatency::IsResamplingPassthroughSupported(Type type) {
-#if BUILDFLAG(IS_CHROMEOS)
-  return true;
-#elif BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FUCHSIA)
   return true;
 #elif BUILDFLAG(IS_ANDROID)
-  // Only N MR1+ has support for OpenSLES performance modes which allow for
-  // power efficient playback. Per the Android audio team, we shouldn't waste
-  // cycles on resampling when using the playback mode. See OpenSLESOutputStream
-  // for additional implementation details.
-  return type == Type::kPlayback &&
-         base::android::android_info::sdk_int() >=
-             base::android::android_info::SDK_VERSION_NOUGAT_MR1;
+  // Per the Android audio team, we shouldn't waste cycles on resampling when
+  // using the power-saving playback mode. Other latency modes require matching
+  // the native output sample rate so AudioFlinger can use the low-latency fast
+  // path.
+  return type == Type::kPlayback;
 #else
   return false;
 #endif
 }
 
-// static
 int AudioLatency::GetHighLatencyBufferSize(int sample_rate,
                                            int preferred_buffer_size) {
 #if BUILDFLAG(USE_CRAS)
@@ -93,72 +82,59 @@ int AudioLatency::GetHighLatencyBufferSize(int sample_rate,
   return std::max(preferred_buffer_size, high_latency_buffer_size);
 }
 
-// static
 int AudioLatency::GetRtcBufferSize(int sample_rate, int hardware_buffer_size) {
-  // Use native hardware buffer size as default. On Windows, we strive to open
-  // up using this native hardware buffer size to achieve best
-  // possible performance and to ensure that no FIFO is needed on the browser
-  // side to match the client request. That is why there is no #if case for
-  // Windows below.
-  int frames_per_buffer = hardware_buffer_size;
+  // WebRTC processes audio in 10 ms frames of `floor(sample_rate / 100)`
+  // samples (see `webrtc::AudioProcessing::GetFrameSize()`), and consumers such
+  // as `WebRtcAudioRenderer` compute their source buffer size the same way. Use
+  // integer division rather than `AudioTimestampHelper::TimeToFrames()` so the
+  // result matches that convention for sample rates not divisible by 100
+  // (e.g. 22050 Hz -> 220, not 221); a mismatch would require an extra FIFO.
+  const int default_buffer_size = sample_rate / 100;
 
-  // No |hardware_buffer_size| is specified, fall back to 10 ms buffer size.
-  if (!frames_per_buffer) {
-    frames_per_buffer = sample_rate / 100;
-    DVLOG(1) << "Using 10 ms sink output buffer size: " << frames_per_buffer;
-    return frames_per_buffer;
+#if BUILDFLAG(IS_ANDROID)
+  if (hardware_buffer_size <= 0) {
+    return default_buffer_size;
   }
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_APPLE) || \
-    BUILDFLAG(IS_FUCHSIA)
-  // On Linux, MacOS and Fuchsia, the low level IO implementations on the
-  // browser side supports all buffer size the clients want. We use the native
-  // peer connection buffer size (10ms) to achieve best possible performance.
-  frames_per_buffer = sample_rate / 100;
-#elif BUILDFLAG(IS_ANDROID)
-  // TODO(olka/henrika): This settings are very old, need to be revisited.
-  int frames_per_10ms = sample_rate / 100;
-  if (frames_per_buffer < 2 * frames_per_10ms) {
-    // Examples of low-latency frame sizes and the resulting |buffer_size|:
-    //  Nexus 7     : 240 audio frames => 2*480 = 960
-    //  Nexus 10    : 256              => 2*441 = 882
-    //  Galaxy Nexus: 144              => 2*441 = 882
-    frames_per_buffer = 2 * frames_per_10ms;
-    DVLOG(1) << "Low-latency output detected on Android";
+  // TODO(crbug.com/449042042): These settings are very old, need to be
+  // revisited.
+  return std::max(hardware_buffer_size, 2 * default_buffer_size);
+#elif BUILDFLAG(IS_WIN)
+  // On Windows, strive to open using the native hardware buffer size to achieve
+  // best performance and to ensure that no FIFO is needed on the browser side
+  // to match the client request. Fall back to 10ms if no hardware buffer size
+  // is specified.
+  if (hardware_buffer_size <= 0) {
+    return default_buffer_size;
   }
+  return hardware_buffer_size;
+#else
+  // On other platforms, the low-level IO implementations on the browser side
+  // support any buffer size requested by clients. Use the native peer
+  // connection buffer size (10ms) to achieve best performance.
+  return default_buffer_size;
 #endif
-
-  DVLOG(1) << "Using sink output buffer size: " << frames_per_buffer;
-  return frames_per_buffer;
 }
 
-// static
 int AudioLatency::GetInteractiveBufferSize(int hardware_buffer_size) {
   CHECK_GT(hardware_buffer_size, 0);
 
 #if BUILDFLAG(IS_ANDROID)
-  // Always log this because it's relatively hard to get this
-  // information out.
-  LOG(INFO) << "audioHardwareBufferSize = " << hardware_buffer_size;
-
   // WebAudio renderer's quantum size (frames per callback) that is used for
   // calculating the "interactive" buffer size.
   // TODO(crbug.com/40637820): This number needs to be passed down from Blink
   // when user-selectable render quantum size is implemented.
-  const int kWebAudioRenderQuantumSize = 128;
+  static constexpr int kWebAudioRenderQuantumSize = 128;
 
-  if (hardware_buffer_size >= kWebAudioRenderQuantumSize)
+  if (hardware_buffer_size >= kWebAudioRenderQuantumSize) {
     return hardware_buffer_size;
+  }
 
   // HW buffer size is smaller than the Web Audio's render quantum size, so
   // compute LCM to avoid glitches and regulate the workload per callback.
   // (e.g. 96 vs 128 -> 384) Also cap the buffer size to 4 render quanta
   // (512 frames ~= 10ms at 48K) if LCM goes beyond interactive latency range.
-  int sensible_buffer_size =
-      std::min(std::lcm(hardware_buffer_size, kWebAudioRenderQuantumSize),
-               kWebAudioRenderQuantumSize * 4);
-
-  return sensible_buffer_size;
+  return std::min(std::lcm(hardware_buffer_size, kWebAudioRenderQuantumSize),
+                  kWebAudioRenderQuantumSize * 4);
 #else
   return hardware_buffer_size;
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -222,7 +198,6 @@ int AudioLatency::GetExactBufferSize(base::TimeDelta duration,
   return std::min(buffer_size, platform_max_buffer_size);
 }
 
-// static
 // Used for UMA histogram names, do not change the lookup.
 const char* AudioLatency::ToString(Type type) {
   switch (type) {
@@ -237,5 +212,7 @@ const char* AudioLatency::ToString(Type type) {
     case Type::kUnknown:
       return "LatencyUnknown";
   }
+  NOTREACHED();
 }
+
 }  // namespace media

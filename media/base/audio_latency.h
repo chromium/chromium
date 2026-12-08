@@ -31,14 +31,18 @@ class MEDIA_EXPORT AudioLatency {
     kMaxValue = kUnknown,
   };
 
+  AudioLatency() = delete;
+  AudioLatency(const AudioLatency&) = delete;
+  AudioLatency& operator=(const AudioLatency&) = delete;
+
   // Indicates if the OS does not require resampling for playback.
   static bool IsResamplingPassthroughSupported(Type type);
 
-  // |preferred_buffer_size| should be set to 0 if a client has no preference.
+  // `preferred_buffer_size` should be set to 0 if a client has no preference.
   static int GetHighLatencyBufferSize(int sample_rate,
                                       int preferred_buffer_size);
 
-  // |hardware_buffer_size| should be set to 0 if unknown/invalid/not preferred.
+  // `hardware_buffer_size` should be set to 0 if unknown/invalid/not preferred.
   static int GetRtcBufferSize(int sample_rate, int hardware_buffer_size);
 
   static int GetInteractiveBufferSize(int hardware_buffer_size);
