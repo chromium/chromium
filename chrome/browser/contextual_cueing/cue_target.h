@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_CUEING_CUE_TARGET_H_
 #define CHROME_BROWSER_CONTEXTUAL_CUEING_CUE_TARGET_H_
 
+#include <array>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <variant>
@@ -31,11 +33,25 @@ enum class CueTargetType {
   kGlic = 0,
   kTestSource = 1,
   kIndigo = 2,
-  kContextualSearch = 3,
+  // kContextualSearch = 3 (obsolete)
   kAbaSearchJourney = 4,
   kMaxValue = kAbaSearchJourney
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_cueing/enums.xml:CueTargetType)
+
+inline constexpr std::array<CueTargetType, 4> kAllCueTargetTypes = {
+    CueTargetType::kGlic,
+    CueTargetType::kTestSource,
+    CueTargetType::kIndigo,
+    CueTargetType::kAbaSearchJourney,
+};
+// Account for 1 obsolete enumerator (kContextualSearch = 3).
+static_assert(
+    kAllCueTargetTypes.size() + 1 ==
+            static_cast<std::size_t>(CueTargetType::kMaxValue) + 1 &&
+        kAllCueTargetTypes.back() == CueTargetType::kMaxValue,
+    "Update kAllCueTargetTypes when adding or obsoleting CueTargetType "
+    "values.");
 
 // Level of UI prominence the orchestrator is willing to grant for this page
 // load. Determined by the controller based on global quotas and backoff state.
@@ -62,24 +78,7 @@ struct GlicCueActionData {
   GlicCueActionData& operator=(const GlicCueActionData&);
 };
 
-// ContextualSearch-specific click data.
-struct ContextualSearchCueActionData {
-  // Query to be submitted to contextual search upon opening.
-  std::string query;
-  // Tabs that should be shared as context with contextual search.
-  std::vector<tabs::TabHandle> tabs_to_share;
-
-  ContextualSearchCueActionData();
-  ~ContextualSearchCueActionData();
-  ContextualSearchCueActionData(const ContextualSearchCueActionData&);
-  ContextualSearchCueActionData(ContextualSearchCueActionData&&);
-  ContextualSearchCueActionData& operator=(
-      const ContextualSearchCueActionData&);
-};
-
-using CueActionData = std::variant<std::monostate,
-                                   GlicCueActionData,
-                                   ContextualSearchCueActionData>;
+using CueActionData = std::variant<std::monostate, GlicCueActionData>;
 
 struct CueAction {
   CueActionData data;

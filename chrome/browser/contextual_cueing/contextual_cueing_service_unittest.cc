@@ -437,6 +437,34 @@ TEST_F(ContextualCueingServiceV2Test, StatsRoundTripAcrossRestart) {
   EXPECT_EQ(stats.dismissals, 1);
 }
 
+// Verifies that all active CueTargetTypes (including kAbaSearchJourney after
+// the obsolete gap at value 3) persist and restore cleanly across restarts.
+TEST_F(ContextualCueingServiceV2Test, StatsRoundTripAcrossRestart_AllTargets) {
+  GURL url("https://example.com");
+  constexpr CueTargetType kExpectedTargets[] = {
+      CueTargetType::kGlic,
+      CueTargetType::kTestSource,
+      CueTargetType::kIndigo,
+      CueTargetType::kAbaSearchJourney,
+  };
+  {
+    auto svc = CreateService();
+    for (CueTargetType type : kExpectedTargets) {
+      svc->OnCueShown(url, type, /*record_ucb_stats=*/true);
+      svc->OnCueClicked(type, /*record_ucb_stats=*/true);
+      svc->OnCueDismissed(type, /*record_ucb_stats=*/true);
+    }
+  }
+
+  auto service2 = CreateService();
+  for (CueTargetType type : kExpectedTargets) {
+    const TargetStats& stats = service2->GetStatsForTarget(type);
+    EXPECT_EQ(stats.impressions, 1) << GetName(type);
+    EXPECT_EQ(stats.clicks, 1) << GetName(type);
+    EXPECT_EQ(stats.dismissals, 1) << GetName(type);
+  }
+}
+
 // Verifies that GetTotalImpressions sums across targets correctly after
 // a round-trip (only kGlic is registered, so the total should match).
 TEST_F(ContextualCueingServiceV2Test, TotalImpressionsAfterRestart) {
@@ -533,12 +561,6 @@ TEST_F(ContextualCueingServiceV2Test, HatsSurveyCategoryResolution) {
   EXPECT_EQ(GetSurveyCategory(CueTargetType::kGlic, "Glic"),
             ContextualCueSurveyCategory::kUnknown);
   EXPECT_EQ(GetSurveyCategory(CueTargetType::kGlic, "TRAVEL"),
-            ContextualCueSurveyCategory::kUnknown);
-  EXPECT_EQ(GetSurveyCategory(CueTargetType::kContextualSearch, "SHOPPING"),
-            ContextualCueSurveyCategory::kShopping);
-  EXPECT_EQ(GetSurveyCategory(CueTargetType::kContextualSearch, "LEARNING"),
-            ContextualCueSurveyCategory::kEducation);
-  EXPECT_EQ(GetSurveyCategory(CueTargetType::kContextualSearch, "TRAVEL"),
             ContextualCueSurveyCategory::kUnknown);
   EXPECT_EQ(
       GetSurveyCategory(CueTargetType::kAbaSearchJourney, "AbaSearchJourney"),

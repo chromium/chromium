@@ -206,3 +206,24 @@ TEST_F(BrowserPrefsTest, MigrateLegacyProfileAvatarPrefs) {
   EXPECT_FALSE(prefs_.HasPrefPath(prefs::kProfileUsingDefaultAvatar));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
+
+TEST_F(BrowserPrefsTest, ClearObsoleteContextualSearchCueUcbPrefs) {
+  base::ScopedTempDir profile_dir;
+  ASSERT_TRUE(profile_dir.CreateUniqueTempDir());
+
+  constexpr const char* kObsoletePrefs[] = {
+      "contextual_cueing.ucb.contextualsearch.impressions",
+      "contextual_cueing.ucb.contextualsearch.clicks",
+      "contextual_cueing.ucb.contextualsearch.dismissals",
+  };
+  for (const char* pref : kObsoletePrefs) {
+    prefs_.SetInteger(pref, 5);
+    ASSERT_TRUE(prefs_.HasPrefPath(pref));
+  }
+
+  MigrateObsoleteProfilePrefs(&prefs_, profile_dir.GetPath());
+
+  for (const char* pref : kObsoletePrefs) {
+    EXPECT_FALSE(prefs_.HasPrefPath(pref)) << pref;
+  }
+}

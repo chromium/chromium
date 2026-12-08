@@ -102,8 +102,6 @@ std::optional<CueTargetType> GetTargetType(
   switch (fulfillment_surface_case) {
     case kGeminiInChromeSurface:
       return CueTargetType::kGlic;
-    case kContextualSearchSurface:
-      return CueTargetType::kContextualSearch;
     default:
       return std::nullopt;
   }
@@ -1004,12 +1002,7 @@ ContextualCueingController::GetTabsToShow(
   CueTabMetrics tab_metrics;
   auto& tab_handle_factory = tabs::SessionMappedTabHandleFactory::GetInstance();
   auto* window = tab_->GetBrowserWindowInterface();
-  const auto& proto_tabs =
-      (!cue.anchored_message_cue().tabs_to_show().empty() ||
-       !cue.has_contextual_search_surface())
-          ? cue.anchored_message_cue().tabs_to_show()
-          : cue.contextual_search_surface().tabs_to_share();
-  for (const auto& tab : proto_tabs) {
+  for (const auto& tab : cue.anchored_message_cue().tabs_to_show()) {
     SessionID session_id = SessionID::FromSerializedValue(
         static_cast<SessionID::id_type>(tab.tab_id()));
     if (!session_id.is_valid()) {
@@ -1179,9 +1172,6 @@ void ContextualCueingController::ShowCue(
   if (cue.has_gemini_in_chrome_surface() &&
       cue.gemini_in_chrome_surface().has_prompt()) {
     cue_log->prompt = cue.gemini_in_chrome_surface().prompt();
-  } else if (cue.has_contextual_search_surface() &&
-             cue.contextual_search_surface().has_query()) {
-    cue_log->prompt = cue.contextual_search_surface().query();
   }
   contextual_cueing_service_->LogCueShownMetadata(std::move(cue_log));
 

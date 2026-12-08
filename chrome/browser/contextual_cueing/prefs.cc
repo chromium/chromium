@@ -67,8 +67,7 @@ void SetDismissSurveyShown(PrefService* pref_service,
 void RegisterProfilePrefs(PrefRegistrySimple* registry) {
   // Register prefs for all CueTargetTypes. kTestSource is included to prevent
   // fatal DCHECKs when tests using a real Profile trigger a test cue.
-  for (int i = 0; i <= static_cast<int>(CueTargetType::kMaxValue); ++i) {
-    CueTargetType type = static_cast<CueTargetType>(i);
+  for (CueTargetType type : kAllCueTargetTypes) {
     registry->RegisterIntegerPref(GetImpressionsPrefName(type), 0);
     registry->RegisterIntegerPref(GetClicksPrefName(type), 0);
     registry->RegisterIntegerPref(GetDismissalsPrefName(type), 0);

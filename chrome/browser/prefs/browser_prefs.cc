@@ -1271,6 +1271,14 @@ constexpr char kNtpToolChipsVisible[] = "NewTabPage.ToolChipsVisible";
 // Deprecated 12/2026.
 constexpr char kNtpPromoPrefDisabled[] = "in_product_help.ntp_promos.disabled";
 
+// Deprecated 12/2026.
+constexpr char kContextualCueingUcbContextualSearchImpressions[] =
+    "contextual_cueing.ucb.contextualsearch.impressions";
+constexpr char kContextualCueingUcbContextualSearchClicks[] =
+    "contextual_cueing.ucb.contextualsearch.clicks";
+constexpr char kContextualCueingUcbContextualSearchDismissals[] =
+    "contextual_cueing.ucb.contextualsearch.dismissals";
+
 #if BUILDFLAG(IS_CHROMEOS)
 // Deprecated 12/2026.
 constexpr char kPrintingOAuth2AuthorizationServers[] =
@@ -1863,6 +1871,13 @@ void RegisterProfilePrefsForMigration(
 
   // Deprecated 12/2026.
   registry->RegisterBooleanPref(kNtpPromoPrefDisabled, false);
+
+  // Deprecated 12/2026.
+  registry->RegisterIntegerPref(kContextualCueingUcbContextualSearchImpressions,
+                                0);
+  registry->RegisterIntegerPref(kContextualCueingUcbContextualSearchClicks, 0);
+  registry->RegisterIntegerPref(kContextualCueingUcbContextualSearchDismissals,
+                                0);
 }
 
 }  // namespace
@@ -3431,6 +3446,11 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 
   // Added 12/2026.
   profile_prefs->ClearPref(kNtpPromoPrefDisabled);
+
+  // Added 12/2026.
+  profile_prefs->ClearPref(kContextualCueingUcbContextualSearchImpressions);
+  profile_prefs->ClearPref(kContextualCueingUcbContextualSearchClicks);
+  profile_prefs->ClearPref(kContextualCueingUcbContextualSearchDismissals);
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS

@@ -33,8 +33,7 @@ ContextualCueSurveyCategory GetSurveyCategory(CueTargetType cue_type,
     return ContextualCueSurveyCategory::kIndigo;
   }
 
-  if (cue_type == CueTargetType::kGlic ||
-      cue_type == CueTargetType::kContextualSearch) {
+  if (cue_type == CueTargetType::kGlic) {
     std::string cuj_upper = base::ToUpperASCII(cuj);
     if (cuj_upper.find("SHOP") != std::string::npos) {
       return ContextualCueSurveyCategory::kShopping;
@@ -62,8 +61,7 @@ ContextualCueingService::ContextualCueingService(PrefService* profile_prefs)
   CHECK(profile_prefs_);
   // Restore per-target UCB stats from the persisted prefs so UCB scoring
   // carries historical signal across browser restarts.
-  for (int i = 0; i <= static_cast<int>(CueTargetType::kMaxValue); ++i) {
-    CueTargetType type = static_cast<CueTargetType>(i);
+  for (CueTargetType type : kAllCueTargetTypes) {
     TargetStats stats = prefs::GetTargetStatsFromPrefs(profile_prefs_, type);
     // Only store stats if there has been some activity, to save memory.
     if (stats.impressions > 0 || stats.clicks > 0 || stats.dismissals > 0) {
