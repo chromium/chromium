@@ -1100,11 +1100,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
 #if BUILDFLAG(IS_ANDROID)
 #define MAYBE_OverflowMenu DISABLED_OverflowMenu
 #define MAYBE_Toolbar DISABLED_Toolbar
-#define MAYBE_OnboardingTooltip DISABLED_OnboardingTooltip
 #else
 #define MAYBE_OverflowMenu OverflowMenu
 #define MAYBE_Toolbar Toolbar
-#define MAYBE_OnboardingTooltip OnboardingTooltip
 #endif
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, PostMessageHandler) {
   RunTest("contextual_tasks/post_message_handler_test.js", "mocha.run();");
@@ -1125,7 +1123,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_OverflowMenu) {
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_Toolbar) {
   RunTest("contextual_tasks/toolbar_test.js", "mocha.run();");
 }
-IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_OnboardingTooltip) {
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, OnboardingTooltip) {
   RunTest("contextual_tasks/onboarding_tooltip_test.js", "mocha.run();");
 }
 
