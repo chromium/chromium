@@ -377,6 +377,9 @@ inline constexpr char kExtensionContentVerificationEnforce[] = "enforce";
 inline constexpr char kExtensionContentVerificationEnforceStrict[] =
     "enforce_strict";
 
+// Name of the command line flag to allow the driver extension API.
+inline constexpr char kExtensionDriverApi[] = "enable-extension-driver-api";
+
 // Name of the command line flag to allow the experimental actor API.
 inline constexpr char kExtensionExperimentalActor[] =
     "enable-extension-actor-api";

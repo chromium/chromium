@@ -387,7 +387,11 @@ GinPort* NativeRendererMessagingService::Connect(
   bool is_opener = true;
   mojo::PendingAssociatedRemote<mojom::MessagePort> messsage_port;
   mojo::PendingAssociatedReceiver<mojom::MessagePortHost> messsage_port_host;
-  mojom::ChannelType channel_type = target.type == MessageTarget::NATIVE_APP
+  // Like `MessageTarget::NATIVE_APP`, `MessageTarget::DRIVER` does not send
+  // `ChannelType` over IPC, so reuse `mojom::ChannelType::kNative` (which also
+  // enables fail-safe JSON parsing in `GinPort`).
+  mojom::ChannelType channel_type = (target.type == MessageTarget::NATIVE_APP ||
+                                     target.type == MessageTarget::DRIVER)
                                         ? mojom::ChannelType::kNative
                                         : mojom::ChannelType::kConnect;
   const auto port_id = PortId(script_context->context_id(),

@@ -12,6 +12,7 @@
 #include "chrome/browser/extensions/api/messaging/incognito_connectability.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/bidi_mapper/buildflags.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
@@ -25,6 +26,10 @@
 #include "extensions/common/extension_id.h"
 #include "ui/gfx/native_ui_types.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_BIDI_MAPPER)
+#include "chrome/browser/extensions/api/driver/driver_connection_manager.h"
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/extensions/api/messaging/android/native_message_android_port.h"
@@ -144,6 +149,22 @@ ChromeMessagingDelegate::CreateReceiverForNativeApp(
   return std::make_unique<NativeMessagePort>(channel_delegate, receiver_port_id,
                                              std::move(native_host));
 #endif  // BUILDFLAG(IS_ANDROID)
+}
+
+std::unique_ptr<MessagePort> ChromeMessagingDelegate::CreateReceiverForDriver(
+    content::BrowserContext* source_context,
+    base::WeakPtr<MessagePort::ChannelDelegate> channel_delegate,
+    const ExtensionId& extension_id,
+    const PortId& receiver_port_id,
+    std::string* error_out) {
+  CHECK(error_out);
+#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_BIDI_MAPPER)
+  return DriverConnectionManager::CreateReceiverPort(
+      source_context, std::move(channel_delegate), extension_id,
+      receiver_port_id, error_out);
+#else
+  return nullptr;
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_BIDI_MAPPER)
 }
 
 void ChromeMessagingDelegate::QueryIncognitoConnectability(

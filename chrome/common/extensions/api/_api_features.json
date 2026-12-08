@@ -371,6 +371,10 @@
     "contexts": ["privileged_extension"],
     "dependencies": ["permission:downloads"]
   },
+  "driver": {
+    "dependencies": ["permission:driver"],
+    "contexts": ["privileged_extension"]
+  },
   "enterprise.hardwarePlatform": {
     "dependencies": ["permission:enterprise.hardwarePlatform"],
     "contexts": ["privileged_extension"]

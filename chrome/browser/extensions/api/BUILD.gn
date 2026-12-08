@@ -4,6 +4,7 @@
 
 import("//chrome/common/extensions/api/api_sources.gni")
 import("//chrome/common/features.gni")
+import("//components/bidi_mapper/buildflags.gni")
 import("//extensions/buildflags/buildflags.gni")
 import("//pdf/features.gni")
 import("//tools/json_schema_compiler/json_schema_api.gni")
@@ -84,6 +85,10 @@ group("api_implementations") {
       "//chrome/browser/extensions/api/settings_private:impl",
       "//chrome/browser/extensions/api/webrtc_desktop_capture_private",
     ]
+
+    if (enable_bidi_mapper) {
+      public_deps += [ "//chrome/browser/extensions/api/driver" ]
+    }
 
     if (enable_pdf) {
       public_deps += [ "//chrome/browser/extensions/api/pdf_viewer_private" ]
@@ -227,6 +232,7 @@ source_set("keyed_service_factories") {
     "//chrome/browser/contextual_tasks",
     "//chrome/browser/extensions",
     "//chrome/common:buildflags",
+    "//components/bidi_mapper:buildflags",
     "//components/safe_browsing:buildflags",
     "//extensions/buildflags",
     "//pdf:buildflags",

@@ -1,0 +1,56 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//components/bidi_mapper/buildflags.gni")
+import("//extensions/buildflags/buildflags.gni")
+
+assert(enable_extensions)
+assert(enable_bidi_mapper)
+
+# Separated from ":driver" so "//chrome/browser/extensions/api/messaging" can
+# create driver MessagePorts without a circular dependency on
+# "//chrome/browser/extensions".
+source_set("connection_manager") {
+  sources = [
+    "driver_connection_manager.cc",
+    "driver_connection_manager.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//extensions/browser",
+    "//extensions/common",
+  ]
+
+  deps = [
+    "//chrome/browser/policy",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/pwc",
+    "//components/bidi_mapper/host",
+    "//components/policy/core/browser",
+    "//content/public/browser",
+  ]
+}
+
+source_set("driver") {
+  sources = [
+    "driver_api.cc",
+    "driver_api.h",
+  ]
+
+  public_deps = [
+    ":connection_manager",
+    "//base",
+    "//extensions/browser",
+  ]
+
+  deps = [
+    "//chrome/browser/extensions",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/common/extensions/api",
+    "//content/public/browser",
+    "//extensions/common",
+  ]
+}

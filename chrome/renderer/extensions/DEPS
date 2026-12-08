@@ -5,3 +5,12 @@ include_rules = [
   "+services/network/public/cpp",
   "+services/network/public/mojom",
 ]
+
+specific_include_rules = {
+  "chrome_extensions_renderer_api_provider\\.cc": [
+    "+components/bidi_mapper/buildflags.h",
+  ],
+  "driver_hooks_delegate_unittest\\.cc": [
+    "+components/bidi_mapper/features.h",
+  ],
+}

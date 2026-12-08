@@ -2063,6 +2063,8 @@ enum HistogramValue {
   GLICPRIVATE_HASACTIVEACTUATIONTAB = 1998,
   AGENT_SETCONVERSATIONS = 1999,
   AGENT_SETSHORTCUTS = 2000,
+  DRIVER_GETNAVIGABLEID = 2001,
+  DRIVER_GETTABID = 2002,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

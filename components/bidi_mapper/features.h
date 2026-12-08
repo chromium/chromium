@@ -9,6 +9,10 @@
 
 namespace bidi_mapper::features {
 
+// TODO(crbug.com/585298118): Limiting connections to restricted sessions only,
+// target and URL restrictions, an active automation indicator, permission
+// warnings, and decoupling from DevTools availability policy will follow before
+// enabling by default.
 BASE_DECLARE_FEATURE(kChromeDriverExtensionApi);
 
 }  // namespace bidi_mapper::features

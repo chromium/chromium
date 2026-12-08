@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//chrome/common/features.gni")
+import("//components/bidi_mapper/buildflags.gni")
 import("//components/guest_view/buildflags/buildflags.gni")
 import("//pdf/features.gni")
 
@@ -99,6 +100,10 @@ if (enable_extensions) {
     # as such do not belong in a conditional.
     "webrtc_desktop_capture_private.idl",
   ]
+
+  if (enable_bidi_mapper) {
+    schema_sources_ += [ "driver.webidl" ]
+  }
 
   if (is_win || is_mac || is_linux) {
     schema_sources_ += [ "web_authentication_proxy.webidl" ]

@@ -67,6 +67,17 @@ class MessagingDelegate {
       const SigningCertificates& android_certificates,
       std::string* error_out);
 
+  // Creates a MessagePort for a `chrome.driver` WebDriver BiDi connection.
+  // `source_context` is the BrowserContext of the calling extension context.
+  // If the port cannot be created, returns nullptr and may populate
+  // `error_out`.
+  virtual std::unique_ptr<MessagePort> CreateReceiverForDriver(
+      content::BrowserContext* source_context,
+      base::WeakPtr<MessagePort::ChannelDelegate> channel_delegate,
+      const ExtensionId& extension_id,
+      const PortId& receiver_port_id,
+      std::string* error_out);
+
   // Runs `callback` with true if `url` is allowed to connect to `extension`
   // from incognito mode, false otherwise. If the URL's origin has not been
   // granted/denied access yet, the user may be prompted before the callback is

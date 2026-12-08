@@ -95,6 +95,11 @@ class ExtensionFrameHost : public mojom::LocalFrameHost {
       mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
       mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
           port_host) override;
+  void OpenChannelToDriver(
+      const PortId& port_id,
+      mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+      mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+          port_host) override;
 
  protected:
 

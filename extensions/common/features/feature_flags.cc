@@ -10,8 +10,13 @@
 #include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
+#include "components/bidi_mapper/buildflags.h"
 #include "extensions/common/extension_features.h"
 #include "third_party/blink/public/common/features_generated.h"
+
+#if BUILDFLAG(ENABLE_BIDI_MAPPER)
+#include "components/bidi_mapper/features.h"
+#endif
 
 namespace extensions {
 
@@ -45,6 +50,9 @@ const base::Feature* kFeatureFlags[] = {
     &extensions_features::
         kApiEnterpriseReportingPrivateReportForceSaveToCloudEventHandled,
     &extensions_features::kBackForwardCacheForComponentExtensionFrames,
+#if BUILDFLAG(ENABLE_BIDI_MAPPER)
+    &bidi_mapper::features::kChromeDriverExtensionApi,
+#endif
 #if BUILDFLAG(IS_CHROMEOS)
     &blink::features::kSmartCard,
 #endif

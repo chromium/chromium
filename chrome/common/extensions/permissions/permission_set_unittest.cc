@@ -852,6 +852,14 @@ TEST(PermissionsTest, PermissionMessages) {
   // experimental Actor command-line flag, we don't need to warn you further.
   skip.insert(APIPermissionID::kExperimentalActor);
 
+  // The Driver API is gated on both the extension-driver-api command-line
+  // switch and the ChromeDriverExtensionApi feature, in addition to the
+  // permission in the manifest. The feature is disabled by default, and the
+  // browser shows a warning at startup when it is enabled.
+  // TODO(crbug.com/585298118): Add a permission warning before the API is
+  // enabled by default.
+  skip.insert(APIPermissionID::kDriver);
+
   // The Identity API has its own server-driven permission prompts.
   skip.insert(APIPermissionID::kIdentity);
 

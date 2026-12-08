@@ -25,11 +25,14 @@ namespace extensions {
 //    communicate with a third-party application. Any calls to
 //    chrome.runtime.connectNative() or chrome.runtime.sendNativeMessage()
 //    target native applications.
+// 4. The browser's WebDriver BiDi driver endpoint. Any calls to
+//    chrome.driver.connect() target the driver endpoint.
 struct MessageTarget {
   enum Type {
     TAB,
     EXTENSION,
     NATIVE_APP,
+    DRIVER,
   };
 
   static MessageTarget ForTab(int tab_id, int frame_id);
@@ -39,6 +42,7 @@ struct MessageTarget {
   static MessageTarget ForExtension(const ExtensionId& extension_id);
   static MessageTarget ForNativeApp(const std::string& native_app_name,
                                     SigningCertificates android_certificates);
+  static MessageTarget ForDriver();
 
   MessageTarget(MessageTarget&& other);
   MessageTarget(const MessageTarget& other);

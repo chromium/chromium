@@ -25,6 +25,10 @@ include_rules = [
 ]
 
 specific_include_rules = {
+  "feature_flags\\.cc": [
+    "+components/bidi_mapper/buildflags.h",
+    "+components/bidi_mapper/features.h",
+  ],
   ".*fuzzer\\.cc$": [
     "+third_party/icu",
   ],

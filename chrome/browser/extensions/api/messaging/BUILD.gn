@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//chrome/common/features.gni")
+import("//components/bidi_mapper/buildflags.gni")
 import("//extensions/buildflags/buildflags.gni")
 
 assert(enable_extensions_core)
@@ -84,6 +85,7 @@ source_set("messaging") {
     "//chrome/common:constants",
     "//chrome/common:non_code_constants",
     "//chrome/common/extensions",
+    "//components/bidi_mapper:buildflags",
     "//components/infobars/content",
     "//components/infobars/core",
     "//components/keyed_service/core",
@@ -93,6 +95,10 @@ source_set("messaging") {
     "//components/tabs:public",
     "//url",
   ]
+
+  if (enable_extensions && enable_bidi_mapper) {
+    deps += [ "//chrome/browser/extensions/api/driver:connection_manager" ]
+  }
 
   if (is_android) {
     deps += [ "//chrome/browser/extensions/api/messaging/android:jni_headers" ]

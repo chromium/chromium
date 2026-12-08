@@ -138,6 +138,12 @@ class MessageService : public BrowserContextKeyedAPI,
       mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
       mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
           port_host);
+  void OpenChannelToDriver(
+      const ChannelEndpoint& source,
+      const PortId& source_port_id,
+      mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+      mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+          port_host);
 
   // Returns the number of open channels for test.
   size_t GetChannelCountForTest() { return channels_.size(); }
@@ -186,6 +192,14 @@ class MessageService : public BrowserContextKeyedAPI,
       const PortId& source_port_id,
       const std::string& native_app_name,
       const SigningCertificates& android_certificates,
+      mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+      mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+          port_host);
+
+  void OpenChannelToDriverImpl(
+      const ChannelEndpoint& source,
+      const PortId& source_port_id,
+      const ExtensionId& extension_id,
       mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
       mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
           port_host);

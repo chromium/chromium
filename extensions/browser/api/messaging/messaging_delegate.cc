@@ -45,6 +45,16 @@ std::unique_ptr<MessagePort> MessagingDelegate::CreateReceiverForNativeApp(
   return nullptr;
 }
 
+std::unique_ptr<MessagePort> MessagingDelegate::CreateReceiverForDriver(
+    content::BrowserContext* source_context,
+    base::WeakPtr<MessagePort::ChannelDelegate> channel_delegate,
+    const ExtensionId& extension_id,
+    const PortId& receiver_port_id,
+    std::string* error_out) {
+  NOTIMPLEMENTED();
+  return nullptr;
+}
+
 void MessagingDelegate::QueryIncognitoConnectability(
     content::BrowserContext* context,
     const Extension* target_extension,

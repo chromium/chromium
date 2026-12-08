@@ -2956,6 +2956,8 @@ Called by update_extension_histograms.py.-->
   <int value="1998" label="GLICPRIVATE_HASACTIVEACTUATIONTAB"/>
   <int value="1999" label="AGENT_SETCONVERSATIONS"/>
   <int value="2000" label="AGENT_SETSHORTCUTS"/>
+  <int value="2001" label="DRIVER_GETNAVIGABLEID"/>
+  <int value="2002" label="DRIVER_GETTABID"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_function_histogram_value.h:HistogramValue) -->
@@ -3357,6 +3359,7 @@ Called by update_extension_permission.py.-->
   <int value="273" label="kPublicSuffix"/>
   <int value="274" label="kEnterpriseWebrtc"/>
   <int value="275" label="kMimeTypesHandlerPdf"/>
+  <int value="276" label="kDriver"/>
 </enum>
 
 <enum name="ExtensionPinReason">

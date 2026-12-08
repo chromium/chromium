@@ -7,6 +7,7 @@ import("//build/config/features.gni")
 import("//build/config/ozone.gni")
 import("//build/config/ui.gni")
 import("//chrome/common/features.gni")
+import("//components/bidi_mapper/buildflags.gni")
 import("//components/enterprise/buildflags/buildflags.gni")
 import("//components/guest_view/buildflags/buildflags.gni")
 import("//components/safe_browsing/buildflags.gni")
@@ -3120,6 +3121,21 @@ source_set("browser_tests") {
       "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop",
       "//components/download/public/common:test_support",
     ]
+
+    if (enable_bidi_mapper) {
+      sources += [
+        "api/driver/driver_api_test_base.cc",
+        "api/driver/driver_api_test_base.h",
+        "api/driver/driver_apitest.cc",
+        "api/driver/driver_lifecycle_apitest.cc",
+        "api/driver/driver_navigable_apitest.cc",
+        "api/driver/driver_security_apitest.cc",
+      ]
+      deps += [
+        "//chrome/browser/extensions/api/driver",
+        "//components/bidi_mapper:features",
+      ]
+    }
 
     if (use_brlapi) {
       deps += [ "//third_party/libbrlapi" ]

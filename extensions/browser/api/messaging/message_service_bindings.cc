@@ -654,4 +654,44 @@ void MessageService::OpenChannelToTab(
                        std::move(port), std::move(port_host));
 }
 
+void MessageService::OpenChannelToDriver(
+    const ChannelEndpoint& source,
+    const PortId& source_port_id,
+    mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+    mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+        port_host) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  auto* process =
+      content::RenderProcessHost::FromID(source.render_process_id());
+  if (!process) {
+    return;
+  }
+  debug::ScopedPortContextCrashKeys port_context_crash_keys(
+      source.port_context());
+  if (!source_port_id.is_opener) {
+    bad_message::ReceivedBadMessage(process,
+                                    bad_message::EMF_NON_OPENER_PORT_ID);
+    return;
+  }
+  std::optional<ExtensionId> extension_id =
+      ValidateSourceContextAndExtractExtensionId(*process,
+                                                 source.port_context());
+  // chrome.driver.connect() is only available to privileged extension
+  // contexts, so validate against a kExtension endpoint type.
+  constexpr mojom::MessagingEndpointType endpoint_type =
+      mojom::MessagingEndpointType::kExtension;
+  if (!extension_id ||
+      !IsValidMessagingSource(*process, endpoint_type, extension_id,
+                              source.port_context(),
+                              /*allow_unprivileged_context=*/false)) {
+    // No need to call ReceivedBadMessage here, because it will be called (when
+    // appropriate) within ValidateSourceContextAndExtractExtensionId() or
+    // IsValidMessagingSource().
+    return;
+  }
+
+  OpenChannelToDriverImpl(source, source_port_id, *extension_id,
+                          std::move(port), std::move(port_host));
+}
+
 }  // namespace extensions

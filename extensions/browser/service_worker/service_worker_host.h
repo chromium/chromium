@@ -126,6 +126,11 @@ class ServiceWorkerHost :
       mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
       mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
           port_host) override;
+  void OpenChannelToDriver(
+      const PortId& port_id,
+      mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+      mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+          port_host) override;
 
   // Sends a message to the service worker in the renderer to update its
   // permissions.

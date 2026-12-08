@@ -46,9 +46,14 @@
 #include "chrome/browser/extensions/api/passwords_private/passwords_private_event_router_factory.h"
 #include "chrome/browser/extensions/api/settings_overrides/settings_overrides_api.h"
 #include "chrome/browser/extensions/api/settings_private/settings_private_event_router_factory.h"
+#include "components/bidi_mapper/buildflags.h"
 #include "components/safe_browsing/buildflags.h"
 #include "extensions/browser/api/networking_private/networking_private_delegate_factory.h"
 #include "pdf/buildflags.h"
+
+#if BUILDFLAG(ENABLE_BIDI_MAPPER)
+#include "chrome/browser/extensions/api/driver/driver_connection_manager.h"
+#endif  // BUILDFLAG(ENABLE_BIDI_MAPPER)
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/extensions/api/safe_browsing_private/safe_browsing_private_event_router_factory.h"
@@ -120,6 +125,9 @@ void EnsureApiBrowserContextKeyedServiceFactoriesBuilt() {
   extensions::BrailleDisplayPrivateAPI::GetFactoryInstance();
 #if BUILDFLAG(IS_CHROMEOS)
   extensions::DocumentScanAPIHandler::GetFactoryInstance();
+#endif
+#if BUILDFLAG(ENABLE_BIDI_MAPPER)
+  extensions::DriverConnectionManager::GetFactoryInstance();
 #endif
   extensions::EnterpriseReportingPrivateEventRouterFactory::GetInstance();
 #if BUILDFLAG(IS_CHROMEOS)

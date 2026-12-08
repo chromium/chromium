@@ -14,6 +14,7 @@
 #include "chrome/renderer/extensions/api/identity_hooks_delegate.h"
 #include "chrome/renderer/extensions/api/notifications_native_handler.h"
 #include "chrome/renderer/extensions/api/tabs_hooks_delegate.h"
+#include "components/bidi_mapper/buildflags.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/renderer/bindings/api_bindings_system.h"
@@ -24,6 +25,10 @@
 #include "extensions/renderer/script_context.h"
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_BIDI_MAPPER)
+#include "chrome/renderer/extensions/api/driver_hooks_delegate.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_BIDI_MAPPER)
 
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
 #include "chrome/renderer/extensions/api/app_hooks_delegate.h"
@@ -101,6 +106,11 @@ void ChromeExtensionsRendererAPIProvider::AddBindingsSystemHooks(
     NativeExtensionBindingsSystem* bindings_system) const {
   // Bindings are stored in a map so the order of registration doesn't matter.
   APIBindingsSystem* bindings = bindings_system->api_system();
+#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_BIDI_MAPPER)
+  bindings->RegisterHooksDelegate("driver",
+                                  std::make_unique<DriverHooksDelegate>(
+                                      bindings_system->messaging_service()));
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_BIDI_MAPPER)
   bindings->RegisterHooksDelegate(
       "experimentalAiData",
       std::make_unique<ExperimentalAiDataHooksDelegate>());

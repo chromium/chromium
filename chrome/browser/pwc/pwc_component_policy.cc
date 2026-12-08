@@ -19,6 +19,7 @@ PwcComponentPolicy::NewWindowPolicy NewWindowPolicyForComponent(
     PrivilegedComponent component) {
   switch (component) {
     case PrivilegedComponent::kTestComponent:
+    case PrivilegedComponent::kBidiMapper:
       return PwcComponentPolicy::NewWindowPolicy::kDrop;
     case PrivilegedComponent::kGlic:
     case PrivilegedComponent::kGeic:
@@ -86,6 +87,16 @@ PwcComponentPolicy::ContentEnforcementForComponent(
     case PrivilegedComponent::kGeic:
       // Same conservative defaults as kGlic; the GEIC team can adjust these in
       // this security-reviewed file as the component's needs are established.
+      enforcement.disallow_service_worker_control = true;
+      enforcement.disallow_shared_workers = true;
+      return enforcement;
+    case PrivilegedComponent::kBidiMapper:
+      // Not read in production: kBidiMapper is registered solely to reserve a
+      // distinct feature_id. BidiMapperHostImpl lives in //components and
+      // creates its WebContents with WebContents::PrivilegedParams directly
+      // rather than via PrivilegedWebContents (see header comment). This arm
+      // exists for switch exhaustiveness and mirrors BidiMapperHostImpl's
+      // settings.
       enforcement.disallow_service_worker_control = true;
       enforcement.disallow_shared_workers = true;
       return enforcement;

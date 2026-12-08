@@ -3378,6 +3378,7 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
         switches::kEnableDistillabilityService,
         switches::kEnableNetBenchmarking,
         switches::kExtensionAiDataCollection,
+        switches::kExtensionDriverApi,
         switches::kExtensionExperimentalActor,
 #if BUILDFLAG(IS_CHROMEOS)
         chromeos::switches::
@@ -3404,6 +3405,7 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
         extensions::switches::kExtensionsOnChromeURLs,
         extensions::switches::kAllowlistedExtensionID,
         switches::kExtensionAiDataCollection,
+        switches::kExtensionDriverApi,
     };
 
     command_line->CopySwitchesFrom(browser_command_line, kSwitchNames);

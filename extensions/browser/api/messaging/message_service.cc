@@ -95,6 +95,12 @@ const char kReceivingEndDoesntExistError[] =
 const char kReceivingEndIncompatibleMessageSerializationFormat[] =
     "Could not establish connection. Receiving end uses different message "
     "serialization format.";
+const char kMissingDriverPermissionError[] =
+    "Access to driver API requires driver permission.";
+const char kDriverNoContextError[] = "The calling context is gone.";
+const char kDriverSandboxedContextError[] =
+    "Not available in sandboxed contexts.";
+const char kDriverNotAvailableError[] = "WebDriver BiDi is not available.";
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 const char kMissingPermissionError[] =
@@ -439,6 +445,18 @@ class MessageServiceFactory
     MessageService::Get(context)->OpenChannelToTab(
         GetEndpoint(context, source), source_port_id, tab_id, frame_id,
         document_id, channel_type, channel_name, std::move(port),
+        std::move(port_host));
+  }
+
+  void OpenChannelToDriver(
+      content::BrowserContext* context,
+      Source source,
+      const PortId& source_port_id,
+      mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+      mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+          port_host) override {
+    MessageService::Get(context)->OpenChannelToDriver(
+        GetEndpoint(context, source), source_port_id, std::move(port),
         std::move(port_host));
   }
 
@@ -842,6 +860,101 @@ void MessageService::OpenChannelToNativeAppImpl(
   opener_port->DispatchOnDisconnect(kNativeMessagingNotSupportedError);
 #endif  // !(BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+}
+
+void MessageService::OpenChannelToDriverImpl(
+    const ChannelEndpoint& source,
+    const PortId& source_port_id,
+    const ExtensionId& extension_id,
+    mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+    mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+        port_host) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  DCHECK(source_port_id.is_opener);
+
+  const ChannelId channel_id = source_port_id.GetChannelId();
+  if (!source.IsValid() || channels_.contains(channel_id) ||
+      pending_lazy_context_channels_.contains(channel_id) ||
+      pending_incognito_channels_.contains(channel_id)) {
+    return;
+  }
+
+  BrowserContext* source_context = source.browser_context();
+  DCHECK(
+      ExtensionsBrowserClient::Get()->IsSameContext(source_context, context_));
+  const Extension* extension = ExtensionRegistry::Get(source_context)
+                                   ->enabled_extensions()
+                                   .GetByID(extension_id);
+  if (!extension) {
+    return;
+  }
+
+  std::unique_ptr<ExtensionMessagePort> opener_port =
+      ExtensionMessagePort::CreateForEndpoint(
+          weak_factory_.GetWeakPtr(), source_port_id, extension->id(), source,
+          std::move(port), std::move(port_host));
+  if (!opener_port->IsValidPort()) {
+    return;
+  }
+
+  if (!extension->permissions_data()->HasAPIPermission(
+          mojom::APIPermissionID::kDriver)) {
+    opener_port->DispatchOnDisconnect(kMissingDriverPermissionError);
+    return;
+  }
+
+  if (source_port_id.serialization_format !=
+      mojom::SerializationFormat::kJson) {
+    opener_port->DispatchOnDisconnect(
+        kReceivingEndIncompatibleMessageSerializationFormat);
+    return;
+  }
+
+  content::RenderFrameHost* source_render_frame_host =
+      source.is_for_render_frame() ? source.GetRenderFrameHost() : nullptr;
+  if (source.is_for_render_frame() &&
+      (!source_render_frame_host ||
+       !source_render_frame_host->IsRenderFrameLive() ||
+       !source_render_frame_host->IsActive())) {
+    opener_port->DispatchOnDisconnect(kDriverNoContextError);
+    return;
+  }
+
+  // `ValidateSourceContextAndExtractExtensionId()` unwraps opaque origins to
+  // their extension precursor for legacy messaging compatibility
+  // (crbug.com/1407087), and HTML/CSP-sandboxed extension frames can still
+  // share the extension process with API bindings injected. Disconnect cleanly
+  // rather than killing an uncompromised renderer (manifest-sandboxed processes
+  // are already rejected as bad messages in `IsValidMessagingSource()`).
+  if (source_render_frame_host &&
+      source_render_frame_host->GetLastCommittedOrigin().opaque()) {
+    opener_port->DispatchOnDisconnect(kDriverSandboxedContextError);
+    return;
+  }
+
+  std::string error = kDriverNotAvailableError;
+  const PortId receiver_port_id = source_port_id.GetOppositePortId();
+  std::unique_ptr<MessagePort> receiver =
+      messaging_delegate_->CreateReceiverForDriver(
+          source_context, weak_factory_.GetWeakPtr(), extension->id(),
+          receiver_port_id, &error);
+  if (!receiver) {
+    opener_port->DispatchOnDisconnect(error);
+    return;
+  }
+
+  std::unique_ptr<MessageChannel> channel = std::make_unique<MessageChannel>();
+  channel->opener = std::move(opener_port);
+  channel->opener->OpenPort(source.port_context());
+  channel->receiver = std::move(receiver);
+
+  MaybeDisableBackForwardCacheForMessaging(source_render_frame_host);
+
+  // Keep the opener alive until the channel is closed.
+  channel->opener->set_should_have_strong_keepalive(true);
+  channel->opener->IncrementLazyKeepaliveCount(Activity::MESSAGE_PORT);
+
+  AddChannel(std::move(channel), receiver_port_id);
 }
 
 void MessageService::OpenChannelToTabImpl(

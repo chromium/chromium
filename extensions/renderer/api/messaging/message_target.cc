@@ -40,6 +40,10 @@ MessageTarget MessageTarget::ForNativeApp(
   return target;
 }
 
+MessageTarget MessageTarget::ForDriver() {
+  return MessageTarget(DRIVER);
+}
+
 MessageTarget::MessageTarget(MessageTarget&& other) = default;
 MessageTarget::MessageTarget(const MessageTarget& other) = default;
 MessageTarget::~MessageTarget() = default;

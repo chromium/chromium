@@ -46,6 +46,12 @@ class ChromeMessagingDelegate : public MessagingDelegate {
       bool allow_user_level,
       const SigningCertificates& android_certificates,
       std::string* error_out) override;
+  std::unique_ptr<MessagePort> CreateReceiverForDriver(
+      content::BrowserContext* source_context,
+      base::WeakPtr<MessagePort::ChannelDelegate> channel_delegate,
+      const ExtensionId& extension_id,
+      const PortId& receiver_port_id,
+      std::string* error_out) override;
   void QueryIncognitoConnectability(
       content::BrowserContext* context,
       const Extension* extension,

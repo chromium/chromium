@@ -279,6 +279,17 @@
     "channel": "stable",
     "extension_types": ["extension"]
   },
+  "driver": {
+    // Not restricted by channel: gated by both a command-line switch and a
+    // default-off feature flag.
+    "channel": "stable",
+    "command_line_switch": "extension-driver-api",
+    "extension_types": ["extension"],
+    "min_manifest_version": 3,
+    "feature_flag": "ChromeDriverExtensionApi",
+    // "desktop_android" is not supported.
+    "platforms": ["chromeos", "linux", "mac", "win"]
+  },
   "enterprise.deviceAttributes": [{
     "channel": "stable",
     "extension_types": ["extension", "platform_app"],

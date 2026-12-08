@@ -297,4 +297,19 @@ void ExtensionFrameHost::OpenChannelToTab(
       channel_type, channel_name, std::move(port), std::move(port_host));
 }
 
+void ExtensionFrameHost::OpenChannelToDriver(
+    const PortId& port_id,
+    mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+    mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+        port_host) {
+  content::RenderFrameHost& render_frame_host = receivers_.CurrentTargetFrame();
+  auto* process = render_frame_host.GetProcess();
+  TRACE_EVENT("extensions", "ExtensionFrameHost::OpenChannelToDriver",
+              ChromeTrackEvent::kRenderProcessHost, *process);
+
+  MessageServiceApi::GetMessageService()->OpenChannelToDriver(
+      render_frame_host.GetBrowserContext(), &render_frame_host, port_id,
+      std::move(port), std::move(port_host));
+}
+
 }  // namespace extensions

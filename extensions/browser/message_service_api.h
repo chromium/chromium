@@ -60,6 +60,13 @@ class MessageServiceApi {
       mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
       mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
           port_host) = 0;
+  virtual void OpenChannelToDriver(
+      content::BrowserContext* context,
+      Source source,
+      const PortId& source_port_id,
+      mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+      mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+          port_host) = 0;
 
   static MessageServiceApi* GetMessageService();
   static void SetMessageService(MessageServiceApi* message_service);

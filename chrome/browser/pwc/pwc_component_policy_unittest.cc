@@ -158,6 +158,7 @@ class PwcInsecureDevOriginTest : public testing::Test {
 TEST_F(PwcInsecureDevOriginTest, DeniedByDefault) {
   for (PrivilegedComponent component :
        {PrivilegedComponent::kGlic, PrivilegedComponent::kGeic,
+        PrivilegedComponent::kBidiMapper,
         PrivilegedComponent::kTestComponent}) {
     SCOPED_TRACE(static_cast<int>(component));
     EXPECT_TRUE(
@@ -170,6 +171,7 @@ TEST_F(PwcInsecureDevOriginTest, DeniedByDefault) {
 TEST_F(PwcInsecureDevOriginTest, AllowedWhenDelegateOptsIn) {
   for (PrivilegedComponent component :
        {PrivilegedComponent::kGlic, PrivilegedComponent::kGeic,
+        PrivilegedComponent::kBidiMapper,
         PrivilegedComponent::kTestComponent}) {
     SCOPED_TRACE(static_cast<int>(component));
     PwcComponentPolicy policy = MakePolicy<InsecureDevDelegate>(component);
@@ -240,6 +242,11 @@ TEST(PwcComponentPolicyTest, NewWindowPolicyIsFixedPerComponent) {
                                  MakeTestDelegate());
   EXPECT_EQ(glic_policy.new_window_policy(),
             PwcComponentPolicy::NewWindowPolicy::kOpenAsUnrelatedTab);
+
+  PwcComponentPolicy bidi_policy(PrivilegedComponent::kBidiMapper,
+                                 MakeTestDelegate());
+  EXPECT_EQ(bidi_policy.new_window_policy(),
+            PwcComponentPolicy::NewWindowPolicy::kDrop);
 }
 
 TEST(PwcComponentPolicyTest, ContentEnforcementBitsAreFixedPerComponent) {
@@ -252,6 +259,11 @@ TEST(PwcComponentPolicyTest, ContentEnforcementBitsAreFixedPerComponent) {
                                  MakeTestDelegate());
   EXPECT_TRUE(glic_policy.disallow_service_worker_control());
   EXPECT_TRUE(glic_policy.disallow_shared_workers());
+
+  PwcComponentPolicy bidi_policy(PrivilegedComponent::kBidiMapper,
+                                 MakeTestDelegate());
+  EXPECT_TRUE(bidi_policy.disallow_service_worker_control());
+  EXPECT_TRUE(bidi_policy.disallow_shared_workers());
 }
 
 TEST(PwcComponentPolicyTest, ContentFeatureIdIsDerivedFromComponent) {
@@ -259,13 +271,19 @@ TEST(PwcComponentPolicyTest, ContentFeatureIdIsDerivedFromComponent) {
                                  MakeTestDelegate());
   PwcComponentPolicy glic_policy(PrivilegedComponent::kGlic,
                                  MakeTestDelegate());
+  PwcComponentPolicy bidi_policy(PrivilegedComponent::kBidiMapper,
+                                 MakeTestDelegate());
   // The id is the enum value itself, so it is distinct per component by
   // construction and cannot drift from the component it names.
   EXPECT_EQ(test_policy.content_feature_id(),
             static_cast<int32_t>(PrivilegedComponent::kTestComponent));
   EXPECT_EQ(glic_policy.content_feature_id(),
             static_cast<int32_t>(PrivilegedComponent::kGlic));
+  EXPECT_EQ(bidi_policy.content_feature_id(),
+            static_cast<int32_t>(PrivilegedComponent::kBidiMapper));
   EXPECT_NE(test_policy.content_feature_id(), glic_policy.content_feature_id());
+  EXPECT_NE(bidi_policy.content_feature_id(), test_policy.content_feature_id());
+  EXPECT_NE(bidi_policy.content_feature_id(), glic_policy.content_feature_id());
 }
 
 }  // namespace

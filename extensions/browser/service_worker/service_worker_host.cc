@@ -411,6 +411,23 @@ void ServiceWorkerHost::OpenChannelToTab(
       std::move(port), std::move(port_host));
 }
 
+void ServiceWorkerHost::OpenChannelToDriver(
+    const PortId& port_id,
+    mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
+    mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
+        port_host) {
+  TRACE_EVENT("extensions", "ServiceWorkerHost::OpenChannelToDriver",
+              ChromeTrackEvent::kRenderProcessHost, *render_process_host_);
+  content::BrowserContext* browser_context = GetBrowserContext();
+  if (!browser_context) {
+    return;
+  }
+
+  MessageServiceApi::GetMessageService()->OpenChannelToDriver(
+      browser_context, worker_id_, port_id, std::move(port),
+      std::move(port_host));
+}
+
 void ServiceWorkerHost::Destroy() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 

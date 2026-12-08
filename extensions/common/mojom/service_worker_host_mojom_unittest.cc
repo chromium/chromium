@@ -101,6 +101,11 @@ class TestServiceWorkerHostImpl : public mojom::ServiceWorkerHost {
                         mojo::PendingAssociatedRemote<mojom::MessagePort> port,
                         mojo::PendingAssociatedReceiver<mojom::MessagePortHost>
                             port_host) override {}
+  void OpenChannelToDriver(
+      const PortId& port_id,
+      mojo::PendingAssociatedRemote<mojom::MessagePort> port,
+      mojo::PendingAssociatedReceiver<mojom::MessagePortHost> port_host)
+      override {}
 
  private:
   mojo::Receiver<mojom::ServiceWorkerHost> receiver_;

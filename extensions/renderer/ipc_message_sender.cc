@@ -263,6 +263,13 @@ class MainThreadIPCMessageSender : public IPCMessageSender {
 #endif
                 port_id, std::move(port), std::move(port_host));
         break;
+      case MessageTarget::DRIVER:
+        CHECK_EQ(mojom::ChannelType::kNative, channel_type);
+        ExtensionFrameHelper::Get(render_frame)
+            ->GetLocalFrameHost()
+            ->OpenChannelToDriver(port_id, std::move(port),
+                                  std::move(port_host));
+        break;
     }
   }
 
@@ -557,6 +564,13 @@ class WorkerThreadIPCMessageSender : public IPCMessageSender {
                 ConvertCertificatesForMojom(target.android_certificates),
 #endif
                 port_id, std::move(port), std::move(port_host));
+        break;
+      case MessageTarget::DRIVER:
+        CHECK_EQ(mojom::ChannelType::kNative, channel_type);
+        WorkerThreadDispatcher::GetServiceWorkerData()
+            ->GetServiceWorkerHost()
+            ->OpenChannelToDriver(port_id, std::move(port),
+                                  std::move(port_host));
         break;
     }
   }

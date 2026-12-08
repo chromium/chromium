@@ -22,6 +22,11 @@ enum class PrivilegedComponent {
   kGlic,
   // GEIC (see //chrome/browser/geic).
   kGeic,
+  // WebDriver BiDi mapper for the chrome.driver extensions API (see
+  // //components/bidi_mapper). Uses WebContents::PrivilegedParams directly
+  // rather than PrivilegedWebContents; registered here to claim a distinct
+  // feature_id.
+  kBidiMapper,
 };
 
 // Supplies a component's origin allowlists. Implemented by the blessed

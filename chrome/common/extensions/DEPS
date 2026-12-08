@@ -19,4 +19,7 @@ specific_include_rules = {
      "+ash/webui/os_feedback_ui/url_constants.h",
      "+services/network/public/mojom/cors_origin_pattern.mojom.h",
   ],
+  "driver_permission_unittest\\.cc": [
+    "+components/bidi_mapper/features.h",
+  ],
 }

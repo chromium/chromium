@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/bidi_mapper/buildflags.gni")
 import("//extensions/buildflags/buildflags.gni")
 import("//tools/json_schema_compiler/json_features.gni")
 
@@ -224,6 +225,11 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
   ]
+
+  if (enable_extensions && enable_bidi_mapper) {
+    sources += [ "permissions/driver_permission_unittest.cc" ]
+    deps += [ "//components/bidi_mapper:features" ]
+  }
 }
 
 json_features("extension_features_unittest") {
