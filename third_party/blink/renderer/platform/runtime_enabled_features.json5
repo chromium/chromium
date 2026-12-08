@@ -7395,10 +7395,6 @@
       status: "stable",
     },
     {
-      name: "SvgUseNestedResourceDocuments",
-      status: "stable",
-    },
-    {
       name: "SyncCrossDocumentAnimationTiming",
       status: "stable",
     },

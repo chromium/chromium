@@ -730,9 +730,7 @@ KURL ImageLoader::ImageSourceToKURL(AtomicString image_source_url) const {
       // Resolve the URL using the originating document, which can be different
       // if this element was sourced from a (SVG <use>) resource document.
       const Document& resolver_document =
-          RuntimeEnabledFeatures::SvgUseNestedResourceDocumentsEnabled()
-              ? element_->OriginatingTreeScope().GetDocument()
-              : document;
+          element_->OriginatingTreeScope().GetDocument();
       url = resolver_document.CompleteURL(stripped_image_source_url);
     }
   }

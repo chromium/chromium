@@ -131,10 +131,7 @@ SVGResourceDocumentContent::UpdateDocument(scoped_refptr<SharedBuffer> data,
   url_ = request_url;
   auto* chrome_client = MakeGarbageCollected<ChromeClient>(this);
   document_host_ = MakeGarbageCollected<IsolatedSVGDocumentHost>(
-      *chrome_client, *agent_group_scheduler_, std::move(data),
-      RuntimeEnabledFeatures::SvgUseNestedResourceDocumentsEnabled()
-          ? request_url
-          : NullUrl(),
+      *chrome_client, *agent_group_scheduler_, std::move(data), request_url,
       BindOnce(&SVGResourceDocumentContent::AsyncLoadingFinished,
                WrapWeakPersistent(this)),
       /* inherited_settings */ nullptr, /* inherited_color_maps */ nullptr,
