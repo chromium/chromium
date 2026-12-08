@@ -90,13 +90,6 @@ class TestFlowControllerMixin : public BaseFlowController,
 
   void CancelSigninFlow() override { NOTREACHED(); }
 
-  void PickProfile(
-      const base::FilePath& profile_path,
-      ProfilePicker::ProfilePickingArgs args,
-      base::OnceCallback<void(bool)> pick_profile_complete_callback) override {
-    NOTREACHED();
-  }
-
   ProfileManagementFlowController::Step step_;
   ProfileManagementStepTestView::StepControllerFactory step_controller_factory_;
   base::OnceClosure initial_step_load_finished_closure_;

@@ -9,6 +9,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
+#include "chrome/browser/ui/profiles/profile_picker_flow_delegate.h"
 #include "chrome/browser/ui/views/profiles/profile_management_flow_controller_impl.h"
 #include "chrome/browser/ui/views/profiles/profile_management_types.h"
 #include "chrome/browser/ui/views/profiles/profile_picker_web_contents_host.h"
@@ -28,7 +29,8 @@ namespace signin {
 enum class DeviceSignalsDisclaimerResult;
 }
 
-class ProfilePickerFlowController : public ProfileManagementFlowControllerImpl {
+class ProfilePickerFlowController : public ProfileManagementFlowControllerImpl,
+                                    public ProfilePickerFlowDelegate {
  public:
   ProfilePickerFlowController(ProfilePickerWebContentsHost* host,
                               ClearHostClosure clear_host_callback,
@@ -37,35 +39,30 @@ class ProfilePickerFlowController : public ProfileManagementFlowControllerImpl {
                               const std::string& initial_email = std::string());
   ~ProfilePickerFlowController() override;
 
-  void Init() override;
-
-  void SwitchToSignIn(ProfilePicker::ProfileInfo profile_info,
-                      StepSwitchFinishedCallback switch_finished_callback);
-
-  void SwitchToReauth(
-      Profile* profile,
-      StepSwitchFinishedCallback switch_finished_callback,
-      base::OnceCallback<void(const ForceSigninUIError&)> on_error_callback);
-
-  void CancelSigninFlow() override;
-
-  void ConfirmProfileSwitchToLockedProfile(
-      const base::FilePath& profile_path) override;
-
-  std::u16string GetFallbackAccessibleWindowTitle() const override;
-
-  void OnWindowClosing() override;
-
-  // Switch to the flow that is shown when the user decides to create a profile
-  // without signing in.
-  void SwitchToSignedOutPostIdentityFlow(Profile* profile);
-
   // ProfileManagementFlowControllerImpl:
+  void Init() override;
+  void CancelSigninFlow() override;
+  std::u16string GetFallbackAccessibleWindowTitle() const override;
+  void OnWindowClosing() override;
   void ShowSigninError(Profile* profile, const SigninUIError& error) override;
+
+  // ProfilePickerFlowDelegate:
   void PickProfile(
       const base::FilePath& profile_path,
       ProfilePicker::ProfilePickingArgs args,
       base::OnceCallback<void(bool)> pick_profile_complete_callback) override;
+  void SwitchToSignIn(
+      ProfilePicker::ProfileInfo profile_info,
+      base::OnceCallback<void(bool)> switch_finished_callback) override;
+  void SwitchToReauth(Profile* profile,
+                      base::OnceCallback<void(bool)> switch_finished_callback,
+                      base::OnceCallback<void(const ForceSigninUIError&)>
+                          on_error_callback) override;
+  void SwitchToSignedOutPostIdentityFlow(
+      std::optional<SkColor> profile_color) override;
+  void CancelSignInFlow() override;
+  void ConfirmProfileSwitchToLockedProfile(
+      const base::FilePath& profile_path) override;
 
  protected:
   // ProfileManagementFlowControllerImpl
@@ -73,6 +70,9 @@ class ProfilePickerFlowController : public ProfileManagementFlowControllerImpl {
       PostHostClearedCallback post_host_cleared_callback) override;
 
  private:
+  void OnLocalProfileInitialized(std::optional<SkColor> profile_color,
+                                 Profile* profile);
+
   void OnReauthCompleted(
       Profile* profile,
       base::OnceCallback<void(const ForceSigninUIError&)> on_error_callback,
@@ -141,6 +141,8 @@ class ProfilePickerFlowController : public ProfileManagementFlowControllerImpl {
   std::string initial_email_;
 
   bool signals_disclaimer_result_recorded_ = false;
+
+  ProfilePickerFlowDelegate::ScopedBinding flow_delegate_binding_;
 
   base::WeakPtrFactory<ProfilePickerFlowController> weak_ptr_factory_{this};
 };

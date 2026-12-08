@@ -25,6 +25,7 @@
 class ScopedProfileKeepAlive;
 
 class ForceSigninUIError;
+class ProfilePickerFlowDelegate;
 class SigninUIError;
 
 // These values are persisted to logs. Entries should not be renumbered and
@@ -215,6 +216,10 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
   // Filters out profiles that are not eligible to be shown: e.g. omitted
   // profiles and glic ineligible profiles if applicable.
   std::vector<ProfileAttributesEntry*> GetProfilesAttributesForDisplay();
+
+  // Returns the flow delegate bound to this handler's `WebContents`, or
+  // `nullptr` if none is bound.
+  ProfilePickerFlowDelegate* GetFlowDelegate();
 
   const Version version_;
 

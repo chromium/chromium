@@ -81,10 +81,6 @@ class FirstRunFlowController : public ProfileManagementFlowControllerImpl {
   // ProfileManagementFlowControllerImpl:
   void Init() override;
   void CancelSigninFlow() override;
-  void PickProfile(
-      const base::FilePath& profile_path,
-      ProfilePicker::ProfilePickingArgs args,
-      base::OnceCallback<void(bool)> pick_profile_complete_callback) override;
   void ShowSigninError(Profile* profile, const SigninUIError& error) override;
   ProfilePickerToolbar::Builder CreateToolbarBuilder() override;
 

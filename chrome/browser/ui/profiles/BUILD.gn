@@ -40,6 +40,7 @@ source_set("profiles") {
       "profile_customization_synced_theme_waiter.h",
       "profile_customization_util.h",
       "profile_picker.h",
+      "profile_picker_flow_delegate.h",
     ]
 
     public_deps += [
@@ -101,10 +102,12 @@ source_set("impl") {
       "profile_customization_synced_theme_waiter.cc",
       "profile_customization_util.cc",
       "profile_picker.cc",
+      "profile_picker_flow_delegate.cc",
     ]
     deps += [
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/startup",
+      "//content/public/browser",
     ]
 
     if (enable_dice_support) {
@@ -213,9 +216,11 @@ source_set("unit_tests") {
   if (is_win || is_mac || is_linux) {
     sources += [
       "profile_customization_util_unittest.cc",
+      "profile_picker_flow_delegate_unittest.cc",
       "profile_picker_unittest.cc",
     ]
     deps += [
+      "//base/test:test_support",
       "//chrome/browser/signin",
       "//chrome/browser/sync",
       "//chrome/browser/ui:ui_features",
@@ -224,6 +229,7 @@ source_set("unit_tests") {
       "//components/signin/public/identity_manager",
       "//components/signin/public/identity_manager:test_support",
       "//components/sync:test_support",
+      "//testing/gmock",
     ]
   }
 }

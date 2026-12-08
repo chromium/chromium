@@ -24,6 +24,7 @@
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
+#include "chrome/browser/ui/profiles/profile_picker_flow_delegate.h"
 #include "chrome/browser/ui/webui/signin/signin_ui_error.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/profile_waiter.h"
@@ -965,4 +966,156 @@ TEST_F(ProfilePickerHandlerOmniboxEverywhereVersionTest,
   web_ui()->HandleReceivedMessage("cancelProfileSwitch", base::ListValue());
 
   EXPECT_TRUE(web_ui()->call_data().empty());
+}
+
+namespace {
+
+class MockProfilePickerFlowDelegate : public ProfilePickerFlowDelegate {
+ public:
+  MOCK_METHOD(void,
+              PickProfile,
+              (const base::FilePath& profile_path,
+               ProfilePicker::ProfilePickingArgs args,
+               base::OnceCallback<void(bool)> pick_profile_complete_callback),
+              (override));
+  MOCK_METHOD(void,
+              SwitchToSignIn,
+              (ProfilePicker::ProfileInfo profile_info,
+               base::OnceCallback<void(bool)> switch_finished_callback),
+              (override));
+  MOCK_METHOD(
+      void,
+      SwitchToReauth,
+      (Profile * profile,
+       base::OnceCallback<void(bool)> switch_finished_callback,
+       base::OnceCallback<void(const ForceSigninUIError&)> on_error_callback),
+      (override));
+  MOCK_METHOD(void,
+              SwitchToSignedOutPostIdentityFlow,
+              (std::optional<SkColor> profile_color),
+              (override));
+  MOCK_METHOD(void, CancelSignInFlow, (), (override));
+  MOCK_METHOD(void,
+              ConfirmProfileSwitchToLockedProfile,
+              (const base::FilePath& profile_path),
+              (override));
+};
+
+}  // namespace
+
+TEST_F(ProfilePickerHandlerTest, DispatchesActionsToBoundFlowDelegate) {
+  ProfileAttributesEntry* unlocked_entry =
+      CreateTestingProfile("UnlockedProfile");
+  ProfileAttributesEntry* locked_entry = CreateTestingProfile("LockedProfile");
+  ProfileAttributesEntry* fresh_locked_entry =
+      CreateTestingProfile("FreshLockedProfile");
+  ProfileAttributesEntry* reauth_entry = CreateTestingProfile("ReauthProfile");
+  InitializeMainViewAndVerifyProfileList(
+      {fresh_locked_entry, locked_entry, reauth_entry, unlocked_entry});
+  web_ui()->ClearTrackedCalls();
+
+  // Without a bound delegate, flow messages are safe no-ops and do not record
+  // profile launch metrics.
+  ASSERT_EQ(
+      ProfilePickerFlowDelegate::FromWebContents(web_ui()->GetWebContents()),
+      nullptr);
+  {
+    base::HistogramTester histogram_tester;
+    base::ListValue args;
+    args.Append(base::Value());
+    web_ui()->HandleReceivedMessage("selectNewAccount", args);
+    web_ui()->HandleReceivedMessage("continueWithoutAccount", args);
+    web_ui()->HandleReceivedMessage("cancelProfileSwitch", base::ListValue());
+    ASSERT_TRUE(web_ui()->call_data().empty());
+    histogram_tester.ExpectTotalCount("ProfilePicker.UserAction", 0);
+  }
+
+  testing::StrictMock<MockProfilePickerFlowDelegate> delegate;
+  ProfilePickerFlowDelegate::ScopedBinding binding(web_ui()->GetWebContents(),
+                                                   &delegate);
+
+  // `launchSelectedProfile` routes to `PickProfile`.
+  EXPECT_CALL(delegate,
+              PickProfile(unlocked_entry->GetPath(), testing::_, testing::_));
+  {
+    base::ListValue args;
+    args.Append(base::FilePathToValue(unlocked_entry->GetPath()));
+    web_ui()->HandleReceivedMessage("launchSelectedProfile", args);
+  }
+
+  // `launchGuestProfile` routes to `PickProfile` for the guest path.
+  EXPECT_CALL(delegate, PickProfile(ProfileManager::GetGuestProfilePath(),
+                                    testing::_, testing::_));
+  web_ui()->HandleReceivedMessage("launchGuestProfile", base::ListValue());
+
+  // `selectNewAccount` routes to `SwitchToSignIn`.
+  EXPECT_CALL(delegate,
+              SwitchToSignIn(ProfilePicker::ProfileInfo(
+                                 std::optional<SkColor>(SK_ColorBLUE)),
+                             testing::_));
+  {
+    base::ListValue args;
+    args.Append(static_cast<int>(SK_ColorBLUE));
+    web_ui()->HandleReceivedMessage("selectNewAccount", args);
+  }
+
+  // `continueWithoutAccount` routes to `SwitchToSignedOutPostIdentityFlow`.
+  EXPECT_CALL(delegate, SwitchToSignedOutPostIdentityFlow(
+                            std::optional<SkColor>(SK_ColorGREEN)));
+  {
+    base::ListValue args;
+    args.Append(static_cast<int>(SK_ColorGREEN));
+    web_ui()->HandleReceivedMessage("continueWithoutAccount", args);
+  }
+
+  // `confirmProfileSwitch` routes to `PickProfile` for unlocked profiles and
+  // `ConfirmProfileSwitchToLockedProfile` for locked profiles.
+  EXPECT_CALL(delegate,
+              PickProfile(unlocked_entry->GetPath(), testing::_, testing::_));
+  {
+    base::ListValue args;
+    args.Append(base::FilePathToValue(unlocked_entry->GetPath()));
+    web_ui()->HandleReceivedMessage("confirmProfileSwitch", args);
+  }
+
+  signin_util::ScopedForceSigninSetterForTesting force_signin_setter{true};
+  locked_entry->SetActiveTimeToNow();
+  locked_entry->LockForceSigninProfile(true);
+  EXPECT_CALL(delegate,
+              ConfirmProfileSwitchToLockedProfile(locked_entry->GetPath()));
+  {
+    base::ListValue args;
+    args.Append(base::FilePathToValue(locked_entry->GetPath()));
+    web_ui()->HandleReceivedMessage("confirmProfileSwitch", args);
+  }
+
+  // Launching a never-active locked profile routes to `SwitchToSignIn` with the
+  // profile path.
+  ASSERT_TRUE(fresh_locked_entry->GetActiveTime().is_null());
+  fresh_locked_entry->LockForceSigninProfile(true);
+  EXPECT_CALL(
+      delegate,
+      SwitchToSignIn(ProfilePicker::ProfileInfo(fresh_locked_entry->GetPath()),
+                     testing::_));
+  {
+    base::ListValue args;
+    args.Append(base::FilePathToValue(fresh_locked_entry->GetPath()));
+    web_ui()->HandleReceivedMessage("launchSelectedProfile", args);
+  }
+
+  // Loading a signed-in locked profile for reauth routes to `SwitchToReauth`.
+  Profile* reauth_profile =
+      profile_manager()->profile_manager()->GetProfileByPath(
+          reauth_entry->GetPath());
+  ASSERT_TRUE(reauth_profile);
+  reauth_entry->SetActiveTimeToNow();
+  reauth_entry->SetAuthInfo(GaiaId("gaia_id"), u"reauth@gmail.com",
+                            /*is_consented_primary_account=*/false);
+  reauth_entry->LockForceSigninProfile(true);
+  EXPECT_CALL(delegate, SwitchToReauth(reauth_profile, testing::_, testing::_));
+  CallOnProfileLoadedForSwitchToReauth(reauth_profile);
+
+  // `cancelProfileSwitch` routes to `CancelSignInFlow`.
+  EXPECT_CALL(delegate, CancelSignInFlow());
+  web_ui()->HandleReceivedMessage("cancelProfileSwitch", base::ListValue());
 }

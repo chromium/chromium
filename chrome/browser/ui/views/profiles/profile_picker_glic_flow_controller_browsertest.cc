@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/profiles/profile_picker_glic_flow_controller.h"
 
+#include <memory>
+
 #include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/mock_callback.h"
@@ -20,6 +22,7 @@
 #include "chrome/test/base/profile_destruction_waiter.h"
 #include "chrome/test/base/profile_waiter.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -29,9 +32,23 @@ class ProfilePickerGlicFlowControllerBrowserTest : public InProcessBrowserTest {
   ProfilePickerGlicFlowControllerBrowserTest() = default;
   ~ProfilePickerGlicFlowControllerBrowserTest() override = default;
 
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    picker_contents_ = content::WebContents::Create(
+        content::WebContents::CreateParams(browser()->GetProfile()));
+    ON_CALL(host_, GetPickerContents())
+        .WillByDefault(testing::Return(picker_contents_.get()));
+  }
+
+  void TearDownOnMainThread() override {
+    picker_contents_.reset();
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
   testing::NiceMock<MockProfilePickerWebContentsHost>* host() { return &host_; }
 
  private:
+  std::unique_ptr<content::WebContents> picker_contents_;
   testing::NiceMock<MockProfilePickerWebContentsHost> host_;
 };
 

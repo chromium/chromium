@@ -32,7 +32,8 @@ ProfilePickerOmniboxEverywhereFlowController::
           host,
           std::move(clear_host_callback),
           /*flow_type_string=*/"OmniboxEverywhereFlow"),
-      picked_profile_callback_(std::move(picked_profile_callback)) {
+      picked_profile_callback_(std::move(picked_profile_callback)),
+      flow_delegate_binding_(host->GetPickerContents(), this) {
   CHECK(picked_profile_callback_);
 }
 

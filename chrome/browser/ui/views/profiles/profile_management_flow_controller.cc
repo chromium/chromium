@@ -138,9 +138,6 @@ void ProfileManagementFlowController::OnReloadRequested() {
   initialized_steps_.at(flow_tracker_.tracked_step())->OnReloadRequested();
 }
 
-void ProfileManagementFlowController::ConfirmProfileSwitchToLockedProfile(
-    const base::FilePath& profile_path) {}
-
 ProfilePickerToolbar::Builder
 ProfileManagementFlowController::CreateToolbarBuilder() {
   return ProfilePickerToolbar::Builder(base::BindRepeating(

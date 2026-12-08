@@ -241,6 +241,7 @@ class ProfilePicker {
   // - A file path for an existing profile.
   using ProfileInfo = std::variant<std::optional<SkColor>, base::FilePath>;
 
+  // TODO(crbug.com/40237338): Remove once all callers are migrated.
   // Starts the sign-in flow. The layout of the window gets updated for the
   // sign-in flow while the profiles are created/loaded.
   // The sign in flow can be triggered for a new or existing profile.
@@ -259,6 +260,7 @@ class ProfilePicker {
       ProfileInfo profile_info,
       base::OnceCallback<void(bool)> switch_finished_callback);
 
+  // TODO(crbug.com/40237338): Remove once all callers are migrated.
   // Starts the reauth for the existing primary account in the given `profile`.
   // The flow will remain within the profile picker. The reauth is expected to
   // be done only on the primary account, if done on another one (the UI may
@@ -277,6 +279,7 @@ class ProfilePicker {
       base::OnceCallback<void(bool)> switch_finished_callback,
       base::OnceCallback<void(const ForceSigninUIError&)> on_error_callback);
 
+  // TODO(crbug.com/40237338): Remove once all callers are migrated.
   // Switch to the flow that comes when the user decides to create a profile
   // without signing in. Ignored if the picker is not currently on the main
   // picker step.
@@ -296,6 +299,7 @@ class ProfilePicker {
     bool exit_flow_after_profile_picked = true;
   };
 
+  // TODO(crbug.com/40237338): Remove once all callers are migrated.
   // Picks the profile with `profile_path`.
   // `pick_profile_complete_callback` will be called when a browser is opened
   // with the profile associated with `profile_path`, the boolean parameter
@@ -305,12 +309,14 @@ class ProfilePicker {
       ProfilePickingArgs args,
       base::OnceCallback<void(bool)> pick_profile_complete_callback);
 
+  // TODO(crbug.com/40237338): Remove once all callers are migrated.
   // Cancel the sign-in flow and returns back to the main picker screen (if
   // the original EntryPoint was to open the picker). Ignored if not currently
   // in the sign-in flow. This will delete the profile previously created for
   // the signed-in flow.
   static void CancelSignInFlow();
 
+  // TODO(crbug.com/40237338): Remove once all callers are migrated.
   // Resets the sign-in flow from the profile-switch screen back to the main
   // picker view, cleaning up the temporary sign-in profile, and runs the
   // locked-profile launch flow (reauth, fresh sign-in, or error dialog) for

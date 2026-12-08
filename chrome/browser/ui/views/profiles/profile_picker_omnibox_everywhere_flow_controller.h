@@ -7,6 +7,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/ui/profiles/profile_picker_flow_delegate.h"
 #include "chrome/browser/ui/views/profiles/profile_management_flow_controller.h"
 
 class Profile;
@@ -14,7 +15,8 @@ class Profile;
 // Profile management flow controller that runs the Omnibox Everywhere version
 // of the Profile Picker.
 class ProfilePickerOmniboxEverywhereFlowController
-    : public ProfileManagementFlowController {
+    : public ProfileManagementFlowController,
+      public ProfilePickerFlowDelegate {
  public:
   ProfilePickerOmniboxEverywhereFlowController(
       ProfilePickerWebContentsHost* host,
@@ -24,6 +26,8 @@ class ProfilePickerOmniboxEverywhereFlowController
 
   // ProfileManagementFlowController:
   void Init() override;
+
+  // ProfilePickerFlowDelegate:
   void PickProfile(
       const base::FilePath& profile_path,
       ProfilePicker::ProfilePickingArgs args,
@@ -40,6 +44,8 @@ class ProfilePickerOmniboxEverywhereFlowController
   void Clear();
 
   base::OnceCallback<void(Profile*)> picked_profile_callback_;
+
+  ProfilePickerFlowDelegate::ScopedBinding flow_delegate_binding_;
 
   base::WeakPtrFactory<ProfilePickerOmniboxEverywhereFlowController>
       weak_ptr_factory_{this};

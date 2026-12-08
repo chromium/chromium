@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_PROFILES_PROFILE_PICKER_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_PROFILES_PROFILE_PICKER_VIEW_H_
 
-#include <optional>
 #include <variant>
 
 #include "base/functional/callback_forward.h"
@@ -33,7 +32,6 @@ class ProfilePickerToolbar;
 class Profile;
 class ScopedProfileKeepAlive;
 class ProfileManagementFlowController;
-class ProfilePickerFlowController;
 class ProfilePickerFeaturePromoController;
 class ForceSigninUIError;
 class SigninUIError;
@@ -208,31 +206,6 @@ class ProfilePickerView
   // first time `ShowScreen()`.
   void FinishInit();
 
-  // Switch to the flow that comes when the user decides to create a profile
-  // without signing in.
-  // `profile_color` is the profile's color. It is undefined for the default
-  // theme.
-  void SwitchToSignedOutPostIdentityFlow(std::optional<SkColor> profile_color);
-
-  // Callback used when the profile is created in the signed out flow.
-  void OnLocalProfileInitialized(std::optional<SkColor> profile_color,
-                                 Profile* profile);
-
-  // Switches the layout to the sign-in screen (and creates a new profile or
-  // load an existing one based on the `profile_info` content).
-  void SwitchToSignIn(ProfilePicker::ProfileInfo profile_info,
-                      StepSwitchFinishedCallback switch_finished_callback);
-
-  // Switches the profile picker layout to display the reauth page to the main
-  // account of the given `profile` if needed. On success the `profile` is
-  // unlocked and a browser is opend. On failure the user is redirected to the
-  // profile picker main page with an popup error dialog displayed through
-  // `on_error_callback`.
-  void SwitchToReauth(
-      Profile* profile,
-      StepSwitchFinishedCallback switch_finished_callback,
-      base::OnceCallback<void(const ForceSigninUIError&)> on_error_callback);
-
   // Builds the views hierarchy.
   void BuildLayout();
 
@@ -243,8 +216,6 @@ class ProfilePickerView
   // Register basic keyboard accelerators such as closing the window (Alt-F4
   // on Windows).
   void ConfigureAccelerators();
-
-  ProfilePickerFlowController* GetProfilePickerFlowController() const;
 
   // Returns a closure that can be executed to clear (see
   // `ProfilePickerView::Clear()`) the view. Uses a weak pointer internally, so

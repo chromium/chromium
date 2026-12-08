@@ -21,10 +21,6 @@ class Profile;
 class ProfileManagementStepController;
 class ProfilePickerWebContentsHost;
 
-namespace base {
-class FilePath;
-}
-
 // Represents an abstract user facing flow related to profile management.
 //
 // A profile management flow is made of a series of steps, implemented as
@@ -121,24 +117,10 @@ class ProfileManagementFlowController
   // open the picker).
   virtual void CancelSigninFlow() = 0;
 
-  // Resets the sign-in flow from the profile-switch screen back to the main
-  // picker screen and triggers the locked-profile launch flow for
-  // `profile_path`. No-op for flows that do not support the profile-switch
-  // screen.
-  virtual void ConfirmProfileSwitchToLockedProfile(
-      const base::FilePath& profile_path);
-
   // Creates and configures the native toolbar builder with flow-specific
   // buttons. Overrides in subclasses should retrieve the builder from the base
   // class first to inherit common configurations (e.g. the back button).
   virtual ProfilePickerToolbar::Builder CreateToolbarBuilder();
-
-  // Picks the profile with `profile_path`.
-  // `pick_profile_complete_callback` will be called on profile load.
-  virtual void PickProfile(
-      const base::FilePath& profile_path,
-      ProfilePicker::ProfilePickingArgs args,
-      base::OnceCallback<void(bool)> pick_profile_complete_callback) = 0;
 
   // Clears the current state and reset it to the initial state that shows the
   // main screen. When calling this function the state should not be the

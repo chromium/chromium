@@ -1080,13 +1080,6 @@ void FirstRunFlowController::CancelSigninFlow() {
   HandleIdentityStepsCompleted(profile_, PostHostClearedCallback());
 }
 
-void FirstRunFlowController::PickProfile(
-    const base::FilePath& profile_path,
-    ProfilePicker::ProfilePickingArgs args,
-    base::OnceCallback<void(bool)> pick_profile_complete_callback) {
-  NOTREACHED() << "FRE is not expected to handle this flow";
-}
-
 bool FirstRunFlowController::PreFinishWithBrowser() {
   CHECK(first_run_exited_callback_, base::NotFatalUntil::M162);
   std::move(first_run_exited_callback_)

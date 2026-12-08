@@ -8,6 +8,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
+#include "chrome/browser/ui/profiles/profile_picker_flow_delegate.h"
 #include "chrome/browser/ui/views/profiles/profile_management_flow_controller.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 
@@ -17,6 +18,7 @@ class Profile;
 // Profile Picker.
 class ProfilePickerGlicFlowController
     : public ProfileManagementFlowController,
+      public ProfilePickerFlowDelegate,
       public signin::IdentityManager::Observer {
  public:
   // `picked_profile_callback` will always be called, and may be called with
@@ -34,6 +36,8 @@ class ProfilePickerGlicFlowController
 
   // ProfileManagementFlowController:
   void Init() override;
+
+  // ProfilePickerFlowDelegate:
   // Loads the profile with `profile_path` asynchronously then attempts to run
   // the `picked_profile_callback_` callback with the loaded profile.
   // `args` are actually not used in this implementation.
@@ -72,6 +76,8 @@ class ProfilePickerGlicFlowController
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
+
+  ProfilePickerFlowDelegate::ScopedBinding flow_delegate_binding_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_PROFILES_PROFILE_PICKER_GLIC_FLOW_CONTROLLER_H_
