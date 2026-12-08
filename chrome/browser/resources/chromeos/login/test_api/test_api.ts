@@ -346,20 +346,74 @@ class FingerprintScreenTester extends ScreenElementApi {
 }
 
 class AiIntroScreenTester extends ScreenElementApi {
+  private shouldSkipReceived: boolean;
+  private shouldBeSkipped: boolean;
+
   constructor() {
     super('ai-intro');
+    this.shouldSkipReceived = false;
+    this.shouldBeSkipped = false;
   }
+
+  requestShouldSkip(): void {
+    sendWithPromise<boolean>('OobeTestApi.getShouldSkipAiIntro')
+        .then(shouldBeSkipped => this.setShouldBeSkipped(shouldBeSkipped));
+  }
+
+  private setShouldBeSkipped(shouldBeSkipped: boolean): void {
+    this.shouldSkipReceived = true;
+    this.shouldBeSkipped = shouldBeSkipped;
+  }
+
+  isShouldSkipReceived(): boolean {
+    return this.shouldSkipReceived;
+  }
+
   override shouldSkip(): boolean {
-    return loadTimeData.getBoolean('testapi_shouldSkipAiIntro');
+    // The screen answers for the user being onboarded, so the value computed
+    // at page load only holds if that user had already signed in by then.
+    // The loadTimeData half stays until the tests call requestShouldSkip()
+    // first.
+    // TODO(crbug.com/585125918): Assert isShouldSkipReceived() and drop it.
+    return this.shouldSkipReceived ?
+        this.shouldBeSkipped :
+        loadTimeData.getBoolean('testapi_shouldSkipAiIntro');
   }
 }
 
 class GeminiIntroScreenTester extends ScreenElementApi {
+  private shouldSkipReceived: boolean;
+  private shouldBeSkipped: boolean;
+
   constructor() {
     super('gemini-intro');
+    this.shouldSkipReceived = false;
+    this.shouldBeSkipped = false;
   }
+
+  requestShouldSkip(): void {
+    sendWithPromise<boolean>('OobeTestApi.getShouldSkipGeminiIntro')
+        .then(shouldBeSkipped => this.setShouldBeSkipped(shouldBeSkipped));
+  }
+
+  private setShouldBeSkipped(shouldBeSkipped: boolean): void {
+    this.shouldSkipReceived = true;
+    this.shouldBeSkipped = shouldBeSkipped;
+  }
+
+  isShouldSkipReceived(): boolean {
+    return this.shouldSkipReceived;
+  }
+
   override shouldSkip(): boolean {
-    return loadTimeData.getBoolean('testapi_shouldSkipGeminiIntro');
+    // The screen answers for the user being onboarded, so the value computed
+    // at page load only holds if that user had already signed in by then.
+    // The loadTimeData half stays until the tests call requestShouldSkip()
+    // first.
+    // TODO(crbug.com/585125918): Assert isShouldSkipReceived() and drop it.
+    return this.shouldSkipReceived ?
+        this.shouldBeSkipped :
+        loadTimeData.getBoolean('testapi_shouldSkipGeminiIntro');
   }
 }
 

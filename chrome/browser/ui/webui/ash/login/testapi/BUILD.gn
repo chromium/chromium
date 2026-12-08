@@ -57,6 +57,8 @@ source_set("browser_tests") {
     "//chrome/browser/ui/ash/login",
     "//chrome/browser/ui/webui/ash/login",
     "//chromeos/ash/components/hid_detection:test_support",
+    "//components/account_id",
     "//content/test:test_support",
+    "//google_apis",
   ]
 }

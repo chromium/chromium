@@ -2,19 +2,24 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_login_pref_names.h"
 #include "ash/constants/ash_switches.h"
 #include "base/check_deref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_chromeos_version_info.h"
+#include "base/test/scoped_feature_list.h"
+#include "chrome/browser/ash/login/oobe_screen.h"
 #include "chrome/browser/ash/login/screens/hid_detection_screen.h"
 #include "chrome/browser/ash/login/startup_utils.h"
 #include "chrome/browser/ash/login/test/cryptohome_mixin.h"
 #include "chrome/browser/ash/login/test/login_manager_mixin.h"
 #include "chrome/browser/ash/login/test/oobe_base_test.h"
+#include "chrome/browser/ash/login/test/oobe_screen_exit_waiter.h"
 #include "chrome/browser/ash/login/test/oobe_screen_waiter.h"
 #include "chrome/browser/ash/login/test/test_condition_waiter.h"
+#include "chrome/browser/ash/login/test/user_policy_mixin.h"
 #include "chrome/browser/ash/login/wizard_context.h"
 #include "chrome/browser/ash/policy/enrollment/enrollment_requisition_manager.h"
 #include "chrome/browser/browser_process.h"
@@ -25,8 +30,10 @@
 #include "chrome/browser/ui/webui/ash/login/marketing_opt_in_screen_handler.h"
 #include "chrome/browser/ui/webui/ash/login/sync_consent_screen_handler.h"
 #include "chromeos/ash/components/hid_detection/fake_hid_detection_manager.h"
+#include "components/account_id/account_id.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
+#include "google_apis/gaia/gaia_id.h"
 
 namespace ash {
 
@@ -201,6 +208,61 @@ IN_PROC_BROWSER_TEST_F(OobeTestApiTest,
   OobeScreenWaiter(EnrollmentScreenView::kScreenId).Wait();
 
   EXPECT_TRUE(local_state.GetBoolean(prefs::kAutoEnrollmentCheckExited));
+}
+
+// The AI and Gemini intro screens answer for the user being onboarded, so the
+// values OobeUI computed before anyone signed in do not survive that user
+// signing in. Asking the screens again does.
+class OobeTestApiShouldSkipTest : public OobeTestApiTest {
+ public:
+  OobeTestApiShouldSkipTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {features::kFeatureManagementOobeAiIntro,
+         features::kFeatureManagementOobeGeminiIntro},
+        {});
+  }
+
+ protected:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  LoginManagerMixin login_mixin_{&mixin_host_};
+  const LoginManagerMixin::TestUserInfo test_user_{
+      AccountId::FromUserEmailGaiaId("user@example.com", GaiaId("1111"))};
+  UserPolicyMixin user_policy_mixin_{&mixin_host_, test_user_.account_id};
+};
+
+IN_PROC_BROWSER_TEST_F(OobeTestApiShouldSkipTest, ManagedUser) {
+  test::OobeJS().CreateWaiter("window.OobeAPI")->Wait();
+
+  // Nobody has signed in, so the screens answer for no user and say they
+  // would show.
+  test::OobeJS().ExpectFalse(
+      "OobeAPI.screens.AiIntroScreen.isShouldSkipReceived()");
+  test::OobeJS().ExpectFalse("OobeAPI.screens.AiIntroScreen.shouldSkip()");
+  test::OobeJS().ExpectFalse(
+      "OobeAPI.screens.GeminiIntroScreen.isShouldSkipReceived()");
+  test::OobeJS().ExpectFalse("OobeAPI.screens.GeminiIntroScreen.shouldSkip()");
+
+  // Make sure that OOBE is run as a "branded" build, so that it is not torn
+  // down after login with every post-login screen skipped.
+  LoginDisplayHost::default_host()->GetWizardContext()->is_branded_build = true;
+
+  // Mark user as managed. Both screens are skipped for a managed user.
+  user_policy_mixin_.RequestPolicyUpdate();
+  login_mixin_.LoginWithDefaultContext(test_user_);
+  OobeScreenExitWaiter(GetFirstSigninScreen()).Wait();
+
+  test::OobeJS().ExecuteAsync(
+      "OobeAPI.screens.AiIntroScreen.requestShouldSkip()");
+  test::OobeJS().ExecuteAsync(
+      "OobeAPI.screens.GeminiIntroScreen.requestShouldSkip()");
+  test::OobeJS()
+      .CreateWaiter(
+          "OobeAPI.screens.AiIntroScreen.isShouldSkipReceived() && "
+          "OobeAPI.screens.GeminiIntroScreen.isShouldSkipReceived()")
+      ->Wait();
+
+  test::OobeJS().ExpectTrue("OobeAPI.screens.AiIntroScreen.shouldSkip()");
+  test::OobeJS().ExpectTrue("OobeAPI.screens.GeminiIntroScreen.shouldSkip()");
 }
 
 }  // namespace ash

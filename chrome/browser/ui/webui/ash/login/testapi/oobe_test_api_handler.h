@@ -57,6 +57,8 @@ class OobeTestAPIHandler : public BaseWebUIHandler {
   void HandleGetShouldSkipTouchpadScroll(const std::string& callback_id);
   void HandleGetMetricsClientID(const std::string& callback_id);
   void HandleGetShouldSkipSplitModifierScreen(const std::string& callback_id);
+  void HandleGetShouldSkipAiIntro(const std::string& callback_id);
+  void HandleGetShouldSkipGeminiIntro(const std::string& callback_id);
 
   const raw_ref<PrefService> local_state_;
   const MetricsServiceGetter metrics_service_getter_;

@@ -26,6 +26,8 @@
 #include "chrome/browser/ash/login/helper.h"
 #include "chrome/browser/ash/login/oobe_screen.h"
 #include "chrome/browser/ash/login/quick_unlock/quick_unlock_utils.h"
+#include "chrome/browser/ash/login/screens/ai_intro_screen.h"
+#include "chrome/browser/ash/login/screens/gemini_intro_screen.h"
 #include "chrome/browser/ash/login/screens/hid_detection_screen.h"
 #include "chrome/browser/ash/login/screens/network_screen.h"
 #include "chrome/browser/ash/login/screens/split_modifier_keyboard_info_screen.h"
@@ -52,6 +54,20 @@
 
 namespace ash {
 
+namespace {
+
+// The user going through onboarding, which is null until somebody has signed
+// in. Read at the moment it is asked for, because a screen that answers for
+// this user has a different answer before and after they sign in.
+const user_manager::User* GetOnboardingUser() {
+  LoginDisplayHost* const host = LoginDisplayHost::default_host();
+  const WizardContext* const wizard_context =
+      host ? host->GetWizardContext() : nullptr;
+  return wizard_context ? wizard_context->onboarding_user.get() : nullptr;
+}
+
+}  // namespace
+
 OobeTestAPIHandler::OobeTestAPIHandler(
     PrefService* local_state,
     MetricsServiceGetter metrics_service_getter)
@@ -59,6 +75,7 @@ OobeTestAPIHandler::OobeTestAPIHandler(
       metrics_service_getter_(std::move(metrics_service_getter)) {
   CHECK(metrics_service_getter_);
 }
+
 OobeTestAPIHandler::~OobeTestAPIHandler() = default;
 
 void OobeTestAPIHandler::DeclareLocalizedValues(
@@ -94,6 +111,10 @@ void OobeTestAPIHandler::DeclareJSCallbacks() {
               &OobeTestAPIHandler::HandleGetMetricsClientID);
   AddCallback("OobeTestApi.getShouldSkipSplitModifierScreen",
               &OobeTestAPIHandler::HandleGetShouldSkipSplitModifierScreen);
+  AddCallback("OobeTestApi.getShouldSkipAiIntro",
+              &OobeTestAPIHandler::HandleGetShouldSkipAiIntro);
+  AddCallback("OobeTestApi.getShouldSkipGeminiIntro",
+              &OobeTestAPIHandler::HandleGetShouldSkipGeminiIntro);
 }
 
 void OobeTestAPIHandler::GetAdditionalParameters(base::DictValue* dict) {
@@ -109,16 +130,13 @@ void OobeTestAPIHandler::GetAdditionalParameters(base::DictValue* dict) {
   dict->Set("testapi_isFingerprintSupported",
             quick_unlock::IsFingerprintSupported());
 
-  // These parameters are usually computed before anybody has signed in, but
-  // this also runs post-login when the UI is reloaded in another locale or
-  // the dialog is created lazily, and then the screens answer for the user
-  // being onboarded, as they did when they read the active user's prefs.
-  const WizardContext* const wizard_context =
-      LoginDisplayHost::default_host()
-          ? LoginDisplayHost::default_host()->GetWizardContext()
-          : nullptr;
-  const user_manager::User* const onboarding_user =
-      wizard_context ? wizard_context->onboarding_user.get() : nullptr;
+  // These two are frozen at the moment the parameters are computed, which is
+  // usually before anybody has signed in. getShouldSkipAiIntro() and
+  // getShouldSkipGeminiIntro() below ask the screens again when the answer is
+  // wanted, which is what a test should use.
+  // TODO(crbug.com/585125918): Drop both once the tests have moved
+  // over.
+  const user_manager::User* const onboarding_user = GetOnboardingUser();
 
   dict->Set("testapi_shouldSkipAiIntro",
             AiIntroScreen::ShouldBeSkipped(onboarding_user));
@@ -314,6 +332,20 @@ void OobeTestAPIHandler::HandleGetShouldSkipSplitModifierScreen(
     const std::string& callback_id) {
   ResolveJavascriptCallback(base::Value(callback_id),
                             SplitModifierKeyboardInfoScreen::ShouldBeSkipped());
+}
+
+void OobeTestAPIHandler::HandleGetShouldSkipAiIntro(
+    const std::string& callback_id) {
+  ResolveJavascriptCallback(
+      base::Value(callback_id),
+      AiIntroScreen::ShouldBeSkipped(GetOnboardingUser()));
+}
+
+void OobeTestAPIHandler::HandleGetShouldSkipGeminiIntro(
+    const std::string& callback_id) {
+  ResolveJavascriptCallback(
+      base::Value(callback_id),
+      GeminiIntroScreen::ShouldBeSkipped(GetOnboardingUser()));
 }
 
 }  // namespace ash
