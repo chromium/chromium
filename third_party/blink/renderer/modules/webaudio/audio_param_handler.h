@@ -357,6 +357,8 @@ class MODULES_EXPORT AudioParamHandler final
   FRIEND_TEST_ALL_PREFIXES(
       AudioParamHandlerTest,
       CancelAndHoldRealtimeRaceDoesNotExtrapolatePastAppliedCancel);
+  FRIEND_TEST_ALL_PREFIXES(AudioParamHandlerTest,
+                           EvaluationTimeClampingOnSubFrameEvents);
 
   AudioParamHandler(BaseAudioContext& context,
                     AudioParamType param_type,

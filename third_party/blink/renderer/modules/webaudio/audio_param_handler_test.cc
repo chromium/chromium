@@ -838,4 +838,149 @@ TEST(AudioParamHandlerTest,
   }
 }
 
+// Verify that SetTarget, LinearRamp, and ExponentialRamp clamp the sample
+// evaluation time when `current_frame / sample_rate` is slightly before `time1`
+// while `time1 * sample_rate` still rounds to `current_frame`.
+TEST(AudioParamHandlerTest, EvaluationTimeClampingOnSubFrameEvents) {
+  test::TaskEnvironment task_environment;
+  auto page = std::make_unique<DummyPageHolder>();
+
+  constexpr float kSampleRate = 48000;
+  constexpr unsigned kRenderQuantumFrames = 128;
+  DummyExceptionStateForTesting exception_state;
+  auto* context = OfflineAudioContext::Create(page->GetFrame().DomWindow(), 1,
+                                              1, kSampleRate, exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+
+  constexpr size_t kFrame = 2944;
+  constexpr auto kFrameAsDouble = static_cast<double>(kFrame);
+  constexpr double kSubnormalTimeConstant = 1.0e-320;
+  constexpr double kFrameTime = kFrameAsDouble / kSampleRate;
+  const double time1 =
+      std::nextafter(kFrameTime, std::numeric_limits<double>::infinity());
+  const double time2 =
+      std::nextafter(time1, std::numeric_limits<double>::infinity());
+  constexpr double kRampEndTime = (kFrameAsDouble + 4) / kSampleRate;
+  ASSERT_GT(time1, kFrameTime);
+  ASSERT_EQ(time1 * kSampleRate, kFrameAsDouble);
+  ASSERT_GT(time2 * kSampleRate, kFrameAsDouble);
+  ASSERT_EQ(kRampEndTime * kSampleRate, kFrameAsDouble + 4);
+  static_assert(kSubnormalTimeConstant > 0.0);
+  static_assert(kSubnormalTimeConstant < std::numeric_limits<double>::min());
+
+  auto Render = [&](auto schedule) {
+    std::array<float, kRenderQuantumFrames> values{};
+    OscillatorNode* osc = context->createOscillator(exception_state);
+    if (exception_state.HadException() || !osc) {
+      ADD_FAILURE() << "Failed to create OscillatorNode";
+      return values;
+    }
+    AudioParamHandler& handler = osc->frequency()->Handler();
+    schedule(handler);
+    if (exception_state.HadException()) {
+      ADD_FAILURE() << "Unexpected exception while scheduling events";
+      return values;
+    }
+
+    DenormalDisabler denormal_disabler;
+    handler.ValuesForFrameRange(kFrame, kFrame + kRenderQuantumFrames, 0,
+                                values, kSampleRate, kSampleRate,
+                                handler.MinValue(), handler.MaxValue(),
+                                kRenderQuantumFrames);
+    return values;
+  };
+
+  // Case 1: SetTarget with a subnormal time constant must not evaluate a
+  // negative elapsed time or divide 0.0 / 0.0 under `DenormalDisabler`.
+  {
+    const std::array<float, kRenderQuantumFrames> values =
+        Render([&](AudioParamHandler& handler) {
+          handler.SetValueAtTime(200, time1, exception_state);
+          handler.SetTargetAtTime(300, time1, kSubnormalTimeConstant,
+                                  exception_state);
+        });
+    EXPECT_FLOAT_EQ(values[0], 200.0f);
+    EXPECT_FLOAT_EQ(values[1], 300.0f);
+  }
+
+  // Case 2: SetTarget followed by a 4-frame LinearRamp covers both
+  // `ProcessSetTargetFollowedByRamp()` under `DenormalDisabler` and the x86
+  // SIMD path of `ProcessLinearRamp()`.
+  {
+    const std::array<float, kRenderQuantumFrames> values =
+        Render([&](AudioParamHandler& handler) {
+          handler.SetValueAtTime(0.0f, time1, exception_state);
+          handler.SetTargetAtTime(300, time1, kSubnormalTimeConstant,
+                                  exception_state);
+          handler.LinearRampToValueAtTime(1.0f, kRampEndTime, 0, 0,
+                                          exception_state);
+        });
+    EXPECT_FLOAT_EQ(values[0], 0.0f);
+    EXPECT_NEAR(values[1], 0.25f, 1e-6f);
+    EXPECT_NEAR(values[2], 0.5f, 1e-6f);
+    EXPECT_NEAR(values[3], 0.75f, 1e-6f);
+    EXPECT_FLOAT_EQ(values[4], 1.0f);
+  }
+
+  // Case 3: LinearRamp across [`time1`, `time2`] (serial path) must not
+  // extrapolate backwards at `kFrame`.
+  {
+    const std::array<float, kRenderQuantumFrames> values =
+        Render([&](AudioParamHandler& handler) {
+          handler.SetValueAtTime(100, time1, exception_state);
+          handler.LinearRampToValueAtTime(400, time2, 0, 0, exception_state);
+        });
+    EXPECT_FLOAT_EQ(values[0], 100.0f);
+    EXPECT_FLOAT_EQ(values[1], 400.0f);
+  }
+
+  // Case 4: ExponentialRamp across [`time1`, `time2`] must not extrapolate
+  // backwards at `kFrame`.
+  {
+    const std::array<float, kRenderQuantumFrames> values =
+        Render([&](AudioParamHandler& handler) {
+          handler.SetValueAtTime(100, time1, exception_state);
+          handler.ExponentialRampToValueAtTime(400, time2, 0, 0,
+                                               exception_state);
+        });
+    EXPECT_FLOAT_EQ(values[0], 100.0f);
+    EXPECT_FLOAT_EQ(values[1], 400.0f);
+  }
+
+  // Case 5: A degenerate ExponentialRamp (`value1 * value2 <= 0`) must advance
+  // `current_frame` so a following LinearRamp in the same quantum does not
+  // enter with a stale `current_frame` and jump backwards at the SIMD-to-tail
+  // boundary.
+  {
+    constexpr double kExpEndOffset = 20.5;
+    constexpr double kLinearEndOffset = 56.0;
+    constexpr double kExpEndTime =
+        (kFrameAsDouble + kExpEndOffset) / kSampleRate;
+    constexpr double kLinearEndTime =
+        (kFrameAsDouble + kLinearEndOffset) / kSampleRate;
+    // 35 linear-ramp frames (frames 21..55): 32 x86 SIMD + 3 scalar tail.
+    ASSERT_EQ(std::ceil(kExpEndTime * kSampleRate), kFrameAsDouble + 21.0);
+    ASSERT_EQ(kLinearEndTime * kSampleRate, kFrameAsDouble + kLinearEndOffset);
+
+    const std::array<float, kRenderQuantumFrames> values =
+        Render([&](AudioParamHandler& handler) {
+          handler.SetValueAtTime(0.0f, kFrameTime, exception_state);
+          handler.ExponentialRampToValueAtTime(0.001f, kExpEndTime, 0, 0,
+                                               exception_state);
+          handler.LinearRampToValueAtTime(1.0f, kLinearEndTime, 0, 0,
+                                          exception_state);
+        });
+    auto ExpectedLinearValue = [](double frame_offset) {
+      return static_cast<float>(
+          0.001 + (1.0 - 0.001) * ((frame_offset - kExpEndOffset) /
+                                   (kLinearEndOffset - kExpEndOffset)));
+    };
+    EXPECT_FLOAT_EQ(values[20], 0.0f);
+    EXPECT_NEAR(values[21], ExpectedLinearValue(21.0), 1e-5f);
+    EXPECT_NEAR(values[52], ExpectedLinearValue(52.0), 1e-5f);
+    EXPECT_NEAR(values[53], ExpectedLinearValue(53.0), 1e-5f);
+    EXPECT_FLOAT_EQ(values[56], 1.0f);
+  }
+}
+
 }  // namespace blink
