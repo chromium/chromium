@@ -188,7 +188,7 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
   /// Presenter for the lens container.
   LensOverlayContainerPresenter* _containerPresenter;
 
-  /// Constraints for the initial visible area layout guide.
+  /// Bottom constraint for `visibleAreaLayoutGuide`.
   NSLayoutConstraint* _bottomVisibleAreaConstraint;
 
   // The entrypoint associated with the current session.
@@ -496,6 +496,8 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
                                          completion(YES);
                                        }
                                      }];
+  // Refresh now that the container is in the window, before `-viewDidAppear:`.
+  [self refreshVisibleAreaBottomConstraint];
 }
 
 - (void)presentConsentFlow {
@@ -988,13 +990,15 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
 }
 
 - (void)lensOverlayResultsPagePresenter:
-            (LensOverlayResultsPagePresenter*)presenter
+            (id<LensOverlayResultsPagePresenting>)presenter
         didAdjustVisibleAreaLayoutGuide:(UILayoutGuide*)visibleAreaLayoutGuide {
-  _bottomVisibleAreaConstraint.active = NO;
-  _bottomVisibleAreaConstraint =
-      [_selectionViewController.visibleAreaLayoutGuide.bottomAnchor
-          constraintEqualToAnchor:visibleAreaLayoutGuide.bottomAnchor];
-  [self refreshVisibleAreaBottomConstraint];
+  BOOL shouldTrackResultsSheet = ![self usesSidePanelPresentation] &&
+                                 [self isResultsBottomSheetCreated] &&
+                                 visibleAreaLayoutGuide != nil;
+  NSLayoutYAxisAnchor* targetAnchor =
+      shouldTrackResultsSheet ? visibleAreaLayoutGuide.bottomAnchor
+                              : [self defaultVisibleAreaBottomAnchor];
+  [self updateBottomVisibleAreaConstraintWithAnchor:targetAnchor];
 }
 
 - (void)lensOverlayResultsPagePresenter:
@@ -1499,6 +1503,7 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
   _mediator.omniboxClient = nil;
   [_omniboxCoordinator stop];
   _omniboxCoordinator = nil;
+  [self refreshVisibleAreaBottomConstraint];
 }
 
 // Indicates whether the UI has been created.
@@ -1606,6 +1611,7 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
   _associatedTabHelper->CaptureFullscreenSnapshot(base::BindOnce(completion));
 }
 
+// Creates `visibleAreaLayoutGuide` and pins its top and horizontal edges.
 - (void)createVisibleAreaLayoutGuideIfNeeded {
   if (!_containerViewController || !_selectionViewController ||
       _selectionViewController.visibleAreaLayoutGuide) {
@@ -1616,62 +1622,90 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
   [_selectionViewController.view addLayoutGuide:visibleAreaLayoutGuide];
   _selectionViewController.visibleAreaLayoutGuide = visibleAreaLayoutGuide;
 
-  UILayoutGuide* visibleAreaGuide =
-      _selectionViewController.visibleAreaLayoutGuide;
-  NSLayoutYAxisAnchor* bottomAnchor = [self defaultVisibleAreaBottomAnchor];
-  NSLayoutConstraint* defaultBottomConstraint =
-      [visibleAreaGuide.bottomAnchor constraintEqualToAnchor:bottomAnchor];
-  defaultBottomConstraint.priority = UILayoutPriorityDefaultHigh;
-
-  [NSLayoutConstraint activateConstraints:@[
-    defaultBottomConstraint,
-    [visibleAreaGuide.topAnchor
-        constraintEqualToAnchor:_selectionViewController.view.topAnchor],
-    [visibleAreaGuide.leadingAnchor
-        constraintEqualToAnchor:_selectionViewController.view.leadingAnchor],
-    [visibleAreaGuide.trailingAnchor
-        constraintEqualToAnchor:_selectionViewController.view.trailingAnchor],
-  ]];
+  AddSameConstraintsToSides(visibleAreaLayoutGuide,
+                            _selectionViewController.view,
+                            LayoutSides::kTop | LayoutSides::kHorizontal);
 }
 
-// Returns the default visible area bottom anchor.
-- (NSLayoutYAxisAnchor*)defaultVisibleAreaBottomAnchor {
-  BOOL snapToAppBarAllowed =
-      IsChromeNextIaEnabled() && IsFullscreenRefactoringEnabled();
-  BOOL usesSidePanel =
-      lens::ResultPagePresentationFor(self.baseViewController) ==
-      lens::ResultPagePresentationType::kSidePanel;
-  BOOL appBarAtBottom =
-      self.browser->GetSceneState().layoutState.appBarPosition ==
-      AppBarPosition::kBottom;
-  BOOL viewInWindow = _selectionViewController.view.window != nil;
-  BOOL shouldSnapToAppBar =
-      snapToAppBarAllowed && appBarAtBottom && viewInWindow && !usesSidePanel;
+// Returns YES if the results page is displayed in a side panel.
+- (BOOL)usesSidePanelPresentation {
+  return lens::ResultPagePresentationFor(self.baseViewController) ==
+         lens::ResultPagePresentationType::kSidePanel;
+}
 
-  if (shouldSnapToAppBar) {
-    LayoutGuideCenter* layoutGuideCenter =
-        LayoutGuideCenterForBrowser(self.browser);
-    UIView* appBarView =
-        [layoutGuideCenter referencedViewUnderName:kAppBarGuide];
-    if (appBarView) {
-      return appBarView.topAnchor;
-    }
+// Returns YES if the overlay is hosted in the browser with a bottom App Bar.
+- (BOOL)canSnapVisibleAreaToAppBar {
+  if (!IsChromeNextIaEnabled() || !IsFullscreenRefactoringEnabled() ||
+      !self.browser) {
+    return NO;
+  }
+  // Skip App Bar anchoring when hosted outside `self.baseViewController` (e.g.
+  // `kFREPromo` or modal LVF).
+  return self.browser->GetSceneState().layoutState.appBarPosition ==
+             AppBarPosition::kBottom &&
+         _selectionViewController.view.window != nil &&
+         _containerViewController.parentViewController ==
+             self.baseViewController &&
+         ![self usesSidePanelPresentation];
+}
+
+// Returns the bottom App Bar's top anchor if it overlaps the overlay, or the
+// selection view's bottom anchor otherwise.
+- (NSLayoutYAxisAnchor*)defaultVisibleAreaBottomAnchor {
+  UIView* selectionView = _selectionViewController.view;
+  Browser* browser = self.browser;
+  if (!browser || ![self canSnapVisibleAreaToAppBar]) {
+    return selectionView.bottomAnchor;
   }
 
-  return _selectionViewController.view.bottomAnchor;
+  UIView* appBarView = [LayoutGuideCenterForBrowser(browser)
+      referencedViewUnderName:kAppBarGuide];
+  // Require a shared window to avoid an Auto Layout common-ancestor crash.
+  if (appBarView && appBarView.window == selectionView.window) {
+    return appBarView.topAnchor;
+  }
+  return selectionView.bottomAnchor;
 }
 
-// Refreshes the visible area layout guide, to ensure that it takes into account
-// the AppBar when it overlaps the browser.
-- (void)refreshVisibleAreaBottomConstraint {
+// Anchors `visibleAreaLayoutGuide`'s bottom to `bottomAnchor` if changed.
+- (void)updateBottomVisibleAreaConstraintWithAnchor:
+    (NSLayoutYAxisAnchor*)bottomAnchor {
   [self createVisibleAreaLayoutGuideIfNeeded];
-  // Only update selection VC's visible area layout guide if results bottom
-  // sheet is not currently visible or if it's a side panel.
-  BOOL usesSidePanel =
-      lens::ResultPagePresentationFor(self.baseViewController) ==
-      lens::ResultPagePresentationType::kSidePanel;
-  BOOL snapToEdges = usesSidePanel || !self.isResultsBottomSheetCreated;
-  _bottomVisibleAreaConstraint.active = !snapToEdges;
+  UILayoutGuide* visibleAreaGuide =
+      _selectionViewController.visibleAreaLayoutGuide;
+  if (!visibleAreaGuide || !bottomAnchor) {
+    return;
+  }
+
+  BOOL alreadyAnchored =
+      _bottomVisibleAreaConstraint.active &&
+      [_bottomVisibleAreaConstraint.secondAnchor isEqual:bottomAnchor];
+  if (alreadyAnchored) {
+    return;
+  }
+
+  _bottomVisibleAreaConstraint.active = NO;
+  _bottomVisibleAreaConstraint =
+      [visibleAreaGuide.bottomAnchor constraintEqualToAnchor:bottomAnchor];
+  _bottomVisibleAreaConstraint.active = YES;
+}
+
+// Updates `_bottomVisibleAreaConstraint` to the default anchor when no results
+// bottom sheet is active.
+- (void)refreshVisibleAreaBottomConstraint {
+  if (self.suspended) {
+    return;
+  }
+
+  BOOL needsRefresh = [self usesSidePanelPresentation] ||
+                      ![self isResultsBottomSheetCreated] ||
+                      !_bottomVisibleAreaConstraint.active;
+  if (!needsRefresh) {
+    return;
+  }
+
+  [self updateBottomVisibleAreaConstraintWithAnchor:
+            [self defaultVisibleAreaBottomAnchor]];
 }
 
 #pragma mark - Low memory warning

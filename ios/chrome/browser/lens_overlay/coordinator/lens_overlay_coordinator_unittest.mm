@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/lens_overlay/coordinator/lens_overlay_coordinator.h"
 
+#import <vector>
+
+#import "base/apple/foundation_util.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
@@ -21,10 +24,13 @@
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_tab_helper.h"
 #import "ios/chrome/browser/lens_overlay/ui/lens_overlay_consent_view_controller.h"
+#import "ios/chrome/browser/lens_overlay/ui/lens_overlay_container_view_controller.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_focus_browser_agent.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/layout_state_test_passkey_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/lens_overlay_state_notifier.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
@@ -48,6 +54,7 @@
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -62,10 +69,12 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_state_delegate_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
+#import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/public/provider/chrome/browser/lens/lens_api.h"
+#import "ios/public/provider/chrome/browser/lens/lens_overlay_api.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -88,6 +97,9 @@ using base::test::ios::WaitUntilConditionOrTimeout;
 @end
 
 namespace {
+
+constexpr CGFloat kTestAppBarHeight = 68.0;
+constexpr CGFloat kLayoutTolerance = 1.0;
 
 // A fake WebState that overrides `TakeSnapshot` to instantly return a solid
 // blue UIImage.
@@ -136,9 +148,9 @@ class LensOverlayCoordinatorTest : public PlatformTest {
     OCMStub(
         ClassMethod([mockLayoutGuideSceneAgent agentFromScene:scene_state_]))
         .andReturn(mockLayoutGuideSceneAgent);
-    LayoutGuideCenter* testLayoutGuideCenter = [[LayoutGuideCenter alloc] init];
+    layout_guide_center_ = [[LayoutGuideCenter alloc] init];
     OCMStub([mockLayoutGuideSceneAgent regularLayoutGuideCenter])
-        .andReturn(testLayoutGuideCenter);
+        .andReturn(layout_guide_center_);
 
     dispatcher_ = [[CommandDispatcher alloc] init];
 
@@ -306,6 +318,14 @@ class LensOverlayCoordinatorTest : public PlatformTest {
   }
 
  protected:
+  LensOverlayCoordinatorTest() = default;
+
+  // Initializes `feature_list_` before `task_environment_` starts its threads.
+  explicit LensOverlayCoordinatorTest(
+      const std::vector<base::test::FeatureRef>& enabled_features)
+      : feature_list_(enabled_features, {}) {}
+
+  base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::IOThreadType::REAL_THREAD};
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
@@ -318,8 +338,8 @@ class LensOverlayCoordinatorTest : public PlatformTest {
   raw_ptr<TestProfileIOS> profile_;
   ProfileState* profile_state_;
   FakeSceneState* scene_state_;
+  LayoutGuideCenter* layout_guide_center_;
   UIViewController* base_view_controller_;
-  base::test::ScopedFeatureList feature_list_;
   ScopedKeyWindow scoped_window_;
   UIViewController* root_view_controller_ = nil;
   id dispatcher_;
@@ -799,6 +819,131 @@ TEST_F(LensOverlayCoordinatorTest,
   EXPECT_FALSE([coordinator_ isUICreated]);
   tab_helper_ = nullptr;
   detached_web_state.reset();
+}
+
+class LensOverlayCoordinatorChromeNextIATest
+    : public LensOverlayCoordinatorTest {
+ public:
+  LensOverlayCoordinatorChromeNextIATest()
+      : LensOverlayCoordinatorTest({kChromeNextIa, kFullscreenRefactoring}) {}
+
+  void TearDown() override {
+    [app_bar_view_ removeFromSuperview];
+    app_bar_view_ = nil;
+    LensOverlayCoordinatorTest::TearDown();
+  }
+
+ protected:
+  // Adds a mock bottom App Bar to `scoped_window_` under `kAppBarGuide`.
+  UIView* CreateBottomAppBarViewInWindow() {
+    UIWindow* window = scoped_window_.Get();
+    app_bar_view_ = [[UIView alloc] init];
+    app_bar_view_.translatesAutoresizingMaskIntoConstraints = NO;
+    [window addSubview:app_bar_view_];
+    AddSameConstraintsToSides(app_bar_view_, window,
+                              LayoutSides::kBottom | LayoutSides::kHorizontal);
+    [app_bar_view_.heightAnchor constraintEqualToConstant:kTestAppBarHeight]
+        .active = YES;
+    [layout_guide_center_ referenceView:app_bar_view_ underName:kAppBarGuide];
+    return app_bar_view_;
+  }
+
+  // Returns the active selection view controller.
+  UIViewController<ChromeLensOverlay>* SelectionViewController() {
+    return base::apple::ObjCCastStrict<LensOverlayContainerViewController>(
+               coordinator_.viewController)
+        .selectionViewController;
+  }
+
+  // Presents Lens Overlay via the overflow menu entrypoint.
+  void PresentLensOverlay() {
+    profile_->GetPrefs()->SetBoolean(prefs::kLensOverlayConditionsAccepted,
+                                     true);
+    [coordinator_ start];
+    base::test::TestFuture<BOOL> future;
+    [HandlerForProtocol(dispatcher_, LensOverlayCommands)
+        createAndShowLensUI:NO
+                 entrypoint:LensOverlayEntrypoint::kOverflowMenu
+                 completion:base::CallbackToBlock(future.GetCallback())];
+    ASSERT_TRUE(future.Wait());
+    ASSERT_TRUE(future.Get());
+    ASSERT_TRUE(
+        WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, true, ^bool {
+          return [coordinator_ isLensOverlayVisible];
+        }));
+    ASSERT_TRUE(SelectionViewController().visibleAreaLayoutGuide);
+  }
+
+  // Hides and re-shows Lens Overlay.
+  void HideAndShowLensOverlay() {
+    base::test::TestFuture<void> hide_future;
+    [HandlerForProtocol(dispatcher_, LensOverlayCommands)
+        hideLensUI:NO
+        completion:base::CallbackToBlock(hide_future.GetCallback())];
+    ASSERT_TRUE(hide_future.Wait());
+    ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^bool {
+      return ![coordinator_ isLensOverlayVisible];
+    }));
+    [HandlerForProtocol(dispatcher_, LensOverlayCommands) showLensUI:NO];
+    ASSERT_TRUE(
+        WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, true, ^bool {
+          return [coordinator_ isLensOverlayVisible];
+        }));
+  }
+
+  // Sets `appBarPosition` on `scene_state_.layoutState`.
+  void SetAppBarPosition(AppBarPosition position) {
+    [scene_state_.layoutState
+        setAppBarPosition:position
+                  passKey:layout_state::LayoutStateTestPassKeyFactory::
+                              CreateSceneKey()];
+  }
+
+  // Returns `view`'s frame in `scoped_window_` coordinates after laying out.
+  CGRect FrameInWindow(UIView* view) {
+    UIWindow* window = scoped_window_.Get();
+    [window layoutIfNeeded];
+    return [view convertRect:view.bounds toView:window];
+  }
+
+  // Returns `visibleAreaLayoutGuide`'s bottom Y in window coordinates.
+  CGFloat VisibleAreaMaxY() {
+    UIWindow* window = scoped_window_.Get();
+    [window layoutIfNeeded];
+    UIViewController<ChromeLensOverlay>* selection_vc =
+        SelectionViewController();
+    CGRect visible_rect = [selection_vc.view
+        convertRect:selection_vc.visibleAreaLayoutGuide.layoutFrame
+             toView:window];
+    return CGRectGetMaxY(visible_rect);
+  }
+
+ private:
+  UIView* app_bar_view_ = nil;
+};
+
+// Tests that `visibleAreaLayoutGuide` snaps above the bottom App Bar, updates
+// when the App Bar moves, and re-attaches after hide/show.
+TEST_F(LensOverlayCoordinatorChromeNextIATest,
+       VisibleAreaLayoutGuideTracksBottomAppBar) {
+  UIView* app_bar_view = CreateBottomAppBarViewInWindow();
+  SetAppBarPosition(AppBarPosition::kBottom);
+  ASSERT_NO_FATAL_FAILURE(PresentLensOverlay());
+
+  CGFloat app_bar_min_y = CGRectGetMinY(FrameInWindow(app_bar_view));
+  CGFloat selection_max_y =
+      CGRectGetMaxY(FrameInWindow(SelectionViewController().view));
+  ASSERT_LT(app_bar_min_y, selection_max_y);
+  EXPECT_NEAR(VisibleAreaMaxY(), app_bar_min_y, kLayoutTolerance);
+
+  SetAppBarPosition(AppBarPosition::kLeft);
+  EXPECT_NEAR(VisibleAreaMaxY(), selection_max_y, kLayoutTolerance);
+
+  SetAppBarPosition(AppBarPosition::kBottom);
+  EXPECT_NEAR(VisibleAreaMaxY(), app_bar_min_y, kLayoutTolerance);
+
+  ASSERT_NO_FATAL_FAILURE(HideAndShowLensOverlay());
+  EXPECT_NEAR(VisibleAreaMaxY(), app_bar_min_y, kLayoutTolerance);
 }
 
 }  // namespace
