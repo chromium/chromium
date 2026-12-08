@@ -5546,11 +5546,6 @@
     "expiry_milestone": 180
   },
   {
-    "name": "gemini-fre-experiment",
-    "owners": [ "hamzamoh@google.com", "bling-alchemy-eng@google.com" ],
-    "expiry_milestone": 170
-  },
-  {
     "name": "gemini-fre-refactor",
     "owners": [ "hamzamoh@google.com", "bling-alchemy-eng@google.com" ],
     "expiry_milestone": 170

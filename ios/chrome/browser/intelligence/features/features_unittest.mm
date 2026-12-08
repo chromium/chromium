@@ -184,25 +184,6 @@ TEST_F(ActorFeaturesTest, IsGeminiLuminousEnabled_FeatureFlagDisabled) {
   EXPECT_FALSE(IsGeminiLuminousEnabled());
 }
 
-TEST_F(ActorFeaturesTest, GeminiFREExperiment) {
-  // Enabled by default.
-  EXPECT_TRUE(IsGeminiFREExperimentEnabled());
-
-  // Explicitly disabled.
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitAndDisableFeature(kGeminiFREExperiment);
-    EXPECT_FALSE(IsGeminiFREExperimentEnabled());
-  }
-
-  // Explicitly enabled.
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitAndEnableFeature(kGeminiFREExperiment);
-    EXPECT_TRUE(IsGeminiFREExperimentEnabled());
-  }
-}
-
 TEST_F(ActorFeaturesTest, IsGeminiExperimentalGuidedOnboardingEnabled) {
   // Disabled by default.
   EXPECT_FALSE(IsGeminiExperimentalGuidedOnboardingEnabled());

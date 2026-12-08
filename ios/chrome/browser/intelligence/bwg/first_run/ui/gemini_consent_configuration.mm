@@ -9,7 +9,6 @@
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
-#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/ui/buildflags.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -103,11 +102,10 @@ NSString* const kWarningShieldSymbol = @"exclamationmark.shield";
           [self standardRowsForManaged:isManaged useStrict:useStrict];
       NSAttributedString* footnote = [self footnoteForCountry:country
                                                     useStrict:useStrict];
-      BOOL collapsible = useStrict || IsGeminiFREExperimentEnabled();
       return [[GeminiConsentConfiguration alloc] initWithRows:rows
                                                      footnote:footnote
                                                        header:nil
-                                                  collapsible:collapsible
+                                                  collapsible:YES
                                                     useStrict:useStrict];
     }
   }
@@ -203,14 +201,8 @@ NSString* const kWarningShieldSymbol = @"exclamationmark.shield";
 
 #pragma mark Share tab
 
-// Builds the share tab row, with a configurable initial collapsed state
-// based on strict mode.
+// Builds the share tab row, expanded by default.
 + (GeminiConsentRow*)shareTabRowWithStrict:(BOOL)useStrict {
-  UIImage* icon =
-      IsGeminiFREExperimentEnabled()
-          ? nil
-          : SymbolWithConfiguration(SymbolPhoneSparkle,
-                                    [self defaultSymbolConfiguration]);
   NSString* title = l10n_util::GetNSString(
       useStrict ? IDS_IOS_GEMINI_CONSENT_SHARE_TAB_TITLE_STRICT
                 : IDS_IOS_GEMINI_CONSENT_SHARE_TAB_TITLE);
@@ -220,10 +212,10 @@ NSString* const kWarningShieldSymbol = @"exclamationmark.shield";
   NSAttributedString* body =
       [[NSAttributedString alloc] initWithString:text
                                       attributes:[self defaultTextAttributes]];
-  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:icon
+  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:nil
                                                            title:title
                                                             body:body];
-  row.collapsed = !useStrict && !IsGeminiFREExperimentEnabled();
+  row.collapsed = NO;
   return row;
 }
 
@@ -244,10 +236,6 @@ NSString* const kWarningShieldSymbol = @"exclamationmark.shield";
 
 // Builds the enterprise row for managed accounts.
 + (GeminiConsentRow*)dataGovernanceRowForManaged {
-  UIImage* icon = IsGeminiFREExperimentEnabled()
-                      ? nil
-                      : SymbolWithConfiguration(
-                            SymbolBuilding2, [self defaultSymbolConfiguration]);
   NSString* title = l10n_util::GetNSString(
       IDS_IOS_GEMINI_CONSENT_DATA_GORVERNANCE_MANAGED_TITLE);
   NSString* text = l10n_util::GetNSString(
@@ -255,20 +243,15 @@ NSString* const kWarningShieldSymbol = @"exclamationmark.shield";
   NSAttributedString* body =
       [self attributedTextForBody:text
                           actions:@[ kGeminiDataGovernanceManagedLinkAction ]];
-  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:icon
+  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:nil
                                                            title:title
                                                             body:body];
-  row.collapsed = IsGeminiFREExperimentEnabled();
+  row.collapsed = YES;
   return row;
 }
 
 // Builds the data governance row for non managed layout.
 + (GeminiConsentRow*)dataGovernanceRowForNormal {
-  UIImage* icon =
-      IsGeminiFREExperimentEnabled()
-          ? nil
-          : SymbolWithConfiguration(SymbolCounterClockWise,
-                                    [self defaultSymbolConfiguration]);
   NSString* title = l10n_util::GetNSString(
       IDS_IOS_GEMINI_CONSENT_DATA_GORVERNANCE_NON_MANAGED_TITLE);
   NSString* text = l10n_util::GetNSString(
@@ -279,19 +262,15 @@ NSString* const kWarningShieldSymbol = @"exclamationmark.shield";
                       kGeminiActivityLinkAction, kGeminiLocationInfoLinkAction,
                       kGeminiChoicesLinkAction
                     ]];
-  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:icon
+  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:nil
                                                            title:title
                                                             body:body];
-  row.collapsed = IsGeminiFREExperimentEnabled();
+  row.collapsed = YES;
   return row;
 }
 
 // Builds the data governance row for non managed strict layout.
 + (GeminiConsentRow*)dataGovernanceRowForStrict {
-  UIImage* icon = IsGeminiFREExperimentEnabled()
-                      ? nil
-                      : SymbolWithConfiguration(
-                            SymbolHistory, [self defaultSymbolConfiguration]);
   NSString* title = l10n_util::GetNSString(
       IDS_IOS_GEMINI_CONSENT_STRICT_DATA_GOVERNANCE_TITLE);
 
@@ -355,7 +334,7 @@ NSString* const kWarningShieldSymbol = @"exclamationmark.shield";
                           ]];
   [body appendAttributedString:paragraph4];
 
-  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:icon
+  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:nil
                                                            title:title
                                                             body:body];
   row.collapsed = YES;
@@ -366,11 +345,6 @@ NSString* const kWarningShieldSymbol = @"exclamationmark.shield";
 
 //  Builds the connected services row used for the strict layout.
 + (GeminiConsentRow*)connectedServicesRow {
-  UIImage* icon =
-      IsGeminiFREExperimentEnabled()
-          ? nil
-          : SymbolWithConfiguration(SymbolPuzzlePieceExtension,
-                                    [self defaultSymbolConfiguration]);
   NSString* title =
       l10n_util::GetNSString(IDS_IOS_GEMINI_CONSENT_CONNECTED_SERVICES_TITLE);
   NSString* text =
@@ -378,7 +352,7 @@ NSString* const kWarningShieldSymbol = @"exclamationmark.shield";
   NSAttributedString* body =
       [self attributedTextForBody:text
                           actions:@[ kGeminiConnectedServicesLinkAction ]];
-  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:icon
+  GeminiConsentRow* row = [[GeminiConsentRow alloc] initWithIcon:nil
                                                            title:title
                                                             body:body];
   row.collapsed = YES;

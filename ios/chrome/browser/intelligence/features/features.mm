@@ -954,12 +954,6 @@ bool IsGeminiCoordinatorTeardownFixEnabled() {
   return base::FeatureList::IsEnabled(kGeminiCoordinatorTeardownFix);
 }
 
-BASE_FEATURE(kGeminiFREExperiment, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsGeminiFREExperimentEnabled() {
-  return base::FeatureList::IsEnabled(kGeminiFREExperiment);
-}
-
 // Meant for experiments only.
 BASE_FEATURE(kGeminiExperimentalGuidedOnboarding,
              base::FEATURE_DISABLED_BY_DEFAULT);

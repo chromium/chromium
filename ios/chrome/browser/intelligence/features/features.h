@@ -512,15 +512,6 @@ BASE_DECLARE_FEATURE(kGeminiCoordinatorTeardownFix);
 // Returns true if the Gemini coordinator teardown crash fix is enabled.
 bool IsGeminiCoordinatorTeardownFixEnabled();
 
-// Feature flag to enable the single-step Lightweight Gemini First Run
-// Experience (with collapsible, icon-less consent rows) instead of the legacy
-// two-step promo and consent flow.
-BASE_DECLARE_FEATURE(kGeminiFREExperiment);
-
-// Returns true if the single-step Lightweight Gemini First Run Experience is
-// enabled.
-bool IsGeminiFREExperimentEnabled();
-
 // Feature flag for Gemini Experimental Guided Onboarding.
 // Meant for experiments only.
 BASE_DECLARE_FEATURE(kGeminiExperimentalGuidedOnboarding);

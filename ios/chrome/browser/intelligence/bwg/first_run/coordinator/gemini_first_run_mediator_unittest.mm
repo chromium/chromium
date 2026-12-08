@@ -129,7 +129,7 @@ TEST_F(GeminiFirstRunMediatorTest, FirstRunConfiguration_Live) {
       shouldShowBrandingHeaderForFirstRunType:GeminiFirstRunType::kLive]);
 }
 
-// Tests steps and branding header for NewUser (Lightweight by default).
+// Tests steps and branding header for NewUser.
 TEST_F(GeminiFirstRunMediatorTest, FirstRunConfiguration_Lightweight) {
   EXPECT_THAT([mediator_ stepsForFirstRunType:GeminiFirstRunType::kNewUser],
               testing::ElementsAre(GeminiFirstRunStepIdentifier::kLightweight));

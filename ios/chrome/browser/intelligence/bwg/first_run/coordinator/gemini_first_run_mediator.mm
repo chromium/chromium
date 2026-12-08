@@ -161,17 +161,10 @@ const CGFloat kPromoMaxImpressionCount = 3;
     (GeminiFirstRunType)firstRunType {
   // Lightweight first run is a single-step onboarding flow that is not used for
   // the live entry point.
-  if (firstRunType != GeminiFirstRunType::kLive &&
-      IsGeminiFREExperimentEnabled()) {
-    return {GeminiFirstRunStepIdentifier::kLightweight};
+  if (firstRunType == GeminiFirstRunType::kLive) {
+    return {GeminiFirstRunStepIdentifier::kConsent};
   }
-  // Using std::vector to avoid boxing C++ enum class values into NSNumber.
-  std::vector<GeminiFirstRunStepIdentifier> steps;
-  if ([self shouldShowPromoForFirstRunType:firstRunType]) {
-    steps.push_back(GeminiFirstRunStepIdentifier::kPromo);
-  }
-  steps.push_back(GeminiFirstRunStepIdentifier::kConsent);
-  return steps;
+  return {GeminiFirstRunStepIdentifier::kLightweight};
 }
 
 #pragma mark - Private

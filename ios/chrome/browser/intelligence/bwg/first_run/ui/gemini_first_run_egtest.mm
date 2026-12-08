@@ -141,13 +141,13 @@ id<GREYMatcher> FirstConsentBulletPointTitle() {
     config.features_disabled.push_back(kIOSGeminiBottomSheetMigration);
   }
 
-  [self configureFirstRunExperimentForConfiguration:config];
+  [self configureFirstRunRefactorForConfiguration:config];
 
   return config;
 }
 
-// Configures First Run Experiment feature flags based on the active test case.
-- (void)configureFirstRunExperimentForConfiguration:
+// Configures the First Run Refactor feature flag based on the active test case.
+- (void)configureFirstRunRefactorForConfiguration:
     (AppLaunchConfiguration&)config {
   if ([self isRunningTest:@selector(testLightweightFREAcceptConsent)] ||
       [self isRunningTest:@selector(testLightweightFREDeclineConsent)] ||
@@ -155,12 +155,11 @@ id<GREYMatcher> FirstConsentBulletPointTitle() {
           isRunningTest:@selector(testLightweightFREMaxContentSizeCategory)] ||
       [self isRunningTest:@selector(testLightweightFREOrientationChange)]) {
     config.features_enabled.push_back(kGeminiFRERefactor);
-    config.features_enabled.push_back(kGeminiFREExperiment);
     config.relaunch_policy = ForceRelaunchByKilling;
   } else {
-    // Ensure these are disabled for the baseline First run UI tests.
+    // Ensure the refactor is disabled for the legacy two-step First Run UI
+    // tests.
     config.features_disabled.push_back(kGeminiFRERefactor);
-    config.features_disabled.push_back(kGeminiFREExperiment);
   }
 }
 
