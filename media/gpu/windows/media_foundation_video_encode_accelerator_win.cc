@@ -1871,7 +1871,7 @@ void MediaFoundationVideoEncodeAccelerator::SetSWRateControl() {
   }
 
   if (codec_ == VideoCodec::kH264) {
-    // H264 SW BRC supports up to two temporal layers.
+    // The H264 SW BRC is not used with more than two temporal layers.
     if (num_temporal_layers_ > 2) {
       return;
     }
@@ -1909,7 +1909,7 @@ void MediaFoundationVideoEncodeAccelerator::SetSWRateControl() {
 
 #if BUILDFLAG(ENABLE_PLATFORM_HEVC)
   if (codec_ == VideoCodec::kHEVC) {
-    // H265 SW BRC supports up to two temporal layers.
+    // The H265 SW BRC is not used with more than two temporal layers.
     if (num_temporal_layers_ > 2) {
       return;
     }

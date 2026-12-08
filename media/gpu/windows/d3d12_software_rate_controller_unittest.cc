@@ -82,6 +82,10 @@ TEST(D3D12SoftwareRateControllerTest, IsSupported) {
       Bitrate::Mode::kVariable, /*num_temporal_layers=*/1));
   EXPECT_FALSE(D3D12SoftwareRateController::IsSupported(
       Bitrate::Mode::kExternal, /*num_temporal_layers=*/1));
+  EXPECT_TRUE(D3D12SoftwareRateController::IsSupported(
+      Bitrate::Mode::kConstant, /*num_temporal_layers=*/2));
+  EXPECT_FALSE(D3D12SoftwareRateController::IsSupported(
+      Bitrate::Mode::kConstant, /*num_temporal_layers=*/3));
   EXPECT_FALSE(D3D12SoftwareRateController::IsSupported(
       Bitrate::Mode::kConstant,
       h264_rate_control_util::kMaxNumTemporalLayers + 1));

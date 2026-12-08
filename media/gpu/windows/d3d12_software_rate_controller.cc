@@ -13,7 +13,6 @@
 #include "base/numerics/safe_conversions.h"
 #include "media/base/encoder_status.h"
 #include "media/base/video_bitrate_allocation.h"
-#include "media/gpu/h264_rate_control_util.h"
 #include "media/video/video_encode_accelerator.h"
 
 namespace media {
@@ -107,10 +106,10 @@ base::TimeDelta RateControllerTimestampMapper::Map(
 // static
 bool D3D12SoftwareRateController::IsSupported(Bitrate::Mode bitrate_mode,
                                               size_t num_temporal_layers) {
+  // TODO(crbug.com/40275246): Support three temporal layers.
   return (bitrate_mode == Bitrate::Mode::kConstant ||
           bitrate_mode == Bitrate::Mode::kVariable) &&
-         num_temporal_layers > 0 &&
-         num_temporal_layers <= h264_rate_control_util::kMaxNumTemporalLayers;
+         num_temporal_layers > 0 && num_temporal_layers <= 2;
 }
 
 // static

@@ -5,11 +5,13 @@
 #ifndef MEDIA_GPU_H264_RATE_CONTROLLER_H_
 #define MEDIA_GPU_H264_RATE_CONTROLLER_H_
 
+#include <array>
 #include <memory>
 #include <vector>
 
 #include "base/moving_window.h"
 #include "media/gpu/frame_size_estimator.h"
+#include "media/gpu/h264_rate_control_util.h"
 #include "media/gpu/hrd_buffer.h"
 #include "media/gpu/media_gpu_export.h"
 #include "media/video/video_encode_accelerator.h"
@@ -63,10 +65,10 @@ struct MEDIA_GPU_EXPORT H264RateControllerSettings {
   gfx::Size frame_size;
 
   // Fixed delta QP between layers.
-  // When `fixed_delta_qp` is set and the video stream scalability mode is L1T2,
-  // the QP of the higher layer is always increased by `fixed_delta_qp` compared
-  // to the base layer. This parameter has no meaning in non scalable video
-  // encoding.
+  // When `fixed_delta_qp` is set and the video stream scalability mode is L1T2
+  // or L1T3, the QP of every enhancement layer is always increased by
+  // `fixed_delta_qp` compared to the base layer. This parameter has no meaning
+  // in non scalable video encoding.
   std::optional<int> fixed_delta_qp;
 
   // Maximum source frame rate.
@@ -91,9 +93,10 @@ struct MEDIA_GPU_EXPORT H264RateControllerSettings {
 // H264RateController class implements a rate control algorithm for H.264 video
 // encoder. The algorithm adjusts the QP for each frame, aiming to keep the
 // video stream bitrate close to the target bitrate. The controller supports
-// up to two temporal layers, each with its own HRD buffer. The HRD buffer
+// up to three temporal layers, each with its own HRD buffer. The HRD buffer
 // stores the encoded frames from the current layer and all the lower layers
-// that it depends on.
+// that it depends on, so it models the HRD of the sub-stream that holds the
+// temporal layers up to the current one.
 //
 // The prediction of the QP parameter for intra encoded frames is based on the
 // R-D model, using the expected size of the encoded frame as an input.
@@ -458,29 +461,31 @@ class MEDIA_GPU_EXPORT H264RateController {
   //     qp_max = last_base_layer_qp + 6
   //
   //   The min_qp is further adjusted to align with the HRD buffer fullness
-  //   requirements when two temporal layers are encoded.
-  //   If the rate controller is not in fixed delta QP mode and the enhancement
+  //   requirements when temporal layers are encoded. The HRD buffer of an
+  //   enhancement layer also holds the frames of all the lower layers, so the
+  //   QP of the lower layers has to follow when that buffer is in danger.
+  //   If the rate controller is not in fixed delta QP mode and an enhancement
   //   layer's buffer exceeds 60% capacity, with a QP difference between the
   //   base and enhancement layers greater than 6, and an increment in the
   //   enhancement layer's QP is observed, the QP clipping process shifts to
-  //   Limit Base QP mode. Here, the base layer's minimum QP value is adjusted
-  //   based on the enhancement layer's buffer fullness, adhering to these
-  //   rules:
-  //   - buffer_fullness > 95% -> base_layer_min_qp = enhance_layer_qp - 2
-  //   - buffer_fullness > 90% -> base_layer_min_qp = enhance_layer_qp - 3
-  //   - buffer_fullness > 80% -> base_layer_min_qp = enhance_layer_qp - 4
-  //   - buffer_fullness > 70% -> base_layer_min_qp = enhance_layer_qp - 5
-  //   - otherwise             -> base_layer_min_qp = enhance_layer_qp - 6
+  //   Limit Lower Layers QP mode for that enhancement layer. Here, the minimum
+  //   QP value of every lower layer is adjusted based on the enhancement
+  //   layer's buffer fullness, adhering to these rules:
+  //   - buffer_fullness > 95% -> lower_layer_min_qp = enhance_layer_qp - 2
+  //   - buffer_fullness > 90% -> lower_layer_min_qp = enhance_layer_qp - 3
+  //   - buffer_fullness > 80% -> lower_layer_min_qp = enhance_layer_qp - 4
+  //   - buffer_fullness > 70% -> lower_layer_min_qp = enhance_layer_qp - 5
+  //   - otherwise             -> lower_layer_min_qp = enhance_layer_qp - 6
   //   The QP clipping reverts to normal mode once the enhancement layer's
   //   buffer fullness drops below 35% and a QP decrease is detected in the
   //   enhancement layer.
-  //   In fixed delta QP mode, when the QP difference between the enhancement
-  //   and the base layer exceeds 4, the the min_qp for the base layer is
-  //   computed with the following expression:
-  //     qp_min = last_enhance_layer_qp - 4.
-  //   A QP difference greater than 4 indicates that the frame's QP in the
-  //   enhancement layer has been elevated beyond the upper limit due to HRD
-  //   buffer overflow.
+  //   In fixed delta QP mode, when the QP difference between an enhancement
+  //   layer and the base layer exceeds `fixed_delta_qp`, the min_qp for the
+  //   base layer is computed with the following expression:
+  //     qp_min = last_enhance_layer_qp - fixed_delta_qp.
+  //   A QP difference greater than `fixed_delta_qp` indicates that the frame's
+  //   QP in the enhancement layer has been elevated beyond the upper limit due
+  //   to HRD buffer overflow.
   //
   //   If an HRD buffer overflow is detected in the current layer, the min_qp is
   //   set to the last QP value used for that layer incremented by 2.
@@ -586,8 +591,11 @@ class MEDIA_GPU_EXPORT H264RateController {
   // QP mode.
   const std::optional<int> fixed_delta_qp_;
 
-  // Indicates base QP should be raised due to upper layer HRD constraints.
-  bool limit_base_qp_ = false;
+  // Indicates, for each enhancement layer, that the QP of the lower layers
+  // should be raised due to the HRD constraints of that layer. The entry of the
+  // base layer is unused.
+  std::array<bool, h264_rate_control_util::kMaxNumTemporalLayers>
+      limit_lower_layers_qp_ = {};
 
   // Number of temporal layers.
   const size_t num_temporal_layers_;

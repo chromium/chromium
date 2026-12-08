@@ -21,9 +21,15 @@ constexpr size_t kBaseLayerIndex = 0;
 // Maximum FPS used in the tradeoff calculation between FPS and maximum QP.
 constexpr float kFpsMax = 60;
 
-// Base layer to enhancement layer data rate ratio. It is used in fixed delta QP
-// mode only.
-constexpr float kLayerRateRatio = 0.8f;
+// Base layer share of the data rate of the whole stream, indexed by the number
+// of temporal layers minus one. It is used in fixed delta QP mode only. The
+// shares assume that a base layer frame is four times larger than an
+// enhancement layer frame: L1T2 has one enhancement layer frame per base layer
+// frame (4/5) and L1T3 has three (4/7).
+constexpr auto kLayerRateRatio =
+    std::to_array<float>({1.0f, 0.8f, 4.0f / 7.0f});
+static_assert(kLayerRateRatio.size() ==
+              h264_rate_control_util::kMaxNumTemporalLayers);
 
 // Initial QP size value used in initialization of the estimators. The value is
 // chosen arbitrarily bases on common values for QP and P frame size.
@@ -270,8 +276,10 @@ H264RateController::H264RateController(H264RateControllerSettings settings)
       gop_max_duration_(settings.gop_max_duration),
       content_type_(settings.content_type) {
   DCHECK_GT(settings.num_temporal_layers, 0u);
-  DCHECK_LE(settings.num_temporal_layers,
-            h264_rate_control_util::kMaxNumTemporalLayers);
+  // The coupling between temporal layers keeps per layer state in arrays of
+  // this size.
+  CHECK_LE(settings.num_temporal_layers,
+           h264_rate_control_util::kMaxNumTemporalLayers);
   DCHECK_GE(target_fps_, 1.0f);
   DCHECK_GE(frame_rate_max_, 1.0f);
   // Short-term window is 5 x frame duration with the lowest value limited at
@@ -626,11 +634,9 @@ size_t H264RateController::GetTargetBytesForInterFrame(
   // the bitrate ratio between layers is fixed.
   uint32_t curr_layer_bitrate;
   if (fixed_delta_qp_ && num_temporal_layers_ > 1) {
-    DCHECK_EQ(num_temporal_layers_,
-              h264_rate_control_util::kMaxNumTemporalLayers);
     curr_layer_bitrate = static_cast<uint32_t>(
-        temporal_layers_[kBaseLayerIndex + 1]->average_bitrate() *
-        kLayerRateRatio);
+        temporal_layers_[num_temporal_layers_ - 1]->average_bitrate() *
+        kLayerRateRatio[num_temporal_layers_ - 1]);
   } else {
     uint32_t lower_layer_bitrate =
         temporal_id == kBaseLayerIndex
@@ -812,30 +818,38 @@ uint32_t H264RateController::ClipInterFrameQP(uint32_t curr_qp,
   }
 
   // QP coupling between temporal layers.
-  // Raise base QP if enhancement layer buffer is in danger.
+  // The HRD buffer of an enhancement layer also holds the frames of all the
+  // lower layers. Raise the QP of the lower layers if the buffer of a higher
+  // layer is in danger.
   if (!fixed_delta_qp_ && num_temporal_layers_ > 1) {
-    std::array<int, 2> buffer_fullness_array = {0, 0};
+    std::array<int, h264_rate_control_util::kMaxNumTemporalLayers>
+        buffer_fullness_array = {};
     base::span<int> buffer_fullness_values(buffer_fullness_array);
     GetHRDBufferFullness(buffer_fullness_values, frame_timestamp);
-    int enhance_buffer_fullness = buffer_fullness_values[kBaseLayerIndex + 1];
-    if (limit_base_qp_ && temporal_id == kBaseLayerIndex) {
-      uint32_t enhance_qp =
-          temporal_layers_[kBaseLayerIndex + 1]->curr_frame_qp();
-      uint32_t min_base_qp;
-      if (enhance_buffer_fullness > 95) {
-        min_base_qp = enhance_qp - 2;
-      } else if (enhance_buffer_fullness > 90) {
-        min_base_qp = enhance_qp - 3;
-      } else if (enhance_buffer_fullness > 80) {
-        min_base_qp = enhance_qp - 4;
-      } else if (enhance_buffer_fullness > 70) {
-        min_base_qp = enhance_qp - 5;
-      } else {
-        min_base_qp = enhance_qp - 6;
+    for (size_t tl = temporal_id + 1; tl < num_temporal_layers_; ++tl) {
+      if (!limit_lower_layers_qp_[tl]) {
+        continue;
       }
-      min_base_qp = std::max(min_base_qp, enhance_qp - kMaxDeltaQP);
-      min_qp = std::max(min_qp, min_base_qp);
-    } else if (temporal_id > kBaseLayerIndex) {
+      const int enhance_buffer_fullness = buffer_fullness_values[tl];
+      const int enhance_qp =
+          static_cast<int>(temporal_layers_[tl]->curr_frame_qp());
+      int min_lower_qp;
+      if (enhance_buffer_fullness > 95) {
+        min_lower_qp = enhance_qp - 2;
+      } else if (enhance_buffer_fullness > 90) {
+        min_lower_qp = enhance_qp - 3;
+      } else if (enhance_buffer_fullness > 80) {
+        min_lower_qp = enhance_qp - 4;
+      } else if (enhance_buffer_fullness > 70) {
+        min_lower_qp = enhance_qp - 5;
+      } else {
+        min_lower_qp = enhance_qp - 6;
+      }
+      min_qp =
+          std::max(min_qp, static_cast<uint32_t>(std::max(min_lower_qp, 0)));
+    }
+    if (temporal_id > kBaseLayerIndex) {
+      const int enhance_buffer_fullness = buffer_fullness_values[temporal_id];
       int layer_delta =
           static_cast<int>(curr_qp) -
           static_cast<int>(temporal_layers_[kBaseLayerIndex]->curr_frame_qp());
@@ -844,26 +858,27 @@ uint32_t H264RateController::ClipInterFrameQP(uint32_t curr_qp,
           static_cast<int>(temporal_layers_[temporal_id]->last_frame_qp());
       if (layer_delta >= kMaxDeltaQP) {
         if (enhance_buffer_fullness > 60 && qp_trend > 0) {
-          limit_base_qp_ = true;
+          limit_lower_layers_qp_[temporal_id] = true;
         }
       } else {
-        if (limit_base_qp_) {
+        if (limit_lower_layers_qp_[temporal_id]) {
           if (enhance_buffer_fullness < 35 && qp_trend < 0) {
-            limit_base_qp_ = false;
+            limit_lower_layers_qp_[temporal_id] = false;
           }
         }
       }
     }
   } else if (num_temporal_layers_ > 1 && temporal_id == kBaseLayerIndex) {
-    if (temporal_layers_[kBaseLayerIndex + 1]->curr_frame_qp() >
-        temporal_layers_[kBaseLayerIndex]->curr_frame_qp() +
-            fixed_delta_qp_.value_or(0)) {
-      // Delta QP greater than `fixed_delta_qp_` const means enhancement layer
-      // QP has been raised due to HRD overflow. Make sure the following base
-      // layer QP follows.
-      min_qp = std::max(min_qp,
-                        temporal_layers_[kBaseLayerIndex + 1]->curr_frame_qp() -
-                            fixed_delta_qp_.value_or(0));
+    for (size_t tl = kBaseLayerIndex + 1; tl < num_temporal_layers_; ++tl) {
+      if (temporal_layers_[tl]->curr_frame_qp() >
+          temporal_layers_[kBaseLayerIndex]->curr_frame_qp() +
+              fixed_delta_qp_.value_or(0)) {
+        // Delta QP greater than `fixed_delta_qp_` const means enhancement
+        // layer QP has been raised due to HRD overflow. Make sure the
+        // following base layer QP follows.
+        min_qp = std::max(min_qp, temporal_layers_[tl]->curr_frame_qp() -
+                                      fixed_delta_qp_.value_or(0));
+      }
     }
   }
 
