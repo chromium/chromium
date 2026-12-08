@@ -212,6 +212,8 @@ VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kSoftwareReadbackIntoBlitDestination);
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(
     kUseSrcOverForFirstQuadInTransparentPass);
 
+VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kSnapThrottledBeginFrameInterval);
+
 VIZ_COMMON_EXPORT int DrawQuadSplitLimit();
 VIZ_COMMON_EXPORT bool IsRenderPassDrawQuadCullingOptimizationEnabled();
 VIZ_COMMON_EXPORT bool IsDelegatedCompositingEnabled();

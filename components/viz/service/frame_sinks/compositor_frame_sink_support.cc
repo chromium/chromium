@@ -1201,6 +1201,8 @@ void CompositorFrameSinkSupport::OnBeginFrame(const BeginFrameArgs& args) {
 
   BeginFrameArgs adjusted_args = args;
   adjusted_args.dispatch_time = base::TimeTicks::Now();
+  // Before reading begin_frame_interval(), which depends on the vsync interval.
+  throttler_.SetLastKnownVsync(args.interval);
   if (begin_frame_interval().is_positive()) {
     adjusted_args.interval = begin_frame_interval();
     // Deadline is not necessarily frame_time + interval. For example, it may
@@ -1211,7 +1213,6 @@ void CompositorFrameSinkSupport::OnBeginFrame(const BeginFrameArgs& args) {
     adjusted_args.deadline = args.frame_time + begin_frame_interval() +
                              offset_from_next_scheduled_frame;
   }
-  throttler_.SetLastKnownVsync(args.interval);
   const bool should_send_begin_frame =
       ShouldSendBeginFrame(args.frame_id, adjusted_args.frame_time,
                            args.interval) &&

@@ -2218,6 +2218,58 @@ TEST_P(CompositorFrameSinkSupportTest, HandlesSmallErrorInBeginFrameTimes) {
   support->SetNeedsBeginFrame(false);
 }
 
+// A throttle interval that is not a whole number of vsyncs is still delivered
+// on a vsync. The client is told the interval it actually gets.
+TEST_P(CompositorFrameSinkSupportTest, ThrottledIntervalMatchesDelivery) {
+  FakeExternalBeginFrameSource begin_frame_source(0.f, false);
+
+  testing::NiceMock<MockCompositorFrameSinkClient> mock_client;
+  auto support = std::make_unique<CompositorFrameSinkSupport>(
+      &mock_client, manager_.get(), kAnotherArbitraryFrameSinkId,
+      /*is_root=*/true);
+  SurfaceId id(kAnotherArbitraryFrameSinkId, local_surface_id_);
+  support->SetBeginFrameSource(&begin_frame_source);
+  support->SetNeedsBeginFrame(true);
+  constexpr base::TimeDelta kNativeInterval = BeginFrameArgs::DefaultInterval();
+  manager_->Throttle({support->frame_sink_id()}, kNativeInterval * 2.7);
+
+  std::vector<BeginFrameArgs> received;
+  ON_CALL(mock_client, OnBeginFrame(_, _, _))
+      .WillByDefault([&](const BeginFrameArgs& args,
+                         const FrameTimingDetailsMap&,
+                         std::vector<ReturnedResource>) {
+        support->SubmitCompositorFrame(local_surface_id_,
+                                       MakeDefaultCompositorFrame());
+        GetSurfaceForId(id)->MarkAsDrawn();
+        // Ack the first submitted frame, as if activation completed.
+        if (received.empty() &&
+            (!ShouldAckOnSurfaceActivationWhenInteractive() ||
+             base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks))) {
+          support->SendCompositorFrameAck();
+        }
+        received.push_back(args);
+      });
+
+  base::TimeTicks frame_time;
+  for (int sequence_number = 1; sequence_number <= 10; ++sequence_number) {
+    begin_frame_source.TestOnBeginFrame(CreateBeginFrameArgsForTesting(
+        BEGINFRAME_FROM_HERE, 0, sequence_number, frame_time));
+    frame_time += kNativeInterval;
+  }
+
+  // Sent on vsyncs 0, 3, 6 and 9.
+  ASSERT_THAT(received, SizeIs(4));
+  for (size_t i = 0; i < received.size(); ++i) {
+    EXPECT_EQ(received[i].interval, kNativeInterval * 3);
+    if (i > 0) {
+      EXPECT_EQ(received[i].frame_time - received[i - 1].frame_time,
+                received[i].interval);
+    }
+  }
+
+  support->SetNeedsBeginFrame(false);
+}
+
 TEST_P(CompositorFrameSinkSupportTest, BeginFrameIntervalAccess) {
   // Default is zero (unthrottled).
   EXPECT_EQ(support_->GetThrottlerForTesting().begin_frame_interval(),

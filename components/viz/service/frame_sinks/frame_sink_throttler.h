@@ -26,6 +26,10 @@ class VIZ_SERVICE_EXPORT FrameSinkThrottler {
   // previously set interval is cleared. Note that the frame sink may still be
   // throttled by other signals (e.g. cadence) unless SetAllowThrottling(false)
   // is called.
+  //
+  // BeginFrames are only sent on a vsync, so once the vsync interval is known
+  // begin_frame_interval() is |interval| rounded to the whole number of vsyncs
+  // it is delivered at.
   void SetThrottleInterval(base::TimeDelta interval);
 
   // Disabling throttling will force the begin frame interval to be
@@ -57,6 +61,11 @@ class VIZ_SERVICE_EXPORT FrameSinkThrottler {
   // cadence. A simple cadence means the throttled interval is an integer
   // multiple of the display refresh rate.
   bool IsThrottledBySimpleCadence() const;
+
+  // Returns the interval that BeginFrames throttled to |interval| are sent at:
+  // a whole number of vsyncs. Returns |interval| if the vsync interval is not
+  // known.
+  base::TimeDelta SnapToVsync(base::TimeDelta interval) const;
 
   // Explicitly-set throttle_interval, used unless cadence throttling is
   // possible.
