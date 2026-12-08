@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
@@ -33,12 +34,12 @@ class ActuationYieldCoordinator {
       base::OnceCallback<proto::PerformActionsResponse(
           const proto::ObservationConfig*)>;
 
-  // Handles resolution of a single paused user yield.
+  // Handles resolution or cancellation of a single paused user yield.
   //
-  // A handler may be destroyed without `Resolve()` being called (for example,
-  // on coordinator destruction or if the underlying action batch completes
-  // while yielded). Implementations must release any owned resources in their
-  // destructor.
+  // A handler may be destroyed without either `Resolve()` or `Cancel()` being
+  // called (for example, on `InvalidatePendingYield()`, coordinator
+  // destruction, or if the underlying action batch completes while yielded).
+  // Implementations must release any owned resources in their destructor.
   class PendingYieldHandler {
    public:
     virtual ~PendingYieldHandler();
@@ -50,6 +51,14 @@ class ActuationYieldCoordinator {
     // leaving the pending yield active so the caller may retry until
     // expiration.
     virtual bool Resolve(const proto::ResolveYieldRequest& request) = 0;
+
+    // Cancels the paused action so the underlying action batch unwinds cleanly
+    // on yield expiration. The coordinator destroys the handler immediately
+    // after `Cancel()` returns. Implementations must cause the underlying
+    // action batch to complete (calling `CompleteAct()`) or drop its
+    // `StartedAct` so the in-flight entry is released for future
+    // `TryStartAct()` calls.
+    virtual void Cancel() = 0;
   };
 
   // Active observation policy for an in-flight action batch.
@@ -61,8 +70,9 @@ class ActuationYieldCoordinator {
     ObservationPolicy& operator=(ObservationPolicy&&) noexcept;
     ~ObservationPolicy();
 
-    // True when async observations should be skipped (for example, when the
-    // batch is inactive or has no live responder waiting for observations).
+    // True when all observations should be skipped (for example, when the
+    // batch is inactive, draining, or has no live responder waiting for
+    // observations).
     bool skip_observations = true;
     // Active observation configuration when `skip_observations` is false.
     // `std::nullopt` selects default full observations.
@@ -129,12 +139,23 @@ class ActuationYieldCoordinator {
 
   // Resolves a pending yield for `task_id`. Replies immediately with
   // `STATUS_YIELD_NOT_FOUND_OR_EXPIRED` when no yield matches
-  // `request.yield_id()` or the yield has passed its expiration time, or with
-  // `STATUS_INVALID_ANSWER` when `handler->Resolve()` rejects `request`
-  // (preserving the pending yield for retry until expiration).
+  // `request.yield_id()`, or with `STATUS_INVALID_ANSWER` when
+  // `handler->Resolve()` rejects `request` (preserving the pending yield and
+  // its expiry timer for retry until expiration). If a matching yield has
+  // already passed its expiration time, cancels `handler` (entering
+  // observation-skipped draining) and replies immediately with
+  // `STATUS_YIELD_NOT_FOUND_OR_EXPIRED`; `TryStartAct()` for `task_id`
+  // continues to be rejected as overlapping until the draining batch completes
+  // or drops its `StartedAct`.
   void ResolveYield(TaskId task_id,
                     const proto::ResolveYieldRequest& request,
                     ResolveYieldCallback callback);
+
+  // Drops any pending yield for `task_id` without touching a live responder or
+  // calling `PendingYieldHandler::Cancel()`. The caller must have already
+  // cancelled the underlying tool (for example, when the task is stopped or
+  // paused).
+  void InvalidatePendingYield(TaskId task_id);
 
   // Returns the current observation policy for `(task_id, generation)` by
   // value.
@@ -144,7 +165,8 @@ class ActuationYieldCoordinator {
   // Completes `started_act` (which must be a live, non-moved-from token) and
   // erases its entry. If a responder is waiting, invokes `build_response` with
   // the active `ObservationConfig` (`nullptr` for default full observations)
-  // and delivers the result.
+  // and delivers the result. Otherwise (paused or draining), erases the entry
+  // without invoking `build_response`.
   void CompleteAct(StartedAct started_act,
                    BuildResponseCallback build_response);
 
@@ -152,6 +174,9 @@ class ActuationYieldCoordinator {
   struct PendingYield;
   struct InFlightAct;
 
+  void OnPendingYieldExpired(TaskId task_id,
+                             uint64_t generation,
+                             const std::string& yield_id);
   void OnStartedActDropped(TaskId task_id, uint64_t generation);
 
   // Monotonically increasing generation counter; starts at 1 so 0 is reserved

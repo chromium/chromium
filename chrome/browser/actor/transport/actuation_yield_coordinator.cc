@@ -17,8 +17,10 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/timer/wall_clock_timer.h"
 #include "base/types/expected.h"
 #include "base/types/optional_util.h"
 #include "base/uuid.h"
@@ -91,6 +93,7 @@ struct ActuationYieldCoordinator::PendingYield {
 
   std::string yield_id;
   base::Time expire_time;
+  base::WallClockTimer expiry_timer;
   std::unique_ptr<PendingYieldHandler> handler;
 };
 
@@ -98,9 +101,10 @@ struct ActuationYieldCoordinator::PendingYield {
 //
 // Invariants:
 // - `responder` is non-null while waiting to finish an `Act()` or an accepted
-//   `ResolveYield()`.
+//   `ResolveYield()` (`pending_yield == nullptr`).
 // - `responder` is null while paused waiting for `ResolveYield()`
-//   (`pending_yield != nullptr`).
+//   (`pending_yield != nullptr`) or while draining silently after yield
+//   expiration or `InvalidatePendingYield()` (`pending_yield == nullptr`).
 struct ActuationYieldCoordinator::InFlightAct {
   InFlightAct() = default;
   ~InFlightAct() = default;
@@ -221,8 +225,11 @@ bool ActuationYieldCoordinator::BeginYield(
   pending->yield_id = yield_id;
   pending->expire_time = truncated_expire;
   pending->handler = std::move(handler);
-  // TODO(crbug.com/584863288): Add WallClockTimer expiration, cancellation, and
-  // observation-skipped draining in the follow-up CL.
+  pending->expiry_timer.Start(
+      FROM_HERE, truncated_expire,
+      base::BindOnce(&ActuationYieldCoordinator::OnPendingYieldExpired,
+                     weak_ptr_factory_.GetWeakPtr(), task_id, generation,
+                     yield_id));
 
   InFlightAct* in_flight = it->second.get();
   in_flight->pending_yield = std::move(pending);
@@ -242,8 +249,7 @@ void ActuationYieldCoordinator::ResolveYield(
     ResolveYieldCallback callback) {
   auto it = in_flight_acts_.find(task_id);
   if (it == in_flight_acts_.end() || !it->second->pending_yield ||
-      it->second->pending_yield->yield_id != request.yield_id() ||
-      base::Time::Now() >= it->second->pending_yield->expire_time) {
+      it->second->pending_yield->yield_id != request.yield_id()) {
     std::move(callback).Run(MakeResolveErrorResponse(
         proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED));
     return;
@@ -251,13 +257,26 @@ void ActuationYieldCoordinator::ResolveYield(
 
   InFlightAct* in_flight = it->second.get();
   std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
-  std::optional<proto::ObservationConfig> previous_observation_config =
-      std::move(in_flight->observation_config);
+  base::WeakPtr<ActuationYieldCoordinator> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
+
+  if (base::Time::Now() >= pending->expire_time) {
+    in_flight->observation_config.reset();
+    pending->handler->Cancel();
+    pending.reset();
+    if (weak_self) {
+      std::move(callback).Run(MakeResolveErrorResponse(
+          proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED));
+    }
+    return;
+  }
 
   // Install the wrapped responder before invoking `Resolve()` so synchronous
   // completion or a nested yield is handled safely.
   in_flight->responder = WrapResolveCallback(std::move(callback));
 
+  std::optional<proto::ObservationConfig> previous_observation_config =
+      std::move(in_flight->observation_config);
   if (request.has_observation_config()) {
     in_flight->observation_config = request.observation_config();
   } else {
@@ -265,8 +284,6 @@ void ActuationYieldCoordinator::ResolveYield(
   }
 
   const uint64_t generation = in_flight->generation;
-  base::WeakPtr<ActuationYieldCoordinator> weak_self =
-      weak_ptr_factory_.GetWeakPtr();
   if (!pending->handler->Resolve(request) && weak_self) {
     auto active_it = in_flight_acts_.find(task_id);
     if (active_it != in_flight_acts_.end() &&
@@ -280,6 +297,19 @@ void ActuationYieldCoordinator::ResolveYield(
           base::unexpected(proto::ResolveYieldResponse::STATUS_INVALID_ANSWER));
     }
   }
+}
+
+void ActuationYieldCoordinator::InvalidatePendingYield(TaskId task_id) {
+  auto it = in_flight_acts_.find(task_id);
+  if (it == in_flight_acts_.end() || !it->second->pending_yield) {
+    return;
+  }
+  InFlightAct* in_flight = it->second.get();
+  std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
+  in_flight->observation_config.reset();
+  // Destroy `pending` only after mutating `in_flight`, since
+  // `~PendingYieldHandler()` may synchronously complete or drop the
+  // `StartedAct` and erase `in_flight` from `in_flight_acts_`.
 }
 
 ActuationYieldCoordinator::ObservationPolicy
@@ -321,6 +351,23 @@ void ActuationYieldCoordinator::CompleteAct(
   std::move(in_flight->responder)
       .Run(std::move(build_response)
                .Run(base::OptionalToPtr(in_flight->observation_config)));
+}
+
+void ActuationYieldCoordinator::OnPendingYieldExpired(
+    TaskId task_id,
+    uint64_t generation,
+    const std::string& yield_id) {
+  auto it = in_flight_acts_.find(task_id);
+  if (it == in_flight_acts_.end() || it->second->generation != generation ||
+      !it->second->pending_yield ||
+      it->second->pending_yield->yield_id != yield_id) {
+    return;
+  }
+
+  InFlightAct* in_flight = it->second.get();
+  std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
+  in_flight->observation_config.reset();
+  pending->handler->Cancel();
 }
 
 void ActuationYieldCoordinator::OnStartedActDropped(TaskId task_id,

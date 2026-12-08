@@ -42,15 +42,22 @@ class FakePendingYieldHandler
       bool accept_resolve = true,
       int* resolve_count = nullptr,
       std::optional<proto::ResolveYieldRequest>* last_request = nullptr,
-      bool* destroyed = nullptr)
+      bool* destroyed = nullptr,
+      int* cancel_count = nullptr,
+      base::OnceClosure on_cancel = base::OnceClosure())
       : accept_resolve_(accept_resolve),
         resolve_count_(resolve_count),
         last_request_(last_request),
-        destroyed_(destroyed) {}
+        destroyed_(destroyed),
+        cancel_count_(cancel_count),
+        on_cancel_(std::move(on_cancel)) {}
 
   explicit FakePendingYieldHandler(ResolveCallback on_resolve,
-                                   bool* destroyed = nullptr)
-      : on_resolve_(std::move(on_resolve)), destroyed_(destroyed) {}
+                                   bool* destroyed = nullptr,
+                                   int* cancel_count = nullptr)
+      : on_resolve_(std::move(on_resolve)),
+        destroyed_(destroyed),
+        cancel_count_(cancel_count) {}
 
   ~FakePendingYieldHandler() override {
     if (destroyed_) {
@@ -71,12 +78,40 @@ class FakePendingYieldHandler
     return accept_resolve_;
   }
 
+  void Cancel() override {
+    if (cancel_count_) {
+      ++(*cancel_count_);
+    }
+    if (on_cancel_) {
+      std::move(on_cancel_).Run();
+    }
+  }
+
  private:
   bool accept_resolve_ = true;
   ResolveCallback on_resolve_;
   raw_ptr<int> resolve_count_ = nullptr;
   raw_ptr<std::optional<proto::ResolveYieldRequest>> last_request_ = nullptr;
   raw_ptr<bool> destroyed_ = nullptr;
+  raw_ptr<int> cancel_count_ = nullptr;
+  base::OnceClosure on_cancel_;
+};
+
+class OnDestroyHandler final
+    : public ActuationYieldCoordinator::PendingYieldHandler {
+ public:
+  explicit OnDestroyHandler(base::OnceClosure on_destroy)
+      : on_destroy_(std::move(on_destroy)) {}
+  ~OnDestroyHandler() override {
+    if (on_destroy_) {
+      std::move(on_destroy_).Run();
+    }
+  }
+  bool Resolve(const proto::ResolveYieldRequest&) override { return false; }
+  void Cancel() override {}
+
+ private:
+  base::OnceClosure on_destroy_;
 };
 
 ActuationYieldCoordinator::BuildResponseCallback MakeOkResponseBuilder(
@@ -490,7 +525,8 @@ TEST_F(ActuationYieldCoordinatorTest,
             proto::ResolveYieldResponse::STATUS_OK);
 }
 
-TEST_F(ActuationYieldCoordinatorTest, ResolveYieldRejectsAfterExpirationTime) {
+TEST_F(ActuationYieldCoordinatorTest,
+       ExpiredResolveCancelsHandlerRepliesImmediatelyAndSkipsObservations) {
   constexpr TaskId kTaskId(7);
   base::test::TestFuture<proto::PerformActionsResponse> act_future;
   TryStartActResult started =
@@ -498,11 +534,14 @@ TEST_F(ActuationYieldCoordinatorTest, ResolveYieldRejectsAfterExpirationTime) {
   ASSERT_TRUE(started.has_value());
 
   int resolve_count = 0;
+  int cancel_count = 0;
+  bool handler_destroyed = false;
   ASSERT_TRUE(coordinator_.BeginYield(
       kTaskId, started->generation(), proto::UserYield(),
       base::Time::Now() + base::Minutes(5),
-      std::make_unique<FakePendingYieldHandler>(/*accept_resolve=*/true,
-                                                &resolve_count)));
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/true, &resolve_count, nullptr, &handler_destroyed,
+          &cancel_count)));
   const std::string yield_id = act_future.Get().user_yield().yield_id();
 
   task_environment_.AdvanceClock(base::Minutes(5));
@@ -515,8 +554,31 @@ TEST_F(ActuationYieldCoordinatorTest, ResolveYieldRejectsAfterExpirationTime) {
   EXPECT_EQ(resolve_future.Get().status(),
             proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
   EXPECT_EQ(resolve_count, 0);
+  EXPECT_EQ(cancel_count, 1);
+  EXPECT_TRUE(handler_destroyed);
+  EXPECT_FALSE(coordinator_.GetActiveActGeneration(kTaskId).has_value());
+  EXPECT_TRUE(
+      coordinator_.GetObservationPolicyForAct(kTaskId, started->generation())
+          .skip_observations);
 
-  coordinator_.CompleteAct(std::move(*started), MakeOkResponseBuilder());
+  // While the cancelled batch is still draining, overlapping TryStartAct()
+  // calls for the same task continue to be rejected.
+  base::test::TestFuture<proto::PerformActionsResponse> overlap_future;
+  TryStartActResult overlap =
+      coordinator_.TryStartAct(kTaskId, nullptr, overlap_future.GetCallback());
+  ASSERT_FALSE(overlap.has_value());
+  EXPECT_FALSE(overlap.error().is_null());
+
+  int build_count = 0;
+  coordinator_.CompleteAct(std::move(*started),
+                           MakeOkResponseBuilder(nullptr, &build_count));
+  EXPECT_EQ(build_count, 0);
+
+  base::test::TestFuture<proto::PerformActionsResponse> next_act_future;
+  TryStartActResult next_started =
+      coordinator_.TryStartAct(kTaskId, nullptr, next_act_future.GetCallback());
+  ASSERT_TRUE(next_started.has_value());
+  coordinator_.CompleteAct(std::move(*next_started), MakeOkResponseBuilder());
 }
 
 TEST_F(ActuationYieldCoordinatorTest,
@@ -763,6 +825,460 @@ TEST_F(ActuationYieldCoordinatorTest, CoordinatorDestroyedInsideResolve) {
   EXPECT_EQ(local_coordinator, nullptr);
   EXPECT_TRUE(handler_destroyed);
   EXPECT_FALSE(resolve_future.IsReady());
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       TimerExpiryCancelsHandlerAndSkipsObservations) {
+  constexpr TaskId kTaskId(7);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+
+  int resolve_count = 0;
+  int cancel_count = 0;
+  bool handler_destroyed = false;
+  ASSERT_TRUE(coordinator_.BeginYield(
+      kTaskId, started->generation(), proto::UserYield(),
+      base::Time::Now() + base::Seconds(10),
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/true, &resolve_count, nullptr, &handler_destroyed,
+          &cancel_count)));
+  const std::string yield_id = act_future.Get().user_yield().yield_id();
+
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(resolve_count, 0);
+  EXPECT_EQ(cancel_count, 1);
+  EXPECT_TRUE(handler_destroyed);
+  EXPECT_TRUE(
+      coordinator_.GetObservationPolicyForAct(kTaskId, started->generation())
+          .skip_observations);
+
+  proto::ResolveYieldRequest request;
+  request.set_yield_id(yield_id);
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  coordinator_.ResolveYield(kTaskId, request, resolve_future.GetCallback());
+  ASSERT_TRUE(resolve_future.IsReady());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+
+  int build_count = 0;
+  coordinator_.CompleteAct(std::move(*started),
+                           MakeOkResponseBuilder(nullptr, &build_count));
+  EXPECT_EQ(build_count, 0);
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       TimerExpiryHandlesSynchronousCompleteActInCancel) {
+  constexpr TaskId kTaskId(7);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+  const uint64_t generation = started->generation();
+
+  bool saw_skip_observations = false;
+  int build_count = 0;
+  bool handler_destroyed = false;
+  int cancel_count = 0;
+  ASSERT_TRUE(coordinator_.BeginYield(
+      kTaskId, generation, proto::UserYield(),
+      base::Time::Now() + base::Seconds(10),
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/true, nullptr, nullptr, &handler_destroyed,
+          &cancel_count,
+          base::BindLambdaForTesting([this, kTaskId, generation, &started,
+                                      &saw_skip_observations, &build_count]() {
+            saw_skip_observations =
+                coordinator_.GetObservationPolicyForAct(kTaskId, generation)
+                    .skip_observations;
+            coordinator_.CompleteAct(
+                std::move(*started),
+                MakeOkResponseBuilder(nullptr, &build_count));
+          }))));
+
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(cancel_count, 1);
+  EXPECT_TRUE(handler_destroyed);
+  EXPECT_TRUE(saw_skip_observations);
+  EXPECT_EQ(build_count, 0);
+
+  base::test::TestFuture<proto::PerformActionsResponse> next_act_future;
+  TryStartActResult next_started =
+      coordinator_.TryStartAct(kTaskId, nullptr, next_act_future.GetCallback());
+  ASSERT_TRUE(next_started.has_value());
+  coordinator_.CompleteAct(std::move(*next_started), MakeOkResponseBuilder());
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       TimerExpiryHandlesSynchronousDropStartedActInCancel) {
+  constexpr TaskId kTaskId(7);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+  std::optional<StartedAct> started_opt = std::move(*started);
+  const uint64_t generation = started_opt->generation();
+
+  bool handler_destroyed = false;
+  int cancel_count = 0;
+  ASSERT_TRUE(coordinator_.BeginYield(
+      kTaskId, generation, proto::UserYield(),
+      base::Time::Now() + base::Seconds(10),
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/true, nullptr, nullptr, &handler_destroyed,
+          &cancel_count, base::BindLambdaForTesting([&started_opt]() {
+            started_opt.reset();
+          }))));
+
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(cancel_count, 1);
+  EXPECT_TRUE(handler_destroyed);
+
+  base::test::TestFuture<proto::PerformActionsResponse> next_act_future;
+  TryStartActResult next_started =
+      coordinator_.TryStartAct(kTaskId, nullptr, next_act_future.GetCallback());
+  ASSERT_TRUE(next_started.has_value());
+  coordinator_.CompleteAct(std::move(*next_started), MakeOkResponseBuilder());
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       TimerExpiryHandlesCoordinatorDestructionInCancel) {
+  constexpr TaskId kTaskId(7);
+  auto local_coordinator = std::make_unique<ActuationYieldCoordinator>();
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started = local_coordinator->TryStartAct(
+      kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+
+  bool handler_destroyed = false;
+  int cancel_count = 0;
+  ASSERT_TRUE(local_coordinator->BeginYield(
+      kTaskId, started->generation(), proto::UserYield(),
+      base::Time::Now() + base::Seconds(10),
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/true, nullptr, nullptr, &handler_destroyed,
+          &cancel_count, base::BindLambdaForTesting([&local_coordinator]() {
+            local_coordinator.reset();
+          }))));
+
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(local_coordinator, nullptr);
+  EXPECT_EQ(cancel_count, 1);
+  EXPECT_TRUE(handler_destroyed);
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       ExpiredResolveHandlesSynchronousCompleteActInCancel) {
+  constexpr TaskId kTaskId(7);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+  const uint64_t generation = started->generation();
+
+  bool saw_skip_observations = false;
+  int build_count = 0;
+  bool handler_destroyed = false;
+  int cancel_count = 0;
+  ASSERT_TRUE(coordinator_.BeginYield(
+      kTaskId, generation, proto::UserYield(),
+      base::Time::Now() + base::Minutes(5),
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/true, nullptr, nullptr, &handler_destroyed,
+          &cancel_count,
+          base::BindLambdaForTesting([this, kTaskId, generation, &started,
+                                      &saw_skip_observations, &build_count]() {
+            saw_skip_observations =
+                coordinator_.GetObservationPolicyForAct(kTaskId, generation)
+                    .skip_observations;
+            coordinator_.CompleteAct(
+                std::move(*started),
+                MakeOkResponseBuilder(nullptr, &build_count));
+          }))));
+  task_environment_.AdvanceClock(base::Minutes(5));
+
+  proto::ResolveYieldRequest request;
+  request.set_yield_id(act_future.Get().user_yield().yield_id());
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  coordinator_.ResolveYield(kTaskId, request, resolve_future.GetCallback());
+  ASSERT_TRUE(resolve_future.IsReady());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  EXPECT_EQ(cancel_count, 1);
+  EXPECT_TRUE(handler_destroyed);
+  EXPECT_TRUE(saw_skip_observations);
+  EXPECT_EQ(build_count, 0);
+
+  base::test::TestFuture<proto::PerformActionsResponse> next_act_future;
+  TryStartActResult next_started =
+      coordinator_.TryStartAct(kTaskId, nullptr, next_act_future.GetCallback());
+  ASSERT_TRUE(next_started.has_value());
+  coordinator_.CompleteAct(std::move(*next_started), MakeOkResponseBuilder());
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       ExpiredResolveHandlesSynchronousDropStartedActInCancel) {
+  constexpr TaskId kTaskId(7);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+  std::optional<StartedAct> started_opt = std::move(*started);
+  const uint64_t generation = started_opt->generation();
+
+  bool handler_destroyed = false;
+  int cancel_count = 0;
+  ASSERT_TRUE(coordinator_.BeginYield(
+      kTaskId, generation, proto::UserYield(),
+      base::Time::Now() + base::Minutes(5),
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/true, nullptr, nullptr, &handler_destroyed,
+          &cancel_count, base::BindLambdaForTesting([&started_opt]() {
+            started_opt.reset();
+          }))));
+  task_environment_.AdvanceClock(base::Minutes(5));
+
+  proto::ResolveYieldRequest request;
+  request.set_yield_id(act_future.Get().user_yield().yield_id());
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  coordinator_.ResolveYield(kTaskId, request, resolve_future.GetCallback());
+  ASSERT_TRUE(resolve_future.IsReady());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  EXPECT_EQ(cancel_count, 1);
+  EXPECT_TRUE(handler_destroyed);
+
+  base::test::TestFuture<proto::PerformActionsResponse> next_act_future;
+  TryStartActResult next_started =
+      coordinator_.TryStartAct(kTaskId, nullptr, next_act_future.GetCallback());
+  ASSERT_TRUE(next_started.has_value());
+  coordinator_.CompleteAct(std::move(*next_started), MakeOkResponseBuilder());
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       ExpiredResolveDoesNotInvokeCallbackWhenCancelDestroysCoordinator) {
+  constexpr TaskId kTaskId(7);
+  auto local_coordinator = std::make_unique<ActuationYieldCoordinator>();
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started = local_coordinator->TryStartAct(
+      kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+
+  bool handler_destroyed = false;
+  ASSERT_TRUE(local_coordinator->BeginYield(
+      kTaskId, started->generation(), proto::UserYield(),
+      base::Time::Now() + base::Minutes(5),
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/true, nullptr, nullptr, &handler_destroyed,
+          nullptr, base::BindLambdaForTesting([&local_coordinator]() {
+            local_coordinator.reset();
+          }))));
+  task_environment_.AdvanceClock(base::Minutes(5));
+
+  proto::ResolveYieldRequest request;
+  request.set_yield_id(act_future.Get().user_yield().yield_id());
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  local_coordinator->ResolveYield(kTaskId, request,
+                                  resolve_future.GetCallback());
+  EXPECT_EQ(local_coordinator, nullptr);
+  EXPECT_TRUE(handler_destroyed);
+  EXPECT_FALSE(resolve_future.IsReady());
+}
+
+TEST_F(ActuationYieldCoordinatorTest, RejectedResolvePreservesExpiryTimer) {
+  constexpr TaskId kTaskId(7);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+
+  int cancel_count = 0;
+  ASSERT_TRUE(coordinator_.BeginYield(
+      kTaskId, started->generation(), proto::UserYield(),
+      base::Time::Now() + base::Seconds(10),
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/false, nullptr, nullptr, nullptr, &cancel_count)));
+  const std::string yield_id = act_future.Get().user_yield().yield_id();
+
+  proto::ResolveYieldRequest request;
+  request.set_yield_id(yield_id);
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  coordinator_.ResolveYield(kTaskId, request, resolve_future.GetCallback());
+  ASSERT_TRUE(resolve_future.IsReady());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_INVALID_ANSWER);
+  EXPECT_EQ(cancel_count, 0);
+
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(cancel_count, 1);
+
+  coordinator_.CompleteAct(std::move(*started), MakeOkResponseBuilder());
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       InvalidatePendingYieldDropsPendingYieldWithoutCallingCancel) {
+  constexpr TaskId kTaskId(7);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+
+  int resolve_count = 0;
+  int cancel_count = 0;
+  ASSERT_TRUE(coordinator_.BeginYield(
+      kTaskId, started->generation(), proto::UserYield(),
+      base::Time::Now() + base::Minutes(5),
+      std::make_unique<FakePendingYieldHandler>(
+          /*accept_resolve=*/true, &resolve_count, nullptr, nullptr,
+          &cancel_count)));
+  const std::string yield_id = act_future.Get().user_yield().yield_id();
+
+  coordinator_.InvalidatePendingYield(kTaskId);
+  proto::ResolveYieldRequest request;
+  request.set_yield_id(yield_id);
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  coordinator_.ResolveYield(kTaskId, request, resolve_future.GetCallback());
+  ASSERT_TRUE(resolve_future.IsReady());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  EXPECT_EQ(resolve_count, 0);
+  EXPECT_EQ(cancel_count, 0);
+
+  coordinator_.CompleteAct(std::move(*started), MakeOkResponseBuilder());
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       InvalidatePendingYieldDoesNotDisturbLiveResponder) {
+  constexpr TaskId kTaskId(7);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+
+  coordinator_.InvalidatePendingYield(kTaskId);
+  EXPECT_FALSE(
+      coordinator_.GetObservationPolicyForAct(kTaskId, started->generation())
+          .skip_observations);
+
+  int build_count = 0;
+  coordinator_.CompleteAct(std::move(*started),
+                           MakeOkResponseBuilder(nullptr, &build_count));
+  ASSERT_TRUE(act_future.IsReady());
+  EXPECT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+  EXPECT_EQ(build_count, 1);
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       InvalidatePendingYieldHandlesSynchronousCompleteActInHandlerDestructor) {
+  constexpr TaskId kTaskId(7);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+  const uint64_t generation = started->generation();
+
+  bool saw_skip_observations = false;
+  int build_count = 0;
+  ASSERT_TRUE(coordinator_.BeginYield(
+      kTaskId, generation, proto::UserYield(),
+      base::Time::Now() + base::Minutes(5),
+      std::make_unique<OnDestroyHandler>(
+          base::BindLambdaForTesting([this, kTaskId, generation, &started,
+                                      &saw_skip_observations, &build_count]() {
+            saw_skip_observations =
+                coordinator_.GetObservationPolicyForAct(kTaskId, generation)
+                    .skip_observations;
+            coordinator_.CompleteAct(
+                std::move(*started),
+                MakeOkResponseBuilder(nullptr, &build_count));
+          }))));
+
+  coordinator_.InvalidatePendingYield(kTaskId);
+  EXPECT_TRUE(saw_skip_observations);
+  EXPECT_EQ(build_count, 0);
+
+  base::test::TestFuture<proto::PerformActionsResponse> next_act_future;
+  TryStartActResult next_started =
+      coordinator_.TryStartAct(kTaskId, nullptr, next_act_future.GetCallback());
+  ASSERT_TRUE(next_started.has_value());
+  coordinator_.CompleteAct(std::move(*next_started), MakeOkResponseBuilder());
+}
+
+TEST_F(
+    ActuationYieldCoordinatorTest,
+    InvalidatePendingYieldHandlesSynchronousDropStartedActInHandlerDestructor) {
+  constexpr TaskId kTaskId(8);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      coordinator_.TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+  std::optional<StartedAct> started_opt = std::move(*started);
+  const uint64_t generation = started_opt->generation();
+
+  ASSERT_TRUE(coordinator_.BeginYield(
+      kTaskId, generation, proto::UserYield(),
+      base::Time::Now() + base::Minutes(5),
+      std::make_unique<OnDestroyHandler>(base::BindLambdaForTesting(
+          [&started_opt]() { started_opt.reset(); }))));
+
+  coordinator_.InvalidatePendingYield(kTaskId);
+
+  base::test::TestFuture<proto::PerformActionsResponse> next_act_future;
+  TryStartActResult next_started =
+      coordinator_.TryStartAct(kTaskId, nullptr, next_act_future.GetCallback());
+  ASSERT_TRUE(next_started.has_value());
+  coordinator_.CompleteAct(std::move(*next_started), MakeOkResponseBuilder());
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       DestructionWhilePendingDoesNotFireExpiryTimer) {
+  constexpr TaskId kTaskId(7);
+  auto local = std::make_unique<ActuationYieldCoordinator>();
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      local->TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+
+  int resolve_count = 0;
+  int cancel_count = 0;
+  ASSERT_TRUE(local->BeginYield(kTaskId, started->generation(),
+                                proto::UserYield(),
+                                base::Time::Now() + base::Seconds(10),
+                                std::make_unique<FakePendingYieldHandler>(
+                                    /*accept_resolve=*/true, &resolve_count,
+                                    nullptr, nullptr, &cancel_count)));
+  local.reset();
+  task_environment_.FastForwardBy(base::Seconds(15));
+  EXPECT_EQ(resolve_count, 0);
+  EXPECT_EQ(cancel_count, 0);
+}
+
+TEST_F(ActuationYieldCoordinatorTest,
+       DestructionWhileResolvingDoesNotInvokeResolveCallback) {
+  constexpr TaskId kTaskId(7);
+  auto local = std::make_unique<ActuationYieldCoordinator>();
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  TryStartActResult started =
+      local->TryStartAct(kTaskId, nullptr, act_future.GetCallback());
+  ASSERT_TRUE(started.has_value());
+
+  ASSERT_TRUE(local->BeginYield(kTaskId, started->generation(),
+                                proto::UserYield(),
+                                base::Time::Now() + base::Seconds(10),
+                                std::make_unique<FakePendingYieldHandler>()));
+  bool resolve_cb_called = false;
+  proto::ResolveYieldRequest request;
+  request.set_yield_id(act_future.Get().user_yield().yield_id());
+  local->ResolveYield(kTaskId, request,
+                      base::BindLambdaForTesting(
+                          [&resolve_cb_called](proto::ResolveYieldResponse) {
+                            resolve_cb_called = true;
+                          }));
+  local.reset();
+  task_environment_.FastForwardBy(base::Seconds(15));
+  EXPECT_FALSE(resolve_cb_called);
 }
 
 }  // namespace
