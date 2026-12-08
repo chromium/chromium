@@ -1,0 +1,4 @@
+Tests that a navigation committed while the page waits for the debugger does not load its body until the page resumes.
+navigated to http://127.0.0.1:8000/inspector-protocol/resources/basic.html
+resumed, readyState: complete, has image: true
+

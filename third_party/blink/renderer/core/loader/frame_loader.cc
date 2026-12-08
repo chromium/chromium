@@ -1537,6 +1537,11 @@ void FrameLoader::CommitDocumentLoader(DocumentLoader* document_loader,
   document_loader_ = document_loader;
   CHECK(document_loader_);
 
+  // Prior `SetDefersLoading()` calls only updated the previously committed
+  // `DocumentLoader`, so apply the frame's current freeze mode (paused or
+  // frozen) to the new loader before `StartLoading()` initializes body loading.
+  document_loader_->SetDefersLoading(frame_->GetLoaderFreezeMode());
+
   document_loader_->SetCommitReason(commit_reason);
   document_loader_->StartLoading();
 
