@@ -1624,4 +1624,44 @@ TEST_F(CredentialProviderMigratorTest,
       PasskeysSignalMigrationAction::kPasskeyDetailsUpdated, 1);
 }
 
+// Tests that `-checkForNewCredentials` returns `YES` only while an uncancelled
+// migration is running, and returns `NO` when idle or after cancellation while
+// an in-flight temporal-store save is still draining.
+TEST_F(CredentialProviderMigratorTest,
+       CheckForNewCredentialsReturnsFalseWhenIdleOrCancelledDuringSave) {
+  ArchivableCredential* passkey_credential = TestPasskeyCredential({
+      .record_identifier = @"passkey_record",
+  });
+
+  UserDefaultsCredentialStore* store =
+      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                            key:store_key_];
+  [store addCredential:passkey_credential];
+  base::test::TestFuture<NSError*> save_future;
+  [store
+      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
+  ASSERT_FALSE(save_future.Get());
+
+  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
+      initWithUserDefaults:user_defaults_
+                       key:store_key_
+                      gaia:kDefaultGaia
+             passwordStore:mock_store_
+              passkeyStore:&test_passkey_model_];
+  EXPECT_FALSE([migrator checkForNewCredentials]);
+
+  base::test::TestFuture<CredentialMigrationResult> migration_future;
+  [migrator startMigrationWithCompletion:migration_future.GetCallback()];
+  ASSERT_FALSE(migration_future.IsReady());
+  EXPECT_TRUE([migrator checkForNewCredentials]);
+
+  [migrator cancelPendingMigration];
+  ASSERT_FALSE(migration_future.IsReady());
+  EXPECT_FALSE([migrator checkForNewCredentials]);
+
+  CredentialMigrationResult result = migration_future.Take();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE([migrator checkForNewCredentials]);
+}
+
 }  // namespace

@@ -257,11 +257,12 @@ void UpdateExistingPasskey(webauthn::PasskeyModel& passkey_store,
   [self enqueueStorePass];
 }
 
-- (void)checkForNewCredentials {
+- (BOOL)checkForNewCredentials {
   if (!_pendingCompletion || _aborted) {
-    return;
+    return NO;
   }
   [self enqueueStorePass];
+  return YES;
 }
 
 - (void)cancelPendingMigration {

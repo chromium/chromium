@@ -90,8 +90,9 @@ using CredentialMigrationCompletion =
 // Schedules a follow-up temporal-store pass on an in-progress migration so
 // credentials written while temporal-store persistence is in flight or while
 // waiting for `passkeyStore` readiness are picked up without starting a second
-// concurrent migrator. No-op if no migration is currently running.
-- (void)checkForNewCredentials;
+// concurrent migrator. Returns `NO` without scheduling a pass if no migration
+// is currently running or if cancellation is already in progress.
+- (BOOL)checkForNewCredentials;
 
 // Cancels any queued temporal-store pass or deferred `passkeyStore` wait,
 // leaving unmigrated credentials in the temporal store. If a temporal-store

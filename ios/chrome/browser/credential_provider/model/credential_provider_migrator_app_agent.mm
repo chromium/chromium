@@ -11,6 +11,7 @@
 #import <vector>
 
 #import "base/check.h"
+#import "base/containers/flat_set.h"
 #import "base/functional/bind.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/memory/weak_ptr.h"
@@ -89,6 +90,11 @@ bool TryShowPasskeyCreationInfobarInScene(
   // Maps profile name to the CredentialProviderMigrator responsible for the
   // profile's migration.
   std::map<std::string, CredentialProviderMigrator*, std::less<>> _migratorMap;
+
+  // Profile names whose cancelled migrator is finishing an in-flight
+  // temporal-store save and must start a fresh migration once that save
+  // completes.
+  base::flat_set<std::string> _profilesPendingRestart;
 }
 
 #pragma mark - SceneObservingAppAgent
@@ -103,6 +109,7 @@ bool TryShowPasskeyCreationInfobarInScene(
   // Stop any queued passes or deferred `PasskeyModel` waits while Chrome is in
   // the background so Chrome neither races with the Credential Provider
   // Extension on App Group `NSUserDefaults` nor drops the foreground infobar.
+  _profilesPendingRestart.clear();
   std::vector<CredentialProviderMigrator*> activeMigrators;
   activeMigrators.reserve(_migratorMap.size());
   for (const auto& [profileName, migrator] : _migratorMap) {
@@ -243,24 +250,28 @@ bool TryShowPasskeyCreationInfobarInScene(
       GetApplicationContext()->GetProfileManager()->GetLoadedProfiles();
 
   for (ProfileIOS* profile : loadedProfiles) {
-    auto iter = _migratorMap.find(profile->GetProfileName());
+    const std::string& profileName = profile->GetProfileName();
+    auto iter = _migratorMap.find(profileName);
     if (iter != _migratorMap.end()) {
       NSString* activeGaiaID = iter->second.gaiaID;
       NSString* currentGaiaID = [self primaryGaiaIDForProfile:profile];
       BOOL sameGaia =
           (!activeGaiaID && !currentGaiaID) ||
           (activeGaiaID && [activeGaiaID isEqualToString:currentGaiaID]);
-      if (sameGaia) {
-        [iter->second checkForNewCredentials];
+      if (sameGaia && [iter->second checkForNewCredentials]) {
         continue;
       }
-      [iter->second cancelPendingMigration];
-      if (_migratorMap.contains(profile->GetProfileName())) {
-        // An in-flight temporal-store write is still finishing; skip this
-        // trigger rather than run two migrators for the same profile.
+      if (!sameGaia) {
+        [iter->second cancelPendingMigration];
+      }
+      if (_migratorMap.contains(profileName)) {
+        // An in-flight temporal-store write is still finishing; start a fresh
+        // migrator once it completes.
+        _profilesPendingRestart.insert(profileName);
         continue;
       }
     }
+    _profilesPendingRestart.erase(profileName);
     [self migrateProfile:profile];
   }
 }
@@ -320,12 +331,17 @@ bool TryShowPasskeyCreationInfobarInScene(
                              result:(CredentialMigrationResult)result {
   auto iter = _migratorMap.find(profileName);
   CHECK(iter != _migratorMap.end());
+  NSString* migratedGaiaID = iter->second.gaiaID;
   _migratorMap.erase(iter);
+  const BOOL shouldRestart = _profilesPendingRestart.erase(profileName) > 0;
   if (!profile) {
     return;
   }
 
-  if (result.has_value() && !result->empty()) {
+  NSString* currentGaiaID = [self primaryGaiaIDForProfile:profile];
+  const BOOL gaiaStillMatches =
+      migratedGaiaID && [migratedGaiaID isEqualToString:currentGaiaID];
+  if (gaiaStillMatches && result.has_value() && !result->empty()) {
     const auto newestPasskeyIter = std::ranges::max_element(
         *result, {}, &sync_pb::WebauthnCredentialSpecifics::creation_time);
     const base::TimeDelta age =
@@ -335,6 +351,10 @@ bool TryShowPasskeyCreationInfobarInScene(
       [self showPasskeyCreationInfobarForProfile:profile
                                          passkey:*newestPasskeyIter];
     }
+  }
+
+  if (shouldRestart && [self canMigrate]) {
+    [self migrateProfile:profile];
   }
 }
 

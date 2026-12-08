@@ -979,4 +979,120 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
       [&]() { return infobar_manager->infobars().size() == 1u; }));
 }
 
+// Tests that when a profile switches its primary account while the previous
+// account's temporal-store save is still in flight, the previous account's
+// infobar is suppressed and a fresh migration automatically runs for the new
+// account once the in-flight save completes.
+TEST_F(CredentialProviderMigratorAppAgentTest,
+       AccountSwitchDuringInFlightSaveRestartsMigratorForNewAccount) {
+  FakeSceneState* scene =
+      CreateConnectedScene(/*register_settings_commands=*/true);
+  web::FakeWebState* web_state = InsertActiveWebState(
+      scene.browserProviderInterface.mainBrowser, /*visible=*/true);
+  InfoBarManagerImpl* infobar_manager =
+      InfoBarManagerImpl::FromWebState(web_state);
+
+  FakeSystemIdentity* second_identity = [FakeSystemIdentity fakeIdentity2];
+  FakeSystemIdentityManager* system_identity_manager =
+      FakeSystemIdentityManager::FromSystemIdentityManager(
+          GetApplicationContext()->GetSystemIdentityManager());
+  system_identity_manager->AddIdentity(second_identity);
+  system_identity_manager->WaitForServiceCallbacksToComplete();
+
+  ArchivableCredential* first_credential = FreshPasskeyCredential({
+      .gaia = identity_.gaiaId.ToNSString(),
+      .record_identifier = @"first_account_passkey",
+      .sync_id = TestDataFromString("syncIdFirst00016"),
+      .username = @"first_user",
+      .credential_id = TestDataFromString("credIdFirst00016"),
+  });
+  ArchivableCredential* second_credential = FreshPasskeyCredential({
+      .gaia = second_identity.gaiaId.ToNSString(),
+      .record_identifier = @"second_account_passkey",
+      .sync_id = TestDataFromString("syncIdSecond0016"),
+      .username = @"second_user",
+      .credential_id = TestDataFromString("credIdSecond0016"),
+  });
+  SaveCredentialsToTemporalStore(@[ first_credential, second_credential ]);
+
+  // Start `identity_`'s migration synchronously (`saveDataWithCompletion:` is
+  // now in flight in `kSaving`), then switch `profile_` to `second_identity`
+  // and re-trigger migration before spinning the main run loop.
+  scene.activationLevel = SceneActivationLevelForegroundActive;
+  AuthenticationService* auth_service =
+      AuthenticationServiceFactory::GetForProfile(profile_);
+  auth_service->SignOut(signin_metrics::ProfileSignout::kTest);
+  auth_service->SignIn(second_identity,
+                       signin_metrics::AccessPoint::kStartPage);
+  [app_agent_ appDidEnterForeground];
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return passkey_model_
+                   ->GetPasskeys(
+                       webauthn::PasskeyModel::AnyRp(),
+                       webauthn::PasskeyModel::ShadowedCredentials::kInclude)
+                   .size() == 2u &&
+           infobar_manager->infobars().size() == 1u;
+  }));
+
+  ConfirmInfoBarDelegate* delegate =
+      infobar_manager->infobars()[0]->delegate()->AsConfirmInfoBarDelegate();
+  ASSERT_TRUE(delegate);
+  EXPECT_EQ(l10n_util::GetStringFUTF16(
+                IDS_IOS_PASSWORD_MANAGER_ON_ACCOUNT_SAVE_SUBTITLE,
+                base::SysNSStringToUTF16(second_identity.userEmail)),
+            delegate->GetMessageText());
+}
+
+// Tests that when Chrome briefly enters the background and returns to the
+// foreground while an initial temporal-store save is still in flight, migration
+// restarts automatically once that save completes so deferred credentials are
+// not stranded.
+TEST_F(CredentialProviderMigratorAppAgentTest,
+       BackgroundForegroundBounceDuringInFlightSaveRestartsMigrator) {
+  passkey_model_->SetReady(false);
+
+  FakeSceneState* scene =
+      CreateConnectedScene(/*register_settings_commands=*/true);
+  web::FakeWebState* web_state = InsertActiveWebState(
+      scene.browserProviderInterface.mainBrowser, /*visible=*/true);
+  InfoBarManagerImpl* infobar_manager =
+      InfoBarManagerImpl::FromWebState(web_state);
+
+  ArchivableCredential* password_credential = [[ArchivableCredential alloc]
+               initWithFavicon:nil
+                          gaia:identity_.gaiaId.ToNSString()
+                      password:@"secret_password"
+                          rank:1
+              recordIdentifier:@"bounce_password_record"
+             serviceIdentifier:@"https://example.com/login"
+                   serviceName:nil
+      registryControlledDomain:nil
+                      username:@"alice_pw"
+                          note:nil
+                  lastUsedTime:0];
+  ArchivableCredential* deferred_passkey = FreshPasskeyCredential({
+      .gaia = identity_.gaiaId.ToNSString(),
+      .record_identifier = @"bounce_passkey_record",
+  });
+  SaveCredentialsToTemporalStore(@[ password_credential, deferred_passkey ]);
+
+  // Foregrounding migrates `password_credential` immediately and enters
+  // `kSaving` while `deferred_passkey` remains in `NSUserDefaults`. Bounce
+  // background -> foreground while `kSaving` is still in flight on the main
+  // queue.
+  scene.activationLevel = SceneActivationLevelForegroundActive;
+  scene.activationLevel = SceneActivationLevelBackground;
+  passkey_model_->SetReady(true);
+  scene.activationLevel = SceneActivationLevelForegroundActive;
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return infobar_manager->infobars().size() == 1u; }));
+  EXPECT_EQ(1u, passkey_model_
+                    ->GetPasskeys(
+                        webauthn::PasskeyModel::AnyRp(),
+                        webauthn::PasskeyModel::ShadowedCredentials::kInclude)
+                    .size());
+}
+
 }  // namespace
