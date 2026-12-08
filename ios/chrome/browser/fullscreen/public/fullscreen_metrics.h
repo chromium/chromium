@@ -41,7 +41,71 @@ enum class FullscreenModeTransitionTrigger {
   // for example, when the user start in fullscreen mode and the animation is
   // triggered to go in fullscreen mode.
   kNoChange = 5,
-  kMaxValue = kNoChange,
+  // Default value reported when a transition trigger is not explicitly set.
+  kUnknown = 6,
+  // Reported when entering fullscreen mode via "Hide Toolbars".
+  kForcedByHideToolbars = 7,
+  // Reported when exiting fullscreen mode by tapping the collapsed toolbar.
+  kUserTappedCollapsedToolbar = 8,
+  // Reported when exiting fullscreen mode by tapping the iOS status bar.
+  kUserTappedStatusBar = 9,
+  // Reported when fullscreen mode is exited due to a non-same-document
+  // navigation or page load start.
+  kNavigation = 10,
+  // Reported when fullscreen mode is exited due to a page reload.
+  kPageReload = 11,
+  // Reported when fullscreen mode is exited due to switching the active tab or
+  // showing a WebState.
+  kTabSwitch = 12,
+  // Reported when fullscreen mode is exited because the app entered background.
+  kAppBackgrounded = 13,
+  // Reported when fullscreen mode is exited because the app entered foreground.
+  kAppForegrounded = 14,
+  // Reported when entering or exiting forced fullscreen for Find in Page.
+  kForcedByFindInPage = 15,
+  // Reported when entering or exiting forced fullscreen for Lens Overlay.
+  kForcedByLensOverlay = 16,
+  // Reported when entering or exiting forced fullscreen for Assistant.
+  kForcedByAssistant = 17,
+  // Reported when entering or exiting forced fullscreen for the keyboard.
+  kForcedByKeyboard = 18,
+  // Reported when entering or exiting fullscreen (non-forced) for Lens Overlay.
+  kLensOverlay = 19,
+  // Reported when exiting fullscreen (non-forced) for Gemini/BWG.
+  kGemini = 20,
+  // Reported when exiting fullscreen (non-forced) when entering the Tab Grid.
+  kTabGrid = 21,
+  // Reported when exiting fullscreen (non-forced) for Composebox.
+  kComposebox = 22,
+  // Reported when exiting fullscreen (non-forced) for the Share Sheet.
+  kShareSheet = 23,
+  // Reported when exiting fullscreen (non-forced) for the background tab
+  // animation.
+  kNewTabAnimation = 24,
+  // Reported when fullscreen mode is exited because the page content is too
+  // short to collapse the toolbars.
+  kDisabledByShortContent = 25,
+  // Reported when fullscreen mode is exited because VoiceOver was enabled.
+  kDisabledByVoiceOver = 26,
+  // Reported when fullscreen mode is exited for an IPH/help bubble.
+  kDisabledByBubble = 27,
+  // Reported when fullscreen mode is exited for the Contextual Panel.
+  kDisabledByContextualPanel = 28,
+  // Reported when fullscreen mode is exited for an Infobar banner.
+  kDisabledByInfobar = 29,
+  // Reported when fullscreen mode is exited for Gemini/BWG disabler.
+  kDisabledByGemini = 30,
+  // Reported when fullscreen mode is exited for a Location Bar badge.
+  kDisabledByLocationBarBadge = 31,
+  // Reported when fullscreen mode is exited for an Overlay presentation.
+  kDisabledByOverlay = 32,
+  // Reported when fullscreen mode is exited for Overscroll Actions.
+  kDisabledByOverscrollActions = 33,
+  // Reported when fullscreen mode is exited for a Sad Tab crash view.
+  kDisabledBySadTab = 34,
+  // Reported when fullscreen mode is exited for a Side Swipe gesture.
+  kDisabledBySideSwipe = 35,
+  kMaxValue = kDisabledBySideSwipe,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:FullscreenModeTransitionTrigger)
 

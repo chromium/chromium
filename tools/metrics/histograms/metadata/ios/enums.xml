@@ -120,9 +120,39 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="ForcedByUser"/>
   <int value="4" label="BottomReached"/>
   <int value="5" label="NoChange"/>
+  <int value="6" label="Unknown"/>
+  <int value="7" label="ForcedByHideToolbars"/>
+  <int value="8" label="UserTappedCollapsedToolbar"/>
+  <int value="9" label="UserTappedStatusBar"/>
+  <int value="10" label="Navigation"/>
+  <int value="11" label="PageReload"/>
+  <int value="12" label="TabSwitch"/>
+  <int value="13" label="AppBackgrounded"/>
+  <int value="14" label="AppForegrounded"/>
+  <int value="15" label="ForcedByFindInPage"/>
+  <int value="16" label="ForcedByLensOverlay"/>
+  <int value="17" label="ForcedByAssistant"/>
+  <int value="18" label="ForcedByKeyboard"/>
+  <int value="19" label="LensOverlay"/>
+  <int value="20" label="Gemini"/>
+  <int value="21" label="TabGrid"/>
+  <int value="22" label="Composebox"/>
+  <int value="23" label="ShareSheet"/>
+  <int value="24" label="NewTabAnimation"/>
+  <int value="25" label="DisabledByShortContent"/>
+  <int value="26" label="DisabledByVoiceOver"/>
+  <int value="27" label="DisabledByBubble"/>
+  <int value="28" label="DisabledByContextualPanel"/>
+  <int value="29" label="DisabledByInfobar"/>
+  <int value="30" label="DisabledByGemini"/>
+  <int value="31" label="DisabledByLocationBarBadge"/>
+  <int value="32" label="DisabledByOverlay"/>
+  <int value="33" label="DisabledByOverscrollActions"/>
+  <int value="34" label="DisabledBySadTab"/>
+  <int value="35" label="DisabledBySideSwipe"/>
 </enum>
 
-<!-- LINT.ThenChange(//ios/chrome/browser/fullscreen/ui_bundled/fullscreen_metrics.h:FullscreenModeTransitionTrigger) -->
+<!-- LINT.ThenChange(//ios/chrome/browser/fullscreen/public/fullscreen_metrics.h:FullscreenModeTransitionTrigger) -->
 
 <!-- LINT.IfChange(GeminiAppSwitcherAccountStatus) -->
 
