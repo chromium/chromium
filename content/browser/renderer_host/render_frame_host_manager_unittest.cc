@@ -42,6 +42,7 @@
 #include "content/common/content_navigation_policy.h"
 #include "content/common/features.h"
 #include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/navigation_discard_reason.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_iterator.h"
@@ -4119,6 +4120,100 @@ TEST_P(RenderFrameHostManagerTestWithSiteIsolation,
   // the map in an inconsistent state (not live, no proxy), which can
   // cause a CHECK failure when a subsequent navigation tries to reuse it.
   EXPECT_FALSE(contents()->GetPrimaryFrameTree().GetRenderViewHost(group_b));
+}
+
+// Check that discarding a speculative RenderFrameHost doesn't use the proxy
+// it was going to reuse if destroying the RenderFrameHost leads to that proxy
+// being deleted. This happens if destroying the RenderFrameHost synchronously
+// discards another speculative RenderFrameHost in the same SiteInstanceGroup
+// (for example, by cancelling a navigation that
+// SubframeHistoryNavigationThrottle deferred), leaving the group with no active
+// frames. See https://crbug.com/591883271.
+TEST_P(RenderFrameHostManagerTestWithSiteIsolation,
+       DiscardSpeculativeRFHWhenGroupLosesLastActiveFrame) {
+  const GURL kUrlA("http://a.com/");
+  const GURL kUrlB1("http://b.com/1");
+  const GURL kUrlB2("http://b.com/2");
+
+  // Create a page with two child frames, and start navigating both of them to
+  // b.com, so that each child has a speculative RenderFrameHost in b.com's
+  // SiteInstanceGroup.
+  contents()->NavigateAndCommit(kUrlA);
+  TestRenderFrameHost* child1 = main_test_rfh()->AppendChild("child1");
+  TestRenderFrameHost* child2 = main_test_rfh()->AppendChild("child2");
+  FrameTreeNode* child1_node = child1->frame_tree_node();
+  FrameTreeNode* child2_node = child2->frame_tree_node();
+
+  auto navigation1 =
+      NavigationSimulatorImpl::CreateRendererInitiated(kUrlB1, child1);
+  navigation1->ReadyToCommit();
+  auto navigation2 =
+      NavigationSimulatorImpl::CreateRendererInitiated(kUrlB2, child2);
+  navigation2->ReadyToCommit();
+
+  RenderFrameHostImpl* speculative_rfh1 =
+      child1_node->render_manager()->speculative_frame_host();
+  RenderFrameHostImpl* speculative_rfh2 =
+      child2_node->render_manager()->speculative_frame_host();
+  ASSERT_TRUE(speculative_rfh1);
+  ASSERT_TRUE(speculative_rfh2);
+  SiteInstanceGroup* group_b = speculative_rfh2->GetSiteInstance()->group();
+  ASSERT_EQ(group_b, speculative_rfh1->GetSiteInstance()->group());
+  EXPECT_EQ(2u, group_b->active_frame_count());
+
+  // `child2` has a proxy for b.com's SiteInstanceGroup, which
+  // DiscardUnusedFrame() reuses when `speculative_rfh2` is discarded.
+  RenderFrameProxyHost* child2_proxy = child2_node->current_frame_host()
+                                           ->browsing_context_state()
+                                           ->GetRenderFrameProxyHost(group_b);
+  ASSERT_TRUE(child2_proxy);
+  const GlobalRoutingID child2_proxy_id = child2_proxy->GetGlobalID();
+
+  // When `speculative_rfh2` is deleted, discard `speculative_rfh1` from
+  // RenderFrameDeleted(). This happens after `speculative_rfh2` destroys its
+  // NavigationRequests and before it decrements the group's active frame
+  // count, which is where the reported crash discarded `speculative_rfh1`.
+  class DiscardOtherSpeculativeRFHOnDelete : public WebContentsObserver {
+   public:
+    DiscardOtherSpeculativeRFHOnDelete(WebContents* web_contents,
+                                       RenderFrameHost* deleted_rfh,
+                                       FrameTreeNode* other_node)
+        : WebContentsObserver(web_contents),
+          deleted_rfh_(deleted_rfh),
+          other_node_(other_node) {}
+
+    void RenderFrameDeleted(RenderFrameHost* rfh) override {
+      if (rfh != deleted_rfh_) {
+        return;
+      }
+      deleted_rfh_ = nullptr;
+      other_node_->render_manager()->DiscardSpeculativeRFH(
+          NavigationDiscardReason::kWillRemoveFrame);
+      discarded_ = true;
+    }
+
+    bool discarded() const { return discarded_; }
+
+   private:
+    raw_ptr<RenderFrameHost> deleted_rfh_;
+    raw_ptr<FrameTreeNode> other_node_;
+    bool discarded_ = false;
+  };
+  DiscardOtherSpeculativeRFHOnDelete observer(contents(), speculative_rfh2,
+                                              child1_node);
+
+  // Discarding `speculative_rfh2` discards `speculative_rfh1` (active frame
+  // count 2 -> 1), and then `speculative_rfh2` itself goes away (1 -> 0), which
+  // deletes b.com's proxies, including the one in `child2`. This shouldn't
+  // crash. Both speculative RenderFrameHosts are pending commit, so use
+  // kWillRemoveFrame, one of the reasons allowed for discarding them.
+  child2_node->render_manager()->DiscardSpeculativeRFH(
+      NavigationDiscardReason::kWillRemoveFrame);
+
+  EXPECT_TRUE(observer.discarded());
+  EXPECT_FALSE(child1_node->render_manager()->speculative_frame_host());
+  EXPECT_FALSE(child2_node->render_manager()->speculative_frame_host());
+  EXPECT_FALSE(RenderFrameProxyHost::FromID(child2_proxy_id));
 }
 
 // Run tests with BackForwardCache.

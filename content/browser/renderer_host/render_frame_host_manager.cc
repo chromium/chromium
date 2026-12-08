@@ -1504,7 +1504,7 @@ void RenderFrameHostManager::DiscardUnusedFrame(
   // ensure that the pending RenderFrameHost is replaced by a
   // RenderFrameProxyHost to allow other frames to communicate to this frame.
   SiteInstanceImpl* site_instance = render_frame_host->GetSiteInstance();
-  RenderFrameProxyHost* proxy = nullptr;
+  std::optional<GlobalRoutingID> proxy_id;
   if (site_instance->HasSite() &&
       site_instance->group()->active_frame_count() > 1) {
     // A proxy already exists for the SiteInstanceGroup that |site_instance|
@@ -1512,19 +1512,33 @@ void RenderFrameHostManager::DiscardUnusedFrame(
     // |render_frame_host|, as this method is only called to discard a pending
     // or speculative RenderFrameHost, i.e. one that has never hosted an actual
     // document.
-    proxy =
+    RenderFrameProxyHost* proxy =
         render_frame_host->browsing_context_state()->GetRenderFrameProxyHost(
             site_instance->group());
     CHECK(proxy);
+    // Remember the proxy's ID rather than a raw pointer. Destroying
+    // `render_frame_host` also destroys the NavigationRequests it owns, which
+    // can synchronously discard other speculative RenderFrameHosts in the same
+    // SiteInstanceGroup (e.g. via SubframeHistoryNavigationThrottle::Cancel()).
+    // If that leaves the group with no active frames, its proxies, including
+    // this one, are deleted.
+    proxy_id = proxy->GetGlobalID();
   }
 
   render_frame_host.reset();
 
+  if (!proxy_id) {
+    return;
+  }
+
   // If the old proxy isn't live, create the `blink::RemoteFrame` in the
   // renderer, so that other frames can still communicate with this frame.  See
-  // https://crbug.com/653746.
-  if (proxy && !proxy->is_render_frame_proxy_live())
+  // https://crbug.com/653746. If the proxy is gone, no other frames in its
+  // SiteInstanceGroup are left to communicate with this frame.
+  RenderFrameProxyHost* proxy = RenderFrameProxyHost::FromID(*proxy_id);
+  if (proxy && !proxy->is_render_frame_proxy_live()) {
     proxy->InitRenderFrameProxy(/*navigation_metrics_token=*/std::nullopt);
+  }
 }
 
 bool RenderFrameHostManager::DeleteFromPendingList(
