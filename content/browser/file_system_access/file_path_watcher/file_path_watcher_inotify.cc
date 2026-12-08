@@ -1178,12 +1178,19 @@ bool FilePathWatcherImpl::UpdateRecursiveWatches(
     return true;
   }
 
-  const base::FilePath& changed_dir =
+  // Copy the path, since the loop below erases entries of
+  // `recursive_paths_by_watch_`.
+  const base::FilePath changed_dir =
       recursive_paths_by_watch_.contains(fired_watch)
           ? recursive_paths_by_watch_[fired_watch]
           : target_;
 
-  auto start_it = recursive_watches_by_path_.upper_bound(changed_dir);
+  // Search from "`changed_dir`/": siblings such as "`changed_dir`-1" sort
+  // between `changed_dir` and its children and would end the loop early. Strip
+  // trailing separators first so a path like "/path//" does not skip children
+  // such as ".child" whose names sort before '/'.
+  auto start_it = recursive_watches_by_path_.upper_bound(
+      changed_dir.StripTrailingSeparators().AsEndingWithSeparator());
   auto end_it = start_it;
   for (; end_it != recursive_watches_by_path_.end(); ++end_it) {
     const base::FilePath& cur_path = end_it->first;
@@ -1248,14 +1255,6 @@ bool FilePathWatcherImpl::UpdateRecursiveWatchesForPath(
       if (watch == InotifyReader::kWatchLimitExceeded) {
         return false;
       }
-
-      // The `watch` returned by inotify already exists. This is actually an
-      // update operation.
-      auto it = recursive_paths_by_watch_.find(watch);
-      if (it != recursive_paths_by_watch_.end()) {
-        recursive_watches_by_path_.erase(it->second);
-        recursive_paths_by_watch_.erase(it);
-      }
       TrackWatchForRecursion(watch, current);
     } else {
       // Update existing watches.
@@ -1290,7 +1289,14 @@ void FilePathWatcherImpl::TrackWatchForRecursion(InotifyReader::Watch watch,
     return;
   }
 
-  DUMP_WILL_BE_CHECK(!recursive_paths_by_watch_.contains(watch));
+  // inotify returns the existing watch for a directory that was moved or
+  // renamed, so `watch` may still be tracked under the directory's old path.
+  // Drop that entry to keep the two maps in sync.
+  if (auto it = recursive_paths_by_watch_.find(watch);
+      it != recursive_paths_by_watch_.end()) {
+    recursive_watches_by_path_.erase(it->second);
+    recursive_paths_by_watch_.erase(it);
+  }
   DUMP_WILL_BE_CHECK(!recursive_watches_by_path_.contains(path));
   recursive_paths_by_watch_[watch] = path;
   recursive_watches_by_path_[path] = watch;
