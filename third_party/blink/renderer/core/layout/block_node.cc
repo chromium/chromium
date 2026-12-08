@@ -407,6 +407,9 @@ void AttachScrollMarkers(LayoutObject& parent,
 const LayoutResult* BlockNode::Layout(
     const ConstraintSpace& constraint_space,
     const FragmentationLayoutInput& fragmentation) const {
+  // Guard against re-entrant layout.
+  LayoutObject::InLayoutScope in_layout(box_);
+
   const BlockBreakToken* break_token = fragmentation.break_token;
 
   // The exclusion space internally is a pointer to a shared vector, and
@@ -762,6 +765,21 @@ const LayoutResult* BlockNode::LayoutRepeatableRoot(
   if (!constraint_space.ShouldRepeat()) {
     FinishRepeatableRoot();
   }
+
+  return result;
+}
+
+const LayoutResult* BlockNode::LayoutReentrant(
+    const ConstraintSpace& space) const {
+  // Temporarily set this object as not being laid out, so that the inner
+  // Layout() may set and clear the flag on its own.
+  box_->SetBeingLaidOut(false);
+
+  const LayoutResult* result = Layout(space);
+
+  // Set it as being laid out again, so that the outer Layout() may clear the
+  // flag.
+  box_->SetBeingLaidOut(true);
 
   return result;
 }
