@@ -317,8 +317,7 @@ bool UserActionIsRequiredToHaveTabSyncWork(syncer::SyncService* sync_service) {
     return SessionsSyncUserState::USER_SIGNED_IN_SYNC_IN_PROGRESS;
   }
 
-  std::vector<raw_ptr<const sync_sessions::SyncedSession, DanglingUntriaged>>
-      sessions;
+  std::vector<const sync_sessions::SyncedSession*> sessions;
   return delegate->GetAllForeignSessions(&sessions,
                                          sync_sessions::OpenTabsUIDelegate::
                                              ForeignSessionFilter::kPresentable)

@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
-#include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
@@ -35,8 +34,7 @@ class MockOpenTabsUIDelegate : public OpenTabsUIDelegate {
 
   MOCK_METHOD(bool,
               GetAllForeignSessions,
-              ((std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>> *
-                sessions),
+              (std::vector<const SyncedSession*> * sessions,
                ForeignSessionFilter filter),
               (override));
   MOCK_METHOD((base::flat_map<std::string, base::Time>),

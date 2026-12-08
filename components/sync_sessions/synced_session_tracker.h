@@ -66,14 +66,14 @@ class SyncedSessionTracker {
 
   // Returns a vector of tracked sessions matching `lookup`. `SyncedSession`
   // ownership remains within the `SyncedSessionTracker`.
-  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>>
-  LookupAllSessions(SessionLookup lookup) const;
+  std::vector<const SyncedSession*> LookupAllSessions(
+      SessionLookup lookup) const;
 
   // Returns a vector of tracked foreign sessions matching `lookup` (skips the
   // local session). `SyncedSession` ownership remains within the
   // `SyncedSessionTracker`.
-  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>>
-  LookupAllForeignSessions(SessionLookup lookup) const;
+  std::vector<const SyncedSession*> LookupAllForeignSessions(
+      SessionLookup lookup) const;
 
   // Returns the tab node ids (see GetTab) for all the tabs* associated with the
   // session having tag |session_tag|.
@@ -294,7 +294,7 @@ class SyncedSessionTracker {
   // Creates tracked session if it wasn't known previously. Never returns null.
   TrackedSession* GetTrackedSession(const std::string& session_tag);
 
-  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>> LookupSessions(
+  std::vector<const SyncedSession*> LookupSessions(
       SessionLookup lookup,
       bool exclude_local_session) const;
 

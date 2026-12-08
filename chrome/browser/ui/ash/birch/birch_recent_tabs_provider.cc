@@ -90,8 +90,7 @@ void BirchRecentTabsProvider::RequestBirchDataFetch() {
     return;
   }
 
-  std::vector<raw_ptr<const sync_sessions::SyncedSession, DanglingUntriaged>>
-      remote_sessions;
+  std::vector<const sync_sessions::SyncedSession*> remote_sessions;
   if (!open_tabs->GetAllForeignSessions(
           &remote_sessions, sync_sessions::OpenTabsUIDelegate::
                                 ForeignSessionFilter::kPresentable)) {
@@ -101,7 +100,7 @@ void BirchRecentTabsProvider::RequestBirchDataFetch() {
 
   std::vector<BirchTabItem> items;
 
-  for (auto& session : remote_sessions) {
+  for (const sync_sessions::SyncedSession* session : remote_sessions) {
     const std::string& session_tag = session->GetSessionTag();
     std::vector<const sessions::SessionTab*> tabs_in_session;
     if (open_tabs->GetForeignSessionTabs(session_tag, &tabs_in_session) &&

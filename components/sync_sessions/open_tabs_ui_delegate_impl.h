@@ -38,9 +38,8 @@ class OpenTabsUIDelegateImpl : public OpenTabsUIDelegate {
   ~OpenTabsUIDelegateImpl() override;
 
   // OpenTabsUIDelegate implementation.
-  bool GetAllForeignSessions(
-      std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>>* sessions,
-      ForeignSessionFilter filter) override;
+  bool GetAllForeignSessions(std::vector<const SyncedSession*>* sessions,
+                             ForeignSessionFilter filter) override;
   base::flat_map<std::string, base::Time>
   GetAllForeignSessionLastModifiedTimes() const override;
   std::vector<const sessions::SessionWindow*> GetForeignSession(

@@ -131,8 +131,7 @@ void ForeignTabsPageHandler::GetForeignTabs(GetForeignTabsCallback callback) {
 
   sync_sessions::OpenTabsUIDelegate* open_tabs =
       session_sync_service->GetOpenTabsUIDelegate();
-  std::vector<raw_ptr<const sync_sessions::SyncedSession, DanglingUntriaged>>
-      sessions;
+  std::vector<const sync_sessions::SyncedSession*> sessions;
   if (!open_tabs || !open_tabs->GetAllForeignSessions(
                         &sessions, sync_sessions::OpenTabsUIDelegate::
                                        ForeignSessionFilter::kPresentable)) {

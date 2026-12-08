@@ -9,7 +9,6 @@
 #include <memory>
 
 #include "base/containers/flat_map.h"
-#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -178,13 +177,12 @@ TEST_F(TabSessionSourceTest, ProcessLocal) {
 }
 
 TEST_F(TabSessionSourceTest, ProcessForeign) {
-  std::vector<raw_ptr<const sync_sessions::SyncedSession, DanglingUntriaged>>
-      foreign_sessions;
+  std::vector<const sync_sessions::SyncedSession*> foreign_sessions;
   ASSERT_TRUE(
       session_sync_service_.GetOpenTabsUIDelegate()->GetAllForeignSessions(
           &foreign_sessions, sync_sessions::OpenTabsUIDelegate::
                                  ForeignSessionFilter::kPresentable));
-  const auto* picked_session = foreign_sessions[0].get();
+  const auto* picked_session = foreign_sessions[0];
   auto& picked_tab =
       picked_session->windows.begin()->second->wrapped_window.tabs[0];
   const base::TimeDelta kNavTime1 = base::Seconds(40);

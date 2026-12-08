@@ -56,8 +56,7 @@ DistantSession::DistantSession(sync_sessions::SessionSyncService* sync_service,
       sync_service->GetOpenTabsUIDelegate();
 
   if (open_tabs) {
-    std::vector<raw_ptr<const sync_sessions::SyncedSession, DanglingUntriaged>>
-        sessions;
+    std::vector<const sync_sessions::SyncedSession*> sessions;
     open_tabs->GetAllForeignSessions(
         &sessions,
         sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);

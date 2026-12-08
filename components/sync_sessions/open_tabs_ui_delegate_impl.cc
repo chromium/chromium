@@ -12,7 +12,6 @@
 
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
-#include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "components/sync/base/features.h"
 #include "components/sync_sessions/session_sync_prefs.h"
@@ -22,8 +21,7 @@
 namespace sync_sessions {
 namespace {
 
-void EraseExpiredForeignSessions(
-    std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>>& sessions) {
+void EraseExpiredForeignSessions(std::vector<const SyncedSession*>& sessions) {
   if (!base::FeatureList::IsEnabled(syncer::kSyncCrossDevice14DayExpiry)) {
     return;
   }
@@ -46,7 +44,7 @@ OpenTabsUIDelegateImpl::OpenTabsUIDelegateImpl(
 OpenTabsUIDelegateImpl::~OpenTabsUIDelegateImpl() = default;
 
 bool OpenTabsUIDelegateImpl::GetAllForeignSessions(
-    std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>>* sessions,
+    std::vector<const SyncedSession*>* sessions,
     ForeignSessionFilter filter) {
   *sessions = session_tracker_->LookupAllForeignSessions(
       filter == ForeignSessionFilter::kAll ? SyncedSessionTracker::NAMED
@@ -70,7 +68,7 @@ bool OpenTabsUIDelegateImpl::GetAllForeignSessions(
 
 base::flat_map<std::string, base::Time>
 OpenTabsUIDelegateImpl::GetAllForeignSessionLastModifiedTimes() const {
-  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>> sessions =
+  std::vector<const SyncedSession*> sessions =
       session_tracker_->LookupAllForeignSessions(
           SyncedSessionTracker::PRESENTABLE);
   EraseExpiredForeignSessions(sessions);

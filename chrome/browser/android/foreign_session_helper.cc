@@ -14,7 +14,6 @@
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
-#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/uuid.h"
 #include "chrome/browser/android/tab_android.h"
@@ -262,7 +261,7 @@ bool ForeignSessionHelper::GetForeignSessions(JNIEnv* env,
     return false;
   }
 
-  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>> sessions;
+  std::vector<const SyncedSession*> sessions;
   if (!open_tabs->GetAllForeignSessions(
           &sessions, OpenTabsUIDelegate::ForeignSessionFilter::kPresentable)) {
     return false;
@@ -314,7 +313,7 @@ bool ForeignSessionHelper::GetMobileAndTabletForeignSessions(
     return false;
   }
 
-  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>> sessions;
+  std::vector<const SyncedSession*> sessions;
   if (!open_tabs->GetAllForeignSessions(
           &sessions, OpenTabsUIDelegate::ForeignSessionFilter::kPresentable)) {
     return false;

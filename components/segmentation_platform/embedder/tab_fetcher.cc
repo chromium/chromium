@@ -4,7 +4,6 @@
 
 #include "components/segmentation_platform/embedder/tab_fetcher.h"
 
-#include "base/memory/raw_ptr.h"
 #include "base/notimplemented.h"
 #include "base/time/time.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
@@ -14,8 +13,7 @@ namespace segmentation_platform {
 namespace {
 
 void FillTabsFromSessionsAfterTime(
-    const std::vector<raw_ptr<const sync_sessions::SyncedSession,
-                              DanglingUntriaged>> sessions,
+    const std::vector<const sync_sessions::SyncedSession*>& sessions,
     std::vector<TabFetcher::TabEntry>& tabs,
     base::Time tabs_loaded_after_timestamp) {
   for (const sync_sessions::SyncedSession* session : sessions) {
@@ -50,8 +48,7 @@ bool TabFetcher::FillAllRemoteTabs(std::vector<TabEntry>& tabs) {
   if (!open_ui_delegate) {
     return false;
   }
-  std::vector<raw_ptr<const sync_sessions::SyncedSession, DanglingUntriaged>>
-      sessions;
+  std::vector<const sync_sessions::SyncedSession*> sessions;
   open_ui_delegate->GetAllForeignSessions(
       &sessions,
       sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
@@ -66,8 +63,7 @@ bool TabFetcher::FillAllRemoteTabsAfterTime(
   if (!open_ui_delegate) {
     return false;
   }
-  std::vector<raw_ptr<const sync_sessions::SyncedSession, DanglingUntriaged>>
-      sessions;
+  std::vector<const sync_sessions::SyncedSession*> sessions;
   open_ui_delegate->GetAllForeignSessions(
       &sessions,
       sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
@@ -129,8 +125,7 @@ std::optional<base::Time> TabFetcher::GetLatestRemoteSessionModifiedTime() {
   if (!open_ui_delegate) {
     return std::nullopt;
   }
-  std::vector<raw_ptr<const sync_sessions::SyncedSession, DanglingUntriaged>>
-      sessions;
+  std::vector<const sync_sessions::SyncedSession*> sessions;
   open_ui_delegate->GetAllForeignSessions(
       &sessions,
       sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
