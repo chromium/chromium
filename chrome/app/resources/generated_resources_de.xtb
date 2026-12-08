@@ -2423,6 +2423,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="3619115746895587757">Cappuccino</translation>
 <translation id="3619294456800709762">Websites können den Bild-im-Bild-Modus automatisch aktivieren</translation>
 <translation id="3620136223548713675">Standortbestimmung</translation>
+<translation id="3620199734340040152">Verwandte Einstellungen</translation>
 <translation id="3621841019087952625">Später festlegen</translation>
 <translation id="3623318122257816196">Auf Websites, die du besuchst, können von anderen Websites stammende Inhalte eingebettet sein, z. B. Bilder, Werbung und Text. Diese anderen Websites dürfen die Berechtigung anfordern, Informationen zu nutzen, die sie zu deiner Person gespeichert haben, wenn du auf der Website surfst.</translation>
 <translation id="362333465072914957">Es wird darauf gewartet, dass die Zertifizierungsstelle ein Zertifikat ausstellt</translation>
@@ -2724,6 +2725,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="3899457911440165602">Fehler beim Löschen des Zertifikats</translation>
 <translation id="3900966090527141178">Passwörter exportieren</translation>
 <translation id="3904572359926093799">Ziehpunkt zur Größenanpassung der geteilten Ansicht (ziehbar)</translation>
+<translation id="3908715699339898190">KI-Wiedergabe</translation>
 <translation id="3909456989251621103">Wenn du ein Serverzertifikat löschst, verwendet Chrome es nicht mehr, um Server zu identifizieren.</translation>
 <translation id="3909701002594999354">Alle Steuerelemente anzeigen</translation>
 <translation id="3909791450649380159">&amp;Ausschneiden</translation>
@@ -3723,6 +3725,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5020008942039547742">Anderes Fenster auswählen</translation>
 <translation id="5020146655450187658">Du bist offline. Prüfe deine Internetverbindung, um die Websites zu verwalten, auf denen dich Gemini anmelden kann.</translation>
 <translation id="5021500396464456616">Kontaktiere die Person, die diesen Link gesendet hat</translation>
+<translation id="5022002733221273941">Seiteninhalt</translation>
 <translation id="5024511550058813796">Du siehst den Verlauf auf allen synchronisierten Geräten und kannst dort weitermachen, wo du vorher aufgehört hast</translation>
 <translation id="5024992827689317672">Daten gelöscht</translation>
 <translation id="5026572062076949786">Einstellungen, Anpassung, Sprache, Datenschutz, Standardeinstellungen, Standard, erweitert</translation>
@@ -5267,6 +5270,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="6774766462964447244">Damit du rechtzeitig Vorschläge zum Ändern deines Passworts erhältst, können die Inhalte und URLs der von dir besuchten Seiten in einem vertraulichen Profil in der Cloud verarbeitet werden. <ph name="LINK" /></translation>
 <translation id="6776589734354015877">Du erhältst Zugriff auf zusätzliche Funktionen</translation>
 <translation id="6777817260680419853">Weiterleitung blockiert</translation>
+<translation id="677790449852070664">Vielen Dank. Dein Feedback ist sehr hilfreich.</translation>
 <translation id="6779092717724412415">Wenn du Text hervorheben möchtest, wähle ihn einfach aus und klicke mit der rechten Maustaste.</translation>
 <translation id="6779348349813025131">Der Google Passwortmanager benötigt Zugriff auf den macOS-Schlüsselbund</translation>
 <translation id="677965093459947883">Sehr klein</translation>
@@ -5904,6 +5908,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7425037327577270384">Formuliere für mich</translation>
 <translation id="7427348830195639090">Hintergrundseite: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">Dieses Profil wird verwaltet</translation>
+<translation id="7428628421298269695">Spracheingabe verwenden</translation>
 <translation id="7429568074268678162">„<ph name="FILENAME" />“ könnte schädlich sein. Wenn du möchtest, dass Chrome die Datei überprüft, füge ein Passwort hinzu. Du kannst die Datei aber auch direkt herunterladen.</translation>
 <translation id="7431719494109538750">Keine HID-Geräte gefunden</translation>
 <translation id="7431991332293347422">Festlegen, wie dein Browserverlauf zur Personalisierung der Google Suche verwendet wird</translation>
@@ -6577,6 +6582,7 @@ Speichere deine Schlüsseldatei an einem sicheren Ort. Du benötigst die Datei, 
 <translation id="8189257540098107776">Der Google Passwortmanager ist nicht erreichbar</translation>
 <translation id="8191230140820435481">Apps, Erweiterungen und Designs verwalten</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> möchte den Inhalt deines Bildschirms teilen.</translation>
+<translation id="8192987867137903606">Spracheingabe beenden</translation>
 <translation id="8193195501228940758"><ph name="WEBSITE" /> entfernen</translation>
 <translation id="8197673340773315084">Name oder Label wie „Arbeit“ oder „Privat“ hinzufügen</translation>
 <translation id="8198181050118789419">Design: <ph name="THEME_NAME" /></translation>

@@ -772,6 +772,7 @@ Seule une personne connaissant votre phrase secrète peut lire vos données chif
 <translation id="4024768890073681126">Ton navigateur est géré par ton parent</translation>
 <translation id="4027569221211770437">Dossier <ph name="FOLDER_TITLE" /></translation>
 <translation id="4034817413553209278">{HOURS,plural, =1{# h}one{# h}other{# h}}</translation>
+<translation id="4035877632587724847">Ne pas autoriser</translation>
 <translation id="4042941173059740150">Continuez vers <ph name="SITE_ETLD_PLUS_ONE" /> avec <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="4044708993631234325">Feuille en bas de l'écran</translation>
 <translation id="4045441967987592849">Rouvrir</translation>

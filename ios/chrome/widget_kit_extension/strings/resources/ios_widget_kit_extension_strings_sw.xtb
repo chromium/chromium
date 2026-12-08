@@ -3,6 +3,8 @@
 <translationbundle lang="sw">
 <translation id="1149198577555059081">Tafuta au uandike URL</translation>
 <translation id="1324575488877808473">Fungua Chrome ili uone tovuti ulizotembelea zaidi hapa.</translation>
+<translation id="1328693270000820865">Imekamilisha <ph name="PROGRESS_PERCENTAGE" /></translation>
+<translation id="1733575483418126769">Karibu kwenye Chrome</translation>
 <translation id="1861587787412926934">Chaguomsingi</translation>
 <translation id="2378341468609349249">Tafuta manenosiri</translation>
 <translation id="2513892053093488070">Kutafuta kwa Kutamka</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Mchezo wa Dinosau wa Chrome</translation>
 <translation id="2922313168575194078">Tafuta kwa usalama manenosiri yako yaliyohifadhiwa kwenye Kidhibiti cha Manenosiri cha Google</translation>
 <translation id="302608144225178783">Anzisha mchezo wa Dinosau wa Chrome kwenye Skrini yako ya Kwanza.</translation>
+<translation id="3225461661985537006">Ingia katika akaunti ili upate alamisho zako na mengineyo</translation>
 <translation id="3296938369177810197">Kutafuta kwa Kutamka</translation>
 <translation id="3464120926993669599">Utafutaji fiche</translation>
 <translation id="3501428580460217920">Tafuta au sogeza katika kichupo fiche kipya kwenye Chrome.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Tafuta katika Chrome kwa kutumia sauti yako.</translation>
 <translation id="405442954313519726">Tafuta au uende katika kichupo kipya, katika Hali fiche, kwa kutumia sauti yako au kwa kutumia msimbo wa QR.</translation>
 <translation id="4557098988773644458">Anzisha Mchezo wa Dinosau wa Chrome</translation>
+<translation id="4577530973874109012">Kamilisha kuweka mipangilio ili unufaike zaidi na Chrome</translation>
 <translation id="4678859075583681103">Anzisha utafutaji mpya au ufungue tovuti ulizotembelea zaidi kwenye ukurasa wa kwanza wa iPhone yako.</translation>
 <translation id="4962772945748414465">Fungua WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Tafuta katika Chrome kwa kutumia mtambo wa kutafuta uupendao.</translation>
 <translation id="5277852985315196237">Tafuta au uandike URL</translation>
 <translation id="529497070985873480">Mchezo wa Dinosau wa Chrome</translation>
 <translation id="5325847452011598583">Hakuna akaunti</translation>
+<translation id="5663795073875845683">Fikia vichupo na historia yako kwenye vifaa mbalimbali</translation>
 <translation id="5683557219437283801">Kutafuta kwa Kutamka</translation>
 <translation id="6022659036123304283">Weka mapendeleo kwenye Chrome iwe unavyopenda</translation>
 <translation id="6179961764474023795">Vitendo vya Haraka</translation>
@@ -41,11 +46,14 @@
 uandike URL</translation>
 <translation id="7317302007099170473">Changanua msimbo wa QR</translation>
 <translation id="744668050028871192">Tafuta</translation>
+<translation id="7716555760202003175">Umekaribia kukamilisha!</translation>
 <translation id="7730705312376865830">Njia za Mkato za Chrome</translation>
 <translation id="8104498668011127805">Anzisha Mchezo wa Dinosau wa Chrome</translation>
 <translation id="8150601371542319992">Lenzi</translation>
 <translation id="8171952085734471362">Utafutaji fiche</translation>
 <translation id="8310150944719146950">Akaunti</translation>
+<translation id="8450805861012624275">Kamilisha hatua moja zaidi ili unufaike zaidi na Chrome</translation>
+<translation id="8545037963906753110">Hatua za kuweka mipangilio ya Chrome</translation>
 <translation id="8564942608461410346">Tafuta katika Chrome kwa kutumia mtambo wa kutafuta uupendao.</translation>
 <translation id="8858765528951093286">Akaunti iliyotumiwa pamoja na wijeti imeondolewa. Ili uchague akaunti tofauti, gusa Badilisha Wijeti.</translation>
 <translation id="9175676375569833962">Tafuta

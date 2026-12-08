@@ -772,6 +772,13 @@ Wenn die Richtlinie nicht konfiguriert ist, wird das Verhalten der Funktion durc
       Ausführliche Informationen zu gültigen <ph name="URL_LABEL" />‑Mustern findest du unter https://chromeenterprise.google/policies/url-patterns. Platzhalter wie „<ph name="WILDCARD_VALUE" />“ sind zulässig.</translation>
 <translation id="1539343118617844331">Schule</translation>
 <translation id="154021430160122148">URL der <ph name="GEMINI_ENTERPRISE_PRODUCT_NAME" />-Webanwendung konfigurieren (BETA)</translation>
+<translation id="1541482833074577368">Diese Richtlinie wurde in M156 eingestellt. Bitte verwende stattdessen „<ph name="AUTOFILL_SETTINGS_POLICY_NAME" />“.
+
+Wenn du das aktuelle Verhalten, bei dem „<ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" />“ deaktiviert ist, beibehalten möchtest, konfiguriere „<ph name="AUTOFILL_SETTINGS_POLICY_NAME" />“ so, dass „url_pattern“ auf „*“ und „blocked_types“ auf [„payments“, „deals_and_rewards“] festgelegt ist. „deals_and_rewards“ wird ab Chrome 161 unterstützt. In Chrome 157 bis 160 wird sie ignoriert, aber in Chrome 154 bis 156 wird die gesamte Richtlinie abgelehnt, wenn sie vorhanden ist. Verwende daher für diese Versionen [„payments“].
+
+Wenn die Richtlinie auf „True“ gesetzt oder nicht konfiguriert ist, können Nutzer die Autofill-Vorschläge für Kreditkarten in der UI steuern.
+
+Ist sie auf „False“ gesetzt, schlägt Autofill keine Kreditkartendaten vor und füllt entsprechende Felder auch nicht automatisch aus. Außerdem werden keine zusätzlichen Kreditkartendaten gespeichert, die Nutzer beim Surfen im Internet eventuell senden.</translation>
 <translation id="1542491165152947087">Nutzer dürfen die <ph name="PRIVACY_SANDBOX_NAME" />-Einstellung für Anzeigenthemen auf ihrem Gerät aktivieren oder deaktivieren.</translation>
 <translation id="1542958897137600427">Bereitstellung von Clientzertifikaten aktivieren</translation>
 <translation id="1550295162561011575">Mit dieser Richtlinie können Administratoren eine Automatisierung für das Starten von Apps auf <ph name="PRODUCT_NAME" />-Geräten konfigurieren. Diese Apps können bei der Nutzeranmeldung oder gemeinsam von Nutzern über den Launcher gestartet werden.</translation>
@@ -3553,6 +3560,15 @@ Ist diese Richtlinie deaktiviert oder nicht konfiguriert, wird das unverankerte 
 Wenn diese Richtlinie auf „1“ festgelegt ist, werden die Richtlinien „<ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" />“ und „<ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" />“ auf Nutzerebene angewendet, auch wenn der Nutzer nicht mit einer Organisation verknüpft ist.</translation>
 <translation id="3152135410085709340">Lokalen Dateizugriff auf „file://“-URLs auf diesen Websites im PDF-Viewer zulassen</translation>
 <translation id="3152425128389603870">Unified Desktop verfügbar machen und standardmäßig aktivieren</translation>
+<translation id="3159066598097162633">Mit dieser Richtlinie wird das verwaltete Clientzertifikat konfiguriert, das bereitgestellt wird, wenn „<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" />“ aktiviert ist.
+
+Das Feld „<ph name="COMMON_NAME_SOURCE_FIELD" />“ gibt die Quelle des Common Name (CN) des Eigentümers an:
+
+– Wenn es nicht konfiguriert oder auf „<ph name="DEVICE_ID_VALUE" />“ gesetzt ist, wird als Common Name des Eigentümers die ID des virtuellen Geräts des verwalteten Browsers festgelegt.
+
+– Wenn als Wert „<ph name="COMPUTER_NAME_VALUE" />“ festgelegt ist, wird als Common Name des Eigentümers der Hostname des Computers verwendet. Unter „<ph name="ANDROID_NAME" />“ verwendet „<ph name="COMPUTER_NAME_VALUE" />“ den Gerätenamen (wenn dieser nicht festgelegt ist, wird auf das Hardwaremodell zurückgegriffen, oder auf „<ph name="DEVICE_ID_VALUE" />“, falls nicht verfügbar). Unter „<ph name="IOS_NAME" />“ verwendet „<ph name="COMPUTER_NAME_VALUE" />“ den Schlüssel „<ph name="DEVICE_NAME_KEY" />“ der MDM-Konfiguration für verwaltete Apps (wenn nicht festgelegt oder leer, wird auf „<ph name="DEVICE_ID_VALUE" />“ zurückgegriffen).
+
+Diese Richtlinie hat keine Auswirkungen, wenn „<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" />“ deaktiviert oder nicht konfiguriert ist.</translation>
 <translation id="3159375329008977062">Nutzer darf Crostini-Container über die Benutzeroberfläche exportieren/importieren</translation>
 <translation id="3163880369487075383">Mit dieser Richtlinie wird festgelegt, ob „window.name“ für websiteübergreifende Seitenaufrufe auf oberster Ebene, die dazu führen, dass eine neue Gruppe für den Browserkontext erstellt wird, gelöscht werden kann, wenn die Variante „ClearCrossSiteCrossBrowsingContextGroupWindowName“ aktiviert ist.
 
@@ -4162,6 +4178,15 @@ Wenn die Richtlinie für eine Website nicht konfiguriert ist, gilt die Richtlini
 
 Diese Richtlinie ersetzt die nicht mehr unterstützte Richtlinie „<ph name="WINDOW_PLACEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />“.</translation>
 <translation id="3568762199045490351">JavaScript-Funktion setTimeout() mit einem Zeitlimit von 0 ms wird auf 1 ms aufgerundet.</translation>
+<translation id="3571041729497998928">Mit dieser Richtlinie wird das verwaltete Clientzertifikat konfiguriert, das bereitgestellt wird, wenn „<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />“ aktiviert ist.
+
+Das Feld „<ph name="COMMON_NAME_SOURCE_FIELD" />“ gibt die Quelle des Common Name (CN) des Eigentümers an:
+
+– Wenn es nicht konfiguriert oder auf „<ph name="PROFILE_ID_VALUE" />“ gesetzt ist, wird als Common Name des Eigentümers die Browserprofil-ID festgelegt.
+
+– Wenn als Wert „<ph name="COMPUTER_NAME_VALUE" />“ festgelegt ist, wird als Common Name des Eigentümers der Hostname des Computers verwendet, sofern der Nutzer der Freigabe von Gerätesignalen zugestimmt hat oder mit dem verwalteten Browser verknüpft ist. Andernfalls wird auf die Browserprofil-ID („<ph name="PROFILE_ID_VALUE" />“) zurückgegriffen. Unter „<ph name="ANDROID_NAME" />“ verwendet „<ph name="COMPUTER_NAME_VALUE" />“ den Gerätenamen (wenn nicht festgelegt, wird auf das Hardwaremodell zurückgegriffen, oder auf „<ph name="PROFILE_ID_VALUE" />“, falls nicht verfügbar), sofern zulässig. Unter „<ph name="IOS_NAME" />“ verwendet „<ph name="COMPUTER_NAME_VALUE" />“ den MDM-Schlüssel „Managed App Configuration“ „<ph name="DEVICE_NAME_KEY" />“ (wenn nicht festgelegt oder leer, wird auf „<ph name="PROFILE_ID_VALUE" />“ zurückgegriffen). Hinweis: Wenn du diesen Wert auf „<ph name="COMPUTER_NAME_VALUE" />“ festlegst, wird ein Attribut auf Geräteebene in einem Zertifikat auf Profilebene verwendet. Dies hat Auswirkungen auf den Datenschutz auf nicht verwalteten oder gemeinsam genutzten Geräten, da der Hostname des Computers (oder der Gerätename auf „<ph name="ANDROID_NAME" />“ oder der MDM-Gerätename unter „<ph name="IOS_NAME" />“) im Zertifikat enthalten ist.
+
+Diese Richtlinie hat keine Auswirkungen, wenn „<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />“ deaktiviert oder nicht konfiguriert ist.</translation>
 <translation id="3574450691573438824">Upload des Gerätesystemprotokolls deaktivieren</translation>
 <translation id="357461884473178606">Liste der Proxyserver, für die alle HTTP-Authentifizierungsschemas zulässig sind</translation>
 <translation id="3575011234198230041">HTTP-Authentifizierung</translation>
@@ -5505,6 +5530,28 @@ Jetzt führen diese Zeichen dazu, dass der gesamte Cookie-String ignoriert wird.
 Wenn diese Richtlinie auf „true“ gesetzt ist (Standardeinstellung), ist das neue Verhalten aktiviert.
 
 Wenn diese Richtlinie auf „false“ gesetzt ist, ist das alte Verhalten aktiviert.</translation>
+<translation id="4489261656264197196">Wenn du diese Richtlinie konfigurierst, kannst du angeben, welche Autofill-Datentypen für bestimmte URL-Muster blockiert werden.
+
+Die Richtlinie ist als Liste von Wörterbüchern strukturiert. Jedes Wörterbuch muss Folgendes enthalten:
+* „url_pattern“: Ein URL-Muster für die Inhaltseinstellungen des Hauptframes (z. B. „https://[*.]beispiel.de“).
+* „blocked_types“: Eine Liste von Strings, die die Kategorien von Autofill-Daten darstellen, die blockiert werden sollen.
+
+Die unterstützten Werte für „blocked_types“ sind:
+* „contact_info“: Das Ausfüllen und Speichern von Kontaktdaten wird blockiert.
+* „payments“: Das Ausfüllen und Speichern von Kreditkarten und Zahlungsmethoden wird blockiert.
+* „identity_docs“: Das Ausfüllen und Speichern von Identitätsdokumenten (z. B. Reisepass, Führerschein, Personalausweis) wird blockiert.
+* „travel“: Das Ausfüllen und Speichern von Reiseinformationen (z. B. Flugreservierungen, Fahrzeugkennzeichen) wird blockiert.
+* „shopping“: Das Ausfüllen und Speichern von Shopping-Informationen (z. B. Onlinebestellungen, Sendungen) wird blockiert.
+* „deals_and_rewards“: Blockiert das Ausfüllen von Google Wallet-Angeboten (z. B. Gutscheincodes) und Kundenkarten (unterstützt ab Chrome 161 unter Windows, macOS, Linux und ChromeOS, aber noch nicht unter Android oder iOS).
+* „all“: Das Ausfüllen und Speichern aller Autofill-Datentypen wird blockiert.
+
+Wenn ein Datentyp für eine Website blockiert ist, sind sowohl das Erstellen von Vorschlägen als auch die Aufforderung zum Speichern/Importieren neuer Daten dieses Typs auf dieser Website deaktiviert.
+
+Wenn eine URL mit mehreren Mustereinträgen in der Liste übereinstimmt, werden die blockierten Typen aus allen übereinstimmenden Einträgen zusammengeführt. Ungültige URL-Muster in der Liste werden ignoriert.
+
+Wenn diese Richtlinie nicht konfiguriert ist, werden keine Autofill-Datentypen nach Domain blockiert.
+
+Ausführliche Informationen zu gültigen URL‑Mustern findest du unter https://chromeenterprise.google/policies/url-patterns. Der Platzhalter * wird unterstützt. Dieses Muster entspricht jeder URL mit beliebigem Schema, Port und Pfad.</translation>
 <translation id="4491607814095953976">Du kannst festlegen, ob die <ph name="PRIVACY_SANDBOX_NAME" />-Einstellung für die Anzeigenanalyse deaktiviert werden kann</translation>
 <translation id="4492287494009043413">Aufnahme von Screenshots deaktivieren</translation>
 <translation id="4494132853995232608">Wilco DTC</translation>
