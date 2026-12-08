@@ -125,9 +125,6 @@ class BLINK_EXPORT WebElement : public WebNode {
   // element
   void SelectText(bool select_all);
 
-  // Simulates a click on `this` element.
-  void Click();
-
   // Returns the reason actor-style interaction should treat this element as
   // disallowed, or nullopt when it may still try the action.
   //

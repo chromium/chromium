@@ -132,8 +132,6 @@ class CORE_EXPORT WebLocalFrameImpl final
   WebLocalFrameClient* Client() const override { return client_; }
   void SetAutofillClient(WebAutofillClient*) override;
   WebAutofillClient* AutofillClient() override;
-  void SetRecordReplayClient(WebRecordReplayClient*) override;
-  WebRecordReplayClient* RecordReplayClient() override;
   void SetContentCaptureClient(WebContentCaptureClient*) override;
   WebContentCaptureClient* ContentCaptureClient() const override;
   BrowserInterfaceBrokerProxy& GetBrowserInterfaceBroker() override;
@@ -754,9 +752,6 @@ class CORE_EXPORT WebLocalFrameImpl final
 
   raw_ptr<WebAutofillClient, UnprotectedInRelease | DanglingUntriaged>
       autofill_client_ = nullptr;
-
-  raw_ptr<WebRecordReplayClient, UnprotectedInRelease | DanglingUntriaged>
-      record_replay_client_ = nullptr;
 
   raw_ptr<WebContentCaptureClient, UnprotectedInRelease | DanglingUntriaged>
       content_capture_client_ = nullptr;

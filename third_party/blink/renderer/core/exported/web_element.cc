@@ -306,11 +306,6 @@ void WebElement::SelectText(bool select_all) {
   }
 }
 
-void WebElement::Click() {
-  auto* element = Unwrap<Element>();
-  element->DispatchSimulatedClick(nullptr);
-}
-
 std::optional<WebElementInteractionDisallowedReason>
 WebElement::InteractionDisallowedReason(bool check_aria) const {
   // Querying can update lifecycle state, but it never retargets this wrapper.

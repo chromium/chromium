@@ -249,8 +249,8 @@ TEST_F(WebElementTest,
 
   // Accessibility-style click simulation sends the same pointer/mouse/click
   // sequence as Blink's accessibility activation path. A plain
-  // WebElement::Click() would only send click, which is not close enough for
-  // pages that listen to pointer or mouse events.
+  // DispatchSimulatedClick() would only send click, which is not close enough
+  // for pages that listen to pointer or mouse events.
   EXPECT_TRUE(TestElement().SimulateAccessibilityClick());
 
   const Vector<AtomicString>& event_types = recorder->event_types();
