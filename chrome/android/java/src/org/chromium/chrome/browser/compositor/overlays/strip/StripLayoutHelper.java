@@ -1102,21 +1102,14 @@ public class StripLayoutHelper
         return mTabSearchButton;
     }
 
-    /**
-     * @param isPinned Whether the tab has been pinned.
-     * @return The effective width of a tab (accounting for overlap).
-     */
-    private float getEffectiveTabWidth(boolean isPinned) {
-        return (isPinned ? PINNED_TAB_WIDTH_DP : getUnpinnedTabWidth()) - TAB_OVERLAP_WIDTH_DP;
-    }
-
     /** Returns the total effective width of pinned tabs. */
     protected float getTotalPinnedTabsWidth() {
+        float effectivePinnedTabWidth = PINNED_TAB_WIDTH_DP - TAB_OVERLAP_WIDTH_DP;
         float width = 0.f;
         for (StripLayoutTab tab : mStripTabs) {
             if (!tab.getIsPinned()) break;
             if (isLiveTab(tab)) {
-                width += getEffectiveTabWidth(/* isPinned= */ true) + tab.getTrailingMargin();
+                width += effectivePinnedTabWidth + tab.getTrailingMargin();
             }
         }
         return width == 0.f ? 0.f : width + mScrollDelegate.getReorderStartMargin();
@@ -4661,9 +4654,7 @@ public class StripLayoutHelper
             // Calculate the bottom indicator width.
             float bottomIndicatorWidth =
                     StripLayoutUtils.calculateBottomIndicatorWidth(
-                            groupTitle,
-                            StripLayoutUtils.getNumOfTabsInGroup(mModel, groupTitle),
-                            getEffectiveTabWidth(/* isPinned= */ false));
+                            groupTitle, mModel, mStripTabs, getUnpinnedTabWidth());
 
             // Update the bottom indicator width.
             if (groupTitle.getBottomIndicatorWidth() != bottomIndicatorWidth) {
@@ -5119,10 +5110,7 @@ public class StripLayoutHelper
             float bottomIndicatorStartWidth = groupTitle.getBottomIndicatorWidth();
             float bottomIndicatorEndWidth =
                     StripLayoutUtils.calculateBottomIndicatorWidth(
-                            groupTitle,
-                            StripLayoutUtils.getNumLiveGroupedTabs(
-                                    assumeNonNull(mModel), mStripTabs, groupTitle.getTabGroupId()),
-                            getEffectiveTabWidth(/* isPinned= */ false));
+                            groupTitle, assumeNonNull(mModel), mStripTabs, getUnpinnedTabWidth());
 
             if (bottomIndicatorEndWidth > 0f
                     && bottomIndicatorStartWidth == bottomIndicatorEndWidth) {
@@ -5346,11 +5334,27 @@ public class StripLayoutHelper
             view = stripTab;
         }
         float optimalLeft = view.getIdealX();
-        if (LocalizationUtils.isLayoutRtl() && view instanceof StripLayoutTab) {
-            optimalLeft += view.getWidth() - getUnpinnedTabWidth();
+        float totalViewWidth = getUnpinnedTabWidth();
+        if (view instanceof StripLayoutTab stripTab) {
+            if (stripTab.isSplit()) {
+                StripLayoutTab partner = StripLayoutUtils.findSplitPartner(mStripTabs, stripTab);
+                if (partner != null) {
+                    float minLeft = Math.min(stripTab.getIdealX(), partner.getIdealX());
+                    float maxRight =
+                            Math.max(
+                                    stripTab.getIdealX() + stripTab.getWidth(),
+                                    partner.getIdealX() + partner.getWidth());
+                    optimalLeft = minLeft;
+                    totalViewWidth = maxRight - minLeft;
+                } else {
+                    totalViewWidth = stripTab.getWidth();
+                }
+            } else if (LocalizationUtils.isLayoutRtl()) {
+                optimalLeft += view.getWidth() - totalViewWidth;
+            }
         }
         final float deltaToFarLeft = leftBound - optimalLeft;
-        final float deltaToFarRight = rightBound - getUnpinnedTabWidth() - optimalLeft;
+        final float deltaToFarRight = rightBound - totalViewWidth - optimalLeft;
 
         // 3. The following case means the view is already completely in the visible area of the
         // strip, i.e., it needs to be:
@@ -5450,10 +5454,13 @@ public class StripLayoutHelper
      *     2. the folio container is attached. False otherwise.
      */
     protected boolean shouldShowTabOutline(StripLayoutTab stripLayoutTab) {
-        // Return false if null tab (e.g. placeholders have invalid tab IDs), ungrouped, or
+        // Return false if null tab (e.g. placeholders have invalid tab IDs), split, ungrouped, or
         // temporarily hidden while delete dialog is showing.
+        // TODO(crbug.com/590251597): Support unified Tab Group outline around Split Views in
+        // TabStripSceneLayer so outlines do not draw down the inner seam.
         Tab tab = getTabById(stripLayoutTab.getTabId());
         if (tab == null
+                || tab.getSplitTabId() != null
                 || mModel == null
                 || !mModel.isTabInTabGroup(tab)
                 || assumeNonNull(tab.getTabGroupId())

@@ -8595,6 +8595,89 @@ public class StripLayoutHelperTest {
         assertEquals(minTabWidth, stripTabs[0].getWidth(), EPSILON);
     }
 
+    @Test
+    public void testSplitView_GroupBottomIndicatorAndNoOutline() {
+        initializeTest(/* tabIndex= */ 1, /* numTabs= */ 4);
+
+        Tab tab1 = mModel.getTabAt(1);
+        Tab tab2 = mModel.getTabAt(2);
+        addSplitTabs(tab1, tab2, SplitTabId.fromRawToken(new Token(93L, 94L)));
+
+        // Place the Split View [tab1, tab2] and normal tab3 inside TAB_GROUP_ID_1.
+        groupTabs(/* startIndex= */ 1, /* endIndex= */ 4, TAB_GROUP_ID_1);
+        resizeStripAndUpdateLayout(STRIP_WIDTH_LANDSCAPE);
+
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertEquals(stripTabs[2], StripLayoutUtils.findSplitPartner(stripTabs, stripTabs[1]));
+        // Active split pane does not show a per-half tab outline inside a Tab Group.
+        assertFalse(mStripLayoutHelper.shouldShowTabOutline(stripTabs[1]));
+
+        // Group bottom indicator spans 2 tab slots: 1 Split View + 1 standalone grouped tab.
+        StripLayoutGroupTitle groupTitle =
+                (StripLayoutGroupTitle) mStripLayoutHelper.getStripLayoutViewsForTesting()[1];
+        float effectiveNormalWidth = stripTabs[0].getWidth() - TAB_OVERLAP_WIDTH_DP;
+        float expectedIndicatorWidth =
+                groupTitle.getWidth()
+                        + 2f * effectiveNormalWidth
+                        - StripLayoutUtils.TAB_GROUP_BOTTOM_INDICATOR_WIDTH_OFFSET;
+        assertEquals(expectedIndicatorWidth, groupTitle.getBottomIndicatorWidth(), EPSILON);
+    }
+
+    @Test
+    public void testSplitView_BringActiveSplitViewFullyIntoViewLtr() {
+        verifyBringActiveSplitViewFullyIntoView(/* isRtl= */ false);
+    }
+
+    @Test
+    public void testSplitView_BringActiveSplitViewFullyIntoViewRtl() {
+        verifyBringActiveSplitViewFullyIntoView(/* isRtl= */ true);
+    }
+
+    private void verifyBringActiveSplitViewFullyIntoView(boolean isRtl) {
+        initializeTest(isRtl, /* incognito= */ false, /* tabIndex= */ 0, /* numTabs= */ 10);
+        Tab tab6 = mModel.getTabAt(6);
+        Tab tab7 = mModel.getTabAt(7);
+        addSplitTabs(tab6, tab7, SplitTabId.fromRawToken(new Token(95L, 96L)));
+        resizeStripAndUpdateLayout(400.f);
+
+        // Select the leading pane of the offscreen Split View and advance the scroll animation
+        // to verify both halves scroll fully into the visible strip range.
+        mModel.setIndex(6);
+        mStripLayoutHelper.tabSelected(TIMESTAMP, tab6.getId(), mModel.getTabAt(0).getId());
+        mStripLayoutHelper.updateLayout(TIMESTAMP + 1000);
+
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertTrue(
+                "Leading split pane should be visible after selection (rtl=" + isRtl + ").",
+                stripTabs[6].isVisible());
+        assertTrue(
+                "Trailing split pane should be visible after selection (rtl=" + isRtl + ").",
+                stripTabs[7].isVisible());
+        float leftBound = mStripLayoutHelper.getFullyVisibleLeftUnpinnedBound();
+        float rightBound = mStripLayoutHelper.getFullyVisibleRightUnpinnedBound();
+        float combinedMinLeft = Math.min(stripTabs[6].getDrawX(), stripTabs[7].getDrawX());
+        float combinedMaxRight =
+                Math.max(
+                        stripTabs[6].getDrawX() + stripTabs[6].getWidth(),
+                        stripTabs[7].getDrawX() + stripTabs[7].getWidth());
+        assertTrue(
+                "Expected combinedMinLeft ("
+                        + combinedMinLeft
+                        + ") >= leftBound ("
+                        + leftBound
+                        + ") for rtl="
+                        + isRtl,
+                combinedMinLeft >= leftBound - EPSILON);
+        assertTrue(
+                "Expected combinedMaxRight ("
+                        + combinedMaxRight
+                        + ") <= rightBound ("
+                        + rightBound
+                        + ") for rtl="
+                        + isRtl,
+                combinedMaxRight <= rightBound + EPSILON);
+    }
+
     private class TestTabRemover implements TabRemover {
         @Nullable TabClosureParams mLastParamsForPrepareCloseTabs;
         @Nullable TabClosureParams mLastParamsForForceCloseTabs;

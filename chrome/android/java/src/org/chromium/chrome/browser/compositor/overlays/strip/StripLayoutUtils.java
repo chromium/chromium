@@ -200,6 +200,39 @@ public class StripLayoutUtils {
         return groupTitle.getWidth() + totalTabWidth;
     }
 
+    /**
+     * Calculates the bottom indicator width for a tab group from live {@link StripLayoutTab}s,
+     * accounting for any Split Views inside the group.
+     */
+    public static float calculateBottomIndicatorWidth(
+            @Nullable StripLayoutGroupTitle groupTitle,
+            TabModel tabModel,
+            StripLayoutTab[] stripTabs,
+            float unpinnedTabWidth) {
+        if (groupTitle == null || groupTitle.isCollapsed()) {
+            return 0.f;
+        }
+        Token tabGroupId = groupTitle.getTabGroupId();
+        float effectiveTabWidth = unpinnedTabWidth - TAB_OVERLAP_WIDTH_DP;
+        float effectiveSplitHalfWidth =
+                getSplitHalfTabWidth(unpinnedTabWidth) - TAB_OVERLAP_WIDTH_DP;
+        float totalEffectiveWidth = 0.f;
+        int liveTabCount = 0;
+        for (StripLayoutTab stripTab : stripTabs) {
+            if (stripTab.isDying()) continue;
+            Tab tab = tabModel.getTabById(stripTab.getTabId());
+            if (tab != null && tabGroupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()))) {
+                liveTabCount++;
+                totalEffectiveWidth +=
+                        tab.getSplitTabId() != null ? effectiveSplitHalfWidth : effectiveTabWidth;
+            }
+        }
+        if (liveTabCount == 0) return 0.f;
+        return groupTitle.getWidth()
+                + totalEffectiveWidth
+                - TAB_GROUP_BOTTOM_INDICATOR_WIDTH_OFFSET;
+    }
+
     /** Returns a list of the {@link StripLayoutTab}s in a given group. */
     public static List<StripLayoutTab> getGroupedTabs(
             TabModel tabModel, StripLayoutTab[] stripTabs, Token tabGroupId) {
@@ -211,20 +244,6 @@ public class StripLayoutUtils {
                 groupedTabs.add(stripTab);
         }
         return groupedTabs;
-    }
-
-    /** Returns the number of non-closing {@link StripLayoutTab}s in a given group. */
-    public static int getNumLiveGroupedTabs(
-            TabModel tabModel, StripLayoutTab[] stripTabs, Token tabGroupId) {
-        // TODO(crbug.com/443337907): This will be obsolete once we immediately close in the
-        //  TabModel, as we could then instead use TabModel#getTabCountForGroup.
-        List<StripLayoutTab> groupedTabs = getGroupedTabs(tabModel, stripTabs, tabGroupId);
-
-        int numLiveGroupedTabs = 0;
-        for (StripLayoutTab tab : groupedTabs) {
-            if (!tab.isDying()) numLiveGroupedTabs++;
-        }
-        return numLiveGroupedTabs;
     }
 
     // ============================================================================================
@@ -250,6 +269,22 @@ public class StripLayoutUtils {
     public static int getIndexOfTabInSplit(TabModel tabModel, Tab tab) {
         SplitTabData splitData = getSplitTabData(tabModel, tab);
         return splitData != null ? splitData.tabs.indexOf(tab) : -1;
+    }
+
+    /**
+     * Returns the Split View partner {@link StripLayoutTab} of {@code tab} from {@code stripTabs},
+     * or {@code null} if not split or partner not found.
+     */
+    public static @Nullable StripLayoutTab findSplitPartner(
+            StripLayoutTab[] stripTabs, StripLayoutTab tab) {
+        SplitTabId splitId = tab.getSplitTabId();
+        if (splitId == null) return null;
+        for (StripLayoutTab candidate : stripTabs) {
+            if (candidate != tab && splitId.equals(candidate.getSplitTabId())) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     /**
