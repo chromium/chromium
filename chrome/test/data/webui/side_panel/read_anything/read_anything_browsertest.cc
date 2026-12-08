@@ -2,22 +2,32 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string_view>
 #include <vector>
 
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/read_anything/read_anything_entry_point_controller.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_features.mojom.h"
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "chrome/browser/ui/ui_features.h"
+#endif
 
 class ReadAnythingMochaBrowserTest : public WebUIMochaBrowserTest {
  protected:
@@ -402,4 +412,70 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingWithReadabilityMochaTest,
   RunSidePanelTest(
       "side_panel/read_anything/readability_content_processing_test.js",
       "mocha.run()");
+}
+
+class ReadAnythingFeedbackPolicyBrowserTest : public InProcessBrowserTest {
+ protected:
+  ReadAnythingFeedbackPolicyBrowserTest() {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kFeedbackDisabledDialog);
+#endif
+  }
+
+  content::WebContents* OpenSidePanel(BrowserWindowInterface* target) {
+    read_anything::ReadAnythingEntryPointController::ShowUI(
+        target, ReadAnythingOpenTrigger::kAppMenu,
+        read_anything::ReadAnythingEntryPointController::Presentation::
+            kSidePanel);
+    content::WebContents* web_contents =
+        SidePanelUI::From(target)->GetWebContentsForTest(
+            SidePanelEntryId::kReadAnything);
+    EXPECT_TRUE(web_contents && content::WaitForLoadStop(web_contents));
+    return web_contents;
+  }
+
+  content::EvalJsResult GetLoadTimeBoolean(content::WebContents* web_contents,
+                                           std::string_view key) {
+    return content::EvalJs(
+        web_contents,
+        content::JsReplace("import('//resources/js/load_time_data.js')"
+                           ".then(m => m.loadTimeData.getBoolean($1))",
+                           key));
+  }
+
+ private:
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  base::test::ScopedFeatureList scoped_feature_list_;
+#endif
+};
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingFeedbackPolicyBrowserTest,
+                       AllowedInRegularProfile) {
+  GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed, true);
+  content::WebContents* web_contents = OpenSidePanel(browser());
+  ASSERT_TRUE(web_contents);
+  EXPECT_EQ(true,
+            GetLoadTimeBoolean(web_contents, "aiPlaybackFeedbackAllowed"));
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingFeedbackPolicyBrowserTest,
+                       DisallowedInIncognito) {
+  content::WebContents* web_contents =
+      OpenSidePanel(CreateIncognitoBrowser(GetProfile()));
+  ASSERT_TRUE(web_contents);
+  EXPECT_EQ(false,
+            GetLoadTimeBoolean(web_contents, "aiPlaybackFeedbackAllowed"));
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingFeedbackPolicyBrowserTest,
+                       DisallowedByPolicy) {
+  GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed, false);
+  content::WebContents* web_contents = OpenSidePanel(browser());
+  ASSERT_TRUE(web_contents);
+  EXPECT_EQ(false,
+            GetLoadTimeBoolean(web_contents, "aiPlaybackFeedbackAllowed"));
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  EXPECT_EQ(true, GetLoadTimeBoolean(web_contents, "canShowFeedback"));
+#endif
 }

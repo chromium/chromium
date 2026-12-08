@@ -303,6 +303,12 @@ ReadAnythingUntrustedUI::ReadAnythingUntrustedUI(content::WebUI* web_ui)
   raw_ptr<Profile> profile = Profile::FromWebUI(web_ui);
   source->AddBoolean("canShowFeedback", chrome::CanShowFeedback(profile));
 
+  // Inline AI feedback submits silently and rejects OTR profiles. Evaluated at
+  // load time like `canShowFeedback`; the page handler enforces live changes.
+  source->AddBoolean(
+      "aiPlaybackFeedbackAllowed",
+      !profile->IsOffTheRecord() && chrome::CanSubmitFeedback(profile));
+
   // If the ThemeSource isn't added here, since Read Anything is
   // chrome-untrusted, it will be unable to load stylesheets until a new tab
   // is opened.

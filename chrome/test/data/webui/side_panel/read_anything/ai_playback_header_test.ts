@@ -8,7 +8,7 @@ import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/c
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {AiPlaybackHeaderElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {AiFeedbackState, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
 suite('AiPlaybackHeader', () => {
@@ -116,5 +116,21 @@ suite('AiPlaybackHeader', () => {
     const whenDown = eventToPromise(ToolbarEvent.AI_THUMBS_DOWN, header);
     thumbsDown.click();
     await whenDown;
+  });
+
+  test('omits feedback controls when feedback is disallowed', async () => {
+    loadTimeData.overrideValues({aiPlaybackFeedbackAllowed: false});
+    try {
+      header.remove();
+      header = document.createElement('ai-playback-header');
+      document.body.appendChild(header);
+      await microtasksFinished();
+
+      assertTrue(!!header.shadowRoot.querySelector('#title'));
+      assertFalse(!!header.shadowRoot.querySelector('.separator'));
+      assertFalse(!!header.shadowRoot.querySelector('#feedbackActions'));
+    } finally {
+      loadTimeData.overrideValues({aiPlaybackFeedbackAllowed: true});
+    }
   });
 });
