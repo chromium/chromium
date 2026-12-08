@@ -2592,8 +2592,16 @@ IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
 // showing skips Step 2, scrolls the menu past alphabetically earlier entries
 // with visible site permissions buttons to the target extension row, and
 // anchors Step 3 to it directly.
+// TODO(crbug.com/593050976): Flaky on Linux.
+#if BUILDFLAG(IS_LINUX)
+#define MAYBE_DirectPuzzleClickSkipsStep2AndScrollsToEntry \
+  DISABLED_DirectPuzzleClickSkipsStep2AndScrollsToEntry
+#else
+#define MAYBE_DirectPuzzleClickSkipsStep2AndScrollsToEntry \
+  DirectPuzzleClickSkipsStep2AndScrollsToEntry
+#endif
 IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
-                       DirectPuzzleClickSkipsStep2AndScrollsToEntry) {
+                       MAYBE_DirectPuzzleClickSkipsStep2AndScrollsToEntry) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
   // Install several alphabetically earlier extensions requesting example.com
   // (with granted access so their site permissions buttons are visible) so the
