@@ -52,6 +52,12 @@ class HttpsRequestHandler {
   // fall through to default static file handlers.
   virtual std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request) = 0;
+
+  // Returns the ASCII-whitespace-trimmed value of `header_name` in `request`
+  // (matched case-insensitively), or an empty string if absent.
+  static std::string GetHeaderValue(
+      const net::test_server::HttpRequest& request,
+      std::string_view header_name);
 };
 
 // Base fixture for end-to-end disk and in-memory forensic browsertests in

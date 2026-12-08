@@ -55,6 +55,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/default_handlers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/leveldatabase/leveldb_chrome.h"
 #include "third_party/leveldatabase/src/db/filename.h"
@@ -215,6 +216,17 @@ void CheckDirectoryForCanaries(const base::FilePath& root,
 HttpsRequestHandler::HttpsRequestHandler() = default;
 
 HttpsRequestHandler::~HttpsRequestHandler() = default;
+
+// static
+std::string HttpsRequestHandler::GetHeaderValue(
+    const net::test_server::HttpRequest& request,
+    std::string_view header_name) {
+  auto it = request.headers.find(header_name);
+  if (it == request.headers.end()) {
+    return std::string();
+  }
+  return std::string(base::TrimWhitespaceASCII(it->second, base::TRIM_ALL));
+}
 
 IsolatedModeBrowsingDataBrowserTestBase::
     IsolatedModeBrowsingDataBrowserTestBase() {
