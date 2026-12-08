@@ -1,14 +1,12 @@
 # Copyright 2026 The Chromium Authors
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
-"""Custom javac launcher implementing -XDcrFastClassPath.
+"""Custom javac launcher implementing -XDcrFastClassPath and direct JAR I/O.
 
 Compiles //third_party/jdk/3pp/launcher/*.java for Chromium's
-jdk-tools-graalvm and error_prone GraalVM native-images, and provides smoke
-tests covering -XDcrFastClassPath (manifest Class-Path disabling,
-directory-cached canonicalization, and LazyJavacFileManager edge cases:
-multi-release JARs, mixed directory/JAR classpath precedence, symlinks,
-non-ASCII packages, stored & deflated entries, and corrupt JAR errors).
+jdk-tools-graalvm, error_prone, and lib/javac_launcher.jar, and provides smoke
+tests covering -XDcrFastClassPath, -XDcrClassPathUsageOut, positional .srcjar
+inputs, -XDcrClassOutputJar, and glob/filtered-jar output.
 """
 
 import os
@@ -40,7 +38,7 @@ def compile_launcher(javac_bin, output_dir):
 
 
 def smoke_test(javac_cmd, work_dir, env=None):
-    """Verifies -XDcrFastClassPath and LazyJavacFileManager."""
+    """Verifies JavacLauncher flags, positional .srcjar inputs, and JAR output."""
     test_dir = os.path.join(work_dir, 'javac_launcher_test')
     os.makedirs(test_dir, exist_ok=True)
     out_dir = os.path.join(test_dir, 'out')
@@ -404,3 +402,222 @@ def smoke_test(javac_cmd, work_dir, env=None):
                     f'Unexpected pool usage entry at index {idx}: '
                     f'got {got!r}, expected {exp!r}'
                 )
+
+    # 10. Positional .srcjar inputs read .java sources directly in memory
+    #     (first srcjar wins on duplicates), -XDcrClassOutputJar writes .class
+    #     files directly into a hermetic ZIP_STORED JAR without -d, and glob
+    #     filter flags partition entries into main and filtered JARs.
+    def assert_jar_entries(jar_path, expected):
+        with zipfile.ZipFile(jar_path) as z:
+            if z.namelist() != expected:
+                raise RuntimeError(
+                    f'Unexpected {os.path.basename(jar_path)} entries: '
+                    f'{z.namelist()!r} (expected {expected!r})'
+                )
+    srcjar1 = make_jar(
+        'src1.srcjar',
+        texts=[
+            (
+                'sj/A.java',
+                'package sj;\npublic class A { public static int V = 11; }\n',
+            ),
+            ('sj/README.txt', 'ignored non-java entry\n'),
+        ],
+    )
+    # Duplicate sj/A.java in src2.srcjar must be ignored (first srcjar wins).
+    srcjar2 = make_jar(
+        'src2.srcjar',
+        texts=[
+            (
+                'sj/A.java',
+                'package sj;\npublic class A { public static String V = "x"; }\n',
+            ),
+            (
+                'sj/B.java',
+                'package sj;\npublic class B { public static int V = A.V + 1; }\n',
+            ),
+        ],
+    )
+    out_jar = os.path.join(test_dir, 'direct_out.jar')
+    run(
+        [
+            '-XDcrFastClassPath',
+            f'-XDcrClassOutputJar={out_jar}',
+            srcjar1,
+            srcjar2,
+        ]
+    )
+    with zipfile.ZipFile(out_jar) as z:
+        infos = z.infolist()
+        names = [i.filename for i in infos]
+        if names != ['sj/A.class', 'sj/B.class']:
+            raise RuntimeError(f'Unexpected direct_out.jar entries: {names!r}')
+        for info in infos:
+            if info.compress_type != zipfile.ZIP_STORED:
+                raise RuntimeError(f'Expected STORED entry in {out_jar}: {info}')
+            if info.date_time != (2001, 1, 1, 0, 0, 0):
+                raise RuntimeError(
+                    f'Expected hermetic timestamp in {out_jar}: {info.date_time}'
+                )
+
+    # Verify direct_out.jar works on -classpath and with mixed loose + srcjar
+    # passed via an @argfile response file.
+    srcjar3 = make_jar(
+        'src3.srcjar',
+        texts=[
+            (
+                'sj/C.java',
+                'package sj;\npublic class C { public static int V = 3; }\n',
+            )
+        ],
+    )
+    use_sj = write_src(
+        'UseSj.java',
+        'public class UseSj { int v = sj.B.V + sj.C.V; }\n',
+    )
+    mixed_rsp = write_src('mixed.rsp', f'{srcjar3} {use_sj}\n')
+    out_jar2 = os.path.join(test_dir, 'direct_out2.jar')
+    run(
+        [
+            '-XDcrFastClassPath',
+            f'-XDcrClassOutputJar={out_jar2}',
+            '-cp',
+            out_jar,
+            f'@{mixed_rsp}',
+        ]
+    )
+    assert_jar_entries(out_jar2, ['UseSj.class', 'sj/C.class'])
+
+    # Verify overwriting a pre-existing 0-byte JAR (as created by
+    # action_helpers.atomic_output) and a pre-existing valid JAR (without
+    # reading or retaining stale entries), standalone -XDcrClassOutputJar
+    # without -XDcrFastClassPath (ensuring -XDcrClassPathUsageOut is a no-op
+    # when !mFastClassPath), colon-separated ArgKind.REQUIRED options
+    # (e.g. -proc:none) before a .srcjar, and space-separated ArgKind.REQUIRED
+    # options (e.g. -cp) whose value ends in .srcjar (skipNext = true).
+    uncompilable_srcjar = make_jar(
+        'not_a_source.srcjar',
+        texts=[('sj/Broken.java', 'this is not valid java syntax {{{')],
+    )
+    zero_jar = os.path.join(test_dir, 'zero_out.jar')
+    with open(zero_jar, 'wb'):
+        pass
+    no_fast_cp_usage = os.path.join(test_dir, 'no_fast_cp.usage.txt')
+    run(
+        [
+            f'-XDcrClassOutputJar={zero_jar}',
+            f'-XDcrClassPathUsageOut={no_fast_cp_usage}',
+            '-cp',
+            uncompilable_srcjar,
+            '-proc:none',
+            srcjar3,
+        ]
+    )
+    assert_jar_entries(zero_jar, ['sj/C.class'])
+    if os.path.exists(no_fast_cp_usage):
+        raise RuntimeError(
+            'Expected no usage file when -XDcrFastClassPath is not enabled'
+        )
+
+    stale_jar = make_jar(
+        'stale_out.jar',
+        texts=[('stale/Old.class', 'stale'), ('module-info.class', 'bad')],
+    )
+    run(
+        [
+            f'-XDcrClassOutputJar={stale_jar}',
+            srcjar3,
+        ]
+    )
+    assert_jar_entries(stale_jar, ['sj/C.class'])
+
+    # Invalid UTF-8 in a srcjar must fail under -encoding UTF-8.
+    bad_utf8_srcjar = make_jar(
+        'bad_utf8.srcjar',
+        texts=[
+            (
+                'sj/BadUtf8.java',
+                b'package sj;\npublic class BadUtf8 { String s = "\xff"; }\n',
+            )
+        ],
+    )
+    bad_utf8_out = os.path.join(test_dir, 'bad_utf8_out.jar')
+    run(
+        [
+            '-encoding',
+            'UTF-8',
+            f'-XDcrClassOutputJar={bad_utf8_out}',
+            bad_utf8_srcjar,
+        ],
+        expect_fail='Expected invalid UTF-8 in srcjar to fail under -encoding UTF-8',
+    )
+    if os.path.exists(bad_utf8_out):
+        raise RuntimeError('Expected no output JAR on invalid UTF-8 failure')
+
+    # Verify glob filtering (include/exclude globs + filteredJar +
+    # filteredExcludeGlobs) matches fnmatch semantics (including * crossing /
+    # and escaped $ in R$*.class).
+    filter_srcjar = make_jar(
+        'filter.srcjar',
+        texts=[
+            ('org/foo/Keep.java', 'package org.foo;\npublic class Keep {}\n'),
+            (
+                'org/foo/FooGEN_JNI.java',
+                'package org.foo;\npublic class FooGEN_JNI {}\n',
+            ),
+            (
+                'org/foo/R.java',
+                'package org.foo;\npublic class R { public static class id {} }\n',
+            ),
+        ],
+    )
+    main_filtered = os.path.join(test_dir, 'main_filtered.jar')
+    comp_filtered = os.path.join(test_dir, 'comp_filtered.jar')
+    run(
+        [
+            '-XDcrFastClassPath',
+            f'-XDcrClassOutputJar={main_filtered}',
+            f'-XDcrClassOutputExcludeGlobs={os.pathsep.join(["*/*GEN_JNI.class", "*/R.class", "*/R$*.class"])}',
+            f'-XDcrClassOutputFilteredJar={comp_filtered}',
+            f'-XDcrClassOutputFilteredExcludeGlobs={os.pathsep.join(["*/R.class", "*/R$*.class"])}',
+            filter_srcjar,
+        ]
+    )
+    assert_jar_entries(main_filtered, ['org/foo/Keep.class'])
+    assert_jar_entries(comp_filtered, ['org/foo/FooGEN_JNI.class'])
+
+    # Verify include globs + filteredJar.
+    inc_main = os.path.join(test_dir, 'inc_main.jar')
+    inc_comp = os.path.join(test_dir, 'inc_comp.jar')
+    run(
+        [
+            f'-XDcrClassOutputJar={inc_main}',
+            '-XDcrClassOutputIncludeGlobs=*Keep.class',
+            f'-XDcrClassOutputFilteredJar={inc_comp}',
+            f'-XDcrClassOutputFilteredExcludeGlobs={os.pathsep.join(["*/R.class", "*/R$*.class"])}',
+            filter_srcjar,
+        ]
+    )
+    assert_jar_entries(inc_main, ['org/foo/Keep.class'])
+    assert_jar_entries(inc_comp, ['org/foo/FooGEN_JNI.class'])
+
+    # Missing srcjar and Java compile errors must fail and not write output JAR.
+    fail_jar = os.path.join(test_dir, 'fail_out.jar')
+    run(
+        [
+            f'-XDcrClassOutputJar={fail_jar}',
+            os.path.join(test_dir, 'missing.srcjar'),
+        ],
+        expect_fail='Expected missing srcjar to fail compilation',
+    )
+    if os.path.exists(fail_jar):
+        raise RuntimeError('Expected no output JAR when srcjar is missing')
+    run(
+        [
+            f'-XDcrClassOutputJar={fail_jar}',
+            use_dep,
+        ],
+        expect_fail='Expected compile error with missing Dep to fail',
+    )
+    if os.path.exists(fail_jar):
+        raise RuntimeError('Expected no output JAR when compilation fails')

@@ -10,7 +10,9 @@ import com.sun.tools.javac.file.PathFileObject.CannotCreateUriError;
 import com.sun.tools.javac.main.Option;
 import com.sun.tools.javac.util.Context;
 
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.EOFException;
 import java.io.File;
@@ -41,14 +43,20 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
+import java.util.zip.CRC32;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
+import java.util.zip.ZipOutputStream;
 
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Modifier;
@@ -56,6 +64,7 @@ import javax.lang.model.element.NestingKind;
 import javax.tools.FileObject;
 import javax.tools.JavaFileObject;
 import javax.tools.JavaFileObject.Kind;
+import javax.tools.SimpleJavaFileObject;
 import javax.tools.StandardLocation;
 
 /**
@@ -66,7 +75,9 @@ import javax.tools.StandardLocation;
  * <p>Directories, non-JAR entries, ZIP64/comment/stub/encrypted archives, and Multi-Release JARs
  * (when {@code --release} / {@code multi-release} is active) delegate cleanly to {@code super} on a
  * per-entry basis via synthetic {@link FallbackLocation}s while preserving exact classpath order.
- * All locations other than {@link StandardLocation#CLASS_PATH} delegate directly to {@code super}.
+ * Optionally intercepts {@link StandardLocation#CLASS_OUTPUT} to write {@code .class} outputs
+ * directly into a hermetic {@code ZIP_STORED} JAR. All other locations delegate directly to {@code
+ * super}.
  */
 public class LazyJavacFileManager extends JavacFileManager {
     // ZIP record signatures (little-endian 32-bit values).
@@ -123,15 +134,180 @@ public class LazyJavacFileManager extends JavacFileManager {
     private static final byte[] DOT_CLASS = ".class".getBytes(UTF_8);
     private static final byte[] DOT_JAVA = ".java".getBytes(UTF_8);
     private static final byte[] DOT_HTML = ".html".getBytes(UTF_8);
+    // Matches Chromium's zip_helpers._hermetic_date_time() (2001-01-01 00:00:00).
+    private static final LocalDateTime HERMETIC_TIMESTAMP = LocalDateTime.of(2001, 1, 1, 0, 0);
 
+    private final boolean mFastClassPath;
+    private final Path mClassOutputJar;
+    private final Map<String, byte[]> mOutputFiles;
     private final Object mInflaterLock = new Object();
     private final Set<String> mUsedClassPathJars = new LinkedHashSet<>();
     private FSInfo mCachedFsInfo;
     private ClassPathIndex mClassPathIndex;
     private Inflater mSharedInflater;
 
-    public LazyJavacFileManager(Context context) {
+    public LazyJavacFileManager(Context context, boolean fastClassPath, Path classOutputJar) {
         super(context, /* register= */ true, null);
+        mFastClassPath = fastClassPath;
+        mClassOutputJar = classOutputJar;
+        mOutputFiles = classOutputJar != null ? new ConcurrentHashMap<>() : null;
+    }
+
+    /** Decodes source bytes using javac's configured encoding and diagnostic reporting. */
+    CharSequence decodeSourceBytes(JavaFileObject fo, byte[] bytes, boolean ignoreEncodingErrors) {
+        CharBuffer cb = getCachedContent(fo);
+        if (cb != null) {
+            return cb;
+        }
+        ByteBuffer bb = ByteBuffer.wrap(bytes);
+        JavaFileObject prev = log.useSource(fo);
+        try {
+            cb = decode(bb, ignoreEncodingErrors);
+        } finally {
+            log.useSource(prev);
+        }
+        if (!ignoreEncodingErrors) {
+            cache(fo, cb);
+        }
+        return cb;
+    }
+
+    /** Opens a {@link Reader} using javac's configured encoding and error handling. */
+    Reader openSourceReader(InputStream in, boolean ignoreEncodingErrors) {
+        CharsetDecoder decoder = getDecoder(getEncodingName(), ignoreEncodingErrors);
+        return new InputStreamReader(in, decoder);
+    }
+
+    /**
+     * Writes in-memory {@code CLASS_OUTPUT} entries into {@link #mClassOutputJar} (and optionally
+     * excluded entries into {@code filteredJar}) if {@link #mClassOutputJar} is set.
+     *
+     * <p>Glob lists are {@link File#pathSeparator}-delimited fnmatch patterns (where {@code *}
+     * matches any characters including {@code /}).
+     */
+    void writeClassOutputJar(
+            String includeGlobs, String excludeGlobs, Path filteredJar, String filteredExcludeGlobs)
+            throws IOException {
+        if (mClassOutputJar == null) {
+            return;
+        }
+        Pattern includePattern = compileGlobs(includeGlobs);
+        Pattern excludePattern = compileGlobs(excludeGlobs);
+        Pattern filteredExcludePattern = compileGlobs(filteredExcludeGlobs);
+        Map<String, byte[]> mainEntries = new TreeMap<>();
+        Map<String, byte[]> filteredEntries = filteredJar != null ? new TreeMap<>() : null;
+        for (Map.Entry<String, byte[]> entry : mOutputFiles.entrySet()) {
+            String name = entry.getKey();
+            boolean included =
+                    (includePattern == null || includePattern.matcher(name).matches())
+                            && (excludePattern == null || !excludePattern.matcher(name).matches());
+            if (included) {
+                mainEntries.put(name, entry.getValue());
+            } else if (filteredEntries != null
+                    && (filteredExcludePattern == null
+                            || !filteredExcludePattern.matcher(name).matches())) {
+                filteredEntries.put(name, entry.getValue());
+            }
+        }
+        writeHermeticJar(mClassOutputJar, mainEntries);
+        if (filteredJar != null) {
+            writeHermeticJar(filteredJar, filteredEntries);
+        }
+    }
+
+    private static void writeHermeticJar(Path jarPath, Map<String, byte[]> entries)
+            throws IOException {
+        Path parent = jarPath.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        CRC32 crc = new CRC32();
+        try (ZipOutputStream zos =
+                new ZipOutputStream(
+                        new BufferedOutputStream(Files.newOutputStream(jarPath), 65536))) {
+            for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+                byte[] data = entry.getValue();
+                ZipEntry ze = new ZipEntry(entry.getKey());
+                ze.setMethod(ZipEntry.STORED);
+                ze.setSize(data.length);
+                ze.setCompressedSize(data.length);
+                crc.reset();
+                crc.update(data);
+                ze.setCrc(crc.getValue());
+                ze.setTimeLocal(HERMETIC_TIMESTAMP);
+                zos.putNextEntry(ze);
+                zos.write(data);
+                zos.closeEntry();
+            }
+        }
+    }
+
+    private static Pattern compileGlobs(String rawGlobs) {
+        if (rawGlobs == null || rawGlobs.isEmpty()) {
+            return null;
+        }
+        StringBuilder combined = new StringBuilder();
+        for (String glob : rawGlobs.split(File.pathSeparator)) {
+            if (glob.isEmpty()) {
+                continue;
+            }
+            if (combined.length() > 0) {
+                combined.append('|');
+            }
+            appendGlobRegex(combined, glob);
+        }
+        return combined.length() > 0 ? Pattern.compile(combined.toString(), Pattern.DOTALL) : null;
+    }
+
+    /** Translates a Python fnmatch-style glob (where {@code *} crosses {@code /}) into regex. */
+    private static void appendGlobRegex(StringBuilder sb, String glob) {
+        int i = 0;
+        int n = glob.length();
+        while (i < n) {
+            char c = glob.charAt(i++);
+            if (c == '*') {
+                while (i < n && glob.charAt(i) == '*') {
+                    i++;
+                }
+                sb.append(".*");
+            } else if (c == '?') {
+                sb.append('.');
+            } else if (c == '[') {
+                int j = i;
+                if (j < n && glob.charAt(j) == '!') {
+                    j++;
+                }
+                if (j < n && glob.charAt(j) == ']') {
+                    j++;
+                }
+                while (j < n && glob.charAt(j) != ']') {
+                    j++;
+                }
+                if (j >= n) {
+                    sb.append("\\[");
+                } else {
+                    sb.append('[');
+                    if (glob.charAt(i) == '!') {
+                        sb.append('^');
+                        i++;
+                    }
+                    for (; i < j; i++) {
+                        char sc = glob.charAt(i);
+                        if (sc == '\\' || sc == '^' || sc == '[' || sc == ']' || sc == '&') {
+                            sb.append('\\');
+                        }
+                        sb.append(sc);
+                    }
+                    sb.append(']');
+                    i = j + 1;
+                }
+            } else {
+                if ("\\^$.|+(){}".indexOf(c) >= 0) {
+                    sb.append('\\');
+                }
+                sb.append(c);
+            }
+        }
     }
 
     @Override
@@ -152,8 +328,11 @@ public class LazyJavacFileManager extends JavacFileManager {
         }
     }
 
-    /** Writes one line per classpath JAR actually used during compilation. */
+    /** Writes one line per classpath JAR actually used during compilation (when fast CP is on). */
     void writeUsedClassPathJars(Path outputPath) throws IOException {
+        if (!mFastClassPath) {
+            return;
+        }
         if (mClassPathIndex != null) {
             mClassPathIndex.collectUsedJars(mUsedClassPathJars);
         }
@@ -229,10 +408,78 @@ public class LazyJavacFileManager extends JavacFileManager {
     }
 
     @Override
+    public boolean hasLocation(Location location) {
+        if (location == StandardLocation.CLASS_OUTPUT && mClassOutputJar != null) {
+            return true;
+        }
+        return super.hasLocation(location);
+    }
+
+    @Override
+    public Iterable<? extends File> getLocation(Location location) {
+        if (location == StandardLocation.CLASS_OUTPUT && mClassOutputJar != null) {
+            return List.of(mClassOutputJar.toFile());
+        }
+        return super.getLocation(location);
+    }
+
+    @Override
+    public Collection<? extends Path> getLocationAsPaths(Location location) {
+        if (location == StandardLocation.CLASS_OUTPUT && mClassOutputJar != null) {
+            return List.of(mClassOutputJar);
+        }
+        return super.getLocationAsPaths(location);
+    }
+
+    private static String classEntryName(String className, Kind kind) {
+        Objects.requireNonNull(className);
+        Objects.requireNonNull(kind);
+        if (kind != Kind.SOURCE && kind != Kind.CLASS) {
+            throw new IllegalArgumentException("Invalid kind: " + kind);
+        }
+        return className.replace('.', '/') + kind.extension;
+    }
+
+    private static String relativeEntryName(String packageName, String relativeName) {
+        Objects.requireNonNull(packageName);
+        if (!isRelativeUri(relativeName) || relativeName.endsWith("/")) {
+            throw new IllegalArgumentException("Invalid relative name: " + relativeName);
+        }
+        return packageName.isEmpty()
+                ? relativeName
+                : packageName.replace('.', '/') + "/" + relativeName;
+    }
+
+    @Override
+    public JavaFileObject getJavaFileForOutput(
+            Location location, String className, Kind kind, FileObject sibling) throws IOException {
+        if (location == StandardLocation.CLASS_OUTPUT && mClassOutputJar != null) {
+            return new MemoryOutputFileObject(classEntryName(className, kind), kind, mOutputFiles);
+        }
+        return super.getJavaFileForOutput(location, className, kind, sibling);
+    }
+
+    @Override
+    public FileObject getFileForOutput(
+            Location location, String packageName, String relativeName, FileObject sibling)
+            throws IOException {
+        if (location == StandardLocation.CLASS_OUTPUT && mClassOutputJar != null) {
+            return new MemoryOutputFileObject(
+                    relativeEntryName(packageName, relativeName), Kind.OTHER, mOutputFiles);
+        }
+        return super.getFileForOutput(location, packageName, relativeName, sibling);
+    }
+
+    @Override
     public Iterable<JavaFileObject> list(
             Location location, String packageName, Set<Kind> kinds, boolean recurse)
             throws IOException {
-        if (location != StandardLocation.CLASS_PATH) {
+        if (location == StandardLocation.CLASS_OUTPUT && mClassOutputJar != null) {
+            Objects.requireNonNull(packageName);
+            Objects.requireNonNull(kinds);
+            return listMemoryOutputFiles(packageName, kinds, recurse);
+        }
+        if (!mFastClassPath || location != StandardLocation.CLASS_PATH) {
             return super.list(location, packageName, kinds, recurse);
         }
         Objects.requireNonNull(packageName);
@@ -240,9 +487,28 @@ public class LazyJavacFileManager extends JavacFileManager {
         return getClassPathIndex().list(packageName, kinds, recurse);
     }
 
+    private Iterable<JavaFileObject> listMemoryOutputFiles(
+            String packageName, Set<Kind> kinds, boolean recurse) {
+        String prefix = packageName.isEmpty() ? "" : packageName.replace('.', '/') + "/";
+        List<JavaFileObject> results = new ArrayList<>();
+        for (String entryName : mOutputFiles.keySet()) {
+            if (!entryName.startsWith(prefix)) {
+                continue;
+            }
+            if (!recurse && entryName.indexOf('/', prefix.length()) >= 0) {
+                continue;
+            }
+            Kind kind = getKind(entryName);
+            if (kinds.contains(kind)) {
+                results.add(new MemoryOutputFileObject(entryName, kind, mOutputFiles));
+            }
+        }
+        return results;
+    }
+
     @Override
     public String inferBinaryName(Location location, JavaFileObject file) {
-        if (file instanceof LazyJarFileObject lfo) {
+        if (file instanceof LazyJarFileObject || file instanceof MemoryOutputFileObject) {
             Objects.requireNonNull(location);
             if (location.isModuleOrientedLocation()) {
                 throw new IllegalArgumentException(
@@ -251,7 +517,9 @@ public class LazyJavacFileManager extends JavacFileManager {
             if (getLocationAsPaths(location) == null) {
                 return null;
             }
-            return lfo.inferBinaryName();
+            return file instanceof LazyJarFileObject lfo
+                    ? lfo.inferBinaryName()
+                    : ((MemoryOutputFileObject) file).inferBinaryName();
         }
         return super.inferBinaryName(location, file);
     }
@@ -263,7 +531,10 @@ public class LazyJavacFileManager extends JavacFileManager {
         if (a instanceof LazyJarFileObject && b instanceof LazyJarFileObject) {
             return a.equals(b);
         }
-        if (a instanceof LazyJarFileObject || b instanceof LazyJarFileObject) {
+        if (a instanceof LazyJarFileObject
+                || b instanceof LazyJarFileObject
+                || a instanceof MemoryOutputFileObject
+                || b instanceof MemoryOutputFileObject) {
             return a.toUri().equals(b.toUri());
         }
         return super.isSameFile(a, b);
@@ -271,6 +542,13 @@ public class LazyJavacFileManager extends JavacFileManager {
 
     @Override
     public boolean contains(Location location, FileObject fo) throws IOException {
+        if (fo instanceof MemoryOutputFileObject) {
+            Objects.requireNonNull(location);
+            if (!hasLocation(location)) {
+                return super.contains(location, getJavaFileObject(mClassOutputJar));
+            }
+            return location == StandardLocation.CLASS_OUTPUT;
+        }
         if (fo instanceof LazyJarFileObject lfo) {
             Objects.requireNonNull(location);
             if (!hasLocation(location)) {
@@ -307,7 +585,13 @@ public class LazyJavacFileManager extends JavacFileManager {
     @Override
     public JavaFileObject getJavaFileForInput(Location location, String className, Kind kind)
             throws IOException {
-        if (location != StandardLocation.CLASS_PATH) {
+        if (location == StandardLocation.CLASS_OUTPUT && mClassOutputJar != null) {
+            String entryName = classEntryName(className, kind);
+            return mOutputFiles.containsKey(entryName)
+                    ? new MemoryOutputFileObject(entryName, kind, mOutputFiles)
+                    : null;
+        }
+        if (!mFastClassPath || location != StandardLocation.CLASS_PATH) {
             return super.getJavaFileForInput(location, className, kind);
         }
         Objects.requireNonNull(className);
@@ -330,17 +614,16 @@ public class LazyJavacFileManager extends JavacFileManager {
     @Override
     public FileObject getFileForInput(Location location, String packageName, String relativeName)
             throws IOException {
-        if (location != StandardLocation.CLASS_PATH) {
+        if (location == StandardLocation.CLASS_OUTPUT && mClassOutputJar != null) {
+            String entryName = relativeEntryName(packageName, relativeName);
+            return mOutputFiles.containsKey(entryName)
+                    ? new MemoryOutputFileObject(entryName, Kind.OTHER, mOutputFiles)
+                    : null;
+        }
+        if (!mFastClassPath || location != StandardLocation.CLASS_PATH) {
             return super.getFileForInput(location, packageName, relativeName);
         }
-        Objects.requireNonNull(packageName);
-        if (!isRelativeUri(relativeName) || relativeName.endsWith("/")) {
-            throw new IllegalArgumentException("Invalid relative name: " + relativeName);
-        }
-        String full =
-                packageName.isEmpty()
-                        ? relativeName
-                        : packageName.replace('.', '/') + "/" + relativeName;
+        String full = relativeEntryName(packageName, relativeName);
         int lastSlash = full.lastIndexOf('/');
         String pkgPath = lastSlash < 0 ? "" : full.substring(0, lastSlash);
         String baseName = lastSlash < 0 ? full : full.substring(lastSlash + 1);
@@ -371,6 +654,64 @@ public class LazyJavacFileManager extends JavacFileManager {
             }
         }
         super.close();
+    }
+
+    /** In-memory {@link JavaFileObject} capturing {@code CLASS_OUTPUT} bytes for a JAR. */
+    private static final class MemoryOutputFileObject extends SimpleJavaFileObject {
+        private final String mEntryName;
+        private final Map<String, byte[]> mOutputFiles;
+
+        MemoryOutputFileObject(String entryName, Kind kind, Map<String, byte[]> outputFiles) {
+            super(createMemUri(entryName), kind);
+            mEntryName = entryName;
+            mOutputFiles = outputFiles;
+        }
+
+        private static URI createMemUri(String entryName) {
+            try {
+                return new URI("mem", "", "/" + entryName, null);
+            } catch (URISyntaxException e) {
+                throw new CannotCreateUriError(entryName, e);
+            }
+        }
+
+        @Override
+        public String getName() {
+            return mEntryName;
+        }
+
+        @Override
+        public OutputStream openOutputStream() {
+            return new ByteArrayOutputStream(4096) {
+                @Override
+                public void close() {
+                    mOutputFiles.put(mEntryName, toByteArray());
+                }
+            };
+        }
+
+        @Override
+        public InputStream openInputStream() throws IOException {
+            byte[] data = mOutputFiles.get(mEntryName);
+            if (data == null) {
+                throw new IOException("Output file not written: " + mEntryName);
+            }
+            return new ByteArrayInputStream(data);
+        }
+
+        @Override
+        public boolean delete() {
+            return mOutputFiles.remove(mEntryName) != null;
+        }
+
+        String inferBinaryName() {
+            String ext = kind.extension;
+            String withoutExt =
+                    !ext.isEmpty() && mEntryName.endsWith(ext)
+                            ? mEntryName.substring(0, mEntryName.length() - ext.length())
+                            : mEntryName;
+            return withoutExt.replace('/', '.');
+        }
     }
 
     /**
@@ -1255,8 +1596,7 @@ public class LazyJavacFileManager extends JavacFileManager {
 
         @Override
         public Reader openReader(boolean ignoreEncodingErrors) throws IOException {
-            CharsetDecoder decoder = getDecoder(getEncodingName(), ignoreEncodingErrors);
-            return new InputStreamReader(openInputStream(), decoder);
+            return openSourceReader(openInputStream(), ignoreEncodingErrors);
         }
 
         @Override

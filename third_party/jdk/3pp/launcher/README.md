@@ -1,13 +1,17 @@
 # Javac Launcher
 
-Custom `javac` entry point compiled into Chromium's GraalVM native-images:
+Custom `javac` entry point compiled into Chromium's GraalVM native-images and
+packaged as `<JAVA_HOME>/lib/javac_launcher.jar` for JVM runs (macOS and
+`DISABLE_NATIVE_IMAGE=1`):
 
 * `//third_party/jdk/3pp/3pp.py` (`jdk-tools-graalvm`)
 * `//third_party/android_build_tools/error_prone/3pp/3pp.py` (`error_prone`)
 
 Standard OpenJDK `javac` silently accepts unknown `-XD...` flags, so
-`//build/android/gyp/compile_java.py` can pass these flags unconditionally while
-falling back safely on stock `javac` and pre-roll CIPD packages.
+`//build/android/gyp/compile_java.py` can pass `-XDcrFastClassPath` and
+`-XDcrClassPathUsageOut` unconditionally while falling back safely on stock
+`javac`. Positional `.srcjar` inputs and `-XDcrClassOutputJar` (plus its glob
+flags) require `JavacLauncher`.
 
 ## Flags
 
@@ -24,6 +28,18 @@ falling back safely on stock `javac` and pre-roll CIPD packages.
   actually read during compilation, used by
   `//build/android/gyp/compile_java.py` to prune unused classpath JARs from
   Ninja depfiles.
+* **Positional `.srcjar` inputs**: `.srcjar` paths passed as source arguments
+  (directly or inside `@argfile` response files) have their `.java` entries read
+  directly in memory without extracting them to disk.
+* **`-XDcrClassOutputJar=<path>`**: writes `CLASS_OUTPUT` `.class` files
+  directly into a hermetic `ZIP_STORED` JAR on success without needing `-d`.
+* **`-XDcrClassOutputIncludeGlobs=<g1>:<g2>...`**,
+  **`-XDcrClassOutputExcludeGlobs=<g1>:<g2>...`**,
+  **`-XDcrClassOutputFilteredJar=<path>`**,
+  **`-XDcrClassOutputFilteredExcludeGlobs=<g1>:<g2>...`** (used with
+  `-XDcrClassOutputJar`): filters entries using fnmatch-style globs (where `*`
+  matches `/`) into the main JAR and optionally writes excluded entries (minus
+  `FilteredExcludeGlobs`, e.g. `*/R.class:*/R$*.class`) to the filtered JAR.
 
 ## Testing Locally
 

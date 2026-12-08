@@ -180,6 +180,9 @@ def _build_native_image(error_prone_jar, nullaway_jar, plugin_jar,
     )
     sample_java = os.path.join(work_dir, 'Sample.java')
     pathlib.Path(sample_java).write_text(_SAMPLE_JAVA, encoding='utf-8')
+    sample_srcjar = os.path.join(work_dir, 'sample.srcjar')
+    with zipfile.ZipFile(sample_srcjar, 'w') as z:
+        z.write(sample_java, 'org/chromium/sample/Sample.java')
     # Error Prone finds NullAway & Chromium's checks via ServiceLoader on the
     # -processorpath (as is done by errorprone.py). NullAway's jar also contains
     # the jspecify annotations.
@@ -220,15 +223,6 @@ def _build_native_image(error_prone_jar, nullaway_jar, plugin_jar,
                                 prefix=('jdk.compiler/', 'java.compiler/'),
                                 recursive=True)
 
-    def sample_args(out_dir):
-        return [
-            '--release',
-            '25',
-            '-d',
-            os.path.join(work_dir, out_dir),
-            sample_java,
-        ]
-
     graalvm.build_native_image(
         error_prone_jar,
         output_path,
@@ -243,7 +237,7 @@ def _build_native_image(error_prone_jar, nullaway_jar, plugin_jar,
                 [
                     '-XDcrClassPathUsageOut=' +
                     os.path.join(work_dir, 'trace.usage.txt'),
-                ] + common_args + sample_args('trace_out'),
+                ] + common_args + ['--release', '25', sample_srcjar],
             ),
             _error_prone_args(
                 [
@@ -271,22 +265,28 @@ def _build_native_image(error_prone_jar, nullaway_jar, plugin_jar,
         check_workloads=True,
     )
 
-    # Ensure that Chromium's checks and NullAway are both active.
-    output = common.run_cmd(
-        [output_path, '-Djava.home=' + graal_home] +
-        _error_prone_args(
-            nullaway_flags,
-            common_args + sample_args('smoke_out'),
-        ),
-        check=False,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        universal_newlines=True,
-    ).stdout
-    for check in ('[NoStreams]', '[NullAway]'):
-        if check not in output:
-            raise RuntimeError(
-                f'error_prone smoke test did not report {check}:\n{output}')
+    # Ensure that Chromium's checks and NullAway are both active (both loose
+    # files and positional .srcjar inputs).
+    for extra in (
+        ['-d', os.path.join(work_dir, 'smoke_out'), sample_java],
+        [sample_srcjar],
+    ):
+        output = common.run_cmd(
+            [output_path, '-Djava.home=' + graal_home] +
+            _error_prone_args(
+                nullaway_flags,
+                common_args + ['--release', '25'] + extra,
+            ),
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            universal_newlines=True,
+        ).stdout
+        for check in ('[NoStreams]', '[NullAway]'):
+            if check not in output:
+                raise RuntimeError(
+                    f'error_prone smoke test ({extra}) did not report '
+                    f'{check}:\n{output}')
 
     javac_launcher.smoke_test(
         [output_path, '-Djava.home=' + graal_home, '--release', '25'],

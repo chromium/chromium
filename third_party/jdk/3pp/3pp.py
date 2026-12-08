@@ -124,7 +124,8 @@ def _zip_classes(src_dir, dest_jar):
     with zipfile.ZipFile(dest_jar, 'w') as z:
         for p in sorted(src_path.rglob('*.class')):
             rel = p.relative_to(src_path).as_posix()
-            z.write(str(p), rel)
+            info = zipfile.ZipInfo(rel, date_time=(2001, 1, 1, 0, 0, 0))
+            z.writestr(info, p.read_bytes())
             if p.name not in ('package-info.class', 'module-info.class'):
                 entries.append(rel)
     return entries
@@ -143,6 +144,42 @@ def _run_capture(cmd, env=None):
         raise RuntimeError(
             f'Command {cmd} failed (exit {res.returncode}):\n{res.stdout}')
     return res.stdout
+
+
+def _build_javac_launcher_jar(jdk_home):
+    """Builds lib/javac_launcher.jar for running JavacLauncher on the JVM."""
+    work_dir = os.path.abspath('javac_launcher_jar')
+    classes_dir = os.path.join(work_dir, 'classes')
+    os.makedirs(classes_dir)
+    javac_launcher.compile_launcher(
+        os.path.join(jdk_home, 'bin', 'javac'), classes_dir
+    )
+    jar_path = os.path.join(jdk_home, 'lib', 'javac_launcher.jar')
+    _zip_classes(classes_dir, jar_path)
+    # Add Main-Class and Add-Exports (JEP 261) so callers can also run
+    # `java -jar lib/javac_launcher.jar` without hardcoding JAVAC_EXPORTS.
+    # In JAR manifests, '\r\n ' is a line continuation (stripped on read), so a
+    # second space is needed to separate the Add-Exports tokens.
+    add_exports = '\r\n  '.join(javac_launcher.JAVAC_EXPORTS)
+    manifest = (
+        'Manifest-Version: 1.0\r\n'
+        'Main-Class: JavacLauncher\r\n'
+        f'Add-Exports: {add_exports}\r\n'
+        '\r\n'
+    ).encode('utf-8')
+    with zipfile.ZipFile(jar_path, 'a') as zf:
+        info = zipfile.ZipInfo(
+            'META-INF/MANIFEST.MF', date_time=(2001, 1, 1, 0, 0, 0)
+        )
+        zf.writestr(info, manifest)
+    cmd = [
+        os.path.join(jdk_home, 'bin', 'java'),
+        '-jar',
+        jar_path,
+        '--release',
+        _MAJOR_VERSION,
+    ]
+    javac_launcher.smoke_test(cmd, work_dir)
 
 
 def _build_native_jdk_tools(jdk_home):
@@ -188,6 +225,9 @@ def _build_native_jdk_tools(jdk_home):
 
     sample_java = os.path.join(work_dir, 'Sample.java')
     pathlib.Path(sample_java).write_text(_SAMPLE_JAVA, encoding='utf-8')
+    sample_srcjar = os.path.join(work_dir, 'sample.srcjar')
+    with zipfile.ZipFile(sample_srcjar, 'w') as z:
+        z.write(sample_java, 'foo/Sample.java')
     base_javac_args = ['-g', '-parameters', '-Xlint:all']
     javac_args = base_javac_args + ['--release', _MAJOR_VERSION]
 
@@ -238,18 +278,30 @@ def _build_native_jdk_tools(jdk_home):
         # Traced using GraalVM's own jdk.compiler/jdk.jdeps (rather than this
         # JDK's), which is fine so long as their major versions match.
         tracing_args_list=(
-            [[
-                'javac',
-                '-XDcrFastClassPath',
-                '-XDcrClassPathUsageOut=' +
-                os.path.join(work_dir, 'trace.usage.txt'),
-            ] + javac_args + [
-                '-cp',
-                sample_jar,
-                '-d',
-                os.path.join(work_dir, 'trace_out'),
-                sample_java,
-            ]] + sample_tool_cmds(sample_class)),
+            [
+                [
+                    'javac',
+                    '-XDcrFastClassPath',
+                    '-XDcrClassPathUsageOut=' +
+                    os.path.join(work_dir, 'trace.usage.txt'),
+                ] + javac_args + [
+                    '-cp',
+                    sample_jar,
+                    '-d',
+                    os.path.join(work_dir, 'trace_out'),
+                    sample_java,
+                ],
+                [
+                    'javac',
+                    '-XDcrFastClassPath',
+                    '-XDcrClassOutputJar=' +
+                    os.path.join(work_dir, 'trace_out.jar'),
+                ] + javac_args + [
+                    '-cp',
+                    sample_jar,
+                    sample_srcjar,
+                ],
+            ] + sample_tool_cmds(sample_class)),
         pgo_args_list=[
             ['javac', '-XDcrFastClassPath'] + base_javac_args + [
                 '-d',
@@ -365,14 +417,17 @@ def do_install(args):
 
     if _platform() == 'mac-arm64':
         # Structure is "jdk-25.0.4.1+1/Contents/{Home,MacOS,...}".
-        _write_java_wrapper(str(root / 'Contents' / 'Home' / 'bin'))
         shutil.move(str(root / 'Contents'), args.output_prefix)
+        jdk_home = os.path.join(args.output_prefix, 'Contents', 'Home')
+        _build_javac_launcher_jar(jdk_home)
+        _write_java_wrapper(os.path.join(jdk_home, 'bin'))
         _write_readme(args.output_prefix, 'Contents/Home/legal/java.base/LICENSE')
         return
 
     # Structure is "jdk-25.0.4.1+1/{bin,conf,...}".
     for child in root.iterdir():
         shutil.move(str(child), args.output_prefix)
+    _build_javac_launcher_jar(args.output_prefix)
     _build_native_jdk_tools(args.output_prefix)
     # Done after building jdk-tools-graalvm since the wrapper isn't needed.
     _write_java_wrapper(os.path.join(args.output_prefix, 'bin'))
