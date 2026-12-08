@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>DeleteSelectionCommand::MergeParagraphs does not cross shadow boundaries</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<body>
+<script>
+test(() => {
+  const editor = document.createElement('div');
+  editor.contentEditable = 'true';
+  editor.innerHTML = '<div>x</div><div id="two">bb</div>';
+  document.body.appendChild(editor);
+  const one = editor.firstChild;
+  const two = editor.lastChild;
+  const sr = two.attachShadow({ mode: 'open' });
+  sr.innerHTML = '<span style="user-select: all">prefix</span><slot></slot>';
+
+  editor.focus();
+  getSelection().setBaseAndExtent(one.firstChild, 1, two.firstChild, 0);
+  document.execCommand('delete');
+
+  const composed = getSelection().getComposedRanges({ shadowRoots: [sr] })[0];
+  assert_false(
+      Boolean(composed &&
+              (sr.contains(composed.startContainer) ||
+               sr.contains(composed.endContainer))),
+      'Selection must stay outside the shadow tree after paragraph merge');
+  assert_equals(editor.innerHTML, '<div>xbb</div>');
+  editor.remove();
+}, 'DeleteSelectionCommand::MergeParagraphs clamps flat-tree paragraph start at shadow boundary');
+</script>

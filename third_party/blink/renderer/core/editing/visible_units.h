@@ -178,6 +178,12 @@ CORE_EXPORT bool IsLogicalEndOfLine(const VisiblePositionInFlatTree&);
 CORE_EXPORT VisiblePosition
 StartOfParagraph(const VisiblePosition&,
                  EditingBoundaryCrossingRule = kCannotCrossEditingBoundary);
+// Walks the flat tree so intermediate traversal respects `<slot>` distribution
+// and shadow-tree layout boundaries, then converts the result back to a DOM
+// `VisiblePosition` clamped to the input position's `TreeScope` (never
+// returning a node in a different shadow tree). Use the
+// `VisiblePositionInFlatTree` overload when cross-shadow flat-tree positions
+// are desired.
 CORE_EXPORT VisiblePosition StartOfParagraphInFlatTree(
     const VisiblePosition&,
     EditingBoundaryCrossingRule = kCannotCrossEditingBoundary);
@@ -187,6 +193,8 @@ StartOfParagraph(const VisiblePositionInFlatTree&,
 CORE_EXPORT VisiblePosition
 EndOfParagraph(const VisiblePosition&,
                EditingBoundaryCrossingRule = kCannotCrossEditingBoundary);
+// Same shadow-traversal and `TreeScope`-clamping behavior as
+// `StartOfParagraphInFlatTree`.
 CORE_EXPORT VisiblePosition EndOfParagraphInFlatTree(
     const VisiblePosition&,
     EditingBoundaryCrossingRule = kCannotCrossEditingBoundary);

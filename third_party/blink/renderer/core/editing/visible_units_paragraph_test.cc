@@ -461,4 +461,39 @@ TEST_F(VisibleUnitsParagraphTest, startOfParagraphCannotBeAfterPosition) {
   EXPECT_EQ(p2, start2.DeepEquivalent());
 }
 
+TEST_F(VisibleUnitsParagraphTest,
+       ParagraphInFlatTreeDoesNotCrossIntoShadowTree) {
+  SetBodyContent(
+      "<div id='wrap'>"
+      "<span id='before_host'></span>"
+      "<span id='text'>bb</span>"
+      "<span id='after_host'></span>"
+      "</div>");
+  ShadowRoot& before_root =
+      GetElementById("before_host")
+          ->AttachShadowRootForTesting(ShadowRootMode::kClosed);
+  before_root.SetInnerHTMLWithoutTrustedTypes("<span>shadow_start</span>");
+  ShadowRoot& after_root =
+      GetElementById("after_host")
+          ->AttachShadowRootForTesting(ShadowRootMode::kClosed);
+  after_root.SetInnerHTMLWithoutTrustedTypes("<span>shadow_end</span>");
+  UpdateAllLifecyclePhasesForTest();
+
+  Node* text = GetElementById("text")->firstChild();
+  const VisiblePosition origin_start = CreateVisiblePositionInDomTree(*text, 0);
+  const VisiblePosition origin_end = CreateVisiblePositionInDomTree(*text, 2);
+
+  const VisiblePosition start = StartOfParagraphInFlatTree(origin_start);
+  ASSERT_TRUE(start.IsNotNull());
+  EXPECT_EQ(&GetDocument(),
+            &start.DeepEquivalent().AnchorNode()->GetTreeScope());
+  EXPECT_FALSE(start.DeepEquivalent().AnchorNode()->IsInShadowTree());
+
+  const VisiblePosition end = EndOfParagraphInFlatTree(
+      origin_end, EditingBoundaryCrossingRule::kCanSkipOverEditingBoundary);
+  ASSERT_TRUE(end.IsNotNull());
+  EXPECT_EQ(&GetDocument(), &end.DeepEquivalent().AnchorNode()->GetTreeScope());
+  EXPECT_FALSE(end.DeepEquivalent().AnchorNode()->IsInShadowTree());
+}
+
 }  // namespace blink

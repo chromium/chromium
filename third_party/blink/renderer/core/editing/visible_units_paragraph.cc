@@ -28,16 +28,59 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "third_party/blink/renderer/core/editing/visible_units.h"
-
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/editing/ephemeral_range.h"
 #include "third_party/blink/renderer/core/editing/position_units.h"
+#include "third_party/blink/renderer/core/editing/selection_adjuster.h"
+#include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/editing/visible_position.h"
+#include "third_party/blink/renderer/core/editing/visible_units.h"
 #include "third_party/blink/renderer/core/layout/layout_text.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
+
+namespace {
+
+// Flat-tree paragraph walks may traverse through `<slot>`s and land back on a
+// slotted node in `position`'s `TreeScope`, or stop on a node inside a
+// different shadow tree. Clamp the latter back to `position`'s `TreeScope` so
+// DOM-tree callers never receive cross-shadow endpoints.
+Position AdjustParagraphPositionToAvoidCrossingShadowBoundaries(
+    const Position& position,
+    const Position& candidate,
+    EditingBoundaryCrossingRule rule) {
+  if (!RuntimeEnabledFeatures::
+          EditingParagraphInFlatTreeAvoidShadowBoundariesEnabled()) {
+    return candidate;
+  }
+  Node* const position_anchor = position.AnchorNode();
+  Node* const candidate_anchor = candidate.AnchorNode();
+  if (!position_anchor || !candidate_anchor ||
+      position_anchor->GetTreeScope() == candidate_anchor->GetTreeScope()) {
+    return candidate;
+  }
+  const SelectionInDomTree selection =
+      SelectionInDomTree::Builder()
+          .SetBaseAndExtent(position, candidate)
+          .Build();
+  const SelectionInDomTree shadow_adjusted_selection =
+      SelectionAdjuster::AdjustSelectionToAvoidCrossingShadowBoundaries(
+          selection);
+  const Position adjusted_candidate = shadow_adjusted_selection.Focus();
+  if (position.CompareTo(candidate) ==
+      candidate.CompareTo(adjusted_candidate)) {
+    return position;
+  }
+  if (rule == kCannotCrossEditingBoundary) {
+    return SelectionAdjuster::AdjustSelectionToAvoidCrossingEditingBoundaries(
+               shadow_adjusted_selection)
+        .Focus();
+  }
+  return adjusted_candidate;
+}
+
+}  // namespace
 
 // VisiblePosition overloads. Position-based implementations live in
 // position_units_paragraph.cc.
@@ -58,11 +101,12 @@ VisiblePosition StartOfParagraph(
 VisiblePosition StartOfParagraphInFlatTree(
     const VisiblePosition& pos,
     EditingBoundaryCrossingRule boundary_crossing_rule) {
-  const PositionInFlatTree flat_pos =
-      ToPositionInFlatTree(pos.DeepEquivalent());
+  const Position origin = pos.DeepEquivalent();
   const PositionInFlatTree start =
-      StartOfParagraph(flat_pos, boundary_crossing_rule);
-  return CreateVisiblePosition(ToPositionInDomTree(start));
+      StartOfParagraph(ToPositionInFlatTree(origin), boundary_crossing_rule);
+  return CreateVisiblePosition(
+      AdjustParagraphPositionToAvoidCrossingShadowBoundaries(
+          origin, ToPositionInDomTree(start), boundary_crossing_rule));
 }
 
 VisiblePositionInFlatTree StartOfParagraph(
@@ -94,11 +138,12 @@ VisiblePosition EndOfParagraph(
 VisiblePosition EndOfParagraphInFlatTree(
     const VisiblePosition& pos,
     EditingBoundaryCrossingRule boundary_crossing_rule) {
-  const PositionInFlatTree flat_pos =
-      ToPositionInFlatTree(pos.DeepEquivalent());
+  const Position origin = pos.DeepEquivalent();
   const PositionInFlatTree end =
-      EndOfParagraph(flat_pos, boundary_crossing_rule);
-  return CreateVisiblePosition(ToPositionInDomTree(end));
+      EndOfParagraph(ToPositionInFlatTree(origin), boundary_crossing_rule);
+  return CreateVisiblePosition(
+      AdjustParagraphPositionToAvoidCrossingShadowBoundaries(
+          origin, ToPositionInDomTree(end), boundary_crossing_rule));
 }
 
 VisiblePositionInFlatTree EndOfParagraph(
