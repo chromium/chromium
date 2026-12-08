@@ -5,6 +5,7 @@
 #include "chrome/browser/signin/dice_web_signin_interceptor.h"
 
 #include <string>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
@@ -20,6 +21,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/signin/profile_management_disclaimer_service.h"
 #include "chrome/browser/enterprise/signin/profile_management_disclaimer_service_factory.h"
@@ -3792,11 +3794,14 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest, InterceptionTest) {
 
   search_engines::MarkSearchEngineChoiceCompletedForTesting(
       *browser()->GetProfile()->GetPrefs());
-  base::expected<search_engines::ChoiceCompletionMetadata,
+  base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
                  search_engines::ChoiceCompletionMetadata::ParseError>
-      original_metadata = search_engines::GetChoiceCompletionMetadata(
+      original_metadata_list = search_engines::GetAllChoiceCompletionMetadata(
           *browser()->GetProfile()->GetPrefs());
-  ASSERT_TRUE(original_metadata.has_value());
+  ASSERT_TRUE(original_metadata_list.has_value());
+  ASSERT_EQ(original_metadata_list->size(), 1u);
+  const search_engines::ChoiceCompletionMetadata& original_metadata =
+      original_metadata_list->at(0);
 
   TemplateURLService* template_url_service =
       TemplateURLServiceFactory::GetForProfile(browser()->GetProfile());
@@ -3836,17 +3841,19 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest, InterceptionTest) {
                   .has_value());
 
   PrefService* new_pref_service = new_profile->GetPrefs();
-  base::expected<search_engines::ChoiceCompletionMetadata,
+  base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
                  search_engines::ChoiceCompletionMetadata::ParseError>
-      new_metadata =
-          search_engines::GetChoiceCompletionMetadata(*new_pref_service);
-  ASSERT_TRUE(new_metadata.has_value());
-  EXPECT_EQ(
-      new_metadata->timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
-      original_metadata->timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
-  EXPECT_EQ(new_metadata->version, original_metadata->version);
-  EXPECT_EQ(new_metadata->serialized_program,
-            original_metadata->serialized_program);
+      new_metadata_list =
+          search_engines::GetAllChoiceCompletionMetadata(*new_pref_service);
+  ASSERT_TRUE(new_metadata_list.has_value());
+  ASSERT_EQ(new_metadata_list->size(), 1u);
+  const search_engines::ChoiceCompletionMetadata& new_metadata =
+      new_metadata_list->at(0);
+  EXPECT_EQ(new_metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
+            original_metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
+  EXPECT_EQ(new_metadata.version, original_metadata.version);
+  EXPECT_EQ(new_metadata.serialized_program,
+            original_metadata.serialized_program);
 
   TemplateURLService* new_template_url_service =
       TemplateURLServiceFactory::GetForProfile(new_profile);

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/types/expected.h"
 #include "base/version.h"
@@ -294,6 +295,12 @@ struct ChoiceCompletionMetadata {
 base::expected<ChoiceCompletionMetadata, ChoiceCompletionMetadata::ParseError>
 GetChoiceCompletionMetadata(const PrefService& prefs);
 
+// Returns all persisted valid `ChoiceCompletionMetadata` records (empty if
+// none exist), or the first `ParseError` if any persisted record is malformed.
+base::expected<std::vector<ChoiceCompletionMetadata>,
+               ChoiceCompletionMetadata::ParseError>
+GetAllChoiceCompletionMetadata(const PrefService& prefs);
+
 // Creates a `ChoiceCompletionMetadata` with the specified program and current
 // timestamp and version.
 ChoiceCompletionMetadata CreateChoiceCompletionMetadataWithProgram(
@@ -308,6 +315,15 @@ ChoiceCompletionMetadata CreateChoiceCompletionMetadataForCurrentState(
 // Persists the choice completion metadata to prefs.
 void SetChoiceCompletionMetadata(PrefService& prefs,
                                  ChoiceCompletionMetadata metadata);
+
+// Replaces the persisted choice completion metadata with `metadata_records`.
+// Clears existing completion metadata prefs if `metadata_records` is empty.
+// Only one record can be persisted for now, so only the record with the latest
+// `timestamp` is kept.
+// TODO(crbug.com/593409565): Persist all records.
+void SetAllChoiceCompletionMetadata(
+    PrefService& prefs,
+    base::span<const ChoiceCompletionMetadata> metadata_records);
 
 // Returns the timestamp of search engine choice screen. No value if no choice
 // has been made.

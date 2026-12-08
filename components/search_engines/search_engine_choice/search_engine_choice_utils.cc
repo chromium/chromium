@@ -8,12 +8,15 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/check_deref.h"
 #include "base/check_is_test.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/containers/fixed_flat_map.h"
+#include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
@@ -73,6 +76,12 @@ std::optional<int> SerializedProgramFromPreference(
   }
 
   return std::nullopt;
+}
+
+void ClearChoiceCompletionMetadataPrefs(PrefService& prefs) {
+  prefs.ClearPref(prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp);
+  prefs.ClearPref(prefs::kDefaultSearchProviderChoiceScreenCompletionVersion);
+  prefs.ClearPref(prefs::kDefaultSearchProviderChoiceScreenCompletionProgram);
 }
 
 }  // namespace
@@ -223,12 +232,7 @@ void WipeSearchEngineChoicePrefs(PrefService& profile_prefs,
                                  SearchEngineChoiceWipeReason reason) {
   base::UmaHistogramEnumeration(kSearchEngineChoiceWipeReasonHistogram, reason);
 
-  profile_prefs.ClearPref(
-      prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp);
-  profile_prefs.ClearPref(
-      prefs::kDefaultSearchProviderChoiceScreenCompletionVersion);
-  profile_prefs.ClearPref(
-      prefs::kDefaultSearchProviderChoiceScreenCompletionProgram);
+  ClearChoiceCompletionMetadataPrefs(profile_prefs);
   profile_prefs.ClearPref(
       prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState);
   profile_prefs.ClearPref(
@@ -290,6 +294,20 @@ GetChoiceCompletionMetadata(const PrefService& prefs) {
   };
 }
 
+base::expected<std::vector<ChoiceCompletionMetadata>,
+               ChoiceCompletionMetadata::ParseError>
+GetAllChoiceCompletionMetadata(const PrefService& prefs) {
+  base::expected<ChoiceCompletionMetadata, ChoiceCompletionMetadata::ParseError>
+      metadata = GetChoiceCompletionMetadata(prefs);
+  if (!metadata.has_value()) {
+    if (metadata.error() == ChoiceCompletionMetadata::ParseError::kAbsent) {
+      return std::vector<ChoiceCompletionMetadata>{};
+    }
+    return base::unexpected(metadata.error());
+  }
+  return std::vector<ChoiceCompletionMetadata>{*std::move(metadata)};
+}
+
 void ClearSearchEngineChoiceInvalidation(PrefService& prefs) {
   prefs.ClearPref(prefs::kDefaultSearchProviderChoiceInvalidationTimestamp);
 }
@@ -335,6 +353,19 @@ void SetChoiceCompletionMetadata(PrefService& prefs,
                   metadata.version.GetString());
   prefs.SetInteger(prefs::kDefaultSearchProviderChoiceScreenCompletionProgram,
                    metadata.serialized_program);
+}
+
+void SetAllChoiceCompletionMetadata(
+    PrefService& prefs,
+    base::span<const ChoiceCompletionMetadata> metadata_records) {
+  if (metadata_records.empty()) {
+    ClearChoiceCompletionMetadataPrefs(prefs);
+    return;
+  }
+
+  SetChoiceCompletionMetadata(
+      prefs, *std::ranges::max_element(metadata_records, /*comp=*/{},
+                                       &ChoiceCompletionMetadata::timestamp));
 }
 
 std::optional<base::Time> GetChoiceScreenCompletionTimestamp(
