@@ -3633,7 +3633,8 @@ suite('NewTabPageAppTest', () => {
             assertPageBlocked(false);
             assertEquals(composebox, getComposebox());
             assertEquals('draft', composebox.input);
-            assertEquals(queryId, composebox.activeQueryId);
+            assertEquals(-1, composebox.activeQueryId);
+            assertEquals(null, composebox.result);
           });
 
       test('focus returning to the searchbox restores blocking', async () => {
@@ -3734,38 +3735,53 @@ suite('NewTabPageAppTest', () => {
           return composebox;
         }
 
-        test('empty composebox leaves AI Mode', async () => {
-          const composebox = await openInMode('', /*willFulfillInAim=*/ true);
+        test(
+            'empty composebox in AI Mode stays open, keeps AI Mode, and ' +
+                'clears suggestions',
+            async () => {
+              const composebox =
+                  await openInMode('', /*willFulfillInAim=*/ true);
+              composebox.queryAutocomplete(/*clearMatches=*/ false);
+              assertTrue(composebox.activeQueryId >= 0);
 
-          await clickOutside();
+              await clickOutside();
 
-          assertPageBlocked(false);
-          assertEquals(composebox, getComposebox());
-          assertDeepEquals(
-              [[ModelMode.kUnspecified, false]],
-              searchboxHandler.getArgs('setActiveModelMode'));
-          assertDeepEquals(
-              [[ToolMode.kUnspecified, false]],
-              searchboxHandler.getArgs('setActiveToolMode'));
-          assertEquals(0, searchboxHandler.getCallCount('clearFiles'));
-        });
+              assertPageBlocked(false);
+              assertEquals(composebox, getComposebox());
+              assertEquals(-1, composebox.activeQueryId);
+              assertEquals(null, composebox.result);
+              assertEquals(
+                  0, searchboxHandler.getCallCount('setActiveModelMode'));
+              assertEquals(
+                  0, searchboxHandler.getCallCount('setActiveToolMode'));
+              assertEquals(0, searchboxHandler.getCallCount('clearFiles'));
+            });
 
-        test('composebox with input stays in AI Mode', async () => {
-          const composebox =
-              await openInMode('draft', /*willFulfillInAim=*/ true);
+        test(
+            'composebox with input stays in AI Mode and clears suggestions',
+            async () => {
+              const composebox =
+                  await openInMode('draft', /*willFulfillInAim=*/ true);
+              composebox.queryAutocomplete(/*clearMatches=*/ false);
+              assertTrue(composebox.activeQueryId >= 0);
 
-          await clickOutside();
+              await clickOutside();
 
-          assertEquals('draft', composebox.input);
-          assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
-        });
+              assertEquals(composebox, getComposebox());
+              assertEquals('draft', composebox.input);
+              assertEquals(-1, composebox.activeQueryId);
+              assertEquals(null, composebox.result);
+              assertEquals(
+                  0, searchboxHandler.getCallCount('setActiveModelMode'));
+            });
 
         test('composebox with a tool stays in AI Mode', async () => {
-          await openInMode(
+          const composebox = await openInMode(
               '', /*willFulfillInAim=*/ true, ToolMode.kDeepSearch);
 
           await clickOutside();
 
+          assertEquals(composebox, getComposebox());
           assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
           assertEquals(0, searchboxHandler.getCallCount('setActiveToolMode'));
         });
@@ -3780,18 +3796,37 @@ suite('NewTabPageAppTest', () => {
 
           await clickOutside();
 
+          assertEquals(composebox, getComposebox());
           assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
           assertEquals(0, searchboxHandler.getCallCount('clearFiles'));
         });
 
-        test('empty composebox in SRP mode is left as is', async () => {
+        test('empty composebox in SRP mode closes composebox', async () => {
           await openInMode('', /*willFulfillInAim=*/ false);
 
           await clickOutside();
 
-          assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
-          assertEquals(0, searchboxHandler.getCallCount('setActiveToolMode'));
+          assertPageBlocked(false);
+          assertFalse(!!getComposebox());
         });
+
+        test(
+            'composebox in SRP mode with content stays open and clears ' +
+                'suggestions',
+            async () => {
+              const composebox =
+                  await openInMode('draft', /*willFulfillInAim=*/ false);
+              composebox.queryAutocomplete(/*clearMatches=*/ false);
+              assertTrue(composebox.activeQueryId >= 0);
+
+              await clickOutside();
+
+              assertPageBlocked(false);
+              assertEquals(composebox, getComposebox());
+              assertEquals('draft', composebox.input);
+              assertEquals(-1, composebox.activeQueryId);
+              assertEquals(null, composebox.result);
+            });
 
         test('empty composebox stays in AI Mode while submitting', async () => {
           // Submitting empties the composebox, but the submitted query may
@@ -3801,19 +3836,31 @@ suite('NewTabPageAppTest', () => {
 
           await clickOutside();
 
+          assertEquals(composebox, getComposebox());
           assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
           assertEquals(0, searchboxHandler.getCallCount('setActiveToolMode'));
         });
 
-        test('model is kept without dynamic AIM fulfillment', async () => {
-          const composebox = await openInMode('', /*willFulfillInAim=*/ true);
-          composebox.dynamicAimFulfillmentEnabled = false;
+        test(
+            'model is kept and suggestions cleared without dynamic AIM ' +
+                'fulfillment',
+            async () => {
+              const composebox =
+                  await openInMode('', /*willFulfillInAim=*/ true);
+              composebox.dynamicAimFulfillmentEnabled = false;
+              composebox.queryAutocomplete(/*clearMatches=*/ false);
+              assertTrue(composebox.activeQueryId >= 0);
 
-          await clickOutside();
+              await clickOutside();
 
-          assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
-          assertEquals(0, searchboxHandler.getCallCount('setActiveToolMode'));
-        });
+              assertEquals(composebox, getComposebox());
+              assertEquals(-1, composebox.activeQueryId);
+              assertEquals(null, composebox.result);
+              assertEquals(
+                  0, searchboxHandler.getCallCount('setActiveModelMode'));
+              assertEquals(
+                  0, searchboxHandler.getCallCount('setActiveToolMode'));
+            });
       });
     });
   });
