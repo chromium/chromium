@@ -181,6 +181,14 @@ void ChunkedDataPipeUploadDataStream::OnSizeReceived(int32_t status,
   if (status > 0 || status == net::ERR_IO_PENDING) {
     mojo::ReportBadMessage("Only net::Errors allowed.");
     status = net::ERR_INVALID_ARGUMENT;
+  } else if (status != net::OK) {
+    // `status` may come from an untrusted process, and some errors have special
+    // meaning to the network stack (e.g., ERR_LOCAL_NETWORK_PERMISSION_MISSING
+    // may restart the request), so map all errors to ERR_FAILED. If any other
+    // errors need to be passed through, they should only be added to an
+    // allowlist if they're safe to return from an upload body read at any
+    // point in a request.
+    status = net::ERR_FAILED;
   }
 
   status_ = status;
