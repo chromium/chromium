@@ -72,7 +72,7 @@ void LocalHotkeyInputMonitorX11::Core::StartOnInputThread() {
 
   UpdateXTestDeviceIds();
 
-  auto mask = CommonXIEventMaskForRootWindow();
+  auto mask = CommonXIEventMaskForRootWindow(connection_->xinput_version());
   connection_->xinput().XISelectEvents(
       {connection_->default_root(),
        {{x11::Input::DeviceId::AllMaster, {mask}}}});

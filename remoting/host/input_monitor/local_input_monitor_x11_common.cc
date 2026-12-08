@@ -10,14 +10,20 @@
 
 namespace remoting {
 
-x11::Input::XIEventMask CommonXIEventMaskForRootWindow() {
+x11::Input::XIEventMask CommonXIEventMaskForRootWindow(
+    x11::Connection::ExtensionVersion xinput_version) {
   x11::Input::XIEventMask mask{};
-  ui::SetXinputMask(base::byte_span_from_ref(mask),
-                    x11::Input::RawDeviceEvent::RawKeyPress);
-  ui::SetXinputMask(base::byte_span_from_ref(mask),
-                    x11::Input::RawDeviceEvent::RawKeyRelease);
-  ui::SetXinputMask(base::byte_span_from_ref(mask),
-                    x11::Input::RawDeviceEvent::RawMotion);
+  auto mask_bytes = base::byte_span_from_ref(mask);
+  ui::SetXinputMask(mask_bytes, x11::Input::RawDeviceEvent::RawKeyPress);
+  ui::SetXinputMask(mask_bytes, x11::Input::RawDeviceEvent::RawKeyRelease);
+  ui::SetXinputMask(mask_bytes, x11::Input::RawDeviceEvent::RawButtonPress);
+  ui::SetXinputMask(mask_bytes, x11::Input::RawDeviceEvent::RawButtonRelease);
+  ui::SetXinputMask(mask_bytes, x11::Input::RawDeviceEvent::RawMotion);
+  if (xinput_version >= x11::Connection::ExtensionVersion{2, 2}) {
+    ui::SetXinputMask(mask_bytes, x11::Input::RawDeviceEvent::RawTouchBegin);
+    ui::SetXinputMask(mask_bytes, x11::Input::RawDeviceEvent::RawTouchUpdate);
+    ui::SetXinputMask(mask_bytes, x11::Input::RawDeviceEvent::RawTouchEnd);
+  }
   return mask;
 }
 

@@ -53,11 +53,11 @@ static_library("input_monitor") {
   }
 
   if (remoting_use_x11) {
+    public += [ "local_input_monitor_x11_common.h" ]
     sources += [
       "local_hotkey_input_monitor_x11.cc",
       "local_hotkey_input_monitor_x11.h",
       "local_input_monitor_x11_common.cc",
-      "local_input_monitor_x11_common.h",
       "local_mouse_input_monitor_x11.cc",
       "local_mouse_input_monitor_x11.h",
     ]

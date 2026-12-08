@@ -206,9 +206,19 @@ void DesktopSessionAgent::OnLocalPointerMoved(
   remote_input_filter_->LocalPointerMoved(new_pos, type);
 
   if (desktop_session_event_handler_) {
+#if BUILDFLAG(IS_LINUX)
+    // On X11, `SetExpectLocalEcho(false)` is set in both `DesktopSessionAgent`
+    // and `PeerSessionImpl`, so `PeerSessionImpl` treats any pointer
+    // notification as local input regardless of `type`. On Wayland,
+    // `expect_local_echo_` is true and `PipewireLocalInputMonitor` always
+    // reports `kMouseMoved`.
+    DCHECK(!webrtc::DesktopCapturer::IsRunningUnderWayland() ||
+           type == ui::EventType::kMouseMoved);
+#else
     // |type| is always kMouseMoved, if this changes, we need to convey this
     // information to the network process.
     DCHECK_EQ(type, ui::EventType::kMouseMoved);
+#endif
     desktop_session_event_handler_->OnLocalMouseMoveDetected(new_pos);
   }
 }

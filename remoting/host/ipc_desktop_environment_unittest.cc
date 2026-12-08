@@ -65,6 +65,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
+#include "ui/events/types/event_type.h"
 
 using base::test::RunCallback;
 using base::test::RunOnceCallback;
@@ -359,6 +360,7 @@ class IpcDesktopEnvironmentTest : public testing::Test {
   std::unique_ptr<protocol::ClipboardStub> remote_clipboard_stub_;
 
   base::WeakPtr<protocol::FakeDesktopCapturer> remote_desktop_capturer_;
+  base::WeakPtr<ClientSessionControl> remote_client_session_control_;
 
   // Will be transferred to the caller of
   // MockDesktopEnvironment::CreateUrlForwarderConfigurator().
@@ -514,10 +516,11 @@ void IpcDesktopEnvironmentTest::CloseDesktopSession(int terminal_id) {
 }
 
 void IpcDesktopEnvironmentTest::OnCreateDesktopEnvironment(
-    base::WeakPtr<ClientSessionControl>,
+    base::WeakPtr<ClientSessionControl> client_session_control,
     base::WeakPtr<ClientSessionEvents>,
     const DesktopEnvironmentOptions&,
     DesktopEnvironmentFactory::CreateCallback callback) {
+  remote_client_session_control_ = std::move(client_session_control);
   auto desktop_environment = std::make_unique<MockDesktopEnvironment>();
   auto desktop_capturer = std::make_unique<protocol::FakeDesktopCapturer>();
   remote_desktop_capturer_ = desktop_capturer->GetWeakPtr();
@@ -1407,5 +1410,49 @@ TEST_F(IpcDesktopEnvironmentTest, AudioPacketDeliveryAndTeardownSafety) {
 
   DeleteDesktopEnvironment();
 }
+
+#if BUILDFLAG(IS_LINUX)
+TEST_F(IpcDesktopEnvironmentTest, LocalPointerButtonAndTouchEventsForwarded) {
+  auto clipboard_stub = std::make_unique<protocol::MockClipboardStub>();
+  input_injector_->Start(std::move(clipboard_stub));
+
+  setup_run_loop_->Run();
+
+  if (webrtc::DesktopCapturer::IsRunningUnderWayland()) {
+    DeleteDesktopEnvironment();
+    GTEST_SKIP() << "Wayland reports only kMouseMoved.";
+  }
+
+  ASSERT_TRUE(remote_client_session_control_);
+
+  base::test::TestFuture<void> button_forwarded_future;
+  EXPECT_CALL(client_session_control_,
+              OnLocalPointerMoved(_, ui::EventType::kMouseMoved))
+      .WillOnce([&button_forwarded_future](const webrtc::DesktopVector& pos,
+                                           ui::EventType) {
+        EXPECT_EQ(pos.x(), 120);
+        EXPECT_EQ(pos.y(), 240);
+        button_forwarded_future.SetValue();
+      });
+  remote_client_session_control_->OnLocalPointerMoved(
+      webrtc::DesktopVector(120, 240), ui::EventType::kMousePressed);
+  EXPECT_TRUE(button_forwarded_future.Wait());
+
+  base::test::TestFuture<void> touch_forwarded_future;
+  EXPECT_CALL(client_session_control_,
+              OnLocalPointerMoved(_, ui::EventType::kMouseMoved))
+      .WillOnce([&touch_forwarded_future](const webrtc::DesktopVector& pos,
+                                          ui::EventType) {
+        EXPECT_EQ(pos.x(), 300);
+        EXPECT_EQ(pos.y(), 400);
+        touch_forwarded_future.SetValue();
+      });
+  remote_client_session_control_->OnLocalPointerMoved(
+      webrtc::DesktopVector(300, 400), ui::EventType::kTouchPressed);
+  EXPECT_TRUE(touch_forwarded_future.Wait());
+
+  DeleteDesktopEnvironment();
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 }  // namespace remoting

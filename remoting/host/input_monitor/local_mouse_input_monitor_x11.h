@@ -20,7 +20,7 @@
 
 namespace remoting {
 
-// Note that this class does not detect touch input and so is named accordingly.
+// Monitors local mouse motion, button, and XI2 touch events on X11.
 class LocalMouseInputMonitorX11 : public LocalPointerInputMonitor {
  public:
   LocalMouseInputMonitorX11(
@@ -62,7 +62,7 @@ class LocalMouseInputMonitorX11 : public LocalPointerInputMonitor {
     // Task runner on which X Window events are received.
     scoped_refptr<base::SingleThreadTaskRunner> input_task_runner_;
 
-    // Used to send mouse event notifications.
+    // Used to send pointer and touch event notifications.
     LocalInputMonitor::PointerMoveCallback on_mouse_move_;
 
     // Cached XTEST device IDs to ignore synthetic events.

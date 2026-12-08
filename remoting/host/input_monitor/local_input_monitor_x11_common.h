@@ -14,8 +14,10 @@ namespace remoting {
 
 // Returns the input event mask used by all the X11 local input monitors.
 // Since the mask is set for the root window, each input monitor must use
-// the same mask.
-x11::Input::XIEventMask CommonXIEventMaskForRootWindow();
+// the same mask. Includes XI2 raw touch events when `xinput_version` is
+// XInput 2.2 or newer.
+x11::Input::XIEventMask CommonXIEventMaskForRootWindow(
+    x11::Connection::ExtensionVersion xinput_version);
 
 // Queries XInput2 and returns the set of DeviceIds corresponding to synthetic
 // XTEST devices ("XTEST keyboard" and "XTEST pointer").

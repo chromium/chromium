@@ -1115,6 +1115,7 @@ source_set("unit_tests") {
     ]
     deps += [
       "//remoting/host/linux:platform_impls",
+      "//ui/events/devices/x11",
       "//ui/gfx/x",
     ]
   }
