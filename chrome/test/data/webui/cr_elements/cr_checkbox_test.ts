@@ -11,7 +11,6 @@ import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox
 import {keyDownOn, keyUpOn, pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue, assertLT, assertGT} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
-import {html, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 // <if expr="is_win">
 import {assertNotEquals} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -288,58 +287,27 @@ suite('cr-checkbox', function() {
     assertEquals('0', innerCheckbox.getAttribute('tabindex'));
   });
 
-  // Test that 2-way bindings with Polymer parent elements are updated before
-  // the 'change' event is fired.
-  test('TwoWayBindingWithPolymerParent', function(done) {
-    class TestElement extends PolymerElement {
-      static get is() {
-        return 'test-element';
-      }
-
-      static get template() {
-        return html`
-          <cr-checkbox checked="{{parentChecked}}"
-              on-change="onChange"
-              on-checked-changed="onCheckedChanged">
-          </cr-checkbox>`;
-      }
-
-      static get properties() {
-        return {
-          parentChecked: {
-            type: Boolean,
-            value: false,
-          },
-        };
-      }
-
-      declare parentChecked: boolean;
-      private events_: string[] = [];
-
-      onCheckedChanged(e: CustomEvent<{value: boolean}>) {
-        assertEquals(this.events_.length === 0 ? false : true, e.detail.value);
-        this.events_.push(e.type);
-      }
-
-      onChange(e: CustomEvent<boolean>) {
-        assertTrue(e.detail);
-        assertEquals(e.detail, element.parentChecked);
-        this.events_.push(e.type);
-
-        assertDeepEquals(
-            ['checked-changed', 'checked-changed', 'change'], this.events_);
-        done();
-      }
-    }
-
-    customElements.define(TestElement.is, TestElement);
-
+  // Test that 'checked-changed' fires before 'change'.
+  test('CheckedChangedFiresBeforeChange', async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    const element = document.createElement('test-element') as TestElement;
+    const element = document.createElement('cr-checkbox');
+    const events: string[] = [];
+    element.addEventListener('checked-changed', (e: Event) => {
+      const detail = (e as CustomEvent<{value: boolean}>).detail;
+      assertEquals(events.length === 0 ? false : true, detail.value);
+      events.push(e.type);
+    });
+    const whenChange = eventToPromise('change', element);
+    element.addEventListener('change', (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      assertTrue(detail);
+      assertEquals(detail, element.checked);
+      events.push(e.type);
+    });
     document.body.appendChild(element);
 
-    const checkbox = element.shadowRoot!.querySelector('cr-checkbox');
-    assertTrue(!!checkbox);
-    checkbox.click();
+    element.click();
+    await whenChange;
+    assertDeepEquals(['checked-changed', 'checked-changed', 'change'], events);
   });
 });

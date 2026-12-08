@@ -6,7 +6,7 @@
 import type {SettingsRoutes} from 'chrome://settings/settings.js';
 import {resetRouterForTesting, buildRouter, getTopLevelRoute, loadTimeData, Route, Router, routes, resetPageVisibilityForTesting} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 // clang-format on
 
@@ -567,7 +567,7 @@ suite('SafetyHub', function() {
     assertEquals('/', path);
 
     Router.getInstance().navigateTo(routes.SAFETY_HUB);
-    await flushTasks();
+    await microtasksFinished();
 
     // Assert that the route is changed to safety hub.
     path = Router.getInstance().getCurrentRoute().path;

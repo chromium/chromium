@@ -16,7 +16,6 @@ import {SecureDnsResolverType} from 'chrome://settings/lazy_load.js';
 import type {ResolverOption} from 'chrome://settings/settings.js';
 import {loadTimeData, PrefService, PrefsBrowserProxy, SecureDnsMode, SecureDnsUiManagementMode, SecurityPageBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestPrefsBrowserProxy} from '../test_prefs_browser_proxy.js';
@@ -522,7 +521,6 @@ suite('SettingsSecureDnsInteractive', function() {
     assertEquals(
         testElement.$.secureDnsInput.value,
         await testBrowserProxy.whenCalled('isValidConfig'));
-    await flushTasks();
     await microtasksFinished();
     assertEquals(1, testBrowserProxy.getCallCount('probeConfig'));
     assertFalse(testElement.$.secureDnsInput.matches(':focus-within'));

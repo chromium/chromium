@@ -13,7 +13,6 @@ import {PageImageServiceBrowserProxy} from 'chrome://resources/cr_components/pag
 import {ClientId as PageImageServiceClientId, PageImageServiceHandlerRemote} from 'chrome://resources/cr_components/page_image_service/page_image_service.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertGT, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -107,7 +106,7 @@ suite('HistoryClustersTest', () => {
 
     callbackRouterRemote.onClustersQueryResult(getTestResult());
     await callbackRouterRemote.$.flushForTesting();
-    flushTasks();
+    await microtasksFinished();
 
     // Make the handler ready for new assertions.
     handler.reset();
@@ -127,7 +126,7 @@ suite('HistoryClustersTest', () => {
       isContinuation: false,
     });
     await callbackRouterRemote.$.flushForTesting();
-    await flushTasks();
+    await microtasksFinished();
 
     assertTrue(clustersElement.isEmpty);
   });
@@ -145,7 +144,7 @@ suite('HistoryClustersTest', () => {
 
     callbackRouterRemote.onHistoryDeleted();
     await callbackRouterRemote.$.flushForTesting();
-    flushTasks();
+    await microtasksFinished();
 
     const newQuery = (await handler.whenCalled('startQueryClusters'))[0];
     assertEquals(newQuery, '');
@@ -160,14 +159,14 @@ suite('HistoryClustersTest', () => {
 
     callbackRouterRemote.onClustersQueryResult(getTestResult());
     await callbackRouterRemote.$.flushForTesting();
-    flushTasks();
+    await microtasksFinished();
 
     // When History is externally deleted, we should hit the backend with the
     // same query again.
     handler.reset();
     callbackRouterRemote.onHistoryDeleted();
     await callbackRouterRemote.$.flushForTesting();
-    flushTasks();
+    await microtasksFinished();
 
     const newQuery = (await handler.whenCalled('startQueryClusters'))[0];
     assertEquals(newQuery, 'foobar');
@@ -178,7 +177,7 @@ suite('HistoryClustersTest', () => {
 
     callbackRouterRemote.onClustersQueryResult(getTestResult());
     await callbackRouterRemote.$.flushForTesting();
-    flushTasks();
+    await microtasksFinished();
 
     const urlVisit =
         clustersElement.$.clusters.querySelector('history-cluster')!.$.container
@@ -199,7 +198,7 @@ suite('HistoryClustersTest', () => {
 
     callbackRouterRemote.onClustersQueryResult(getTestResult());
     await callbackRouterRemote.$.flushForTesting();
-    flushTasks();
+    await microtasksFinished();
 
     const urlVisit =
         clustersElement.$.clusters.querySelector('history-cluster')!.$.container
@@ -246,7 +245,7 @@ suite('HistoryClustersTest', () => {
 
     callbackRouterRemote.onClustersQueryResult(getTestResult());
     await callbackRouterRemote.$.flushForTesting();
-    flushTasks();
+    await microtasksFinished();
 
     // Set a result for the image handler to pass back to the favicon component,
     // so it doesn't throw a console error.

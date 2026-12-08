@@ -10,7 +10,7 @@ import type {SettingsSafetyHubExtensionsModuleElement} from 'chrome://settings/l
 import {SafetyHubEvent} from 'chrome://settings/lazy_load.js';
 import {assertEquals} from 'chrome://webui-test/chai_assert.js';
 import {PluralStringProxyImpl, OpenWindowProxyImpl} from 'chrome://settings/settings.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {TestPluralStringProxy} from 'chrome://webui-test/test_plural_string_proxy.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 // clang-format on
@@ -30,7 +30,7 @@ suite('CrSettingsSafetyHubExtensionsTest', function() {
       messageName: string, itemCount: number, index: number = 0) {
     await pluralString.whenCalled('getPluralString');
     const params = pluralString.getArgs('getPluralString')[index];
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(messageName, params.messageName);
     assertEquals(itemCount, params.itemCount);
     pluralString.resetResolver('getPluralString');
@@ -42,23 +42,23 @@ suite('CrSettingsSafetyHubExtensionsTest', function() {
     pluralString = new TestPluralStringProxy();
     PluralStringProxyImpl.setInstance(pluralString);
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    return flushTasks();
+    return microtasksFinished();
   });
 
   test('ExtensionsModule', async function() {
     testElement =
         document.createElement('settings-safety-hub-extensions-module');
     document.body.appendChild(testElement);
-    await flushTasks();
+    await microtasksFinished();
     pluralString.resetResolver('getPluralString');
 
     // Check that the proper string is returned.
     webUIListenerCallback(SafetyHubEvent.EXTENSIONS_CHANGED, 1);
-    await flushTasks();
+    await microtasksFinished();
     await assertPluralString('safetyHubExtensionsReviewLabel', 1);
 
     webUIListenerCallback(SafetyHubEvent.EXTENSIONS_CHANGED, 2);
-    await flushTasks();
+    await microtasksFinished();
     await assertPluralString('safetyHubExtensionsReviewLabel', 2);
 
     // After clicking the review button the user should be navigated

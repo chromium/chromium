@@ -8,7 +8,6 @@ import 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
 import type {CrRadioButtonElement} from 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
 import type {CrRadioGroupElement} from 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.js';
 import {getTrustedHTML} from 'chrome://resources/js/static_types.js';
-import {html, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotReached, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -332,67 +331,39 @@ suite('cr-radio-group', () => {
         checkSelected('2');
       });
 
-  // Test that when a 2 way binding to a Polymer parent is updated, the
-  // radio buttons UI state has already been updated.
-  test('TwoWayBindingWithPolymerParent', async () => {
-    class TestElement extends PolymerElement {
-      static get is() {
-        return 'test-element';
-      }
-
-      static get template() {
-        return html`
-          <cr-radio-group
-              selected="{{parentSelected}}"
-              on-selected-changed="onSelectedChanged">
-            <cr-radio-button name="one">Option 1</cr-radio-button>
-            <cr-radio-button name="two">Option 2</cr-radio-button>
-          </cr-radio-group>`;
-      }
-
-      static get properties() {
-        return {
-          parentSelected: {
-            type: String,
-            value: 'one',
-          },
-        };
-      }
-
-      declare parentSelected: string;
-      changes: string[] = [];
-
-      onSelectedChanged(e: CustomEvent<{value: string}>) {
-        const buttons = this.shadowRoot!.querySelectorAll('cr-radio-button');
-        assertEquals(2, buttons.length);
-        // Verify that the buttons' checked state is already up to date.
-        const isOne = e.detail.value === 'one';
-        assertEquals(isOne, buttons[0]!.checked);
-        assertEquals(!isOne, buttons[1]!.checked);
-        this.changes.push(e.detail.value);
-      }
-    }
-
-    customElements.define(TestElement.is, TestElement);
-
+  // Test that when 'selected-changed' fires, the radio buttons' checked state
+  // has already been updated.
+  test('RadioButtonsUpdatedBeforeSelectedChanged', async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    const element = document.createElement('test-element') as TestElement;
+    const element = document.createElement('cr-radio-group');
+    element.selected = 'one';
+    const button1 = document.createElement('cr-radio-button');
+    button1.name = 'one';
+    button1.textContent = 'Option 1';
+    const button2 = document.createElement('cr-radio-button');
+    button2.name = 'two';
+    button2.textContent = 'Option 2';
+    element.appendChild(button1);
+    element.appendChild(button2);
+
+    const changes: string[] = [];
+    element.addEventListener('selected-changed', (e: Event) => {
+      const value = (e as CustomEvent<{value: string}>).detail.value;
+      // Verify that the buttons' checked state is already up to date.
+      const isOne = value === 'one';
+      assertEquals(isOne, button1.checked);
+      assertEquals(!isOne, button2.checked);
+      changes.push(value);
+    });
+
     document.body.appendChild(element);
     await microtasksFinished();
+    assertEquals('one', element.selected);
 
-    const radioGroup = element.shadowRoot!.querySelector('cr-radio-group');
-    assertTrue(!!radioGroup);
-    assertEquals('one', radioGroup.selected);
-    assertEquals('one', element.parentSelected);
-
-    const radioButtons =
-        element.shadowRoot!.querySelectorAll('cr-radio-button');
-    assertEquals(2, radioButtons.length);
-    radioButtons[1]!.click();
+    button2.click();
     await microtasksFinished();
-    assertEquals('two', radioGroup.selected);
-    assertEquals('two', element.parentSelected);
+    assertEquals('two', element.selected);
 
-    assertDeepEquals(['one', 'two'], element.changes);
+    assertDeepEquals(['one', 'two'], changes);
   });
 });

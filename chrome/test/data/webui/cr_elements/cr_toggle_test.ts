@@ -11,7 +11,6 @@ import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_
 import {MOVE_THRESHOLD_PX} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
-import {html, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 // clang-format on
 
 suite('cr-toggle', function() {
@@ -237,67 +236,28 @@ suite('cr-toggle', function() {
     assertChecked();
   });
 
-  // Test that 2-way bindings with Polymer parent elements are updated before
-  // the 'change' event is fired.
-  test('TwoWayBindingWithPolymerParent', function(done) {
-    class TestElement extends PolymerElement {
-      static get is() {
-        return 'test-element';
-      }
-
-      static get template() {
-        return html`
-          <cr-toggle checked="{{parentChecked}}"
-              on-change="onChange"
-              on-checked-changed="onCheckedChanged">
-          </cr-toggle>`;
-      }
-
-      static get properties() {
-        return {
-          parentChecked: {
-            type: Boolean,
-            value: false,
-          },
-        };
-      }
-
-      declare parentChecked: boolean;
-      private events_: string[] = [];
-
-      onCheckedChanged(e: CustomEvent<{value: boolean}>) {
-        assertEquals(this.events_.length === 0 ? false : true, e.detail.value);
-        this.events_.push(e.type);
-        this.checkIfFinished_();
-      }
-
-      onChange(e: CustomEvent<boolean>) {
-        assertTrue(e.detail);
-        assertEquals(e.detail, element.parentChecked);
-        this.events_.push(e.type);
-        this.checkIfFinished_();
-      }
-
-      private checkIfFinished_() {
-        if (this.events_.length !== 3) {
-          return;
-        }
-
-        assertDeepEquals(
-            ['checked-changed', 'checked-changed', 'change'], this.events_);
-        done();
-      }
-    }
-
-    customElements.define(TestElement.is, TestElement);
-
+  // Test that 'checked-changed' fires before 'change'.
+  test('CheckedChangedFiresBeforeChange', async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    const element = document.createElement('test-element') as TestElement;
+    const element = document.createElement('cr-toggle');
+    const events: string[] = [];
+    element.addEventListener('checked-changed', (e: Event) => {
+      const detail = (e as CustomEvent<{value: boolean}>).detail;
+      assertEquals(events.length === 0 ? false : true, detail.value);
+      events.push(e.type);
+    });
+    const whenChange = eventToPromise('change', element);
+    element.addEventListener('change', (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      assertTrue(detail);
+      assertEquals(detail, element.checked);
+      events.push(e.type);
+    });
     document.body.appendChild(element);
 
-    const toggle = element.shadowRoot!.querySelector('cr-toggle');
-    assertTrue(!!toggle);
-    toggle.click();
+    element.click();
+    await whenChange;
+    assertDeepEquals(['checked-changed', 'checked-changed', 'change'], events);
   });
 
   test('cssPositionOfKnob', async () => {

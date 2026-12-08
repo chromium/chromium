@@ -10,7 +10,6 @@ import type {CrLinkRowElement, SettingsToggleButtonElement} from 'chrome://setti
 import {HatsBrowserProxyImpl, loadTimeData, MetricsBrowserProxyImpl, OpenWindowProxyImpl, PrefService, PrefsBrowserProxy, PrivacyElementInteractions, PrivacyPageBrowserProxyImpl, SecurityPageBrowserProxyImpl, resetRouterForTesting, Router, routes, SafeBrowsingInteractions, SecureDnsMode, SecurityPageInteraction} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue, assertNotEquals} from 'chrome://webui-test/chai_assert.js';
 import {isChildVisible, eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 
 import {TestHatsBrowserProxy} from '../test_hats_browser_proxy.js';
 import {TestMetricsBrowserProxy} from '../test_metrics_browser_proxy.js';
@@ -309,7 +308,7 @@ suite('SecurityPageHappinessTrackingSurveys', function() {
     document.body.appendChild(page);
     testHatsBrowserProxy.reset();
     Router.getInstance().navigateTo(routes.SECURITY);
-    return flushTasks();
+    return microtasksFinished();
   });
 
   teardown(function() {
@@ -405,7 +404,7 @@ suite('FlagsDisabled', function() {
 
     page.$.safeBrowsingEnhanced.updateCollapsed();
     page.$.safeBrowsingStandard.updateCollapsed();
-    return flushTasks();
+    return microtasksFinished();
   }
 
   setup(async function() {
@@ -968,7 +967,7 @@ suite('SafeBrowsingMetrics', function() {
         'SafeBrowsing.Settings.DisableSafeBrowsingDialogDenied',
         disableDeniedAction);
 
-    await flushTasks();
+    await microtasksFinished();
 
     page.$.safeBrowsingDisabled.click();
     await eventToPromise('change', page.$.safeBrowsingRadioGroup);
@@ -1243,7 +1242,7 @@ suite('JavascriptOptimizer', function() {
 
     page = document.createElement('settings-security-page');
     document.body.appendChild(page);
-    return flushTasks();
+    return microtasksFinished();
   }
 
   function setDefaultJavascriptOptimizerContentSetting(value: ContentSetting) {

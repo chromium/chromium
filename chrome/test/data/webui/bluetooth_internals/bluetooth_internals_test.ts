@@ -19,7 +19,7 @@ import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {getRequiredElement} from 'chrome://resources/js/util.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertThrows, assertTrue} from 'chrome://webui-test/chai_assert.js';
 // <if expr="is_chromeos">
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {whenAttributeIs} from 'chrome://webui-test/test_util.js';
 
 // </if>
 
@@ -27,6 +27,9 @@ import {fakeAdapterInfo, fakeCharacteristicInfo1, fakeDeviceInfo1, fakeDeviceInf
 
 suite('bluetooth_internals', function() {
   const whenSetupDone = new PromiseResolver<void>();
+  // <if expr="is_chromeos">
+  let whenNextHandlerCreated: PromiseResolver<void>|null = null;
+  // </if>
   let internalsHandler: TestBluetoothInternalsHandler;
   let adapterFieldSet: ObjectFieldsetElement;
   let deviceTable: HTMLElement;
@@ -56,6 +59,12 @@ suite('bluetooth_internals', function() {
 
       internalsHandler.setAdapterForTesting(testAdapter);
       whenSetupDone.resolve();
+      // <if expr="is_chromeos">
+      if (whenNextHandlerCreated) {
+        whenNextHandlerCreated.resolve();
+        whenNextHandlerCreated = null;
+      }
+      // </if>
     };
     internalsHandlerInterceptor.start();
     bluetoothInternalsHandlerRemote = BluetoothInternalsHandler.getRemote();
@@ -773,16 +782,25 @@ suite('bluetooth_internals', function() {
     assertEquals(
         getRestartBluetoothBtn().textContent, 'Restart system Bluetooth');
 
+    // Clicking the restart button calls BluetoothInternalsHandler.getRemote(),
+    // which opens a new Mojo pipe and asynchronously triggers
+    // `oninterfacerequest`, replacing `internalsHandler`. Wait for the new
+    // handler before calling `whenCalled` on it.
+    whenNextHandlerCreated = new PromiseResolver<void>();
     getRestartBluetoothBtn().click();
-    await flushTasks();
+    await whenNextHandlerCreated.promise;
     await internalsHandler.whenCalled('restartSystemBluetooth');
 
     assertEquals(
         getRestartBluetoothBtn().textContent, 'Restarting system Bluetooth..');
 
     internalsHandler.completeRestartSystemBluetooth();
-    await flushTasks();
     await internalsHandler.whenCalled('completeRestartSystemBluetooth');
+    // `TestBluetoothInternalsHandler` communicates over a real Mojo pipe via
+    // `MojoInterfaceInterceptor`, so completing the restart delivers the Mojo
+    // response asynchronously. Wait for the `.finally()` handler to re-enable
+    // the button before checking its updated label.
+    await whenAttributeIs(getRestartBluetoothBtn(), 'disabled', null);
     assertEquals(
         getRestartBluetoothBtn().textContent, 'Restart system Bluetooth');
   });

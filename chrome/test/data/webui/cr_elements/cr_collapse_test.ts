@@ -6,7 +6,6 @@ import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 
 import type {CrCollapseElement} from 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import {getTrustedHTML} from 'chrome://resources/js/static_types.js';
-import {html, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -84,47 +83,6 @@ suite('cr-collapse', function() {
     await eventToPromise('transitionend', collapse);
     assertTrue(collapse.opened);
     assertExpandedState();
-  });
-
-  // Test that 2-way bindings with Polymer parent elements work.
-  test('TwoWayBindingWithPolymerParent', async () => {
-    class TestPolymerElement extends PolymerElement {
-      static get is() {
-        return 'test-polymer-element';
-      }
-
-      static get template() {
-        return html`
-          <cr-collapse opened="{{parentOpened}}" no-animation>
-             <div>Some content</div>
-          </cr-collapse>`;
-      }
-
-      static get properties() {
-        return {
-          parentOpened: {
-            type: Boolean,
-            value: false,
-          },
-        };
-      }
-
-      declare parentOpened: boolean;
-    }
-
-    customElements.define(TestPolymerElement.is, TestPolymerElement);
-
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    const element =
-        document.createElement('test-polymer-element') as TestPolymerElement;
-    document.body.appendChild(element);
-
-    const collapse = element.shadowRoot!.querySelector('cr-collapse');
-    assertTrue(!!collapse);
-    const whenOpenedChanged = eventToPromise('opened-changed', collapse);
-    collapse.toggle();
-    await whenOpenedChanged;
-    assertTrue(element.parentOpened);
   });
 
   test('customizes transition timing and durations', async () => {

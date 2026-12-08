@@ -7,7 +7,6 @@ import type {SettingsRoutes} from 'chrome://settings/settings.js';
 import {loadTimeData, Route, Router} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 
 import {setupPopstateListener} from './test_util.js';
 
@@ -139,7 +138,7 @@ suite('SettingsSubpage', function() {
     search.setValue('Hello');
     assertEquals(null, search.shadowRoot.activeElement);
     search.$.clearSearch.click();
-    await flushTasks();
+    await microtasksFinished();
     assertEquals('', search.getValue());
     assertEquals(search.$.searchInput, search.shadowRoot.activeElement);
   });
@@ -182,7 +181,7 @@ suite('SettingsSubpage', function() {
     params.append('searchSubpage', 'test');
     Router.getInstance().navigateTo(testRoutes.SITE_DATA, params);
     const subpage = createSettingsSubpageWithPreserveSearchTerm();
-    await flushTasks();
+    await microtasksFinished();
     const search = subpage.shadowRoot.querySelector('cr-search-field');
     assertTrue(!!search);
     assertEquals('test', search.getValue());

@@ -7,7 +7,7 @@
 import 'chrome://settings/settings.js';
 
 import {assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 suite('SettingsHelpPage', function() {
   setup(function() {
@@ -22,7 +22,7 @@ suite('SettingsHelpPage', function() {
     document.body.appendChild(settingsUi);
     const settingsMain = settingsUi.shadowRoot.querySelector('settings-main');
     assertTrue(!!settingsMain);
-    await flushTasks();
+    await microtasksFinished();
     const aboutPage =
         settingsMain.shadowRoot.querySelector('settings-about-page');
     assertTrue(!!aboutPage);

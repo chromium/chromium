@@ -10,8 +10,14 @@ import type {RectF} from '//resources/mojo/ui/gfx/geometry/mojom/geometry.mojom-
 import {browserProxyFactory, PromptEndpointId, ScreenshotBitmapBrowserProxyImpl, SelectionOverlayBaseHandler, SelectionOverlayBaseHandlerImpl, SelectionOverlayPageHandlerRemote, SuggestedActionIcon, VoiceInputSessionCallbackRouter} from 'chrome-untrusted://glic/selection_overlay.js';
 import type {GlicSelectionOverlayElement, InlineFulfillmentHostElement, PromptEndpointInfo, SelectionOverlayPageRemote, SuggestedAction, SuggestedActionsListenerRemote, VoiceInputClientRemote, VoiceInputSessionPendingReceiver} from 'chrome-untrusted://glic/selection_overlay.js';
 import {assertEquals, assertFalse, assertLE, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {flushTasks, waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 import {TestMock} from 'chrome-untrusted://webui-test/test_mock.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
+
+function waitAfterNextRender(): Promise<void> {
+  return new Promise(resolve => {
+    requestAnimationFrame(() => setTimeout(resolve, 0));
+  });
+}
 
 function createSuggestedAction(id: string, title: string): SuggestedAction {
   return {
@@ -250,7 +256,7 @@ suite('GlicSelectionOverlay', () => {
       shape: {rect: {x: 0.5, y: 0.5, width: 0.2, height: 0.2}},
     }]);
     await page.$.flushForTesting();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     assertTrue(overlay.showFloatingPrompt);
   }
 
@@ -426,7 +432,7 @@ suite('GlicSelectionOverlay', () => {
     const animations = overlay.shadowRoot.getAnimations();
     animations.forEach(a => a.finish());
     await Promise.all(animations.map(a => a.finished));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
   }
 
   test('ClickingEndpointSwitcherButtonSwitchesAndFocusesInput', async () => {
@@ -880,7 +886,7 @@ suite('GlicSelectionOverlay', () => {
       shape: {rect: {x: 0.5, y: 0.5, width: 0.2, height: 0.2}},
     }]);
     await page.$.flushForTesting();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     assertTrue(overlay.showFloatingPrompt);
 
     await setEndpoints(twoEndpoints(), PromptEndpointId.kGemini);
@@ -904,7 +910,7 @@ suite('GlicSelectionOverlay', () => {
     // must remain on the chip.
     overlay.suggestedActions = [createSuggestedAction('1', 'First chip')];
     await overlay.updateComplete;
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     assertTrue(overlay.showFloatingPrompt);
     const chip = overlay.shadowRoot.querySelector<HTMLElement>('.action-chip')!;
     chip.focus();
@@ -1092,15 +1098,13 @@ suite('GlicSelectionOverlay', () => {
   async function sendVoiceTranscript(
       transcript: string, session: TestVoiceInputSession = lastVoiceSession()) {
     session.client.onTranscribed(transcript);
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
   }
 
   async function sendVoiceCancelled(
       session: TestVoiceInputSession = lastVoiceSession()) {
     session.client.onCancelled();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
   }
 
   test('VoiceInputButtonVisibility', async () => {
@@ -1149,8 +1153,7 @@ suite('GlicSelectionOverlay', () => {
         loadTimeData.getString('voiceInputListening'), input.placeholder);
 
     stopButton.click();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
     assertEquals(1, lastVoiceSession().stopCount);
     assertTrue(stopButton.hasAttribute('disabled'));
     assertTrue(submitButton.hasAttribute('disabled'));
@@ -1167,8 +1170,7 @@ suite('GlicSelectionOverlay', () => {
     voiceButton.click();
     await overlay.updateComplete;
     stopButton.click();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
     assertEquals(1, lastVoiceSession().stopCount);
     await sendVoiceTranscript('in detail');
 
@@ -1188,13 +1190,12 @@ suite('GlicSelectionOverlay', () => {
         overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
 
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     stopButton.focus();
 
     stopButton.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'Enter', bubbles: true, composed: true}));
-    await flushTasks();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
 
     assertEquals(1, lastVoiceSession().stopCount);
     await sendVoiceTranscript('What is shown here');
@@ -1221,8 +1222,7 @@ suite('GlicSelectionOverlay', () => {
     await overlay.updateComplete;
 
     submitButton.click();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
     assertEquals(1, lastVoiceSession().stopCount);
 
     await sendVoiceTranscript('Summarize this section');
@@ -1248,14 +1248,14 @@ suite('GlicSelectionOverlay', () => {
     submitButton.click();
     document.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'Enter', bubbles: true, composed: true}));
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(0, lastVoiceSession().stopCount);
 
     await receivePageContext();
     assertFalse(submitButton.hasAttribute('disabled'));
     document.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'Enter', bubbles: true, composed: true}));
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(1, lastVoiceSession().stopCount);
   });
 
@@ -1276,8 +1276,7 @@ suite('GlicSelectionOverlay', () => {
 
     input.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'Escape', bubbles: true, composed: true}));
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
 
     assertTrue(firstSession.disconnected);
     assertEquals(0, handler.getCallCount('dismissOverlay'));
@@ -1292,13 +1291,11 @@ suite('GlicSelectionOverlay', () => {
     await overlay.updateComplete;
     const secondSession = lastVoiceSession();
     stopButton.click();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
 
     document.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'Escape', bubbles: true, composed: true}));
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
     assertTrue(secondSession.disconnected);
     assertEquals(0, handler.getCallCount('dismissOverlay'));
 
@@ -1346,13 +1343,11 @@ suite('GlicSelectionOverlay', () => {
     await overlay.updateComplete;
     const firstSession = lastVoiceSession();
     stopButton.click();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
     assertEquals(1, firstSession.stopCount);
     document.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'Escape', bubbles: true, composed: true}));
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
     assertTrue(firstSession.disconnected);
 
     // Immediately start session 2 with its own Mojo pipes.
@@ -1376,8 +1371,7 @@ suite('GlicSelectionOverlay', () => {
 
     // Stopping and completing session 2 applies normally.
     stopButton.click();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
     assertEquals(1, secondSession.stopCount);
     await sendVoiceTranscript('fresh transcript', secondSession);
     assertFalse(voiceButton.hidden);
@@ -1398,11 +1392,10 @@ suite('GlicSelectionOverlay', () => {
 
     // Empty transcript on SUBMIT returns focus to `#promptInput`.
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     submitButton.focus();
     submitButton.click();
-    await flushTasks();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     await sendVoiceTranscript('   ');
 
     assertEquals(0, handler.getCallCount('submitPrompt'));
@@ -1411,11 +1404,10 @@ suite('GlicSelectionOverlay', () => {
 
     // Losing pageContextReceived before SUBMIT finishes also restores focus.
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     submitButton.focus();
     submitButton.click();
-    await flushTasks();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.pageContextReceived = false;
     await overlay.updateComplete;
     await sendVoiceTranscript('spoken prompt');
@@ -1445,8 +1437,7 @@ suite('GlicSelectionOverlay', () => {
     assertTrue(voiceButton.hidden);
 
     overlay.shadowRoot.querySelector<HTMLElement>('.action-chip')!.click();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
 
     assertFalse(voiceButton.hidden);
     assertTrue(stopButton.hidden);
@@ -1485,8 +1476,7 @@ suite('GlicSelectionOverlay', () => {
     assertTrue(voiceButton.hidden);
 
     overlay.shadowRoot.querySelector<HTMLElement>('.action-chip')!.click();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
 
     assertFalse(voiceButton.hidden);
     assertTrue(stopButton.hidden);
@@ -1494,7 +1484,7 @@ suite('GlicSelectionOverlay', () => {
     assertEquals(1, handler.getCallCount('executeSuggestedAction'));
 
     resolveCard();
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(2, handler.getCallCount('executeSuggestedAction'));
   });
 
@@ -1509,15 +1499,14 @@ suite('GlicSelectionOverlay', () => {
         overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
 
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     assertTrue(voiceButton.hidden);
     assertEquals(stopButton, overlay.shadowRoot.activeElement);
 
     // Dropping the browser-side `VoiceInputClient` pipe without calling
     // `onCancelled()` still resets the WebUI and restores prompt focus.
     lastVoiceSession().client.$.close();
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
 
     assertFalse(voiceButton.hidden);
     assertTrue(stopButton.hidden);
@@ -1537,21 +1526,20 @@ suite('GlicSelectionOverlay', () => {
 
     voiceButton.focus();
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     assertEquals(stopButton, overlay.shadowRoot.activeElement);
 
     // Cancelling via Escape while `#stopVoiceInputButton` is focused restores
     // focus to `#promptInput`.
     stopButton.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'Escape', bubbles: true, composed: true}));
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
     assertEquals(input, overlay.shadowRoot.activeElement);
 
     // Cancelling from the browser while `#stopVoiceInputButton` is focused also
     // restores focus to `#promptInput`.
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     assertEquals(stopButton, overlay.shadowRoot.activeElement);
     await sendVoiceCancelled();
     assertEquals(input, overlay.shadowRoot.activeElement);
@@ -1573,7 +1561,7 @@ suite('GlicSelectionOverlay', () => {
     // Clicking `#stopVoiceInputButton` while focused moves focus to
     // `#promptInput` before the button becomes disabled in FINALIZING.
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     assertEquals(stopButton, overlay.shadowRoot.activeElement);
     stopButton.click();
     await overlay.updateComplete;
@@ -1583,7 +1571,7 @@ suite('GlicSelectionOverlay', () => {
     // Clicking `#submitPromptButton` while focused also moves focus to
     // `#promptInput` before the button becomes disabled in FINALIZING.
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     submitButton.focus();
     assertEquals(submitButton, overlay.shadowRoot.activeElement);
     submitButton.click();
@@ -1603,7 +1591,7 @@ suite('GlicSelectionOverlay', () => {
         overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
 
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     const session = lastVoiceSession();
     assertTrue(voiceButton.hidden);
     assertFalse(stopButton.hidden);
@@ -1611,8 +1599,7 @@ suite('GlicSelectionOverlay', () => {
     assertEquals(stopButton, overlay.shadowRoot.activeElement);
 
     await setVoiceInputAvailable(false);
-    await flushTasks();
-    await overlay.updateComplete;
+    await microtasksFinished();
 
     assertTrue(session.disconnected);
     assertEquals(null, overlay.shadowRoot.querySelector('#voiceInputButton'));
@@ -1633,7 +1620,7 @@ suite('GlicSelectionOverlay', () => {
     const chip = overlay.shadowRoot.querySelector<HTMLElement>('.action-chip')!;
 
     voiceButton.click();
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     const session = lastVoiceSession();
 
     // Modified Enter presses (e.g. Ctrl+Enter) must be ignored.
@@ -1645,7 +1632,7 @@ suite('GlicSelectionOverlay', () => {
       composed: true,
     });
     document.dispatchEvent(modifiedEnter);
-    await flushTasks();
+    await microtasksFinished();
     assertFalse(modifiedEnter.defaultPrevented);
     assertEquals(0, session.stopCount);
 
@@ -1656,7 +1643,7 @@ suite('GlicSelectionOverlay', () => {
         'keydown',
         {key: 'Enter', bubbles: true, cancelable: true, composed: true});
     chip.dispatchEvent(chipEnter);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(0, session.stopCount);
     assertEquals(1, handler.getCallCount('executeSuggestedAction'));
   });
@@ -1752,8 +1739,8 @@ suite('GlicSelectionOverlay', () => {
     assertTrue(overlay.showFloatingPrompt);
     // Wait for the initial ResizeObserver pass (which defers hiding to the
     // next frame to avoid a ResizeObserver loop error) and the deferred hide.
-    await waitAfterNextRender(overlay);
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
+    await waitAfterNextRender();
     assertFalse(overlay.showFloatingPrompt);
   });
 });
@@ -1814,7 +1801,7 @@ suite('GlicSelectionOverlayClick', () => {
     overlay.dispatchEvent(
         pointerEvent('pointerdown', point.x, point.y, button));
     overlay.dispatchEvent(pointerEvent('pointerup', point.x, point.y, button));
-    await flushTasks();
+    await microtasksFinished();
   }
 
   async function dragPath(
@@ -1830,11 +1817,11 @@ suite('GlicSelectionOverlayClick', () => {
       overlay.dispatchEvent(
           pointerEvent('pointermove', last.x, last.y, button, pointerType));
       // Pointer moves are handled once per frame.
-      await waitAfterNextRender(overlay);
+      await waitAfterNextRender();
     }
     overlay.dispatchEvent(
         pointerEvent('pointerup', last.x, last.y, button, pointerType));
-    await flushTasks();
+    await microtasksFinished();
   }
 
   async function drag(
@@ -1878,9 +1865,9 @@ suite('GlicSelectionOverlayClick', () => {
     await page.$.flushForTesting();
     while (overlay.getBoundingRect().width === 0 ||
            overlay.getBoundingRect().height === 0) {
-      await waitAfterNextRender(overlay);
+      await waitAfterNextRender();
     }
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
   }
 
   setup(() => {
@@ -2032,7 +2019,7 @@ suite('GlicSelectionOverlayClick', () => {
     assertEquals('visible', getComputedStyle(overlay.$.cursor).visibility);
 
     await drag(0.1, 0.1, 0.3, 0.3);
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.$.selectionOverlay.dispatchEvent(new PointerEvent('pointerenter'));
     await overlay.updateComplete;
     assertEquals(1, handler.getCallCount('adjustRegion'));
@@ -2182,7 +2169,7 @@ suite('GlicSelectionOverlayClick', () => {
         pointerEvent('pointerdown', tap.x, tap.y, LEFT_BUTTON, 'touch'));
     overlay.dispatchEvent(
         pointerEvent('pointerup', tap.x, tap.y, LEFT_BUTTON, 'touch'));
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(0, handler.getCallCount('adjustRegion'));
 
     // Short touch drag with <= 2 recorded points cancels instead of falling
@@ -2218,29 +2205,29 @@ suite('GlicSelectionOverlayClick', () => {
         pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch', 1, true));
     overlay.dispatchEvent(
         pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch', 1, true));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
 
     // Interleave a secondary finger (pointerId 2, isPrimary false).
     overlay.dispatchEvent(pointerEvent(
         'pointerdown', far.x, far.y, LEFT_BUTTON, 'touch', 2, false));
     overlay.dispatchEvent(pointerEvent(
         'pointermove', far.x, far.y, LEFT_BUTTON, 'touch', 2, false));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(pointerEvent(
         'pointerup', far.x, far.y, LEFT_BUTTON, 'touch', 2, false));
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(0, handler.getCallCount('adjustRegion'));
 
     // Complete finger 1's polyline drag.
     overlay.dispatchEvent(
         pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch', 1, true));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(
         pointerEvent('pointermove', p3.x, p3.y, LEFT_BUTTON, 'touch', 1, true));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(
         pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'touch', 1, true));
-    await flushTasks();
+    await microtasksFinished();
 
     assertEquals(1, handler.getCallCount('adjustRegion'));
     const touchPolyline = handler.getArgs('adjustRegion')[0][0].shape.polyline;
@@ -2255,7 +2242,7 @@ suite('GlicSelectionOverlayClick', () => {
         pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'pen', 1, true));
     overlay.dispatchEvent(
         pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'pen', 1, true));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     // Queue a pen rAF, then fire palm pointerdown + pointercancel in the same
     // frame before the rAF runs.
     overlay.dispatchEvent(
@@ -2264,13 +2251,13 @@ suite('GlicSelectionOverlayClick', () => {
         'pointerdown', far.x, far.y, LEFT_BUTTON, 'touch', 2, true));
     overlay.dispatchEvent(pointerEvent(
         'pointercancel', far.x, far.y, LEFT_BUTTON, 'touch', 2, true));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(
         pointerEvent('pointermove', p3.x, p3.y, LEFT_BUTTON, 'pen', 1, true));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(
         pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'pen', 1, true));
-    await flushTasks();
+    await microtasksFinished();
 
     assertEquals(2, handler.getCallCount('adjustRegion'));
     const penPolyline = handler.getArgs('adjustRegion')[1][0].shape.polyline;
@@ -2352,7 +2339,7 @@ suite('GlicSelectionOverlayClick', () => {
     assertEquals('visible', getComputedStyle(overlay.$.cursor).visibility);
     overlay.dispatchEvent(
         pointerEvent('pointerup', p2.x, p2.y, LEFT_BUTTON, 'pen', 1, true));
-    await flushTasks();
+    await microtasksFinished();
 
     // Incidental mouse pointerenter/move during an active touch drag does not
     // unhide the cursor during or immediately after touch-up.
@@ -2423,7 +2410,7 @@ suite('GlicSelectionOverlayClick', () => {
             pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch'));
         overlay.dispatchEvent(
             pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'touch'));
-        await flushTasks();
+        await microtasksFinished();
 
         assertEquals(1, handler.getCallCount('adjustRegion'));
         const fastPolyline =
@@ -2444,7 +2431,7 @@ suite('GlicSelectionOverlayClick', () => {
             pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch'));
         overlay.dispatchEvent(
             pointerEvent('pointercancel', p1.x, p1.y, LEFT_BUTTON, 'touch'));
-        await flushTasks();
+        await microtasksFinished();
 
         // 3. A single pointermove with coalesced events over an existing
         // selection preserves ordered samples while decimating subpixel jitter.
@@ -2465,7 +2452,7 @@ suite('GlicSelectionOverlayClick', () => {
         overlay.dispatchEvent(moveEvent);
         overlay.dispatchEvent(
             pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'touch'));
-        await flushTasks();
+        await microtasksFinished();
 
         assertEquals(2, handler.getCallCount('adjustRegion'));
         const coalescedPolyline =
@@ -2495,7 +2482,7 @@ suite('GlicSelectionOverlayClick', () => {
         pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'pen', 1, true));
     overlay.dispatchEvent(
         pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'pen', 1, true));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
 
     // Simulate a palm touch on a static region firing `activate-region` while
     // the pen drag is in flight.
@@ -2509,10 +2496,10 @@ suite('GlicSelectionOverlayClick', () => {
 
     overlay.dispatchEvent(
         pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'pen', 1, true));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(
         pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'pen', 1, true));
-    await flushTasks();
+    await microtasksFinished();
 
     assertEquals(1, handler.getCallCount('adjustRegion'));
     const target = handler.getArgs('adjustRegion')[0][0];
@@ -2545,7 +2532,7 @@ suite('GlicSelectionOverlayClick', () => {
         ]);
         await page.$.flushForTesting();
         await overlay.updateComplete;
-        await waitAfterNextRender(overlay);
+        await waitAfterNextRender();
         assertEquals(REGION_ID, overlay.activeRegionId);
 
         const renderer = overlay.$.postSelectionRenderer;
@@ -2563,13 +2550,13 @@ suite('GlicSelectionOverlayClick', () => {
             pointerEvent('pointerdown', d0.x, d0.y, LEFT_BUTTON, 'touch'));
         overlay.dispatchEvent(
             pointerEvent('pointermove', d1.x, d1.y, LEFT_BUTTON, 'touch'));
-        await waitAfterNextRender(overlay);
+        await waitAfterNextRender();
         overlay.dispatchEvent(
             pointerEvent('pointermove', d2.x, d2.y, LEFT_BUTTON, 'touch'));
-        await waitAfterNextRender(overlay);
+        await waitAfterNextRender();
         overlay.dispatchEvent(
             pointerEvent('pointerup', d3.x, d3.y, LEFT_BUTTON, 'touch'));
-        await flushTasks();
+        await microtasksFinished();
 
         assertEquals(1, handler.getCallCount('adjustRegion'));
         assertTrue(!!handler.getArgs('adjustRegion')[0][0].shape.polyline);
@@ -2579,7 +2566,7 @@ suite('GlicSelectionOverlayClick', () => {
         // draws a new polyline selection.
         overlay.activeRegionId = REGION_ID;
         await overlay.updateComplete;
-        await waitAfterNextRender(overlay);
+        await waitAfterNextRender();
         const penStaticRegion = renderer.shadowRoot!.querySelector<HTMLElement>(
             `.static-region[data-id="${REGION_ID_2}"]`);
         assertTrue(!!penStaticRegion);
@@ -2587,13 +2574,13 @@ suite('GlicSelectionOverlayClick', () => {
             pointerEvent('pointerdown', d0.x, d0.y, LEFT_BUTTON, 'pen'));
         overlay.dispatchEvent(
             pointerEvent('pointermove', d1.x, d1.y, LEFT_BUTTON, 'pen'));
-        await waitAfterNextRender(overlay);
+        await waitAfterNextRender();
         overlay.dispatchEvent(
             pointerEvent('pointermove', d2.x, d2.y, LEFT_BUTTON, 'pen'));
-        await waitAfterNextRender(overlay);
+        await waitAfterNextRender();
         overlay.dispatchEvent(
             pointerEvent('pointerup', d3.x, d3.y, LEFT_BUTTON, 'pen'));
-        await flushTasks();
+        await microtasksFinished();
 
         assertEquals(2, handler.getCallCount('adjustRegion'));
         assertTrue(!!handler.getArgs('adjustRegion')[1][0].shape.polyline);
@@ -2605,7 +2592,7 @@ suite('GlicSelectionOverlayClick', () => {
         await page.$.flushForTesting();
         overlay.activeRegionId = REGION_ID;
         await overlay.updateComplete;
-        await waitAfterNextRender(overlay);
+        await waitAfterNextRender();
         const tapStaticRegion = renderer.shadowRoot!.querySelector<HTMLElement>(
             `.static-region[data-id="${REGION_ID_2}"]`);
         assertTrue(!!tapStaticRegion);
@@ -2614,8 +2601,7 @@ suite('GlicSelectionOverlayClick', () => {
             'pointerdown', tapPoint.x, tapPoint.y, LEFT_BUTTON, 'touch'));
         overlay.dispatchEvent(pointerEvent(
             'pointerup', tapPoint.x, tapPoint.y, LEFT_BUTTON, 'touch'));
-        await flushTasks();
-        await overlay.updateComplete;
+        await microtasksFinished();
 
         assertEquals(REGION_ID_2, overlay.activeRegionId);
         assertEquals(2, handler.getCallCount('adjustRegion'));
@@ -2638,10 +2624,10 @@ suite('GlicSelectionOverlayClick', () => {
         pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
     overlay.dispatchEvent(
         pointerEvent('pointermove', p0.x + 8, p0.y, LEFT_BUTTON, 'touch'));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(
         pointerEvent('pointerup', p0.x + 8.5, p0.y, LEFT_BUTTON, 'touch'));
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(0, handler.getCallCount('adjustRegion'));
 
     // 2. Subpixel moves across consecutive animation frames and on the
@@ -2660,24 +2646,24 @@ suite('GlicSelectionOverlayClick', () => {
     overlay.dispatchEvent(
         pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
     overlay.dispatchEvent(firstMove);
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     // Three separate frames of subpixel jitter (< 2px from p1).
     overlay.dispatchEvent(
         pointerEvent('pointermove', p1.x + 0.5, p1.y, LEFT_BUTTON, 'touch'));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(
         pointerEvent('pointermove', p1.x + 1.0, p1.y, LEFT_BUTTON, 'touch'));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(
         pointerEvent('pointermove', p1.x + 1.5, p1.y, LEFT_BUTTON, 'touch'));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     // Real movement to p2, followed by subpixel lift jitter on pointerup.
     overlay.dispatchEvent(
         pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch'));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     overlay.dispatchEvent(
         pointerEvent('pointerup', p2.x + 0.5, p2.y, LEFT_BUTTON, 'touch'));
-    await flushTasks();
+    await microtasksFinished();
 
     assertEquals(1, handler.getCallCount('adjustRegion'));
     const polyline = handler.getArgs('adjustRegion')[0][0].shape.polyline;
@@ -2742,7 +2728,7 @@ suite('GlicSelectionOverlayClick', () => {
         pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'mouse'));
     overlay.dispatchEvent(
         pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'mouse'));
-    await waitAfterNextRender(overlay);
+    await waitAfterNextRender();
     assertEquals('crosshair', document.body.style.cursor);
 
     // Mid-drag close cancels the gesture and resets the body cursor.
@@ -2820,12 +2806,12 @@ suite('GlicSelectionOverlayLayout', () => {
     handler.resetResolver('getSuggestedActions');
     page.setPostRegionSelections(
         [{id: '1'.padStart(32, '0'), shape: {rect: region}}]);
-    await flushTasks();
+    await microtasksFinished();
     if (chipActions.length > 0) {
       const listener: SuggestedActionsListenerRemote =
           await handler.whenCalled('getSuggestedActions');
       listener.onSuggestedActionsAvailable(chipActions);
-      await flushTasks();
+      await microtasksFinished();
     }
     await waitForPromptToSettle();
   }
@@ -2848,7 +2834,7 @@ suite('GlicSelectionOverlayLayout', () => {
     let style;
     do {
       style = overlay.floatingPromptStyle;
-      await waitAfterNextRender(overlay);
+      await waitAfterNextRender();
     } while (style !== overlay.floatingPromptStyle);
     // The prompt fades in from a small offset.
     overlay.shadowRoot.getAnimations().forEach(a => a.finish());
@@ -3012,7 +2998,7 @@ suite('GlicSelectionOverlayLayout', () => {
           await handler.whenCalled('getSuggestedActions');
       listener.onSuggestedActionsAvailable(
           [chip('Summarize'), chip('Ask Gemini')]);
-      await flushTasks();
+      await microtasksFinished();
       await waitForPromptToSettle();
 
       assertTrue(overlay.promptAboveSelection);
@@ -3462,7 +3448,7 @@ suite('GlicSelectionOverlayLayout', () => {
       handler.resetResolver('executeSuggestedAction');
       chips()[0]!.click();
       await handler.whenCalled('executeSuggestedAction');
-      await flushTasks();
+      await microtasksFinished();
       assertEquals(null, host.firstElementChild);
       assertNotEquals('none', getComputedStyle(searchboxRow).display);
       assertNotEquals('none', getComputedStyle(chipsRow).display);

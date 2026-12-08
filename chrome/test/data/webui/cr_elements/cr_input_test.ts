@@ -6,13 +6,7 @@
 import 'chrome://resources/cr_elements/cr_input/cr_input.js';
 
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
-// <if expr="not is_android">
-import {html, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
-// </if>
-import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-// <if expr="not is_android">
-import {assertDeepEquals} from 'chrome://webui-test/chai_assert.js';
-// </if>
+import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isChildVisible} from 'chrome://webui-test/test_util.js';
 import {isAndroid} from 'chrome://resources/js/platform.js';
 import {getTrustedHTML} from 'chrome://resources/js/static_types.js';
@@ -402,107 +396,73 @@ suite('cr-input', function() {
     assertTrue(isChildVisible(crInput, '#inline-suffix', true));
   });
 
-  // <if expr="not is_android">
-  // Test that 2-way bindings with Polymer parent elements are updated
-  // when validate() is called and before the change event fires
-  test('TwoWayBindingWithPolymerParent', async () => {
-    class TestElement extends PolymerElement {
-      static get is() {
-        return 'test-element';
-      }
+  // Test that 'value-changed' fires before 'change' and 'invalid-changed'
+  // fires when validate() is called.
+  test('ValueChangedAndInvalidChangedEvents', async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    const element = document.createElement('cr-input');
+    element.value = 'hello';
+    element.required = true;
 
-      static get template() {
-        return html`
-          <cr-input value="{{parentValue}}" invalid="{{parentInvalid}}"
-              required on-invalid-changed="onInvalidChanged"
-              on-value-changed="onValueChanged"
-              on-change="onChange">
-          </cr-input>`;
-      }
+    let events: string[] = [];
+    let expectedValue = 'hello';
+    let latestInvalid = false;
+    let latestValue = 'hello';
 
-      static get properties() {
-        return {
-          parentValue: {
-            type: String,
-            value: 'hello',
-          },
-          parentInvalid: {
-            type: Boolean,
-            value: false,
-          },
-        };
-      }
+    element.addEventListener('invalid-changed', (e: Event) => {
+      const detail = (e as CustomEvent<{value: boolean}>).detail;
+      assertEquals(expectedValue === '', detail.value);
+      latestInvalid = detail.value;
+      events.push(e.type);
+    });
+    element.addEventListener('value-changed', (e: Event) => {
+      const detail = (e as CustomEvent<{value: string}>).detail;
+      assertEquals(expectedValue, detail.value);
+      latestValue = detail.value;
+      events.push(e.type);
+    });
+    element.addEventListener('change', (e: Event) => {
+      const detail = (e as CustomEvent<{sourceEvent: CustomEvent}>).detail;
+      // Ensure value-changed has already updated before change fires.
+      assertEquals(expectedValue, latestValue);
+      assertEquals(expectedValue, detail.sourceEvent.detail);
+      events.push(e.type);
+    });
 
-      declare parentValue: string;
-      declare parentInvalid: boolean;
-      private events_: string[] = [];
-      private expectedValue_: string = 'hello';
-
-      onInvalidChanged(e: CustomEvent<{value: boolean}>) {
-        assertEquals(this.expectedValue_ === '', e.detail.value);
-        this.events_.push(e.type);
-      }
-
-      onChange(e: CustomEvent<{sourceEvent: InputEvent}>) {
-        // Ensure the 2 way binding has already updated.
-        assertEquals(this.expectedValue_, this.parentValue);
-        assertEquals(this.expectedValue_, e.detail.sourceEvent.detail);
-        this.events_.push(e.type);
-      }
-
-      onValueChanged(e: CustomEvent<{value: string}>) {
-        assertEquals(this.expectedValue_, e.detail.value);
-        this.events_.push(e.type);
-      }
-
-      validateEvents(expectedEvents: string[]) {
-        assertDeepEquals(expectedEvents, this.events_);
-        this.events_ = [];
-      }
-
-      setExpectedValue(value: string) {
-        this.expectedValue_ = value;
-      }
+    function validateEvents(expectedEvents: string[]) {
+      assertDeepEquals(expectedEvents, events);
+      events = [];
     }
 
-    customElements.define(TestElement.is, TestElement);
-
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    const element = document.createElement('test-element') as TestElement;
     document.body.appendChild(element);
-
-    const input = element.shadowRoot!.querySelector('cr-input');
-    assertTrue(!!input);
-    await input.updateComplete;
-    // Initialization events
-    element.validateEvents(['value-changed', 'invalid-changed']);
+    await element.updateComplete;
+    // Initialization events.
+    validateEvents(['value-changed', 'invalid-changed']);
 
     function simulateUserInput(inputValue: string): Promise<Event> {
-      element.setExpectedValue(inputValue);
-      assertTrue(!!input);
-      input.inputElement.value = inputValue;
-      input.inputElement.dispatchEvent(
+      expectedValue = inputValue;
+      element.inputElement.value = inputValue;
+      element.inputElement.dispatchEvent(
           new CustomEvent('input', {composed: true, bubbles: true}));
-      input.inputElement.dispatchEvent(
+      element.inputElement.dispatchEvent(
           new CustomEvent('change', {detail: inputValue}));
-      return eventToPromise('change', input);
+      return eventToPromise('change', element);
     }
 
     // Clear the input. This makes it invalid since |required| is set.
     await simulateUserInput('');
-    let valid = input.validate();
+    let valid = element.validate();
     assertFalse(valid);
-    // 2 way binding should have updated since validate() was called.
-    assertTrue(element.parentInvalid);
-    element.validateEvents(['value-changed', 'change', 'invalid-changed']);
+    // invalid-changed should have fired when validate() was called.
+    assertTrue(latestInvalid);
+    validateEvents(['value-changed', 'change', 'invalid-changed']);
 
     // Reset to a valid input value.
     await simulateUserInput('test');
-    valid = input.validate();
+    valid = element.validate();
     assertTrue(valid);
-    // 2 way binding should have updated since validate() was called.
-    assertFalse(element.parentInvalid);
-    element.validateEvents(['value-changed', 'change', 'invalid-changed']);
+    // invalid-changed should have fired when validate() was called.
+    assertFalse(latestInvalid);
+    validateEvents(['value-changed', 'change', 'invalid-changed']);
   });
-  // </if>
 });

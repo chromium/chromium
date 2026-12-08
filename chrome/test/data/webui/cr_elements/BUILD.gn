@@ -76,7 +76,6 @@ build_webui_tests("build") {
       "cr_toolbar_search_field_test.ts",
       "cr_toolbar_test.ts",
       "cr_view_manager_test.ts",
-      "dom_if_test.ts",
       "find_shortcut_mixin_lit_test.ts",
       "focus_row_mixin_lit_test.ts",
       "i18n_mixin_lit_test.ts",
@@ -94,7 +93,4 @@ build_webui_tests("build") {
     "//ui/webui/resources/cr_elements:build_ts",
     "//ui/webui/resources/js:build_ts",
   ]
-  if (!is_android) {
-    ts_deps += [ "//third_party/polymer/v3_0:library" ]
-  }
 }

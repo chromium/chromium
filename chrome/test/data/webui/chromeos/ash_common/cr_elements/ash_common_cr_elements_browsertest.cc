@@ -123,6 +123,10 @@ IN_PROC_BROWSER_TEST_F(AshCommonCrElementsTest, CrViewManager) {
           "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(AshCommonCrElementsTest, DomIf) {
+  RunTest("chromeos/ash_common/cr_elements/dom_if_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(AshCommonCrElementsTest, FindShortcutMixin) {
   RunTest("chromeos/ash_common/cr_elements/find_shortcut_mixin_test.js",
           "mocha.run()");
