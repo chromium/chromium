@@ -4627,4 +4627,42 @@ public class FuseboxMediatorUnitTest {
 
         histogramWatcher.assertExpected();
     }
+
+    @Test
+    public void onAiModeToolClicked_entersExplicitAimModeBeforeRequestType() {
+        doAnswer(
+                        _ -> {
+                            assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
+                            return null;
+                        })
+                .when(mComposeboxQueryControllerBridge)
+                .enterExplicitAimMode();
+        mMediator.onPlusButtonClicked();
+
+        clickToolButton(ToolMode.TOOL_MODE_UNSPECIFIED);
+
+        verify(mComposeboxQueryControllerBridge).enterExplicitAimMode();
+        assertEquals(AutocompleteRequestType.AI_MODE, mInput.getRequestType());
+    }
+
+    @Test
+    public void onImageGenToolClicked_doesNotEnterExplicitAimMode() {
+        mMediator.onPlusButtonClicked();
+
+        clickToolButton(ToolMode.TOOL_MODE_IMAGE_GEN);
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+    }
+
+    @Test
+    public void onRequestTypeButtonClicked_desktopToolRemoval_doesNotEnterExplicitAimMode() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ true);
+        recreateMediator();
+        mInput.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+
+        mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+        assertEquals(AutocompleteRequestType.AI_MODE, mInput.getRequestType());
+    }
 }

@@ -580,9 +580,15 @@ class FuseboxMediator implements BackPressHandler {
             @AutocompleteRequestType int requestType,
             @AiModeActivationSource int activationReason) {
         assert ToolModeUtils.isAimRequest(requestType);
-        if (!isInInputSession()) return;
+        if (!isInInputSession() || !hidePopup()) return;
+        if (mInput.getRequestType() == requestType) return;
         boolean wasConventional = ToolModeUtils.isConventionalRequest(mInput.getRequestType());
-        if (trySetRequestType(requestType) && wasConventional) {
+        if (activationReason == AiModeActivationSource.TOOL_MENU
+                && requestType == AutocompleteRequestType.AI_MODE) {
+            mComposeboxQueryControllerBridge.enterExplicitAimMode();
+        }
+        mInput.setRequestType(requestType);
+        if (wasConventional) {
             FuseboxMetrics.notifyAiModeActivated(activationReason);
         }
     }
