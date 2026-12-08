@@ -37,7 +37,7 @@ using l10n_util::GetNSString;
   return feature_engagement::kIPHiOSPromoStaySafeFeature;
 }
 
-- (IOSDefaultBrowserPromoType)defaultBrowserPromoType {
-  return IOSDefaultBrowserPromoType::kStaySafe;
+- (DefaultPromoType)defaultBrowserPromoType {
+  return DefaultPromoTypeStaySafe;
 }
 @end

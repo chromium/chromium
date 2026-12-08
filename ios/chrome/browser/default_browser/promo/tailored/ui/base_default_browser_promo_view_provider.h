@@ -8,9 +8,9 @@
 @class UIApplication;
 @protocol PictureInPictureCommands;
 @protocol PromosManagerCommands;
-enum class IOSDefaultBrowserPromoType;
 
 #import "base/feature_list.h"
+#import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/promos_manager/coordinator/standard_promo_view_provider.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 
@@ -46,7 +46,7 @@ enum class IOSDefaultBrowserPromoType;
 - (const base::Feature&)featureEngagementIdentifier;
 
 // Should be implemented in subclasses.
-- (IOSDefaultBrowserPromoType)defaultBrowserPromoType;
+- (DefaultPromoType)defaultBrowserPromoType;
 
 // Delegate callback to tell the provider that the promo was displayed.
 - (void)promoWasDisplayed;

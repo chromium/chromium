@@ -27,6 +27,23 @@ using l10n_util::GetNSString;
 
 namespace {
 constexpr CGFloat kHelpSymbolSize = 20;
+
+// Returns the UMA bucket for `type`. The two enums order `StaySafe` and
+// `MadeForIOS` differently, so the value can't be cast.
+DefaultPromoTypeForUMA PromoTypeForUMA(DefaultPromoType type) {
+  switch (type) {
+    case DefaultPromoTypeGeneral:
+      return DefaultPromoTypeForUMA::kGeneral;
+    case DefaultPromoTypeStaySafe:
+      return DefaultPromoTypeForUMA::kStaySafe;
+    case DefaultPromoTypeMadeForIOS:
+      return DefaultPromoTypeForUMA::kMadeForIOS;
+    case DefaultPromoTypeAllTabs:
+      return DefaultPromoTypeForUMA::kAllTabs;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 @implementation BaseDefaultBrowserPromoViewProvider {
@@ -56,7 +73,7 @@ constexpr CGFloat kHelpSymbolSize = 20;
   NOTREACHED();
 }
 
-- (IOSDefaultBrowserPromoType)defaultBrowserPromoType {
+- (DefaultPromoType)defaultBrowserPromoType {
   NOTREACHED();
 }
 
@@ -179,7 +196,7 @@ constexpr CGFloat kHelpSymbolSize = 20;
   RecordAction(
       UserMetricsAction("IOS.DefaultBrowserPromo.TailoredFullscreen.Appear"));
   base::UmaHistogramEnumeration("IOS.DefaultBrowserPromo.Shown",
-                                self.defaultBrowserPromoType);
+                                PromoTypeForUMA(self.defaultBrowserPromoType));
 }
 
 @end

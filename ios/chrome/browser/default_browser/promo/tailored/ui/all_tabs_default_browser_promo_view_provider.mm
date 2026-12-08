@@ -35,7 +35,7 @@ using l10n_util::GetNSString;
   return feature_engagement::kIPHiOSPromoAllTabsFeature;
 }
 
-- (IOSDefaultBrowserPromoType)defaultBrowserPromoType {
-  return IOSDefaultBrowserPromoType::kAllTabs;
+- (DefaultPromoType)defaultBrowserPromoType {
+  return DefaultPromoTypeAllTabs;
 }
 @end
