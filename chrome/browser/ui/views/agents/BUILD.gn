@@ -16,6 +16,7 @@ source_set("agents") {
 
   public_deps = [
     "//base",
+    "//chrome/browser/ui/views/bubble",
     "//chrome/browser/ui/views/toolbar:toolbar_button",
     "//extensions/common",
     "//ui/base",
@@ -28,7 +29,6 @@ source_set("agents") {
     "//chrome/browser/agents",
     "//chrome/browser/agents:window_controller",
     "//chrome/browser/ui:layout_constants",
-    "//chrome/browser/ui/views/bubble",
     "//chrome/browser/ui/webui/agents_flyout",
     "//chrome/common",
     "//content/public/common",
@@ -87,5 +87,27 @@ source_set("browser_tests") {
     "//testing/gtest",
     "//ui/views",
     "//url",
+  ]
+}
+
+source_set("interactive_ui_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "agent_flyout_bubble_controller_interactive_uitest.cc" ]
+  deps = [
+    ":agents",
+    "//base/test:test_support",
+    "//build:buildflag_header_h",
+    "//chrome/browser/ui:view_ids",
+    "//chrome/browser/ui/views/bubble",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/common:chrome_features",
+    "//chrome/test:test_support",
+    "//chrome/test/base:interactive_test_utils",
+    "//content/test:test_support",
+    "//testing/gtest",
+    "//ui/base:test_support",
+    "//ui/gfx",
+    "//ui/views",
   ]
 }

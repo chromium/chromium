@@ -70,8 +70,6 @@ void AgentToolbarButton::OnMouseEntered(const ui::MouseEvent& event) {
   if (!GetWidget() || !GetWidget()->IsActive()) {
     return;
   }
-  // TODO(erikchen): Close the flyout when the mouse leaves both the button and
-  // the flyout.
   show_flyout_timer_.Start(FROM_HERE, kHoverDelay, this,
                            &AgentToolbarButton::ShowFlyout);
 }

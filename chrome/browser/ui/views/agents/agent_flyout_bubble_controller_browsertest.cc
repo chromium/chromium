@@ -53,6 +53,10 @@ class AgentFlyoutBubbleControllerBrowserTest : public InProcessBrowserTest {
     });
   }
 
+  views::Widget* GetBubbleWidget(AgentFlyoutBubbleController& controller) {
+    return controller.bubble_manager_for_testing()->GetBubbleWidget();
+  }
+
   std::string GetLoadedExtensionId(AgentFlyoutBubbleController& controller) {
     GURL url = controller.bubble_manager_for_testing()
                    ->GetContentsWrapper()
@@ -163,6 +167,14 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
   EXPECT_EQ(active_tab_id.id(), recorder.actions[0].tab_id);
 
   EXPECT_TRUE(base::test::RunUntil([&] { return !controller.IsShowing(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       ActivatingShowCanActivate) {
+  AgentFlyoutBubbleController controller(browser());
+  controller.Show(anchor(), kExtensionIdA);
+  ASSERT_TRUE(WaitForVisible(controller));
+  EXPECT_TRUE(GetBubbleWidget(controller)->CanActivate());
 }
 
 }  // namespace

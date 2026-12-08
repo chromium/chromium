@@ -31,7 +31,8 @@ class AgentToolbarButtonsContainer : public views::View {
   ~AgentToolbarButtonsContainer() override;
 
   // Shows the flyout for `button`'s agent, anchored to `button`, replacing any
-  // other agent's flyout.
+  // other agent's flyout. The flyout doesn't take focus, and closes when the
+  // pointer leaves both `button` and the flyout.
   void ShowFlyout(AgentToolbarButton* button);
 
   // Closes the flyout if it is showing.

@@ -38,7 +38,7 @@ AgentToolbarButtonsContainer::~AgentToolbarButtonsContainer() {
 }
 
 void AgentToolbarButtonsContainer::ShowFlyout(AgentToolbarButton* button) {
-  flyout_.Show(button, button->extension_id());
+  flyout_.ShowForHover(button, button->extension_id());
 }
 
 void AgentToolbarButtonsContainer::CloseFlyout() {
