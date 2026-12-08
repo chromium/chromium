@@ -3265,14 +3265,14 @@ deps = {
       ],
   },
 
-  'src/third_party/vulkan-deps': '{chromium_git}/vulkan-deps@55670cafb015f49fa91538be50c1d98ccf894046',
+  'src/third_party/vulkan-deps': '{chromium_git}/vulkan-deps@c9144bb2f140bc5db61f6a3dda7b2619af4fef2d',
   'src/third_party/glslang/src': '{chromium_git}/external/github.com/KhronosGroup/glslang@bdf00b727b3a622573203bff0b6db503518905ad',
   'src/third_party/spirv-cross/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Cross@b8fcf307f1f347089e3c46eb4451d27f32ebc8d3',
   'src/third_party/spirv-headers/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Headers@fb7d5ab23313c09950e95d55d88366a2ce6f40c6',
-  'src/third_party/spirv-tools/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Tools@58239f33b7dc29c1ed9c4d1eba6a4713bde04160',
-  'src/third_party/vulkan-headers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Headers@73622037ccd882a139502ab40c5e01e73bf14808',
+  'src/third_party/spirv-tools/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Tools@9c5bc9d91a93e80d07d5c175b2a69ebbe8d43db0',
+  'src/third_party/vulkan-headers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Headers@69adb3b9f65bd88e3b1794dc04dd3a9de660f13b',
   'src/third_party/vulkan-loader/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Loader@bf7b4584ba10b662d1e45640313412a7dda7240e',
-  'src/third_party/vulkan-tools/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Tools@3013c784b9227d953e405510c176fe6145c01da4',
+  'src/third_party/vulkan-tools/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Tools@f1598c17c9e3ad6375e03f44425281dac635df55',
   'src/third_party/vulkan-utility-libraries/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Utility-Libraries@b4017aa3e6fed086b9147825265bd9e5616e5148',
   'src/third_party/vulkan-validation-layers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-ValidationLayers@173e7852cb0f30e63ca98202a56675f9129bff48',
 
