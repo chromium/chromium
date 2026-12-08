@@ -78,7 +78,7 @@ enum class IOSDefaultBrowserVideoPromoAction {
   kMaxValue = kTertiaryActionTapped,
 };
 
-// Enum buckets for the IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity.*
+// Enum buckets for the IOS.DefaultBrowserVideoPromo.Fullscreen.Opportunity2.*
 // UMA metrics. These values are persisted to logs. Entries should not be
 // renumbered and numeric values should never be reused.
 // LINT.IfChange(IOSDefaultBrowserVideoPromoOpportunity)
@@ -88,7 +88,10 @@ enum class IOSDefaultBrowserVideoPromoOpportunity {
   kScore0_2To0_4 = 2,
   kScore0_4To0_6 = 3,
   kScore0_6AndAbove = 4,
-  kMaxValue = kScore0_6AndAbove,
+  // Model was unavailable or execution failed to produce a score.
+  kModelExecutionFailed = 5,
+  // Must remain equal to the highest enumerator value for UMA bounds.
+  kMaxValue = kModelExecutionFailed,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSDefaultBrowserVideoPromoOpportunity)
 
@@ -238,7 +241,9 @@ void LogDefaultBrowserPromoHistogramForAction(
     IOSDefaultBrowserPromoAction action);
 
 // Logs opportunity bucket and continuous score telemetry for the fullscreen
-// default browser video promo.
+// default browser video promo using `score`. When `score` is `std::nullopt` or
+// non-finite, records `kModelExecutionFailed` to `Opportunity2.Regular` only,
+// without recording `OpportunityScore2.*` or locking the `FirstTime` cohort.
 void LogDefaultBrowserFullscreenPromoOpportunity(std::optional<float> score);
 
 // Returns the feature associated with a given promo reason.

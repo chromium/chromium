@@ -664,7 +664,10 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="[0.1, 0.2) - 0.1 &lt;= Score &lt; 0.2"/>
   <int value="2" label="[0.2, 0.4) - 0.2 &lt;= Score &lt; 0.4"/>
   <int value="3" label="[0.4, 0.6) - 0.4 &lt;= Score &lt; 0.6"/>
-  <int value="4" label="[0.6, 1.0] - Score &gt;= 0.6 or fail-open"/>
+  <int value="4"
+      label="[0.6, 1.0] - Score &gt;= 0.6 (also fail-open on legacy
+             Opportunity)"/>
+  <int value="5" label="Model unavailable or execution failed"/>
 </enum>
 
 <!-- LINT.ThenChange(/ios/chrome/browser/default_browser/model/utils.h:IOSDefaultBrowserVideoPromoOpportunity) -->
