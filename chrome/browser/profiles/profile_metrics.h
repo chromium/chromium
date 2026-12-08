@@ -22,32 +22,32 @@ enum GAIAServiceType : int;
 
 class ProfileMetrics {
  public:
-  // Enum for counting the ways users were added.
+  // Enum for counting the ways new profiles were added.
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
   //
   // LINT.IfChange(ProfileAddNewUser)
-  enum ProfileAdd {
-    // User adds new user from icon menu -- no longer used
-    // ADD_NEW_USER_ICON = 0,
-    // User adds new user from menu bar -- no longer used
-    // ADD_NEW_USER_MENU = 1,
-    // User adds new profile from the (old) create-profile dialog
-    ADD_NEW_USER_DIALOG = 2,
-    // User adds new local profile from Profile Picker
-    ADD_NEW_PROFILE_PICKER_LOCAL = 3,
-    // Auto-created after deleting last user
-    ADD_NEW_USER_LAST_DELETED = 4,
-    // Created by the sign-in interception prompt
-    ADD_NEW_USER_SIGNIN_INTERCEPTION = 5,
+  enum class ProfileAdd {
+    // Profile added from icon menu.
+    // DEPRECATED: kIcon = 0,
+    // Profile added from menu bar.
+    // DEPRECATED: kMenu = 1,
+    // Profile added from the (old) create-profile dialog.
+    // DEPRECATED: kDialog = 2,
+    // User adds new signed-out profile from Profile Picker.
+    kProfilePickerSignedOut = 3,
+    // Auto-created after deleting last profile.
+    kLastDeletedProfile = 4,
+    // Created by the sign-in interception prompt.
+    kSigninInterception = 5,
     // Created during the sync flow (to avoid clash with data in the existing
-    // profile)
-    // DEPRECATED: ADD_NEW_USER_SYNC_FLOW = 6,
-    // User adds new signed-in profile from Profile Picker
-    ADD_NEW_PROFILE_PICKER_SIGNED_IN = 7,
-    // Created by the desktop Smart Account Switching promo
-    ADD_NEW_PROFILE_ACCOUNT_SWITCHING = 8,
-    kMaxValue = ADD_NEW_PROFILE_ACCOUNT_SWITCHING
+    // profile).
+    // DEPRECATED: kSyncFlow = 6,
+    // User adds new signed-in profile from Profile Picker.
+    kProfilePickerSignedIn = 7,
+    // Created by the desktop Smart Account Switching promo.
+    kAccountSwitching = 8,
+    kMaxValue = kAccountSwitching,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/profile/enums.xml:ProfileAddNewUser)
 
@@ -192,7 +192,7 @@ class ProfileMetrics {
           profile_metrics::ProfileActivityThreshold::kDuration28Days);
 
   static void LogNumberOfProfiles(ProfileAttributesStorage* storage);
-  static void LogProfileAddNewUser(ProfileAdd metric);
+  static void LogProfileAddNewProfile(ProfileAdd metric);
   static void LogProfileAddSignInFlowOutcome(
       ProfileSignedInFlowOutcome outcome);
   static void LogProfileAvatarOnLoad(size_t icon_index);

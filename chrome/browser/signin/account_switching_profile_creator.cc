@@ -150,8 +150,8 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
     }
 
     CHECK(new_profile->IsRegularProfile());
-    ProfileMetrics::LogProfileAddNewUser(
-        ProfileMetrics::ADD_NEW_PROFILE_ACCOUNT_SWITCHING);
+    ProfileMetrics::LogProfileAddNewProfile(
+        ProfileMetrics::ProfileAdd::kAccountSwitching);
     new_profile_ = new_profile->GetWeakPtr();
     profile_observation_.Observe(new_profile);
 

@@ -205,8 +205,8 @@ class FinishSamlSignInStepController : public ProfileManagementStepController {
     CHECK(!step_shown_callback->is_null());
     std::move(step_shown_callback.value()).Run(true);
 
-    ProfileMetrics::LogProfileAddNewUser(
-        ProfileMetrics::ADD_NEW_PROFILE_PICKER_SIGNED_IN);
+    ProfileMetrics::LogProfileAddNewProfile(
+        ProfileMetrics::ProfileAdd::kProfilePickerSignedIn);
 
     // Second, ensure the profile creation and set up is complete.
     FinalizeNewProfileSetup(profile_,

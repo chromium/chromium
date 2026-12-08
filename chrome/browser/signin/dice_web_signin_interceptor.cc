@@ -1809,8 +1809,8 @@ void DiceWebSigninInterceptor::OnNewSignedInProfileCreated(
   // updated.
   bool is_new_profile = profile_color.has_value();
   if (is_new_profile) {
-    ProfileMetrics::LogProfileAddNewUser(
-        ProfileMetrics::ADD_NEW_USER_SIGNIN_INTERCEPTION);
+    ProfileMetrics::LogProfileAddNewProfile(
+        ProfileMetrics::ProfileAdd::kSigninInterception);
     if (!new_profile->IsGuestSession()) {
       // Apply the new color to the profile.
       ThemeServiceFactory::GetForProfile(new_profile)

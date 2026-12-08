@@ -217,8 +217,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   histogram_tester.ExpectUniqueSample("Signin.AccountSwitchingPromo.FRE.Event",
                                       /* kStart */ 0, 1);
   histogram_tester.ExpectUniqueSample(
-      "Profile.AddNewUser", ProfileMetrics::ADD_NEW_PROFILE_ACCOUNT_SWITCHING,
-      1);
+      "Profile.AddNewUser", ProfileMetrics::ProfileAdd::kAccountSwitching, 1);
   histogram_tester.ExpectUniqueSample("Profile.NetUserCount",
                                       /* ADD_NEW_USER */ 0, 1);
 }

@@ -1120,8 +1120,7 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest,
       "Profile.DeleteProfileAction",
       ProfileMetrics::DELETE_PROFILE_ACCOUNT_REMOVED_WHILE_CREATING, 1);
   histogram_tester.ExpectBucketCount(
-      "Profile.AddNewUser", ProfileMetrics::ADD_NEW_USER_SIGNIN_INTERCEPTION,
-      0);
+      "Profile.AddNewUser", ProfileMetrics::ProfileAdd::kSigninInterception, 0);
 }
 
 class DiceWebSigninInterceptorWithChromeSigninHelpersBrowserTest

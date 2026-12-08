@@ -230,9 +230,10 @@ chromium-metrics-reviews@google.com.
 <enum name="ProfileAddNewUser">
   <int value="0" label="(Deprecated) Add new profile from icon menu"/>
   <int value="1" label="(Deprecated) Add new profile from title bar menu"/>
-  <int value="2" label="Add new profile from the old create profile dialog"/>
-  <int value="3" label="Add new local profile from the Profile picker"/>
-  <int value="4" label="Auto-created after deleting last user"/>
+  <int value="2"
+      label="(Deprecated) Add new profile from the old create profile dialog"/>
+  <int value="3" label="Add new signed-out profile from the Profile picker"/>
+  <int value="4" label="Auto-created after deleting last profile"/>
   <int value="5" label="Add new profile from sign-in interception"/>
   <int value="6"
       label="(Deprecated) Add new profile from the sync flow (to avoid data

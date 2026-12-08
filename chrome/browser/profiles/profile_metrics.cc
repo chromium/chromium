@@ -220,7 +220,7 @@ void ProfileMetrics::LogNumberOfProfiles(ProfileAttributesStorage* storage) {
   }
 }
 
-void ProfileMetrics::LogProfileAddNewUser(ProfileAdd metric) {
+void ProfileMetrics::LogProfileAddNewProfile(ProfileAdd metric) {
   base::UmaHistogramEnumeration("Profile.AddNewUser", metric);
   base::UmaHistogramEnumeration("Profile.NetUserCount",
                                 ProfileNetUserCounts::ADD_NEW_USER);

@@ -591,7 +591,8 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerInteractiveUiTest, ContinueWithoutAccount) {
   WaitForPickerClosed();
 
   HistogramTester().ExpectUniqueSample(
-      "Profile.AddNewUser", ProfileMetrics::ADD_NEW_PROFILE_PICKER_LOCAL, 1);
+      "Profile.AddNewUser", ProfileMetrics::ProfileAdd::kProfilePickerSignedOut,
+      1);
 
   HistogramTester().ExpectBucketCount(
       search_engines::kSearchEngineChoiceScreenEventsHistogram,

@@ -463,8 +463,8 @@ void DeleteProfileHelper::EnsureActiveProfileExistsBeforeDeletion(
     fallback_profile_path =
         profile_manager_->GenerateNextProfileDirectoryPath();
     // A new profile about to be created.
-    ProfileMetrics::LogProfileAddNewUser(
-        ProfileMetrics::ADD_NEW_USER_LAST_DELETED);
+    ProfileMetrics::LogProfileAddNewProfile(
+        ProfileMetrics::ProfileAdd::kLastDeletedProfile);
   }
 
   // Create and/or load fallback profile.

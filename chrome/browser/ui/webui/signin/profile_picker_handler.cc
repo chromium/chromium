@@ -707,8 +707,8 @@ void ProfilePickerHandler::HandleContinueWithoutAccount(
   }
 
   RecordProfilePickerAction(ProfilePickerAction::kLaunchNewProfile);
-  ProfileMetrics::LogProfileAddNewUser(
-      ProfileMetrics::ADD_NEW_PROFILE_PICKER_LOCAL);
+  ProfileMetrics::LogProfileAddNewProfile(
+      ProfileMetrics::ProfileAdd::kProfilePickerSignedOut);
   delegate->SwitchToSignedOutPostIdentityFlow(profile_color);
 }
 

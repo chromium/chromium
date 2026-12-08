@@ -277,8 +277,8 @@ class ProfileCreationPostSignInAdapter : public ProfilePickerPostSignInAdapter {
     FinalizeNewProfileSetup(profile(), name_for_signed_in_profile,
                             /*is_default_name=*/false);
 
-    ProfileMetrics::LogProfileAddNewUser(
-        ProfileMetrics::ADD_NEW_PROFILE_PICKER_SIGNED_IN);
+    ProfileMetrics::LogProfileAddNewProfile(
+        ProfileMetrics::ProfileAdd::kProfilePickerSignedIn);
 
     std::move(step_completed_callback_)
         .Run(std::move(post_host_cleared_callback));
