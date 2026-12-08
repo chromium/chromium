@@ -421,11 +421,6 @@ BASE_FEATURE(kShutdownForFailedChannelCreation,
 // When disabled each callback will perform its own separate post task.
 BASE_FEATURE(kBatchResourceRelease, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// When enabled, BeginFrameSource will not send a `BeginFrameArgs::MISSED` in
-// response to `AddObserver`. As these consistently miss deadlines, and increase
-// latency and jank. Instead the client will receive the next BeginFrame.
-BASE_FEATURE(kNoLateBeginFrames, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enables IPCs to directly target Viz's compositor thread for non-root
 // CompositorFrameSink messages without hopping through the IO thread first.
 BASE_FEATURE(kVizDirectCompositorThreadIpcNonRoot,

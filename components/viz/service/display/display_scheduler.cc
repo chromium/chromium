@@ -571,14 +571,6 @@ void DisplayScheduler::SetNeedsOneBeginFrame(const BeginFrameArgs& args,
   StartObservingBeginFrames(/*post_missed_begin_frame=*/false);
   if (needs_draw)
     needs_draw_ = true;
-  if (base::FeatureList::IsEnabled(features::kNoLateBeginFrames) &&
-      args.IsValid() &&
-      (!begin_frame_observer_.LastUsedBeginFrameArgs().IsValid() ||
-       args.frame_id.sequence_number >
-           begin_frame_observer_.LastUsedBeginFrameArgs()
-               .frame_id.sequence_number)) {
-    OnBeginFrame(args);
-  }
 }
 
 void DisplayScheduler::MaybeStartObservingBeginFrames() {

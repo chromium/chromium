@@ -884,9 +884,6 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(NetworkServiceFeatures.NETWORK_SERVICE_TASK_SCHEDULER),
         Flag.baseFeature(CcFeatures.NEW_CONTENT_FOR_CHECKERBOARDED_SCROLLS),
         Flag.baseFeature(
-                VizFeatures.NO_LATE_BEGIN_FRAMES,
-                "Enables not sending BeginFrameArgs late when a client begins observing them."),
-        Flag.baseFeature(
                 ContentFeatures.NO_SELECTION_MENU_CACHING,
                 "When this flag is enabled, the menu which is shown when selecting text will not be"
                         + " cached. Instead, it is recomputed each time it is shown."),

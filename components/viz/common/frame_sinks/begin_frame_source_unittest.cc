@@ -10,12 +10,9 @@
 #include <string>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "components/viz/common/display/display_scheduler_draw_result.h"
-#include "components/viz/common/features.h"
 #include "components/viz/test/begin_frame_args_test.h"
 #include "components/viz/test/begin_frame_source_test.h"
 #include "components/viz/test/fake_delay_based_time_source.h"
@@ -434,18 +431,9 @@ TEST_F(BackToBackBeginFrameSourceTest, OnGpuNoLongerBusyWithNoObservers) {
 
 // DelayBasedBeginFrameSource testing
 // ------------------------------------------
-class DelayBasedBeginFrameSourceTest
-    : public ::testing::Test,
-      public testing::WithParamInterface<bool> {
+class DelayBasedBeginFrameSourceTest : public ::testing::Test {
  public:
-  bool NoLateBeginFrames() const { return GetParam(); }
-
   void SetUp() override {
-    if (NoLateBeginFrames()) {
-      scoped_feature_list_.InitAndEnableFeature(features::kNoLateBeginFrames);
-    } else {
-      scoped_feature_list_.InitAndDisableFeature(features::kNoLateBeginFrames);
-    }
     task_runner_ = base::MakeRefCounted<TestTaskRunner>();
     std::unique_ptr<FakeDelayBasedTimeSource> time_source =
         std::make_unique<FakeDelayBasedTimeSource>(
@@ -463,14 +451,10 @@ class DelayBasedBeginFrameSourceTest
   scoped_refptr<TestTaskRunner> task_runner_;
   std::unique_ptr<DelayBasedBeginFrameSource> source_;
   std::unique_ptr<MockBeginFrameObserver> obs_;
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-TEST_P(DelayBasedBeginFrameSourceTest,
+TEST_F(DelayBasedBeginFrameSourceTest,
        AddObserverCallsOnBeginFrameWithMissedTick) {
-  if (NoLateBeginFrames()) {
-    return;
-  }
   task_runner_->AdvanceMockTickClock(base::Microseconds(9010));
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
   EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 10000, 20000,
@@ -479,12 +463,10 @@ TEST_P(DelayBasedBeginFrameSourceTest,
   // No tasks should need to be run for this to occur.
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, AddObserverCallsCausesOnBeginFrame) {
+TEST_F(DelayBasedBeginFrameSourceTest, AddObserverCallsCausesOnBeginFrame) {
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
+                                 10000);
   source_->AddObserver(obs_.get());
   EXPECT_EQ(TicksFromMicroseconds(10000),
             task_runner_->NowTicks() + task_runner_->NextPendingTaskDelay());
@@ -494,12 +476,10 @@ TEST_P(DelayBasedBeginFrameSourceTest, AddObserverCallsCausesOnBeginFrame) {
   task_runner_->RunUntilIdle();
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, BasicOperation) {
+TEST_F(DelayBasedBeginFrameSourceTest, BasicOperation) {
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
+                                 10000);
   source_->AddObserver(obs_.get());
   EXPECT_BEGIN_FRAME_USED(*obs_, source_->source_id(), 2, 10000, 20000, 10000);
   EXPECT_BEGIN_FRAME_USED(*obs_, source_->source_id(), 3, 20000, 30000, 10000);
@@ -511,12 +491,10 @@ TEST_P(DelayBasedBeginFrameSourceTest, BasicOperation) {
   task_runner_->FastForwardTo(TicksFromMicroseconds(60000));
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, VSyncChanges) {
+TEST_F(DelayBasedBeginFrameSourceTest, VSyncChanges) {
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
+                                 10000);
   source_->AddObserver(obs_.get());
 
   EXPECT_BEGIN_FRAME_USED(*obs_, source_->source_id(), 2, 10000, 20000, 10000);
@@ -534,12 +512,10 @@ TEST_P(DelayBasedBeginFrameSourceTest, VSyncChanges) {
   task_runner_->FastForwardTo(TicksFromMicroseconds(60000));
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, VSyncChangeTimebaseBeforeLastTick) {
+TEST_F(DelayBasedBeginFrameSourceTest, VSyncChangeTimebaseBeforeLastTick) {
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
+                                 10000);
   source_->AddObserver(obs_.get());
 
   EXPECT_BEGIN_FRAME_USED(*obs_, source_->source_id(), 2, 10000, 20000, 10000);
@@ -568,12 +544,10 @@ TEST_P(DelayBasedBeginFrameSourceTest, VSyncChangeTimebaseBeforeLastTick) {
   task_runner_->FastForwardTo(TicksFromMicroseconds(70000));
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, VSyncChangeTimebaseAfterNextTick) {
+TEST_F(DelayBasedBeginFrameSourceTest, VSyncChangeTimebaseAfterNextTick) {
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
+                                 10000);
   source_->AddObserver(obs_.get());
 
   EXPECT_BEGIN_FRAME_USED(*obs_, source_->source_id(), 2, 10000, 20000, 10000);
@@ -609,12 +583,10 @@ TEST_P(DelayBasedBeginFrameSourceTest, VSyncChangeTimebaseAfterNextTick) {
   task_runner_->FastForwardTo(TicksFromMicroseconds(85000));
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, VSyncChangeTimebaseBetweenTicks) {
+TEST_F(DelayBasedBeginFrameSourceTest, VSyncChangeTimebaseBetweenTicks) {
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
+                                 10000);
   source_->AddObserver(obs_.get());
 
   EXPECT_BEGIN_FRAME_USED(*obs_, source_->source_id(), 2, 10000, 20000, 10000);
@@ -639,12 +611,10 @@ TEST_P(DelayBasedBeginFrameSourceTest, VSyncChangeTimebaseBetweenTicks) {
   task_runner_->FastForwardTo(TicksFromMicroseconds(70000));
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, VSyncSkipped) {
+TEST_F(DelayBasedBeginFrameSourceTest, VSyncSkipped) {
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
+                                 10000);
   source_->AddObserver(obs_.get());
 
   EXPECT_BEGIN_FRAME_USED(*obs_, source_->source_id(), 2, 10000, 20000, 10000);
@@ -663,16 +633,14 @@ TEST_P(DelayBasedBeginFrameSourceTest, VSyncSkipped) {
   task_runner_->FastForwardTo(TicksFromMicroseconds(75000));
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, MultipleObservers) {
+TEST_F(DelayBasedBeginFrameSourceTest, MultipleObservers) {
   NiceMock<MockBeginFrameObserver> obs1, obs2;
 
   // Mock tick clock starts off at 1000.
   task_runner_->FastForwardBy(base::Microseconds(9010));
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(obs1, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs1, source_->source_id(), 1, 10000, 20000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs1, source_->source_id(), 1, 10000, 20000,
+                                 10000);
   source_->AddObserver(&obs1);  // Should cause the last tick to be sent
   // No tasks should need to be run for this to occur.
 
@@ -681,10 +649,8 @@ TEST_P(DelayBasedBeginFrameSourceTest, MultipleObservers) {
 
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(obs2, false);
   // Sequence number unchanged for missed frame with time of last normal frame.
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs2, source_->source_id(), 2, 20000, 30000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs2, source_->source_id(), 2, 20000, 30000,
+                                 10000);
   source_->AddObserver(&obs2);  // Should cause the last tick to be sent
   // No tasks should need to be run for this to occur.
 
@@ -702,14 +668,11 @@ TEST_P(DelayBasedBeginFrameSourceTest, MultipleObservers) {
   EXPECT_FALSE(task_runner_->HasPendingTask());
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, DoubleTick) {
+TEST_F(DelayBasedBeginFrameSourceTest, DoubleTick) {
   NiceMock<MockBeginFrameObserver> obs;
 
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(obs, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 10000, 10000);
   source_->AddObserver(&obs);
 
   source_->OnUpdateVSyncParameters(TicksFromMicroseconds(5000),
@@ -727,14 +690,11 @@ TEST_P(DelayBasedBeginFrameSourceTest, DoubleTick) {
   task_runner_->RunUntilIdle();
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, DoubleTickMissedFrame) {
+TEST_F(DelayBasedBeginFrameSourceTest, DoubleTickMissedFrame) {
   NiceMock<MockBeginFrameObserver> obs;
 
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(obs, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 10000, 10000);
   source_->AddObserver(&obs);
   source_->RemoveObserver(&obs);
 
@@ -754,29 +714,19 @@ TEST_P(DelayBasedBeginFrameSourceTest, DoubleTickMissedFrame) {
                                    base::Microseconds(10000));
   task_runner_->AdvanceMockTickClock(base::Microseconds(5000));
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(obs, false);
-  if (!NoLateBeginFrames()) {
-    // Sequence number is incremented again, because sufficient time has passed.
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 2, 10000, 20000,
-                                   10000);
-  }
+  // Sequence number is incremented again, because sufficient time has passed.
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 2, 10000, 20000,
+                                 10000);
   source_->AddObserver(&obs);
-  if (NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED(obs, source_->source_id(), 3, 20000, 30000, 10000);
-    task_runner_->AdvanceMockTickClock(base::Microseconds(10010));
-    task_runner_->RunUntilIdle();
-  }
   source_->RemoveObserver(&obs);
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, MultipleArgsInSameInterval) {
+TEST_F(DelayBasedBeginFrameSourceTest, MultipleArgsInSameInterval) {
   NiceMock<MockBeginFrameObserver> obs;
   NiceMock<MockBeginFrameObserver> obs2;
 
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(obs, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 10000, 10000);
   source_->AddObserver(&obs);
   task_runner_->RunUntilIdle();
 
@@ -784,11 +734,9 @@ TEST_P(DelayBasedBeginFrameSourceTest, MultipleArgsInSameInterval) {
   task_runner_->AdvanceMockTickClock(base::Microseconds(9000));
   task_runner_->RunUntilIdle();
 
-  if (!NoLateBeginFrames()) {
-    // Sequence number should stay the same within same interval.
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs2, source_->source_id(), 2, 10000, 20000,
-                                   10000);
-  }
+  // Sequence number should stay the same within same interval.
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs2, source_->source_id(), 2, 10000, 20000,
+                                 10000);
   source_->AddObserver(&obs2);
 
   EXPECT_BEGIN_FRAME_USED(obs, source_->source_id(), 3, 20000, 30000, 10000);
@@ -797,14 +745,11 @@ TEST_P(DelayBasedBeginFrameSourceTest, MultipleArgsInSameInterval) {
   task_runner_->RunUntilIdle();
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, ConsecutiveArgsDelayedByMultipleVsyncs) {
+TEST_F(DelayBasedBeginFrameSourceTest, ConsecutiveArgsDelayedByMultipleVsyncs) {
   NiceMock<MockBeginFrameObserver> obs;
 
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(obs, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 10000, 10000);
   source_->AddObserver(&obs);
   task_runner_->RunUntilIdle();
 
@@ -816,29 +761,19 @@ TEST_P(DelayBasedBeginFrameSourceTest, ConsecutiveArgsDelayedByMultipleVsyncs) {
   // New args created 8 intervals later.
   // Sequence number should increase by this much.
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(obs, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 10, 90000, 100000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 10, 90000, 100000,
+                                 10000);
   task_runner_->AdvanceMockTickClock(base::Microseconds(80000));
   source_->AddObserver(&obs);
-  if (NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED(obs, source_->source_id(), 11, 100000, 110000,
-                            10000);
-    task_runner_->AdvanceMockTickClock(base::Microseconds(10010));
-    task_runner_->RunUntilIdle();
-  }
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, WithVrrInterval) {
+TEST_F(DelayBasedBeginFrameSourceTest, WithVrrInterval) {
   NiceMock<MockBeginFrameObserver> obs;
   source_->SetMaxVrrInterval(base::Microseconds(25000));
 
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(obs, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 25000,
-                                   25000, 10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(obs, source_->source_id(), 1, 0, 25000, 25000,
+                                 10000);
   source_->AddObserver(&obs);
 
   EXPECT_BEGIN_FRAME_USED(obs, source_->source_id(), 2, 10000, 35000, 25000,
@@ -873,12 +808,10 @@ TEST_P(DelayBasedBeginFrameSourceTest, WithVrrInterval) {
   task_runner_->FastForwardTo(TicksFromMicroseconds(73000));
 }
 
-TEST_P(DelayBasedBeginFrameSourceTest, UnthrottledInterval) {
+TEST_F(DelayBasedBeginFrameSourceTest, UnthrottledInterval) {
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
-  if (!NoLateBeginFrames()) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
-                                   10000);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, source_->source_id(), 1, 0, 10000,
+                                 10000);
   source_->AddObserver(obs_.get());
 
   // Initially unthrottled_interval should match interval.
@@ -900,13 +833,6 @@ TEST_P(DelayBasedBeginFrameSourceTest, UnthrottledInterval) {
             base::Microseconds(10000));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    DelayBasedBeginFrameSourceTest,
-    testing::Bool(),
-    [](const ::testing::TestParamInfo<bool>& info) -> std::string {
-      return info.param ? "NoLateBeginFrames" : "LateBeginFrames";
-    });
 // ExternalBeginFrameSource testing
 // --------------------------------------------
 class MockExternalBeginFrameSourceClient
@@ -990,9 +916,7 @@ TEST_F(ExternalBeginFrameSourceTest, GetMissedBeginFrameArgs) {
   source_->OnBeginFrame(args);
 
   EXPECT_BEGIN_FRAME_SOURCE_PAUSED(*obs_, false);
-  if (!base::FeatureList::IsEnabled(features::kNoLateBeginFrames)) {
-    EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, 0, 2, 10000, 10100, 100);
-  }
+  EXPECT_BEGIN_FRAME_USED_MISSED(*obs_, 0, 2, 10000, 10100, 100);
   source_->AddObserver(obs_.get());
   source_->RemoveObserver(obs_.get());
 
