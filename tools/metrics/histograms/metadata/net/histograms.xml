@@ -2619,8 +2619,8 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.DNS.DnsConfig.AdditionalDnsQueryTypesEnabled"
-    enum="BooleanEnabled" expires_after="2025-02-10">
-  <owner>horo@chromium.org</owner>
+    enum="BooleanEnabled" expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Whether or not `prefs::kAdditionalDnsQueryTypesEnabled` is enabled. Recorded
@@ -2628,6 +2628,8 @@ chromium-metrics-reviews@google.com.
     enterprise-managed (per the same detection as the default disabling of DoH).
     Measures whether or not enterprise admins are setting the disable,
     potentially due to issues encoutered with HTTPS/INTEGRITY query experiments.
+    Warning: this histogram was expired from 2025-02-10 to 2026-12-04; data may
+    be missing.
   </summary>
 </histogram>
 
@@ -2643,20 +2645,22 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.DNS.DnsConfig.Nsswitch.Compatible" enum="BooleanValid"
-    expires_after="2025-04-13">
-  <owner>horo@chromium.org</owner>
+    expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Whether or not the DNS configuration read from a nsswitch.conf file is
     considered compatible with Chrome, that is that the configuration did not
     contain any options that Chrome is unable to support using the built-in
-    resolver. Reported whenever a nsswitch.conf file is read by Chrome.
+    resolver. Reported whenever a nsswitch.conf file is read by Chrome. Warning:
+    this histogram was expired from 2025-04-13 to 2026-12-04; data may be
+    missing.
   </summary>
 </histogram>
 
 <histogram name="Net.DNS.DnsConfig.Nsswitch.IncompatibleService"
-    enum="NsswitchService" expires_after="2024-12-08">
-  <owner>horo@chromium.org</owner>
+    enum="NsswitchService" expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Enumeration of the nsswitch.conf service that caused a compatibility issue,
@@ -2664,42 +2668,48 @@ chromium-metrics-reviews@google.com.
     with Chrome. Only emitted when a specific token is present in the
     nsswitch.conf file, causing the incompatibility, e.g. because the service is
     always incompatible with Chrome or because the service is configured with
-    incompatible actions.
+    incompatible actions. Warning: this histogram was expired from 2024-12-08 to
+    2026-12-04; data may be missing.
   </summary>
 </histogram>
 
 <histogram name="Net.DNS.DnsConfig.Nsswitch.Read" enum="BooleanReceived"
-    expires_after="2024-12-08">
-  <owner>horo@chromium.org</owner>
+    expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Whether or not an attempt to read nsswitch.conf succeeded. May fail due to
     missing file or filesystem issues, but does not consider it a failure if the
     file is larger than the size limit (see Net.DNS.DnsConfig.Nsswitch.TooLarge
-    for that case). Reported for all attempts to read nsswitch.conf.
+    for that case). Reported for all attempts to read nsswitch.conf. Warning:
+    this histogram was expired from 2024-12-08 to 2026-12-04; data may be
+    missing.
   </summary>
 </histogram>
 
 <histogram name="Net.DNS.DnsConfig.Nsswitch.TooLarge" enum="BooleanExceeded"
-    expires_after="2025-03-02">
-  <owner>horo@chromium.org</owner>
+    expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Whether or not an attempt to read nsswitch.conf failed due to the file size
     being unreasonably large. Reported for all attempts to read nsswitch.conf.
+    Warning: this histogram was expired from 2025-03-02 to 2026-12-04; data may
+    be missing.
   </summary>
 </histogram>
 
 <histogram name="Net.DNS.DnsConfig.Resolv.Compatible" enum="BooleanValid"
-    expires_after="2025-05-04">
-  <owner>horo@chromium.org</owner>
+    expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Whether or not the DNS configuration read from a resolv.conf file is
     considered compatible with Chrome, that is that the configuration did not
     contain any options that Chrome is unable to support using the built-in
     resolver. Reported whenever a resolv.conf file is successfully read by
-    Chrome.
+    Chrome. Warning: this histogram was expired from 2025-05-04 to 2026-12-04;
+    data may be missing.
   </summary>
 </histogram>
 
@@ -2716,24 +2726,26 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.DNS.DnsConfig.Windows.Compatibility"
-    enum="DNS.WindowsCompatibility" expires_after="2024-08-01">
-  <owner>horo@chromium.org</owner>
+    enum="DNS.WindowsCompatibility" expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Enumeration of whether or not the DNS configuration setting of Windows is
     considered compatible with Chrome and the reason why it is considered
     incompatible. Reported whenever the DNS configuration setting of Windows is
-    read by Chrome.
+    read by Chrome. Warning: this histogram was expired from 2024-08-01 to
+    2026-12-04; data may be missing.
   </summary>
 </histogram>
 
 <histogram name="Net.DNS.DnsConfig.Windows.ReadSystemSettings{RetryCount}"
-    enum="DNS.WindowsReadSystemSettingsResult" expires_after="2025-03-02">
-  <owner>horo@chromium.org</owner>
+    enum="DNS.WindowsReadSystemSettingsResult" expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     The result of reading system DNS settings. Reported whenever Chrome tries to
-    read the DNS configuration setting of Windows.
+    read the DNS configuration setting of Windows. Warning: this histogram was
+    expired from 2025-03-02 to 2026-12-04; data may be missing.
   </summary>
   <token key="RetryCount">
     <variant name="0"/>
@@ -2790,13 +2802,14 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.DNS.DnsTask.SvcbHttpsTransactionError"
-    enum="DNS.SvcbHttpsTransactionError" expires_after="2025-08-10">
-  <owner>horo@chromium.org</owner>
+    enum="DNS.SvcbHttpsTransactionError" expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Enumeration of whether or not an HTTPS (SVCB) record transaction succeeded
     and whether or not any failure is fatal to the DnsTask. Recorded for all
-    completed HTTPS record transactions.
+    completed HTTPS record transactions. Warning: this histogram was expired
+    from 2025-08-10 to 2026-12-04; data may be missing.
   </summary>
 </histogram>
 
@@ -3263,21 +3276,23 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Net.DNS.HTTPSSVC.RecordHttps.{secure}.ExpectNoerror.ResolveTimeExperimental"
-    units="ms" expires_after="2024-08-04">
-  <owner>horo@chromium.org</owner>
+    units="ms" expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>davidben@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
     Records how many ms the DNS server took to respond to an HTTPS query.
     Histograms are emitted at the completion of a DnsTask's final transaction.
+    Warning: this histogram was expired from 2024-08-04 to 2026-12-04; data may
+    be missing.
   </summary>
   <token key="secure" variants="DnsOverHttpsSecure"/>
 </histogram>
 
 <histogram
     name="Net.DNS.HTTPSSVC.RecordHttps.{secure}.ExpectNoerror.ResolveTimeRatio"
-    units="scaled ratio (% / 10)" expires_after="2024-08-04">
-  <owner>horo@chromium.org</owner>
+    units="scaled ratio (% / 10)" expires_after="2027-12-04">
+  <owner>bashi@chromium.org</owner>
   <owner>davidben@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
@@ -3287,7 +3302,8 @@ chromium-metrics-reviews@google.com.
     completed in roughly P% of the slower A/AAAA resolve time. Values smaller
     than 10 indicate that HTTPS query was faster than A/AAAA. Values larger than
     10 indicate that the HTTPS query was slower than A/AAAA. Histograms are
-    emitted at the completion of a DnsTask's final transaction.
+    emitted at the completion of a DnsTask's final transaction. Warning: this
+    histogram was expired from 2024-08-04 to 2026-12-04; data may be missing.
   </summary>
   <token key="secure" variants="DnsOverHttpsSecure"/>
 </histogram>
@@ -4845,7 +4861,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.HttpStreamPool.NewSpdySessionEstablishTime" units="ms"
-    expires_after="2027-01-03">
+    expires_after="2027-12-04">
   <owner>bashi@chromium.org</owner>
   <owner>blink-network-stack@google.com</owner>
   <summary>
@@ -5204,7 +5220,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.NetworkErrorLoggingService.TaskBacklogSize" units="count"
-    expires_after="2027-01-03">
+    expires_after="2027-12-04">
   <owner>bashi@chromium.org</owner>
   <owner>net-dev@chromium.org</owner>
   <summary>
@@ -5459,13 +5475,6 @@ chromium-metrics-reviews@google.com.
   </summary>
   <token key="HostType" variants="HostType"/>
   <token key="SuccessOrFailure" variants="SuccessOrFailure"/>
-</histogram>
-
-<histogram name="Net.NetworkTransaction.StreamRequestErrorCode3"
-    enum="NetErrorCodes" expires_after="2027-01-06">
-  <owner>bashi@chromium.org</owner>
-  <owner>src/net/OWNERS</owner>
-  <summary>Deprecated. Replaced by StreamRequestErrorCode4.</summary>
 </histogram>
 
 <histogram name="Net.NetworkTransaction.StreamRequestErrorCode4"
@@ -9551,7 +9560,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.SpdySession.AcceptChForOrigin" enum="Boolean"
-    expires_after="2027-01-03">
+    expires_after="2027-12-04">
   <owner>bashi@chromium.org</owner>
   <owner>src/net/OWNERS</owner>
   <summary>
@@ -9645,7 +9654,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.SpdySession.OnSettings.{StreamState}StreamCount2"
-    units="count" expires_after="2027-01-12">
+    units="count" expires_after="2027-12-04">
   <owner>bashi@chromium.org</owner>
   <owner>chrome-network-stack@google.com</owner>
   <summary>
