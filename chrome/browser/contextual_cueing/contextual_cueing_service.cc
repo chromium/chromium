@@ -4,7 +4,12 @@
 
 #include "chrome/browser/contextual_cueing/contextual_cueing_service.h"
 
+#include <algorithm>
+#include <cmath>
+
+#include "base/numerics/clamped_math.h"
 #include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/contextual_cueing/prefs.h"
 #include "components/contextual_cueing/contextual_cueing_enums.h"
@@ -98,11 +103,14 @@ void ContextualCueingService::OnCueClicked(CueTargetType type,
 void ContextualCueingService::OnCueDismissed(CueTargetType type,
                                              bool record_ucb_stats) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  base::TimeDelta backoff_duration =
-      kDismissBackoffTime.Get() *
-      pow(kDismissBackoffMultiplierBase.Get(), dismiss_count_);
+  const base::TimeDelta max_backoff = kMaxDismissBackoffTime.Get();
+  const base::TimeDelta base_backoff = kDismissBackoffTime.Get();
+  const double multiplier = std::pow(
+      std::max(0.0, kDismissBackoffMultiplierBase.Get()), dismiss_count_);
+  const base::TimeDelta backoff_duration = std::max(
+      base::TimeDelta(), std::min(base_backoff * multiplier, max_backoff));
   dismiss_backoff_end_time_ = base::TimeTicks::Now() + backoff_duration;
-  ++dismiss_count_;
+  dismiss_count_ = base::ClampAdd(dismiss_count_, 1);
   if (record_ucb_stats) {
     target_stats_[type].dismissals++;
     WriteStatsToPref(type);

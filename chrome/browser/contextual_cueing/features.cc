@@ -4,6 +4,8 @@
 
 #include "chrome/browser/contextual_cueing/features.h"
 
+#include "base/time/time.h"
+
 namespace contextual_cueing {
 
 BASE_FEATURE(kContextualCueingV2, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -92,6 +94,11 @@ const base::FeatureParam<double> kDismissBackoffMultiplierBase(
     &kContextualCueingV2,
     "ContextualCueingV2DismissBackoffMultiplierBase",
     2.0);
+
+const base::FeatureParam<base::TimeDelta> kMaxDismissBackoffTime(
+    &kContextualCueingV2,
+    "ContextualCueingV2MaxDismissBackoffTime",
+    base::Days(32));
 
 const base::FeatureParam<base::TimeDelta> kClickBackoffTime(
     &kContextualCueingV2,

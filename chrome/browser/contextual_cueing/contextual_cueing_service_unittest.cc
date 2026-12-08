@@ -4,8 +4,11 @@
 
 #include "chrome/browser/contextual_cueing/contextual_cueing_service.h"
 
+#include <memory>
+
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/contextual_cueing/prefs.h"
 #include "components/contextual_cueing/contextual_cueing_enums.h"
@@ -33,6 +36,17 @@ class ContextualCueingServiceV2Test : public testing::Test {
   // Creates a fresh service backed by the same prefs, simulating a restart.
   std::unique_ptr<ContextualCueingService> CreateService() {
     return std::make_unique<ContextualCueingService>(&pref_service_);
+  }
+
+  void ExpectDismissBackoffDuration(ContextualCueingService* svc,
+                                    const GURL& url,
+                                    base::TimeDelta expected) {
+    SCOPED_TRACE(expected);
+    task_environment_.FastForwardBy(expected - base::Seconds(1));
+    EXPECT_EQ(svc->CanShowCue(url),
+              ContextualCueingDecision::kNotEnoughTimeSinceLastDismissal);
+    task_environment_.FastForwardBy(base::Seconds(1));
+    EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
   }
 
  protected:
@@ -129,6 +143,171 @@ TEST_F(ContextualCueingServiceV2Test, NotEnoughTimeSinceLastDismissal) {
 
   EXPECT_EQ(service()->CanShowCue(url),
             ContextualCueingDecision::kNotEnoughTimeSinceLastDismissal);
+}
+
+TEST_F(ContextualCueingServiceV2Test, DismissBackoffExponentialAndCappedAtMax) {
+  GURL url("https://example.com");
+
+  // Default backoff doubles from 24h up to the 32-day cap, then stays capped.
+  constexpr base::TimeDelta expected_backoffs[] = {
+      base::Days(1),  base::Days(2),  base::Days(4),  base::Days(8),
+      base::Days(16), base::Days(32), base::Days(32),
+  };
+
+  for (base::TimeDelta expected : expected_backoffs) {
+    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    ExpectDismissBackoffDuration(service(), url, expected);
+  }
+
+  // Clicking resets the dismissal count back to the initial backoff.
+  service()->OnCueClicked(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  task_environment_.FastForwardBy(kClickBackoffTime.Get());
+  service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  ExpectDismissBackoffDuration(service(), url, base::Days(1));
+}
+
+TEST_F(ContextualCueingServiceV2Test, DismissBackoffRespectsCustomMaxParam) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2,
+      {
+          {"ContextualCueingV2DismissBackoffTime", "1h"},
+          {"ContextualCueingV2DismissBackoffMultiplierBase", "2.0"},
+          {"ContextualCueingV2MaxDismissBackoffTime", "3h"},
+      });
+
+  GURL url("https://example.com");
+  constexpr base::TimeDelta expected_backoffs[] = {
+      base::Hours(1),
+      base::Hours(2),
+      base::Hours(3),
+      base::Hours(3),
+  };
+
+  for (base::TimeDelta expected : expected_backoffs) {
+    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    ExpectDismissBackoffDuration(service(), url, expected);
+  }
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       DismissBackoffCapsBaseTimeWhenExceedingMax) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2,
+      {
+          {"ContextualCueingV2DismissBackoffTime", "10h"},
+          {"ContextualCueingV2MaxDismissBackoffTime", "3h"},
+      });
+
+  GURL url("https://example.com");
+  service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  ExpectDismissBackoffDuration(service(), url, base::Hours(3));
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       DismissBackoffHandlesManyDismissalsWithoutOverflow) {
+  GURL url("https://example.com");
+
+  // Exercise finite double multiplier whose `base::TimeDelta` product overflows
+  // `int64_t` microseconds (24h * 2^50 > `INT64_MAX` us while 2^50 is finite).
+  for (int i = 0; i < 51; ++i) {
+    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  }
+  ExpectDismissBackoffDuration(service(), url, kMaxDismissBackoffTime.Get());
+
+  // Exceed 2^1024 so `std::pow(2.0, dismiss_count_)` overflows double to +inf.
+  for (int i = 51; i < 1100; ++i) {
+    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  }
+  ExpectDismissBackoffDuration(service(), url, kMaxDismissBackoffTime.Get());
+}
+
+TEST_F(ContextualCueingServiceV2Test, DismissBackoffZeroCapDisablesBackoff) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2, {{"ContextualCueingV2MaxDismissBackoffTime", "0s"}});
+
+  GURL url("https://example.com");
+  service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       DismissBackoffZeroBaseWithLargeCountDoesNotOverflow) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2, {{"ContextualCueingV2DismissBackoffTime", "0s"}});
+
+  GURL url("https://example.com");
+  for (int i = 0; i < 1100; ++i) {
+    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  }
+  EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);
+}
+
+TEST_F(ContextualCueingServiceV2Test, DismissBackoffClampsNegativeParams) {
+  GURL url("https://example.com");
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kContextualCueingV2,
+        {{"ContextualCueingV2MaxDismissBackoffTime", "-1h"}});
+    std::unique_ptr<ContextualCueingService> svc = CreateService();
+    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
+  }
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kContextualCueingV2, {{"ContextualCueingV2DismissBackoffTime", "-1h"}});
+    std::unique_ptr<ContextualCueingService> svc = CreateService();
+    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
+    // Large dismissal count with negative base overflows to -inf and still
+    // clamps to zero.
+    for (int i = 1; i < 1100; ++i) {
+      svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    }
+    EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
+  }
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kContextualCueingV2,
+        {{"ContextualCueingV2DismissBackoffTime", "2h"},
+         {"ContextualCueingV2DismissBackoffMultiplierBase", "-2.0"},
+         {"ContextualCueingV2MaxDismissBackoffTime", "10h"}});
+    std::unique_ptr<ContextualCueingService> svc = CreateService();
+    // Negative base clamps to 0.0: pow(0, 0) == 1 -> 2h, pow(0, >=1) == 0.
+    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    ExpectDismissBackoffDuration(svc.get(), url, base::Hours(2));
+    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
+    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
+  }
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       DismissBackoffWithSubUnitMultiplierDecaysAndRespectsCap) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2,
+      {{"ContextualCueingV2DismissBackoffTime", "4h"},
+       {"ContextualCueingV2DismissBackoffMultiplierBase", "0.5"},
+       {"ContextualCueingV2MaxDismissBackoffTime", "3h"}});
+
+  GURL url("https://example.com");
+  constexpr base::TimeDelta expected_backoffs[] = {
+      base::Hours(3),  // 4h capped at 3h.
+      base::Hours(2),  // 4h * 0.5 = 2h.
+      base::Hours(1),  // 4h * 0.25 = 1h.
+  };
+  for (base::TimeDelta expected : expected_backoffs) {
+    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    ExpectDismissBackoffDuration(service(), url, expected);
+  }
 }
 
 TEST_F(ContextualCueingServiceV2Test, NotEnoughTimeSinceLastClick) {

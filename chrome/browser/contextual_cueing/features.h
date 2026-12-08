@@ -51,11 +51,13 @@ extern const base::FeatureParam<int> kCueCapCountPerOrigin;
 extern const base::FeatureParam<int> kVisitedOriginsLimit;
 
 // The amount of time to wait when a nudge is dismissed following the
-// exponential back off rule. The amount of the time to back off each time can
-// be computed as: kDismissBackoffTime * (kDismissBackoffMultiplierBase ^
-// dismissCount).
+// exponential back off rule. The amount of time to back off each time is
+// computed as: min(`kMaxDismissBackoffTime`,
+//                  `kDismissBackoffTime` *
+//                      (`kDismissBackoffMultiplierBase` ^ dismissCount)).
 extern const base::FeatureParam<base::TimeDelta> kDismissBackoffTime;
 extern const base::FeatureParam<double> kDismissBackoffMultiplierBase;
+extern const base::FeatureParam<base::TimeDelta> kMaxDismissBackoffTime;
 
 // The amount of time to wait when a nudge is clicked on.
 extern const base::FeatureParam<base::TimeDelta> kClickBackoffTime;
