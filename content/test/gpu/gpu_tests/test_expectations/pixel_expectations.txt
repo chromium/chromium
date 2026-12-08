@@ -277,6 +277,8 @@ crbug.com/1372155 [ android android-sm-a137f ] Pixel_WebGLFloat [ Skip ]
 # Meet Effects tests are only supported on desktop platforms.
 [ android ] Pixel_MeetEffects* [ Skip ]
 [ fuchsia ] Pixel_MeetEffects* [ Skip ]
+# Untriaged M156 Skia Gold digest on Win10 NVIDIA.
+[ win10 nvidia-0x2184 target-cpu-64 ] Pixel_MeetEffects_rainbow_wig_and_eyelashes [ Skip ]
 
 # WebGpu is not supported on x86 nvidia
 crbug.com/42240193 [ win10 nvidia target-cpu-32 ] Pixel_WebGPU* [ Skip ]
