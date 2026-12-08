@@ -726,7 +726,7 @@
   {
     "name": "android-xr-immersive-player",
     "owners": [ "gurmeetk@google.com", "mondello@google.com", "desiatyrikov@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 165
   },
   {
     "name": "android-yuv-overlay-even-alignment",
