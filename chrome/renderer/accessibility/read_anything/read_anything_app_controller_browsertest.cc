@@ -30,6 +30,7 @@
 #include "gin/dictionary.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/strings/grit/services_strings.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -552,19 +553,29 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   int axId;
   EXPECT_TRUE(link_dict.Get("axId", &axId));
   EXPECT_EQ(axId, 3);
-  std::string htmlId, target, title, text, textBefore, textAfter;
+  std::string htmlId, target, title, name, textBefore, textAfter;
   EXPECT_TRUE(link_dict.Get("htmlId", &htmlId));
   EXPECT_EQ(htmlId, "link-id-1");
   EXPECT_TRUE(link_dict.Get("target", &target));
   EXPECT_EQ(target, "_blank");
   EXPECT_TRUE(link_dict.Get("title", &title));
   EXPECT_EQ(title, title_text);
-  EXPECT_TRUE(link_dict.Get("text", &text));
-  EXPECT_EQ(text, link_text);
+  EXPECT_TRUE(link_dict.Get("name", &name));
+  EXPECT_EQ(name, link_text);
   EXPECT_TRUE(link_dict.Get("textBefore", &textBefore));
   EXPECT_EQ(textBefore, text_before);
   EXPECT_TRUE(link_dict.Get("textAfter", &textAfter));
   EXPECT_EQ(textAfter, text_after);
+
+  // Keys must match `AxTreeAnchorMetadata` in read_anything.d.ts, so adding or
+  // renaming a key also needs a matching change there.
+  std::vector<std::string> keys;
+  ASSERT_TRUE(gin::ConvertFromV8(
+      v8_env->isolate,
+      link_obj->GetOwnPropertyNames(v8_env->context).ToLocalChecked(), &keys));
+  EXPECT_THAT(keys,
+              testing::UnorderedElementsAre("axId", "htmlId", "target", "title",
+                                            "name", "textBefore", "textAfter"));
 }
 
 TEST_F(ReadAnythingAppControllerReadabilityTest,

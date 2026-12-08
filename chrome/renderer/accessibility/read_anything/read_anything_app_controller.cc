@@ -3091,7 +3091,7 @@ v8::Local<v8::Value> ReadAnythingAppController::GetReadabilityAnchors() const {
   }
 
   v8::Local<v8::Object> result_obj = v8::Object::New(isolate);
-  auto anchors = model_.ax_tree_anchors();
+  const auto& anchors = model_.ax_tree_anchors();
 
   for (const auto& [url, link_data_list] : anchors) {
     v8::Local<v8::Array> v8_array =
@@ -3100,6 +3100,8 @@ v8::Local<v8::Value> ReadAnythingAppController::GetReadabilityAnchors() const {
       const auto& data = link_data_list[i];
       v8::Local<v8::Object> link_obj = v8::Object::New(isolate);
       gin::Dictionary link_dict(isolate, link_obj);
+      // GetReadabilityAnchors_ReturnsCorrectMapping checks the exact key set.
+      // LINT.IfChange(AxTreeAnchorMetadata)
       link_dict.Set("axId", data.id);
 
       if (!data.html_id.empty()) {
@@ -3112,7 +3114,7 @@ v8::Local<v8::Value> ReadAnythingAppController::GetReadabilityAnchors() const {
         link_dict.Set("title", data.title);
       }
       if (!data.name.empty()) {
-        link_dict.Set("text", data.name);
+        link_dict.Set("name", data.name);
       }
       if (!data.text_before.empty()) {
         link_dict.Set("textBefore", data.text_before);
@@ -3120,6 +3122,7 @@ v8::Local<v8::Value> ReadAnythingAppController::GetReadabilityAnchors() const {
       if (!data.text_after.empty()) {
         link_dict.Set("textAfter", data.text_after);
       }
+      // LINT.ThenChange(//chrome/browser/resources/side_panel/read_anything/app/read_anything.d.ts:AxTreeAnchorMetadata)
 
       v8_array->Set(context, static_cast<uint32_t>(i), link_obj).Check();
     }

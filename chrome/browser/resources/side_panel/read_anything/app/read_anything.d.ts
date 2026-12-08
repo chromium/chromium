@@ -16,6 +16,7 @@ interface Element {
   setHTML(html: string, options?: SetHtmlOptions): void;
 }
 
+// LINT.IfChange(AxTreeAnchorMetadata)
 interface AxTreeAnchorMetadata {
   axId: number;
   htmlId?: string;
@@ -25,6 +26,7 @@ interface AxTreeAnchorMetadata {
   textBefore?: string;
   textAfter?: string;
 }
+// LINT.ThenChange(//chrome/renderer/accessibility/read_anything/read_anything_app_controller.cc:AxTreeAnchorMetadata)
 
 // Information about content on the original page, used for capturing
 // differences in types of content on the original page and on the distilled
