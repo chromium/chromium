@@ -522,6 +522,7 @@ try/chromeos-js-coverage-rel
 try/chromeos-libfuzzer-asan-rel
 try/chromeos-x64-libfuzzer-asan-rel-tests
 try/compile-size
+try/crowbar-verifier-linux-amd64
 try/fuchsia-angle-try
 try/fuchsia-arm64-cast-receiver-rel
 try/fuchsia-binary-size

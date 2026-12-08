@@ -1141,6 +1141,14 @@ as required builders.
   Location filters:
   * [`//.*\.(js|ts)`](https://cs.chromium.org/search?q=+file:.*\.(js|ts))
 
+* [crowbar-verifier-linux-amd64](https://ci.chromium.org/p/chromium/builders/try/crowbar-verifier-linux-amd64) ([definition](https://cs.chromium.org/search?q=+file:/try/.*\.star$+""crowbar-verifier-linux-amd64""))
+  * Experiment percentage: 100.0
+
+  Location filters:
+  * [`//(?:.+/)?crowbar\.txtpb`](https://cs.chromium.org/search?q=+file:(?:.+/)?crowbar\.txtpb)
+  * [`//(?:.+/)?copy\.bara\.sky`](https://cs.chromium.org/search?q=+file:(?:.+/)?copy\.bara\.sky)
+  * [`//(?:.+/)?setup-hook\.star`](https://cs.chromium.org/search?q=+file:(?:.+/)?setup-hook\.star)
+
 * [ios-simulator-exp](https://ci.chromium.org/p/chromium/builders/try/ios-simulator-exp) ([definition](https://cs.chromium.org/search?q=+file:/try/.*\.star$+""ios-simulator-exp""))
   * Experiment percentage: 5.0
 
