@@ -886,6 +886,7 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
     // Aggregation needs to happen before generating hit test for the unified
     // desktop display. After this point skip drawing anything for real.
     client_->DisplayWillDrawAndSwap(false, &frame.render_pass_list);
+    last_draw_skipped_swap_ = true;
     return true;
   }
 
@@ -972,6 +973,7 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
   }
 
   bool should_swap = !disable_swap_until_resize_ && should_draw && size_matches;
+  last_draw_skipped_swap_ = !should_swap;
   if (should_swap) {
     PresentationGroupTiming& presentation_group_timing =
         pending_presentation_group_timings_.emplace_back();
@@ -1419,6 +1421,11 @@ void Display::AddChildWindowToBrowser(gpu::SurfaceHandle child_window) {
 
 void Display::DidFinishFrame(const BeginFrameId& frame_id,
                              DisplaySchedulerDrawResult result) {
+  // A draw that did not swap presents nothing, so it is not a drawn frame.
+  const bool skipped_swap = std::exchange(last_draw_skipped_swap_, false);
+  if (result == DisplaySchedulerDrawResult::kDrawn && skipped_swap) {
+    result = DisplaySchedulerDrawResult::kDidNotDraw;
+  }
   for (auto& observer : observers_)
     observer.OnDisplayDidFinishFrame(frame_id, result);
 

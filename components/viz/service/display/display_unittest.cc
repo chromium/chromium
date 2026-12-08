@@ -179,6 +179,21 @@ void CopyCallback(bool* called,
   std::move(finished).Run();
 }
 
+// Records the result Display::DidFinishFrame() reports to observers.
+class FinishedFrameRecorder : public DisplayObserver {
+ public:
+  void OnDisplayDidFinishFrame(const BeginFrameId& frame_id,
+                               DisplaySchedulerDrawResult result) override {
+    result_ = result;
+  }
+  void OnDisplayDestroyed() override {}
+
+  DisplaySchedulerDrawResult result() const { return result_; }
+
+ private:
+  DisplaySchedulerDrawResult result_ = DisplaySchedulerDrawResult::kDidNotDraw;
+};
+
 }  // namespace
 
 class DisplayTest : public testing::Test {
@@ -325,6 +340,8 @@ TEST_F(DisplayTest, DisplayDamaged) {
   settings.partial_swap_enabled = true;
   SetUpSoftwareDisplay(settings);
   display_->Initialize(client_.get(), manager_.surface_manager());
+  FinishedFrameRecorder finished_frame_recorder;
+  display_->AddObserver(&finished_frame_recorder);
 
   gfx::ColorSpace color_space_1 = gfx::ColorSpace::CreateXYZD50();
   gfx::ColorSpace color_space_2 = gfx::ColorSpace::CreateSRGBLinear();
@@ -355,6 +372,9 @@ TEST_F(DisplayTest, DisplayDamaged) {
   DrawAndSwapParams params1;
   params1.expected_display_time = base::TimeTicks::Now();
   display_->DrawAndSwap(params1);
+  display_->DidFinishFrame(BeginFrameId(), DisplaySchedulerDrawResult::kDrawn);
+  EXPECT_EQ(DisplaySchedulerDrawResult::kDrawn,
+            finished_frame_recorder.result());
   EXPECT_EQ(color_space_1, output_surface_->last_reshape_color_space());
   EXPECT_TRUE(scheduler_->swapped());
   EXPECT_EQ(1u, output_surface_->num_sent_frames());
@@ -439,6 +459,12 @@ TEST_F(DisplayTest, DisplayDamaged) {
     display_->DrawAndSwap(params4);
     EXPECT_TRUE(scheduler_->swapped());
     EXPECT_EQ(3u, output_surface_->num_sent_frames());
+    // The draw aggregated a frame but did not swap it, so observers must not
+    // be told that a frame was drawn.
+    display_->DidFinishFrame(BeginFrameId(),
+                             DisplaySchedulerDrawResult::kDrawn);
+    EXPECT_EQ(DisplaySchedulerDrawResult::kDidNotDraw,
+              finished_frame_recorder.result());
   }
 
   // Pass is wrong size so shouldn't be swapped. However, damage should
@@ -575,6 +601,7 @@ TEST_F(DisplayTest, DisplayDamaged) {
               software_output_device_->damage_rect());
     EXPECT_EQ(0u, output_surface_->last_sent_frame()->latency_info.size());
   }
+  display_->RemoveObserver(&finished_frame_recorder);
 }
 
 // Verifies latency info is stored only up to a limit if a swap fails.

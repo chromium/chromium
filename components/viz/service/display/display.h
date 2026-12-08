@@ -371,6 +371,9 @@ class VIZ_SERVICE_EXPORT Display : public DisplaySchedulerClient,
       pending_presentation_group_timings_;
 
   bool disable_swap_until_resize_ = true;
+  // Set by DrawAndSwap() when it aggregated a frame but did not swap it.
+  // Consumed by DidFinishFrame().
+  bool last_draw_skipped_swap_ = false;
 
   int pending_swaps_ = 0;
 
