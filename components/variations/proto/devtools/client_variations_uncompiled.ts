@@ -13,6 +13,8 @@ const TRIGGER_VARIATION_IDS_COMMENT =
     'server-side behavior. These are reported for analysis *and* directly ' +
     'affect server-side behavior.';
 
+const MAX_HEADER_LENGTH = 16 * 1024;
+
 /**
  * Parses a base64-serialized ClientVariations proto into a human-readable format.
  * @param data The base64-serialized ClientVariations proto contents, e.g.
@@ -22,7 +24,7 @@ export function parseClientVariations(data: string): {
   variationIds: number[],
   triggerVariationIds: number[],
 } {
-  if (data === '') {
+  if (data === '' || data.length > MAX_HEADER_LENGTH) {
     return {
       variationIds: [],
       triggerVariationIds: [],
