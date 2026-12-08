@@ -260,6 +260,9 @@ public interface Tab extends TabLifecycle {
     /** Returns whether the {@link Tab} is currently showing an error page. */
     boolean isShowingErrorPage();
 
+    /** Returns whether the renderer for this {@link Tab} is currently unresponsive. */
+    boolean isRendererUnresponsive();
+
     /**
      * Returns true iff the tab has neither a live {@link WebContents} nor a native page. This is
      * the case:

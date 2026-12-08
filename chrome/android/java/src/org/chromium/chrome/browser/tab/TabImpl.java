@@ -2204,8 +2204,8 @@ class TabImpl implements Tab {
 
     //////////////
 
-    /** Returns whether the renderer is currently unresponsive. */
-    boolean isRendererUnresponsive() {
+    @Override
+    public boolean isRendererUnresponsive() {
         return mIsRendererUnresponsive;
     }
 

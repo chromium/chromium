@@ -700,26 +700,18 @@ public class CustomTabDelegateFactory implements TabDelegateFactory {
 
     @Override
     public BrowserControlsVisibilityDelegate createBrowserControlsVisibilityDelegate(Tab tab) {
-        TabStateBrowserControlsVisibilityDelegate tabDelegate =
-                new TabStateBrowserControlsVisibilityDelegate(tab) {
-                    @Override
-                    protected int calculateVisibilityConstraints() {
-                        @BrowserControlsState
-                        int constraints = super.calculateVisibilityConstraints();
-                        if (constraints == BrowserControlsState.BOTH
-                                && !mShouldHideBrowserControls) {
-                            return BrowserControlsState.SHOWN;
-                        }
-                        return constraints;
-                    }
-                };
-
+        ComposedBrowserControlsVisibilityDelegate composed =
+                new ComposedBrowserControlsVisibilityDelegate(
+                        TabStateBrowserControlsVisibilityDelegate.from(tab));
+        if (!mShouldHideBrowserControls) {
+            composed.addDelegate(new BrowserControlsVisibilityDelegate(BrowserControlsState.SHOWN));
+        }
         // mBrowserStateVisibilityDelegate == null for background tabs for which
         // fullscreen state info from BrowserStateVisibilityDelegate is not available.
-        return mBrowserStateVisibilityDelegate == null
-                ? tabDelegate
-                : new ComposedBrowserControlsVisibilityDelegate(
-                        tabDelegate, mBrowserStateVisibilityDelegate);
+        if (mBrowserStateVisibilityDelegate != null) {
+            composed.addDelegate(mBrowserStateVisibilityDelegate);
+        }
+        return composed;
     }
 
     @Override

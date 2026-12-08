@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.customtabs;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -43,6 +44,7 @@ import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTask;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
@@ -57,7 +59,10 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.init.ChromeActivityNativeDelegate;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabWebContentsDelegateAndroid;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -66,9 +71,15 @@ import org.chromium.chrome.browser.ui.ExclusiveAccessManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
 import org.chromium.components.browser_ui.util.BrowserControlsVisibilityDelegate;
+import org.chromium.components.security_state.SecurityStateModel;
+import org.chromium.components.security_state.SecurityStateModelJni;
 import org.chromium.components.webapps.WebApkDistributor;
+import org.chromium.content_public.browser.NavigationHandle;
+import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.test.util.NavigationHandleTestBuilder;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
+import org.chromium.url.JUnitTestGURLs;
 import org.chromium.webapk.lib.common.WebApkConstants;
 
 import java.lang.ref.WeakReference;
@@ -191,30 +202,35 @@ public class CustomTabDelegateFactoryUnitTest {
         return delegate;
     }
 
+    private CustomTabDelegateFactory buildFactory(
+            @ActivityType int activityType,
+            BrowserControlsVisibilityDelegate browserStateVisibilityDelegate) {
+        return new CustomTabDelegateFactory(
+                mActivity,
+                mIntentDataProvider,
+                browserStateVisibilityDelegate,
+                mVerifier,
+                mock(ChromeActivityNativeDelegate.class),
+                mock(BrowserControlsStateProvider.class),
+                mock(FullscreenManager.class),
+                mock(TabCreatorManager.class),
+                () -> mTabModelSelector,
+                SupplierUtils.ofNull(),
+                SupplierUtils.ofNull(),
+                SupplierUtils.ofNull(),
+                SupplierUtils.ofNull(),
+                activityType,
+                () -> mock(BottomSheetController.class),
+                mock(AuthTabVerifier.class),
+                mock(BrowserControlsManager.class),
+                SupplierUtils.of(/* value= */ false),
+                SupplierUtils.of(/* value= */ false),
+                mock(ExclusiveAccessManager.class),
+                mock(DesktopWindowStateManager.class));
+    }
+
     private void createFactory(@ActivityType int activityType) {
-        mFactory =
-                new CustomTabDelegateFactory(
-                        mActivity,
-                        mIntentDataProvider,
-                        new BrowserControlsVisibilityDelegate(),
-                        mVerifier,
-                        mock(ChromeActivityNativeDelegate.class),
-                        mock(BrowserControlsStateProvider.class),
-                        mock(FullscreenManager.class),
-                        mock(TabCreatorManager.class),
-                        () -> mTabModelSelector,
-                        SupplierUtils.ofNull(),
-                        SupplierUtils.ofNull(),
-                        SupplierUtils.ofNull(),
-                        SupplierUtils.ofNull(),
-                        activityType,
-                        () -> mock(BottomSheetController.class),
-                        mock(AuthTabVerifier.class),
-                        mock(BrowserControlsManager.class),
-                        SupplierUtils.of(/* value= */ false),
-                        SupplierUtils.of(/* value= */ false),
-                        mock(ExclusiveAccessManager.class),
-                        mock(DesktopWindowStateManager.class));
+        mFactory = buildFactory(activityType, new BrowserControlsVisibilityDelegate());
     }
 
     @Test
@@ -523,5 +539,102 @@ public class CustomTabDelegateFactoryUnitTest {
                 createNavigationDelegate(ActivityType.WEB_APK, TEST_WEBAPK_PACKAGE_NAME);
         Assert.assertTrue(delegate.isUrlInPwaScope(new GURL(inScopeUrl)));
         Assert.assertFalse(delegate.isUrlInPwaScope(new GURL(outOfScopeUrl)));
+    }
+
+    /**
+     * Test helper: creates a visible {@link MockTab} with a stubbed {@link WebContents} and {@link
+     * SecurityStateModel} so the tab's browser controls visibility delegate can initialize.
+     */
+    private MockTab createTabWithWebContents() {
+        SecurityStateModelJni.setInstanceForTesting(mock(SecurityStateModel.Natives.class));
+        WebContents webContents = mock(WebContents.class);
+        doAnswer(invocation -> mock((Class<?>) invocation.getArgument(0)))
+                .when(webContents)
+                .getOrSetUserData(any(), any());
+        when(webContents.getVisibleUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
+        when(webContents.getLastCommittedUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
+
+        MockTab tab =
+                new MockTab(1, mock(Profile.class)) {
+                    @Override
+                    public boolean isHidden() {
+                        return false;
+                    }
+                };
+        tab.setUrl(JUnitTestGURLs.BLUE_1);
+        tab.setWebContentsOverrideForTesting(webContents);
+        return tab;
+    }
+
+    @Test
+    public void testCreateBrowserControlsVisibilityDelegate_urlBarHidingDisabled() {
+        MockTab tab = createTabWithWebContents();
+        BrowserControlsVisibilityDelegate browserStateDelegate =
+                new BrowserControlsVisibilityDelegate(BrowserControlsState.BOTH);
+        when(mIntentDataProvider.shouldEnableUrlBarHiding()).thenReturn(false);
+        CustomTabDelegateFactory factory =
+                buildFactory(ActivityType.CUSTOM_TAB, browserStateDelegate);
+
+        BrowserControlsVisibilityDelegate delegate =
+                factory.createBrowserControlsVisibilityDelegate(tab);
+
+        // !mShouldHideBrowserControls forces SHOWN when both tab and browser state allow BOTH.
+        Assert.assertEquals(BrowserControlsState.SHOWN, (int) delegate.get());
+
+        // HIDDEN (e.g. fullscreen) from browserStateDelegate still overrides SHOWN.
+        browserStateDelegate.set(BrowserControlsState.HIDDEN);
+        Assert.assertEquals(BrowserControlsState.HIDDEN, (int) delegate.get());
+    }
+
+    @Test
+    public void testCreateBrowserControlsVisibilityDelegate_urlBarHidingEnabled() {
+        MockTab tab = createTabWithWebContents();
+        BrowserControlsVisibilityDelegate browserStateDelegate =
+                new BrowserControlsVisibilityDelegate(BrowserControlsState.BOTH);
+        when(mIntentDataProvider.shouldEnableUrlBarHiding()).thenReturn(true);
+        CustomTabDelegateFactory factory =
+                buildFactory(ActivityType.CUSTOM_TAB, browserStateDelegate);
+
+        BrowserControlsVisibilityDelegate delegate =
+                factory.createBrowserControlsVisibilityDelegate(tab);
+
+        Assert.assertEquals(BrowserControlsState.BOTH, (int) delegate.get());
+
+        NavigationHandle navigation =
+                new NavigationHandleTestBuilder(JUnitTestGURLs.RED_1).setNavigationId(1L).build();
+        for (TabObserver observer : tab.getObservers()) {
+            observer.onDidStartNavigationInPrimaryMainFrame(tab, navigation);
+        }
+        Assert.assertEquals(BrowserControlsState.SHOWN, (int) delegate.get());
+    }
+
+    @Test
+    public void testCreateBrowserControlsVisibilityDelegate_createEmpty() {
+        MockTab tab = createTabWithWebContents();
+        CustomTabDelegateFactory emptyFactory = CustomTabDelegateFactory.createEmpty();
+
+        BrowserControlsVisibilityDelegate emptyDelegate =
+                emptyFactory.createBrowserControlsVisibilityDelegate(tab);
+        Assert.assertEquals(BrowserControlsState.SHOWN, (int) emptyDelegate.get());
+        int observerCountAfterEmpty = tab.getObservers().size();
+
+        // Start a navigation while the tab uses createEmpty() (e.g., a spare/hidden tab).
+        NavigationHandle navigation =
+                new NavigationHandleTestBuilder(JUnitTestGURLs.RED_1).setNavigationId(1L).build();
+        for (TabObserver observer : tab.getObservers()) {
+            observer.onDidStartNavigationInPrimaryMainFrame(tab, navigation);
+        }
+
+        // Replacing with an active CustomTabDelegateFactory must reuse the Tab-scoped delegate
+        // initialized by createEmpty() and keep the pending-navigation SHOWN lock.
+        when(mIntentDataProvider.shouldEnableUrlBarHiding()).thenReturn(true);
+        CustomTabDelegateFactory activeFactory =
+                buildFactory(
+                        ActivityType.CUSTOM_TAB,
+                        new BrowserControlsVisibilityDelegate(BrowserControlsState.BOTH));
+        BrowserControlsVisibilityDelegate activeDelegate =
+                activeFactory.createBrowserControlsVisibilityDelegate(tab);
+        Assert.assertEquals(BrowserControlsState.SHOWN, (int) activeDelegate.get());
+        Assert.assertEquals(observerCountAfterEmpty, tab.getObservers().size());
     }
 }

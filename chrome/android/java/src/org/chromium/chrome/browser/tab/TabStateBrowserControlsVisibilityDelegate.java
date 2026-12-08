@@ -16,6 +16,8 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.UserData;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -45,11 +47,17 @@ import java.util.Set;
 /**
  * Determines the desired visibility of the browser controls based on the current state of a given
  * tab.
+ *
+ * <p>Scoped to a single instance per {@link Tab} via {@link UserData} ({@link #from(Tab)}).
+ * Delegate factories should compose this delegate rather than subclassing it so tab-scoped state is
+ * preserved across reparenting.
  */
 @NullMarked
-public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVisibilityDelegate
-        implements ImeEventObserver {
-    protected static final int MSG_ID_ENABLE_FULLSCREEN_AFTER_LOAD = 1;
+public final class TabStateBrowserControlsVisibilityDelegate
+        extends BrowserControlsVisibilityDelegate implements ImeEventObserver, UserData {
+    private static final Class<TabStateBrowserControlsVisibilityDelegate> USER_DATA_KEY =
+            TabStateBrowserControlsVisibilityDelegate.class;
+    private static final int MSG_ID_ENABLE_FULLSCREEN_AFTER_LOAD = 1;
     private static final int MSG_ID_SHOW_CONTROLS_ON_SLOW_LOAD = 2;
 
     /** The maximum amount of time to wait for a page to load before entering fullscreen. */
@@ -59,7 +67,8 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
 
     private static boolean sDisableLoadingCheck;
 
-    protected final TabImpl mTab;
+    private final Tab mTab;
+    private final TabObserver mTabObserver;
     private @Nullable WebContents mWebContents;
 
     private boolean mIsFullscreenWaitingForLoad;
@@ -90,13 +99,25 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
             };
 
     /**
-     * Basic constructor.
-     *
-     * @param tab The associated {@link Tab}.
+     * Returns the {@link TabStateBrowserControlsVisibilityDelegate} for {@code tab}, creating and
+     * attaching one to its {@link UserDataHost} if not already present.
      */
-    public TabStateBrowserControlsVisibilityDelegate(Tab tab) {
-        mTab = (TabImpl) tab;
-        mTab.addObserver(
+    public static TabStateBrowserControlsVisibilityDelegate from(Tab tab) {
+        assert !tab.isDestroyed();
+        UserDataHost host = tab.getUserDataHost();
+        TabStateBrowserControlsVisibilityDelegate delegate = host.getUserData(USER_DATA_KEY);
+        if (delegate == null) {
+            delegate =
+                    host.setUserData(
+                            USER_DATA_KEY, new TabStateBrowserControlsVisibilityDelegate(tab));
+        }
+        return delegate;
+    }
+
+    /** Use {@link #from(Tab)} to retrieve or create the delegate for a {@link Tab}. */
+    private TabStateBrowserControlsVisibilityDelegate(Tab tab) {
+        mTab = tab;
+        mTabObserver =
                 new TabObserver() {
                     @Override
                     public void onContentChanged(Tab tab) {
@@ -199,16 +220,32 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
 
                     @Override
                     public void onDestroyed(Tab tab) {
-                        // Remove pending handler actions to prevent memory leaks.
-                        mHandler.removeCallbacksAndMessages(null);
+                        destroy();
                     }
-                });
+                };
+        mTab.addObserver(mTabObserver);
         onWebContentsUpdated(mTab.getWebContents());
         updateVisibilityConstraints();
     }
 
+    @Override
+    public void destroy() {
+        mHandler.removeCallbacksAndMessages(null);
+        mTab.removeObserver(mTabObserver);
+        detachImeObserver();
+        mWebContents = null;
+    }
+
+    private void detachImeObserver() {
+        if (mWebContents != null && !mWebContents.isDestroyed()) {
+            ImeAdapter adapter = ImeAdapter.fromWebContents(mWebContents);
+            if (adapter != null) adapter.removeEventObserver(this);
+        }
+    }
+
     private void onWebContentsUpdated(@Nullable WebContents contents) {
         if (mWebContents == contents) return;
+        detachImeObserver();
         mWebContents = contents;
         lockKeptHiddenNavigations();
 
@@ -425,14 +462,17 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
     }
 
     /** Returns the constraints that determine the visibility of the browser controls. */
-    protected @BrowserControlsState int calculateVisibilityConstraints() {
+    @VisibleForTesting
+    @BrowserControlsState
+    int calculateVisibilityConstraints() {
         return enableHidingBrowserControls()
                 ? BrowserControlsState.BOTH
                 : BrowserControlsState.SHOWN;
     }
 
     /** Updates the browser controls visibility constraints based on the current configuration. */
-    protected void updateVisibilityConstraints() {
+    @VisibleForTesting
+    void updateVisibilityConstraints() {
         set(calculateVisibilityConstraints());
     }
 

@@ -203,7 +203,7 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
     @Override
     public BrowserControlsVisibilityDelegate createBrowserControlsVisibilityDelegate(Tab tab) {
         return new ComposedBrowserControlsVisibilityDelegate(
-                new TabStateBrowserControlsVisibilityDelegate(tab),
+                TabStateBrowserControlsVisibilityDelegate.from(tab),
                 mAppBrowserControlsVisibilityDelegate);
     }
 
