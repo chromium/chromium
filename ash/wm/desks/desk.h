@@ -18,7 +18,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/uuid.h"
-#include "chromeos/ash/services/coral/public/mojom/coral_service.mojom.h"
+#include "chromeos/ash/services/coral/public/mojom/coral_service.mojom-forward.h"
 #include "ui/aura/window_observer.h"
 
 namespace ash {
@@ -155,9 +155,7 @@ class ASH_EXPORT Desk {
   }
 
   void set_tab_app_entities(
-      std::vector<coral::mojom::EntityPtr> tab_app_entities) {
-    tab_app_entities_ = std::move(tab_app_entities);
-  }
+      std::vector<coral::mojom::EntityPtr> tab_app_entities);
   const std::vector<coral::mojom::EntityPtr>& tab_app_entities() const {
     return tab_app_entities_;
   }

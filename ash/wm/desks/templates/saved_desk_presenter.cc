@@ -36,6 +36,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/default_tick_clock.h"
 #include "base/time/time.h"
+#include "chromeos/ash/services/coral/public/mojom/coral_service.mojom.h"
 #include "third_party/re2/src/re2/re2.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/display/screen.h"

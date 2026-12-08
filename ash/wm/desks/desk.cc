@@ -31,6 +31,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/stringprintf.h"
+#include "chromeos/ash/services/coral/public/mojom/coral_service.mojom.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
 #include "ui/aura/client/aura_constants.h"
@@ -278,6 +279,11 @@ void Desk::SetWeeklyActiveDesks(int weekly_active_desks) {
 // static
 int Desk::GetWeeklyActiveDesks() {
   return g_weekly_active_desks;
+}
+
+void Desk::set_tab_app_entities(
+    std::vector<coral::mojom::EntityPtr> tab_app_entities) {
+  tab_app_entities_ = std::move(tab_app_entities);
 }
 
 void Desk::AddObserver(Observer* observer) {
