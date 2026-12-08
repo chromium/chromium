@@ -238,6 +238,7 @@ chromium-metrics-reviews@google.com.
       label="(Deprecated) Add new profile from the sync flow (to avoid data
              clash)"/>
   <int value="7" label="Add new signed-in profile from the Profile picker"/>
+  <int value="8" label="Add new profile from Smart Account Switching"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/profiles/profile_metrics.h:ProfileAddNewUser) -->

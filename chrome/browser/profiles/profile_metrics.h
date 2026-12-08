@@ -45,7 +45,9 @@ class ProfileMetrics {
     // DEPRECATED: ADD_NEW_USER_SYNC_FLOW = 6,
     // User adds new signed-in profile from Profile Picker
     ADD_NEW_PROFILE_PICKER_SIGNED_IN = 7,
-    kMaxValue = ADD_NEW_PROFILE_PICKER_SIGNED_IN
+    // Created by the desktop Smart Account Switching promo
+    ADD_NEW_PROFILE_ACCOUNT_SWITCHING = 8,
+    kMaxValue = ADD_NEW_PROFILE_ACCOUNT_SWITCHING
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/profile/enums.xml:ProfileAddNewUser)
 

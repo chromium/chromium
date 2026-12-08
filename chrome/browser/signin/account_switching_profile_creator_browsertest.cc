@@ -13,6 +13,7 @@
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/sync/sync_service_factory.h"
@@ -215,6 +216,11 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   histogram_tester.ExpectTotalCount("Signin.Intercept.FRE.Event", 0);
   histogram_tester.ExpectUniqueSample("Signin.AccountSwitchingPromo.FRE.Event",
                                       /* kStart */ 0, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Profile.AddNewUser", ProfileMetrics::ADD_NEW_PROFILE_ACCOUNT_SWITCHING,
+      1);
+  histogram_tester.ExpectUniqueSample("Profile.NetUserCount",
+                                      /* ADD_NEW_USER */ 0, 1);
 }
 
 // Creates a new signed-in profile, applies a default profile color and shows
@@ -321,6 +327,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
 // Invalid or missing refresh token fails asynchronously with null pointers.
 IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
                        MissingRefreshTokenFailsAsynchronously) {
+  base::HistogramTester histogram_tester;
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
   StartAccountSwitchingProfileCreation(
       GetProfile(), CoreAccountId::FromGaiaId(GaiaId("missing_gaia")),
@@ -331,6 +338,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   AccountSwitchingProfileCreationResult result = result_future.Get();
   EXPECT_EQ(result.new_profile.get(), nullptr);
   EXPECT_EQ(result.new_browser.get(), nullptr);
+  histogram_tester.ExpectTotalCount("Profile.AddNewUser", 0);
+  histogram_tester.ExpectTotalCount("Profile.NetUserCount", 0);
 }
 
 // Passing `source_profile`'s own primary account fails asynchronously without

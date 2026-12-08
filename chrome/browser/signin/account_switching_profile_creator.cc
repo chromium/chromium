@@ -23,6 +23,7 @@
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_manager_observer.h"
+#include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
@@ -149,6 +150,8 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
     }
 
     CHECK(new_profile->IsRegularProfile());
+    ProfileMetrics::LogProfileAddNewUser(
+        ProfileMetrics::ADD_NEW_PROFILE_ACCOUNT_SWITCHING);
     new_profile_ = new_profile->GetWeakPtr();
     profile_observation_.Observe(new_profile);
 
