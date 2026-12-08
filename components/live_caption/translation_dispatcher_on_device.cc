@@ -226,6 +226,7 @@ void TranslationDispatcherOnDevice::OnTranslationCreated(
         ToOnDeviceTranslationErrorReason(translator.error()));
     return;
   }
+  creation_in_progress_ = false;
   source_language_ = source_language;
   target_language_ = target_language;
   translator_.Bind(std::move(translator.value()));

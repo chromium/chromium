@@ -4,10 +4,17 @@
 
 #include "components/live_caption/translation_dispatcher_on_device.h"
 
+#include <utility>
+
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/test_future.h"
 #include "components/on_device_translation/service_controller.h"
 #include "components/on_device_translation/test/fake_installer.h"
 #include "components/on_device_translation/test/fake_translator.h"
@@ -288,6 +295,67 @@ TEST_F(TranslationDispatcherOnDeviceTest,
     histogram_tester.ExpectUniqueSample(
         "Accessibility.LiveTranslate.OnDeviceTranslation.ErrorReason",
         expected_reason, 1);
+  }
+}
+
+// Regression test for crbug.com/573614372. After a translator has been created,
+// a request for a different language pair must create a new translator instead
+// of being queued behind a creation that has already completed.
+TEST_F(TranslationDispatcherOnDeviceTest,
+       GetTranslationAfterLanguagePairChange) {
+  static constexpr std::pair<const char*, const char*> kLanguagePairs[] = {
+      {"de-DE", "en"}, {"fr-FR", "en"}, {"fr-FR", "ru"}, {"en-US", "ru"}};
+
+  auto mock_service_controller =
+      std::make_unique<MockOnDeviceTranslationServiceController>();
+  for (const auto& [source_language, target_language] : kLanguagePairs) {
+    EXPECT_CALL(*mock_service_controller,
+                CanTranslate(source_language, target_language, _))
+        .WillOnce(base::test::RunOnceCallback<2>(
+            OnDeviceTranslationController::CanTranslateResult::kReadily));
+    EXPECT_CALL(*mock_service_controller,
+                CreateTranslator(source_language, target_language, _))
+        .WillOnce([this](const std::string& source_lang,
+                         const std::string& target_lang,
+                         OnDeviceTranslationController::CreateTranslatorCallback
+                             callback) {
+          mojo::PendingRemote<on_device_translation::mojom::OnDeviceTranslator>
+              remote;
+          fake_translator_ =
+              std::make_unique<on_device_translation::FakeTranslator>(
+                  remote.InitWithNewPipeAndPassReceiver());
+          // Reply asynchronously so that requests can queue.
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE,
+              base::BindOnce(std::move(callback), std::move(remote)));
+        });
+  }
+  std::unique_ptr<TranslationDispatcherOnDevice> dispatcher =
+      CreateTranslationDispatcher(std::move(mock_service_controller));
+
+  for (const auto& [source_language, target_language] : kLanguagePairs) {
+    SCOPED_TRACE(testing::Message()
+                 << source_language << " -> " << target_language);
+    base::test::TestFuture<TranslateEvent> future;
+    base::test::TestFuture<TranslateEvent> queued_future;
+    dispatcher->GetTranslation("Hello world", source_language, target_language,
+                               future.GetCallback<const TranslateEvent&>());
+    dispatcher->GetTranslation(
+        "Bye", source_language, target_language,
+        queued_future.GetCallback<const TranslateEvent&>());
+    ASSERT_TRUE(future.Wait());
+    EXPECT_THAT(future.Get(), base::test::ValueIs("Hola mundo"));
+    ASSERT_TRUE(queued_future.Wait());
+    EXPECT_THAT(queued_future.Get(), base::test::ValueIs("Translated: Bye"));
+
+    // Subsequent requests for the same language pair must reuse the bound
+    // translator rather than calling CanTranslate or CreateTranslator again.
+    base::test::TestFuture<TranslateEvent> reuse_future;
+    dispatcher->GetTranslation(
+        "Again", source_language, target_language,
+        reuse_future.GetCallback<const TranslateEvent&>());
+    ASSERT_TRUE(reuse_future.Wait());
+    EXPECT_THAT(reuse_future.Get(), base::test::ValueIs("Translated: Again"));
   }
 }
 
