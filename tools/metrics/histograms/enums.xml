@@ -25224,13 +25224,6 @@ Called by update_net_error_codes.py.-->
 
 <!-- LINT.ThenChange(//content/browser/preloading/prefetch/prefetch_status.h:PrefetchStatus) -->
 
-<enum name="PrefetchRedirectNetworkContextTransition">
-  <int value="0" label="Stayed in Default network context"/>
-  <int value="1" label="Switched from Default to Isolated network context"/>
-  <int value="2" label="Switched from Isolated to Default network context"/>
-  <int value="3" label="Stayed in Isolated network context"/>
-</enum>
-
 <enum name="PrefetchRedirectResult">
   <int value="0" label="Success, Redirect followed"/>
   <int value="1" label="Failed, Null prefetch"/>

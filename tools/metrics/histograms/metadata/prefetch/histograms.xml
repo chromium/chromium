@@ -1105,18 +1105,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="PrefetchProxy.Redirect.NetworkContextStateTransition"
-    enum="PrefetchRedirectNetworkContextTransition" expires_after="2025-05-11">
-  <owner>kouhei@chromium.org</owner>
-  <owner>chrome-loading@chromium.org</owner>
-  <summary>
-    The network context transition required to handle a redirect while
-    prefetching. Prefetches require an isolated network context if user data
-    cannot be included in the prefetch. Otherwise the prefetch is made in the
-    default network context. This histogram is recorded for every redirect.
-  </summary>
-</histogram>
-
 <histogram name="PrefetchProxy.Redirect.Result" enum="PrefetchRedirectResult"
     expires_after="2027-02-07">
   <owner>kouhei@chromium.org</owner>

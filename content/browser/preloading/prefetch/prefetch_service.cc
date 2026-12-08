@@ -228,31 +228,6 @@ void RecordRedirectResult(PrefetchRedirectResult result) {
   UMA_HISTOGRAM_ENUMERATION("PrefetchProxy.Redirect.Result", result);
 }
 
-void RecordRedirectNetworkContextTransition(
-    bool previous_requires_isolated_network_context,
-    bool redirect_requires_isolated_network_context) {
-  PrefetchRedirectNetworkContextTransition transition;
-  if (!previous_requires_isolated_network_context &&
-      !redirect_requires_isolated_network_context) {
-    transition = PrefetchRedirectNetworkContextTransition::kDefaultToDefault;
-  }
-  if (!previous_requires_isolated_network_context &&
-      redirect_requires_isolated_network_context) {
-    transition = PrefetchRedirectNetworkContextTransition::kDefaultToIsolated;
-  }
-  if (previous_requires_isolated_network_context &&
-      !redirect_requires_isolated_network_context) {
-    transition = PrefetchRedirectNetworkContextTransition::kIsolatedToDefault;
-  }
-  if (previous_requires_isolated_network_context &&
-      redirect_requires_isolated_network_context) {
-    transition = PrefetchRedirectNetworkContextTransition::kIsolatedToIsolated;
-  }
-
-  UMA_HISTOGRAM_ENUMERATION(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition", transition);
-}
-
 bool IsReferrerPolicySufficientlyStrict(
     const network::mojom::ReferrerPolicy& referrer_policy) {
   // https://github.com/WICG/nav-speculation/blob/main/prefetch.bs#L606
@@ -1890,12 +1865,6 @@ void PrefetchService::OnPrefetchRedirect(
        .callback = base::BindOnce(&PrefetchService::OnGotEligibilityForRedirect,
                                   weak_method_factory_.GetWeakPtr(),
                                   redirect_info, std::move(redirect_head))});
-
-  RecordRedirectNetworkContextTransition(
-      prefetch_container
-          ->IsIsolatedNetworkContextRequiredForPreviousRedirectHop(),
-      prefetch_container->request().IsIsolatedNetworkContextRequired(
-          redirect_info.new_url));
 
   if (GetInjectedEligibilityCheckForTesting()) {
     GetInjectedEligibilityCheckForTesting().Run(  // IN-TEST

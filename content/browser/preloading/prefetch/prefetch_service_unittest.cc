@@ -3203,9 +3203,6 @@ TEST_P(PrefetchServiceTest, PrefetchEligibleRedirect) {
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kSuccessRedirectFollowed, 1);
-  histogram_tester().ExpectUniqueSample(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition",
-      PrefetchRedirectNetworkContextTransition::kIsolatedToIsolated, 1);
 
   MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
                       /*use_prefetch_proxy=*/true,
@@ -3248,9 +3245,6 @@ TEST_P(PrefetchServiceTest, IneligibleRedirectCookies) {
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kFailedIneligible, 1);
-  histogram_tester().ExpectUniqueSample(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition",
-      PrefetchRedirectNetworkContextTransition::kIsolatedToIsolated, 1);
 
   ExpectPrefetchFailedBeforeResponseReceived(
       PrefetchStatus::kPrefetchFailedIneligibleRedirect,
@@ -3288,9 +3282,6 @@ TEST_P(PrefetchServiceTest, IneligibleRedirectServiceWorker) {
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kFailedIneligible, 1);
-  histogram_tester().ExpectUniqueSample(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition",
-      PrefetchRedirectNetworkContextTransition::kIsolatedToIsolated, 1);
 
   ExpectPrefetchFailedBeforeResponseReceived(
       PrefetchStatus::kPrefetchFailedIneligibleRedirect);
@@ -3319,8 +3310,6 @@ TEST_P(PrefetchServiceTest, InvalidRedirect) {
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kFailedInvalidResponseCode, 1);
-  histogram_tester().ExpectTotalCount(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition", 0);
 
   ExpectPrefetchFailedBeforeResponseReceived(
       PrefetchStatus::kPrefetchFailedInvalidRedirect);
@@ -3354,9 +3343,6 @@ TEST_P(PrefetchServiceTest, PrefetchSameOriginEligibleRedirect) {
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kSuccessRedirectFollowed, 1);
-  histogram_tester().ExpectUniqueSample(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition",
-      PrefetchRedirectNetworkContextTransition::kDefaultToDefault, 1);
 
   MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
                       /*use_prefetch_proxy=*/false,
@@ -3398,9 +3384,6 @@ TEST_P(PrefetchServiceTest,
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kFailedIneligible, 1);
-  histogram_tester().ExpectUniqueSample(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition",
-      PrefetchRedirectNetworkContextTransition::kDefaultToDefault, 1);
 
   ExpectPrefetchFailedBeforeResponseReceived(
       PrefetchStatus::kPrefetchFailedIneligibleRedirect);
@@ -3439,9 +3422,6 @@ TEST_P(PrefetchServiceTest, RedirectDefaultToIsolatedNetworkContextTransition) {
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kSuccessRedirectFollowed, 1);
-  histogram_tester().ExpectUniqueSample(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition",
-      PrefetchRedirectNetworkContextTransition::kDefaultToIsolated, 1);
 
   MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
                       /*use_prefetch_proxy=*/false,
@@ -3485,9 +3465,6 @@ TEST_P(PrefetchServiceTest,
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kSuccessRedirectFollowed, 1);
-  histogram_tester().ExpectUniqueSample(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition",
-      PrefetchRedirectNetworkContextTransition::kDefaultToIsolated, 1);
 
   MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
                       /*use_prefetch_proxy=*/false,
@@ -3532,9 +3509,6 @@ TEST_P(PrefetchServiceTest, RedirectIsolatedToDefaultNetworkContextTransition) {
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kSuccessRedirectFollowed, 1);
-  histogram_tester().ExpectUniqueSample(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition",
-      PrefetchRedirectNetworkContextTransition::kIsolatedToDefault, 1);
 
   MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
                       /*use_prefetch_proxy=*/false,
@@ -3585,9 +3559,6 @@ TEST_P(PrefetchServiceTest, RedirectNetworkContextTransitionBlockUntilHead) {
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kSuccessRedirectFollowed, 1);
-  histogram_tester().ExpectUniqueSample(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition",
-      PrefetchRedirectNetworkContextTransition::kDefaultToIsolated, 1);
 
   // Once the final response to the prefetch is received, then callback given to
   // |GetPrefetchToServe| should be run.
@@ -3637,8 +3608,6 @@ TEST_P(PrefetchServiceTest, RedirectInsufficientReferrerPolicy) {
   histogram_tester().ExpectUniqueSample(
       "PrefetchProxy.Redirect.Result",
       PrefetchRedirectResult::kFailedInsufficientReferrerPolicy, 1);
-  histogram_tester().ExpectTotalCount(
-      "PrefetchProxy.Redirect.NetworkContextStateTransition", 0);
 
   ExpectPrefetchFailedBeforeResponseReceived(
       PrefetchStatus::kPrefetchFailedInvalidRedirect);
