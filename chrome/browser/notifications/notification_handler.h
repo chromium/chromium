@@ -42,7 +42,8 @@ class NotificationHandler {
     DEFAULT_BROWSER_CHANGED = 11,
     EXTENSION_REQUEST = 12,
     GLIC_ACTOR_TASK = 13,
-    MAX = GLIC_ACTOR_TASK,
+    DEVICE_CONNECTION = 14,
+    MAX = DEVICE_CONNECTION,
   };
 
   virtual ~NotificationHandler();
