@@ -44,8 +44,10 @@ void CopyToActiveInterpolationsMap(
     ActiveInterpolationsMap& target) {
   for (const auto& interpolation : source) {
     PropertyHandle property = interpolation->GetProperty();
-    ActiveInterpolationsMap::AddResult entry =
-        target.insert(property, MakeGarbageCollected<ActiveInterpolations>());
+    ActiveInterpolationsMap::AddResult entry = target.insert(property, nullptr);
+    if (entry.is_new_entry) {
+      entry.stored_value->value = MakeGarbageCollected<ActiveInterpolations>();
+    }
     ActiveInterpolations* active_interpolations = entry.stored_value->value;
 
     // Interpolations that depend on underlying values (e.g. have a non-replace

@@ -3417,8 +3417,12 @@ const ComputedStyle& CSSAnimations::CalculateBeforeChangeStyle(
 
       for (const auto& interpolation : sample) {
         PropertyHandle handle = interpolation->GetProperty();
-        auto interpolation_map_entry = interpolations_map.insert(
-            handle, MakeGarbageCollected<ActiveInterpolations>());
+        auto interpolation_map_entry =
+            interpolations_map.insert(handle, nullptr);
+        if (interpolation_map_entry.is_new_entry) {
+          interpolation_map_entry.stored_value->value =
+              MakeGarbageCollected<ActiveInterpolations>();
+        }
         auto& active_interpolations =
             *interpolation_map_entry.stored_value->value;
         if (!interpolation->DependsOnUnderlyingValue())
