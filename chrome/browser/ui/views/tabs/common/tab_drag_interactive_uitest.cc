@@ -2781,7 +2781,7 @@ IN_PROC_BROWSER_TEST_P(HorizontalTabDragTest,
         EXPECT_EQ(GetUnpinnedContainer()->GetDraggingViewsBounds().width(),
                   expected_width);
       }),
-      ReleaseMouseAsync(), WaitForState(kDragStatePoller, false),
+      ReleaseMouse(), WaitForState(kDragStatePoller, false),
       RunScheduledLayout(), Do([this]() {
         TabGroupView* const group_view = GetTabGroupViewAt(0);
         ASSERT_NE(group_view, nullptr);
