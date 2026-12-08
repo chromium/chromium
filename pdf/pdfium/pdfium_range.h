@@ -89,6 +89,12 @@ class PDFiumRange {
   // Gets the string of characters in this range.
   std::u16string GetText() const;
 
+  // Returns the index of the first character in this range that the document
+  // draws. PDFium generates characters for spaces and line breaks that the
+  // document doesn't have, and those have no font and no origin. If the range
+  // has no drawn character, returns the index of its first character.
+  int GetFirstDrawnCharIndex() const;
+
  private:
   PDFiumPage::ScopedPageUnloadPreventer page_unload_preventer_;
 

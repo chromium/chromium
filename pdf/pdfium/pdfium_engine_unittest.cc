@@ -1576,13 +1576,13 @@ TEST_P(PDFiumEngineSelectionTest, GetWordAtPoint) {
 
   // The same position as in SelectTextWithDoubleClick.
   constexpr gfx::PointF kPosition(100, 120);
-  std::optional<PDFiumEngine::WordInfo> word =
+  std::optional<PDFiumEngine::TextInfo> word =
       engine->GetWordAtPoint(kPosition);
   ASSERT_TRUE(word);
   EXPECT_EQ(u"Goodbye", word->text);
-  EXPECT_EQ("Helvetica", word->font_name);
-  EXPECT_NEAR(21.3f, word->font_size, 0.1f);
-  EXPECT_EQ(gfx::PointF(32, 136), word->baseline_origin);
+  EXPECT_EQ("Helvetica", word->placement.font_name);
+  EXPECT_NEAR(21.3f, word->placement.font_size, 0.1f);
+  EXPECT_EQ(gfx::PointF(32, 136), word->placement.baseline_origin);
 
   // Getting the word does not select it.
   EXPECT_THAT(engine->GetSelectedText(), IsEmpty());
@@ -1591,11 +1591,12 @@ TEST_P(PDFiumEngineSelectionTest, GetWordAtPoint) {
   const std::vector<gfx::Rect> o_rects =
       engine->GetScreenRectsForCaret({0, 16});
   ASSERT_THAT(o_rects, SizeIs(1));
-  std::optional<PDFiumEngine::WordInfo> same_word =
+  std::optional<PDFiumEngine::TextInfo> same_word =
       engine->GetWordAtPoint(gfx::PointF(o_rects[0].CenterPoint()));
   ASSERT_TRUE(same_word);
   EXPECT_EQ(u"Goodbye", same_word->text);
-  EXPECT_EQ(word->baseline_origin, same_word->baseline_origin);
+  EXPECT_EQ(word->placement.baseline_origin,
+            same_word->placement.baseline_origin);
 
   // A double click selects the same word.
   SimulateMultiClick(*engine, kPosition, 2);
@@ -1615,20 +1616,95 @@ TEST_P(PDFiumEngineSelectionTest, GetWordAtPointZoomed) {
   ASSERT_TRUE(engine);
 
   constexpr gfx::PointF kPosition(100, 120);
-  std::optional<PDFiumEngine::WordInfo> word =
+  std::optional<PDFiumEngine::TextInfo> word =
       engine->GetWordAtPoint(kPosition);
   ASSERT_TRUE(word);
 
   engine->ZoomUpdated(2.0);
-  std::optional<PDFiumEngine::WordInfo> zoomed_word =
+  std::optional<PDFiumEngine::TextInfo> zoomed_word =
       engine->GetWordAtPoint(gfx::ScalePoint(kPosition, 2.0f));
   ASSERT_TRUE(zoomed_word);
   EXPECT_EQ(word->text, zoomed_word->text);
-  EXPECT_NEAR(word->font_size * 2, zoomed_word->font_size, 0.1f);
-  EXPECT_NEAR(word->baseline_origin.x() * 2, zoomed_word->baseline_origin.x(),
-              2.0f);
-  EXPECT_NEAR(word->baseline_origin.y() * 2, zoomed_word->baseline_origin.y(),
-              2.0f);
+  EXPECT_NEAR(word->placement.font_size * 2, zoomed_word->placement.font_size,
+              0.1f);
+  EXPECT_NEAR(word->placement.baseline_origin.x() * 2,
+              zoomed_word->placement.baseline_origin.x(), 2.0f);
+  EXPECT_NEAR(word->placement.baseline_origin.y() * 2,
+              zoomed_word->placement.baseline_origin.y(), 2.0f);
+}
+
+TEST_P(PDFiumEngineSelectionTest, GetSelectionPlacement) {
+  PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+
+  EXPECT_FALSE(engine->GetSelectionPlacement());
+
+  // A selected word has the placement that GetWordAtPoint() returns for it.
+  constexpr gfx::PointF kPosition(100, 120);
+  SimulateMultiClick(*engine, kPosition, 2);
+  EXPECT_EQ("Goodbye", engine->GetSelectedText());
+  std::optional<PDFiumEngine::TextPlacement> word =
+      engine->GetSelectionPlacement();
+  ASSERT_TRUE(word);
+  EXPECT_EQ("Helvetica", word->font_name);
+  EXPECT_NEAR(21.3f, word->font_size, 0.1f);
+  EXPECT_EQ(gfx::PointF(32, 136), word->baseline_origin);
+
+  // So does the line that starts with that word.
+  SimulateMultiClick(*engine, kPosition, 3);
+  EXPECT_EQ("Goodbye, world!", engine->GetSelectedText());
+  std::optional<PDFiumEngine::TextPlacement> line =
+      engine->GetSelectionPlacement();
+  ASSERT_TRUE(line);
+  EXPECT_EQ(word->baseline_origin, line->baseline_origin);
+
+  // With several lines selected, the placement is the one of the line the
+  // text starts with. That is "Hello, world!", which is in a different font
+  // and drawn below the other line.
+  engine->SelectAll();
+  EXPECT_TRUE(engine->GetSelectedText().starts_with("Hello, world!"));
+  std::optional<PDFiumEngine::TextPlacement> all =
+      engine->GetSelectionPlacement();
+  ASSERT_TRUE(all);
+  EXPECT_EQ("Times-Roman", all->font_name);
+
+  const std::vector<gfx::Rect> e_rects = engine->GetScreenRectsForCaret({0, 1});
+  ASSERT_THAT(e_rects, SizeIs(1));
+  std::optional<PDFiumEngine::TextInfo> hello =
+      engine->GetWordAtPoint(gfx::PointF(e_rects[0].CenterPoint()));
+  ASSERT_TRUE(hello);
+  EXPECT_EQ(u"Hello", hello->text);
+  EXPECT_EQ(hello->placement.baseline_origin, all->baseline_origin);
+  EXPECT_EQ(hello->placement.font_size, all->font_size);
+}
+
+TEST_P(PDFiumEngineSelectionTest, GetSelectionPlacementBackwards) {
+  PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+
+  // Select from the second page back to the first page, as in
+  // SelectTextBackwards. The selection starts on the first page, at "bye".
+  constexpr gfx::PointF kSecondPageBeginPosition(105, 420);
+  constexpr gfx::PointF kFirstPageEndPosition(85, 120);
+  EXPECT_TRUE(engine->HandleInputEvent(
+      CreateLeftClickWebMouseEventAtPosition(kSecondPageBeginPosition)));
+  EXPECT_TRUE(engine->HandleInputEvent(
+      CreateMoveWebMouseEventToPosition(kFirstPageEndPosition)));
+
+  EXPECT_TRUE(engine->GetSelectedText().starts_with("bye, world!"));
+  std::optional<PDFiumEngine::TextPlacement> selection =
+      engine->GetSelectionPlacement();
+  ASSERT_TRUE(selection);
+  EXPECT_EQ("Helvetica", selection->font_name);
+
+  // "bye" is on the same line as "Goodbye", right of its start.
+  std::optional<PDFiumEngine::TextInfo> word =
+      engine->GetWordAtPoint(gfx::PointF(100, 120));
+  ASSERT_TRUE(word);
+  EXPECT_EQ(word->placement.baseline_origin.y(),
+            selection->baseline_origin.y());
+  EXPECT_GT(selection->baseline_origin.x(),
+            word->placement.baseline_origin.x());
 }
 
 TEST_P(PDFiumEngineSelectionTest, SelectTextWithTripleClick) {

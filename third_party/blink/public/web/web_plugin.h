@@ -72,17 +72,17 @@ struct WebURLError;
 
 class WebPlugin {
  public:
-  // A word in the plugin's content and where it is drawn. See
-  // GetWordAtPosition().
-  struct WordAtPosition {
+  // Text in the plugin's content and where it is drawn. See
+  // GetWordAtPosition() and GetSelectedTextForLookup().
+  struct TextForLookup {
     WebString text;
 
-    // The name of the font the word is drawn in. Can be empty, and need not
-    // name a font that is available.
+    // The name of the font the text starts in. Can be empty, and need not name
+    // a font that is available.
     WebString font_name;
     float font_size = 0;
 
-    // The left end of the word's baseline.
+    // The left end of the baseline of the text's first line.
     gfx::PointF baseline_origin;
   };
 
@@ -268,8 +268,15 @@ class WebPlugin {
   // If the plugin shows text at `position`, returns the word there. `position`
   // and the returned geometry are in the coordinate space of the input events
   // the plugin gets. Used for the macOS dictionary lookup.
-  virtual std::optional<WordAtPosition> GetWordAtPosition(
+  virtual std::optional<TextForLookup> GetWordAtPosition(
       const gfx::PointF& position) {
+    return std::nullopt;
+  }
+  // If the plugin has selected text, returns it. The text is the one the plugin
+  // reported with WebLocalFrame::TextSelectionChanged(), and the returned
+  // geometry is in the coordinate space of the input events the plugin gets.
+  // Used for the macOS dictionary lookup.
+  virtual std::optional<TextForLookup> GetSelectedTextForLookup() {
     return std::nullopt;
   }
 

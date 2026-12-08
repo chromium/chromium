@@ -306,6 +306,24 @@ void ReleaseBuffer(std::vector<uint8_t>& buffer) {
   buffer.swap(empty);
 }
 
+// Returns `text` with `placement`. Converts `placement`, which is in device
+// coordinates, to the coordinate space of the plugin's input events. This is
+// the reverse of the conversion in `PdfViewWebPlugin::HandleWebInputEvent()`.
+blink::WebPlugin::TextForLookup ToTextForLookup(
+    blink::WebString text,
+    const PDFiumEngine::TextPlacement& placement,
+    float viewport_to_device_scale,
+    const gfx::Vector2dF& available_area_offset) {
+  return blink::WebPlugin::TextForLookup{
+      .text = std::move(text),
+      .font_name = blink::WebString::FromUtf8(placement.font_name),
+      .font_size = placement.font_size / viewport_to_device_scale,
+      .baseline_origin =
+          gfx::ScalePoint(placement.baseline_origin + available_area_offset,
+                          1.0f / viewport_to_device_scale),
+  };
+}
+
 }  // namespace
 
 #if BUILDFLAG(ENABLE_PDF_INK2)
@@ -1023,27 +1041,41 @@ blink::WebURL PdfViewWebPlugin::LinkAtPosition(
   return GURL(link_under_cursor_);
 }
 
-std::optional<blink::WebPlugin::WordAtPosition>
+std::optional<blink::WebPlugin::TextForLookup>
 PdfViewWebPlugin::GetWordAtPosition(const gfx::PointF& position) {
   // `engine_` works in device coordinates. This is the same conversion as for
   // input events in HandleWebInputEvent().
   const float viewport_to_device_scale = viewport_to_dip_scale_ * device_scale_;
   const gfx::Vector2dF available_area_offset(available_area_.x(), 0);
-  const std::optional<PDFiumEngine::WordInfo> word = engine_->GetWordAtPoint(
+  const std::optional<PDFiumEngine::TextInfo> word = engine_->GetWordAtPoint(
       gfx::ScalePoint(position, viewport_to_device_scale) -
       available_area_offset);
   if (!word) {
     return std::nullopt;
   }
 
-  return WordAtPosition{
-      .text = blink::WebString::FromUtf16(word->text),
-      .font_name = blink::WebString::FromUtf8(word->font_name),
-      .font_size = word->font_size / viewport_to_device_scale,
-      .baseline_origin =
-          gfx::ScalePoint(word->baseline_origin + available_area_offset,
-                          1.0f / viewport_to_device_scale),
-  };
+  return ToTextForLookup(blink::WebString::FromUtf16(word->text),
+                         word->placement, viewport_to_device_scale,
+                         available_area_offset);
+}
+
+std::optional<blink::WebPlugin::TextForLookup>
+PdfViewWebPlugin::GetSelectedTextForLookup() {
+  if (selected_text_.IsEmpty()) {
+    return std::nullopt;
+  }
+
+  const std::optional<PDFiumEngine::TextPlacement> placement =
+      engine_->GetSelectionPlacement();
+  if (!placement) {
+    return std::nullopt;
+  }
+
+  // The text is exactly what `SetSelectedText()` reported, since the caller
+  // works with ranges in that text.
+  return ToTextForLookup(selected_text_, *placement,
+                         viewport_to_dip_scale_ * device_scale_,
+                         gfx::Vector2dF(available_area_.x(), 0));
 }
 
 bool PdfViewWebPlugin::StartFind(const blink::WebString& search_text,

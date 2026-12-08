@@ -1252,12 +1252,12 @@ TEST_F(PdfViewWebPluginTest, GetWordAtPosition) {
   UpdatePluginGeometry(/*device_scale=*/2.0f, gfx::Rect(0, 0, 200, 200));
 
   EXPECT_CALL(*engine_ptr_, GetWordAtPoint(gfx::PointF(30, 40)))
-      .WillOnce(Return(
-          PDFiumEngine::WordInfo{.text = u"word",
-                                 .font_name = "Helvetica",
-                                 .font_size = 24.0f,
-                                 .baseline_origin = gfx::PointF(20, 50)}));
-  std::optional<blink::WebPlugin::WordAtPosition> word =
+      .WillOnce(Return(PDFiumEngine::TextInfo{
+          .text = u"word",
+          .placement = {.font_name = "Helvetica",
+                        .font_size = 24.0f,
+                        .baseline_origin = gfx::PointF(20, 50)}}));
+  std::optional<blink::WebPlugin::TextForLookup> word =
       plugin_->GetWordAtPosition(gfx::PointF(130, 40));
   ASSERT_TRUE(word);
   EXPECT_EQ("word", word->text.Utf8());
@@ -1268,6 +1268,36 @@ TEST_F(PdfViewWebPluginTest, GetWordAtPosition) {
   EXPECT_CALL(*engine_ptr_, GetWordAtPoint(gfx::PointF(-99, 2)))
       .WillOnce(Return(std::nullopt));
   EXPECT_FALSE(plugin_->GetWordAtPosition(gfx::PointF(1, 2)));
+}
+
+TEST_F(PdfViewWebPluginTest, GetSelectedTextForLookup) {
+  // As in GetWordAtPosition, the available area starts at x = 100.
+  UpdatePluginGeometry(/*device_scale=*/2.0f, gfx::Rect(0, 0, 200, 200));
+
+  // Nothing is selected.
+  EXPECT_CALL(*engine_ptr_, GetSelectionPlacement).Times(0);
+  EXPECT_FALSE(plugin_->GetSelectedTextForLookup());
+  testing::Mock::VerifyAndClearExpectations(engine_ptr_);
+
+  plugin_->SetSelectedText("some text");
+  EXPECT_CALL(*engine_ptr_, GetSelectionPlacement)
+      .WillOnce(Return(
+          PDFiumEngine::TextPlacement{.font_name = "Helvetica",
+                                      .font_size = 24.0f,
+                                      .baseline_origin = gfx::PointF(20, 50)}));
+  std::optional<blink::WebPlugin::TextForLookup> selection =
+      plugin_->GetSelectedTextForLookup();
+  ASSERT_TRUE(selection);
+  // The text is the one the plugin reported as selected.
+  EXPECT_EQ("some text", selection->text.Utf8());
+  EXPECT_EQ("Helvetica", selection->font_name.Utf8());
+  EXPECT_EQ(24.0f, selection->font_size);
+  EXPECT_EQ(gfx::PointF(120, 50), selection->baseline_origin);
+
+  // The engine can't tell where the selection is.
+  EXPECT_CALL(*engine_ptr_, GetSelectionPlacement)
+      .WillOnce(Return(std::nullopt));
+  EXPECT_FALSE(plugin_->GetSelectedTextForLookup());
 }
 
 TEST_F(PdfViewWebPluginTest, UpdateGeometrySetsPluginRect) {

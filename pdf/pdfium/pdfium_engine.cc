@@ -3237,7 +3237,7 @@ std::string PDFiumEngine::GetLinkAtPosition(const gfx::PointF& point) {
                                                      : std::string();
 }
 
-std::optional<PDFiumEngine::WordInfo> PDFiumEngine::GetWordAtPoint(
+std::optional<PDFiumEngine::TextInfo> PDFiumEngine::GetWordAtPoint(
     const gfx::PointF& point) {
   const PointData point_data = GetPointData(point);
   if (!IsSelectableArea(point_data.area) ||
@@ -3260,9 +3260,39 @@ std::optional<PDFiumEngine::WordInfo> PDFiumEngine::GetWordAtPoint(
   }
   const PDFiumRange range = GetMultipleClickRange(
       /*click_count=*/2, point_data.page_index, char_index);
-  const int word_start = range.char_index();
   CHECK_GT(range.char_count(), 0);
+  std::u16string text = range.GetText();
+  if (text.empty()) {
+    return std::nullopt;
+  }
+  std::optional<TextPlacement> placement = GetTextPlacement(range);
+  if (!placement) {
+    return std::nullopt;
+  }
+  return TextInfo{.text = std::move(text), .placement = std::move(*placement)};
+}
 
+std::optional<PDFiumEngine::TextPlacement>
+PDFiumEngine::GetSelectionPlacement() {
+  // The selection starts on the first of the selected pages. `selection_` has
+  // one range per page, in the order the pages were selected in.
+  const PDFiumRange* first_range = nullptr;
+  for (const PDFiumRange& range : selection_) {
+    if (range.char_count() != 0 &&
+        (!first_range || range.page_index() < first_range->page_index())) {
+      first_range = &range;
+    }
+  }
+  if (!first_range) {
+    return std::nullopt;
+  }
+
+  return GetTextPlacement(*first_range);
+}
+
+std::optional<PDFiumEngine::TextPlacement> PDFiumEngine::GetTextPlacement(
+    const PDFiumRange& range) {
+  // The rect of the first line.
   const gfx::Point visible_origin = GetVisibleRect().origin();
   const PageOrientation orientation = GetCurrentOrientation();
   const std::vector<gfx::Rect>& rects =
@@ -3270,65 +3300,65 @@ std::optional<PDFiumEngine::WordInfo> PDFiumEngine::GetWordAtPoint(
   if (rects.empty() || rects[0].IsEmpty()) {
     return std::nullopt;
   }
-  const gfx::Rect& word_rect = rects[0];
+  const gfx::Rect& line_rect = rects[0];
 
-  WordInfo info;
-  info.text = range.GetText();
-  if (info.text.empty()) {
-    return std::nullopt;
-  }
+  // Take the font and the baseline from the first character that is drawn.
+  PDFiumPage* page = pages_[range.page_index()].get();
+  FPDF_TEXTPAGE text_page = page->GetTextPage();
+  const int first_char = range.GetFirstDrawnCharIndex();
 
-  // The rect is the font's ascent and descent around the word, so the baseline
+  TextPlacement placement;
+
+  // The rect is the font's ascent and descent around the text, so the baseline
   // is somewhere above the rect's bottom. Use the first character's origin for
   // it, unless the view is rotated, in which case the text doesn't run
   // horizontally on screen anyway.
-  FPDF_TEXTPAGE text_page = page->GetTextPage();
-  info.baseline_origin = gfx::PointF(word_rect.bottom_left());
+  placement.baseline_origin = gfx::PointF(line_rect.bottom_left());
   double origin_x;
   double origin_y;
   if (orientation == PageOrientation::kOriginal &&
-      FPDFText_GetCharOrigin(text_page, word_start, &origin_x, &origin_y)) {
+      FPDFText_GetCharOrigin(text_page, first_char, &origin_x, &origin_y)) {
     const gfx::Rect origin =
         page->PageToScreen(visible_origin, current_zoom_, origin_x, origin_y,
                            origin_x, origin_y, orientation);
-    if (origin.y() > word_rect.y() && origin.y() <= word_rect.bottom()) {
-      info.baseline_origin.set_y(origin.y());
+    if (origin.y() > line_rect.y() && origin.y() <= line_rect.bottom()) {
+      placement.baseline_origin.set_y(origin.y());
     }
   }
 
   // The font size in points, scaled by the character's matrix, since many
   // documents use a font of size 1 and scale it up with the text matrix. Then
   // convert it from points to device pixels.
-  double font_size = FPDFText_GetFontSize(text_page, word_start);
+  double font_size = FPDFText_GetFontSize(text_page, first_char);
   FS_MATRIX matrix;
-  if (FPDFText_GetMatrix(text_page, word_start, &matrix)) {
+  if (FPDFText_GetMatrix(text_page, first_char, &matrix)) {
     font_size *= std::hypot(matrix.c, matrix.d);
   }
   font_size *=
       (static_cast<double>(kPixelsPerInch) / kPointsPerInch) * current_zoom_;
 
   // The size can still be off, for example for Type 3 fonts, which have their
-  // own glyph coordinate system. If it doesn't fit the word's rect, estimate it
+  // own glyph coordinate system. If it doesn't fit the line's rect, estimate it
   // from the rect instead.
   const int line_height = IsTransposedPageOrientation(orientation)
-                              ? word_rect.width()
-                              : word_rect.height();
+                              ? line_rect.width()
+                              : line_rect.height();
   if (!std::isfinite(font_size) || font_size < line_height / 2.0 ||
       font_size > line_height * 2.0) {
     font_size = line_height * 0.8;
   }
-  info.font_size = static_cast<float>(font_size);
+  placement.font_size = static_cast<float>(font_size);
 
-  info.font_name = GetBaseFontName(
-      FPDFTextObj_GetFont(FPDFText_GetTextObject(text_page, word_start)));
+  placement.font_name = GetBaseFontName(
+      FPDFTextObj_GetFont(FPDFText_GetTextObject(text_page, first_char)));
   // Embedded font subsets are named "ABCDEF+Name".
-  if (info.font_name.size() > 7 && info.font_name[6] == '+' &&
-      std::ranges::all_of(std::string_view(info.font_name).substr(0, 6),
+  if (placement.font_name.size() > 7 && placement.font_name[6] == '+' &&
+      std::ranges::all_of(std::string_view(placement.font_name).substr(0, 6),
                           [](char c) { return base::IsAsciiUpper(c); })) {
-    info.font_name.erase(0, 7);
+    placement.font_name.erase(0, 7);
   }
 
-  return info;
+  return placement;
 }
 
 bool PDFiumEngine::HasPermission(DocumentPermission permission) const {

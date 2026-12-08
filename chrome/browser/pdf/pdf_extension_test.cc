@@ -1601,12 +1601,9 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionTest, GetStringAtPoint) {
   content::RenderFrameHost* extension_host = LoadPdfGetExtensionHost(
       embedded_test_server()->GetURL("/pdf/text_large.pdf"));
   ASSERT_TRUE(extension_host);
-  content::WaitForHitTestData(extension_host);
-
   content::RenderFrameHost* plugin_frame =
       pdf_frame_util::FindPdfChildFrame(extension_host);
   ASSERT_TRUE(plugin_frame);
-  content::WaitForHitTestData(plugin_frame);
   content::RenderWidgetHostView* plugin_view = plugin_frame->GetView();
 
   // A point on the text, converted from the extension frame's coordinates to
@@ -1670,11 +1667,9 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionHighDpiTest, LookUpDictionaryAtPoint) {
   content::RenderFrameHost* extension_host =
       LoadPdfGetExtensionHost(embedded_test_server()->GetURL("/pdf/test.pdf"));
   ASSERT_TRUE(extension_host);
-  content::WaitForHitTestData(extension_host);
   content::RenderFrameHost* plugin_frame =
       pdf_frame_util::FindPdfChildFrame(extension_host);
   ASSERT_TRUE(plugin_frame);
-  content::WaitForHitTestData(plugin_frame);
 
   // A point on the "o" of "more". It is the only "more" in the document, and
   // it is small, so a point that is off by the plugin frame's offset in the
@@ -1687,6 +1682,32 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionHighDpiTest, LookUpDictionaryAtPoint) {
   content::AskForLookUpDictionaryAtPoint(
       GetActiveWebContents()->GetRenderWidgetHostView(), point_in_root);
   EXPECT_EQ("more", observer.WaitForWord());
+}
+
+// "Look Up" in the context menu shows the definition of the selected text.
+// That has to work for the selection in a PDF too.
+IN_PROC_BROWSER_TEST_F(PDFExtensionTest, ShowDefinitionForSelection) {
+  content::RenderFrameHost* extension_host = LoadPdfGetExtensionHost(
+      embedded_test_server()->GetURL("/pdf/text_large.pdf"));
+  ASSERT_TRUE(extension_host);
+  content::RenderFrameHost* plugin_frame =
+      pdf_frame_util::FindPdfChildFrame(extension_host);
+  ASSERT_TRUE(plugin_frame);
+
+  // Give the PDF focus, then select its text.
+  SetInputFocusOnPlugin(extension_host, GetActiveWebContents());
+  content::SimulateKeyPress(GetActiveWebContents(),
+                            ui::DomKey::FromCharacter('a'), ui::DomCode::US_A,
+                            ui::VKEY_A, /*control=*/false, /*shift=*/false,
+                            /*alt=*/false, /*command=*/true);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return plugin_frame->GetView()->GetSelectedText() == u"LargeText";
+  }));
+
+  // This is what the context menu item does.
+  ShowDefinitionObserver observer(GetActiveWebContents());
+  plugin_frame->GetView()->ShowDefinitionForSelection();
+  EXPECT_EQ("LargeText", observer.WaitForWord());
 }
 #endif  // BUILDFLAG(IS_MAC)
 

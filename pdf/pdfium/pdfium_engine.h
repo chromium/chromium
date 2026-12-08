@@ -164,19 +164,25 @@ class PDFiumEngine : public DocumentLoader::Client,
   // Exposed for testing.
   enum class FocusElementType { kNone, kDocument, kPage };
 
-  // A word in the document's text and where it is drawn on screen.
-  struct WordInfo {
-    std::u16string text;
-
-    // The PostScript name of the font the word starts in, without a subset
-    // tag. Can be empty, and need not name a font this system has.
+  // The font that some of the document's text starts in, and where that text
+  // starts on screen.
+  struct TextPlacement {
+    // The PostScript name of the font, without a subset tag. Can be empty, and
+    // need not name a font this system has.
     std::string font_name;
 
     // The size of that font on screen, in device pixels.
     float font_size = 0;
 
-    // The left end of the word's baseline, in device coordinates.
+    // The left end of the baseline of the text's first line, in device
+    // coordinates.
     gfx::PointF baseline_origin;
+  };
+
+  // Some of the document's text and where it is drawn on screen.
+  struct TextInfo {
+    std::u16string text;
+    TextPlacement placement;
   };
 
   // Named destination in a document.
@@ -329,7 +335,12 @@ class PDFiumEngine : public DocumentLoader::Client,
   // no word there. This is the word that a double click at `point` selects,
   // but this does not change the selection. `point` must be in device
   // coordinates. Virtual to support testing.
-  virtual std::optional<WordInfo> GetWordAtPoint(const gfx::PointF& point);
+  virtual std::optional<TextInfo> GetWordAtPoint(const gfx::PointF& point);
+
+  // Returns the placement of the start of the selected text, or nullopt if no
+  // text is selected or there is no non-empty screen rect for it. Virtual to
+  // support testing.
+  virtual std::optional<TextPlacement> GetSelectionPlacement();
 
   // Checks the permissions associated with this document.
   virtual bool HasPermission(DocumentPermission permission) const;
@@ -1001,6 +1012,10 @@ class PDFiumEngine : public DocumentLoader::Client,
                                             int form_type) const;
 
   bool ExtendSelection(const PointData& point_data);
+
+  // Returns the placement of the start of `range`, or nullopt if there is no
+  // non-empty screen rect for `range`.
+  std::optional<TextPlacement> GetTextPlacement(const PDFiumRange& range);
 
   // Returns whether the text selection was extended to `index`.
   bool ExtendSelectionByChar(const PageCharacterIndex& index);

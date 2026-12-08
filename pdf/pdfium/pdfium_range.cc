@@ -364,6 +364,21 @@ std::u16string PDFiumRange::GetText() const {
   return result;
 }
 
+int PDFiumRange::GetFirstDrawnCharIndex() const {
+  int index = char_index_;
+  int count = char_count_;
+  AdjustForBackwardsRange(index, count);
+
+  FPDF_TEXTPAGE text_page = page_->GetTextPage();
+  for (int i = index; i < index + count; ++i) {
+    if (!base::IsUnicodeWhitespace(page_->GetCharUnicode(i)) &&
+        FPDFText_IsGenerated(text_page, i) != 1) {
+      return i;
+    }
+  }
+  return index;
+}
+
 std::ostream& operator<<(std::ostream& os, const PDFiumRange& range) {
   // Use hex encoding to make non-printable characters visible.
   return (os << "page_index: " << range.page_index()

@@ -139,6 +139,34 @@ TEST_P(PDFiumRangeTest, CreateBackwards) {
   }
 }
 
+TEST_P(PDFiumRangeTest, GetFirstDrawnCharIndex) {
+  PDFiumPage page(engine(), 0);
+  page.MarkAvailable();
+
+  // The text is "Hello, world!\r\nGoodbye, world!". The document has no
+  // characters for the line break.
+  EXPECT_EQ(0, PDFiumRange(&page, /*char_index=*/0, /*char_count=*/5)
+                   .GetFirstDrawnCharIndex());
+  EXPECT_EQ(15, PDFiumRange(&page, /*char_index=*/15, /*char_count=*/3)
+                    .GetFirstDrawnCharIndex());
+  EXPECT_EQ(15, PDFiumRange(&page, /*char_index=*/13, /*char_count=*/5)
+                    .GetFirstDrawnCharIndex());
+
+  // The space after the comma is drawn, but it is not a character with a
+  // glyph.
+  EXPECT_EQ(7, PDFiumRange(&page, /*char_index=*/6, /*char_count=*/3)
+                   .GetFirstDrawnCharIndex());
+
+  // A backward range starts at the same character as the forward one.
+  EXPECT_EQ(15, PDFiumRange::CreateBackwards(&page, /*char_index=*/13,
+                                             /*char_count=*/5)
+                    .GetFirstDrawnCharIndex());
+
+  // A range without such a character.
+  EXPECT_EQ(13, PDFiumRange(&page, /*char_index=*/13, /*char_count=*/2)
+                    .GetFirstDrawnCharIndex());
+}
+
 INSTANTIATE_TEST_SUITE_P(All, PDFiumRangeTest, testing::Bool());
 
 using PDFiumRangeBadPageTest = PDFiumTestBase;
