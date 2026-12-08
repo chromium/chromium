@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/synchronization/lock.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
@@ -29,6 +31,7 @@
 #include "base/test/test_future.h"
 #include "base/thread_annotations.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/values.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "services/on_device_model/fake/fake_chrome_ml_api.h"
@@ -43,6 +46,7 @@
 #include "services/on_device_model/public/cpp/service_client.h"
 #include "services/on_device_model/public/cpp/test_support/test_response_holder.h"
 #include "services/on_device_model/public/cpp/text_safety_assets.h"
+#include "services/on_device_model/public/cpp/tool_validation.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -150,6 +154,14 @@ mojom::AppendOptionsPtr MakeAppendOptions(mojom::InputPiecePtr piece) {
   auto options = mojom::AppendOptions::New();
   options->input = MakeMojomInput(std::move(piece));
   return options;
+}
+
+mojom::InputPiecePtr MakeMojomToolDeclarationPiece(
+    std::string name,
+    std::string description = "A test tool",
+    base::DictValue input_schema = base::DictValue()) {
+  return mojom::InputPiece::NewToolDeclaration(mojom::ToolDeclaration::New(
+      std::move(name), std::move(description), std::move(input_schema)));
 }
 
 mojom::InputPiecePtr MakeInvalidToolResponseInputPiece() {
@@ -2204,6 +2216,351 @@ TEST_F(OnDeviceModelServiceTest,
 
   EXPECT_EQ(observer.WaitForBadMessage(),
             "SessionAccessor::SizeInTokensInternal: failed to convert input");
+}
+
+TEST_F(OnDeviceModelServiceTest, AppendRejectsInvalidToolDeclarations) {
+  auto model = LoadModel();
+
+  auto expect_bad_append = [&](mojom::InputPtr input,
+                               std::string_view expected_substr) {
+    mojo::Remote<mojom::Session> session;
+    model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+
+    mojo::test::BadMessageObserver observer;
+    ContextClientWaiter client;
+    auto options = mojom::AppendOptions::New();
+    options->input = std::move(input);
+    session->Append(std::move(options), client.BindRemote());
+
+    EXPECT_THAT(observer.WaitForBadMessage(),
+                testing::AllOf(testing::StartsWith("Append(): "),
+                               testing::HasSubstr(expected_substr)));
+    EXPECT_TRUE(client.WaitForDisconnect());
+    EXPECT_FALSE(client.IsComplete());
+  };
+
+  // Invalid tool names (disallowed characters, control token, empty, length).
+  expect_bad_append(MakeMojomInput(MakeMojomToolDeclarationPiece("bad tool")),
+                    "Tool name must match");
+  expect_bad_append(
+      MakeMojomInput(MakeMojomToolDeclarationPiece("<|tool_call|>")),
+      "Tool name must match");
+  expect_bad_append(MakeMojomInput(MakeMojomToolDeclarationPiece("")),
+                    "Tool name must not be empty");
+  expect_bad_append(MakeMojomInput(MakeMojomToolDeclarationPiece(
+                        std::string(kMaxToolNameLength + 1, 'a'))),
+                    "Tool name exceeds maximum length");
+
+  // Duplicate tool names within one Append().
+  {
+    auto input = mojom::Input::New();
+    input->pieces.push_back(MakeMojomToolDeclarationPiece("dup_tool"));
+    input->pieces.push_back(MakeMojomToolDeclarationPiece("dup_tool"));
+    expect_bad_append(std::move(input), "Duplicate tool name: 'dup_tool'");
+  }
+
+  // Oversized description.
+  expect_bad_append(
+      MakeMojomInput(MakeMojomToolDeclarationPiece(
+          "valid_tool", std::string(kMaxToolDescriptionLength + 1, 'd'))),
+      "Tool description exceeds maximum length");
+
+  // Too many tools in one Append().
+  {
+    auto input = mojom::Input::New();
+    for (size_t i = 0; i <= kMaxToolCount; ++i) {
+      input->pieces.push_back(MakeMojomToolDeclarationPiece(
+          base::StrCat({"tool_", base::NumberToString(i)})));
+    }
+    expect_bad_append(std::move(input), "Tool count exceeds maximum");
+  }
+
+  // Excessive schema nesting depth.
+  {
+    base::DictValue deep_schema;
+    for (size_t i = 0; i < kMaxToolSchemaDepth + 1; ++i) {
+      base::DictValue wrapper;
+      wrapper.Set("nested", std::move(deep_schema));
+      deep_schema = std::move(wrapper);
+    }
+    expect_bad_append(MakeMojomInput(MakeMojomToolDeclarationPiece(
+                          "deep_tool", "desc", std::move(deep_schema))),
+                      "exceeds maximum nesting depth");
+  }
+
+  // Invalid property name in `properties`.
+  {
+    base::DictValue props;
+    props.Set("bad prop", base::DictValue());
+    base::DictValue schema;
+    schema.Set("properties", std::move(props));
+    expect_bad_append(MakeMojomInput(MakeMojomToolDeclarationPiece(
+                          "prop_tool", "desc", std::move(schema))),
+                      "Tool property name must match");
+  }
+
+  // Cumulative property budget exceeded across multiple tools in one Append().
+  {
+    auto input = mojom::Input::New();
+    const size_t tools_needed =
+        (kMaxToolSchemaTotalProperties / kMaxToolSchemaPropertiesPerObject) + 1;
+    for (size_t t = 0; t < tools_needed; ++t) {
+      base::DictValue props;
+      for (size_t p = 0; p < kMaxToolSchemaPropertiesPerObject; ++p) {
+        props.Set(base::StrCat({"p", base::NumberToString(p)}),
+                  base::DictValue());
+      }
+      base::DictValue schema;
+      schema.Set("properties", std::move(props));
+      input->pieces.push_back(MakeMojomToolDeclarationPiece(
+          base::StrCat({"tool_", base::NumberToString(t)}), "desc",
+          std::move(schema)));
+    }
+    expect_bad_append(std::move(input),
+                      "Total tool input schema properties across session");
+  }
+
+  // Enum array exceeding maximum length.
+  {
+    base::ListValue enum_values;
+    for (size_t i = 0; i <= kMaxToolSchemaEnumValues; ++i) {
+      enum_values.Append("a");
+    }
+    base::DictValue schema;
+    schema.Set("enum", std::move(enum_values));
+    expect_bad_append(MakeMojomInput(MakeMojomToolDeclarationPiece(
+                          "enum_tool", "desc", std::move(schema))),
+                      "'enum' array exceeds maximum length");
+  }
+
+  // Rejecting bad sessions must leave the model usable for other sessions.
+  EXPECT_THAT(GetResponses(*model, "still_alive"), ElementsAre("still_alive"));
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       GetSizeInTokensRejectsInvalidToolDeclarations) {
+  auto model = LoadModel();
+
+  auto expect_bad_size_in_tokens = [&](mojom::InputPtr input,
+                                       std::string_view expected_substr) {
+    mojo::Remote<mojom::Session> session;
+    model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+
+    mojo::test::BadMessageObserver observer;
+    session->GetSizeInTokens(std::move(input), base::DoNothing());
+
+    EXPECT_THAT(observer.WaitForBadMessage(),
+                testing::AllOf(testing::StartsWith("GetSizeInTokens(): "),
+                               testing::HasSubstr(expected_substr)));
+  };
+
+  expect_bad_size_in_tokens(
+      MakeMojomInput(MakeMojomToolDeclarationPiece("bad tool")),
+      "Tool name must match");
+
+  {
+    auto input = mojom::Input::New();
+    input->pieces.push_back(MakeMojomToolDeclarationPiece("dup_tool"));
+    input->pieces.push_back(MakeMojomToolDeclarationPiece("dup_tool"));
+    expect_bad_size_in_tokens(std::move(input),
+                              "Duplicate tool name: 'dup_tool'");
+  }
+
+  {
+    base::DictValue deep_schema;
+    for (size_t i = 0; i < kMaxToolSchemaDepth + 1; ++i) {
+      base::DictValue wrapper;
+      wrapper.Set("nested", std::move(deep_schema));
+      deep_schema = std::move(wrapper);
+    }
+    expect_bad_size_in_tokens(MakeMojomInput(MakeMojomToolDeclarationPiece(
+                                  "deep_tool", "desc", std::move(deep_schema))),
+                              "exceeds maximum nesting depth");
+  }
+
+  EXPECT_THAT(GetResponses(*model, "still_alive"), ElementsAre("still_alive"));
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       GetSizeInTokensThenAppendWithSameToolDeclarationSucceeds) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+
+  // Measuring token size with a tool declaration and then appending the same
+  // tool declaration on the same session must succeed because
+  // `GetSizeInTokens()` uses a throwaway per-call validator.
+  base::test::TestFuture<uint32_t> size_future;
+  session->GetSizeInTokens(
+      MakeMojomInput(std::vector<ml::InputPiece>{MakeToolDeclaration()}),
+      size_future.GetCallback());
+  EXPECT_EQ(size_future.Get(), base::StrCat({fake_ml::kToolDeclPrefix,
+                                             fake_ml::kFakeToolName, "]"})
+                                   .size());
+
+  session->Append(MakeInput({ml::Token::kSystem, MakeToolDeclaration(),
+                             "Tools could be used.", ml::Token::kEnd}),
+                  {});
+  session->Append(MakeInput({ml::Token::kUser, "Use tool"}), {});
+
+  TestResponseHolder response;
+  session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+  response.WaitForCompletion();
+  EXPECT_TRUE(response.complete());
+  ASSERT_TRUE(response.has_tool_calls());
+  EXPECT_EQ(response.tool_calls()[0]->name, fake_ml::kFakeToolName);
+}
+
+TEST_F(OnDeviceModelServiceTest, AppendEnforcesToolLimitsAcrossCalls) {
+  auto model = LoadModel();
+
+  // Re-declaring the same tool name in a later Append() is rejected.
+  {
+    mojo::Remote<mojom::Session> session;
+    model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+    session->Append(MakeAppendOptions(MakeMojomToolDeclarationPiece("dup")),
+                    {});
+
+    mojo::test::BadMessageObserver observer;
+    session->Append(MakeAppendOptions(MakeMojomToolDeclarationPiece("dup")),
+                    {});
+    EXPECT_THAT(observer.WaitForBadMessage(),
+                testing::AllOf(testing::StartsWith("Append(): "),
+                               testing::HasSubstr("Duplicate tool name")));
+  }
+
+  // Splitting more than `kMaxToolCount` tools across Append() calls fails.
+  {
+    mojo::Remote<mojom::Session> session;
+    model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+    auto first_input = mojom::Input::New();
+    for (size_t i = 0; i < kMaxToolCount; ++i) {
+      first_input->pieces.push_back(MakeMojomToolDeclarationPiece(
+          base::StrCat({"tool_", base::NumberToString(i)})));
+    }
+    auto first_options = mojom::AppendOptions::New();
+    first_options->input = std::move(first_input);
+    session->Append(std::move(first_options), {});
+
+    mojo::test::BadMessageObserver observer;
+    session->Append(
+        MakeAppendOptions(MakeMojomToolDeclarationPiece("one_too_many")), {});
+    EXPECT_THAT(
+        observer.WaitForBadMessage(),
+        testing::AllOf(testing::StartsWith("Append(): "),
+                       testing::HasSubstr("Tool count exceeds maximum")));
+  }
+
+  // Cumulative property budget is tracked across Append() calls.
+  {
+    mojo::Remote<mojom::Session> session;
+    model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+    const size_t full_tools =
+        kMaxToolSchemaTotalProperties / kMaxToolSchemaPropertiesPerObject;
+    auto make_tool_with_props = [](size_t index, size_t count) {
+      base::DictValue props;
+      for (size_t p = 0; p < count; ++p) {
+        props.Set(base::StrCat({"p", base::NumberToString(p)}),
+                  base::DictValue());
+      }
+      base::DictValue schema;
+      schema.Set("properties", std::move(props));
+      return MakeAppendOptions(MakeMojomToolDeclarationPiece(
+          base::StrCat({"tool_", base::NumberToString(index)}), "desc",
+          std::move(schema)));
+    };
+    for (size_t t = 0; t < full_tools; ++t) {
+      session->Append(
+          make_tool_with_props(t, kMaxToolSchemaPropertiesPerObject), {});
+    }
+
+    mojo::test::BadMessageObserver observer;
+    session->Append(
+        make_tool_with_props(full_tools, kMaxToolSchemaPropertiesPerObject),
+        {});
+    EXPECT_THAT(observer.WaitForBadMessage(),
+                testing::AllOf(
+                    testing::StartsWith("Append(): "),
+                    testing::HasSubstr(
+                        "Total tool input schema properties across session")));
+  }
+}
+
+TEST_F(OnDeviceModelServiceTest, CloneInheritsToolDeclarationValidatorState) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  ForceQueueing(true);
+  session->Append(MakeAppendOptions(MakeMojomToolDeclarationPiece("tool_a")),
+                  {});
+
+  mojo::Remote<mojom::Session> cloned;
+  session->Clone(cloned.BindNewPipeAndPassReceiver());
+
+  // Appending `tool_b` after `Clone()` must not leak into `cloned`'s snapshot.
+  session->Append(MakeAppendOptions(MakeMojomToolDeclarationPiece("tool_b")),
+                  {});
+  session.FlushForTesting();
+  ForceQueueing(false);
+
+  auto ok_client = std::make_unique<ContextClientWaiter>();
+  cloned->Append(MakeAppendOptions(MakeMojomToolDeclarationPiece("tool_b")),
+                 ok_client->BindRemote());
+  ok_client->WaitForCompletion();
+
+  // `tool_a` was appended before `Clone()`, so re-declaring it on `cloned`
+  // must be rejected.
+  mojo::test::BadMessageObserver observer;
+  cloned->Append(MakeAppendOptions(MakeMojomToolDeclarationPiece("tool_a")),
+                 {});
+  EXPECT_THAT(observer.WaitForBadMessage(),
+              testing::AllOf(testing::StartsWith("Append(): "),
+                             testing::HasSubstr("Duplicate tool name")));
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       InvalidToolDeclarationBadMessageImmediatelyReleasesBackendSession) {
+  StatefulScoreChromeML helper;
+  mojo::Remote<mojom::OnDeviceModel> model = helper.LoadModel();
+
+  // Verify Append() releases the backend session immediately on bad message.
+  {
+    mojo::Remote<mojom::Session> session;
+    model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+    AppendAndFlush(session, "init")->WaitForCompletion();
+    ASSERT_EQ(helper.live_sessions(), 1u);
+    helper.PrepareZeroSessionsWaiter();
+
+    mojo::test::BadMessageObserver observer;
+    session->Append(
+        MakeAppendOptions(MakeMojomToolDeclarationPiece("bad tool")), {});
+    EXPECT_THAT(observer.WaitForBadMessage(),
+                testing::StartsWith("Append(): "));
+    ASSERT_TRUE(helper.WaitForZeroSessions());
+    EXPECT_EQ(helper.live_sessions(), 0u);
+    EXPECT_FALSE(helper.model_destroyed());
+  }
+
+  // Verify GetSizeInTokens() releases the backend session immediately too.
+  {
+    mojo::Remote<mojom::Session> session;
+    model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+    AppendAndFlush(session, "init")->WaitForCompletion();
+    ASSERT_EQ(helper.live_sessions(), 1u);
+    helper.PrepareZeroSessionsWaiter();
+
+    mojo::test::BadMessageObserver observer;
+    session->GetSizeInTokens(
+        MakeMojomInput(MakeMojomToolDeclarationPiece("bad tool")),
+        base::DoNothing());
+    EXPECT_THAT(observer.WaitForBadMessage(),
+                testing::StartsWith("GetSizeInTokens(): "));
+    ASSERT_TRUE(helper.WaitForZeroSessions());
+    EXPECT_EQ(helper.live_sessions(), 0u);
+    EXPECT_FALSE(helper.model_destroyed());
+  }
 }
 
 TEST_F(OnDeviceModelServiceTest, AppendFailureClosesContextClient) {

@@ -56,8 +56,8 @@ bool IsValidToolName(std::string_view name);
 class COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP) ToolDeclarationValidator {
  public:
   ToolDeclarationValidator();
-  ToolDeclarationValidator(const ToolDeclarationValidator&) = delete;
-  ToolDeclarationValidator& operator=(const ToolDeclarationValidator&) = delete;
+  ToolDeclarationValidator(const ToolDeclarationValidator&);
+  ToolDeclarationValidator& operator=(const ToolDeclarationValidator&);
   ToolDeclarationValidator(ToolDeclarationValidator&&);
   ToolDeclarationValidator& operator=(ToolDeclarationValidator&&);
   ~ToolDeclarationValidator();

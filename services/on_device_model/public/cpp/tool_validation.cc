@@ -355,6 +355,10 @@ bool IsValidToolName(std::string_view name) {
 }
 
 ToolDeclarationValidator::ToolDeclarationValidator() = default;
+ToolDeclarationValidator::ToolDeclarationValidator(
+    const ToolDeclarationValidator&) = default;
+ToolDeclarationValidator& ToolDeclarationValidator::operator=(
+    const ToolDeclarationValidator&) = default;
 ToolDeclarationValidator::ToolDeclarationValidator(ToolDeclarationValidator&&) =
     default;
 ToolDeclarationValidator& ToolDeclarationValidator::operator=(
