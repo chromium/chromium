@@ -22,6 +22,7 @@
 
 #include "third_party/blink/renderer/core/dom/events/event.h"
 
+#include "base/check.h"
 #include "third_party/blink/renderer/core/dom/css_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/events/event_dispatcher.h"
 #include "third_party/blink/renderer/core/dom/events/event_path.h"
@@ -270,16 +271,20 @@ void Event::preventDefault() {
     prevent_default_called_on_uncancelable_event_ = true;
 }
 
-EventTarget* Event::target() const {
-  // Pseudo-elements must never be exposed to script, but `target_` can be one
-  // while script can observe this event. For example, while default event
-  // handlers run, `target_` is a pseudo-element with activation behavior (see
-  // EventDispatcher::DispatchEventPostProcess()), and script run from there
-  // (e.g. a DOMActivate listener) can read the target of an event it kept.
-  // Also, the targets of coalesced and predicted pointer events are set to the
-  // raw dispatch node. Expose the originating element instead, or null if the
-  // pseudo-element is no longer connected (e.g. it has been disposed).
-  Node* node = target_ ? target_->ToNode() : nullptr;
+// static
+EventTarget* Event::ResolvePseudoElementTarget(EventTarget* target) {
+  // Pseudo-elements must not be exposed where an EventTarget is expected
+  // (script-facing pseudo-elements use the CSSPseudoElement proxy, never the
+  // internal PseudoElement node), but targets and relatedTargets can be
+  // pseudo-elements while script can observe the event. For example, while
+  // default event handlers run, `target_` is a pseudo-element with activation
+  // behavior (see EventDispatcher::DispatchEventPostProcess()), and script run
+  // from there (e.g. a DOMActivate listener) can read the target of an event
+  // it kept. Also, the targets of coalesced and predicted pointer events are
+  // set to the raw dispatch node. Expose the originating element instead, or
+  // null if the pseudo-element is no longer connected (e.g. it has been
+  // disposed).
+  Node* node = target ? target->ToNode() : nullptr;
   if (auto* pseudo_element = DynamicTo<PseudoElement>(node)) {
     if (!pseudo_element->isConnected()) {
       return nullptr;
@@ -290,7 +295,20 @@ EventTarget* Event::target() const {
     return originating_element;
   }
   DCHECK(!node || !node->IsPseudoElement());
-  return target_.Get();
+  return target;
+}
+
+// static
+void Event::CheckNotPseudoElement(EventTarget* target) {
+  if (!target) {
+    return;
+  }
+  const Node* node = target->ToNode();
+  CHECK(!node || !node->IsPseudoElement());
+}
+
+EventTarget* Event::target() const {
+  return ResolvePseudoElementTarget(target_.Get());
 }
 
 void Event::SetTarget(EventTarget* target) {

@@ -116,9 +116,13 @@ class CORE_EXPORT MouseEvent : public UIEventWithKeyState {
 
   uint16_t buttons() const { return buttons_; }
   bool ButtonDown() const { return button_ != -1; }
-  EventTarget* relatedTarget() const override { return related_target_.Get(); }
-  void SetRelatedTarget(EventTarget* related_target) override {
-    related_target_ = related_target;
+  EventTarget* relatedTarget() const override {
+    EventTarget* target = related_target_.Get();
+    CheckNotPseudoElement(target);
+    return target;
+  }
+  void SetRelatedTarget(EventTarget* related_target) final {
+    related_target_ = ResolvePseudoElementTarget(related_target);
   }
   SyntheticEventType GetSyntheticEventType() const {
     return synthetic_event_type_;
@@ -205,7 +209,6 @@ class CORE_EXPORT MouseEvent : public UIEventWithKeyState {
   double offset_x_ = 0;
   double offset_y_ = 0;
 
-  Member<EventTarget> related_target_;
   bool has_cached_relative_position_ = false;
 
  private:
@@ -227,6 +230,10 @@ class CORE_EXPORT MouseEvent : public UIEventWithKeyState {
 
   // Record metrics for layerX and layerY.
   void RecordLayerXYMetrics();
+
+  // Only written via SetRelatedTarget(), which normalizes via
+  // ResolvePseudoElementTarget() so this never holds a PseudoElement.
+  Member<EventTarget> related_target_;
 
   // These values are exposed via DOM APIs and are invariant under zooming.
   gfx::Point movement_delta_;

@@ -26,6 +26,7 @@
 
 #include "third_party/blink/renderer/core/dom/events/event_path.h"
 
+#include "base/check.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/events/window_event_context.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
@@ -274,15 +275,10 @@ void EventPath::AdjustForRelatedTarget(Node& target,
   Node* related_target_node = related_target->ToNode();
   if (!related_target_node)
     return;
-  // If the related target is a pseudo-element without a parent element,
-  // we don't need to adjust the related target.
-  // This is because pseudo-elements shouldn't be exposed to the web
-  // and when they don't have a parent element in the DOM tree, we can't
-  // retarget them.
-  if (related_target_node->IsPseudoElement() &&
-      !related_target_node->parentNode()) {
-    return;
-  }
+  // Callers with pseudo-element related targets (MouseEvent and FocusEvent
+  // hierarchies) normalize them via Event::ResolvePseudoElementTarget() in
+  // SetRelatedTarget(); reference-target events only use real DOM elements.
+  CHECK(!related_target_node->IsPseudoElement());
   if (target.GetDocument() != related_target_node->GetDocument())
     return;
   RetargetRelatedTarget(*related_target_node);

@@ -170,7 +170,6 @@ MouseEvent::MouseEvent(const ScriptState* script_state,
     : UIEventWithKeyState(event_type, initializer, platform_time_stamp),
       screen_x_(initializer->screenX()),
       screen_y_(initializer->screenY()),
-      related_target_(initializer->relatedTarget()),
       movement_delta_(initializer->movementX(), initializer->movementY()),
       position_type_(synthetic_event_type == kPositionless
                          ? PositionType::kPositionless
@@ -179,6 +178,7 @@ MouseEvent::MouseEvent(const ScriptState* script_state,
       buttons_(initializer->buttons()),
       synthetic_event_type_(synthetic_event_type),
       menu_source_type_(menu_source_type) {
+  SetRelatedTarget(initializer->relatedTarget());
   InitCoordinates(initializer->clientX(), initializer->clientY(), script_state);
   modifiers_ |= ButtonsToWebInputEventModifiers(buttons_);
 }
@@ -344,7 +344,7 @@ void MouseEvent::InitMouseEventInternal(
   screen_y_ = screen_y;
   button_ = button;
   buttons_ = buttons;
-  related_target_ = related_target;
+  SetRelatedTarget(related_target);
   modifiers_ = modifiers;
 
   InitCoordinates(client_x, client_y, script_state);
@@ -407,7 +407,8 @@ Node* MouseEvent::toElement() const {
       type() == event_type_names::kMouseleave)
     return relatedTarget() ? relatedTarget()->ToNode() : nullptr;
 
-  return RawTarget() ? RawTarget()->ToNode() : nullptr;
+  EventTarget* event_target = target();
+  return event_target ? event_target->ToNode() : nullptr;
 }
 
 Node* MouseEvent::fromElement() const {
@@ -417,7 +418,8 @@ Node* MouseEvent::fromElement() const {
       type() != event_type_names::kMouseleave)
     return relatedTarget() ? relatedTarget()->ToNode() : nullptr;
 
-  return RawTarget() ? RawTarget()->ToNode() : nullptr;
+  EventTarget* event_target = target();
+  return event_target ? event_target->ToNode() : nullptr;
 }
 
 void MouseEvent::Trace(Visitor* visitor) const {

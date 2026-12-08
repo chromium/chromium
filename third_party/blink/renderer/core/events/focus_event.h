@@ -26,6 +26,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_EVENTS_FOCUS_EVENT_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_EVENTS_FOCUS_EVENT_H_
 
+#include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/dom/events/event_target.h"
 #include "third_party/blink/renderer/core/events/ui_event.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
@@ -34,7 +35,7 @@ namespace blink {
 
 class FocusEventInit;
 
-class FocusEvent final : public UIEvent {
+class CORE_EXPORT FocusEvent final : public UIEvent {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
@@ -64,9 +65,13 @@ class FocusEvent final : public UIEvent {
              InputDeviceCapabilities*);
   FocusEvent(const AtomicString& type, const FocusEventInit*);
 
-  EventTarget* relatedTarget() const override { return related_target_.Get(); }
+  EventTarget* relatedTarget() const override {
+    EventTarget* target = related_target_.Get();
+    CheckNotPseudoElement(target);
+    return target;
+  }
   void SetRelatedTarget(EventTarget* related_target) override {
-    related_target_ = related_target;
+    related_target_ = ResolvePseudoElementTarget(related_target);
   }
 
   const AtomicString& InterfaceName() const override;
@@ -77,6 +82,8 @@ class FocusEvent final : public UIEvent {
   void Trace(Visitor*) const override;
 
  private:
+  // Only written via SetRelatedTarget(), which normalizes via
+  // ResolvePseudoElementTarget() so this never holds a PseudoElement.
   Member<EventTarget> related_target_;
 };
 

@@ -65,14 +65,16 @@ FocusEvent::FocusEvent(const AtomicString& type,
               (source_capabilities && view)
                   ? view->GetInputDeviceCapabilities()->FiresTouchEvents(
                         source_capabilities->firesTouchEvents())
-                  : nullptr),
-      related_target_(related_target) {}
+                  : nullptr) {
+  SetRelatedTarget(related_target);
+}
 
 FocusEvent::FocusEvent(const AtomicString& type,
                        const FocusEventInit* initializer)
     : UIEvent(type, initializer) {
-  if (initializer->hasRelatedTarget())
-    related_target_ = initializer->relatedTarget();
+  if (initializer->hasRelatedTarget()) {
+    SetRelatedTarget(initializer->relatedTarget());
+  }
 }
 
 void FocusEvent::Trace(Visitor* visitor) const {

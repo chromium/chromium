@@ -359,6 +359,18 @@ class CORE_EXPORT Event : public ScriptWrappable, public DOMOriginUtils {
   void Trace(Visitor*) const override;
 
  protected:
+  // Returns `target` unchanged unless it is a PseudoElement, in which case
+  // returns its ultimate originating element if connected or nullptr if
+  // disposed. Used so internal PseudoElement nodes are never exposed where an
+  // EventTarget is expected (script-facing pseudo-element access uses
+  // CSSPseudoElement instead).
+  static EventTarget* ResolvePseudoElementTarget(EventTarget* target);
+
+  // Asserts that `target` is not an internal PseudoElement node. Used by
+  // script-facing EventTarget accessors whose backing field resolves
+  // pseudo-elements at write time.
+  static void CheckNotPseudoElement(EventTarget* target);
+
   virtual void ReceivedTarget();
 
   // Returns the CSSPseudoElement that this event originated from, if any.
