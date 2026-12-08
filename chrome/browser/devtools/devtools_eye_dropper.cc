@@ -78,7 +78,7 @@ void DevToolsEyeDropper::AttachToHost(content::RenderFrameHost* frame_host) {
 
 void DevToolsEyeDropper::DetachFromHost() {
   host_->RemoveMouseEventCallback(mouse_event_callback_);
-  host_->SetCursor(ui::mojom::CursorType::kPointer);
+  host_->SetBrowserCursor(ui::mojom::CursorType::kPointer);
   video_capturer_.reset();
   host_ = nullptr;
 }
@@ -278,7 +278,7 @@ void DevToolsEyeDropper::UpdateCursor() {
                             gfx::Point(kHotspotOffset * device_scale_factor,
                                        kHotspotOffset * device_scale_factor),
                             device_scale_factor);
-  host_->SetCursor(std::move(cursor));
+  host_->SetBrowserCursor(std::move(cursor));
 }
 
 void DevToolsEyeDropper::OnFrameCaptured(

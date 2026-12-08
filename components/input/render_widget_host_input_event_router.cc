@@ -2312,8 +2312,9 @@ void RenderWidgetHostInputEventRouter::SetCursor(const ui::Cursor& cursor) {
   }
   if (auto* cursor_manager = last_mouse_move_root_view_->GetCursorManager()) {
     for (auto it : owner_map_) {
-      if (it.second)
-        cursor_manager->UpdateCursor(it.second.get(), cursor);
+      if (it.second) {
+        cursor_manager->UpdateBrowserCursor(it.second.get(), cursor);
+      }
     }
   }
 }

@@ -206,6 +206,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
 
   int GetMouseWheelMinimumGranularity() const override;
   void UpdateCursor(const ui::Cursor& cursor) override;
+  void UpdateBrowserCursor(const ui::Cursor& cursor) override;
   void DisplayCursor(const ui::Cursor& cursor) override;
   input::CursorManager* GetCursorManager() override;
   void SetIsLoading(bool is_loading) override;

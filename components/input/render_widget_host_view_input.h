@@ -241,6 +241,10 @@ class COMPONENT_EXPORT(INPUT) RenderWidgetHostViewInput
   // Sets the cursor for this view to the one specified.
   virtual void UpdateCursor(const ui::Cursor& cursor) = 0;
 
+  // Sets a browser-supplied cursor for this view that is exempt from web
+  // custom cursor viewport containment checks.
+  virtual void UpdateBrowserCursor(const ui::Cursor& cursor);
+
   // Changes the cursor that is displayed on screen. This may or may not match
   // the current cursor's view which was set by UpdateCursor.
   virtual void DisplayCursor(const ui::Cursor& cursor);

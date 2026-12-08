@@ -2380,6 +2380,12 @@ void RenderWidgetHostImpl::SetCursor(const ui::Cursor& cursor) {
   }
 }
 
+void RenderWidgetHostImpl::SetBrowserCursor(const ui::Cursor& cursor) {
+  if (view_) {
+    view_->UpdateBrowserCursor(cursor);
+  }
+}
+
 void RenderWidgetHostImpl::ShowContextMenuAtPoint(
     const gfx::Point& point,
     const ui::mojom::MenuSourceType source_type) {

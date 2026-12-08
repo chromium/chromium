@@ -1412,6 +1412,22 @@ int RenderWidgetHostViewAndroid::GetMouseWheelMinimumGranularity() const {
 void RenderWidgetHostViewAndroid::UpdateCursor(const ui::Cursor& cursor) {
   if (IsTooltipsEnabled()) {
     GetCursorManager()->UpdateCursor(this, cursor);
+    if (base::FeatureList::IsEnabled(features::kAndroidDisplayCursor)) {
+      // `CursorManager` already applies the filtered cursor via
+      // `DisplayCursor()`, so do not overwrite it unconditionally below.
+      return;
+    }
+  }
+  view_.OnCursorChanged(cursor);
+}
+
+void RenderWidgetHostViewAndroid::UpdateBrowserCursor(
+    const ui::Cursor& cursor) {
+  if (IsTooltipsEnabled()) {
+    GetCursorManager()->UpdateBrowserCursor(this, cursor);
+    if (base::FeatureList::IsEnabled(features::kAndroidDisplayCursor)) {
+      return;
+    }
   }
   view_.OnCursorChanged(cursor);
 }
@@ -1931,6 +1947,10 @@ void RenderWidgetHostViewAndroid::ShutdownAndDisconnect() {
   disconnected_ = true;
 
   weak_ptr_factory_.InvalidateWeakPtrs();
+
+  if (cursor_manager_) {
+    cursor_manager_->ViewBeingDestroyed(this);
+  }
 
   if (GetTextInputManager()) {
     GetTextInputManager()->RemoveObserver(this);

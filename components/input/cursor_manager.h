@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_INPUT_CURSOR_MANAGER_H_
 #define COMPONENTS_INPUT_CURSOR_MANAGER_H_
 
+#include <functional>
 #include <map>
 #include <vector>
 
@@ -36,9 +37,15 @@ class COMPONENT_EXPORT(INPUT) CursorManager
   void OnRenderWidgetHostViewInputDestroyed(
       RenderWidgetHostViewInput* view) override;
 
-  // Called for any RenderWidgetHostView that received an UpdateCursor message
-  // from its renderer process.
-  void UpdateCursor(RenderWidgetHostViewInput*, const ui::Cursor&);
+  // Called for any RenderWidgetHostView that received a web-originated
+  // UpdateCursor message from its renderer process.
+  void UpdateCursor(RenderWidgetHostViewInput* view, const ui::Cursor& cursor);
+
+  // Called for browser-supplied cursors (such as DevTools eye-dropper or touch
+  // emulation) that are exempt from web custom cursor viewport containment
+  // checks.
+  void UpdateBrowserCursor(RenderWidgetHostViewInput* view,
+                           const ui::Cursor& cursor);
 
   // Called when the mouse moves over a different RenderWidgetHostView.
   void UpdateViewUnderCursor(RenderWidgetHostViewInput*);
@@ -75,7 +82,21 @@ class COMPONENT_EXPORT(INPUT) CursorManager
   }
 
  private:
-  bool IsCursorAllowed(const ui::Cursor&) const;
+  enum class CursorSource {
+    kWeb,
+    kBrowser,
+  };
+
+  struct CursorEntry {
+    ui::Cursor cursor;
+    CursorSource source = CursorSource::kWeb;
+  };
+
+  void UpdateCursorInternal(RenderWidgetHostViewInput* view,
+                            const ui::Cursor& cursor,
+                            CursorSource source);
+  const CursorEntry* FindEffectiveCursorEntry() const;
+  bool IsCursorAllowed(const CursorEntry& entry) const;
   void DisallowCustomCursorScopeExpired(int max_dimension_dips);
   RenderWidgetHostViewInput* EffectiveViewUnderCursor() const;
   void UpdateCursor();
@@ -84,7 +105,8 @@ class COMPONENT_EXPORT(INPUT) CursorManager
   void RemoveObservation(RenderWidgetHostViewInput* view);
 
   // Stores the last received cursor from each RenderWidgetHostView.
-  std::map<RenderWidgetHostViewInput*, ui::Cursor> cursor_map_;
+  std::map<raw_ptr<RenderWidgetHostViewInput>, CursorEntry, std::less<>>
+      cursor_map_;
 
   base::ScopedMultiSourceObservation<RenderWidgetHostViewInput,
                                      RenderWidgetHostViewInputObserver>

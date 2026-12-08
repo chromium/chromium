@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "base/notreached.h"
+#include "components/input/cursor_manager.h"
 #include "components/input/render_widget_host_input_event_router.h"
 #include "ui/gfx/geometry/dip_util.h"
 
@@ -215,6 +216,14 @@ void RenderWidgetHostViewInput::ProcessTouchpadZoomEventAck(
 void RenderWidgetHostViewInput::ChildDidAckGestureEvent(
     const blink::WebGestureEvent& event,
     blink::mojom::InputEventResultState ack_result) {}
+
+void RenderWidgetHostViewInput::UpdateBrowserCursor(const ui::Cursor& cursor) {
+  if (CursorManager* cursor_manager = GetCursorManager()) {
+    cursor_manager->UpdateBrowserCursor(this, cursor);
+    return;
+  }
+  UpdateCursor(cursor);
+}
 
 void RenderWidgetHostViewInput::DisplayCursor(const ui::Cursor& cursor) {
   return;

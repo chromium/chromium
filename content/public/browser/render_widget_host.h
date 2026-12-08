@@ -353,6 +353,10 @@ class CONTENT_EXPORT RenderWidgetHost {
   // Sets cursor to a specified one when it is over this widget.
   virtual void SetCursor(const ui::Cursor& cursor) {}
 
+  // Sets a browser-supplied cursor (such as the DevTools eye-dropper cursor)
+  // that is exempt from web custom cursor viewport containment checks.
+  virtual void SetBrowserCursor(const ui::Cursor& cursor) {}
+
   // Shows the context menu using the specified point as anchor point.
   virtual void ShowContextMenuAtPoint(
       const gfx::Point& point,

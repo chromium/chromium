@@ -25,8 +25,19 @@ CursorManager::~CursorManager() = default;
 
 void CursorManager::UpdateCursor(RenderWidgetHostViewInput* view,
                                  const ui::Cursor& cursor) {
+  UpdateCursorInternal(view, cursor, CursorSource::kWeb);
+}
+
+void CursorManager::UpdateBrowserCursor(RenderWidgetHostViewInput* view,
+                                        const ui::Cursor& cursor) {
+  UpdateCursorInternal(view, cursor, CursorSource::kBrowser);
+}
+
+void CursorManager::UpdateCursorInternal(RenderWidgetHostViewInput* view,
+                                         const ui::Cursor& cursor,
+                                         CursorSource source) {
   AddObservation(view);
-  cursor_map_[view] = cursor;
+  cursor_map_[view] = CursorEntry{cursor, source};
   if (view == EffectiveViewUnderCursor()) {
     UpdateCursor();
   }
@@ -101,13 +112,13 @@ bool CursorManager::IsViewUnderCursor(
 
 base::ScopedClosureRunner CursorManager::CreateDisallowCustomCursorScope(
     int max_dimension_dips) {
-  const ui::Cursor& target_cursor = cursor_map_[EffectiveViewUnderCursor()];
-  const bool cursor_allowed_before = IsCursorAllowed(target_cursor);
+  const CursorEntry* entry = FindEffectiveCursorEntry();
+  const bool cursor_allowed_before = entry && IsCursorAllowed(*entry);
   dimension_restrictions_.push_back(max_dimension_dips);
 
   // If the new restriction eliminates the cursor under the current view, update
   // it.
-  if (cursor_allowed_before && !IsCursorAllowed(target_cursor)) {
+  if (cursor_allowed_before && !IsCursorAllowed(*entry)) {
     UpdateCursor();
   }
 
@@ -118,15 +129,23 @@ base::ScopedClosureRunner CursorManager::CreateDisallowCustomCursorScope(
 
 bool CursorManager::GetCursorForTesting(RenderWidgetHostViewInput* view,
                                         ui::Cursor& cursor) {
-  if (cursor_map_.find(view) == cursor_map_.end()) {
+  auto it = cursor_map_.find(view);
+  if (it == cursor_map_.end()) {
     return false;
   }
 
-  cursor = cursor_map_[view];
+  cursor = it->second.cursor;
   return true;
 }
 
-bool CursorManager::IsCursorAllowed(const ui::Cursor& cursor) const {
+const CursorManager::CursorEntry* CursorManager::FindEffectiveCursorEntry()
+    const {
+  auto it = cursor_map_.find(EffectiveViewUnderCursor());
+  return it != cursor_map_.end() ? &it->second : nullptr;
+}
+
+bool CursorManager::IsCursorAllowed(const CursorEntry& entry) const {
+  const ui::Cursor& cursor = entry.cursor;
   if (cursor.type() != ui::mojom::CursorType::kCustom ||
       dimension_restrictions_.empty()) {
     return true;
@@ -142,14 +161,14 @@ bool CursorManager::IsCursorAllowed(const ui::Cursor& cursor) const {
 }
 
 void CursorManager::DisallowCustomCursorScopeExpired(int max_dimension_dips) {
-  const ui::Cursor& target_cursor = cursor_map_[EffectiveViewUnderCursor()];
-  const bool cursor_allowed_before = IsCursorAllowed(target_cursor);
+  const CursorEntry* entry = FindEffectiveCursorEntry();
+  const bool cursor_allowed_before = entry && IsCursorAllowed(*entry);
 
   auto it = std::ranges::find(dimension_restrictions_, max_dimension_dips);
   CHECK(it != dimension_restrictions_.end());
   dimension_restrictions_.erase(it);
 
-  if (!cursor_allowed_before && IsCursorAllowed((target_cursor))) {
+  if (entry && !cursor_allowed_before && IsCursorAllowed(*entry)) {
     UpdateCursor();
   }
 }
@@ -162,9 +181,9 @@ RenderWidgetHostViewInput* CursorManager::EffectiveViewUnderCursor() const {
 void CursorManager::UpdateCursor() {
   ui::Cursor cursor(ui::mojom::CursorType::kPointer);
 
-  auto it = cursor_map_.find(EffectiveViewUnderCursor());
-  if (it != cursor_map_.end() && IsCursorAllowed(it->second)) {
-    cursor = it->second;
+  if (const CursorEntry* entry = FindEffectiveCursorEntry();
+      entry && IsCursorAllowed(*entry)) {
+    cursor = entry->cursor;
   }
 
   last_set_cursor_type_for_testing_ = cursor.type();
