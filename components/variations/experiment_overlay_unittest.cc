@@ -45,6 +45,8 @@ constexpr char kParamValueFour[] = "4";
 constexpr char kTestVariationId[] = "3391024";
 constexpr char kTestTriggerVariationId[] = "t3391025";
 constexpr char kConflictFeatureName[] = "ConflictFeature";
+constexpr char kConflictingFlagName[] = "some-flag-name";
+constexpr char kCompetingFeatureStudyName[] = "CompetingOmniboxStudy";
 constexpr uint32_t kTestLayerId = 42;
 constexpr uint32_t kPinnedMemberId = 1;
 
@@ -533,6 +535,110 @@ INSTANTIATE_TEST_SUITE_P(All,
                                          std::pair(-1, 1),
                                          std::pair(1, -1)));
 
+// Tests that every `ExperimentOverlayConflict::Type` round-trips through its
+// string form and through `ToDict`/`FromDict`.
+TEST_F(ExperimentOverlayTest, ConflictTypesRoundTrip) {
+  for (ExperimentOverlayConflict::Type type : {
+           ExperimentOverlayConflict::Type::kChromeFlags,
+           ExperimentOverlayConflict::Type::kSeedSameStudy,
+           ExperimentOverlayConflict::Type::kSeedFeatureOverlap,
+           ExperimentOverlayConflict::Type::kSeedLayerConflict,
+       }) {
+    const std::string_view type_string =
+        ExperimentOverlayConflict::TypeToString(type);
+    SCOPED_TRACE(type_string);
+    EXPECT_EQ(ExperimentOverlayConflict::TypeFromString(type_string), type);
+
+    const ExperimentOverlayConflict conflict(
+        type, kConflictFeatureName, ExperimentOverlayConflict::kStateEnabled);
+    EXPECT_EQ(ExperimentOverlayConflict::FromDict(conflict.ToDict()), conflict);
+  }
+  EXPECT_FALSE(
+      ExperimentOverlayConflict::TypeFromString("unknown_type").has_value());
+}
+
+// Tests that `ExperimentOverlayConflict` dictionary serialization matches
+// literal JSON with and without `detail`, and accepts explicit empty `detail`.
+TEST_F(ExperimentOverlayTest, ConflictDictSerializationMatchesLiteralJson) {
+  const ExperimentOverlayConflict with_detail(
+      ExperimentOverlayConflict::Type::kChromeFlags, kConflictingFlagName,
+      ExperimentOverlayConflict::kStateEnabled);
+  constexpr char kConflictWithDetailJson[] = R"({
+    "type": "chrome_flags",
+    "name": "some-flag-name",
+    "detail": "Enabled"
+  })";
+  EXPECT_THAT(with_detail.ToDict(),
+              base::test::IsJson(kConflictWithDetailJson));
+  EXPECT_THAT(ExperimentOverlayConflict::FromDict(
+                  base::test::ParseJsonDict(kConflictWithDetailJson)),
+              testing::Optional(with_detail));
+
+  const ExperimentOverlayConflict without_detail(
+      ExperimentOverlayConflict::Type::kSeedSameStudy,
+      kCompetingFeatureStudyName, "");
+  constexpr char kConflictWithoutDetailJson[] = R"({
+    "type": "seed_same_study",
+    "name": "CompetingOmniboxStudy"
+  })";
+  EXPECT_THAT(without_detail.ToDict(),
+              base::test::IsJson(kConflictWithoutDetailJson));
+  EXPECT_THAT(ExperimentOverlayConflict::FromDict(
+                  base::test::ParseJsonDict(kConflictWithoutDetailJson)),
+              testing::Optional(without_detail));
+  EXPECT_THAT(ExperimentOverlayConflict::FromDict(base::test::ParseJsonDict(
+                  R"({
+                    "type": "seed_same_study",
+                    "name": "CompetingOmniboxStudy",
+                    "detail": ""
+                  })")),
+              testing::Optional(without_detail));
+}
+
+struct InvalidConflictDictTestCase {
+  const char* test_name;
+  const char* json;
+};
+
+class ExperimentOverlayInvalidConflictDictTest
+    : public testing::TestWithParam<InvalidConflictDictTestCase> {};
+
+// Tests that `ExperimentOverlayConflict::FromDict()` rejects missing, empty,
+// unknown, or wrong-typed fields.
+TEST_P(ExperimentOverlayInvalidConflictDictTest, ReturnsNullopt) {
+  EXPECT_FALSE(ExperimentOverlayConflict::FromDict(
+                   base::test::ParseJsonDict(GetParam().json))
+                   .has_value());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ExperimentOverlayInvalidConflictDictTest,
+    testing::Values(
+        InvalidConflictDictTestCase{"MissingType", R"({"name": "Flag"})"},
+        InvalidConflictDictTestCase{"WrongTypeForType",
+                                    R"({"type": 123, "name": "Flag"})"},
+        InvalidConflictDictTestCase{
+            "UnknownType", R"({"type": "unknown_type", "name": "Flag"})"},
+        InvalidConflictDictTestCase{"MissingName",
+                                    R"({"type": "chrome_flags"})"},
+        InvalidConflictDictTestCase{"EmptyName",
+                                    R"({"type": "chrome_flags", "name": ""})"},
+        InvalidConflictDictTestCase{"WrongTypeForName",
+                                    R"({"type": "chrome_flags", "name": 42})"},
+        InvalidConflictDictTestCase{
+            "NullDetail",
+            R"({"type": "chrome_flags", "name": "Flag", "detail": null})"},
+        InvalidConflictDictTestCase{
+            "WrongTypeForDetail",
+            R"({"type": "chrome_flags", "name": "Flag", "detail": 123})"},
+        InvalidConflictDictTestCase{
+            "ListDetail",
+            R"({"type": "chrome_flags", "name": "Flag", "detail": []})"}),
+    [](const testing::TestParamInfo<InvalidConflictDictTestCase>& info) {
+      return info.param.test_name;
+    });
+
 // Tests that variation ID parsing accepts ASCII digits after an optional 't'.
 TEST_F(ExperimentOverlayTest, ParseVariationIdAcceptsDigits) {
   EXPECT_EQ(ParseExperimentOverlayVariationId("3391024"), 3391024);
@@ -609,11 +715,39 @@ std::vector<std::tuple<base::DictValue>> FromDictSeeds() {
   return seeds;
 }
 
+std::vector<std::tuple<base::DictValue>> ConflictFromDictSeeds() {
+  std::vector<std::tuple<base::DictValue>> seeds;
+  seeds.emplace_back(
+      ExperimentOverlayConflict(ExperimentOverlayConflict::Type::kChromeFlags,
+                                kConflictingFlagName,
+                                ExperimentOverlayConflict::kStateEnabled)
+          .ToDict());
+  seeds.emplace_back(
+      ExperimentOverlayConflict(ExperimentOverlayConflict::Type::kSeedSameStudy,
+                                kCompetingFeatureStudyName, "")
+          .ToDict());
+  return seeds;
+}
+
 void VerifyValidOverlayConfigInvariants(const ExperimentOverlayConfig& config) {
   EXPECT_EQ(ExperimentOverlayConfig::FromDict(config.ToDict()), config);
   EXPECT_EQ(config.GetAllReferencedFeatures().size(),
             config.enable_features.size() + config.disable_features.size());
 }
+
+void ConflictFromDictDoesNotCrash(const base::DictValue& dict) {
+  std::optional<ExperimentOverlayConflict> conflict =
+      ExperimentOverlayConflict::FromDict(dict);
+  if (conflict.has_value()) {
+    EXPECT_FALSE(conflict->conflicting_name.empty());
+    EXPECT_EQ(ExperimentOverlayConflict::FromDict(conflict->ToDict()),
+              *conflict);
+  }
+}
+
+FUZZ_TEST(ExperimentOverlayFuzzTest, ConflictFromDictDoesNotCrash)
+    .WithDomains(fuzztest::Arbitrary<base::DictValue>())
+    .WithSeeds(ConflictFromDictSeeds);
 
 void DecodePayloadDoesNotCrash(std::string_view encoded_payload) {
   std::optional<ExperimentOverlayConfig> config =

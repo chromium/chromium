@@ -21,6 +21,9 @@ namespace {
 
 constexpr char kTriggerVariationIdPrefix = 't';
 constexpr char kFieldTrialSeparator = '/';
+constexpr char kConflictTypeKey[] = "type";
+constexpr char kConflictNameKey[] = "name";
+constexpr char kConflictDetailKey[] = "detail";
 
 // Prevents an overlay from overriding its own opt-in or kill-switch flags.
 bool IsDisallowedOverlayFeatureName(std::string_view feature_name) {
@@ -254,6 +257,89 @@ std::optional<ExperimentOverlayConfig> ExperimentOverlayConfig::FromDict(
   }
 
   return config;
+}
+
+ExperimentOverlayConflict::ExperimentOverlayConflict(
+    Type type,
+    std::string conflicting_name,
+    std::string reason_detail)
+    : type(type),
+      conflicting_name(std::move(conflicting_name)),
+      reason_detail(std::move(reason_detail)) {}
+ExperimentOverlayConflict::~ExperimentOverlayConflict() = default;
+ExperimentOverlayConflict::ExperimentOverlayConflict(
+    const ExperimentOverlayConflict&) = default;
+ExperimentOverlayConflict& ExperimentOverlayConflict::operator=(
+    const ExperimentOverlayConflict&) = default;
+ExperimentOverlayConflict::ExperimentOverlayConflict(
+    ExperimentOverlayConflict&&) = default;
+ExperimentOverlayConflict& ExperimentOverlayConflict::operator=(
+    ExperimentOverlayConflict&&) = default;
+
+// static
+std::string_view ExperimentOverlayConflict::TypeToString(Type type) {
+  switch (type) {
+    case Type::kChromeFlags:
+      return kTypeChromeFlags;
+    case Type::kSeedSameStudy:
+      return kTypeSeedSameStudy;
+    case Type::kSeedFeatureOverlap:
+      return kTypeSeedFeatureOverlap;
+    case Type::kSeedLayerConflict:
+      return kTypeSeedLayerConflict;
+  }
+}
+
+// static
+std::optional<ExperimentOverlayConflict::Type>
+ExperimentOverlayConflict::TypeFromString(std::string_view type_str) {
+  if (type_str == kTypeChromeFlags) {
+    return Type::kChromeFlags;
+  }
+  if (type_str == kTypeSeedSameStudy) {
+    return Type::kSeedSameStudy;
+  }
+  if (type_str == kTypeSeedFeatureOverlap) {
+    return Type::kSeedFeatureOverlap;
+  }
+  if (type_str == kTypeSeedLayerConflict) {
+    return Type::kSeedLayerConflict;
+  }
+  return std::nullopt;
+}
+
+base::DictValue ExperimentOverlayConflict::ToDict() const {
+  base::DictValue dict;
+  dict.Set(kConflictTypeKey, TypeToString(type));
+  dict.Set(kConflictNameKey, conflicting_name);
+  if (!reason_detail.empty()) {
+    dict.Set(kConflictDetailKey, reason_detail);
+  }
+  return dict;
+}
+
+// static
+std::optional<ExperimentOverlayConflict> ExperimentOverlayConflict::FromDict(
+    const base::DictValue& dict) {
+  std::optional<std::string_view> type_str = dict.FindStr(kConflictTypeKey);
+  std::optional<std::string_view> name_str = dict.FindStr(kConflictNameKey);
+  if (!type_str.has_value() || !name_str.has_value() || name_str->empty()) {
+    return std::nullopt;
+  }
+  std::optional<Type> parsed_type = TypeFromString(*type_str);
+  if (!parsed_type.has_value()) {
+    return std::nullopt;
+  }
+  std::string_view detail;
+  if (const base::Value* detail_val = dict.Find(kConflictDetailKey)) {
+    std::optional<std::string_view> detail_str = detail_val->GetIfStr();
+    if (!detail_str.has_value()) {
+      return std::nullopt;
+    }
+    detail = *detail_str;
+  }
+  return ExperimentOverlayConflict(*parsed_type, std::string(*name_str),
+                                   std::string(detail));
 }
 
 bool IsExperimentOverlayAllowed(version_info::Channel channel) {
