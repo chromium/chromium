@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//device/vr/buildflags/buildflags.gni")
+
 assert(is_win || is_mac || is_linux || is_chromeos)
 
 # Native search backend for desktop chrome://settings.
@@ -25,6 +27,8 @@ source_set("search") {
     "settings_section.h",
     "settings_sections.cc",
     "settings_sections.h",
+    "site_settings_section.cc",
+    "site_settings_section.h",
   ]
 
   deps = [
@@ -36,6 +40,8 @@ source_set("search") {
     "//chrome/common",
     "//components/metrics",
     "//components/search",
+    "//components/strings",
+    "//third_party/blink/public:buildflags",
     "//ui/base",
   ]
 
@@ -74,6 +80,7 @@ source_set("unit_tests") {
     "settings_search_registry_unittest.cc",
     "settings_section_unittest.cc",
     "settings_sections_unittest.cc",
+    "site_settings_section_unittest.cc",
   ]
 
   deps = [
@@ -90,15 +97,23 @@ source_set("unit_tests") {
     "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
     "//components/metrics",
+    "//components/permissions",
     "//components/prefs",
     "//components/search",
     "//components/search_engines",
     "//components/signin/public/base:signin_buildflags",
+    "//components/strings",
     "//components/universal_optout",
+    "//content/public/common",
     "//content/test:test_support",
+    "//device/vr/buildflags",
     "//mojo/public/cpp/bindings",
+    "//services/device/public/cpp:device_features",
+    "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/blink/public:buildflags",
+    "//third_party/blink/public/common",
     "//ui/base",
     "//ui/gfx/range",
   ]
@@ -124,5 +139,9 @@ source_set("unit_tests") {
       "//ui/color:color_provider_key",
       "//ui/ozone",
     ]
+  }
+
+  if (enable_openxr) {
+    deps += [ "//device/vr/public/cpp:features" ]
   }
 }
