@@ -40,13 +40,11 @@ public class TabSwitcherDrawable extends TintedDrawable {
     @IntDef({
         TabSwitcherDrawableLocation.TAB_TOOLBAR,
         TabSwitcherDrawableLocation.HUB_TOOLBAR,
-        TabSwitcherDrawableLocation.TAB_SWITCHER_TOOLBAR,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface TabSwitcherDrawableLocation {
         int TAB_TOOLBAR = 0;
         int HUB_TOOLBAR = 1;
-        int TAB_SWITCHER_TOOLBAR = 2;
     }
 
     /** Observer interface for consumers who wish to subscribe to updates of TabSwitcherDrawable. */
