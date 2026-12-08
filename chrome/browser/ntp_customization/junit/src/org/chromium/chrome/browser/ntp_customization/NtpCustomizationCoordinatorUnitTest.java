@@ -124,7 +124,7 @@ public class NtpCustomizationCoordinatorUnitTest {
         mProfileSupplier.set(mMockProfile);
         when(mMockProfile.getOriginalProfile()).thenReturn(mMockProfile);
         TemplateUrlServiceFactory.setInstanceForTesting(mMockTemplateUrlService);
-        UserPrefs.setPrefServiceForTesting(mMockPrefService);
+        UserPrefs.setPrefServiceForTesting(mMockProfile, mMockPrefService);
         FeedFeatures.setFakePrefsForTest(mMockPrefService);
         FeedServiceBridgeJni.setInstanceForTesting(mMockFeedServiceBridgeJni);
         when(mMockFeedServiceBridgeJni.isEnabled()).thenReturn(true);

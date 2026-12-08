@@ -76,7 +76,7 @@ public class FindsOptInCoordinatorUnitTest {
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
 
         BaseNotificationManagerProxyFactory.setInstanceForTesting(mNotificationManagerProxy);
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
 
         NotificationProxyUtils.setNotificationEnabledForTest(true);
 

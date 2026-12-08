@@ -88,7 +88,7 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
         when(mMockPrefChangeRegistrarNatives.init(any(), any())).thenReturn(117L);
         when(mSyncService.getAccountInfo()).thenReturn(TestAccounts.ACCOUNT1);
         when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.HISTORY));
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         ChromeMultiInstancePersistentStore.ensureInitialized();
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
@@ -103,7 +103,6 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
         mDelegate.resetForTesting();
         ChromeMultiInstancePersistentStore.resetForTesting();
         TabbedStartupWindowPolicyDelegate.setInstanceForTesting(null);
-        UserPrefs.setPrefServiceForTesting(null);
         SyncServiceFactory.setInstanceForTesting(null);
     }
 

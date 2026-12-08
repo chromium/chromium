@@ -147,6 +147,7 @@ robolectric_library("junit") {
     "//components/signin/public/android:java",
     "//components/user_prefs/android:java",
     "//components/variations/android:variations_java",
+    "//content/public/android:content_full_java",
     "//third_party/android_deps:chromium_play_services_availability_java",
     "//third_party/android_deps:playcore_app_update_java",
     "//third_party/android_deps:protobuf_lite_runtime_java",

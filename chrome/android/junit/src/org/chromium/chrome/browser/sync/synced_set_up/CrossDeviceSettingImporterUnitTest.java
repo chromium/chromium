@@ -178,7 +178,7 @@ public class CrossDeviceSettingImporterUnitTest {
         mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
 
         // PrefService and ConfigManager mocks.
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         HomeModulesConfigManager.setInstanceForTesting(mHomeModulesConfigManager);
         NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
         NtpCustomizationUtils.setNetworkImageFetcherForTesting(mImageFetcher);

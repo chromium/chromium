@@ -33,7 +33,7 @@ public class ContextualSearchPolicyUnitTest {
 
     @Before
     public void setUp() {
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
     }
 
     @Test

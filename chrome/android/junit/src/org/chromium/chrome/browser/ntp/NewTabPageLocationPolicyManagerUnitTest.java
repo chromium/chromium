@@ -42,7 +42,7 @@ public class NewTabPageLocationPolicyManagerUnitTest {
 
     @Before
     public void setUp() {
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         NewTabPageLocationPolicyManager.setPrefChangeRegistrarForTesting(mPrefChangeRegistrar);
 
         mManager = NewTabPageLocationPolicyManager.getInstance();

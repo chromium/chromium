@@ -226,7 +226,7 @@ public class ChromeContextMenuPopulatorTest {
         mAutomotiveRule.setIsAutomotive(false);
         DownloadUtils.setIsDownloadRestrictedByPolicyForTesting(TriState.FALSE);
         NativeLibraryTestUtils.loadNativeLibraryNoBrowserProcess();
-        UserPrefs.setPrefServiceForTesting(PrefService.createForTesting());
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         GlicEnabling.setEnabledForTesting(false);
         ExternalAuthUtils.setInstanceForTesting(mExternalAuthUtils);
         SendTabToSelfAndroidBridgeJni.setInstanceForTesting(mSendTabToSelfAndroidBridgeNatives);

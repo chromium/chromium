@@ -1249,7 +1249,7 @@ public class FullscreenSigninMediatorTest {
         ExternalAuthUtils.setInstanceForTesting(mExternalAuthUtilsMock);
         if (!isSigninSupported) return;
 
-        UserPrefs.setPrefServiceForTesting(mPrefServiceMock);
+        UserPrefs.setPrefServiceForTesting(mProfileMock, mPrefServiceMock);
         lenient().when(mPrefServiceMock.getBoolean(Pref.SIGNIN_ALLOWED)).thenReturn(true);
         SyncServiceFactory.setInstanceForTesting(mSyncServiceMock);
     }

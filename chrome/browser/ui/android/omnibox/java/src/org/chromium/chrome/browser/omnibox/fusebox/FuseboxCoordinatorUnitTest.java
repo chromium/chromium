@@ -153,7 +153,7 @@ public class FuseboxCoordinatorUnitTest {
         mPreviewMatchUrlSupplier = ObservableSuppliers.alwaysNull();
         mUrlTextWrappingSupplier = ObservableSuppliers.createNonNull(false);
 
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         lenient().doReturn(true).when(mPrefService).getBoolean(Pref.SHOW_AI_MODE_OMNIBOX_BUTTON);
         PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         lenient().doReturn(1L).when(mPrefChangeRegistrarJni).init(any(), any());

@@ -136,7 +136,6 @@ public class AccessibilitySettingsTest {
                 .remove(AccessibilityConstants.PAGE_ZOOM_INCLUDE_OS_ADJUSTMENT)
                 .commit();
         PrefChangeRegistrarJni.setInstanceForTesting(null);
-        UserPrefs.setPrefServiceForTesting(null);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> AccessibilityStateTestHelper.setIsKnownScreenReaderEnabledForTesting(false));
         when(mDelegate.shouldShowImageDescriptionsSetting()).thenReturn(false);
@@ -488,7 +487,7 @@ public class AccessibilitySettingsTest {
     @Feature({"Accessibility"})
     public void testCaretBrowsingSplitScreenSync() {
         PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJniMock);
-        UserPrefs.setPrefServiceForTesting(mPrefServiceMock);
+        UserPrefs.setPrefServiceForTesting(mContextHandleMock, mPrefServiceMock);
         when(mDelegate.getCaretBrowsingPreferenceKey())
                 .thenReturn(AccessibilitySettings.PREF_CARET_BROWSING);
         when(mDelegate.isCaretBrowsingEnabled()).thenReturn(false);

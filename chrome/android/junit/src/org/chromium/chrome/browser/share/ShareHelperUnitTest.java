@@ -99,7 +99,7 @@ public class ShareHelperUnitTest {
         mImageUri = Uri.parse(IMAGE_URI);
         mRegularProfile = TestProfile.createRegular();
         ShareHistoryBridgeJni.setInstanceForTesting(mShareHistoryBridgeJni);
-        UserPrefs.setPrefServiceForTesting(PrefService.createForTesting());
+        UserPrefs.setPrefServiceForTesting(mRegularProfile, PrefService.createForTesting());
     }
 
     @After

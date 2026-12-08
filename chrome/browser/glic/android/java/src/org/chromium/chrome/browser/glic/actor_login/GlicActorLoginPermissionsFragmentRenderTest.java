@@ -85,7 +85,7 @@ public class GlicActorLoginPermissionsFragmentRenderTest {
                 .thenReturn(JniUniquePtr.createForTesting(1L));
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeNatives);
         when(mLargeIconBridgeNatives.init()).thenReturn(1L);
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         doAnswer(
                         invocation -> {
                             LargeIconBridge.LargeIconCallback callback = invocation.getArgument(5);

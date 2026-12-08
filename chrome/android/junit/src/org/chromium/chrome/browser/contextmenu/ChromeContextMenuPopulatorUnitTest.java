@@ -92,7 +92,7 @@ public class ChromeContextMenuPopulatorUnitTest {
         ForcedSigninStatusProvider.setInstanceForTesting(mForcedSigninStatusProvider);
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
         ProfileJni.setInstanceForTesting(mProfileNatives);
-        UserPrefs.setPrefServiceForTesting(PrefService.createForTesting());
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         when(mProfileNatives.fromWebContents(mWebContents)).thenReturn(mProfile);
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedService);
         GlicMetricsJni.setInstanceForTesting(mGlicMetricsJni);

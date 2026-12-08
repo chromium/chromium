@@ -72,7 +72,7 @@ public class UpdateMenuItemHelperTest {
         ResettersForTesting.register(() -> VariationsAssociatedDataJni.setInstanceForTesting(null));
         lenient().when(mMockVariations.getVariationParamValue(any(), any())).thenReturn("");
 
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
     }
 
     @After

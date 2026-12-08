@@ -54,7 +54,7 @@ public class AdaptiveToolbarStatePredictorTest {
         mActivity = Robolectric.setupActivity(Activity.class);
         VoiceRecognitionUtil.setIsVoiceSearchEnabledForTesting(true);
         AdaptiveToolbarFeatures.clearParsedParamsForTesting();
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         when(mPrefService.getBoolean(Pref.OFFER_TRANSLATE_ENABLED)).thenReturn(true);
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingNatives);
         when(mGlicEnablingNatives.isEnabledForProfile(mProfile)).thenReturn(true);

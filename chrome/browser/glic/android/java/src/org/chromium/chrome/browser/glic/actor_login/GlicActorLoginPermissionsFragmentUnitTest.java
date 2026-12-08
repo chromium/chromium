@@ -76,7 +76,7 @@ public class GlicActorLoginPermissionsFragmentUnitTest {
                 .thenReturn(JniUniquePtr.createForTesting(1L));
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeNatives);
         when(mLargeIconBridgeNatives.init()).thenReturn(1L);
-        UserPrefs.setPrefServiceForTesting(mPrefServiceMock);
+        UserPrefs.setPrefServiceForTesting(mProfileMock, mPrefServiceMock);
 
         if (!NetworkChangeNotifier.isInitialized()) {
             NetworkChangeNotifier.init();

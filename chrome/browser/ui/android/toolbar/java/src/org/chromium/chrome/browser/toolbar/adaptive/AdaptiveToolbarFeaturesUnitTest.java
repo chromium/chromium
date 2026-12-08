@@ -54,7 +54,7 @@ public class AdaptiveToolbarFeaturesUnitTest {
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJniMock);
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mContext = ApplicationProvider.getApplicationContext();
     }
 

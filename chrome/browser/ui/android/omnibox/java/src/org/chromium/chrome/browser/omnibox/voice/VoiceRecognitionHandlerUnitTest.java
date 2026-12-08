@@ -142,7 +142,8 @@ public class VoiceRecognitionHandlerUnitTest {
                 .doReturn(mAutocompleteController)
                 .when(mAutocompleteControllerJniMock)
                 .getForProfile(any());
-        UserPrefs.setPrefServiceForTesting(mPrefs);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefs);
+        UserPrefs.setPrefServiceForTesting(mProfile2, mPrefs);
         PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         lenient().doReturn(FAKE_PREF_REGISTRAR).when(mPrefChangeRegistrarJni).init(any(), any());
         lenient().doReturn(mProfile).when(mProfile).getOriginalProfile();

@@ -70,8 +70,8 @@ public class ShareHelperMultiInstanceUnitTest {
     @Before
     public void setup() {
         ShareHistoryBridgeJni.setInstanceForTesting(mShareHistoryBridgeJni);
-        UserPrefs.setPrefServiceForTesting(PrefService.createForTesting());
         mProfile = TestProfile.createRegular();
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         mWindowFoo = new SingleWindowTestInstance(1, mProfile);
         mWindowBar = new SingleWindowTestInstance(2, mProfile);
     }

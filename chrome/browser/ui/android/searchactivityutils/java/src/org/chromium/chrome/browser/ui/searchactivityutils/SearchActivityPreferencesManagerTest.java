@@ -106,7 +106,8 @@ public class SearchActivityPreferencesManagerTest {
         LensController.setInstanceForTesting(mLensController);
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlServiceMock);
         ProfileManager.setLastUsedProfileForTesting(mProfile);
-        UserPrefs.setPrefServiceForTesting(mPrefs);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefs);
+        lenient().doReturn(mProfile).when(mProfile).getOriginalProfile();
         PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         lenient().doReturn(FAKE_PREF_REGISTRAR).when(mPrefChangeRegistrarJni).init(any(), any());
         lenient().doReturn(true).when(mPrefs).getBoolean(Pref.AUDIO_CAPTURE_ALLOWED);

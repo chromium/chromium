@@ -67,7 +67,7 @@ public class NtpCustomizationPolicyManagerUnitTest {
     @Before
     public void setUp() {
         when(mProfile.getOriginalProfile()).thenReturn(mOriginalProfile);
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mOriginalProfile, mPrefService);
         NtpCustomizationPolicyManager.setPrefChangeRegistrarForTesting(mPrefChangeRegistrar);
 
         mManager = new NtpCustomizationPolicyManager();
@@ -384,6 +384,7 @@ public class NtpCustomizationPolicyManagerUnitTest {
     @Test
     public void testOnFinishNativeInitialization_DifferentProfile_DestroysPreviousState() {
         when(mOtherProfile.getOriginalProfile()).thenReturn(mOtherProfile);
+        UserPrefs.setPrefServiceForTesting(mOtherProfile, mPrefService);
         NtpCustomizationPolicyManager.setPrefChangeRegistrarForTesting(mOtherPrefChangeRegistrar);
 
         mManager.onFinishNativeInitialization(mOtherProfile);

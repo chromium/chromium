@@ -92,7 +92,7 @@ public class SafetyHubMagicStackBuilderTest {
 
     @Test
     public void testBuild_UsesModuleDelegateProfile() {
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJniMock);
         when(mModuleDelegate.getProfile()).thenReturn(mProfile);
         // The ProfileProvider supplier is never set, so build() must get the profile from the

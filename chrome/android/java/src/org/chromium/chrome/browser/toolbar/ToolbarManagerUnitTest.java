@@ -377,7 +377,8 @@ public class ToolbarManagerUnitTest {
         LocationBarModelJni.setInstanceForTesting(mLocationBarModelNatives);
         when(mLocationBarModelNatives.init(any())).thenReturn(mNativeLocationBarModelAndroid);
         PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        UserPrefs.setPrefServiceForTesting(mIncognitoProfile, mPrefService);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         SceneLayerJni.setInstanceForTesting(mSceneLayerNatives);
         when(mLocationBarModelNatives.getUrlOfVisibleNavigationEntry(any()))

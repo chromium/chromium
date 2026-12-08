@@ -101,7 +101,7 @@ public class NtpCardsMediatorUnitTest {
         mContext = ApplicationProvider.getApplicationContext();
         mCompoundButton = new CheckBox(mContext);
         mProfileSupplier = () -> mProfile;
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mNtpCardsMediator =
                 new NtpCardsMediator(
                         mContainerPropertyModel,

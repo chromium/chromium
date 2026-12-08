@@ -43,7 +43,7 @@ public class FeedbackPolicyManagerTest {
     @Before
     public void setup() {
         mSharedPreferenceManager = ChromeSharedPreferences.getInstance();
-        UserPrefs.setPrefServiceForTesting(mMockPrefService);
+        UserPrefs.setPrefServiceForTesting(mRegularMockProfile, mMockPrefService);
         FeedbackPolicyManager.setPrefChangeRegistrarForTesting(mMockRegistrar);
 
         FeedbackPolicyManager.setInstanceForTesting(new FeedbackPolicyManager());
@@ -53,7 +53,6 @@ public class FeedbackPolicyManagerTest {
     public void tearDown() {
         mSharedPreferenceManager.removeKey(ChromePreferenceKeys.POLICY_USER_FEEDBACK_ALLOWED);
 
-        UserPrefs.setPrefServiceForTesting(null);
         FeatureOverrides.removeAllIncludingAnnotations();
     }
 
@@ -119,6 +118,7 @@ public class FeedbackPolicyManagerTest {
     public void testProfileSwitching_RecreatesRegistrar() {
         Profile secondMockProfile = Mockito.mock(Profile.class);
         PrefChangeRegistrar secondMockRegistrar = Mockito.mock(PrefChangeRegistrar.class);
+        UserPrefs.setPrefServiceForTesting(secondMockProfile, mMockPrefService);
 
         // Initialize with first profile
         Mockito.when(mMockPrefService.getBoolean(Pref.USER_FEEDBACK_ALLOWED)).thenReturn(true);

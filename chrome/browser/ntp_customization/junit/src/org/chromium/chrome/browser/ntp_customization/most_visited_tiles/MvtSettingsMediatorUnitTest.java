@@ -19,7 +19,6 @@ import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationView
 import android.view.View;
 import android.widget.CompoundButton;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -61,14 +60,9 @@ public class MvtSettingsMediatorUnitTest {
 
     @Before
     public void setUp() {
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mProfileSupplier.set(mProfile);
         mMediator = new MvtSettingsMediator(mBottomSheetPropertyModel, mDelegate, mProfileSupplier);
-    }
-
-    @After
-    public void tearDown() {
-        UserPrefs.setPrefServiceForTesting(null);
     }
 
     @Test

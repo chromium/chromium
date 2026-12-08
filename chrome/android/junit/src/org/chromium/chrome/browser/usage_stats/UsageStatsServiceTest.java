@@ -47,7 +47,7 @@ public class UsageStatsServiceTest {
     public void setUp() {
         mCloseable = MockitoAnnotations.openMocks(this);
         UsageStatsBridgeJni.setInstanceForTesting(mBridgeNatives);
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         ServiceLoaderUtil.setInstanceForTesting(DigitalWellbeingClient.class, mClient);
 
         // Mock basic bridge JNI calls.

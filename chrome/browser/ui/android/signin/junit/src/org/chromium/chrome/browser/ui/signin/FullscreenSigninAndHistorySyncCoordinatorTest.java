@@ -157,7 +157,7 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
     public void testOnConfigurationChange_doesNotDuplicateMetrics() {
         when(mExternalAuthUtilsMock.canUseGooglePlayServices()).thenReturn(true);
         ExternalAuthUtils.setInstanceForTesting(mExternalAuthUtilsMock);
-        UserPrefs.setPrefServiceForTesting(mPrefServiceMock);
+        UserPrefs.setPrefServiceForTesting(mProfileMock, mPrefServiceMock);
         when(mPrefServiceMock.getBoolean(Pref.SIGNIN_ALLOWED)).thenReturn(true);
         SyncServiceFactory.setInstanceForTesting(mSyncServiceMock);
         IdentityServicesProvider.setAccountPreviewDataServiceForTesting(

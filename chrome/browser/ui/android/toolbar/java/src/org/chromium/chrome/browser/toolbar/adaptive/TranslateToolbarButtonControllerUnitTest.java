@@ -60,7 +60,7 @@ public class TranslateToolbarButtonControllerUnitTest {
         TranslateBridgeJni.setInstanceForTesting(mMockTranslateBridge);
         mActionTester = new UserActionTester();
 
-        UserPrefs.setPrefServiceForTesting(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         when(mPrefService.getBoolean(Pref.OFFER_TRANSLATE_ENABLED)).thenReturn(true);
         when(mTab.getProfile()).thenReturn(mProfile);
         when(mTab.getWebContents()).thenReturn(mWebContents);
