@@ -677,10 +677,10 @@ void BrowserTestBase::SetUp() {
     ui::RegisterPathProvider();
 
     delegate->PreSandboxStartup();
-    delegate->SandboxInitialized("");
 
     const ContentMainDelegate::InvokedInBrowserProcess invoked_in_browser{
         .is_running_test = true};
+    delegate->SandboxInitialized(invoked_in_browser);
     DCHECK(!field_trial_list_);
     if (delegate->ShouldCreateFeatureList(invoked_in_browser))
       field_trial_list_ = SetUpFieldTrialsAndFeatureList();

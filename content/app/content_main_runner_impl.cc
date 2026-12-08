@@ -1156,7 +1156,14 @@ int ContentMainRunnerImpl::Initialize(ContentMainParams params) {
   ChildProcessEnterSandbox();
 #endif
 
-  delegate_->SandboxInitialized(process_type);
+  delegate_->SandboxInitialized(
+      process_type.empty()
+          ? ContentMainDelegate::InvokedIn(
+                ContentMainDelegate::InvokedInBrowserProcess{
+                    .is_running_test =
+                        !content_main_params_->ui_task.is_null()})
+          : ContentMainDelegate::InvokedIn(
+                ContentMainDelegate::InvokedInChildProcess()));
 
 #if BUILDFLAG(USE_ZYGOTE)
   if (process_type.empty()) {

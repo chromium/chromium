@@ -65,7 +65,7 @@ class CONTENT_EXPORT ContentMainDelegate {
 
   // This is where the embedder can add startup code to run after the sandbox
   // has been initialized.
-  virtual void SandboxInitialized(const std::string& process_type) {}
+  virtual void SandboxInitialized(InvokedIn invoked_in) {}
 
   // Asks the embedder to start a process. The embedder may return the
   // |main_function_params| back to decline the request and kick-off the

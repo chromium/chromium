@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <string>
+#include <string_view>
 #include <variant>
 
 #include "base/base_paths.h"
@@ -903,6 +904,14 @@ bool IsHangWatcherCrashReportingEnabled() {
   return canary_dev_beta || base::ShouldRecordSubsampledMetric(0.01);
 }
 
+#if !defined(BUILDING_CHROME_RENDERER)
+bool ShouldUseLocalMemoryForPersistentHistograms(
+    const content::ContentMainDelegate::InvokedInBrowserProcess&
+        invoked_in_browser) {
+  return !EXPENSIVE_TEST_LOGIC_IS_ON() && invoked_in_browser.is_running_test;
+}
+#endif  // !defined(BUILDING_CHROME_RENDERER)
+
 }  // namespace
 
 #if BUILDFLAG(IS_ANDROID)
@@ -1002,10 +1011,14 @@ std::optional<int> ChromeMainDelegate::PostEarlyInitialization(
   // Schedule the cleanup of persistent histogram files. These tasks must only
   // be scheduled in the main browser after taking the process singleton. They
   // cannot be scheduled immediately after InstantiatePersistentHistograms()
-  // because ThreadPool is not ready at that time yet.
-  base::FilePath metrics_dir;
-  if (base::PathService::Get(chrome::DIR_USER_DATA, &metrics_dir)) {
-    PersistentHistogramsCleanup(metrics_dir);
+  // because ThreadPool is not ready at that time yet. Skip when using
+  // local-memory histogram storage in fast test builds to avoid creating unused
+  // spare .pma files.
+  if (!ShouldUseLocalMemoryForPersistentHistograms(*invoked_in_browser)) {
+    base::FilePath metrics_dir;
+    if (base::PathService::Get(chrome::DIR_USER_DATA, &metrics_dir)) {
+      PersistentHistogramsCleanup(metrics_dir);
+    }
   }
 
   // Chrome disallows cookies by default. All code paths that want to use
@@ -1852,7 +1865,12 @@ void ChromeMainDelegate::PreSandboxStartup() {
 #endif  // BUILDFLAG(IS_OZONE) && !defined(BUILDING_CHROME_RENDERER)
 }
 
-void ChromeMainDelegate::SandboxInitialized(const std::string& process_type) {
+void ChromeMainDelegate::SandboxInitialized(InvokedIn invoked_in) {
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+  const std::string process_type =
+      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+          switches::kProcessType);
+#endif
   // Note: If you are adding a new process type below, be sure to adjust the
   // AdjustLinuxOOMScore function too.
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
@@ -1868,9 +1886,11 @@ void ChromeMainDelegate::SandboxInitialized(const std::string& process_type) {
   // ensure metrics collection coverage. Note: this is done before field trial
   // initialization, so the values of `kPersistentHistogramsFeature` and
   // `kPersistentHistogramsStorage` will not be used. Persist histograms to a
-  // memory-mapped file.
+  // memory-mapped file, except in fast test builds where local memory is used.
 #if !defined(BUILDING_CHROME_RENDERER)
-  if (process_type.empty() && !headless::IsHeadlessMode()) {
+  const InvokedInBrowserProcess* invoked_in_browser =
+      std::get_if<InvokedInBrowserProcess>(&invoked_in);
+  if (invoked_in_browser && !headless::IsHeadlessMode()) {
     base::FilePath metrics_dir;
     if (base::PathService::Get(chrome::DIR_USER_DATA, &metrics_dir)) {
 #if BUILDFLAG(IS_ANDROID)
@@ -1880,10 +1900,13 @@ void ChromeMainDelegate::SandboxInitialized(const std::string& process_type) {
           EnrollClient();
 #endif
 
-      InstantiatePersistentHistograms(
-          metrics_dir,
-          /*persistent_histograms_enabled=*/true,
-          /*storage=*/kPersistentHistogramStorageMappedFile);
+      const std::string_view storage =
+          ShouldUseLocalMemoryForPersistentHistograms(*invoked_in_browser)
+              ? kPersistentHistogramStorageLocalMemory
+              : kPersistentHistogramStorageMappedFile;
+      InstantiatePersistentHistograms(metrics_dir,
+                                      /*persistent_histograms_enabled=*/true,
+                                      storage);
     } else {
       DUMP_WILL_BE_NOTREACHED();
     }

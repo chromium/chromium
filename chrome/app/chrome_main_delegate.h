@@ -77,7 +77,7 @@ class ChromeMainDelegate : public content::ContentMainDelegate {
   // content::ContentMainDelegate:
   std::optional<int> BasicStartupComplete() override;
   void PreSandboxStartup() override;
-  void SandboxInitialized(const std::string& process_type) override;
+  void SandboxInitialized(InvokedIn invoked_in) override;
   std::variant<int, content::MainFunctionParams> RunProcess(
       const std::string& process_type,
       content::MainFunctionParams main_function_params) override;

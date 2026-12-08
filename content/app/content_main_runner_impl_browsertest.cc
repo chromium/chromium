@@ -76,10 +76,10 @@ class MockContentMainDelegate : public ContentBrowserTestShellMainDelegate {
     Super::PreSandboxStartup();
   }
 
-  MOCK_METHOD(void, MockSandboxInitialized, (const std::string&));
-  void SandboxInitialized(const std::string& process_type) override {
-    MockSandboxInitialized(process_type);
-    Super::SandboxInitialized(process_type);
+  MOCK_METHOD(void, MockSandboxInitialized, (InvokedIn));
+  void SandboxInitialized(InvokedIn invoked_in) override {
+    MockSandboxInitialized(invoked_in);
+    Super::SandboxInitialized(invoked_in);
   }
 
   // The return value of RunProcess is platform-dependent and the startup
@@ -184,15 +184,16 @@ class MockContentMainDelegate : public ContentBrowserTestShellMainDelegate {
 MATCHER_P(InvokedInMatcher, process_type, "") {
   // `arg` is an std::variant. Return true if the type held by the variant is
   // correct for `process_type` (empty means the browser process).
-  return std::visit(absl::Overload{
-                        [&](ContentMainDelegate::InvokedInBrowserProcess) {
-                          return process_type.empty();
-                        },
-                        [&](ContentMainDelegate::InvokedInChildProcess) {
-                          return !process_type.empty();
-                        },
-                    },
-                    arg);
+  return std::visit(
+      absl::Overload{
+          [&](ContentMainDelegate::InvokedInBrowserProcess invoked_in_browser) {
+            return process_type.empty() && invoked_in_browser.is_running_test;
+          },
+          [&](ContentMainDelegate::InvokedInChildProcess) {
+            return !process_type.empty();
+          },
+      },
+      arg);
 }
 
 // Tests that methods of ContentMainDelegate are called in the expected order.
@@ -234,7 +235,8 @@ class ContentMainRunnerImplBrowserTest : public ContentBrowserTest {
             Return(std::nullopt)));
     EXPECT_CALL(mock_delegate_, MockCreateContentBrowserClient());
     EXPECT_CALL(mock_delegate_, MockPreSandboxStartup());
-    EXPECT_CALL(mock_delegate_, MockSandboxInitialized(kBrowserProcessType));
+    EXPECT_CALL(mock_delegate_,
+                MockSandboxInitialized(InvokedInMatcher(kBrowserProcessType)));
     EXPECT_CALL(mock_delegate_,
                 ShouldCreateFeatureList(InvokedInMatcher(kBrowserProcessType)))
         .WillOnce(Return(true));
