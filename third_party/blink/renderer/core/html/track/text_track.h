@@ -78,7 +78,7 @@ class CORE_EXPORT TextTrack : public EventTarget, public TrackBase {
   static bool IsValidKindKeyword(const String&);
 
   V8TextTrackKind kind() const { return V8TextTrackKind(kind_); }
-  void SetKind(const V8TextTrackKind& kind) { kind_ = kind.AsEnum(); }
+  void SetKind(const V8TextTrackKind& kind);
   void SetLabel(const AtomicString& label) { label_ = label; }
   void SetLanguage(const AtomicString& language) { language_ = language; }
   void SetId(const String& id) { id_ = id; }
@@ -138,6 +138,10 @@ class CORE_EXPORT TextTrack : public EventTarget, public TrackBase {
   }
 
   void SetCSSStyleSheets(HeapVector<Member<CSSStyleSheet>>);
+
+  // Clears cached RuleSets on any embedded WebVTT stylesheets with media
+  // queries and returns true if any stylesheet had media queries.
+  bool ClearMediaQueryRuleSets();
 
  protected:
   void AddListOfCues(HeapVector<Member<TextTrackCue>>&);

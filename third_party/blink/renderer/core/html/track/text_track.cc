@@ -32,6 +32,7 @@
 #include "third_party/blink/renderer/core/html/track/text_track.h"
 
 #include "base/no_destructor.h"
+#include "third_party/blink/renderer/core/css/style_sheet_contents.h"
 #include "third_party/blink/renderer/core/event_target_names.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 #include "third_party/blink/renderer/core/html/track/cue_timeline.h"
@@ -116,6 +117,19 @@ void TextTrack::SetTrackList(TextTrackList* track_list) {
 
   if (cue_timeline && cues_) {
     cue_timeline->RemoveCues(this, cues_.Get());
+  }
+}
+
+void TextTrack::SetKind(const V8TextTrackKind& kind) {
+  if (kind_ == kind.AsEnum()) {
+    return;
+  }
+  const bool was_rendered = IsRendered();
+  kind_ = kind.AsEnum();
+  if (was_rendered != IsRendered()) {
+    if (HTMLMediaElement* media_element = MediaElement()) {
+      media_element->TextTrackKindChanged(this);
+    }
   }
 }
 
@@ -256,6 +270,18 @@ void TextTrack::SetCSSStyleSheets(
     HeapVector<Member<CSSStyleSheet>> style_sheets) {
   DCHECK(style_sheets_.empty());
   style_sheets_ = std::move(style_sheets);
+}
+
+bool TextTrack::ClearMediaQueryRuleSets() {
+  bool has_media_queries = false;
+  for (const auto& sheet : style_sheets_) {
+    StyleSheetContents* contents = sheet->Contents();
+    if (contents->HasMediaQueries()) {
+      has_media_queries = true;
+      contents->ClearRuleSet();
+    }
+  }
+  return has_media_queries;
 }
 
 void TextTrack::removeCue(TextTrackCue* cue, ExceptionState& exception_state) {
