@@ -347,6 +347,7 @@ source_set("unit_tests") {
     "//ios/testing:block_swizzler",
     "//ios/web/public",
     "//ios/web/public/test",
+    "//net",
     "//third_party/ocmock",
     "//ui/base",
     "//url",

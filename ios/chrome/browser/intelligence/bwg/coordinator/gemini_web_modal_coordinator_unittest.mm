@@ -8,8 +8,11 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
+#import "base/run_loop.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/user_action_tester.h"
+#import "base/test/run_until.h"
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_modal_content_view_controller.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -26,6 +29,7 @@
 #import "ios/web/public/navigation/web_state_policy_decider_bridge.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state_delegate_bridge.h"
+#import "net/base/apple/url_conversions.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -41,6 +45,7 @@ const char kTestURLHost[] = "gemini.google.com";
 const char kLinkURL[] = "https://www.example.com/article";
 const char kNonGoogleURL[] = "https://www.example.com/quiz/123";
 const char kInsecureGoogleURL[] = "http://gemini.google.com/quiz/123";
+const char kGoogleRedirectURL[] = "https://accounts.google.com/signin";
 
 }  // namespace
 
@@ -111,24 +116,47 @@ class GeminiWebModalCoordinatorTest : public PlatformTest {
         });
   }
 
-  // Returns whether a new tab was opened. Opening is posted async.
-  bool WaitForNewTab() {
-    return base::test::ios::WaitUntilConditionOrTimeout(
-        base::test::ios::kWaitForActionTimeout, ^{
-          return url_loader_->load_new_tab_call_count > 0;
-        });
-  }
-
   // Expects that `URL` was opened in a new tab, Gemini was minimized and the
-  // delegate was notified of the dismissal.
+  // delegate was notified of the dismissal. Opening is posted async.
   void ExpectOpenedInNewTab(const GURL& URL) {
-    ASSERT_TRUE(WaitForNewTab());
+    ASSERT_TRUE(base::test::RunUntil(
+        [&] { return url_loader_->load_new_tab_call_count > 0; }));
     EXPECT_EQ(1, url_loader_->load_new_tab_call_count);
     EXPECT_EQ(URL, url_loader_->last_params.web_params.url);
     EXPECT_EQ(1, delegate_.dismissalCount);
     EXPECT_EQ(1, user_action_tester_.GetActionCount(
                      "MobileGeminiWebModalNavigatedToNewTab"));
     EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
+  }
+
+  // Returns whether the coordinator allows a main-frame request to `URL`.
+  bool ShouldAllowMainFrameRequest(const GURL& URL) {
+    // The coordinator conforms to `CRWWebStatePolicyDecider` privately.
+    id<CRWWebStatePolicyDecider> policyDecider = (id)coordinator_;
+    NSURLRequest* request =
+        [NSURLRequest requestWithURL:net::NSURLWithGURL(URL)];
+    web::WebStatePolicyDecider::RequestInfo requestInfo(
+        ui::PAGE_TRANSITION_TYPED, /*target_frame_is_main=*/true,
+        /*target_frame_is_cross_origin=*/false,
+        /*target_window_is_cross_origin=*/false, /*is_user_initiated=*/false,
+        /*user_tapped_recently=*/false);
+    __block bool allowed = false;
+    [policyDecider shouldAllowRequest:request
+                          requestInfo:requestInfo
+                      decisionHandler:^(
+                          web::WebStatePolicyDecider::PolicyDecision decision) {
+                        allowed = decision.ShouldAllowNavigation();
+                      }];
+    return allowed;
+  }
+
+  // Runs tasks the coordinator already posted. They run in order on the
+  // current sequence, so a quit task posted now runs after them.
+  void RunPostedTasks() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -234,29 +262,95 @@ TEST_F(GeminiWebModalCoordinatorTest, NewWindowRequestOpensNewTab) {
   ExpectOpenedInNewTab(GURL(kLinkURL));
 }
 
-// Test that the initial load is allowed before any page has committed.
+// Test that the initial load, and redirects to other allowlisted URLs, are
+// allowed before any page has committed.
 TEST_F(GeminiWebModalCoordinatorTest, InitialLoadIsAllowed) {
   [coordinator_ start];
 
-  // The coordinator conforms to `CRWWebStatePolicyDecider` privately.
-  id<CRWWebStatePolicyDecider> policyDecider = (id)coordinator_;
-  NSURLRequest* request =
-      [NSURLRequest requestWithURL:[NSURL URLWithString:@(kTestURL)]];
-  web::WebStatePolicyDecider::RequestInfo requestInfo(
-      ui::PAGE_TRANSITION_TYPED, /*target_frame_is_main=*/true,
-      /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false, /*is_user_initiated=*/false,
-      /*user_tapped_recently=*/false);
-  __block bool allowed = false;
-  [policyDecider shouldAllowRequest:request
-                        requestInfo:requestInfo
-                    decisionHandler:^(
-                        web::WebStatePolicyDecider::PolicyDecision decision) {
-                      allowed = decision.ShouldAllowNavigation();
-                    }];
-
-  EXPECT_TRUE(allowed);
+  EXPECT_TRUE(ShouldAllowMainFrameRequest(GURL(kTestURL)));
+  EXPECT_TRUE(ShouldAllowMainFrameRequest(GURL(kGoogleRedirectURL)));
   EXPECT_EQ(0, url_loader_->load_new_tab_call_count);
+}
+
+// Tests that an uncommitted redirect off the allowlist is cancelled and opened
+// in a new tab instead.
+TEST_F(GeminiWebModalCoordinatorTest,
+       UncommittedRedirectToNonGoogleURLOpensInNewTab) {
+  [coordinator_ start];
+  OCMExpect([mock_gemini_commands_handler_ minimizeGeminiIfInvoked]);
+
+  EXPECT_FALSE(ShouldAllowMainFrameRequest(GURL(kNonGoogleURL)));
+
+  ExpectOpenedInNewTab(GURL(kNonGoogleURL));
+}
+
+// Tests that an uncommitted redirect to an insecure Google URL is cancelled and
+// opened in a new tab instead.
+TEST_F(GeminiWebModalCoordinatorTest,
+       UncommittedRedirectToInsecureGoogleURLOpensInNewTab) {
+  [coordinator_ start];
+  OCMExpect([mock_gemini_commands_handler_ minimizeGeminiIfInvoked]);
+
+  EXPECT_FALSE(ShouldAllowMainFrameRequest(GURL(kInsecureGoogleURL)));
+
+  ExpectOpenedInNewTab(GURL(kInsecureGoogleURL));
+}
+
+// Tests that an uncommitted redirect to a URL that can't be opened in a tab is
+// cancelled, and that the modal closes rather than staying blank.
+TEST_F(GeminiWebModalCoordinatorTest,
+       UncommittedRedirectToDroppedURLClosesModal) {
+  [coordinator_ start];
+  OCMReject([mock_gemini_commands_handler_ minimizeGeminiIfInvoked]);
+
+  EXPECT_FALSE(ShouldAllowMainFrameRequest(GURL("chrome://version")));
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return delegate_.dismissalCount > 0; }));
+  EXPECT_EQ(1, delegate_.dismissalCount);
+  EXPECT_EQ(0, url_loader_->load_new_tab_call_count);
+  EXPECT_EQ(0, user_action_tester_.GetActionCount(
+                   "MobileGeminiWebModalNavigatedToNewTab"));
+  EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
+}
+
+// Tests that new window requests for URLs that can't be opened in a tab are
+// dropped without closing the modal.
+TEST_F(GeminiWebModalCoordinatorTest, NewWindowRequestForDroppedURLIsIgnored) {
+  [coordinator_ start];
+  OCMReject([mock_gemini_commands_handler_ minimizeGeminiIfInvoked]);
+
+  // The coordinator conforms to `CRWWebStateDelegate` privately.
+  id<CRWWebStateDelegate> webStateDelegate = (id)coordinator_;
+  for (const GURL& URL :
+       {GURL(), GURL("mailto:someone@example.com"), GURL("chrome://version"),
+        GURL("javascript:alert(1)"), GURL("data:text/html,dropped")}) {
+    [webStateDelegate webState:nullptr
+        createNewWebStateForURL:URL
+                      openerURL:GURL(kTestURL)
+                initiatedByUser:YES];
+  }
+  RunPostedTasks();
+
+  EXPECT_EQ(0, url_loader_->load_new_tab_call_count);
+  EXPECT_EQ(0, delegate_.dismissalCount);
+  EXPECT_TRUE(PresentedModal());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
+}
+
+// Tests that a navigation handed off just before the coordinator stops does
+// not open a tab or notify the delegate afterwards.
+TEST_F(GeminiWebModalCoordinatorTest, StopBeforeHandoffOpensNothing) {
+  [coordinator_ start];
+  OCMReject([mock_gemini_commands_handler_ minimizeGeminiIfInvoked]);
+
+  EXPECT_FALSE(ShouldAllowMainFrameRequest(GURL(kNonGoogleURL)));
+  [coordinator_ stop];
+  RunPostedTasks();
+
+  EXPECT_EQ(0, url_loader_->load_new_tab_call_count);
+  EXPECT_EQ(0, delegate_.dismissalCount);
+  EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
 }
 
 // Test that a URL outside Google-owned domains is never shown in the modal and

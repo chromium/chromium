@@ -6,7 +6,9 @@
 
 #import <memory>
 
+#import "base/functional/bind.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "components/google/core/common/google_util.h"
 #import "components/url_formatter/elide_url.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
@@ -41,6 +43,12 @@ bool IsAllowedWebModalURL(const GURL& URL) {
          google_util::IsGoogleDomainUrl(
              URL, google_util::ALLOW_SUBDOMAIN,
              google_util::DISALLOW_NON_STANDARD_PORTS);
+}
+
+// Returns whether `URL` may be opened in a regular tab. Only web URLs are
+// allowed, matching other surfaces that open links from Gemini.
+bool CanOpenInNewTab(const GURL& URL) {
+  return URL.is_valid() && URL.SchemeIsHTTPOrHTTPS();
 }
 
 }  // namespace
@@ -101,7 +109,8 @@ bool IsAllowedWebModalURL(const GURL& URL) {
   _webStateObserverBridge = std::make_unique<web::WebStateObserverBridge>(self);
   _webState->AddObserver(_webStateObserverBridge.get());
 
-  // Used to open links in a new tab instead of navigating in-modal.
+  // Used to allow only allowlisted URLs to load in-modal before the first
+  // commit. Other web navigations open in a new tab; the rest are ignored.
   _policyDeciderBridge =
       std::make_unique<web::WebStatePolicyDeciderBridge>(_webState.get(), self);
 
@@ -155,7 +164,7 @@ bool IsAllowedWebModalURL(const GURL& URL) {
     createNewWebStateForURL:(const GURL&)URL
                   openerURL:(const GURL&)openerURL
             initiatedByUser:(BOOL)initiatedByUser {
-  [self handleInModalNavigationToURL:URL];
+  [self handleInModalNavigationToURL:URL closeIfDropped:NO];
   return nullptr;
 }
 
@@ -180,15 +189,25 @@ bool IsAllowedWebModalURL(const GURL& URL) {
 - (void)shouldAllowRequest:(NSURLRequest*)request
                requestInfo:(web::WebStatePolicyDecider::RequestInfo)requestInfo
            decisionHandler:(PolicyDecisionHandler)decisionHandler {
-  // Once the webState has initially loaded and committed, any subsequent
-  // requests should open in a new tab instead of navigating within the modal.
-  if (!requestInfo.target_frame_is_main ||
-      _webState->GetLastCommittedURL().is_empty()) {
+  if (!requestInfo.target_frame_is_main) {
     decisionHandler(web::WebStatePolicyDecider::PolicyDecision::Allow());
     return;
   }
+
+  // Until the first commit, only allowlisted URLs may load, including each
+  // redirect. Other main-frame navigations open in a new tab if they are web
+  // URLs, and are ignored otherwise.
+  GURL URL = net::GURLWithNSURL(request.URL);
+  bool hasCommitted = !_webState->GetLastCommittedURL().is_empty();
+  if (!hasCommitted && IsAllowedWebModalURL(URL)) {
+    decisionHandler(web::WebStatePolicyDecider::PolicyDecision::Allow());
+    return;
+  }
+
   decisionHandler(web::WebStatePolicyDecider::PolicyDecision::Cancel());
-  [self handleInModalNavigationToURL:net::GURLWithNSURL(request.URL)];
+  // Before the first commit, the modal has nothing to show if `URL` is
+  // dropped, so close it rather than leave a blank sheet.
+  [self handleInModalNavigationToURL:URL closeIfDropped:!hasCommitted];
 }
 
 #pragma mark - GeminiModalContentViewControllerDelegate
@@ -218,21 +237,41 @@ bool IsAllowedWebModalURL(const GURL& URL) {
   _webState->SetDelegate(nullptr);
 }
 
-// Handles the page inside the modal navigating or opening a window.
-- (void)handleInModalNavigationToURL:(GURL)URL {
-  dispatch_async(dispatch_get_main_queue(), ^{
-    if (!self->_webState) {
-      return;
-    }
-    RecordGeminiWebModalNavigatedToNewTab();
-    [self closeModalAndOpenURLInNewTab:URL];
-  });
+// Handles the page inside the modal navigating or opening a window. If `URL`
+// can't be opened in a tab, it is dropped, and the modal is closed only if
+// `closeIfDropped` is true.
+- (void)handleInModalNavigationToURL:(GURL)URL
+                      closeIfDropped:(BOOL)closeIfDropped {
+  __weak __typeof(self) weakSelf = self;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(^{
+        [weakSelf leaveModalForURL:URL closeIfDropped:closeIfDropped];
+      }));
 }
 
-// Closes the modal and opens `URL` in a regular tab.
-- (void)closeModalAndOpenURLInNewTab:(const GURL&)URL {
+// Closes the modal and opens `URL` in a regular tab, if allowed. Otherwise,
+// closes the modal only if `closeIfDropped` is true.
+- (void)leaveModalForURL:(const GURL&)URL closeIfDropped:(BOOL)closeIfDropped {
+  if (!_webState) {
+    return;
+  }
+  if (!CanOpenInNewTab(URL)) {
+    if (closeIfDropped) {
+      [self.delegate geminiWebModalCoordinatorDidDismiss:self];
+    }
+    return;
+  }
+  RecordGeminiWebModalNavigatedToNewTab();
+  [self closeModalAndOpenURLInNewTab:URL];
+}
+
+// Closes the modal and, if allowed, opens `URL` in a regular tab.
+- (void)closeModalAndOpenURLInNewTab:(GURL)URL {
   Browser* browser = self.browser;
   [self.delegate geminiWebModalCoordinatorDidDismiss:self];
+  if (!CanOpenInNewTab(URL)) {
+    return;
+  }
   [HandlerForProtocol(browser->GetCommandDispatcher(), GeminiCommands)
       minimizeGeminiIfInvoked];
   UrlLoadParams params = UrlLoadParams::InNewTab(URL);
