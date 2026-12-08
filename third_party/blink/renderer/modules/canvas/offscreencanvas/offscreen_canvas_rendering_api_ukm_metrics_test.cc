@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
-
 #include "components/ukm/test_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -14,6 +12,8 @@
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_context_creation_attributes_core.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h"
+#include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
+#include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/modules/canvas/htmlcanvas/html_canvas_element_module.h"
 
@@ -55,6 +55,11 @@ class OffscreenCanvasRenderingAPIUkmMetricsTest : public PageTestBase {
         static_cast<int>(context_type));
   }
 
+  ukm::TestAutoSetUkmRecorder& Recorder() { return recorder_; }
+  OffscreenCanvas* OffscreenCanvasElement() {
+    return offscreen_canvas_element_;
+  }
+
  private:
   Persistent<OffscreenCanvas> offscreen_canvas_element_;
   ukm::TestAutoSetUkmRecorder recorder_;
@@ -72,6 +77,71 @@ TEST_F(OffscreenCanvasRenderingAPIUkmMetricsTest,
   CheckContext(CanvasRenderingContext::CanvasRenderingAPI::kBitmaprenderer);
 }
 
-// Skip tests for WebGL context for now
+TEST_F(OffscreenCanvasRenderingAPIUkmMetricsTest,
+       DeduplicatesSameAPIWithinExecutionContext) {
+  CanvasContextCreationAttributesCore attributes;
+  ASSERT_NE(OffscreenCanvasElement()->GetCanvasRenderingContext(
+                GetDocument().domWindow(),
+                CanvasRenderingContext::CanvasRenderingAPI::k2D, attributes),
+            nullptr);
+
+  auto* second_offscreen = OffscreenCanvas::Create(
+      ToScriptStateForMainWorld(GetDocument().GetFrame()), 10, 10);
+  ASSERT_NE(second_offscreen->GetCanvasRenderingContext(
+                GetDocument().domWindow(),
+                CanvasRenderingContext::CanvasRenderingAPI::k2D, attributes),
+            nullptr);
+
+  auto entries = Recorder().GetEntriesByName(
+      ukm::builders::ClientRenderingAPI::kEntryName);
+  ASSERT_EQ(1ul, entries.size());
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      entries[0].get(),
+      ukm::builders::ClientRenderingAPI::kOffscreenCanvas_RenderingContextName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::k2D));
+}
+
+TEST_F(OffscreenCanvasRenderingAPIUkmMetricsTest,
+       RecordsDistinctAPIsAndHostTypesSeparately) {
+  CanvasContextCreationAttributesCore attributes;
+  ASSERT_NE(OffscreenCanvasElement()->GetCanvasRenderingContext(
+                GetDocument().domWindow(),
+                CanvasRenderingContext::CanvasRenderingAPI::k2D, attributes),
+            nullptr);
+
+  auto* second_offscreen = OffscreenCanvas::Create(
+      ToScriptStateForMainWorld(GetDocument().GetFrame()), 10, 10);
+  ASSERT_NE(second_offscreen->GetCanvasRenderingContext(
+                GetDocument().domWindow(),
+                CanvasRenderingContext::CanvasRenderingAPI::kBitmaprenderer,
+                attributes),
+            nullptr);
+
+  auto* html_canvas = MakeGarbageCollected<HTMLCanvasElement>(GetDocument());
+  GetDocument().body()->AppendChild(html_canvas);
+  ASSERT_NE(html_canvas->GetCanvasRenderingContext(
+                GetDocument().GetExecutionContext(), "2d", attributes),
+            nullptr);
+
+  auto entries = Recorder().GetEntriesByName(
+      ukm::builders::ClientRenderingAPI::kEntryName);
+  ASSERT_EQ(3ul, entries.size());
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      entries[0].get(),
+      ukm::builders::ClientRenderingAPI::kOffscreenCanvas_RenderingContextName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::k2D));
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      entries[1].get(),
+      ukm::builders::ClientRenderingAPI::kOffscreenCanvas_RenderingContextName,
+      static_cast<int>(
+          CanvasRenderingContext::CanvasRenderingAPI::kBitmaprenderer));
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      entries[2].get(),
+      ukm::builders::ClientRenderingAPI::kCanvas_RenderingContextName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::k2D));
+}
+
+// WebGL context creation and DrawnTo UKMs are tested in
+// WebGLRenderingContextBaseTest.
 
 }  // namespace blink

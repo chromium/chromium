@@ -7,6 +7,7 @@
 #include <array>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/compiler_specific.h"
@@ -17,11 +18,13 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "cc/layers/layer.h"
+#include "components/ukm/test_ukm_recorder.h"
 #include "components/viz/common/resources/release_callback.h"
 #include "components/viz/common/resources/transferable_resource.h"
 #include "components/viz/test/test_context_provider.h"
 #include "gpu/config/gpu_driver_bug_workaround_type.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "services/metrics/public/cpp/ukm_builders.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -42,6 +45,7 @@
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/workers/worker_thread_test_helper.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_framebuffer.h"
+#include "third_party/blink/renderer/modules/webgl/webgl_program.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_texture.h"
 #include "third_party/blink/renderer/platform/graphics/exported_canvas_resource.h"
@@ -60,6 +64,7 @@
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkPixmap.h"
@@ -76,6 +81,18 @@ class MockReadPixelsGLES2Interface : public GLES2InterfaceForTests {
               ReadPixels,
               (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*),
               (override));
+
+  GLuint CreateProgram() override { return ++next_program_id_; }
+  void GetProgramiv(GLuint program, GLenum pname, GLint* params) override {
+    if (pname == GL_LINK_STATUS) {
+      *params = GL_TRUE;
+      return;
+    }
+    GLES2InterfaceForTests::GetProgramiv(program, pname, params);
+  }
+
+ private:
+  GLuint next_program_id_ = 0;
 };
 
 class WebGLTestPlatform : public GpuCompositingTestPlatform {
@@ -114,6 +131,14 @@ class CountingEventListener final : public NativeEventListener {
   const bool prevent_default_;
   int count_ = 0;
 };
+
+void DrawToWebGLContext(WebGLRenderingContextBase* context) {
+  WebGLProgram* program = context->createProgram();
+  ASSERT_NE(program, nullptr);
+  context->linkProgram(program);
+  context->useProgram(program);
+  context->drawArrays(GL_POINTS, 0, 1);
+}
 
 }  // namespace
 
@@ -894,6 +919,324 @@ TEST_F(WebGLRenderingContextBaseTest,
   ASSERT_NE(resource, nullptr);
   EXPECT_TRUE(should_call_push_frame);
   EXPECT_EQ(resource->Size(), gfx::Size(30, 40));
+}
+
+TEST_F(WebGLRenderingContextBaseTest,
+       CanvasWebGLDrawnToRecordsNewUkmEventAndDeduplicates) {
+  ukm::TestAutoSetUkmRecorder recorder;
+  Document& doc = page_holder_->GetDocument();
+  ExecutionContext* execution_context = doc.GetExecutionContext();
+  CanvasContextCreationAttributesCore attrs;
+
+  auto* webgl1_a = DynamicTo<WebGLRenderingContextBase>(
+      canvas_->GetCanvasRenderingContext(execution_context, "webgl", attrs));
+  ASSERT_NE(webgl1_a, nullptr);
+
+  auto* canvas_b = MakeGarbageCollected<HTMLCanvasElement>(doc);
+  canvas_b->SetSize(gfx::Size(16, 16));
+  doc.body()->AppendChild(canvas_b);
+  auto* webgl1_b = DynamicTo<WebGLRenderingContextBase>(
+      canvas_b->GetCanvasRenderingContext(execution_context, "webgl", attrs));
+  ASSERT_NE(webgl1_b, nullptr);
+
+  auto* canvas_c = MakeGarbageCollected<HTMLCanvasElement>(doc);
+  canvas_c->SetSize(gfx::Size(16, 16));
+  doc.body()->AppendChild(canvas_c);
+  auto* webgl2 = DynamicTo<WebGLRenderingContextBase>(
+      canvas_c->GetCanvasRenderingContext(execution_context, "webgl2", attrs));
+  ASSERT_NE(webgl2, nullptr);
+
+  // Creation events are deduplicated per document per rendering API, and no
+  // DrawnTo events have been recorded yet.
+  auto creation_entries =
+      recorder.GetEntriesByName(ukm::builders::ClientRenderingAPI::kEntryName);
+  ASSERT_EQ(creation_entries.size(), 2u);
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      creation_entries[0].get(),
+      ukm::builders::ClientRenderingAPI::kCanvas_RenderingContextName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl));
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      creation_entries[1].get(),
+      ukm::builders::ClientRenderingAPI::kCanvas_RenderingContextName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl2));
+  EXPECT_TRUE(recorder
+                  .GetEntriesByName(
+                      ukm::builders::ClientRenderingAPI_DrawnTo::kEntryName)
+                  .empty());
+
+  // Draw to both WebGL 1 contexts (including repeated draws) and the WebGL 2
+  // context.
+  DrawToWebGLContext(webgl1_a);
+  webgl1_a->drawArrays(GL_POINTS, 0, 1);
+  DrawToWebGLContext(webgl1_b);
+  DrawToWebGLContext(webgl2);
+
+  // DrawnTo must be emitted on ClientRenderingAPI.DrawnTo (deduplicated per
+  // rendering API) and never on ClientRenderingAPI.
+  creation_entries =
+      recorder.GetEntriesByName(ukm::builders::ClientRenderingAPI::kEntryName);
+  EXPECT_EQ(creation_entries.size(), 2u);
+  for (const ukm::mojom::UkmEntry* entry : creation_entries) {
+    EXPECT_FALSE(ukm::TestUkmRecorder::EntryHasMetric(
+        entry, ukm::builders::ClientRenderingAPI::
+                   kCanvas_RenderingContextDrawnToName));
+  }
+
+  auto drawn_to_entries = recorder.GetEntriesByName(
+      ukm::builders::ClientRenderingAPI_DrawnTo::kEntryName);
+  ASSERT_EQ(drawn_to_entries.size(), 2u);
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      drawn_to_entries[0].get(),
+      ukm::builders::ClientRenderingAPI_DrawnTo::
+          kCanvas_RenderingContextDrawnToName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl));
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      drawn_to_entries[1].get(),
+      ukm::builders::ClientRenderingAPI_DrawnTo::
+          kCanvas_RenderingContextDrawnToName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl2));
+}
+
+TEST_F(WebGLRenderingContextBaseTest,
+       OffscreenCanvasWebGLDrawnToRecordsNewUkmEventAndDeduplicates) {
+  ukm::TestAutoSetUkmRecorder recorder;
+  Document& doc = page_holder_->GetDocument();
+  ExecutionContext* execution_context = doc.GetExecutionContext();
+  CanvasContextCreationAttributesCore attrs;
+
+  auto* offscreen_a = MakeGarbageCollected<OffscreenCanvas>(
+      execution_context, gfx::Size(16, 16), 0, 0, kInvalidDOMNodeId);
+  auto* offscreen_webgl1_a = DynamicTo<WebGLRenderingContextBase>(
+      offscreen_a->GetCanvasRenderingContext(
+          execution_context, CanvasRenderingContext::CanvasRenderingAPI::kWebgl,
+          attrs));
+  ASSERT_NE(offscreen_webgl1_a, nullptr);
+
+  auto* offscreen_b = MakeGarbageCollected<OffscreenCanvas>(
+      execution_context, gfx::Size(16, 16), 0, 0, kInvalidDOMNodeId);
+  auto* offscreen_webgl1_b = DynamicTo<WebGLRenderingContextBase>(
+      offscreen_b->GetCanvasRenderingContext(
+          execution_context, CanvasRenderingContext::CanvasRenderingAPI::kWebgl,
+          attrs));
+  ASSERT_NE(offscreen_webgl1_b, nullptr);
+
+  auto* offscreen_c = MakeGarbageCollected<OffscreenCanvas>(
+      execution_context, gfx::Size(16, 16), 0, 0, kInvalidDOMNodeId);
+  auto* offscreen_webgl2 = DynamicTo<WebGLRenderingContextBase>(
+      offscreen_c->GetCanvasRenderingContext(
+          execution_context,
+          CanvasRenderingContext::CanvasRenderingAPI::kWebgl2, attrs));
+  ASSERT_NE(offscreen_webgl2, nullptr);
+
+  // Also create an HTMLCanvasElement WebGL 1 context in the same document to
+  // verify Canvas and OffscreenCanvas deduplication buckets stay separate.
+  auto* html_webgl1 = DynamicTo<WebGLRenderingContextBase>(
+      canvas_->GetCanvasRenderingContext(execution_context, "webgl", attrs));
+  ASSERT_NE(html_webgl1, nullptr);
+
+  DrawToWebGLContext(offscreen_webgl1_a);
+  DrawToWebGLContext(offscreen_webgl1_b);
+  DrawToWebGLContext(offscreen_webgl2);
+  DrawToWebGLContext(html_webgl1);
+
+  auto creation_entries =
+      recorder.GetEntriesByName(ukm::builders::ClientRenderingAPI::kEntryName);
+  ASSERT_EQ(creation_entries.size(), 3u);
+  for (const ukm::mojom::UkmEntry* entry : creation_entries) {
+    EXPECT_FALSE(ukm::TestUkmRecorder::EntryHasMetric(
+        entry, ukm::builders::ClientRenderingAPI::
+                   kOffscreenCanvas_RenderingContextDrawnToName));
+    EXPECT_FALSE(ukm::TestUkmRecorder::EntryHasMetric(
+        entry, ukm::builders::ClientRenderingAPI::
+                   kCanvas_RenderingContextDrawnToName));
+  }
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      creation_entries[0].get(),
+      ukm::builders::ClientRenderingAPI::kOffscreenCanvas_RenderingContextName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl));
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      creation_entries[1].get(),
+      ukm::builders::ClientRenderingAPI::kOffscreenCanvas_RenderingContextName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl2));
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      creation_entries[2].get(),
+      ukm::builders::ClientRenderingAPI::kCanvas_RenderingContextName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl));
+
+  auto drawn_to_entries = recorder.GetEntriesByName(
+      ukm::builders::ClientRenderingAPI_DrawnTo::kEntryName);
+  ASSERT_EQ(drawn_to_entries.size(), 3u);
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      drawn_to_entries[0].get(),
+      ukm::builders::ClientRenderingAPI_DrawnTo::
+          kOffscreenCanvas_RenderingContextDrawnToName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl));
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      drawn_to_entries[1].get(),
+      ukm::builders::ClientRenderingAPI_DrawnTo::
+          kOffscreenCanvas_RenderingContextDrawnToName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl2));
+  ukm::TestUkmRecorder::ExpectEntryMetric(
+      drawn_to_entries[2].get(),
+      ukm::builders::ClientRenderingAPI_DrawnTo::
+          kCanvas_RenderingContextDrawnToName,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl));
+}
+
+TEST_F(WebGLRenderingContextBaseTest,
+       WorkerOffscreenCanvasWebGLDrawnToRecordsAndDeduplicates) {
+  MockWorkerReportingProxy reporting_proxy;
+  auto worker_thread = std::make_unique<WorkerThreadForTest>(reporting_proxy);
+  scoped_refptr<const SecurityOrigin> security_origin =
+      SecurityOrigin::Create(KURL("http://fake.url/"));
+  const KURL script_url("http://fake.url/");
+  auto params = GlobalScopeCreationParams::CreateForWorkerForTesting(
+      security_origin.get(), script_url);
+  params->ukm_source_id = ukm::UkmRecorder::GetNewSourceID();
+  worker_thread->Start(std::move(params),
+                       WorkerBackingThreadStartupData::CreateDefault(),
+                       std::make_unique<WorkerDevToolsParams>());
+  RunWorkerToplevelScriptForTesting(*worker_thread, security_origin.get(),
+                                    "// worker", script_url);
+  reporting_proxy.WaitUntilDidEvaluateTopLevelScript();
+
+  struct WorkerUkmResults {
+    size_t creation_count = 0;
+    size_t drawn_to_count = 0;
+    std::optional<int64_t> creation_0;
+    std::optional<int64_t> creation_1;
+    std::optional<int64_t> drawn_to_0;
+    std::optional<int64_t> drawn_to_1;
+  } results;
+  base::RunLoop run_loop;
+  base::RepeatingClosure quit_closure = run_loop.QuitClosure();
+  PostCrossThreadTask(
+      *worker_thread->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
+      CrossThreadBindOnce(
+          [](WorkerThreadForTest* thread, WorkerUkmResults* out_results,
+             base::RepeatingClosure* done) {
+            auto* global_scope =
+                static_cast<FakeWorkerGlobalScope*>(thread->GlobalScope());
+            CanvasContextCreationAttributesCore attrs;
+
+            auto* canvas1 = MakeGarbageCollected<OffscreenCanvas>(
+                global_scope, gfx::Size(16, 16), 0, 0, kInvalidDOMNodeId);
+            auto* gl1 = DynamicTo<WebGLRenderingContextBase>(
+                canvas1->GetCanvasRenderingContext(
+                    global_scope,
+                    CanvasRenderingContext::CanvasRenderingAPI::kWebgl, attrs));
+
+            auto* canvas2 = MakeGarbageCollected<OffscreenCanvas>(
+                global_scope, gfx::Size(16, 16), 0, 0, kInvalidDOMNodeId);
+            auto* gl2 = DynamicTo<WebGLRenderingContextBase>(
+                canvas2->GetCanvasRenderingContext(
+                    global_scope,
+                    CanvasRenderingContext::CanvasRenderingAPI::kWebgl, attrs));
+
+            auto* canvas3 = MakeGarbageCollected<OffscreenCanvas>(
+                global_scope, gfx::Size(16, 16), 0, 0, kInvalidDOMNodeId);
+            auto* gl3 = DynamicTo<WebGLRenderingContextBase>(
+                canvas3->GetCanvasRenderingContext(
+                    global_scope,
+                    CanvasRenderingContext::CanvasRenderingAPI::kWebgl2,
+                    attrs));
+
+            if (!gl1 || !gl2 || !gl3) {
+              ADD_FAILURE()
+                  << "Failed to create worker OffscreenCanvas WebGL contexts";
+              done->Run();
+              return;
+            }
+            DrawToWebGLContext(gl1);
+            DrawToWebGLContext(gl2);
+            DrawToWebGLContext(gl3);
+
+            // Emit an unrelated sentinel entry on the same FIFO Mojo
+            // UkmRecorderInterface pipe so SetOnAddEntryCallback fires only
+            // after every preceding ClientRenderingAPI / DrawnTo AddEntry
+            // message has been delivered to ScopedFakeUkmRecorder.
+            ukm::TestUkmRecorder* recorder =
+                global_scope->scoped_fake_ukm_recorder_.recorder();
+            recorder->SetOnAddEntryCallback(
+                ukm::builders::DocumentCreated::kEntryName,
+                blink::BindRepeating(
+                    [](const ukm::TestUkmRecorder* ukm_recorder,
+                       WorkerUkmResults* callback_results,
+                       base::RepeatingClosure* signal_done) {
+                      auto creation_entries = ukm_recorder->GetEntriesByName(
+                          ukm::builders::ClientRenderingAPI::kEntryName);
+                      auto drawn_to_entries = ukm_recorder->GetEntriesByName(
+                          ukm::builders::ClientRenderingAPI_DrawnTo::
+                              kEntryName);
+                      callback_results->creation_count =
+                          creation_entries.size();
+                      callback_results->drawn_to_count =
+                          drawn_to_entries.size();
+                      if (creation_entries.size() >= 1u) {
+                        if (const auto* metric_value =
+                                ukm::TestUkmRecorder::GetEntryMetric(
+                                    creation_entries[0].get(),
+                                    ukm::builders::ClientRenderingAPI::
+                                        kOffscreenCanvas_RenderingContextName)) {
+                          callback_results->creation_0 = *metric_value;
+                        }
+                      }
+                      if (creation_entries.size() >= 2u) {
+                        if (const auto* metric_value =
+                                ukm::TestUkmRecorder::GetEntryMetric(
+                                    creation_entries[1].get(),
+                                    ukm::builders::ClientRenderingAPI::
+                                        kOffscreenCanvas_RenderingContextName)) {
+                          callback_results->creation_1 = *metric_value;
+                        }
+                      }
+                      if (drawn_to_entries.size() >= 1u) {
+                        if (const auto* metric_value =
+                                ukm::TestUkmRecorder::GetEntryMetric(
+                                    drawn_to_entries[0].get(),
+                                    ukm::builders::ClientRenderingAPI_DrawnTo::
+                                        kOffscreenCanvas_RenderingContextDrawnToName)) {
+                          callback_results->drawn_to_0 = *metric_value;
+                        }
+                      }
+                      if (drawn_to_entries.size() >= 2u) {
+                        if (const auto* metric_value =
+                                ukm::TestUkmRecorder::GetEntryMetric(
+                                    drawn_to_entries[1].get(),
+                                    ukm::builders::ClientRenderingAPI_DrawnTo::
+                                        kOffscreenCanvas_RenderingContextDrawnToName)) {
+                          callback_results->drawn_to_1 = *metric_value;
+                        }
+                      }
+                      signal_done->Run();
+                    },
+                    blink::Unretained(recorder), blink::Unretained(out_results),
+                    blink::Unretained(done)));
+            ukm::builders::DocumentCreated(global_scope->UkmSourceID())
+                .Record(global_scope->UkmRecorder());
+          },
+          CrossThreadUnretained(worker_thread.get()),
+          CrossThreadUnretained(&results),
+          CrossThreadUnretained(&quit_closure)));
+  run_loop.Run();
+
+  EXPECT_EQ(results.creation_count, 2u);
+  EXPECT_EQ(results.drawn_to_count, 2u);
+  EXPECT_EQ(
+      results.creation_0,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl));
+  EXPECT_EQ(
+      results.creation_1,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl2));
+  EXPECT_EQ(
+      results.drawn_to_0,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl));
+  EXPECT_EQ(
+      results.drawn_to_1,
+      static_cast<int>(CanvasRenderingContext::CanvasRenderingAPI::kWebgl2));
+
+  worker_thread->Terminate();
+  worker_thread->WaitForShutdownForTesting();
 }
 
 }  // namespace blink

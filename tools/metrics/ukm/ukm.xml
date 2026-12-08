@@ -7002,12 +7002,14 @@ be describing additional metrics about the same event.
   <owner>shrekshao@google.com</owner>
   <summary>
     Metrics collecting types of rendering context created with
-    canvas/offscreencanvas. It also collects requests of GPU device via WebGPU
-    API.
+    canvas/offscreencanvas (recorded at most once per execution context per host
+    type and rendering API type). It also collects requests of GPU device via
+    WebGPU API.
   </summary>
   <metric name="Canvas.RenderingContext" enum="CanvasRenderingAPI">
     <summary>
-      Type of rendering contexts created for HTMLCanvasElement.
+      Type of rendering contexts created for HTMLCanvasElement. Recorded at most
+      once per execution context per rendering API type.
     </summary>
     <aggregation>
       <history>
@@ -7019,10 +7021,11 @@ be describing additional metrics about the same event.
   </metric>
   <metric name="Canvas.RenderingContextDrawnTo" enum="CanvasRenderingAPI">
     <summary>
-      Type of rendering contexts created for HTMLCanvasElement that something
-      has actually been drawn to. For WebGL 1 and 2 context this means there is
-      at least one draw call issued. For other context types we leave the
-      implementation blank at this moment.
+      Deprecated in favor of ClientRenderingAPI.DrawnTo. Type of rendering
+      contexts created for HTMLCanvasElement that something has actually been
+      drawn to. For WebGL 1 and 2 context this means there is at least one draw
+      call issued. For other context types we leave the implementation blank at
+      this moment.
     </summary>
     <aggregation>
       <history>
@@ -7039,7 +7042,53 @@ be describing additional metrics about the same event.
   </metric>
   <metric name="OffscreenCanvas.RenderingContext" enum="CanvasRenderingAPI">
     <summary>
-      Type of rendering contexts created for OffscreenCanvas.
+      Type of rendering contexts created for OffscreenCanvas. Recorded at most
+      once per execution context per rendering API type.
+    </summary>
+    <aggregation>
+      <history>
+        <statistics>
+          <enumeration/>
+        </statistics>
+      </history>
+    </aggregation>
+  </metric>
+  <metric name="OffscreenCanvas.RenderingContextDrawnTo"
+      enum="CanvasRenderingAPI">
+    <summary>
+      Deprecated in favor of ClientRenderingAPI.DrawnTo. Type of rendering
+      contexts created for OffscreenCanvas that something has actually been
+      drawn to. For WebGL 1 and 2 context this means there is at least one draw
+      call issued. For other context types we leave the implementation blank at
+      this moment.
+    </summary>
+    <aggregation>
+      <history>
+        <statistics>
+          <enumeration/>
+        </statistics>
+      </history>
+    </aggregation>
+  </metric>
+</event>
+
+<event name="ClientRenderingAPI.DrawnTo">
+  <owner>cwallez@chromium.org</owner>
+  <owner>kainino@chromium.org</owner>
+  <owner>kbr@chromium.org</owner>
+  <owner>shrekshao@google.com</owner>
+  <summary>
+    Metrics collecting types of rendering context created with
+    canvas/offscreencanvas that have actually been drawn to. Recorded at most
+    once per execution context per host type and rendering API type when a
+    context is first drawn to.
+  </summary>
+  <metric name="Canvas.RenderingContextDrawnTo" enum="CanvasRenderingAPI">
+    <summary>
+      Type of rendering contexts created for HTMLCanvasElement that something
+      has actually been drawn to. For WebGL 1 and 2 context this means there is
+      at least one draw call issued. For other context types we leave the
+      implementation blank at this moment.
     </summary>
     <aggregation>
       <history>

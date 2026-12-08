@@ -25,7 +25,10 @@
 
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h"
 
+#include <optional>
+
 #include "base/byte_size.h"
+#include "base/containers/enum_set.h"
 #include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -34,6 +37,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_element_elementimage.h"
 #include "third_party/blink/renderer/core/animation_frame/worker_animation_frame_provider.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_context_creation_attributes_core.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_image_source.h"
@@ -55,6 +59,7 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
+#include "third_party/blink/renderer/platform/supplementable.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
@@ -127,6 +132,115 @@ void RecordPlaceholderCanvasUKMOnMainThread(
   }
   RecordAccessibilityUKMForCanvasElement(placeholder, canvas_rendering_type,
                                          /*is_offscreen=*/true, did_draw_text);
+}
+
+// Tracks which ClientRenderingAPI and ClientRenderingAPI.DrawnTo UKMs have
+// already been recorded for an ExecutionContext so each (host type, rendering
+// API) pair is emitted at most once per execution context (resetting when a
+// LocalDOMWindow is reused across documents via ClearForReuse()).
+class ClientRenderingAPIUkmTracker final
+    : public GarbageCollected<ClientRenderingAPIUkmTracker>,
+      public Supplement<ExecutionContext> {
+ public:
+  enum class MetricKind {
+    kCreated,
+    kDrawnTo,
+  };
+
+  static const char kSupplementName[];
+
+  static ClientRenderingAPIUkmTracker& From(ExecutionContext& context) {
+    auto* tracker =
+        Supplement<ExecutionContext>::From<ClientRenderingAPIUkmTracker>(
+            context);
+    if (!tracker) {
+      tracker = MakeGarbageCollected<ClientRenderingAPIUkmTracker>(context);
+      Supplement<ExecutionContext>::ProvideTo(context, tracker);
+    }
+    return *tracker;
+  }
+
+  explicit ClientRenderingAPIUkmTracker(ExecutionContext& context)
+      : Supplement<ExecutionContext>(context) {}
+
+  bool TryRecord(ukm::SourceId source_id,
+                 MetricKind kind,
+                 bool is_offscreen,
+                 CanvasRenderingContext::CanvasRenderingAPI api) {
+    if (source_id_ != source_id) {
+      source_id_ = source_id;
+      canvas_created_ = ApiSet();
+      offscreen_canvas_created_ = ApiSet();
+      canvas_drawn_to_ = ApiSet();
+      offscreen_canvas_drawn_to_ = ApiSet();
+    }
+    ApiSet& recorded = GetApiSet(kind, is_offscreen);
+    if (recorded.Has(api)) {
+      return false;
+    }
+    recorded.Put(api);
+    return true;
+  }
+
+  void Trace(Visitor* visitor) const override {
+    Supplement<ExecutionContext>::Trace(visitor);
+  }
+
+ private:
+  using ApiSet =
+      base::EnumSet<CanvasRenderingContext::CanvasRenderingAPI,
+                    CanvasRenderingContext::CanvasRenderingAPI::k2D,
+                    CanvasRenderingContext::CanvasRenderingAPI::kMaxValue>;
+
+  ApiSet& GetApiSet(MetricKind kind, bool is_offscreen) {
+    switch (kind) {
+      case MetricKind::kCreated:
+        return is_offscreen ? offscreen_canvas_created_ : canvas_created_;
+      case MetricKind::kDrawnTo:
+        return is_offscreen ? offscreen_canvas_drawn_to_ : canvas_drawn_to_;
+    }
+  }
+
+  ukm::SourceId source_id_ = ukm::kInvalidSourceId;
+  ApiSet canvas_created_;
+  ApiSet offscreen_canvas_created_;
+  ApiSet canvas_drawn_to_;
+  ApiSet offscreen_canvas_drawn_to_;
+};
+
+const char ClientRenderingAPIUkmTracker::kSupplementName[] =
+    "ClientRenderingAPIUkmTracker";
+
+std::optional<UkmParameters> PrepareClientRenderingAPIUkm(
+    const CanvasRenderingContextHost* host,
+    CanvasRenderingContext::CanvasRenderingAPI api,
+    ClientRenderingAPIUkmTracker::MetricKind kind) {
+  CHECK(host);
+  if (api == CanvasRenderingContext::CanvasRenderingAPI::kUnknown) {
+    return std::nullopt;
+  }
+  ExecutionContext* execution_context = host->GetTopExecutionContext();
+  if (!execution_context) {
+    return std::nullopt;
+  }
+  // Resolve UkmSourceID and UkmRecorder from the ExecutionContext (rather than
+  // HTMLCanvasElement::GetDocument()) so canvases in context-less documents
+  // sharing a LocalDOMWindow (e.g. createHTMLDocument(), DOMParser, <template>)
+  // attribute to the window's URL-backed source ID instead of poisoning
+  // deduplication with a synthetic URL-less ID.
+  const ukm::SourceId source_id = execution_context->UkmSourceID();
+  if (source_id == ukm::kInvalidSourceId) {
+    return std::nullopt;
+  }
+  ukm::UkmRecorder* const ukm_recorder = execution_context->UkmRecorder();
+  if (!ukm_recorder) {
+    return std::nullopt;
+  }
+  if (!ClientRenderingAPIUkmTracker::From(*execution_context)
+           .TryRecord(source_id, kind, host->IsOffscreenCanvas(), api)) {
+    return std::nullopt;
+  }
+  return UkmParameters{ukm_recorder, source_id};
 }
 
 }  // namespace
@@ -552,35 +666,43 @@ void CanvasRenderingContext::RecordUMACanvasRenderingAPI() {
 }
 
 void CanvasRenderingContext::RecordUKMCanvasRenderingAPI() {
-  CanvasRenderingContextHost* const host = Host();
-  DCHECK(host);
-  const auto& ukm_params = host->GetUkmParameters();
+  const CanvasRenderingContextHost* const host = Host();
+  const std::optional<UkmParameters> ukm_params = PrepareClientRenderingAPIUkm(
+      host, canvas_rendering_type_,
+      ClientRenderingAPIUkmTracker::MetricKind::kCreated);
+  if (!ukm_params.has_value()) {
+    return;
+  }
   if (host->IsOffscreenCanvas()) {
-    ukm::builders::ClientRenderingAPI(ukm_params.source_id)
+    ukm::builders::ClientRenderingAPI(ukm_params->source_id)
         .SetOffscreenCanvas_RenderingContext(
             static_cast<int>(canvas_rendering_type_))
-        .Record(ukm_params.ukm_recorder);
+        .Record(ukm_params->ukm_recorder);
   } else {
-    ukm::builders::ClientRenderingAPI(ukm_params.source_id)
+    ukm::builders::ClientRenderingAPI(ukm_params->source_id)
         .SetCanvas_RenderingContext(static_cast<int>(canvas_rendering_type_))
-        .Record(ukm_params.ukm_recorder);
+        .Record(ukm_params->ukm_recorder);
   }
 }
 
 void CanvasRenderingContext::RecordUKMCanvasDrawnToRenderingAPI() {
-  CanvasRenderingContextHost* const host = Host();
-  DCHECK(host);
-  const auto& ukm_params = host->GetUkmParameters();
+  const CanvasRenderingContextHost* const host = Host();
+  const std::optional<UkmParameters> ukm_params = PrepareClientRenderingAPIUkm(
+      host, canvas_rendering_type_,
+      ClientRenderingAPIUkmTracker::MetricKind::kDrawnTo);
+  if (!ukm_params.has_value()) {
+    return;
+  }
   if (host->IsOffscreenCanvas()) {
-    ukm::builders::ClientRenderingAPI(ukm_params.source_id)
+    ukm::builders::ClientRenderingAPI_DrawnTo(ukm_params->source_id)
         .SetOffscreenCanvas_RenderingContextDrawnTo(
             static_cast<int>(canvas_rendering_type_))
-        .Record(ukm_params.ukm_recorder);
+        .Record(ukm_params->ukm_recorder);
   } else {
-    ukm::builders::ClientRenderingAPI(ukm_params.source_id)
+    ukm::builders::ClientRenderingAPI_DrawnTo(ukm_params->source_id)
         .SetCanvas_RenderingContextDrawnTo(
             static_cast<int>(canvas_rendering_type_))
-        .Record(ukm_params.ukm_recorder);
+        .Record(ukm_params->ukm_recorder);
   }
 }
 
