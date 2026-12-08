@@ -403,7 +403,8 @@ void DedicatedWorker::OnWorkerHostCreated(
         browser_interface_broker,
     CrossVariantMojoRemote<mojom::blink::DedicatedWorkerHostInterfaceBase>
         dedicated_worker_host,
-    const WebSecurityOrigin& origin) {
+    const WebSecurityOrigin& origin,
+    const base::UnguessableToken& devtools_worker_token) {
   TRACE_EVENT("blink.worker", "DedicatedWorker::OnWorkerHostCreated");
   base::UmaHistogramTimes("Worker.TopLevelScript.WorkerHostCreatedTime",
                           base::TimeTicks::Now() - start_time_);
@@ -411,6 +412,7 @@ void DedicatedWorker::OnWorkerHostCreated(
   browser_interface_broker_ = std::move(browser_interface_broker);
   pending_dedicated_worker_host_ = std::move(dedicated_worker_host);
   origin_ = blink::SecurityOrigin::CreateFromUrlOrigin(url::Origin(origin));
+  devtools_worker_token_ = devtools_worker_token;
 }
 
 void DedicatedWorker::OnScriptLoadStartFailed() {
@@ -528,6 +530,9 @@ void DedicatedWorker::ContinueStartInternal(
   }
   CHECK(worker_main_script_load_params);
   CHECK(worker_main_script_load_params->response_head);
+  // The browser process sends the DevTools token in OnWorkerHostCreated(),
+  // before it sends OnScriptLoadStarted().
+  CHECK(!devtools_worker_token_.is_empty());
   const GURL final_response_url = DetermineFinalResponseUrl(
       GURL(script_url), *worker_main_script_load_params);
   std::unique_ptr<GlobalScopeCreationParams> creation_params =
@@ -538,7 +543,8 @@ void DedicatedWorker::ContinueStartInternal(
   context_proxy_->StartWorkerGlobalScope(
       std::move(creation_params), std::move(worker_main_script_load_params),
       options_, script_url, *outside_fetch_client_settings_object_,
-      v8_stack_trace_id_, token_, std::move(pending_dedicated_worker_host_),
+      v8_stack_trace_id_, devtools_worker_token_,
+      std::move(pending_dedicated_worker_host_),
       std::move(back_forward_cache_controller_host),
       std::move(policy_container));
 }

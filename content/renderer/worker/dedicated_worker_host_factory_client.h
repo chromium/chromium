@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -76,7 +77,8 @@ class DedicatedWorkerHostFactoryClient final
           browser_interface_broker,
       mojo::PendingRemote<blink::mojom::DedicatedWorkerHost>
           dedicated_worker_host,
-      const url::Origin& origin) override;
+      const url::Origin& origin,
+      const base::UnguessableToken& devtools_worker_token) override;
   void OnScriptLoadStarted(
       blink::mojom::ServiceWorkerContainerInfoForClientPtr
           service_worker_container_info,

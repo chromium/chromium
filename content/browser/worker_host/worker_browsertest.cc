@@ -2872,7 +2872,8 @@ class TestDedicatedWorkerHostFactoryClient
       mojo::PendingRemote<blink::mojom::BrowserInterfaceBroker>
           browser_interface_broker,
       mojo::PendingRemote<blink::mojom::DedicatedWorkerHost> host,
-      const url::Origin& origin) override {
+      const url::Origin& origin,
+      const base::UnguessableToken& devtools_worker_token) override {
     browser_interface_broker_.Bind(std::move(browser_interface_broker));
     remote_host_.Bind(std::move(host));
   }

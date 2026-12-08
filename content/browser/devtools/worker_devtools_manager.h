@@ -27,6 +27,8 @@ class WorkerDevToolsManager {
 
   DedicatedWorkerDevToolsAgentHost* GetDevToolsHost(
       const DedicatedWorkerHost* host);
+  // `token` is the DevTools token of the worker. See
+  // DedicatedWorkerHost::GetDevToolsToken().
   DedicatedWorkerDevToolsAgentHost* GetDevToolsHostFromToken(
       const base::UnguessableToken& token);
   void WorkerCreated(

@@ -287,9 +287,9 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
       broker.InitWithNewPipeAndPassReceiver());
   mojo::Remote<blink::mojom::DedicatedWorkerHostFactoryClient> remote_client(
       std::move(client));
-  remote_client->OnWorkerHostCreated(std::move(broker),
-                                     std::move(pending_remote_host),
-                                     worker_storage_key.origin());
+  remote_client->OnWorkerHostCreated(
+      std::move(broker), std::move(pending_remote_host),
+      worker_storage_key.origin(), host->GetDevToolsToken());
   base::UmaHistogramTimes("Worker.BrowserProcess.WorkerHostCreateTime",
                           base::TimeTicks::Now() - start_time);
 

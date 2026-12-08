@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "base/check.h"
 #include "base/debug/crash_logging.h"
 #include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
@@ -395,19 +396,23 @@ std::unique_ptr<WorkerDevToolsParams> DevToolsAgent::WorkerThreadCreated(
     WorkerThread* worker_thread,
     const KURL& url,
     const String& global_scope_name,
-    const std::optional<const blink::DedicatedWorkerToken>& token) {
+    const std::optional<base::UnguessableToken>&
+        dedicated_worker_devtools_token) {
   auto result = std::make_unique<WorkerDevToolsParams>();
-  base::UnguessableToken devtools_worker_token =
-      token.has_value() ? token.value().value()
-                        : base::UnguessableToken::Create();
-  result->devtools_worker_token = devtools_worker_token;
+  if (dedicated_worker_devtools_token.has_value()) {
+    // An empty token cannot go through Mojo.
+    CHECK(!dedicated_worker_devtools_token->is_empty());
+    result->devtools_worker_token = *dedicated_worker_devtools_token;
+  } else {
+    result->devtools_worker_token = base::UnguessableToken::Create();
+  }
 
   DevToolsAgent* agent = DevToolsAgentFromContext(parent_context);
   if (!agent)
     return result;
 
   mojom::blink::DevToolsExecutionContextType context_type =
-      token.has_value()
+      dedicated_worker_devtools_token.has_value()
           ? mojom::blink::DevToolsExecutionContextType::kDedicatedWorker
           : mojom::blink::DevToolsExecutionContextType::kWorklet;
 

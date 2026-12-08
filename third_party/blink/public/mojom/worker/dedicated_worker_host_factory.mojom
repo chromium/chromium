@@ -4,6 +4,7 @@
 
 module blink.mojom;
 
+import "mojo/public/mojom/base/unguessable_token.mojom";
 import "services/network/public/mojom/cross_origin_embedder_policy.mojom";
 import "services/network/public/mojom/fetch_api.mojom";
 import "services/network/public/mojom/permissions_policy/permissions_policy.mojom";
@@ -36,13 +37,16 @@ interface DedicatedWorkerHostFactoryClient {
   // side. It might differ from the origin that is used on the browser side
   // when `script_url` is a data: URL, due to the linked bug.
   // TODO(crbug.com/40051700): Remove the mismatch cases.
+  // `devtools_worker_token` identifies the worker to DevTools. The worker must
+  // use it as its DevTools token.
   OnWorkerHostCreated(
       // Used for accessing services from the worker.
       pending_remote<blink.mojom.BrowserInterfaceBroker>
           browser_interface_broker,
       // Used for updating its state from the worker.
       pending_remote<DedicatedWorkerHost> host,
-      url.mojom.Origin origin);
+      url.mojom.Origin origin,
+      mojo_base.mojom.UnguessableToken devtools_worker_token);
 
   // Called when the worker host started loading the main worker script. This
   // is called after OnWorkerHostCreated(). This is never called when

@@ -58,8 +58,12 @@ void WorkerDevToolsManager::WorkerCreated(
   std::string parent_frame_id =
       rfh ? rfh->GetDevToolsFrameToken().ToString() : std::string();
   std::string parent_id;
+  DedicatedWorkerDevToolsAgentHost* parent_worker_agent_host =
+      parent_worker_host ? GetDevToolsHost(parent_worker_host) : nullptr;
   if (parent_worker_host) {
-    parent_id = parent_worker_host->GetToken().value().ToString();
+    if (parent_worker_agent_host) {
+      parent_id = parent_worker_agent_host->GetId();
+    }
   } else {
     auto* frame_devtools_host =
         rfh ? RenderFrameDevToolsAgentHost::GetFor(rfh) : nullptr;
@@ -68,17 +72,16 @@ void WorkerDevToolsManager::WorkerCreated(
     }
   }
   auto agent_host = base::MakeRefCounted<DedicatedWorkerDevToolsAgentHost>(
-      process_id,
-      /*url=*/GURL(), /*name=*/"", host->GetToken().value(), parent_id,
+      host, process_id,
+      /*url=*/GURL(), /*name=*/"", host->GetDevToolsToken(), parent_id,
       parent_frame_id,
       /*destroyed_callback=*/base::DoNothing());
   hosts_[host] = agent_host;
   base::UmaHistogramCounts1000("Worker.DevTools.AgentHost.Size", hosts_.size());
 
   devtools_instrumentation::ThrottleWorkerMainScriptFetch(
-      agent_host.get(),
-      parent_worker_host ? GetDevToolsHost(parent_worker_host) : nullptr,
-      ancestor_render_frame_host_id, std::move(throttle_handle));
+      agent_host.get(), parent_worker_agent_host, ancestor_render_frame_host_id,
+      std::move(throttle_handle));
 }
 
 void WorkerDevToolsManager::WorkerDestroyed(const DedicatedWorkerHost* host) {
@@ -91,7 +94,7 @@ void WorkerDevToolsManager::WorkerDestroyed(const DedicatedWorkerHost* host) {
   if (it == hosts_.end()) {
     return;
   }
-  it->second->MarkAsTerminated();
+  it->second->WorkerHostDestroyed();
   it->second->DisconnectIfNotCreated();
   hosts_.erase(it);
 }

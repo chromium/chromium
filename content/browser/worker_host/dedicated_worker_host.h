@@ -144,6 +144,15 @@ class CONTENT_EXPORT DedicatedWorkerHost final
       mojo::PendingReceiver<blink::mojom::BrowserInterfaceBroker> receiver);
 
   const blink::DedicatedWorkerToken& GetToken() const { return token_; }
+  // Returns the token that identifies this worker to DevTools. It is the ID of
+  // the DevTools agent host of this worker. The browser sends it to the
+  // renderer in OnWorkerHostCreated(). Use this token, and not GetToken(), for
+  // DevTools.
+  // TODO(crbug.com/574921026): Make this token in the browser. It is equal to
+  // GetToken() now, and the renderer chooses that token.
+  const base::UnguessableToken& GetDevToolsToken() const {
+    return token_.value();
+  }
   RenderProcessHost* GetProcessHost() const { return worker_process_host_; }
   const blink::StorageKey& GetWorkerStorageKey() const {
     return worker_storage_key_;

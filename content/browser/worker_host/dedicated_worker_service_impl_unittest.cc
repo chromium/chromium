@@ -28,6 +28,7 @@
 #include "content/common/content_navigation_policy.h"
 #include "content/common/features.h"
 #include "content/public/browser/back_forward_cache.h"
+#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -214,9 +215,16 @@ class MockDedicatedWorker
       mojo::PendingRemote<blink::mojom::BrowserInterfaceBroker>
           browser_interface_broker,
       mojo::PendingRemote<blink::mojom::DedicatedWorkerHost> host,
-      const url::Origin&) override {
+      const url::Origin&,
+      const base::UnguessableToken& devtools_worker_token) override {
     browser_interface_broker_.Bind(std::move(browser_interface_broker));
     remote_host_.Bind(std::move(host));
+    devtools_worker_token_ = devtools_worker_token;
+  }
+
+  // The DevTools token that the browser sent in OnWorkerHostCreated().
+  const base::UnguessableToken& devtools_worker_token() const {
+    return devtools_worker_token_;
   }
 
   void OnScriptLoadStarted(
@@ -266,6 +274,7 @@ class MockDedicatedWorker
       policy_container_host_;
   std::optional<url::Origin> updated_origin_;
   bool script_load_failed_ = false;
+  base::UnguessableToken devtools_worker_token_;
 };
 
 class DedicatedWorkerServiceImplTest : public RenderViewHostImplTestHarness {
@@ -472,6 +481,21 @@ DedicatedWorkerServiceImplTest::CreateWorkerAndHost(
   EXPECT_TRUE(result.host);
   result.worker->FlushForTesting();
   return result;
+}
+
+// The browser sends the DevTools token of the worker in OnWorkerHostCreated().
+// That token is the ID of the DevTools agent host of the worker.
+TEST_F(DedicatedWorkerServiceImplTest, DevToolsTokenSentToWorker) {
+  WorkerAndHost worker_and_host = CreateWorkerAndHost();
+  const base::UnguessableToken devtools_token =
+      worker_and_host.host->GetDevToolsToken();
+  EXPECT_FALSE(devtools_token.is_empty());
+  EXPECT_EQ(devtools_token, worker_and_host.worker->devtools_worker_token());
+
+  scoped_refptr<DevToolsAgentHost> agent_host =
+      DevToolsAgentHost::GetForId(devtools_token.ToString());
+  ASSERT_TRUE(agent_host);
+  EXPECT_EQ(DevToolsAgentHost::kTypeDedicatedWorker, agent_host->GetType());
 }
 
 TEST_F(DedicatedWorkerServiceImplTest, DedicatedWorkerServiceObserver) {

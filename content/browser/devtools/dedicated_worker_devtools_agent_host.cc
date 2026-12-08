@@ -4,6 +4,7 @@
 
 #include "content/browser/devtools/dedicated_worker_devtools_agent_host.h"
 
+#include "base/check.h"
 #include "content/browser/devtools/devtools_session.h"
 #include "content/browser/devtools/protocol/io_handler.h"
 #include "content/browser/devtools/protocol/network_handler.h"
@@ -30,6 +31,7 @@ void DedicatedWorkerDevToolsAgentHost::AddAllAgentHosts(
 }
 
 DedicatedWorkerDevToolsAgentHost::DedicatedWorkerDevToolsAgentHost(
+    const DedicatedWorkerHost* worker_host,
     int process_id,
     const GURL& url,
     const std::string& name,
@@ -45,7 +47,9 @@ DedicatedWorkerDevToolsAgentHost::DedicatedWorkerDevToolsAgentHost(
                                        std::move(destroyed_callback)),
       auto_attacher_(std::make_unique<protocol::RendererAutoAttacherBase>(
           GetRendererChannel())),
-      parent_frame_id_(parent_frame_id) {
+      parent_frame_id_(parent_frame_id),
+      worker_host_(worker_host) {
+  CHECK(worker_host_);
   NotifyCreated();
 }
 
@@ -53,7 +57,7 @@ DedicatedWorkerDevToolsAgentHost::~DedicatedWorkerDevToolsAgentHost() = default;
 
 std::optional<blink::StorageKey>
 DedicatedWorkerDevToolsAgentHost::GetStorageKey() {
-  DedicatedWorkerHost* const host = GetDedicatedWorkerHost();
+  const DedicatedWorkerHost* const host = GetDedicatedWorkerHost();
   return host ? std::make_optional(host->GetWorkerStorageKey()) : std::nullopt;
 }
 
@@ -63,16 +67,6 @@ std::string DedicatedWorkerDevToolsAgentHost::GetType() {
 
 std::string DedicatedWorkerDevToolsAgentHost::GetParentFrameId() {
   return parent_frame_id_;
-}
-
-DedicatedWorkerHost*
-DedicatedWorkerDevToolsAgentHost::GetDedicatedWorkerHost() {
-  RenderProcessHost* const process = GetProcessHost();
-  auto* storage_partition_impl =
-      static_cast<StoragePartitionImpl*>(process->GetStoragePartition());
-  auto* service = storage_partition_impl->GetDedicatedWorkerService();
-  return service->GetDedicatedWorkerHostFromToken(
-      blink::DedicatedWorkerToken(devtools_worker_token()));
 }
 
 bool DedicatedWorkerDevToolsAgentHost::AttachSession(DevToolsSession* session) {
@@ -103,7 +97,7 @@ DedicatedWorkerDevToolsAgentHost::auto_attacher() {
 std::optional<network::CrossOriginEmbedderPolicy>
 DedicatedWorkerDevToolsAgentHost::cross_origin_embedder_policy(
     const std::string&) {
-  DedicatedWorkerHost* const host = GetDedicatedWorkerHost();
+  const DedicatedWorkerHost* const host = GetDedicatedWorkerHost();
   return host ? std::make_optional(host->cross_origin_embedder_policy())
               : std::nullopt;
 }

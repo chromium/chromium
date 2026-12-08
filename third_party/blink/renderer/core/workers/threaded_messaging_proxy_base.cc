@@ -60,7 +60,8 @@ void ThreadedMessagingProxyBase::Trace(Visitor* visitor) const {
 bool ThreadedMessagingProxyBase::InitializeWorkerThread(
     std::unique_ptr<GlobalScopeCreationParams> global_scope_creation_params,
     const std::optional<WorkerBackingThreadStartupData>& thread_startup_data,
-    const std::optional<const blink::DedicatedWorkerToken>& token) {
+    const std::optional<base::UnguessableToken>&
+        dedicated_worker_devtools_token) {
   DCHECK(IsParentContextThread());
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
@@ -96,7 +97,8 @@ bool ThreadedMessagingProxyBase::InitializeWorkerThread(
   std::unique_ptr<WorkerDevToolsParams> devtools_params =
       DevToolsAgent::WorkerThreadCreated(
           execution_context_.Get(), worker_thread_.get(), script_url,
-          global_scope_creation_params->global_scope_name, token);
+          global_scope_creation_params->global_scope_name,
+          dedicated_worker_devtools_token);
 
   worker_thread_->Start(std::move(global_scope_creation_params),
                         thread_startup_data, std::move(devtools_params));

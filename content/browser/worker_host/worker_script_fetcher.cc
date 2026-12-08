@@ -350,7 +350,7 @@ void WorkerScriptFetcher::CreateAndStart(
   // we should use its token for throttling.
   if (creator_worker) {  // a nested dedicated worker
     resource_request->throttling_profile_id =
-        creator_worker->GetToken().value();
+        creator_worker->GetDevToolsToken();
   } else {
     RenderFrameHostImpl* local_root_rfh = creator_render_frame_host;
     while (!local_root_rfh->is_local_root()) {

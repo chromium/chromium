@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/sequence_checker.h"
+#include "base/unguessable_token.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/navigation/renderer_eviction_reason.mojom-blink-forward.h"
@@ -77,11 +78,13 @@ class CORE_EXPORT ThreadedMessagingProxyBase
   explicit ThreadedMessagingProxyBase(ExecutionContext*);
 
   // DevTools params are derived from the parent Window context and/or the
-  // dedicated worker token.
+  // DevTools token of the dedicated worker. The browser process sends this
+  // token. It is std::nullopt for a worklet.
   bool InitializeWorkerThread(
       std::unique_ptr<GlobalScopeCreationParams>,
       const std::optional<WorkerBackingThreadStartupData>&,
-      const std::optional<const blink::DedicatedWorkerToken>&);
+      const std::optional<base::UnguessableToken>&
+          dedicated_worker_devtools_token);
 
   ExecutionContext* GetExecutionContext() const;
   ParentExecutionContextTaskRunners* GetParentExecutionContextTaskRunners()

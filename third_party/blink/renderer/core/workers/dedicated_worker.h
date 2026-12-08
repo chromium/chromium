@@ -11,6 +11,7 @@
 #include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/content_security_policy.mojom-blink-forward.h"
@@ -126,7 +127,8 @@ class CORE_EXPORT DedicatedWorker final
           browser_interface_broker,
       CrossVariantMojoRemote<mojom::blink::DedicatedWorkerHostInterfaceBase>
           dedicated_worker_host,
-      const WebSecurityOrigin& origin) override;
+      const WebSecurityOrigin& origin,
+      const base::UnguessableToken& devtools_worker_token) override;
   void OnScriptLoadStarted(
       std::unique_ptr<WorkerMainScriptLoadParameters>
           worker_main_script_load_params,
@@ -199,6 +201,10 @@ class CORE_EXPORT DedicatedWorker final
   // renderer process, and passed to the browser. This must be initialized
   // before |context_proxy_|.
   blink::DedicatedWorkerToken token_;
+
+  // The token that identifies this worker to DevTools. The browser process
+  // sends it in OnWorkerHostCreated().
+  base::UnguessableToken devtools_worker_token_;
 
   const KURL script_request_url_;
   Member<const WorkerOptions> options_;

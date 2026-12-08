@@ -428,7 +428,7 @@ class DedicatedWorkerMessagingProxyForTest
         WorkerBackingThreadStartupData(
             WorkerBackingThreadStartupData::HeapLimitMode::kDefault,
             WorkerBackingThreadStartupData::AtomicsWaitMode::kAllow),
-        WorkerObjectProxy().token());
+        base::UnguessableToken::Create());
 
     // `DedicatedWorkerGlobalScope::Initialize()` is called upon worker
     // top-level script evaluation.
@@ -2615,7 +2615,8 @@ TEST_F(DedicatedWorkerPermissionsPolicyTest,
 
   worker->OnWorkerHostCreated(
       mojo::NullRemote(), mojo::NullRemote(),
-      WebSecurityOrigin(SecurityOrigin::CreateUniqueOpaque()));
+      WebSecurityOrigin(SecurityOrigin::CreateUniqueOpaque()),
+      base::UnguessableToken::Create());
   auto params = CreateGlobalScopeCreationParams(worker, data_url);
   ASSERT_TRUE(params->worker_permissions_policy);
   EXPECT_FALSE(params->worker_permissions_policy->IsFeatureEnabled(
@@ -2699,7 +2700,8 @@ TEST_F(DedicatedWorkerPermissionsPolicyTest,
 
   worker->OnWorkerHostCreated(
       mojo::NullRemote(), mojo::NullRemote(),
-      WebSecurityOrigin(SecurityOrigin::CreateUniqueOpaque()));
+      WebSecurityOrigin(SecurityOrigin::CreateUniqueOpaque()),
+      base::UnguessableToken::Create());
   auto params = CreateGlobalScopeCreationParams(worker, data_url);
   ASSERT_TRUE(params->worker_permissions_policy);
   EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(

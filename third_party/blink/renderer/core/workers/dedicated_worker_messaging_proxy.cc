@@ -86,7 +86,7 @@ void DedicatedWorkerMessagingProxy::StartWorkerGlobalScope(
     const KURL& script_url,
     const FetchClientSettingsObjectSnapshot& outside_settings_object,
     const v8_inspector::V8StackTraceId& stack_id,
-    const blink::DedicatedWorkerToken& token,
+    const base::UnguessableToken& devtools_worker_token,
     mojo::PendingRemote<mojom::blink::DedicatedWorkerHost>
         dedicated_worker_host,
     mojo::PendingRemote<mojom::blink::BackForwardCacheControllerHost>
@@ -107,7 +107,7 @@ void DedicatedWorkerMessagingProxy::StartWorkerGlobalScope(
   bool initialized = InitializeWorkerThread(
       std::move(creation_params),
       CreateBackingThreadStartupData(GetExecutionContext()->GetIsolate()),
-      token);
+      devtools_worker_token);
   if (base::FeatureList::IsEnabled(
           blink::features::kWorkerThreadRespectTermRequest) &&
       !initialized) {

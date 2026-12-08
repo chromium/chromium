@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/unguessable_token.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom-shared.h"
 #include "third_party/blink/public/mojom/frame/back_forward_cache_controller.mojom-shared.h"
 #include "third_party/blink/public/mojom/frame/reporting_observer.mojom-shared.h"
@@ -27,12 +28,15 @@ class WebDedicatedWorker {
   virtual ~WebDedicatedWorker() = default;
 
   // Called when content::DedicatedWorkerHost is created in the browser process.
+  // `devtools_worker_token` is the token that the browser sent to identify the
+  // worker to DevTools.
   virtual void OnWorkerHostCreated(
       CrossVariantMojoRemote<mojom::BrowserInterfaceBrokerInterfaceBase>
           browser_interface_broker,
       CrossVariantMojoRemote<mojom::DedicatedWorkerHostInterfaceBase>
           dedicated_worker_host,
-      const WebSecurityOrigin& origin) = 0;
+      const WebSecurityOrigin& origin,
+      const base::UnguessableToken& devtools_worker_token) = 0;
 
   // Called when content::DedicatedWorkerHost started loading the main worker
   // script in the browser process, and the script information is sent back to

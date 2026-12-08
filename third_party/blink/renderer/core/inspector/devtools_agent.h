@@ -51,12 +51,15 @@ class CORE_EXPORT DevToolsAgent : public GarbageCollected<DevToolsAgent>,
     virtual void DebuggerTaskFinished() = 0;
   };
 
+  // `dedicated_worker_devtools_token` is the DevTools token that the browser
+  // process sent for a dedicated worker. It is std::nullopt for a worklet.
   static std::unique_ptr<WorkerDevToolsParams> WorkerThreadCreated(
       ExecutionContext* parent_context,
       WorkerThread*,
       const KURL&,
       const String& global_scope_name,
-      const std::optional<const DedicatedWorkerToken>& token);
+      const std::optional<base::UnguessableToken>&
+          dedicated_worker_devtools_token);
   static void WorkerThreadTerminated(ExecutionContext* parent_context,
                                      WorkerThread*);
 

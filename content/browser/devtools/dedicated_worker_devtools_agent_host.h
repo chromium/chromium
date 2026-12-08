@@ -5,6 +5,7 @@
 #ifndef CONTENT_BROWSER_DEVTOOLS_DEDICATED_WORKER_DEVTOOLS_AGENT_HOST_H_
 #define CONTENT_BROWSER_DEVTOOLS_DEDICATED_WORKER_DEVTOOLS_AGENT_HOST_H_
 
+#include "base/memory/raw_ptr.h"
 #include "content/browser/devtools/worker_or_worklet_devtools_agent_host.h"
 
 namespace blink {
@@ -27,7 +28,10 @@ class DedicatedWorkerDevToolsAgentHost final
 
   static void AddAllAgentHosts(DevToolsAgentHost::List* result);
 
+  // `worker_host` is the worker of this agent host. It must not be null. The
+  // caller must call WorkerHostDestroyed() before it destroys `worker_host`.
   DedicatedWorkerDevToolsAgentHost(
+      const DedicatedWorkerHost* worker_host,
       int process_id,
       const GURL& url,
       const std::string& name,
@@ -40,8 +44,10 @@ class DedicatedWorkerDevToolsAgentHost final
 
   void DisconnectIfNotCreated();
 
-  void MarkAsTerminated() { state_terminating_ = true; }
-  bool state_terminating() const { return state_terminating_; }
+  // Drops the pointer to the worker. After this call, this agent host is in
+  // the terminating state.
+  void WorkerHostDestroyed() { worker_host_ = nullptr; }
+  bool state_terminating() const { return !worker_host_; }
 
   // A DedicatedWorkerDevToolsAgentHost is created before it is known if a
   // worker thread will be created in the renderer. This method is used to
@@ -67,12 +73,14 @@ class DedicatedWorkerDevToolsAgentHost final
   std::optional<network::CrossOriginEmbedderPolicy>
   cross_origin_embedder_policy(const std::string& id) override;
 
-  DedicatedWorkerHost* GetDedicatedWorkerHost();
+  const DedicatedWorkerHost* GetDedicatedWorkerHost() { return worker_host_; }
 
   std::unique_ptr<protocol::TargetAutoAttacher> const auto_attacher_;
   bool child_worker_created_ = false;
-  bool state_terminating_ = false;
   const std::string parent_frame_id_;
+
+  // The worker of this agent host. It is null after WorkerHostDestroyed().
+  raw_ptr<const DedicatedWorkerHost> worker_host_;
 };
 
 }  // namespace content
