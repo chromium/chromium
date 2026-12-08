@@ -1949,6 +1949,10 @@
         'third_party/blink/public/platform/modules/notifications|'\
         'ui/message_center/'
     },
+    'notifications_win': {
+      'filepath': '^chrome/browser/notifications/(win/|.*_win[._])'\
+                  '|^chrome/notification_helper/',
+    },
     'nqe': {
       'filepath': 'nqe',
     },
@@ -2543,6 +2547,10 @@
     'ui_views': {
       'filepath': '^ui/views',
     },
+    'ui_win': {
+      'filepath': '^ui/(base|views)/win/'\
+                  '|^ui/views/widget/desktop_aura/.*_win[._]',
+    },
     'unified_consent': {
       'filepath': 'components/unified_consent/'\
                   '|chrome/browser/unified_consent/',
@@ -2859,6 +2867,7 @@
                          'jessemckenna+watch@google.com',
                          'robliao+watch@chromium.org'],
     'base_win': ['grt+watch@chromium.org',
+                 'jackmil+watch@google.com',
                  'jessemckenna+watch@google.com',
                  'robliao+watch@chromium.org',
                  'wfh+watch@chromium.org'],
@@ -3105,7 +3114,8 @@
                      'ukai+watch@chromium.org'],
     'client_hints': ['victortan@chromium.org',
                      'miketaylr@chromium.org'],
-    'clipboard': ['dcheng+clipboard@chromium.org'],
+    'clipboard': ['dcheng+clipboard@chromium.org',
+                  'jackmil+watch@google.com'],
     'code_health_agents': ['agazal@google.com'],
     'commerce': ['ayman+watch@chromium.org',
                 'mdjones+watch@chromium.org',
@@ -3283,6 +3293,7 @@
                              'koretadaniel+watch@chromium.org'],
     'installer_linux': ['kubo@igalia.com'],
     'installer_win': ['grt+watch@chromium.org',
+                      'jackmil+watch@google.com',
                       'wfh+watch@chromium.org'],
     'ios': ['ios-reviews@chromium.org'],
     'ios_chrome': ['ios-reviews+chrome@chromium.org',
@@ -3401,6 +3412,7 @@
             'rijubrata.bhaumik@intel.com'],
     'notification_content_detection': ['skrakowi@chromium.org'],
     'notifications': ['peter@chromium.org', 'dibyapal+watch-webapps@chromium.org'],
+    'notifications_win': ['jackmil+watch@google.com'],
     'nqe': ['tbansal+watch-nqe@chromium.org'],
     'ntp_snippets': ['ntp-dev+reviews@chromium.org'],
     'ntp_tiles': ['ntp-dev+reviews@chromium.org'],
@@ -3607,12 +3619,14 @@
 			   'crmullins+watch@chromium.org'],
     'translate': ['translate-reviews@chromium.org'],
     'ui_compositor': ['cc-bugs@chromium.org'],
-    'ui_display_win': ['robliao+watch@chromium.org'],
+    'ui_display_win': ['jackmil+watch@google.com',
+                       'robliao+watch@chromium.org'],
     'ui_resources': ['oshima+watch@chromium.org'],
     'ui_strings': ['srahim+watch@chromium.org'],
     'ui_views': ['chromium-views-reviews-monitor@chromium.org',
                  'robliao+watch@chromium.org',
                  'sky+watch@chromium.org'],
+    'ui_win': ['jackmil+watch@google.com'],
     'unified_consent': ['wfh+watch@chromuium.org'],
     'url_constant_resolver': ['mfiaz+watch@google.com'],
     'usb': ['mattreynolds+watch@chromium.org',
@@ -3664,7 +3678,8 @@
     'webrtc_browser_tests': ['phoglund+watch@chromium.org'],
     'website_settings': ['dullweber+watch@chromium.org',
                          'msramek+watch@chromium.org'],
-    'windows_sandboxing': ['wfh+watch@chromium.org'],
+    'windows_sandboxing': ['jackmil+watch@google.com',
+                           'wfh+watch@chromium.org'],
     'wm_state': ['toshikikikuchi+watch-state@chromium.org'],
     'wpt_tools': ['lpz+watch@chromium.org'],
     'wpt_webdriver': ['sadym@chromium.org'],
