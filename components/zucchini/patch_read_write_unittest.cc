@@ -2,19 +2,23 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/zucchini/patch_reader.h"
-#include "components/zucchini/patch_writer.h"
-
 #include <stddef.h>
 #include <stdint.h>
 
 #include <utility>
 #include <vector>
 
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/patch_reader.h"
+#include "components/zucchini/patch_writer.h"
 #include "components/zucchini/version_info.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace zucchini {
+
+using ::testing::ElementsAre;
+using ::testing::IsEmpty;
 
 namespace {
 
@@ -117,10 +121,6 @@ void ModifyByte(size_t idx,
 }
 
 }  // namespace
-
-bool operator==(const ByteVector& a, ConstBufferView b) {
-  return a == ByteVector(b.begin(), b.end());
-}
 
 TEST(PatchTest, ParseSerializeElementMatch) {
   ByteVector data = CreateElementMatch();
@@ -240,7 +240,7 @@ TEST(PatchTest, ParseSerializeBuffer) {
   };
   buffer = TestParse(&data);
   EXPECT_EQ(3U, buffer.size());
-  EXPECT_EQ(ByteVector({1, 2, 3}), ByteVector(buffer.begin(), buffer.end()));
+  EXPECT_THAT(buffer, ElementsAre(1, 2, 3));
   TestSerialize(data, ByteVector({1, 2, 3}));
 
   // Ill-formed input.
@@ -337,14 +337,12 @@ TEST(ExtraDataSourceSinkTest, Normal) {
   EXPECT_FALSE(extra_data_source.Done());
   EXPECT_TRUE(extra_data.has_value());
   EXPECT_EQ(size_t(3), extra_data->size());
-  EXPECT_EQ(ByteVector({1, 2, 3}),
-            ByteVector(extra_data->begin(), extra_data->end()));
+  EXPECT_THAT(*extra_data, ElementsAre(1, 2, 3));
 
   extra_data = extra_data_source.GetNext(2);
   EXPECT_TRUE(extra_data_source.Done());
   EXPECT_TRUE(extra_data.has_value());
-  EXPECT_EQ(ByteVector({4, 5}),
-            ByteVector(extra_data->begin(), extra_data->end()));
+  EXPECT_THAT(*extra_data, ElementsAre(4, 5));
 
   extra_data = extra_data_source.GetNext(2);
   EXPECT_FALSE(extra_data.has_value());
@@ -525,30 +523,30 @@ TEST(PatchElementTest, Normal) {
 
   EquivalenceSource equivalence_source =
       patch_element_reader.GetEquivalenceSource();
-  EXPECT_EQ(ByteVector({0x10}), equivalence_source.src_skip());
-  EXPECT_EQ(ByteVector({0x00}), equivalence_source.dst_skip());
-  EXPECT_EQ(ByteVector({0x12}), equivalence_source.copy_count());
+  EXPECT_THAT(equivalence_source.src_skip(), ElementsAre(0x10));
+  EXPECT_THAT(equivalence_source.dst_skip(), ElementsAre(0x00));
+  EXPECT_THAT(equivalence_source.copy_count(), ElementsAre(0x12));
 
   ExtraDataSource extra_data_source = patch_element_reader.GetExtraDataSource();
-  EXPECT_EQ(ByteVector({0x13}), extra_data_source.extra_data());
+  EXPECT_THAT(extra_data_source.extra_data(), ElementsAre(0x13));
 
   RawDeltaSource raw_delta_source = patch_element_reader.GetRawDeltaSource();
-  EXPECT_EQ(ByteVector({0x14}), raw_delta_source.raw_delta_skip());
-  EXPECT_EQ(ByteVector({0x15}), raw_delta_source.raw_delta_diff());
+  EXPECT_THAT(raw_delta_source.raw_delta_skip(), ElementsAre(0x14));
+  EXPECT_THAT(raw_delta_source.raw_delta_diff(), ElementsAre(0x15));
 
   ReferenceDeltaSource reference_delta_source =
       patch_element_reader.GetReferenceDeltaSource();
-  EXPECT_EQ(ByteVector({0x16}), reference_delta_source.reference_delta());
+  EXPECT_THAT(reference_delta_source.reference_delta(), ElementsAre(0x16));
 
   TargetSource target_source1 =
       patch_element_reader.GetExtraTargetSource(PoolTag(0));
-  EXPECT_EQ(ByteVector({0x17}), target_source1.extra_targets());
+  EXPECT_THAT(target_source1.extra_targets(), ElementsAre(0x17));
   TargetSource target_source2 =
       patch_element_reader.GetExtraTargetSource(PoolTag(1));
-  EXPECT_EQ(ByteVector({}), target_source2.extra_targets());
+  EXPECT_THAT(target_source2.extra_targets(), IsEmpty());
   TargetSource target_source3 =
       patch_element_reader.GetExtraTargetSource(PoolTag(2));
-  EXPECT_EQ(ByteVector({0x18}), target_source3.extra_targets());
+  EXPECT_THAT(target_source3.extra_targets(), ElementsAre(0x18));
 
   PatchElementWriter patch_element_writer(element_match);
 
