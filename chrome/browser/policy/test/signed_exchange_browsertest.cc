@@ -6,14 +6,12 @@
 #include <string>
 #include <vector>
 
-#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/synchronization/lock.h"
-#include "build/build_config.h"
 #include "chrome/browser/policy/policy_test_utils.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/test/base/chrome_test_utils.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
@@ -21,7 +19,6 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/download_test_observer.h"
-#include "content/public/test/navigation_handle_observer.h"
 #include "content/public/test/signed_exchange_browser_test_helper.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -29,9 +26,6 @@
 
 namespace policy {
 
-// Exercises `SignedHTTPExchangeEnabled` by monitoring request `Accept` headers
-// on the `EmbeddedTestServer` IO thread while tests run on the main thread;
-// `url_accept_header_map_lock_` synchronizes cross-thread map access.
 class SignedExchangePolicyTest : public PolicyTest {
  public:
   SignedExchangePolicyTest() = default;
@@ -66,7 +60,6 @@ class SignedExchangePolicyTest : public PolicyTest {
   }
 
   bool HadSignedExchangeInAcceptHeader(const GURL& url) const {
-    base::AutoLock lock(url_accept_header_map_lock_);
     const auto it = url_accept_header_map_.find(url);
     if (it == url_accept_header_map_.end())
       return false;
@@ -78,48 +71,31 @@ class SignedExchangePolicyTest : public PolicyTest {
     const auto it = request.headers.find("Accept");
     if (it == request.headers.end())
       return;
-    // Called on the `EmbeddedTestServer`'s IO thread.
-    base::AutoLock lock(url_accept_header_map_lock_);
     url_accept_header_map_[request.base_url.Resolve(request.relative_url)] =
         it->second;
   }
 
   content::SignedExchangeBrowserTestHelper sxg_test_helper_;
-  // Accessed on the main thread and on the `EmbeddedTestServer`'s IO thread.
-  mutable base::Lock url_accept_header_map_lock_;
-  std::map<GURL, std::string> url_accept_header_map_
-      GUARDED_BY(url_accept_header_map_lock_);
+  std::map<GURL, std::string> url_accept_header_map_;
 };
 
 IN_PROC_BROWSER_TEST_F(SignedExchangePolicyTest, SignedExchangeDisabled) {
   SetSignedExchangePolicy(false);
 
-#if !BUILDFLAG(IS_ANDROID)
   content::DownloadTestObserverTerminal download_observer(
-      chrome_test_utils::GetProfile(this)->GetDownloadManager(), 1,
+      browser()->GetProfile()->GetDownloadManager(), 1,
       content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_DENY);
-#endif
 
   GURL url = embedded_test_server()->GetURL("/sxg/test.example.org_test.sxg");
-  content::NavigationHandleObserver navigation_observer(
-      chrome_test_utils::GetActiveWebContents(this), url);
-  ASSERT_TRUE(NavigateToUrl(url, this));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
-  // Check that the SXG file was not loaded as a page, but turned into a
-  // download.
-  ASSERT_TRUE(navigation_observer.is_download());
-
-#if !BUILDFLAG(IS_ANDROID)
-  // The download itself is only checked on desktop: this test does not drive
-  // Android's download UI.
   download_observer.WaitForFinished();
 
+  // Check that the SXG file was not loaded as a page, but downloaded.
   std::vector<raw_ptr<download::DownloadItem, DanglingUntriaged>> downloads;
-  chrome_test_utils::GetProfile(this)->GetDownloadManager()->GetAllDownloads(
-      &downloads);
+  browser()->GetProfile()->GetDownloadManager()->GetAllDownloads(&downloads);
   ASSERT_EQ(1u, downloads.size());
   EXPECT_EQ(downloads[0]->GetURL(), url);
-#endif
 
   ASSERT_FALSE(HadSignedExchangeInAcceptHeader(url));
 }
@@ -133,8 +109,8 @@ IN_PROC_BROWSER_TEST_F(SignedExchangePolicyTest, SignedExchangeEnabled) {
   GURL url = embedded_test_server()->GetURL("/sxg/test.example.org_test.sxg");
   std::u16string title = u"Fallback URL response";
   content::TitleWatcher title_watcher(
-      chrome_test_utils::GetActiveWebContents(this), title);
-  ASSERT_TRUE(NavigateToUrl(url, this));
+      browser()->tab_strip_model()->GetActiveWebContents(), title);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
   // Check that the SXG file was handled as a Signed Exchange, and the
   // navigation was redirected to the SXG's fallback URL.
