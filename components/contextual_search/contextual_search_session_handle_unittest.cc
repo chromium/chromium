@@ -51,6 +51,11 @@ class MockTabValidator : public ContextualSearchSessionHandle::TabValidator {
 
 class ContextualSearchSessionHandleTest : public testing::Test {
  protected:
+  explicit ContextualSearchSessionHandleTest(
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::DEFAULT)
+      : task_environment_(time_source) {}
+
   void SetUp() override {
     auto mock_controller =
         std::make_unique<MockContextualSearchContextController>();
@@ -4963,6 +4968,81 @@ TEST_F(ContextualSearchSessionHandleTest,
   EXPECT_EQ(1u, handle_->GetTabContextState().attached.size());
   EXPECT_EQ(2, handle_->DeleteTabContext(delayed2));
   EXPECT_TRUE(handle_->GetTabContextState().attached.empty());
+}
+
+class ContextualSearchSessionHandleMockTimeTest
+    : public ContextualSearchSessionHandleTest {
+ protected:
+  ContextualSearchSessionHandleMockTimeTest()
+      : ContextualSearchSessionHandleTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+};
+
+TEST_F(ContextualSearchSessionHandleMockTimeTest,
+       PendingTabContextCapture_TimeoutCancelsAndRemovesToken) {
+  const base::UnguessableToken token = handle_->CreateContextToken();
+  handle_->AttachTabPendingUpload(token, /*tab_id=*/42,
+                                  GURL("https://example.com/hung"), "Hung");
+
+  bool cancelled = false;
+  bool timed_out = false;
+  handle_->RegisterPendingTabContextCapture(
+      token, base::BindLambdaForTesting([&]() { cancelled = true; }),
+      base::BindLambdaForTesting([&]() { timed_out = true; }));
+
+  task_environment_.FastForwardBy(
+      ContextualSearchSessionHandle::kDefaultTabContextCaptureTimeout -
+      base::Seconds(1));
+  EXPECT_FALSE(cancelled);
+  EXPECT_FALSE(timed_out);
+  EXPECT_TRUE(handle_->GetTabContextState().ContainsTab(
+      SessionID::FromSerializedValue(42)));
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_TRUE(cancelled);
+  EXPECT_TRUE(timed_out);
+  EXPECT_TRUE(handle_->GetUploadedContextTokens().empty());
+  EXPECT_FALSE(handle_->GetTabContextState().ContainsTab(
+      SessionID::FromSerializedValue(42)));
+}
+
+TEST_F(ContextualSearchSessionHandleMockTimeTest,
+       PendingTabContextCapture_CompleteAndLifecycleCancellation) {
+  // 1. Completing a capture stops its timer without invoking cancel/timeout.
+  const base::UnguessableToken completed_token = handle_->CreateContextToken();
+  bool completed_cancelled = false;
+  bool completed_timed_out = false;
+  handle_->RegisterPendingTabContextCapture(
+      completed_token,
+      base::BindLambdaForTesting([&]() { completed_cancelled = true; }),
+      base::BindLambdaForTesting([&]() { completed_timed_out = true; }));
+  EXPECT_TRUE(handle_->CompletePendingTabContextCapture(completed_token));
+  task_environment_.FastForwardBy(
+      ContextualSearchSessionHandle::kDefaultTabContextCaptureTimeout);
+  EXPECT_FALSE(completed_cancelled);
+  EXPECT_FALSE(completed_timed_out);
+
+  // 2. `ClearFiles()` cancels in-flight captures without invoking timeout.
+  const base::UnguessableToken cleared_token = handle_->CreateContextToken();
+  bool cleared_cancelled = false;
+  bool cleared_timed_out = false;
+  handle_->RegisterPendingTabContextCapture(
+      cleared_token,
+      base::BindLambdaForTesting([&]() { cleared_cancelled = true; }),
+      base::BindLambdaForTesting([&]() { cleared_timed_out = true; }));
+  handle_->ClearFiles();
+  EXPECT_TRUE(cleared_cancelled);
+  EXPECT_FALSE(cleared_timed_out);
+
+  // 3. Destroying the session handle cancels remaining in-flight captures.
+  const base::UnguessableToken teardown_token = handle_->CreateContextToken();
+  bool teardown_cancelled = false;
+  handle_->RegisterPendingTabContextCapture(
+      teardown_token,
+      base::BindLambdaForTesting([&]() { teardown_cancelled = true; }),
+      base::DoNothing());
+  handle_.reset();
+  EXPECT_TRUE(teardown_cancelled);
 }
 
 }  // namespace contextual_search

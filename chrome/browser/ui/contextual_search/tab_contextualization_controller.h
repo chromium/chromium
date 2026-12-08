@@ -152,6 +152,9 @@ class TabContextualizationController : public content::WebContentsObserver {
 
   PageContextAvailability GetPageContextAvailability() const;
   bool ReloadTabIfPossible();
+#if !BUILDFLAG(IS_ANDROID)
+  void MaybeStartDesktopPendingPageContextTimer();
+#endif  // !BUILDFLAG(IS_ANDROID)
   void MaybeCompleteDeferredPageContextRequests();
   void CompleteDeferredPageContextRequests(bool should_extract);
   GetPageContextCallback WrapInFlightPageContextCallback(

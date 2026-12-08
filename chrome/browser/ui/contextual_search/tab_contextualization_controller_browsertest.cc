@@ -573,7 +573,6 @@ class TabContextualizationControllerWakeHiddenTabBrowserTest
     : public TabContextualizationControllerBrowserTest {
  public:
   TabContextualizationControllerWakeHiddenTabBrowserTest() {
-    // Only enabled by default on Android.
     scoped_feature_list_.InitAndEnableFeature(
         lens::features::kLensWakeHiddenTabForPageContentExtraction);
   }

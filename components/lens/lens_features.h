@@ -209,9 +209,9 @@ BASE_DECLARE_FEATURE(
 
 // Enables temporarily marking a hidden tab as visible to its renderer while
 // extracting its annotated page content. Hidden pages may be frozen by the
-// renderer scheduler (e.g. after being backgrounded for a while on Android), in
+// renderer scheduler (e.g. after being backgrounded on Android or Desktop), in
 // which case extraction would otherwise stall until it times out. Enabled by
-// default only on Android, where background page freezing is on by default.
+// default on all platforms.
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensWakeHiddenTabForPageContentExtraction);
 

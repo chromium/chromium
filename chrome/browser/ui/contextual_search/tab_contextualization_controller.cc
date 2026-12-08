@@ -61,6 +61,17 @@ namespace {
 // `GetPageContext()` indefinitely, allowing page context extraction to complete
 // with the annotated page content.
 constexpr base::TimeDelta kCaptureScreenshotTimeout = base::Seconds(1);
+#if !BUILDFLAG(IS_ANDROID)
+constexpr base::TimeDelta kDesktopPendingPageContextFlushTimeout =
+    base::Seconds(5);
+
+bool CanFlushDeferredDesktopPageContext(content::WebContents* web_contents) {
+  return web_contents &&
+         !web_contents->HasUncommittedNavigationInPrimaryMainFrame() &&
+         web_contents->GetPrimaryMainFrame()->IsRenderFrameLive() &&
+         !web_contents->IsCrashed();
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
@@ -158,6 +169,12 @@ void TabContextualizationController::DidFinishNavigation(
   if (!navigation_handle->IsInPrimaryMainFrame()) {
     return;
   }
+#if !BUILDFLAG(IS_ANDROID)
+  if (navigation_handle->HasCommitted() &&
+      !deferred_page_context_requests_.empty()) {
+    MaybeStartDesktopPendingPageContextTimer();
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&TabContextualizationController::
                                     MaybeCompleteDeferredPageContextRequests,
@@ -527,8 +544,30 @@ void TabContextualizationController::GetPageContext(
                          weak_ptr_factory_.GetWeakPtr(), true));
     }
   }
+#else
+  MaybeStartDesktopPendingPageContextTimer();
 #endif  // BUILDFLAG(IS_ANDROID)
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+void TabContextualizationController::
+    MaybeStartDesktopPendingPageContextTimer() {
+  if (!CanFlushDeferredDesktopPageContext(tab_->GetContents()) ||
+      pending_page_context_timer_.IsRunning()) {
+    return;
+  }
+  pending_page_context_timer_.Start(
+      FROM_HERE, kDesktopPendingPageContextFlushTimeout,
+      base::BindOnce(
+          [](base::WeakPtr<TabContextualizationController> self) {
+            if (self &&
+                CanFlushDeferredDesktopPageContext(self->tab_->GetContents())) {
+              self->CompleteDeferredPageContextRequests(true);
+            }
+          },
+          weak_ptr_factory_.GetWeakPtr()));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 void TabContextualizationController::GetPageContext(
     GetPageContextCallback callback,
@@ -545,6 +584,9 @@ bool TabContextualizationController::CancelPageContextRequest(
       [&cancellation_id](const DeferredPageContextRequest& request) {
         return request.cancellation_id == cancellation_id;
       });
+  if (deferred_page_context_requests_.empty()) {
+    pending_page_context_timer_.Stop();
+  }
   size_t erased_in_flight = std::erase_if(
       in_flight_page_context_requests_,
       [&cancellation_id](const InFlightPageContextRequest& request) {

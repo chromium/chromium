@@ -581,6 +581,9 @@ ContextualTasksWebContentsUserData::PendingSubmit::operator=(
 ContextualTasksWebContentsUserData::PendingSubmit::~PendingSubmit() = default;
 
 ContextualTasksWebContentsUserData::~ContextualTasksWebContentsUserData() {
+  if (auto* session_handle = GetExistingContextualSessionHandle()) {
+    session_handle->CancelAllPendingTabContextCaptures();
+  }
   if (observed_controller_) {
     observed_controller_->RemoveObserver(this);
   }
@@ -1112,6 +1115,9 @@ void ContextualTasksWebContentsUserData::OnTabContextUploadStarted(
 
 void ContextualTasksWebContentsUserData::OnTabContextRemoved(
     const base::UnguessableToken& context_token) {
+  if (auto* session_handle = GetExistingContextualSessionHandle()) {
+    session_handle->CancelPendingTabContextCapture(context_token);
+  }
   pending_context_uploads_.erase(context_token);
   failed_context_uploads_.erase(context_token);
   MaybeFinishPendingSubmit();
@@ -2256,6 +2262,9 @@ void ContextualTasksWebContentsUserData::DoSubmitQueryCleanup() {
   page_state.has_aim_unsubmitted_input = false;
   has_unsubmitted_query_ = false;
   implicit_tab_.reset();
+  if (auto* session_handle = GetExistingContextualSessionHandle()) {
+    session_handle->CancelAllPendingTabContextCaptures();
+  }
   pending_context_uploads_.clear();
   failed_context_uploads_.clear();
 #if !BUILDFLAG(IS_ANDROID)

@@ -1378,12 +1378,22 @@ void ContextualSearchboxHandler::ContinueAddTabContext(
                        ? contextual_session_handle->AsWeakPtr()
                        : nullptr;
   fetch->add_tab_context_callback = std::move(callback);
-  fetch->timer.Start(
-      FROM_HERE, tab_context_fetch_timeout_,
-      base::BindOnce(&ContextualSearchboxHandler::OnTabContextFetchTimeout,
-                     weak_ptr_factory_.GetWeakPtr(), context_token));
   pending_tab_context_fetches_.insert_or_assign(context_token,
                                                 std::move(fetch));
+  if (contextual_session_handle) {
+    contextual_session_handle->RegisterPendingTabContextCapture(
+        context_token,
+        base::BindOnce(
+            [](int32_t tab_id, base::UnguessableToken context_token) {
+              if (auto* controller = lens::TabContextualizationController::From(
+                      tabs::TabHandle(tab_id).Get())) {
+                controller->CancelPageContextRequest(context_token);
+              }
+            },
+            tab_id, context_token),
+        base::BindOnce(&ContextualSearchboxHandler::OnTabContextFetchTimeout,
+                       weak_ptr_factory_.GetWeakPtr(), context_token));
+  }
   // `GetPageContext()` may synchronously start reloading a crashed or
   // discarded tab; if so, notify the page and observe when loading finishes.
   const bool was_loading = IsTabShowingLoadingIndicator(tab->GetContents());
@@ -2429,6 +2439,9 @@ void ContextualSearchboxHandler::OnGetTabPageContext(
     return;
   }
 
+  if (tab_context_fetch->session) {
+    tab_context_fetch->session->CompletePendingTabContextCapture(context_token);
+  }
   // `GetContextualSessionHandle()` can replace and destroy the session that
   // started this fetch, so re-check `session` after the lookup.
   auto* current_session_handle =
@@ -2481,7 +2494,6 @@ ContextualSearchboxHandler::TakeTabContextFetch(
   }
   auto fetch = std::move(it->second);
   pending_tab_context_fetches_.erase(it);
-  fetch->timer.Stop();
   return fetch;
 }
 
@@ -2491,7 +2503,6 @@ void ContextualSearchboxHandler::OnTabContextFetchTimeout(
   if (!fetch) {
     return;
   }
-  ReleaseTabContextFetchResources(context_token, *fetch);
   ReportTabContextFetchFailure(context_token);
 }
 
@@ -2514,14 +2525,15 @@ void ContextualSearchboxHandler::CancelAllTabContextFetches() {
 void ContextualSearchboxHandler::ReleaseTabContextFetchResources(
     const base::UnguessableToken& context_token,
     const TabContextFetch& fetch) {
+  if (fetch.session) {
+    fetch.session->RemoveUploadedContextToken(context_token);
+    return;
+  }
   auto* tab_contextualization_controller =
       lens::TabContextualizationController::From(
           tabs::TabHandle(fetch.tab_id).Get());
   if (tab_contextualization_controller) {
     tab_contextualization_controller->CancelPageContextRequest(context_token);
-  }
-  if (fetch.session) {
-    fetch.session->RemoveUploadedContextToken(context_token);
   }
 }
 

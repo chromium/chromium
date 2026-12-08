@@ -523,7 +523,6 @@ class ContextualSearchboxHandler
       std::unique_ptr<lens::ContextualInputData> page_content_data);
 
   struct TabContextFetch {
-    base::OneShotTimer timer;
     int32_t tab_id = 0;
     base::WeakPtr<contextual_search::ContextualSearchSessionHandle> session;
     AddTabContextCallback add_tab_context_callback;
@@ -603,8 +602,6 @@ class ContextualSearchboxHandler
 
   base::flat_map<base::UnguessableToken, std::unique_ptr<TabContextFetch>>
       pending_tab_context_fetches_;
-
-  base::TimeDelta tab_context_fetch_timeout_ = base::Seconds(60);
 
   base::ScopedObservation<TabListInterface, TabListInterfaceObserver>
       tab_list_observation_{this};
