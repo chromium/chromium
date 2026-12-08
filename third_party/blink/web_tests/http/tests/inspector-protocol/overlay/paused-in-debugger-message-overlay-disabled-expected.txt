@@ -1,0 +1,3 @@
+Tests that setting a paused message while the overlay is disabled does not keep the V8 inspector session alive after the page closes.
+Popup is alive: 2
+

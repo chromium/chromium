@@ -1890,7 +1890,13 @@ protocol::Response InspectorOverlayAgent::SetInspectTool(
     return protocol::Response::Success();
   }
 
+  // A tool that is not installed below must be disposed right away, just like
+  // an uninstalled tool in ClearInspectTool(). Otherwise, a rejected
+  // PausedInDebuggerTool keeps the V8 inspector session alive until the tool
+  // is garbage collected, which can be after the session was detached and the
+  // inspected frame was destroyed.
   if (!enabled_) {
+    inspect_tool->Dispose();
     return protocol::Response::InvalidRequest(
         "Overlay must be enabled before a tool can be shown");
   }
@@ -1898,6 +1904,7 @@ protocol::Response InspectorOverlayAgent::SetInspectTool(
   LocalFrameView* view = frame_impl_->GetFrameView();
   LocalFrame* frame = GetFrame();
   if (!view || !frame) {
+    inspect_tool->Dispose();
     return protocol::Response::InternalError();
   }
 
