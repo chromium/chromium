@@ -200,6 +200,7 @@ source_set("tests") {
   deps = [
     ":audio",
     "//base/test:test_support",
+    "//build:chromecast_buildflags",
     "//media:test_support",
     "//services/audio/public/cpp",
     "//services/audio/public/cpp:test_support",

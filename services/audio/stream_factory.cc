@@ -16,6 +16,7 @@
 #include "base/unguessable_token.h"
 #include "build/chromecast_buildflags.h"
 #include "media/audio/audio_device_description.h"
+#include "media/audio/audio_manager.h"
 #include "media/base/media_switches.h"
 #include "services/audio/input_stream.h"
 #include "services/audio/local_muter.h"
@@ -366,15 +367,23 @@ void StreamFactory::CreateOutputStreamInternal(
   //
   // TODO(crbug.com/1336055): Determine if this condition should instead be
   // ENABLE_CAST_RECEIVER && !IS_FUCHSIA.
-  const std::string device_id_or_group_id =
 #if BUILDFLAG(IS_CASTOS) || BUILDFLAG(IS_CAST_ANDROID)
-      (::media::AudioDeviceDescription::IsCommunicationsDevice(
-           output_device_id) ||
-       group_id.is_empty())
-          ? output_device_id
-          : group_id.ToString();
+  bool use_group_id = !::media::AudioDeviceDescription::IsCommunicationsDevice(
+                          output_device_id) &&
+                      !group_id.is_empty();
+#if BUILDFLAG(IS_CASTOS)
+  // On CastOS, --disable-mojo-renderer falls back to the platform AudioManager
+  // (e.g. "PulseAudio" or "ALSA"), which does not accept group IDs as device
+  // IDs. Only CastAudioManager (and CastAudioManagerAlsa) return "Cast".
+  // Guarded to IS_CASTOS because CastAudioManagerAndroid still needs group_id
+  // on IS_CAST_ANDROID even though it inherits "Android" from
+  // AudioManagerAndroid.
+  use_group_id = use_group_id && audio_manager_->GetName() == "Cast";
+#endif
+  const std::string device_id_or_group_id =
+      use_group_id ? group_id.ToString() : output_device_id;
 #else
-      output_device_id;
+  const std::string device_id_or_group_id = output_device_id;
 #endif
 
 #if !BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS)

@@ -498,6 +498,7 @@ mojom("test_interfaces") {
 cast_source_set("browsertests") {
   testonly = true
   sources = [
+    "cast_content_browser_client_browsertest.cc",
     "cast_content_gesture_handler_test.cc",
     "cast_media_blocker_browsertest.cc",
     "cast_web_contents_browsertest.cc",

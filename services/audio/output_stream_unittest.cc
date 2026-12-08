@@ -8,9 +8,12 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/unguessable_token.h"
+#include "build/chromecast_buildflags.h"
+#include "media/audio/audio_device_description.h"
 #include "media/audio/audio_io.h"
 #include "media/audio/mock_audio_manager.h"
 #include "media/audio/test_audio_thread.h"
@@ -1024,5 +1027,72 @@ TEST_F(OutputStreamAudibilityHelperTest, Poll_SmallGlitches_StaysAudible) {
   EXPECT_CALL(*this, OnAudiblityStateChanged(false)).Times(1);
   Stop();
 }
+
+#if BUILDFLAG(IS_CASTOS)
+class NamedMockAudioManager : public media::MockAudioManager {
+ public:
+  explicit NamedMockAudioManager(std::string_view name)
+      : media::MockAudioManager(
+            std::make_unique<media::TestAudioThread>(false)),
+        name_(name) {}
+
+  const std::string_view GetName() override { return name_; }
+
+ private:
+  const std::string name_;
+};
+
+TEST(AudioServiceOutputStreamTest, CastOsUsesGroupIdOnlyForCastAudioManager) {
+  base::test::TaskEnvironment tasks;
+  const base::UnguessableToken group_id = base::UnguessableToken::Create();
+
+  for (const bool use_cast_manager : {true, false}) {
+    NamedMockAudioManager audio_manager(use_cast_manager ? "Cast"
+                                                         : "PulseAudio");
+    StreamFactory stream_factory(&audio_manager,
+                                 /*aecdump_recording_manager=*/nullptr,
+                                 /*ml_model_manager=*/nullptr);
+    mojo::Remote<media::mojom::AudioStreamFactory> remote_factory;
+    mojo::Receiver<media::mojom::AudioStreamFactory> factory_receiver(
+        &stream_factory, remote_factory.BindNewPipeAndPassReceiver());
+
+    StrictMock<MockObserver> observer;
+    NiceMock<MockLog> log;
+    StrictMock<MockCreatedCallback> created_callback;
+    StrictMock<MockStream> mock_stream;
+    std::string observed_device_id;
+
+    audio_manager.SetMakeOutputStreamCB(base::BindLambdaForTesting(
+        [&](const media::AudioParameters& params,
+            const std::string& device_id) -> media::AudioOutputStream* {
+          observed_device_id = device_id;
+          return &mock_stream;
+        }));
+    EXPECT_CALL(mock_stream, Open()).WillOnce(Return(true));
+    EXPECT_CALL(mock_stream, SetVolume(1));
+    EXPECT_CALL(created_callback, Created(successfully_));
+    EXPECT_CALL(mock_stream, Close());
+
+    mojo::PendingRemote<media::mojom::AudioOutputStream> remote_stream;
+    remote_factory->CreateOutputStream(
+        remote_stream.InitWithNewPipeAndPassReceiver(), observer.MakeRemote(),
+        log.MakeRemote(), media::AudioDeviceDescription::kDefaultDeviceId,
+        media::AudioParameters::UnavailableDeviceParams(), group_id,
+        created_callback.Get());
+    tasks.RunUntilIdle();
+
+    EXPECT_EQ(
+        observed_device_id,
+        use_cast_manager
+            ? group_id.ToString()
+            : std::string(media::AudioDeviceDescription::kDefaultDeviceId));
+
+    remote_stream.reset();
+    observer.CloseBinding();
+    tasks.RunUntilIdle();
+    audio_manager.Shutdown();
+  }
+}
+#endif  // BUILDFLAG(IS_CASTOS)
 
 }  // namespace audio

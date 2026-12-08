@@ -83,6 +83,7 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/common/url_constants.h"
 #include "ipc/constants.mojom.h"
+#include "media/audio/audio_manager.h"
 #include "media/audio/audio_thread_impl.h"
 #include "media/base/media_switches.h"
 #include "media/gpu/buildflags.h"
@@ -278,6 +279,15 @@ CastContentBrowserClient::CreateAudioManager(
   auto audio_thread = std::make_unique<::media::AudioThreadImpl>();
   auto* cast_session_id_map =
       shell::CastSessionIdMap::GetInstance(audio_thread->GetTaskRunner());
+
+#if BUILDFLAG(IS_LINUX)
+  if (GetSwitchValueBoolean(switches::kDisableMojoRenderer, false)) {
+    // Initialize the media thread and MediaResourceTracker expected at startup.
+    GetMediaTaskRunner();
+    return ::media::AudioManager::Create(std::move(audio_thread),
+                                         audio_log_factory);
+  }
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if defined(USE_ALSA)
   return std::make_unique<media::CastAudioManagerAlsa>(

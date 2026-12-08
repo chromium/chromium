@@ -222,9 +222,6 @@ assert(!enable_platform_dolby_vision || enable_platform_hevc,
 
 # Use another declare_args() to pick up possible overrides of |use_cras|.
 declare_args() {
-  # Enables runtime selection of PulseAudio library.
-  use_pulseaudio = false
-
   # Enables runtime selection of ALSA library for audio.
   use_alsa = false
 
@@ -236,18 +233,25 @@ declare_args() {
   if (is_posix && !is_android && !is_apple &&
       (!is_castos || (target_cpu == "x86" || target_cpu == "x64"))) {
     use_alsa = true
+  }
+}
 
-    # Pulse is not supported on Chromecast platforms.
-    #
-    # ASAN and TSAN will occasionally hang during pa_context_connect(), so we
-    # disable PulseAudio when these configurations are enabled.
-    #
-    # TODO(crbug.com/40636948): We shouldn't have to do this, but it's unclear
-    # why our test bots are hanging and all of the ones that don't hang just
-    # fall back to ALSA after a connection error anyways.
-    if (!use_cras && !is_castos && !is_asan && !is_tsan) {
-      use_pulseaudio = true
-    }
+# Use another declare_args() to pick up overrides of `use_cras` and `use_alsa`.
+declare_args() {
+  # Enables runtime selection of PulseAudio library.
+  use_pulseaudio = false
+
+  # ASAN and TSAN will occasionally hang during pa_context_connect(), so we
+  # disable PulseAudio when these configurations are enabled.
+  #
+  # TODO(crbug.com/40636948): We shouldn't have to do this, but it's unclear
+  # why our test bots are hanging and all of the ones that don't hang just
+  # fall back to ALSA after a connection error anyways.
+  if (is_posix && !is_android && !is_apple && !use_cras && !is_asan &&
+      !is_tsan &&
+      (!is_castos ||
+       (use_alsa && (target_cpu == "x86" || target_cpu == "x64")))) {
+    use_pulseaudio = true
   }
 }
 
