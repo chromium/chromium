@@ -102,6 +102,7 @@ constexpr ProtoDbType kObsoleteSharedProtoDbTypeClients[] = {
     ProtoDbType::NEARBY_PRESENCE_LOCAL_PUBLIC_CREDENTIAL_DATABASE,
     ProtoDbType::NEARBY_PRESENCE_PRIVATE_CREDENTIAL_DATABASE,
     ProtoDbType::NEARBY_PRESENCE_REMOTE_PUBLIC_CREDENTIAL_DATABASE,
+    ProtoDbType::RECORD_REPLAY_STORE,
     ProtoDbType::LAST,  // Marks the end of list.
 };
 

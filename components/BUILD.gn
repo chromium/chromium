@@ -565,7 +565,6 @@ test("components_unittests") {
       "//components/personal_context/first_run:unit_tests",
       "//components/policy/content:unit_tests",
       "//components/push_messaging:unit_tests",
-      "//components/record_replay/core/browser:unit_tests",
       "//components/reporting/resources:unit_tests",
       "//components/services/paint_preview_compositor:unit_tests",
       "//components/services/storage:tests",

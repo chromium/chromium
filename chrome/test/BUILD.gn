@@ -3190,7 +3190,6 @@ test("unit_tests") {
       "//chrome/test/fuzzing:unit_tests",
       "//chrome/test/interaction:unit_tests",
       "//chrome/utility:unit_tests",
-      "//components/record_replay/core/browser:unit_tests",
     ]
 
     if (is_win) {
