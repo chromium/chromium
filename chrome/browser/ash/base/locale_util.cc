@@ -41,7 +41,7 @@ namespace ash {
 namespace {
 
 struct SwitchLanguageData {
-  SwitchLanguageData(std::string_view locale,
+  SwitchLanguageData(const base::i18n::LanguageTag& locale,
                      const bool enable_locale_keyboard_layouts,
                      const bool login_layouts_only,
                      locale_util::SwitchLanguageCallback callback,
@@ -67,9 +67,12 @@ std::unique_ptr<SwitchLanguageData> SwitchLanguageDoReloadLocale(
   CHECK(!content::BrowserThread::CurrentlyOn(content::BrowserThread::UI),
         base::NotFatalUntil::M160);
 
+  // The string overload of `ReloadLocaleResources()` is used on purpose: it
+  // resolves the locale against the available resources and also updates the
+  // default ICU locale, which the `LanguageTag` overload does not do.
   data->result.loaded_locale = base::i18n::GetLanguageTagFromString(
       ui::ResourceBundle::GetSharedInstance().ReloadLocaleResources(
-          data->result.requested_locale));
+          std::string(data->result.requested_locale.tag_string())));
 
   data->result.success = data->result.loaded_locale.has_value();
 
@@ -88,7 +91,8 @@ void FinishSwitchLanguage(ApplicationLocaleStorage* application_locale_storage,
     // a different locale than was actually loaded (e.g. "en-CA" vs. "en-US").
     extension_l10n_util::SetProcessLocale(
         std::string(data->result.loaded_locale->tag_string()));
-    extension_l10n_util::SetPreferredLocale(data->result.requested_locale);
+    extension_l10n_util::SetPreferredLocale(
+        std::string(data->result.requested_locale.tag_string()));
 
     if (data->enable_locale_keyboard_layouts) {
       auto* manager = input_method::InputMethodManager::Get();
@@ -148,7 +152,7 @@ namespace locale_util {
 constexpr const char* kAllowedUILanguageFallback = "en-US";
 
 LanguageSwitchResult::LanguageSwitchResult(
-    std::string_view requested_locale,
+    const base::i18n::LanguageTag& requested_locale,
     std::optional<base::i18n::LanguageTag> loaded_locale,
     bool success)
     : requested_locale(requested_locale),
@@ -164,7 +168,7 @@ LanguageSwitchResult& LanguageSwitchResult::operator=(
 LanguageSwitchResult::~LanguageSwitchResult() = default;
 
 void SwitchLanguage(ApplicationLocaleStorage* application_locale_storage,
-                    std::string_view locale,
+                    const base::i18n::LanguageTag& locale,
                     const bool enable_locale_keyboard_layouts,
                     const bool login_layouts_only,
                     SwitchLanguageCallback callback,
@@ -177,15 +181,11 @@ void SwitchLanguage(ApplicationLocaleStorage* application_locale_storage,
   // Skip resource reloading if requested locale matches the loaded one.
   if (const std::optional<base::i18n::LanguageTag>& loaded_locale =
           ui::ResourceBundle::GetSharedInstance().GetLoadedLocale();
-      loaded_locale && loaded_locale->tag_string() == locale) {
+      loaded_locale && *loaded_locale == locale) {
     // Use resolved locale to match `ResourceBundle::LoadLocaleResources`
     // behavior. And skip reloading if locale is resolved successfully.
     if (std::optional<base::i18n::LanguageTag> resolved =
-            base::i18n::GetLanguageTagFromString(locale).and_then(
-                [](const base::i18n::LanguageTag& locale_tag) {
-                  return ui_l10n::GetPlatformLanguageMatcher().Match(
-                      locale_tag);
-                })) {
+            ui_l10n::GetPlatformLanguageMatcher().Match(locale)) {
       data->result.loaded_locale = std::move(resolved);
       data->result.success = true;
       data->keep_cached_fonts = true;

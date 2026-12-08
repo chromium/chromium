@@ -12,6 +12,7 @@
 #include "ash/public/cpp/message_center/oobe_notification_constants.h"
 #include "ash/public/cpp/notification_utils.h"
 #include "base/check_deref.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/ash/login/login_display_host.h"
@@ -54,7 +55,7 @@ class LocaleSwitchNotificationDelegate
   // `application_locale_storage` must be non-null and must outlive `this`.
   LocaleSwitchNotificationDelegate(
       ApplicationLocaleStorage* application_locale_storage,
-      std::string new_locale,
+      const base::i18n::LanguageTag& new_locale,
       Profile* profile,
       std::string notification_id,
       locale_util::SwitchLanguageCallback callback);
@@ -85,7 +86,7 @@ class LocaleSwitchNotificationDelegate
 
   const raw_ref<ApplicationLocaleStorage> application_locale_storage_;
 
-  std::string new_locale_;
+  const base::i18n::LanguageTag new_locale_;
   raw_ptr<Profile> profile_;
   const std::string notification_id_;
   locale_util::SwitchLanguageCallback callback_;
@@ -95,12 +96,12 @@ class LocaleSwitchNotificationDelegate
 
 LocaleSwitchNotificationDelegate::LocaleSwitchNotificationDelegate(
     ApplicationLocaleStorage* application_locale_storage,
-    std::string new_locale,
+    const base::i18n::LanguageTag& new_locale,
     Profile* profile,
     std::string notification_id,
     locale_util::SwitchLanguageCallback callback)
     : application_locale_storage_(CHECK_DEREF(application_locale_storage)),
-      new_locale_(std::move(new_locale)),
+      new_locale_(new_locale),
       profile_(profile),
       notification_id_(std::move(notification_id)),
       callback_(std::move(callback)) {
@@ -201,7 +202,7 @@ void LocaleSwitchNotificationDelegate::CloseNotification() {
 void LocaleSwitchNotification::Show(
     ApplicationLocaleStorage* application_locale_storage,
     Profile* profile,
-    std::string new_locale,
+    const base::i18n::LanguageTag& new_locale,
     locale_util::SwitchLanguageCallback locale_switch_callback) {
   CHECK(application_locale_storage);
   CHECK(profile);
@@ -225,8 +226,8 @@ void LocaleSwitchNotification::Show(
   const std::u16string body = l10n_util::GetStringFUTF16(
       IDS_LOCALE_SWITCH_NOTIFICATION_TEXT,
       l10n_util::GetDisplayNameForLocale(
-          new_locale, /*display_locale=*/
-          application_locale_storage->GetTag().tag_string(),
+          new_locale,
+          /*display_locale=*/application_locale_storage->GetTag(),
           /*is_for_ui=*/true));
 
   const std::u16string accept_label = l10n_util::GetStringUTF16(
@@ -241,8 +242,8 @@ void LocaleSwitchNotification::Show(
 
   const scoped_refptr<LocaleSwitchNotificationDelegate> delegate =
       base::MakeRefCounted<LocaleSwitchNotificationDelegate>(
-          application_locale_storage, std::move(new_locale), profile,
-          notification_id, std::move(locale_switch_callback));
+          application_locale_storage, new_locale, profile, notification_id,
+          std::move(locale_switch_callback));
 
   // Leaving `display_source` empty means the notification is attributed to the
   // system - ie "Chromium OS" or similar.

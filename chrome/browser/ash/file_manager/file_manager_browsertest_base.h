@@ -17,6 +17,7 @@
 #include "base/base_paths.h"
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/process/kill.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -102,7 +103,7 @@ class FileManagerBrowserTestBase
     GuestMode guest_mode = NOT_IN_GUEST_MODE;
 
     // Locale used for this test to run.
-    std::string locale;
+    std::optional<base::i18n::LanguageTag> locale;
 
     // A stored permanent country in `VariationsService` for this test to run.
     std::string country;

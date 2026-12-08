@@ -454,7 +454,8 @@ IN_PROC_BROWSER_TEST_F(WelcomeScreenBrowserTest, PRE_SelectedLanguage) {
   test::WaitForWelcomeScreen();
   const std::string locale = "ru";
   test::LanguageReloadObserver observer(welcome_screen());
-  welcome_screen()->SetApplicationLocale(locale, /*is_from_ui*/ true);
+  welcome_screen()->SetApplicationLocale(base::i18n::GetKnownLanguageTag("ru"),
+                                         /*is_from_ui*/ true);
   observer.Wait();
 
   EXPECT_EQ(g_browser_process->local_state()->GetString(

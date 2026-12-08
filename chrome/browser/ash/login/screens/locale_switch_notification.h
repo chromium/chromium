@@ -5,9 +5,8 @@
 #ifndef CHROME_BROWSER_ASH_LOGIN_SCREENS_LOCALE_SWITCH_NOTIFICATION_H_
 #define CHROME_BROWSER_ASH_LOGIN_SCREENS_LOCALE_SWITCH_NOTIFICATION_H_
 
-#include <string>
-
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/time/time.h"
 #include "chrome/browser/ash/base/locale_util.h"
 
@@ -24,7 +23,7 @@ class LocaleSwitchNotification {
   // notification. It should be the one associated with the browser process.
   static void Show(ApplicationLocaleStorage* application_locale_storage,
                    Profile* profile,
-                   std::string new_locale,
+                   const base::i18n::LanguageTag& new_locale,
                    locale_util::SwitchLanguageCallback locale_switch_callback);
 };
 

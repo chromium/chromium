@@ -13,6 +13,8 @@
 #include "ash/constants/ash_login_pref_names.h"
 #include "base/check_deref.h"
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/json/json_reader.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -29,7 +31,6 @@
 #include "chromeos/ash/components/signin/identity_manager_provider.h"
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "components/language/core/browser/pref_names.h"
-#include "components/language/core/common/locale_util.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -43,6 +44,7 @@
 #include "google_apis/gaia/oauth2_api_call_flow.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "ui/base/l10n/chromium_language_matcher.h"
 
 namespace ash {
 namespace {
@@ -153,6 +155,17 @@ class GetLocaleOAuth2PeopleAPICall : public OAuth2ApiCallFlow {
   base::OnceCallback<void()> failure_callback_;
 };
 
+// Converts `locale` to the actual UI locale that Chrome should use for display,
+// or returns std::nullopt if `locale` is not a valid locale or has no
+// corresponding UI locale.
+std::optional<base::i18n::LanguageTag> ToActualUILocale(
+    std::string_view locale) {
+  return base::i18n::GetLanguageTagFromString(locale).and_then(
+      [](const base::i18n::LanguageTag& tag) {
+        return ui_l10n::GetPlatformLanguageMatcher().Match(tag);
+      });
+}
+
 }  // namespace
 
 // static
@@ -229,8 +242,9 @@ void LocaleSwitchScreen::ShowImpl() {
   user_manager::User* user = user_manager::UserManager::Get()->GetActiveUser();
   CHECK(user->is_profile_created(), base::NotFatalUntil::M161);
   if (user->GetType() == user_manager::UserType::kPublicAccount) {
-    locale_ =
-        user->GetProfilePrefs()->GetString(language::prefs::kApplicationLocale);
+    locale_fetched_ = true;
+    locale_ = ToActualUILocale(user->GetProfilePrefs()->GetString(
+        language::prefs::kApplicationLocale));
     SwitchLocale();
     return;
   }
@@ -312,7 +326,7 @@ void LocaleSwitchScreen::OnExtendedAccountInfoUpdated(
   }
 
   identity_manager_observer_.Reset();
-  if (!locale_.empty()) {
+  if (locale_fetched_) {
     timeout_waiter_.Stop();
     SwitchLocale();
   }
@@ -368,8 +382,13 @@ void LocaleSwitchScreen::OnAccessTokenRequestCompleted(
 }
 
 void LocaleSwitchScreen::OnLocaleFetched(std::string locale) {
-  CHECK(locale_.empty());
-  locale_ = std::move(locale);
+  CHECK(!locale_fetched_);
+  locale_fetched_ = true;
+  // An invalid fetched locale leaves `locale_` empty, in which case
+  // SwitchLocale() exits with `Result::kNoSwitchNeeded`. Either way, keep
+  // waiting for the account capabilities, which the downstream
+  // SyncConsentScreen relies on.
+  locale_ = ToActualUILocale(locale);
   if (account_capabilities_loaded_) {
     timeout_waiter_.Stop();
     identity_manager_observer_.Reset();
@@ -384,10 +403,7 @@ void LocaleSwitchScreen::OnRequestFailure() {
 }
 
 void LocaleSwitchScreen::SwitchLocale() {
-  language::ConvertToActualUILocale(&locale_);
-
-  if (locale_.empty() ||
-      locale_ == application_locale_storage_->GetTag().tag_string()) {
+  if (!locale_ || *locale_ == application_locale_storage_->GetTag()) {
     exit_callback_.Run(Result::kNoSwitchNeeded);
     return;
   }
@@ -395,7 +411,8 @@ void LocaleSwitchScreen::SwitchLocale() {
   auto* user_manager = user_manager::UserManager::Get();
   const auto* user = user_manager->GetActiveUser();
   // Set fetched locale into user's `user_manager::User::account_locale_`.
-  user_manager->UpdateUserAccountLocale(user->GetAccountId(), locale_);
+  user_manager->UpdateUserAccountLocale(user->GetAccountId(),
+                                        std::string(locale_->tag_string()));
 
   // Types of users that have a GAIA account and could be used during the
   // "Add Person" flow.
@@ -415,7 +432,7 @@ void LocaleSwitchScreen::SwitchLocale() {
         &LocaleSwitchScreen::OnLanguageChangedNotificationCallback,
         weak_factory_.GetWeakPtr()));
     LocaleSwitchNotification::Show(&application_locale_storage_.get(), profile,
-                                   locale_, std::move(callback));
+                                   *locale_, std::move(callback));
     exit_callback_.Run(Result::kSwitchDelegated);
     return;
   }
@@ -424,7 +441,7 @@ void LocaleSwitchScreen::SwitchLocale() {
       base::BindOnce(&LocaleSwitchScreen::OnLanguageChangedCallback,
                      weak_factory_.GetWeakPtr()));
   locale_util::SwitchLanguage(
-      &application_locale_storage_.get(), locale_,
+      &application_locale_storage_.get(), *locale_,
       /*enable_locale_keyboard_layouts=*/false,  // The layouts will be synced
                                                  // instead. Also new user could
                                                  // enable required layouts from
@@ -497,7 +514,7 @@ void LocaleSwitchScreen::AbandonPeopleAPICall() {
 
 void LocaleSwitchScreen::OnTimeout() {
   identity_manager_observer_.Reset();
-  if (!locale_.empty()) {
+  if (locale_fetched_) {
     // We should switch locale if locale is fetched but it timed out while
     // waiting for other account information.
     SwitchLocale();

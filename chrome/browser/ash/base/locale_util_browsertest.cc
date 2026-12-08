@@ -7,6 +7,7 @@
 #include <string>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/run_loop.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/global_features.h"
@@ -35,9 +36,10 @@ IN_PROC_BROWSER_TEST_F(LocaleUtilTest, SwitchLanguage) {
 
   // Attempt switch to Belgian French.
   base::RunLoop run_loop;
-  locale_util::SwitchLanguage(application_locale_storage, "fr-BE", true, false,
-                              base::BindRepeating(&OnLocaleSwitched, &run_loop),
-                              ProfileManager::GetActiveUserProfile());
+  locale_util::SwitchLanguage(
+      application_locale_storage, base::i18n::GetKnownLanguageTag("fr-BE"),
+      true, false, base::BindRepeating(&OnLocaleSwitched, &run_loop),
+      ProfileManager::GetActiveUserProfile());
   run_loop.Run();
 
   // Locale was remapped to generic French.

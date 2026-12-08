@@ -27,7 +27,7 @@ TestCase& TestCase::TabletMode() {
   return *this;
 }
 
-TestCase& TestCase::SetLocale(const std::string& locale) {
+TestCase& TestCase::SetLocale(const base::i18n::LanguageTag& locale) {
   options.locale = locale;
   return *this;
 }
@@ -190,10 +190,11 @@ std::string TestCase::GetFullName() const {
     full_name += "_TabletMode";
   }
 
-  if (!options.locale.empty()) {
+  if (options.locale) {
     // You cannot use `-` in a test case name.
     std::string locale_for_name;
-    base::ReplaceChars(options.locale, "-", "_", &locale_for_name);
+    base::ReplaceChars(options.locale->tag_string(), "-", "_",
+                       &locale_for_name);
     full_name += "_" + locale_for_name;
   }
 

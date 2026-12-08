@@ -349,20 +349,15 @@ void GetKeyboardLayoutsForResolvedLocale(
 // entry to mark "selected". If user has just selected "requested_locale",
 // but "loaded_locale" was actually loaded, we mark original user choice
 // "selected" only if loaded_locale is a backup for "requested_locale".
-std::string CalculateSelectedLanguage(
-    const std::string& requested_locale,
+base::i18n::LanguageTag CalculateSelectedLanguage(
+    const base::i18n::LanguageTag& requested_locale,
     const base::i18n::LanguageTag& loaded_locale) {
   const std::optional<std::string> resolved_locale =
-      l10n_util::CheckAndResolveLocale(requested_locale);
-  if (!resolved_locale) {
-    return std::string(loaded_locale.tag_string());
-  }
-
-  if (resolved_locale == loaded_locale.tag_string()) {
+      l10n_util::CheckAndResolveLocale(requested_locale.tag_string());
+  if (resolved_locale && *resolved_locale == loaded_locale.tag_string()) {
     return requested_locale;
   }
-
-  return std::string(loaded_locale.tag_string());
+  return loaded_locale;
 }
 
 void ResolveLanguageListInThreadPool(
@@ -379,12 +374,14 @@ void ResolveLanguageListInThreadPool(
     if (language_switch_result->success &&
         language_switch_result->loaded_locale) {
       if (language_switch_result->requested_locale ==
-          language_switch_result->loaded_locale->tag_string()) {
-        selected_language = language_switch_result->requested_locale;
+          *language_switch_result->loaded_locale) {
+        selected_language =
+            language_switch_result->requested_locale.tag_string();
       } else {
         selected_language =
             CalculateSelectedLanguage(language_switch_result->requested_locale,
-                                      *language_switch_result->loaded_locale);
+                                      *language_switch_result->loaded_locale)
+                .tag_string();
       }
     } else if (language_switch_result->loaded_locale) {
       selected_language =

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -109,7 +110,12 @@ class LocaleSwitchScreen : public BaseScreen,
   const raw_ref<PrefService> local_state_;
   const raw_ref<ApplicationLocaleStorage> application_locale_storage_;
 
-  std::string locale_;
+  // Whether the locale to switch to has been fetched (or read from prefs).
+  bool locale_fetched_ = false;
+  // The locale to switch to, already converted to an actual UI locale. Unset
+  // until it is fetched (see `locale_fetched_`), or if the fetched locale is
+  // not valid.
+  std::optional<base::i18n::LanguageTag> locale_;
   base::WeakPtr<LocaleSwitchView> view_ = nullptr;
   std::unique_ptr<signin::PrimaryAccountAccessTokenFetcher>
       access_token_fetcher_;

@@ -38,6 +38,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_value_converter.h"
 #include "base/json/json_writer.h"
@@ -292,7 +293,7 @@ class SwitchLanguageWaiter {
   void OnLanguageSwitch(const ash::locale_util::LanguageSwitchResult& result) {
     CHECK(result.success);
     CHECK(result.loaded_locale);
-    CHECK_EQ(result.requested_locale, result.loaded_locale->tag_string())
+    CHECK_EQ(result.requested_locale, *result.loaded_locale)
         << "Requested " << result.requested_locale << " but "
         << result.loaded_locale << " is loaded.";
 
@@ -2416,11 +2417,12 @@ void FileManagerBrowserTestBase::SetUpOnMainThread() {
   CHECK(profile());
   CHECK_EQ(!!browser(), options.browser);
 
-  if (!options.locale.empty()) {
+  if (options.locale) {
     SwitchLanguageWaiter waiter;
     ash::locale_util::SwitchLanguage(
         g_browser_process->GetFeatures()->application_locale_storage(),
-        options.locale, /*enable_locale_keyboard_layouts=*/true,
+        *options.locale,
+        /*enable_locale_keyboard_layouts=*/true,
         /*login_layouts_only=*/false, waiter.CreateCallback(), profile());
     waiter.Wait();
   }
@@ -3598,10 +3600,13 @@ void FileManagerBrowserTestBase::OnCommand(const std::string& name,
 
   if (name == "switchLanguage") {
     ASSERT_OK_AND_ASSIGN(std::string_view language, value.FindStr("language"));
+    const std::optional<base::i18n::LanguageTag> language_tag =
+        base::i18n::GetLanguageTagFromString(language);
+    ASSERT_TRUE(language_tag) << "Invalid language: " << language;
     base::RunLoop run_loop;
     ash::locale_util::SwitchLanguage(
         g_browser_process->GetFeatures()->application_locale_storage(),
-        std::string(language), true, false,
+        *language_tag, true, false,
         base::BindRepeating(
             [](base::RunLoop* run_loop,
                const ash::locale_util::LanguageSwitchResult&) {

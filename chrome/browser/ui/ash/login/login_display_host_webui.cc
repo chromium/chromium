@@ -28,6 +28,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -429,7 +430,9 @@ void TriggerShowLoginWizardFinish(
     std::string switch_locale,
     std::unique_ptr<ShowLoginWizardSwitchLanguageCallbackData> data,
     bool login_input_methods_only) {
-  if (switch_locale.empty()) {
+  const std::optional<base::i18n::LanguageTag> switch_language_tag =
+      base::i18n::GetLanguageTagFromString(switch_locale);
+  if (!switch_language_tag) {
     ShowLoginWizardFinish(
         local_state, metrics_service, application_locale_storage,
         std::move(shared_url_loader_factory), browser_policy_connector_ash,
@@ -448,10 +451,10 @@ void TriggerShowLoginWizardFinish(
 
     // Load locale keyboards here. Hardware layout would be automatically
     // enabled.
-    locale_util::SwitchLanguage(application_locale_storage, switch_locale,
-                                /*enable_locale_keyboard_layouts=*/true,
-                                login_input_methods_only, std::move(callback),
-                                ProfileManager::GetActiveUserProfile());
+    locale_util::SwitchLanguage(
+        application_locale_storage, *switch_language_tag,
+        /*enable_locale_keyboard_layouts=*/true, login_input_methods_only,
+        std::move(callback), ProfileManager::GetActiveUserProfile());
   }
 }
 

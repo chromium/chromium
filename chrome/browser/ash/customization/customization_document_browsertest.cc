@@ -111,8 +111,8 @@ void VerifyLanguageSwitched(const LanguageSwitchResult& result) {
                               << result.requested_locale << "', actual='"
                               << result.loaded_locale
                               << "', success=" << result.success;
-  EXPECT_EQ(base::i18n::GetLanguageTagFromString(
-                GetExpectedLanguage(result.requested_locale)),
+  EXPECT_EQ(base::i18n::GetLanguageTagFromString(GetExpectedLanguage(
+                std::string(result.requested_locale.tag_string()))),
             result.loaded_locale)
       << "SwitchLanguage failed: required='" << result.requested_locale
       << "', actual='" << result.loaded_locale
@@ -161,8 +161,8 @@ IN_PROC_BROWSER_TEST_F(CustomizationLocaleTest, CheckAvailableLocales) {
     LanguageSwitchedWaiter waiter(base::BindOnce(&VerifyLanguageSwitched));
     locale_util::SwitchLanguage(
         g_browser_process->GetFeatures()->application_locale_storage(),
-        language, true, true, waiter.Callback(),
-        ProfileManager::GetActiveUserProfile());
+        base::i18n::GetLanguageTagFromString(language).value(), true, true,
+        waiter.Callback(), ProfileManager::GetActiveUserProfile());
     waiter.Wait();
     {
       base::ScopedAllowBlockingForTesting allow_blocking;

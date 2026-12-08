@@ -12,6 +12,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/gtest_prod_util.h"
+#include "base/i18n/language_tag.h"
 #include "base/immediate_crash.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
@@ -911,65 +912,65 @@ WRAPPED_INSTANTIATE_TEST_SUITE_P(
         TestCase("driveGoogleOneOfferBannerEnabled")
             .SetDeviceMode(DeviceMode::kConsumerOwned)
             .SetTestAccountType(TestAccountType::kNonManaged)
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("us"),
         // Disabled by the enable flag case. Used by Gamgee nudge.
         TestCase("driveGoogleOneOfferBannerDisabled")
             .SetDeviceMode(DeviceMode::kConsumerOwned)
             .SetTestAccountType(TestAccountType::kNonManaged)
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("us")
             .DisableGoogleOneOfferFilesBanner(),
         // Disabled by the disable flag case. Used by G1+ nudge.
         TestCase("driveGoogleOneOfferBannerDisabled")
             .SetDeviceMode(DeviceMode::kConsumerOwned)
             .SetTestAccountType(TestAccountType::kNonManaged)
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("us")
             .DisableGoogleOneOfferFilesBannerWithG1Nudge(),
         // A country is not in supported countries set case.
         TestCase("driveGoogleOneOfferBannerDisabled")
             .SetDeviceMode(DeviceMode::kConsumerOwned)
             .SetTestAccountType(TestAccountType::kNonManaged)
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("jp"),
         // A locale is not in a supported locales set case.
         TestCase("driveGoogleOneOfferBannerDisabled")
             .SetDeviceMode(DeviceMode::kConsumerOwned)
             .SetTestAccountType(TestAccountType::kNonManaged)
-            .SetLocale("ja")
+            .SetLocale(base::i18n::GetKnownLanguageTag("ja"))
             .SetCountry("us"),
         TestCase("driveGoogleOneOfferBannerDismiss")
             .SetDeviceMode(DeviceMode::kConsumerOwned)
             .SetTestAccountType(TestAccountType::kNonManaged)
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("us"),
         TestCase("driveGoogleOneOfferBannerDismiss")
             .SetDeviceMode(DeviceMode::kConsumerOwned)
             .SetTestAccountType(TestAccountType::kNonManaged)
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("us")
             .EnableCrosComponents(),
         TestCase("driveGoogleOneOfferBannerDisabled")
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("us")
             .SetDeviceMode(DeviceMode::kConsumerOwned)
             .SetTestAccountType(TestAccountType::kEnterprise),
         TestCase("driveGoogleOneOfferBannerDisabled")
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("us")
             .SetDeviceMode(DeviceMode::kConsumerOwned)
             .SetTestAccountType(TestAccountType::kChild),
         // Google One offer is for a device. The banner will not
         // be shown for an enrolled device.
         TestCase("driveGoogleOneOfferBannerDisabled")
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("us")
             .SetDeviceMode(DeviceMode::kEnrolled)
             .SetTestAccountType(TestAccountType::kNonManaged),
         // We do not show a banner if a profile is not an owner profile.
         TestCase("driveGoogleOneOfferBannerDisabled")
-            .SetLocale("en-US")
+            .SetLocale(base::i18n::GetKnownLanguageTag("en-US"))
             .SetCountry("us")
             .SetDeviceMode(kConsumerOwned)
             .SetTestAccountType(kNonManagedNonOwner),

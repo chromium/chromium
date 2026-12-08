@@ -21,6 +21,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -230,11 +231,9 @@ void WelcomeScreen::UpdateLanguageList() {
 }
 
 void WelcomeScreen::SetApplicationLocaleAndInputMethod(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const std::string& input_method) {
-  std::string_view app_locale =
-      application_locale_storage_->GetTag().tag_string();
-  if (app_locale == locale || locale.empty()) {
+  if (locale == application_locale_storage_->GetTag()) {
     // If the locale doesn't change, set input method directly.
     SetInputMethod(input_method);
     return;
@@ -259,11 +258,9 @@ std::string WelcomeScreen::GetInputMethod() const {
   return input_method_;
 }
 
-void WelcomeScreen::SetApplicationLocale(std::string_view locale,
+void WelcomeScreen::SetApplicationLocale(const base::i18n::LanguageTag& locale,
                                          const bool is_from_ui) {
-  std::string_view app_locale =
-      application_locale_storage_->GetTag().tag_string();
-  if (app_locale == locale || locale.empty()) {
+  if (locale == application_locale_storage_->GetTag()) {
     if (selected_language_code_.empty())
       UpdateLanguageList();
     return;
@@ -371,22 +368,18 @@ void WelcomeScreen::ShowImpl() {
   // resources. This would load fallback, but properly show "selected" locale
   // in the UI.
   if (selected_language_code_.empty()) {
-    std::string stored_locale =
-        local_state_->GetString(language::prefs::kApplicationLocale);
+    std::optional<base::i18n::LanguageTag> locale =
+        base::i18n::GetLanguageTagFromString(
+            local_state_->GetString(language::prefs::kApplicationLocale));
+    if (!locale) {
+      locale =
+          StartupCustomizationDocument::GetInstance()->initial_locale_default();
+    }
 
-    if (!stored_locale.empty()) {
-      SetApplicationLocale(stored_locale,
-                           /*is_from_ui=*/false);
+    if (locale) {
+      SetApplicationLocale(*locale, /*is_from_ui=*/false);
     } else {
-      const StartupCustomizationDocument* startup_manifest =
-          StartupCustomizationDocument::GetInstance();
-      const std::optional<base::i18n::LanguageTag> initial_locale =
-          startup_manifest->initial_locale_default();
-      // TODO(crbug.com/542711615): Make SetApplicationLocale() take a
-      // base::i18n::LanguageTag.
-      SetApplicationLocale(
-          initial_locale ? initial_locale->tag_string() : std::string_view(),
-          /*is_from_ui=*/false);
+      UpdateLanguageList();
     }
   }
 
@@ -465,7 +458,13 @@ void WelcomeScreen::OnUserAction(const base::ListValue& args) {
 
   if (action_id == kSetLocaleId) {
     CHECK_EQ(args.size(), 2u);
-    SetApplicationLocale(args[1].GetStr(), /*is_from_ui=*/true);
+    const std::optional<base::i18n::LanguageTag> locale =
+        base::i18n::GetLanguageTagFromString(args[1].GetStr());
+    if (!locale) {
+      LOG(WARNING) << "Invalid locale from the UI: " << args[1].GetStr();
+      return;
+    }
+    SetApplicationLocale(*locale, /*is_from_ui=*/true);
     return;
   }
 

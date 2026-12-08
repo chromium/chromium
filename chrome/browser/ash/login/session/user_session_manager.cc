@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -35,6 +36,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
@@ -1041,7 +1043,14 @@ bool UserSessionManager::RespectLocalePreference(
   // So input methods should be enabled somewhere.
   const bool enable_layouts =
       user_manager::UserManager::Get()->IsLoggedInAsGuest();
-  locale_util::SwitchLanguage(&application_locale_storage_.get(), pref_locale,
+  // `pref_locale` is always well-formed here: it either passed
+  // IsAllowedUILanguage() above, which rejects malformed tags, or was replaced
+  // with GetAllowedFallbackUILanguage(), which only returns allowed UI
+  // languages or a well-formed default.
+  const std::optional<base::i18n::LanguageTag> locale =
+      base::i18n::GetLanguageTagFromString(pref_locale);
+  CHECK(locale) << "Malformed locale: " << pref_locale;
+  locale_util::SwitchLanguage(&application_locale_storage_.get(), *locale,
                               enable_layouts, false /* login_layouts_only */,
                               std::move(callback), profile);
 

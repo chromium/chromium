@@ -40,7 +40,7 @@ struct TestCase {
 
   TestCase& TabletMode();
 
-  TestCase& SetLocale(const std::string& locale);
+  TestCase& SetLocale(const base::i18n::LanguageTag& locale);
 
   TestCase& SetCountry(const std::string& country);
 

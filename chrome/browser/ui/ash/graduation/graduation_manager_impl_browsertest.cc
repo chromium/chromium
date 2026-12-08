@@ -369,8 +369,9 @@ IN_PROC_BROWSER_TEST_F(GraduationManagerTest, GetLanguageCode) {
   // Switch the application locale to Spanish.
   base::RunLoop run_loop;
   locale_util::SwitchLanguage(
-      g_browser_process->GetFeatures()->application_locale_storage(), "es",
-      true, false, base::BindRepeating(&OnLocaleSwitched, &run_loop),
+      g_browser_process->GetFeatures()->application_locale_storage(),
+      base::i18n::GetKnownLanguageTag("es"), true, false,
+      base::BindRepeating(&OnLocaleSwitched, &run_loop),
       browser()->GetProfile());
   run_loop.Run();
 
