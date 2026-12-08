@@ -16,7 +16,7 @@ enum class LocationBarBadgeType;
 enum class IOSLocationBarLeadingIconType {
   kNone = 0,
   kMessage = 1,
-  kPriceTracking = 2,
+  // kPriceTracking = 2,  // Obsolete.
   kLensOverlay = 3,
   kReaderMode = 4,
   kMaxValue = kReaderMode,

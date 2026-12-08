@@ -1508,7 +1508,7 @@ chromium-metrics-reviews@google.com.
   <summary>The leading icon in the location bar</summary>
   <int value="0" label="None"/>
   <int value="1" label="Message (e.g. translate)"/>
-  <int value="2" label="Price insight"/>
+  <int value="2" label="(Obsolete) Price insight"/>
   <int value="3" label="Lens overlay"/>
   <int value="4" label="Reader mode"/>
 </enum>

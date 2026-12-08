@@ -56,8 +56,6 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
 }  // anonymous namespace
 
 @implementation LocationBarBadgeViewController {
-  /// Whether the contextual panel badge should be visible.
-  BOOL _contextualPanelEntrypointShouldBeVisible;
   // Whether the location bar badge should be visible.
   BOOL _locationBarBadgeShouldBeVisible;
   /// Whether the incognito badge view should be visible.
@@ -311,7 +309,6 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
 // is obsolete. Should not be used to update Location Bar Badge visibility.
 // Should instead use `setLocationBarBadgeHidden`.
 - (void)setContextualPanelEntrypointHidden:(BOOL)hidden {
-  _contextualPanelEntrypointShouldBeVisible = !hidden;
 }
 
 - (void)setContextualPanelItemType:
@@ -355,27 +352,8 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
   }
   HideViewIfNecessary(_badgeStackView, hideBadgeStackView);
 
-  // Whether the default/placeholder badge should show. Only shown if no other
-  // badge or chip is shown.
-  BOOL placeholderHidden = self.view && !_badgeConfig && _badgeItems.count == 0;
-
-  if (!self.view || placeholderHidden == self.view.hidden) {
-    return;
-  }
-
-  // Records why the placeholder view is hidden. These are not mutually
-  // exclusive, price tracking will take precedence over messages.
-  if (placeholderHidden) {
-    if (_contextualPanelEntrypointShouldBeVisible) {
-      // TODO(crbug.com/574546707): Adapt to record hiding badges for any badge
-      // that goes through LocationBarBadge.
-      RecordLensEntrypointHidden(IOSLocationBarLeadingIconType::kPriceTracking);
-    } else if ([_badgeConfig fromBadgeFactory]) {
-      RecordLensEntrypointHidden(IOSLocationBarLeadingIconType::kMessage);
-    } else if ([self displayedBadgeType] == LocationBarBadgeType::kReaderMode) {
-      RecordLensEntrypointHidden(IOSLocationBarLeadingIconType::kReaderMode);
-    }
-  }
+  // TODO(crbug.com/574546707): Record hiding the placeholder view for any badge
+  // that goes through LocationBarBadge.
 }
 
 // Returns YES if `_separatorView` should be visible.
