@@ -12,11 +12,6 @@ declare_args() {
   # TODO(crbug.com/364795294): Support other platforms.
   enable_on_device_translation =
       is_mac || is_win || is_linux || is_chromeos || is_android
-
-  # Deprecated no-op arg kept temporarily until infra/config and Clank stop
-  # referencing it.
-  # TODO(crbug.com/590535548): Remove once callers are cleaned up.
-  translate_kit_android_use_mock_library = false
 }
 
 # Whether Chrome for Android bundles the prebuilt libtranslatekit.so in its APK.
