@@ -15,7 +15,6 @@ import org.chromium.base.metrics.UmaRecorderHolder;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.fusebox.ImageFormatSniffer.ImageFormat;
-import org.chromium.chrome.browser.omnibox.fusebox.PopupButtonData.PopupButtonType;
 import org.chromium.components.browser_ui.util.ConversionUtils;
 import org.chromium.components.contextual_search.ContextUploadErrorType;
 import org.chromium.components.contextual_search.ContextUploadStatus;
@@ -29,14 +28,12 @@ import org.chromium.components.omnibox.OmniboxFeatures;
 import org.chromium.components.omnibox.ToolModeProtoIntDef.ToolMode;
 import org.chromium.components.omnibox.ToolModeUtils;
 import org.chromium.ui.base.MimeTypeUtils;
-import org.chromium.ui.modelutil.PropertyModel;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.Arrays;
-import java.util.List;
 
 public class FuseboxMetrics {
     private static final String ABANDONED_HISTOGRAM = "Omnibox.MobileFusebox.AttachmentAbandoned";
@@ -135,6 +132,20 @@ public class FuseboxMetrics {
     @VisibleForTesting
     static final String ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_AFTER_IPH_HISTOGRAM =
             "Omnibox.MobileFusebox.AttachmentsPopupButtonClickedInSession.AfterIph";
+
+    @VisibleForTesting
+    static final String ATTACHMENTS_POPUP_TOGGLED_HISTOGRAM =
+            "Omnibox.MobileFusebox.AttachmentsPopupToggled";
+
+    @VisibleForTesting
+    static final String ATTACHMENT_BUTTON_SHOWN_HISTOGRAM =
+            "Omnibox.MobileFusebox.AttachmentButtonShown";
+
+    @VisibleForTesting
+    static final String TOOL_BUTTON_SHOWN_HISTOGRAM = "Omnibox.MobileFusebox.ToolButtonShown";
+
+    @VisibleForTesting
+    static final String MODEL_BUTTON_SHOWN_HISTOGRAM = "Omnibox.MobileFusebox.ModelButtonShown";
 
     // LINT.IfChange(ToolMode)
     @VisibleForTesting /* package */ static final int TOOL_MODE_HISTOGRAM_BOUND = 13;
@@ -472,28 +483,9 @@ public class FuseboxMetrics {
         }
     }
 
-    void notifyAttachmentsPopupToggled(boolean toShowPopup, PropertyModel model, Tracker tracker) {
-        RecordHistogram.recordBooleanHistogram(
-                "Omnibox.MobileFusebox.AttachmentsPopupToggled", toShowPopup);
+    void notifyAttachmentsPopupToggled(boolean toShowPopup, Tracker tracker) {
+        RecordHistogram.recordBooleanHistogram(ATTACHMENTS_POPUP_TOGGLED_HISTOGRAM, toShowPopup);
         if (toShowPopup) {
-            for (int buttonType = 0; buttonType < FuseboxAttachmentButtonType.COUNT; buttonType++) {
-                if (isAttachmentButtonShown(model, buttonType)) {
-                    notifyAttachmentButtonShown(buttonType);
-                }
-            }
-            notifyToolButtonsShown(model.get(FuseboxProperties.POPUP_PINNED_TOOL_BUTTON_DATA_LIST));
-            notifyToolButtonsShown(model.get(FuseboxProperties.POPUP_TOOL_BUTTON_DATA_LIST));
-            List<PopupButtonData> popupButtons =
-                    model.get(FuseboxProperties.POPUP_MODEL_BUTTON_DATA_LIST);
-            if (popupButtons != null) {
-                for (PopupButtonData buttonData : popupButtons) {
-                    assert buttonData.type == PopupButtonType.MODEL;
-                    RecordHistogram.recordEnumeratedHistogram(
-                            "Omnibox.MobileFusebox.ModelButtonShown",
-                            buttonData.protoId,
-                            MODEL_MODE_HISTOGRAM_BOUND);
-                }
-            }
             tracker.notifyEvent(EventConstants.FUSEBOX_ATTACHMENT_POPUP_USED);
         }
 
@@ -502,7 +494,7 @@ public class FuseboxMetrics {
 
     void notifyAttachmentButtonShown(@FuseboxAttachmentButtonType int attachmentType) {
         RecordHistogram.recordEnumeratedHistogram(
-                "Omnibox.MobileFusebox.AttachmentButtonShown",
+                ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
                 attachmentType,
                 FuseboxAttachmentButtonType.COUNT);
         mAttachmentButtonsShownInSession[attachmentType] = true;
@@ -519,15 +511,14 @@ public class FuseboxMetrics {
         mAttachmentButtonsUsedInSession[attachmentType] = true;
     }
 
-    private static void notifyToolButtonsShown(@Nullable List<PopupButtonData> toolButtons) {
-        if (toolButtons == null) return;
-        for (PopupButtonData buttonData : toolButtons) {
-            assert buttonData.type == PopupButtonType.TOOL;
-            RecordHistogram.recordEnumeratedHistogram(
-                    "Omnibox.MobileFusebox.ToolButtonShown",
-                    buttonData.protoId,
-                    TOOL_MODE_HISTOGRAM_BOUND);
-        }
+    static void notifyToolButtonShown(@ToolMode int toolMode) {
+        RecordHistogram.recordEnumeratedHistogram(
+                TOOL_BUTTON_SHOWN_HISTOGRAM, toolMode, TOOL_MODE_HISTOGRAM_BOUND);
+    }
+
+    static void notifyModelButtonShown(@ModelMode int modelMode) {
+        RecordHistogram.recordEnumeratedHistogram(
+                MODEL_BUTTON_SHOWN_HISTOGRAM, modelMode, MODEL_MODE_HISTOGRAM_BOUND);
     }
 
     static void notifyToolButtonSelected(
@@ -813,28 +804,6 @@ public class FuseboxMetrics {
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/histograms.xml:FuseboxAttachmentButtonType,//tools/metrics/histograms/metadata/omnibox/histograms.xml:FuseboxTabAttachmentSource)
-
-    @SuppressLint("SwitchIntDef")
-    private static boolean isAttachmentButtonShown(
-            PropertyModel model, @FuseboxAttachmentButtonType int attachmentType) {
-        return switch (attachmentType) {
-            case FuseboxAttachmentButtonType.CURRENT_TAB ->
-                    model.get(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_VISIBLE);
-            case FuseboxAttachmentButtonType.TAB_PICKER ->
-                    model.get(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_VISIBLE);
-            case FuseboxAttachmentButtonType.CAMERA ->
-                    model.get(FuseboxProperties.POPUP_ATTACH_CAMERA_VISIBLE);
-            case FuseboxAttachmentButtonType.GALLERY ->
-                    model.get(FuseboxProperties.POPUP_ATTACH_GALLERY_VISIBLE);
-            case FuseboxAttachmentButtonType.FILES ->
-                    model.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE);
-            case FuseboxAttachmentButtonType.DRIVE_FILES ->
-                    model.get(FuseboxProperties.POPUP_ATTACH_DRIVE_VISIBLE);
-            case FuseboxAttachmentButtonType.RECENT_TAB ->
-                    model.get(FuseboxProperties.POPUP_RECENT_TABS_HEADER_VISIBLE);
-            default -> false;
-        };
-    }
 
     private static void notifyAttachmentTime(
             long startTime, @FuseboxAttachmentButtonType int type, String genericHistogram) {

@@ -1246,9 +1246,10 @@ public class FuseboxMediatorUnitTest {
     public void ntpPlusButtonTap_recordsPopupShownMetricsAndIphEvent() {
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
-                        .expectBooleanRecord("Omnibox.MobileFusebox.AttachmentsPopupToggled", true)
+                        .expectBooleanRecord(
+                                FuseboxMetrics.ATTACHMENTS_POPUP_TOGGLED_HISTOGRAM, true)
                         .expectIntRecord(
-                                "Omnibox.MobileFusebox.AttachmentButtonShown",
+                                FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
                                 FuseboxAttachmentButtonType.GALLERY)
                         .allowExtraRecordsForHistogramsAbove()
                         .build();
@@ -1265,8 +1266,10 @@ public class FuseboxMediatorUnitTest {
     public void plusButtonToggle_recordsShownOnceAndHiddenOnce() {
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
-                        .expectBooleanRecord("Omnibox.MobileFusebox.AttachmentsPopupToggled", true)
-                        .expectBooleanRecord("Omnibox.MobileFusebox.AttachmentsPopupToggled", false)
+                        .expectBooleanRecord(
+                                FuseboxMetrics.ATTACHMENTS_POPUP_TOGGLED_HISTOGRAM, true)
+                        .expectBooleanRecord(
+                                FuseboxMetrics.ATTACHMENTS_POPUP_TOGGLED_HISTOGRAM, false)
                         .build();
 
         mMediator.onPlusButtonClicked();
@@ -1397,7 +1400,8 @@ public class FuseboxMediatorUnitTest {
         endInputWhenPopupDismissed();
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
-                        .expectBooleanRecord("Omnibox.MobileFusebox.AttachmentsPopupToggled", false)
+                        .expectBooleanRecord(
+                                FuseboxMetrics.ATTACHMENTS_POPUP_TOGGLED_HISTOGRAM, false)
                         .build();
 
         // Toolbar plus button tapped while the NTP plus menu is open.
@@ -3276,7 +3280,7 @@ public class FuseboxMediatorUnitTest {
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
-                                "Omnibox.MobileFusebox.AttachmentButtonShown",
+                                FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
                                 FuseboxAttachmentButtonType.SUGGESTED_TAB)
                         .build();
 
@@ -3315,7 +3319,7 @@ public class FuseboxMediatorUnitTest {
                 .thenReturn(null);
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
-                        .expectNoRecords("Omnibox.MobileFusebox.AttachmentButtonShown")
+                        .expectNoRecords(FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM)
                         .build();
 
         mSuggestedTabsSupplier.set(List.of(info));
@@ -4497,6 +4501,37 @@ public class FuseboxMediatorUnitTest {
     }
 
     @Test
+    public void onPlusButtonClicked_showPopup_recordsShownButtons() {
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectBooleanRecord(
+                                FuseboxMetrics.ATTACHMENTS_POPUP_TOGGLED_HISTOGRAM, true)
+                        .expectIntRecord(
+                                FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
+                                FuseboxAttachmentButtonType.TAB_PICKER)
+                        .expectIntRecord(
+                                FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
+                                FuseboxAttachmentButtonType.CAMERA)
+                        .expectIntRecord(
+                                FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
+                                FuseboxAttachmentButtonType.GALLERY)
+                        .expectIntRecord(
+                                FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
+                                FuseboxAttachmentButtonType.FILES)
+                        .expectIntRecord(
+                                FuseboxMetrics.MODEL_BUTTON_SHOWN_HISTOGRAM,
+                                ModelMode.MODEL_MODE_GEMINI_PRO_AUTOROUTE)
+                        .expectIntRecord(
+                                FuseboxMetrics.MODEL_BUTTON_SHOWN_HISTOGRAM,
+                                ModelMode.MODEL_MODE_GEMINI_PRO)
+                        .build();
+
+        mMediator.onPlusButtonClicked();
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_POPUP_VARIATIONS)
     public void fuseboxGuidedTourMode_unpinnedAccordion_highlightsAiModeAndExpandsAccordion() {
         mIsFuseboxGuidedTourModeActive = true;
@@ -4564,5 +4599,32 @@ public class FuseboxMediatorUnitTest {
         mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
 
         watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_POPUP_VARIATIONS)
+    public void onPlusButtonClicked_showPopup_recordsPinnedToolButtonsShown() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
+        OmniboxFeatures.setUseScrollableCarouselForTesting(false);
+        recreateMediator();
+        mInputStateSupplier.set(createPtmAndImageInputState());
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectBooleanRecord(
+                                FuseboxMetrics.ATTACHMENTS_POPUP_TOGGLED_HISTOGRAM, true)
+                        .expectIntRecord(
+                                FuseboxMetrics.TOOL_BUTTON_SHOWN_HISTOGRAM,
+                                ToolMode.TOOL_MODE_UNSPECIFIED)
+                        .expectIntRecord(
+                                FuseboxMetrics.TOOL_BUTTON_SHOWN_HISTOGRAM,
+                                ToolMode.TOOL_MODE_GEMINI_PRO)
+                        .expectIntRecord(
+                                FuseboxMetrics.TOOL_BUTTON_SHOWN_HISTOGRAM,
+                                ToolMode.TOOL_MODE_IMAGE_GEN)
+                        .build();
+
+        mMediator.onPlusButtonClicked();
+
+        histogramWatcher.assertExpected();
     }
 }
