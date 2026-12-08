@@ -5292,6 +5292,12 @@ Called by update_autofill_enums.py.-->
   <int value="3" label="Element not found">
     The element isn't in the document or isn't accessible to scripts.
   </int>
+  <int value="4" label="Option not found">
+    The control has no option that matches the option to select.
+  </int>
+  <int value="5" label="Script reported error">
+    The script completed execution, but returned an error code.
+  </int>
 </enum>
 
 <!-- LINT.ThenChange(//components/autofill/core/common/mojom/autofill_types.mojom:CustomFormControlOperationResult) -->

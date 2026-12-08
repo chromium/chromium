@@ -526,22 +526,26 @@ TEST_F(CustomFormControlScriptRunnerTest, FillsCustomSelects) {
       .WillOnce(RunOnceCallback<2>(options()));
   EXPECT_CALL(agent(),
               SetValue(_, FieldRendererId(1), OptionWithValue(u"CA"), _))
-      .WillOnce(RunOnceCallback<3>());
+      .WillOnce(RunOnceCallback<3>(
+          mojom::CustomFormControlOperationResult::kSuccess));
   EXPECT_CALL(agent(), ExtractOptions(_, FieldRendererId(2), _))
       .WillOnce(RunOnceCallback<2>(options()));
   EXPECT_CALL(agent(),
               SetValue(_, FieldRendererId(2), OptionWithValue(u"US"), _))
-      .WillOnce(RunOnceCallback<3>());
+      .WillOnce(RunOnceCallback<3>(
+          mojom::CustomFormControlOperationResult::kSuccess));
   EXPECT_CALL(agent(), ExtractOptions(_, FieldRendererId(3), _))
       .WillOnce(RunOnceCallback<2>(options()));
   EXPECT_CALL(agent(),
               SetValue(_, FieldRendererId(3), OptionWithValue(u"elysium"), _))
-      .WillOnce(RunOnceCallback<3>());
+      .WillOnce(RunOnceCallback<3>(
+          mojom::CustomFormControlOperationResult::kSuccess));
   EXPECT_CALL(agent(), ExtractOptions(_, FieldRendererId(4), _))
       .WillOnce(RunOnceCallback<2>(options()));
   EXPECT_CALL(agent(),
               SetValue(_, FieldRendererId(4), OptionWithValue(u"1"), _))
-      .WillOnce(RunOnceCallback<3>());
+      .WillOnce(RunOnceCallback<3>(
+          mojom::CustomFormControlOperationResult::kSuccess));
   EXPECT_CALL(agent(), ClosePopover).Times(0);
   const AutofillProfile profile = test::GetFullProfile();
   ASSERT_TRUE(FillForm(manager(), &profile));
@@ -584,7 +588,8 @@ TEST_F(CustomFormControlScriptRunnerTest, RecordsFillLatency) {
                  mojom::SelectOptionPtr,
                  MockCustomFormControlAgent::SetValueCallback callback) {
             task_environment()->AdvanceClock(base::Milliseconds(3));
-            std::move(callback).Run();
+            std::move(callback).Run(
+                mojom::CustomFormControlOperationResult::kSuccess);
           });
   const AutofillProfile profile = test::GetFullProfile();
   ASSERT_TRUE(FillForm(manager(), &profile));
@@ -712,7 +717,8 @@ TEST_F(CustomFormControlScriptRunnerTest, IgnoresFillsWhileFilling) {
       .WillOnce(MoveArg<2>(&extract_reply));
   EXPECT_CALL(agent(),
               SetValue(_, FieldRendererId(1), OptionWithValue(u"CA"), _))
-      .WillOnce(RunOnceCallback<3>());
+      .WillOnce(RunOnceCallback<3>(
+          mojom::CustomFormControlOperationResult::kSuccess));
   const AutofillProfile profile = test::GetFullProfile();
   StartFill(manager(), &profile);
   StartFill(manager(), &profile);
@@ -767,6 +773,34 @@ TEST_F(CustomFormControlScriptRunnerTest, EndsFillOnReset) {
   agent().Flush();
   histogram_tester.ExpectTotalCount("Autofill.CustomFormControls.FillLatency",
                                     0);
+}
+
+// Tests that the results of `SetValue()` are logged.
+TEST_F(CustomFormControlScriptRunnerTest, LogsSetValueResults) {
+  base::HistogramTester histogram_tester;
+  std::vector<mojom::DetectedCustomFormControlPtr> controls;
+  controls.push_back(MakeControl(1, "ADDRESS_HOME_STATE"));
+  controls.push_back(MakeControl(2, "ADDRESS_HOME_COUNTRY"));
+  ASSERT_TRUE(LoadScriptAndDetect(std::move(controls)));
+  EXPECT_CALL(agent(), ExtractOptions)
+      .WillOnce(RunOnceCallback<2>(MakeOptions({{u"CA", u"California"}})))
+      .WillOnce(RunOnceCallback<2>(MakeOptions({{u"US", u"United States"}})));
+  EXPECT_CALL(agent(), SetValue(_, FieldRendererId(1), _, _))
+      .WillOnce(RunOnceCallback<3>(
+          mojom::CustomFormControlOperationResult::kSuccess));
+  // Simulates a script that doesn't find the option, to check that results
+  // other than success are logged too.
+  EXPECT_CALL(agent(), SetValue(_, FieldRendererId(2), _, _))
+      .WillOnce(RunOnceCallback<3>(
+          mojom::CustomFormControlOperationResult::kOptionNotFound));
+  const AutofillProfile profile = test::GetFullProfile();
+  ASSERT_TRUE(FillForm(manager(), &profile));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Autofill.CustomFormControls.OperationResult.SetValue"),
+      BucketsAre(
+          Bucket(mojom::CustomFormControlOperationResult::kSuccess, 1),
+          Bucket(mojom::CustomFormControlOperationResult::kOptionNotFound, 1)));
 }
 
 // Tests that the results of `ClosePopover()` are logged.

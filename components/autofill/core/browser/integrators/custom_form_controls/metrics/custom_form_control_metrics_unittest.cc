@@ -49,8 +49,16 @@ TEST_F(CustomFormControlMetricsTest, ScriptLoadLoggingCallback_Failure) {
 TEST_F(CustomFormControlMetricsTest, OperationResult) {
   base::HistogramTester histogram_tester;
   LogCustomFormControlOperationResult(
+      CustomFormControlOperation::kSetValue,
+      mojom::CustomFormControlOperationResult::kOptionNotFound);
+  LogCustomFormControlOperationResult(
       CustomFormControlOperation::kClosePopover,
       mojom::CustomFormControlOperationResult::kSuccess);
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Autofill.CustomFormControls.OperationResult.SetValue"),
+      base::BucketsAre(base::Bucket(
+          mojom::CustomFormControlOperationResult::kOptionNotFound, 1)));
   EXPECT_THAT(histogram_tester.GetAllSamples(
                   "Autofill.CustomFormControls.OperationResult.ClosePopover"),
               base::BucketsAre(base::Bucket(

@@ -364,5 +364,5 @@ interface CustomFormControlAgent {
   SetValue(blink.mojom.DocumentToken document,
            FieldRendererId field,
            SelectOption option)
-      => ();
+      => (CustomFormControlOperationResult result);
 };

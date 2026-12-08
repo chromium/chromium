@@ -27,6 +27,7 @@
 #include "components/autofill/content/renderer/custom_form_control_util.h"
 #include "components/autofill/content/renderer/form_autofill_util.h"
 #include "components/autofill/core/common/form_field_data.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/renderer/render_frame.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
@@ -308,29 +309,33 @@ std::optional<CustomFormControlOptions> ParseCustomFormControlOptions(
 }
 
 // Transforms `result`, the result of `setValue()`, into a
-// `CustomFormControlSetValueResult`. Returns `kExecutionError` if its `status`
-// isn't one of the statuses of the manager contract or its getter throws.
-CustomFormControlSetValueResult ParseSetValueResult(
+// `mojom::CustomFormControlOperationResult`. Returns `kScriptError` if its
+// `status` isn't one of the statuses of the manager contract or its getter
+// throws.
+mojom::CustomFormControlOperationResult ParseSetValueResult(
     v8::Isolate* isolate,
     v8::Local<v8::Context> context,
     v8::Local<v8::Value> result) {
-  using enum CustomFormControlSetValueResult;
+  using enum mojom::CustomFormControlOperationResult;
   if (!result->IsObject()) {
-    return kExecutionError;
+    return kScriptError;
   }
   v8::TryCatch try_catch(isolate);
   std::optional<std::u16string> status =
       GetStringProperty(isolate, context, result.As<v8::Object>(), "status");
   if (try_catch.HasCaught() || !status) {
-    return kExecutionError;
+    return kScriptError;
   }
   if (*status == u"OK") {
-    return kOk;
+    return kSuccess;
   }
   if (*status == u"OPTION_NOT_FOUND") {
     return kOptionNotFound;
   }
-  return kExecutionError;
+  if (*status == u"EXECUTION_ERROR") {
+    return kScriptReportedError;
+  }
+  return kScriptError;
 }
 
 }  // namespace
@@ -658,19 +663,21 @@ void CustomFormControlScriptExecutor::ExtractOptions(
 void CustomFormControlScriptExecutor::SetValue(
     const blink::WebNode& node,
     SelectOption option,
-    base::OnceCallback<void(CustomFormControlSetValueResult)> callback) {
+    base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
+        callback) {
   CallFunction(
       MayReturnPromise(true), "setValue",
       {node, std::move(option.value), std::move(option.text)},
       base::BindOnce(
-          [](base::OnceCallback<void(CustomFormControlSetValueResult)> callback,
+          [](base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
+                 callback,
              v8::Isolate* isolate, v8::Local<v8::Context> context,
              v8::MaybeLocal<v8::Value> maybe_result) {
             v8::Local<v8::Value> result;
             std::move(callback).Run(
                 maybe_result.ToLocal(&result)
                     ? ParseSetValueResult(isolate, context, result)
-                    : CustomFormControlSetValueResult::kExecutionError);
+                    : mojom::CustomFormControlOperationResult::kScriptError);
           },
           std::move(callback)));
 }

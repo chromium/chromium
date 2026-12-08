@@ -13,6 +13,7 @@ namespace autofill::autofill_metrics {
 
 // The calls of `mojom::CustomFormControlAgent` whose results are logged.
 enum class CustomFormControlOperation {
+  kSetValue,
   kClosePopover,
 };
 

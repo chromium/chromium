@@ -511,6 +511,10 @@ enum CustomFormControlOperationResult {
   kDocumentGone = 2,
   // The element isn't in the document or isn't accessible to scripts.
   kElementNotFound = 3,
+  // The control has no option that matches the option to select.
+  kOptionNotFound = 4,
+  // The script completed execution, but returned an error code.
+  kScriptReportedError = 5,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/autofill/enums.xml:CustomFormControlOperationResult)
 

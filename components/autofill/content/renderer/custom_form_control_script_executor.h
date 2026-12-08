@@ -15,6 +15,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/types/strong_alias.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-forward.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "third_party/blink/public/web/web_node.h"
 #include "v8/include/v8-forward.h"
@@ -24,7 +25,6 @@ namespace autofill {
 
 struct CustomFormControl;
 struct CustomFormControlOptions;
-enum class CustomFormControlSetValueResult;
 struct SelectOption;
 
 // Runs the custom form control script of the current document in the page's
@@ -89,13 +89,14 @@ class CustomFormControlScriptExecutor : public content::RenderFrameObserver {
 
   // Calls the manager's `setValue()` with `node`, `option.value` and
   // `option.text` to select `option`, and runs `callback` with the result. The
-  // result is `kExecutionError` if the call fails or doesn't return one of the
+  // result is `kScriptError` if the call fails or doesn't return one of the
   // statuses of the manager contract (e.g. returns no or an unknown `status`).
   // `callback` may run asynchronously.
   void SetValue(
       const blink::WebNode& node,
       SelectOption option,
-      base::OnceCallback<void(CustomFormControlSetValueResult)> callback);
+      base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
+          callback);
 
  private:
   friend class CustomFormControlScriptExecutorTestApi;

@@ -18,6 +18,7 @@
 #include "base/test/test_future.h"
 #include "components/autofill/content/renderer/custom_form_control_util.h"
 #include "components/autofill/core/common/form_field_data.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/test/render_view_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -577,8 +578,9 @@ TEST_F(CustomFormControlScriptExecutorTest, ExtractOptionsFails) {
   }
 }
 
-using SetValueResult = CustomFormControlSetValueResult;
-using SetValueFuture = base::test::TestFuture<CustomFormControlSetValueResult>;
+using SetValueResult = mojom::CustomFormControlOperationResult;
+using SetValueFuture =
+    base::test::TestFuture<mojom::CustomFormControlOperationResult>;
 
 // Tests that `SetValue()` passes the element, the option's value and its text
 // to `setValue()` and returns its result once its promise is fulfilled.
@@ -603,7 +605,7 @@ TEST_F(CustomFormControlScriptExecutorTest, SetsValue) {
   executor_->SetValue(GetTarget(), {.value = u"AL", .text = u"Alabama"},
                       future.GetCallback());
   EXPECT_FALSE(future.IsReady());
-  EXPECT_EQ(future.Take(), SetValueResult::kOk);
+  EXPECT_EQ(future.Take(), SetValueResult::kSuccess);
   EXPECT_EQ(GetTarget().TextContent().Utf8(), "AL:Alabama");
 
   const struct {
@@ -611,7 +613,7 @@ TEST_F(CustomFormControlScriptExecutorTest, SetsValue) {
     SetValueResult result;
   } kTestCases[] = {
       {u"missing", SetValueResult::kOptionNotFound},
-      {u"error", SetValueResult::kExecutionError},
+      {u"error", SetValueResult::kScriptReportedError},
   };
   for (const auto& test_case : kTestCases) {
     SCOPED_TRACE(base::UTF16ToUTF8(test_case.value));
@@ -621,14 +623,14 @@ TEST_F(CustomFormControlScriptExecutorTest, SetsValue) {
   }
 }
 
-// Tests that `SetValue()` returns `kExecutionError` if there is no manager, if
+// Tests that `SetValue()` returns `kScriptError` if there is no manager, if
 // `setValue()` throws or its promise is rejected, or if the result isn't valid.
 TEST_F(CustomFormControlScriptExecutorTest, SetValueFails) {
   LoadHTML("<div id=target></div>");
   SetValueFuture no_manager;
   executor_->SetValue(GetTarget(), {.value = u"value", .text = u"text"},
                       no_manager.GetCallback());
-  EXPECT_EQ(no_manager.Take(), SetValueResult::kExecutionError);
+  EXPECT_EQ(no_manager.Take(), SetValueResult::kScriptError);
 
   for (const char* result : {
            "null",
@@ -648,7 +650,7 @@ TEST_F(CustomFormControlScriptExecutorTest, SetValueFails) {
     SetValueFuture future;
     executor_->SetValue(GetTarget(), {.value = u"value", .text = u"text"},
                         future.GetCallback());
-    EXPECT_EQ(future.Take(), SetValueResult::kExecutionError);
+    EXPECT_EQ(future.Take(), SetValueResult::kScriptError);
   }
 }
 

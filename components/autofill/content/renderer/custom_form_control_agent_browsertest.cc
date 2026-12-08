@@ -206,18 +206,18 @@ class CustomFormControlAgentTest : public test::AutofillRendererTest {
   }
 
   // Selects the option with `value` and `text` in `field` of `document`
-  // through `remote`, and waits for the reply.
-  void SetValue(Remote& remote,
-                const blink::DocumentToken& document,
-                FieldRendererId field,
-                std::u16string value,
-                std::u16string text) {
-    base::test::TestFuture<void> set;
+  // through `remote` and returns the reply.
+  Result SetValue(Remote& remote,
+                  const blink::DocumentToken& document,
+                  FieldRendererId field,
+                  std::u16string value,
+                  std::u16string text) {
+    base::test::TestFuture<Result> set;
     remote->SetValue(
         document, field,
         mojom::SelectOption::New(std::move(value), std::move(text)),
         set.GetCallback());
-    EXPECT_TRUE(set.Wait());
+    return set.Get();
   }
 
   // Returns the text content of the element with the id `id`.
@@ -600,16 +600,18 @@ TEST_F(CustomFormControlAgentTest, SetsCustomFormControlValue) {
   ASSERT_TRUE(LoadUnsafeScript(remote, GetDocumentToken(), kFillingScript));
   const FieldRendererId state = GetFieldRendererIdOf("state");
 
-  SetValue(remote, GetDocumentToken(), state, u"BY", u"Bavaria");
+  EXPECT_EQ(SetValue(remote, GetDocumentToken(), state, u"BY", u"Bavaria"),
+            Result::kSuccess);
   EXPECT_EQ(GetAttributeOf("state", "data-popover"), "closed");
   EXPECT_EQ(GetTextOf("state"), "BY:Bavaria");
   // A missing option doesn't change the value.
-  SetValue(remote, GetDocumentToken(), state, u"missing", u"Missing");
+  EXPECT_EQ(SetValue(remote, GetDocumentToken(), state, u"missing", u"Missing"),
+            Result::kOptionNotFound);
   EXPECT_EQ(GetTextOf("state"), "BY:Bavaria");
 }
 
-// Tests that `ClosePopover()` reports script errors.
-TEST_F(CustomFormControlAgentTest, ClosePopoverReportsScriptErrors) {
+// Tests that `ClosePopover()` and `SetValue()` report script errors.
+TEST_F(CustomFormControlAgentTest, FillMethodsReportScriptErrors) {
   LoadHTML("<div id=state></div>");
   Remote remote;
   ASSERT_TRUE(Bind(remote));
@@ -617,11 +619,14 @@ TEST_F(CustomFormControlAgentTest, ClosePopoverReportsScriptErrors) {
     function createCustomFormControlManager() {
       return {
         async closePopover(node) { throw new Error(); },
+        async setValue(node, value, text) { throw new Error(); },
       };
     }
   )"));
   const FieldRendererId state = GetFieldRendererIdOf("state");
   EXPECT_EQ(ClosePopover(remote, GetDocumentToken(), state),
+            Result::kScriptError);
+  EXPECT_EQ(SetValue(remote, GetDocumentToken(), state, u"BY", u"Bavaria"),
             Result::kScriptError);
 }
 
@@ -647,7 +652,8 @@ TEST_F(CustomFormControlAgentTest, FillMethodsFailForInvalidTargets) {
                                                   Result expected_result) {
     EXPECT_FALSE(ExtractOptions(remote, document, field));
     EXPECT_EQ(ClosePopover(remote, document, field), expected_result);
-    SetValue(remote, document, field, u"BY", u"Bavaria");
+    EXPECT_EQ(SetValue(remote, document, field, u"BY", u"Bavaria"),
+              expected_result);
   };
   // The previous document, which the browser may name if it sends a call
   // before it learns that the frame committed a new one.
@@ -721,7 +727,7 @@ TEST_F(CustomFormControlAgentTest, DropsSetValueReplyIfScriptDetachesFrame) {
 
   base::test::TestFuture<void> disconnected;
   remote.set_disconnect_handler(disconnected.GetCallback());
-  base::test::TestFuture<void> result;
+  base::test::TestFuture<Result> result;
   remote->SetValue(*document, GetChildFieldRendererIdOf("state"),
                    mojom::SelectOption::New(u"BY", u"Bavaria"),
                    result.GetCallback());

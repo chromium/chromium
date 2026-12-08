@@ -20,6 +20,8 @@ namespace {
 
 std::string_view GetOperationName(CustomFormControlOperation operation) {
   switch (operation) {
+    case CustomFormControlOperation::kSetValue:
+      return "SetValue";
     case CustomFormControlOperation::kClosePopover:
       return "ClosePopover";
   }
