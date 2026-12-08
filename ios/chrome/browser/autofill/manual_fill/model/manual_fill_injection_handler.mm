@@ -14,6 +14,7 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/json/string_escape.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/not_fatal_until.h"
 #import "base/strings/sys_string_conversions.h"
@@ -513,13 +514,15 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
   }
 
   __weak __typeof(self) weakSelf = self;
+  base::WeakPtr<web::WebState> weakWebState = webState->GetWeakPtr();
   [formHelper fillPasswordFormWithFillData:fillData
                                    inFrame:activeWebFrame
                           triggeredOnField:context.field_id
                          triggerSubmission:NO
                          completionHandler:^(BOOL success) {
-                           if (success) {
-                             RecordPasswordAutofilledStat(webState);
+                           if (success && weakWebState &&
+                               !weakWebState->IsBeingDestroyed()) {
+                             RecordPasswordAutofilledStat(weakWebState.get());
                              [weakSelf announceFormWasFilled];
                            }
                          }];
