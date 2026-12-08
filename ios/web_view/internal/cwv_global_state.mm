@@ -108,6 +108,14 @@
   _delayLoadingResources = flags.delayLoadingResources;
   _mainThreadInitialNestingLevel = flags.mainThreadInitialNestingLevel;
   _autofillStrikeSystemEnabled = flags.autofillStrikeSystemEnabled;
+  _autofillSubmissionDetectionFormSnapshotEnabled =
+      flags.autofillSubmissionDetectionFormSnapshotEnabled;
+  _autofillSubmissionDetectionHiddenFormsEnabled =
+      flags.autofillSubmissionDetectionHiddenFormsEnabled;
+  _autofillSubmissionDetectionIframesEnabled =
+      flags.autofillSubmissionDetectionIframesEnabled;
+  _autofillSubmissionDetectionNavigationEnabled =
+      flags.autofillSubmissionDetectionNavigationEnabled;
 
   DCHECK([NSThread isMainThread]);
 

@@ -169,4 +169,7 @@
 // Supports -[CWVWebView prewarm].
 #define CWV_SUPPORTS_WEB_VIEW_PREWARM 1
 
+// Supports -[CWVEarlyInitFlags autofillSubmissionDetection*Enabled].
+#define IOS_WEB_VIEW_SUPPORTS_AUTOFILL_SUBMISSION_DETECTION_FLAGS 1
+
 #endif  // IOS_WEB_VIEW_PUBLIC_CWV_DEFINES_H_

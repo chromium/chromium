@@ -11,6 +11,25 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface CWVGlobalState ()
 
+// Whether the matching `kAutofillSubmissionDetection*Ios` feature is enabled,
+// as set by `CWVEarlyInitFlags`.
+@property(nonatomic,
+          readonly,
+          getter=isAutofillSubmissionDetectionFormSnapshotEnabled)
+    BOOL autofillSubmissionDetectionFormSnapshotEnabled;
+@property(nonatomic,
+          readonly,
+          getter=isAutofillSubmissionDetectionHiddenFormsEnabled)
+    BOOL autofillSubmissionDetectionHiddenFormsEnabled;
+@property(nonatomic,
+          readonly,
+          getter=isAutofillSubmissionDetectionIframesEnabled)
+    BOOL autofillSubmissionDetectionIframesEnabled;
+@property(nonatomic,
+          readonly,
+          getter=isAutofillSubmissionDetectionNavigationEnabled)
+    BOOL autofillSubmissionDetectionNavigationEnabled;
+
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 
 @end

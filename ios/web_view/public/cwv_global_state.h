@@ -36,6 +36,35 @@ CWV_EXPORT
 @property(nonatomic, readwrite, getter=isAutofillStrikeSystemEnabled)
     BOOL autofillStrikeSystemEnabled;
 
+// Set to `YES` to update the last interacted form with fields that the page
+// adds later. Defaults to `NO`.
+@property(nonatomic,
+          readwrite,
+          getter=isAutofillSubmissionDetectionFormSnapshotEnabled)
+    BOOL autofillSubmissionDetectionFormSnapshotEnabled;
+
+// Set to `YES` to record a form submission when the last interacted form
+// becomes hidden. Defaults to `NO`.
+@property(nonatomic,
+          readwrite,
+          getter=isAutofillSubmissionDetectionHiddenFormsEnabled)
+    BOOL autofillSubmissionDetectionHiddenFormsEnabled;
+
+// Set to `YES` to record a form submission when an iframe with user edits
+// unloads, and to track edits in tel, number, email, search, url and <select>
+// fields. Defaults to `NO`.
+@property(nonatomic,
+          readwrite,
+          getter=isAutofillSubmissionDetectionIframesEnabled)
+    BOOL autofillSubmissionDetectionIframesEnabled;
+
+// Set to `YES` to record a form submission when a script navigates the page.
+// Defaults to `NO`.
+@property(nonatomic,
+          readwrite,
+          getter=isAutofillSubmissionDetectionNavigationEnabled)
+    BOOL autofillSubmissionDetectionNavigationEnabled;
+
 @end
 
 // Manages internal global state that must be initialized before accessing any

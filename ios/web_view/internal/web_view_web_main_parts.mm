@@ -14,6 +14,7 @@
 #import "base/time/default_clock.h"
 #import "components/autofill/core/common/autofill_features.h"
 #import "components/autofill/core/common/autofill_payments_features.h"
+#import "components/autofill/ios/common/features.h"
 #import "components/component_updater/installer_policies/safety_tips_component_installer.h"
 #import "components/password_manager/core/common/password_manager_features.h"
 #import "components/signin/public/base/signin_switches.h"
@@ -22,6 +23,7 @@
 #import "ios/web/public/webui/web_ui_ios_controller_factory.h"
 #import "ios/web_view/internal/app/application_context.h"
 #import "ios/web_view/internal/cwv_flags_internal.h"
+#import "ios/web_view/internal/cwv_global_state_internal.h"
 #import "ios/web_view/internal/cwv_web_view_configuration_internal.h"
 #import "ios/web_view/internal/translate/web_view_translate_service.h"
 #import "ios/web_view/internal/webui/web_view_web_ui_ios_controller_factory.h"
@@ -138,6 +140,24 @@ void WebViewWebMainParts::PreCreateThreads() {
     enabled_features.push_back(
         &strike_database::features::kDisableStrikeSystem);
   }
+
+  // CWV has no Finch, so `CWVEarlyInitFlags` overrides the feature defaults.
+  auto set_feature_state = [&](const base::Feature& feature, bool enabled) {
+    (enabled ? enabled_features : disabled_features).push_back(&feature);
+  };
+  CWVGlobalState* global_state = [CWVGlobalState sharedInstance];
+  set_feature_state(
+      kAutofillSubmissionDetectionFormSnapshotIos,
+      global_state.isAutofillSubmissionDetectionFormSnapshotEnabled);
+  set_feature_state(
+      kAutofillSubmissionDetectionHiddenFormsIos,
+      global_state.isAutofillSubmissionDetectionHiddenFormsEnabled);
+  set_feature_state(kAutofillSubmissionDetectionIframesIos,
+                    global_state.isAutofillSubmissionDetectionIframesEnabled);
+  set_feature_state(
+      kAutofillSubmissionDetectionNavigationIos,
+      global_state.isAutofillSubmissionDetectionNavigationEnabled);
+
   feature_list->InitFromCommandLine(
       /*enable_features=*/MakeFeaturesString(enabled_features),
       /*disable_features=*/MakeFeaturesString(disabled_features));

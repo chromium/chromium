@@ -320,6 +320,7 @@ ios_web_view_deps = [
   "//components/autofill/core/common",
   "//components/autofill/ios/browser",
   "//components/autofill/ios/browser:util",
+  "//components/autofill/ios/common",
   "//components/autofill/ios/form_util",
   "//components/autofill/ios/form_util:form_handler_feature",
   "//components/autofill/ios/form_util:programmatic_form_submission_handler_feature",
