@@ -15,6 +15,7 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/debug/alias.h"
 #include "base/debug/crash_logging.h"
@@ -37,6 +38,12 @@
 namespace base {
 
 namespace {
+
+// Completion key reserved for internal `ScheduleNativeWork()` wakeups posted
+// via `PostQueuedCompletionStatus()`. Registered `IOHandler`s are assigned
+// monotonically increasing non-zero keys so they never collide with internal
+// wakeups or previously unregistered handlers.
+constexpr ULONG_PTR kInternalCompletionKey = 0;
 
 // Configured before pump creation; testing overrides use the same ordering.
 bool g_use_event_based_io_pump = false;
@@ -769,6 +776,42 @@ MessagePumpForIO::IOHandler::IOHandler(const Location& from_here)
 
 MessagePumpForIO::IOHandler::~IOHandler() = default;
 
+MessagePumpForIO::IOHandlerRegistration::IOHandlerRegistration() = default;
+
+MessagePumpForIO::IOHandlerRegistration::IOHandlerRegistration(
+    WeakPtr<MessagePumpForIOCompletionPortImpl> pump,
+    ULONG_PTR key)
+    : pump_(std::move(pump)), key_(key) {}
+
+MessagePumpForIO::IOHandlerRegistration::IOHandlerRegistration(
+    IOHandlerRegistration&& other) noexcept
+    : pump_(std::move(other.pump_)), key_(std::exchange(other.key_, 0)) {}
+
+MessagePumpForIO::IOHandlerRegistration&
+MessagePumpForIO::IOHandlerRegistration::operator=(
+    IOHandlerRegistration&& other) noexcept {
+  if (this != &other) {
+    // Move any active registration out of `this` so it unregisters when `old`
+    // goes out of scope.
+    IOHandlerRegistration old(std::move(*this));
+    pump_ = std::move(other.pump_);
+    key_ = std::exchange(other.key_, 0);
+  }
+  return *this;
+}
+
+MessagePumpForIO::IOHandlerRegistration::~IOHandlerRegistration() {
+  if (!key_) {
+    return;
+  }
+  // MaybeValid() safely checks from any thread whether the pump was already
+  // destroyed on the I/O thread; if it is still alive, `pump_` checks that
+  // destruction happens on the I/O thread.
+  if (pump_.MaybeValid() && pump_) {
+    pump_->UnregisterIOHandler(key_);
+  }
+}
+
 MessagePumpForIO::MessagePumpForIO() = default;
 
 MessagePumpForIO::~MessagePumpForIO() = default;
@@ -807,8 +850,9 @@ MessagePumpForIOCompletionPortImpl::MessagePumpForIOCompletionPortImpl() {
   DCHECK(port_.is_valid());
 }
 
-MessagePumpForIOCompletionPortImpl::~MessagePumpForIOCompletionPortImpl() =
-    default;
+MessagePumpForIOCompletionPortImpl::~MessagePumpForIOCompletionPortImpl() {
+  DCHECK_CALLED_ON_VALID_THREAD(bound_thread_);
+}
 
 void MessagePumpForIO::ScheduleWork() {
   // This is the only MessagePumpForIO method which can be called outside of
@@ -841,12 +885,14 @@ void MessagePumpForIO::ScheduleDelayedWork(
   // DoRunLoop() with the correct timeout when it's out of immediate tasks.
 }
 
-bool MessagePumpForIOCompletionPortImpl::RegisterIOHandler(HANDLE file_handle,
-                                                           IOHandler* handler) {
+MessagePumpForIO::IOHandlerRegistration
+MessagePumpForIOCompletionPortImpl::RegisterIOHandler(HANDLE file_handle,
+                                                      IOHandler* handler) {
   DCHECK_CALLED_ON_VALID_THREAD(bound_thread_);
+  CHECK(handler);
 
-  HANDLE port = ::CreateIoCompletionPort(
-      file_handle, port_.get(), reinterpret_cast<ULONG_PTR>(handler), 1);
+  const ULONG_PTR key = AllocateCompletionKey();
+  HANDLE port = ::CreateIoCompletionPort(file_handle, port_.get(), key, 1);
 
   if (port == nullptr) {
     const DWORD last_error = ::GetLastError();
@@ -859,28 +905,63 @@ bool MessagePumpForIOCompletionPortImpl::RegisterIOHandler(HANDLE file_handle,
     // TODO(crbug.com/372194029): Remove when failures are well understood.
     debug::DumpWithoutCrashing();
 
-    return false;
+    return IOHandlerRegistration();
   }
 
-  return true;
+  return FinishRegistration(key, handler);
 }
 
 bool MessagePumpForIOCompletionPortImpl::ScheduleNativeWork() {
-  return ::PostQueuedCompletionStatus(
-             port_.get(), 0, reinterpret_cast<ULONG_PTR>(this),
-             reinterpret_cast<OVERLAPPED*>(this)) != FALSE;
+  return ::PostQueuedCompletionStatus(port_.get(), 0, kInternalCompletionKey,
+                                      reinterpret_cast<OVERLAPPED*>(this)) !=
+         FALSE;
 }
 
-bool MessagePumpForIOCompletionPortImpl::RegisterJobObject(HANDLE job_handle,
-                                                           IOHandler* handler) {
+MessagePumpForIO::IOHandlerRegistration
+MessagePumpForIOCompletionPortImpl::RegisterJobObject(HANDLE job_handle,
+                                                      IOHandler* handler) {
   DCHECK_CALLED_ON_VALID_THREAD(bound_thread_);
+  CHECK(handler);
 
+  const ULONG_PTR key = AllocateCompletionKey();
   JOBOBJECT_ASSOCIATE_COMPLETION_PORT info;
-  info.CompletionKey = handler;
+  info.CompletionKey = reinterpret_cast<PVOID>(key);
   info.CompletionPort = port_.get();
-  return ::SetInformationJobObject(job_handle,
-                                   JobObjectAssociateCompletionPortInformation,
-                                   &info, sizeof(info)) != FALSE;
+  if (!::SetInformationJobObject(job_handle,
+                                 JobObjectAssociateCompletionPortInformation,
+                                 &info, sizeof(info))) {
+    return IOHandlerRegistration();
+  }
+
+  return FinishRegistration(key, handler);
+}
+
+ULONG_PTR MessagePumpForIOCompletionPortImpl::AllocateCompletionKey() {
+  const ULONG_PTR key = next_completion_key_++;
+  // Intentionally fail closed if `next_completion_key_` wraps around to 0 on
+  // 32-bit Windows rather than reusing keys and risking ABA collisions with
+  // stale kernel objects still bound to `port_`.
+  CHECK_NE(key, kInternalCompletionKey);
+  return key;
+}
+
+MessagePumpForIO::IOHandlerRegistration
+MessagePumpForIOCompletionPortImpl::FinishRegistration(ULONG_PTR key,
+                                                       IOHandler* handler) {
+  const auto [it, inserted] = handlers_.try_emplace(key, handler);
+  CHECK(inserted);
+  WeakPtr<MessagePumpForIOCompletionPortImpl> weak_this =
+      weak_factory_.GetWeakPtr();
+  // Bind `weak_factory_`'s SequenceChecker to `bound_thread_` immediately so
+  // any cross-thread unregistration while the pump is alive is caught even if
+  // `weak_this` was never dereferenced first.
+  CHECK(weak_this);
+  return IOHandlerRegistration(std::move(weak_this), key);
+}
+
+void MessagePumpForIOCompletionPortImpl::UnregisterIOHandler(ULONG_PTR key) {
+  DCHECK_CALLED_ON_VALID_THREAD(bound_thread_);
+  CHECK_EQ(handlers_.erase(key), 1u);
 }
 
 bool MessagePumpForIO::PollForIOBeforeIdle() {
@@ -971,6 +1052,16 @@ bool MessagePumpForIOCompletionPortImpl::WaitForIOCompletion(DWORD timeout) {
     return true;
   }
 
+  auto it = handlers_.find(item.key);
+  if (it == handlers_.end()) {
+    // The handler unregistered before this completion packet was dequeued.
+    // Return true so DoRunLoop() continues draining the port before going idle.
+    return true;
+  }
+  // Copy the pointer before invoking OnIOCompleted(), which may unregister and
+  // mutate `handlers_`.
+  IOHandler* handler = it->second;
+
   run_state_->delegate->BeginNativeWorkBeforeDoWork();
   auto scoped_do_work_item = run_state_->delegate->BeginWorkItem();
 
@@ -980,11 +1071,10 @@ bool MessagePumpForIOCompletionPortImpl::WaitForIOCompletion(DWORD timeout) {
         ctx.event()->set_chrome_message_pump()->set_io_handler_location_iid(
             base::trace_event::InternedSourceLocation::Get(
                 &ctx, base::trace_event::TraceSourceLocation(
-                          item.handler->io_handler_location())));
+                          handler->io_handler_location())));
       });
 
-  item.handler.ExtractAsDangling()->OnIOCompleted(
-      item.context, item.bytes_transfered, item.error);
+  handler->OnIOCompleted(item.context, item.bytes_transfered, item.error);
 
   return true;
 }
@@ -994,7 +1084,7 @@ bool MessagePumpForIOCompletionPortImpl::GetIOItem(DWORD timeout,
                                                    IOItem* item) {
   DCHECK_CALLED_ON_VALID_THREAD(bound_thread_);
 
-  ULONG_PTR key = reinterpret_cast<ULONG_PTR>(nullptr);
+  ULONG_PTR key = 0;
   OVERLAPPED* overlapped = nullptr;
 
   // Clear the value for the number of bytes transferred in case extracting the
@@ -1016,7 +1106,7 @@ bool MessagePumpForIOCompletionPortImpl::GetIOItem(DWORD timeout,
     item->error = ERROR_SUCCESS;
   }
 
-  item->handler = reinterpret_cast<IOHandler*>(key);
+  item->key = key;
   item->context = reinterpret_cast<IOContext*>(overlapped);
   return true;
 }
@@ -1025,9 +1115,8 @@ bool MessagePumpForIOCompletionPortImpl::ProcessInternalIOItem(
     const IOItem& item) {
   DCHECK_CALLED_ON_VALID_THREAD(bound_thread_);
 
-  if (reinterpret_cast<void*>(this) == reinterpret_cast<void*>(item.context) &&
-      reinterpret_cast<void*>(this) ==
-          reinterpret_cast<void*>(item.handler.get())) {
+  if (item.key == kInternalCompletionKey &&
+      reinterpret_cast<void*>(this) == reinterpret_cast<void*>(item.context)) {
     // This is our internal completion.
     DCHECK(!item.bytes_transfered);
     native_msg_scheduled_.store(false, std::memory_order_relaxed);

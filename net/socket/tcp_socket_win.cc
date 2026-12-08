@@ -985,6 +985,7 @@ void TCPSocketWin::Close() {
 }
 
 void TCPSocketWin::DetachFromThread() {
+  CHECK(!registered_as_io_handler_);
   DETACH_FROM_THREAD(thread_checker_);
 }
 

@@ -113,8 +113,7 @@ class WtsSessionProcessDelegate : public WindowsProcessDelegate {
     void SetActiveProcessCountOverride(
         base::RepeatingCallback<DWORD()> callback);
 
-    // Returns the raw `IOHandler` pointer registered as the job object
-    // completion key.
+    // Returns the `IOHandler` registered to receive job object notifications.
     base::MessagePumpForIO::IOHandler* GetJobIoHandler();
 
     // Returns true if the process watcher or watched handle is still active.

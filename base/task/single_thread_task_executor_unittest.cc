@@ -420,6 +420,9 @@ class TestIOHandler : public MessagePumpForIO::IOHandler {
   MessagePumpForIO::IOContext context_;
   HANDLE signal_;
   win::ScopedHandle file_;
+  // Declared last so the handler unregisters before sibling members (including
+  // `context_` and `file_`) are destroyed.
+  MessagePumpForIO::IOHandlerRegistration registration_;
 };
 
 TestIOHandler::TestIOHandler(const wchar_t* name, HANDLE signal)
@@ -432,9 +435,8 @@ TestIOHandler::TestIOHandler(const wchar_t* name, HANDLE signal)
 }
 
 void TestIOHandler::Init() {
-  const bool success =
-      CurrentIOThread::Get()->RegisterIOHandler(file_.get(), this);
-  ASSERT_TRUE(success);
+  registration_ = CurrentIOThread::Get()->RegisterIOHandler(file_.get(), this);
+  ASSERT_TRUE(registration_);
 
   DWORD read;
   EXPECT_FALSE(ReadFile(file_.get(), buffer_, size(), &read, context()));

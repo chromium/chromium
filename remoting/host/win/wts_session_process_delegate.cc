@@ -134,11 +134,12 @@ class WtsSessionProcessDelegate::Core
   friend class base::RefCountedThreadSafe<Core>;
   friend class WtsSessionProcessDelegate::TestApi;
 
-  // I/O-thread helper that owns the `IOHandler` interface. Kept separate from
-  // `Core` so if `Core` is destroyed off the I/O thread while registered
-  // (e.g., if `caller_task_runner_` drops `InitializeJobCompleted` during
-  // shutdown), `~Core()` can detach `this` and destroy `JobHandler` on
-  // `io_task_runner_` via `DeleteSoon()`.
+  // I/O-thread helper that owns the `IOHandler` interface and its
+  // `IOHandlerRegistration`. Kept separate from `Core` so if `Core` is
+  // destroyed off the I/O thread while a registration is still active (e.g., if
+  // `caller_task_runner_` drops `InitializeJobCompleted` during shutdown),
+  // `~Core()` can detach `this` and destroy `JobHandler` on `io_task_runner_`
+  // via `DeleteSoon()` without leaving a dangling `Core*` in the pump.
   class JobHandler final : public base::MessagePumpForIO::IOHandler {
    public:
     explicit JobHandler(Core* owner)
@@ -149,7 +150,9 @@ class WtsSessionProcessDelegate::Core
     ~JobHandler() override = default;
 
     bool Register(HANDLE job) {
-      return base::CurrentIOThread::Get()->RegisterJobObject(job, this);
+      job_registration_ =
+          base::CurrentIOThread::Get()->RegisterJobObject(job, this);
+      return static_cast<bool>(job_registration_);
     }
 
     void DetachOwner() { owner_ = nullptr; }
@@ -165,6 +168,7 @@ class WtsSessionProcessDelegate::Core
 
    private:
     raw_ptr<Core> owner_;
+    base::MessagePumpForIO::IOHandlerRegistration job_registration_;
   };
 
   enum class JobDrainState {
@@ -264,10 +268,10 @@ class WtsSessionProcessDelegate::Core
   // The job object used to control the lifetime of child processes.
   base::win::ScopedHandle job_;
 
-  // Handles `job_` notifications on `io_task_runner_`. Normally destroyed on
-  // `io_task_runner_` in `OnCompletionPortDrainedOnIoThread()`; if `Core` is
-  // torn down off-thread before then, `~Core()` detaches and deletes it via
-  // `DeleteSoon()`.
+  // Handles `job_` notifications on `io_task_runner_` and owns its
+  // `IOHandlerRegistration`. Normally destroyed on `io_task_runner_` in
+  // `OnCompletionPortDrainedOnIoThread()`; if `Core` is torn down off-thread
+  // before then, `~Core()` detaches and deletes it via `DeleteSoon()`.
   std::unique_ptr<JobHandler> job_handler_;
 
   // True if the worker process should be launched elevated.
@@ -566,9 +570,10 @@ WtsSessionProcessDelegate::Core::~Core() {
     // Destroyed off the I/O thread before the normal drain cleared
     // `job_handler_` (e.g., `caller_task_runner_` tore down and dropped
     // `InitializeJobCompleted`). Detach `this` and delete `job_handler_` on
-    // `io_task_runner_`. If `io_task_runner_` has already stopped accepting
-    // tasks, intentionally leaking `job_handler_` is safer than destroying it
-    // off-thread while the I/O pump may still be tearing down.
+    // `io_task_runner_` so any active `IOHandlerRegistration` unregisters on
+    // the I/O thread. If `io_task_runner_` has already stopped accepting tasks,
+    // intentionally leaking `job_handler_` is safer than destroying an active
+    // registration off-thread while the I/O pump may still be tearing down.
     job_handler_->DetachOwner();
     io_task_runner_->DeleteSoon(FROM_HERE, std::move(job_handler_));
   }

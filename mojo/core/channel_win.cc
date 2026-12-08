@@ -238,7 +238,10 @@ class ChannelWin : public Channel,
   };
 
   // May run on any thread.
-  ~ChannelWin() override { CHECK(!contexts_registered_); }
+  ~ChannelWin() override {
+    CHECK(!contexts_registered_);
+    CHECK(!io_registration_);
+  }
 
   void StartOnIOThread() {
     DCHECK(io_task_runner_->RunsTasksInCurrentSequence());
@@ -266,8 +269,9 @@ class ChannelWin : public Channel,
       read_context_.GetOverlapped()->hEvent =
           event_io_->read_watch.event_handle();
     } else {
-      if (!io_thread->RegisterIOHandler(handle_.get(),
-                                        &ChannelWinIOHandler::Get())) {
+      io_registration_ = io_thread->RegisterIOHandler(
+          handle_.get(), &ChannelWinIOHandler::Get());
+      if (!io_registration_) {
         OnError(Error::kConnectionFailed);
         return;
       }
@@ -602,6 +606,7 @@ class ChannelWin : public Channel,
       return;
     }
     contexts_registered_ = false;
+    io_registration_ = {};
     ChannelWinIOHandler::Get().Unregister(&read_context_, &write_context_);
   }
 
@@ -633,6 +638,7 @@ class ChannelWin : public Channel,
   scoped_refptr<ChannelWin> pending_write_ GUARDED_BY(write_lock_);
 
   bool leak_handle_ = false;
+  base::MessagePumpForIO::IOHandlerRegistration io_registration_;
 };
 
 void ChannelWinIOHandler::OnIOCompleted(

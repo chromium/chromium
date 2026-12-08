@@ -23,13 +23,15 @@ IOWatcher* IOWatcher::Get() {
 }
 
 #if BUILDFLAG(IS_WIN)
-bool IOWatcher::RegisterIOHandler(HANDLE file,
-                                  MessagePumpForIO::IOHandler* handler) {
+MessagePumpForIO::IOHandlerRegistration IOWatcher::RegisterIOHandler(
+    HANDLE file,
+    MessagePumpForIO::IOHandler* handler) {
   return RegisterIOHandlerImpl(file, handler);
 }
 
-bool IOWatcher::RegisterJobObject(HANDLE job,
-                                  MessagePumpForIO::IOHandler* handler) {
+MessagePumpForIO::IOHandlerRegistration IOWatcher::RegisterJobObject(
+    HANDLE job,
+    MessagePumpForIO::IOHandler* handler) {
   return RegisterJobObjectImpl(job, handler);
 }
 #elif BUILDFLAG(IS_POSIX)

@@ -249,6 +249,10 @@ class FileStream::Context {
   bool io_complete_for_read_received_ = false;
   // Tracks the result of the IO completion operation. Set in OnIOComplete.
   int result_ = 0;
+  // Cleared on the I/O thread in Close() and CloseAndDelete() before `this` may
+  // be deleted on `task_runner_`. Declared last so destruction unregisters the
+  // handler before sibling members are torn down.
+  base::MessagePumpForIO::IOHandlerRegistration io_registration_;
 #endif
 };
 

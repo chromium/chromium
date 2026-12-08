@@ -6,8 +6,8 @@
 
 namespace disk_cache {
 
-// Cross platform constructors. Platform specific code is in
-// file_{win,posix}.cc.
+// Non-Windows constructors. Windows defines these in file_win.cc so
+// CompletionHandler can remain forward-declared in file.h.
 
 File::File() : init_(false), mixed_(false) {}
 

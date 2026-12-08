@@ -96,6 +96,9 @@ void FileStream::Context::Open(const base::FilePath& path,
 
 void FileStream::Context::Close(CompletionOnceCallback callback) {
   DCHECK(!async_in_progress_);
+#if BUILDFLAG(IS_WIN)
+  io_registration_ = {};
+#endif
 
   bool posted = task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
@@ -241,6 +244,11 @@ void FileStream::Context::CloseAndDelete() {
   DCHECK(!async_in_progress_);
 
   if (file_.IsValid()) {
+#if BUILDFLAG(IS_WIN)
+    // Unregister on the I/O thread before `base::Owned(this)` destroys
+    // `Context` on `task_runner_`.
+    io_registration_ = {};
+#endif
     bool posted = task_runner_.get()->PostTask(
         FROM_HERE, base::BindOnce(base::IgnoreResult(&Context::CloseFileImpl),
                                   base::Owned(this)));

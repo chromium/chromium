@@ -1101,6 +1101,145 @@ TEST(ChannelWinTest, IgnoresIOCompletionsAfterDestruction) {
     return second_receiver->HasOneRef() && second_sender->HasOneRef();
   }));
 }
+
+// Tests that a pending overlapped operation started on a pipe end before
+// ChannelWin adopts the sole remaining handle does not cause a use-after-free
+// when it completes after ChannelWin is destroyed.
+TEST(ChannelWinTest, IgnoresPreExistingPendingWriteAfterChannelDestruction) {
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::MainThreadType::IO);
+
+  // Declare the overlapped I/O state before `remote_endpoint` and guard
+  // completion on unwind so early ASSERT failures cannot destroy
+  // `write_overlapped`/`large_buffer` while the kernel write IRP is pending.
+  base::win::ScopedHandle write_event(
+      ::CreateEvent(nullptr, TRUE, FALSE, nullptr));
+  ASSERT_TRUE(write_event.is_valid());
+  OVERLAPPED write_overlapped = {};
+  write_overlapped.hEvent = write_event.get();
+  std::vector<char> large_buffer(1024 * 1024, 'x');
+
+  PlatformChannel platform_channel;
+  PlatformChannelEndpoint remote_endpoint =
+      platform_channel.TakeRemoteEndpoint();
+  PlatformChannelEndpoint receiver_endpoint =
+      platform_channel.TakeLocalEndpoint();
+  PlatformChannelEndpoint writer_endpoint = receiver_endpoint.Clone();
+  ASSERT_TRUE(writer_endpoint.is_valid());
+
+  ASSERT_FALSE(::WriteFile(
+      writer_endpoint.platform_handle().GetHandle().get(), large_buffer.data(),
+      static_cast<DWORD>(large_buffer.size()), nullptr, &write_overlapped));
+  ASSERT_EQ(static_cast<DWORD>(ERROR_IO_PENDING), ::GetLastError());
+  base::ScopedClosureRunner ensure_write_completed(
+      base::BindLambdaForTesting([&] {
+        remote_endpoint.reset();
+        EXPECT_EQ(WAIT_OBJECT_0,
+                  ::WaitForSingleObject(write_event.get(), INFINITE));
+      }));
+
+  // Close `writer_endpoint` so `receiver_endpoint` is the sole open handle
+  // while the pending write IRP still references the underlying file object.
+  writer_endpoint.reset();
+
+  CallbackChannelDelegate receiver_delegate;
+  scoped_refptr<Channel> receiver =
+      Channel::Create(&receiver_delegate, std::move(receiver_endpoint),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
+  receiver->Start();
+
+  PlatformChannel drain_channel;
+  CallbackChannelDelegate drain_receiver_delegate;
+  scoped_refptr<Channel> drain_receiver = Channel::Create(
+      &drain_receiver_delegate, drain_channel.TakeLocalEndpoint(),
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  drain_receiver->Start();
+  MockChannelDelegate drain_sender_delegate;
+  scoped_refptr<Channel> drain_sender = Channel::Create(
+      &drain_sender_delegate, drain_channel.TakeRemoteEndpoint(),
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  drain_sender->Start();
+
+  base::RunLoop start_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, start_loop.QuitClosure());
+  start_loop.Run();
+
+  receiver->ShutDown();
+  ASSERT_TRUE(base::test::RunUntil([&] { return receiver->HasOneRef(); }));
+  receiver.reset();
+
+  // Closing the remote end fails the pre-existing pending write, queuing an
+  // IOCP packet for the now-destroyed ChannelWin's file object.
+  ensure_write_completed.RunAndReset();
+
+  base::RunLoop drain_loop;
+  drain_receiver_delegate.set_on_message(drain_loop.QuitClosure());
+  drain_sender->WriteNextIpczMessage({}, {});
+  drain_loop.Run();
+
+  drain_receiver->ShutDown();
+  drain_sender->ShutDown();
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return drain_receiver->HasOneRef() && drain_sender->HasOneRef();
+  }));
+}
+
+// Tests that leaking a ChannelWin's handle and performing I/O on it after
+// ChannelWin is destroyed does not cause a use-after-free.
+TEST(ChannelWinTest, IgnoresIOCompletionsOnLeakedHandleAfterDestruction) {
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::MainThreadType::IO);
+  PlatformChannel platform_channel;
+  PlatformChannelEndpoint receiver_endpoint =
+      platform_channel.TakeLocalEndpoint();
+  const HANDLE raw_handle =
+      receiver_endpoint.platform_handle().GetHandle().get();
+
+  CallbackChannelDelegate receiver_delegate;
+  scoped_refptr<Channel> receiver =
+      Channel::Create(&receiver_delegate, std::move(receiver_endpoint),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
+  receiver->Start();
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&Channel::LeakHandle, receiver));
+
+  PlatformChannel drain_channel;
+  CallbackChannelDelegate drain_receiver_delegate;
+  scoped_refptr<Channel> drain_receiver = Channel::Create(
+      &drain_receiver_delegate, drain_channel.TakeLocalEndpoint(),
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  drain_receiver->Start();
+  MockChannelDelegate drain_sender_delegate;
+  scoped_refptr<Channel> drain_sender = Channel::Create(
+      &drain_sender_delegate, drain_channel.TakeRemoteEndpoint(),
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  drain_sender->Start();
+
+  base::RunLoop start_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, start_loop.QuitClosure());
+  start_loop.Run();
+
+  receiver->ShutDown();
+  ASSERT_TRUE(base::test::RunUntil([&] { return receiver->HasOneRef(); }));
+  receiver.reset();
+  base::win::ScopedHandle leaked_handle(raw_handle);
+
+  OVERLAPPED overlapped = {};
+  ASSERT_NO_FATAL_FAILURE(StartAndCancelRead(leaked_handle.get(), overlapped));
+
+  base::RunLoop drain_loop;
+  drain_receiver_delegate.set_on_message(drain_loop.QuitClosure());
+  drain_sender->WriteNextIpczMessage({}, {});
+  drain_loop.Run();
+
+  drain_receiver->ShutDown();
+  drain_sender->ShutDown();
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return drain_receiver->HasOneRef() && drain_sender->HasOneRef();
+  }));
+}
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_MAC)

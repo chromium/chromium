@@ -154,8 +154,9 @@ bool SerialIoHandlerWin::PostOpen() {
   DCHECK(!read_context_);
   DCHECK(!write_context_);
 
-  if (!base::CurrentIOThread::Get()->RegisterIOHandler(file().GetPlatformFile(),
-                                                       this)) {
+  io_registration_ = base::CurrentIOThread::Get()->RegisterIOHandler(
+      file().GetPlatformFile(), this);
+  if (!io_registration_) {
     return false;
   }
 
@@ -179,6 +180,9 @@ bool SerialIoHandlerWin::PostOpen() {
   timeouts.ReadTotalTimeoutConstant = base::Minutes(5).InMilliseconds();
   if (!::SetCommTimeouts(file().GetPlatformFile(), &timeouts)) {
     SERIAL_PLOG(DEBUG) << "Failed to set serial timeouts";
+    io_registration_ = {};
+    read_context_.reset();
+    write_context_.reset();
     return false;
   }
 

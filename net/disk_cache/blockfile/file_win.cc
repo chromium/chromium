@@ -14,7 +14,6 @@
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "base/message_loop/message_pump_for_io.h"
-#include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/task/current_thread.h"
@@ -24,81 +23,93 @@
 #include "net/base/net_errors.h"
 #include "net/disk_cache/disk_cache.h"
 
-namespace {
+namespace disk_cache {
 
-class CompletionHandler;
-// Structure used for asynchronous operations.
-struct MyOverlapped {
-  MyOverlapped(disk_cache::File* file, size_t offset,
-               disk_cache::FileIOCallback* callback);
-  ~MyOverlapped() = default;
-  OVERLAPPED* overlapped() { return context_.GetOverlapped(); }
-
-  base::MessagePumpForIO::IOContext context_;
-  scoped_refptr<disk_cache::File> file_;
-  scoped_refptr<CompletionHandler> completion_handler_;
-  raw_ptr<disk_cache::FileIOCallback> callback_;
-};
-
-static_assert(offsetof(MyOverlapped, context_) == 0,
-              "should start with overlapped");
-
-// Helper class to handle the IO completion notifications from the message loop.
-class CompletionHandler final : public base::MessagePumpForIO::IOHandler,
-                                public base::RefCounted<CompletionHandler> {
+// Per-File ref-counted IOHandler for completion port notifications.
+//
+// Calls to Windows' `ReadFile()` and `WriteFile()` that complete synchronously
+// still queue an IOCP completion packet for the operation's `MyOverlapped`.
+// Destroying the `IOHandlerRegistration` before that packet is dequeued would
+// cause `MessagePumpForIO` to ignore it and leak the `MyOverlapped`. To allow a
+// `File` instance to be destroyed (closing its OS handles) after an async
+// `Read()` or `Write()` completes synchronously but before the corresponding
+// packet is pulled from the IOCP, each `File` has a separate
+// `CompletionHandler` that bounds the lifetime of the file's registration with
+// the pump's IOCP. Each I/O operation has a dedicated `MyOverlapped` that
+// extends the lifetime of the file's `CompletionHandler` while its packet is
+// outstanding, whereas only operations completing asynchronously continue to do
+// so for the `File`.
+class File::CompletionHandler final
+    : public base::MessagePumpForIO::IOHandler,
+      public base::RefCounted<CompletionHandler> {
  public:
+  // Structure used for asynchronous operations.
+  struct MyOverlapped {
+    MyOverlapped(File* file,
+                 scoped_refptr<CompletionHandler> completion_handler,
+                 size_t offset,
+                 FileIOCallback* callback)
+        : file_(file),
+          completion_handler_(std::move(completion_handler)),
+          callback_(callback) {
+      context_.GetOverlapped()->Offset = static_cast<DWORD>(offset);
+    }
+    ~MyOverlapped() = default;
+    OVERLAPPED* overlapped() { return context_.GetOverlapped(); }
+
+    base::MessagePumpForIO::IOContext context_;
+    scoped_refptr<File> file_;
+    scoped_refptr<CompletionHandler> completion_handler_;
+    raw_ptr<FileIOCallback> callback_;
+  };
+
   CompletionHandler() : base::MessagePumpForIO::IOHandler(FROM_HERE) {}
-  static CompletionHandler* Get();
 
   CompletionHandler(const CompletionHandler&) = delete;
   CompletionHandler& operator=(const CompletionHandler&) = delete;
 
- private:
-  friend class base::RefCounted<CompletionHandler>;
-  ~CompletionHandler() override {}
-
-  // implement base::MessagePumpForIO::IOHandler.
-  void OnIOCompleted(base::MessagePumpForIO::IOContext* context,
-                     DWORD actual_bytes,
-                     DWORD error) override;
-};
-
-CompletionHandler* CompletionHandler::Get() {
-  static base::NoDestructor<scoped_refptr<CompletionHandler>> handler(
-      base::MakeRefCounted<CompletionHandler>());
-  return handler->get();
-}
-
-void CompletionHandler::OnIOCompleted(
-    base::MessagePumpForIO::IOContext* context,
-    DWORD actual_bytes,
-    DWORD error) {
-  MyOverlapped* data = reinterpret_cast<MyOverlapped*>(context);
-
-  if (error) {
-    DCHECK(!actual_bytes);
-    actual_bytes = static_cast<DWORD>(net::ERR_CACHE_READ_FAILURE);
+  bool Register(HANDLE file) {
+    io_registration_ =
+        base::CurrentIOThread::Get()->RegisterIOHandler(file, this);
+    return static_cast<bool>(io_registration_);
   }
 
-  // `callback_` may self delete while in `OnFileIOComplete`.
-  if (data->callback_)
-    data->callback_.ExtractAsDangling()->OnFileIOComplete(
-        static_cast<int>(actual_bytes));
+ private:
+  friend class base::RefCounted<CompletionHandler>;
+  ~CompletionHandler() override = default;
 
-  delete data;
-}
+  // base::MessagePumpForIO::IOHandler:
+  void OnIOCompleted(base::MessagePumpForIO::IOContext* context,
+                     DWORD actual_bytes,
+                     DWORD error) override {
+    static_assert(offsetof(MyOverlapped, context_) == 0,
+                  "should start with overlapped");
+    // Defensively keep `this` alive until `OnIOCompleted()` returns, so
+    // `delete data` cannot destroy `this` mid-method (guarding against future
+    // changes after `delete data`).
+    scoped_refptr<CompletionHandler> keep_alive(this);
+    MyOverlapped* data = reinterpret_cast<MyOverlapped*>(context);
 
-MyOverlapped::MyOverlapped(disk_cache::File* file, size_t offset,
-                           disk_cache::FileIOCallback* callback) {
-  context_.GetOverlapped()->Offset = static_cast<DWORD>(offset);
-  file_ = file;
-  callback_ = callback;
-  completion_handler_ = CompletionHandler::Get();
-}
+    if (error) {
+      DCHECK(!actual_bytes);
+      actual_bytes = static_cast<DWORD>(net::ERR_CACHE_READ_FAILURE);
+    }
 
-}  // namespace
+    // `callback_` may self delete while in `OnFileIOComplete`.
+    if (data->callback_) {
+      data->callback_.ExtractAsDangling()->OnFileIOComplete(
+          static_cast<int>(actual_bytes));
+    }
 
-namespace disk_cache {
+    delete data;
+  }
+
+  base::MessagePumpForIO::IOHandlerRegistration io_registration_;
+};
+
+File::File() : init_(false), mixed_(false) {}
+
+File::File(bool mixed_mode) : init_(false), mixed_(mixed_mode) {}
 
 File::File(base::File file)
     : init_(true), mixed_(true), sync_base_file_(std::move(file)) {}
@@ -111,7 +122,8 @@ bool File::Init(const base::FilePath& name) {
   DWORD sharing = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
   DWORD access = GENERIC_READ | GENERIC_WRITE | DELETE;
   // Open both handles and register the async handle before mutating members so
-  // a failure partway through never leaves `File` half-initialized.
+  // a failure partway through never leaves `File` valid without a registered
+  // `completion_handler_`.
   base::File base_file(CreateFile(name.value().c_str(), access, sharing,
                                   nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED,
                                   nullptr));
@@ -125,13 +137,14 @@ bool File::Init(const base::FilePath& name) {
     return false;
   }
 
-  if (!base::CurrentIOThread::Get()->RegisterIOHandler(
-          base_file.GetPlatformFile(), CompletionHandler::Get())) {
+  auto completion_handler = base::MakeRefCounted<CompletionHandler>();
+  if (!completion_handler->Register(base_file.GetPlatformFile())) {
     return false;
   }
 
   base_file_ = std::move(base_file);
   sync_base_file_ = std::move(sync_base_file);
+  completion_handler_ = std::move(completion_handler);
   init_ = true;
   return true;
 }
@@ -162,9 +175,6 @@ bool File::Write(base::span<const uint8_t> buffer, size_t offset) {
   return ret == buffer.size();
 }
 
-// We have to increase the ref counter of the file before performing the IO to
-// prevent the completion to happen with an invalid handle (if the file is
-// closed while the IO is in flight).
 bool File::Read(base::span<uint8_t> buffer,
                 size_t offset,
                 FileIOCallback* callback,
@@ -180,7 +190,11 @@ bool File::Read(base::span<uint8_t> buffer,
     return false;
   }
 
-  MyOverlapped* data = new MyOverlapped(this, offset, callback);
+  // Hold a reference to `this` via `MyOverlapped` while the async I/O is in
+  // flight so the file handle stays open until the operation completes (cleared
+  // below if `ReadFile()` completes synchronously).
+  auto* data = new CompletionHandler::MyOverlapped(this, completion_handler_,
+                                                   offset, callback);
   DWORD size = static_cast<DWORD>(buffer.size());
 
   DWORD actual;
@@ -234,7 +248,8 @@ bool File::AsyncWrite(base::span<const uint8_t> buffer,
     return false;
   }
 
-  MyOverlapped* data = new MyOverlapped(this, offset, callback);
+  auto* data = new CompletionHandler::MyOverlapped(this, completion_handler_,
+                                                   offset, callback);
   DWORD size = static_cast<DWORD>(buffer.size());
 
   DWORD actual;

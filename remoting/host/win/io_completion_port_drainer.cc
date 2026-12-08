@@ -32,11 +32,12 @@ class IoCompletionPortDrainer::DrainHandler final
   ~DrainHandler() override = default;
 
   bool Register(HANDLE handle) {
-    registered_ = base::CurrentIOThread::Get()->RegisterIOHandler(handle, this);
-    return registered_;
+    io_registration_ =
+        base::CurrentIOThread::Get()->RegisterIOHandler(handle, this);
+    return static_cast<bool>(io_registration_);
   }
 
-  bool HasRegistration() const { return registered_; }
+  bool HasRegistration() const { return static_cast<bool>(io_registration_); }
 
   void DetachOwner() { owner_ = nullptr; }
 
@@ -53,7 +54,7 @@ class IoCompletionPortDrainer::DrainHandler final
 
  private:
   raw_ptr<IoCompletionPortDrainer> owner_;
-  bool registered_ = false;
+  base::MessagePumpForIO::IOHandlerRegistration io_registration_;
 };
 
 // static
@@ -125,9 +126,10 @@ IoCompletionPortDrainer::~IoCompletionPortDrainer() {
   if (handler_ && handler_->HasRegistration() &&
       !io_task_runner_->BelongsToCurrentThread()) {
     // Destroyed on another thread before `Drain()` was called; destroy
-    // `handler_` on the I/O thread. If `io_task_runner_` has already stopped
-    // accepting tasks, intentionally leaking `handler_` is safer than
-    // destroying it off-thread while the I/O pump may still be tearing down.
+    // `handler_` on the I/O thread so `io_registration_` unregisters there.
+    // If `io_task_runner_` has already stopped accepting tasks, intentionally
+    // leaking `handler_` is safer than destroying an active registration
+    // off-thread while the I/O pump may still be tearing down.
     handler_->DetachOwner();
     io_task_runner_->DeleteSoon(FROM_HERE, std::move(handler_));
   }
@@ -178,8 +180,8 @@ void IoCompletionPortDrainer::OnIOCompleted(
 
   // `bytes_transferred` and `error` are intentionally ignored: even a failed
   // sentinel write proves the completion port has reached this position in the
-  // FIFO queue. Destroy `handler_` now on the I/O thread before `on_drained_`
-  // may destroy `this` on another thread.
+  // FIFO queue. Destroy `handler_` now on the I/O thread so its registration
+  // unregisters before `on_drained_` may destroy `this` on another thread.
   handler_.reset();
   write_handle_.Close();
   read_handle_.Close();

@@ -12,6 +12,7 @@
 #include "base/files/file.h"
 #include "base/memory/raw_span.h"
 #include "base/memory/ref_counted.h"
+#include "build/build_config.h"
 #include "net/base/net_export.h"
 
 namespace base {
@@ -107,6 +108,10 @@ class NET_EXPORT_PRIVATE File : public base::RefCounted<File> {
   bool mixed_;
   base::File base_file_;  // Regular, asynchronous IO handle.
   base::File sync_base_file_;  // Synchronous IO handle.
+#if BUILDFLAG(IS_WIN)
+  class CompletionHandler;
+  scoped_refptr<CompletionHandler> completion_handler_;
+#endif
 };
 
 }  // namespace disk_cache

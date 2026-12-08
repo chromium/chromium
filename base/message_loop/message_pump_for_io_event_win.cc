@@ -746,14 +746,16 @@ bool MessagePumpForIOEventImpl::WatchIOEvent(IOEventWatchController* controller,
   return true;
 }
 
-bool MessagePumpForIOEventImpl::RegisterIOHandler(HANDLE file_handle,
-                                                  IOHandler* handler) {
+MessagePumpForIO::IOHandlerRegistration
+MessagePumpForIOEventImpl::RegisterIOHandler(HANDLE file_handle,
+                                             IOHandler* handler) {
   // IOCP registration is unavailable in an event-based I/O pump.
   NOTREACHED();
 }
 
-bool MessagePumpForIOEventImpl::RegisterJobObject(HANDLE job_handle,
-                                                  IOHandler* handler) {
+MessagePumpForIO::IOHandlerRegistration
+MessagePumpForIOEventImpl::RegisterJobObject(HANDLE job_handle,
+                                             IOHandler* handler) {
   // Job registration requires an I/O completion port.
   NOTREACHED();
 }

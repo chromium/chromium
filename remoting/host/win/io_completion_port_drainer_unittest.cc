@@ -76,16 +76,15 @@ class BlockingCompletionHandler : public base::MessagePumpForIO::IOHandler {
     ASSERT_FALSE(::ConnectNamedPipe(write_handle_.Get(), nullptr));
     ASSERT_EQ(::GetLastError(), static_cast<DWORD>(ERROR_PIPE_CONNECTED));
 
-    bool registered = false;
     base::RunLoop run_loop;
     io_task_runner->PostTaskAndReply(
         FROM_HERE, base::BindLambdaForTesting([&]() {
-          registered = base::CurrentIOThread::Get()->RegisterIOHandler(
+          io_registration_ = base::CurrentIOThread::Get()->RegisterIOHandler(
               write_handle_.Get(), this);
         }),
         run_loop.QuitClosure());
     run_loop.Run();
-    ASSERT_TRUE(registered);
+    ASSERT_TRUE(io_registration_);
   }
 
   void QueuePacket() {
@@ -127,6 +126,7 @@ class BlockingCompletionHandler : public base::MessagePumpForIO::IOHandler {
   std::atomic<bool> completed_ = false;
   base::WaitableEvent entered_event_;
   base::WaitableEvent release_event_;
+  base::MessagePumpForIO::IOHandlerRegistration io_registration_;
 };
 
 }  // namespace

@@ -158,6 +158,14 @@ class TcpSocketIoCompletionPortWin::CoreImpl
   HANDLE GetConnectEvent() override;
   void WatchForConnect() override;
 
+  bool Register(SOCKET socket) {
+    io_registration_ = base::CurrentIOThread::Get()->RegisterIOHandler(
+        reinterpret_cast<HANDLE>(socket), this);
+    return static_cast<bool>(io_registration_);
+  }
+
+  bool is_registered() const { return static_cast<bool>(io_registration_); }
+
   // Sets a weak reference to the pending ReadIfReady IO context. There is an
   // assumption that we will only have one outstanding ReadIfReady request at
   // any given time.
@@ -204,6 +212,10 @@ class TcpSocketIoCompletionPortWin::CoreImpl
   // There is an assumption that we will only have one outstanding Read request
   // at any given time.
   raw_ptr<IOContext> pending_read_if_ready_io_context_ = nullptr;
+
+  // Keeps `this` registered with the completion-port pump until `CoreImpl` and
+  // all in-flight `IOContext` operations have completed.
+  base::MessagePumpForIO::IOHandlerRegistration io_registration_;
 };
 
 TcpSocketIoCompletionPortWin::DisableSkipCompletionPortOnSuccessForTesting::
@@ -349,17 +361,16 @@ void TcpSocketIoCompletionPortWin::OnClosed() {}
 
 bool TcpSocketIoCompletionPortWin::EnsureOverlappedIOInitialized() {
   CHECK_NE(socket_, INVALID_SOCKET);
-  if (registered_as_io_handler_) {
+  CoreImpl& core = GetCoreImpl();
+  if (core.is_registered()) {
     return true;
   }
 
   // Register the `CoreImpl` as an I/O handler for the socket.
-  CoreImpl& core = GetCoreImpl();
-  registered_as_io_handler_ = base::CurrentIOThread::Get()->RegisterIOHandler(
-      reinterpret_cast<HANDLE>(socket_), &core);
-  if (!registered_as_io_handler_) {
+  if (!core.Register(socket_)) {
     return false;
   }
+  registered_as_io_handler_ = true;
 
   // Activate an option to skip the completion port when an operation completes
   // immediately.

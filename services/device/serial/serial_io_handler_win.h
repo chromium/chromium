@@ -59,6 +59,12 @@ class SerialIoHandlerWin : public SerialIoHandler,
   // Context used for overlapped writes.
   std::unique_ptr<base::MessagePumpForIO::IOContext> write_context_;
 
+  // Active registration with the I/O thread's completion-port pump. Pending
+  // Read/Write operations hold references to `SerialIoHandler`, so `this` and
+  // `io_registration_` are destroyed on the I/O sequence after pending I/O
+  // completes.
+  base::MessagePumpForIO::IOHandlerRegistration io_registration_;
+
   // The helper lives on the UI thread and holds a weak reference back to the
   // handler that owns it.
   raw_ptr<UiThreadHelper> helper_ = nullptr;

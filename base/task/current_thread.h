@@ -313,10 +313,13 @@ class BASE_EXPORT CurrentIOThread : public CurrentThread {
   CurrentIOThread* operator->() { return this; }
 
 #if BUILDFLAG(IS_WIN)
-  // Please see MessagePumpWin for definitions of these methods.
-  [[nodiscard]] bool RegisterIOHandler(HANDLE file,
-                                       MessagePumpForIO::IOHandler* handler);
-  bool RegisterJobObject(HANDLE job, MessagePumpForIO::IOHandler* handler);
+  // Please see MessagePumpForIO for definitions of these methods.
+  [[nodiscard]] MessagePumpForIO::IOHandlerRegistration RegisterIOHandler(
+      HANDLE file,
+      MessagePumpForIO::IOHandler* handler);
+  [[nodiscard]] MessagePumpForIO::IOHandlerRegistration RegisterJobObject(
+      HANDLE job,
+      MessagePumpForIO::IOHandler* handler);
   bool SupportsIOEvents() const;
   [[nodiscard]] bool WatchIOEvent(
       MessagePumpForIO::IOEventWatchController* controller,

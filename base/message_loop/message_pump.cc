@@ -77,13 +77,15 @@ class IOWatcherForCurrentIOThread : public IOWatcher {
 
   // IOWatcher:
 #if BUILDFLAG(IS_WIN)
-  bool RegisterIOHandlerImpl(HANDLE file,
-                             MessagePumpForIO::IOHandler* handler) override {
+  MessagePumpForIO::IOHandlerRegistration RegisterIOHandlerImpl(
+      HANDLE file,
+      MessagePumpForIO::IOHandler* handler) override {
     return thread_.RegisterIOHandler(file, handler);
   }
 
-  bool RegisterJobObjectImpl(HANDLE job,
-                             MessagePumpForIO::IOHandler* handler) override {
+  MessagePumpForIO::IOHandlerRegistration RegisterJobObjectImpl(
+      HANDLE job,
+      MessagePumpForIO::IOHandler* handler) override {
     return thread_.RegisterJobObject(job, handler);
   }
 #elif BUILDFLAG(IS_POSIX)

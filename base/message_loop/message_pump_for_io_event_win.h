@@ -48,8 +48,10 @@ class BASE_EXPORT MessagePumpForIOEventImpl : public MessagePumpForIO {
   bool SupportsIOEvents() const override;
   bool WatchIOEvent(IOEventWatchController* controller,
                     IOEventHandler* handler) override;
-  bool RegisterIOHandler(HANDLE file_handle, IOHandler* handler) override;
-  bool RegisterJobObject(HANDLE job_handle, IOHandler* handler) override;
+  IOHandlerRegistration RegisterIOHandler(HANDLE file_handle,
+                                          IOHandler* handler) override;
+  IOHandlerRegistration RegisterJobObject(HANDLE job_handle,
+                                          IOHandler* handler) override;
 
   // Returns the number of active or retained `WaitShard` worker threads.
   size_t GetShardCountForTesting() const;

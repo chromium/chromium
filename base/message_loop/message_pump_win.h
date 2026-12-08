@@ -16,17 +16,21 @@
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/stack_allocated.h"
+#include "base/memory/weak_ptr.h"
 #include "base/message_loop/message_pump.h"
 #include "base/observer_list.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/thread_annotations.h"
 #include "base/threading/thread_checker.h"
 #include "base/time/time.h"
 #include "base/win/message_window.h"
 #include "base/win/scoped_handle.h"
 #include "base/win/windows_types.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace base {
 
+class MessagePumpForIOCompletionPortImpl;
 class MessagePumpForIOEventImpl;
 
 // MessagePumpWin serves as the base for specialized versions of the MessagePump
@@ -74,9 +78,9 @@ class BASE_EXPORT MessagePumpWin : public MessagePump {
   //         necessitating a `ScopedAllowApplicationTasksInNativeNestedLoop`.
   //
   //   * MessagePumpForIOCompletionPortImpl: there's a dummy IO completion item
-  //     with `this` as an lpCompletionKey in the queue about to wake up
-  //     WaitForIOCompletion(). MessagePumpForIO doesn't support nesting so
-  //     this is simpler than MessagePumpForUI.
+  //     with key 0 and `this` as an OVERLAPPED pointer in the queue about to
+  //     wake up WaitForIOCompletion(). MessagePumpForIO doesn't support nesting
+  //     so this is simpler than MessagePumpForUI.
   //   * MessagePumpForIOEventImpl: the task-wakeup event is signaled or about
   //     to be signaled by ScheduleWork().
   //
@@ -263,18 +267,21 @@ class BASE_EXPORT MessagePumpForIO : public MessagePumpWin {
   // operations complete use IOHandler with completion-port pumps or
   // IOEventHandler with event-based pumps.
   //
-  // Completion-port example:
+  // Completion-port example (all methods run on the I/O thread):
   //   class MyFile : public IOHandler {
+  //    public:
   //     MyFile() : IOHandler(FROM_HERE) {
   //       ...
-  //       message_pump->RegisterIOHandler(file_, this);
+  //       registration_ = message_pump->RegisterIOHandler(file_, this);
+  //       CHECK(registration_);
   //     }
-  //     // Plus some code to make sure that this destructor is not called
-  //     // while there are pending IO operations.
-  //     ~MyFile() {
-  //     }
-  //     virtual void OnIOCompleted(IOContext* context, DWORD bytes_transfered,
-  //                                DWORD error) {
+  //     // Pending I/O contexts and buffers must outlive kernel completion,
+  //     // even though destroying `registration_` stops OnIOCompleted().
+  //     ~MyFile() override = default;
+  //
+  //     void OnIOCompleted(IOContext* context,
+  //                        DWORD bytes_transfered,
+  //                        DWORD error) override {
   //       ...
   //       delete context;
   //     }
@@ -283,7 +290,9 @@ class BASE_EXPORT MessagePumpForIO : public MessagePumpWin {
   //       IOContext* context = new IOContext;
   //       ReadFile(file_, buffer, num_bytes, &read, context->GetOverlapped());
   //     }
+  //    private:
   //     HANDLE file_;
+  //     IOHandlerRegistration registration_;
   //   };
   //
   // Completion-event example (all methods run on the I/O thread):
@@ -330,9 +339,9 @@ class BASE_EXPORT MessagePumpForIO : public MessagePumpWin {
   // event signal before notification. Use a separate context and controller for
   // each concurrently pending operation.
   //
-  // Keep handlers, contexts, buffers, and event controllers alive until pending
-  // I/O completes; destroying the pump or stopping a watch does not establish
-  // completion.
+  // Keep contexts, buffers, and event controllers alive until pending I/O
+  // completes; destroying the pump, unregistering an IOHandler, or stopping a
+  // watch does not cancel or drain in-flight OS operations.
   class BASE_EXPORT IOHandler {
    public:
     explicit IOHandler(const Location& from_here);
@@ -360,6 +369,45 @@ class BASE_EXPORT MessagePumpForIO : public MessagePumpWin {
 
    private:
     const Location io_handler_location_;
+  };
+
+  // Scoped token representing an IOHandler's registration with a
+  // completion-port MessagePumpForIO.
+  //
+  // While active, completion packets for the registered handle or job object
+  // are dispatched to the handler's OnIOCompleted(). Destroying the
+  // registration unregisters the handler from the pump; any already-queued or
+  // subsequent completion packets for that registration are ignored by the pump
+  // (even though the underlying kernel file or job object remains associated
+  // with the OS completion port until destroyed).
+  //
+  // The registered IOHandler must outlive its IOHandlerRegistration. Destroying
+  // an active registration while the pump is alive must happen on the pump's
+  // I/O thread. An empty registration, or one whose pump has already been torn
+  // down, may be destroyed on any thread.
+  //
+  // Unregistering does not cancel pending OS I/O; any IOContext and buffers
+  // passed to the OS must still outlive the underlying operation.
+  class [[nodiscard]] BASE_EXPORT IOHandlerRegistration {
+   public:
+    IOHandlerRegistration();
+    IOHandlerRegistration(IOHandlerRegistration&& other) noexcept;
+    IOHandlerRegistration& operator=(IOHandlerRegistration&& other) noexcept;
+    ~IOHandlerRegistration();
+
+    IOHandlerRegistration(const IOHandlerRegistration&) = delete;
+    IOHandlerRegistration& operator=(const IOHandlerRegistration&) = delete;
+
+    explicit operator bool() const { return key_ != 0; }
+
+   private:
+    friend class MessagePumpForIOCompletionPortImpl;
+
+    IOHandlerRegistration(WeakPtr<MessagePumpForIOCompletionPortImpl> pump,
+                          ULONG_PTR key);
+
+    WeakPtr<MessagePumpForIOCompletionPortImpl> pump_;
+    ULONG_PTR key_ = 0;
   };
 
   class IOEventHandler;
@@ -449,24 +497,53 @@ class BASE_EXPORT MessagePumpForIO : public MessagePumpWin {
   [[nodiscard]] virtual bool WatchIOEvent(IOEventWatchController* controller,
                                           IOEventHandler* handler);
 
-  // Register the handler to be used when asynchronous IO for the given file
-  // completes. The registration is attached to the kernel file object behind
-  // |file_handle| and lasts as long as that object does. Other handles or
-  // pending IO, possibly from another process, can keep it alive after
-  // |file_handle| is closed, so |handler| must stay valid as long as any IO on
-  // the file can complete. Returns true iff the registration succeeds.
+  // Registers `handler` to receive OnIOCompleted() notifications when
+  // asynchronous I/O for `file_handle` completes. Returns a valid
+  // IOHandlerRegistration on success, or an empty one on failure.
+  //
+  // `handler` must outlive the returned IOHandlerRegistration, and any
+  // IOContext/buffers passed to the OS must still outlive pending I/O.
+  //
+  // The pump does not retain `file_handle`; it only needs to remain valid for
+  // the duration of this call, and may be closed before or after the returned
+  // IOHandlerRegistration is destroyed. Although the OS-level completion port
+  // association is attached to the underlying kernel file object for its
+  // lifetime, the pump only dispatches completions while the returned
+  // IOHandlerRegistration remains active; any completions dequeued after it is
+  // destroyed are ignored.
+  //
+  // Note that a single kernel file object may only be associated with a
+  // completion port once; registering another handle to an already-associated
+  // file object fails.
+  //
   // Requires a completion-port pump (!SupportsIOEvents()); calling this on an
   // event-based pump is a contract violation, not a registration failure.
-  [[nodiscard]] virtual bool RegisterIOHandler(HANDLE file_handle,
-                                               IOHandler* handler) = 0;
+  [[nodiscard]] virtual IOHandlerRegistration RegisterIOHandler(
+      HANDLE file_handle,
+      IOHandler* handler) = 0;
 
-  // Register the handler to be used to process job events. The registration
-  // persists as long as the job object is live, so |handler| must be valid
-  // until the job object is destroyed. Returns true if the registration
-  // succeeded, and false otherwise.
+  // Registers `handler` to process notifications for `job_handle`. Returns a
+  // valid IOHandlerRegistration on success, or an empty one on failure.
+  //
+  // `handler` must outlive the returned IOHandlerRegistration.
+  //
+  // The pump does not retain `job_handle`; it only needs to remain valid for
+  // the duration of this call, and may be closed before or after the returned
+  // IOHandlerRegistration is destroyed. Because the OS-level association is
+  // attached to the underlying kernel job object, closing `job_handle` while
+  // the registration is still active does not stop notifications that are
+  // already queued or generated while the kernel job object remains alive
+  // (e.g., via another handle or running processes). Conversely, destroying the
+  // IOHandlerRegistration before closing `job_handle` causes the pump to ignore
+  // any queued or subsequent notifications for it. Unlike RegisterIOHandler(),
+  // job notifications carry no caller-owned IOContext or buffers, so no
+  // operation state needs to outlive unregistration.
+  //
   // Requires a completion-port pump (!SupportsIOEvents()); calling this on an
   // event-based pump is a contract violation, not a registration failure.
-  virtual bool RegisterJobObject(HANDLE job_handle, IOHandler* handler) = 0;
+  [[nodiscard]] virtual IOHandlerRegistration RegisterJobObject(
+      HANDLE job_handle,
+      IOHandler* handler) = 0;
 
  protected:
   MessagePumpForIO();
@@ -495,20 +572,29 @@ class BASE_EXPORT MessagePumpForIOCompletionPortImpl : public MessagePumpForIO {
   MessagePumpForIOCompletionPortImpl();
   ~MessagePumpForIOCompletionPortImpl() override;
 
-  bool RegisterIOHandler(HANDLE file_handle, IOHandler* handler) override;
-  bool RegisterJobObject(HANDLE job_handle, IOHandler* handler) override;
+  IOHandlerRegistration RegisterIOHandler(HANDLE file_handle,
+                                          IOHandler* handler) override;
+  IOHandlerRegistration RegisterJobObject(HANDLE job_handle,
+                                          IOHandler* handler) override;
 
  private:
+  friend class MessagePumpForIO::IOHandlerRegistration;
+
   struct IOItem {
     STACK_ALLOCATED();
 
    public:
-    raw_ptr<IOHandler> handler;
+    ULONG_PTR key = 0;
     // Not necessarily a valid pointer in this process.
     IOContext* context = nullptr;
     DWORD bytes_transfered = 0;
     DWORD error = 0;
   };
+
+  ULONG_PTR AllocateCompletionKey() VALID_CONTEXT_REQUIRED(bound_thread_);
+  IOHandlerRegistration FinishRegistration(ULONG_PTR key, IOHandler* handler)
+      VALID_CONTEXT_REQUIRED(bound_thread_);
+  void UnregisterIOHandler(ULONG_PTR key);
 
   bool ScheduleNativeWork() override;
   bool WaitForIOCompletion(DWORD timeout) override;
@@ -517,6 +603,20 @@ class BASE_EXPORT MessagePumpForIOCompletionPortImpl : public MessagePumpForIO {
 
   // The completion port associated with this thread.
   win::ScopedHandle port_;
+
+  // Monotonically increasing non-zero completion key assigned to each
+  // registration so unregistered keys are never reused (avoiding ABA collisions
+  // if a new IOHandler is allocated at a freed IOHandler's address while late
+  // completions from a shared kernel object are still in flight). Key 0 is
+  // reserved for internal ScheduleNativeWork() wakeups.
+  ULONG_PTR next_completion_key_ GUARDED_BY_CONTEXT(bound_thread_) = 1;
+
+  // Active completion keys mapped to their registered IOHandlers.
+  absl::flat_hash_map<ULONG_PTR, raw_ptr<IOHandler>> handlers_
+      GUARDED_BY_CONTEXT(bound_thread_);
+
+  WeakPtrFactory<MessagePumpForIOCompletionPortImpl> weak_factory_
+      GUARDED_BY_CONTEXT(bound_thread_){this};
 };
 
 }  // namespace base

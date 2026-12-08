@@ -670,7 +670,6 @@ component("net") {
     "disk_cache/blockfile/eviction.cc",
     "disk_cache/blockfile/eviction.h",
     "disk_cache/blockfile/experiments.h",
-    "disk_cache/blockfile/file.cc",
     "disk_cache/blockfile/file.h",
     "disk_cache/blockfile/file_block.h",
     "disk_cache/blockfile/file_lock.cc",
@@ -1781,6 +1780,7 @@ component("net") {
 
   if (!is_win) {
     sources += [
+      "disk_cache/blockfile/file.cc",
       "http/http_auth_handler_ntlm_portable.cc",
       "http/http_auth_ntlm_mechanism.cc",
       "http/http_auth_ntlm_mechanism.h",

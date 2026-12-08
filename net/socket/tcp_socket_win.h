@@ -131,9 +131,9 @@ class NET_EXPORT TCPSocketWin : public base::win::ObjectWatcher::Delegate {
 
   bool IsValid() const { return socket_ != INVALID_SOCKET; }
 
-  // Detachs from the current thread, to allow the socket to be transferred to
+  // Detaches from the current thread, to allow the socket to be transferred to
   // a new thread. Should only be called when the object is no longer used by
-  // the old thread.
+  // the old thread and is not registered as an IO handler.
   void DetachFromThread();
 
   // Marks the start/end of a series of connect attempts for logging purpose.
@@ -242,9 +242,11 @@ class NET_EXPORT TCPSocketWin : public base::win::ObjectWatcher::Delegate {
 
   // Whether `core_` is registered as an IO handler for `socket_` (see
   // `base::CurrentIOThread::RegisterIOHandler`). Calling
-  // `ReleaseSocketDescriptorForTesting()` is disallowed when this is true, as
-  // that could result in `core_` being notified of operations that weren't
-  // issued by `this` (possibly after `core_` has been deleted).
+  // `ReleaseSocketDescriptorForTesting()` or `DetachFromThread()` is disallowed
+  // when this is true, as `socket_` remains bound to the completion port (which
+  // could notify `core_` of operations that weren't issued by `this` while
+  // `core_` is still registered, and `core_`'s `IOHandlerRegistration` must be
+  // destroyed on the registering I/O thread while the pump is alive).
   bool registered_as_io_handler_ = false;
 
   // |socket_performance_watcher_| may be nullptr.

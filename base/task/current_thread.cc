@@ -219,14 +219,16 @@ MessagePumpForIO* CurrentIOThread::GetMessagePumpForIO() const {
 }
 
 #if BUILDFLAG(IS_WIN)
-bool CurrentIOThread::RegisterIOHandler(HANDLE file,
-                                        MessagePumpForIO::IOHandler* handler) {
+MessagePumpForIO::IOHandlerRegistration CurrentIOThread::RegisterIOHandler(
+    HANDLE file,
+    MessagePumpForIO::IOHandler* handler) {
   DCHECK(current_->IsBoundToCurrentThread());
   return GetMessagePumpForIO()->RegisterIOHandler(file, handler);
 }
 
-bool CurrentIOThread::RegisterJobObject(HANDLE job,
-                                        MessagePumpForIO::IOHandler* handler) {
+MessagePumpForIO::IOHandlerRegistration CurrentIOThread::RegisterJobObject(
+    HANDLE job,
+    MessagePumpForIO::IOHandler* handler) {
   DCHECK(current_->IsBoundToCurrentThread());
   return GetMessagePumpForIO()->RegisterJobObject(job, handler);
 }

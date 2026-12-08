@@ -129,8 +129,9 @@ FileStream::Context::IOResult FileStream::Context::SeekFileImpl(
 }
 
 void FileStream::Context::OnFileOpened() {
-  if (!base::CurrentIOThread::Get()->RegisterIOHandler(file_.GetPlatformFile(),
-                                                       this)) {
+  io_registration_ = base::CurrentIOThread::Get()->RegisterIOHandler(
+      file_.GetPlatformFile(), this);
+  if (!io_registration_) {
     file_.Close();
   }
 }
