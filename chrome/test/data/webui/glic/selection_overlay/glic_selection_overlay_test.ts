@@ -1867,6 +1867,11 @@ suite('GlicSelectionOverlayClick', () => {
            overlay.getBoundingRect().height === 0) {
       await waitAfterNextRender();
     }
+    // Wait for `SelectionOverlayBaseLitElement`'s ResizeObserver-scheduled
+    // `handleResize` rAF and `PostSelectionRendererElement`'s deferred resize
+    // rAF to settle so `selectionOverlayRect` does not change mid-test.
+    await waitAfterNextRender();
+    await waitAfterNextRender();
     await waitAfterNextRender();
   }
 
@@ -2463,6 +2468,52 @@ suite('GlicSelectionOverlayClick', () => {
         assertPointNear(coalescedPolyline[1], 0.2, 0.25);
         assertPointNear(coalescedPolyline[2], 0.35, 0.3);
         assertPointNear(coalescedPolyline[3], 0.4, 0.15);
+      });
+
+  test(
+      'ResizingPostSelectionRendererAfterCancelledDragDoesNotLoop',
+      async () => {
+        await showOverlay(/*enablePromptBox=*/ true);
+        page.setSidePanelOpen(true);
+        await page.$.flushForTesting();
+        await setRegion(REGION_ID);
+        assertTrue(overlay.showFloatingPrompt);
+
+        // Starting and cancelling a drag hides the floating prompt while
+        // leaving the existing selection active in `postSelectionRenderer`.
+        const p0 = toClient(0.5, 0.5);
+        const p1 = toClient(0.7, 0.7);
+        overlay.dispatchEvent(
+            pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(
+            pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(
+            pointerEvent('pointercancel', p1.x, p1.y, LEFT_BUTTON, 'touch'));
+        await overlay.updateComplete;
+        await waitAfterNextRender();
+        assertFalse(overlay.showFloatingPrompt);
+
+        // Resize `#selectionOverlay` (and therefore `<post-selection-renderer>`
+        // at depth 6) without resizing `overlay` (depth 3). Synchronously
+        // unhiding `#floatingPromptContainer` (depth 4) from
+        // `PostSelectionRendererElement`'s ResizeObserver callback would
+        // trigger a ResizeObserver loop error.
+        const beforeRect =
+            overlay.$.postSelectionRenderer.getBoundingClientRect();
+        const newWidth = `${beforeRect.width - 50}px`;
+        const newHeight = `${beforeRect.height - 50}px`;
+        overlay.$.backgroundImageCanvas.style.width = newWidth;
+        overlay.$.backgroundImageCanvas.style.height = newHeight;
+        overlay.$.selectionOverlay.style.width = newWidth;
+        overlay.$.selectionOverlay.style.height = newHeight;
+        await waitAfterNextRender();
+        await waitAfterNextRender();
+        await waitAfterNextRender();
+
+        const afterRect =
+            overlay.$.postSelectionRenderer.getBoundingClientRect();
+        assertNotEquals(beforeRect.width, afterRect.width);
+        assertTrue(overlay.showFloatingPrompt);
       });
 
   test('PalmActivateRegionDuringPenDragDoesNotHijackActiveRegion', async () => {

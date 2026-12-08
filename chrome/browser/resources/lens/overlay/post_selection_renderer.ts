@@ -292,8 +292,19 @@ export class PostSelectionRendererElement extends
       PostSelectionBoundingBox = {left: 0, top: 0, width: 0, height: 0};
   private baseHandler: SelectionOverlayBaseHandler =
       SelectionOverlayBaseHandler.getInstance();
+  private handleResizeRequestId: number|null = null;
   private resizeObserver: ResizeObserver = new ResizeObserver(() => {
-    this.handleResize();
+    // Defer resize handling to the next animation frame so dispatching
+    // `post-selection-updated` cannot synchronously mutate shallower
+    // ResizeObserver targets (e.g. the floating prompt container) within the
+    // same observation pass and trigger a ResizeObserver loop error.
+    if (this.handleResizeRequestId !== null) {
+      cancelAnimationFrame(this.handleResizeRequestId);
+    }
+    this.handleResizeRequestId = requestAnimationFrame(() => {
+      this.handleResizeRequestId = null;
+      this.handleResize();
+    });
   });
   private newBoxAnimation: Animation|null = null;
   private animateOnResize = false;
@@ -371,6 +382,10 @@ export class PostSelectionRendererElement extends
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.eventTracker_.removeAll();
+    if (this.handleResizeRequestId !== null) {
+      cancelAnimationFrame(this.handleResizeRequestId);
+      this.handleResizeRequestId = null;
+    }
     this.resizeObserver.unobserve(this);
     this.listenerIds.forEach(id => {
       if (id !== -1) {

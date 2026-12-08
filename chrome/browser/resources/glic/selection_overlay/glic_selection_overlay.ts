@@ -202,7 +202,7 @@ export class GlicSelectionOverlayElement extends
   // Last `max-width` (in px) applied to `#floatingPromptContainer`, used to
   // avoid changing container width constraints synchronously inside
   // `floatingPromptResizeObserver_`.
-  private floatingPromptMaxWidth_: number = 0;
+  private floatingPromptMaxWidth_: number|null = null;
   private floatingPromptResizeRafId_: number = 0;
 
   override connectedCallback() {
@@ -833,8 +833,12 @@ export class GlicSelectionOverlayElement extends
     };
 
     // Refine position once Lit renders the unhidden container and in the next
-    // animation frame after layout resolves.
-    this.updateComplete.then(refinePosition);
+    // animation frame after layout resolves. Skip the microtask refinement
+    // inside a ResizeObserver callback so it cannot change `max-width` within
+    // the same observation pass.
+    if (!fromResizeObserver) {
+      this.updateComplete.then(refinePosition);
+    }
     requestAnimationFrame(refinePosition);
   }
 
