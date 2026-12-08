@@ -86,6 +86,16 @@ void GlicCueTarget::Register(tabs::TabInterface& tab) {
 #endif
 }
 
+// static
+bool GlicCueTarget::IsAnyVerticalEnabled() {
+  // Check Shopping (default-enabled) before Edu (default-disabled) so
+  // short-circuiting avoids activating the Edu field trial when Shopping
+  // already enables Glic contextual cues.
+  return base::FeatureList::IsEnabled(
+             features::kGlicContextualCuesHandleShopping) ||
+         base::FeatureList::IsEnabled(features::kGlicContextualCuesHandleEdu);
+}
+
 GlicCueTarget::GlicCueTarget(
     GlicKeyedService& glic_keyed_service,
     OptimizationGuideKeyedService* optimization_guide_keyed_service,
@@ -176,9 +186,7 @@ bool GlicCueTarget::IsPageEligible(
 }
 
 bool GlicCueTarget::IsEligible() const {
-  if (!base::FeatureList::IsEnabled(features::kGlicContextualCuesHandleEdu) &&
-      !base::FeatureList::IsEnabled(
-          features::kGlicContextualCuesHandleShopping)) {
+  if (!IsAnyVerticalEnabled()) {
     CUEING_LOG(
         "GlicCueTarget::IsEligible failed: Both Edu and Shopping cues "
         "disabled.");

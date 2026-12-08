@@ -649,9 +649,20 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
     }
 
     contextual_cueing_helper_ = glic::ContextualCueingHelper::MaybeCreate(&tab);
-    glic_cue_tab_state_ = std::make_unique<glic::GlicCueTabState>(tab);
-    contextual_search_cue_tab_state_ =
-        std::make_unique<contextual_search::ContextualSearchCueTabState>(tab);
+    if (profile->IsRegularProfile() &&
+        base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2)) {
+      if (glic::GlicKeyedService::Get(profile) &&
+          glic::GlicCueTarget::IsAnyVerticalEnabled()) {
+        glic_cue_tab_state_ = std::make_unique<glic::GlicCueTabState>(tab);
+      }
+      if (contextual_tasks::IsContextualTasksUIEnabled() &&
+          contextual_search::ContextualSearchCueTarget::
+              IsAnyVerticalEnabled()) {
+        contextual_search_cue_tab_state_ =
+            std::make_unique<contextual_search::ContextualSearchCueTabState>(
+                tab);
+      }
+    }
 
     if (tab_groups::TabGroupSyncService* tab_group_sync_service =
             tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile)) {
@@ -990,8 +1001,12 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
         GetUserDataFactory()
             .CreateInstance<contextual_cueing::ContextualCueingController>(
                 tab, &tab);
-    glic::GlicCueTarget::Register(tab);
-    contextual_search::ContextualSearchCueTarget::Register(tab);
+    if (glic_cue_tab_state_) {
+      glic::GlicCueTarget::Register(tab);
+    }
+    if (contextual_search_cue_tab_state_) {
+      contextual_search::ContextualSearchCueTarget::Register(tab);
+    }
     if (contextual_tasks::IsABASearchJourneysEnabled()) {
       contextual_tasks::AbaSearchJourneyCueTarget::Register(tab);
     }

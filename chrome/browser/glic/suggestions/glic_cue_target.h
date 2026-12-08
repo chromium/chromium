@@ -28,6 +28,10 @@ class GlicCueTarget : public contextual_cueing::CueTarget {
  public:
   static void Register(tabs::TabInterface& tab);
 
+  // Returns whether at least one Glic contextual cue vertical (Shopping or Edu)
+  // is enabled.
+  static bool IsAnyVerticalEnabled();
+
   explicit GlicCueTarget(
       GlicKeyedService& glic_keyed_service,
       OptimizationGuideKeyedService* optimization_guide_keyed_service,

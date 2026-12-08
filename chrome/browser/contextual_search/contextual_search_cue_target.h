@@ -36,6 +36,10 @@ class ContextualSearchCueTarget : public contextual_cueing::CueTarget {
  public:
   static void Register(tabs::TabInterface& tab);
 
+  // Returns whether at least one Contextual Search contextual cue vertical (Edu
+  // or Shopping) is enabled.
+  static bool IsAnyVerticalEnabled();
+
   ContextualSearchCueTarget(
       OptimizationGuideKeyedService* optimization_guide_keyed_service,
       tabs::TabInterface& tab);

@@ -80,6 +80,14 @@ void ContextualSearchCueTarget::Register(tabs::TabInterface& tab) {
 #endif
 }
 
+// static
+bool ContextualSearchCueTarget::IsAnyVerticalEnabled() {
+  return base::FeatureList::IsEnabled(
+             contextual_tasks::kContextualSearchContextualCuesHandleEdu) ||
+         base::FeatureList::IsEnabled(
+             contextual_tasks::kContextualSearchContextualCuesHandleShopping);
+}
+
 ContextualSearchCueTarget::ContextualSearchCueTarget(
     OptimizationGuideKeyedService* optimization_guide_keyed_service,
     tabs::TabInterface& tab)
@@ -182,6 +190,12 @@ bool ContextualSearchCueTarget::IsEligible() const {
 #if BUILDFLAG(IS_ANDROID)
   return false;
 #else
+  if (!IsAnyVerticalEnabled()) {
+    CUEING_LOG(
+        "ContextualSearchCueTarget::IsEligible failed: Both Edu and Shopping "
+        "cues disabled.");
+    return false;
+  }
   auto* window = tab_->GetBrowserWindowInterface();
   if (!window) {
     CUEING_LOG("ContextualSearchCueTarget::IsEligible failed: No window.");
@@ -268,11 +282,10 @@ void ContextualSearchCueTarget::OnAnchoredMessageClicked(
   session_handle_->CheckSearchContentSharingSettings(profile->GetPrefs());
 
   if (!query_contextualizer_) {
-    auto get_session_callback =
-        base::BindRepeating(&ContextualSearchCueTarget::GetSessionHandle,
-                            base::Unretained(this));
-    auto get_viewport_options_callback = base::BindRepeating(
-        []() -> std::optional<lens::ImageEncodingOptions> {
+    auto get_session_callback = base::BindRepeating(
+        &ContextualSearchCueTarget::GetSessionHandle, base::Unretained(this));
+    auto get_viewport_options_callback =
+        base::BindRepeating([]() -> std::optional<lens::ImageEncodingOptions> {
           return std::nullopt;
         });
     query_contextualizer_delegate_ = std::make_unique<

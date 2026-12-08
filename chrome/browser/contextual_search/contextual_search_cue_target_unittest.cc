@@ -246,11 +246,45 @@ TEST_F(ContextualSearchCueTargetTest, IsEligible_SidePanelNotAvailable) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       /*enabled_features=*/{},
-      /*disabled_features=*/{
-          contextual_tasks::kContextualTasks,
-          contextual_tasks::kContextualTasksSidePanel,
-          contextual_tasks::kContextualTasksRearchitecture});
+      /*disabled_features=*/{contextual_tasks::kContextualTasks,
+                             contextual_tasks::kContextualTasksSidePanel,
+                             contextual_tasks::kContextualTasksRearchitecture});
   EXPECT_FALSE(target_->IsEligible());
+}
+
+TEST_F(ContextualSearchCueTargetTest, IsEligible_VerticalFeaturesDisabled) {
+  auto* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile()));
+  sync_service->SetSignedIn(signin::ConsentLevel::kSignin);
+  sync_service->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kHistory, true);
+
+  {
+    // Only Edu disabled -> still eligible (Shopping enabled).
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        contextual_tasks::kContextualSearchContextualCuesHandleEdu);
+    EXPECT_TRUE(target_->IsEligible());
+  }
+
+  {
+    // Only Shopping disabled -> still eligible (Edu enabled).
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        contextual_tasks::kContextualSearchContextualCuesHandleShopping);
+    EXPECT_TRUE(target_->IsEligible());
+  }
+
+  {
+    // Both Edu and Shopping disabled -> ineligible.
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{
+            contextual_tasks::kContextualSearchContextualCuesHandleEdu,
+            contextual_tasks::kContextualSearchContextualCuesHandleShopping});
+    EXPECT_FALSE(target_->IsEligible());
+  }
 }
 #endif
 
@@ -398,9 +432,9 @@ TEST_F(ContextualSearchCueTargetTest,
 TEST_F(ContextualSearchCueTargetTest, MetadataAndProperties) {
   EXPECT_EQ(target_->GetType(),
             contextual_cueing::CueTargetType::kContextualSearch);
-  EXPECT_EQ(target_->GetSurface(),
-            optimization_guide::proto::
-                CONTEXTUAL_CUEING_SURFACE_CONTEXTUAL_SEARCH);
+  EXPECT_EQ(
+      target_->GetSurface(),
+      optimization_guide::proto::CONTEXTUAL_CUEING_SURFACE_CONTEXTUAL_SEARCH);
   EXPECT_TRUE(target_->RequiresModelExecution());
   EXPECT_FALSE(target_->SupportsEditPrompt());
   EXPECT_TRUE(target_->SupportsIntrusiveness(
@@ -433,8 +467,9 @@ TEST_F(ContextualSearchCueTargetTest,
   EXPECT_CALL(*session_handle, NotifySessionStarted()).Times(1);
   EXPECT_CALL(*session_handle, CreateSearchUrl(testing::_, testing::_))
       .WillOnce(
-          [&](std::unique_ptr<ContextualSearchContextController::
-                                  CreateSearchUrlRequestInfo> request_info,
+          [&](std::unique_ptr<
+                  ContextualSearchContextController::CreateSearchUrlRequestInfo>
+                  request_info,
               base::OnceCallback<void(GURL)> callback) {
             ASSERT_TRUE(request_info);
             EXPECT_EQ(request_info->query_text, "compare headphones");
@@ -453,11 +488,10 @@ TEST_F(ContextualSearchCueTargetTest,
                         lens::LensOverlayInvocationSource::kContextualCue)))
       .WillOnce(testing::Return(std::move(session_handle)));
 
-  EXPECT_CALL(
-      *mock_lens_search_controller_,
-      StartContextualAimQueryInSidePanel(
-          expected_url, testing::_,
-          omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_CONTEXTUAL_CUE))
+  EXPECT_CALL(*mock_lens_search_controller_,
+              StartContextualAimQueryInSidePanel(
+                  expected_url, testing::_,
+                  omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_CONTEXTUAL_CUE))
       .WillOnce(
           [](const GURL&,
              std::unique_ptr<contextual_search::ContextualSearchSessionHandle>&
@@ -478,10 +512,9 @@ TEST_F(ContextualSearchCueTargetTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       /*enabled_features=*/{},
-      /*disabled_features=*/{
-          contextual_tasks::kContextualTasks,
-          contextual_tasks::kContextualTasksSidePanel,
-          contextual_tasks::kContextualTasksRearchitecture});
+      /*disabled_features=*/{contextual_tasks::kContextualTasks,
+                             contextual_tasks::kContextualTasksSidePanel,
+                             contextual_tasks::kContextualTasksRearchitecture});
 
   ContextualSearchServiceFactory::GetInstance()->SetTestingFactory(
       profile(), base::BindRepeating([](content::BrowserContext* context)
@@ -504,8 +537,9 @@ TEST_F(ContextualSearchCueTargetTest,
   EXPECT_CALL(*session_handle, NotifySessionStarted()).Times(1);
   EXPECT_CALL(*session_handle, CreateSearchUrl(testing::_, testing::_))
       .WillOnce(
-          [&](std::unique_ptr<ContextualSearchContextController::
-                                  CreateSearchUrlRequestInfo> request_info,
+          [&](std::unique_ptr<
+                  ContextualSearchContextController::CreateSearchUrlRequestInfo>
+                  request_info,
               base::OnceCallback<void(GURL)> callback) {
             std::move(callback).Run(expected_url);
           });
@@ -517,9 +551,9 @@ TEST_F(ContextualSearchCueTargetTest,
                         lens::LensOverlayInvocationSource::kContextualCue)))
       .WillOnce(testing::Return(std::move(session_handle)));
 
-  EXPECT_CALL(*mock_lens_search_controller_,
-              StartContextualAimQueryInSidePanel(testing::_, testing::_,
-                                                 testing::_))
+  EXPECT_CALL(
+      *mock_lens_search_controller_,
+      StartContextualAimQueryInSidePanel(testing::_, testing::_, testing::_))
       .Times(0);
 
   contextual_cueing::ContextualSearchCueActionData cs_data;
@@ -556,20 +590,18 @@ class ContextualSearchCueTargetAsyncTest
         GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
             {TestingProfile::TestingFactory{
                  PageContentAnnotationsServiceFactory::GetInstance(),
-                 base::BindRepeating(
-                     [](content::BrowserContext* context)
-                         -> std::unique_ptr<KeyedService> {
-                       return page_content_annotations::
-                           TestPageContentAnnotationsService::Create(
-                               /*optimization_guide_model_provider=*/nullptr,
-                               /*history_service=*/nullptr);
-                     })},
-             TestingProfile::TestingFactory{
-                 HistoryServiceFactory::GetInstance(),
                  base::BindRepeating([](content::BrowserContext* context)
                                          -> std::unique_ptr<KeyedService> {
-                   return nullptr;
+                   return page_content_annotations::
+                       TestPageContentAnnotationsService::Create(
+                           /*optimization_guide_model_provider=*/nullptr,
+                           /*history_service=*/nullptr);
                  })},
+             TestingProfile::TestingFactory{
+                 HistoryServiceFactory::GetInstance(),
+                 base::BindRepeating(
+                     [](content::BrowserContext* context)
+                         -> std::unique_ptr<KeyedService> { return nullptr; })},
              TestingProfile::TestingFactory{
                  SyncServiceFactory::GetInstance(),
                  base::BindRepeating([](content::BrowserContext* context)
