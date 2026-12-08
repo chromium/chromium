@@ -193,6 +193,16 @@ void WaylandFrameManager::RecordFrame(std::unique_ptr<WaylandFrame> frame) {
 }
 
 void WaylandFrameManager::MaybeProcessPendingFrame() {
+  const bool should_ack = ShouldAckSwapWithoutCommit();
+  if (should_ack != should_ack_swap_without_commit_) {
+    EvaluateShouldAckSwapWithoutCommit();
+    if (should_ack) {
+      // EvaluateShouldAckSwapWithoutCommit() already re-entered
+      // MaybeProcessPendingFrame() on the false -> true transition.
+      return;
+    }
+  }
+
   if (pending_frames_.empty())
     return;
 
@@ -1275,36 +1285,33 @@ void WaylandFrameManager::OnWindowSuspensionChanged() {
   EvaluateShouldAckSwapWithoutCommit();
 }
 
-void WaylandFrameManager::OnWindowVisibilityChanged() {
-  DVLOG(1) << __func__ << " surface=" << GetRootSurfaceId()
-           << " is_visible=" << window_->IsVisible();
-  EvaluateShouldAckSwapWithoutCommit();
-}
-
-void WaylandFrameManager::EvaluateShouldAckSwapWithoutCommit() {
-  bool prev_should_ack_swap_without_commit = should_ack_swap_without_commit_;
+bool WaylandFrameManager::ShouldAckSwapWithoutCommit() const {
   const bool suspended = window_->IsSuspended();
   const bool hidden = !window_->IsVisible();
-  // Video capture needs frames even when the window is throttled or unmapped.
-  const bool ack_for_capture =
-      video_capture_count_ > 0 && (suspended || hidden);
-  // --disable-backgrounding-occluded-windows only affects occluded windows,
-  // not hidden ones, matching WebContentsImpl.
-  const bool ack_for_occluded =
-      suspended && !hidden && IsBackgroundingOccludedWindowsDisabled();
   // A hidden window has no shell role: Hide() unmaps it and clears
   // received_configure_event_, so no configure event and no frame callback
   // will arrive while it stays hidden. Holding its frames would stall the
   // swap ack forever and freeze frame production (viz treats an unacked swap
   // as a busy GPU), deadlocking embedders that wait for the first paint of a
-  // hidden window before showing it. Ack those swaps without committing so
-  // viz keeps advancing, matching X11 which acks swaps while hidden. The
-  // configure check excludes a deferred hide, which keeps the window mapped
-  // and committing until its activation token is used.
+  // hidden window before showing it and starving video capture. Ack those
+  // swaps without committing so viz keeps advancing, matching X11 which acks
+  // swaps while hidden. The configure check excludes a deferred hide, which
+  // keeps the window mapped and committing until its activation token is used.
   const bool ack_for_no_shell_role =
       hidden && !window_->received_configure_event();
-  should_ack_swap_without_commit_ =
-      ack_for_capture || ack_for_occluded || ack_for_no_shell_role;
+  // Video capture needs frames even while the compositor throttles a suspended
+  // window.
+  const bool ack_for_capture = video_capture_count_ > 0 && suspended;
+  // --disable-backgrounding-occluded-windows only affects occluded windows,
+  // not hidden ones, matching WebContentsImpl.
+  const bool ack_for_occluded =
+      suspended && !hidden && IsBackgroundingOccludedWindowsDisabled();
+  return ack_for_no_shell_role || ack_for_capture || ack_for_occluded;
+}
+
+void WaylandFrameManager::EvaluateShouldAckSwapWithoutCommit() {
+  bool prev_should_ack_swap_without_commit = should_ack_swap_without_commit_;
+  should_ack_swap_without_commit_ = ShouldAckSwapWithoutCommit();
   if (begin_frame_source_) {
     // Frames acked without commit still feed the video capturer or an
     // unthrottled occluded window, so keep producing them while suspended.

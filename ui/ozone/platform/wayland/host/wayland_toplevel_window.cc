@@ -212,7 +212,6 @@ void WaylandToplevelWindow::Hide() {
             this, base::BindOnce(&WaylandToplevelWindow::OnDeferredHide,
                                  weak_ptr_factory_.GetWeakPtr()))) {
       hide_deferred_ = true;
-      frame_manager()->OnWindowVisibilityChanged();
       MaybeUpdateOcclusionState();
       return;
     }

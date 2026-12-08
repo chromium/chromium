@@ -1031,9 +1031,6 @@ TEST_F(WaylandFrameManagerTest, HideWithMultipleUnconfiguredPendingFrames) {
     window_->Show(/*inactive=*/false);
     ASSERT_TRUE(window_->IsVisible());
     ASSERT_FALSE(window_->received_configure_event());
-    // The fixture's frame manager is not the one owned by `window_`, so mirror
-    // the visibility notification the window sends to its own manager.
-    frame_manager_->OnWindowVisibilityChanged();
     ASSERT_EQ(0u, NumPendingFrames());
     ASSERT_EQ(0u, NumSubmittedFrames());
 
@@ -1111,9 +1108,6 @@ TEST_F(WaylandFrameManagerTest, AckSwapWithoutCommit_HiddenUnmappedWindow) {
   window_->Hide();
   ASSERT_FALSE(window_->received_configure_event());
   ASSERT_FALSE(window_->IsVisible());
-  // The fixture's frame manager is not the one owned by `window_`, so mirror
-  // the visibility notification the window sends to its own manager.
-  frame_manager_->OnWindowVisibilityChanged();
 
   const uint32_t surface_id = window_->root_surface()->get_surface_id();
   {
@@ -1168,9 +1162,6 @@ TEST_F(WaylandFrameManagerTest, AckSwapWithoutCommit_HiddenUnmappedWindow) {
     window_->Show(/*inactive=*/false);
     ASSERT_TRUE(window_->IsVisible());
     ASSERT_FALSE(window_->received_configure_event());
-    // The fixture's frame manager is not the one owned by `window_`, so mirror
-    // the visibility notification the window sends to its own manager.
-    frame_manager_->OnWindowVisibilityChanged();
     PostToServerAndWait([] {});
 
     EXPECT_CALL(mock_surface_gpu, OnSubmission(_, _, _)).Times(0);
@@ -1550,11 +1541,18 @@ TEST_F(WaylandFrameManagerTest,
   PostToServerAndWait([] {});
 }
 
-// Tests transitioning a video-captured window from hidden (never shown) to
-// shown/configured and back to hidden with wp_presentation enabled: swaps
-// commit normally while visible and resume acking without commit once hidden
-// again.
-TEST_F(WaylandFrameManagerTest, AckSwapWithoutCommit_HiddenToShownAndBack) {
+class AckSwapVisibilityTest
+    : public WaylandFrameManagerTest,
+      public ::testing::WithParamInterface<PlatformWindowType> {};
+
+// Tests transitioning a video-captured window (toplevel or bubble) from hidden
+// (never shown) to shown/configured and back to hidden with wp_presentation
+// enabled: swaps commit normally while visible and resume acking without commit
+// once hidden again.
+TEST_P(AckSwapVisibilityTest, HiddenToShownAndBack) {
+  const PlatformWindowType window_type = GetParam();
+  const bool is_bubble = window_type == PlatformWindowType::kBubble;
+
   PostToServerAndWait([](wl::TestWaylandServerThread* server) {
     ASSERT_TRUE(server->EnsureAndGetWpPresentation());
   });
@@ -1565,7 +1563,10 @@ TEST_F(WaylandFrameManagerTest, AckSwapWithoutCommit_HiddenToShownAndBack) {
       connection_.get());
   PlatformWindowInitProperties properties;
   properties.bounds = gfx::Rect(0, 0, kWidth, kHeight);
-  properties.type = PlatformWindowType::kWindow;
+  properties.type = window_type;
+  if (is_bubble) {
+    properties.parent_widget = window_->GetWidget();
+  }
   auto hidden_window = hidden_delegate.CreateWaylandWindow(
       connection_.get(), std::move(properties));
   ASSERT_TRUE(hidden_window);
@@ -1618,17 +1619,20 @@ TEST_F(WaylandFrameManagerTest, AckSwapWithoutCommit_HiddenToShownAndBack) {
           server->GetObject<wl::MockSurface>(surface_id));
     });
 
-    // Showing the window creates xdg_toplevel and stops acking without commit,
-    // so Frame 2 waits for the initial xdg_surface.configure before committing.
+    // Showing the window stops acking without commit. A toplevel waits for its
+    // initial xdg_surface.configure before committing; a bubble is configured
+    // immediately upon creating its subsurface.
     hidden_window->Show(/*inactive=*/false);
     ASSERT_TRUE(hidden_window->IsVisible());
-    ASSERT_FALSE(hidden_window->received_configure_event());
+    ASSERT_EQ(hidden_window->received_configure_event(), is_bubble);
     PostToServerAndWait([] {});
 
-    EXPECT_CALL(mock_surface_gpu, OnSubmission(_, _, _)).Times(0);
-    commit_frame(2u);
-    PostToServerAndWait([] {});
-    Mock::VerifyAndClearExpectations(&mock_surface_gpu);
+    if (!is_bubble) {
+      EXPECT_CALL(mock_surface_gpu, OnSubmission(_, _, _)).Times(0);
+      commit_frame(2u);
+      PostToServerAndWait([] {});
+      Mock::VerifyAndClearExpectations(&mock_surface_gpu);
+    }
 
     // Once configured, Frame 2 is committed normally to the Wayland surface.
     PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
@@ -1648,8 +1652,12 @@ TEST_F(WaylandFrameManagerTest, AckSwapWithoutCommit_HiddenToShownAndBack) {
                       2u, Property(&gfx::PresentationFeedback::failed, false)))
           .WillOnce(
               InvokeWithoutArgs(&presentation_loop, &base::RunLoop::Quit));
-      wl::ScopedWlArray states({XDG_TOPLEVEL_STATE_ACTIVATED});
-      SendConfigureEvent(surface_id, {kWidth, kHeight}, states);
+      if (is_bubble) {
+        commit_frame(2u);
+      } else {
+        wl::ScopedWlArray states({XDG_TOPLEVEL_STATE_ACTIVATED});
+        SendConfigureEvent(surface_id, {kWidth, kHeight}, states);
+      }
       submission_loop.Run();
       PostToServerAndWait([](wl::TestWaylandServerThread* server) {
         server->EnsureAndGetWpPresentation()->SendPresentationCallback();
@@ -1693,6 +1701,14 @@ TEST_F(WaylandFrameManagerTest, AckSwapWithoutCommit_HiddenToShownAndBack) {
   }
   PostToServerAndWait([] {});
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    AckSwapVisibilityTest,
+    ::testing::Values(PlatformWindowType::kWindow, PlatformWindowType::kBubble),
+    [](const ::testing::TestParamInfo<PlatformWindowType>& info) {
+      return info.param == PlatformWindowType::kBubble ? "Bubble" : "Toplevel";
+    });
 
 // Tests that the wl_output mode's refresh rate is used as the presentation
 // interval when wp_presentation reports refresh == 0 (e.g. with variable

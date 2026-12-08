@@ -8,7 +8,11 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
+#include "base/files/file.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_file.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/nix/xdg_util.h"
@@ -16,7 +20,11 @@
 #include "base/test/mock_callback.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "mojo/public/cpp/system/platform_handle.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/frame_data.h"
+#include "ui/ozone/platform/wayland/common/wayland_overlay_config.h"
+#include "ui/ozone/platform/wayland/host/wayland_buffer_manager_host.h"
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
 #include "ui/ozone/platform/wayland/host/wayland_pointer.h"
 #include "ui/ozone/platform/wayland/host/wayland_seat.h"
@@ -457,6 +465,80 @@ TEST_F(XdgActivationDeferredHideTest, DestroyWhileHideDeferred) {
 
   task_environment_.FastForwardBy(base::Milliseconds(600));
   SyncDisplay();
+}
+
+// Tests that a video-captured toplevel keeps committing frames while its hide
+// is deferred (the surface is still mapped), and stops committing once the
+// deferred hide completes and unmaps it.
+TEST_F(XdgActivationDeferredHideTest, VideoCaptureCommitsWhileHideDeferred) {
+  ASSERT_TRUE(connection_->buffer_manager_host());
+  buffer_manager_gpu_->Initialize(
+      connection_->buffer_manager_host()->BindInterface(), {},
+      ozone::mojom::WaylandBufferManagerCapabilities::New(
+          /*supports_dma_buf=*/false, /*supports_viewporter=*/true,
+          /*supports_acquire_fence=*/false, /*supports_overlays=*/true,
+          /*supports_single_pixel_buffer=*/true,
+          /*compositor_tone_maps_using_clli=*/false,
+          /*compositor_tone_maps_using_mdcv=*/false));
+
+  requestor_->SetVideoCapture();
+  ActivateTargetAndHideRequestor();
+  ASSERT_TRUE(IsRequestorMapped());
+
+  auto commit_shm_frame = [&](uint32_t buffer_id) {
+    base::FilePath temp_path;
+    ASSERT_TRUE(base::CreateTemporaryFile(&temp_path));
+    base::File file(temp_path, base::File::FLAG_READ | base::File::FLAG_WRITE |
+                                   base::File::FLAG_CREATE_ALWAYS);
+    base::DeleteFile(temp_path);
+    const size_t length = kDefaultBounds.width() * kDefaultBounds.height() * 4;
+    connection_->buffer_manager_host()->CreateShmBasedBuffer(
+        mojo::PlatformHandle(base::ScopedFD(file.TakePlatformFile())), length,
+        kDefaultBounds.size(), buffer_id);
+
+    wl::WaylandOverlayConfig config;
+    config.buffer_id = buffer_id;
+    config.bounds_rect = gfx::RectF(kDefaultBounds);
+    std::vector<wl::WaylandOverlayConfig> overlays;
+    overlays.push_back(std::move(config));
+    requestor_->CommitOverlays(buffer_id, gfx::FrameData(), overlays);
+  };
+
+  // While the hide is deferred, the surface stays mapped and configured, so
+  // swaps keep committing rather than being acked without commit.
+  PostToServerAndWait(
+      [requestor_id = requestor_id_](wl::TestWaylandServerThread* server) {
+        auto* mock_surface = server->GetObject<wl::MockSurface>(requestor_id);
+        ASSERT_TRUE(mock_surface);
+        mock_surface->AllowResettingFrameCallback();
+        EXPECT_CALL(*mock_surface, Attach(_, _, _)).Times(1);
+        EXPECT_CALL(*mock_surface, Commit()).Times(1);
+      });
+  commit_shm_frame(/*buffer_id=*/1u);
+  PostToServerAndWait(
+      [requestor_id = requestor_id_](wl::TestWaylandServerThread* server) {
+        ::testing::Mock::VerifyAndClearExpectations(
+            server->GetObject<wl::MockSurface>(requestor_id));
+      });
+
+  // Once the deferred hide finishes and unmaps the toplevel, frames are acked
+  // without committing.
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+  ASSERT_FALSE(IsRequestorMapped());
+
+  PostToServerAndWait(
+      [requestor_id = requestor_id_](wl::TestWaylandServerThread* server) {
+        auto* mock_surface = server->GetObject<wl::MockSurface>(requestor_id);
+        ASSERT_TRUE(mock_surface);
+        EXPECT_CALL(*mock_surface, Attach(_, _, _)).Times(0);
+        EXPECT_CALL(*mock_surface, Commit()).Times(0);
+      });
+  commit_shm_frame(/*buffer_id=*/2u);
+  PostToServerAndWait(
+      [requestor_id = requestor_id_](wl::TestWaylandServerThread* server) {
+        ::testing::Mock::VerifyAndClearExpectations(
+            server->GetObject<wl::MockSurface>(requestor_id));
+      });
 }
 
 // Tests that showing a new window automatically requests a token.

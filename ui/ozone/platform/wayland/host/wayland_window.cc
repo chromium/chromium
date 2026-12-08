@@ -499,7 +499,6 @@ void WaylandWindow::Show(bool inactive) {
   // Initially send the window geometry. After this, we only update window
   // geometry when the value in latched_state_ updates.
   SetWindowGeometry(latched_state_);
-  frame_manager_->OnWindowVisibilityChanged();
   frame_manager_->MaybeProcessPendingFrame();
 }
 
@@ -1197,11 +1196,6 @@ bool WaylandWindow::Initialize(PlatformWindowInitProperties properties) {
   root_surface_->ApplyPendingState();
 
   connection_->Flush();
-
-  // The window starts hidden with no shell role; evaluate swap acking once so
-  // frames recorded before the first Show() are not held for a configure
-  // event that cannot arrive. Not done in the ctor: IsVisible() is virtual.
-  frame_manager_->OnWindowVisibilityChanged();
 
   return true;
 }

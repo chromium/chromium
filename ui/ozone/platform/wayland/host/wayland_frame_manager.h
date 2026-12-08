@@ -137,7 +137,6 @@ class WaylandFrameManager {
   void ReleaseVideoCapture();
 
   void OnWindowSuspensionChanged();
-  void OnWindowVisibilityChanged();
 
   bool is_frame_callback_occluded() const { return frame_callback_occluded_; }
 
@@ -164,14 +163,18 @@ class WaylandFrameManager {
 
   void OnVideoCaptureUpdate();
 
-  // Checks if ACKs for swaps should be sent immediately instead of sending
-  // frames to wayland.
-  // This is done when window is SUSPENDED or hidden (unmapped) during video
-  // capture, when a visible window is SUSPENDED with
+  // Returns whether ACKs for swaps should be sent immediately instead of
+  // sending frames to wayland. This is true when the window is SUSPENDED during
+  // video capture, when a visible window is SUSPENDED with
   // --disable-backgrounding-occluded-windows, or when a hidden window has no
   // shell role (so no configure event can arrive), to ensure rendering
   // continues when compositors throttle occluded windows or the surface can
   // never commit.
+  bool ShouldAckSwapWithoutCommit() const;
+
+  // Updates `should_ack_swap_without_commit_` from
+  // ShouldAckSwapWithoutCommit(), updates the begin frame source, and
+  // reprocesses frames on a false -> true transition.
   void EvaluateShouldAckSwapWithoutCommit();
 
   // Checks if frames should be sent without setting frame callbacks. This is
