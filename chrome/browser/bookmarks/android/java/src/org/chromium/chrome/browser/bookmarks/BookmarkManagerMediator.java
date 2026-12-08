@@ -19,6 +19,7 @@ import android.view.View;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView.OnScrollListener;
@@ -645,9 +646,10 @@ class BookmarkManagerMediator
         }
 
         if (!mStateStack.isEmpty()) {
-            mStateStack.removeLast();
+            BookmarkUiState previousState = mStateStack.removeLast();
             if (!mStateStack.isEmpty()) {
                 setState(mStateStack.removeLast());
+                maybeRestoreClosedFolderFocus(previousState, getCurrentUiState());
                 return true;
             }
         }
@@ -693,6 +695,7 @@ class BookmarkManagerMediator
                 return;
             }
 
+            BookmarkUiState previousState = getCurrentUiState();
             String searchQuery =
                     url != null ? Uri.parse(url).getQueryParameter(QUERY_PARAM_SEARCH) : null;
 
@@ -707,6 +710,8 @@ class BookmarkManagerMediator
                 search(searchQuery);
             } else if (searchState != null) {
                 setState(searchState);
+            } else {
+                maybeRestoreClosedFolderFocus(previousState, getCurrentUiState());
             }
         } else {
             mInitialUrl = url;
@@ -810,8 +815,51 @@ class BookmarkManagerMediator
     @Override
     public void openFolder(BookmarkId folder) {
         RecordUserAction.record("MobileBookmarkManagerOpenFolder");
+        BookmarkUiState previousState = getCurrentUiState();
         setState(BookmarkUiState.createFolderState(folder, mBookmarkModel));
         mRecyclerView.scrollToPosition(0);
+        maybeRestoreClosedFolderFocus(previousState, getCurrentUiState());
+    }
+
+    private void maybeRestoreClosedFolderFocus(
+            @Nullable BookmarkUiState previousState, @Nullable BookmarkUiState newState) {
+        if (mRecyclerView.isInTouchMode()
+                || previousState == null
+                || newState == null
+                || previousState.mUiMode != BookmarkUiMode.FOLDER
+                || newState.mUiMode != BookmarkUiMode.FOLDER
+                || previousState.mFolder == null
+                || newState.mFolder == null) {
+            return;
+        }
+        BookmarkItem previousFolder = mBookmarkModel.getBookmarkById(previousState.mFolder);
+        if (previousFolder != null && newState.mFolder.equals(previousFolder.getParentId())) {
+            restoreFolderFocus(previousFolder.getId(), newState.mFolder);
+        }
+    }
+
+    private void restoreFolderFocus(BookmarkId folder, BookmarkId parent) {
+        int position = getPositionForBookmark(folder);
+        if (position < 0) return;
+
+        mRecyclerView.scrollToPosition(position);
+        OneShotPreDrawListener.add(
+                mRecyclerView,
+                mCallbackController.makeCancelable(
+                        () -> focusRestoredFolder(folder, parent, position)));
+    }
+
+    private void focusRestoredFolder(BookmarkId folder, BookmarkId parent, int position) {
+        if (mRecyclerView.isInTouchMode()
+                || getCurrentUiMode() != BookmarkUiMode.FOLDER
+                || !parent.equals(getCurrentFolderId())
+                || position != getPositionForBookmark(folder)) {
+            return;
+        }
+        RecyclerView.ViewHolder holder = mRecyclerView.findViewHolderForAdapterPosition(position);
+        if (holder != null) {
+            holder.itemView.requestFocus();
+        }
     }
 
     @Override

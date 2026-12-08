@@ -308,6 +308,7 @@ public class BookmarkManagerMediatorTest {
     private Activity mActivity;
     private TestSelectableListLayout mSelectableListLayout;
     private RecyclerView mRecyclerView;
+    private Boolean mInTouchModeOverride;
     private LinearLayoutManager mLayoutManager;
     private BookmarkManagerMediator mMediator;
     private DragReorderableRecyclerViewAdapter mDragReorderableRecyclerViewAdapter;
@@ -551,7 +552,15 @@ public class BookmarkManagerMediatorTest {
 
         // Setup SelectableListLayout and RecyclerView.
         mSelectableListLayout = new TestSelectableListLayout(mActivity);
-        mRecyclerView = new RecyclerView(mActivity);
+        mRecyclerView =
+                new RecyclerView(mActivity) {
+                    @Override
+                    public boolean isInTouchMode() {
+                        return mInTouchModeOverride != null
+                                ? mInTouchModeOverride
+                                : super.isInTouchMode();
+                    }
+                };
         mLayoutManager = spy(new LinearLayoutManager(mActivity));
         mRecyclerView.setLayoutManager(mLayoutManager);
         mActivity.setContentView(mRecyclerView);
@@ -2799,6 +2808,116 @@ public class BookmarkManagerMediatorTest {
 
         verify(mLayoutManager, never()).scrollToPosition(anyInt());
         assertFalse(mRecyclerView.hasFocus());
+    }
+
+    @Test
+    public void testOpenFolder_keyboardNavigateUp_restoresFocusToClosedFolder() {
+        mInTouchModeOverride = false;
+        try {
+            finishLoading();
+            mMediator.openFolder(mFolderId1);
+            mMediator.openFolder(mFolderId2);
+            clearInvocations(mLayoutManager);
+
+            mMediator.openFolder(mFolderId1);
+
+            int expectedPosition = mMediator.getPositionForBookmark(mFolderId2);
+            assertTrue(expectedPosition >= 0);
+            verify(mLayoutManager).scrollToPosition(expectedPosition);
+
+            layoutRecyclerView();
+            mRecyclerView.getViewTreeObserver().dispatchOnPreDraw();
+
+            assertTrue(
+                    mRecyclerView
+                            .findViewHolderForAdapterPosition(expectedPosition)
+                            .itemView
+                            .isFocused());
+        } finally {
+            mInTouchModeOverride = null;
+        }
+    }
+
+    @Test
+    public void testOpenFolder_touchNavigateUp_doesNotRequestFolderFocus() {
+        mInTouchModeOverride = true;
+        try {
+            finishLoading();
+            mMediator.openFolder(mFolderId1);
+            mMediator.openFolder(mFolderId2);
+            clearInvocations(mLayoutManager);
+
+            mMediator.openFolder(mFolderId1);
+            layoutRecyclerView();
+            mRecyclerView.getViewTreeObserver().dispatchOnPreDraw();
+
+            verify(mLayoutManager).scrollToPosition(0);
+            int folderPosition = mMediator.getPositionForBookmark(mFolderId2);
+            assertTrue(folderPosition >= 0);
+            assertFalse(
+                    mRecyclerView
+                            .findViewHolderForAdapterPosition(folderPosition)
+                            .itemView
+                            .isFocused());
+        } finally {
+            mInTouchModeOverride = null;
+        }
+    }
+
+    @Test
+    public void testOnBackPressed_keyboardNavigateUp_restoresFocusToClosedFolder() {
+        mInTouchModeOverride = false;
+        try {
+            finishLoading();
+            mMediator.openFolder(mFolderId1);
+            mMediator.openFolder(mFolderId2);
+            clearInvocations(mLayoutManager);
+
+            assertTrue(mMediator.onBackPressed());
+
+            int expectedPosition = mMediator.getPositionForBookmark(mFolderId2);
+            assertTrue(expectedPosition >= 0);
+            verify(mLayoutManager).scrollToPosition(expectedPosition);
+
+            layoutRecyclerView();
+            mRecyclerView.getViewTreeObserver().dispatchOnPreDraw();
+
+            assertTrue(
+                    mRecyclerView
+                            .findViewHolderForAdapterPosition(expectedPosition)
+                            .itemView
+                            .isFocused());
+        } finally {
+            mInTouchModeOverride = null;
+        }
+    }
+
+    @Test
+    public void testUpdateForUrl_keyboardNavigateUp_restoresFocusToClosedFolder() {
+        mInTouchModeOverride = false;
+        try {
+            finishLoading();
+            mMediator.openFolder(mFolderId1);
+            mMediator.openFolder(mFolderId2);
+            clearInvocations(mLayoutManager);
+
+            mMediator.updateForUrl(BookmarkUiState.createFolderUrl(mFolderId1).toString());
+
+            int expectedPosition = mMediator.getPositionForBookmark(mFolderId2);
+            assertTrue(expectedPosition >= 0);
+            verify(mLayoutManager).scrollToPosition(expectedPosition);
+
+            layoutRecyclerView();
+            mRecyclerView.getViewTreeObserver().dispatchOnPreDraw();
+
+            assertTrue(
+                    mRecyclerView
+                            .findViewHolderForAdapterPosition(expectedPosition)
+                            .itemView
+                            .isFocused());
+        } finally {
+            mInTouchModeOverride = null;
+        }
     }
 
     @Test
