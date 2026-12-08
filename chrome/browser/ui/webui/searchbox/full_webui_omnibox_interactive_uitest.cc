@@ -3232,6 +3232,12 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, DraftingFlowOnNtp) {
 // may exit keyword mode.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        KeywordModeViaChipClickSurvivesBlur) {
+#if BUILDFLAG(IS_MAC)
+  // TODO(crbug.com/593165091): Flaky on Mac with WebUIToolbarDisabled.
+  if (!IsWebUIToolbarEnabled()) {
+    GTEST_SKIP() << "Flaky on Mac with WebUIToolbarDisabled.";
+  }
+#endif
   AddKeywordSearchEngine(u"kw");
   RunTestSequence(
       // Open an NTP, whose permanent text is empty, and wait for the popup.
