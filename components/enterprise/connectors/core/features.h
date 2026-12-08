@@ -102,6 +102,13 @@ BASE_DECLARE_FEATURE(kEnterpriseGlicActorAttribution);
 // visible when the message is long and showing the company logo.
 BASE_DECLARE_FEATURE(kEnterpriseCustomMessageImprovements);
 
+// Controls whether the active content area account of a Google web page is
+// taken from the page's `og-profile-acct` meta tag for content analysis
+// requests, Data Controls and their reporting events, instead of being inferred
+// from the tab URL and the Gaia cookie jar. When disabled, or when the meta tag
+// is missing or invalid, the URL-based heuristic is used.
+BASE_DECLARE_FEATURE(kEnterpriseActiveAccountMetaTag);
+
 }  // namespace enterprise_connectors
 
 #endif  // COMPONENTS_ENTERPRISE_CONNECTORS_CORE_FEATURES_H_

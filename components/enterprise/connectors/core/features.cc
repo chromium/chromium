@@ -106,4 +106,7 @@ BASE_FEATURE(kEnterpriseGlicActorAttribution,
 BASE_FEATURE(kEnterpriseCustomMessageImprovements,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kEnterpriseActiveAccountMetaTag,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace enterprise_connectors
