@@ -4701,9 +4701,8 @@ CSSIdentifierValue* ConsumeAnimationTriggerBehavior(
     CSSParserTokenStream& stream,
     const CSSParserContext& context) {
   return ConsumeIdent<CSSValueID::kPlay, CSSValueID::kPause, CSSValueID::kReset,
-                      CSSValueID::kPlayOnce, CSSValueID::kPlayAlternate,
-                      CSSValueID::kPlayForwards, CSSValueID::kPlayBackwards,
-                      CSSValueID::kPlayPause, CSSValueID::kReplay,
+                      CSSValueID::kPlayOnce, CSSValueID::kPlayForwards,
+                      CSSValueID::kPlayBackwards, CSSValueID::kReplay,
                       CSSValueID::kNone>(stream);
 }
 
