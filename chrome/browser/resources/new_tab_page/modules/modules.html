@@ -5,7 +5,8 @@ ${this.widgetPlatformEnabled_ ? html`
       .containerWidth="${this.containerWidth}"
       @disable-module="${this.onDisableModule_}"
       @dismiss-module-element="${this.onDismissModuleElement_}"
-      @dismiss-module-instance="${this.onDismissModuleInstance_}">
+      @dismiss-module-instance="${this.onDismissModuleInstance_}"
+      @widget-order-changed="${this.onWidgetOrderChanged_}">
   </ntp-widget-platform>
 ` : html`
   <div id="container">
