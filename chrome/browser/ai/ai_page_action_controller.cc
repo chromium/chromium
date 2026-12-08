@@ -206,7 +206,18 @@ void AIPageActionController::OnModelSessionCreated(OnDeviceBaseModel base_model,
   page_action_controller->Show(kActionOnDeviceAi);
   page_action_controller->ShowSuggestionChip(kActionOnDeviceAi,
                                              {.should_announce_chip = true});
-  // TODO(crbug.com/585269149): Defer chip timer until `tab` is active.
+  // Start the collapse timer once the chip is visible on the active tab.
+  if (tab->IsActivated()) {
+    StartChipCollapseTimer(tab);
+  } else {
+    tab_activated_subscription_ = tab->RegisterDidActivate(
+        base::BindRepeating(&AIPageActionController::StartChipCollapseTimer,
+                            base::Unretained(this)));
+  }
+}
+
+void AIPageActionController::StartChipCollapseTimer(tabs::TabInterface* tab) {
+  tab_activated_subscription_ = {};
   constexpr base::TimeDelta kChipVisibleDuration = base::Seconds(12);
   chip_collapse_timer_.Start(
       FROM_HERE, kChipVisibleDuration,

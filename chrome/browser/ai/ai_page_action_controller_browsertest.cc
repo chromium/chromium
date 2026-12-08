@@ -260,8 +260,11 @@ IN_PROC_BROWSER_TEST_F(AIPageActionControllerBrowserTest,
   controller().OnModelInstalled(OnDeviceBaseModel::kGemma4);
   controller().OnModelSessionCreated(OnDeviceBaseModel::kGemma4, tab0);
   EXPECT_FALSE(chip().GetVisible());
+  // The collapse timer waits until the chip's tab is active.
+  EXPECT_FALSE(controller().IsChipCollapseTimerRunningForTesting());
 
   browser()->GetTabStripModel()->ActivateTabAt(0);
+  EXPECT_TRUE(controller().IsChipCollapseTimerRunningForTesting());
   EXPECT_TRUE(IsExpandedChipShowing());
   ASSERT_TRUE(ClickChip());
   CloseBubble();

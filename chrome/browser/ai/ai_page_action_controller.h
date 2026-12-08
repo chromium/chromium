@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_AI_AI_PAGE_ACTION_CONTROLLER_H_
 #define CHROME_BROWSER_AI_AI_PAGE_ACTION_CONTROLLER_H_
 
+#include "base/callback_list.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
@@ -59,11 +60,19 @@ class AIPageActionController
   // Shows the bubble anchored to the omnibox chip or icon.
   void ShowBubble(actions::ActionItem* action_item);
 
+  bool IsChipCollapseTimerRunningForTesting() const {
+    return chip_collapse_timer_.IsRunning();
+  }
+
  private:
+  // Collapses the chip on `tab` after it has been visible for a while.
+  void StartChipCollapseTimer(tabs::TabInterface* tab);
+
   const raw_ref<BrowserWindowInterface> browser_;
   raw_ptr<PrefService> local_state_ = nullptr;
   raw_ptr<optimization_guide::OnDeviceModelControl> model_control_ = nullptr;
   base::OneShotTimer chip_collapse_timer_;
+  base::CallbackListSubscription tab_activated_subscription_;
   base::ScopedObservation<optimization_guide::OnDeviceModelControl,
                           optimization_guide::OnDeviceModelControl::Observer>
       observation_{this};
