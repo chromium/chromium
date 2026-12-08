@@ -32,6 +32,7 @@
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/fake_tool_request.h"
+#include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/constants.h"
@@ -514,6 +515,24 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<AllowedControlsCase>& info) {
       return std::string(info.param.name);
     });
+
+TEST_F(ActorTaskUiModelImplTest, TakeOverNotOfferedAfterTabRemovedFromTask) {
+  ActorTask& task = CreateRunningTask();
+  tabs::MockTabInterface& tab = AddTab(task);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+  ASSERT_TRUE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
+
+  // The tab is still alive, as when a close tool detaches it before closing.
+  task.RemoveTab(tab.GetHandle());
+  EXPECT_FALSE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
+  EXPECT_EQ(model().GetTask(id)->actor_surface_handle,
+            ActorSurfaceHandle::From(tab.GetHandle()));
+
+  model().TakeOver(id);
+  RunPostedTasks();
+  EXPECT_EQ(task.GetState(), State::kReflecting);
+  EXPECT_FALSE(task.IsTakenOver());
+}
 
 TEST_F(ActorTaskUiModelImplTest, OffersTakeOverOnlyForTaskWithTab) {
   ActorTask& without_tab = CreateRunningTask();

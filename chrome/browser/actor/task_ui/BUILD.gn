@@ -19,7 +19,7 @@ source_set("task_ui") {
   ]
   public_deps = [
     "//base",
-    "//chrome/browser/actor",
+    "//components/actor/core:actor_surface",
     "//components/actor/core:task_id",
   ]
 }

@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -136,8 +137,10 @@ Controls GetAllowedControls(Lifecycle lifecycle,
     case Lifecycle::kCancelled:
       return {};
   }
-  // `TakeOver()` brings the task's tab to the front, so it needs a tab.
-  if (!actor_surface_handle.GetTabHandle().Get()) {
+  // `TakeOver()` brings the task's tab to the front, so the task must still
+  // own the surface and it must back a live tab.
+  if (!task.HasActorSurface(actor_surface_handle) ||
+      !actor_surface_handle.GetTabHandle().Get()) {
     controls.Remove(Control::kTakeOver);
   }
   return controls;
@@ -245,7 +248,7 @@ void ActorTaskUiModelImpl::OnTaskStateChanged(ActorTask& task) {
   }
   auto [task_view, changed] = CreateOrUpdateTaskView(task);
   if (changed) {
-    observers_.Notify(&Observer::OnTaskUpdated, *task_view);
+    NotifyTaskUpdated(*task_view);
   }
 }
 
@@ -258,7 +261,7 @@ void ActorTaskUiModelImpl::OnTaskStepProgressChanged(
     return;
   }
   task_view->worklog.emplace_back(base::Time::Now(), step_progress);
-  observers_.Notify(&Observer::OnTaskUpdated, *task_view);
+  NotifyTaskUpdated(*task_view);
 }
 
 void ActorTaskUiModelImpl::OnTaskActorSurfacesChanged(ActorTask& task) {
@@ -271,7 +274,7 @@ void ActorTaskUiModelImpl::OnTaskActorSurfacesChanged(ActorTask& task) {
   TaskView* task_view = CreateOrUpdateTaskView(task).first;
   // Notify even if the view looks unchanged: a headless actor surface that
   // moves into a tab keeps its handle, but `GetTabHandle()` changes.
-  observers_.Notify(&Observer::OnTaskUpdated, *task_view);
+  NotifyTaskUpdated(*task_view);
 }
 
 ActorTaskUiModel::TaskView* ActorTaskUiModelImpl::FindTaskView(TaskId task_id) {
@@ -287,10 +290,8 @@ std::pair<ActorTaskUiModel::TaskView*, bool>
 ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   TaskView* task_view = FindTaskView(task.id());
-  std::optional<TaskView> old_task_view;
-  if (task_view) {
-    old_task_view = *task_view;
-  } else {
+  const bool is_new_task = !task_view;
+  if (is_new_task) {
     const TaskUiId id = task_ui_id_generator_.GenerateNextId();
     task_id_to_task_ui_id_.emplace(task.id(), id);
     auto [it, inserted] = tasks_.try_emplace(id);
@@ -300,15 +301,31 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
     task_view->actor_task_id = task.id();
     task_view->start_time = base::Time::Now();
   }
-  task_view->lifecycle = GetLifecycle(task);
-  task_view->user_request.reset();
-  if (task_view->lifecycle == Lifecycle::kNeedsUser) {
-    task_view->user_request = UserRequest{.kind = GetUserRequestKind(task)};
+  const Lifecycle lifecycle = GetLifecycle(task);
+  std::optional<UserRequest> user_request;
+  if (lifecycle == Lifecycle::kNeedsUser) {
+    user_request = UserRequest{.kind = GetUserRequestKind(task)};
   }
-  task_view->actor_surface_handle = task.GetLastActuatedActorSurface();
-  task_view->allowed_controls = GetAllowedControls(
-      task_view->lifecycle, task, task_view->actor_surface_handle);
-  return {task_view, !old_task_view || *old_task_view != *task_view};
+  const ActorSurfaceHandle actor_surface_handle =
+      task.GetLastActuatedActorSurface();
+  const Controls allowed_controls =
+      GetAllowedControls(lifecycle, task, actor_surface_handle);
+  const bool changed =
+      is_new_task ||
+      std::tie(task_view->lifecycle, task_view->user_request,
+               task_view->actor_surface_handle, task_view->allowed_controls) !=
+          std::tie(lifecycle, user_request, actor_surface_handle,
+                   allowed_controls);
+  task_view->lifecycle = lifecycle;
+  task_view->user_request = std::move(user_request);
+  task_view->actor_surface_handle = actor_surface_handle;
+  task_view->allowed_controls = allowed_controls;
+  return {task_view, changed};
+}
+
+void ActorTaskUiModelImpl::NotifyTaskUpdated(TaskView snapshot) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.Notify(&Observer::OnTaskUpdated, snapshot);
 }
 
 void ActorTaskUiModelImpl::PostControl(TaskUiId id, Control control) {
@@ -341,7 +358,7 @@ void ActorTaskUiModelImpl::RunControl(TaskUiId id, Control control) {
   auto [task_view, changed] = CreateOrUpdateTaskView(*task);
   if (!task_view->allowed_controls.Has(control)) {
     if (changed) {
-      observers_.Notify(&Observer::OnTaskUpdated, *task_view);
+      NotifyTaskUpdated(*task_view);
     }
     return;
   }
@@ -357,8 +374,9 @@ void ActorTaskUiModelImpl::RunControl(TaskUiId id, Control control) {
       // Read before `TakeOver()`, whose state change updates `task_view`.
       const ActorSurfaceHandle actor_surface_handle =
           task_view->actor_surface_handle;
-      // `kTakeOver` is allowed only for a task with a tab, and the view was
-      // just refreshed from the task.
+      // `kTakeOver` is allowed only for a live tab the task still owns, and
+      // the view was just refreshed from the task.
+      CHECK(task->HasActorSurface(actor_surface_handle));
       CHECK(actor_surface_handle.GetTabHandle().Get());
       task->TakeOver();
       ActivateTab(actor_surface_handle);

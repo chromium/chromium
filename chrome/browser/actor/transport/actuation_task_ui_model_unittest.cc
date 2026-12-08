@@ -7,6 +7,8 @@
 // the handler that `ChromeActuationTransportHandlerFactory` creates, and checks
 // the `TaskView`s that `ActorKeyedService::GetActorTaskUiModel()` lists.
 
+#include <cstddef>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -19,6 +21,7 @@
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/types/expected.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
@@ -33,6 +36,7 @@
 #include "components/stream_transport/public/transport_session.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/protobuf/src/google/protobuf/message_lite.h"
 
 namespace actor {
 namespace {
@@ -41,8 +45,6 @@ using Control = ActorTaskUiModel::Control;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using TaskView = ActorTaskUiModel::TaskView;
 using UserRequest = ActorTaskUiModel::UserRequest;
-
-constexpr char kServerTaskId[] = "server-task-1";
 
 // Records the upstream messages that the handler sends to the server.
 class FakeTransportSession : public stream_transport::TransportSession {
@@ -141,9 +143,10 @@ class ActuationTaskUiModelTest : public testing::Test {
 
  protected:
   // Sends `payload` from the server and returns the handler's reply, waiting
-  // for it if the handler replies asynchronously, as it does for ResumeTask.
+  // for it if the handler replies asynchronously, as it does for `ResumeTask`.
   const proto::BrowserToServerPayload& SendFromServer(
       proto::ServerToBrowserPayload payload) {
+    static constexpr char kServerTaskId[] = "server-task-1";
     payload.set_task_id(kServerTaskId);
     payload.set_request_id(
         base::StrCat({"req_", base::NumberToString(++request_count_)}));
@@ -165,7 +168,8 @@ class ActuationTaskUiModelTest : public testing::Test {
     const proto::BrowserToServerPayload& reply =
         SendFromServer(std::move(payload));
     EXPECT_EQ(reply.start_task().status(), proto::StartTaskResponse::STATUS_OK);
-    const auto active_tasks = actor_keyed_service_->GetActiveTasks();
+    const std::map<TaskId, const ActorTask*> active_tasks =
+        actor_keyed_service_->GetActiveTasks();
     EXPECT_EQ(active_tasks.size(), 1u);
     return active_tasks.empty() ? TaskId() : active_tasks.begin()->first;
   }
@@ -192,7 +196,7 @@ class ActuationTaskUiModelTest : public testing::Test {
   }
 
   // The only task the model lists.
-  TaskView GetOnlyTask() {
+  TaskView GetOnlyTask() const {
     std::vector<TaskView> tasks = model_->GetTasks();
     EXPECT_EQ(tasks.size(), 1u);
     return tasks.empty() ? TaskView() : tasks.front();
@@ -223,9 +227,9 @@ TEST_F(ActuationTaskUiModelTest, StartTaskListsStartingTask) {
             ActorTaskUiModel::Controls({Control::kStop}));
 }
 
-// The adapter treats every pause reason except USER_REQUESTED as a pause by the
-// actor, which hands the page to the user. A new task may move straight from
-// `kCreated` to `kPausedByActor`.
+// The adapter treats every pause reason except `USER_REQUESTED` as a pause by
+// the actor, which hands the page to the user. A new task may move straight
+// from `kCreated` to `kPausedByActor`.
 TEST_F(ActuationTaskUiModelTest, PauseFromActorAsksUserToActOnPage) {
   StartTask();
 

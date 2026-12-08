@@ -80,6 +80,9 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
   // Creates the view of `task`, or updates it from `task`. Returns the view,
   // and whether it is new or changed.
   std::pair<TaskView*, bool> CreateOrUpdateTaskView(const ActorTask& task);
+  // Notifies observers of `snapshot` by value so an observer cannot see a
+  // mutated or dangling reference into `tasks_`.
+  void NotifyTaskUpdated(TaskView snapshot);
 
   // Posts a task to run `control` on `id` if currently allowed.
   void PostControl(TaskUiId id, Control control);
