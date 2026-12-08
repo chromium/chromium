@@ -3,6 +3,8 @@
 <translationbundle lang="ta">
 <translation id="1149198577555059081">தேடுங்கள் அல்லது URLலை உள்ளிடுங்கள்</translation>
 <translation id="1324575488877808473">Chromeமைத் திறந்து நீங்கள் அதிகம் பார்த்த தளங்களை இங்கே பாருங்கள்.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> முடிந்தது</translation>
+<translation id="1733575483418126769">Chromeமிற்கு வரவேற்கிறோம்</translation>
 <translation id="1861587787412926934">இயல்பு</translation>
 <translation id="2378341468609349249">கடவுச்சொற்களைத் தேடுங்கள்</translation>
 <translation id="2513892053093488070">குரல் மூலம் தேடலாம்</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome டைனோசர் கேம்</translation>
 <translation id="2922313168575194078">Google Password Managerரில் நீங்கள் சேமித்த கடவுச்சொற்களைப் பாதுகாப்பாகத் தேடலாம்</translation>
 <translation id="302608144225178783">முகப்புத் திரையிலிருந்தே Chrome டைனோசர் கேமிற்குச் செல்லலாம்.</translation>
+<translation id="3225461661985537006">புக்மார்க்குகள் மற்றும் பலவற்றைப் பெற உள்நுழையுங்கள்</translation>
 <translation id="3296938369177810197">குரல் தேடல்</translation>
 <translation id="3464120926993669599">மறைநிலைத் தேடல்</translation>
 <translation id="3501428580460217920">Chromeமில் புதிய மறைநிலைப் பக்கத்தில் தேடலாம் அல்லது வழிசெலுத்தலாம்.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">உங்கள் குரலைப் பயன்படுத்தி Chromeமில் தேடலாம்.</translation>
 <translation id="405442954313519726">புதிய தாவலிலும் மறைநிலைப் பயன்முறையிலும் உங்கள் குரல்/QR குறியீடு மூலம் தேடலாம் அல்லது வழிசெலுத்தலாம்.</translation>
 <translation id="4557098988773644458">Chrome டைனோசர் கேமிற்குச் செல்லும்</translation>
+<translation id="4577530973874109012">Chromeமின் சிறந்த அம்சங்களைப் பெற அமைவை நிறைவுசெய்யுங்கள்</translation>
 <translation id="4678859075583681103">iPhone முகப்புப்பக்கத்தில் இருந்தே புதிதாகத் தேடலாம் அல்லது நீங்கள் அடிக்கடி பார்க்கும் தளங்களைத் திறக்கலாம்.</translation>
 <translation id="4962772945748414465">WEBSITE_PLACEHOLDER ஐத் திறக்கும்</translation>
 <translation id="5234725349196694896">உங்களுக்கு விருப்பமான தேடல் இன்ஜின் மூலம் Chromeமில் தேடலாம்.</translation>
 <translation id="5277852985315196237">தேடுக அல்லது URLலை உள்ளிடுக</translation>
 <translation id="529497070985873480">Chrome டைனோசர்</translation>
 <translation id="5325847452011598583">கணக்கு இல்லை</translation>
+<translation id="5663795073875845683">பக்கங்களையும் பதிவுகளையும் சாதனங்கள் முழுவதிலும் அணுகுங்கள்</translation>
 <translation id="5683557219437283801">குரல் தேடல்</translation>
 <translation id="6022659036123304283">Chromeமை உங்களுடையதாக்குங்கள்</translation>
 <translation id="6179961764474023795">விரைவுச் செயல்பாடுகள்</translation>
@@ -41,11 +46,14 @@
 URLலை உள்ளிடுக</translation>
 <translation id="7317302007099170473">QR குறியீட்டை ஸ்கேன் செய்யும்</translation>
 <translation id="744668050028871192">தேடும்</translation>
+<translation id="7716555760202003175">கிட்டத்தட்ட முடிந்துவிட்டது!</translation>
 <translation id="7730705312376865830">Chrome ஷார்ட்கட்கள்</translation>
 <translation id="8104498668011127805">Chrome டைனோசர் கேமிற்குச் செல்லும்</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">மறைநிலைப் பக்கத்தில் தேடலாம்</translation>
 <translation id="8310150944719146950">கணக்கு</translation>
+<translation id="8450805861012624275">Chromeமில் அதிகப் பலன்களைப் பெற இன்னும் ஒரு படியை நிறைவுசெய்யுங்கள்</translation>
+<translation id="8545037963906753110">Chrome அமைவின் செயல்நிலை</translation>
 <translation id="8564942608461410346">உங்களுக்கு விருப்பமான தேடல் இன்ஜினைப் பயன்படுத்தி Chromeமில் தேடலாம்.</translation>
 <translation id="8858765528951093286">விட்ஜெட்டில் பயன்படுத்தப்பட்ட கணக்கு அகற்றப்பட்டது. வேறொரு கணக்கைத் தேர்ந்தெடுக்க, விட்ஜெட்டைத் திருத்து என்பதைத் தட்டவும்.</translation>
 <translation id="9175676375569833962">கடவுச்சொற்களை

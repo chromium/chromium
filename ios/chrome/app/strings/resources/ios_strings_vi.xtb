@@ -1012,6 +1012,7 @@
 <translation id="417273154673973994">{count,plural, =1{Đã đóng và lưu 1 nhóm thẻ}other{Đã đóng và lưu {count} nhóm thẻ}}</translation>
 <translation id="4180726336228139707">Chỉ trên thiết bị này</translation>
 <translation id="4181841719683918333">Ngôn ngữ</translation>
+<translation id="4182186201916145900">Nếu bạn đóng thẻ này, tác vụ đang thực hiện sẽ kết thúc. Để tiếp tục thực hiện tác vụ này trong khi bạn truy cập các trang web khác, hãy mở một thẻ mới.</translation>
 <translation id="4183350924949589798">Bạn muốn tăng cường bảo mật?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} mật khẩu yếu}other{{count} mật khẩu yếu}}</translation>
 <translation id="4196758674971560031">Các nhóm thẻ bạn đã tạo sẽ được lưu trong mục nhóm thẻ và cập nhật trên các thiết bị của bạn.</translation>
@@ -2061,6 +2062,7 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="741204030948306876">Có, tôi đồng ý</translation>
 <translation id="7419565702166471774">Luôn sử dụng kết nối bảo mật</translation>
 <translation id="7423098979219808738">Hỏi trước</translation>
+<translation id="7424722281312397605">Kết thúc tác vụ này</translation>
 <translation id="7425053386765766120">Thêm phương thức thanh toán…</translation>
 <translation id="7425346204213733349">Các thay đổi đối với dấu trang, lịch sử, mật khẩu và các tùy chọn cài đặt khác sẽ không đồng bộ hóa với Tài khoản Google của bạn nữa. Tuy nhiên, dữ liệu hiện có của bạn sẽ vẫn được lưu trữ trong tài khoản Google của bạn.</translation>
 <translation id="742664698522525515">Giữ lại nhóm này?</translation>
@@ -2703,6 +2705,7 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="973788791897303708">Nhóm thẻ này đã đầy</translation>
 <translation id="981498610235328462">Tổ chức của bạn chỉ cho phép bạn đăng nhập bằng một số tài khoản nhất định. Các tài khoản không được phép sẽ bị ẩn.</translation>
 <translation id="984275831282074731">Phương thức thanh toán</translation>
+<translation id="98469283110283864">Đóng thẻ và kết thúc tác vụ?</translation>
 <translation id="985379595344853742">Đóng tất cả các thẻ ẩn danh</translation>
 <translation id="988141524645182168">Thiết bị khác</translation>
 <translation id="994184244350700431">Trong Google Wallet của tài khoản <ph name="USER_EMAIL" /></translation>

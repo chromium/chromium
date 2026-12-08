@@ -404,6 +404,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="144518587530125858">Không thể tải '<ph name="IMAGE_PATH" />' cho chủ đề.</translation>
 <translation id="1447895950459090752">Thẻ xem trước khi di chuột qua thẻ</translation>
 <translation id="1450484535522155181">Mở hồ sơ khách</translation>
+<translation id="1450831951450934841">Tìm hiểu thêm về tính năng tự động duyệt web của Gemini Enterprise</translation>
 <translation id="1451375123200651445">Trang web, Tệp đơn</translation>
 <translation id="1452651021404174820">Chọn một thiết bị</translation>
 <translation id="1453561711872398978">Gửi <ph name="BEGIN_LINK" />
@@ -1147,6 +1148,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2241634353105152135">Chỉ một lần</translation>
 <translation id="2242687258748107519">Thông tin tệp</translation>
 <translation id="2243452222143104807">Thẻ không hoạt động</translation>
+<translation id="2243830411213202683">Nội dung trên trang và các URL mà Gemini Enterprise sử dụng trong quá trình thực hiện tác vụ sẽ được chia sẻ với Google và có thể được xem xét để đảm bảo an toàn.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Tự động đổi mật khẩu</translation>
 <translation id="2246549592927364792">Lấy nội dung mô tả hình ảnh từ Google?</translation>
@@ -3357,6 +3359,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4610022258080608778">Phím tắt chỉnh sửa lựa chọn</translation>
 <translation id="4610493438923139095">Không đáng tin cậy</translation>
 <translation id="4610637590575890427">Có phải ý bạn là chuyển đến <ph name="SITE" /> không?</translation>
+<translation id="4611391350618233018">Gemini Enterprise sử dụng tính năng tự động duyệt web để hoạt động trong các thẻ của bạn và hoàn thành những tác vụ bạn giao. <ph name="LINK_BEGIN" />Tìm hiểu thêm<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Kéo và thả tệp vào đây</translation>
 <translation id="461613135510474570">Câu</translation>
 <translation id="4617001782309103936">Quá ngắn</translation>
@@ -3723,6 +3726,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4994754230098574403">Đang thiết lập</translation>
 <translation id="4995676741161760215">Bật, tiện ích đã bật</translation>
 <translation id="4997086284911172121">Không có kết nối Internet.</translation>
+<translation id="4999850761179946438">Hỏi Gemini về hình ảnh này</translation>
 <translation id="5001526427543320409">Cookie của bên thứ ba</translation>
 <translation id="5003993274120026347">Câu tiếp theo</translation>
 <translation id="5005498671520578047">Sao chép mật khẩu</translation>
@@ -5633,6 +5637,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7130680050151101667">Không hiện thẻ này</translation>
 <translation id="7131040479572660648">Đọc dữ liệu của bạn trên <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> và <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Thêm tran&amp;g...</translation>
+<translation id="7133176876277573225">Gemini Enterprise có thể giúp bạn di chuyển trên các trang web, điền biểu mẫu hoặc thực hiện các tác vụ khác mà bạn giao.</translation>
 <translation id="7134227297966612037">Hỏi về trang này</translation>
 <translation id="7134951043985383439">Đã tải xuống một tệp nguy hiểm</translation>
 <translation id="7135729336746831607">Bạn muốn bật Bluetooth?</translation>
@@ -5805,6 +5810,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7312040805247765153">Không cài đặt được ứng dụng</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{Không thể xác định ngày cho 1 sự kiện nên sự kiện này đã bị ẩn}other{Không thể xác định ngày cho # sự kiện nên các sự kiện này đã bị ẩn}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise sẽ hiển thị các bước và cố gắng xác nhận trước khi thực hiện các bước nhạy cảm. Bạn có thể dừng lại hoặc tự mình thực hiện bất cứ lúc nào.</translation>
 <translation id="7314989823816739632">Lãng mạn</translation>
 <translation id="7317342082064136423">Xác minh tài khoản của bạn</translation>
 <translation id="731827437403763009">Phát kiến về AI</translation>
@@ -6067,6 +6073,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7605594153474022051">Đồng bộ hóa không hoạt động</translation>
 <translation id="7606802863538485839">Phát hiệu ứng</translation>
 <translation id="7607002721634913082">Đã tạm dừng</translation>
+<translation id="7611951270190687683">Hãy sử dụng Gemini Enterprise theo cách thận trọng. Gemini Enterprise có thể mắc sai sót và đưa ra kết quả không mong muốn.</translation>
 <translation id="7612050744024016345">Tất cả tiện ích</translation>
 <translation id="7612497353238585898">Trang web đang hoạt động</translation>
 <translation id="7612989789287281429">Đang đăng nhập…</translation>

@@ -770,6 +770,13 @@ Als je het beleid niet instelt, wordt het gedrag bepaald door het beleid <ph nam
       Ga naar https://chromeenterprise.google/policies/url-patterns voor gedetailleerde informatie over geldige <ph name="URL_LABEL" />-patronen. Jokertekens (<ph name="WILDCARD_VALUE" />) zijn toegestaan.</translation>
 <translation id="1539343118617844331">School</translation>
 <translation id="154021430160122148">De URL van de web-app <ph name="GEMINI_ENTERPRISE_PRODUCT_NAME" /> instellen (BÈTA)</translation>
+<translation id="1541482833074577368">Dit beleid is beëindigd in M156. Gebruik in plaats daarvan <ph name="AUTOFILL_SETTINGS_POLICY_NAME" />.
+
+Als je het huidige gedrag van <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" /> uitzetten wilt behouden, stel je <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> in met 'url_pattern' ingesteld op * en 'blocked_types' ingesteld op ['payments', 'deals_and_rewards']. 'deals_and_rewards' wordt ondersteund vanaf Chrome 161. Chrome 157 tot 160 negeren dit, maar Chrome 154 tot 156 wijzen het hele beleid af als het aanwezig is. Gebruik daarom [payments] voor die versies.
+
+Als je het beleid instelt op True of niet instelt, krijgen gebruikers de controle over 'Automatisch aanvullen' voor creditcards in de UI.
+
+Als je het beleid instelt op False, worden er nooit creditcardgegevens voorgesteld of ingevuld door 'Automatisch aanvullen'. Ook worden er geen aanvullende creditcardgegevens opgeslagen die gebruikers opgeven als ze internetten.</translation>
 <translation id="1542491165152947087">Sta gebruikers toe de <ph name="PRIVACY_SANDBOX_NAME" />-instelling voor advertentieonderwerpen op hun apparaat aan of uit te zetten.</translation>
 <translation id="1542958897137600427">Registratie van clientcertificaten aanzetten</translation>
 <translation id="1550295162561011575">Als je dit beleid instelt, kunnen beheerders automatisering instellen om apps te starten op <ph name="PRODUCT_NAME" />-apparaten. Deze apps kunnen worden gestart nadat de gebruiker is ingelogd of kunnen gelijktijdig door de gebruiker worden gestart vanuit de launcher.</translation>
@@ -3552,6 +3559,15 @@ Als je dit beleid niet instelt, geldt de standaardwaarde 'niet toegestaan' voor 
 Als je dit beleid instelt op 1, wordt het beleid <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> en <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> toegepast op gebruikersniveau, ook als die gebruiker niet is aangesloten.</translation>
 <translation id="3152135410085709340">Lokale bestandstoegang tot file://-URL's op deze sites toestaan in de pdf-viewer</translation>
 <translation id="3152425128389603870">Maak Samengestelde desktop beschikbaar en zet deze standaard aan</translation>
+<translation id="3159066598097162633">Met dit beleid wordt het beheerde clientcertificaat ingesteld dat wordt ingericht als <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> wordt toegepast.
+
+Het veld <ph name="COMMON_NAME_SOURCE_FIELD" /> geeft de bron aan van de Subject Common Name (CN) van het certificaat:
+
+- Als dit niet is ingesteld of is ingesteld op <ph name="DEVICE_ID_VALUE" />, wordt de Subject Common Name van het certificaat ingesteld op de virtuele apparaat-ID van de beheerde browser.
+
+- Als je dit instelt op <ph name="COMPUTER_NAME_VALUE" />, wordt de algemene naam van het onderwerp van het certificaat ingesteld op de hostnaam van het apparaat. Op <ph name="ANDROID_NAME" /> gebruikt <ph name="COMPUTER_NAME_VALUE" /> de apparaatnaam (of het hardwaremodel als deze niet is ingesteld, of <ph name="DEVICE_ID_VALUE" /> als deze niet beschikbaar is). In <ph name="IOS_NAME" /> gebruikt <ph name="COMPUTER_NAME_VALUE" /> de MDM Managed App Configuration-sleutel <ph name="DEVICE_NAME_KEY" /> (en valt terug op <ph name="DEVICE_ID_VALUE" /> als deze niet is ingesteld of leeg is).
+
+Dit beleid heeft geen effect als <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> uitstaat of niet is ingesteld.</translation>
 <translation id="3159375329008977062">Gebruiker kan Crostini-containers exporteren/importeren via de gebruikersinterface</translation>
 <translation id="3163880369487075383">Met dit beleid bepaal je of window.name kan worden gewist voor cross-site navigaties op het hoogste niveau die resulteren in een nieuwe browsecontextgroep die wordt gemaakt als de variant ClearCrossSiteCrossBrowsingContextGroupWindowName is aangezet.
 
@@ -4158,6 +4174,15 @@ Als dit beleid niet is ingesteld voor een site, is het beleid van <ph name="DEFA
 
 Dit vervangt het beëindigde beleid <ph name="WINDOW_PLACEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />.</translation>
 <translation id="3568762199045490351">JavaScript-functie setTimeout() met een time-out van 0 ms wordt vastgezet op 1 ms.</translation>
+<translation id="3571041729497998928">Met dit beleid wordt het beheerde clientcertificaat ingesteld dat wordt ingericht als <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> wordt toegepast.
+
+Het veld <ph name="COMMON_NAME_SOURCE_FIELD" /> geeft de bron aan van de Subject Common Name (CN) van het certificaat:
+
+- Als dit niet is ingesteld of is ingesteld op <ph name="PROFILE_ID_VALUE" />, wordt de Subject Common Name van het certificaat ingesteld op de browserprofiel-ID.
+
+- Als je dit instelt op <ph name="COMPUTER_NAME_VALUE" />, wordt de algemene naam van het onderwerp van het certificaat ingesteld op de hostnaam van het apparaat als de gebruiker toestemming heeft gegeven om apparaatsignalen te delen of is gekoppeld aan de beheerde browser. Anders wordt de browserprofiel-ID (<ph name="PROFILE_ID_VALUE" />) gebruikt. Op <ph name="ANDROID_NAME" /> gebruikt <ph name="COMPUTER_NAME_VALUE" /> de apparaatnaam (of het hardwaremodel als dit niet is ingesteld, of <ph name="PROFILE_ID_VALUE" /> als dit niet beschikbaar is) als dit is toegestaan. In <ph name="IOS_NAME" /> gebruikt <ph name="COMPUTER_NAME_VALUE" /> de sleutel <ph name="DEVICE_NAME_KEY" /> voor de configuratie van beheerde MDM-apps (en valt terug op <ph name="PROFILE_ID_VALUE" /> als deze niet is ingesteld of leeg is). Opmerking: Als je deze property instelt op <ph name="COMPUTER_NAME_VALUE" />, wordt een property op apparaatniveau gebruikt in een certificaat met profielbereik. Dit heeft privacygevolgen voor onbeheerde of gedeelde apparaten, omdat de hostnaam van het apparaat (of de apparaatnaam op <ph name="ANDROID_NAME" /> of de MDM-apparaatnaam op <ph name="IOS_NAME" />) wordt opgenomen in het certificaat.
+
+Dit beleid heeft geen effect als <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> uitstaat of niet is ingesteld.</translation>
 <translation id="3574450691573438824">Uploaden van systeemlogboeken uitzetten voor apparaat</translation>
 <translation id="357461884473178606">Lijst met proxyservers waarvoor alle HTTP-verificatieschema's zijn toegestaan</translation>
 <translation id="3575011234198230041">HTTP-verificatie</translation>
@@ -5500,6 +5525,29 @@ Nu zorgt de aanwezigheid van deze tekens ervoor dat de hele cookietekenreeks wor
 Als je dit beleid instelt op Waar (standaard), wordt het nieuwe gedrag toegepast.
 
 Als je dit beleid instelt op Onwaar, wordt het oude gedrag toegepast.</translation>
+<translation id="4489261656264197196">Als je dit beleid instelt, kun je aangeven welke gegevenstypen voor automatisch invullen worden geblokkeerd voor specifieke URL-patronen.
+
+Het beleid is gestructureerd als een lijst met woordenboeken. Elk woordenboek moet het volgende bevatten:
+* 'url_pattern': Een URL-patroon voor het instellen van content voor het hoofdframe (bijv. 'https://[*.]example.com').
+* 'blocked_types': Een lijst met tekenreeksen die de categorieën van gegevens voor automatisch invullen aangeven die moeten worden geblokkeerd.
+
+De ondersteunde waarden voor 'blocked_types' zijn:
+* 'contact_info': Blokkeert het invullen en opslaan van contactgegevens.
+* 'payments': Blokkeert het invullen en opslaan van creditcards en betaalmethoden.
+* 'identity_docs': Blokkeert het invullen en opslaan van identiteitsdocumenten (bijv. paspoort, rijbewijs, nationale ID).
+* 'travel': Blokkeert het invullen en opslaan van reisinformatie (bijv. vluchtreservering, voertuigregistratie).
+* 'shopping': Blokkeert het invullen en opslaan van winkelinformatie (bijv. online bestellingen, verzendingen).
+* 'deals_and_rewards': Blokkeert het invullen van Google Wallet-aanbiedingen (bijv. promotiecodes) en klantenkaarten (ondersteund vanaf Chrome 161+ op Windows, macOS, Linux en ChromeOS, maar nog niet ondersteund op Android of iOS).
+* 'all': Blokkeert het invullen en opslaan van alle gegevenstypen voor automatisch invullen.
+
+Als een gegevenstype is geblokkeerd voor een site, wordt zowel het genereren van suggesties als de prompt om nieuwe gegevens van dat type op te slaan / te importeren uitgezet op die site.
+
+Als een URL overeenkomt met meerdere patroonitems in de lijst, worden de geblokkeerde typen van alle overeenkomende items gecombineerd (samengevoegd). Ongeldige URL-patronen in de lijst worden genegeerd.
+
+Als je dit beleid niet instelt, worden er geen gegevenstypen voor automatisch invullen geblokkeerd op domein.
+
+Ga voor gedetailleerde informatie over geldige URL-patronen naar:
+https://chromeenterprise.google/policies/url-patterns. Het jokerteken * wordt ondersteund. Dit patroon komt overeen met elke URL, met elk schema, elke poort en elk pad.</translation>
 <translation id="4491607814095953976">Kiezen of de <ph name="PRIVACY_SANDBOX_NAME" />-instelling voor advertentiemeting kan worden uitgezet</translation>
 <translation id="4492287494009043413">Maken van screenshots uitzetten</translation>
 <translation id="4494132853995232608">Wilco DTC</translation>

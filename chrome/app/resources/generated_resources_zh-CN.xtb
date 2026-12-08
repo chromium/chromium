@@ -2423,6 +2423,7 @@
 <translation id="3619115746895587757">卡布奇诺</translation>
 <translation id="3619294456800709762">网站可以自动进入画中画模式</translation>
 <translation id="3620136223548713675">地理定位</translation>
+<translation id="3620199734340040152">相关设置</translation>
 <translation id="3621841019087952625">稍后设置</translation>
 <translation id="3623318122257816196">您访问的网站可能会嵌入来自其他网站的内容，例如图片、广告和文字。这些其他网站可能会向您请求权限，以便在您浏览相关网站时使用之前保存的与您相关的信息。</translation>
 <translation id="362333465072914957">正在等待 CA 颁发证书</translation>
@@ -2724,6 +2725,7 @@
 <translation id="3899457911440165602">删除证书时出错</translation>
 <translation id="3900966090527141178">导出密码</translation>
 <translation id="3904572359926093799">拆分视图下大小调整手柄（可拖动）</translation>
+<translation id="3908715699339898190">AI 播放</translation>
 <translation id="3909456989251621103">如果您删除了某个服务器证书，Chrome 将不再使用该证书来识别服务器。</translation>
 <translation id="3909701002594999354">显示所有控件(&amp;C)</translation>
 <translation id="3909791450649380159">剪切(&amp;T)</translation>
@@ -3722,6 +3724,7 @@
 <translation id="5020008942039547742">选择一个不同的窗口</translation>
 <translation id="5020146655450187658">您处于离线状态。请检查网络连接，以便管理 Gemini 可以为您自动登录的网站。</translation>
 <translation id="5021500396464456616">请与发送此链接的人联系</translation>
+<translation id="5022002733221273941">网页内容</translation>
 <translation id="5024511550058813796">您将能够在所有已同步的设备上查看您的历史记录，以继续执行先前未完成的操作</translation>
 <translation id="5024992827689317672">已删除数据</translation>
 <translation id="5026572062076949786">控件, 自定义, 语言, 隐私, 默认, 高级, controls, customization, language, privacy, defaults, advanced</translation>
@@ -5904,6 +5907,7 @@
 <translation id="7425037327577270384">帮我写</translation>
 <translation id="7427348830195639090">后台网页：<ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">此个人资料受管理</translation>
+<translation id="7428628421298269695">使用语音输入</translation>
 <translation id="7429568074268678162"><ph name="FILENAME" /> 可能含有危险内容。如果您想让 Chrome 验证该文件，请添加密码；或者您也可以直接下载该文件。</translation>
 <translation id="7431719494109538750">找不到任何 HID 设备</translation>
 <translation id="7431991332293347422">控制 Google 如何利用您的浏览记录为您提供个性化的 Google 搜索和其他 Google 服务</translation>
@@ -6577,6 +6581,7 @@
 <translation id="8189257540098107776">无法连接到 Google 密码管理工具</translation>
 <translation id="8191230140820435481">管理您的应用、扩展程序和主题背景</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" />想分享您屏幕上的内容。</translation>
+<translation id="8192987867137903606">停止语音输入</translation>
 <translation id="8193195501228940758">移除 <ph name="WEBSITE" /></translation>
 <translation id="8197673340773315084">添加一个名称或标签，例如“工作”或“个人”</translation>
 <translation id="8198181050118789419">主题：<ph name="THEME_NAME" /></translation>
