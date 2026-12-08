@@ -210,6 +210,8 @@ public class StripLayoutTab extends StripLayoutView {
     // Divider Constants
     private static final int DIVIDER_OFFSET_X = 13;
 
+    private static final int UNINITIALIZED_VISUAL_STATE = -1;
+
     // Tab's ID this view refers to.
     private int mTabId;
 
@@ -260,6 +262,11 @@ public class StripLayoutTab extends StripLayoutView {
     private @Nullable ObserverList<Observer> mObservers;
 
     private @VisualState int mVisualState = VisualState.NORMAL;
+
+    private int mCachedTintVisualState = UNINITIALIZED_VISUAL_STATE;
+    private @ColorInt int mCachedTint;
+    private boolean mHasCachedDividerTint;
+    private @ColorInt int mCachedDividerTint;
 
     /**
      * Create a {@link StripLayoutTab} that represents the {@link Tab} with an id of {@code id}.
@@ -701,33 +708,52 @@ public class StripLayoutTab extends StripLayoutView {
      * @return The tint color resource that represents the tab background.
      */
     public @ColorInt int getTint() {
+        if (mCachedTintVisualState == mVisualState) {
+            return mCachedTint;
+        }
+        boolean isIncognito = isIncognito();
+        @ColorInt int tint;
         switch (mVisualState) {
             case VisualState.ACTIVATED_HOVERED:
-                return TabUiThemeUtil.getTabStripSelectedTabColor(mContext, isIncognito());
             case VisualState.ACTIVATED:
-                return TabUiThemeUtil.getTabStripSelectedTabColor(mContext, isIncognito());
+                tint = TabUiThemeUtil.getTabStripSelectedTabColor(mContext, isIncognito);
+                break;
             case VisualState.NON_DRAG_REORDERING:
-                return TabUiThemeUtil.getTabStripBackgroundColor(mContext, isIncognito());
+                tint = TabUiThemeUtil.getTabStripBackgroundColor(mContext, isIncognito);
+                break;
             case VisualState.MULTISELECT_HOVERED:
-                return TabUiThemeUtil.getTabStripMultiSelectedHoveredTabColor(
-                        mContext, isIncognito());
+                tint =
+                        TabUiThemeUtil.getTabStripMultiSelectedHoveredTabColor(
+                                mContext, isIncognito);
+                break;
             case VisualState.MULTISELECT:
-                return TabUiThemeUtil.getTabStripMultiSelectedTabColor(mContext, isIncognito());
+                tint = TabUiThemeUtil.getTabStripMultiSelectedTabColor(mContext, isIncognito);
+                break;
             case VisualState.HOVERED:
-                return TabUiThemeUtil.getHoveredTabContainerColor(mContext, isIncognito());
+                tint = TabUiThemeUtil.getHoveredTabContainerColor(mContext, isIncognito);
+                break;
             case VisualState.PLACEHOLDER:
-                return TabUiThemeUtil.getTabStripStartupContainerColor(mContext);
+                tint = TabUiThemeUtil.getTabStripStartupContainerColor(mContext);
+                break;
             case VisualState.NORMAL:
-                return ChromeColors.getDefaultBgColor(mContext, isIncognito());
+                tint = ChromeColors.getDefaultBgColor(mContext, isIncognito);
+                break;
             default:
                 assert false : "Invalid Visual State";
                 return -1;
         }
+        mCachedTint = tint;
+        mCachedTintVisualState = mVisualState;
+        return mCachedTint;
     }
 
     /** Returns the tint color resource for the tab divider. */
     public @ColorInt int getDividerTint() {
-        return TabUiThemeUtil.getDividerTint(mContext, isIncognito());
+        if (!mHasCachedDividerTint) {
+            mCachedDividerTint = TabUiThemeUtil.getDividerTint(mContext, isIncognito());
+            mHasCachedDividerTint = true;
+        }
+        return mCachedDividerTint;
     }
 
     /**

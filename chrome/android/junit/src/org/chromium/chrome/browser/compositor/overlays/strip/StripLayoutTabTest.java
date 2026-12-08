@@ -6,12 +6,16 @@ package org.chromium.chrome.browser.compositor.overlays.strip;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil.FOLIO_FOOT_LENGTH_DP;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.Resources;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.view.ContextThemeWrapper;
 
@@ -28,16 +32,22 @@ import org.robolectric.annotation.Config;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.compositor.layouts.LayoutUpdateHost;
 import org.chromium.chrome.browser.compositor.layouts.components.TintedCompositorButton;
+import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutGroupTitle.StripLayoutGroupTitleDelegate;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutTab.SplitViewPosition;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutTabDelegate.VisualState;
 import org.chromium.chrome.browser.layouts.components.VirtualView;
+import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
 import org.chromium.chrome.browser.ui.theme.ChromeSemanticColorUtils;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
+import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.util.ColorUtils;
@@ -577,5 +587,84 @@ public class StripLayoutTabTest {
         List<VirtualView> virtualViews = new ArrayList<>();
         mNormalTab.getVirtualViews(virtualViews);
         assertTrue(virtualViews.contains(mNormalTab.getCloseButton()));
+    }
+
+    @Test
+    public void testTintedCompositorButtonBackgroundTint_InvalidatesOnStateAndListChange() {
+        TintedCompositorButton closeButton = mNormalTab.getCloseButton();
+        ColorStateList csl1 =
+                new ColorStateList(
+                        new int[][] {
+                            new int[] {android.R.attr.state_hovered},
+                            new int[] {R.attr.state_peripheral_pressed},
+                            new int[] {android.R.attr.state_pressed},
+                            new int[] {android.R.attr.state_activated},
+                            new int[] {}
+                        },
+                        new int[] {Color.RED, Color.CYAN, Color.GREEN, Color.BLUE, Color.BLACK});
+        closeButton.setBackgroundTint(csl1);
+        assertEquals(Color.BLACK, closeButton.getBackgroundTint());
+
+        closeButton.setHovered(true);
+        assertEquals(Color.RED, closeButton.getBackgroundTint());
+
+        closeButton.setHovered(false);
+        closeButton.setPressed(true);
+        assertEquals(Color.GREEN, closeButton.getBackgroundTint());
+
+        closeButton.setPressed(true, /* fromMousePrimaryButton= */ true);
+        assertEquals(Color.CYAN, closeButton.getBackgroundTint());
+
+        closeButton.setPressed(false, /* fromMousePrimaryButton= */ false);
+        assertEquals(Color.BLACK, closeButton.getBackgroundTint());
+
+        closeButton.setHighlighted(true);
+        assertEquals(Color.BLUE, closeButton.getBackgroundTint());
+
+        closeButton.setBackgroundTint(ColorStateList.valueOf(Color.YELLOW));
+        assertEquals(Color.YELLOW, closeButton.getBackgroundTint());
+    }
+
+    @Test
+    @DisableFeatures(TabGroupsFeatureMap.UPDATE_TAB_GROUP_COLORS)
+    public void testStripLayoutGroupTitleCaches_InvalidateOnStateChange() {
+        StripLayoutGroupTitle groupTitle =
+                new StripLayoutGroupTitle(
+                        mContext,
+                        mock(StripLayoutGroupTitleDelegate.class),
+                        (_, _, _, _) -> {},
+                        /* longClickHandler= */ null,
+                        (_, _) -> {},
+                        /* accessibilityFocusHandler= */ null,
+                        /* incognito= */ false,
+                        new Token(1L, 2L));
+
+        groupTitle.updateTint(TabGroupColorId.BLUE);
+        @ColorInt int blueTint = groupTitle.getTint();
+        assertEquals(
+                TabGroupColorPickerUtils.getTabGroupColorPickerItemColor(
+                        mContext, TabGroupColorId.BLUE, /* isIncognito= */ false),
+                blueTint);
+
+        groupTitle.updateTint(TabGroupColorId.RED);
+        @ColorInt int redTint = groupTitle.getTint();
+        assertNotEquals(blueTint, redTint);
+        assertEquals(
+                TabGroupColorPickerUtils.getTabGroupColorPickerItemColor(
+                        mContext, TabGroupColorId.RED, /* isIncognito= */ false),
+                redTint);
+
+        groupTitle.setIsNonDragReordering(false);
+        @ColorInt int dragReorderBg = groupTitle.getReorderBackgroundTint();
+        assertEquals(
+                TabUiThemeUtil.getReorderBackgroundColor(mContext, /* isIncognito= */ false),
+                dragReorderBg);
+
+        groupTitle.setIsNonDragReordering(true);
+        @ColorInt int nonDragReorderBg = groupTitle.getReorderBackgroundTint();
+        assertNotEquals(dragReorderBg, nonDragReorderBg);
+        assertEquals(
+                TabUiThemeUtil.getTabStripBackgroundColor(mContext, /* isIncognito= */ false),
+                nonDragReorderBg);
     }
 }

@@ -101,6 +101,7 @@ public class StripLayoutGroupTitle extends StripLayoutView {
     public static final float REORDER_BACKGROUND_CORNER_RADIUS = 12.f;
 
     public static final int TOTAL_MARGIN_HEIGHT = MARGIN_TOP_DP + MARGIN_BOTTOM_DP;
+    private static final int UNINITIALIZED_COLOR_ID = Integer.MIN_VALUE;
 
     // External influences.
     private final StripLayoutGroupTitleDelegate mDelegate;
@@ -122,6 +123,12 @@ public class StripLayoutGroupTitle extends StripLayoutView {
     private float mAvatarWidthWithPadding;
     private final @ColorInt int mBubbleTint;
     private @Nullable TabBubbler mTabBubbler;
+
+    private int mCachedTintColorId = UNINITIALIZED_COLOR_ID;
+    private @ColorInt int mCachedTint;
+    private boolean mHasCachedReorderTint;
+    private boolean mCachedReorderTintNonDrag;
+    private @ColorInt int mCachedReorderBackgroundTint;
 
     /**
      * Create a {@link StripLayoutGroupTitle} that represents the TabGroup for the {@code
@@ -226,10 +233,15 @@ public class StripLayoutGroupTitle extends StripLayoutView {
                 Math.round((getDrawY() + getHeight()) * dpToPx));
     }
 
-    /** Returns the tab group color id that represents the tab group title indicator background. */
-    public @TabGroupColorId int getTint() {
-        return TabGroupColorPickerUtils.getTabGroupColorPickerItemColor(
-                mContext, mColorId, isIncognito());
+    /** Returns the tint color that represents the tab group title indicator background. */
+    public @ColorInt int getTint() {
+        if (mCachedTintColorId != mColorId) {
+            mCachedTint =
+                    TabGroupColorPickerUtils.getTabGroupColorPickerItemColor(
+                            mContext, mColorId, isIncognito());
+            mCachedTintColorId = mColorId;
+        }
+        return mCachedTint;
     }
 
     /**
@@ -307,9 +319,17 @@ public class StripLayoutGroupTitle extends StripLayoutView {
 
     /** Returns the {@link ColorInt} for the reorder background. */
     public @ColorInt int getReorderBackgroundTint() {
-        return getIsNonDragReordering()
-                ? TabUiThemeUtil.getTabStripBackgroundColor(mContext, isIncognito())
-                : TabUiThemeUtil.getReorderBackgroundColor(mContext, isIncognito());
+        boolean isNonDrag = getIsNonDragReordering();
+        if (!mHasCachedReorderTint || mCachedReorderTintNonDrag != isNonDrag) {
+            boolean isIncognito = isIncognito();
+            mCachedReorderBackgroundTint =
+                    isNonDrag
+                            ? TabUiThemeUtil.getTabStripBackgroundColor(mContext, isIncognito)
+                            : TabUiThemeUtil.getReorderBackgroundColor(mContext, isIncognito);
+            mCachedReorderTintNonDrag = isNonDrag;
+            mHasCachedReorderTint = true;
+        }
+        return mCachedReorderBackgroundTint;
     }
 
     /**

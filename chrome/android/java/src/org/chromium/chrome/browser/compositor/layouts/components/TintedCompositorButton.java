@@ -19,6 +19,8 @@ import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView;
 /** Class for a CompositorButton that uses tint instead of multiple drawable resources. */
 @NullMarked
 public class TintedCompositorButton extends CompositorButton {
+    private static final int UNINITIALIZED_STATE_MASK = -1;
+
     // TODO(crbug.com/485925830): When we refactor to include some "LongPressHandler," infer this
     //  through the presence/absence of the handler.
     private final boolean mHasLongClickAction;
@@ -27,6 +29,8 @@ public class TintedCompositorButton extends CompositorButton {
 
     private ColorStateList mBackgroundTint = ColorStateList.valueOf(Color.TRANSPARENT);
     private @ColorInt int mTint;
+    private int mCachedBackgroundTintState = UNINITIALIZED_STATE_MASK;
+    private @ColorInt int mCachedBackgroundTint;
 
     public TintedCompositorButton(
             Context context,
@@ -126,6 +130,7 @@ public class TintedCompositorButton extends CompositorButton {
     /** Sets the button's background tint to the given ColorStateList. */
     public void setBackgroundTint(ColorStateList backgroundTint) {
         mBackgroundTint = backgroundTint;
+        mCachedBackgroundTintState = UNINITIALIZED_STATE_MASK;
     }
 
     /**
@@ -133,7 +138,16 @@ public class TintedCompositorButton extends CompositorButton {
      * of the button.
      */
     public @ColorInt int getBackgroundTint() {
-        return resolveColor(mBackgroundTint);
+        int stateMask =
+                (isHovered() ? 1 << 0 : 0)
+                        | (isPressed() ? 1 << 1 : 0)
+                        | (isPressedFromMouse() ? 1 << 2 : 0)
+                        | (isHighlighted() ? 1 << 3 : 0);
+        if (mCachedBackgroundTintState != stateMask) {
+            mCachedBackgroundTint = resolveColor(mBackgroundTint);
+            mCachedBackgroundTintState = stateMask;
+        }
+        return mCachedBackgroundTint;
     }
 
     private @ColorInt int resolveColor(ColorStateList csl) {
