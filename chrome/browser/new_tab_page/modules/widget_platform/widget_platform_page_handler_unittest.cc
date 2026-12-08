@@ -4,6 +4,7 @@
 
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -19,6 +20,8 @@
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_prefs.h"
+#include "chrome/grit/generated_resources.h"
+#include "chrome/grit/new_tab_page_resources_map.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search/ntp_features.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -26,9 +29,13 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
 
 namespace {
 
+using ntp::widget_platform::mojom::PresetDetails;
+using ntp::widget_platform::mojom::PresetDetailsPtr;
 using ntp::widget_platform::mojom::WidgetLayoutItem;
 using ntp::widget_platform::mojom::WidgetPlatformState;
 using ntp::widget_platform::mojom::WidgetPlatformStatePtr;
@@ -55,6 +62,10 @@ class MockPage : public ntp::widget_platform::mojom::Page {
               SetWidgetPlatformState,
               (WidgetPlatformStatePtr state),
               (override));
+  MOCK_METHOD(void,
+              SetWidgetPresetDetails,
+              (std::vector<PresetDetailsPtr> presets),
+              (override));
   MOCK_METHOD(void, SetFocusModeEnabled, (bool enabled), (override));
 
  private:
@@ -71,6 +82,19 @@ auto MatchesLayoutItem(std::string_view module_id,
                   Pointee(AllOf(Field(&WidgetSize::col_span, col_span),
                                 Field(&WidgetSize::row_span, row_span)))),
             Field(&WidgetLayoutItem::enabled, enabled)));
+}
+
+auto MatchesPresetDetails(std::string_view id,
+                          int label_message_id,
+                          int description_message_id,
+                          std::string_view onboarding_thumbnail_url) {
+  return Pointee(AllOf(
+      Field(&PresetDetails::id, std::string(id)),
+      Field(&PresetDetails::label, l10n_util::GetStringUTF8(label_message_id)),
+      Field(&PresetDetails::description,
+            l10n_util::GetStringUTF8(description_message_id)),
+      Field(&PresetDetails::onboarding_thumbnail_url,
+            GURL(onboarding_thumbnail_url))));
 }
 
 base::DictValue MakeLayoutEntry(std::string_view id,
@@ -136,6 +160,17 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
     return CapturePush([&] { handler_->UpdateWidgetPlatformState(); });
   }
 
+  std::vector<PresetDetailsPtr> CaptureUpdatePresetDetails() {
+    std::vector<PresetDetailsPtr> presets;
+    EXPECT_CALL(*mock_page_, SetWidgetPresetDetails(_))
+        .WillOnce(
+            [&](std::vector<PresetDetailsPtr> p) { presets = std::move(p); });
+    handler_->UpdatePresetDetails();
+    task_environment_.RunUntilIdle();
+    testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+    return presets;
+  }
+
   const base::ListValue* GetSavedPresetLayout(std::string_view preset_id) {
     const base::DictValue* presets =
         prefs_.GetDict(ntp_prefs::kNtpWidgetPlatformPresets)
@@ -174,8 +209,6 @@ TEST_F(WidgetPlatformPageHandlerTest,
   WidgetPlatformStatePtr state = CaptureUpdateState();
   ASSERT_TRUE(state);
   EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
-  EXPECT_THAT(state->presets, ElementsAre(ntp::kClassicWidgetPresetId,
-                                          ntp::kProductivityWidgetPresetId));
   EXPECT_THAT(state->layout, IsEmpty());
   EXPECT_TRUE(state->previewing);
 
@@ -202,9 +235,6 @@ TEST_F(WidgetPlatformPageHandlerTest,
   WidgetPlatformStatePtr second_state = CaptureUpdateState();
   ASSERT_TRUE(second_state);
   EXPECT_EQ(second_state->active_preset_id, ntp::kClassicWidgetPresetId);
-  EXPECT_THAT(second_state->presets,
-              ElementsAre(ntp::kClassicWidgetPresetId,
-                          ntp::kProductivityWidgetPresetId));
   EXPECT_TRUE(second_state->previewing);
 }
 
@@ -302,8 +332,6 @@ TEST_F(WidgetPlatformPageHandlerTest, EmptyModulesList) {
   WidgetPlatformStatePtr state = CaptureUpdateState();
   ASSERT_TRUE(state);
   EXPECT_THAT(state->layout, IsEmpty());
-  EXPECT_THAT(state->presets, ElementsAre(ntp::kClassicWidgetPresetId,
-                                          ntp::kProductivityWidgetPresetId));
 }
 
 TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPreset) {
@@ -378,8 +406,6 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetToProductivity) {
 
   ASSERT_TRUE(state);
   EXPECT_EQ(state->active_preset_id, ntp::kProductivityWidgetPresetId);
-  EXPECT_THAT(state->presets, ElementsAre(ntp::kClassicWidgetPresetId,
-                                          ntp::kProductivityWidgetPresetId));
   EXPECT_THAT(
       state->layout,
       ElementsAre(
@@ -465,8 +491,6 @@ TEST_F(WidgetPlatformPageHandlerTest,
   WidgetPlatformStatePtr state = CaptureUpdateState();
   ASSERT_TRUE(state);
   EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
-  EXPECT_THAT(state->presets, ElementsAre(ntp::kClassicWidgetPresetId,
-                                          ntp::kProductivityWidgetPresetId));
   EXPECT_THAT(state->layout, ElementsAre(MatchesLayoutItem(
                                  ntp_modules::kDriveModuleId, 2, 1, true)));
 
@@ -905,6 +929,45 @@ TEST_F(WidgetPlatformPageHandlerTest, TreatsMissingPreviewingAsPreviewing) {
   ASSERT_TRUE(state);
   EXPECT_FALSE(state->previewing);
   EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       UpdatePresetDetailsPushesBuiltInPresetsInDisplayOrder) {
+  // `classic` comes first so that the chip shows it when no preset is active.
+  EXPECT_THAT(
+      CaptureUpdatePresetDetails(),
+      ElementsAre(MatchesPresetDetails(
+                      ntp::kClassicWidgetPresetId,
+                      IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_LABEL,
+                      IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_DESCRIPTION,
+                      "chrome://new-tab-page/modules/widget_platform/icons/"
+                      "preset_classic.png"),
+                  MatchesPresetDetails(
+                      ntp::kProductivityWidgetPresetId,
+                      IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_LABEL,
+                      IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_DESCRIPTION,
+                      "chrome://new-tab-page/modules/widget_platform/icons/"
+                      "preset_productivity.png")));
+
+  // Pushing the details neither pushes state nor writes prefs.
+  EXPECT_TRUE(presets_pref().empty());
+  EXPECT_EQ(impression_count(), 0);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest, PresetThumbnailsAreBundledResources) {
+  std::vector<PresetDetailsPtr> presets = CaptureUpdatePresetDetails();
+  ASSERT_FALSE(presets.empty());
+
+  for (const PresetDetailsPtr& preset : presets) {
+    std::string_view path = preset->onboarding_thumbnail_url.path();
+    ASSERT_TRUE(path.starts_with('/')) << preset->onboarding_thumbnail_url;
+    // Bundled resource paths have no leading slash.
+    path.remove_prefix(1);
+    EXPECT_TRUE(std::ranges::any_of(
+        kNewTabPageResources,
+        [&](const auto& resource) { return resource.path == path; }))
+        << preset->onboarding_thumbnail_url;
+  }
 }
 
 TEST_F(WidgetPlatformPageHandlerTest,

@@ -86,6 +86,7 @@ class WidgetPlatformPageHandler
       const std::optional<std::string>& insert_before_module_id) override;
   void SetActiveWidgetPreset(const std::string& preset_id,
                              bool previewing) override;
+  void UpdatePresetDetails() override;
   void SetFocusModeEnabled(bool enabled) override;
   void UpdateFocusModeEnabled() override;
 

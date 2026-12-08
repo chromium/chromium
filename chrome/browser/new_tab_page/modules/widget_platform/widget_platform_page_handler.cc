@@ -16,14 +16,21 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/strings/strcat.h"
 #include "base/values.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
+#include "chrome/common/webui_url_constants.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
 
 namespace {
 
+using ntp::widget_platform::mojom::PresetDetails;
+using ntp::widget_platform::mojom::PresetDetailsPtr;
 using ntp::widget_platform::mojom::WidgetLayoutItem;
 using ntp::widget_platform::mojom::WidgetLayoutItemPtr;
 using ntp::widget_platform::mojom::WidgetPlatformState;
@@ -31,9 +38,21 @@ using ntp::widget_platform::mojom::WidgetPlatformStatePtr;
 using ntp::widget_platform::mojom::WidgetSize;
 using ntp::widget_platform::mojom::WidgetSizePtr;
 
-constexpr auto kBuiltInPresetIds = std::to_array<std::string_view>({
-    ntp::kClassicWidgetPresetId,
-    ntp::kProductivityWidgetPresetId,
+struct BuiltInPreset {
+  std::string_view id;
+  int label_message_id;
+  int description_message_id;
+  std::string_view thumbnail_path;
+};
+
+constexpr auto kBuiltInPresets = std::to_array<BuiltInPreset>({
+    {ntp::kClassicWidgetPresetId, IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_LABEL,
+     IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_DESCRIPTION,
+     "modules/widget_platform/icons/preset_classic.png"},
+    {ntp::kProductivityWidgetPresetId,
+     IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_LABEL,
+     IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_DESCRIPTION,
+     "modules/widget_platform/icons/preset_productivity.png"},
 });
 
 base::DictValue MakeDefaultWidgetLayoutEntry(std::string_view module_id) {
@@ -47,7 +66,7 @@ base::DictValue MakeDefaultWidgetLayoutEntry(std::string_view module_id) {
 // Builds the initial `presets` dictionary containing all built-in presets with
 // their default layouts (`"classic"` starts empty with zero enabled widgets;
 // `"productivity"` starts with Google Calendar, Drive, and Launchpad enabled).
-// Future built-in presets add their ID to `kBuiltInPresetIds` and their default
+// Future built-in presets add an entry to `kBuiltInPresets` and their default
 // `layout` list here.
 base::DictValue BuildInitialPresetsDict() {
   base::DictValue presets;
@@ -359,7 +378,7 @@ void WidgetPlatformPageHandler::SetWidgetPosition(
 void WidgetPlatformPageHandler::SetActiveWidgetPreset(
     const std::string& preset_id,
     bool previewing) {
-  if (!std::ranges::contains(kBuiltInPresetIds, preset_id)) {
+  if (!std::ranges::contains(kBuiltInPresets, preset_id, &BuiltInPreset::id)) {
     return;
   }
   const base::DictValue& current =
@@ -378,6 +397,20 @@ void WidgetPlatformPageHandler::SetActiveWidgetPreset(
   pref_service_->SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(root));
 }
 
+void WidgetPlatformPageHandler::UpdatePresetDetails() {
+  std::vector<PresetDetailsPtr> presets;
+  presets.reserve(kBuiltInPresets.size());
+  for (const BuiltInPreset& preset : kBuiltInPresets) {
+    presets.push_back(PresetDetails::New(
+        std::string(preset.id),
+        l10n_util::GetStringUTF8(preset.label_message_id),
+        l10n_util::GetStringUTF8(preset.description_message_id),
+        GURL(base::StrCat(
+            {chrome::kChromeUINewTabPageURL, preset.thumbnail_path}))));
+  }
+  page_->SetWidgetPresetDetails(std::move(presets));
+}
+
 void WidgetPlatformPageHandler::SetFocusModeEnabled(bool enabled) {
   if (!base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
     return;
@@ -394,10 +427,6 @@ void WidgetPlatformPageHandler::PushWidgetPlatformState() {
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
   auto state = WidgetPlatformState::New();
   state->active_preset_id = GetStoredActivePresetId(root);
-  state->presets.reserve(kBuiltInPresetIds.size());
-  for (std::string_view id : kBuiltInPresetIds) {
-    state->presets.emplace_back(id);
-  }
   state->previewing = IsPreviewing(root);
 
   if (state->active_preset_id.has_value()) {

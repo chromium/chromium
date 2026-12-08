@@ -10,4 +10,5 @@ assert(enable_webui_ntp)
 mojom("mojo_bindings") {
   sources = [ "widget_platform.mojom" ]
   webui_module_path = "/"
+  public_deps = [ "//url/mojom:url_mojom_gurl" ]
 }

@@ -208,6 +208,7 @@ source_set("unit_tests") {
     "//chrome/browser/new_tab_page/prefs",
     "//chrome/browser/personal_context",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/new_tab_page:resources",
     "//chrome/browser/signin",
     "//chrome/browser/signin:identity_test_support",
     "//chrome/browser/signin:test_support",
@@ -237,6 +238,8 @@ source_set("unit_tests") {
     "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
+    "//url",
   ]
 
   # The Microsoft modules are not available on Android, and the tab groups

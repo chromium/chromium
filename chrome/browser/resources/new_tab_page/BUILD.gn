@@ -27,12 +27,14 @@ build_webui("build") {
     "modules/authentication/icons:build_grdp",
     "modules/calendar/icons:build_grdp",
     "modules/tab_groups/icons:build_grdp",
+    "modules/widget_platform/icons:build_grdp",
   ]
   extra_grdp_files = [
     "$target_gen_dir/icons/resources.grdp",
     "$target_gen_dir/modules/authentication/icons/resources.grdp",
     "$target_gen_dir/modules/calendar/icons/resources.grdp",
     "$target_gen_dir/modules/tab_groups/icons/resources.grdp",
+    "$target_gen_dir/modules/widget_platform/icons/resources.grdp",
   ]
 
   web_component_files = all_web_component_files

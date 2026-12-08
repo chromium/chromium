@@ -8,7 +8,7 @@ import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpCompo
 import {ActionChipsHandlerRemote, actionChipsProxyFactory, IconType, InputSource, QueryActionOverride, SearchboxOverride} from 'chrome://new-tab-page/new_tab_page.js';
 import type {ActionChipsPageRemote, CustomizeButtonsDocumentRemote, FuseboxAction, TabInfo} from 'chrome://new-tab-page/new_tab_page.js';
 import {$$, BackgroundManager, browserCommandProxyFactory, CONTEXTUAL_ENTRYPOINT_ELEMENT_ID, CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID, CustomizeButtonsHandlerRemote, customizeButtonsProxyFactory, CustomizeChromeSection, CustomizeDialogPage, GlifAnimationState, newTabPageProxyFactory, NtpCustomizeChromeEntryPoint, NtpElement, SearchboxBrowserProxy, SidePanelOpenTrigger, VoiceAction, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
-import type {AppElement, NtpSearchboxElement, PageRemote, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
+import type {AppElement, NtpSearchboxElement, PageRemote, PresetDetails, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
 import {BrowserPromoType, NtpBackgroundImageSource, ntpPromoProxyFactory, PageHandlerRemote, ShowNtpPromosResult, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
@@ -6785,6 +6785,23 @@ suite('NewTabPageAppTest', () => {
           loadTimeData.getBoolean('searchboxShowComposebox');
     });
 
+    function createPresetDetails(id: string, label: string): PresetDetails {
+      return {
+        id,
+        label,
+        description: `${label} description`,
+        onboardingThumbnailUrl: `chrome://new-tab-page/${id}.png`,
+      };
+    }
+
+    function createDefaultPresetDetails(): PresetDetails[] {
+      // These labels can only come from preset details, not from the IDs.
+      return [
+        createPresetDetails('classic', 'Classic preset'),
+        createPresetDetails('productivity', 'Productivity preset'),
+      ];
+    }
+
     setup(() => {
       widgetPlatformHandler =
           installMock(WidgetPlatformPageHandlerRemote, mock => {
@@ -6820,6 +6837,8 @@ suite('NewTabPageAppTest', () => {
           assertEquals(
               0,
               widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
+          assertEquals(
+              0, widgetPlatformHandler.getCallCount('updatePresetDetails'));
         });
 
     test(
@@ -6860,7 +6879,7 @@ suite('NewTabPageAppTest', () => {
         });
 
     test(
-        'fetches widget platform state and seeds preset chip',
+        'requests preset details and widget platform state to seed preset chip',
         async () => {
           loadTimeData.overrideValues({
             widgetPlatformEnabled: true,
@@ -6870,25 +6889,64 @@ suite('NewTabPageAppTest', () => {
           assertEquals(
               1,
               widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
+          assertEquals(
+              1, widgetPlatformHandler.getCallCount('updatePresetDetails'));
 
+          // State arrives before details, so the chip has no presets to show
+          // until details arrive.
           widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
             activePresetId: 'classic',
-            presets: ['classic', 'deep_work'],
             layout: [],
             previewing: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
 
-          const presetChip =
-              app.shadowRoot.querySelector<PresetChipElement>(
-                  'ntp-preset-chip');
+          const presetChip = app.shadowRoot.querySelector<PresetChipElement>(
+              'ntp-preset-chip');
           assertTrue(!!presetChip);
+          assertEquals('classic', presetChip.activePresetId);
+          assertDeepEquals([], presetChip.presets);
+
+          widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
+              createDefaultPresetDetails());
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
           assertEquals('classic', presetChip.activePresetId);
           assertDeepEquals(
               [
-                {id: 'classic', label: 'Classic'},
-                {id: 'deep_work', label: 'Deep Work'},
+                {id: 'classic', label: 'Classic preset'},
+                {id: 'productivity', label: 'Productivity preset'},
+              ],
+              presetChip.presets);
+
+          // Later state updates keep the latest pushed preset details.
+          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+            activePresetId: 'productivity',
+            layout: [],
+            previewing: false,
+          });
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          assertEquals('productivity', presetChip.activePresetId);
+          assertEquals(
+              1, widgetPlatformHandler.getCallCount('updatePresetDetails'));
+
+          // Later preset detail pushes update the chip live.
+          widgetPlatformCallbackRouterRemote.setWidgetPresetDetails([
+            ...createDefaultPresetDetails(),
+            createPresetDetails('custom', 'Custom preset'),
+          ]);
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          assertDeepEquals(
+              [
+                {id: 'classic', label: 'Classic preset'},
+                {id: 'productivity', label: 'Productivity preset'},
+                {id: 'custom', label: 'Custom preset'},
               ],
               presetChip.presets);
         });
@@ -6899,9 +6957,10 @@ suite('NewTabPageAppTest', () => {
       });
       await recreateApp();
 
+      widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
+          createDefaultPresetDetails());
       widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
         activePresetId: null,
-        presets: ['classic'],
         layout: [],
         previewing: false,
       });
@@ -6913,7 +6972,11 @@ suite('NewTabPageAppTest', () => {
       assertTrue(!!presetChip);
       assertEquals('', presetChip.activePresetId);
       assertDeepEquals(
-          [{id: 'classic', label: 'Classic'}], presetChip.presets);
+          [
+            {id: 'classic', label: 'Classic preset'},
+            {id: 'productivity', label: 'Productivity preset'},
+          ],
+          presetChip.presets);
     });
 
     test(
@@ -6924,9 +6987,10 @@ suite('NewTabPageAppTest', () => {
           });
           await recreateApp();
 
+          widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
+              createDefaultPresetDetails());
           widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
             activePresetId: 'classic',
-            presets: ['classic', 'zen'],
             layout: [],
             previewing: true,
           });
@@ -6946,26 +7010,27 @@ suite('NewTabPageAppTest', () => {
           const rows =
               presetChip.shadowRoot.querySelectorAll<HTMLButtonElement>(
                   '.preset-row');
-          assertEquals(2, rows.length);
+          assertDeepEquals(
+              ['classic', 'productivity'],
+              Array.from(rows, row => row.dataset['presetId']));
           rows[1]!.click();
           await microtasksFinished();
 
           assertDeepEquals(
-              ['zen', false],
+              ['productivity', false],
               await widgetPlatformHandler.whenCalled('setActiveWidgetPreset'));
 
           widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
-            activePresetId: 'zen',
-            presets: ['classic', 'zen'],
+            activePresetId: 'productivity',
             layout: [],
             previewing: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
 
-          assertEquals('zen', presetChip.activePresetId);
+          assertEquals('productivity', presetChip.activePresetId);
           assertEquals(
-              'Zen',
+              'Productivity preset',
               presetChip.shadowRoot.querySelector(
                                        '.preset-label')!.textContent.trim());
         });

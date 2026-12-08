@@ -4,6 +4,8 @@
 
 module ntp.widget_platform.mojom;
 
+import "url/mojom/url.mojom";
+
 // Desired grid span for a widget (`col_span` x `row_span` grid units).
 struct WidgetSize {
   uint8 col_span;
@@ -17,12 +19,22 @@ struct WidgetLayoutItem {
   bool enabled;
 };
 
+// Display metadata for a preset.
+struct PresetDetails {
+  // Preset ID accepted by `PageHandler.SetActiveWidgetPreset()`.
+  string id;
+  // Localized display name.
+  string label;
+  // Localized short description of the preset.
+  string description;
+  // Thumbnail shown on the preset's onboarding card.
+  url.mojom.Url onboarding_thumbnail_url;
+};
+
 // Snapshot of the user's NTP widget platform state pushed to WebUI.
 struct WidgetPlatformState {
   // Active preset ID, or null if no active preset is stored.
   string? active_preset_id;
-  // Built-in preset IDs available for selection.
-  array<string> presets;
   // Ordered layout for the active preset; empty if `active_preset_id` is null.
   array<WidgetLayoutItem> layout;
   // Whether the active preset is an onboarding preview the user has not kept.
@@ -58,6 +70,11 @@ interface PageHandler {
   // `previewing` is true only when trying a preset from onboarding.
   SetActiveWidgetPreset(string preset_id, bool previewing);
 
+  // Triggers a call to `Page.SetWidgetPresetDetails()` with the presets in
+  // display order. Only built-in presets exist today.
+  // TODO(b/590077040): Push updates when custom presets change once they exist.
+  UpdatePresetDetails();
+
   // Sets whether Focus Mode is enabled on the NTP.
   SetFocusModeEnabled(bool enabled);
   // Triggers a call to `Page.SetFocusModeEnabled()`.
@@ -70,6 +87,8 @@ interface Page {
   // `ntp.widget_platform_presets` changes so all open NTP tabs and side panels
   // stay in sync.
   SetWidgetPlatformState(WidgetPlatformState state);
+  // Pushed on `UpdatePresetDetails()` with the presets in display order.
+  SetWidgetPresetDetails(array<PresetDetails> presets);
   // Pushed on `UpdateFocusModeEnabled()` and whenever
   // `ntp.focus_mode_enabled` changes so all open NTP tabs stay in sync.
   SetFocusModeEnabled(bool enabled);

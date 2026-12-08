@@ -50,7 +50,7 @@ import {BrowserPromoType, browserProxyFactory as ntpPromoProxyFactory, ShowNtpPr
 import type {NtpSearchboxElement} from './ntp_searchbox.js';
 import type {PresetItem} from './preset_chip/preset_chip.js';
 import {$$, ActionChipsRetrievalState} from './utils.js';
-import type {PageCallbackRouter as WidgetPlatformPageCallbackRouter, PageHandlerInterface as WidgetPlatformPageHandlerInterface, WidgetPlatformState} from './widget_platform.mojom-webui.js';
+import type {PageCallbackRouter as WidgetPlatformPageCallbackRouter, PageHandlerInterface as WidgetPlatformPageHandlerInterface, PresetDetails, WidgetPlatformState} from './widget_platform.mojom-webui.js';
 import {browserProxyFactory as widgetPlatformProxyFactory} from './widget_platform.mojom-webui.js';
 import {WindowProxy} from './window_proxy.js';
 
@@ -162,15 +162,6 @@ function recordShowBrowserPromosResult(result: ShowNtpPromosResult) {
 }
 
 const PERMISSION_PROMPT_CSS_CLASS = 'permission-prompt-showing';
-
-// TODO(b/592712212): Replace with localized preset display names once preset
-// metadata is provided by the browser.
-function formatPresetLabel(presetId: string): string {
-  return presetId.split(/[_-]+/)
-      .filter(word => word.length > 0)
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
-}
 
 const AppElementBase = HelpBubbleMixinLit(I18nMixinLit(CrLitElement));
 
@@ -502,6 +493,7 @@ export class AppElement extends AppElementBase {
   private widgetPlatformHandler_: WidgetPlatformPageHandlerInterface|null =
       null;
   private setWidgetPlatformStateListenerId_: number|null = null;
+  private setWidgetPresetDetailsListenerId_: number|null = null;
   private backgroundManager_: BackgroundManager;
   private connectMicrosoftAuthToParentDocumentListenerId_: number|null = null;
   private setThemeListenerId_: number|null = null;
@@ -648,12 +640,16 @@ export class AppElement extends AppElementBase {
           this.widgetPlatformCallbackRouter_.setWidgetPlatformState.addListener(
               (state: WidgetPlatformState) => {
                 this.activePresetId_ = state.activePresetId ?? '';
-                this.presets_ = state.presets.map(id => ({
-                                                    id,
-                                                    label: formatPresetLabel(id),
-                                                  }));
               });
       this.widgetPlatformHandler_.updateWidgetPlatformState();
+      this.setWidgetPresetDetailsListenerId_ =
+          this.widgetPlatformCallbackRouter_.setWidgetPresetDetails.addListener(
+              (presets: PresetDetails[]) => {
+                this.presets_ = presets.map(({id, label}) => ({id, label}));
+              });
+      // The chip shows the first preset until it has an active ID, so request
+      // the presets after the state.
+      this.widgetPlatformHandler_.updatePresetDetails();
       this.setFocusModeEnabledListenerId_ =
           this.widgetPlatformCallbackRouter_.setFocusModeEnabled.addListener(
               enabled => {
@@ -731,6 +727,12 @@ export class AppElement extends AppElementBase {
     this.customizeButtonsCallbackRouter_.removeListener(
         this.setCustomizeChromeSidePanelVisibilityListener_!);
     this.callbackRouter_.removeListener(this.footerVisibilityUpdatedListener_!);
+    if (this.setWidgetPresetDetailsListenerId_ !== null) {
+      assert(this.widgetPlatformCallbackRouter_);
+      this.widgetPlatformCallbackRouter_.removeListener(
+          this.setWidgetPresetDetailsListenerId_);
+      this.setWidgetPresetDetailsListenerId_ = null;
+    }
     if (this.setWidgetPlatformStateListenerId_) {
       assert(this.widgetPlatformCallbackRouter_);
       this.widgetPlatformCallbackRouter_.removeListener(

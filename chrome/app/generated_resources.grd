@@ -8606,6 +8606,20 @@ Keep your key file in a safe place. You will need it to create new versions of y
         Manage presets…
       </message>
 
+      <!-- NTP Widget Platform Presets -->
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_LABEL" desc="Name of the Classic layout preset on the New Tab Page, shown in the preset chip, the presets menu, and the onboarding banner.">
+        Classic
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_DESCRIPTION" desc="Short description of the Classic layout preset, shown on the preset's card in the New Tab Page onboarding banner.">
+        Search and shortcuts
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_LABEL" desc="Name of the Productivity layout preset on the New Tab Page, shown in the preset chip, the presets menu, and the onboarding banner.">
+        Productivity
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_DESCRIPTION" desc="Short description of the Productivity layout preset, shown on the preset's card in the New Tab Page onboarding banner.">
+        Your day in cards
+      </message>
+
       <!-- NTP Widget Platform Focus Mode Toggle -->
       <message name="IDS_NTP_FOCUS_MODE_TOGGLE_ARIA_LABEL" translateable="false" desc="Accessibility label for the mode switcher tablist on the New Tab Page that switches between Focus mode and Start mode.">
         New Tab modes
