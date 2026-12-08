@@ -1919,6 +1919,8 @@ source_set("browser") {
     "renderer_host/script_tools/script_tool_document_user_data.h",
     "renderer_host/script_tools/script_tool_page_user_data.cc",
     "renderer_host/script_tools/script_tool_page_user_data.h",
+    "renderer_host/script_tools/utils.cc",
+    "renderer_host/script_tools/utils.h",
     "renderer_host/should_swap_browsing_instance.h",
     "renderer_host/spare_render_process_host_manager_impl.cc",
     "renderer_host/spare_render_process_host_manager_impl.h",

@@ -83,7 +83,8 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
   // Iterates over all documents in the frame tree and notifies them that the
   // list of available tools has changed, provided their origin matches one in
   // `exposed_origins` for the tool.
-  void NotifyToolChange(const std::vector<url::Origin>& exposed_origins);
+  void LegacyNotifyToolChangeToFrameTree(
+      const std::vector<url::Origin>& exposed_origins);
 
   mojo::AssociatedReceiver<blink::mojom::ModelContextHost> receiver_{this};
   mojo::AssociatedRemote<blink::mojom::ModelContext> model_context_remote_;
