@@ -10,9 +10,12 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
 import android.view.WindowManager;
@@ -32,19 +35,25 @@ import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.BrowserParts;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
+import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactoryJni;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
+import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.components.sync_device_info.OsType;
 import org.chromium.components.sync_device_info.RemoteDeviceInfo;
+import org.chromium.content.browser.BrowserStartupControllerImpl;
 
 import java.util.List;
 
@@ -62,10 +71,14 @@ public class SendTabToSelfShareTargetActivityTest {
     private static final String TITLE = "Title";
 
     @Mock private Profile mProfile;
+    @Mock private Profile mSuppliedProfile;
     @Mock private ChromeBrowserInitializer mBrowserInitializer;
     @Mock private SendTabToSelfAndroidBridge.Natives mNativeMock;
     @Mock private SendTabToSelfMetricsRecorder.Natives mMetricsRecorderMock;
     @Mock private IdentityManager mIdentityManager;
+    @Mock private BrowserStartupControllerImpl mStartupController;
+    @Mock private TemplateUrlServiceFactory.Natives mTemplateUrlFactoryJni;
+    @Mock private TemplateUrlService mTemplateUrlService;
 
     @Before
     public void setUp() {
@@ -165,5 +178,65 @@ public class SendTabToSelfShareTargetActivityTest {
         SendTabToSelfShareTargetActivity activity = createActivity(new Intent(Intent.ACTION_VIEW));
         activity.finishNativeInitialization();
         assertTrue(activity.isFinishing());
+    }
+
+    // Lives in chrome/android/junit/ because BrowserStartupControllerImpl is allowed by
+    // chrome/android/junit/DEPS but forbidden by chrome/browser/DEPS.
+    @Test
+    @DisableFeatures(ChromeFeatureList.SEND_TAB_TO_SELF_MULTI_TAB_SHARE)
+    public void handleShareTargetIntent_PlainTextQuery_UsesSuppliedProfileWhenFeatureDisabled() {
+        when(mStartupController.isFullBrowserStarted()).thenReturn(true);
+        BrowserStartupControllerImpl.overrideInstanceForTest(mStartupController);
+        AutocompleteController.setInstanceForTesting(null);
+
+        TemplateUrlServiceFactoryJni.setInstanceForTesting(mTemplateUrlFactoryJni);
+        String searchUrl = "https://www.google.com/search?q=test+query";
+        when(mTemplateUrlService.getUrlForSearchQuery("test query")).thenReturn(searchUrl);
+
+        when(mSuppliedProfile.isNativeInitialized()).thenReturn(true);
+        when(mSuppliedProfile.shutdownStarted()).thenReturn(false);
+        when(mTemplateUrlFactoryJni.getTemplateUrlService(mSuppliedProfile))
+                .thenReturn(mTemplateUrlService);
+        when(mNativeMock.isModelReady(mSuppliedProfile)).thenReturn(true);
+
+        List<RemoteDeviceInfo> devices =
+                List.of(
+                        new RemoteDeviceInfo(
+                                "Device 1",
+                                DEVICE_GUID,
+                                FormFactor.PHONE,
+                                OsType.ANDROID,
+                                "Just now"));
+        when(mNativeMock.getAllTargetDeviceInfos(mProfile)).thenReturn(devices);
+        OtherDevicesShortcutController controller = new OtherDevicesShortcutController(mProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+        controller.destroy();
+
+        Activity activity = Robolectric.buildActivity(Activity.class).create().get();
+        Intent intent = createShareTargetIntent();
+        intent.putExtra(Intent.EXTRA_TEXT, "test query");
+        Runnable onComplete = mock(Runnable.class);
+
+        OtherDevicesShortcutController.handleShareTargetIntent(
+                activity, intent, mSuppliedProfile, onComplete);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mTemplateUrlFactoryJni).getTemplateUrlService(mSuppliedProfile);
+        verify(mTemplateUrlFactoryJni, never()).getTemplateUrlService(mProfile);
+
+        ArgumentCaptor<SendTabToSelfAndroidBridge.CommitConfirmationCallback> callbackCaptor =
+                ArgumentCaptor.forClass(
+                        SendTabToSelfAndroidBridge.CommitConfirmationCallback.class);
+        verify(mNativeMock)
+                .sendTabToDevice(
+                        eq(mSuppliedProfile),
+                        eq(null),
+                        eq(DEVICE_GUID),
+                        eq(searchUrl),
+                        eq(TITLE),
+                        callbackCaptor.capture(),
+                        eq(ShareEntryPoint.SHARE_SHEET_DIRECT_SHARE));
+        callbackCaptor.getValue().onResult(SendTabToSelfResult.SUCCESS);
+        verify(onComplete).run();
     }
 }

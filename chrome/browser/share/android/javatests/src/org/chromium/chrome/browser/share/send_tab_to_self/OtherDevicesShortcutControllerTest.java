@@ -390,7 +390,7 @@ public class OtherDevicesShortcutControllerTest {
         ArgumentCaptor<SendTabToSelfAndroidBridge.CommitConfirmationCallback> callbackCaptor =
                 ArgumentCaptor.forClass(
                         SendTabToSelfAndroidBridge.CommitConfirmationCallback.class);
-        // When the feature is disabled, only a single URL is extracted via getUrlFromIntent.
+        // When the feature is disabled, only the last URL is sent.
         verify(mNativeMock)
                 .sendTabToDevice(
                         eq(mProfile),

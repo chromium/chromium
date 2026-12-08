@@ -1382,6 +1382,31 @@ public class IntentHandler {
         }
     }
 
+    private static @Nullable String extractRawShareUrls(Intent intent, List<String> outUrls) {
+        if (!Intent.ACTION_SEND.equals(intent.getAction())
+                || !"text/plain".equals(intent.getType())) {
+            return null;
+        }
+
+        String text = IntentUtils.safeGetStringExtra(intent, Intent.EXTRA_TEXT);
+        if (!TextUtils.isEmpty(text)) {
+            extractStringsWithPrefix(text, UrlConstants.HTTP_URL_PREFIX, outUrls);
+            extractStringsWithPrefix(text, UrlConstants.HTTPS_URL_PREFIX, outUrls);
+        }
+        return text;
+    }
+
+    private static @Nullable String resolveShareTextToUrl(String text, Profile profile) {
+        AutocompleteMatch match = AutocompleteCoordinator.classify(profile, text);
+        if (match != null && !ExternalIntentUrlChecker.isUnsafeExternalIntentUrl(match.getUrl())) {
+            return match.getUrl().getSpec();
+        }
+
+        String searchUrl =
+                TemplateUrlServiceFactory.getForProfile(profile).getUrlForSearchQuery(text);
+        return TextUtils.isEmpty(searchUrl) ? null : searchUrl;
+    }
+
     /**
      * Extract all raw URLs from the Share intent text.
      *
@@ -1390,57 +1415,51 @@ public class IntentHandler {
      * query with the default search engine.
      *
      * @param intent Intent to examine.
+     * @param profile Profile to use for autocomplete and search engine resolution.
      * @return List of URLs from the intent, or an empty list if no URL could be found.
      */
-    public static List<String> getAllUrlsFromShareIntent(Intent intent) {
+    public static List<String> getAllUrlsFromShareIntent(Intent intent, Profile profile) {
         List<String> urls = new ArrayList<>();
-        if (!Intent.ACTION_SEND.equals(intent.getAction())
-                || !"text/plain".equals(intent.getType())) {
+        String text = extractRawShareUrls(intent, urls);
+        if (!urls.isEmpty()
+                || TextUtils.isEmpty(text)
+                || !BrowserStartupController.getInstance().isFullBrowserStarted()
+                || !profile.isNativeInitialized()
+                || profile.shutdownStarted()) {
             return urls;
         }
 
-        String text = IntentUtils.safeGetStringExtra(intent, Intent.EXTRA_TEXT);
-        if (!TextUtils.isEmpty(text)) {
-            extractStringsWithPrefix(text, UrlConstants.HTTP_URL_PREFIX, urls);
-            extractStringsWithPrefix(text, UrlConstants.HTTPS_URL_PREFIX, urls);
+        String resolvedUrl = resolveShareTextToUrl(text, profile);
+        if (resolvedUrl != null) {
+            urls.add(resolvedUrl);
         }
-
-        if (!urls.isEmpty()) {
-            return urls;
-        }
-
-        if (TextUtils.isEmpty(text)
-                || !BrowserStartupController.getInstance().isFullBrowserStarted()) {
-            return urls;
-        }
-
-        Profile profile = ProfileManager.getLastUsedRegularProfile();
-        AutocompleteMatch match = AutocompleteCoordinator.classify(profile, text);
-        if (match != null && !ExternalIntentUrlChecker.isUnsafeExternalIntentUrl(match.getUrl())) {
-            urls.add(match.getUrl().getSpec());
-            return urls;
-        }
-
-        urls.add(TemplateUrlServiceFactory.getForProfile(profile).getUrlForSearchQuery(text));
         return urls;
     }
 
     /**
      * Extract a raw URL from the Share intent text.
      *
-     * <p>Like {@link #getAllUrlsFromShareIntent(Intent)}, but returns a single URL.
+     * <p>Like {@link #getAllUrlsFromShareIntent(Intent, Profile)}, but returns a single URL.
      *
      * @param intent Intent to examine.
      * @return URL from the intent, or null if no URL could be found.
      */
     public static @Nullable String getUrlFromShareIntent(Intent intent) {
-        List<String> urls = getAllUrlsFromShareIntent(intent);
-        if (urls.isEmpty()) {
+        List<String> urls = new ArrayList<>();
+        String text = extractRawShareUrls(intent, urls);
+        if (!urls.isEmpty()) {
+            // If multiple URLs are present, somewhat arbitrarily pick the last one (preferring
+            // https) - share actions seem to usually put the URL at the end.
+            return urls.get(urls.size() - 1);
+        }
+
+        if (TextUtils.isEmpty(text)
+                || !BrowserStartupController.getInstance().isFullBrowserStarted()) {
             return null;
         }
-        // If multiple URLs are present, somewhat arbitrarily pick the last one (preferring
-        // https) - share actions seem to usually put the URL at the end.
-        return urls.get(urls.size() - 1);
+
+        // TODO(crbug.com/592158878): Pass Profile from post-native callers instead.
+        return resolveShareTextToUrl(text, ProfileManager.getLastUsedRegularProfile());
     }
 
     private static @Nullable String getUrlForWebapp(@Nullable Intent intent) {

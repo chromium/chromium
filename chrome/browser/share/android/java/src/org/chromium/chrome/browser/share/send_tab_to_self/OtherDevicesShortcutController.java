@@ -189,20 +189,17 @@ public class OtherDevicesShortcutController implements Destroyable {
 
         Context appContext = activity.getApplicationContext();
 
-        List<String> urls;
-        if (ChromeFeatureList.sSendTabToSelfMultiTabShare.isEnabled()) {
-            urls = IntentHandler.getAllUrlsFromShareIntent(intent);
-        } else {
-            String url = IntentHandler.getUrlFromIntent(intent);
-            urls =
-                    TextUtils.isEmpty(url)
-                            ? Collections.emptyList()
-                            : Collections.singletonList(url);
-        }
-        if (urls.isEmpty()) {
+        List<String> allUrls = IntentHandler.getAllUrlsFromShareIntent(intent, profile);
+        if (allUrls.isEmpty()) {
             onComplete.run();
             return;
         }
+        // Pick the last URL to match IntentHandler#getUrlFromShareIntent (preferring trailing/HTTPS
+        // URLs).
+        List<String> urls =
+                ChromeFeatureList.sSendTabToSelfMultiTabShare.isEnabled()
+                        ? allUrls
+                        : Collections.singletonList(allUrls.get(allUrls.size() - 1));
 
         // Title is allowed to be empty, and only makes sense if there's a single URL.
         String title = urls.size() == 1 ? intent.getStringExtra(Intent.EXTRA_SUBJECT) : null;
