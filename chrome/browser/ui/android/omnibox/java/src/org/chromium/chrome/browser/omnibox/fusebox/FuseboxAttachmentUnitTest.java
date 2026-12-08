@@ -95,7 +95,9 @@ public class FuseboxAttachmentUnitTest {
                         /* isSuggestedTab= */ false);
         when(mBridge.addTabContext(mTab, /* isSuggestedTab= */ false)).thenReturn(CAPTURE_TOKEN);
 
-        boolean result = attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false);
+        boolean result =
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null);
 
         assertTrue(result);
         assertEquals(CAPTURE_TOKEN, attachment.getToken());
@@ -116,7 +118,9 @@ public class FuseboxAttachmentUnitTest {
         when(mBridge.addTabContext(mTab, /* isSuggestedTab= */ false)).thenReturn(null);
         var watcher = expectStartFailure(FuseboxTabAttachStartFailureReason.UPLOAD_REJECTED);
 
-        boolean result = attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false);
+        boolean result =
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null);
 
         assertFalse(result);
         verify(mBridge).addTabContext(mTab, /* isSuggestedTab= */ false);
@@ -136,7 +140,9 @@ public class FuseboxAttachmentUnitTest {
                 expectStartFailure(FuseboxTabAttachStartFailureReason.FRESH_REQUIRED_TAB_NOT_LIVE);
 
         // Force fetch is true, but capture not allowed and tab not active.
-        boolean result = attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ true);
+        boolean result =
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ true, /* fileData= */ null);
 
         assertFalse(result);
         verify(mBridge, never()).addTabContext(any(), anyBoolean());
@@ -157,7 +163,9 @@ public class FuseboxAttachmentUnitTest {
                 .thenReturn(CACHE_TOKEN);
 
         // Not forced, background capture disabled. Should try cache.
-        boolean result = attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false);
+        boolean result =
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null);
 
         assertTrue(result);
         assertEquals(CACHE_TOKEN, attachment.getToken());
@@ -177,7 +185,9 @@ public class FuseboxAttachmentUnitTest {
                         /* isSuggestedTab= */ false);
         when(mBridge.addTabContext(mTab, /* isSuggestedTab= */ false)).thenReturn(CAPTURE_TOKEN);
 
-        boolean result = attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false);
+        boolean result =
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null);
 
         assertTrue(result);
         assertEquals(CAPTURE_TOKEN, attachment.getToken());
@@ -196,7 +206,9 @@ public class FuseboxAttachmentUnitTest {
                         /* isSuggestedTab= */ false);
         when(mBridge.addTabContextFromCache(TAB_ID, /* isSuggestedTab= */ false))
                 .thenReturn(CACHE_TOKEN);
-        assertTrue(attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false));
+        assertTrue(
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null));
         setTabActive(true);
         when(mBridge.addTabContext(mTab, /* isSuggestedTab= */ false)).thenReturn(CAPTURE_TOKEN);
 
@@ -216,7 +228,9 @@ public class FuseboxAttachmentUnitTest {
                         /* isSuggestedTab= */ false);
         when(mBridge.addTabContextFromCache(TAB_ID, /* isSuggestedTab= */ false))
                 .thenReturn(CACHE_TOKEN);
-        assertTrue(attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false));
+        assertTrue(
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null));
         var watcher = expectNoStartFailure();
 
         assertFalse(attachment.retryUpload(mBridge));
@@ -242,7 +256,9 @@ public class FuseboxAttachmentUnitTest {
                         "drive_id", "resource_key", "title", DriveIconUtils.MIME_TYPE_GOOGLE_DOCS))
                 .thenReturn(CAPTURE_TOKEN);
 
-        assertTrue(attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false));
+        assertTrue(
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null));
         assertEquals(CAPTURE_TOKEN, attachment.getToken());
     }
 
@@ -252,7 +268,9 @@ public class FuseboxAttachmentUnitTest {
         when(mBridge.addDriveFile("drive_id", null, "title", DriveIconUtils.MIME_TYPE_GOOGLE_DOCS))
                 .thenReturn(null);
 
-        assertFalse(attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false));
+        assertFalse(
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null));
         assertFalse(attachment.hasToken());
     }
 
@@ -311,7 +329,10 @@ public class FuseboxAttachmentUnitTest {
 
         assertFalse(
                 createTabPickerAttachment()
-                        .uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false));
+                        .uploadToBackend(
+                                mBridge,
+                                /* bypassTabCacheThisTime= */ false,
+                                /* fileData= */ null));
         watcher.assertExpected();
     }
 
@@ -321,7 +342,9 @@ public class FuseboxAttachmentUnitTest {
         when(mBridge.addDriveFile(any(), any(), any(), any())).thenReturn(null);
         var watcher = expectNoStartFailure();
 
-        assertFalse(attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false));
+        assertFalse(
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null));
         watcher.assertExpected();
     }
 
@@ -361,7 +384,9 @@ public class FuseboxAttachmentUnitTest {
         when(mBridge.addTabContextFromCache(TAB_ID, /* isSuggestedTab= */ false))
                 .thenReturn(CACHE_TOKEN);
         FuseboxAttachment attachment = createTabPickerAttachment();
-        assertTrue(attachment.uploadToBackend(mBridge, /* bypassTabCacheThisTime= */ false));
+        assertTrue(
+                attachment.uploadToBackend(
+                        mBridge, /* bypassTabCacheThisTime= */ false, /* fileData= */ null));
         return attachment;
     }
 

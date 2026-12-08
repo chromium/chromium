@@ -55,6 +55,7 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.device.DeviceConditions;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentDetailsFetcher.PendingFileAttachment;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentRecyclerViewAdapter.FuseboxAttachmentType;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentButtonType;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentReadResult;
@@ -98,9 +99,9 @@ public class FuseboxAttachmentDetailsFetcherUnitTest {
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ContentResolver mContentResolver;
-    @Mock private Callback<@Nullable FuseboxAttachment> mCallback;
+    @Mock private Callback<@Nullable PendingFileAttachment> mCallback;
 
-    @Captor private ArgumentCaptor<FuseboxAttachment> mAttachmentCaptor;
+    @Captor private ArgumentCaptor<PendingFileAttachment> mAttachmentCaptor;
 
     private Context mContext;
     private FuseboxAttachmentDetailsFetcher mFetcher;
@@ -278,12 +279,14 @@ public class FuseboxAttachmentDetailsFetcherUnitTest {
             @FuseboxAttachmentButtonType int expectedButtonType) {
         verify(mCallback).onResult(mAttachmentCaptor.capture());
         verifyNoMoreInteractions(mCallback);
-        FuseboxAttachment attachment = mAttachmentCaptor.getValue();
+        PendingFileAttachment pending = mAttachmentCaptor.getValue();
+        assertNotNull(pending);
+        FuseboxAttachment attachment = pending.attachment;
 
         assertNotNull(attachment);
         assertEquals(expectedTitle, attachment.title);
         assertEquals(expectedMimeType, attachment.mimeType);
-        assertArrayEquals(expectedData, attachment.data);
+        assertArrayEquals(expectedData, pending.data);
         assertEquals(expectedThumbnail, getThumbnailFromAttachment(attachment));
         assertEquals(expectedType, attachment.type);
         assertEquals(expectedButtonType, attachment.buttonType);
@@ -1183,10 +1186,11 @@ public class FuseboxAttachmentDetailsFetcherUnitTest {
      */
     private FuseboxAttachment verifyTranscodedToJpeg(byte[] original) {
         verify(mCallback).onResult(mAttachmentCaptor.capture());
-        FuseboxAttachment attachment = mAttachmentCaptor.getValue();
-        assertNotNull(attachment);
+        PendingFileAttachment pending = mAttachmentCaptor.getValue();
+        assertNotNull(pending);
+        FuseboxAttachment attachment = pending.attachment;
         assertEquals(MimeTypeUtils.IMAGE_JPEG_MIME_TYPE, attachment.mimeType);
-        assertThat(attachment.data).isNotEqualTo(original);
+        assertThat(pending.data).isNotEqualTo(original);
         return attachment;
     }
 
@@ -1271,12 +1275,13 @@ public class FuseboxAttachmentDetailsFetcherUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         verify(mCallback).onResult(mAttachmentCaptor.capture());
-        FuseboxAttachment attachment = mAttachmentCaptor.getValue();
+        PendingFileAttachment pending = mAttachmentCaptor.getValue();
+        assertNotNull(pending);
+        FuseboxAttachment attachment = pending.attachment;
 
-        assertNotNull(attachment);
         assertEquals(title, attachment.title);
         assertEquals(mimeType, attachment.mimeType);
-        assertThat(attachment.data).isNotEqualTo(c2paData);
+        assertThat(pending.data).isNotEqualTo(c2paData);
         assertEquals(thumbnail, getThumbnailFromAttachment(attachment));
         assertEquals(FuseboxAttachmentType.ATTACHMENT_IMAGE, attachment.type);
         assertEquals(buttonType, attachment.buttonType);

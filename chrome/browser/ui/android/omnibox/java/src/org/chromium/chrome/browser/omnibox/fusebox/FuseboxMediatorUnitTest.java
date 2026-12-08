@@ -603,7 +603,6 @@ public class FuseboxMediatorUnitTest {
                         FuseboxAttachment.forFile(
                                 title,
                                 "image/",
-                                new byte[0],
                                 SystemClock.elapsedRealtime(),
                                 FuseboxAttachmentButtonType.FILES);
             }
@@ -616,7 +615,6 @@ public class FuseboxMediatorUnitTest {
                                 /* thumbnail= */ null,
                                 title,
                                 "image/",
-                                new byte[0],
                                 SystemClock.elapsedRealtime(),
                                 FuseboxAttachmentButtonType.CAMERA);
             }
@@ -628,7 +626,6 @@ public class FuseboxMediatorUnitTest {
                         FuseboxAttachment.forImageNoThumbnail(
                                 title,
                                 "image/",
-                                new byte[0],
                                 SystemClock.elapsedRealtime(),
                                 FuseboxAttachmentButtonType.CAMERA);
             }
@@ -640,14 +637,17 @@ public class FuseboxMediatorUnitTest {
                         FuseboxAttachment.forPdf(
                                 title,
                                 "application/pdf",
-                                new byte[0],
                                 SystemClock.elapsedRealtime(),
                                 FuseboxAttachmentButtonType.FILES);
             }
             default -> throw new UnsupportedOperationException();
         }
 
-        mMediator.uploadAndAddAttachment(attachment);
+        if (attachmentType == FuseboxAttachmentType.ATTACHMENT_TAB) {
+            mMediator.uploadAndAddAttachment(attachment);
+        } else {
+            mMediator.uploadAndAddFile(attachment, new byte[0]);
+        }
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(mHasAttachmentsSupplier.get());
         return attachment;
@@ -1734,10 +1734,9 @@ public class FuseboxMediatorUnitTest {
                 FuseboxAttachment.forFile(
                         "title",
                         "image",
-                        byteArray,
                         SystemClock.elapsedRealtime(),
                         FuseboxAttachmentButtonType.FILES);
-        mMediator.uploadAndAddAttachment(attachment);
+        mMediator.uploadAndAddFile(attachment, byteArray);
         assertTrue(mModel.get(FuseboxProperties.ATTACHMENTS_VISIBLE));
         assertTrue(mHasAttachmentsSupplier.get());
         verify(mComposeboxQueryControllerBridge).addFile("title", "image", byteArray);
@@ -1752,10 +1751,9 @@ public class FuseboxMediatorUnitTest {
                 FuseboxAttachment.forFile(
                         "title",
                         "image",
-                        byteArray,
                         SystemClock.elapsedRealtime(),
                         FuseboxAttachmentButtonType.FILES);
-        mMediator.uploadAndAddAttachment(attachment);
+        mMediator.uploadAndAddFile(attachment, byteArray);
         assertFalse(mModel.get(FuseboxProperties.ATTACHMENTS_VISIBLE));
         assertFalse(mHasAttachmentsSupplier.get());
     }
@@ -2332,12 +2330,11 @@ public class FuseboxMediatorUnitTest {
                 FuseboxAttachment.forFile(
                         "integration-test.txt",
                         "text/plain",
-                        "integration content".getBytes(),
                         SystemClock.elapsedRealtime(),
                         FuseboxAttachmentButtonType.FILES);
 
-        // Action: Use mediator's uploadAndAddAttachment method
-        mMediator.uploadAndAddAttachment(attachment);
+        // Action: Use mediator's uploadAndAddFile method.
+        mMediator.uploadAndAddFile(attachment, "integration content".getBytes());
 
         // Verification: Should work without any casting
         assertEquals(1, mAttachments.size());

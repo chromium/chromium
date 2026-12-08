@@ -50,14 +50,14 @@ public class AttachmentsSelectionControllerUnitTest {
         doReturn("token" + title)
                 .when(mComposeboxQueryControllerBridge)
                 .addFile(eq(title), any(), any());
-        mModelList.add(
+        mModelList.addFile(
                 FuseboxAttachment.forImage(
                         /* thumbnail= */ null,
                         title,
                         "image/jpeg",
-                        new byte[] {1, 2, 3},
                         SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES));
+                        FuseboxAttachmentButtonType.FILES),
+                new byte[] {1, 2, 3});
         RobolectricUtil.runAllBackgroundAndUi();
     }
 

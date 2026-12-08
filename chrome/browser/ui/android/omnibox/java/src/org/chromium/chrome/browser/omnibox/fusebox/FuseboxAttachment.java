@@ -31,7 +31,6 @@ public final class FuseboxAttachment extends ListItem {
     public final @Nullable Drawable thumbnail;
     public final String title;
     public final String mimeType;
-    public final byte[] data;
     public final @Nullable Tab tab;
     public final boolean bypassTabCache;
     public final @Nullable Integer tabId;
@@ -52,7 +51,6 @@ public final class FuseboxAttachment extends ListItem {
             @Nullable Drawable thumbnail,
             String title,
             String mimeType,
-            byte[] data,
             @Nullable Tab tab,
             boolean bypassTabCache,
             @Nullable Long optionalStartTime,
@@ -63,7 +61,6 @@ public final class FuseboxAttachment extends ListItem {
                 thumbnail,
                 title,
                 mimeType,
-                data,
                 tab,
                 bypassTabCache,
                 optionalStartTime,
@@ -78,7 +75,6 @@ public final class FuseboxAttachment extends ListItem {
             @Nullable Drawable thumbnail,
             String title,
             String mimeType,
-            byte[] data,
             @Nullable Tab tab,
             boolean bypassTabCache,
             @Nullable Long optionalStartTime,
@@ -92,7 +88,6 @@ public final class FuseboxAttachment extends ListItem {
         this.thumbnail = thumbnail;
         this.title = title;
         this.mimeType = mimeType;
-        this.data = data;
         Tab validTab = resolveValidTab(tab);
         if (validTab != null) {
             this.tab = validTab;
@@ -142,7 +137,6 @@ public final class FuseboxAttachment extends ListItem {
             @Nullable Drawable thumbnail,
             String title,
             String mimeType,
-            byte[] data,
             long startTime,
             @FuseboxAttachmentButtonType int buttonType) {
         return new FuseboxAttachment(
@@ -150,7 +144,6 @@ public final class FuseboxAttachment extends ListItem {
                 thumbnail,
                 title,
                 mimeType,
-                data,
                 /* tab= */ null,
                 /* bypassTabCache= */ false,
                 startTime,
@@ -162,7 +155,6 @@ public final class FuseboxAttachment extends ListItem {
     public static FuseboxAttachment forImageNoThumbnail(
             String title,
             String mimeType,
-            byte[] data,
             long startTime,
             @FuseboxAttachmentButtonType int buttonType) {
         return new FuseboxAttachment(
@@ -170,7 +162,6 @@ public final class FuseboxAttachment extends ListItem {
                 /* thumbnail= */ null,
                 title,
                 mimeType,
-                data,
                 /* tab= */ null,
                 /* bypassTabCache= */ false,
                 startTime,
@@ -182,7 +173,6 @@ public final class FuseboxAttachment extends ListItem {
     public static FuseboxAttachment forFile(
             String title,
             String mimeType,
-            byte[] data,
             long startTime,
             @FuseboxAttachmentButtonType int buttonType) {
         return new FuseboxAttachment(
@@ -190,7 +180,6 @@ public final class FuseboxAttachment extends ListItem {
                 /* thumbnail= */ null,
                 title,
                 mimeType,
-                data,
                 /* tab= */ null,
                 /* bypassTabCache= */ false,
                 startTime,
@@ -202,7 +191,6 @@ public final class FuseboxAttachment extends ListItem {
     public static FuseboxAttachment forPdf(
             String title,
             String mimeType,
-            byte[] data,
             long startTime,
             @FuseboxAttachmentButtonType int buttonType) {
         return new FuseboxAttachment(
@@ -210,7 +198,6 @@ public final class FuseboxAttachment extends ListItem {
                 /* thumbnail= */ null,
                 title,
                 mimeType,
-                data,
                 /* tab= */ null,
                 /* bypassTabCache= */ false,
                 startTime,
@@ -230,7 +217,6 @@ public final class FuseboxAttachment extends ListItem {
                 /* thumbnail= */ null,
                 tab.getTitle(),
                 "",
-                new byte[0],
                 tab,
                 bypassTabCache,
                 /* optionalStartTime= */ null,
@@ -251,7 +237,6 @@ public final class FuseboxAttachment extends ListItem {
                 icon,
                 metadata.title,
                 metadata.mimeType,
-                new byte[0],
                 /* tab= */ null,
                 /* bypassTabCache= */ false,
                 startTime,
@@ -269,22 +254,27 @@ public final class FuseboxAttachment extends ListItem {
      *
      * @param bridge The bridge to use for uploading
      * @param bypassTabCacheThisTime Whether to bypass the tab cache.
+     * @param fileData Transient bytes for local file uploads, or null for tab and Drive uploads.
      * @return Whether the upload started.
      */
     /* package */ boolean uploadToBackend(
-            ComposeboxQueryControllerBridge bridge, boolean bypassTabCacheThisTime) {
+            ComposeboxQueryControllerBridge bridge,
+            boolean bypassTabCacheThisTime,
+            byte @Nullable [] fileData) {
         assert !hasToken() || bypassTabCacheThisTime
                 : "Attachment should not have a token when uploaded except for tab data retries";
 
         boolean started;
         if (type == FuseboxAttachmentType.ATTACHMENT_TAB) {
+            assert fileData == null;
             started = startTabUpload(bridge, bypassTabCacheThisTime);
         } else {
+            assert type != FuseboxAttachmentType.ATTACHMENT_DRIVE || fileData == null;
             mToken =
                     type == FuseboxAttachmentType.ATTACHMENT_DRIVE
                             ? bridge.addDriveFile(
                                     assumeNonNull(driveId), resourceKey, title, mimeType)
-                            : bridge.addFile(title, mimeType, data);
+                            : bridge.addFile(title, mimeType, assertNonNull(fileData));
             started = hasToken();
         }
         if (started) {
@@ -458,7 +448,8 @@ public final class FuseboxAttachment extends ListItem {
         if (type == FuseboxAttachmentType.ATTACHMENT_TAB && mIsFetchingTabDataFromCache) {
             return uploadToBackend(
                     assumeNonNull(composeBoxQueryControllerBridge),
-                    /* bypassTabCacheThisTime= */ true);
+                    /* bypassTabCacheThisTime= */ true,
+                    /* fileData= */ null);
         }
         return false;
     }

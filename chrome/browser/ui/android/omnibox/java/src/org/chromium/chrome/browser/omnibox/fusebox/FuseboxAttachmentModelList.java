@@ -221,14 +221,22 @@ public class FuseboxAttachmentModelList
         return !isEmpty();
     }
 
+    /** Uploads a local file attachment using transient bytes and adds it to the list. */
+    boolean addFile(FuseboxAttachment attachment, byte[] fileData) {
+        return addInternal(attachment, fileData);
+    }
+
     /**
-     * Adds a FuseboxAttachment directly, uploading it first if needed. This is the preferred method
-     * for adding attachments.
+     * Adds a tab or Drive FuseboxAttachment directly, uploading it first if needed.
      *
      * @param attachment The attachment to add
      * @return Whether the attachment was successfully added.
      */
     public boolean add(FuseboxAttachment attachment) {
+        return addInternal(attachment, /* fileData= */ null);
+    }
+
+    private boolean addInternal(FuseboxAttachment attachment, byte @Nullable [] fileData) {
         if (mComposeboxQueryControllerBridge == null) {
             maybeRecordTabAttachStartFailure(
                     attachment, FuseboxTabAttachStartFailureReason.SESSION_UNAVAILABLE);
@@ -245,7 +253,7 @@ public class FuseboxAttachmentModelList
 
         // Upload the attachment if it doesn't have a token
         if (!attachment.uploadToBackend(
-                mComposeboxQueryControllerBridge, /* bypassTabCacheThisTime= */ false)) {
+                mComposeboxQueryControllerBridge, /* bypassTabCacheThisTime= */ false, fileData)) {
             // Upload failed, abandon session if we just started it
             if (isEmpty()) mComposeboxQueryControllerBridge.notifySessionAbandoned();
             notifyAttachmentUploadFailed();

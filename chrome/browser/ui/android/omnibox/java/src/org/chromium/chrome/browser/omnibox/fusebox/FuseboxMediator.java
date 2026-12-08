@@ -52,6 +52,7 @@ import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxLayoutMode;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxState;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.PopupState;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentDetailsFetcher.PendingFileAttachment;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.AiModeActivationSource;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.AttachmentsPopupSource;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.DrivePermissionDeniedReason;
@@ -1359,10 +1360,9 @@ class FuseboxMediator implements BackPressHandler {
                                     new BitmapDrawable(mContext.getResources(), bitmap),
                                     /* title= */ "",
                                     "image/png",
-                                    dataBytes,
                                     startTime,
                                     FuseboxAttachmentButtonType.CAMERA);
-                    uploadAndAddAttachment(attachment);
+                    uploadAndAddFile(attachment, dataBytes);
                     handlePickerSucceeded();
                 },
                 R.string.low_memory_error);
@@ -1409,7 +1409,7 @@ class FuseboxMediator implements BackPressHandler {
                         for (var uri : uris) {
                             fetchAttachmentDetails(
                                     uri,
-                                    this::uploadAndAddAttachment,
+                                    this::onFileAttachmentFetched,
                                     FuseboxAttachmentButtonType.GALLERY);
                         }
                     }
@@ -1583,7 +1583,7 @@ class FuseboxMediator implements BackPressHandler {
                         for (var uri : uris) {
                             fetchAttachmentDetails(
                                     uri,
-                                    this::uploadAndAddAttachment,
+                                    this::onFileAttachmentFetched,
                                     FuseboxAttachmentButtonType.FILES);
                         }
                     }
@@ -1595,11 +1595,29 @@ class FuseboxMediator implements BackPressHandler {
     @VisibleForTesting
     /* package */ void fetchAttachmentDetails(
             Uri uri,
-            Callback<@Nullable FuseboxAttachment> callback,
+            Callback<@Nullable PendingFileAttachment> callback,
             @FuseboxAttachmentButtonType int buttonType) {
         new FuseboxAttachmentDetailsFetcher(
                         mContext, mContext.getContentResolver(), uri, callback, buttonType)
                 .executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
+    }
+
+    private void onFileAttachmentFetched(@Nullable PendingFileAttachment pendingFile) {
+        if (pendingFile == null) {
+            onAttachmentUploadFailed();
+            return;
+        }
+        uploadAndAddFile(pendingFile.attachment, pendingFile.data);
+    }
+
+    /** Uploads a local file attachment with its transient bytes and adds it to the toolbar. */
+    @VisibleForTesting
+    void uploadAndAddFile(FuseboxAttachment attachment, byte[] data) {
+        if (!isInInputSession()) {
+            return;
+        }
+        mModelList.addFile(attachment, data);
+        maybeActivateAiMode(AiModeActivationSource.IMPLICIT);
     }
 
     /**

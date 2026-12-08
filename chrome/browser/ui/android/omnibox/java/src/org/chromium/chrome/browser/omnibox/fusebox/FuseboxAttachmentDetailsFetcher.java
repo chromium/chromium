@@ -52,6 +52,17 @@ import java.nio.ByteBuffer;
  */
 @NullMarked
 class FuseboxAttachmentDetailsFetcher extends AsyncTask<Boolean> {
+    /** Pairs a fetched local file attachment with transient upload bytes kept off the chip. */
+    static final class PendingFileAttachment {
+        public final FuseboxAttachment attachment;
+        public final byte[] data;
+
+        PendingFileAttachment(FuseboxAttachment attachment, byte[] data) {
+            this.attachment = attachment;
+            this.data = data;
+        }
+    }
+
     private static final String TAG = "FbAttachFetcher";
     private static final int THUMBNAIL_BITMAP_EDGE_SIZE = 256;
     @VisibleForTesting static final int MAX_IMAGE_AREA = 1600 * 1600;
@@ -76,7 +87,7 @@ class FuseboxAttachmentDetailsFetcher extends AsyncTask<Boolean> {
     private final Context mContext;
     private final ContentResolver mContentResolver;
     private final Uri mUri;
-    private final Callback<@Nullable FuseboxAttachment> mCallback;
+    private final Callback<@Nullable PendingFileAttachment> mCallback;
     private final long mStartTime = SystemClock.elapsedRealtime();
     private final @FuseboxAttachmentButtonType int mButtonType;
     private @Nullable Drawable mThumbnail;
@@ -88,7 +99,7 @@ class FuseboxAttachmentDetailsFetcher extends AsyncTask<Boolean> {
             Context context,
             ContentResolver contentResolver,
             Uri uri,
-            Callback<@Nullable FuseboxAttachment> callback,
+            Callback<@Nullable PendingFileAttachment> callback,
             @FuseboxAttachmentButtonType int buttonType) {
         mContext = context;
         mContentResolver = contentResolver;
@@ -157,23 +168,16 @@ class FuseboxAttachmentDetailsFetcher extends AsyncTask<Boolean> {
                     case MimeTypeUtils.Type.IMAGE ->
                             mThumbnail != null
                                     ? FuseboxAttachment.forImage(
-                                            mThumbnail,
-                                            mTitle,
-                                            mMimeType,
-                                            mData,
-                                            mStartTime,
-                                            mButtonType)
+                                            mThumbnail, mTitle, mMimeType, mStartTime, mButtonType)
                                     : FuseboxAttachment.forImageNoThumbnail(
-                                            mTitle, mMimeType, mData, mStartTime, mButtonType);
+                                            mTitle, mMimeType, mStartTime, mButtonType);
                     case MimeTypeUtils.Type.PDF ->
-                            FuseboxAttachment.forPdf(
-                                    mTitle, mMimeType, mData, mStartTime, mButtonType);
+                            FuseboxAttachment.forPdf(mTitle, mMimeType, mStartTime, mButtonType);
                     default ->
-                            FuseboxAttachment.forFile(
-                                    mTitle, mMimeType, mData, mStartTime, mButtonType);
+                            FuseboxAttachment.forFile(mTitle, mMimeType, mStartTime, mButtonType);
                 };
 
-        mCallback.onResult(attachment);
+        mCallback.onResult(new PendingFileAttachment(attachment, mData));
     }
 
     private @Nullable String fetchTitle(@Nullable Cursor cursor) {
