@@ -292,4 +292,53 @@ TEST_F(DocumentPolicySimTest, RequiredDocumentPolicyUseCounterTest) {
       child_document->IsUseCounted(mojom::WebFeature::kRequiredDocumentPolicy));
 }
 
+TEST_F(DocumentPolicySimTest, BlockedDocumentIsNotPotentiallyTrustworthy) {
+  ScopedDataUrlSubframeSecureContextForTest data_url_secure(true);
+
+  SimRequest::Params blocked_params;
+  blocked_params.response_http_headers = {
+      {"Document-Policy", "force-load-at-top"}};
+
+  SimRequest main_resource("https://example.com", "text/html");
+  SimRequest http_iframe_resource("http://insecure.example/foo.html",
+                                  "text/html", blocked_params);
+  SimRequest https_iframe_resource("https://example.com/bar.html", "text/html",
+                                   blocked_params);
+
+  LoadURL("https://example.com");
+  main_resource.Complete(R"(
+    <iframe
+      src="http://insecure.example/foo.html"
+      policy="force-load-at-top=?0">
+    </iframe>
+    <iframe
+      src="https://example.com/bar.html"
+      policy="force-load-at-top=?0">
+    </iframe>
+  )");
+
+  http_iframe_resource.Finish(/*body_loader_finished=*/true);
+  https_iframe_resource.Finish(/*body_loader_finished=*/true);
+
+  auto* http_child = To<WebLocalFrameImpl>(MainFrame().FirstChild());
+  ASSERT_NE(http_child, nullptr);
+  LocalDOMWindow* http_child_window = http_child->GetFrame()->DomWindow();
+  ASSERT_EQ(http_child_window->document()->Url(),
+            SecurityOrigin::UrlWithUniqueOpaqueOrigin());
+  ASSERT_TRUE(http_child_window->GetSecurityOrigin()->IsOpaque());
+  EXPECT_FALSE(
+      http_child_window->GetSecurityOrigin()->IsPotentiallyTrustworthy());
+  EXPECT_FALSE(http_child_window->IsSecureContext());
+
+  auto* https_child = To<WebLocalFrameImpl>(http_child->NextSibling());
+  ASSERT_NE(https_child, nullptr);
+  LocalDOMWindow* https_child_window = https_child->GetFrame()->DomWindow();
+  ASSERT_EQ(https_child_window->document()->Url(),
+            SecurityOrigin::UrlWithUniqueOpaqueOrigin());
+  ASSERT_TRUE(https_child_window->GetSecurityOrigin()->IsOpaque());
+  EXPECT_FALSE(
+      https_child_window->GetSecurityOrigin()->IsPotentiallyTrustworthy());
+  EXPECT_FALSE(https_child_window->IsSecureContext());
+}
+
 }  // namespace blink

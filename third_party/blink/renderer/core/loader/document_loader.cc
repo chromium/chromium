@@ -2699,7 +2699,11 @@ scoped_refptr<SecurityOrigin> DocumentLoader::CalculateOrigin(
     origin->GrantLoadLocalResources();
   }
 
-  if (origin->IsOpaque()) {
+  // Do not mark a Document-Policy-blocked response's opaque origin as
+  // potentially trustworthy: `ReplaceWithEmptyDocument()` rewrites `url_` to
+  // the placeholder `"data:,"`, which would otherwise trigger the `data:`
+  // subframe branch below and make the blocked document a secure context.
+  if (origin->IsOpaque() && !was_blocked_by_document_policy_) {
     KURL url = url_.IsEmpty() ? BlankUrl() : url_;
     if (SecurityOrigin::Create(url)->IsPotentiallyTrustworthy()) {
       origin->SetOpaqueOriginIsPotentiallyTrustworthy(true);
