@@ -592,38 +592,51 @@ VideoEncodeAccelerator::SupportedProfiles
 V4L2Device::EnumerateSupportedEncodeProfiles() {
   VideoEncodeAccelerator::SupportedProfiles profiles;
 
+  const auto ioctl_cb = base::BindRepeating(&V4L2Device::Ioctl, this);
   const auto v4l2_codecs_as_pix_fmts =
-      EnumerateSupportedPixFmts(base::BindRepeating(&V4L2Device::Ioctl, this),
-                                V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
+      EnumerateSupportedPixFmts(ioctl_cb, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
 
   for (const auto& pixelformat : v4l2_codecs_as_pix_fmts) {
-    VideoEncodeAccelerator::SupportedProfile profile;
-    profile.max_framerate_numerator = 30;
-    profile.max_framerate_denominator = 1;
+    VideoEncodeAccelerator::SupportedProfile profile_template;
+    profile_template.max_framerate_denominator = 1;
 
-    profile.rate_control_modes = GetSupportedRateControlMode();
-    if (profile.rate_control_modes == VideoEncodeAccelerator::kNoMode) {
+    profile_template.rate_control_modes = GetSupportedRateControlMode();
+    if (profile_template.rate_control_modes ==
+        VideoEncodeAccelerator::kNoMode) {
       DLOG(ERROR) << "Skipped because no bitrate mode is supported for "
                   << FourccToString(pixelformat);
       continue;
     }
     gfx::Size min_resolution;
-    GetSupportedResolution(base::BindRepeating(&V4L2Device::Ioctl, this),
-                           pixelformat, &min_resolution,
-                           &profile.max_resolution);
-    const auto video_codec_profiles = EnumerateSupportedProfilesForV4L2Codec(
-        base::BindRepeating(&V4L2Device::Ioctl, this), pixelformat);
+    gfx::Size max_resolution;
+    GetSupportedResolution(ioctl_cb, pixelformat, &min_resolution,
+                           &max_resolution);
+    const auto video_codec_profiles =
+        EnumerateSupportedProfilesForV4L2Codec(ioctl_cb, pixelformat);
+    if (video_codec_profiles.empty()) {
+      continue;
+    }
+    const auto framerate_and_resolutions =
+        GetSupportedEncodeFramerateAndResolutions(
+            ioctl_cb, pixelformat, min_resolution, max_resolution);
 
     for (const auto& video_codec_profile : video_codec_profiles) {
-      profile.profile = video_codec_profile;
+      profile_template.profile = video_codec_profile;
+      profile_template.scalability_modes =
+          GetSupportedScalabilityModesForV4L2Codec(ioctl_cb,
+                                                   video_codec_profile);
 
-      profile.scalability_modes = GetSupportedScalabilityModesForV4L2Codec(
-          base::BindRepeating(&V4L2Device::Ioctl, this), video_codec_profile);
+      for (const auto& tier : framerate_and_resolutions) {
+        VideoEncodeAccelerator::SupportedProfile profile = profile_template;
+        profile.max_resolution = tier.max_resolution;
+        profile.max_framerate_numerator = tier.max_framerate;
+        profiles.push_back(std::move(profile));
 
-      profiles.push_back(profile);
-
-      DVLOGF(3) << "Found encoder profile " << GetProfileName(profile.profile)
-                << ", max resolution: " << profile.max_resolution.ToString();
+        DVLOGF(3) << "Found encoder profile "
+                  << GetProfileName(video_codec_profile)
+                  << ", max resolution: " << tier.max_resolution.ToString()
+                  << ", max framerate: " << tier.max_framerate;
+      }
     }
   }
 

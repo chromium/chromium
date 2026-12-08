@@ -6,10 +6,12 @@
 #define MEDIA_GPU_V4L2_V4L2_UTILS_H_
 
 #include <linux/videodev2.h>
+#include <stdint.h>
 #include <sys/mman.h>
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/files/scoped_file.h"
 #include "base/functional/callback.h"
@@ -19,6 +21,7 @@
 #include "media/base/svc_scalability_mode.h"
 #include "media/base/video_codecs.h"
 #include "mojo/public/cpp/platform/platform_handle.h"
+#include "ui/gfx/geometry/size.h"
 
 #ifndef V4L2_PIX_FMT_QC08C
 #define V4L2_PIX_FMT_QC08C \
@@ -29,9 +32,6 @@
 #define V4L2_PIX_FMT_INVALID v4l2_fourcc('0', '0', '0', '0')
 #endif
 
-namespace gfx {
-class Size;
-}
 namespace media {
 class VideoFrameLayout;
 
@@ -110,6 +110,32 @@ void GetSupportedResolution(const IoctlAsCallback& ioctl_cb,
                             uint32_t pixelformat,
                             gfx::Size* min_resolution,
                             gfx::Size* max_resolution);
+
+// Maximum supported encode framerate for a given maximum resolution.
+struct EncodeFramerateAndResolution {
+  gfx::Size max_resolution;
+  uint32_t max_framerate = 0;
+
+  bool operator==(const EncodeFramerateAndResolution&) const = default;
+};
+
+// Queries the maximum supported framerate (in fps) for fourcc |pixelformat| at
+// |resolution| via VIDIOC_ENUM_FRAMEINTERVALS. Returns std::nullopt if the
+// driver does not support the ioctl or reports no valid frame intervals.
+std::optional<uint32_t> GetSupportedMaxFramerate(
+    const IoctlAsCallback& ioctl_cb,
+    uint32_t pixelformat,
+    const gfx::Size& resolution);
+
+// Queries supported encode resolution/framerate tiers for |pixelformat| within
+// [min_resolution, max_resolution] via VIDIOC_ENUM_FRAMEINTERVALS. Preserves at
+// least 30 fps up to |max_resolution| and falls back to |max_resolution| at
+// 30 fps if frame interval enumeration is unavailable.
+std::vector<EncodeFramerateAndResolution>
+GetSupportedEncodeFramerateAndResolutions(const IoctlAsCallback& ioctl_cb,
+                                          uint32_t pixelformat,
+                                          const gfx::Size& min_resolution,
+                                          const gfx::Size& max_resolution);
 
 // Translates a media::VideoCodecProfile to a supported pixel format
 // (e.g. V4L2_PIX_FMT_VP9) if those are supported by Chrome. It returns

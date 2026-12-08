@@ -8,6 +8,7 @@
 #include <sys/ioctl.h>
 
 #include <algorithm>
+#include <array>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -546,6 +547,141 @@ void GetSupportedResolution(const IoctlAsCallback& ioctl_cb,
   } else {
     DLOGF(INFO) << "VIDIOC_ENUM_FRAMESIZES failed, using default values";
   }
+}
+
+namespace {
+
+constexpr uint32_t kDefaultMaxEncoderFramerate = 30;
+constexpr uint32_t kMaxEncoderFramerateCap = 300;
+constexpr uint32_t kMaxFrameIntervalIndices = 256;
+
+std::optional<uint32_t> GetFramerateFromInterval(const v4l2_fract& interval) {
+  if (interval.numerator == 0 || interval.denominator == 0) {
+    return std::nullopt;
+  }
+  const uint64_t fps = static_cast<uint64_t>(interval.denominator) /
+                       static_cast<uint64_t>(interval.numerator);
+  if (fps == 0) {
+    return std::nullopt;
+  }
+  return static_cast<uint32_t>(
+      std::min<uint64_t>(fps, kMaxEncoderFramerateCap));
+}
+
+}  // namespace
+
+std::optional<uint32_t> GetSupportedMaxFramerate(
+    const IoctlAsCallback& ioctl_cb,
+    uint32_t pixelformat,
+    const gfx::Size& resolution) {
+  if (resolution.IsEmpty()) {
+    return std::nullopt;
+  }
+
+  std::optional<uint32_t> max_framerate;
+  for (uint32_t index = 0; index < kMaxFrameIntervalIndices; ++index) {
+    v4l2_frmivalenum frame_interval = {};
+    frame_interval.index = index;
+    frame_interval.pixel_format = pixelformat;
+    frame_interval.width = base::checked_cast<uint32_t>(resolution.width());
+    frame_interval.height = base::checked_cast<uint32_t>(resolution.height());
+    if (ioctl_cb.Run(VIDIOC_ENUM_FRAMEINTERVALS, &frame_interval) != kIoctlOk) {
+      break;
+    }
+    if (frame_interval.type == V4L2_FRMIVAL_TYPE_DISCRETE) {
+      if (const auto fps = GetFramerateFromInterval(frame_interval.discrete)) {
+        max_framerate =
+            max_framerate.has_value() ? std::max(*max_framerate, *fps) : *fps;
+      }
+    } else if (frame_interval.type == V4L2_FRMIVAL_TYPE_CONTINUOUS ||
+               frame_interval.type == V4L2_FRMIVAL_TYPE_STEPWISE) {
+      // The shortest frame interval corresponds to the highest framerate.
+      if (const auto fps =
+              GetFramerateFromInterval(frame_interval.stepwise.min)) {
+        max_framerate =
+            max_framerate.has_value() ? std::max(*max_framerate, *fps) : *fps;
+      }
+      break;
+    } else {
+      break;
+    }
+  }
+  return max_framerate;
+}
+
+std::vector<EncodeFramerateAndResolution>
+GetSupportedEncodeFramerateAndResolutions(const IoctlAsCallback& ioctl_cb,
+                                          uint32_t pixelformat,
+                                          const gfx::Size& min_resolution,
+                                          const gfx::Size& max_resolution) {
+  if (max_resolution.IsEmpty()) {
+    return {{max_resolution, kDefaultMaxEncoderFramerate}};
+  }
+
+  const std::optional<uint32_t> max_res_framerate =
+      GetSupportedMaxFramerate(ioctl_cb, pixelformat, max_resolution);
+  if (!max_res_framerate.has_value()) {
+    return {{max_resolution, kDefaultMaxEncoderFramerate}};
+  }
+
+  std::vector<EncodeFramerateAndResolution> candidates;
+  auto maybe_add_candidate = [&](const gfx::Size& size) {
+    if (size == max_resolution || size.width() < min_resolution.width() ||
+        size.height() < min_resolution.height() ||
+        size.width() > max_resolution.width() ||
+        size.height() > max_resolution.height()) {
+      return;
+    }
+    const std::optional<uint32_t> fps =
+        GetSupportedMaxFramerate(ioctl_cb, pixelformat, size);
+    if (fps.has_value() && *fps > kDefaultMaxEncoderFramerate) {
+      candidates.push_back({size, *fps});
+    }
+  };
+
+  constexpr auto kStandardResolutions = std::to_array<gfx::Size>({
+      {1280, 720},
+      {1280, 800},
+      {1920, 1080},
+      {1920, 1200},
+      {2560, 1440},
+      {2560, 1600},
+      {3840, 2160},
+      {3840, 2400},
+      {7680, 4320},
+  });
+  for (const gfx::Size& resolution : kStandardResolutions) {
+    maybe_add_candidate(resolution);
+    maybe_add_candidate(gfx::Size(resolution.height(), resolution.width()));
+  }
+  candidates.push_back({max_resolution, std::max(*max_res_framerate,
+                                                 kDefaultMaxEncoderFramerate)});
+
+  // Drop duplicate or strictly dominated tiers where another tier supports at
+  // least the same dimensions and at least the same framerate.
+  std::vector<EncodeFramerateAndResolution> results;
+  for (size_t i = 0; i < candidates.size(); ++i) {
+    const auto& a = candidates[i];
+    bool dominated = false;
+    for (size_t j = 0; j < candidates.size(); ++j) {
+      if (i == j) {
+        continue;
+      }
+      const auto& b = candidates[j];
+      if (b.max_resolution.width() >= a.max_resolution.width() &&
+          b.max_resolution.height() >= a.max_resolution.height() &&
+          b.max_framerate >= a.max_framerate) {
+        if (b != a || j < i) {
+          dominated = true;
+          break;
+        }
+      }
+    }
+    if (!dominated) {
+      results.push_back(a);
+    }
+  }
+  return results;
 }
 
 uint32_t VideoCodecProfileToV4L2PixFmt(VideoCodecProfile profile,

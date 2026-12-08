@@ -370,6 +370,23 @@ TEST_F(V4L2FlatVideoDecoderTest, TooManyDecoderInstances) {
   }
 }
 
+TEST(V4L2EncoderDeviceTest, GetSupportedEncodeProfiles) {
+  auto device = base::MakeRefCounted<V4L2Device>();
+  const auto profiles = device->GetSupportedEncodeProfiles();
+  if (profiles.empty()) {
+    GTEST_SKIP() << "No V4L2 stateful encoder profiles exposed on this device.";
+  }
+
+  for (const auto& profile : profiles) {
+    EXPECT_NE(profile.profile, VIDEO_CODEC_PROFILE_UNKNOWN);
+    EXPECT_FALSE(profile.max_resolution.IsEmpty());
+    EXPECT_EQ(profile.max_framerate_denominator, 1u);
+    EXPECT_GE(profile.max_framerate_numerator, 30u)
+        << "profile: " << GetProfileName(profile.profile)
+        << ", max_resolution: " << profile.max_resolution.ToString();
+  }
+}
+
 }  // namespace media
 
 int main(int argc, char** argv) {

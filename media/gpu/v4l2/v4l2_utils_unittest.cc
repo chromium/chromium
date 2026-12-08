@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/compiler_specific.h"
+#include "base/functional/bind.h"
 #include "media/base/color_plane_layout.h"
 #include "media/base/video_frame_layout.h"
 #include "media/base/video_types.h"
@@ -196,6 +197,198 @@ TEST(V4L2UtilsTest, GetNumPlanesOfV4L2PixFmt) {
   EXPECT_EQ(3u, GetNumPlanesOfV4L2PixFmt(V4L2_PIX_FMT_YUV420M));
   EXPECT_EQ(3u, GetNumPlanesOfV4L2PixFmt(V4L2_PIX_FMT_YVU420M));
   EXPECT_EQ(3u, GetNumPlanesOfV4L2PixFmt(V4L2_PIX_FMT_YUV422M));
+}
+
+TEST(V4L2UtilsTest, GetSupportedMaxFramerateDiscrete) {
+  auto ioctl_cb = base::BindRepeating([](int request, void* arg) -> int {
+    EXPECT_EQ(request, static_cast<int>(VIDIOC_ENUM_FRAMEINTERVALS));
+    auto* frmival = static_cast<v4l2_frmivalenum*>(arg);
+    EXPECT_EQ(frmival->pixel_format, static_cast<uint32_t>(V4L2_PIX_FMT_H264));
+    EXPECT_EQ(frmival->width, 1920u);
+    EXPECT_EQ(frmival->height, 1080u);
+    frmival->type = V4L2_FRMIVAL_TYPE_DISCRETE;
+    switch (frmival->index) {
+      case 0:
+        frmival->discrete = {.numerator = 1, .denominator = 30};
+        return kIoctlOk;
+      case 1:
+        frmival->discrete = {.numerator = 1001, .denominator = 60000};
+        return kIoctlOk;
+      case 2:
+        frmival->discrete = {.numerator = 1, .denominator = 60};
+        return kIoctlOk;
+      default:
+        return -1;
+    }
+  });
+
+  EXPECT_EQ(GetSupportedMaxFramerate(ioctl_cb, V4L2_PIX_FMT_H264,
+                                     gfx::Size(1920, 1080)),
+            60u);
+}
+
+TEST(V4L2UtilsTest, GetSupportedMaxFramerateStepwiseAndContinuous) {
+  int stepwise_calls = 0;
+  auto stepwise_cb = base::BindRepeating(
+      [](int* calls, int request, void* arg) -> int {
+        ++(*calls);
+        EXPECT_EQ(request, static_cast<int>(VIDIOC_ENUM_FRAMEINTERVALS));
+        auto* frmival = static_cast<v4l2_frmivalenum*>(arg);
+        EXPECT_EQ(frmival->index, 0u);
+        frmival->type = V4L2_FRMIVAL_TYPE_STEPWISE;
+        frmival->stepwise.min = {.numerator = 1, .denominator = 120};
+        frmival->stepwise.max = {.numerator = 1, .denominator = 15};
+        frmival->stepwise.step = {.numerator = 1, .denominator = 120};
+        return kIoctlOk;
+      },
+      base::Unretained(&stepwise_calls));
+
+  EXPECT_EQ(GetSupportedMaxFramerate(stepwise_cb, V4L2_PIX_FMT_VP8,
+                                     gfx::Size(1280, 720)),
+            120u);
+  EXPECT_EQ(stepwise_calls, 1);
+
+  int continuous_calls = 0;
+  auto continuous_cb = base::BindRepeating(
+      [](int* calls, int request, void* arg) -> int {
+        ++(*calls);
+        auto* frmival = static_cast<v4l2_frmivalenum*>(arg);
+        frmival->type = V4L2_FRMIVAL_TYPE_CONTINUOUS;
+        frmival->stepwise.min = {.numerator = 1, .denominator = 60};
+        frmival->stepwise.max = {.numerator = 1, .denominator = 1};
+        return kIoctlOk;
+      },
+      base::Unretained(&continuous_calls));
+
+  EXPECT_EQ(GetSupportedMaxFramerate(continuous_cb, V4L2_PIX_FMT_VP9,
+                                     gfx::Size(1920, 1080)),
+            60u);
+  EXPECT_EQ(continuous_calls, 1);
+}
+
+TEST(V4L2UtilsTest, GetSupportedMaxFramerateCapsAndRejectsInvalid) {
+  auto very_high_fps_cb = base::BindRepeating([](int, void* arg) -> int {
+    auto* frmival = static_cast<v4l2_frmivalenum*>(arg);
+    frmival->type = V4L2_FRMIVAL_TYPE_STEPWISE;
+    frmival->stepwise.min = {.numerator = 1, .denominator = 1000};
+    return kIoctlOk;
+  });
+  EXPECT_EQ(GetSupportedMaxFramerate(very_high_fps_cb, V4L2_PIX_FMT_H264,
+                                     gfx::Size(1280, 720)),
+            300u);
+  EXPECT_EQ(GetSupportedMaxFramerate(very_high_fps_cb, V4L2_PIX_FMT_H264,
+                                     gfx::Size()),
+            std::nullopt);
+
+  auto invalid_intervals_cb = base::BindRepeating([](int, void* arg) -> int {
+    auto* frmival = static_cast<v4l2_frmivalenum*>(arg);
+    frmival->type = V4L2_FRMIVAL_TYPE_DISCRETE;
+    switch (frmival->index) {
+      case 0:
+        frmival->discrete = {.numerator = 0, .denominator = 60};
+        return kIoctlOk;
+      case 1:
+        frmival->discrete = {.numerator = 1, .denominator = 0};
+        return kIoctlOk;
+      case 2:
+        frmival->discrete = {.numerator = 2, .denominator = 1};
+        return kIoctlOk;
+      default:
+        return -1;
+    }
+  });
+  EXPECT_EQ(GetSupportedMaxFramerate(invalid_intervals_cb, V4L2_PIX_FMT_H264,
+                                     gfx::Size(1920, 1080)),
+            std::nullopt);
+}
+
+TEST(V4L2UtilsTest,
+     GetSupportedEncodeFramerateAndResolutionsFallbackOnUnsupported) {
+  int ioctl_calls = 0;
+  auto unsupported_cb = base::BindRepeating(
+      [](int* calls, int, void*) -> int {
+        ++(*calls);
+        return -1;
+      },
+      base::Unretained(&ioctl_calls));
+
+  const auto tiers = GetSupportedEncodeFramerateAndResolutions(
+      unsupported_cb, V4L2_PIX_FMT_H264, gfx::Size(16, 16),
+      gfx::Size(3840, 2160));
+  EXPECT_EQ(tiers, (std::vector<EncodeFramerateAndResolution>{
+                       {gfx::Size(3840, 2160), 30u}}));
+  EXPECT_EQ(ioctl_calls, 1);
+}
+
+TEST(V4L2UtilsTest, GetSupportedEncodeFramerateAndResolutionsMultiTier) {
+  auto tiered_cb = base::BindRepeating([](int, void* arg) -> int {
+    auto* frmival = static_cast<v4l2_frmivalenum*>(arg);
+    frmival->type = V4L2_FRMIVAL_TYPE_STEPWISE;
+    const uint64_t pixels =
+        static_cast<uint64_t>(frmival->width) * frmival->height;
+    if (pixels <= 1280ull * 720ull) {
+      frmival->stepwise.min = {.numerator = 1, .denominator = 120};
+    } else if (pixels <= 1920ull * 1080ull) {
+      frmival->stepwise.min = {.numerator = 1, .denominator = 60};
+    } else {
+      frmival->stepwise.min = {.numerator = 1, .denominator = 30};
+    }
+    return kIoctlOk;
+  });
+
+  const auto tiers = GetSupportedEncodeFramerateAndResolutions(
+      tiered_cb, V4L2_PIX_FMT_H264, gfx::Size(1280, 720),
+      gfx::Size(3840, 2160));
+  EXPECT_EQ(tiers, (std::vector<EncodeFramerateAndResolution>{
+                       {gfx::Size(1280, 720), 120u},
+                       {gfx::Size(1920, 1080), 60u},
+                       {gfx::Size(3840, 2160), 30u},
+                   }));
+}
+
+TEST(V4L2UtilsTest,
+     GetSupportedEncodeFramerateAndResolutionsPrunesDominatedTiers) {
+  auto uniform_60fps_cb = base::BindRepeating([](int, void* arg) -> int {
+    auto* frmival = static_cast<v4l2_frmivalenum*>(arg);
+    frmival->type = V4L2_FRMIVAL_TYPE_STEPWISE;
+    frmival->stepwise.min = {.numerator = 1, .denominator = 60};
+    return kIoctlOk;
+  });
+
+  const auto tiers = GetSupportedEncodeFramerateAndResolutions(
+      uniform_60fps_cb, V4L2_PIX_FMT_H264, gfx::Size(16, 16),
+      gfx::Size(1920, 1088));
+  EXPECT_EQ(tiers, (std::vector<EncodeFramerateAndResolution>{
+                       {gfx::Size(1920, 1088), 60u}}));
+}
+
+TEST(
+    V4L2UtilsTest,
+    GetSupportedEncodeFramerateAndResolutionsPreserves30FpsFloorAnd16x10Tiers) {
+  auto throughput_cb = base::BindRepeating([](int, void* arg) -> int {
+    auto* frmival = static_cast<v4l2_frmivalenum*>(arg);
+    frmival->type = V4L2_FRMIVAL_TYPE_STEPWISE;
+    // Simulate a 1080p60 budget (124,416,000 pixels/sec): 1920x1200 gets 54 fps
+    // and 2560x1440 gets 33 fps, while 3840x2160 (15 fps raw) keeps the 30 fps
+    // baseline floor.
+    const uint64_t pixels =
+        static_cast<uint64_t>(frmival->width) * frmival->height;
+    const uint32_t fps = static_cast<uint32_t>(124416000ull / pixels);
+    frmival->stepwise.min = {.numerator = 1, .denominator = fps};
+    return kIoctlOk;
+  });
+
+  const auto tiers = GetSupportedEncodeFramerateAndResolutions(
+      throughput_cb, V4L2_PIX_FMT_H264, gfx::Size(1280, 720),
+      gfx::Size(3840, 2160));
+  EXPECT_EQ(tiers, (std::vector<EncodeFramerateAndResolution>{
+                       {gfx::Size(1280, 720), 135u},
+                       {gfx::Size(1280, 800), 121u},
+                       {gfx::Size(1920, 1080), 60u},
+                       {gfx::Size(1920, 1200), 54u},
+                       {gfx::Size(2560, 1440), 33u},
+                       {gfx::Size(3840, 2160), 30u},
+                   }));
 }
 
 }  // namespace media
