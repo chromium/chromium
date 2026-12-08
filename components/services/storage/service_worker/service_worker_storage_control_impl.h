@@ -188,6 +188,8 @@ class ServiceWorkerStorageControlImpl
       GetSyntheticResponseEntryCallback callback) override;
   void GetSyntheticResponseStorageKeys(
       GetSyntheticResponseStorageKeysCallback callback) override;
+  void GetAllSyntheticResponseEntries(
+      GetAllSyntheticResponseEntriesCallback callback) override;
   void DeleteSyntheticResponseEntries(
       const std::vector<blink::StorageKey>& keys,
       DeleteSyntheticResponseEntriesCallback callback) override;

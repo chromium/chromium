@@ -9,6 +9,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -67,10 +68,15 @@ class ServiceWorkerStorage {
   class StorageSharedBuffer
       : public base::RefCountedThreadSafe<StorageSharedBuffer> {
    public:
+    using SyntheticResponseEntryMap =
+        base::flat_map<blink::StorageKey,
+                       mojom::ServiceWorkerSyntheticResponseEntryPtr>;
+
     StorageSharedBuffer();
     StorageSharedBuffer(bool enable_registered_storage_keys,
                         bool enable_registration_scopes,
-                        bool enable_find_registration_result);
+                        bool enable_find_registration_result,
+                        bool enable_synthetic_response_entries);
     StorageSharedBuffer(const StorageSharedBuffer&) = delete;
     StorageSharedBuffer& operator=(const StorageSharedBuffer&) = delete;
 
@@ -95,8 +101,25 @@ class ServiceWorkerStorage {
         const GURL& client_url,
         const blink::StorageKey& key) LOCKS_EXCLUDED(lock_);
 
+    // Publishes a cross-thread snapshot of persisted synthetic response entries
+    // from the storage sequence when synthetic response entry sharing is
+    // enabled. Callers must ensure entries do not share mutable state across
+    // sequences.
+    void PutSyntheticResponseEntries(SyntheticResponseEntryMap entries)
+        LOCKS_EXCLUDED(lock_);
+    // Moves out the published snapshot once. Returns `std::nullopt` if
+    // disabled, not yet populated, already taken, or cleared.
+    std::optional<SyntheticResponseEntryMap> TakeSyntheticResponseEntries()
+        LOCKS_EXCLUDED(lock_);
+    // Discards any unconsumed snapshot so subsequent reads cannot observe stale
+    // entries.
+    void ClearSyntheticResponseEntries() LOCKS_EXCLUDED(lock_);
+
     bool enable_find_registration_result() const {
       return enable_find_registration_result_;
+    }
+    bool enable_synthetic_response_entries() const {
+      return enable_synthetic_response_entries_;
     }
 
    private:
@@ -106,6 +129,7 @@ class ServiceWorkerStorage {
     const bool enable_registered_storage_keys_;
     const bool enable_registration_scopes_;
     const bool enable_find_registration_result_;
+    const bool enable_synthetic_response_entries_;
     std::optional<std::vector<blink::StorageKey>> GUARDED_BY(lock_)
         registered_keys_;
     std::map<blink::StorageKey, std::vector<GURL>> GUARDED_BY(lock_)
@@ -113,6 +137,8 @@ class ServiceWorkerStorage {
     std::map<std::pair<GURL, blink::StorageKey>,
              mojom::ServiceWorkerFindRegistrationResultPtr>
         GUARDED_BY(lock_) find_registration_results_;
+    std::optional<SyntheticResponseEntryMap> GUARDED_BY(lock_)
+        synthetic_response_entries_;
     base::Lock lock_;
   };
 
@@ -164,6 +190,15 @@ class ServiceWorkerStorage {
   using GetUserDataForAllRegistrationsInDBCallback =
       base::OnceCallback<void(ServiceWorkerDatabase::Status,
                               std::vector<mojom::ServiceWorkerUserDataPtr>)>;
+  using GetSyntheticResponseEntryCallback = base::OnceCallback<void(
+      ServiceWorkerDatabase::Status status,
+      mojom::ServiceWorkerSyntheticResponseEntryPtr entry)>;
+  using GetSyntheticResponseStorageKeysCallback =
+      base::OnceCallback<void(ServiceWorkerDatabase::Status status,
+                              const std::vector<blink::StorageKey>& keys)>;
+  using GetAllSyntheticResponseEntriesCallback = base::OnceCallback<void(
+      ServiceWorkerDatabase::Status status,
+      StorageSharedBuffer::SyntheticResponseEntryMap entries)>;
 
   ServiceWorkerStorage(const ServiceWorkerStorage&) = delete;
   ServiceWorkerStorage& operator=(const ServiceWorkerStorage&) = delete;
@@ -365,15 +400,11 @@ class ServiceWorkerStorage {
       const std::vector<mojom::StoragePolicyUpdatePtr>& policy_updates,
       DatabaseStatusCallback callback);
 
-  using GetSyntheticResponseEntryCallback = base::OnceCallback<void(
-      ServiceWorkerDatabase::Status status,
-      mojom::ServiceWorkerSyntheticResponseEntryPtr entry)>;
-  using GetSyntheticResponseStorageKeysCallback =
-      base::OnceCallback<void(ServiceWorkerDatabase::Status status,
-                              const std::vector<blink::StorageKey>& keys)>;
   // Synthetic response entry operations. Each runs the corresponding
   // `ServiceWorkerDatabase` method once the storage is initialized, and reports
-  // `kErrorDisabled` when the storage is disabled.
+  // `kErrorDisabled` when the storage is disabled. On success,
+  // `GetAllSyntheticResponseEntries()` also publishes a deep-cloned snapshot to
+  // `StorageSharedBuffer` when enabled.
   void StoreSyntheticResponseEntry(
       const blink::StorageKey& key,
       const GURL& scope,
@@ -383,6 +414,8 @@ class ServiceWorkerStorage {
                                  GetSyntheticResponseEntryCallback callback);
   void GetSyntheticResponseStorageKeys(
       GetSyntheticResponseStorageKeysCallback callback);
+  void GetAllSyntheticResponseEntries(
+      GetAllSyntheticResponseEntriesCallback callback);
   void DeleteSyntheticResponseEntries(
       const std::vector<blink::StorageKey>& keys,
       DatabaseStatusCallback callback);

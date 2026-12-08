@@ -244,7 +244,8 @@ ServiceWorkerRegistry::ServiceWorkerRegistry(
           base::FeatureList::IsEnabled(
               kServiceWorkerBackgroundUpdateForServiceWorkerScopeCache),
           base::FeatureList::IsEnabled(
-              kServiceWorkerBackgroundUpdateForFindRegistrationForClientUrl))),
+              kServiceWorkerBackgroundUpdateForFindRegistrationForClientUrl),
+          /*enable_synthetic_response_entries=*/false)),
       quota_manager_proxy_(quota_manager_proxy),
       special_storage_policy_(special_storage_policy),
       registration_scope_cache_(kServiceWorkerScopeCacheLimitSize),

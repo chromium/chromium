@@ -439,6 +439,11 @@ void ServiceWorkerStorageControlImpl::GetSyntheticResponseStorageKeys(
   storage_->GetSyntheticResponseStorageKeys(std::move(callback));
 }
 
+void ServiceWorkerStorageControlImpl::GetAllSyntheticResponseEntries(
+    GetAllSyntheticResponseEntriesCallback callback) {
+  storage_->GetAllSyntheticResponseEntries(std::move(callback));
+}
+
 void ServiceWorkerStorageControlImpl::DeleteSyntheticResponseEntries(
     const std::vector<blink::StorageKey>& keys,
     DeleteSyntheticResponseEntriesCallback callback) {

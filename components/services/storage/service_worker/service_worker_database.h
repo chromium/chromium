@@ -322,6 +322,15 @@ class ServiceWorkerDatabase {
   // Populates `keys` with the `StorageKey`s that have an entry.
   Status GetSyntheticResponseStorageKeys(std::vector<blink::StorageKey>* keys);
 
+  // Populates `entries` with all decodable persisted synthetic response entries
+  // (at most `kMaxSyntheticResponseEntries`), keyed by `StorageKey`. Entries
+  // with unparsable `StorageKey`s or in an unknown format are skipped without
+  // failing. Returns `Status::kOk` with an empty map when the database does not
+  // exist yet.
+  Status GetAllSyntheticResponseEntries(
+      base::flat_map<blink::StorageKey,
+                     mojom::ServiceWorkerSyntheticResponseEntryPtr>* entries);
+
   // Deletes the entries of `keys`. Returns OK when a key has no entry.
   Status DeleteSyntheticResponseEntries(
       const std::vector<blink::StorageKey>& keys);
@@ -478,6 +487,8 @@ class ServiceWorkerDatabase {
   FRIEND_TEST_ALL_PREFIXES(ServiceWorkerDatabaseTest, InvalidWebFeature);
   FRIEND_TEST_ALL_PREFIXES(ServiceWorkerDatabaseTest,
                            SyntheticResponseEntries_UnknownFormat);
+  FRIEND_TEST_ALL_PREFIXES(ServiceWorkerDatabaseTest,
+                           SyntheticResponseEntries_GetAll);
   FRIEND_TEST_ALL_PREFIXES(ServiceWorkerDatabaseTest,
                            NoCrossOriginEmbedderPolicyValue);
   FRIEND_TEST_ALL_PREFIXES(ServiceWorkerDatabaseTest, NoFetchHandlerType);

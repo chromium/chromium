@@ -9,11 +9,13 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 
 #include "base/byte_size.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/path_service.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -31,6 +33,7 @@
 #include "services/network/public/mojom/referrer_policy.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
@@ -38,6 +41,8 @@
 #include "third_party/blink/public/mojom/frame/policy_container.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_object.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom.h"
+#include "third_party/leveldatabase/src/include/leveldb/db.h"
+#include "third_party/leveldatabase/src/include/leveldb/options.h"
 #include "third_party/leveldatabase/src/include/leveldb/write_batch.h"
 #include "url/origin.h"
 
@@ -47,8 +52,15 @@ namespace {
 
 using ::testing::Contains;
 using ::testing::ElementsAreArray;
+using ::testing::Eq;
+using ::testing::Field;
 using ::testing::IsEmpty;
 using ::testing::Not;
+using ::testing::Optional;
+using ::testing::Pair;
+using ::testing::Pointee;
+using ::testing::SizeIs;
+using ::testing::UnorderedElementsAre;
 
 using RegistrationData = mojom::ServiceWorkerRegistrationData;
 using RegistrationDataPtr = mojom::ServiceWorkerRegistrationDataPtr;
@@ -4322,12 +4334,25 @@ TEST(ServiceWorkerDatabaseTest, SyntheticResponseEntries_UnknownFormat) {
   leveldb::WriteBatch batch;
   batch.Put("SYNTHETIC_RESPONSE_HEADER:" + key_a.Serialize(), "unknown");
   batch.Put("SYNTHETIC_RESPONSE_HEADER:" + key_c.Serialize(), "unknown");
+  batch.Put("SYNTHETIC_RESPONSE_HEADER:invalid-storage-key", "unknown");
   ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, database->WriteBatch(&batch));
 
   mojom::ServiceWorkerSyntheticResponseEntryPtr entry;
   EXPECT_EQ(ServiceWorkerDatabase::Status::kErrorNotFound,
             database->ReadSyntheticResponseEntry(key_a, &entry));
   EXPECT_FALSE(entry);
+  // `GetAllSyntheticResponseEntries()` skips unknown-format payloads and
+  // unparsable `StorageKey`s without failing, returning only valid entries.
+  base::flat_map<blink::StorageKey,
+                 mojom::ServiceWorkerSyntheticResponseEntryPtr>
+      all_entries;
+  EXPECT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->GetAllSyntheticResponseEntries(&all_entries));
+  EXPECT_THAT(all_entries,
+              UnorderedElementsAre(Pair(
+                  key_b, Pointee(Field(
+                             &mojom::ServiceWorkerSyntheticResponseEntry::scope,
+                             scope_b)))));
   std::vector<blink::StorageKey> keys;
   EXPECT_EQ(ServiceWorkerDatabase::Status::kOk,
             database->GetSyntheticResponseStorageKeys(&keys));
@@ -4339,6 +4364,84 @@ TEST(ServiceWorkerDatabaseTest, SyntheticResponseEntries_UnknownFormat) {
   EXPECT_EQ(ServiceWorkerDatabase::Status::kOk,
             database->GetSyntheticResponseStorageKeys(&keys));
   EXPECT_THAT(keys, ElementsAreArray({key_b}));
+}
+
+TEST(ServiceWorkerDatabaseTest, SyntheticResponseEntries_GetAll) {
+  std::unique_ptr<ServiceWorkerDatabase> database(CreateDatabaseInMemory());
+
+  const blink::StorageKey key_a =
+      blink::StorageKey::CreateFromStringForTesting("https://a.example");
+  const blink::StorageKey key_b =
+      blink::StorageKey::CreateFromStringForTesting("https://b.example");
+  const GURL scope_a("https://a.example/app");
+  const GURL scope_b("https://b.example/other");
+
+  // Reading from a nonexistent database returns `kOk` and clears `entries`.
+  base::flat_map<blink::StorageKey,
+                 mojom::ServiceWorkerSyntheticResponseEntryPtr>
+      entries;
+  entries.emplace(key_a, mojom::ServiceWorkerSyntheticResponseEntry::New());
+  EXPECT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->GetAllSyntheticResponseEntries(&entries));
+  EXPECT_THAT(entries, IsEmpty());
+
+  auto make_head = [](std::string_view header_line) {
+    auto head = network::mojom::URLResponseHead::New();
+    head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+        net::HttpUtil::AssembleRawHeaders(
+            base::StrCat({"HTTP/1.1 200 OK\r\n", header_line, "\r\n\r\n"})));
+    return head;
+  };
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->WriteSyntheticResponseEntry(key_a, scope_a,
+                                                  *make_head("X-Test: alpha")));
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->WriteSyntheticResponseEntry(key_b, scope_b,
+                                                  *make_head("X-Test: beta")));
+
+  EXPECT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->GetAllSyntheticResponseEntries(&entries));
+  ASSERT_THAT(
+      entries,
+      UnorderedElementsAre(
+          Pair(key_a,
+               Pointee(Field(&mojom::ServiceWorkerSyntheticResponseEntry::scope,
+                             scope_a))),
+          Pair(key_b,
+               Pointee(Field(&mojom::ServiceWorkerSyntheticResponseEntry::scope,
+                             scope_b)))));
+  EXPECT_FALSE(entries.at(key_a)->captured_time.is_null());
+  ASSERT_TRUE(entries.at(key_a)->response_head);
+  ASSERT_TRUE(entries.at(key_a)->response_head->headers);
+  EXPECT_THAT(
+      entries.at(key_a)->response_head->headers->GetNormalizedHeader("X-Test"),
+      Optional(Eq("alpha")));
+  ASSERT_TRUE(entries.at(key_b)->response_head);
+  ASSERT_TRUE(entries.at(key_b)->response_head->headers);
+  EXPECT_THAT(
+      entries.at(key_b)->response_head->headers->GetNormalizedHeader("X-Test"),
+      Optional(Eq("beta")));
+
+  // Enforce the `kMaxSyntheticResponseEntries` cap even when extra valid
+  // entries exist directly in LevelDB.
+  leveldb::WriteBatch batch;
+  std::string raw_valid;
+  ASSERT_TRUE(database->db_
+                  ->Get(leveldb::ReadOptions(),
+                        "SYNTHETIC_RESPONSE_HEADER:" + key_a.Serialize(),
+                        &raw_valid)
+                  .ok());
+  for (size_t i = 0; i <= ServiceWorkerDatabase::kMaxSyntheticResponseEntries;
+       ++i) {
+    blink::StorageKey extra_key = blink::StorageKey::CreateFromStringForTesting(
+        "https://extra" + base::NumberToString(i) + ".example");
+    batch.Put("SYNTHETIC_RESPONSE_HEADER:" + extra_key.Serialize(), raw_valid);
+  }
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, database->WriteBatch(&batch));
+  EXPECT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->GetAllSyntheticResponseEntries(&entries));
+  EXPECT_THAT(entries,
+              SizeIs(ServiceWorkerDatabase::kMaxSyntheticResponseEntries));
 }
 
 }  // namespace storage

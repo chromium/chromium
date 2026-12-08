@@ -28,10 +28,12 @@
 #include "net/base/hash_value.h"
 #include "net/base/net_errors.h"
 #include "net/disk_cache/disk_cache.h"
+#include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/service_worker/navigation_preload_state.mojom.h"
@@ -828,6 +830,8 @@ class ServiceWorkerStorageControlImplTest : public testing::Test {
     // storage_shared_buffer_  always exists.
     return *storage_shared_buffer_;
   }
+
+  mojo::Remote<mojom::ServiceWorkerStorageControl>& remote() { return remote_; }
 
  private:
   base::ScopedTempDir user_data_directory_;
@@ -2250,6 +2254,53 @@ TEST_F(ServiceWorkerStorageControlImplTest, Checksum) {
 
     histogram_tester.ExpectTotalCount("ServiceWorker.ResourceChecksumMatch", 0);
   }
+}
+
+TEST_F(ServiceWorkerStorageControlImplTest, GetAllSyntheticResponseEntries) {
+  const GURL kScope("https://www.example.com/app");
+  const blink::StorageKey kKey =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(kScope));
+
+  auto head = network::mojom::URLResponseHead::New();
+  head->headers = net::HttpResponseHeaders::Builder({1, 1}, "200 OK")
+                      .AddHeader("X-Test", "mojo")
+                      .Build();
+  base::test::TestFuture<DatabaseStatus> store_future;
+  remote()->StoreSyntheticResponseEntry(kKey, kScope, std::move(head),
+                                        store_future.GetCallback());
+  ASSERT_EQ(DatabaseStatus::kOk, store_future.Get());
+
+  base::test::TestFuture<
+      DatabaseStatus,
+      base::flat_map<blink::StorageKey,
+                     mojom::ServiceWorkerSyntheticResponseEntryPtr>>
+      get_all_future;
+  remote()->GetAllSyntheticResponseEntries(get_all_future.GetCallback());
+  ASSERT_EQ(DatabaseStatus::kOk, get_all_future.Get<0>());
+  ASSERT_THAT(get_all_future.Get<1>(),
+              testing::UnorderedElementsAre(testing::Pair(
+                  kKey, testing::Pointee(testing::Field(
+                            &mojom::ServiceWorkerSyntheticResponseEntry::scope,
+                            kScope)))));
+  ASSERT_TRUE(get_all_future.Get<1>().at(kKey)->response_head);
+  ASSERT_TRUE(get_all_future.Get<1>().at(kKey)->response_head->headers);
+  EXPECT_THAT(get_all_future.Get<1>()
+                  .at(kKey)
+                  ->response_head->headers->GetNormalizedHeader("X-Test"),
+              testing::Optional(testing::Eq("mojo")));
+
+  base::test::TestFuture<DatabaseStatus> delete_future;
+  remote()->DeleteSyntheticResponseEntries({kKey}, delete_future.GetCallback());
+  ASSERT_EQ(DatabaseStatus::kOk, delete_future.Get());
+
+  base::test::TestFuture<
+      DatabaseStatus,
+      base::flat_map<blink::StorageKey,
+                     mojom::ServiceWorkerSyntheticResponseEntryPtr>>
+      after_delete_future;
+  remote()->GetAllSyntheticResponseEntries(after_delete_future.GetCallback());
+  ASSERT_EQ(DatabaseStatus::kOk, after_delete_future.Get<0>());
+  EXPECT_THAT(after_delete_future.Get<1>(), testing::IsEmpty());
 }
 
 }  // namespace storage

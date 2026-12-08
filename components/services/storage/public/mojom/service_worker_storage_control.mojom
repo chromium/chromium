@@ -372,6 +372,17 @@ interface ServiceWorkerStorageControl {
   GetSyntheticResponseStorageKeys() =>
       (ServiceWorkerDatabaseStatus status, array<blink.mojom.StorageKey> keys);
 
+  // Gets all decodable persisted synthetic response entries, keyed by
+  // `StorageKey` (at most `ServiceWorkerDatabase::kMaxSyntheticResponseEntries`
+  // entries). Entries with unparsable `StorageKey`s or in an unknown format are
+  // omitted. First-party `StorageKey`, same-origin `scope`, and age validation
+  // remain the caller's responsibility (as in `GetSyntheticResponseEntry()`).
+  // Returns `kOk` with an empty map when the database does not exist yet, and
+  // an empty map on any non-`kOk` status (including `kErrorDisabled`).
+  GetAllSyntheticResponseEntries() => (
+      ServiceWorkerDatabaseStatus status,
+      map<blink.mojom.StorageKey, ServiceWorkerSyntheticResponseEntry> entries);
+
   // Deletes the entries of `keys`.
   DeleteSyntheticResponseEntries(array<blink.mojom.StorageKey> keys) =>
       (ServiceWorkerDatabaseStatus status);

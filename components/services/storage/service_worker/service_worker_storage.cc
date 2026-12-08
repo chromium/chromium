@@ -16,6 +16,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/pickle.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -27,6 +28,7 @@
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/net_errors.h"
+#include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/service_worker/service_worker_scope_match.h"
@@ -40,6 +42,35 @@ namespace {
 void RunSoon(const base::Location& from_here, base::OnceClosure closure) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(from_here,
                                                            std::move(closure));
+}
+
+// Clones synthetic response entries for cross-thread publication into
+// `StorageSharedBuffer`, deep-copying mutable `net::HttpResponseHeaders` so the
+// storage sequence and UI thread never share the same refcounted header object.
+ServiceWorkerStorage::StorageSharedBuffer::SyntheticResponseEntryMap
+CloneSyntheticResponseEntriesForSharedBuffer(
+    const ServiceWorkerStorage::StorageSharedBuffer::SyntheticResponseEntryMap&
+        entries) {
+  std::vector<std::pair<blink::StorageKey,
+                        mojom::ServiceWorkerSyntheticResponseEntryPtr>>
+      cloned;
+  cloned.reserve(entries.size());
+  for (const auto& [key, entry] : entries) {
+    mojom::ServiceWorkerSyntheticResponseEntryPtr copy = entry.Clone();
+    if (copy && copy->response_head && copy->response_head->headers) {
+      // Round-trip through `base::Pickle` rather than the `std::string_view`
+      // constructor so cloning does not record `Net.HttpResponseCode2`.
+      base::Pickle headers_pickle;
+      copy->response_head->headers->Persist(
+          &headers_pickle, net::HttpResponseHeaders::PERSIST_RAW);
+      base::PickleIterator iter(headers_pickle);
+      copy->response_head->headers =
+          base::MakeRefCounted<net::HttpResponseHeaders>(&iter);
+    }
+    cloned.emplace_back(key, std::move(copy));
+  }
+  return ServiceWorkerStorage::StorageSharedBuffer::SyntheticResponseEntryMap(
+      base::sorted_unique, std::move(cloned));
 }
 
 const base::FilePath::CharType kDatabaseName[] = FILE_PATH_LITERAL("Database");
@@ -73,17 +104,20 @@ void RecordDeleteAndStartOverResult(DeleteAndStartOverResult result) {
 ServiceWorkerStorage::StorageSharedBuffer::StorageSharedBuffer()  // IN-TEST
     : enable_registered_storage_keys_(true),
       enable_registration_scopes_(true),
-      enable_find_registration_result_(true) {
+      enable_find_registration_result_(true),
+      enable_synthetic_response_entries_(false) {
   CHECK_IS_TEST();
 }
 
 ServiceWorkerStorage::StorageSharedBuffer::StorageSharedBuffer(
     bool enable_registered_storage_keys,
     bool enable_registration_scopes,
-    bool enable_find_registration_result)
+    bool enable_find_registration_result,
+    bool enable_synthetic_response_entries)
     : enable_registered_storage_keys_(enable_registered_storage_keys),
       enable_registration_scopes_(enable_registration_scopes),
-      enable_find_registration_result_(enable_find_registration_result) {}
+      enable_find_registration_result_(enable_find_registration_result),
+      enable_synthetic_response_entries_(enable_synthetic_response_entries) {}
 
 ServiceWorkerStorage::StorageSharedBuffer::~StorageSharedBuffer() = default;
 
@@ -168,6 +202,42 @@ ServiceWorkerStorage::StorageSharedBuffer::TakeFindRegistrationResult(
   return !result.empty() ? std::move(result.mapped()) : nullptr;
 }
 
+void ServiceWorkerStorage::StorageSharedBuffer::PutSyntheticResponseEntries(
+    SyntheticResponseEntryMap entries) {
+  if (!enable_synthetic_response_entries_) {
+    return;
+  }
+  TRACE_EVENT("ServiceWorker",
+              "ServiceWorkerStorage::StorageSharedBuffer::"
+              "PutSyntheticResponseEntries");
+  base::AutoLock lock(lock_);
+  synthetic_response_entries_ = std::move(entries);
+}
+
+std::optional<
+    ServiceWorkerStorage::StorageSharedBuffer::SyntheticResponseEntryMap>
+ServiceWorkerStorage::StorageSharedBuffer::TakeSyntheticResponseEntries() {
+  if (!enable_synthetic_response_entries_) {
+    return std::nullopt;
+  }
+  TRACE_EVENT("ServiceWorker",
+              "ServiceWorkerStorage::StorageSharedBuffer::"
+              "TakeSyntheticResponseEntries");
+  base::AutoLock lock(lock_);
+  std::optional<SyntheticResponseEntryMap> entries;
+  synthetic_response_entries_.swap(entries);
+  return entries;
+}
+
+void ServiceWorkerStorage::StorageSharedBuffer::
+    ClearSyntheticResponseEntries() {
+  if (!enable_synthetic_response_entries_) {
+    return;
+  }
+  base::AutoLock lock(lock_);
+  synthetic_response_entries_.reset();
+}
+
 void OverrideMaxServiceWorkerScopeUrlCountForTesting(  // IN-TEST
     std::optional<size_t> max_count) {
   g_override_max_service_worker_scope_url_count_for_testing =
@@ -193,6 +263,10 @@ ServiceWorkerStorage::DidDeleteRegistrationParams::
     ~DidDeleteRegistrationParams() = default;
 
 ServiceWorkerStorage::~ServiceWorkerStorage() {
+  // Discard any unconsumed snapshot unconditionally so a reader retaining
+  // `StorageSharedBuffer` across teardown or reconnect cannot observe stale
+  // or session-only purged entries.
+  storage_shared_buffer().ClearSyntheticResponseEntries();
   ClearSessionOnlyOrigins();
   weak_factory_.InvalidateWeakPtrs();
 }
@@ -1282,6 +1356,7 @@ void ServiceWorkerStorage::GetNewResourceId(
 
 void ServiceWorkerStorage::Disable() {
   state_ = STORAGE_STATE_DISABLED;
+  storage_shared_buffer().ClearSyntheticResponseEntries();
   if (disk_cache_)
     disk_cache_->Disable();
 }
@@ -1343,6 +1418,7 @@ void ServiceWorkerStorage::StoreSyntheticResponseEntry(
                        std::move(response_head), std::move(callback)));
     return;
   }
+  storage_shared_buffer().ClearSyntheticResponseEntries();
   std::move(callback).Run(
       database_->WriteSyntheticResponseEntry(key, scope, *response_head));
 }
@@ -1386,6 +1462,33 @@ void ServiceWorkerStorage::GetSyntheticResponseStorageKeys(
   std::move(callback).Run(status, keys);
 }
 
+void ServiceWorkerStorage::GetAllSyntheticResponseEntries(
+    GetAllSyntheticResponseEntriesCallback callback) {
+  StorageSharedBuffer::SyntheticResponseEntryMap entries;
+  if (state_ == STORAGE_STATE_DISABLED) {
+    std::move(callback).Run(ServiceWorkerDatabase::Status::kErrorDisabled,
+                            std::move(entries));
+    return;
+  }
+  if (state_ != STORAGE_STATE_INITIALIZED) {
+    LazyInitialize(
+        base::BindOnce(&ServiceWorkerStorage::GetAllSyntheticResponseEntries,
+                       weak_factory_.GetWeakPtr(), std::move(callback)));
+    return;
+  }
+  ServiceWorkerDatabase::Status status =
+      database_->GetAllSyntheticResponseEntries(&entries);
+  if (status == ServiceWorkerDatabase::Status::kOk) {
+    if (storage_shared_buffer().enable_synthetic_response_entries()) {
+      storage_shared_buffer().PutSyntheticResponseEntries(
+          CloneSyntheticResponseEntriesForSharedBuffer(entries));
+    }
+  } else {
+    storage_shared_buffer().ClearSyntheticResponseEntries();
+  }
+  std::move(callback).Run(status, std::move(entries));
+}
+
 void ServiceWorkerStorage::DeleteSyntheticResponseEntries(
     const std::vector<blink::StorageKey>& keys,
     DatabaseStatusCallback callback) {
@@ -1399,6 +1502,7 @@ void ServiceWorkerStorage::DeleteSyntheticResponseEntries(
                        weak_factory_.GetWeakPtr(), keys, std::move(callback)));
     return;
   }
+  storage_shared_buffer().ClearSyntheticResponseEntries();
   std::move(callback).Run(database_->DeleteSyntheticResponseEntries(keys));
 }
 

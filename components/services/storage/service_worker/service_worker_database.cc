@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "base/byte_size.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/debug/crash_logging.h"
@@ -2637,6 +2638,54 @@ ServiceWorkerDatabase::GetSyntheticResponseStorageKeys(
   if (status != Status::kOk) {
     keys->clear();
   }
+  return status;
+}
+
+ServiceWorkerDatabase::Status
+ServiceWorkerDatabase::GetAllSyntheticResponseEntries(
+    base::flat_map<blink::StorageKey,
+                   mojom::ServiceWorkerSyntheticResponseEntryPtr>* entries) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(entries);
+  entries->clear();
+
+  Status status = LazyOpen(/*create_if_missing=*/false);
+  if (IsNewOrNonexistentDatabase(status)) {
+    return Status::kOk;
+  }
+  if (status != Status::kOk) {
+    return status;
+  }
+
+  std::vector<std::pair<blink::StorageKey,
+                        mojom::ServiceWorkerSyntheticResponseEntryPtr>>
+      parsed_entries;
+  parsed_entries.reserve(kMaxSyntheticResponseEntries);
+  status = ForEachSyntheticResponseEntry(
+      db_.get(), [&](leveldb::Slice db_key, leveldb::Slice value) {
+        // Enforce the documented entry cap even if extra keys exist on disk.
+        if (parsed_entries.size() >= kMaxSyntheticResponseEntries) {
+          return;
+        }
+        std::optional<blink::StorageKey> key =
+            ParseSyntheticResponseHeaderKey(db_key);
+        if (!key) {
+          return;
+        }
+        mojom::ServiceWorkerSyntheticResponseEntryPtr entry =
+            ParseSyntheticResponseEntry(
+                std::string_view(value.data(), value.size()));
+        if (entry) {
+          parsed_entries.emplace_back(std::move(*key), std::move(entry));
+        }
+      });
+  HandleReadResult(FROM_HERE, status);
+  if (status != Status::kOk) {
+    return status;
+  }
+  *entries = base::flat_map<blink::StorageKey,
+                            mojom::ServiceWorkerSyntheticResponseEntryPtr>(
+      std::move(parsed_entries));
   return status;
 }
 

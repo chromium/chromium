@@ -7,7 +7,9 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "base/byte_size.h"
@@ -18,13 +20,17 @@
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/hash_value.h"
 #include "net/base/net_errors.h"
 #include "net/disk_cache/disk_cache.h"
+#include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace storage::service_worker_storage_unittest {
@@ -561,6 +567,44 @@ class ServiceWorkerStorageTest : public testing::Test {
     return result;
   }
 
+  static network::mojom::URLResponseHeadPtr MakeSyntheticResponseHead() {
+    auto head = network::mojom::URLResponseHead::New();
+    head->headers =
+        base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
+    return head;
+  }
+
+  static scoped_refptr<ServiceWorkerStorage::StorageSharedBuffer>
+  MakeSyntheticResponseSharedBuffer(bool enable_synthetic_response_entries) {
+    return base::MakeRefCounted<ServiceWorkerStorage::StorageSharedBuffer>(
+        /*enable_registered_storage_keys=*/true,
+        /*enable_registration_scopes=*/true,
+        /*enable_find_registration_result=*/true,
+        enable_synthetic_response_entries);
+  }
+
+  static ServiceWorkerDatabase::Status StoreSyntheticResponseEntry(
+      ServiceWorkerStorage* target,
+      const blink::StorageKey& key,
+      const GURL& scope) {
+    base::test::TestFuture<ServiceWorkerDatabase::Status> future;
+    target->StoreSyntheticResponseEntry(key, scope, MakeSyntheticResponseHead(),
+                                        future.GetCallback());
+    return future.Get();
+  }
+
+  static std::tuple<
+      ServiceWorkerDatabase::Status,
+      ServiceWorkerStorage::StorageSharedBuffer::SyntheticResponseEntryMap>
+  GetAllSyntheticResponseEntries(ServiceWorkerStorage* target) {
+    base::test::TestFuture<
+        ServiceWorkerDatabase::Status,
+        ServiceWorkerStorage::StorageSharedBuffer::SyntheticResponseEntryMap>
+        future;
+    target->GetAllSyntheticResponseEntries(future.GetCallback());
+    return future.Take();
+  }
+
   // user_data_directory_ must be declared first to preserve destructor order.
   base::ScopedTempDir user_data_directory_;
   base::FilePath user_data_directory_path_;
@@ -1044,6 +1088,154 @@ TEST_F(ServiceWorkerStorageTest, GetStorageUsageForOrigin) {
   EXPECT_EQ(GetUsageForStorageKey(kKey1, usage),
             ServiceWorkerDatabase::Status::kOk);
   EXPECT_TRUE(usage.is_zero());
+}
+
+TEST_F(ServiceWorkerStorageDiskTest,
+       SyntheticResponseEntriesSharedBufferPreload) {
+  const GURL kScope("https://www.example.com/app");
+  const blink::StorageKey kKey =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(kScope));
+
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            StoreSyntheticResponseEntry(storage(), kKey, kScope));
+  storage_.reset();
+
+  // With `enable_synthetic_response_entries=false`, calling
+  // `GetAllSyntheticResponseEntries()` lazily initializes storage and returns
+  // persisted entries without populating `StorageSharedBuffer`.
+  {
+    auto disabled_buffer = MakeSyntheticResponseSharedBuffer(
+        /*enable_synthetic_response_entries=*/false);
+    auto reopened = ServiceWorkerStorage::Create(user_data_directory_path_,
+                                                 disabled_buffer);
+    auto [status, entries] = GetAllSyntheticResponseEntries(reopened.get());
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, status);
+    EXPECT_THAT(
+        entries,
+        testing::UnorderedElementsAre(testing::Pair(
+            kKey,
+            testing::Pointee(testing::Field(
+                &mojom::ServiceWorkerSyntheticResponseEntry::scope, kScope)))));
+    EXPECT_EQ(std::nullopt, disabled_buffer->TakeSyntheticResponseEntries());
+  }
+
+  // With `enable_synthetic_response_entries=true`,
+  // `GetAllSyntheticResponseEntries()` publishes a deep-cloned snapshot into
+  // `StorageSharedBuffer` (with an independent `HttpResponseHeaders` instance)
+  // that is consumed once without emitting `Net.HttpResponseCode2`.
+  {
+    auto enabled_buffer = MakeSyntheticResponseSharedBuffer(
+        /*enable_synthetic_response_entries=*/true);
+    auto reopened =
+        ServiceWorkerStorage::Create(user_data_directory_path_, enabled_buffer);
+
+    base::HistogramTester histogram_tester;
+    auto [status, returned_entries] =
+        GetAllSyntheticResponseEntries(reopened.get());
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, status);
+    histogram_tester.ExpectTotalCount("Net.HttpResponseCode2", 0);
+    ASSERT_THAT(returned_entries, testing::UnorderedElementsAre(
+                                      testing::Pair(kKey, testing::IsTrue())));
+    ASSERT_TRUE(returned_entries.at(kKey)->response_head);
+    ASSERT_TRUE(returned_entries.at(kKey)->response_head->headers);
+
+    std::optional<
+        ServiceWorkerStorage::StorageSharedBuffer::SyntheticResponseEntryMap>
+        shared_entries = enabled_buffer->TakeSyntheticResponseEntries();
+    ASSERT_THAT(
+        shared_entries,
+        testing::Optional(testing::UnorderedElementsAre(testing::Pair(
+            kKey, testing::Pointee(testing::Field(
+                      &mojom::ServiceWorkerSyntheticResponseEntry::scope,
+                      kScope))))));
+    ASSERT_TRUE(shared_entries->at(kKey)->response_head);
+    ASSERT_TRUE(shared_entries->at(kKey)->response_head->headers);
+    EXPECT_EQ(
+        200, shared_entries->at(kKey)->response_head->headers->response_code());
+    // Cross-thread safety: `StorageSharedBuffer` holds an independent
+    // `HttpResponseHeaders` copy with identical raw headers.
+    EXPECT_NE(shared_entries->at(kKey)->response_head->headers.get(),
+              returned_entries.at(kKey)->response_head->headers.get());
+    EXPECT_EQ(shared_entries->at(kKey)->response_head->headers->raw_headers(),
+              returned_entries.at(kKey)->response_head->headers->raw_headers());
+    // `TakeSyntheticResponseEntries()` consumes the snapshot once.
+    EXPECT_EQ(std::nullopt, enabled_buffer->TakeSyntheticResponseEntries());
+  }
+}
+
+TEST_F(ServiceWorkerStorageDiskTest,
+       SyntheticResponseEntriesSharedBufferInvalidation) {
+  const GURL kScope("https://www.example.com/app");
+  const blink::StorageKey kKey =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(kScope));
+
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            StoreSyntheticResponseEntry(storage(), kKey, kScope));
+  storage_.reset();
+
+  {
+    auto buffer = MakeSyntheticResponseSharedBuffer(
+        /*enable_synthetic_response_entries=*/true);
+    auto reopened =
+        ServiceWorkerStorage::Create(user_data_directory_path_, buffer);
+
+    // Writing an entry invalidates a populated unconsumed snapshot.
+    auto [write_fetch_status, write_fetch_entries] =
+        GetAllSyntheticResponseEntries(reopened.get());
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, write_fetch_status);
+    ASSERT_THAT(
+        write_fetch_entries,
+        testing::UnorderedElementsAre(testing::Pair(kKey, testing::IsTrue())));
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+              StoreSyntheticResponseEntry(reopened.get(), kKey, kScope));
+    EXPECT_EQ(std::nullopt, buffer->TakeSyntheticResponseEntries());
+
+    // Deleting entries invalidates a populated unconsumed snapshot.
+    auto [delete_fetch_status, delete_fetch_entries] =
+        GetAllSyntheticResponseEntries(reopened.get());
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, delete_fetch_status);
+    ASSERT_THAT(
+        delete_fetch_entries,
+        testing::UnorderedElementsAre(testing::Pair(kKey, testing::IsTrue())));
+    base::test::TestFuture<ServiceWorkerDatabase::Status> delete_future;
+    reopened->DeleteSyntheticResponseEntries({kKey},
+                                             delete_future.GetCallback());
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, delete_future.Get());
+    EXPECT_EQ(std::nullopt, buffer->TakeSyntheticResponseEntries());
+
+    // Disabling storage invalidates a populated unconsumed snapshot and makes
+    // `GetAllSyntheticResponseEntries()` return `kErrorDisabled`.
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+              StoreSyntheticResponseEntry(reopened.get(), kKey, kScope));
+    auto [disable_fetch_status, disable_fetch_entries] =
+        GetAllSyntheticResponseEntries(reopened.get());
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, disable_fetch_status);
+    ASSERT_THAT(
+        disable_fetch_entries,
+        testing::UnorderedElementsAre(testing::Pair(kKey, testing::IsTrue())));
+    reopened->Disable();
+    EXPECT_EQ(std::nullopt, buffer->TakeSyntheticResponseEntries());
+    auto [disabled_status, disabled_entries] =
+        GetAllSyntheticResponseEntries(reopened.get());
+    EXPECT_EQ(ServiceWorkerDatabase::Status::kErrorDisabled, disabled_status);
+    EXPECT_THAT(disabled_entries, testing::IsEmpty());
+  }
+
+  // Destroying storage unconditionally invalidates a populated snapshot.
+  {
+    auto buffer = MakeSyntheticResponseSharedBuffer(
+        /*enable_synthetic_response_entries=*/true);
+    auto reopened =
+        ServiceWorkerStorage::Create(user_data_directory_path_, buffer);
+    auto [teardown_fetch_status, teardown_fetch_entries] =
+        GetAllSyntheticResponseEntries(reopened.get());
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk, teardown_fetch_status);
+    ASSERT_THAT(
+        teardown_fetch_entries,
+        testing::UnorderedElementsAre(testing::Pair(kKey, testing::IsTrue())));
+    reopened.reset();
+    EXPECT_EQ(std::nullopt, buffer->TakeSyntheticResponseEntries());
+  }
 }
 
 }  // namespace storage::service_worker_storage_unittest
