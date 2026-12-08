@@ -143,14 +143,17 @@ net::ProxyConfigService::ConfigAvailability SelectBaseProxyConfig(
   }
 
   if (system_availability == net::ProxyConfigService::CONFIG_UNSET) {
-    // Preserve legacy behavior where active overlays on a fallback config
-    // retained the fallback base proxy even when `ignore_fallback_config` is
-    // true; stripping the ignored fallback base is gated separately.
+    // `HasAnyProxyOverlays()` is only consulted here for the
+    // `kProxyOverlaysStripIgnoredFallbackBase` kill-switch fallback to preserve
+    // legacy behavior when disabled; otherwise base selection stays independent
+    // of overlay rules.
     if (pref_state == ProxyPrefs::CONFIG_FALLBACK &&
         (!ignore_fallback_config ||
          (HasAnyProxyOverlays(pref_config.value()) &&
           base::FeatureList::IsEnabled(
-              kProxyOverrideRulesFixUnsetSystemProxy)))) {
+              kProxyOverrideRulesFixUnsetSystemProxy) &&
+          !base::FeatureList::IsEnabled(
+              kProxyOverlaysStripIgnoredFallbackBase)))) {
       *base_config = StripProxyOverlays(pref_config);
     } else {
       *base_config = net::ProxyConfigWithAnnotation::CreateDirect();
@@ -166,6 +169,9 @@ net::ProxyConfigService::ConfigAvailability SelectBaseProxyConfig(
 }  // namespace
 
 BASE_FEATURE(kProxyOverrideRulesFixUnsetSystemProxy,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kProxyOverlaysStripIgnoredFallbackBase,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 //========================= PrefProxyConfigTrackerImpl =========================

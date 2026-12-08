@@ -535,14 +535,15 @@ TEST_F(PrefProxyConfigTrackerImplTest,
   EXPECT_FALSE(effective.has_pac_url());
   EXPECT_TRUE(effective.proxy_rules().empty());
 
-  // 2) `CONFIG_FALLBACK` with `ignore_fallback_config=true` preserves legacy
-  //    behavior (retaining both the fallback PAC base and overlays).
+  // 2) `CONFIG_FALLBACK` with `ignore_fallback_config=true` discards the
+  //    ignored fallback PAC base while attaching overlays onto `DIRECT`.
   effective = EvaluateEffectiveProxyConfig(
       ProxyPrefs::CONFIG_FALLBACK, fallback_pref_config,
       net::ProxyConfigService::CONFIG_UNSET, unset_system_config,
       /*ignore_fallback_config=*/true, net::ProxyConfigService::CONFIG_VALID,
       ProxyPrefs::CONFIG_FALLBACK, /*expect_overlays=*/true);
-  EXPECT_EQ(effective.pac_url(), GURL(kFixedPacUrl));
+  EXPECT_FALSE(effective.has_pac_url());
+  EXPECT_TRUE(effective.proxy_rules().empty());
 
   // With `kProxyOverrideRulesFixUnsetSystemProxy` disabled:
   base::test::ScopedFeatureList disabled_feature;
@@ -584,6 +585,76 @@ TEST_F(PrefProxyConfigTrackerImplTest,
       /*ignore_fallback_config=*/false, net::ProxyConfigService::CONFIG_VALID,
       ProxyPrefs::CONFIG_SYSTEM, /*expect_overlays=*/true);
   EXPECT_TRUE(effective.auto_detect());
+}
+
+// Verifies that when `ignore_fallback_config` is true and `system_availability`
+// is `CONFIG_UNSET` (e.g. ChromeOS when no default network is connected),
+// `GetEffectiveProxyConfig()` discards the ignored fallback base proxy
+// (selecting `DIRECT` as the base) while preserving active `ProxyOverrideRules`
+// and `DynamicRoutingConfig` overlays when
+// `kProxyOverlaysStripIgnoredFallbackBase` is enabled, and restores legacy
+// fallback-base retention when the kill switch is disabled.
+TEST_F(PrefProxyConfigTrackerImplTest,
+       IgnoreFallbackConfigPreservesOverlaysOnDirect) {
+  const auto pref_config = MakeConfigWithTestOverlays(
+      net::ProxyConfig::CreateFromCustomPacURL(GURL(kFixedPacUrl)));
+  const auto unset_system_config =
+      net::ProxyConfigWithAnnotation::CreateDirect();
+
+  // With `kProxyOverlaysStripIgnoredFallbackBase` enabled (default):
+  // `ignore_fallback_config=true` discards the fallback PAC URL (selecting
+  // `DIRECT` as base) while Phase 2 still preserves overlays.
+  net::ProxyConfig effective = EvaluateEffectiveProxyConfig(
+      ProxyPrefs::CONFIG_FALLBACK, pref_config,
+      net::ProxyConfigService::CONFIG_UNSET, unset_system_config,
+      /*ignore_fallback_config=*/true, net::ProxyConfigService::CONFIG_VALID,
+      ProxyPrefs::CONFIG_FALLBACK, /*expect_overlays=*/true);
+  EXPECT_FALSE(effective.has_pac_url());
+  EXPECT_TRUE(effective.proxy_rules().empty());
+
+  // When `ignore_fallback_config=false`, both the fallback PAC base proxy and
+  // the overlays are preserved.
+  effective = EvaluateEffectiveProxyConfig(
+      ProxyPrefs::CONFIG_FALLBACK, pref_config,
+      net::ProxyConfigService::CONFIG_UNSET, unset_system_config,
+      /*ignore_fallback_config=*/false, net::ProxyConfigService::CONFIG_VALID,
+      ProxyPrefs::CONFIG_FALLBACK, /*expect_overlays=*/true);
+  EXPECT_EQ(effective.pac_url(), GURL(kFixedPacUrl));
+
+  // With `kProxyOverlaysStripIgnoredFallbackBase` disabled, the legacy
+  // fallback PAC base is retained alongside the overlays.
+  base::test::ScopedFeatureList disabled_kill_switch;
+  disabled_kill_switch.InitAndDisableFeature(
+      kProxyOverlaysStripIgnoredFallbackBase);
+  effective = EvaluateEffectiveProxyConfig(
+      ProxyPrefs::CONFIG_FALLBACK, pref_config,
+      net::ProxyConfigService::CONFIG_UNSET, unset_system_config,
+      /*ignore_fallback_config=*/true, net::ProxyConfigService::CONFIG_VALID,
+      ProxyPrefs::CONFIG_FALLBACK, /*expect_overlays=*/true);
+  EXPECT_EQ(effective.pac_url(), GURL(kFixedPacUrl));
+
+  // Even with the kill switch disabled, `CONFIG_FALLBACK` without overlays
+  // (`ignore_fallback_config=true`) still resolves to pure `DIRECT`.
+  const net::ProxyConfigWithAnnotation fallback_without_overlays(
+      net::ProxyConfig::CreateFromCustomPacURL(GURL(kFixedPacUrl)),
+      TRAFFIC_ANNOTATION_FOR_TESTS);
+  effective = EvaluateEffectiveProxyConfig(
+      ProxyPrefs::CONFIG_FALLBACK, fallback_without_overlays,
+      net::ProxyConfigService::CONFIG_UNSET, unset_system_config,
+      /*ignore_fallback_config=*/true, net::ProxyConfigService::CONFIG_VALID,
+      ProxyPrefs::CONFIG_FALLBACK, /*expect_overlays=*/false);
+  EXPECT_FALSE(effective.has_pac_url());
+  EXPECT_TRUE(effective.proxy_rules().empty());
+
+  // And `CONFIG_UNSET` with stale overlays in `pref_config` still resolves to
+  // pure `DIRECT`.
+  effective = EvaluateEffectiveProxyConfig(
+      ProxyPrefs::CONFIG_UNSET, pref_config,
+      net::ProxyConfigService::CONFIG_UNSET, unset_system_config,
+      /*ignore_fallback_config=*/true, net::ProxyConfigService::CONFIG_VALID,
+      ProxyPrefs::CONFIG_UNSET, /*expect_overlays=*/false);
+  EXPECT_FALSE(effective.has_pac_url());
+  EXPECT_TRUE(effective.proxy_rules().empty());
 }
 
 // Verifies that `GetEffectiveProxyConfig()` ignores stale overlay rules inside

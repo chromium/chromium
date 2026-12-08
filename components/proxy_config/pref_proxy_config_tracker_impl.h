@@ -36,6 +36,11 @@ class PolicyService;
 PROXY_CONFIG_EXPORT BASE_DECLARE_FEATURE(
     kProxyOverrideRulesFixUnsetSystemProxy);
 
+// Kill switch for discarding an ignored fallback base proxy (selecting DIRECT
+// as base) while keeping active overlays when system proxy is unset.
+PROXY_CONFIG_EXPORT BASE_DECLARE_FEATURE(
+    kProxyOverlaysStripIgnoredFallbackBase);
+
 namespace proxy_config {
 class ProxyConfigServiceImpl;
 }  // namespace proxy_config
