@@ -11,6 +11,7 @@
 #import "base/functional/bind.h"
 #import "base/location.h"
 #import "base/run_loop.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
 #import "components/origin_gating/core/gateable_event.h"
@@ -77,9 +78,13 @@ void ResponseSimulatingNavigationManager::LoadURLWithParams(
   web_state_->OnNavigationStarted(context.get());
   const GURL response_url = simulated_response_url_.value_or(params.url);
   context->SetUrl(response_url);
+  NSString* mime_type =
+      simulated_response_mime_type_.has_value()
+          ? base::SysUTF8ToNSString(*simulated_response_mime_type_)
+          : nil;
   NSURLResponse* response =
       [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(response_url)
-                                MIMEType:@"text/html"
+                                MIMEType:mime_type
                    expectedContentLength:0
                         textEncodingName:nil];
   const web::WebStatePolicyDecider::ResponseInfo response_info(

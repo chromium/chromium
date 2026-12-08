@@ -645,7 +645,7 @@ TEST_F(ActorEngineTest, AddWritableMainframeOrigins_FeatureDisabled) {
                          origin_gating::GatingDecision>
       future;
   checker->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL(kSourceUrl), .destination = GURL(kDestinationUrl)}),
       future.GetCallback());
@@ -684,7 +684,7 @@ TEST_F(ActorEngineTest,
                          origin_gating::GatingDecision>
       decision_future;
   checker->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL(kSourceUrl), .destination = GURL(kDestinationUrl)}),
       decision_future.GetCallback());
@@ -1125,18 +1125,32 @@ class ActorEngineOriginGatingTest : public ActorEngineTest {
             .navigation_manager = navigation_manager_ptr};
   }
 
-  // Evaluates `event` on `checker` and returns the resulting `GatingDecision`.
+  // Evaluates `event` on `checker` with `context` (which may be null) and
+  // returns the resulting `GatingDecision`.
   origin_gating::GatingDecision ComputeDecision(
       origin_gating::OriginGatingChecker* checker,
-      origin_gating::GateableEvent event) {
+      origin_gating::GateableEvent event,
+      std::unique_ptr<origin_gating::GatingDecisionContext> context) {
     base::test::TestFuture<
         std::unique_ptr<origin_gating::GatingDecisionContext>,
         origin_gating::GatingDecision>
         future;
-    checker->ComputeGatingDecision(
-        std::make_unique<origin_gating::GatingDecisionContext>(),
-        std::move(event), future.GetCallback());
+    checker->ComputeGatingDecision(std::move(context), std::move(event),
+                                   future.GetCallback());
     return future.Get<1>();
+  }
+
+  // Evaluates `event` on `checker` using a default context matching `event`'s
+  // type and returns the resulting `GatingDecision`.
+  origin_gating::GatingDecision ComputeDecision(
+      origin_gating::OriginGatingChecker* checker,
+      origin_gating::GateableEvent event) {
+    std::unique_ptr<origin_gating::GatingDecisionContext> context =
+        event.is_navigation_response()
+            ? std::make_unique<NavigationResponseGatingContext>(
+                  /*response_mime_type=*/std::nullopt)
+            : std::make_unique<origin_gating::GatingDecisionContext>();
+    return ComputeDecision(checker, std::move(event), std::move(context));
   }
 
   // Bound to `profile_`; must be destroyed before `profile_` (and reset in
@@ -1192,7 +1206,7 @@ TEST_F(ActorEngineOriginGatingTest, BlocksListedUrl) {
                          origin_gating::GatingDecision>
       future;
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://malicious.com")}),
@@ -1234,7 +1248,7 @@ TEST_F(ActorEngineOriginGatingTest, AllowsListedUrl) {
                          origin_gating::GatingDecision>
       future;
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://trusted.com")}),
@@ -1284,7 +1298,7 @@ TEST_F(ActorEngineOriginGatingTest, HandlesEmptySourceUrl) {
                          origin_gating::GatingDecision>
       future;
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL(), .destination = GURL("https://malicious.com")}),
       future.GetCallback());
@@ -1670,7 +1684,7 @@ TEST_F(ActorEngineOriginGatingTest, BlocksUrlBlockedByEnterprisePolicy) {
                          origin_gating::GatingDecision>
       future;
   checker->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://blocked.example.com")}),
@@ -1711,7 +1725,7 @@ TEST_F(ActorEngineOriginGatingTest,
                          origin_gating::GatingDecision>
       future;
   checker->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://internal.example.com")}),
@@ -1730,7 +1744,7 @@ TEST_F(ActorEngineOriginGatingTest, SameOriginAllowed) {
                          origin_gating::GatingDecision>
       future;
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com/page1"),
           .destination = GURL("https://safe.com/page2")}),
@@ -1748,7 +1762,7 @@ TEST_F(ActorEngineOriginGatingTest, UncachedCrossOriginBlocked) {
                          origin_gating::GatingDecision>
       future;
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com/page1"),
           .destination = GURL("https://uncached.com/page")}),
@@ -1777,7 +1791,7 @@ TEST_F(ActorEngineOriginGatingTest,
                          origin_gating::GatingDecision>
       nav_future;
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://other.com"),
           .destination = GURL("https://visited.com/next")}),
@@ -1851,7 +1865,7 @@ TEST_F(ActorEngineOriginGatingTest,
                          origin_gating::GatingDecision>
       future;
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://granted.com/checkout")}),
@@ -1907,7 +1921,7 @@ TEST_F(ActorEngineOriginGatingTest,
                          origin_gating::GatingDecision>
       cached_future;
   task_checker->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://critic-approved.com/checkout")}),
@@ -1937,7 +1951,7 @@ TEST_F(ActorEngineOriginGatingTest,
       future;
 
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://granted.com/checkout")}),
@@ -1990,7 +2004,7 @@ TEST_F(ActorEngineOriginGatingTest,
                          origin_gating::GatingDecision>
       cached_future;
   task_checker->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://user-approved.com/checkout")}),
@@ -2056,7 +2070,7 @@ TEST_F(ActorEngineOriginGatingTest,
                          origin_gating::GatingDecision>
       uncached_future;
   task_checker->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://user-declined.com/checkout")}),
@@ -2108,7 +2122,7 @@ TEST_F(ActorEngineOriginGatingTest,
                          origin_gating::GatingDecision>
       cached_future;
   task_checker->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://sensitive.com/account")}),
@@ -2527,6 +2541,167 @@ TEST_F(ActorEngineOriginGatingTest,
   EXPECT_EQ(localhost_action.attribution, ActorCustomPredicate::kSafeBrowsing);
 }
 
+struct DangerousMimeTestCase {
+  const char* name;
+  std::optional<std::string_view> mime_type;
+  bool expected_allowed;
+};
+
+class ActorEngineDangerousMimeTypeTest
+    : public ActorEngineOriginGatingTest,
+      public testing::WithParamInterface<DangerousMimeTestCase> {};
+
+// Tests that `BlockDangerousMimeType` blocks JSON, XML, JavaScript, and
+// CSV/TSV navigation responses while allowing safe or unparseable MIME types.
+TEST_P(ActorEngineDangerousMimeTypeTest, EvaluatesMimeType) {
+  const DangerousMimeTestCase& test_case = GetParam();
+  std::optional<std::string> mime_type =
+      test_case.mime_type.has_value()
+          ? std::make_optional<std::string>(*test_case.mime_type)
+          : std::nullopt;
+
+  const origin_gating::GatingDecision decision = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSourceUrl),
+          .destination = GURL("https://safe.com/api")}),
+      std::make_unique<NavigationResponseGatingContext>(std::move(mime_type)));
+
+  EXPECT_EQ(decision.is_allowed, test_case.expected_allowed);
+  if (test_case.expected_allowed) {
+    EXPECT_EQ(decision.attribution,
+              origin_gating::DecisionSource::kAllowSameOrigin);
+  } else {
+    EXPECT_EQ(decision.attribution, ActorCustomPredicate::kDangerousMimeType);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ActorEngineDangerousMimeTypeTest,
+    testing::ValuesIn(std::initializer_list<DangerousMimeTestCase>{
+        // JSON
+        {"ApplicationJson", "application/json", false},
+        {"TextJson", "text/json", false},
+        {"ApplicationLdJson", "application/ld+json", false},
+        {"ApplicationHalJson", "application/hal+json", false},
+        // XML
+        {"ApplicationXml", "application/xml", false},
+        {"TextXml", "text/xml", false},
+        {"ImageSvgXml", "image/svg+xml", false},
+        {"ApplicationXhtmlXml", "application/xhtml+xml", false},
+        // JavaScript
+        {"TextJavascript", "text/javascript", false},
+        {"ApplicationJavascript", "application/javascript", false},
+        {"ApplicationXJavascript", "application/x-javascript", false},
+        {"TextEcmascript", "text/ecmascript", false},
+        {"TextJavascript15", "text/javascript1.5", false},
+        // CSV / TSV
+        {"TextCsv", "text/csv", false},
+        {"TextCommaSeparatedValues", "text/comma-separated-values", false},
+        {"TextTsv", "text/tsv", false},
+        {"TextTabSeparatedValues", "text/tab-separated-values", false},
+        // Case-insensitivity and parameters
+        {"UppercaseJsonWithCharset", "Application/JSON; charset=utf-8", false},
+        {"UppercaseCsvWithParam", "TEXT/CSV; header=present", false},
+        // Safe / absent / malformed
+        {"TextHtml", "text/html", true},
+        {"TextPlain", "text/plain", true},
+        {"ApplicationPdf", "application/pdf", true},
+        {"NullMimeType", std::nullopt, true},
+        {"EmptyMimeType", "", true},
+        {"MalformedMimeType", "not-a-mime-type", true},
+    }),
+    [](const testing::TestParamInfo<DangerousMimeTestCase>& info) {
+      return info.param.name;
+    });
+
+// Tests that `BlockDangerousMimeType` runs before enterprise policy, safety
+// list, and origin cache allow rules.
+TEST_F(ActorEngineOriginGatingTest,
+       DangerousMimeTypeOverridesAllowRulesAndCache) {
+  const std::string mock_rules_json = R"json({
+    "navigation_allowed": [
+      {"from": "https://safe.com", "to": "https://trusted.com"}
+    ]
+  })json";
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
+                                  mock_rules_json);
+
+  FakeEnterprisePolicyChecker policy_checker;
+  policy_checker.SetDefaultUrlBlockReason(
+      EnterprisePolicyUrlBlockReason::kExplicitlyAllowed);
+
+  ActorTask task(ActorTaskId(2), "Policy Task", TestSource(),
+                 /*allow_incognito_web_states=*/false, journal_.get(),
+                 tool_factory_.get(), profile_context_resolver_.get(),
+                 BrowserListFactory::GetForProfile(profile_.get()),
+                 policy_checker.GetWeakPtr(), base::DoNothing());
+  origin_gating::OriginGatingChecker* checker =
+      task.engine().GetOriginGatingChecker();
+  ASSERT_NE(checker, nullptr);
+
+  // Even when the origin is also user-confirmed in the cache, a dangerous MIME
+  // response must still be blocked.
+  checker->AllowNavigationTo(url::Origin::Create(GURL("https://trusted.com")),
+                             /*is_user_confirmed=*/true);
+
+  const origin_gating::GatingDecision decision = ComputeDecision(
+      checker,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSourceUrl),
+          .destination = GURL("https://trusted.com/api")}),
+      std::make_unique<NavigationResponseGatingContext>("application/json"));
+
+  EXPECT_FALSE(decision.is_allowed);
+  EXPECT_EQ(decision.attribution, ActorCustomPredicate::kDangerousMimeType);
+}
+
+// Tests that `BlockDangerousMimeType` fails open without crashing when a
+// `kNavigationResponse` event is evaluated with a null context.
+TEST_F(ActorEngineOriginGatingTest, DangerousMimeTypeAllowsNullContext) {
+  base::test::TestFuture<std::unique_ptr<origin_gating::GatingDecisionContext>,
+                         origin_gating::GatingDecision>
+      future;
+  checker_->ComputeGatingDecision(
+      /*context=*/nullptr,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSourceUrl),
+          .destination = GURL("https://safe.com/page")}),
+      future.GetCallback());
+
+  const origin_gating::GatingDecision& decision = future.Get<1>();
+  EXPECT_TRUE(decision.is_allowed);
+  EXPECT_EQ(decision.attribution,
+            origin_gating::DecisionSource::kAllowSameOrigin);
+}
+
+// Tests that a `NavigateAction` whose response carries a dangerous MIME type
+// is cancelled by `ActorWebStatePolicyDecider` and fails with
+// `kTriggeredNavigationBlocked`.
+TEST_F(ActorEngineOriginGatingTest, Act_DangerousMimeTypeBlocksNavigation) {
+  ControlledTab tab = AddControlledTab(GURL(kSourceUrl));
+  tab.navigation_manager->set_simulated_response_mime_type("application/json");
+
+  optimization_guide::proto::Action action;
+  action.mutable_navigate()->set_url("https://safe.com/data.json");
+  action.mutable_navigate()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  task_->Act(std::move(actions), "Navigating", future.GetCallback());
+
+  const std::vector<ActionResult>& results = future.Get();
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  ASSERT_TRUE(tab.navigation_manager->last_response_decision().has_value());
+  EXPECT_TRUE(tab.navigation_manager->last_response_decision()
+                  ->ShouldCancelNavigation());
+}
+
 // Test fixture wiring a stub `OptimizationGuideService` through
 // `OptimizationGuideServiceFactory` so `ActorEngine` exercises a non-null
 // `OptimizationGuideDecider`.
@@ -2619,7 +2794,7 @@ TEST_F(ActorEngineOptimizationGuideTest,
                          origin_gating::GatingDecision>
       cached_future;
   task_checker->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt),
       origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
           .source = GURL("https://safe.com"),
           .destination = GURL("https://sensitive-opt-guide.com/account")}),

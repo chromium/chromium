@@ -25,6 +25,35 @@ namespace {
 
 inline constexpr ActorTaskId kTestTaskId = ActorTaskId(42);
 
+// Delegate that records the MIME type attached to
+// `NavigationResponseGatingContext`.
+class MimeCapturingOriginGatingDelegate
+    : public FakeOriginGatingCheckerDelegate {
+ public:
+  MimeCapturingOriginGatingDelegate()
+      : FakeOriginGatingCheckerDelegate(/*is_allowed=*/true) {}
+
+  void OnNoVerdict(
+      origin_gating::GatingDecisionContext* context,
+      const origin_gating::GateableEvent& event,
+      bool requires_user_confirmation,
+      base::OnceCallback<void(NoVerdictResult)> callback) override {
+    if (context) {
+      captured_mime_type_ =
+          static_cast<const NavigationResponseGatingContext*>(context)
+              ->response_mime_type;
+    }
+    FakeOriginGatingCheckerDelegate::OnNoVerdict(
+        context, event, requires_user_confirmation, std::move(callback));
+  }
+
+  const std::optional<std::string>& captured_mime_type() const {
+    return captured_mime_type_;
+  }
+
+ private:
+  std::optional<std::string> captured_mime_type_;
+};
 }  // namespace
 
 class ActorWebStatePolicyDeciderTest : public PlatformTest {
@@ -422,5 +451,66 @@ TEST_F(ActorWebStatePolicyDeciderTest, ResponseNonMainFrameAllowed) {
 
   EXPECT_TRUE(decision_future.Get().ShouldAllowNavigation());
   EXPECT_FALSE(blocked_future.IsReady());
+}
+
+// Tests that `ShouldAllowResponse` extracts and lowercases `response.MIMEType`
+// into `NavigationResponseGatingContext`.
+TEST_F(ActorWebStatePolicyDeciderTest,
+       ShouldAllowResponseExtractsLowercasedMimeType) {
+  MimeCapturingOriginGatingDelegate delegate;
+  std::unique_ptr<origin_gating::OriginGatingRegistration> registration =
+      CreateCheckerRegistration(delegate);
+
+  base::test::TestFuture<mojom::ActionResultCode> blocked_future;
+  ActorWebStatePolicyDecider decider(web_state_.get(), gating_service_.get(),
+                                     registration->id(), kTestTaskId,
+                                     blocked_future.GetRepeatingCallback());
+
+  NSURLResponse* response = [[NSURLResponse alloc]
+                initWithURL:[NSURL URLWithString:@"https://safe.com/data"]
+                   MIMEType:@"Application/JSON"
+      expectedContentLength:0
+           textEncodingName:nil];
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+
+  decider.ShouldAllowResponse(response,
+                              CreateResponseInfo(/*for_main_frame=*/true),
+                              decision_future.GetCallback());
+
+  EXPECT_TRUE(decision_future.Get().ShouldAllowNavigation());
+  EXPECT_EQ(delegate.captured_mime_type(), "application/json");
+}
+
+// Tests that `ShouldAllowResponse` passes `std::nullopt` when the response has
+// an empty MIME type.
+TEST_F(ActorWebStatePolicyDeciderTest,
+       ShouldAllowResponseHandlesEmptyMimeType) {
+  MimeCapturingOriginGatingDelegate delegate;
+  std::unique_ptr<origin_gating::OriginGatingRegistration> registration =
+      CreateCheckerRegistration(delegate);
+
+  base::test::TestFuture<mojom::ActionResultCode> blocked_future;
+  ActorWebStatePolicyDecider decider(web_state_.get(), gating_service_.get(),
+                                     registration->id(), kTestTaskId,
+                                     blocked_future.GetRepeatingCallback());
+
+  // Note: passing `MIMEType:nil` to `NSURLResponse` defaults to
+  // `"application/octet-stream"` in Foundation, so use `@""` for an empty MIME
+  // type.
+  NSURLResponse* response = [[NSURLResponse alloc]
+                initWithURL:[NSURL URLWithString:@"https://safe.com/data"]
+                   MIMEType:@""
+      expectedContentLength:0
+           textEncodingName:nil];
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+
+  decider.ShouldAllowResponse(response,
+                              CreateResponseInfo(/*for_main_frame=*/true),
+                              decision_future.GetCallback());
+
+  EXPECT_TRUE(decision_future.Get().ShouldAllowNavigation());
+  EXPECT_EQ(delegate.captured_mime_type(), std::nullopt);
 }
 }  // namespace actor

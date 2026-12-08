@@ -21,6 +21,9 @@ namespace actor {
 
 // Custom predicates used by the Actor service origin gating checker.
 enum class ActorCustomPredicate {
+  // Blocks navigation responses with dangerous MIME types (e.g., JSON, XML,
+  // JavaScript, CSV/TSV).
+  kDangerousMimeType,
   // Blocks navigation requests and page actions when Safe Browsing is disabled
   // in profile prefs.
   kSafeBrowsing,
