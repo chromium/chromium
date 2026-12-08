@@ -545,7 +545,19 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GoBackAndGoForward) {
   const GURL second_url =
       embedded_https_test_server().GetURL("example.com", "/title2.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), first_url));
-  ASSERT_TRUE(content::NavigateToURL(web_contents(), second_url));
+  {
+    base::test::TestFuture<ToolResponse> future;
+    ToolRequest tool_request;
+    tool_request.name =
+        std::string(actor::OpenUrlToolRequest::kModelFacingName);
+    tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
+                               second_url.spec());
+    tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, false);
+    ProcessToolCall(session_controller, std::move(tool_request),
+                    future.GetCallback());
+    ASSERT_TRUE(future.Take().Ok());
+    ASSERT_EQ(web_contents()->GetLastCommittedURL(), second_url);
+  }
 
   {
     base::test::TestFuture<ToolResponse> future;

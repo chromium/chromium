@@ -89,6 +89,9 @@ class HistoryTool : public Tool, content::WebContentsObserver {
 
   content::NavigationEntry* GetTargetEntry() const;
 
+  // See ActorTask::IsHistoryEntryReachedByTask().
+  bool IsEntryReachedByTask(const content::NavigationEntry& entry);
+
   // Whether the navigation is backwards or forwards in session history.
   Direction direction_;
 

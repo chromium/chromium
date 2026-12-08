@@ -74,10 +74,32 @@ class ActorHistoryToolBrowserTest : public ActorToolsTest {
     ActorToolsTest::SetUpOnMainThread();
     ASSERT_TRUE(embedded_test_server()->Start());
     ASSERT_TRUE(embedded_https_test_server().Start());
+    // Add the tab first so that history built by tests is shared.
+    if (ShouldAddActiveTabToTaskOnSetUp()) {
+      AddActiveTabToTask();
+    }
+  }
+
+ protected:
+  virtual bool ShouldAddActiveTabToTaskOnSetUp() const { return true; }
+  // Adds the active tab to the task.
+  void AddActiveTabToTask() {
+    TestFuture<mojom::ActionResultPtr> add_tab_result;
+    actor_task().AddTab(active_tab()->GetHandle(),
+                        /*stop_task_on_detach=*/true,
+                        add_tab_result.GetCallback());
+    ExpectOkResult(add_tab_result);
   }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Builds history before adding the tab, so it isn't shared with the task.
+class ActorHistoryToolTaskBoundaryBrowserTest
+    : public ActorHistoryToolBrowserTest {
+ protected:
+  bool ShouldAddActiveTabToTaskOnSetUp() const override { return false; }
 };
 
 // TODO(crbug.com/415385900): Add a test for navigation API canceling a
@@ -968,8 +990,8 @@ IN_PROC_BROWSER_TEST_F(ActorHistoryToolBrowserTest,
 }
 
 // Test that the history tool correctly adds the acted on tab to the task's set
-// of tabs.
-IN_PROC_BROWSER_TEST_F(ActorHistoryToolBrowserTest,
+// of tabs. Uses reload, since nothing is shared to go back to yet.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
                        HistoryTool_RecordActingOnTask) {
   ASSERT_TRUE(actor_task().GetTabs().empty());
 
@@ -979,7 +1001,8 @@ IN_PROC_BROWSER_TEST_F(ActorHistoryToolBrowserTest,
   ASSERT_TRUE(actor_task().GetTabs().empty());
 
   ActResultFuture result_success;
-  std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+  std::unique_ptr<ToolRequest> action =
+      MakeReloadPageRequest(*active_tab(), /*bypass_cache=*/false);
   actor_task().Act(ToRequestList(action), result_success.GetCallback());
   ExpectOkResult(result_success);
   EXPECT_EQ(actor_task().GetTabs().size(), 1ul);
@@ -1051,7 +1074,7 @@ IN_PROC_BROWSER_TEST_F(
 // Test that the history tool fails validation when going forward skips an
 // unactivated entry and lands on a blocked URL.
 IN_PROC_BROWSER_TEST_F(
-    ActorHistoryToolBrowserTest,
+    ActorHistoryToolTaskBoundaryBrowserTest,
     HistoryTool_ForwardSkipsUnactivatedEntryToBlockedUrlFailsValidation) {
   const GURL url_a =
       embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?a");
@@ -1063,9 +1086,11 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_a));
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_b));
   // Navigate from the renderer without a user gesture so that `url_b` is marked
-  // to be skipped on back/forward UI.
+  // to be skipped on back/forward UI. Do it before the tab joins the task, so
+  // actor gating doesn't block it; joining there shares `url_blocked`.
   ASSERT_TRUE(content::NavigateToURLFromRendererWithoutUserGesture(
       web_contents(), url_blocked));
+  AddActiveTabToTask();
 
   // Navigate back to `url_a` (skipping `url_b`).
   GoBack();
@@ -1292,6 +1317,237 @@ IN_PROC_BROWSER_TEST_F(ActorHistoryToolBrowserTest,
       MakeReloadPageRequest(*active_tab(), /*bypass_cache=*/false);
   actor_task().Act(ToRequestList(action), fut.GetCallback());
   ExpectErrorResult(fut, mojom::ActionResultCode::kUrlBlocked);
+}
+
+// Task boundary tests: history built before the tab joins isn't shared.
+
+// Back into history that predates the task fails without navigating.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
+                       BackIntoPreTaskHistoryBlocked) {
+  const GURL url_secret = embedded_https_test_server().GetURL(
+      kDomainA, "/actor/blank.html?code=secret");
+  const GURL url_start =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?start");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_secret));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  AddActiveTabToTask();
+
+  ActResultFuture result;
+  std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kHistoryEntryNotShared);
+  EXPECT_EQ(web_contents()->GetURL(), url_start);
+}
+
+// Back works up to the task's start entry, but not past it.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
+                       BackWithinTaskAllowedUntilTaskStart) {
+  const GURL url_secret = embedded_https_test_server().GetURL(
+      kDomainA, "/actor/blank.html?code=secret");
+  const GURL url_start =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?start");
+  const GURL url_in_task =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?task");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_secret));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+
+  {
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> action =
+        MakeNavigateRequest(*active_tab(), url_in_task.spec());
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+    ASSERT_EQ(web_contents()->GetURL(), url_in_task);
+  }
+
+  {
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+    EXPECT_EQ(web_contents()->GetURL(), url_start);
+  }
+
+  {
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectErrorResult(result, mojom::ActionResultCode::kHistoryEntryNotShared);
+    EXPECT_EQ(web_contents()->GetURL(), url_start);
+  }
+
+  // Forward to the entry reached in the task still works.
+  {
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> action =
+        MakeHistoryForwardRequest(*active_tab());
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+    EXPECT_EQ(web_contents()->GetURL(), url_in_task);
+  }
+}
+
+// Forward into history that predates the task fails without navigating.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
+                       ForwardIntoPreTaskHistoryBlocked) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?start");
+  const GURL url_secret = embedded_https_test_server().GetURL(
+      kDomainA, "/actor/blank.html?code=secret");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_secret));
+  GoBack();
+  ASSERT_EQ(web_contents()->GetURL(), url_start);
+  AddActiveTabToTask();
+
+  ActResultFuture result;
+  std::unique_ptr<ToolRequest> action =
+      MakeHistoryForwardRequest(*active_tab());
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kHistoryEntryNotShared);
+  EXPECT_EQ(web_contents()->GetURL(), url_start);
+}
+
+// A pre-task same-document entry (e.g. an OAuth token fragment) is blocked.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
+                       BackIntoPreTaskSameDocumentEntryBlocked) {
+  const GURL url_secret = embedded_https_test_server().GetURL(
+      kDomainA, "/actor/blank.html#access_token=secret");
+  const GURL url_start =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html#home");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_secret));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  AddActiveTabToTask();
+
+  ActResultFuture result;
+  std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kHistoryEntryNotShared);
+  EXPECT_EQ(web_contents()->GetURL(), url_start);
+}
+
+// An entry the page goes back to by itself under actor control is shared.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
+                       PageInitiatedTraversalSharesEntry) {
+  const GURL url_before =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?before");
+  const GURL url_start =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?start");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_before));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  AddActiveTabToTask();
+
+  // The page goes back by itself while the actor controls the tab.
+  content::TestNavigationObserver page_back_observer(web_contents());
+  ASSERT_TRUE(ExecJs(web_contents(), "history.back();"));
+  page_back_observer.Wait();
+  ASSERT_EQ(web_contents()->GetURL(), url_before);
+
+  {
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> action =
+        MakeHistoryForwardRequest(*active_tab());
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+    ASSERT_EQ(web_contents()->GetURL(), url_start);
+  }
+
+  {
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+    EXPECT_EQ(web_contents()->GetURL(), url_before);
+  }
+}
+
+// Back that would skip past the task's start entry is blocked.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
+                       BackSkippingPastTaskStartBlocked) {
+  const GURL url_secret = embedded_https_test_server().GetURL(
+      kDomainA, "/actor/blank.html?code=secret");
+  const GURL url_start =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?start");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_secret));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  AddActiveTabToTask();
+
+  // Without a user gesture, this marks the start entry skippable.
+  ASSERT_TRUE(ExecJs(web_contents(), "history.pushState({}, '', '?pushed');",
+                     content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  const GURL url_pushed = web_contents()->GetURL();
+
+  ActResultFuture result;
+  std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kHistoryEntryNotShared);
+  EXPECT_EQ(web_contents()->GetURL(), url_pushed);
+}
+
+// Of the pages visited while paused, only the one current at resume is shared.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
+                       UserNavigationWhilePausedSharesOnlyEntryAtResume) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?start");
+  const GURL url_user_left = embedded_https_test_server().GetURL(
+      kDomainA, "/actor/blank.html?code=secret");
+  const GURL url_at_resume =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?resume");
+  const GURL url_in_task =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?task");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  AddActiveTabToTask();
+
+  actor_task().Pause(/*from_actor=*/false);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_user_left));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_at_resume));
+  actor_task().Resume();
+
+  {
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> action =
+        MakeNavigateRequest(*active_tab(), url_in_task.spec());
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+    ASSERT_EQ(web_contents()->GetURL(), url_in_task);
+  }
+
+  // The page that was current at resume is shared...
+  {
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+    ASSERT_EQ(web_contents()->GetURL(), url_at_resume);
+  }
+
+  // ...but the page the user left while the task was paused isn't.
+  {
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectErrorResult(result, mojom::ActionResultCode::kHistoryEntryNotShared);
+    EXPECT_EQ(web_contents()->GetURL(), url_at_resume);
+  }
+}
+
+// Reloading the entry the task started on is allowed.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
+                       ReloadTaskStartEntryAllowed) {
+  const GURL url_secret = embedded_https_test_server().GetURL(
+      kDomainA, "/actor/blank.html?code=secret");
+  const GURL url_start =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?start");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_secret));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  AddActiveTabToTask();
+
+  ActResultFuture result;
+  std::unique_ptr<ToolRequest> action =
+      MakeReloadPageRequest(*active_tab(), /*bypass_cache=*/false);
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+  EXPECT_EQ(web_contents()->GetURL(), url_start);
 }
 
 }  // namespace

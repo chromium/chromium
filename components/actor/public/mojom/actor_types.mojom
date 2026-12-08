@@ -328,6 +328,9 @@ enum ActionResultCode {
   // time of use.
   kHistoryNavigationEntryChanged = 806,
 
+  // The target history entry isn't shared with the task.
+  kHistoryEntryNotShared = 807,
+
   // Please see the comment above about adding new values.
 
   ///////////////////////////////////////////////////////////////////////

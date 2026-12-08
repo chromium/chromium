@@ -6,6 +6,7 @@
 
 #include "base/auto_reset.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/site_policy.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
@@ -15,6 +16,7 @@
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/core/actor_surface.h"
+#include "components/actor/core/journal_details_builder.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
@@ -79,6 +81,24 @@ void HistoryTool::Validate(DeprecatedToolCallback callback) {
   }
 
   validated_entry_id_ = entry->GetUniqueID();
+
+  // Back/forward may only target entries shared with the task. Reload stays on
+  // the current entry.
+  if (direction_ != Direction::kReload &&
+      direction_ != Direction::kReloadBypassingCache &&
+      !IsEntryReachedByTask(*entry)) {
+    // Don't log the entry's URL; it wasn't shared with the task.
+    journal().Log(GURL(), task_id(), "HistoryTool::Validate",
+                  JournalDetailsBuilder()
+                      .AddError("Target entry not shared with the task")
+                      .Build());
+    PostResponseTask(
+        std::move(callback),
+        MakeResult(mojom::ActionResultCode::kHistoryEntryNotShared,
+                   /*requires_page_stabilization=*/false,
+                   "The history entry isn't available to this task."));
+    return;
+  }
 
   // Check if the destination URL is blocked.
   ValidateUrlIsAcceptableNavigationDestination(entry->GetURL(), tool_delegate(),
@@ -329,6 +349,15 @@ content::NavigationEntry* HistoryTool::GetTargetEntry() const {
     case Direction::kReloadBypassingCache:
       return controller.GetEntryAtOffset(0);
   }
+}
+
+bool HistoryTool::IsEntryReachedByTask(const content::NavigationEntry& entry) {
+  ActorKeyedService* actor_service =
+      ActorKeyedService::Get(&tool_delegate().GetProfile());
+  const ActorTask* task =
+      actor_service ? actor_service->GetTask(task_id()) : nullptr;
+  return task &&
+         task->IsHistoryEntryReachedByTask(actor_surface_handle_, entry);
 }
 
 }  // namespace actor
