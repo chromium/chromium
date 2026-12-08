@@ -8843,8 +8843,6 @@ TEST_F(HttpStreamFactoryJobControllerDnsHttpsAlpnTest,
   request_.reset();
   EXPECT_TRUE(IsAlternativeServiceBroken(request_info.url));
   EXPECT_TRUE(HttpStreamFactoryPeer::IsJobControllerDeleted(factory_));
-  histogram_tester.ExpectUniqueSample("Net.AlternateServiceForDnsAlpnH3Failed",
-                                      -ERR_QUIC_PROTOCOL_ERROR, 1);
 
   // Verify the brokenness is not cleared when the default network changes.
   session_->http_server_properties()->OnDefaultNetworkChanged();
@@ -8885,8 +8883,6 @@ TEST_F(HttpStreamFactoryJobControllerDnsHttpsAlpnTest,
   MakeQuicJobSucceed(0, /*expect_stream_ready=*/false);
 
   request_.reset();
-  histogram_tester.ExpectTotalCount("Net.AlternateServiceForDnsAlpnH3Failed",
-                                    0);
   EXPECT_TRUE(HttpStreamFactoryPeer::IsJobControllerDeleted(factory_));
   EXPECT_TRUE(IsAlternativeServiceBroken(request_info.url));
 

@@ -6,7 +6,9 @@
 #define NET_HTTP_HTTP_STREAM_FACTORY_JOB_CONTROLLER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/cancelable_callback.h"
@@ -230,7 +232,7 @@ class HttpStreamFactory::JobController
       const AlternativeService& alt_service,
       int alt_job_net_error,
       bool alt_job_failed_on_default_network,
-      const std::string& histogram_name_for_failure);
+      std::optional<std::string_view> histogram_name_for_failure);
 
   void MaybeNotifyFactoryOfCompletion();
 

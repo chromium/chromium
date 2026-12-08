@@ -1310,7 +1310,7 @@ void HttpStreamFactory::JobController::MaybeReportBrokenAlternativeService(
     const AlternativeService& alt_service,
     int alt_job_net_error,
     bool alt_job_failed_on_default_network,
-    const std::string& histogram_name_for_failure) {
+    std::optional<std::string_view> histogram_name_for_failure) {
   // If alternative job succeeds on the default network, no brokenness to
   // report.
   if (alt_job_net_error == OK && !alt_job_failed_on_default_network) {
@@ -1345,8 +1345,10 @@ void HttpStreamFactory::JobController::MaybeReportBrokenAlternativeService(
     return;
   }
 
-  // Report brokenness if alternative job failed.
-  base::UmaHistogramSparse(histogram_name_for_failure, -alt_job_net_error);
+  if (histogram_name_for_failure) {
+    // Report brokenness if alternative job failed.
+    base::UmaHistogramSparse(*histogram_name_for_failure, -alt_job_net_error);
+  }
 
   session_->http_server_properties()->MarkAlternativeServiceBroken(
       alt_service, request_info_.network_anonymization_key);
@@ -1372,7 +1374,7 @@ void HttpStreamFactory::JobController::MaybeNotifyFactoryOfCompletion() {
   MaybeReportBrokenAlternativeService(
       GetAlternativeServiceForDnsJob(request_info_.url),
       dns_alpn_h3_job_net_error_, dns_alpn_h3_job_failed_on_default_network_,
-      "Net.AlternateServiceForDnsAlpnH3Failed");
+      std::nullopt);
 
   // Reset error status for Jobs after reporting brokenness to avoid redundant
   // reporting.
