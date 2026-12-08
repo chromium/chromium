@@ -49,14 +49,26 @@ namespace {
 // Height of the drop indicator. This should be an even number.
 constexpr int kDropIndicatorHeight = 2;
 
-template <typename MIV, typename V>
-std::vector<MIV*> GetMenuItemsFromChildren(const View::Views& children) {
+template <typename MIV>
+std::vector<MIV*> GetMenuItemsImpl(
+    const View::Views& children,
+    const MenuScrollViewContainer* scroll_view_container,
+    bool include_empty) {
   std::vector<MIV*> menu_items;
-  std::ranges::transform(children, std::back_inserter(menu_items),
-                         static_cast<MIV* (*)(V*)>(&AsViewClass<MenuItemView>));
-  std::erase_if(menu_items, [](MIV* item) {
-    return !item || IsViewClass<EmptyMenuMenuItem>(item);
-  });
+  if (scroll_view_container) {
+    const auto headers = scroll_view_container->pinned_header_region();
+    menu_items.insert(menu_items.end(), headers.begin(), headers.end());
+  }
+  for (View* child : children) {
+    if (auto* item = AsViewClass<MenuItemView>(child);
+        item && (include_empty || !IsViewClass<EmptyMenuMenuItem>(item))) {
+      menu_items.push_back(item);
+    }
+  }
+  if (scroll_view_container) {
+    const auto footers = scroll_view_container->pinned_footer_region();
+    menu_items.insert(menu_items.end(), footers.begin(), footers.end());
+  }
   return menu_items;
 }
 
@@ -83,34 +95,14 @@ SubmenuView::~SubmenuView() {
   }
 }
 
-std::vector<MenuItemView*> SubmenuView::GetMenuItems() {
-  std::vector<MenuItemView*> menu_items;
-  if (scroll_view_container_) {
-    const auto headers = scroll_view_container_->pinned_header_region();
-    menu_items.insert(menu_items.end(), headers.begin(), headers.end());
-  }
-  auto middle_items = GetMenuItemsFromChildren<MenuItemView, View>(children());
-  menu_items.insert(menu_items.end(), middle_items.begin(), middle_items.end());
-  if (scroll_view_container_) {
-    const auto footers = scroll_view_container_->pinned_footer_region();
-    menu_items.insert(menu_items.end(), footers.begin(), footers.end());
-  }
-  return menu_items;
+std::vector<MenuItemView*> SubmenuView::GetMenuItems(bool include_empty) {
+  return GetMenuItemsImpl<MenuItemView>(children(), scroll_view_container_,
+                                        include_empty);
 }
 
 std::vector<const MenuItemView*> SubmenuView::GetMenuItems() const {
-  std::vector<const MenuItemView*> menu_items;
-  if (scroll_view_container_) {
-    const auto headers = scroll_view_container_->pinned_header_region();
-    menu_items.insert(menu_items.end(), headers.begin(), headers.end());
-  }
-  auto middle_items = GetMenuItemsFromChildren<MenuItemView, View>(children());
-  menu_items.insert(menu_items.end(), middle_items.begin(), middle_items.end());
-  if (scroll_view_container_) {
-    const auto footers = scroll_view_container_->pinned_footer_region();
-    menu_items.insert(menu_items.end(), footers.begin(), footers.end());
-  }
-  return menu_items;
+  return GetMenuItemsImpl<const MenuItemView>(
+      children(), scroll_view_container_, /*include_empty=*/false);
 }
 
 MenuItemView* SubmenuView::GetMenuItemAt(size_t index) {

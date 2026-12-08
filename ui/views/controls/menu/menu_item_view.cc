@@ -17,10 +17,14 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/i18n/case_conversion.h"
+#include "base/memory/ptr_util.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "components/vector_icons/vector_icons.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
@@ -117,16 +121,6 @@ std::u16string GetBadgeString(ui::NewBadgeType new_badge_type) {
   }
 }
 
-void NotifyControllerOfDestructionRecursively(MenuItemView* item,
-                                              MenuController* controller) {
-  controller->OnMenuItemDestroying(item);
-  if (item->HasSubmenu()) {
-    for (auto* child : item->GetSubmenu()->GetMenuItems()) {
-      NotifyControllerOfDestructionRecursively(child, controller);
-    }
-  }
-}
-
 }  // namespace
 
 // MenuItemView ---------------------------------------------------------------
@@ -144,15 +138,18 @@ MenuItemView::~MenuItemView() {
   // is safe because each item clears its children's `parent_menu_item_` below,
   // before those children are destroyed.
   if (MenuController* controller = GetMenuController()) {
-    NotifyControllerOfDestructionRecursively(this, controller);
+    controller->OnMenuItemDestroying(this);
   }
   if (submenu_) {
-    for (auto* item : submenu_->GetMenuItems()) {
+    for (MenuItemView* item : submenu_->GetMenuItems(/*include_empty=*/true)) {
       item->parent_menu_item_ = nullptr;
     }
   }
-  for (views::View* item : removed_items_) {
-    delete item;
+  for (auto& item : std::exchange(removed_items_, {})) {
+    if (auto* menu_item = AsViewClass<MenuItemView>(item.get())) {
+      menu_item->parent_menu_item_ = nullptr;
+    }
+    delete item.ExtractAsDangling();
   }
 }
 
@@ -986,9 +983,26 @@ MenuItemView* MenuItemView::GetMenuItemByID(int id) {
 }
 
 void MenuItemView::ChildrenChanged() {
-  auto* const controller_ptr = GetMenuController();
-  if (controller_ptr) {
+  if (MenuController* const controller = GetMenuController()) {
+    MenuController::ScopedDeletionGuard controller_guard(
+        controller->AsWeakPtr());
+    // Detach before `controller_guard` runs deferred destructions.
+    ViewGuard self_guard(*this);
+    absl::Cleanup flush_removed_items = [&] {
+      for (auto& item : std::exchange(removed_items_, {})) {
+        controller->DeferViewDestruction(
+            base::WrapUnique(item.ExtractAsDangling().get()));
+      }
+    };
+    // Null `GetMenuController()` means `this` was detached or closed.
+    auto should_abort = [&] {
+      return controller->destroy_pending_ || !GetMenuController();
+    };
+
     UpdateEmptyMenusAndMetrics();
+    if (should_abort()) {
+      return;
+    }
 
     // The border has no bottom inset while the last item is a highlighted
     // footnote, so it must follow the items before the bounds are recomputed.
@@ -1001,9 +1015,8 @@ void MenuItemView::ChildrenChanged() {
 
     // Certain accessibility callbacks could destroy the menu indirectly through
     // activation changes.
-    const auto controller = controller_ptr->AsWeakPtr();
     controller->MenuChildrenChanged(this);
-    if (!controller) {
+    if (should_abort()) {
       return;
     }
 
@@ -1024,12 +1037,12 @@ void MenuItemView::ChildrenChanged() {
       }
       controller->UpdateSubmenuSelection(submenu_.get());
     }
+    return;
   }
 
-  for (views::View* item : removed_items_) {
-    delete item;
+  for (auto& item : std::exchange(removed_items_, {})) {
+    delete item.ExtractAsDangling();
   }
-  removed_items_.clear();
 }
 
 ProposedLayout MenuItemView::CalculateProposedLayout(
@@ -1309,6 +1322,13 @@ const std::optional<SkColor> MenuItemView::GetMenuLabelColor() const {
 void MenuItemView::UpdateEmptyMenusAndMetrics() {
   CHECK(HasSubmenu());
 
+  // Null before a controller is attached (e.g. `PrepareForRun()`).
+  MenuController* const controller = GetMenuController();
+  std::optional<MenuController::ScopedDeletionGuard> controller_guard;
+  if (controller) {
+    controller_guard.emplace(controller->AsWeakPtr());
+  }
+
   // Remove any existing empty menu items, and see whether that leaves any other
   // visible items. Copy the children, since we may mutate them as we go.
   const Views children = submenu_->children();
@@ -1318,7 +1338,8 @@ void MenuItemView::UpdateEmptyMenusAndMetrics() {
   // deleted via malicious or poorly-coded accessibility callbacks. Rather than
   // risk the entire tree being deleted out from under us (and having to check
   // the validity of all pointers in every call triggered below), just CHECK()
-  // if `this` disappears under us.
+  // if `this` disappears under us. Declared after `controller_guard` so it
+  // detaches before deferred destruction runs on unwind.
   ViewGuard guard(*this);
 
   for (View* child : children) {
@@ -1332,10 +1353,17 @@ void MenuItemView::UpdateEmptyMenusAndMetrics() {
       // We remove the child before updating selection in case of re-entrancy.
       std::unique_ptr<View> removed_child = submenu_->RemoveChildViewT(child);
       if (selected) {
+        CHECK(controller);
         // Update selection to this menu before deleting the currently
         // selected child.
-        GetMenuController()->SetSelection(
-            this, MenuController::SELECTION_UPDATE_IMMEDIATELY);
+        controller->SetSelection(this,
+                                 MenuController::SELECTION_UPDATE_IMMEDIATELY);
+      }
+      if (controller) {
+        controller->DeferViewDestruction(std::move(removed_child));
+        if (controller->destroy_pending_ || !GetMenuController()) {
+          return;
+        }
       }
       // TODO(https://crbug.com/537701460): Remove after SubmenuView gets a
       // proper layout.

@@ -69,7 +69,6 @@ class MenuPreTargetHandler;
 class SubmenuView;
 class Textfield;
 class View;
-class ViewTracker;
 
 namespace internal {
 class MenuControllerDelegate;
@@ -312,7 +311,7 @@ class VIEWS_EXPORT MenuController final : public gfx::AnimationDelegate,
   // Returns the separator color ID according to the menu layout type.
   ui::ColorId GetSeparatorColorId() const;
 
-  // Notifies |this| that |menu_item| is being destroyed.
+  // Notifies `this` that `menu_item` and its descendants are being destroyed.
   void OnMenuItemDestroying(MenuItemView* menu_item);
 
   // Returns whether this menu can handle input events right now. This method
@@ -363,6 +362,9 @@ class VIEWS_EXPORT MenuController final : public gfx::AnimationDelegate,
   // unwinds.
   void DeferMenuRunnerDestruction(
       std::unique_ptr<internal::MenuRunnerImpl> runner);
+
+  // Defers destroying non-null `view` until the call stack unwinds.
+  void DeferViewDestruction(std::unique_ptr<View> view);
 
   // Destroys this MenuController, or marks destruction pending if the call
   // stack is currently active.
@@ -812,6 +814,9 @@ class VIEWS_EXPORT MenuController final : public gfx::AnimationDelegate,
   // kMenuControllerKey.
   void ClearOwner();
 
+  // Clears references to `view` (not retained) and its descendants.
+  void ClearReferencesToView(const View& view);
+
   // The active instance.
   static MenuController* active_instance_;
 
@@ -940,7 +945,7 @@ class VIEWS_EXPORT MenuController final : public gfx::AnimationDelegate,
 
   // ViewTracker used to store the View mouse drag events are forwarded to. See
   // UpdateActiveMouseView() for details.
-  std::unique_ptr<ViewTracker> active_mouse_view_tracker_;
+  ViewTracker active_mouse_view_tracker_;
 
   // Current hot tracked child button if any.
   raw_ptr<Button> hot_button_ = nullptr;
@@ -1024,6 +1029,11 @@ class VIEWS_EXPORT MenuController final : public gfx::AnimationDelegate,
   // Menu runners whose destruction is deferred until the call stack unwinds.
   std::vector<std::unique_ptr<internal::MenuRunnerImpl>>
       deferred_destroy_runners_;
+
+  // Views whose destruction is deferred until unwind. Declared after
+  // `deferred_destroy_runners_` so they are destroyed before runners.
+  std::vector<std::unique_ptr<View>> deferred_destroy_views_;
+
   base::WeakPtrFactory<MenuController> weak_ptr_factory_{this};
 };
 

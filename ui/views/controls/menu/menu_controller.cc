@@ -5,11 +5,13 @@
 #include "ui/views/controls/menu/menu_controller.h"
 
 #include <algorithm>
+#include <memory>
 #include <set>
 #include <utility>
 
 #include "base/callback_list.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/functional/bind.h"
 #include "base/i18n/case_conversion.h"
@@ -1331,7 +1333,7 @@ bool MenuController::OnMousePressed(SubmenuView* source,
   SetSelectionOnPointerDown(source, &event);
   if (ShouldDragActivateButton(source, button) && !destroy_pending_) {
     SetHotTrackedButton(button);
-    active_mouse_view_tracker_->SetView(button);
+    active_mouse_view_tracker_.SetView(button);
     const gfx::Point loc = View::ConvertPointFromScreen(
         button, ConvertToScreen(*source, event.location()));
     ui::MouseEvent mouse_entered_event(ui::EventType::kMouseEntered, loc, loc,
@@ -1463,7 +1465,7 @@ void MenuController::OnMouseReleased(SubmenuView* source,
 
   if (!part.is_scroll() && part.menu &&
       part.menu->GetDelegate()->IsTriggerableEvent(part.menu, event)) {
-    if (active_mouse_view_tracker_->view()) {
+    if (active_mouse_view_tracker_.view()) {
       SendMouseReleaseToActiveView(source, event);
       return;
     }
@@ -1706,22 +1708,8 @@ void MenuController::ViewHierarchyChanged(
     SubmenuView* source,
     const ViewHierarchyChangedDetails& details) {
   if (!details.is_add) {
-    // If the current mouse handler is removed, remove it as the handler.
-    if (details.child == current_mouse_event_target_) {
-      current_mouse_event_target_ = nullptr;
-      current_mouse_pressed_state_ = 0;
-    }
-    // Update |hot_button_| (both in |this| and in |menu_stack_| if it gets
-    // removed while a menu is up.
-    if (details.child == hot_button_) {
-      hot_button_ = nullptr;
-      for (auto& nested_state : menu_stack_) {
-        State& state = nested_state.first;
-        if (details.child == state.hot_button) {
-          state.hot_button = nullptr;
-        }
-      }
-    }
+    CHECK(details.child);
+    ClearReferencesToView(*details.child);
   }
 }
 
@@ -2114,6 +2102,36 @@ void MenuController::ClearOwner() {
   owner_ = nullptr;
 }
 
+void MenuController::ClearReferencesToView(const View& view) {
+  // Compare pointers directly; `current_mouse_event_target_` is a `RootView`
+  // and may already be tearing down with its host widget.
+  if (&view == current_mouse_event_target_) {
+    current_mouse_event_target_ = nullptr;
+    current_mouse_pressed_state_ = 0;
+  }
+  auto clear_ptr = [&view](auto& ptr) {
+    if (view.Contains(ptr)) {
+      ptr = nullptr;
+    }
+  };
+  clear_ptr(hot_button_);
+  clear_ptr(state_.hot_button);
+  clear_ptr(pending_state_.hot_button);
+  for (auto& nested_state : menu_stack_) {
+    clear_ptr(nested_state.first.hot_button);
+  }
+  if (view.Contains(drop_target_tracker_.view())) {
+    drop_target_tracker_.SetView(nullptr);
+    drop_position_ = MenuDelegate::DropPosition::kUnknow;
+  }
+  if (view.Contains(focused_textfield_.view())) {
+    focused_textfield_.SetView(nullptr);
+  }
+  if (view.Contains(active_mouse_view_tracker_.view())) {
+    active_mouse_view_tracker_.SetView(nullptr);
+  }
+}
+
 void MenuController::OnWidgetDestroying(Widget* widget) {
   if (widget != owner_) {
     // The primary window of `owner_`.
@@ -2181,6 +2199,7 @@ ui::ColorId MenuController::GetSeparatorColorId() const {
 }
 
 void MenuController::OnMenuItemDestroying(MenuItemView* menu_item) {
+  CHECK(menu_item);
 #if BUILDFLAG(IS_MAC)
   if (menu_closure_animation_ && menu_closure_animation_->item() == menu_item) {
     menu_closure_animation_.reset();
@@ -2203,6 +2222,34 @@ void MenuController::OnMenuItemDestroying(MenuItemView* menu_item) {
       menu_state_pair.first.item = nullptr;
     }
   }
+
+  if (menu_item->HasSubmenu()) {
+    SubmenuView* const submenu = menu_item->GetSubmenu();
+    if (scroll_task_ && scroll_task_->submenu() == submenu) {
+      StopScrollingViaButton();
+    }
+    if (submenu->GetWidget() &&
+        submenu->GetWidget()->GetRootView() == current_mouse_event_target_) {
+      current_mouse_event_target_ = nullptr;
+      current_mouse_pressed_state_ = 0;
+    }
+    if (const MenuScrollViewContainer* const container =
+            submenu->scroll_view_container()) {
+      ClearReferencesToView(*container);
+    }
+    ClearReferencesToView(*submenu);
+    for (MenuItemView* child : submenu->GetMenuItems(/*include_empty=*/true)) {
+      OnMenuItemDestroying(child);
+    }
+  }
+  for (View* removed : menu_item->removed_items_) {
+    if (auto* removed_item = AsViewClass<MenuItemView>(removed)) {
+      OnMenuItemDestroying(removed_item);
+    } else {
+      ClearReferencesToView(*removed);
+    }
+  }
+  ClearReferencesToView(*menu_item);
 }
 
 void MenuController::AnimationProgressed(const gfx::Animation* animation) {
@@ -2220,6 +2267,15 @@ void MenuController::AnimationProgressed(const gfx::Animation* animation) {
 void MenuController::SetSelection(MenuItemView* menu_item,
                                   int selection_types) {
   ScopedDeletionGuard guard(AsWeakPtr());
+  CHECK(!menu_item || menu_item->GetMenuController() == this);
+  const MenuItemView* expected_pending_item = pending_state_.item;
+  // Skip detachment/re-selection checks when exiting (`menu_item` is null).
+  // `!= expected_pending_item` catches re-entrant selection changes.
+  auto should_abort = [&] {
+    return destroy_pending_ ||
+           (menu_item && (!menu_item->GetMenuController() ||
+                          pending_state_.item != expected_pending_item));
+  };
   size_t paths_differ_at = 0;
   std::vector<MenuItemView*> current_path;
   std::vector<MenuItemView*> new_path;
@@ -2239,6 +2295,9 @@ void MenuController::SetSelection(MenuItemView* menu_item,
 
   if (pending_item_changed && pending_state_.item) {
     SetHotTrackedButton(nullptr);
+    if (should_abort()) {
+      return;
+    }
   }
   // Selecting a different item, or exiting the menu, clears Textfield focus.
   if (Textfield* text_input = GetFocusedTextfield()) {
@@ -2252,7 +2311,7 @@ void MenuController::SetSelection(MenuItemView* menu_item,
 
   // SetHotTrackedButton does some accessibility stuff that could conceivably
   // cause `this` to be destroyed, so protect against that.
-  if (destroy_pending_) {
+  if (should_abort()) {
     return;
   }
 
@@ -2290,7 +2349,7 @@ void MenuController::SetSelection(MenuItemView* menu_item,
   // getting deleted as a side effect of accessibility code above. The crash
   // happens when accessibility has been turned on around the same time as
   // opening the menu.
-  if (destroy_pending_) {
+  if (should_abort()) {
     return;
   }
   // Notify the old path it isn't selected.
@@ -2302,8 +2361,14 @@ void MenuController::SetSelection(MenuItemView* menu_item,
          current_path[i]->GetType() ==
              MenuItemView::Type::kActionableSubMenu)) {
       current_delegate->WillHideMenu(current_path[i]);
+      if (should_abort()) {
+        return;
+      }
     }
     current_path[i]->SetSelected(false);
+    if (should_abort()) {
+      return;
+    }
   }
 
   // Notify the new path it is selected.
@@ -2313,6 +2378,9 @@ void MenuController::SetSelection(MenuItemView* menu_item,
                               : static_cast<View*>(new_path[i]);
     scroll_target->ScrollRectToVisible(scroll_target->GetLocalBounds());
     new_path[i]->SetSelected(true);
+    if (should_abort()) {
+      return;
+    }
     if (new_path[i]->GetType() == MenuItemView::Type::kActionableSubMenu) {
       new_path[i]->SetSelectionOfActionableSubmenu(
           (selection_types & SELECTION_OPEN_SUBMENU) != 0);
@@ -2327,15 +2395,14 @@ void MenuController::SetSelection(MenuItemView* menu_item,
   CHECK(menu_item || (selection_types & SELECTION_EXIT) != 0,
         base::NotFatalUntil::M163);
 
-  pending_state_.item = menu_item;
-  pending_state_.submenu_open = (selection_types & SELECTION_OPEN_SUBMENU) != 0;
-
-  // Possible fix for https:://crbug.com/443019015, in case `this` is getting
-  // deleted as a side effect of code above. From the crash dumps, it's pretty
-  // clear that both `cancel_all_timer_` and `this` have been deleted.
-  if (destroy_pending_) {
+  // Abort if destroyed, detached, or re-selected (https://crbug.com/443019015).
+  if (should_abort()) {
     return;
   }
+
+  pending_state_.item = menu_item;
+  expected_pending_item = menu_item;
+  pending_state_.submenu_open = (selection_types & SELECTION_OPEN_SUBMENU) != 0;
   // Stop timers.
   StopCancelAllTimer();
   // Resets show timer only when pending menu item is changed.
@@ -2347,6 +2414,10 @@ void MenuController::SetSelection(MenuItemView* menu_item,
     CommitPendingSelection();
   } else if (pending_item_changed) {
     StartShowTimer();
+  }
+
+  if (should_abort()) {
+    return;
   }
 
   if (should_notify_selected_child_changed) {
@@ -2378,7 +2449,7 @@ void MenuController::SetSelectionOnPointerDown(SubmenuView* source,
 
   // TODO(crbug.com/580576043): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
-  DCHECK(!active_mouse_view_tracker_->view());
+  DCHECK(!active_mouse_view_tracker_.view());
 
   MenuPart part = GetMenuPart(source, event->location());
   if (part.is_scroll() || part.type == MenuPartType::kScrollBar) {
@@ -2731,15 +2802,30 @@ void MenuController::DeferMenuRunnerDestruction(
   deferred_destroy_runners_.push_back(std::move(runner));
 }
 
+void MenuController::DeferViewDestruction(std::unique_ptr<View> view) {
+  CHECK(view);
+  CHECK(IsStackActive());
+  CHECK(!std::ranges::contains(deferred_destroy_views_, view.get(),
+                               &std::unique_ptr<View>::get));
+  if (auto* menu_item = AsViewClass<MenuItemView>(view.get())) {
+    OnMenuItemDestroying(menu_item);
+    menu_item->parent_menu_item_ = nullptr;
+  } else {
+    ClearReferencesToView(*view);
+  }
+  deferred_destroy_views_.push_back(std::move(view));
+}
+
 void MenuController::ProcessDeferredDestructions() {
-  std::vector<base::WeakPtr<Widget>> widgets;
-  widgets.swap(deferred_destroy_widgets_);
+  // Declared before `views` so deferred views are destroyed before runners.
+  auto runners = std::exchange(deferred_destroy_runners_, {});
+  auto views = std::exchange(deferred_destroy_views_, {});
+  auto widgets = std::exchange(deferred_destroy_widgets_, {});
   for (auto& widget : widgets) {
     if (widget) {
       widget->Close();
     }
   }
-  deferred_destroy_runners_.clear();
 }
 
 void MenuController::Destroy() {
@@ -2759,7 +2845,6 @@ MenuController::MenuController(bool for_drop,
     : for_drop_(for_drop),
       result_(nullptr),
       prefix_delegate_(std::make_unique<MenuPrefixDelegate>(this)),
-      active_mouse_view_tracker_(std::make_unique<ViewTracker>()),
       alert_animation_(this) {
   delegate_stack_.push_back(delegate);
   active_instance_ = this;
@@ -3146,9 +3231,19 @@ void MenuController::CommitPendingSelection() {
   BuildPathsAndCalculateDiff(state_.item, pending_state_.item, &current_path,
                              &new_path, &paths_differ_at);
 
+  const MenuItemView* const expected_pending_item = pending_state_.item;
+  // `!= expected_pending_item` means a re-entrant callback changed or cleared
+  // pending selection, making the cached paths stale.
+  auto should_abort = [&] {
+    return destroy_pending_ || pending_state_.item != expected_pending_item;
+  };
+
   // Hide the old menu.
   for (size_t i = paths_differ_at; i < current_path.size(); ++i) {
     CloseMenu(current_path[i]);
+    if (should_abort()) {
+      return;
+    }
   }
 
   state_ = pending_state_;
@@ -3164,6 +3259,9 @@ void MenuController::CommitPendingSelection() {
   if (new_path.size() > 1) {
     for (auto i = new_path.begin(); i != new_path.end() - 1; ++i) {
       OpenMenu(*i);
+      if (should_abort()) {
+        return;
+      }
     }
   }
 
@@ -3176,6 +3274,10 @@ void MenuController::CommitPendingSelection() {
     }
   } else if (state_.item->SubmenuIsShowing()) {
     state_.item->GetSubmenu()->Hide();
+  }
+
+  if (should_abort()) {
+    return;
   }
 
   if (scroll_task_.get() && scroll_task_->submenu()) {
@@ -3328,10 +3430,11 @@ void MenuController::OpenMenuImpl(MenuItemView* item, bool show) {
 void MenuController::MenuChildrenChanged(MenuItemView* item) {
   ScopedDeletionGuard guard(AsWeakPtr());
   CHECK(item, base::NotFatalUntil::M163);
+  CHECK_EQ(item->GetMenuController(), this);
   // Menu shouldn't be updated during drag operation.
   // TODO(crbug.com/583338733): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
-  DCHECK(!active_mouse_view_tracker_->view());
+  DCHECK(!active_mouse_view_tracker_.view());
 
   // If needed, refresh the AX index assignments.
   if (item->GetProperty(kOrderedMenuChildren)) {
@@ -3374,7 +3477,8 @@ void MenuController::MenuChildrenChanged(MenuItemView* item) {
   // system callbacks and activation changes. This should be rare but must be
   // protected against.
   SetSelection(new_selection, selection_types);
-  if (!destroy_pending_ && item->HasSubmenu()) {
+  // A null `GetMenuController()` means `item` was detached or its menu closed.
+  if (!destroy_pending_ && item->GetMenuController() && item->HasSubmenu()) {
     OpenMenuImpl(item, false);
   }
 }
@@ -4365,11 +4469,11 @@ void MenuController::UpdateActiveMouseView(SubmenuView* event_source,
       target = nullptr;
     }
   }
-  View* active_mouse_view = active_mouse_view_tracker_->view();
+  View* active_mouse_view = active_mouse_view_tracker_.view();
   if (target != active_mouse_view) {
     SendMouseCaptureLostToActiveView();
     active_mouse_view = target;
-    active_mouse_view_tracker_->SetView(active_mouse_view);
+    active_mouse_view_tracker_.SetView(active_mouse_view);
     if (active_mouse_view) {
       gfx::Point target_point(target_menu_loc);
       View::ConvertPointToTarget(target_menu, active_mouse_view, &target_point);
@@ -4405,7 +4509,7 @@ void MenuController::UpdateActiveMouseView(SubmenuView* event_source,
 
 void MenuController::SendMouseReleaseToActiveView(SubmenuView* event_source,
                                                   const ui::MouseEvent& event) {
-  View* active_mouse_view = active_mouse_view_tracker_->view();
+  View* active_mouse_view = active_mouse_view_tracker_.view();
   if (!active_mouse_view) {
     return;
   }
@@ -4417,19 +4521,19 @@ void MenuController::SendMouseReleaseToActiveView(SubmenuView* event_source,
                                event.changed_button_flags());
   // Reset the active mouse view before sending mouse released. That way if it
   // calls back to us, we aren't in a weird state.
-  active_mouse_view_tracker_->SetView(nullptr);
+  active_mouse_view_tracker_.SetView(nullptr);
   active_mouse_view->OnMouseReleased(release_event);
 }
 
 void MenuController::SendMouseCaptureLostToActiveView() {
-  View* active_mouse_view = active_mouse_view_tracker_->view();
+  View* active_mouse_view = active_mouse_view_tracker_.view();
   if (!active_mouse_view) {
     return;
   }
 
   // Reset the active mouse view before sending mouse capture lost. That way if
   // it calls back to us, we aren't in a weird state.
-  active_mouse_view_tracker_->SetView(nullptr);
+  active_mouse_view_tracker_.SetView(nullptr);
   active_mouse_view->OnMouseCaptureLost();
 }
 
@@ -4506,6 +4610,8 @@ raw_ptr<MenuItemView> MenuController::ExitTopMostMenu() {
     state_ = menu_stack_.back().first;
     pending_state_ = menu_stack_.back().first;
     hot_button_ = state_.hot_button;
+    state_.hot_button = nullptr;
+    pending_state_.hot_button = nullptr;
     nested_pressed_lock = std::move(menu_stack_.back().second);
     menu_stack_.pop_back();
   } else {
@@ -4667,6 +4773,7 @@ void MenuController::SetHotTrackedButton(Button* new_hot_button) {
   // same zoom button should have its hot tracked state set again.
 
   // If we're providing a new hot-tracked button, first remove the existing one.
+  const bool had_hot_button = hot_button_ != nullptr;
   if (hot_button_ && hot_button_ != new_hot_button) {
     hot_button_->SetHotTracked(false);
     hot_button_->GetViewAccessibility().EndPopupFocusOverride();
@@ -4678,7 +4785,7 @@ void MenuController::SetHotTrackedButton(Button* new_hot_button) {
     ViewTracker hot_button_tracker(hot_button_);
     // A hot-tracked button and a focused menu Textfield are exclusive.
     ClearFocusedTextfield();
-    if (destroy_pending_ || !hot_button_tracker) {
+    if (destroy_pending_ || !hot_button_ || !hot_button_tracker) {
       return;
     }
     hot_button_->GetViewAccessibility().SetPopupFocusOverride();
@@ -4706,10 +4813,10 @@ void MenuController::SetHotTrackedButton(Button* new_hot_button) {
     // TODO(crbug.com/40672441): Handle this manually fired event for ViewsAX.
     hot_button_->NotifyAccessibilityEventDeprecated(
         ax::mojom::Event::kSelection, true);
-  } else {
-    // When clearing the hot button, restore active descendant to the selected
-    // menu item if one exists.
-    if (pending_state_.item && pending_state_.item->GetParentMenuItem()) {
+  } else if (had_hot_button) {
+    // Restore active descendant to the selected item if still attached.
+    if (pending_state_.item && pending_state_.item->parent() &&
+        pending_state_.item->GetParentMenuItem()) {
       if (SubmenuView* submenu =
               pending_state_.item->GetParentMenuItem()->GetSubmenu()) {
         submenu->GetViewAccessibility().SetActiveDescendant(
