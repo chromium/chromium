@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <array>
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -1864,6 +1865,47 @@ TEST_F(SyntheticGestureControllerTest, TouchpadPinchGestureTouchFromDebugger) {
   EXPECT_EQ(1, num_success_);
   EXPECT_EQ(0, num_failure_);
   EXPECT_TRUE(target_->all_from_debugger());
+}
+
+TEST_F(SyntheticGestureControllerTest, TouchpadPinchGestureHighRelativeSpeed) {
+  CreateControllerAndTarget<MockSyntheticTouchpadPinchTouchTarget>();
+
+  SyntheticPinchGestureParams params;
+  params.gesture_source_type = content::mojom::GestureSourceType::kMouseInput;
+  params.scale_factor = 2.0f;
+  params.relative_pointer_speed_in_pixels_s =
+      static_cast<float>(std::numeric_limits<int>::max());
+  params.anchor.SetPoint(54, 89);
+
+  auto gesture = std::make_unique<SyntheticTouchpadPinchGesture>(params);
+  QueueSyntheticGesture(std::move(gesture));
+  FlushInputUntilComplete();
+
+  MockSyntheticTouchpadPinchTouchTarget* pinch_target =
+      static_cast<MockSyntheticTouchpadPinchTouchTarget*>(target_);
+  EXPECT_EQ(1, num_success_);
+  EXPECT_EQ(0, num_failure_);
+  EXPECT_FLOAT_EQ(params.scale_factor, pinch_target->scale_factor());
+}
+
+TEST_F(SyntheticGestureControllerTest, TouchpadPinchGestureTinyScaleDelta) {
+  CreateControllerAndTarget<MockSyntheticTouchpadPinchTouchTarget>();
+
+  SyntheticPinchGestureParams params;
+  params.gesture_source_type = content::mojom::GestureSourceType::kMouseInput;
+  params.scale_factor = 1.000001f;
+  params.relative_pointer_speed_in_pixels_s = 800.0f;
+  params.anchor.SetPoint(54, 89);
+
+  auto gesture = std::make_unique<SyntheticTouchpadPinchGesture>(params);
+  QueueSyntheticGesture(std::move(gesture));
+  FlushInputUntilComplete();
+
+  MockSyntheticTouchpadPinchTouchTarget* pinch_target =
+      static_cast<MockSyntheticTouchpadPinchTouchTarget*>(target_);
+  EXPECT_EQ(1, num_success_);
+  EXPECT_EQ(0, num_failure_);
+  EXPECT_FLOAT_EQ(params.scale_factor, pinch_target->scale_factor());
 }
 
 // Ensure that if SyntheticPinchGesture is instantiated with TOUCH_INPUT it

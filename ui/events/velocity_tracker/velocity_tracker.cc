@@ -310,9 +310,12 @@ void VelocityTracker::AddMovement(const MotionEvent& event) {
       // Start a new movement trace for a pointer that just went down.
       // We do this on down instead of on up because the client may want to
       // query the final velocity for a pointer that just went up.
-      BitSet32 downIdBits;
-      downIdBits.mark_bit(event.GetPointerId(event.GetActionIndex()));
-      ClearPointers(downIdBits);
+      int down_id = event.GetPointerId(event.GetActionIndex());
+      if (down_id >= 0 && down_id <= MotionEvent::MAX_POINTER_ID) {
+        BitSet32 downIdBits;
+        downIdBits.mark_bit(down_id);
+        ClearPointers(downIdBits);
+      }
       break;
     }
     case MotionEvent::Action::MOVE:
@@ -347,12 +350,21 @@ void VelocityTracker::AddMovement(const MotionEvent& event) {
 
   BitSet32 id_bits;
   for (size_t i = 0; i < pointer_count; i++) {
-    id_bits.mark_bit(event.GetPointerId(i));
+    int id = event.GetPointerId(i);
+    if (id >= 0 && id <= MotionEvent::MAX_POINTER_ID) {
+      id_bits.mark_bit(id);
+    }
+  }
+  if (id_bits.is_empty()) {
+    return;
   }
 
   std::array<uint32_t, MAX_POINTERS> pointer_index;
   for (size_t i = 0; i < pointer_count; i++) {
-    pointer_index[i] = id_bits.get_index_of_bit(event.GetPointerId(i));
+    int id = event.GetPointerId(i);
+    pointer_index[i] = (id >= 0 && id <= MotionEvent::MAX_POINTER_ID)
+                           ? id_bits.get_index_of_bit(id)
+                           : MAX_POINTERS;
   }
 
   std::array<Position, MAX_POINTERS> positions;
@@ -360,6 +372,9 @@ void VelocityTracker::AddMovement(const MotionEvent& event) {
   for (size_t h = 0; h < historySize; h++) {
     for (size_t i = 0; i < pointer_count; i++) {
       uint32_t index = pointer_index[i];
+      if (index == MAX_POINTERS) {
+        continue;
+      }
       positions[index].x = event.GetHistoricalX(i, h);
       positions[index].y = event.GetHistoricalY(i, h);
     }
@@ -369,6 +384,9 @@ void VelocityTracker::AddMovement(const MotionEvent& event) {
   if (!event.IsLatestEventTimeResampled()) {
     for (size_t i = 0; i < pointer_count; i++) {
       uint32_t index = pointer_index[i];
+      if (index == MAX_POINTERS) {
+        continue;
+      }
       positions[index].x = event.GetX(i);
       positions[index].y = event.GetY(i);
     }
@@ -409,6 +427,9 @@ void LeastSquaresVelocityTrackerStrategy::AddMovement(
 
 bool VelocityTracker::GetEstimator(uint32_t id,
                                    Estimator* out_estimator) const {
+  if (id > static_cast<uint32_t>(MotionEvent::MAX_POINTER_ID)) {
+    return false;
+  }
   return strategy_->GetEstimator(id, out_estimator);
 }
 

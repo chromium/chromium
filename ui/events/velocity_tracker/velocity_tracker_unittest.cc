@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "ui/events/velocity_tracker/velocity_tracker.h"
+
 #include <stddef.h>
 
 #include <memory>
@@ -302,6 +304,101 @@ TEST_F(VelocityTrackerTest, DoesNotUseLatestEventTimeWhenResampled) {
   EXPECT_CALL(m1, GetLatestEventTime()).Times(0);
 
   state.AddMovement(m1);
+}
+
+TEST_F(VelocityTrackerTest, IgnoresOutOfRangePointerIds) {
+  VelocityTrackerState state(VelocityTracker::LSQ2);
+  base::TimeTicks now = base::TimeTicks::Now();
+
+  MockMotionEvent down(MotionEvent::Action::DOWN, now, 10.0f, 10.0f);
+  down.SetPrimaryPointerId(1000);
+  state.AddMovement(down);
+
+  MockMotionEvent move(MotionEvent::Action::MOVE, now + base::Milliseconds(10),
+                       20.0f, 20.0f);
+  move.SetPrimaryPointerId(32);
+  state.AddMovement(move);
+
+  MockMotionEvent neg(MotionEvent::Action::MOVE, now + base::Milliseconds(20),
+                      30.0f, 30.0f);
+  neg.SetPrimaryPointerId(-1);
+  state.AddMovement(neg);
+
+  // Mix valid pointer id 0 with out-of-range pointer id 32.
+  MockMotionEvent pointer_down(MotionEvent::Action::DOWN,
+                               now + base::Milliseconds(30), 0.0f, 0.0f);
+  state.AddMovement(pointer_down);
+  pointer_down.PressPoint(50.0f, 50.0f);
+  pointer_down.set_event_time(now + base::Milliseconds(40));
+  pointer_down.pointer(1).id = 32;
+  state.AddMovement(pointer_down);
+
+  state.ComputeCurrentVelocity(1000, 20000);
+  EXPECT_EQ(0.0f, state.GetXVelocity(1000));
+  EXPECT_EQ(0.0f, state.GetYVelocity(32));
+
+  // Verify a multi-sample sequence (including historical samples) with an
+  // out-of-range pointer at index 0 and a moving valid pointer at index 1.
+  auto make_mixed_event = [](MotionEvent::Action action, base::TimeTicks time,
+                             float invalid_x, float invalid_y, float valid_x,
+                             float valid_y) {
+    MockMotionEvent event(action, time, invalid_x, invalid_y, valid_x, valid_y);
+    event.pointer(0).id = 32;
+    event.pointer(1).id = MotionEvent::MAX_POINTER_ID;
+    return event;
+  };
+
+  state.Clear();
+  state.AddMovement(make_mixed_event(MotionEvent::Action::DOWN, now, 999.0f,
+                                     999.0f, 0.0f, 0.0f));
+  state.AddMovement(make_mixed_event(MotionEvent::Action::MOVE,
+                                     now + base::Milliseconds(10), 888.0f,
+                                     888.0f, 10.0f, -5.0f));
+  state.AddMovement(make_mixed_event(MotionEvent::Action::MOVE,
+                                     now + base::Milliseconds(20), 777.0f,
+                                     777.0f, 20.0f, -10.0f));
+
+  MockMotionEvent move_with_history =
+      make_mixed_event(MotionEvent::Action::MOVE, now + base::Milliseconds(40),
+                       555.0f, 555.0f, 40.0f, -20.0f);
+  move_with_history.PushHistoricalEvent(std::make_unique<MockMotionEvent>(
+      make_mixed_event(MotionEvent::Action::MOVE, now + base::Milliseconds(30),
+                       666.0f, 666.0f, 30.0f, -15.0f)));
+  state.AddMovement(move_with_history);
+
+  state.ComputeCurrentVelocity(1000, 20000);
+  EXPECT_EQ(0.0f, state.GetXVelocity(32));
+  EXPECT_EQ(0.0f, state.GetYVelocity(32));
+  EXPECT_NEAR(1000.0f, state.GetXVelocity(MotionEvent::MAX_POINTER_ID),
+              1000.0f * kEpsilson);
+  EXPECT_NEAR(-500.0f, state.GetYVelocity(MotionEvent::MAX_POINTER_ID),
+              500.0f * kEpsilson);
+
+  // Also test `VelocityTracker::GetVelocity()` directly with out-of-range IDs.
+  for (VelocityTracker::Strategy strategy :
+       {VelocityTracker::LSQ2, VelocityTracker::INT1}) {
+    VelocityTracker tracker(strategy);
+    tracker.AddMovement(make_mixed_event(MotionEvent::Action::DOWN, now, 999.0f,
+                                         999.0f, 0.0f, 0.0f));
+    tracker.AddMovement(make_mixed_event(MotionEvent::Action::MOVE,
+                                         now + base::Milliseconds(10), 888.0f,
+                                         888.0f, 10.0f, -5.0f));
+    tracker.AddMovement(move_with_history);
+
+    for (uint32_t bad_id : {32U, 1000U, static_cast<uint32_t>(-1)}) {
+      float vx = 1.0f;
+      float vy = 1.0f;
+      EXPECT_FALSE(tracker.GetVelocity(bad_id, &vx, &vy));
+      EXPECT_EQ(0.0f, vx);
+      EXPECT_EQ(0.0f, vy);
+    }
+
+    float vx = 0.0f;
+    float vy = 0.0f;
+    EXPECT_TRUE(tracker.GetVelocity(MotionEvent::MAX_POINTER_ID, &vx, &vy));
+    EXPECT_NE(0.0f, vx);
+    EXPECT_NE(0.0f, vy);
+  }
 }
 
 }  // namespace ui

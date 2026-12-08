@@ -2,11 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "content/common/input/synthetic_touchpad_pinch_gesture.h"
+
 #include <stdint.h>
+
+#include <algorithm>
 
 #include "base/functional/callback.h"
 #include "content/common/input/input_injector.mojom.h"
-#include "content/common/input/synthetic_touchpad_pinch_gesture.h"
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
 
 namespace content {
@@ -168,9 +171,10 @@ void SyntheticTouchpadPinchGesture::CalculateEndTime(
   float scale_factor_delta =
       (scale_factor - 1.0f) * kPixelsNeededToDoubleOrHalve;
 
-  const base::TimeDelta total_duration = base::Seconds(
-      scale_factor_delta / params().relative_pointer_speed_in_pixels_s);
-  DCHECK_GT(total_duration, base::TimeDelta());
+  const base::TimeDelta total_duration =
+      std::max(base::Seconds(scale_factor_delta /
+                             params().relative_pointer_speed_in_pixels_s),
+               base::TimeDelta());
   stop_time_ = start_time_ + total_duration;
 }
 
