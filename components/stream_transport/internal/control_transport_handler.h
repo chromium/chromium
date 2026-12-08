@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_STREAM_TRANSPORT_INTERNAL_CONTROL_TRANSPORT_HANDLER_H_
 #define COMPONENTS_STREAM_TRANSPORT_INTERNAL_CONTROL_TRANSPORT_HANDLER_H_
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -25,10 +26,14 @@ class ControlTransportHandler : public TransportHandler {
  public:
   using CloseChannelCallback = base::RepeatingClosure;
   using CloseSessionCallback = base::RepeatingCallback<void(std::string_view)>;
+  using ResendUpstreamCallback =
+      base::RepeatingCallback<void(std::string_view, int64_t)>;
 
-  ControlTransportHandler(TransportSession* session,
-                          CloseChannelCallback close_channel_cb,
-                          CloseSessionCallback close_session_cb);
+  ControlTransportHandler(
+      TransportSession* session,
+      CloseChannelCallback close_channel_cb,
+      CloseSessionCallback close_session_cb,
+      ResendUpstreamCallback resend_upstream_cb = ResendUpstreamCallback());
   ~ControlTransportHandler() override;
 
   ControlTransportHandler(const ControlTransportHandler&) = delete;
@@ -43,6 +48,8 @@ class ControlTransportHandler : public TransportHandler {
 
   CloseChannelCallback close_channel_cb_ GUARDED_BY_CONTEXT(sequence_checker_);
   CloseSessionCallback close_session_cb_ GUARDED_BY_CONTEXT(sequence_checker_);
+  ResendUpstreamCallback resend_upstream_cb_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 };
 
 // Factory for creating ControlTransportHandler instances for sessions.
@@ -50,7 +57,9 @@ class ControlTransportHandlerFactory : public TransportHandlerFactory {
  public:
   ControlTransportHandlerFactory(
       ControlTransportHandler::CloseChannelCallback close_channel_cb,
-      ControlTransportHandler::CloseSessionCallback close_session_cb);
+      ControlTransportHandler::CloseSessionCallback close_session_cb,
+      ControlTransportHandler::ResendUpstreamCallback resend_upstream_cb =
+          ControlTransportHandler::ResendUpstreamCallback());
   ~ControlTransportHandlerFactory() override;
 
   ControlTransportHandlerFactory(const ControlTransportHandlerFactory&) =
@@ -70,6 +79,8 @@ class ControlTransportHandlerFactory : public TransportHandlerFactory {
   ControlTransportHandler::CloseChannelCallback close_channel_cb_
       GUARDED_BY_CONTEXT(sequence_checker_);
   ControlTransportHandler::CloseSessionCallback close_session_cb_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  ControlTransportHandler::ResendUpstreamCallback resend_upstream_cb_
       GUARDED_BY_CONTEXT(sequence_checker_);
 };
 

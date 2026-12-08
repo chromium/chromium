@@ -7,13 +7,16 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
@@ -52,6 +55,18 @@ class TransportSessionImpl : public TransportSession,
   // advancing the sequence cursor before the channel tears down the session.
   static constexpr size_t kMaxConsecutiveBufferFullErrors = 3;
 
+  // Maximum number of resend/tombstone POSTs kept in flight concurrently per
+  // session so resends do not starve normal upstream sends.
+  static constexpr size_t kMaxInFlightResends = 8;
+
+  // Maximum number of pending resend/tombstone sequence numbers queued per
+  // session.
+  static constexpr size_t kMaxQueuedResends =
+      UpstreamReplayBuffer::kMaxSequencesPerLookup;
+
+  // Maximum number of per-sequence resend attempt counters tracked per session.
+  static constexpr size_t kMaxTrackedResendAttempts = 4096;
+
   // Errors returned from the ProcessPayload method below.
   enum class ProcessPayloadError {
     kChannelDisconnected,
@@ -68,6 +83,13 @@ class TransportSessionImpl : public TransportSession,
       std::string_view session_id,
       const browser_actuator::ActuatorDownstreamMessage& message)>;
 
+  // Dispatches a prebuilt resend or tombstone envelope upstream and invokes
+  // `callback` with the resulting HTTP status code (or -1 on local/network
+  // failure).
+  using ResendUpstreamCallback = base::RepeatingCallback<void(
+      const browser_actuator::ActuatorUpstreamMessage& envelope,
+      base::OnceCallback<void(int http_status_code)> callback)>;
+
   // Creates a `TransportSessionImpl` configured for `ingress_source`.
   // Sessions graduated from `InitIngressSource::kLocalChromeIngest` start with
   // `client_sequence_number_` seeded at 1 because sequence 1 was dispatched
@@ -77,12 +99,16 @@ class TransportSessionImpl : public TransportSession,
       base::WeakPtr<TransportChannel> channel,
       InitIngressSource ingress_source,
       DownstreamMessageCallback on_downstream_message =
-          DownstreamMessageCallback());
+          DownstreamMessageCallback(),
+      ResendUpstreamCallback resend_upstream_callback =
+          ResendUpstreamCallback());
 
   TransportSessionImpl(std::string_view session_id,
                        base::WeakPtr<TransportChannel> channel,
                        DownstreamMessageCallback on_downstream_message =
-                           DownstreamMessageCallback());
+                           DownstreamMessageCallback(),
+                       ResendUpstreamCallback resend_upstream_callback =
+                           ResendUpstreamCallback());
   ~TransportSessionImpl() override;
 
   TransportSessionImpl(const TransportSessionImpl&) = delete;
@@ -177,9 +203,22 @@ class TransportSessionImpl : public TransportSession,
   void BufferUpstreamMessage(
       const browser_actuator::ActuatorUpstreamMessage& envelope);
 
+  // Queues and drains buffered resends / tombstones for
+  // `[from_sequence_number, client_sequence_number_]` (capped per request).
+  void HandleResendUpstream(int64_t from_sequence_number);
+
   UpstreamReplayBuffer& replay_buffer_for_testing() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return replay_buffer_;
+  }
+
+  size_t in_flight_resends_for_testing() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return in_flight_resends_.size();
+  }
+  size_t queued_resends_for_testing() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return resend_queue_.size();
   }
 
   base::WeakPtr<TransportSessionImpl> GetWeakPtr() {
@@ -205,10 +244,31 @@ class TransportSessionImpl : public TransportSession,
       PayloadType payload_type,
       base::FunctionRef<void(TransportHandler*)> dispatch_fn);
 
+  struct ResendEnvelope;
+
+  // Enqueues deduplicated resend sequence numbers from `window` in ascending
+  // order up to `kMaxQueuedResends` and records request/truncation histograms.
+  void EnqueueResendSequences(UpstreamReplayBuffer::SequenceWindow window)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
+  // Resolves `sequence_number` from `replay_buffer_` or builds a
+  // `ControlCommand.upstream_unavailable` tombstone, setting `tombstone_reason`
+  // only when returning a tombstone (`std::nullopt` for buffered envelopes).
+  ResendEnvelope BuildResendEnvelope(int64_t sequence_number) const
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
+  // Dispatches queued resend envelopes and tombstones up to
+  // `kMaxInFlightResends` concurrently.
+  // WARNING: may delete `this`, because dispatching a resend may synchronously
+  // destroy the session via an observer or completion callback.
+  void DrainResendQueue() VALID_CONTEXT_REQUIRED(sequence_checker_);
+  // Records the resend HTTP status, frees the in-flight slot for
+  // `sequence_number`, and drains any remaining queued resends.
+  void OnResendComplete(int64_t sequence_number, int http_status_code);
+
   SEQUENCE_CHECKER(sequence_checker_);
   const std::string session_id_;
   base::WeakPtr<TransportChannel> channel_;
   const DownstreamMessageCallback on_downstream_message_;
+  const ResendUpstreamCallback resend_upstream_callback_;
 
   const base::TimeTicks start_time_;
   base::TimeTicks last_activity_time_ GUARDED_BY_CONTEXT(sequence_checker_);
@@ -237,6 +297,19 @@ class TransportSessionImpl : public TransportSession,
       0;
   int64_t client_sequence_number_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
   UpstreamReplayBuffer replay_buffer_ GUARDED_BY_CONTEXT(sequence_checker_);
+  // Pending resend/tombstone sequence numbers ordered ascending. Envelopes are
+  // resolved from `replay_buffer_` on dispatch in `DrainResendQueue()` so the
+  // queue cannot amplify memory beyond `UpstreamReplayBuffer`'s caps or hold
+  // expired entries past `max_age`.
+  std::set<int64_t> resend_queue_ GUARDED_BY_CONTEXT(sequence_checker_);
+  // Sequence numbers with a resend/tombstone POST currently in flight.
+  base::flat_set<int64_t> in_flight_resends_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  // Per-sequence counter of resend attempts (incremented before each dispatch),
+  // capped at `kMaxTrackedResendAttempts`.
+  std::map<int64_t, int32_t> resend_attempts_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  bool draining_resends_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   std::optional<int64_t> dispatching_sequence_number_
       GUARDED_BY_CONTEXT(sequence_checker_);
 

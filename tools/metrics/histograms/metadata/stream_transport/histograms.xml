@@ -207,6 +207,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="StreamTransport.UpstreamReplay.DispatchedItem"
+    enum="StreamTransportUpstreamReplayItemType" expires_after="2027-10-01">
+  <owner>andylky@google.com</owner>
+  <owner>wenyufu@chromium.org</owner>
+  <owner>anushamuley@google.com</owner>
+  <owner>src/components/stream_transport/OWNERS</owner>
+  <summary>
+    Records whether each item dispatched from a session's upstream resend queue
+    was a buffered envelope resend or an unavailable tombstone. Recorded once
+    per resend or tombstone POST dispatched by TransportSessionImpl.
+  </summary>
+</histogram>
+
 <histogram name="StreamTransport.UpstreamReplay.EvictionReason"
     enum="StreamTransportUpstreamReplayEvictionReason"
     expires_after="2027-10-01">
@@ -218,6 +231,79 @@ chromium-metrics-reviews@google.com.
     Records why an upstream envelope was evicted from UpstreamReplayBuffer (or
     skipped on insert because it exceeded a cap). Recorded once per evicted or
     rejected envelope when kBrowserActuatorUpstreamReplay is enabled.
+  </summary>
+</histogram>
+
+<histogram name="StreamTransport.UpstreamReplay.ResendHttpStatus"
+    enum="HttpResponseCode" expires_after="2027-10-01">
+  <owner>andylky@google.com</owner>
+  <owner>wenyufu@chromium.org</owner>
+  <owner>anushamuley@google.com</owner>
+  <owner>src/components/stream_transport/OWNERS</owner>
+  <summary>
+    Records the HTTP response status code returned for an upstream resend or
+    tombstone POST request. Recorded when an HTTP response is received from the
+    server; omitted for local rejections or network errors without an HTTP
+    status code.
+  </summary>
+</histogram>
+
+<histogram name="StreamTransport.UpstreamReplay.ResendQueueTruncated"
+    enum="Boolean" expires_after="2027-10-01">
+  <owner>andylky@google.com</owner>
+  <owner>wenyufu@chromium.org</owner>
+  <owner>anushamuley@google.com</owner>
+  <owner>src/components/stream_transport/OWNERS</owner>
+  <summary>
+    Records whether a downstream ResendUpstream control command had requested
+    sequence numbers truncated due to either the per-lookup window cap or
+    TransportSessionImpl's pending resend queue cap. Recorded once per handled
+    ResendUpstream command that matches at least one sent sequence number.
+  </summary>
+</histogram>
+
+<histogram name="StreamTransport.UpstreamReplay.ResendsPerRequest"
+    units="messages" expires_after="2027-10-01">
+  <owner>andylky@google.com</owner>
+  <owner>wenyufu@chromium.org</owner>
+  <owner>anushamuley@google.com</owner>
+  <owner>src/components/stream_transport/OWNERS</owner>
+  <summary>
+    Records the number of buffered upstream envelopes enqueued for resend from a
+    single downstream ResendUpstream control command. Recorded once per
+    ResendUpstream command handled by TransportSessionImpl that enqueues at
+    least one resend or tombstone (omitted when all matched sequences are
+    deduplicated or the resend queue is already full).
+  </summary>
+</histogram>
+
+<histogram name="StreamTransport.UpstreamReplay.TombstoneReason"
+    enum="StreamTransportUpstreamReplayTombstoneReason"
+    expires_after="2027-10-01">
+  <owner>andylky@google.com</owner>
+  <owner>wenyufu@chromium.org</owner>
+  <owner>anushamuley@google.com</owner>
+  <owner>src/components/stream_transport/OWNERS</owner>
+  <summary>
+    Records the reason attached to each dispatched ControlCommand
+    upstream_unavailable tombstone (Evicted, Oversized, NotBuffered, or
+    ReplayDisabled). Recorded once per tombstone POST dispatched by
+    TransportSessionImpl.
+  </summary>
+</histogram>
+
+<histogram name="StreamTransport.UpstreamReplay.TombstonesPerRequest"
+    units="messages" expires_after="2027-10-01">
+  <owner>andylky@google.com</owner>
+  <owner>wenyufu@chromium.org</owner>
+  <owner>anushamuley@google.com</owner>
+  <owner>src/components/stream_transport/OWNERS</owner>
+  <summary>
+    Records the number of unavailable tombstones enqueued from a single
+    downstream ResendUpstream control command. Recorded once per ResendUpstream
+    command handled by TransportSessionImpl that enqueues at least one resend or
+    tombstone (omitted when all matched sequences are deduplicated or the resend
+    queue is already full).
   </summary>
 </histogram>
 

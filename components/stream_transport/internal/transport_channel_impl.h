@@ -190,6 +190,10 @@ class TransportChannelImpl : public TransportChannel,
       SendCompleteCallback callback,
       bool buffer_for_replay);
 
+  // Handles a downstream `ResendUpstream` control command for `session_id`.
+  void HandleResendUpstream(std::string_view session_id,
+                            int64_t from_sequence_number);
+
   // Dispatches a prebuilt resend or tombstone envelope via
   // `UpstreamMessageClient::ResendUpstreamMessage()`, notifying observers like
   // a normal upstream send without re-buffering it.

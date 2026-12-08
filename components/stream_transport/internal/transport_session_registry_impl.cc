@@ -32,18 +32,22 @@ size_t GetMaxConcurrentSessionsLimit() {
 
 TransportSessionRegistryImpl::TransportSessionRegistryImpl(
     base::WeakPtr<TransportChannel> channel,
-    TransportSessionImpl::DownstreamMessageCallback on_downstream_message)
+    TransportSessionImpl::DownstreamMessageCallback on_downstream_message,
+    TransportSessionImpl::ResendUpstreamCallback resend_upstream_callback)
     : TransportSessionRegistryImpl(std::move(channel),
                                    GetMaxConcurrentSessionsLimit(),
-                                   std::move(on_downstream_message)) {}
+                                   std::move(on_downstream_message),
+                                   std::move(resend_upstream_callback)) {}
 
 TransportSessionRegistryImpl::TransportSessionRegistryImpl(
     base::WeakPtr<TransportChannel> channel,
     size_t max_concurrent_sessions,
-    TransportSessionImpl::DownstreamMessageCallback on_downstream_message)
+    TransportSessionImpl::DownstreamMessageCallback on_downstream_message,
+    TransportSessionImpl::ResendUpstreamCallback resend_upstream_callback)
     : channel_(std::move(channel)),
       max_concurrent_sessions_(max_concurrent_sessions),
-      on_downstream_message_(std::move(on_downstream_message)) {
+      on_downstream_message_(std::move(on_downstream_message)),
+      resend_upstream_callback_(std::move(resend_upstream_callback)) {
   DCHECK(channel_);
 }
 
@@ -170,7 +174,8 @@ TransportSessionImpl* TransportSessionRegistryImpl::CreateSession(
   }
   RecordInitIngressSource(ingress_source);
   std::unique_ptr<TransportSessionImpl> session = TransportSessionImpl::Create(
-      session_id, channel_, ingress_source, on_downstream_message_);
+      session_id, channel_, ingress_source, on_downstream_message_,
+      resend_upstream_callback_);
   TransportSessionImpl* session_ptr = session.get();
   sessions_.emplace(std::string(session_id), std::move(session));
   for (auto& observer : observers_) {

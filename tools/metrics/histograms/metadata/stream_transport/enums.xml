@@ -32,6 +32,8 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="CloseSession"/>
   <int value="3" label="StartSession"/>
   <int value="4" label="StartSessionAck"/>
+  <int value="5" label="ResendUpstream"/>
+  <int value="6" label="UpstreamUnavailable"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/stream_transport/internal/metrics_utils.h:DownstreamControlCommand) -->
@@ -69,6 +71,27 @@ chromium-metrics-reviews@google.com.
 </enum>
 
 <!-- LINT.ThenChange(//components/stream_transport/internal/metrics_utils.h:UpstreamReplayEvictionReason) -->
+
+<!-- LINT.IfChange(StreamTransportUpstreamReplayItemType) -->
+
+<enum name="StreamTransportUpstreamReplayItemType">
+  <int value="0" label="Resend"/>
+  <int value="1" label="Tombstone"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/stream_transport/internal/metrics_utils.h:UpstreamReplayItemType) -->
+
+<!-- LINT.IfChange(StreamTransportUpstreamReplayTombstoneReason) -->
+
+<enum name="StreamTransportUpstreamReplayTombstoneReason">
+  <int value="0" label="Unspecified"/>
+  <int value="1" label="Evicted"/>
+  <int value="2" label="Oversized"/>
+  <int value="3" label="NotBuffered"/>
+  <int value="4" label="ReplayDisabled"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/stream_transport/internal/metrics_utils.h:UpstreamReplayTombstoneReason) -->
 
 </enums>
 

@@ -56,14 +56,18 @@ TransportChannelImpl::TransportChannelImpl(
                                             DownstreamDeliveryStatus::kSuccess);
             }
           },
-          weak_ptr_factory_.GetWeakPtr()));
+          weak_ptr_factory_.GetWeakPtr()),
+      base::BindRepeating(&TransportChannelImpl::DispatchResendUpstreamMessage,
+                          weak_ptr_factory_.GetWeakPtr()));
   session_registry_->AddObserver(this);
 
   control_handler_factory_ = std::make_unique<ControlTransportHandlerFactory>(
       base::BindRepeating(&TransportChannelImpl::Disconnect,
                           weak_ptr_factory_.GetWeakPtr()),
       base::BindRepeating(&TransportSessionRegistryImpl::DestroySession,
-                          session_registry_->GetWeakPtr()));
+                          session_registry_->GetWeakPtr()),
+      base::BindRepeating(&TransportChannelImpl::HandleResendUpstream,
+                          weak_ptr_factory_.GetWeakPtr()));
   handler_registry_->RegisterFactory(control_handler_factory_.get());
 
   probe_handler_factory_ = std::make_unique<ProbeTransportHandlerFactory>(
@@ -444,6 +448,15 @@ TransportChannelImpl::DispatchUpstreamMessage(
   }
   FinishUpstreamDispatch(std::move(sync_state), upstream);
   return upstream;
+}
+
+void TransportChannelImpl::HandleResendUpstream(std::string_view session_id,
+                                                int64_t from_sequence_number) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (TransportSessionImpl* session =
+          session_registry_->GetSessionImpl(session_id)) {
+    session->HandleResendUpstream(from_sequence_number);
+  }
 }
 
 void TransportChannelImpl::DispatchResendUpstreamMessage(

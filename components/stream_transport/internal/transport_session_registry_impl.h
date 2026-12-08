@@ -34,17 +34,21 @@ class TransportSessionRegistryImpl : public TransportSessionRegistry {
   static constexpr size_t kMaxSessionIdLength =
       stream_transport::kMaxSessionIdLength;
 
-  // `on_downstream_message` is handed to every session this registry creates.
-  // See TransportSessionImpl::DownstreamMessageCallback.
+  // `on_downstream_message` and `resend_upstream_callback` are handed to every
+  // session this registry creates.
   explicit TransportSessionRegistryImpl(
       base::WeakPtr<TransportChannel> channel,
       TransportSessionImpl::DownstreamMessageCallback on_downstream_message =
-          TransportSessionImpl::DownstreamMessageCallback());
+          TransportSessionImpl::DownstreamMessageCallback(),
+      TransportSessionImpl::ResendUpstreamCallback resend_upstream_callback =
+          TransportSessionImpl::ResendUpstreamCallback());
   TransportSessionRegistryImpl(
       base::WeakPtr<TransportChannel> channel,
       size_t max_concurrent_sessions,
       TransportSessionImpl::DownstreamMessageCallback on_downstream_message =
-          TransportSessionImpl::DownstreamMessageCallback());
+          TransportSessionImpl::DownstreamMessageCallback(),
+      TransportSessionImpl::ResendUpstreamCallback resend_upstream_callback =
+          TransportSessionImpl::ResendUpstreamCallback());
   ~TransportSessionRegistryImpl() override;
 
   TransportSessionRegistryImpl(const TransportSessionRegistryImpl&) = delete;
@@ -81,6 +85,7 @@ class TransportSessionRegistryImpl : public TransportSessionRegistry {
   base::WeakPtr<TransportChannel> channel_;
   const size_t max_concurrent_sessions_;
   const TransportSessionImpl::DownstreamMessageCallback on_downstream_message_;
+  const TransportSessionImpl::ResendUpstreamCallback resend_upstream_callback_;
 
   base::ObserverList<Observer> observers_ GUARDED_BY_CONTEXT(sequence_checker_);
 

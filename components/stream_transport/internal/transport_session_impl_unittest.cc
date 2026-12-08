@@ -17,17 +17,21 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/types/expected.h"
 #include "components/sharing_message/proto/actuator_downstream_message.pb.h"
 #include "components/stream_transport/internal/downstream_message_sequencer.h"
+#include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/metrics_utils.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/internal/transport_handler_factory_registry_impl.h"
 #include "components/stream_transport/internal/transport_session_registry_impl.h"
+#include "components/stream_transport/internal/upstream_replay_buffer.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/payload_type_mapping.h"
 #include "components/stream_transport/test_support/mock_transport_channel.h"
@@ -1829,6 +1833,367 @@ TEST(TransportSessionImplTest, CreateSeedsSequenceNumberByIngressSource) {
                                    InitIngressSource::kUnspecified);
   ASSERT_NE(unspecified_session, nullptr);
   EXPECT_EQ(unspecified_session->client_sequence_number(), 0);
+}
+
+browser_actuator::ActuatorUpstreamMessage MakeUpstreamEnvelope(
+    std::string_view session_id,
+    int64_t seq,
+    std::string_view payload = "payload") {
+  browser_actuator::ActuatorUpstreamMessage msg;
+  msg.set_session_id(std::string(session_id));
+  msg.set_client_sequence_number(seq);
+  browser_actuator::ActuatorUpstreamTypedPayload* typed =
+      msg.add_typed_payloads();
+  typed->set_payload_type(
+      browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_PROBE);
+  typed->mutable_proto_payload()->set_value(std::string(payload));
+  return msg;
+}
+
+struct DispatchedResend {
+  browser_actuator::ActuatorUpstreamMessage envelope;
+  base::OnceCallback<void(int)> callback;
+};
+
+struct ResendSessionHarness {
+  explicit ResendSessionHarness(bool auto_complete_200 = false) {
+    session = std::make_unique<TransportSessionImpl>(
+        "s1", channel.GetWeakPtr(),
+        TransportSessionImpl::DownstreamMessageCallback(),
+        base::BindLambdaForTesting(
+            [this, auto_complete_200](
+                const browser_actuator::ActuatorUpstreamMessage& envelope,
+                base::OnceCallback<void(int)> cb) {
+              if (auto_complete_200) {
+                dispatched.push_back({envelope, {}});
+                std::move(cb).Run(200);
+              } else {
+                dispatched.push_back({envelope, std::move(cb)});
+              }
+            }));
+  }
+
+  void SendSeqs(int64_t from, int64_t to, bool buffer = true) {
+    for (int64_t seq = from; seq <= to; ++seq) {
+      session->IncrementClientSequenceNumber();
+      if (buffer) {
+        session->BufferUpstreamMessage(MakeUpstreamEnvelope("s1", seq));
+      }
+    }
+  }
+
+  MockTransportChannel channel;
+  std::vector<DispatchedResend> dispatched;
+  std::unique_ptr<TransportSessionImpl> session;
+};
+
+void ExpectProbeResend(
+    const browser_actuator::ActuatorUpstreamMessage& envelope,
+    int64_t expected_seq,
+    int32_t expected_attempt,
+    std::optional<std::string_view> expected_payload = std::nullopt) {
+  EXPECT_EQ(envelope.client_sequence_number(), expected_seq);
+  EXPECT_EQ(envelope.resend_attempt(), expected_attempt);
+  ASSERT_EQ(envelope.typed_payloads_size(), 1);
+  EXPECT_EQ(envelope.typed_payloads(0).payload_type(),
+            browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_PROBE);
+  if (expected_payload.has_value()) {
+    EXPECT_EQ(envelope.typed_payloads(0).proto_payload().value(),
+              *expected_payload);
+  }
+}
+
+void ExpectUnavailableTombstone(
+    const browser_actuator::ActuatorUpstreamMessage& envelope,
+    int64_t expected_seq,
+    int32_t expected_attempt,
+    browser_actuator::ControlCommand::UpstreamUnavailable::Reason
+        expected_reason) {
+  EXPECT_EQ(envelope.client_sequence_number(), expected_seq);
+  EXPECT_EQ(envelope.resend_attempt(), expected_attempt);
+  ASSERT_EQ(envelope.typed_payloads_size(), 1);
+  EXPECT_EQ(envelope.typed_payloads(0).payload_type(),
+            browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+  EXPECT_EQ(envelope.typed_payloads(0).proto_payload().type_url(),
+            ExpectedTypeUrl(PayloadType::kControl));
+  browser_actuator::ControlCommand cmd;
+  ASSERT_TRUE(
+      cmd.ParseFromString(envelope.typed_payloads(0).proto_payload().value()));
+  ASSERT_TRUE(cmd.has_upstream_unavailable());
+  EXPECT_EQ(cmd.upstream_unavailable().reason(), expected_reason);
+}
+
+TEST(TransportSessionImplTest,
+     HandleResendUpstreamDispatchesResendsAndTombstonesInOrder) {
+  using UnavailableReason =
+      browser_actuator::ControlCommand::UpstreamUnavailable;
+  base::HistogramTester histograms;
+  ResendSessionHarness h;
+
+  // Advance sequence cursor to 5, buffering only 2, 4, 5 (1 and 3 missing).
+  h.SendSeqs(1, 5, /*buffer=*/false);
+  h.session->BufferUpstreamMessage(MakeUpstreamEnvelope("s1", 2, "p2"));
+  h.session->BufferUpstreamMessage(MakeUpstreamEnvelope("s1", 4, "p4"));
+  h.session->BufferUpstreamMessage(MakeUpstreamEnvelope("s1", 5, "p5"));
+
+  // Non-positive and out-of-range `from_sequence_number` values are ignored.
+  for (int64_t bad_from : {0, -2, 6}) {
+    h.session->HandleResendUpstream(bad_from);
+  }
+  EXPECT_TRUE(h.dispatched.empty());
+
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  ASSERT_EQ(h.dispatched.size(), 5u);
+  for (const auto& item : h.dispatched) {
+    EXPECT_EQ(item.envelope.session_id(), "s1");
+  }
+  ExpectUnavailableTombstone(h.dispatched[0].envelope, 1, 1,
+                             UnavailableReason::REASON_NOT_BUFFERED);
+  ExpectProbeResend(h.dispatched[1].envelope, 2, 1, "p2");
+  ExpectUnavailableTombstone(h.dispatched[2].envelope, 3, 1,
+                             UnavailableReason::REASON_NOT_BUFFERED);
+  ExpectProbeResend(h.dispatched[3].envelope, 4, 1, "p4");
+  ExpectProbeResend(h.dispatched[4].envelope, 5, 1, "p5");
+
+  // Complete all 5 and re-request from seq 2: attempts increment to 2.
+  for (auto& item : h.dispatched) {
+    std::move(item.callback).Run(200);
+  }
+  h.dispatched.clear();
+
+  h.session->HandleResendUpstream(/*from_sequence_number=*/2);
+  ASSERT_EQ(h.dispatched.size(), 4u);
+  ExpectProbeResend(h.dispatched[0].envelope, 2, 2);
+  ExpectUnavailableTombstone(h.dispatched[1].envelope, 3, 2,
+                             UnavailableReason::REASON_NOT_BUFFERED);
+  ExpectProbeResend(h.dispatched[2].envelope, 4, 2);
+  ExpectProbeResend(h.dispatched[3].envelope, 5, 2);
+
+  histograms.ExpectBucketCount("StreamTransport.UpstreamReplay.DispatchedItem",
+                               UpstreamReplayItemType::kResend, 6);
+  histograms.ExpectBucketCount("StreamTransport.UpstreamReplay.DispatchedItem",
+                               UpstreamReplayItemType::kTombstone, 3);
+  histograms.ExpectUniqueSample(
+      "StreamTransport.UpstreamReplay.TombstoneReason",
+      UpstreamReplayTombstoneReason::kNotBuffered, 3);
+  histograms.ExpectUniqueSample(
+      "StreamTransport.UpstreamReplay.ResendHttpStatus", 200, 5);
+}
+
+TEST(TransportSessionImplTest,
+     HandleResendUpstreamEnforcesInFlightLimitAndMergesSecondRequest) {
+  ResendSessionHarness h;
+  h.SendSeqs(1, 11);
+
+  // 1..11: 8 in flight, 3 queued (9..11).
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  EXPECT_EQ(h.dispatched.size(), TransportSessionImpl::kMaxInFlightResends);
+  EXPECT_EQ(h.session->in_flight_resends_for_testing(), 8u);
+  EXPECT_EQ(h.session->queued_resends_for_testing(), 3u);
+
+  // Send 12..13 and request from 5: 5..11 deduplicated, 12..13 merged.
+  h.SendSeqs(12, 13);
+  h.session->HandleResendUpstream(/*from_sequence_number=*/5);
+  EXPECT_EQ(h.dispatched.size(), 8u);
+  EXPECT_EQ(h.session->in_flight_resends_for_testing(), 8u);
+  EXPECT_EQ(h.session->queued_resends_for_testing(), 5u);
+
+  std::vector<int64_t> sent_seqs;
+  while (!h.dispatched.empty()) {
+    std::vector<DispatchedResend> batch = std::exchange(h.dispatched, {});
+    for (DispatchedResend& item : batch) {
+      sent_seqs.push_back(item.envelope.client_sequence_number());
+      EXPECT_EQ(item.envelope.resend_attempt(), 1);
+      std::move(item.callback).Run(200);
+    }
+  }
+  EXPECT_EQ(h.session->in_flight_resends_for_testing(), 0u);
+  EXPECT_EQ(h.session->queued_resends_for_testing(), 0u);
+  EXPECT_THAT(sent_seqs,
+              testing::ElementsAre(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13));
+}
+
+TEST(TransportSessionImplTest,
+     HandleResendUpstreamSafeWhenSessionDestroyedMidDrain) {
+  ResendSessionHarness h;
+  h.SendSeqs(1, 10);
+
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  ASSERT_EQ(h.dispatched.size(), 8u);
+
+  // Destroy the session while 8 resends are in flight and 2 remain queued.
+  h.session.reset();
+  for (auto& item : h.dispatched) {
+    std::move(item.callback).Run(200);
+  }
+  EXPECT_EQ(h.dispatched.size(), 8u);
+}
+
+TEST(TransportSessionImplTest,
+     HandleResendUpstreamSendsTombstonesWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kBrowserActuatorUpstreamReplay);
+  base::HistogramTester histograms;
+  ResendSessionHarness h(/*auto_complete_200=*/true);
+
+  h.SendSeqs(1, 3);
+  EXPECT_EQ(h.session->replay_buffer_for_testing().GetStats().buffered_entries,
+            0u);
+
+  // Out-of-bounds `from_sequence_number` values are ignored when disabled too.
+  h.session->HandleResendUpstream(/*from_sequence_number=*/0);
+  h.session->HandleResendUpstream(/*from_sequence_number=*/4);
+  EXPECT_TRUE(h.dispatched.empty());
+
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  ASSERT_EQ(h.dispatched.size(), 3u);
+  for (size_t i = 0; i < 3; ++i) {
+    ExpectUnavailableTombstone(
+        h.dispatched[i].envelope,
+        /*expected_seq=*/base::checked_cast<int64_t>(i) + 1,
+        /*expected_attempt=*/1,
+        browser_actuator::ControlCommand::UpstreamUnavailable::
+            REASON_REPLAY_DISABLED);
+  }
+  histograms.ExpectUniqueSample(
+      "StreamTransport.UpstreamReplay.TombstoneReason",
+      UpstreamReplayTombstoneReason::kReplayDisabled, 3);
+}
+
+TEST(TransportSessionImplTest, HandleResendUpstreamClassifiesTombstoneReasons) {
+  using UnavailableReason =
+      browser_actuator::ControlCommand::UpstreamUnavailable;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kBrowserActuatorUpstreamReplay,
+        {{kUpstreamReplayBufferMaxEntries.name, "2"},
+         {kUpstreamReplayBufferMaxBytes.name, "64"}}}},
+      {});
+  base::HistogramTester histograms;
+  ResendSessionHarness h(/*auto_complete_200=*/true);
+
+  // Seq 1 evicted by count cap, seq 2 oversized, 3..4 buffered, 5 never
+  // buffered.
+  h.SendSeqs(1, 5, /*buffer=*/false);
+  h.session->BufferUpstreamMessage(MakeUpstreamEnvelope("s1", 1, "p1"));
+  h.session->BufferUpstreamMessage(
+      MakeUpstreamEnvelope("s1", 2, std::string(128, 'x')));
+  h.session->BufferUpstreamMessage(MakeUpstreamEnvelope("s1", 3, "p3"));
+  h.session->BufferUpstreamMessage(MakeUpstreamEnvelope("s1", 4, "p4"));
+
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  ASSERT_EQ(h.dispatched.size(), 5u);
+  ExpectUnavailableTombstone(h.dispatched[0].envelope, 1, 1,
+                             UnavailableReason::REASON_EVICTED);
+  ExpectUnavailableTombstone(h.dispatched[1].envelope, 2, 1,
+                             UnavailableReason::REASON_OVERSIZED);
+  ExpectProbeResend(h.dispatched[2].envelope, 3, 1);
+  ExpectProbeResend(h.dispatched[3].envelope, 4, 1);
+  ExpectUnavailableTombstone(h.dispatched[4].envelope, 5, 1,
+                             UnavailableReason::REASON_NOT_BUFFERED);
+
+  histograms.ExpectBucketCount("StreamTransport.UpstreamReplay.TombstoneReason",
+                               UpstreamReplayTombstoneReason::kEvicted, 1);
+  histograms.ExpectBucketCount("StreamTransport.UpstreamReplay.TombstoneReason",
+                               UpstreamReplayTombstoneReason::kOversized, 1);
+  histograms.ExpectBucketCount("StreamTransport.UpstreamReplay.TombstoneReason",
+                               UpstreamReplayTombstoneReason::kNotBuffered, 1);
+}
+
+TEST(TransportSessionImplTest,
+     HandleResendUpstreamRecordsQueueTruncationHistogram) {
+  base::HistogramTester histograms;
+  ResendSessionHarness h;
+  h.SendSeqs(1, 10, /*buffer=*/false);
+
+  // First request within caps: recorded as not truncated (`false`).
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  histograms.ExpectBucketCount(
+      "StreamTransport.UpstreamReplay.ResendQueueTruncated", false, 1);
+
+  // Second request pushing the pending queue past `kMaxQueuedResends`:
+  // truncated.
+  const int64_t total_sent =
+      base::checked_cast<int64_t>(TransportSessionImpl::kMaxQueuedResends) + 20;
+  h.SendSeqs(11, total_sent, /*buffer=*/false);
+  h.session->HandleResendUpstream(/*from_sequence_number=*/11);
+  EXPECT_EQ(h.session->in_flight_resends_for_testing(),
+            TransportSessionImpl::kMaxInFlightResends);
+  EXPECT_EQ(h.session->queued_resends_for_testing(),
+            TransportSessionImpl::kMaxQueuedResends);
+  histograms.ExpectBucketCount(
+      "StreamTransport.UpstreamReplay.ResendQueueTruncated", true, 1);
+}
+
+TEST(TransportSessionImplTest,
+     HandleResendUpstreamRecordsErrorMetricsAndContinuesDrainWithoutRetry) {
+  base::HistogramTester histograms;
+  ResendSessionHarness h;
+  h.SendSeqs(1, 10);
+
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  ASSERT_EQ(h.dispatched.size(), 8u);
+
+  // Fail seq 1 with HTTP 500 and seq 2 with local error -1: neither retries
+  // automatically, and queued seqs 9..10 drain immediately.
+  std::move(h.dispatched[0].callback).Run(500);
+  std::move(h.dispatched[1].callback).Run(-1);
+  ASSERT_EQ(h.dispatched.size(), 10u);
+  EXPECT_EQ(h.dispatched[8].envelope.client_sequence_number(), 9);
+  EXPECT_EQ(h.dispatched[9].envelope.client_sequence_number(), 10);
+
+  // HTTP 500 is recorded; local error (-1) has no HTTP status and is omitted.
+  histograms.ExpectUniqueSample(
+      "StreamTransport.UpstreamReplay.ResendHttpStatus", 500, 1);
+}
+
+TEST(TransportSessionImplTest,
+     DrainResendQueueSafeWhenSessionDestroyedSynchronouslyInCallback) {
+  MockTransportChannel channel;
+  size_t dispatch_count = 0;
+
+  std::unique_ptr<TransportSessionImpl> session;
+  session = std::make_unique<TransportSessionImpl>(
+      "s1", channel.GetWeakPtr(),
+      TransportSessionImpl::DownstreamMessageCallback(),
+      base::BindLambdaForTesting(
+          [&](const browser_actuator::ActuatorUpstreamMessage&,
+              base::OnceCallback<void(int)>) {
+            if (++dispatch_count == 2) {
+              session.reset();
+            }
+          }));
+
+  for (int i = 1; i <= 5; ++i) {
+    session->IncrementClientSequenceNumber();
+    session->BufferUpstreamMessage(MakeUpstreamEnvelope("s1", i));
+  }
+
+  session->HandleResendUpstream(/*from_sequence_number=*/1);
+  EXPECT_EQ(session, nullptr);
+  EXPECT_EQ(dispatch_count, 2u);
+}
+
+TEST(TransportSessionImplTest,
+     HandleResendUpstreamTruncatesDisabledFeatureWindowAtLookupCap) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kBrowserActuatorUpstreamReplay);
+  base::HistogramTester histograms;
+  ResendSessionHarness h;
+
+  const int64_t total_sent = base::checked_cast<int64_t>(
+                                 UpstreamReplayBuffer::kMaxSequencesPerLookup) +
+                             10;
+  h.SendSeqs(1, total_sent, /*buffer=*/false);
+
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  EXPECT_EQ(h.session->in_flight_resends_for_testing(),
+            TransportSessionImpl::kMaxInFlightResends);
+  EXPECT_EQ(h.session->queued_resends_for_testing(),
+            UpstreamReplayBuffer::kMaxSequencesPerLookup -
+                TransportSessionImpl::kMaxInFlightResends);
+  histograms.ExpectUniqueSample(
+      "StreamTransport.UpstreamReplay.ResendQueueTruncated", true, 1);
 }
 
 }  // namespace

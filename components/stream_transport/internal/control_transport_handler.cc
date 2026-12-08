@@ -4,6 +4,7 @@
 
 #include "components/stream_transport/internal/control_transport_handler.h"
 
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -18,10 +19,12 @@ namespace stream_transport {
 ControlTransportHandler::ControlTransportHandler(
     TransportSession* session,
     CloseChannelCallback close_channel_cb,
-    CloseSessionCallback close_session_cb)
+    CloseSessionCallback close_session_cb,
+    ResendUpstreamCallback resend_upstream_cb)
     : TransportHandler(session),
       close_channel_cb_(std::move(close_channel_cb)),
-      close_session_cb_(std::move(close_session_cb)) {}
+      close_session_cb_(std::move(close_session_cb)),
+      resend_upstream_cb_(std::move(resend_upstream_cb)) {}
 
 ControlTransportHandler::~ControlTransportHandler() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -68,15 +71,20 @@ void ControlTransportHandler::OnMessage(PayloadType payload_type,
       RecordDownstreamControlCommand(
           DownstreamControlCommand::kStartSessionAck);
       break;
-    case browser_actuator::ControlCommand::kResendUpstream:
-      // TODO(crbug.com/588523089): Wire ResendUpstream handling to the owning
-      // session.
-      RecordDownstreamControlCommand(DownstreamControlCommand::kUnspecified);
+    case browser_actuator::ControlCommand::kResendUpstream: {
+      RecordDownstreamControlCommand(DownstreamControlCommand::kResendUpstream);
+      if (resend_upstream_cb_ && session()) {
+        std::string session_id(session()->GetSessionId());
+        resend_upstream_cb_.Run(
+            session_id, command.resend_upstream().from_sequence_number());
+      }
       break;
+    }
     case browser_actuator::ControlCommand::kUpstreamUnavailable:
       // `UpstreamUnavailable` is Chrome -> server only; ignore if received
       // downstream.
-      RecordDownstreamControlCommand(DownstreamControlCommand::kUnspecified);
+      RecordDownstreamControlCommand(
+          DownstreamControlCommand::kUpstreamUnavailable);
       DLOG(WARNING) << "Ignoring unexpected downstream UpstreamUnavailable";
       break;
     case browser_actuator::ControlCommand::COMMAND_NOT_SET:
@@ -89,9 +97,11 @@ void ControlTransportHandler::OnMessage(PayloadType payload_type,
 
 ControlTransportHandlerFactory::ControlTransportHandlerFactory(
     ControlTransportHandler::CloseChannelCallback close_channel_cb,
-    ControlTransportHandler::CloseSessionCallback close_session_cb)
+    ControlTransportHandler::CloseSessionCallback close_session_cb,
+    ControlTransportHandler::ResendUpstreamCallback resend_upstream_cb)
     : close_channel_cb_(std::move(close_channel_cb)),
-      close_session_cb_(std::move(close_session_cb)) {}
+      close_session_cb_(std::move(close_session_cb)),
+      resend_upstream_cb_(std::move(resend_upstream_cb)) {}
 
 ControlTransportHandlerFactory::~ControlTransportHandlerFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -111,8 +121,8 @@ ControlTransportHandlerFactory::GetSupportedPayloadTypes() const {
 std::unique_ptr<TransportHandler> ControlTransportHandlerFactory::OnNewSession(
     TransportSession* session) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return std::make_unique<ControlTransportHandler>(session, close_channel_cb_,
-                                                   close_session_cb_);
+  return std::make_unique<ControlTransportHandler>(
+      session, close_channel_cb_, close_session_cb_, resend_upstream_cb_);
 }
 
 }  // namespace stream_transport

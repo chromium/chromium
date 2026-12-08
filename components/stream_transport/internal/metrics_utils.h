@@ -66,7 +66,7 @@ inline void RecordDownstreamPayloadDropped(DownstreamPayloadDropReason reason) {
 }
 
 // Command variant of a downstream control payload delivered to
-// `ControlTransportHandler::OnMessage()`. Values 1-4 mirror the
+// `ControlTransportHandler::OnMessage()`. Values 1-6 mirror the
 // `ControlCommand` proto oneof field numbers, with `kUnspecified` used for
 // unset, unrecognized, or unparsable payloads. These values are persisted to
 // logs. Entries should not be renumbered and numeric values should never be
@@ -79,7 +79,9 @@ enum class DownstreamControlCommand {
   kCloseSession = 2,
   kStartSession = 3,
   kStartSessionAck = 4,
-  kMaxValue = kStartSessionAck,
+  kResendUpstream = 5,
+  kUpstreamUnavailable = 6,
+  kMaxValue = kUpstreamUnavailable,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/stream_transport/enums.xml:StreamTransportDownstreamControlCommand)
 
@@ -117,6 +119,70 @@ inline void RecordUpstreamReplayBufferSize(size_t entries, size_t bytes) {
                                base::saturated_cast<int>(entries));
   base::UmaHistogramCounts10M("StreamTransport.UpstreamReplay.BufferBytes",
                               base::saturated_cast<int>(bytes));
+}
+
+// Type of item dispatched in response to a downstream `ResendUpstream` command.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(UpstreamReplayItemType)
+enum class UpstreamReplayItemType {
+  kResend = 0,
+  kTombstone = 1,
+  kMaxValue = kTombstone,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/stream_transport/enums.xml:StreamTransportUpstreamReplayItemType)
+
+inline void RecordUpstreamReplayItemDispatched(UpstreamReplayItemType type) {
+  base::UmaHistogramEnumeration("StreamTransport.UpstreamReplay.DispatchedItem",
+                                type);
+}
+
+// Reason attached to a dispatched `ControlCommand.upstream_unavailable`
+// tombstone. Values mirror `ControlCommand::UpstreamUnavailable::Reason`.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(UpstreamReplayTombstoneReason)
+enum class UpstreamReplayTombstoneReason {
+  kUnspecified = 0,
+  kEvicted = 1,
+  kOversized = 2,
+  kNotBuffered = 3,
+  kReplayDisabled = 4,
+  kMaxValue = kReplayDisabled,
+};
+// LINT.ThenChange(
+//     //components/stream_transport/internal/proto/transport_messages.proto,
+//     //tools/metrics/histograms/metadata/stream_transport/enums.xml:StreamTransportUpstreamReplayTombstoneReason
+// )
+
+inline void RecordUpstreamReplayTombstoneReason(
+    UpstreamReplayTombstoneReason reason) {
+  base::UmaHistogramEnumeration(
+      "StreamTransport.UpstreamReplay.TombstoneReason", reason);
+}
+
+inline void RecordUpstreamReplayRequestCounts(size_t resends,
+                                              size_t tombstones) {
+  base::UmaHistogramCounts1000(
+      "StreamTransport.UpstreamReplay.ResendsPerRequest",
+      base::saturated_cast<int>(resends));
+  base::UmaHistogramCounts1000(
+      "StreamTransport.UpstreamReplay.TombstonesPerRequest",
+      base::saturated_cast<int>(tombstones));
+}
+
+inline void RecordUpstreamReplayResendQueueTruncated(bool truncated) {
+  base::UmaHistogramBoolean(
+      "StreamTransport.UpstreamReplay.ResendQueueTruncated", truncated);
+}
+
+inline void RecordUpstreamReplayResendHttpStatus(int http_status_code) {
+  if (http_status_code > 0) {
+    base::UmaHistogramSparse("StreamTransport.UpstreamReplay.ResendHttpStatus",
+                             http_status_code);
+  }
 }
 
 // Tracks and records telemetry metrics for an in-flight upstream request.
