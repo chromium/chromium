@@ -1634,8 +1634,9 @@ static const EditorInternalCommand* InternalCommand(
        EnabledInEditableText, StateNone, ValueStateOrNull, kNotTextInsertion,
        CanNotExecuteWhenDisabled},
       {EditingCommandType::kHiliteColor, StyleCommands::ExecuteBackColor,
-       Supported, EnabledInRichlyEditableText, StateNone, ValueStateOrNull,
-       kNotTextInsertion, CanNotExecuteWhenDisabled},
+       Supported, EnabledInRichlyEditableText, StateNone,
+       StyleCommands::ValueBackColor, kNotTextInsertion,
+       CanNotExecuteWhenDisabled},
       {EditingCommandType::kIgnoreSpelling, ExecuteIgnoreSpelling,
        SupportedFromMenuOrKeyBinding, EnabledInEditableText, StateNone,
        ValueStateOrNull, kNotTextInsertion, CanNotExecuteWhenDisabled},
@@ -2054,6 +2055,21 @@ static const EditorInternalCommand* InternalCommand(
       EditingCommandTypeFromCommandName(command_name);
   if (command_type == EditingCommandType::kInvalid) {
     return nullptr;
+  }
+
+  // Old behavior when the kill switch is off: always returns "".
+  if (command_type == EditingCommandType::kHiliteColor &&
+      !RuntimeEnabledFeatures::HiliteColorQueryCommandValueEnabled()) {
+    static const EditorInternalCommand kHiliteColorCommand = {
+        EditingCommandType::kHiliteColor,
+        StyleCommands::ExecuteBackColor,
+        Supported,
+        EnabledInRichlyEditableText,
+        StateNone,
+        ValueStateOrNull,
+        kNotTextInsertion,
+        CanNotExecuteWhenDisabled};
+    return &kHiliteColorCommand;
   }
 
   int command_index = static_cast<int>(command_type) - 1;
