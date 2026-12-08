@@ -423,6 +423,10 @@ omnibox-popup-contextual-entrypoint {
   width: var(--cr-searchbox-icon-size-in-searchbox, 16px);
 }
 
+:host([unbounded-supported_]) #debugButton {
+  background-color: var(--google-green-500);
+}
+
 #dogfoodFeedbackButton {
   -webkit-mask-image: url(//resources/cr_components/searchbox/icons/dogfood.svg);
 }
