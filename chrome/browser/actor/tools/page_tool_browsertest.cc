@@ -120,11 +120,16 @@ INSTANTIATE_TEST_SUITE_P(All, ActorPageToolMagicCursorTest, testing::Bool());
 class ActorPageToolTimeoutBrowserTest : public ActorPageToolBrowserTest {
  public:
   ActorPageToolTimeoutBrowserTest() {
+#if defined(ADDRESS_SANITIZER) || defined(MEMORY_SANITIZER)
+    constexpr char kTimeout[] = "5s";
+#else
+    constexpr char kTimeout[] = "2s";
+#endif
     feature_list_.InitWithFeaturesAndParameters(
         /*enabled_features=*/
         {{features::kGlicActor, {}},
          {features::kGlicActorPolicyControlExemption, {}},
-         {kActorPageToolTimeout, {{kActorPageToolTimeoutParam.name, "2s"}}},
+         {kActorPageToolTimeout, {{kActorPageToolTimeoutParam.name, kTimeout}}},
          {features::kGlicActorIncrementalTyping,
           {{"glic-actor-long-text-paste-threshold", "1000000000"},
            {"glic-actor-incremental-typing-long-text-threshold",
@@ -138,20 +143,14 @@ class ActorPageToolTimeoutBrowserTest : public ActorPageToolBrowserTest {
 
 // Type so much text that a timeout occurs. Then, try again typing a single
 // character, which should succeed.
-// TODO(crbug.com/475288640): Fix and re-enable test.
-#if defined(ADDRESS_SANITIZER) || defined(MEMORY_SANITIZER)
-#define MAYBE_Timeout DISABLED_Timeout
-#else
-#define MAYBE_Timeout Timeout
-#endif
-IN_PROC_BROWSER_TEST_F(ActorPageToolTimeoutBrowserTest, MAYBE_Timeout) {
+IN_PROC_BROWSER_TEST_F(ActorPageToolTimeoutBrowserTest, Timeout) {
   const GURL url = embedded_https_test_server().GetURL(
       "example.com", "/actor/cancel_typing.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
 
-  // Create a very long string (512KB) to type. This should take much longer
-  // than the 2 sec timeout and ensure the test doesn't pass without the fix.
-  std::string long_string(512 * 1024, 'a');
+  // With incremental typing (50ms per char), 500 chars takes ~25s — well past
+  // the timeout — without stalling the renderer main thread under MSAN/ASAN.
+  std::string long_string(500, 'a');
 
   std::optional<int> input_id = GetDOMNodeId(*main_frame(), "#input");
   ASSERT_TRUE(input_id);
