@@ -377,12 +377,13 @@ class CORE_EXPORT ContentSecurityPolicy final
   void ReportReportOnlyInMeta(const String&);
   void ReportMetaOutsideHead(const String&);
 
-  // If a frame is passed in, the report will be sent using it as a context. If
-  // no frame is passed in, the report will be sent via this object's
-  // |m_executionContext| (or dropped on the floor if no such context is
-  // available).
-  // If |sourceLocation| is not set, the source location will be the context's
-  // current location.
+  // If a frame is passed in (for 'frame-ancestors' violations), the report will
+  // be sent using that ancestor frame's context while omitting global-specific
+  // fields (referrer, status code, and source location). If no frame is passed
+  // in, the report will be sent via this object's `delegate_` (or dropped if
+  // none is bound), and if `source_location` is not set, the source location
+  // will fall back to `delegate_`'s current location.
+  //
   // If an inspector issue is reported, and |issue_id| is present, it will be
   // reported on the issue. This is useful to provide a link from the
   // JavaScript TypeError to the inspector issue in the DevTools front-end.

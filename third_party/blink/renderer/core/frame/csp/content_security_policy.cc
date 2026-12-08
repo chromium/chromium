@@ -1311,27 +1311,39 @@ SourceLocation* GatherSecurityPolicyViolationEventData(
           : V8SecurityPolicyViolationEventDisposition::Enum::kReport);
   init->setStatusCode(0);
 
-  // See https://w3c.github.io/webappsec-csp/#create-violation-for-global.
-  // Step 3. If global is a Window object, set violation’s referrer to global’s
-  // document's referrer. [spec text]
-  String referrer = delegate->GetDocumentReferrer();
-  if (referrer)
-    init->setReferrer(referrer);
+  // See https://w3c.github.io/webappsec-csp/#create-violation-for-global and
+  // https://w3c.github.io/webappsec-csp/#frame-ancestors-navigation-response.
+  //
+  // For 'frame-ancestors', the violation object is created with a null global,
+  // whereas `delegate` belongs to the disallowed ancestor frame rather than the
+  // navigated document. Do not populate global-specific fields from `delegate`.
+  if (effective_type != CSPDirectiveName::FrameAncestors) {
+    // Step 3. If global is a Window object, set violation’s referrer to
+    // global’s document's referrer. [spec text]
+    String referrer = delegate->GetDocumentReferrer();
+    if (referrer) {
+      init->setReferrer(referrer);
+    }
 
-  // Step 4. Set violation’s status to the HTTP status code for the resource
-  // associated with violation’s global object. [spec text]
-  std::optional<uint16_t> status_code = delegate->GetStatusCode();
-  if (status_code)
-    init->setStatusCode(*status_code);
+    // Step 4. Set violation’s status to the HTTP status code for the resource
+    // associated with violation’s global object. [spec text]
+    std::optional<uint16_t> status_code = delegate->GetStatusCode();
+    if (status_code) {
+      init->setStatusCode(*status_code);
+    }
 
-  // If no source location is provided, use the source location from the
-  // |delegate|.
-  // Step 2. If the user agent is currently executing script, and can extract a
-  // source file’s URL, line number, and column number from the global, set
-  // violation’s source file, line number, and column number accordingly.
-  // [spec text]
-  if (!source_location)
-    source_location = delegate->GetSourceLocation();
+    // If no source location is provided, use the source location from the
+    // `delegate`.
+    // Step 2. If the user agent is currently executing script, and can extract
+    // a source file’s URL, line number, and column number from the global, set
+    // violation’s source file, line number, and column number accordingly.
+    // [spec text]
+    if (!source_location) {
+      source_location = delegate->GetSourceLocation();
+    }
+  } else {
+    source_location = nullptr;
+  }
   if (source_location && source_location->LineNumber()) {
     KURL source_url = KURL(source_location->Url());
     // The source file might be a script loaded from a redirect. Web browser

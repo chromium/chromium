@@ -32,6 +32,7 @@
 #include "third_party/blink/renderer/core/loader/ping_loader.h"
 
 #include "base/feature_list.h"
+#include "services/network/public/mojom/referrer_policy.mojom-blink.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
 #include "third_party/blink/public/platform/web_url_request.h"
@@ -56,6 +57,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/network/encoded_form_data.h"
 #include "third_party/blink/renderer/platform/network/parsed_content_type.h"
+#include "third_party/blink/renderer/platform/weborigin/referrer.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
@@ -166,9 +168,12 @@ void PingLoader::SendViolationReport(ExecutionContext* execution_context,
 
   // For frame-ancestors violations, execution_context->GetSecurityOrigin() is
   // the origin of the embedding frame, while violations should be sent by the
-  // (blocked) embedded frame.
+  // (blocked) embedded frame. Avoid leaking the embedding frame's origin or
+  // URL via Origin / Referer headers.
   if (is_frame_ancestors_violation) {
     request.SetRequestorOrigin(SecurityOrigin::CreateUniqueOpaque());
+    request.SetReferrerString(Referrer::NoReferrer());
+    request.SetReferrerPolicy(network::mojom::ReferrerPolicy::kNever);
   } else {
     request.SetRequestorOrigin(execution_context->GetSecurityOrigin());
   }
