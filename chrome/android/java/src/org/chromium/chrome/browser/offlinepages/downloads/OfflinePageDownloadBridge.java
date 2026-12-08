@@ -47,26 +47,6 @@ import org.chromium.content_public.browser.LoadUrlParams;
 @JNINamespace("offline_pages::android")
 @NullMarked
 public class OfflinePageDownloadBridge {
-    private static @Nullable OfflinePageDownloadBridge sInstance;
-    private static boolean sIsTesting;
-
-    /**
-     * @return An {@link OfflinePageDownloadBridge} instance singleton. If one is not available this
-     *     will create a new one.
-     */
-    public static OfflinePageDownloadBridge getInstance() {
-        if (sInstance == null) {
-            sInstance = new OfflinePageDownloadBridge();
-        }
-        return sInstance;
-    }
-
-    private OfflinePageDownloadBridge() {
-        if (!sIsTesting) {
-            OfflinePageDownloadBridgeJni.get().init();
-        }
-    }
-
     /**
      * 'Opens' the offline page identified by the given URL and offlineId by navigating to the saved
      * local snapshot. No automatic redirection is happening based on the connection status. If the
@@ -191,15 +171,6 @@ public class OfflinePageDownloadBridge {
                 .onDownloadStarted();
     }
 
-    /**
-     * Method to ensure that the bridge is created for tests without calling the native portion of
-     * initialization.
-     * @param isTesting flag indicating whether the constructor will initialize native code.
-     */
-    static void setIsTesting(boolean isTesting) {
-        sIsTesting = isTesting;
-    }
-
     private static @Nullable ComponentName getComponentName() {
         if (!ApplicationStatus.hasVisibleActivities()) return null;
 
@@ -213,8 +184,6 @@ public class OfflinePageDownloadBridge {
 
     @NativeMethods
     interface Natives {
-        void init();
-
         void startDownload(Tab tab, @JniType("std::string") String origin, boolean fromAppMenu);
     }
 }

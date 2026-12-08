@@ -17,7 +17,6 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/uuid.h"
-#include "chrome/browser/android/profile_key_util.h"  // nogncheck crbug.com/40147906
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/download/android/download_controller_base.h"
 #include "chrome/browser/download/android/download_dialog_utils.h"
@@ -348,10 +347,10 @@ static void JNI_OfflinePageDownloadBridge_StartDownload(
                      origin));
 }
 
-static void JNI_OfflinePageDownloadBridge_Init(JNIEnv* env) {
-  ProfileKey* key = ::android::GetLastUsedRegularProfileKey();
+// static
+void OfflinePageDownloadBridge::EnsureInitialized(ProfileKey* profile_key) {
   FullBrowserTransitionManager::Get()->RegisterCallbackOnProfileCreation(
-      key, base::BindOnce(&InitializeBackendOnProfileCreated));
+      profile_key, base::BindOnce(&InitializeBackendOnProfileCreated));
 }
 
 // static

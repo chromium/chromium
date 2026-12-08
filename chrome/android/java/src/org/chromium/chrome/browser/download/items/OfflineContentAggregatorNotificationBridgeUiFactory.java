@@ -9,7 +9,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.download.DownloadManagerService;
 import org.chromium.chrome.browser.download.DownloadNotifier;
-import org.chromium.chrome.browser.offlinepages.downloads.OfflinePageDownloadBridge;
 import org.chromium.components.offline_items_collection.OfflineContentProvider;
 
 /**
@@ -30,7 +29,6 @@ public class OfflineContentAggregatorNotificationBridgeUiFactory {
             OfflineContentProvider provider = OfflineContentAggregatorFactory.get();
             DownloadNotifier ui =
                     DownloadManagerService.getDownloadManagerService().getDownloadNotifier();
-            OfflinePageDownloadBridge.getInstance();
             sBridgeUi = new OfflineContentAggregatorNotificationBridgeUi(provider, ui);
         }
 

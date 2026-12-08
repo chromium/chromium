@@ -7,6 +7,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
 #include "chrome/browser/android/profile_key_util.h"
+#include "chrome/browser/offline_pages/android/downloads/offline_page_download_bridge.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "components/offline_items_collection/core/android/offline_content_aggregator_bridge.h"
@@ -24,6 +25,8 @@ JNI_OfflineContentAggregatorFactory_GetOfflineContentAggregator(JNIEnv* env) {
   CHECK(profile_key, base::NotFatalUntil::M161);
   offline_items_collection::OfflineContentAggregator* aggregator =
       OfflineContentAggregatorFactory::GetInstance()->GetForKey(profile_key);
+  offline_pages::android::OfflinePageDownloadBridge::EnsureInitialized(
+      profile_key);
   return offline_items_collection::android::OfflineContentAggregatorBridge::
       GetBridgeForOfflineContentAggregator(aggregator);
 }

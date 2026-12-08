@@ -36,6 +36,7 @@ import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.components.offline_items_collection.OfflineItem;
 import org.chromium.components.offlinepages.DeletePageResult;
 import org.chromium.components.offlinepages.SavePageResult;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -396,6 +397,17 @@ public class OfflinePageBridgeTest {
 
         List<OfflinePageItem> pages = OfflineTestUtil.getAllPages();
         Assert.assertEquals(originString, pages.get(0).getRequestOrigin());
+
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    for (OfflineItem item : OfflineTestUtil.getOfflineItems()) {
+                        if (item.url != null && mTestUrl.equals(item.url.getSpec())) {
+                            return true;
+                        }
+                    }
+                    return false;
+                },
+                "Downloaded offline page was not exposed by OfflineContentAggregator.");
     }
 
     @Test
