@@ -25,6 +25,8 @@
 #include "components/autofill/core/common/unique_ids.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 namespace {
@@ -59,6 +61,12 @@ class OtpTargetFieldIdentifierTest
                                          .host_frame = host_frame,
                                          .value = user_typed ? u"123" : u""});
     }
+    return AddForm(manager, form_description, user_typed);
+  }
+
+  FormData AddForm(TestBrowserAutofillManager& manager,
+                   const test::FormDescription& form_description,
+                   bool user_typed = false) {
     FormData form = test::GetFormData(form_description);
     auto form_structure = std::make_unique<FormStructure>(form);
     test_api(*form_structure)
@@ -273,6 +281,56 @@ TEST_F(OtpTargetFieldIdentifierTest, ChildFrameLifecycleAndRegistration) {
   EXPECT_FALSE(identifier.AnyOtpFieldContainsTypedInput());
   EXPECT_FALSE(identifier.GetTarget().has_value());
   EXPECT_THAT(identifier.GetEligibleTargets(), IsEmpty());
+}
+
+// Verifies that in a stitched form containing both a cross-site `ONE_TIME_CODE`
+// field and a same-site `ONE_TIME_CODE` field, `GetEligibleTargets()` and
+// `GetTarget()` include only the same-site field and treat focus on the
+// cross-site field as non-OTP focus.
+TEST_F(OtpTargetFieldIdentifierTest,
+       StitchedFormWithCrossSiteAndSameSiteOtpFields) {
+  OtpTargetFieldIdentifier identifier;
+  identifier.RegisterManager(autofill_manager(0));
+  identifier.RegisterManager(autofill_manager(1));
+
+  const FormData form = AddForm(
+      autofill_manager(0),
+      test::FormDescription{
+          .fields =
+              {
+                  {.server_type = ONE_TIME_CODE,
+                   .host_frame = autofill_driver(1).GetFrameToken(),
+                   .origin =
+                       url::Origin::Create(GURL("https://attacker.test"))},
+                  {.server_type = ONE_TIME_CODE,
+                   .host_frame = autofill_driver(0).GetFrameToken(),
+                   .origin =
+                       url::Origin::Create(GURL("https://sub.example.test"))},
+              },
+          .host_frame = autofill_driver(0).GetFrameToken(),
+          .main_frame_origin =
+              url::Origin::Create(GURL("https://example.test")),
+      });
+  const FieldGlobalId cross_site_field_id = form.fields()[0].global_id();
+  const FieldGlobalId same_site_field_id = form.fields()[1].global_id();
+
+  EXPECT_THAT(identifier.GetEligibleTargets(),
+              ElementsAre(Field(&OtpTarget::field, same_site_field_id)));
+  ASSERT_TRUE(identifier.GetTarget().has_value());
+  EXPECT_EQ(identifier.GetTarget()->field, same_site_field_id);
+
+  // Focus on the cross-site `ONE_TIME_CODE` field counts as non-OTP focus.
+  identifier.OnFocusChanged(autofill_driver(0).GetFrameToken(),
+                            form.global_id(), cross_site_field_id);
+  EXPECT_FALSE(identifier.GetTarget().has_value());
+  EXPECT_TRUE(identifier.HasNonOtpFocusAnywhere());
+
+  // Focus on the same-site `ONE_TIME_CODE` field resolves to that field.
+  identifier.OnFocusChanged(autofill_driver(0).GetFrameToken(),
+                            form.global_id(), same_site_field_id);
+  ASSERT_TRUE(identifier.GetTarget().has_value());
+  EXPECT_EQ(identifier.GetTarget()->field, same_site_field_id);
+  EXPECT_FALSE(identifier.HasNonOtpFocusAnywhere());
 }
 
 }  // namespace

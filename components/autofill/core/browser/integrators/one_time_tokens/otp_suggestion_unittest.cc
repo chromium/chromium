@@ -9,6 +9,8 @@
 #include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
 #include "components/autofill/core/common/autofill_test_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 using ::autofill::test::FormDescription;
 using ::autofill::test::GetHeuristicTypes;
@@ -38,6 +40,45 @@ class OtpSuggestionTest : public testing::Test {
 
   FieldGlobalId field_id(size_t idx) {
     return form_structure_->fields()[idx]->global_id();
+  }
+
+  std::unique_ptr<FormStructure> CreateStitchedFormWithCrossOriginOtpField() {
+    const url::Origin main_origin =
+        url::Origin::Create(GURL("https://example.com"));
+    const url::Origin cross_origin =
+        url::Origin::Create(GURL("https://attacker.com"));
+    FormDescription form_description = {
+        .fields =
+            {
+                {.server_type = ONE_TIME_CODE,
+                 .is_focusable = true,
+                 .name = u"digit1",
+                 .origin = main_origin},
+                {.server_type = ONE_TIME_CODE,
+                 .is_focusable = true,
+                 .name = u"digit2",
+                 .origin = main_origin},
+                {.server_type = ONE_TIME_CODE,
+                 .is_focusable = true,
+                 .name = u"digit3",
+                 .origin = main_origin},
+                {.server_type = ONE_TIME_CODE,
+                 .is_focusable = true,
+                 .name = u"digit4",
+                 .origin = main_origin},
+                {.server_type = ONE_TIME_CODE,
+                 .is_focusable = true,
+                 .name = u"attacker_otp",
+                 .origin = cross_origin},
+            },
+        .main_frame_origin = main_origin,
+    };
+    auto form_structure =
+        std::make_unique<FormStructure>(test::GetFormData(form_description));
+    test_api(*form_structure)
+        .SetFieldTypes(GetHeuristicTypes(form_description),
+                       GetServerTypes(form_description));
+    return form_structure;
   }
 
  protected:
@@ -117,11 +158,10 @@ TEST_F(OtpSuggestionTest, TriggerFieldIsNotOtpFieldAnymore) {
   EXPECT_EQ(fill_data.at(field_id(4)), u"1234");
 }
 
-// If a form contains visible OTP digit fields AND a hidden OTP field,
-// the hidden field is counted as an OTP field in the current implementation.
-// When filling is triggered from the second field, the OTP value is shifted by
-// one field, resulting in the first digit being duplicated in the second box.
-TEST_F(OtpSuggestionTest, DuplicateFirstDigitWithHiddenField) {
+// If a form contains visible OTP digit fields and an unfocusable OTP field,
+// the unfocusable field is excluded from `CreateFillDataForOtpSuggestion`.
+// The OTP value is split char-by-char across the focusable fields.
+TEST_F(OtpSuggestionTest, UnfocusableOtpFieldExcludedFromSplitting) {
   FormDescription form_description = {.fields = {
                                           {.server_type = ONE_TIME_CODE,
                                            .is_focusable = true,
@@ -164,15 +204,93 @@ TEST_F(OtpSuggestionTest, DuplicateFirstDigitWithHiddenField) {
       CreateFillDataForOtpSuggestion(*form_structure, trigger_field, u"123456");
 
   EXPECT_EQ(fill_data.size(), 6u);
-  // First digit is empty.
+  EXPECT_EQ(fill_data.at(form_structure->fields()[0]->global_id()), u"1");
+  EXPECT_EQ(fill_data.at(form_structure->fields()[1]->global_id()), u"2");
+  EXPECT_EQ(fill_data.at(form_structure->fields()[2]->global_id()), u"3");
+  EXPECT_EQ(fill_data.at(form_structure->fields()[3]->global_id()), u"4");
+  EXPECT_EQ(fill_data.at(form_structure->fields()[4]->global_id()), u"5");
+  EXPECT_EQ(fill_data.at(form_structure->fields()[5]->global_id()), u"6");
+  EXPECT_FALSE(fill_data.contains(form_structure->fields()[6]->global_id()));
+}
+
+// If a stitched form contains same-origin OTP digit fields and a cross-origin
+// iframe OTP field, the cross-origin field is excluded from
+// `CreateFillDataForOtpSuggestion`. The OTP value is split char-by-char only
+// across the same-origin fields.
+TEST_F(OtpSuggestionTest, CrossOriginIframeOtpFieldExcludedFromSplitting) {
+  std::unique_ptr<FormStructure> form_structure =
+      CreateStitchedFormWithCrossOriginOtpField();
+
+  OtpFillData fill_data = CreateFillDataForOtpSuggestion(
+      *form_structure, *form_structure->fields()[0], u"1234");
+
+  EXPECT_EQ(fill_data.size(), 4u);
+  EXPECT_EQ(fill_data.at(form_structure->fields()[0]->global_id()), u"1");
+  EXPECT_EQ(fill_data.at(form_structure->fields()[1]->global_id()), u"2");
+  EXPECT_EQ(fill_data.at(form_structure->fields()[2]->global_id()), u"3");
+  EXPECT_EQ(fill_data.at(form_structure->fields()[3]->global_id()), u"4");
+  EXPECT_FALSE(fill_data.contains(form_structure->fields()[4]->global_id()));
+}
+
+// A 5-character OTP on 4 same-origin fields + 1 cross-origin field is longer
+// than the eligible field count, so it fills the whole value into the
+// triggering field rather than leaking the 5th character into the cross-origin
+// field.
+TEST_F(OtpSuggestionTest,
+       CrossOriginIframeOtpFieldExcludedWhenOtpLongerThanEligibleFields) {
+  std::unique_ptr<FormStructure> form_structure =
+      CreateStitchedFormWithCrossOriginOtpField();
+
+  OtpFillData fill_data = CreateFillDataForOtpSuggestion(
+      *form_structure, *form_structure->fields()[0], u"12345");
+
+  EXPECT_EQ(fill_data.size(), 1u);
+  EXPECT_EQ(fill_data.at(form_structure->fields()[0]->global_id()), u"12345");
+  EXPECT_FALSE(fill_data.contains(form_structure->fields()[4]->global_id()));
+}
+
+// If a form contains text OTP digit fields and a password field classified as
+// `ONE_TIME_CODE`, the password field is excluded from
+// `CreateFillDataForOtpSuggestion`.
+TEST_F(OtpSuggestionTest, PasswordOtpFieldExcludedFromSplitting) {
+  FormDescription form_description = {
+      .fields = {
+          {.server_type = ONE_TIME_CODE,
+           .is_focusable = true,
+           .name = u"pw",
+           .form_control_type = FormControlType::kInputPassword},
+          {.server_type = ONE_TIME_CODE,
+           .is_focusable = true,
+           .name = u"digit1",
+           .form_control_type = FormControlType::kInputText},
+          {.server_type = ONE_TIME_CODE,
+           .is_focusable = true,
+           .name = u"digit2",
+           .form_control_type = FormControlType::kInputText},
+          {.server_type = ONE_TIME_CODE,
+           .is_focusable = true,
+           .name = u"digit3",
+           .form_control_type = FormControlType::kInputText},
+          {.server_type = ONE_TIME_CODE,
+           .is_focusable = true,
+           .name = u"digit4",
+           .form_control_type = FormControlType::kInputText},
+      }};
+  FormData form = test::GetFormData(form_description);
+  auto form_structure = std::make_unique<FormStructure>(form);
+  test_api(*form_structure)
+      .SetFieldTypes(GetHeuristicTypes(form_description),
+                     GetServerTypes(form_description));
+
+  OtpFillData fill_data = CreateFillDataForOtpSuggestion(
+      *form_structure, *form_structure->fields()[1], u"1234");
+
+  EXPECT_EQ(fill_data.size(), 4u);
   EXPECT_FALSE(fill_data.contains(form_structure->fields()[0]->global_id()));
   EXPECT_EQ(fill_data.at(form_structure->fields()[1]->global_id()), u"1");
   EXPECT_EQ(fill_data.at(form_structure->fields()[2]->global_id()), u"2");
   EXPECT_EQ(fill_data.at(form_structure->fields()[3]->global_id()), u"3");
   EXPECT_EQ(fill_data.at(form_structure->fields()[4]->global_id()), u"4");
-  EXPECT_EQ(fill_data.at(form_structure->fields()[5]->global_id()), u"5");
-  // Last digit is inserted into the hidden field.
-  EXPECT_EQ(fill_data.at(form_structure->fields()[6]->global_id()), u"6");
 }
 
 }  // namespace autofill

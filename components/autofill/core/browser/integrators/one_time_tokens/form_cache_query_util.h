@@ -27,9 +27,9 @@ struct OtpTarget;
 bool IsActiveNonEmbeddedDriver(const AutofillDriver& driver);
 
 // Finds `field_id` in `manager`'s form cache (using `form_id` if provided) and
-// returns the `AutofillManager::FormAndField` if it is an eligible OTP field in
-// an OTP form and both `manager`'s frame and the field's host frame are active
-// and non-embedded, or `{nullptr, nullptr}` otherwise.
+// returns the `AutofillManager::FormAndField` if it is an eligible OTP field
+// and both `manager`'s frame and the field's host frame are active and
+// non-embedded, or `{nullptr, nullptr}` otherwise.
 AutofillManager::FormAndField FindOtpField(AutofillManager& manager,
                                            std::optional<FormGlobalId> form_id,
                                            FieldGlobalId field_id);
@@ -39,10 +39,10 @@ AutofillManager::FormAndField FindOtpField(AutofillManager& manager,
 // `{nullptr, nullptr}` if none exists.
 AutofillManager::FormAndField FirstEligibleOtpField(AutofillManager& manager);
 
-// Returns true if `manager`'s frame is active and non-embedded and any OTP
-// field hosted in an active, non-embedded frame within `manager`'s cached OTP
-// forms already contains non-empty user-typed input (`FieldModifier::kUser` and
-// a non-empty value).
+// Returns true if `manager`'s frame is active and non-embedded and any
+// eligible OTP field hosted in an active, non-embedded frame within `manager`'s
+// cached forms already contains non-empty user-typed input
+// (`FieldModifier::kUser` and a non-empty value).
 bool AnyOtpFieldContainsTypedInput(AutofillManager& manager);
 
 // Returns true if `manager` has at least one cached OTP form.

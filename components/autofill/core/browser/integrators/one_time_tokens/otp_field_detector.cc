@@ -4,7 +4,7 @@
 
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_field_detector.h"
 
-#include <memory>
+#include <algorithm>
 #include <utility>
 
 #include "base/callback_list.h"
@@ -60,23 +60,8 @@ bool OtpFieldDetector::IsOtpField(const FormStructure& form,
 
 // static
 bool OtpFieldDetector::IsOtpForm(const FormStructure& form) {
-  bool has_otp_field = false;
-  for (const std::unique_ptr<AutofillField>& f : form.fields()) {
-    if (!f->Type().GetTypes().contains(ONE_TIME_CODE)) {
-      continue;
-    }
-    if (!IsSameDomainOrHostAsMainFrame(form, *f)) {
-      // TODO(crbug.com/441433533): Consider making this less strict by
-      // introducing a field-level check in the manager instead of dropping
-      // the entire form.
-      return false;
-    }
-    if (!has_otp_field && IsOtpField(form, *f)) {
-      has_otp_field = true;
-    }
-  }
-
-  return has_otp_field;
+  return std::ranges::any_of(
+      form.fields(), [&](const auto& f) { return IsOtpField(form, *f); });
 }
 
 OtpFieldDetector::OtpFieldDetector(AutofillClient* client) {

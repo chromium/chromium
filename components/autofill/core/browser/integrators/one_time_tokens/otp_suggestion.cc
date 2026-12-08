@@ -12,9 +12,9 @@
 #include <vector>
 
 #include "components/autofill/core/browser/autofill_field.h"
-#include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
+#include "components/autofill/core/browser/integrators/one_time_tokens/otp_field_detector.h"
 #include "components/autofill/core/common/unique_ids.h"
 
 namespace autofill {
@@ -25,18 +25,20 @@ OtpFillData CreateFillDataForOtpSuggestion(const FormStructure& form,
   // Extract a list of all OTP fields in the form, sorted in form order.
   std::vector<FieldGlobalId> otp_field_ids;
   for (const auto& field : form.fields()) {
-    if (field->Type().GetTypes().contains(ONE_TIME_CODE)) {
+    if (OtpFieldDetector::IsOtpField(form, *field)) {
       otp_field_ids.push_back(field->global_id());
     }
   }
 
   const FieldGlobalId& field_id = trigger_field.global_id();
 
-  // Check if the triggering field is not classified as OTP field anymore.
+  // If `trigger_field` is not among the eligible OTP fields (e.g., the form
+  // changed between suggestion generation and filling, or a caller such as
+  // Actor selected a field that Autofill does not classify as an eligible OTP
+  // field), fall back to filling the entire OTP into `trigger_field`. Callers
+  // are responsible for validating that `trigger_field` is allowed to be
+  // filled.
   if (!std::ranges::contains(otp_field_ids, field_id)) {
-    // The only way this could happen is if the form has changed between the
-    // field focus and the filling moment. Fill into the current field, since
-    // the user requested that and otherwise it would be weird.
     return {{field_id, otp_value}};
   }
 

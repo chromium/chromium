@@ -73,10 +73,9 @@ void OtpManagerLegacyImpl::GetOtpSuggestions(
     const FormStructure& form,
     const FormFieldData& field,
     OtpManagerLegacyImpl::GetOtpSuggestionsCallback callback) {
-  // Reject ineligible fields, inactive/embedded contexts, or non-OTP forms.
+  // Reject ineligible fields or inactive/embedded contexts.
   if (!sms_otp_service_ || !IsActiveNonEmbeddedDriver(owner_->driver()) ||
-      !OtpFieldDetector::IsOtpField(form, field) ||
-      !OtpFieldDetector::IsOtpForm(form)) {
+      !OtpFieldDetector::IsOtpField(form, field)) {
     std::move(callback).Run({});
     return;
   }

@@ -90,9 +90,6 @@ std::vector<OtpTarget> OtpTargetFieldIdentifier::GetEligibleTargets() const {
       continue;
     }
     manager->ForEachCachedForm([&](const FormStructure& form) {
-      if (!OtpFieldDetector::IsOtpForm(form)) {
-        return;
-      }
       for (const std::unique_ptr<AutofillField>& field : form.fields()) {
         if (OtpFieldDetector::IsOtpField(form, *field) &&
             IsFrameActive(field->host_frame())) {

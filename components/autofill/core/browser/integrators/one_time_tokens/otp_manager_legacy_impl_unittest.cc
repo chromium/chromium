@@ -882,22 +882,24 @@ TEST_F(OtpManagerLegacyImplTest,
   EXPECT_EQ(text_future.Get()[0].value(), otp.value());
 }
 
-// Tests that a cross-origin password `ONE_TIME_CODE` field injected alongside a
-// same-origin text `ONE_TIME_CODE` field blocks OTP retrieval and suggestions.
-TEST_F(OtpManagerLegacyImplTest,
-       CrossOriginPasswordOtpFieldWithSameOriginTextOtpFieldReturnsEmpty) {
+// Tests that a stitched form containing both a cross-origin iframe text OTP
+// field and a main-frame text OTP field allows OTP retrieval and suggestions
+// for the main-frame field, while rejecting suggestions for the iframe field.
+TEST_F(
+    OtpManagerLegacyImplTest,
+    CrossOriginIframeTextOtpFieldWithSameOriginTextOtpFieldReturnsOtpOnlyForSameOrigin) {
+  one_time_tokens::OneTimeToken otp(one_time_tokens::OneTimeTokenType::kSmsOtp,
+                                    kDefaultOtpValue, base::TimeTicks::Now());
   OtpManagerLegacyImpl otp_manager(autofill_manager(), &sms_otp_service_);
-
-  EXPECT_CALL(otp_phish_guard_delegate(), StartOtpPhishGuardCheck).Times(0);
 
   const FormStructure* form = AddForm({
       .fields =
           {
               {.server_type = ONE_TIME_CODE,
                .is_focusable = true,
-               .label = u"Cross-origin Password OTP",
+               .label = u"Iframe Text OTP",
                .name = u"attacker_otp",
-               .form_control_type = FormControlType::kInputPassword,
+               .form_control_type = FormControlType::kInputText,
                .origin = url::Origin::Create(GURL("https://attacker.test"))},
               {.server_type = ONE_TIME_CODE,
                .is_focusable = true,
@@ -910,7 +912,11 @@ TEST_F(OtpManagerLegacyImplTest,
   });
   ASSERT_TRUE(form);
   ASSERT_EQ(form->fields().size(), 2u);
+  EXPECT_EQ(sms_otp_service_.num_subscribers(), 1u);
+  sms_otp_service_.SimulateOtpArrived(otp);
 
+  // Cross-origin field returns empty without PhishGuard check.
+  EXPECT_CALL(otp_phish_guard_delegate(), StartOtpPhishGuardCheck).Times(0);
   base::test::TestFuture<std::vector<one_time_tokens::OneTimeToken>>
       cross_origin_future;
   otp_manager.GetOtpSuggestions(*form, *form->field(0),
@@ -918,13 +924,15 @@ TEST_F(OtpManagerLegacyImplTest,
   EXPECT_TRUE(cross_origin_future.IsReady());
   EXPECT_TRUE(cross_origin_future.Get().empty());
 
+  // Same-origin main-frame field returns OTP suggestion.
+  EXPECT_CALL(otp_phish_guard_delegate(), StartOtpPhishGuardCheck)
+      .WillOnce(RunOnceCallback<1>(kNotPhishing));
   base::test::TestFuture<std::vector<one_time_tokens::OneTimeToken>>
       same_origin_future;
   otp_manager.GetOtpSuggestions(*form, *form->field(1),
                                 same_origin_future.GetCallback());
-  EXPECT_TRUE(same_origin_future.IsReady());
-  EXPECT_TRUE(same_origin_future.Get().empty());
-  EXPECT_EQ(sms_otp_service_.num_subscribers(), 0u);
+  ASSERT_EQ(same_origin_future.Get().size(), 1u);
+  EXPECT_EQ(same_origin_future.Get()[0].value(), otp.value());
 }
 
 // Tests that `GetOtpSuggestions` returns empty suggestions if the trigger field

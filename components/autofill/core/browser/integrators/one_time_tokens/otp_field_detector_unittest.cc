@@ -708,8 +708,9 @@ TEST(OtpFieldDetectorIsOtpFormTest, MismatchedTldPlusOne) {
   EXPECT_FALSE(OtpFieldDetector::IsOtpForm(*form_structure));
 }
 
-// Tests that `IsOtpForm` returns false when multiple OTP fields are present and
-// at least one has a mismatched TLD+1 with the main frame.
+// Tests that `IsOtpForm` returns true when multiple OTP fields are present and
+// at least one is eligible on the same origin, even if another has a mismatched
+// TLD+1 with the main frame.
 TEST(OtpFieldDetectorIsOtpFormTest, MultipleOtpFieldsOneMismatched) {
   FormData form;
   form.set_main_frame_origin(url::Origin::Create(GURL("https://example.com")));
@@ -726,7 +727,11 @@ TEST(OtpFieldDetectorIsOtpFormTest, MultipleOtpFieldsOneMismatched) {
   form_structure.field(0)->SetTypeTo(AutofillType(ONE_TIME_CODE), std::nullopt);
   form_structure.field(1)->SetTypeTo(AutofillType(ONE_TIME_CODE), std::nullopt);
 
-  EXPECT_FALSE(OtpFieldDetector::IsOtpForm(form_structure));
+  EXPECT_TRUE(OtpFieldDetector::IsOtpForm(form_structure));
+  EXPECT_TRUE(
+      OtpFieldDetector::IsOtpField(form_structure, *form_structure.field(0)));
+  EXPECT_FALSE(
+      OtpFieldDetector::IsOtpField(form_structure, *form_structure.field(1)));
 }
 
 // Tests that `IsOtpForm` returns false when the only OTP field is a password
@@ -769,8 +774,8 @@ TEST(OtpFieldDetectorIsOtpFormTest, PasswordFieldAndTextOtpField) {
       OtpFieldDetector::IsOtpField(form_structure, *form_structure.field(1)));
 }
 
-// Tests that `IsOtpForm` returns false when a cross-origin password field with
-// `ONE_TIME_CODE` is present alongside a same-origin text OTP field.
+// Tests that `IsOtpForm` returns true when a cross-origin password field with
+// `ONE_TIME_CODE` is present alongside an eligible same-origin text OTP field.
 TEST(OtpFieldDetectorIsOtpFormTest,
      CrossOriginPasswordFieldAndSameOriginTextOtpField) {
   FormData form;
@@ -790,15 +795,16 @@ TEST(OtpFieldDetectorIsOtpFormTest,
   form_structure.field(0)->SetTypeTo(AutofillType(ONE_TIME_CODE), std::nullopt);
   form_structure.field(1)->SetTypeTo(AutofillType(ONE_TIME_CODE), std::nullopt);
 
-  EXPECT_FALSE(OtpFieldDetector::IsOtpForm(form_structure));
+  EXPECT_TRUE(OtpFieldDetector::IsOtpForm(form_structure));
   EXPECT_FALSE(
       OtpFieldDetector::IsOtpField(form_structure, *form_structure.field(0)));
   EXPECT_TRUE(
       OtpFieldDetector::IsOtpField(form_structure, *form_structure.field(1)));
 }
 
-// Tests that `IsOtpForm` returns false when a cross-origin unfocusable field
-// with `ONE_TIME_CODE` is present alongside a same-origin text OTP field.
+// Tests that `IsOtpForm` returns true when a cross-origin unfocusable field
+// with `ONE_TIME_CODE` is present alongside an eligible same-origin text OTP
+// field.
 TEST(OtpFieldDetectorIsOtpFormTest,
      CrossOriginUnfocusableFieldAndSameOriginTextOtpField) {
   FormData form;
@@ -818,7 +824,7 @@ TEST(OtpFieldDetectorIsOtpFormTest,
   form_structure.field(0)->SetTypeTo(AutofillType(ONE_TIME_CODE), std::nullopt);
   form_structure.field(1)->SetTypeTo(AutofillType(ONE_TIME_CODE), std::nullopt);
 
-  EXPECT_FALSE(OtpFieldDetector::IsOtpForm(form_structure));
+  EXPECT_TRUE(OtpFieldDetector::IsOtpForm(form_structure));
   EXPECT_FALSE(
       OtpFieldDetector::IsOtpField(form_structure, *form_structure.field(0)));
   EXPECT_TRUE(

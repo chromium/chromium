@@ -97,8 +97,7 @@ void OtpManagerImpl::GetOtpSuggestions(
     const FormFieldData& field,
     OtpManagerImpl::GetOtpSuggestionsCallback callback) {
   if (!sms_otp_service_ || !IsActiveNonEmbeddedDriver(owner_->driver()) ||
-      !OtpFieldDetector::IsOtpField(form, field) ||
-      !OtpFieldDetector::IsOtpForm(form)) {
+      !OtpFieldDetector::IsOtpField(form, field)) {
     std::move(callback).Run({});
     return;
   }

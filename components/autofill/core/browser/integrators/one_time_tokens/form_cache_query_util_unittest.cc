@@ -151,9 +151,47 @@ TEST_F(FormCacheQueryUtilTest, FindOtpField) {
               FieldsAre(form, form->field(1)));
 }
 
+// Verifies that stitched forms containing both a cross-site `ONE_TIME_CODE`
+// field and an eligible same-site `ONE_TIME_CODE` field are recognized by
+// `HasOtpForm()`, and that `FirstEligibleOtpField()`, `FindOtpField()`, and
+// `AnyOtpFieldContainsTypedInput()` only consider the same-site field.
+TEST_F(FormCacheQueryUtilTest, StitchedFormWithCrossSiteAndSameSiteOtpFields) {
+  FormStructure* stitched_form = AddForm({
+      .fields =
+          {
+              {.server_type = ONE_TIME_CODE,
+               .host_frame = autofill_driver().GetFrameToken(),
+               .origin = url::Origin::Create(GURL("https://other.test"))},
+              {.server_type = ONE_TIME_CODE,
+               .host_frame = autofill_driver().GetFrameToken(),
+               .origin = url::Origin::Create(GURL("https://sub.example.test"))},
+          },
+      .host_frame = autofill_driver().GetFrameToken(),
+      .main_frame_origin = main_origin_,
+  });
+
+  EXPECT_TRUE(HasOtpForm(autofill_manager()));
+  EXPECT_THAT(FirstEligibleOtpField(autofill_manager()),
+              FieldsAre(stitched_form, stitched_form->field(1)));
+  EXPECT_THAT(FindOtpField(autofill_manager(), stitched_form->global_id(),
+                           stitched_form->field(0)->global_id()),
+              FieldsAre(nullptr, nullptr));
+  EXPECT_THAT(FindOtpField(autofill_manager(), stitched_form->global_id(),
+                           stitched_form->field(1)->global_id()),
+              FieldsAre(stitched_form, stitched_form->field(1)));
+
+  stitched_form->field(0)->set_value(u"999");
+  stitched_form->field(0)->AddFieldModifier(FieldModifier::kUser);
+  EXPECT_FALSE(AnyOtpFieldContainsTypedInput(autofill_manager()));
+
+  stitched_form->field(1)->set_value(u"123");
+  stitched_form->field(1)->AddFieldModifier(FieldModifier::kUser);
+  EXPECT_TRUE(AnyOtpFieldContainsTypedInput(autofill_manager()));
+}
+
 // Verifies that `AnyOtpFieldContainsTypedInput()` only reports non-empty user
-// input typed into an eligible OTP field of an OTP form and ignores empty
-// fields, non-OTP fields, or non-OTP forms.
+// input typed into an eligible OTP field and ignores empty fields, non-OTP
+// fields, or ineligible forms.
 TEST_F(FormCacheQueryUtilTest, AnyOtpFieldContainsTypedInput) {
   FormStructure* cross_site_form =
       AddOtpForm(url::Origin::Create(GURL("https://other.test")));

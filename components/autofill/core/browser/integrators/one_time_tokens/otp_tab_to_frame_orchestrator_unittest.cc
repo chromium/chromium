@@ -158,6 +158,10 @@ class OtpTabToFrameOrchestratorTest
            .host_frame = autofill_driver().GetFrameToken(),
            .origin = url::Origin::Create(url)});
     }
+    return AddOtpForm(form_description);
+  }
+
+  const FormStructure& AddOtpForm(const FormDescription& form_description) {
     FormData form = test::GetFormData(form_description);
     FormGlobalId form_id = form.global_id();
     auto form_structure = std::make_unique<FormStructure>(form);
@@ -500,6 +504,56 @@ TEST_F(OtpTabToFrameOrchestratorTest,
       Contains(base::StrCat({"OTP field detected in web form.\nForm ID: ",
                              base::ToString(form.global_id()),
                              "\nHandled by OtpCoordinator.\n"})));
+}
+
+// Verifies that a stitched form containing both a cross-origin `ONE_TIME_CODE`
+// field and a same-origin `ONE_TIME_CODE` field still subscribes, serves
+// suggestions, and triggers proactively only on the same-origin field.
+TEST_F(OtpTabToFrameOrchestratorTest,
+       StitchedFormWithCrossOriginAndSameOriginOtpFields) {
+  const url::Origin main_origin = url::Origin::Create(GURL(kTestUrl));
+  const url::Origin cross_origin =
+      url::Origin::Create(GURL("https://attacker.test"));
+  const FormStructure& form = AddOtpForm(FormDescription{
+      .fields =
+          {
+              {.server_type = ONE_TIME_CODE,
+               .host_frame = autofill_driver().GetFrameToken(),
+               .name = u"attacker_otp",
+               .origin = cross_origin},
+              {.server_type = ONE_TIME_CODE,
+               .host_frame = autofill_driver().GetFrameToken(),
+               .name = u"main_otp",
+               .origin = main_origin},
+          },
+      .host_frame = autofill_driver().GetFrameToken(),
+      .main_frame_origin = main_origin,
+  });
+  const AutofillField* cross_origin_field = form.field(0);
+  const AutofillField* same_origin_field = form.field(1);
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 1u);
+
+  // Focusing the cross-origin `ONE_TIME_CODE` field suppresses proactive
+  // triggers and returns empty suggestions, while the same-origin field gets
+  // the OTP reactively.
+  autofill_manager().NotifyObservers(
+      &AutofillManager::Observer::OnBeforeFocusOnFormField, form.global_id(),
+      cross_origin_field->global_id());
+  SendSmsOtp("654321");
+  EXPECT_THAT(autofill_driver().triggered_fields(), IsEmpty());
+  EXPECT_THAT(QuerySuggestions(form, *cross_origin_field), IsEmpty());
+  EXPECT_THAT(QuerySuggestions(form, *same_origin_field), HasValue("654321"));
+
+  // Focusing the same-origin OTP field allows a newer OTP to trigger
+  // proactively on the same-origin field.
+  autofill_manager().NotifyObservers(
+      &AutofillManager::Observer::OnBeforeFocusOnFormField, form.global_id(),
+      same_origin_field->global_id());
+  SendSmsOtp("123456");
+  EXPECT_THAT(autofill_driver().triggered_fields(),
+              ElementsAre(same_origin_field->global_id()));
+  EXPECT_THAT(QuerySuggestions(form, *cross_origin_field), IsEmpty());
+  EXPECT_THAT(QuerySuggestions(form, *same_origin_field), HasValue("123456"));
 }
 
 }  // namespace

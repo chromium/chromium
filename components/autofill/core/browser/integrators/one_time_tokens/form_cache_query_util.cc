@@ -61,8 +61,7 @@ AutofillManager::FormAndField FindOtpField(AutofillManager& manager,
       field = form->GetFieldById(field_id);
     }
   }
-  if (form && field && OtpFieldDetector::IsOtpForm(*form) &&
-      OtpFieldDetector::IsOtpField(*form, *field) &&
+  if (form && field && OtpFieldDetector::IsOtpField(*form, *field) &&
       IsHostFrameActive(manager, field->host_frame())) {
     return {form, field};
   }
@@ -77,7 +76,7 @@ AutofillManager::FormAndField FirstEligibleOtpField(AutofillManager& manager) {
   const AutofillField* target_field = nullptr;
   manager.ForEachCachedForm(
       [&manager, &target_form, &target_field](const FormStructure& form) {
-        if (target_field || !OtpFieldDetector::IsOtpForm(form)) {
+        if (target_field) {
           return;
         }
         auto it = std::ranges::find_if(
@@ -100,7 +99,7 @@ bool AnyOtpFieldContainsTypedInput(AutofillManager& manager) {
   bool has_typed_input = false;
   manager.ForEachCachedForm(
       [&manager, &has_typed_input](const FormStructure& form) {
-        if (has_typed_input || !OtpFieldDetector::IsOtpForm(form)) {
+        if (has_typed_input) {
           return;
         }
         has_typed_input = std::ranges::any_of(
