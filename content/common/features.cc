@@ -907,6 +907,15 @@ BASE_FEATURE(kSessionHistoryUseFrameCommittedEntry,
 BASE_FEATURE(kSharedWorkerSecureContextDerivationFromBrowser,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// When enabled, main-frame same-document commits that replace the current
+// normal (non-initial) entry without changing its entry index, URL, or virtual
+// URL (e.g. `history.replaceState()` with the current URL) skip requesting
+// NavigationStateChanged() invalidations and redundant
+// VisibleSecurityStateChanged() notifications when no pending entry was
+// discarded.
+BASE_FEATURE(kSkipAllInvalidationsForUnchangedSameDocumentReplacement,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enables skipping the early call to CommitPending when navigating away from a
 // crashed frame.
 BASE_FEATURE(kSkipEarlyCommitPendingForCrashedFrame,

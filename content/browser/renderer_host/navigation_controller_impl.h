@@ -654,6 +654,8 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
     void RequestDeferredNotification(
         InvalidateTypes changed_flags = INVALIDATE_TYPE_ALL);
 
+    bool has_pending_notification() const { return changed_flags_ != 0; }
+
     const GURL& previous_virtual_url() const { return previous_virtual_url_; }
 
    private:
@@ -1316,7 +1318,6 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
   // the timer resolution, leading to things sometimes showing up in
   // the wrong order in the history view.
   TimeSmoother time_smoother_;
-
 
 #if BUILDFLAG(IS_ANDROID)
   // Stores captured screenshots for this `NavigationController`. The

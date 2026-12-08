@@ -67,7 +67,8 @@ class SSLManager {
   // NavigationController is guaranteed to outlive the SSLManager.
   NavigationControllerImpl* controller() { return controller_; }
 
-  void DidCommitProvisionalLoad(const LoadCommittedDetails& details);
+  void DidCommitProvisionalLoad(const LoadCommittedDetails& details,
+                                bool skip_unchanged_ssl_notification = false);
 
   void DidStartResourceResponse(const url::SchemeHostPort& final_response_url,
                                 bool has_certificate_errors);
