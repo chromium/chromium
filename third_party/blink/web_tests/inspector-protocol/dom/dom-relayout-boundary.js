@@ -36,10 +36,11 @@
   await dumpRelayoutBoundary(nodeByIdAttribute['boundary']);
   await dumpRelayoutBoundary(nodeByIdAttribute['inner']);
   await dumpRelayoutBoundary(nodeByIdAttribute['hidden']);
+  await dumpRelayoutBoundary(response.result.root);
   testRunner.completeTest();
 
   function nodeLabel(node) {
-    var result = node.localName;
+    var result = node.localName || node.nodeName;
     var id = DOMHelper.attributes(node).get('id');
     return result + (id ? '#' + id : '');
   }

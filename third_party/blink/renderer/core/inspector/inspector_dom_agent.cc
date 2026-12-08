@@ -638,6 +638,16 @@ void InspectorDOMAgent::Unbind(Node* node) {
   cached_child_count_.erase(id);
 }
 
+protocol::Response InspectorDOMAgent::AssertEnabledWithDocument() const {
+  if (!enabled_.Get()) {
+    return protocol::Response::ServerError("DOM agent hasn't been enabled");
+  }
+  if (!document_) {
+    return protocol::Response::ServerError("Document is not available");
+  }
+  return protocol::Response::Success();
+}
+
 protocol::Response InspectorDOMAgent::AssertNode(int node_id, Node*& node) {
   node = NodeForId(node_id);
   if (!node)
@@ -833,14 +843,13 @@ protocol::Response InspectorDOMAgent::getNodesForSubtreeByStyle(
         computed_styles,
     std::optional<bool> pierce,
     std::unique_ptr<protocol::Array<int>>* node_ids) {
-  if (!enabled_.Get())
-    return protocol::Response::ServerError("DOM agent hasn't been enabled");
-
-  if (!document_)
-    return protocol::Response::ServerError("Document is not available");
+  protocol::Response response = AssertEnabledWithDocument();
+  if (!response.IsSuccess()) {
+    return response;
+  }
 
   Node* root_node = nullptr;
-  protocol::Response response = AssertNode(node_id, root_node);
+  response = AssertNode(node_id, root_node);
   if (!response.IsSuccess())
     return response;
 
@@ -879,11 +888,10 @@ protocol::Response InspectorDOMAgent::getFlattenedDocument(
     std::optional<int> depth,
     std::optional<bool> pierce,
     std::unique_ptr<protocol::Array<protocol::DOM::Node>>* nodes) {
-  if (!enabled_.Get())
-    return protocol::Response::ServerError("DOM agent hasn't been enabled");
-
-  if (!document_)
-    return protocol::Response::ServerError("Document is not available");
+  protocol::Response response = AssertEnabledWithDocument();
+  if (!response.IsSuccess()) {
+    return response;
+  }
 
   DiscardFrontendBindings();
 
@@ -1369,7 +1377,12 @@ protocol::Response InspectorDOMAgent::getOuterHTML(
 protocol::Response InspectorDOMAgent::setOuterHTML(int node_id,
                                                    const String& outer_html) {
   if (!node_id) {
-    DCHECK(document_);
+    // A zero node id refers to the whole document, which requires the agent
+    // to be enabled (for |dom_editor_|) and to have a document.
+    protocol::Response response = AssertEnabledWithDocument();
+    if (!response.IsSuccess()) {
+      return response;
+    }
     DOMPatchSupport dom_patch_support(dom_editor_.Get(), *document_.Get());
     dom_patch_support.PatchDocument(outer_html);
     return protocol::Response::Success();
@@ -3454,8 +3467,13 @@ protocol::Response InspectorDOMAgent::getRelayoutBoundary(
   while (layout_object && !layout_object->IsDocumentElement() &&
          !layout_object->IsRelayoutBoundary())
     layout_object = layout_object->Container();
-  Node* result_node =
-      layout_object ? layout_object->GeneratingNode() : node->ownerDocument();
+  Node* result_node = layout_object ? layout_object->GeneratingNode() : nullptr;
+  if (!result_node) {
+    // There is no relayout boundary below the LayoutView (e.g. for the
+    // document node itself), or the boundary is anonymous. Report the
+    // document in that case. Note that ownerDocument() is null for documents.
+    result_node = &node->GetDocument();
+  }
   *relayout_boundary_node_id = PushNodePathToFrontend(result_node);
   return protocol::Response::Success();
 }

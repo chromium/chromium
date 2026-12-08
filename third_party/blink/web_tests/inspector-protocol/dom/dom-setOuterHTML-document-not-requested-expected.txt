@@ -1,0 +1,7 @@
+Tests that DOM.setOuterHTML with nodeId 0 fails gracefully when the DOM agent has no document.
+setOuterHTML before DOM.enable:
+DOM agent hasn't been enabled
+setOuterHTML after DOM.disable:
+DOM agent hasn't been enabled
+Target text: original
+
