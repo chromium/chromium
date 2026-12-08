@@ -825,10 +825,8 @@ bool DisplayLockContext::MarkForPrePaintIfNeeded() {
     if (!reasons.empty()) {
       layout_object->SetNeedsPrePaintSubtreeWalk(reasons);
     }
-    if (RuntimeEnabledFeatures::ClearDisplayLockPrePaintFlagsEnabled()) {
-      needs_pre_paint_subtree_walk_ = false;
-      pre_paint_subtree_walk_reasons_.Clear();
-    }
+    needs_pre_paint_subtree_walk_ = false;
+    pre_paint_subtree_walk_reasons_.Clear();
     return true;
   }
   return compositing_dirtied || visual_overflow_dirtied;

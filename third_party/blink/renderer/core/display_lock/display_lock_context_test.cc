@@ -1743,10 +1743,8 @@ TEST_F(DisplayLockContextTest, AncestorAllowedTouchAction) {
   CommitElement(*locked_element, false);
   UnlockImmediate(locked_element->GetDisplayLockContext());
 
-  if (RuntimeEnabledFeatures::ClearDisplayLockPrePaintFlagsEnabled()) {
-    EXPECT_FALSE(
-        IsContextDirtyForPrePaint(locked_object->GetDisplayLockContext()));
-  }
+  EXPECT_FALSE(
+      IsContextDirtyForPrePaint(locked_object->GetDisplayLockContext()));
   EXPECT_TRUE(locked_object->ShouldCheckForPaintInvalidation());
 
   EXPECT_FALSE(EffectiveAllowedTouchActionChanged(*ancestor_object));
@@ -2026,10 +2024,6 @@ TEST_F(DisplayLockContextTest, AncestorWheelEventHandler) {
   CommitElement(*locked_element, false);
   UnlockImmediate(locked_element->GetDisplayLockContext());
 
-  if (RuntimeEnabledFeatures::ClearDisplayLockPrePaintFlagsEnabled()) {
-    EXPECT_FALSE(
-        IsContextDirtyForPrePaint(locked_object->GetDisplayLockContext()));
-  }
   EXPECT_FALSE(
       IsContextDirtyForPrePaint(locked_object->GetDisplayLockContext()));
   EXPECT_TRUE(locked_object->ShouldCheckForPaintInvalidation());
