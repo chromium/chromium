@@ -32,6 +32,7 @@
 #import "components/safety_check/safety_check_pref_names.h"
 #import "components/search/search.h"
 #import "components/search_engines/template_url_service.h"
+#import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
@@ -182,6 +183,8 @@
 #import "ios/chrome/browser/signin/model/system_identity_manager.h"
 #import "ios/chrome/browser/supervised_user/model/family_link_user_capabilities_observer_bridge.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "ios/chrome/browser/tips_manager/model/tips_manager_ios.h"
+#import "ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/fakebox_focuser.h"
 #import "ios/chrome/browser/toolbar/tab_group/coordinator/tab_group_indicator_coordinator.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
@@ -1816,6 +1819,7 @@
     RecordHomeAction(IOSHomeActionType::kAimInMostVisited,
                      [self isStartSurface]);
     [self.NTPMetricsRecorder recordAIMButtonTapped];
+    [self notifyAIModeUsedSignal];
   }
 }
 
@@ -1823,6 +1827,7 @@
   RecordHomeAction(IOSHomeActionType::kStandaloneAIMModule,
                    [self isStartSurface]);
   [self.NTPMetricsRecorder recordAIMButtonTapped];
+  [self notifyAIModeUsedSignal];
   [self launchAIM];
 }
 
@@ -2040,6 +2045,21 @@
 }
 
 #pragma mark - Private
+
+// Notifies `TipsManagerIOS` that the user engaged with AI Mode.
+- (void)notifyAIModeUsedSignal {
+  ProfileIOS* profile = self.profile;
+  if (!profile || profile->IsOffTheRecord()) {
+    return;
+  }
+  // `TipsManagerIOS` can be null in unit tests where its factory is not
+  // registered.
+  if (TipsManagerIOS* tipsManager =
+          TipsManagerIOSFactory::GetForProfile(profile)) {
+    tipsManager->NotifySignal(
+        segmentation_platform::tips_manager::signals::kAIModeUsed);
+  }
+}
 
 // Called when the browser view's visibility state changes.
 - (void)browserViewDidChangeToVisibilityState:
@@ -2692,6 +2712,7 @@
 - (void)openAIM {
   RecordHomeAction(IOSHomeActionType::kQuickActionAIM, [self isStartSurface]);
   [self.NTPMetricsRecorder recordAIMButtonTapped];
+  [self notifyAIModeUsedSignal];
   [self launchAIM];
 }
 
