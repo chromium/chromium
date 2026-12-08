@@ -5,6 +5,7 @@
 #include "chrome/browser/performance_manager/policies/process_rank_policy_android.h"
 
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/android/android_info.h"
@@ -16,7 +17,7 @@
 #include "base/strings/strcat.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/performance_manager/policies/discard_eligibility_policy.h"
-#include "chrome/browser/ui/webui/webui_url_utils.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "components/performance_manager/public/graph/frame_node.h"
 #include "components/performance_manager/public/graph/node_attached_data.h"
@@ -26,6 +27,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/buildflags/buildflags.h"
+#include "url/gurl.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
@@ -146,21 +148,31 @@ bool IsTopChromeWebUI(const PageNode* page_node) {
   if (page_node->GetType() != PageType::kNonTabWebUI) {
     return false;
   }
+  content::WebContents* web_contents = page_node->GetWebContents().get();
+  CHECK(web_contents);
+  content::BrowserContext* browser_context = web_contents->GetBrowserContext();
   const GURL& main_frame_url = page_node->GetMainFrameUrl();
   if (!main_frame_url.is_empty()) {
-    return IsTopChromeWebUIURL(main_frame_url);
+    return TopChromeWebUIConfig::From(browser_context, main_frame_url) !=
+           nullptr;
   }
   // Before the first navigation commits, `GetMainFrameUrl()` is empty, but
-  // top-chrome WebContents are created with a `SiteInstance` for their target
+  // top-chrome `WebContents` are created with a `SiteInstance` for their target
   // URL.
   const content::SecurityPrincipal& principal =
-      page_node->GetWebContents()->GetSiteInstance()->GetSecurityPrincipal();
-  if (!principal.SchemeIs(content::kChromeUIScheme)) {
+      web_contents->GetSiteInstance()->GetSecurityPrincipal();
+  std::string_view scheme;
+  if (principal.SchemeIs(content::kChromeUIScheme)) {
+    scheme = content::kChromeUIScheme;
+  } else if (principal.SchemeIs(content::kChromeUIUntrustedScheme)) {
+    scheme = content::kChromeUIUntrustedScheme;
+  } else {
     return false;
   }
-  return IsTopChromeWebUIURL(
-      GURL(base::StrCat({content::kChromeUIScheme,
-                         url::kStandardSchemeSeparator, principal.GetHost()})));
+  return TopChromeWebUIConfig::From(
+             browser_context,
+             GURL(base::StrCat({scheme, url::kStandardSchemeSeparator,
+                                principal.GetHost()}))) != nullptr;
 }
 
 }  // namespace

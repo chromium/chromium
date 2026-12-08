@@ -19,6 +19,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/performance_manager/policies/discard_eligibility_policy.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/guest_view/buildflags/buildflags.h"
@@ -31,7 +32,6 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_controller.h"
-#include "content/public/browser/webui_config.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "content/public/test/web_contents_tester.h"
@@ -62,18 +62,24 @@ struct MockPageGraph {
   TestNodeWrapper<FrameNodeImpl> frame;
 };
 
-class TestTopChromeWebUIConfig : public content::WebUIConfig {
+class TestTopChromeWebUIConfig : public TopChromeWebUIConfig {
  public:
-  explicit TestTopChromeWebUIConfig(std::string_view host)
-      : WebUIConfig(content::kChromeUIScheme,
-                    host,
-                    chrome::kChromeUITopChromeDomain) {}
+  explicit TestTopChromeWebUIConfig(
+      std::string_view host,
+      std::string_view scheme = content::kChromeUIScheme,
+      ProcessModel process_model = ProcessModel::kTopChromeProcess)
+      : TopChromeWebUIConfig(scheme, host, process_model) {}
 
   std::unique_ptr<content::WebUIController> CreateWebUIController(
       content::WebUI* web_ui,
       const GURL& url) override {
     return nullptr;
   }
+
+  std::string_view GetWebUIName() override { return "TestTopChrome"; }
+  bool ShouldAutoResizeHost() override { return false; }
+  bool IsPreloadable() override { return false; }
+  std::optional<int> GetCommandIdForTesting() override { return std::nullopt; }
 };
 
 }  // namespace
@@ -106,10 +112,11 @@ class ProcessRankPolicyAndroidTest : public ChromeRenderViewHostTestHarness {
     scoped_feature_list_.Reset();
   }
 
-  MockPageGraph CreateDefaultPage(PageType type = PageType::kTab) {
+  MockPageGraph CreatePageForWebContents(content::WebContents* contents,
+                                         PageType type = PageType::kTab) {
     auto process = TestNodeWrapper<ProcessNodeImpl>::Create(graph_.get());
     auto page = TestNodeWrapper<PageNodeImpl>::Create(
-        graph_.get(), web_contents()->GetWeakPtr(),
+        graph_.get(), contents->GetWeakPtr(),
         GetBrowserContext()->UniqueToken());
     page->SetType(type);
     auto frame = graph_->CreateFrameNodeAutoId(
@@ -119,10 +126,25 @@ class ProcessRankPolicyAndroidTest : public ChromeRenderViewHostTestHarness {
     return {std::move(process), std::move(page), std::move(frame)};
   }
 
-  void DefaultNavigation(PageNodeImpl* page) {
+  std::unique_ptr<content::WebContents> CreateTestWebContentsForUrl(
+      const GURL& url) {
+    return content::WebContentsTester::CreateTestWebContents(
+        GetBrowserContext(),
+        content::SiteInstance::CreateForURL(GetBrowserContext(), url));
+  }
+
+  MockPageGraph CreateDefaultPage(PageType type = PageType::kTab) {
+    return CreatePageForWebContents(web_contents(), type);
+  }
+
+  void CommitNavigation(PageNodeImpl* page, const GURL& url) {
     page->OnMainFrameNavigationCommitted(
-        false, base::TimeTicks::Now(), 123, kDefaultUrl, "text/html",
+        false, base::TimeTicks::Now(), 123, url, "text/html",
         /* notification_permission_status= */ std::nullopt);
+  }
+
+  void DefaultNavigation(PageNodeImpl* page) {
+    CommitNavigation(page, kDefaultUrl);
   }
 
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
@@ -191,46 +213,50 @@ TEST_F(ProcessRankPolicyAndroidTest,
 TEST_F(ProcessRankPolicyAndroidTest, TopChromeWebUiPage) {
   scoped_feature_list_.InitAndEnableFeature(
       chrome::android::kChangeUnfocusedPriority);
-  content::ScopedWebUIConfigRegistration registration(
+  content::ScopedWebUIConfigRegistration shared_config(
       std::make_unique<TestTopChromeWebUIConfig>("foo.top-chrome"));
-  const GURL top_chrome_url("chrome://foo.top-chrome/");
+  content::ScopedWebUIConfigRegistration dedicated_config(
+      std::make_unique<TestTopChromeWebUIConfig>(
+          "dedicated", content::kChromeUIScheme,
+          TopChromeWebUIConfig::ProcessModel::kDedicatedProcess));
+  content::ScopedWebUIConfigRegistration untrusted_config(
+      std::make_unique<TestTopChromeWebUIConfig>(
+          "untrusted", content::kChromeUIUntrustedScheme));
 
   graph_->PassToGraph(std::make_unique<ProcessRankPolicyAndroid>());
 
-  std::unique_ptr<content::WebContents> top_chrome_contents =
-      content::WebContentsTester::CreateTestWebContents(
-          GetBrowserContext(), content::SiteInstance::CreateForURL(
-                                   GetBrowserContext(), top_chrome_url));
-  auto process = TestNodeWrapper<ProcessNodeImpl>::Create(graph_.get());
-  auto page = TestNodeWrapper<PageNodeImpl>::Create(
-      graph_.get(), top_chrome_contents->GetWeakPtr(),
-      GetBrowserContext()->UniqueToken());
-  page->SetType(PageType::kNonTabWebUI);
-  auto frame = graph_->CreateFrameNodeAutoId(
-      process.get(), page.get(),
-      /*parent_frame_node=*/nullptr,
-      content::BrowsingInstanceId::FromUnsafeValue(1));
+  // Enabled non-tab Top Chrome WebUIs receive IMPORTANT rank when visible
+  // regardless of process model or scheme, both before and after navigation
+  // commits.
+  for (const char* url_str : {"chrome://foo.top-chrome/", "chrome://dedicated/",
+                              "chrome-untrusted://untrusted/"}) {
+    const GURL top_chrome_url(url_str);
+    SCOPED_TRACE(top_chrome_url.spec());
 
-  // Before navigation commits (empty main frame URL), the SiteInstance URL
-  // identifies it as a top-chrome WebUI.
-  page->SetIsFocused(false);
-  page->SetIsVisible(true);
-  EXPECT_EQ(top_chrome_contents->GetPrimaryMainFrameImportanceForTesting(),
-            content::ChildProcessImportance::IMPORTANT);
+    std::unique_ptr<content::WebContents> top_chrome_contents =
+        CreateTestWebContentsForUrl(top_chrome_url);
+    MockPageGraph page_graph = CreatePageForWebContents(
+        top_chrome_contents.get(), PageType::kNonTabWebUI);
 
-  // After navigation commits, it remains IMPORTANT.
-  page->OnMainFrameNavigationCommitted(
-      false, base::TimeTicks::Now(), 123, top_chrome_url, "text/html",
-      /*notification_permission_status=*/std::nullopt);
-  EXPECT_EQ(top_chrome_contents->GetPrimaryMainFrameImportanceForTesting(),
-            content::ChildProcessImportance::IMPORTANT);
+    // Before navigation commits (empty main frame URL), the `SiteInstance`
+    // principal identifies it as a Top Chrome WebUI.
+    page_graph.page->SetIsFocused(false);
+    page_graph.page->SetIsVisible(true);
+    EXPECT_EQ(top_chrome_contents->GetPrimaryMainFrameImportanceForTesting(),
+              content::ChildProcessImportance::IMPORTANT);
 
-  // When hidden, it is no longer IMPORTANT.
-  page->SetIsVisible(false);
-  EXPECT_EQ(top_chrome_contents->GetPrimaryMainFrameImportanceForTesting(),
-            content::IsNotPerceptibleImportanceSupported()
-                ? content::ChildProcessImportance::NOT_PERCEPTIBLE
-                : content::ChildProcessImportance::NORMAL);
+    // After navigation commits, it remains IMPORTANT.
+    CommitNavigation(page_graph.page.get(), top_chrome_url);
+    EXPECT_EQ(top_chrome_contents->GetPrimaryMainFrameImportanceForTesting(),
+              content::ChildProcessImportance::IMPORTANT);
+
+    // When hidden, it is no longer IMPORTANT.
+    page_graph.page->SetIsVisible(false);
+    EXPECT_EQ(top_chrome_contents->GetPrimaryMainFrameImportanceForTesting(),
+              content::IsNotPerceptibleImportanceSupported()
+                  ? content::ChildProcessImportance::NOT_PERCEPTIBLE
+                  : content::ChildProcessImportance::NORMAL);
+  }
 }
 
 TEST_F(ProcessRankPolicyAndroidTest, NonTopChromeWebUiPage) {
@@ -238,9 +264,7 @@ TEST_F(ProcessRankPolicyAndroidTest, NonTopChromeWebUiPage) {
       chrome::android::kChangeUnfocusedPriority);
   graph_->PassToGraph(std::make_unique<ProcessRankPolicyAndroid>());
   MockPageGraph page_graph = CreateDefaultPage(PageType::kNonTabWebUI);
-  page_graph.page->OnMainFrameNavigationCommitted(
-      false, base::TimeTicks::Now(), 123, GURL("chrome://other/"), "text/html",
-      /*notification_permission_status=*/std::nullopt);
+  CommitNavigation(page_graph.page.get(), GURL("chrome://other/"));
 
   page_graph.page->SetIsFocused(false);
   page_graph.page->SetIsVisible(true);
