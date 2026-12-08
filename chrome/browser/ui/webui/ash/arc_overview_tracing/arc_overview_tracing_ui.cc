@@ -9,6 +9,7 @@
 
 #include "ash/constants/webui_url_constants.h"
 #include "base/check_deref.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/thread_pool.h"
 #include "base/values.h"
@@ -42,7 +43,7 @@ constexpr char kArcTracingCssPath[] = "arc_tracing.css";
 constexpr char kJavascriptDomain[] = "cr.ArcOverviewTracing.";
 
 void CreateAndAddOverviewDataSource(Profile* profile,
-                                    const std::string& app_locale) {
+                                    const base::i18n::LanguageTag& app_locale) {
   content::WebUIDataSource* const source =
       content::WebUIDataSource::CreateAndAdd(
           profile, ash::kChromeUIArcOverviewTracingHost);
@@ -237,12 +238,12 @@ std::unique_ptr<content::WebUIController>
 ArcOverviewTracingUIConfig::CreateWebUIController(content::WebUI* web_ui,
                                                   const GURL& url) {
   return std::make_unique<ArcOverviewTracingUI>(
-      web_ui, std::string(application_locale_storage_->GetTag().tag_string()));
+      web_ui, application_locale_storage_->GetTag());
 }
 
 ArcOverviewTracingUI::ArcOverviewTracingUI(
     content::WebUI* web_ui,
-    const std::string& application_locale)
+    const base::i18n::LanguageTag& application_locale)
     : WebUIController(web_ui) {
   web_ui->AddMessageHandler(std::make_unique<Handler>());
   CreateAndAddOverviewDataSource(Profile::FromWebUI(web_ui),

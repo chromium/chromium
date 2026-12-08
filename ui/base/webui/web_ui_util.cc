@@ -60,6 +60,38 @@ std::string GetWebUiCssTextDefaults(const std::string& css_template) {
   return ui::ReplaceTemplateExpressions(css_template, placeholders);
 }
 
+void SetLoadTimeDataDefaultsImpl(std::string_view language_subtag,
+                                 base::DictValue* localized_strings) {
+  localized_strings->Set("fontfamily", GetFontFamily());
+  localized_strings->Set("fontfamilyMd", GetFontFamilyMd());
+  localized_strings->Set("fontsize", GetFontSize());
+  localized_strings->Set("language", language_subtag);
+  localized_strings->Set("textdirection", GetTextDirection());
+  localized_strings->Set(
+      "roundedIconsAttribute",
+      features::IsRoundedIconsEnabled() ? "rounded-icons" : "");
+  localized_strings->Set("webuiRoundedIconsEnabled",
+                         features::IsWebUIRoundedIconsEnabled());
+  localized_strings->Set(
+      "webuiRoundedIconsAttribute",
+      features::IsWebUIRoundedIconsEnabled() ? "webui-rounded-icons" : "");
+}
+
+void SetLoadTimeDataDefaultsImpl(std::string_view language_subtag,
+                                 ui::TemplateReplacements* replacements) {
+  (*replacements)["fontfamily"] = GetFontFamily();
+  (*replacements)["fontfamilyMd"] = GetFontFamilyMd();
+  (*replacements)["fontsize"] = GetFontSize();
+  (*replacements)["language"] = language_subtag;
+  (*replacements)["textdirection"] = GetTextDirection();
+  (*replacements)["roundedIconsAttribute"] =
+      features::IsRoundedIconsEnabled() ? "rounded-icons" : "";
+  (*replacements)["webuiRoundedIconsEnabled"] =
+      features::IsWebUIRoundedIconsEnabled() ? "true" : "false";
+  (*replacements)["webuiRoundedIconsAttribute"] =
+      features::IsWebUIRoundedIconsEnabled() ? "webui-rounded-icons" : "";
+}
+
 }  // namespace
 
 std::string GetBitmapDataUrl(const SkBitmap& bitmap) {
@@ -188,40 +220,30 @@ void ParsePathAndImageSpec(const GURL& url,
 
 void SetLoadTimeDataDefaults(const std::string& app_locale,
                              base::DictValue* localized_strings) {
-  localized_strings->Set("fontfamily", GetFontFamily());
-  localized_strings->Set("fontfamilyMd", GetFontFamilyMd());
-  localized_strings->Set("fontsize", GetFontSize());
-  localized_strings->Set(
-      "language", base::i18n::GetLanguageTagFromString(app_locale)
-                      .transform(&base::i18n::LanguageTag::language_subtag)
-                      .value_or(std::string_view()));
-  localized_strings->Set("textdirection", GetTextDirection());
-  localized_strings->Set(
-      "roundedIconsAttribute",
-      features::IsRoundedIconsEnabled() ? "rounded-icons" : "");
-  localized_strings->Set("webuiRoundedIconsEnabled",
-                         features::IsWebUIRoundedIconsEnabled());
-  localized_strings->Set(
-      "webuiRoundedIconsAttribute",
-      features::IsWebUIRoundedIconsEnabled() ? "webui-rounded-icons" : "");
+  SetLoadTimeDataDefaultsImpl(
+      base::i18n::GetLanguageTagFromString(app_locale)
+          .transform(&base::i18n::LanguageTag::language_subtag)
+          .value_or(std::string_view()),
+      localized_strings);
 }
 
 void SetLoadTimeDataDefaults(const std::string& app_locale,
                              ui::TemplateReplacements* replacements) {
-  (*replacements)["fontfamily"] = GetFontFamily();
-  (*replacements)["fontfamilyMd"] = GetFontFamilyMd();
-  (*replacements)["fontsize"] = GetFontSize();
-  (*replacements)["language"] =
+  SetLoadTimeDataDefaultsImpl(
       base::i18n::GetLanguageTagFromString(app_locale)
           .transform(&base::i18n::LanguageTag::language_subtag)
-          .value_or(std::string_view());
-  (*replacements)["textdirection"] = GetTextDirection();
-  (*replacements)["roundedIconsAttribute"] =
-      features::IsRoundedIconsEnabled() ? "rounded-icons" : "";
-  (*replacements)["webuiRoundedIconsEnabled"] =
-      features::IsWebUIRoundedIconsEnabled() ? "true" : "false";
-  (*replacements)["webuiRoundedIconsAttribute"] =
-      features::IsWebUIRoundedIconsEnabled() ? "webui-rounded-icons" : "";
+          .value_or(std::string_view()),
+      replacements);
+}
+
+void SetLoadTimeDataDefaults(const base::i18n::LanguageTag& app_locale,
+                             base::DictValue* localized_strings) {
+  SetLoadTimeDataDefaultsImpl(app_locale.language_subtag(), localized_strings);
+}
+
+void SetLoadTimeDataDefaults(const base::i18n::LanguageTag& app_locale,
+                             ui::TemplateReplacements* replacements) {
+  SetLoadTimeDataDefaultsImpl(app_locale.language_subtag(), replacements);
 }
 
 std::string GetWebUiCssTextDefaults() {

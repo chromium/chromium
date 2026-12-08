@@ -18,6 +18,10 @@
 class GURL;
 class SkBitmap;
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 namespace webui {
 
 struct LocalizedString {
@@ -67,6 +71,14 @@ void SetLoadTimeDataDefaults(const std::string& app_locale,
 
 COMPONENT_EXPORT(UI_BASE)
 void SetLoadTimeDataDefaults(const std::string& app_locale,
+                             ui::TemplateReplacements* replacements);
+
+COMPONENT_EXPORT(UI_BASE)
+void SetLoadTimeDataDefaults(const base::i18n::LanguageTag& app_locale,
+                             base::DictValue* localized_strings);
+
+COMPONENT_EXPORT(UI_BASE)
+void SetLoadTimeDataDefaults(const base::i18n::LanguageTag& app_locale,
                              ui::TemplateReplacements* replacements);
 
 // Get a CSS declaration for common text styles for all of Web UI.

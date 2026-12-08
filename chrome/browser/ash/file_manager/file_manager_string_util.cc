@@ -1248,10 +1248,7 @@ base::DictValue GetFileManagerStrings(
            base::StringPrintf(kHelpURLFormat, kNoActionForFileHelpNumber));
   dict.Set("DLP_HELP_URL", policy::dlp::kDlpLearnMoreUrl);
 
-  // TODO(danft): Migrate webui::SetLoadTimeDataDefaults() to take a
-  // base::i18n::LanguageTag.
-  webui::SetLoadTimeDataDefaults(std::string(application_locale.tag_string()),
-                                 &dict);
+  webui::SetLoadTimeDataDefaults(application_locale, &dict);
 
   return dict;
 }

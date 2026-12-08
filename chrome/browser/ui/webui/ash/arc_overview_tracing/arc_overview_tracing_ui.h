@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_UI_WEBUI_ASH_ARC_OVERVIEW_TRACING_ARC_OVERVIEW_TRACING_UI_H_
 
 #include <memory>
-#include <string>
 
 #include "base/memory/raw_ref.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -14,6 +13,10 @@
 
 class ApplicationLocaleStorage;
 class GURL;
+
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
 
 namespace content {
 class WebUI;
@@ -46,7 +49,7 @@ class ArcOverviewTracingUIConfig : public content::WebUIConfig {
 class ArcOverviewTracingUI : public content::WebUIController {
  public:
   ArcOverviewTracingUI(content::WebUI* web_ui,
-                       const std::string& application_locale);
+                       const base::i18n::LanguageTag& application_locale);
 
   ArcOverviewTracingUI(const ArcOverviewTracingUI&) = delete;
   ArcOverviewTracingUI& operator=(const ArcOverviewTracingUI&) = delete;

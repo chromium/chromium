@@ -25,6 +25,7 @@ static_library("arc_power_control") {
 
   deps = [
     "//ash/constants",
+    "//base/i18n:language_tag",
     "//chrome/browser:resources",
     "//chrome/browser/ash/arc",
     "//chrome/browser/ash/arc:arc_util",

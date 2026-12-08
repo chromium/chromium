@@ -28,6 +28,7 @@
 #include "base/command_line.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/system/sys_info.h"
@@ -841,10 +842,10 @@ base::DictValue OobeUI::GetLocalizedStrings() {
     handler->GetLocalizedStrings(&localized_strings);
   }
 
-  std::string_view app_locale =
-      application_locale_storage_->GetTag().tag_string();
-  webui::SetLoadTimeDataDefaults(std::string(app_locale), &localized_strings);
-  localized_strings.Set("app_locale", app_locale);
+  const base::i18n::LanguageTag app_locale =
+      application_locale_storage_->GetTag();
+  webui::SetLoadTimeDataDefaults(app_locale, &localized_strings);
+  localized_strings.Set("app_locale", app_locale.tag_string());
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   localized_strings.Set("buildType", "chrome");

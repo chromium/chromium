@@ -16,6 +16,7 @@
 #include "ash/webui/settings/public/constants/routes.mojom.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/timezone.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -669,10 +670,10 @@ bool ArcSupportHost::Initialize() {
   const std::string& country_code = base::CountryCodeForCurrentTimezone();
   loadtime_data.Set("countryCode", country_code);
 
-  std::string_view app_locale =
-      application_locale_storage_->GetTag().tag_string();
-  webui::SetLoadTimeDataDefaults(std::string(app_locale), &loadtime_data);
-  loadtime_data.Set("locale", app_locale);
+  const base::i18n::LanguageTag app_locale =
+      application_locale_storage_->GetTag();
+  webui::SetLoadTimeDataDefaults(app_locale, &loadtime_data);
+  loadtime_data.Set("locale", app_locale.tag_string());
 
   base::DictValue message;
   message.Set(kAction, kActionInitialize);

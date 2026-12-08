@@ -5,10 +5,10 @@
 #include "chrome/browser/ui/webui/ash/arc_power_control/arc_power_control_ui.h"
 
 #include <memory>
-#include <string>
 
 #include "ash/constants/webui_url_constants.h"
 #include "base/check_deref.h"
+#include "base/i18n/language_tag.h"
 #include "base/values.h"
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -52,11 +52,12 @@ std::unique_ptr<content::WebUIController>
 ArcPowerControlUIConfig::CreateWebUIController(content::WebUI* web_ui,
                                                const GURL& url) {
   return std::make_unique<ArcPowerControlUI>(
-      web_ui, std::string(application_locale_storage_->GetTag().tag_string()));
+      web_ui, application_locale_storage_->GetTag());
 }
 
-ArcPowerControlUI::ArcPowerControlUI(content::WebUI* web_ui,
-                                     const std::string& application_locale)
+ArcPowerControlUI::ArcPowerControlUI(
+    content::WebUI* web_ui,
+    const base::i18n::LanguageTag& application_locale)
     : WebUIController(web_ui) {
   content::BrowserContext* const browser_context =
       web_ui->GetWebContents()->GetBrowserContext();

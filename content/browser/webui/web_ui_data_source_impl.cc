@@ -439,7 +439,7 @@ void WebUIDataSourceImpl::EnsureLoadTimeDataDefaultsAdded() {
   const base::i18n::LanguageTag locale =
       GetContentClient()->browser()->GetApplicationLocale();
   base::DictValue defaults;
-  webui::SetLoadTimeDataDefaults(std::string(locale.tag_string()), &defaults);
+  webui::SetLoadTimeDataDefaults(locale, &defaults);
   AddLocalizedStrings(defaults);
 }
 
