@@ -3197,6 +3197,9 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
     {"back-to-opener", flag_descriptions::kBackToOpenerName,
      flag_descriptions::kBackToOpenerDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kBackToOpener)},
+    {"gemini-actor-fre", flag_descriptions::kGeminiActorFREName,
+     flag_descriptions::kGeminiActorFREDescription, flags_ui::kOsIos,
+     FEATURE_VALUE_TYPE(kGeminiActorFRE)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

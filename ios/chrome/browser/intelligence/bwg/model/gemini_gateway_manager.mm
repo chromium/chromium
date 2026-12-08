@@ -27,6 +27,7 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/public/provider/chrome/browser/bwg/bwg_gateway_protocol.h"
@@ -106,10 +107,13 @@
     _actuationHandler = [[GeminiActuationHandler alloc]
         initWithActorService:actor::ActorServiceFactory::GetForProfile(profile)
                policyChecker:policy_checker
+                 prefService:profile->GetPrefs()
                 webStateList:webStateList
                    browserId:actor_browser_agent
                                  ? actor_browser_agent->browser_id()
                                  : SessionID::InvalidValue()];
+    _actuationHandler.geminiHandler =
+        static_cast<id<GeminiCommands>>(dispatcher);
     _gateway.actuationHandler = _actuationHandler;
     _sessionHandler.chatMessageHandler = _actuationHandler;
   }

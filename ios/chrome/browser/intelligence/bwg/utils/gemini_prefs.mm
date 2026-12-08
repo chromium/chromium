@@ -20,6 +20,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(
       prefs::kIOSGeminiLiveConsent, false,
       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+  registry->RegisterBooleanPref(prefs::kIOSGeminiActorConsent, false);
   registry->RegisterBooleanPref(
       prefs::kIOSGeminiLiveIntroPlayed, false,
       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
@@ -91,6 +92,10 @@ bool DidUserConsentToGemini(const PrefService* prefs) {
 
 bool DidUserConsentToGeminiLive(const PrefService* prefs) {
   return prefs->GetBoolean(::prefs::kIOSGeminiLiveConsent);
+}
+
+bool DidUserConsentToGeminiActor(const PrefService* prefs) {
+  return prefs->GetBoolean(::prefs::kIOSGeminiActorConsent);
 }
 
 bool DidUserSeeGeminiPromo(const PrefService* prefs) {

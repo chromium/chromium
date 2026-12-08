@@ -236,6 +236,30 @@ TEST_F(ActorFeaturesTest, GeminiActorEnabledOnlyOnNonDuoPhone) {
   EXPECT_EQ(is_supported_form_factor, IsGeminiActorEnabled());
 }
 
+// Tests that Gemini Actor FRE is disabled by default even when Gemini Actor is
+// enabled, and requires both `kGeminiActor` and `kGeminiActorFRE` on supported
+// form factors.
+TEST_F(ActorFeaturesTest, GeminiActorFREEnabledOnlyWhenActorAndFREEnabled) {
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        {kPageActionMenu, kActorTools, kGeminiActor}, {});
+    EXPECT_FALSE(IsGeminiActorFREEnabled());
+  }
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        {kPageActionMenu, kActorTools, kGeminiActorFRE}, {kGeminiActor});
+    EXPECT_FALSE(IsGeminiActorFREEnabled());
+  }
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        {kPageActionMenu, kActorTools, kGeminiActor, kGeminiActorFRE}, {});
+    EXPECT_EQ(IsGeminiActorFormFactorSupported(), IsGeminiActorFREEnabled());
+  }
+}
+
 // Tests that Gemini Actor backgrounding follows the continued-processing flag
 // on supported form factors on iOS 27+, and is always false before iOS 27.
 // Only one OS branch runs on a given simulator.

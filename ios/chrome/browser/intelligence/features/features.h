@@ -363,6 +363,12 @@ bool IsGeminiActorFormFactorSupported();
 // Returns true if Gemini actor is enabled (non-Duo iPhone only).
 bool IsGeminiActorEnabled();
 
+// Feature flag for enabling the Gemini Actor First Run Experience (FRE).
+BASE_DECLARE_FEATURE(kGeminiActorFRE);
+
+// Returns true if the Gemini Actor First Run Experience (FRE) is enabled.
+bool IsGeminiActorFREEnabled();
+
 // Parameter to enable or disable backgrounding in Gemini Actor.
 extern const char kGeminiActorBackgroundingParam[];
 

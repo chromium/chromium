@@ -52,6 +52,12 @@ class GURL;
                                            completion:(void (^)(BOOL success))
                                                           completion;
 
+// Starts the Gemini Actor First Run Experience flow. `completion` would be
+// invoked when user exits the flow, and `granted` would be YES if user grants
+// Gemini to perform task on their behalf.
+- (void)startGeminiActorFirstRunWithCompletion:
+    (void (^)(BOOL granted))completion;
+
 // Presents a Gemini Live microphone authorization alert or Settings prompt.
 - (void)showGeminiLiveMicrophoneAlertWithBaseViewController:
             (UIViewController*)baseViewController

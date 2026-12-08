@@ -283,6 +283,7 @@ std::optional<std::string> GeminiServiceImpl::GetModelQualityClientID() {
 void GeminiServiceImpl::ClearConsentPref() {
   pref_service_->ClearPref(prefs::kIOSBwgConsent);
   pref_service_->ClearPref(prefs::kIOSGeminiLiveConsent);
+  pref_service_->ClearPref(prefs::kIOSGeminiActorConsent);
   pref_service_->ClearPref(prefs::kIOSGeminiLiveIntroPlayed);
 }
 

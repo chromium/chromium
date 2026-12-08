@@ -101,6 +101,18 @@ TEST_F(GeminiPrefsTest, UpdateUserConsentToLivePrefs_ConsentRefused) {
   EXPECT_TRUE(prefs->GetBoolean(prefs::kIOSGeminiLiveMicrophoneSetting));
 }
 
+// Tests that `DidUserConsentToGeminiActor` reflects `kIOSGeminiActorConsent`.
+TEST_F(GeminiPrefsTest, DidUserConsentToGeminiActor) {
+  PrefService* prefs = profile_->GetPrefs();
+  EXPECT_FALSE(gemini::DidUserConsentToGeminiActor(prefs));
+
+  prefs->SetBoolean(prefs::kIOSGeminiActorConsent, true);
+  EXPECT_TRUE(gemini::DidUserConsentToGeminiActor(prefs));
+
+  prefs->SetBoolean(prefs::kIOSGeminiActorConsent, false);
+  EXPECT_FALSE(gemini::DidUserConsentToGeminiActor(prefs));
+}
+
 // Tests that `CurrentFirstRunState` returns `kPending` when neither the promo
 // has been seen nor consent has been given.
 TEST_F(GeminiPrefsTest, CurrentFirstRunState_Pending) {

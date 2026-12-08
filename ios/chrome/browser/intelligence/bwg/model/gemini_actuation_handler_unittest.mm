@@ -14,6 +14,7 @@
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_browser_agent.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
@@ -29,10 +30,12 @@
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/actor_overlay_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
@@ -42,6 +45,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 // Test observer forwarding `ActorService` task lifecycle notifications.
 @interface TestActorTaskLifecycleObserver
@@ -159,6 +163,7 @@ class GeminiActuationHandlerTest : public PlatformTest {
     GeminiActuationHandler* handler = [[GeminiActuationHandler alloc]
         initWithActorService:actor_service_
                policyChecker:policy_checker
+                 prefService:profile_->GetPrefs()
                 webStateList:browser_->GetWebStateList()
                    browserId:ActorBrowserAgent::FromBrowser(browser_.get())
                                  ->browser_id()];
@@ -2531,69 +2536,214 @@ TEST_F(GeminiActuationHandlerTest,
   [handler disconnect];
 }
 
-// Tests that `dispatchCreateTaskRequest:` fails closed when `policyChecker` is
-// null.
+// Tests that `dispatchCreateTaskRequest:completionBlock:` creates a task
+// directly without presenting the FRE when `kGeminiActorFRE` is disabled, even
+// if the user has not consented.
 TEST_F(GeminiActuationHandlerTest,
-       DispatchCreateTaskRequestFailsClosedWithoutPolicyChecker) {
-  GeminiActuationHandler* handler = CreateHandlerWithPolicyChecker(nullptr);
+       DispatchCreateTaskRequest_ActorFREDisabledDoesNotPresentFRE) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kPageActionMenu, kActorTools, kGeminiActor},
+                                {kGeminiActorFRE});
+
+  id mock_gemini_handler = OCMProtocolMock(@protocol(GeminiCommands));
+  OCMReject([mock_gemini_handler
+      startGeminiActorFirstRunWithCompletion:[OCMArg any]]);
+
+  GeminiActuationHandler* handler = CreateHandler();
+  handler.geminiHandler = mock_gemini_handler;
   SendChatMessage(handler);
-  GeminiCreateTaskRequest* request =
+  GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                       conversationID:kTestConversationID];
+  EXPECT_TRUE(DispatchCreateTaskRequest(handler, create_request));
+  EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler);
+  [handler disconnect];
+}
 
-  EXPECT_FALSE(DispatchCreateTaskRequest(handler, request));
+// Fixture for testing `GeminiActuationHandler` with `kGeminiActorFRE` enabled.
+class GeminiActuationHandlerActorFRETest : public GeminiActuationHandlerTest {
+ protected:
+  void SetUp() override {
+    GeminiActuationHandlerTest::SetUp();
+    fre_feature_list_.InitWithFeatures(
+        {kPageActionMenu, kActorTools, kGeminiActor, kGeminiActorFRE}, {});
+    if (!IsGeminiActorFREEnabled()) {
+      GTEST_SKIP() << "Gemini Actor FRE is not supported on this form factor.";
+    }
+    mock_gemini_handler_ = OCMProtocolMock(@protocol(GeminiCommands));
+    handler_ = CreateHandler();
+    handler_.geminiHandler = mock_gemini_handler_;
+    SendChatMessage(handler_);
+  }
+
+  void TearDown() override {
+    [handler_ disconnect];
+    handler_ = nil;
+    GeminiActuationHandlerTest::TearDown();
+  }
+
+  // Returns a valid default create-task request for `kTestConversationID`.
+  GeminiCreateTaskRequest* CreateDefaultTaskRequest() {
+    return [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                           conversationID:kTestConversationID];
+  }
+
+  // Expects the FRE command to be invoked and immediately answers with
+  // `accepted`.
+  void ExpectFREAndReply(bool accepted) {
+    OCMExpect([mock_gemini_handler_
+                  startGeminiActorFirstRunWithCompletion:[OCMArg isNotNil]])
+        .andDo(^(NSInvocation* invocation) {
+          void (^__unsafe_unretained completion)(BOOL) = nil;
+          [invocation getArgument:&completion atIndex:2];
+          completion(accepted);
+        });
+  }
+
+  // Expects the FRE command to be invoked and stores its completion block in
+  // `captured_fre_completion_`.
+  void ExpectFREAndCaptureCompletion() {
+    void (^__strong* completion_ptr)(BOOL) = &captured_fre_completion_;
+    OCMExpect([mock_gemini_handler_
+                  startGeminiActorFirstRunWithCompletion:[OCMArg isNotNil]])
+        .andDo(^(NSInvocation* invocation) {
+          void (^__unsafe_unretained completion)(BOOL) = nil;
+          [invocation getArgument:&completion atIndex:2];
+          *completion_ptr = [completion copy];
+        });
+  }
+
+  base::test::ScopedFeatureList fre_feature_list_;
+  id mock_gemini_handler_ = nil;
+  GeminiActuationHandler* handler_ = nil;
+  void (^captured_fre_completion_)(BOOL) = nil;
+};
+
+// Tests that `dispatchCreateTaskRequest:completionBlock:` fails without
+// creating a task when `kGeminiActorFRE` is enabled, the user has not
+// consented yet, and no `geminiHandler` is attached.
+TEST_F(GeminiActuationHandlerActorFRETest, WithoutGeminiHandlerFails) {
+  handler_.geminiHandler = nil;
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
-// Tests that `dispatchCreateTaskRequest:` fails closed if a non-null
-// `policyChecker` passed at init is destroyed before task creation.
-TEST_F(GeminiActuationHandlerTest,
-       DispatchCreateTaskRequestFailsClosedWhenPolicyCheckerDestroyed) {
-  auto policy_checker = std::make_unique<actor::FakeEnterprisePolicyChecker>(
-      /*can_act_on_web=*/true);
-  GeminiActuationHandler* handler =
-      CreateHandlerWithPolicyChecker(policy_checker.get());
-  SendChatMessage(handler);
-  policy_checker.reset();
-
-  GeminiCreateTaskRequest* request =
-      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
-                                      conversationID:kTestConversationID];
-
-  EXPECT_FALSE(DispatchCreateTaskRequest(handler, request));
+// Tests that `dispatchCreateTaskRequest:completionBlock:` presents the Gemini
+// Actor FRE via `geminiHandler` when not consented, and fails without creating
+// a task if the user declines.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       WithoutConsentPresentsFREAndDeclines) {
+  ExpectFREAndReply(/*accepted=*/false);
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
-// Tests that `dispatchCreateTaskRequest:` rejects task creation when the
-// handler's policy checker disallows actuation.
-TEST_F(GeminiActuationHandlerTest,
-       DispatchCreateTaskRequestRejectedWhenPolicyCheckerDisallowsActuation) {
-  actor::FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/false);
-  GeminiActuationHandler* handler =
-      CreateHandlerWithPolicyChecker(&policy_checker);
-  SendChatMessage(handler);
-  GeminiCreateTaskRequest* request =
-      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
-                                      conversationID:kTestConversationID];
+// Tests that `dispatchCreateTaskRequest:completionBlock:` presents the Gemini
+// Actor FRE via `geminiHandler` when not consented, and creates the task if the
+// user accepts.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       WithoutConsentPresentsFREAndAccepts) {
+  ExpectFREAndReply(/*accepted=*/true);
+  EXPECT_TRUE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
+  EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
 
-  EXPECT_FALSE(DispatchCreateTaskRequest(handler, request));
+// Tests that `dispatchCreateTaskRequest:completionBlock:` immediately creates a
+// task without presenting the FRE when `kGeminiActorFRE` is enabled and the
+// user has already consented.
+TEST_F(GeminiActuationHandlerActorFRETest, WithConsentCreatesTask) {
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiActorConsent, true);
+  OCMReject([mock_gemini_handler_
+      startGeminiActorFirstRunWithCompletion:[OCMArg any]]);
+
+  EXPECT_TRUE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
+  EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
+
+// Tests that disconnecting while the Gemini Actor FRE is pending causes the
+// task creation completion to answer with NO and not create a task even if the
+// FRE callback later reports acceptance.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       DisconnectWhilePendingInvokesCompletionWithNo) {
+  ExpectFREAndCaptureCompletion();
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  auto* future_ptr = &future;
+  [handler_ dispatchCreateTaskRequest:CreateDefaultTaskRequest()
+                      completionBlock:^(GeminiCreateTaskResponse* response) {
+                        future_ptr->SetValue(response);
+                      }];
+  ASSERT_NE(nil, captured_fre_completion_);
+  EXPECT_FALSE(future.IsReady());
+
+  [handler_ disconnect];
+  captured_fre_completion_(YES);
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_FALSE(future.Get().success);
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
-// Tests that a task created through `GeminiActuationHandler` stops when its
-// policy checker flips to disabled.
-TEST_F(GeminiActuationHandlerTest,
-       ActiveTaskStopsWhenPolicyCheckerDisablesActuation) {
-  actor::FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/true);
-  GeminiActuationHandler* handler =
-      CreateHandlerWithPolicyChecker(&policy_checker);
-  actor::ActorTaskId task_id = CreateTask(handler);
-  ASSERT_FALSE(task_id.is_null());
-  ASSERT_NE(std::nullopt, actor_service_->GetActiveTaskState());
+// Tests that deallocating the handler while the Gemini Actor FRE is pending
+// causes the task creation completion to answer with NO and not create a task
+// even if the FRE callback later reports acceptance.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       DeallocatedWhilePendingInvokesCompletionWithNo) {
+  ExpectFREAndCaptureCompletion();
 
-  policy_checker.SetCanActOnWeb(false);
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  auto* future_ptr = &future;
+  __weak GeminiActuationHandler* weak_handler = nil;
+  @autoreleasepool {
+    GeminiActuationHandler* handler = CreateHandler();
+    handler.geminiHandler = mock_gemini_handler_;
+    weak_handler = handler;
+    SendChatMessage(handler);
+    [handler dispatchCreateTaskRequest:CreateDefaultTaskRequest()
+                       completionBlock:^(GeminiCreateTaskResponse* response) {
+                         future_ptr->SetValue(response);
+                       }];
+  }
+  ASSERT_EQ(nil, weak_handler);
+  ASSERT_NE(nil, captured_fre_completion_);
+  EXPECT_FALSE(future.IsReady());
 
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return actor_service_->GetActiveTaskState() == std::nullopt; }));
+  captured_fre_completion_(YES);
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_FALSE(future.Get().success);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
+
+// Tests that accepting the Gemini Actor FRE after the prompted tab was closed
+// answers with NO and does not create a task.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       AcceptedAfterPromptedTabClosedFails) {
+  ExpectFREAndCaptureCompletion();
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  auto* future_ptr = &future;
+  [handler_ dispatchCreateTaskRequest:CreateDefaultTaskRequest()
+                      completionBlock:^(GeminiCreateTaskResponse* response) {
+                        future_ptr->SetValue(response);
+                      }];
+  ASSERT_NE(nil, captured_fre_completion_);
+
+  fake_web_state_ = nullptr;
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kUserAction);
+  captured_fre_completion_(YES);
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_FALSE(future.Get().success);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
+
 }  // namespace

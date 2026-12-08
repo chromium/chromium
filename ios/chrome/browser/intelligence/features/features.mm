@@ -716,6 +716,8 @@ bool IsGeminiAureusForegroundQuotaRefreshEnabled() {
 
 BASE_FEATURE(kGeminiActor, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kGeminiActorFRE, base::FEATURE_DISABLED_BY_DEFAULT);
+
 const char kGeminiActorBackgroundingParam[] = "backgrounding_enabled";
 
 BASE_FEATURE_PARAM(bool,
@@ -765,6 +767,11 @@ bool IsGeminiActorEnabled() {
   }
 
   return base::FeatureList::IsEnabled(kGeminiActor);
+}
+
+bool IsGeminiActorFREEnabled() {
+  return IsGeminiActorEnabled() &&
+         base::FeatureList::IsEnabled(kGeminiActorFRE);
 }
 
 bool IsGeminiActorBackgroundingEnabled() {

@@ -969,6 +969,12 @@ inline constexpr char kFullscreenTransitionSpeedDescription[] =
     "When enabled, the speed of the fullscreen' transition is "
     "increased-decreased.";
 
+inline constexpr char kGeminiActorFREName[] = "Gemini Actor FRE";
+inline constexpr char kGeminiActorFREDescription[] =
+    "When enabled, Gemini presents a half-sheet asking the user for consent "
+    "before starting a task for the first time; if the user does not consent, "
+    "the task will not be started. Requires Gemini Actor to be enabled.";
+
 inline constexpr char kGeminiActorName[] = "Gemini Actor";
 inline constexpr char kGeminiActorDescription[] = "Enables the Gemini Actor.";
 

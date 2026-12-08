@@ -2776,6 +2776,16 @@ void DisplaySafariDataImportAfterClosingViews(
   [self stopGeminiLiveFirstRunCoordinatorAndStartBlock:startCoordinatorBlock];
 }
 
+- (void)startGeminiActorFirstRunWithCompletion:
+    (void (^)(BOOL granted))completion {
+  // TODO(crbug.com/532195928): Present the Gemini Actor First Run Experience
+  // coordinator and invoke `completion` with the user's consent decision.
+  CHECK(IsGeminiActorFREEnabled());
+  if (completion) {
+    completion(NO);
+  }
+}
+
 - (void)showGeminiLiveMicrophoneAlertWithBaseViewController:
             (UIViewController*)baseViewController
                                                  completion:

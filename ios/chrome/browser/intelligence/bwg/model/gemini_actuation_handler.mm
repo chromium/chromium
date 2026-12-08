@@ -26,6 +26,7 @@
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
+#import "components/prefs/pref_service.h"
 #import "components/sessions/core/session_id.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
@@ -35,8 +36,11 @@
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_data_types.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -484,6 +488,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // The WebStateList to obtain the active WebState.
   raw_ptr<WebStateList> _webStateList;
 
+  // The PrefService used to check Gemini Actor consent.
+  raw_ptr<PrefService> _prefService;
+
   // The Browser ID. We use std::optional here because SessionID is not
   // default-constructible and cannot be declared as an Objective-C instance
   // variable directly.
@@ -507,12 +514,15 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 - (instancetype)initWithActorService:(actor::ActorService*)actorService
                        policyChecker:
                            (actor::EnterprisePolicyChecker*)policyChecker
+                         prefService:(PrefService*)prefService
                         webStateList:(WebStateList*)webStateList
                            browserId:(SessionID)browserId {
   self = [super init];
   if (self) {
+    CHECK(prefService);
     _actorService = actorService;
     _policyChecker = policyChecker ? policyChecker->GetWeakPtr() : nullptr;
+    _prefService = prefService;
     _webStateList = webStateList;
     _browserId = browserId;
     if (_actorService) {
@@ -528,8 +538,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::kShutdown];
     _actorService = nullptr;
   }
+  self.geminiHandler = nil;
   _policyChecker.reset();
   _webStateList = nullptr;
+  _prefService = nullptr;
   _taskToWebStateIDMap.clear();
   _conversationToTaskIDMap.clear();
   _navigationConfirmationHandler = nil;
@@ -589,16 +601,33 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  actor::ActorTaskId priorTaskID =
-      [self taskIDForConversationID:request.conversationID];
-  if (!priorTaskID.is_null()) {
-    [self replaceTaskWithID:priorTaskID
-                 forRequest:request
-            completionBlock:completionBlock];
+  // If the first run consent screen should not be displayed, directly create
+  // the task.
+  if (!IsGeminiActorFREEnabled() ||
+      gemini::DidUserConsentToGeminiActor(_prefService)) {
+    [self handleCreateTaskRequest:request completionBlock:completionBlock];
     return;
   }
 
-  AnswerCreateTask(completionBlock, [self createTaskForRequest:request]);
+  id<GeminiCommands> geminiHandler = self.geminiHandler;
+  if (!geminiHandler) {
+    AnswerCreateTask(completionBlock, NO);
+    return;
+  }
+
+  // Present first run consent screen.
+  void (^completion)(GeminiCreateTaskResponse*) = [completionBlock copy];
+  __weak __typeof(self) weakSelf = self;
+  [geminiHandler startGeminiActorFirstRunWithCompletion:^(BOOL granted) {
+    __strong __typeof(weakSelf) strongSelf = weakSelf;
+    if (strongSelf && granted) {
+      [strongSelf handleCreateTaskRequest:request completionBlock:completion];
+      return;
+    }
+    // Make sure that when the handler is deallocated, the task creation request
+    // would still be answered.
+    AnswerCreateTask(completion, NO);
+  }];
 }
 
 - (void)dispatchActuationRequest:(GeminiActuationRequest*)request
@@ -701,6 +730,27 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 }
 
 #pragma mark - Private
+
+// Creates a task for `request`, replacing any existing task for the same
+// conversation, without presenting the FRE consent screen.
+- (void)handleCreateTaskRequest:(GeminiCreateTaskRequest*)request
+                completionBlock:(void (^)(GeminiCreateTaskResponse* response))
+                                    completionBlock {
+  if (!_webStateList || !_actorService) {
+    AnswerCreateTask(completionBlock, NO);
+    return;
+  }
+
+  actor::ActorTaskId priorTaskID =
+      [self taskIDForConversationID:request.conversationID];
+  if (!priorTaskID.is_null()) {
+    [self replaceTaskWithID:priorTaskID
+                 forRequest:request
+            completionBlock:completionBlock];
+    return;
+  }
+  AnswerCreateTask(completionBlock, [self createTaskForRequest:request]);
+}
 
 // Creates an actor task for `request`, attaching the target WebState, and
 // returns whether it succeeded.

@@ -37,6 +37,7 @@ void ResetGeminiConsent(PrefService* prefs);
 FirstRunState CurrentFirstRunState(const PrefService* prefs);
 bool DidUserConsentToGemini(const PrefService* prefs);
 bool DidUserConsentToGeminiLive(const PrefService* prefs);
+bool DidUserConsentToGeminiActor(const PrefService* prefs);
 bool DidUserSeeGeminiPromo(const PrefService* prefs);
 bool DidGeminiLiveIntroPlay(const PrefService* prefs);
 void SetGeminiLiveIntroPlayed(PrefService* prefs);

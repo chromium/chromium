@@ -11,12 +11,14 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_handler.h"
 
+@protocol GeminiCommands;
+class PrefService;
+class WebStateList;
+
 namespace actor {
 class ActorService;
 class EnterprisePolicyChecker;
 }  // namespace actor
-
-class WebStateList;
 
 // The handler for Gemini actuations, bridging to the Actor orchestration layer.
 // Also handles user chat messages, which may answer a pending task request.
@@ -25,11 +27,16 @@ class WebStateList;
 @interface GeminiActuationHandler
     : NSObject <GeminiActuationDelegate, GeminiChatMessageHandler>
 
-// Initializes the handler with `actorService`, `policyChecker`, `webStateList`,
-// and `browserId`. Fails closed if `policyChecker` is null or destroyed.
+// Handler for Gemini commands (e.g. presenting the Gemini Actor FRE).
+@property(nonatomic, weak) id<GeminiCommands> geminiHandler;
+
+// Initializes the handler with `actorService`, `policyChecker`, `prefService`,
+// `webStateList`, and `browserId`. Fails closed if `policyChecker` is null or
+// destroyed. Crashes if `prefService` is null.
 - (instancetype)initWithActorService:(actor::ActorService*)actorService
                        policyChecker:
                            (actor::EnterprisePolicyChecker*)policyChecker
+                         prefService:(PrefService*)prefService
                         webStateList:(WebStateList*)webStateList
                            browserId:(SessionID)browserId
     NS_DESIGNATED_INITIALIZER;

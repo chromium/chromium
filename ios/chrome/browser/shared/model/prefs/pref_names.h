@@ -848,6 +848,9 @@ inline constexpr char kIOSBwgConsent[] = "ios.bwg.consent";
 // A boolean specifying whether the Gemini Live consent form has been accepted.
 inline constexpr char kIOSGeminiLiveConsent[] = "ios.bwg.live_consent";
 
+// A boolean specifying whether the Gemini Actor consent form has been accepted.
+inline constexpr char kIOSGeminiActorConsent[] = "ios.bwg.actor_consent";
+
 // A boolean specifying whether the BWG precise location setting is enabled.
 inline constexpr char kIOSBWGPreciseLocationSetting[] =
     "ios.bwg.precise.location.setting";
