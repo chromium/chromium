@@ -13,6 +13,7 @@
 #include "content/public/renderer/render_frame_observer.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "v8/include/v8-forward.h"
+#include "v8/include/v8-promise.h"
 
 namespace content {
 class RenderFrame;
@@ -55,9 +56,17 @@ class RemoteActorCredentialSharingExtension
   // Handles the Javascript call to requestAgentAuthentication.
   void RequestAgentAuthentication(gin::Arguments* args);
 
+  // Handles the Javascript call to saveAgentPassword.
+  void SaveAgentPassword(gin::Arguments* args);
+
   // Runs the Javascript callback on completion.
   void RunCompletionCallback(std::unique_ptr<v8::Global<v8::Function>> callback,
                              bool success);
+
+  // Resolves the Javascript Promise returned by saveAgentPassword.
+  void OnSaveAgentPasswordCompleted(
+      std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
+      chrome::mojom::SaveAgentPasswordResult result);
 
   // Helper method to retrieve the remote mojo interface host.
   chrome::mojom::RemoteActorCredentialSharing& GetRemoteInterface();

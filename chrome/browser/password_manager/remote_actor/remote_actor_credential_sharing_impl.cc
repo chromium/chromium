@@ -219,6 +219,26 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
+void RemoteActorCredentialSharingImpl::SaveAgentPassword(
+    chrome::mojom::SaveAgentPasswordOptionsPtr options,
+    SaveAgentPasswordCallback callback) {
+  if (!ValidateSavePreconditions(options)) {
+    RespondWithSaveResult(std::move(callback),
+                          chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
+    return;
+  }
+
+  if (!ConsumeValidUserActivation()) {
+    RespondWithSaveResult(std::move(callback),
+                          chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
+    return;
+  }
+
+  // Browser-side password saving controller is wired in a follow-up CL.
+  RespondWithSaveResult(std::move(callback),
+                        chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
+}
+
 void RemoteActorCredentialSharingImpl::ShowCredentialSelection(
     std::vector<std::unique_ptr<PasswordForm>> credentials,
     const url::Origin& origin,
@@ -280,12 +300,73 @@ bool RemoteActorCredentialSharingImpl::ValidateRequestPreconditions(
   return true;
 }
 
+bool RemoteActorCredentialSharingImpl::ValidateSavePreconditions(
+    const chrome::mojom::SaveAgentPasswordOptionsPtr& options) {
+  content::RenderFrameHost& target_frame = render_frame_host();
+
+  if (!target_frame.IsInPrimaryMainFrame()) {
+    // Only kill the renderer if the caller is genuinely a subframe or nested
+    // frame; a top-level main frame can race into BFCache or pending deletion
+    // while a legitimate Mojo call is in flight.
+    if (target_frame.GetParentOrOuterDocument()) {
+      receiver_.ReportBadMessage(
+          "RemoteActorCredentialSharing: Save request from subframe");
+    }
+    return false;
+  }
+
+  auto* policy = content::ChildProcessSecurityPolicy::GetInstance();
+  if (!policy->CanAccessDataForOrigin(
+          target_frame.GetProcess()->GetID().GetUnsafeValue(),
+          target_frame.GetLastCommittedOrigin())) {
+    receiver_.ReportBadMessage(
+        "RemoteActorCredentialSharing: Process cannot access origin");
+    return false;
+  }
+
+  if (GetRemoteActorTypeForOrigin(target_frame.GetLastCommittedOrigin()) !=
+      RemoteActorType::kGemini) {
+    receiver_.ReportBadMessage(
+        "RemoteActorCredentialSharing: Save request from non-Gemini origin");
+    return false;
+  }
+
+  if (!features::RemoteActorCredentialSharingSaveNewCredentialEnabled()) {
+    receiver_.ReportBadMessage(
+        "RemoteActorCredentialSharing: Save feature disabled");
+    return false;
+  }
+
+  if (!options || !AreSaveAgentPasswordArgumentsValid(
+                      options->gaia_id, options->domain, options->username,
+                      options->password, options->save_to_passbox,
+                      options->save_to_gpm, options->task_id)) {
+    receiver_.ReportBadMessage(
+        "RemoteActorCredentialSharing: Invalid save arguments");
+    return false;
+  }
+
+  return true;
+}
+
 bool RemoteActorCredentialSharingImpl::HasValidUserActivation() {
   // Transient activation or a one-time same-site popup activation is always
   // enough. Query `kRemoteActorCredentialSharingRequireUserActivation` only as
   // a fallback so user-activated calls do not activate the field trial
   // prematurely.
   if (render_frame_host().HasTransientUserActivation() ||
+      ConsumePopupUserActivation()) {
+    return true;
+  }
+  return !features::RemoteActorCredentialSharingRequireUserActivationEnabled();
+}
+
+bool RemoteActorCredentialSharingImpl::ConsumeValidUserActivation() {
+  // Consume transient activation or the one-time same-site popup fallback
+  // first, querying `kRemoteActorCredentialSharingRequireUserActivation` only
+  // as a fallback so user-activated calls do not activate the field trial
+  // prematurely.
+  if (render_frame_host().ConsumeTransientUserActivation() ||
       ConsumePopupUserActivation()) {
     return true;
   }
@@ -344,6 +425,13 @@ void RemoteActorCredentialSharingImpl::RespondWithError(
     RequestAgentAuthenticationCallback callback) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(std::move(callback), false));
+}
+
+void RemoteActorCredentialSharingImpl::RespondWithSaveResult(
+    SaveAgentPasswordCallback callback,
+    chrome::mojom::SaveAgentPasswordResult result) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(callback), result));
 }
 
 }  // namespace password_manager
