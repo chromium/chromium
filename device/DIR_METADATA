@@ -1,3 +1,5 @@
+mixins: "//agents/knowledge_base/rules/general/cpp_safety_and_correctness/COMMON_METADATA"
+mixins: "//agents/knowledge_base/rules/general/cpp_modern_idioms/COMMON_METADATA"
 monorail: {
   component: "Internals>Services>Device"
 }
