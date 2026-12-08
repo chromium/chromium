@@ -29,8 +29,6 @@ import org.chromium.ui.listmenu.ListMenuButton;
 
 /**
  * A button displaying the number of open tabs. Clicking the button toggles the tab switcher view.
- * TODO(twellington): Replace with TabSwitcherButtonCoordinator so code can be shared with bottom
- * toolbar.
  */
 @NullMarked
 public class ToggleTabStackButton extends ListMenuButton implements TabSwitcherDrawable.Observer {
