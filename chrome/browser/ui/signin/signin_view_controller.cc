@@ -1476,7 +1476,10 @@ void SigninViewController::ShowChromeSigninDialogForExtensions(
         }
         signin::IdentityManager* identity_manager =
             IdentityManagerFactory::GetForProfile(profile.get());
-        if (identity_manager) {
+        // TODO(crbug.com/594545055): Auto-dismiss this dialog if a primary
+        // account is set while it is open.
+        if (identity_manager && !identity_manager->HasPrimaryAccount(
+                                    signin::ConsentLevel::kSignin)) {
           identity_manager->GetPrimaryAccountMutator()->SetPrimaryAccount(
               account_id, signin::ConsentLevel::kSignin,
               signin_metrics::AccessPoint::kExtensions);

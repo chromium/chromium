@@ -820,6 +820,31 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
   ASSERT_TRUE(future.Wait());
 }
 
+IN_PROC_BROWSER_TEST_F(
+    SigninViewControllerBrowserTest,
+    ShowChromeSigninDialogForExtensionsPromptAcceptWhenAlreadySignedIn) {
+  identity_test_env()->MakeAccountAvailable(kTestEmail, {.set_cookie = true});
+  ASSERT_FALSE(
+      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+
+  base::test::TestFuture<void> future;
+  views::DialogDelegate* dialog_delegate =
+      TriggerChromeSigninDialogForExtensionsPrompt(future.GetCallback());
+  ASSERT_TRUE(dialog_delegate);
+
+  // Another flow signs in a different account while the dialog is open.
+  AccountInfo other_account = identity_test_env()->MakePrimaryAccountAvailable(
+      "other@gmail.com", signin::ConsentLevel::kSignin);
+
+  ASSERT_FALSE(future.IsReady());
+  dialog_delegate->AcceptDialog();
+  ASSERT_TRUE(future.Wait());
+
+  EXPECT_EQ(
+      identity_manager()->GetPrimaryAccountId(signin::ConsentLevel::kSignin),
+      other_account.GetAccountId());
+}
+
 IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
                        ShowChromeSigninDialogForExtensionsPromptCancel) {
   identity_test_env()->MakeAccountAvailable(kTestEmail, {.set_cookie = true});

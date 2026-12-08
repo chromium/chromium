@@ -68,6 +68,14 @@ void ShowReauthForAccount(Profile* profile,
                           const std::string& email,
                           signin_metrics::AccessPoint access_point);
 
+enum class SignInFromSingleAccountPromoResult {
+  kSignedIn,
+  kSignInUiShown,
+  kReauthUiShown,
+  kAlreadySignedIn,
+  kAlreadySignedInAsDifferentAccount,
+};
+
 // This function is used to sign in a given account:
 // * This function does nothing if the user is already signed in to Chrome.
 // * If |account| is empty, then it presents the Chrome sign-in page.
@@ -75,9 +83,10 @@ void ShowReauthForAccount(Profile* profile,
 //   then it presents the Chrome sign-in page with |account.email| prefilled.
 // * If token service has a valid refresh token for |account|, then it
 //   signs in the |account|.
-void SignInFromSingleAccountPromo(Profile* profile,
-                                  const CoreAccountInfo& account,
-                                  signin_metrics::AccessPoint access_point);
+SignInFromSingleAccountPromoResult SignInFromSingleAccountPromo(
+    Profile* profile,
+    const CoreAccountInfo& account,
+    signin_metrics::AccessPoint access_point);
 
 // This function is used to sign in and enable history sync for a given account:
 // * This function does nothing if the user is already syncing in Chrome.

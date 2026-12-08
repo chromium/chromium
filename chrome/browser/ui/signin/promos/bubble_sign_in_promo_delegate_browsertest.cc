@@ -5,7 +5,9 @@
 #include <memory>
 
 #include "base/command_line.h"
+#include "base/location.h"
 #include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/test_extension_service.h"
@@ -25,6 +27,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/signin/public/base/account_consistency_method.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -177,6 +180,33 @@ IN_PROC_BROWSER_TEST_F(BubbleSignInPromoDelegateTest,
   delegate.OnSignIn(info);
 
   EXPECT_TRUE(future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(BubbleSignInPromoDelegateTest,
+                       CallbackDelegateAlreadySignedInDifferentAccount) {
+  AccountInfo primary_account = signin::MakePrimaryAccountAvailable(
+      identity_manager(), "primary@email.com", signin::ConsentLevel::kSignin);
+  AccountInfo other_account =
+      signin::MakeAccountAvailable(identity_manager(), "other@email.com");
+
+  base::test::TestFuture<void> future;
+  DefaultBubbleSignInPromoDelegate delegate(
+      *browser()->GetTabStripModel()->GetActiveWebContents(),
+      signin_metrics::AccessPoint::kSendTabToSelfPromo, future.GetCallback());
+
+  delegate.OnSignIn(other_account);
+  delegate.OnSignIn(AccountInfo());
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_EQ(
+      identity_manager()->GetPrimaryAccountId(signin::ConsentLevel::kSignin),
+      primary_account.GetAccountId());
+  EXPECT_FALSE(signin_ui_util::GetSignInTabWithAccessPoint(
+      browser(), signin_metrics::AccessPoint::kSendTabToSelfPromo));
 }
 
 IN_PROC_BROWSER_TEST_F(BubbleSignInPromoDelegateTest,

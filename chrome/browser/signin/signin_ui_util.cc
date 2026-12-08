@@ -251,14 +251,24 @@ void ShowReauthForAccount(Profile* profile,
 #endif
 }
 
-void SignInFromSingleAccountPromo(Profile* profile,
-                                  const CoreAccountInfo& account,
-                                  signin_metrics::AccessPoint access_point) {
+SignInFromSingleAccountPromoResult SignInFromSingleAccountPromo(
+    Profile* profile,
+    const CoreAccountInfo& account,
+    signin_metrics::AccessPoint access_point) {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   CHECK(!profile->IsOffTheRecord(), base::NotFatalUntil::M162);
 
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile);
+
+  // The user is already signed in as a different account (including when
+  // `account` is empty from a stale signed-out promo).
+  if (identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin) &&
+      identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin) !=
+          account.account_id) {
+    return SignInFromSingleAccountPromoResult::
+        kAlreadySignedInAsDifferentAccount;
+  }
 
   // No account with refresh tokens is present.
   if (account.IsEmpty()) {
@@ -266,7 +276,7 @@ void SignInFromSingleAccountPromo(Profile* profile,
         profile, /*enable_history_sync=*/false, access_point,
         GetPromoActionForNewAccount(*identity_manager),
         /*extension_name=*/"");
-    return;
+    return SignInFromSingleAccountPromoResult::kSignInUiShown;
   }
 
   CHECK(!account.account_id.empty());
@@ -280,12 +290,10 @@ void SignInFromSingleAccountPromo(Profile* profile,
       identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
           account.account_id);
 
-  // The user is already signed in.
+  // The user is already signed in as `account`. Only allow re-authentication.
   if (identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin) &&
-      identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin) ==
-          account.account_id &&
       !needs_reauth_before_signin) {
-    return;
+    return SignInFromSingleAccountPromoResult::kAlreadySignedIn;
   }
 
   if (needs_reauth_before_signin) {
@@ -293,7 +301,7 @@ void SignInFromSingleAccountPromo(Profile* profile,
         profile, account.email,
         /*enable_history_sync=*/false, access_point,
         signin_metrics::PromoAction::PROMO_ACTION_WITH_DEFAULT);
-    return;
+    return SignInFromSingleAccountPromoResult::kReauthUiShown;
   }
 
   // If the account's refresh token are fine, sign in directly.
@@ -304,6 +312,7 @@ void SignInFromSingleAccountPromo(Profile* profile,
       ->GetPrimaryAccountMutator()
       ->SetPrimaryAccount(account.account_id, signin::ConsentLevel::kSignin,
                           access_point);
+  return SignInFromSingleAccountPromoResult::kSignedIn;
 #else
   NOTREACHED();
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)

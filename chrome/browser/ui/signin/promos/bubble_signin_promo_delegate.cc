@@ -70,8 +70,12 @@ void BubbleSignInPromoDelegate::OnSignIn(const AccountInfo& account) {
   }
 
   base::UmaHistogramEnumeration("Signin.SignInPromo.Accepted", access_point_);
-  signin_ui_util::SignInFromSingleAccountPromo(
-      profile, account.GetCoreAccountInfo(), access_point_);
+  if (signin_ui_util::SignInFromSingleAccountPromo(
+          profile, account.GetCoreAccountInfo(), access_point_) ==
+      signin_ui_util::SignInFromSingleAccountPromoResult::
+          kAlreadySignedInAsDifferentAccount) {
+    return;
+  }
   OnSignInPromoAccepted(profile);
 }
 
