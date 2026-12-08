@@ -4,11 +4,11 @@
 
 #include "services/webnn/ort/compiler_context_impl_ort.h"
 
+#include <optional>
+#include <utility>
 #include <vector>
 
-#include "base/compiler_specific.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/task/thread_pool.h"
 #include "base/types/expected_macros.h"
@@ -33,6 +33,58 @@ base::unexpected<mojom::ErrorPtr> BuildGraphError() {
   return base::unexpected(mojom::Error::New(mojom::Error::Code::kUnknownError,
                                             "Failed to build graph."));
 }
+
+// `OrtAllocator` implementation that uses a `mojo_base::BigBuffer` to back
+// the buffer ORT's Compile API writes the compiled model directly into,
+// instead of the plain default allocator. This lets
+// `ModelCompilationOptions_SetOutputModelBuffer()`/`CompileModel()` serialize
+// the compiled model straight into the buffer that will later be sent to the
+// GPU process over mojo, avoiding an extra full copy of the (potentially very
+// large) compiled model when preparing it for IPC.
+class OutputModelBufferAllocator : public OrtAllocator {
+ public:
+  OutputModelBufferAllocator() : OrtAllocator{} {
+    const OrtApi* ort_api = PlatformFunctions::GetInstance()->ort_api();
+    CHECK_STATUS(ort_api->CreateCpuMemoryInfo(
+        OrtDeviceAllocator, OrtMemTypeDefault,
+        ScopedOrtMemoryInfo::Receiver(cpu_memory_info_).get()));
+
+    OrtAllocator::version = ORT_API_VERSION;
+    OrtAllocator::Info =
+        [](const OrtAllocator* this_allocator) -> const OrtMemoryInfo* {
+      return static_cast<const OutputModelBufferAllocator*>(this_allocator)
+          ->cpu_memory_info_.get();
+    };
+    OrtAllocator::Alloc = [](OrtAllocator* this_allocator,
+                             size_t size) -> void* {
+      auto* self = static_cast<OutputModelBufferAllocator*>(this_allocator);
+      CHECK(!self->buffer_.has_value());
+      return self->buffer_.emplace(size).data();
+    };
+    OrtAllocator::Free = [](OrtAllocator* this_allocator, void* p) {
+      auto* self = static_cast<OutputModelBufferAllocator*>(this_allocator);
+      CHECK(self->buffer_.has_value());
+      CHECK_EQ(self->buffer_->data(), static_cast<uint8_t*>(p));
+      self->buffer_.reset();
+    };
+  }
+
+  OutputModelBufferAllocator(const OutputModelBufferAllocator&) = delete;
+  OutputModelBufferAllocator& operator=(const OutputModelBufferAllocator&) =
+      delete;
+
+  // Returns the buffer allocated by `Alloc()`, transferring its ownership to
+  // the caller. Must only be called after `CompileModel()` has successfully
+  // allocated the buffer.
+  mojo_base::BigBuffer TakeBigBuffer() {
+    CHECK(buffer_.has_value());
+    return *std::exchange(buffer_, std::nullopt);
+  }
+
+ private:
+  ScopedOrtMemoryInfo cpu_memory_info_;
+  std::optional<mojo_base::BigBuffer> buffer_;
+};
 
 }  // namespace
 
@@ -130,10 +182,10 @@ CompilerContextImplOrt::CompileOnBackgroundThread(
           std::move(constant_operands)));
 
   // Step 2: Compile the model using ORT Compile API.
-  const OrtApi* ort_api = PlatformFunctions::GetInstance()->ort_api();
   const OrtCompileApi* ort_compile_api =
       PlatformFunctions::GetInstance()->ort_compile_api();
 
+  OutputModelBufferAllocator output_model_buffer_allocator;
   ScopedOrtModelCompilationOptions compile_options;
   if (ORT_CALL_FAILED(
           ort_compile_api->CreateModelCompilationOptionsFromSessionOptions(
@@ -169,30 +221,14 @@ CompilerContextImplOrt::CompileOnBackgroundThread(
     return BuildGraphError();
   }
 
-  OrtAllocator* default_allocator = nullptr;
-  if (ORT_CALL_FAILED(
-          ort_api->GetAllocatorWithDefaultOptions(&default_allocator))) {
-    return BuildGraphError();
-  }
-
   void* output_model_buffer = nullptr;
   size_t output_model_buffer_size = 0;
   if (ORT_CALL_FAILED(
           ort_compile_api->ModelCompilationOptions_SetOutputModelBuffer(
-              compile_options.get(), default_allocator, &output_model_buffer,
-              &output_model_buffer_size))) {
+              compile_options.get(), &output_model_buffer_allocator,
+              &output_model_buffer, &output_model_buffer_size))) {
     return BuildGraphError();
   }
-
-  // Ensure the buffer is freed when it goes out of scope, even if the
-  // compilation fails.
-  base::ScopedClosureRunner free_output_model_buffer(base::BindOnce(
-      [](OrtAllocator* allocator, void** buffer) {
-        if (*buffer) {
-          allocator->Free(allocator, *buffer);
-        }
-      },
-      default_allocator, &output_model_buffer));
 
   if (ORT_CALL_FAILED(
           ort_compile_api->CompileModel(env->get(), compile_options.get()))) {
@@ -203,13 +239,10 @@ CompilerContextImplOrt::CompileOnBackgroundThread(
 
   // Step 3: Prepare the compilation result to be sent back to GPU process.
   auto result = std::make_unique<CompilationResult>();
-  // SAFETY: As configured by `ModelCompilationOptions_SetOutputModelBuffer`,
-  // `OrtCompileApi::CompileModel()` will set `output_model_buffer` to a
-  // buffer containing exactly `output_model_buffer_size` bytes.
-  auto output_model_buffer_span = UNSAFE_BUFFERS(
-      base::span(static_cast<const uint8_t*>(output_model_buffer),
-                 output_model_buffer_size));
-  result->compiled_model_data = mojo_base::BigBuffer(output_model_buffer_span);
+  result->compiled_model_data = output_model_buffer_allocator.TakeBigBuffer();
+  CHECK_EQ(result->compiled_model_data.size(), output_model_buffer_size);
+  CHECK_EQ(result->compiled_model_data.data(),
+           static_cast<uint8_t*>(output_model_buffer));
 
   // Transfer name mappings.
   result->operand_input_name_to_onnx_input_name =
