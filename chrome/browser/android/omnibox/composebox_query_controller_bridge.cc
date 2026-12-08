@@ -5,6 +5,7 @@
 #include "chrome/browser/android/omnibox/composebox_query_controller_bridge.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/android/callback_android.h"
@@ -63,7 +64,9 @@
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "net/base/url_util.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
+#include "third_party/omnibox_proto/searchbox_config.pb.h"
 #include "third_party/omnibox_proto/tool_config.pb.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "ui/gfx/codec/png_codec.h"
@@ -186,6 +189,14 @@ ComposeboxQueryControllerBridge::ComposeboxQueryControllerBridge(
     // where the service is null and calls are no-oped. Otherwise we allow
     // future calls to fail when things already should be disabled.
     return;
+  }
+
+  if (AimEligibilityService* aim_service =
+          AimEligibilityServiceFactory::GetForProfile(profile_)) {
+    aim_eligibility_subscription_ =
+        aim_service->RegisterEligibilityChangedCallback(base::BindRepeating(
+            &ComposeboxQueryControllerBridge::OnAimEligibilityChanged,
+            weak_ptr_factory_.GetWeakPtr()));
   }
 
   InitializeInputStateModel();
@@ -506,8 +517,19 @@ void ComposeboxQueryControllerBridge::EnableDynamicAimFulfillment(
     contextual_search::InputStateModel& model,
     const omnibox::AimEligibilityResponse& response) {
   model.EnableDynamicAimFulfillment();
+  UpdateServerSrpInputMode(model, &response);
+}
+
+// static
+void ComposeboxQueryControllerBridge::UpdateServerSrpInputMode(
+    contextual_search::InputStateModel& model,
+    const omnibox::AimEligibilityResponse* response) {
+  if (!model.dynamic_aim_fulfillment_enabled()) {
+    return;
+  }
   model.SetServerSrpInputMode(
-      contextual_search::ServerSrpInputModeFromResponse(response));
+      response ? contextual_search::ServerSrpInputModeFromResponse(*response)
+               : std::nullopt);
 }
 
 // static
@@ -745,6 +767,24 @@ void ComposeboxQueryControllerBridge::OnInputStateChanged(
       base::TimeTicks::Now() - start_time);
 }
 
+void ComposeboxQueryControllerBridge::OnAimEligibilityChanged() {
+  if (!input_state_model_) {
+    return;
+  }
+  IdentityState identity = GetIdentityState(profile_);
+  input_state_model_->SetIdentityState(
+      identity.is_signed_in, identity.browser_identity_matches_aim_identity);
+  AimEligibilityService* aim_service =
+      AimEligibilityServiceFactory::GetForProfile(profile_);
+  if (const omnibox::SearchboxConfig* config =
+          aim_service ? aim_service->GetSearchboxConfig() : nullptr) {
+    input_state_model_->UpdateConfig(*config);
+  }
+  UpdateServerSrpInputMode(
+      *input_state_model_,
+      aim_service ? &aim_service->GetMostRecentResponse() : nullptr);
+}
+
 void ComposeboxQueryControllerBridge::ResetInputStateModel() {
   input_state_model_.reset();
 }
@@ -774,14 +814,18 @@ void ComposeboxQueryControllerBridge::InitializeInputStateModel() {
       AimEligibilityServiceFactory::GetForProfile(profile_);
   IdentityState identity = GetIdentityState(profile_);
   const omnibox::SearchboxConfig* config_ptr =
-      aim_service->GetSearchboxConfig();
+      aim_service ? aim_service->GetSearchboxConfig() : nullptr;
   input_state_model_ = std::make_unique<contextual_search::InputStateModel>(
       *session_handle_, config_ptr ? *config_ptr : omnibox::SearchboxConfig(),
       GURL(), profile_ ? profile_->IsOffTheRecord() : false,
       identity.is_signed_in, identity.browser_identity_matches_aim_identity);
   if (omnibox::IsDynamicAimFulfillmentEnabledForAndroidOmnibox()) {
-    EnableDynamicAimFulfillment(*input_state_model_,
-                                aim_service->GetMostRecentResponse());
+    if (aim_service) {
+      EnableDynamicAimFulfillment(*input_state_model_,
+                                  aim_service->GetMostRecentResponse());
+    } else {
+      input_state_model_->EnableDynamicAimFulfillment();
+    }
   }
   input_state_subscription_ = input_state_model_->Subscribe(
       base::BindRepeating(&ComposeboxQueryControllerBridge::OnInputStateChanged,

@@ -5,6 +5,7 @@
 #include "chrome/browser/android/omnibox/composebox_query_controller_bridge.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -160,6 +161,38 @@ TEST_F(ComposeboxQueryControllerBridgeTest,
   EXPECT_TRUE(model_->dynamic_aim_fulfillment_enabled());
   EXPECT_EQ(model_->server_srp_input_mode(), std::nullopt);
   EXPECT_FALSE(model_->GetInputState().will_fulfill_in_aim);
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTest,
+       UpdateServerSrpInputModeRefreshesAndClearsOnNull) {
+  ComposeboxQueryControllerBridge::EnableDynamicAimFulfillment(
+      *model_, omnibox::AimEligibilityResponse());
+  AttachImage();
+  EXPECT_FALSE(model_->GetInputState().will_fulfill_in_aim);
+
+  omnibox::AimEligibilityResponse response;
+  response.set_srp_input_mode(
+      omnibox::AimEligibilityResponse::SRP_INPUT_MODE_NONE);
+  ComposeboxQueryControllerBridge::UpdateServerSrpInputMode(*model_, &response);
+
+  EXPECT_EQ(model_->server_srp_input_mode(),
+            contextual_search::SrpInputMode::kNone);
+  EXPECT_TRUE(model_->GetInputState().will_fulfill_in_aim);
+
+  ComposeboxQueryControllerBridge::UpdateServerSrpInputMode(*model_, nullptr);
+
+  EXPECT_EQ(model_->server_srp_input_mode(), std::nullopt);
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTest,
+       UpdateServerSrpInputModeIgnoredWhenNotOptedIn) {
+  omnibox::AimEligibilityResponse response;
+  response.set_srp_input_mode(
+      omnibox::AimEligibilityResponse::SRP_INPUT_MODE_NONE);
+  ComposeboxQueryControllerBridge::UpdateServerSrpInputMode(*model_, &response);
+
+  EXPECT_FALSE(model_->dynamic_aim_fulfillment_enabled());
+  EXPECT_EQ(model_->server_srp_input_mode(), std::nullopt);
 }
 
 // Exercises the real `ContextualSearchSessionHandle::DeleteFile()`,

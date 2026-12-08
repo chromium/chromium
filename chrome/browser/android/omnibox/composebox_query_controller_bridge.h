@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "base/android/jni_string.h"
+#include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_composebox_handler_interface.h"
@@ -82,6 +83,12 @@ class ComposeboxQueryControllerBridge
   static void EnableDynamicAimFulfillment(
       contextual_search::InputStateModel& model,
       const omnibox::AimEligibilityResponse& response);
+  // Refreshes the server SRP input mode on `model` from `response` when dynamic
+  // AIM fulfillment is enabled, clearing it to `std::nullopt` if `response` is
+  // null or has no SRP input mode.
+  static void UpdateServerSrpInputMode(
+      contextual_search::InputStateModel& model,
+      const omnibox::AimEligibilityResponse* response);
   void RemoveAttachment(const std::string& token);
   // Deletes `token` from `session_handle`, removing any orphaned entry from the
   // uploaded context token list when no controller `FileInfo` exists.
@@ -151,6 +158,9 @@ class ComposeboxQueryControllerBridge
       base::TimeTicks start_time,
       std::unique_ptr<lens::ContextualInputData> page_content_data);
   void OnInputStateChanged(const contextual_search::InputState& state);
+  // Refreshes `input_state_model_` identity state, config, and server SRP input
+  // mode when AIM eligibility changes.
+  void OnAimEligibilityChanged();
 
   std::unique_ptr<ComposeboxQueryController::CreateSearchUrlRequestInfo>
   CreateSearchUrlRequestInfoFromUrl(GURL url);
@@ -171,6 +181,7 @@ class ComposeboxQueryControllerBridge
       session_handle_;
   std::unique_ptr<contextual_search::InputStateModel> input_state_model_;
   base::CallbackListSubscription input_state_subscription_;
+  base::CallbackListSubscription aim_eligibility_subscription_;
   std::unique_ptr<contextual_tasks::QueryContextualizer> query_contextualizer_;
   base::android::ScopedJavaGlobalRef<jobject> java_obj_;
   base::WeakPtrFactory<ComposeboxQueryControllerBridge> weak_ptr_factory_{this};
