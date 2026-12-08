@@ -3134,6 +3134,67 @@ TEST_F(ComposeboxInputPlateMediatorTest,
   EXPECT_EQ(consumer.items.count, 0U);
 }
 
+// Tests that adding and removing the image of Create Images reloads the
+// suggestions with the input state up to date.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       CreateImagesImageChangesReloadSuggestionsWithUpToDateState) {
+  SetAIMEligible(true);
+  SetDSEGoogle(true);
+  SetCreateImageEligible(true);
+  auto real_session = service_->CreateSession(
+      std::make_unique<
+          contextual_search::ContextualSearchContextController::ConfigParams>(),
+      contextual_search::ContextualSearchSource::kUnknown, std::nullopt);
+  auto mock_session =
+      std::make_unique<testing::NiceMock<TestContextualSearchSessionHandle>>();
+  TestContextualSearchSessionHandle* raw_mock_session = mock_session.get();
+  ON_CALL(*raw_mock_session, GetController())
+      .WillByDefault(testing::Return(real_session->GetController()));
+  std::vector<contextual_search::FileInfo> uploaded_files;
+  ON_CALL(*raw_mock_session, GetUploadedContextFileInfos())
+      .WillByDefault(testing::ReturnPointee(&uploaded_files));
+  ON_CALL(*raw_mock_session, DeleteFile(testing::_))
+      .WillByDefault([&uploaded_files](const base::UnguessableToken&) {
+        uploaded_files.clear();
+        return true;
+      });
+  ComposeboxInputPlateMediator* mediator =
+      CreateMediator(std::move(mock_session), ComposeboxEntrypoint::kOther,
+                     ComposeboxMode::kImageGeneration);
+  base::ScopedClosureRunner disconnect_runner(base::BindOnce(^{
+    [mediator disconnect];
+  }));
+  TestComposeboxInputPlateConsumer* consumer =
+      [[TestComposeboxInputPlateConsumer alloc] init];
+  mediator.consumer = consumer;
+  TestComposeboxInputPlateMediatorDelegate* delegate =
+      [[TestComposeboxInputPlateMediatorDelegate alloc] init];
+  delegate.mediator = mediator;
+  mediator.delegate = delegate;
+  [mediator createInputItemForWebState:web_state_list_->GetActiveWebState()
+                                source:ComposeboxInputItemSource::kTabPicker];
+  ASSERT_EQ(consumer.items.count, 1U);
+  ComposeboxInputItem* item = consumer.items.firstObject;
+  item.serverToken = base::UnguessableToken::Create();
+
+  // The signals can be ready before the context change is notified.
+  uploaded_files.resize(1);
+  uploaded_files[0].mime_type = lens::MimeType::kImage;
+  [mediator
+      onContextUploadStatusChanged:item.serverToken
+                          mimeType:lens::MimeType::kImage
+               contextUploadStatus:contextual_search::ContextUploadStatus::
+                                       kProcessingSuggestSignalsReady
+                         errorType:std::nullopt];
+  ASSERT_TRUE(delegate.lastReloadInputState.has_value());
+  EXPECT_TRUE(delegate.lastReloadInputState->image_gen_upload_active);
+
+  [mediator removeItem:item];
+
+  ASSERT_TRUE(delegate.lastReloadInputState.has_value());
+  EXPECT_FALSE(delegate.lastReloadInputState->image_gen_upload_active);
+}
+
 // Test that removing or invalidating an attachment item with a non-empty
 // `serverToken` calls `DeleteFile`.
 TEST_F(ComposeboxInputPlateMediatorTest,

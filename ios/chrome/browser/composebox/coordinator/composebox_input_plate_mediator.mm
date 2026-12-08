@@ -1211,6 +1211,10 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
     case contextual_search::ContextUploadStatus::kProcessingSuggestSignalsReady:
       // Signals are ready, we are no longer waiting.
       _awaitingAttachmentSignals = NO;
+      // The signals can be ready as soon as the upload starts, before the
+      // context change is notified, so notifies it first for the reloaded
+      // suggestions to see the attachment.
+      [self notifyContextChanged];
       [self reloadSuggestions];
       break;
     case contextual_search::ContextUploadStatus::kNotUploaded:
@@ -1285,11 +1289,13 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
 
   [_items removeItem:item];
 
+  // Notifies the context change first, so the reloaded suggestions see the
+  // input state without the item (e.g. Create Images without an image).
+  [self notifyContextChanged];
+
   if (_contextualSearchSession) {
     [self reloadSuggestions];
   }
-
-  [self notifyContextChanged];
 }
 
 // Returns whether `item`'s URL is equivalent to the current visible URL of the
