@@ -305,6 +305,8 @@ TEST_P(AChoreographerImplTest, ExpectedInterval) {
       observer_,
       OnBeginFrame(testing::AllOf(
           testing::Field(&BeginFrameArgs::interval, params.expected_interval),
+          testing::Field(&BeginFrameArgs::unthrottled_interval,
+                         params.expected_interval),
           testing::Field(&BeginFrameArgs::deadline_derived_interval,
                          params.expected_deadline_derived_interval))));
 
