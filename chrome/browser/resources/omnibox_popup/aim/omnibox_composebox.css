@@ -174,13 +174,16 @@
 }
 
 cr-composebox-aim-button {
+  --color-composebox-aim-chip-hover-background:
+      var(--color-sys-state-hover-dim-blend-protection);
   --cr-button-height: 24px;
   --cr-composebox-aim-button-icon-gap: 4px;
   --cr-composebox-aim-button-icon-inset: 6px;
   --cr-composebox-aim-button-icon-size: 16px;
   --cr-composebox-aim-button-inactive-background:
-      var(--color-omnibox-composebox-chip-background);
-  --cr-composebox-aim-button-inactive-color: var(--color-omnibox-text);
+      var(--color-omnibox-composebox-context-entrypoint-background);
+  --cr-composebox-aim-button-inactive-color:
+      var(--color-omnibox-context-entrypoint-text);
   --cr-composebox-aim-button-leading-glyph-size: 16px;
   font-size: 12px;
   margin-block-start: 10px;
