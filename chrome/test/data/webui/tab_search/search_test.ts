@@ -322,41 +322,19 @@ suite('FuzzySearchTest', () => {
         doubleQuoteMatchedRecordsRegular,
         await search('"google.com"', recordsWithSpecialChar, options));
 
-    // // Search for text with special characters in a record with regular
-    // // characters.
+    // Under UTS #10 §11.2 asymmetric matching, plain ASCII quotes have the
+    // common secondary weight (acting as wildcards that match curly quotes
+    // above), whereas curly quotes have non-base secondary weights and do not
+    // match plain ASCII quotes.
     const recordsWithRegularChar = [
       new TabData(
           createTab({title: '\'Chrome\' Browser'}), TabItemType.OPEN_TAB,
           '"google.com"'),
     ];
-
-    const singleQuoteMatchedRecordsSpecial = [{
-      inActiveWindow: false,
-      type: TabItemType.OPEN_TAB,
-      a11yTypeText: '',
-      tab: {title: '\'Chrome\' Browser'},
-      hostname: '"google.com"',
-      highlightRanges: {
-        'tab.title': [{start: 0, length: 8}],
-      },
-    }];
     assertResults(
-        singleQuoteMatchedRecordsSpecial,
-        await search('‘Chrome’', recordsWithRegularChar, options));
-
-    const doubleQuoteMatchedRecordsSpecial = [{
-      inActiveWindow: false,
-      type: TabItemType.OPEN_TAB,
-      a11yTypeText: '',
-      tab: {title: '\'Chrome\' Browser'},
-      hostname: '"google.com"',
-      highlightRanges: {
-        hostname: [{start: 0, length: 12}],
-      },
-    }];
+        [], await search('‘Chrome’', recordsWithRegularChar, options));
     assertResults(
-        doubleQuoteMatchedRecordsSpecial,
-        await search('“google.com”', recordsWithRegularChar, options));
+        [], await search('“google.com”', recordsWithRegularChar, options));
   });
 
   test(
