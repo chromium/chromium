@@ -147,6 +147,7 @@ source_set("unit_tests") {
   if (enable_extensions) {
     if (!is_chromeos) {
       sources += [
+        "chrome_messaging_delegate_unittest.cc",
         "native_message_process_host_unittest.cc",
         "native_messaging_host_manifest_unittest.cc",
         "native_messaging_launch_from_native_unittest.cc",
@@ -179,6 +180,7 @@ source_set("unit_tests") {
       "//components/policy/core/common",
       "//components/policy/core/common:common_constants",
       "//components/prefs",
+      "//components/sync_preferences:test_support",
       "//content/test:test_support",
     ]
   }
