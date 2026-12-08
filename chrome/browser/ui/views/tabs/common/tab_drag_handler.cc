@@ -895,43 +895,50 @@ void TabDragHandler::StoppedDragging() {
     dragged_view->ClearProperty(kOffsetAtTabDragStart);
   }
 
-  if (!drag_data.group_header_drag_data_.has_value() ||
-      tab_strip_model_->GetFocusedGroup() ==
+  bool is_collapsed_group_drag = false;
+  if (drag_data.group_header_drag_data_.has_value() &&
+      tab_strip_model_->GetFocusedGroup() !=
           drag_data.group_header_drag_data_->group) {
-    return;
-  }
-
-  if (drag_data.group_header_drag_data_->was_collapsed_from_drag) {
     tab_groups::TabGroupId group_id = drag_data.group_header_drag_data_->group;
-    const TabGroup* group =
-        tab_strip_model_->group_model()->GetTabGroup(group_id);
-    if (group && group->visual_data()->is_collapsed()) {
-      tab_groups::TabGroupVisualData new_data(group->visual_data()->title(),
-                                              group->visual_data()->color(),
-                                              /*is_collapsed=*/false);
-      tab_strip_model_->ChangeTabGroupVisuals(group_id, new_data);
+    if (drag_data.group_header_drag_data_->was_collapsed_from_drag) {
+      const TabGroup* group =
+          tab_strip_model_->group_model()->GetTabGroup(group_id);
+      if (group && group->visual_data()->is_collapsed()) {
+        tab_groups::TabGroupVisualData new_data(group->visual_data()->title(),
+                                                group->visual_data()->color(),
+                                                /*is_collapsed=*/false);
+        tab_strip_model_->ChangeTabGroupVisuals(group_id, new_data);
+      }
+    }
+
+    // Do not select tabs in the group if the group is collapsed, so that the
+    // active tab remains unchanged and hidden tabs in collapsed groups are not
+    // activated.
+    if (!tab_strip_model_->IsGroupCollapsed(group_id)) {
+      // Offset by 1 to account for the group header.
+      const int drag_data_index =
+          1 + drag_data.group_header_drag_data_->active_tab_index_within_group;
+      const int index = tab_strip_model_->GetIndexOfWebContents(
+          drag_data.tab_drag_data_[drag_data_index].contents);
+
+      // The tabs in the group may have been closed during the drag.
+      if (index != TabStripModel::kNoTab) {
+        ui::ListSelectionModel selection;
+        CHECK_GE(index, 0);
+        selection.AddIndexToSelection(static_cast<size_t>(index));
+        selection.set_active(static_cast<size_t>(index));
+        selection.set_anchor(static_cast<size_t>(index));
+        tab_strip_model_->SetSelectionFromModel(selection);
+      }
+    } else {
+      is_collapsed_group_drag = true;
     }
   }
 
-  // Do not select tabs in the group if the group is collapsed, so that the
-  // active tab remains unchanged and hidden tabs in collapsed groups are not
-  // activated.
-  if (!tab_strip_model_->IsGroupCollapsed(
-          drag_data.group_header_drag_data_->group)) {
-    // Offset by 1 to account for the group header.
-    const int drag_data_index =
-        1 + drag_data.group_header_drag_data_->active_tab_index_within_group;
-    const int index = tab_strip_model_->GetIndexOfWebContents(
-        drag_data.tab_drag_data_[drag_data_index].contents);
-
-    // The tabs in the group may have been closed during the drag.
-    if (index != TabStripModel::kNoTab) {
-      ui::ListSelectionModel selection;
-      CHECK_GE(index, 0);
-      selection.AddIndexToSelection(static_cast<size_t>(index));
-      selection.set_active(static_cast<size_t>(index));
-      selection.set_anchor(static_cast<size_t>(index));
-      tab_strip_model_->SetSelectionFromModel(selection);
+  if (!is_collapsed_group_drag) {
+    if (auto* tab_strip_view = views::AsViewClass<TabStripView>(
+            tab_strip_region_view_->GetTabStripView())) {
+      tab_strip_view->OnTabDragEnded();
     }
   }
 }

@@ -958,6 +958,10 @@ IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerInteractiveUiTest,
             is_horizontal() ? gfx::PointF(tab1_center.x() - tab0_center.x(), 0)
                             : gfx::PointF(0, tab1_center.y() - tab0_center.y());
         scroll_view->ScrollToOffset(offset);
+        ASSERT_TRUE(GetTabStripView()
+                        ->scroll_hover_refresh_timer_for_testing()
+                        .IsRunning());
+        GetTabStripView()->scroll_hover_refresh_timer_for_testing().FireNow();
         EXPECT_FALSE(tab0->IsHovering());
         EXPECT_TRUE(split_tab->IsHovering());
         EXPECT_TRUE(tab1->IsHovering());
@@ -989,6 +993,10 @@ IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerInteractiveUiTest,
 
         // Scroll back to the origin.
         scroll_view->ScrollToOffset(gfx::PointF(0, 0));
+        ASSERT_TRUE(GetTabStripView()
+                        ->scroll_hover_refresh_timer_for_testing()
+                        .IsRunning());
+        GetTabStripView()->scroll_hover_refresh_timer_for_testing().FireNow();
         EXPECT_TRUE(tab0->IsHovering());
         EXPECT_FALSE(split_tab->IsHovering());
         EXPECT_FALSE(tab1->IsHovering());
