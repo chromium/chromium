@@ -16,8 +16,9 @@ import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome-untrusted://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome-untrusted://webui-test/metrics_test_support.js';
-import {flushTasks, waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 import {eventToPromise, isVisible} from 'chrome-untrusted://webui-test/test_util.js';
+
+import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
 
 import {TestLanguageBrowserProxy} from './test_language_browser_proxy.js';
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';

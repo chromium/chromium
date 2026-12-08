@@ -9,7 +9,8 @@ import type {LensSidePanelPageRemote} from 'chrome-untrusted://lens/lens_side_pa
 import {browserProxyFactory} from 'chrome-untrusted://lens/lens_side_panel.mojom-webui.js';
 import type {LensSidePanelAppElement} from 'chrome-untrusted://lens/side_panel/side_panel_app.js';
 import {assertEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {flushTasks, waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
+
+import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
 
 import {TestLensSidePanelPageHandler} from './test_side_panel_browser_proxy.js';
 

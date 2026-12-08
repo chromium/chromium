@@ -10,10 +10,10 @@ import {ScreenshotBitmapBrowserProxyImpl} from 'chrome-untrusted://lens-overlay/
 import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome-untrusted://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome-untrusted://webui-test/metrics_test_support.js';
-import {waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 import {hasStyle} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {fakeScreenshotBitmap, waitForScreenshotRendered} from '../utils/image_utils.js';
+import {waitAfterNextRender} from '../utils/polymer_test_util.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
 

@@ -14,7 +14,8 @@ import type {SelectedRegion} from 'chrome-untrusted://lens-overlay/selection_ove
 import {GestureState} from 'chrome-untrusted://lens-overlay/selection_utils.js';
 import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {flushTasks, waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
+
+import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
 
 const TEST_WIDTH = 800;
 const TEST_HEIGHT = 500;

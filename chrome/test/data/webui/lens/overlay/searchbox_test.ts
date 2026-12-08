@@ -13,8 +13,9 @@ import {getDeepActiveElement} from 'chrome-untrusted://resources/js/util.js';
 import {SelectionLineState} from 'chrome-untrusted://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {assertEquals, assertFalse, assertNull, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {createAutocompleteResult, createSearchMatch} from 'chrome-untrusted://webui-test/cr_components/searchbox/searchbox_test_utils.js';
-import {waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 import {isVisible, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
+
+import {waitAfterNextRender} from '../utils/polymer_test_util.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
 import {TestSearchboxBrowserProxy} from './test_searchbox_browser_proxy.js';

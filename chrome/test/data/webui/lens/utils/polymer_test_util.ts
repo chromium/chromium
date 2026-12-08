@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {afterNextRender, beforeNextRender, flush} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 /**
@@ -34,30 +33,4 @@ export function flushTasks(): Promise<void> {
   return new Promise(function(resolve) {
     window.setTimeout(resolve, 1);
   });
-}
-
-/**
- * Data-binds two Polymer properties using the property-changed events and
- * set/notifyPath API. Useful for testing components which would normally be
- * used together.
- */
-export function fakeDataBind(
-    el1: PolymerElement, el2: PolymerElement, property: string) {
-  type PropertyChangedEvent = CustomEvent<{path: string, value: any}>;
-
-  const forwardChange = function(
-      el: PolymerElement, event: PropertyChangedEvent) {
-    if (event.detail.hasOwnProperty('path')) {
-      el.notifyPath(event.detail.path, event.detail.value);
-    } else {
-      el.set(property, event.detail.value);
-    }
-  };
-  // Add the listeners symmetrically. Polymer will prevent recursion.
-  el1.addEventListener(
-      property + '-changed',
-      e => forwardChange(el2, e as PropertyChangedEvent));
-  el2.addEventListener(
-      property + '-changed',
-      e => forwardChange(el1, e as PropertyChangedEvent));
 }

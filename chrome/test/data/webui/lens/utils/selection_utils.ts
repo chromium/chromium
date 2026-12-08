@@ -4,7 +4,8 @@
 
 import type {Point, RectF} from '//resources/mojo/ui/gfx/geometry/mojom/geometry.mojom-webui.js';
 import type {SelectionOverlayElement} from 'chrome-untrusted://lens-overlay/selection_overlay.js';
-import {flushTasks, waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
+
+import {flushTasks, waitAfterNextRender} from './polymer_test_util.js';
 
 function createPointerEvent(
     eventType: string, point: Point, button = 0): PointerEvent {

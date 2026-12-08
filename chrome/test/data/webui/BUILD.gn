@@ -708,7 +708,6 @@ webui_ts_library("build_ts") {
     in_files += [
       "fake_settings_private.ts",
       "mocked_metrics_reporter.ts",
-      "polymer_test_util.ts",
       "test_api.ts",
       "test_store.ts",
     ]
@@ -729,10 +728,6 @@ webui_ts_library("build_ts") {
     "//tools/typescript/definitions/chrome_histograms.d.ts",
     "//tools/typescript/definitions/metrics_private.d.ts",
   ]
-
-  if (!is_android) {
-    deps += [ "//third_party/polymer/v3_0:library" ]
-  }
 
   # Needed by test_user_education_mixed_trust_handler.ts, which the History
   # WebUI tests import and which runs on Android Desktop.

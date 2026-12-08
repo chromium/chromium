@@ -8,8 +8,8 @@ import {CenterRotatedBox_CoordinateType} from 'chrome-untrusted://lens-overlay/g
 import type {LensPageRemote} from 'chrome-untrusted://lens-overlay/lens.mojom-webui.js';
 import type {Line, Paragraph, Text, TranslatedLine, TranslatedParagraph, Word} from 'chrome-untrusted://lens-overlay/text.mojom-webui.js';
 import {Alignment, WritingDirection} from 'chrome-untrusted://lens-overlay/text.mojom-webui.js';
-import {flushTasks} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 
+import {flushTasks} from './polymer_test_util.js';
 import {normalizeBoxInElement} from './selection_utils.js';
 
 const GENERIC_NORMALIZED_TEXT: Text = createText([

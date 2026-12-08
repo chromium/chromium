@@ -13,11 +13,11 @@ import {WritingDirection} from 'chrome-untrusted://lens-overlay/text.mojom-webui
 import type {TextCopyCallback} from 'chrome-untrusted://lens-overlay/text_layer_base.js';
 import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {flushTasks, waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 import {eventToPromise} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {fakeScreenshotBitmap} from '../utils/image_utils.js';
 import {assertWithinThreshold} from '../utils/object_utils.js';
+import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
 import {addEmptyRegionTextToPage, addEmptyTextToPage, addGenericRegionWordsToPageNormalized, addGenericWordsToPageNormalized, addRegionTextToPage, createLine, createParagraph, createText, createWord} from '../utils/text_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';

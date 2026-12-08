@@ -7,8 +7,9 @@ import 'chrome-untrusted://lens/lens/shared/searchbox_ghost_loader.js';
 import type {SearchboxGhostLoaderElement} from 'chrome-untrusted://lens/lens/shared/searchbox_ghost_loader.js';
 import {BrowserProxyImpl} from 'chrome-untrusted://lens/lens/shared/searchbox_ghost_loader_browser_proxy.js';
 import {assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 import {isVisible} from 'chrome-untrusted://webui-test/test_util.js';
+
+import {waitAfterNextRender} from '../utils/polymer_test_util.js';
 
 import {TestLensGhostLoaderBrowserProxy} from './test_ghost_loader_browser_proxy.js';
 
