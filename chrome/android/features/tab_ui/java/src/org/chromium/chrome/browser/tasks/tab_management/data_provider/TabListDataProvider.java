@@ -14,12 +14,14 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
+import org.chromium.chrome.browser.tabmodel.TabGroupColorUtils;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver.PayloadType;
+import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
@@ -249,6 +251,22 @@ public abstract class TabListDataProvider {
             if (count > 0) return count;
         }
         return 0;
+    }
+
+    /**
+     * Returns the color of the tab group with {@code tabGroupId} in the observed model that holds
+     * it, or {@link TabGroupColorId#GREY} if none has it. Asks each model directly instead of
+     * finding the owner first, so a single model costs one lookup.
+     *
+     * @param tabGroupId The ID of the tab group whose color to return.
+     */
+    public @TabGroupColorId int getTabGroupColor(TabGroupId tabGroupId) {
+        for (TabModel model : mAttachedTabModels) {
+            if (!model.isTabStateInitialized()) continue;
+            int color = model.getTabGroupColor(tabGroupId);
+            if (color != TabGroupColorUtils.INVALID_COLOR_ID) return color;
+        }
+        return TabGroupColorId.GREY;
     }
 
     /** Rebuilds {@link #mItems} from the attached {@link TabModel}s. */

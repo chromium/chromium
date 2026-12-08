@@ -1021,6 +1021,18 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     /**
+     * Returns the color of the tab group with {@code tabGroupId}, or {@link TabGroupColorId#GREY}
+     * if there is none. Looks in every TabModel the {@link TabListDataProvider} observes, or in the
+     * current TabModel without a provider.
+     */
+    @TabGroupColorId
+    int getTabGroupColor(TabGroupId tabGroupId) {
+        TabListDataProvider dataProvider = mTabListConfig.dataProvider;
+        if (dataProvider != null) return dataProvider.getTabGroupColor(tabGroupId);
+        return getCurrentTabModelChecked().getTabGroupColorWithFallback(tabGroupId);
+    }
+
+    /**
      * @param onLongPressTabItemEventListener to handle long press events on tabs.
      */
     public void setOnLongPressTabItemEventListener(
@@ -1433,11 +1445,10 @@ public class TabListMediator implements TabListNotificationHandler {
 
         TabGroupId tabGroupId = tab.getTabGroupId();
         @TabGroupColorId int tabGroupColorId = TabGroupColorId.GREY;
-        // Only resolve group color if the tab is in a tab group; updateTabGroupProperties
-        // clears group properties when the tab is ungrouped.
-        if (tabGroupId != null) {
-            TabModel tabModel = getCurrentTabModelChecked();
-            tabGroupColorId = tabModel.getTabGroupColorWithFallback(tabGroupId);
+        // Only resolve group color if the tab is in a tab group and the list shows groups.
+        // Otherwise updateTabGroupProperties clears group properties.
+        if (tabGroupId != null && mTabListConfig.supportsTabGroups) {
+            tabGroupColorId = getTabGroupColor(tabGroupId);
         }
 
         updateTabGroupProperties(model, tabGroupId, tabGroupColorId);
@@ -2034,9 +2045,8 @@ public class TabListMediator implements TabListNotificationHandler {
      */
     void addTabInfoToModelForGroup(Tab tab, Token tabGroupId, int index, boolean isCollapsed) {
         assert index != TabModel.INVALID_TAB_INDEX;
-        TabModel tabModel = getCurrentTabModelChecked();
         TabGroupId groupId = TabGroupId.fromRawToken(tabGroupId);
-        @TabGroupColorId int colorId = tabModel.getTabGroupColorWithFallback(groupId);
+        @TabGroupColorId int colorId = getTabGroupColor(groupId);
 
         int cardType = mTabListLayoutDelegate.getGroupCardType();
         PropertyModel groupInfo = addTabInfoToModel(tab, index, cardType, tabGroupId);
@@ -2156,9 +2166,7 @@ public class TabListMediator implements TabListNotificationHandler {
                     String title = tabModel.getTabGroupTitle(TabGroupId.fromRawToken(tabGroupId));
                     Resources res = context.getResources();
                     @TabGroupColorId
-                    int colorId =
-                            tabModel.getTabGroupColorWithFallback(
-                                    TabGroupId.fromRawToken(tabGroupId));
+                    int colorId = getTabGroupColor(TabGroupId.fromRawToken(tabGroupId));
                     @StringRes
                     int colorDescRes =
                             TabGroupColorPickerUtils
@@ -2984,8 +2992,7 @@ public class TabListMediator implements TabListNotificationHandler {
                 case PayloadType.COLOR -> {
                     TabGroupId groupId = TabGroupId.fromRawToken(tabGroupId);
                     mTabListLayoutDelegate.didChangeTabGroupColor(
-                            groupId,
-                            getCurrentTabModelChecked().getTabGroupColorWithFallback(groupId));
+                            groupId, getTabGroupColor(groupId));
                 }
                 case PayloadType.COLLAPSED ->
                         updateTabGroupCollapsed(tabGroupId, groupItem.isCollapsed());
@@ -3479,9 +3486,7 @@ public class TabListMediator implements TabListNotificationHandler {
             TabModel tabModel = getCurrentTabModelChecked();
 
             Resources res = context.getResources();
-            @TabGroupColorId
-            int colorId =
-                    tabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(tabGroupId));
+            @TabGroupColorId int colorId = getTabGroupColor(TabGroupId.fromRawToken(tabGroupId));
             @StringRes
             int colorDescRes =
                     TabGroupColorPickerUtils.getTabGroupColorPickerItemColorAccessibilityString(
@@ -3620,8 +3625,7 @@ public class TabListMediator implements TabListNotificationHandler {
             if (tabGroupId != null && !groupTabs.isEmpty()) {
                 TabModel tabModel = getCurrentTabModelChecked();
                 @TabGroupColorId
-                int tabGroupColor =
-                        tabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(tabGroupId));
+                int tabGroupColor = getTabGroupColor(TabGroupId.fromRawToken(tabGroupId));
                 List<Integer> actingTabIds = new ArrayList<>();
                 // Group headers display active indicators for all member tabs.
                 for (Tab groupTab : groupTabs) {

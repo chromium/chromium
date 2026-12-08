@@ -41,6 +41,7 @@ import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver.PayloadType;
+import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Comparator;
@@ -1274,10 +1275,13 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         mTab4.setTabGroupId(groupId);
         mModelTabs.add(mTab1);
         mOtherModelTabs.addAll(List.of(mTab3, mTab4));
+        when(mOtherTabModel.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(TabGroupColorId.BLUE);
         setUpSortedProvider(mTabModel, mOtherTabModel);
 
         assertEquals(List.of(mTab3, mTab4), mProvider.getTabsInGroup(groupId));
         assertEquals(2, mProvider.getTabCountForGroup(groupId));
+        assertEquals(TabGroupColorId.BLUE, mProvider.getTabGroupColor(groupId));
         assertSame(mOtherTabModel, mProvider.getTabModelForTabGroupId(groupId));
     }
 
@@ -1289,15 +1293,19 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         mModelTabs.add(mTab1);
         mOtherModelTabs.add(mTab3);
         when(mOtherTabModel.isTabStateInitialized()).thenReturn(false);
+        when(mOtherTabModel.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(TabGroupColorId.BLUE);
         setUpSortedProvider(mTabModel, mOtherTabModel);
 
         // The only model holding the group is still loading.
         assertTrue(mProvider.getTabsInGroup(groupId).isEmpty());
         assertEquals(0, mProvider.getTabCountForGroup(groupId));
+        assertEquals(TabGroupColorId.GREY, mProvider.getTabGroupColor(groupId));
         assertNull(mProvider.getTabModelForTabGroupId(groupId));
         // No model holds this group.
         assertTrue(mProvider.getTabsInGroup(groupId2).isEmpty());
         assertEquals(0, mProvider.getTabCountForGroup(groupId2));
+        assertEquals(TabGroupColorId.GREY, mProvider.getTabGroupColor(groupId2));
     }
 
     // ============================================================================================

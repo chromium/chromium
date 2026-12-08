@@ -277,8 +277,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
         TabGroupId tabGroupId = tab.getTabGroupId();
         if (tabGroupId != null) {
             model.set(TabProperties.TAB_GROUP_ID, tabGroupId.getToken());
-            TabModel tabModel = mMediator.getCurrentTabModelChecked();
-            @TabGroupColorId int colorId = tabModel.getTabGroupColorWithFallback(tabGroupId);
+            @TabGroupColorId int colorId = mMediator.getTabGroupColor(tabGroupId);
             mMediator.updateTabGroupProperties(model, tabGroupId, colorId);
         } else {
             mMediator.clearTabGroupProperties(model);
