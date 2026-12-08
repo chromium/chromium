@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/containers/enum_set.h"
 #include "base/containers/to_vector.h"
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
@@ -231,6 +232,45 @@ String CandidateUrlMatchKey(const KURL& url) {
   key.SetQuery(String());
   key.RemoveFragmentIdentifier();
   return key.GetString();
+}
+
+void RemoveSameDocumentFragmentCandidates(
+    const Document& document,
+    HeapVector<Member<SpeculationCandidate>>& candidates) {
+  // Remove candidates for links to fragments in the current document. These are
+  // unlikely to be useful to preload, because such navigations are likely to
+  // trigger fragment navigation (see
+  // |FrameLoader::ShouldPerformFragmentNavigation|).
+  // Note that the document's URL is not necessarily the same as the base URL
+  // (e.g., when a <base> element is present in the document).
+  const KURL& document_url = document.Url();
+  auto last = std::ranges::remove_if(candidates, [&](const auto& candidate) {
+    const KURL& url = candidate->url();
+    return url.HasFragmentIdentifier() &&
+           EqualIgnoringFragmentIdentifier(url, document_url);
+  });
+  candidates.Shrink(
+      base::checked_cast<wtf_size_t>(last.begin() - candidates.begin()));
+}
+
+void RecordEagernessUseCounters(
+    Document& document,
+    base::EnumSet<mojom::blink::SpeculationEagerness> eagerness_set) {
+  using SpeculationEagerness = mojom::blink::SpeculationEagerness;
+  if (eagerness_set.Has(SpeculationEagerness::kConservative)) {
+    UseCounter::Count(document,
+                      WebFeature::kSpeculationRulesEagernessConservative);
+  }
+  if (eagerness_set.Has(SpeculationEagerness::kModerate)) {
+    UseCounter::Count(document, WebFeature::kSpeculationRulesEagernessModerate);
+  }
+  if (eagerness_set.Has(SpeculationEagerness::kEager)) {
+    UseCounter::Count(document, WebFeature::kSpeculationRulesEagernessEager);
+  }
+  if (eagerness_set.Has(SpeculationEagerness::kImmediate)) {
+    UseCounter::Count(document,
+                      WebFeature::kSpeculationRulesEagernessImmediate);
+  }
 }
 
 }  // namespace
@@ -916,23 +956,30 @@ void DocumentSpeculationRules::UpdateSpeculationCandidates() {
   // Add candidates derived from document rule predicates.
   AddLinkBasedSpeculationCandidates(candidates);
 
-  // Remove candidates for links to fragments in the current document. These are
-  // unlikely to be useful to preload, because such navigations are likely to
-  // trigger fragment navigation (see
-  // |FrameLoader::ShouldPerformFragmentNavigation|).
-  // Note that the document's URL is not necessarily the same as the base URL
-  // (e,g., when a <base> element is present in the document).
-  const KURL& document_url = document.Url();
-  auto last = std::ranges::remove_if(candidates, [&](const auto& candidate) {
-    const KURL& url = candidate->url();
-    return url.HasFragmentIdentifier() &&
-           EqualIgnoringFragmentIdentifier(url, document_url);
-  });
-  candidates.Shrink(
-      base::checked_cast<wtf_size_t>(last.begin() - candidates.begin()));
+  RemoveSameDocumentFragmentCandidates(document, candidates);
 
   probe::SpeculationCandidatesUpdated(document, candidates);
 
+  RecordSentCandidates(candidates);
+
+  base::EnumSet<mojom::blink::SpeculationEagerness> eagerness_set;
+  Vector<mojom::blink::SpeculationCandidatePtr> mojom_candidates;
+  mojom_candidates.ReserveInitialCapacity(candidates.size());
+  for (SpeculationCandidate* candidate : candidates) {
+    eagerness_set.Put(candidate->eagerness());
+    mojom_candidates.push_back(candidate->ToMojom());
+  }
+
+  host->UpdateSpeculationCandidates(
+      std::move(mojom_candidates),
+      RuntimeEnabledFeatures::Prerender2CrossOriginIframesEnabled(
+          execution_context));
+
+  RecordEagernessUseCounters(document, eagerness_set);
+}
+
+void DocumentSpeculationRules::RecordSentCandidates(
+    const HeapVector<Member<SpeculationCandidate>>& candidates) {
   // Accumulate candidates for the SpeculationMeasurement API.
   // Candidates are never removed.
   for (SpeculationCandidate* candidate : candidates) {
@@ -955,38 +1002,6 @@ void DocumentSpeculationRules::UpdateSpeculationCandidates() {
         mojom::blink::SpeculationEagerness::kImmediate) {
       MarkCandidateActivated(candidate);
     }
-  }
-
-  using SpeculationEagerness = blink::mojom::SpeculationEagerness;
-  base::EnumSet<SpeculationEagerness> eagerness_set;
-
-  Vector<mojom::blink::SpeculationCandidatePtr> mojom_candidates;
-  mojom_candidates.ReserveInitialCapacity(candidates.size());
-  for (SpeculationCandidate* candidate : candidates) {
-    auto mojom_candidate = candidate->ToMojom();
-    eagerness_set.Put(candidate->eagerness());
-
-    mojom_candidates.push_back(std::move(mojom_candidate));
-  }
-
-  host->UpdateSpeculationCandidates(
-      std::move(mojom_candidates),
-      RuntimeEnabledFeatures::Prerender2CrossOriginIframesEnabled(
-          execution_context));
-
-  if (eagerness_set.Has(SpeculationEagerness::kConservative)) {
-    UseCounter::Count(document,
-                      WebFeature::kSpeculationRulesEagernessConservative);
-  }
-  if (eagerness_set.Has(SpeculationEagerness::kModerate)) {
-    UseCounter::Count(document, WebFeature::kSpeculationRulesEagernessModerate);
-  }
-  if (eagerness_set.Has(SpeculationEagerness::kEager)) {
-    UseCounter::Count(document, WebFeature::kSpeculationRulesEagernessEager);
-  }
-  if (eagerness_set.Has(SpeculationEagerness::kImmediate)) {
-    UseCounter::Count(document,
-                      WebFeature::kSpeculationRulesEagernessImmediate);
   }
 }
 

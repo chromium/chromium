@@ -145,6 +145,11 @@ class CORE_EXPORT DocumentSpeculationRules final
   void AddLinkBasedSpeculationCandidates(
       HeapVector<Member<SpeculationCandidate>>& candidates);
 
+  // Records newly sent candidates (and immediate activations) for the
+  // SpeculationMeasurement API and renderer-driven heuristic enactment.
+  void RecordSentCandidates(
+      const HeapVector<Member<SpeculationCandidate>>& candidates);
+
   // Initializes link tracking by adding all links in the document (in
   // shadow-including tree order) to |pending_links_|.
   void InitializeIfNecessary();
