@@ -3118,6 +3118,7 @@ source_set("browser_tests") {
     deps += [
       "//chrome/browser/ui/views/autofill/popup",
       "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop",
+      "//components/download/public/common:test_support",
     ]
 
     if (use_brlapi) {

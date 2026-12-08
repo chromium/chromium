@@ -137,7 +137,6 @@ void ChromeExtensionHostDelegate::CreateTab(
   // Other platforms create windows synchronously.
   browser = waap::CreateBrowserWindowAndRecordCreationSource(
       std::move(params), waap::NewWindowCreationSource::kExtension);
-  CHECK(browser);
   NavigateBrowser(/*browser_created=*/true, std::move(web_contents), target_url,
                   extension_id, disposition, window_features, user_gesture,
                   browser);
@@ -153,7 +152,9 @@ void ChromeExtensionHostDelegate::NavigateBrowser(
     blink::mojom::WindowFeatures window_features,
     bool user_gesture,
     BrowserWindowInterface* browser) {
-  CHECK(browser);
+  if (!browser) {
+    return;
+  }
 #if BUILDFLAG(IS_ANDROID)
   // Android does not support "navigating" to an existing web contents. Navigate
   // by URL instead. Use transition "link" to match Win/Mac/Linux behavior.

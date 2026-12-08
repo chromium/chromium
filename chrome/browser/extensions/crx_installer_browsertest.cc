@@ -43,6 +43,7 @@
 #include "chrome/browser/extensions/forced_extensions/install_stage_tracker_factory.h"
 #include "chrome/browser/extensions/sync/extension_sync_util.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_destroyer.h"
@@ -53,6 +54,8 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/download/public/common/mock_download_item.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/safe_browsing/buildflags.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/download_manager.h"
@@ -93,6 +96,7 @@
 #include "extensions/common/switches.h"
 #include "extensions/strings/grit/extensions_strings.h"
 #include "extensions/test/test_extension_dir.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -523,6 +527,35 @@ IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest,
 
   EXPECT_TRUE(registry_observer.WaitForExtensionInstalled());
   EXPECT_TRUE(mock_prompt->confirmation_requested());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest,
+                       DownloadWithoutEligiblePromptWindowIsAborted) {
+  Profile* download_profile = profile();
+  ASSERT_TRUE(CreateIncognitoBrowser());
+  CloseBrowserSynchronously(browser());
+  IncognitoModePrefs::SetAvailability(
+      download_profile->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+
+  const GURL url("https://example.test/extension.crx");
+  testing::NiceMock<download::MockDownloadItem> download;
+  ON_CALL(download, GetURL()).WillByDefault(testing::ReturnRef(url));
+  scoped_refptr<CrxInstaller> installer =
+      download_crx_util::CreateCrxInstaller(download_profile, download);
+  installer->set_off_store_install_allow_reason(
+      CrxInstaller::OffStoreInstallAllowedInTest);
+  TestExtensionDir dir;
+  dir.WriteManifest(R"({"name":"Test","version":"1","manifest_version":3})");
+  const base::FilePath crx = dir.Pack();
+  ASSERT_FALSE(crx.empty());
+
+  base::test::TestFuture<std::optional<CrxInstallError>> done;
+  installer->AddInstallerCallback(
+      done.GetCallback<const std::optional<CrxInstallError>&>());
+  installer->InstallCrx(crx);
+  const std::optional<CrxInstallError> error = done.Take();
+  ASSERT_TRUE(error);
+  EXPECT_EQ(CrxInstallErrorDetail::USER_ABORTED, error->detail());
 }
 
 // Tests that scopes are only granted if |record_oauth2_grant_| on the prompt is

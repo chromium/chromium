@@ -81,6 +81,9 @@ std::unique_ptr<ExtensionInstallPrompt> CreateExtensionInstallPrompt(
           BrowserWindowCreateParams(BrowserWindowInterface::TYPE_NORMAL,
                                     profile, true),
           waap::NewWindowCreationSource::kNewEmptyWindow);
+      if (!browser) {
+        return nullptr;
+      }
 #endif
     }
     TabListInterface* tab_list = TabListInterface::From(browser);
