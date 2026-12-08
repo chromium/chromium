@@ -40,6 +40,7 @@
 #include <windows.foundation.h>
 
 #include <atomic>
+#include <limits>
 #include <ostream>
 
 #include "base/bit_cast.h"
@@ -53,12 +54,15 @@
 #include "build/build_config.h"
 
 #if !defined(ARCH_CPU_ARM64)
+#include <cmath>
 #include <optional>
 #include <utility>
 
+#include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/thread_annotations.h"
+#include "base/types/expected.h"
 #endif
 
 namespace base {
@@ -783,14 +787,42 @@ namespace time_internal {
 
 namespace {
 
+using ProcessorId = TSCCalibrationClock::ProcessorId;
+
+struct TSCSample {
+  uint64_t tsc = 0;
+  int64_t perf_counter = 0;
+  ProcessorId processor;
+};
+
+ProcessorId GetCurrentProcessorId(TSCCalibrationClock* clock) {
+  if (clock) {
+    return clock->GetProcessor();
+  }
+  PROCESSOR_NUMBER proc_num = {};
+  ::GetCurrentProcessorNumberEx(&proc_num);
+  return {.group = proc_num.Group, .number = proc_num.Number};
+}
+
+// Reads the CPU's Time Stamp Counter (TSC). Returns an unsigned 64-bit tick
+// count that is per-core and may have different offsets across logical
+// processors, or stall / jump backwards (e.g., after suspend/resume or VM
+// migration).
 uint64_t ReadTSC(TSCCalibrationClock* clock) {
   return clock ? clock->ReadTSC() : __rdtsc();
 }
 
+// Reads Windows' QueryPerformanceCounter (QPC) raw tick count. Normally
+// monotonic and non-negative, but negative or backwards readings have been
+// observed in the wild on buggy hardware/firmware and must be handled by
+// callers.
 int64_t ReadQPC(TSCCalibrationClock* clock) {
   return clock ? clock->ReadQPC() : QPCNowRaw();
 }
 
+// Reads Windows' QueryPerformanceFrequency (QPF) in ticks per second. Always
+// returns a strictly positive value in production (enforced by `CHECK`s in
+// `QPFRaw()`).
 int64_t ReadQPF(TSCCalibrationClock* clock) {
   return clock ? clock->ReadQPF() : QPFRaw();
 }
@@ -841,18 +873,51 @@ class ScopedHighestThreadPriority {
   std::optional<int> previous_priority_;
 };
 
-// Holds calibration state for `TSCTicksPerSecond()`, allowing
-// `ScopedTSCCalibrationClockForTesting` to inject a deterministic clock and
-// save/restore state across test scopes.
-class TSCCalibrationState {
+// Reads the TSC and QPC together on a single logical processor so that both
+// timestamps reflect the same core. Retries briefly if the thread migrates
+// mid-read.
+std::optional<TSCSample> TakeTSCSample(TSCCalibrationClock* clock) {
+  // Increase the thread priority to reduce the chances of having a context
+  // switch during a reading of the TSC and the performance counter.
+  ScopedHighestThreadPriority priority_boost;
+
+  constexpr int kMaxAttempts = 3;
+  for (int attempt = 0; attempt < kMaxAttempts; ++attempt) {
+    const ProcessorId proc_before = GetCurrentProcessorId(clock);
+    const uint64_t tsc = ReadTSC(clock);
+    const int64_t perf_counter = ReadQPC(clock);
+    const ProcessorId proc_after = GetCurrentProcessorId(clock);
+    // Reject samples if the thread migrated mid-read or if QPC returned a bogus
+    // negative value (observed in the wild on buggy hardware/firmware); keeping
+    // all stored baselines non-negative also avoids signed subtraction
+    // overflow.
+    if (proc_before == proc_after && perf_counter >= 0) {
+      return TSCSample{
+          .tsc = tsc,
+          .perf_counter = perf_counter,
+          .processor = proc_before,
+      };
+    }
+  }
+  return std::nullopt;
+}
+
+// Thread-safe singleton that calibrates and caches the constant-rate TSC
+// frequency in ticks per second by comparing two `(TSC, QPC)` samples taken at
+// least 50 ms apart on the same logical processor.
+class TSCCalibrator {
  public:
-  static TSCCalibrationState& GetInstance() {
-    static NoDestructor<TSCCalibrationState> instance;
+  static TSCCalibrator& GetInstance() {
+    static NoDestructor<TSCCalibrator> instance;
     return *instance;
   }
 
-  // Returns the calibrated TSC frequency in ticks per second, or 0.0 if fewer
-  // than 50 ms have elapsed since the initial reading.
+  // Returns the calibrated TSC frequency in ticks per second, or 0.0 if
+  // calibration has not yet completed (for example, when fewer than 50 ms have
+  // elapsed since a baseline was recorded on the current logical processor, or
+  // when a sampling attempt had to be discarded and retried on a subsequent
+  // call). Safe to call concurrently from any thread; callers should guard with
+  // `HasConstantRateTSC()` and retry later while 0.0 is returned.
   double GetTicksPerSecond() {
     // The value returned by QueryPerformanceFrequency() cannot be used as the
     // TSC frequency, because there is no guarantee that the TSC frequency is
@@ -867,6 +932,9 @@ class TSCCalibrationState {
       return cached;
     }
 
+    // Calibrate passively using per-processor baselines to avoid altering
+    // thread affinity (which on Windows 11+ with >64 logical processors would
+    // permanently confine the thread to a single processor group).
     AutoLock lock(lock_);
     // All writes to `tsc_ticks_per_second_` happen under `lock_`, so relaxed
     // ordering suffices while holding `lock_`.
@@ -875,54 +943,25 @@ class TSCCalibrationState {
         cached != 0.0) {
       return cached;
     }
-
-    uint64_t tsc_now = 0;
-    int64_t perf_counter_now = 0;
-    {
-      // Increase the thread priority to reduces the chances of having a context
-      // switch during a reading of the TSC and the performance counter.
-      ScopedHighestThreadPriority priority_boost;
-
-      if (perf_counter_frequency_ == 0) {
-        perf_counter_frequency_ = ReadQPF(test_clock_);
-        CHECK_GT(perf_counter_frequency_, 0);
-
-        // The first time that this function is called, make an initial reading
-        // of the TSC and the performance counter.
-        tsc_initial_ = ReadTSC(test_clock_);
-        perf_counter_initial_ = ReadQPC(test_clock_);
-      }
-
-      // Make another reading of the TSC and the performance counter every time
-      // that this function is called.
-      tsc_now = ReadTSC(test_clock_);
-      perf_counter_now = ReadQPC(test_clock_);
+    if (perf_counter_frequency_ == 0) {
+      perf_counter_frequency_ = ReadQPF(test_clock_);
+      CHECK_GT(perf_counter_frequency_, 0);
     }
 
-    // Make sure that at least 50 ms elapsed between the 2 readings.
-    // Note: The longer the elapsed time between the 2 readings is, the more
-    //   accurate the computed TSC frequency will be. The 50 ms value was chosen
-    //   because local benchmarks show that it yields a stddev of less than 1
-    //   tick/us between multiple runs.
-    DCHECK_GE(perf_counter_now, perf_counter_initial_);
-    const int64_t perf_counter_ticks = perf_counter_now - perf_counter_initial_;
-    const double elapsed_time_seconds =
-        perf_counter_ticks / static_cast<double>(perf_counter_frequency_);
-
-    constexpr double kMinimumEvaluationPeriodSeconds = 0.05;
-    if (elapsed_time_seconds < kMinimumEvaluationPeriodSeconds) {
+    // Early return if the current processor already has a baseline younger than
+    // 50 ms (or QPC returned a bogus negative value), avoiding the
+    // priority-boost syscall overhead of `TakeTSCSample()` for a needless
+    // measurement. The thread may still migrate before sampling, so
+    // `RecordSampleLocked()` re-checks the actual sampled processor.
+    if (!baselines_.empty() &&
+        EvaluateBaselineLocked(GetCurrentProcessorId(test_clock_),
+                               /*new_sample=*/nullptr) ==
+            unexpected(BaselineNotReady::kWait)) {
       return 0.0;
     }
 
-    // Compute the frequency of the TSC.
-    DCHECK_GE(tsc_now, tsc_initial_);
-    const uint64_t tsc_ticks = tsc_now - tsc_initial_;
-    const double rate = tsc_ticks / elapsed_time_seconds;
-    // Relaxed ordering suffices: serialized under `lock_` for locked readers,
-    // and lock-free readers return this standalone scalar without reading any
-    // other state.
-    tsc_ticks_per_second_.store(rate, std::memory_order_relaxed);
-    return rate;
+    std::optional<TSCSample> sample = TakeTSCSample(test_clock_);
+    return sample ? RecordSampleLocked(*sample) : 0.0;
   }
 
   void InstallTestClock(TSCCalibrationClock& clock,
@@ -935,6 +974,7 @@ class TSCCalibrationState {
     previous_rate =
         tsc_ticks_per_second_.exchange(0.0, std::memory_order_relaxed);
     previous_qpf = std::exchange(perf_counter_frequency_, 0);
+    baselines_ = {};
     test_clock_ = &clock;
   }
 
@@ -942,6 +982,7 @@ class TSCCalibrationState {
     AutoLock lock(lock_);
     CHECK(test_clock_);
     test_clock_ = nullptr;
+    baselines_ = {};
     perf_counter_frequency_ = previous_qpf;
     // Relaxed ordering suffices: synchronized via `lock_` for locked readers,
     // and lock-free readers only consume this standalone scalar.
@@ -949,8 +990,116 @@ class TSCCalibrationState {
   }
 
  private:
-  friend class NoDestructor<TSCCalibrationState>;
-  TSCCalibrationState() = default;
+  friend class NoDestructor<TSCCalibrator>;
+  TSCCalibrator() = default;
+
+  // Returned by `EvaluateBaselineLocked()` when at least 50 ms have elapsed
+  // since `it->second`.
+  struct ReadyBaseline {
+    double elapsed_seconds = 0.0;
+    flat_map<ProcessorId, TSCSample>::iterator it;
+  };
+
+  enum class BaselineNotReady {
+    // No valid baseline exists (missing, or a backward-QPC baseline was erased
+    // or replaced).
+    kReset,
+    // QPC is negative (bogus) or fewer than 50 ms have elapsed.
+    kWait,
+  };
+
+  // Make sure that at least 50 ms elapsed between the 2 readings.
+  // Note: The longer the elapsed time between the 2 readings is, the more
+  //   accurate the computed TSC frequency will be. The 50 ms value was chosen
+  //   because local benchmarks show that it yields a stddev of less than 1
+  //   tick/us between multiple runs.
+  static constexpr double kMinimumEvaluationPeriodSeconds = 0.05;
+
+  // Checks `processor`'s stored baseline against `new_sample`'s QPC, or a fresh
+  // `ReadQPC()` when `new_sample` is null. Inserts `new_sample` if no baseline
+  // exists, and replaces (or erases, when `new_sample` is null) a baseline
+  // whose QPC is ahead of the current reading. Returns the ready baseline and
+  // elapsed seconds if at least 50 ms have elapsed, or a `BaselineNotReady`
+  // reason otherwise.
+  expected<ReadyBaseline, BaselineNotReady> EvaluateBaselineLocked(
+      ProcessorId processor,
+      const TSCSample* new_sample) EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+    auto it = baselines_.find(processor);
+    if (it == baselines_.end()) {
+      if (new_sample) {
+        baselines_.emplace(processor, *new_sample);
+      }
+      return unexpected(BaselineNotReady::kReset);
+    }
+
+    const int64_t qpc_now =
+        new_sample ? new_sample->perf_counter : ReadQPC(test_clock_);
+    // Ignore bogus negative QPC readings (observed in the wild on buggy
+    // hardware/firmware) rather than discarding valid baselines or causing
+    // signed subtraction overflow.
+    if (qpc_now < 0) {
+      return unexpected(BaselineNotReady::kWait);
+    }
+
+    if (qpc_now < it->second.perf_counter) {
+      // QPC went backwards; clear or replace this processor's baseline.
+      if (new_sample) {
+        it->second = *new_sample;
+      } else {
+        baselines_.erase(it);
+      }
+      return unexpected(BaselineNotReady::kReset);
+    }
+
+    const double elapsed_seconds =
+        static_cast<double>(qpc_now - it->second.perf_counter) /
+        static_cast<double>(perf_counter_frequency_);
+    if (elapsed_seconds < kMinimumEvaluationPeriodSeconds) {
+      return unexpected(BaselineNotReady::kWait);
+    }
+
+    return ReadyBaseline{
+        .elapsed_seconds = elapsed_seconds,
+        .it = it,
+    };
+  }
+
+  // Records `sample` as the baseline for its logical processor if none exists;
+  // otherwise compares it against that processor's baseline. Resets the
+  // baseline and returns 0.0 if QPC/TSC fails to advance or yields a
+  // non-positive/non-finite rate, returns 0.0 if fewer than 50 ms have elapsed,
+  // and caches the calibrated rate (clearing `baselines_`) once valid.
+  double RecordSampleLocked(const TSCSample& sample)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+    const expected<ReadyBaseline, BaselineNotReady> check =
+        EvaluateBaselineLocked(sample.processor, &sample);
+    if (!check.has_value()) {
+      return 0.0;
+    }
+
+    const ReadyBaseline& baseline = *check;
+    if (sample.tsc <= baseline.it->second.tsc) {
+      // TSC did not advance or went backwards (e.g., after suspend/resume or VM
+      // migration); reset this processor's baseline instead of underflowing.
+      baseline.it->second = sample;
+      return 0.0;
+    }
+
+    const uint64_t tsc_ticks = sample.tsc - baseline.it->second.tsc;
+    const double rate =
+        static_cast<double>(tsc_ticks) / baseline.elapsed_seconds;
+    if (!(rate > 0.0) || !std::isfinite(rate)) {
+      baseline.it->second = sample;
+      return 0.0;
+    }
+
+    // Relaxed ordering suffices: serialized under `lock_` for locked readers,
+    // and lock-free readers return this standalone scalar without reading any
+    // other state (such as `baselines_`).
+    tsc_ticks_per_second_.store(rate, std::memory_order_relaxed);
+    baselines_ = {};
+    return rate;
+  }
 
   // Cached frequency in ticks/s (0.0 until calibrated). All writes happen under
   // `lock_`; lock-free reads only consume this standalone value, so all
@@ -958,8 +1107,11 @@ class TSCCalibrationState {
   std::atomic<double> tsc_ticks_per_second_{0.0};
   Lock lock_;
   int64_t perf_counter_frequency_ GUARDED_BY(lock_) = 0;
-  uint64_t tsc_initial_ GUARDED_BY(lock_) = 0;
-  int64_t perf_counter_initial_ GUARDED_BY(lock_) = 0;
+  // Typically holds only a handful of entries (at most one per logical
+  // processor touched during the one-time >= 50 ms calibration window) and is
+  // cleared once calibrated. `flat_map` avoids SwissTable code-size and
+  // hashing overhead while keeping storage compact and cache-friendly.
+  flat_map<ProcessorId, TSCSample> baselines_ GUARDED_BY(lock_);
   raw_ptr<TSCCalibrationClock> test_clock_ GUARDED_BY(lock_) = nullptr;
 };
 
@@ -972,19 +1124,19 @@ bool HasConstantRateTSC() {
 
 double TSCTicksPerSecond() {
   DCHECK(HasConstantRateTSC());
-  return TSCCalibrationState::GetInstance().GetTicksPerSecond();
+  return TSCCalibrator::GetInstance().GetTicksPerSecond();
 }
 
 ScopedTSCCalibrationClockForTesting::
     ScopedTSCCalibrationClockForTesting(  // IN-TEST
         TSCCalibrationClock& clock) {
-  TSCCalibrationState::GetInstance().InstallTestClock(clock, previous_rate_,
-                                                      previous_qpf_);
+  TSCCalibrator::GetInstance().InstallTestClock(clock, previous_rate_,
+                                                previous_qpf_);
 }
 
 ScopedTSCCalibrationClockForTesting::~ScopedTSCCalibrationClockForTesting() {
-  TSCCalibrationState::GetInstance().UninstallTestClock(previous_rate_,
-                                                        previous_qpf_);
+  TSCCalibrator::GetInstance().UninstallTestClock(previous_rate_,
+                                                  previous_qpf_);
 }
 
 }  // namespace time_internal

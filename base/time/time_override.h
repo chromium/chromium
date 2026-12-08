@@ -15,6 +15,8 @@
 #if BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_ARM64)
 #include <stdint.h>
 
+#include <compare>
+
 #include "base/memory/stack_allocated.h"
 #endif
 
@@ -110,15 +112,24 @@ extern std::atomic<RealTicksNowFunction> g_real_ticks_now_function;
 #if BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_ARM64)
 namespace time_internal {
 
-// Interface for injecting deterministic TSC and QPC primitives when testing
-// TSCTicksPerSecond().
+// Interface for injecting deterministic TSC/QPC/processor primitives when
+// testing TSCTicksPerSecond().
 class BASE_EXPORT TSCCalibrationClock {
  public:
+  struct ProcessorId {
+    uint16_t group = 0;
+    uint8_t number = 0;
+
+    friend constexpr bool operator==(ProcessorId, ProcessorId) = default;
+    friend constexpr auto operator<=>(ProcessorId, ProcessorId) = default;
+  };
+
   virtual ~TSCCalibrationClock() = default;
 
   virtual uint64_t ReadTSC() = 0;
   virtual int64_t ReadQPC() = 0;
   virtual int64_t ReadQPF() = 0;
+  virtual ProcessorId GetProcessor() = 0;
 };
 
 // Installs a `TSCCalibrationClock` for the duration of its lifetime, saving and

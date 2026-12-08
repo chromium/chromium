@@ -24,6 +24,9 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if !defined(ARCH_CPU_ARM64)
+#include <utility>
+
+#include "base/containers/flat_map.h"
 #include "base/time/time_override.h"
 #endif
 
@@ -288,28 +291,73 @@ TEST(TimeTicks, TSCTicksPerSecond) {
 }
 
 // Deterministic fake clock for testing `time_internal::TSCTicksPerSecond()`.
+// Tests configure processor identity, per-core TSC offsets, QPC/TSC values, and
+// mid-read migration behavior on an instance installed via
+// `time_internal::ScopedTSCCalibrationClockForTesting`.
 class FakeTSCCalibrationClock : public time_internal::TSCCalibrationClock {
  public:
   static constexpr int64_t kQpf = 10'000'000;            // 10 MHz
   static constexpr double kTrueTscHz = 3'000'000'000.0;  // 3.0 GHz
 
   // time_internal::TSCCalibrationClock:
-  uint64_t ReadTSC() override { return base_tsc_; }
+  uint64_t ReadTSC() override {
+    int64_t offset = 0;
+    if (auto it = tsc_offsets_.find(current_proc_); it != tsc_offsets_.end()) {
+      offset = it->second;
+    }
+    return static_cast<uint64_t>(static_cast<int64_t>(base_tsc_) + offset);
+  }
 
   int64_t ReadQPC() override { return qpc_; }
 
   int64_t ReadQPF() override { return kQpf; }
+
+  ProcessorId GetProcessor() override {
+    const ProcessorId result = current_proc_;
+    if (migrate_after_get_proc_count_ > 0) {
+      --migrate_after_get_proc_count_;
+      std::swap(current_proc_, migrate_to_proc_);
+    }
+    return result;
+  }
 
   void AdvanceTime(double seconds) {
     qpc_ += static_cast<int64_t>(seconds * kQpf);
     base_tsc_ += static_cast<uint64_t>(seconds * kTrueTscHz);
   }
 
+  void SetProcessor(uint16_t group, uint8_t number) {
+    current_proc_ = {group, number};
+  }
+
+  void SetTscOffset(uint16_t group, uint8_t number, int64_t offset) {
+    tsc_offsets_[{group, number}] = offset;
+  }
+
+  int64_t qpc() const { return qpc_; }
   void set_qpc(int64_t qpc) { qpc_ = qpc; }
+  void advance_qpc(double seconds) {
+    qpc_ += static_cast<int64_t>(seconds * kQpf);
+  }
+
+  uint64_t base_tsc() const { return base_tsc_; }
+  void set_base_tsc(uint64_t base_tsc) { base_tsc_ = base_tsc; }
+
+  void set_mid_read_migration(int count, ProcessorId target) {
+    migrate_after_get_proc_count_ = count;
+    migrate_to_proc_ = target;
+  }
 
  private:
   int64_t qpc_ = 100'000'000;
   uint64_t base_tsc_ = 100'000'000'000ULL;
+  ProcessorId current_proc_{0, 0};
+  flat_map<ProcessorId, int64_t> tsc_offsets_;
+  // When > 0, GetProcessor() swaps `current_proc_` with `migrate_to_proc_` on
+  // each call (after capturing the return value) to simulate mid-read
+  // migration across one or more attempts.
+  int migrate_after_get_proc_count_ = 0;
+  ProcessorId migrate_to_proc_{0, 1};
 };
 
 class TSCTicksPerSecondCalibrationTest : public ::testing::Test {
@@ -336,6 +384,190 @@ TEST_F(TSCTicksPerSecondCalibrationTest, SameCoreCalibration) {
 
   // Subsequent calls return the cached value without re-reading clocks.
   clock.set_qpc(-1);
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+}
+
+TEST_F(TSCTicksPerSecondCalibrationTest, CrossCoreNegativeTscSkew) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  // Simulate a 5-billion-tick (~1.67 s) lag on core 1 relative to core 0
+  // (crbug.com/590396774).
+  clock.SetTscOffset(0, 0, 0);
+  clock.SetTscOffset(0, 1, -5'000'000'000LL);
+
+  // Record baseline on core 0.
+  clock.SetProcessor(0, 0);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Migrate to core 1 after 100 ms: must record a separate baseline for core 1
+  // rather than comparing against core 0 (which would DCHECK/underflow).
+  clock.AdvanceTime(0.100);
+  clock.SetProcessor(0, 1);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Returning to core 0 calibrates immediately against core 0's baseline.
+  clock.AdvanceTime(0.010);
+  clock.SetProcessor(0, 0);
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+}
+
+TEST_F(TSCTicksPerSecondCalibrationTest, CrossCorePositiveTscSkew) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  // Simulate a 5-billion-tick lead on core 1 relative to core 0, which without
+  // per-core baselines would silently cache a bogus ~53 GHz frequency.
+  clock.SetTscOffset(0, 0, 0);
+  clock.SetTscOffset(0, 1, 5'000'000'000LL);
+
+  clock.SetProcessor(0, 0);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Migrate to core 1 after 100 ms: records core 1's own baseline.
+  clock.AdvanceTime(0.100);
+  clock.SetProcessor(0, 1);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Staying on core 1 for >= 50 ms calibrates accurately on core 1.
+  clock.AdvanceTime(0.060);
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+}
+
+TEST_F(TSCTicksPerSecondCalibrationTest, SameCoreBackwardTscResetsBaseline) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  clock.SetProcessor(0, 0);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Advance QPC past 50 ms, but move TSC backwards (e.g., suspend/resume or VM
+  // migration). Must not DCHECK or underflow.
+  clock.advance_qpc(0.100);
+  clock.set_base_tsc(clock.base_tsc() - 5'000'000'000ULL);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Next valid >= 50 ms interval calibrates cleanly from the reset baseline.
+  clock.AdvanceTime(0.100);
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+}
+
+TEST_F(TSCTicksPerSecondCalibrationTest, SameCoreStalledTscResetsBaseline) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  clock.SetProcessor(0, 0);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // QPC advances but TSC does not move at all.
+  clock.advance_qpc(0.100);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  clock.AdvanceTime(0.100);
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+}
+
+TEST_F(TSCTicksPerSecondCalibrationTest, NegativeQpcPreservesBaseline) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  clock.SetProcessor(0, 0);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Transient negative QPC reading is ignored without discarding the existing
+  // baseline.
+  const int64_t saved_qpc = clock.qpc();
+  clock.set_qpc(-9'953'097'487'266'050LL);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Restoring QPC and advancing past 50 ms calibrates immediately from the
+  // original baseline.
+  clock.set_qpc(saved_qpc);
+  clock.AdvanceTime(0.100);
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+}
+
+TEST_F(TSCTicksPerSecondCalibrationTest, BackwardQpcResetsBaseline) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  clock.SetProcessor(0, 0);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // QPC stepping backwards drops the stale baseline and records a fresh one.
+  clock.set_qpc(clock.qpc() - 1'000'000);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  clock.AdvanceTime(0.100);
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+}
+
+TEST_F(TSCTicksPerSecondCalibrationTest, MidReadMigrationRetried) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  clock.SetTscOffset(0, 0, 0);
+  clock.SetTscOffset(0, 1, -5'000'000'000LL);
+  clock.SetProcessor(0, 0);
+
+  // First attempt migrates mid-read (proc_before=0, proc_after=1); second
+  // attempt stays on core 1 and records a clean baseline for core 1.
+  clock.set_mid_read_migration(1, {0, 1});
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  clock.AdvanceTime(0.100);
+  // Already on core 1, matching the clean baseline.
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+}
+
+TEST_F(TSCTicksPerSecondCalibrationTest, MidReadMigrationExhaustsRetries) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  clock.SetTscOffset(0, 0, 0);
+  clock.SetTscOffset(0, 1, -5'000'000'000LL);
+  clock.SetProcessor(0, 0);
+
+  // Alternate cores on every GetProcessor() call across all 3 retry attempts
+  // (6 calls total) so no attempt succeeds and no baseline is recorded.
+  clock.set_mid_read_migration(6, {0, 1});
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Because no baseline was recorded above, the next call after 100 ms records
+  // the initial clean baseline instead of calibrating immediately.
+  clock.AdvanceTime(0.100);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  clock.AdvanceTime(0.100);
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+}
+
+TEST_F(TSCTicksPerSecondCalibrationTest, MultiProcessorGroupDistinguished) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  clock.SetTscOffset(0, 0, 0);
+  clock.SetTscOffset(1, 0, -5'000'000'000LL);
+
+  clock.SetProcessor(0, 0);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  // Same processor number (0) in a different processor group (1) must be
+  // treated as a distinct processor rather than compared against group 0.
+  clock.AdvanceTime(0.100);
+  clock.SetProcessor(1, 0);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  clock.AdvanceTime(0.100);
   EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
                    FakeTSCCalibrationClock::kTrueTscHz);
 }
