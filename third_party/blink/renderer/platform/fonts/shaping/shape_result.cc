@@ -2129,10 +2129,12 @@ const ShapeResult* ShapeResult::CreateForTabulationCharacters(
     auto& glyphs = run->glyph_data_.MutableGlyphs();
     InlineLayoutUnit run_width;
     for (wtf_size_t i = 0; i < run_length; ++i) {
-      // 2nd and following tabs have the base width, without using |position|.
+      // 2nd and following tabs start at a tab stop.
       if (i == 1) {
         advance = TextRunLayoutUnit::FromFloatRound(
-            font->TabWidth(font_data, tab_size));
+            RuntimeEnabledFeatures::TabStopThresholdChEnabled()
+                ? font->TabWidth(font_data, tab_size, 0)
+                : font->TabWidth(font_data, tab_size));
       }
       const wtf_size_t index = blink::IsLtr(direction) ? i : length - 1 - i;
       glyphs[i] = {font_data->SpaceGlyph(), index, SafeToBreak::kSafe, advance};

@@ -7437,6 +7437,11 @@
       status: "stable",
     },
     {
+      // Kill switch for the 0.5ch tab stop threshold. crbug.com/579016027
+      name: "TabStopThresholdCh",
+      status: "stable",
+    },
+    {
       // When checking the shadow tree during invoke(),
       // use the invocationTargetInShadowTree saved before
       // calling the listener.

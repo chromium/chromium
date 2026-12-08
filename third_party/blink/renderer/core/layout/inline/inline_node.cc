@@ -2147,7 +2147,9 @@ static LayoutUnit ComputeContentSize(InlineNode node,
       DCHECK_GE(length, 1u);
       if (length > 1u) {
         glyph_advance = TextRunLayoutUnit::FromFloatRound(
-            font.TabWidth(font_data, tab_size));
+            RuntimeEnabledFeatures::TabStopThresholdChEnabled()
+                ? font.TabWidth(font_data, tab_size, 0)
+                : font.TabWidth(font_data, tab_size));
         run_advance += glyph_advance.To<InlineLayoutUnit>() * (length - 1);
       }
       position += run_advance.ToCeil<LayoutUnit>().ClampNegativeToZero();

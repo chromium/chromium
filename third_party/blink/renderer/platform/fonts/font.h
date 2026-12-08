@@ -25,6 +25,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_FONT_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_FONT_H_
 
+#include "base/gtest_prod_util.h"
 #include "cc/paint/node_id.h"
 #include "third_party/blink/renderer/platform/fonts/font_description.h"
 #include "third_party/blink/renderer/platform/fonts/font_fallback_iterator.h"
@@ -131,7 +132,6 @@ class PLATFORM_EXPORT Font : public GarbageCollected<Font> {
   float TabWidth(const TabSize& tab_size, float position) const {
     return TabWidth(PrimaryFont(), tab_size, position);
   }
-  LayoutUnit TabWidth(const TabSize&, LayoutUnit position) const;
 
   LayoutUnit EmphasisMarkAscent(const AtomicString&) const;
   LayoutUnit EmphasisMarkDescent(const AtomicString&) const;
@@ -185,7 +185,13 @@ class PLATFORM_EXPORT Font : public GarbageCollected<Font> {
   void ReportNotDefGlyph() const;
 
  private:
+  FRIEND_TEST_ALL_PREFIXES(FontTest, TabWidthNegativePosition);
+  FRIEND_TEST_ALL_PREFIXES(FontTest, TabWidthZero);
+  FRIEND_TEST_ALL_PREFIXES(FontTest, TabWidthWithSpacing);
+
   GlyphData GetEmphasisMarkGlyphData(const AtomicString&) const;
+
+  LayoutUnit TabWidth(const TabSize&, LayoutUnit position) const;
 
   std::pair<float, bool> TabWidthInternal(const SimpleFontData* font_data,
                                           const TabSize& tab_size) const;

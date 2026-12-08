@@ -377,6 +377,21 @@ std::pair<float, bool> Font::TabWidthInternal(const SimpleFontData* font_data,
   return {base_tab_width, true};
 }
 
+namespace {
+
+// If the distance to the next tab stop is less than 0.5ch, advance an
+// additional tab stop.
+// https://drafts.csswg.org/css-text-4/#white-space-phase-2
+float TabStopThreshold(const Font& font, const SimpleFontData* font_data) {
+  if (!RuntimeEnabledFeatures::TabStopThresholdChEnabled()) {
+    return font_data->SpaceWidth() / 2;
+  }
+  const SimpleFontData* zero_font_data = font.PrimaryFontWithDigitZero();
+  return zero_font_data ? zero_font_data->GetFontMetrics().ZeroWidth() / 2 : 0;
+}
+
+}  // namespace
+
 float Font::TabWidth(const SimpleFontData* font_data,
                      const TabSize& tab_size,
                      float position) const {
@@ -391,11 +406,9 @@ float Font::TabWidth(const SimpleFontData* font_data,
 
   float distance_to_tab_stop = base_tab_width - modulized_position;
 
-  // Let the minimum width be the half of the space width so that it's always
-  // recognizable.  if the distance to the next tab stop is less than that,
-  // advance an additional tab stop.
-  if (distance_to_tab_stop < font_data->SpaceWidth() / 2)
+  if (distance_to_tab_stop < TabStopThreshold(*this, font_data)) {
     distance_to_tab_stop += base_tab_width;
+  }
 
   return distance_to_tab_stop;
 }
@@ -415,11 +428,9 @@ LayoutUnit Font::TabWidth(const TabSize& tab_size, LayoutUnit position) const {
   LayoutUnit distance_to_tab_stop =
       LayoutUnit::FromFloatFloor(base_tab_width - modulized_position);
 
-  // Let the minimum width be the half of the space width so that it's always
-  // recognizable.  if the distance to the next tab stop is less than that,
-  // advance an additional tab stop.
-  if (distance_to_tab_stop < font_data->SpaceWidth() / 2)
+  if (distance_to_tab_stop < TabStopThreshold(*this, font_data)) {
     distance_to_tab_stop += base_tab_width;
+  }
 
   return distance_to_tab_stop;
 }
