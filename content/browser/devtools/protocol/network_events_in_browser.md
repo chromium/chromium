@@ -29,7 +29,7 @@
 | Renderer Report | A `blink.mojom.DevToolsNetworkEvent` with the data of one lifecycle event. A renderer sends it with `DevToolsSessionHost.ReportNetworkEvent()`. |
 | Network Record | A `network.mojom.DevToolsResponseRecord` with the connection and security data of one response. The network service sends it to the browser. |
 | Network-service metadata | The connection and security fields of `Network.Response` that only the network service supplies (listed below) |
-| Store | A `DevToolsTrustedResponseStore` in the browser. It keeps the Network Records of one renderer process. |
+| Store | A `DevToolsResponseStore` in the browser. It keeps the Network Records of one renderer process. |
 | Gate | The switch in the network service that turns Network Records on for one renderer process |
 | Browser-side proxy | A `URLLoaderFactory` in the browser between a renderer and the network service, for example `Fetch` interception |
 
@@ -141,17 +141,32 @@ pipes. See [No wait for a Network Record](#no-wait-for-a-network-record).
     on one `DevToolsResponseRecordSink` pipe. After a network service
     restart, the browser binds a new pipe and sends the gate state again.
 *   **Store:** The browser has one store for each renderer process whose gate
-    is on. `URLLoader` knows the process (`URLLoaderFactoryParams::process_id`)
-    and not the DevTools session. Frames and workers of one process also
-    share the `MemoryCache` of Blink, so they share the Network Records. The
-    browser drops the store when the gate goes off.
+    is on. The browser drops the store when the gate goes off. There are two
+    reasons for a store for each process:
+    *   `URLLoader` knows the process (`URLLoaderFactoryParams::process_id`)
+        and not the DevTools session or the target. This reason applies to
+        frames and to workers.
+    *   The frames of one process share the `MemoryCache` of Blink. A frame
+        can get a response from the cache that a different frame of the
+        process loaded. The Renderer Report of that cache hit names the
+        request that loaded the resource. The browser finds the Network
+        Record of that request in the store of the process.
+
+    A worker does not use the `MemoryCache`. So the Renderer Report of a
+    worker always finds the Network Record with its own request ID. Only the
+    first reason applies to a worker.
 *   **Key:** Inside a store, the key of a Network Record is the request ID
-    and the URL without the fragment. The comparison does no other
-    normalization.
+    and the SHA-256 digest of the URL without the fragment. The comparison
+    does no other normalization.
 *   **Limit:** A Network Record stays in the store after its first use,
     because a later memory cache hit and other sessions of the process read
     it. A store keeps 1,000 Network Records and removes the least recently
-    used one first.
+    used one first. The request ID and the URL are not trusted: the renderer
+    supplies the request ID, and the renderer or a server (with a redirect)
+    supplies the URL. The store does not keep a copy of the URL. The key has
+    only the digest, so each key has a fixed size for the URL and a URL of
+    any length gets a Network Record. The store does not keep a Network
+    Record whose request ID is longer than 256 characters.
 
 Known limits of the store:
 
@@ -161,6 +176,9 @@ Known limits of the store:
 *   A renderer can remove the Network Records of its process from the store
     with more than 1,000 responses. A long-lived page has the same result.
     The affected renderer-reported events omit network-service metadata.
+*   A response whose request ID is longer than 256 characters gets no
+    Network Record. Its events omit network-service metadata. Chromium does
+    not make a request ID of that length.
 
 ### Renderer Report path
 
@@ -318,7 +336,7 @@ connection values.
 
 Web tests in `http/tests/inspector-protocol/network/lifecycle-events-*` cover
 all rows without a mark. Rows marked ‡ are covered by C++ unit tests
-(`NetworkHandlerRendererReportTest` and `DevToolsTrustedResponseStoreTest`).
+(`NetworkHandlerRendererReportTest` and `DevToolsResponseStoreTest`).
 Rows marked † come from reading the code and have no test.
 
 Notes on the rows marked †:
@@ -361,6 +379,25 @@ One more case is not verified:
     The browser then holds the events of the request with no end, or it
     needs a timer. The [sequence number](#sequence-number-of-a-network-record)
     replaces this design.
+*   **Network Records in the durable message collector.** Rejected. A
+    durable message stays in the network service, and the browser reads it
+    with an asynchronous call when a client asks for a response body.
+    `NetworkHandler` needs the Network Record of each response when the
+    Renderer Report arrives, and it reads the record synchronously, so that
+    the order of the events does not change. A collector also has one entry
+    for each request ID, and a redirect chain needs one Network Record for
+    each response. Two more reasons are about scope and trust:
+    *   A collector selects requests by `throttling_profile_id`, not by
+        renderer process. Targets of one process with different local roots
+        have different profile IDs. So such targets cannot share the Network
+        Record of a response that the Blink memory cache serves later.
+    *   For a subresource, the renderer supplies `throttling_profile_id` in
+        the request. A Network Record has SSL info, so its route must not
+        depend on a renderer-supplied value. The Network Record route uses
+        `URLLoaderFactoryParams::process_id`, which the browser controls.
+
+    The two paths can share their enablement in the network service later
+    (crbug.com/594624630). That work must resolve the two differences above.
 *   **Network Records on the `DevToolsObserver` pipes.** Rejected. A Network
     Record must reach all targets of a process for memory cache hits. One
     pipe and a store for each process give that.
