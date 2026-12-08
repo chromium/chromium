@@ -113,7 +113,7 @@ void HTMLPermissionIconElement::SetIconImpl(PermissionIconType icon_type) {
 }
 
 void HTMLPermissionIconElement::AdjustStyle(ComputedStyleBuilder& builder) {
-  Element::AdjustStyle(builder);
+  HTMLSpanElement::AdjustStyle(builder);
   if (!builder.Width().IsAuto() && !width_console_error_sent_) {
     width_console_error_sent_ = true;
     const String warning =

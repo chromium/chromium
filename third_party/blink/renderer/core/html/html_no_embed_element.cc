@@ -43,7 +43,7 @@ HTMLNoEmbedElement::HTMLNoEmbedElement(Document& document)
 bool HTMLNoEmbedElement::LayoutObjectIsNeeded(const DisplayStyle& style) const {
   if (GetDocument().GetFrame()->Loader().AllowPlugins())
     return false;
-  return Element::LayoutObjectIsNeeded(style);
+  return HTMLElement::LayoutObjectIsNeeded(style);
 }
 
 }  // namespace blink

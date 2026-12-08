@@ -144,7 +144,7 @@ class PopoverElementForAppearanceBase : public HTMLDivElement {
 
   void ShowPopoverInternal(Element* invoker,
                            ExceptionState* exception_state) override {
-    HTMLElement::ShowPopoverInternal(invoker, exception_state);
+    HTMLDivElement::ShowPopoverInternal(invoker, exception_state);
     if (exception_state && exception_state->HadException()) {
       return;
     }

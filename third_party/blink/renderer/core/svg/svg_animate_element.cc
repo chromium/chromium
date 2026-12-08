@@ -234,7 +234,8 @@ bool SVGAnimateElement::IsSVGAnimationAttributeSettingJavaScriptURL(
     }
   }
 
-  return SVGSMILElement::IsSVGAnimationAttributeSettingJavaScriptURL(attribute);
+  return SVGAnimationElement::IsSVGAnimationAttributeSettingJavaScriptURL(
+      attribute);
 }
 
 Node::InsertionNotificationRequest SVGAnimateElement::InsertedInto(

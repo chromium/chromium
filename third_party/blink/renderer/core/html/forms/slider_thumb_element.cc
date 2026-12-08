@@ -478,11 +478,11 @@ void SliderContainerElement::UpdateTouchEventHandlerRegistry() {
 void SliderContainerElement::DidMoveToNewDocument(Document& old_document) {
   has_touch_event_handler_ = false;
   UpdateTouchEventHandlerRegistry();
-  HTMLElement::DidMoveToNewDocument(old_document);
+  HTMLDivElement::DidMoveToNewDocument(old_document);
 }
 
 void SliderContainerElement::RemoveAllEventListeners() {
-  Node::RemoveAllEventListeners();
+  HTMLDivElement::RemoveAllEventListeners();
   has_touch_event_handler_ = false;
 }
 

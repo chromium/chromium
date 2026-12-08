@@ -118,14 +118,14 @@ bool MediaControlVolumeSliderElement::WillRespondToMouseMoveEvents() const {
   if (!isConnected() || !GetDocument().IsActive())
     return false;
 
-  return MediaControlInputElement::WillRespondToMouseMoveEvents();
+  return MediaControlSliderElement::WillRespondToMouseMoveEvents();
 }
 
 bool MediaControlVolumeSliderElement::WillRespondToMouseClickEvents() {
   if (!isConnected() || !GetDocument().IsActive())
     return false;
 
-  return MediaControlInputElement::WillRespondToMouseClickEvents();
+  return MediaControlSliderElement::WillRespondToMouseClickEvents();
 }
 
 void MediaControlVolumeSliderElement::Trace(Visitor* visitor) const {
@@ -141,7 +141,7 @@ void MediaControlVolumeSliderElement::DefaultEventHandler(Event& event) {
   if (!isConnected() || !GetDocument().IsActive())
     return;
 
-  MediaControlInputElement::DefaultEventHandler(event);
+  MediaControlSliderElement::DefaultEventHandler(event);
 
   if (IsA<MouseEvent>(event) || IsA<KeyboardEvent>(event) ||
       IsA<GestureEvent>(event) || IsA<PointerEvent>(event)) {

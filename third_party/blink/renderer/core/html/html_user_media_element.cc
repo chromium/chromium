@@ -95,7 +95,7 @@ void HTMLUserMediaElement::AttributeChanged(
   if (params.name == html_names::kTypeAttr) {
     if (!RuntimeEnabledFeatures::UserMediaElementLegacyEnabled(
             GetExecutionContext())) {
-      HTMLCapabilityElementBase::AttributeChanged(params);
+      HTMLMediaCaptureElementBase::AttributeChanged(params);
       return;
     }
     // `type` should only take effect once, when is added to the permission

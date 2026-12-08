@@ -158,7 +158,7 @@ void HTMLInstallElement::UpdateIcon(mojom::blink::PermissionName permission) {
 bool HTMLInstallElement::IsURLAttribute(const Attribute& attr) const {
   return attr.GetName() == html_names::kManifestidAttr ||
          attr.GetName() == html_names::kManifestAttr ||
-         HTMLElement::IsURLAttribute(attr);
+         HTMLCapabilityElementBase::IsURLAttribute(attr);
 }
 
 void HTMLInstallElement::DidChangeIsInCanvasSubtree(

@@ -44,7 +44,7 @@ bool HTMLNoScriptElement::LayoutObjectIsNeeded(
     const DisplayStyle& style) const {
   if (GetExecutionContext()->CanExecuteScripts(kNotAboutToExecuteScript))
     return false;
-  return Element::LayoutObjectIsNeeded(style);
+  return HTMLElement::LayoutObjectIsNeeded(style);
 }
 
 }  // namespace blink

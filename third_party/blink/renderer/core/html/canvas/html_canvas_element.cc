@@ -777,7 +777,7 @@ void HTMLCanvasElement::SetNeedsCompositingUpdate() {
     // repainting when their resource provider or context updates.
     return;
   }
-  Element::SetNeedsCompositingUpdate();
+  HTMLElement::SetNeedsCompositingUpdate();
 }
 
 void HTMLCanvasElement::UpdateDrawnElementGeometry(

@@ -89,7 +89,7 @@ String SVGAElement::title() const {
     return title;
 
   // Otherwise, use the title of this element.
-  return SVGElement::title();
+  return SVGGraphicsElement::title();
 }
 
 void SVGAElement::SvgAttributeChanged(const SvgAttributeChangedParams& params) {
@@ -295,12 +295,12 @@ bool SVGAElement::IsKeyboardFocusableSlow(
   if (IsLink() && !GetDocument().GetPage()->GetChromeClient().TabsToLinks()) {
     return false;
   }
-  return SVGElement::IsKeyboardFocusableSlow(update_behavior);
+  return SVGGraphicsElement::IsKeyboardFocusableSlow(update_behavior);
 }
 
 bool SVGAElement::CanStartSelection() const {
   if (!IsLink())
-    return SVGElement::CanStartSelection();
+    return SVGGraphicsElement::CanStartSelection();
   return IsEditable(*this);
 }
 

@@ -636,7 +636,7 @@ void SVGElement::AddedEventListener(
     const AtomicString& event_type,
     RegisteredEventListener& registered_listener) {
   // Add event listener to regular DOM element
-  Node::AddedEventListener(event_type, registered_listener);
+  Element::AddedEventListener(event_type, registered_listener);
 
   if (ContainingShadowRoot()) {
     return;
@@ -660,7 +660,7 @@ void SVGElement::AddedEventListener(
 void SVGElement::RemovedEventListener(
     const AtomicString& event_type,
     const RegisteredEventListener& registered_listener) {
-  Node::RemovedEventListener(event_type, registered_listener);
+  Element::RemovedEventListener(event_type, registered_listener);
 
   if (ContainingShadowRoot()) {
     return;

@@ -71,7 +71,7 @@ void DateTimeFieldElement::DefaultEventHandler(Event& event) {
       return;
   }
 
-  HTMLElement::DefaultEventHandler(event);
+  HTMLSpanElement::DefaultEventHandler(event);
 }
 
 void DateTimeFieldElement::DefaultKeyboardEventHandler(
@@ -159,7 +159,7 @@ void DateTimeFieldElement::SetFocused(bool value,
     }
   }
 
-  Element::SetFocused(value, focus_type, blur_event_behavior);
+  HTMLSpanElement::SetFocused(value, focus_type, blur_event_behavior);
 }
 
 void DateTimeFieldElement::FocusOnNextField() {

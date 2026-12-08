@@ -150,7 +150,7 @@ void SVGImageElement::ParseAttribute(
           ImageLoader::kUpdateIgnorePreviousError);
     }
   } else {
-    SVGElement::ParseAttribute(params);
+    SVGGraphicsElement::ParseAttribute(params);
   }
 }
 

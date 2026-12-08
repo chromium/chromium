@@ -27,8 +27,8 @@ bool HTMLMenuListElement::HandleCommandInternal(HTMLElement& invoker,
                                                 CommandEventType command,
                                                 UIEvent* activate_event) {
   DCHECK(RuntimeEnabledFeatures::MenuElementsEnabled());
-  bool result =
-      HTMLElement::HandleCommandInternal(invoker, command, activate_event);
+  bool result = HTMLMenuOwnerElement::HandleCommandInternal(invoker, command,
+                                                            activate_event);
   if (result &&
       (command == CommandEventType::kShowPopover ||
        command == CommandEventType::kTogglePopover) &&

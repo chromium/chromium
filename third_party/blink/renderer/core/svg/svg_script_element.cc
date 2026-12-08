@@ -195,7 +195,7 @@ Document& SVGScriptElement::GetDocument() const {
 }
 
 ExecutionContext* SVGScriptElement::GetExecutionContext() const {
-  return Node::GetExecutionContext();
+  return SVGElement::GetExecutionContext();
 }
 
 Element& SVGScriptElement::CloneWithoutAttributesAndChildren(

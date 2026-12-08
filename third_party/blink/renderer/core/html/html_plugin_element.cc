@@ -186,7 +186,7 @@ bool HTMLPlugInElement::CanProcessDrag() const {
 }
 
 bool HTMLPlugInElement::CanStartSelection() const {
-  return UseFallbackContent() && Node::CanStartSelection();
+  return UseFallbackContent() && HTMLFrameOwnerElement::CanStartSelection();
 }
 
 bool HTMLPlugInElement::WillRespondToMouseClickEvents() {

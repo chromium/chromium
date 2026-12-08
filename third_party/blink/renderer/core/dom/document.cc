@@ -1340,7 +1340,7 @@ void HandleFrameOwnerInterestForFocusEvent(FocusEvent* focus_event,
 void Document::DefaultEventHandler(Event& event) {
   HandleFrameOwnerInterestForFocusEvent(DynamicTo<FocusEvent>(event),
                                         LocalOwner(), *this);
-  Node::DefaultEventHandler(event);
+  ContainerNode::DefaultEventHandler(event);
 }
 
 bool Document::IsInMainFrame() const {

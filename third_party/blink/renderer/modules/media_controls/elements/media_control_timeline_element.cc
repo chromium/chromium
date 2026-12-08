@@ -151,7 +151,7 @@ void MediaControlTimelineElement::DefaultEventHandler(Event& event) {
   if (event.type() == event_type_names::kFocus)
     UpdateAria();
 
-  MediaControlInputElement::DefaultEventHandler(event);
+  MediaControlSliderElement::DefaultEventHandler(event);
 
   if (IsA<MouseEvent>(event) || IsA<KeyboardEvent>(event) ||
       IsA<GestureEvent>(event) || IsA<PointerEvent>(event)) {

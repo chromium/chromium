@@ -133,7 +133,7 @@ LayoutObject* SVGTextPathElement::CreateLayoutObject(const ComputedStyle&) {
 bool SVGTextPathElement::LayoutObjectIsNeeded(const DisplayStyle& style) const {
   if (parentNode() &&
       (IsA<SVGAElement>(*parentNode()) || IsA<SVGTextElement>(*parentNode())))
-    return SVGElement::LayoutObjectIsNeeded(style);
+    return SVGTextContentElement::LayoutObjectIsNeeded(style);
 
   return false;
 }

@@ -238,7 +238,7 @@ double HTMLTextAreaElement::scrollTop() {
 }
 
 void HTMLTextAreaElement::ChildrenChanged(const ChildrenChange& change) {
-  HTMLElement::ChildrenChanged(change);
+  TextControlElement::ChildrenChanged(change);
   if (is_dirty_)
     SetInnerEditorValue(Value());
   else
@@ -378,7 +378,7 @@ void HTMLTextAreaElement::AppendToFormData(FormData& form_data) {
 void HTMLTextAreaElement::ResetImpl() {
   SetNonDirtyValue(defaultValue(),
                    TextControlSetValueSelection::kSetSelectionToEnd);
-  HTMLFormControlElementWithState::ResetImpl();
+  TextControlElement::ResetImpl();
 }
 
 bool HTMLTextAreaElement::HasCustomFocusLogic() const {

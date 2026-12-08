@@ -66,7 +66,7 @@ bool MathMLPaddedElement::IsPresentationAttribute(
     const QualifiedName& name) const {
   if (name == mathml_names::kWidthAttr)
     return true;
-  return MathMLElement::IsPresentationAttribute(name);
+  return MathMLRowElement::IsPresentationAttribute(name);
 }
 
 void MathMLPaddedElement::CollectStyleForPresentationAttribute(
@@ -81,7 +81,7 @@ void MathMLPaddedElement::CollectStyleForPresentationAttribute(
                                               *width_value);
     }
   } else {
-    MathMLElement::CollectStyleForPresentationAttribute(name, value, style);
+    MathMLRowElement::CollectStyleForPresentationAttribute(name, value, style);
   }
 }
 

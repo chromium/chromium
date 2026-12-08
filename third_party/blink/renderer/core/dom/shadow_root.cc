@@ -289,7 +289,7 @@ void ShadowRoot::RebuildLayoutTree(WhitespaceAttacher& whitespace_attacher) {
 }
 
 void ShadowRoot::DetachLayoutTree(bool performing_reattach) {
-  ContainerNode::DetachLayoutTree(performing_reattach);
+  DocumentFragment::DetachLayoutTree(performing_reattach);
 
   // Shadow host may contain unassigned light dom children that need detaching,
   // or children whose assigned slot did not detach them (for example if the
@@ -566,7 +566,7 @@ bool ShadowRoot::HasPendingSlotAssignmentSideEffects() const {
 }
 
 void ShadowRoot::ChildrenChanged(const ChildrenChange& change) {
-  ContainerNode::ChildrenChanged(change);
+  DocumentFragment::ChildrenChanged(change);
 
   if (change.type ==
       ChildrenChangeType::kFinishedBuildingDocumentFragmentTree) {

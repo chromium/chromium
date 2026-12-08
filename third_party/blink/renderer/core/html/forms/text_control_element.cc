@@ -1484,7 +1484,8 @@ void TextControlElement::CloneNonAttributePropertiesFrom(
       static_cast<const TextControlElement&>(source);
   last_change_was_user_edit_ = source_element.last_change_was_user_edit_;
   interacted_state_ = source_element.interacted_state_;
-  HTMLFormControlElement::CloneNonAttributePropertiesFrom(source, data);
+  HTMLFormControlElementWithState::CloneNonAttributePropertiesFrom(source,
+                                                                   data);
 }
 
 TextOverflowData TextControlElement::ValueForTextOverflow() const {

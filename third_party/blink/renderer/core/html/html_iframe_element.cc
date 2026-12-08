@@ -536,7 +536,7 @@ network::ParsedPermissionsPolicy HTMLIFrameElement::ConstructContainerPolicy()
 
 bool HTMLIFrameElement::LayoutObjectIsNeeded(const DisplayStyle& style) const {
   return ContentFrame() && !collapsed_by_client_ &&
-         HTMLElement::LayoutObjectIsNeeded(style);
+         HTMLFrameElementBase::LayoutObjectIsNeeded(style);
 }
 
 LayoutObject* HTMLIFrameElement::CreateLayoutObject(const ComputedStyle&) {
@@ -749,7 +749,7 @@ void HTMLIFrameElement::CheckPotentialPermissionsPolicyViolation() {
 }
 
 void HTMLIFrameElement::NaturalSizingInfoChanged() {
-  HTMLFrameOwnerElement::NaturalSizingInfoChanged();
+  HTMLFrameElementBase::NaturalSizingInfoChanged();
   if (auto* object = DynamicTo<LayoutIFrame>(GetLayoutObject())) {
     object->SetNeedsLayoutAndIntrinsicWidthsRecalcAndFullPaintInvalidation(
         layout_invalidation_reason::kSizeChanged);
@@ -757,7 +757,7 @@ void HTMLIFrameElement::NaturalSizingInfoChanged() {
 }
 
 void HTMLIFrameElement::ClearLastNaturalSizingInfo() {
-  HTMLFrameOwnerElement::ClearLastNaturalSizingInfo();
+  HTMLFrameElementBase::ClearLastNaturalSizingInfo();
   if (auto* object = DynamicTo<LayoutIFrame>(GetLayoutObject())) {
     object->SetNeedsLayoutAndIntrinsicWidthsRecalcAndFullPaintInvalidation(
         layout_invalidation_reason::kSizeChanged);

@@ -396,8 +396,8 @@ void HTMLInputElement::DispatchFocusInEvent(
     InputDeviceCapabilities* source_capabilities) {
   if (event_type == event_type_names::kDOMFocusIn)
     input_type_view_->HandleFocusInEvent(old_focused_element, type);
-  HTMLFormControlElementWithState::DispatchFocusInEvent(
-      event_type, old_focused_element, type, source_capabilities);
+  TextControlElement::DispatchFocusInEvent(event_type, old_focused_element,
+                                           type, source_capabilities);
 }
 
 void HTMLInputElement::HandleBlurEvent() {
@@ -1167,7 +1167,7 @@ void HTMLInputElement::ResetImpl() {
     setIndeterminate(FastHasAttribute(html_names::kDefaultindeterminateAttr));
     dirty_indeterminateness_ = false;
   }
-  HTMLFormControlElementWithState::ResetImpl();
+  TextControlElement::ResetImpl();
 }
 
 bool HTMLInputElement::IsTextField() const {
@@ -2643,7 +2643,7 @@ FocusgroupFlags HTMLInputElement::NativeArrowKeyAxes() const {
       FormControlType() == FormControlType::kInputRadio) {
     return FocusgroupFlags::kInline | FocusgroupFlags::kBlock;
   }
-  return HTMLElement::NativeArrowKeyAxes();
+  return TextControlElement::NativeArrowKeyAxes();
 }
 
 void HTMLInputElement::AdjustStyle(ComputedStyleBuilder& builder) {
@@ -2692,7 +2692,7 @@ LayoutBox* HTMLInputElement::GetLayoutBoxForScrolling() const {
   // If it's LayoutTextControlSingleLine, return InnerEditorElement's LayoutBox.
   if (IsTextField() && InnerEditorElement())
     return InnerEditorElement()->GetLayoutBox();
-  return Element::GetLayoutBoxForScrolling();
+  return TextControlElement::GetLayoutBoxForScrolling();
 }
 
 bool HTMLInputElement::IsDraggedSlider() const {
@@ -2752,7 +2752,8 @@ bool HTMLInputElement::IsPickerVisible() const {
 
 bool HTMLInputElement::IsValidBuiltinCommand(HTMLElement& invoker,
                                              CommandEventType command) {
-  bool parent_is_valid = HTMLElement::IsValidBuiltinCommand(invoker, command);
+  bool parent_is_valid =
+      TextControlElement::IsValidBuiltinCommand(invoker, command);
   if (!RuntimeEnabledFeatures::HTMLCommandActionsV2Enabled() ||
       parent_is_valid) {
     return parent_is_valid;
@@ -2773,7 +2774,8 @@ bool HTMLInputElement::HandleCommandInternal(HTMLElement& invoker,
                                              UIEvent* activate_event) {
   CHECK(IsValidBuiltinCommand(invoker, command));
 
-  if (HTMLElement::HandleCommandInternal(invoker, command, activate_event)) {
+  if (TextControlElement::HandleCommandInternal(invoker, command,
+                                                activate_event)) {
     return true;
   }
 

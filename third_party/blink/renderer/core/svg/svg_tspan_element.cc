@@ -40,7 +40,7 @@ bool SVGTSpanElement::LayoutObjectIsNeeded(const DisplayStyle& style) const {
       (IsA<SVGAElement>(*parentNode()) || IsA<SVGTextElement>(*parentNode()) ||
        IsA<SVGTextPathElement>(*parentNode()) ||
        IsA<SVGTSpanElement>(*parentNode())))
-    return SVGElement::LayoutObjectIsNeeded(style);
+    return SVGTextPositioningElement::LayoutObjectIsNeeded(style);
 
   return false;
 }

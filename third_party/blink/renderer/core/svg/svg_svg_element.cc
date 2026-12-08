@@ -177,7 +177,7 @@ void SVGSVGElement::ParseAttribute(const AttributeModificationParams& params) {
         JSEventHandler::HandlerType::kOnErrorEventHandler);
   } else if (SVGZoomAndPan::ParseAttribute(name, value)) {
   } else {
-    SVGElement::ParseAttribute(params);
+    SVGViewportContainerElement::ParseAttribute(params);
   }
 }
 

@@ -4563,7 +4563,7 @@ void UpdateSubframeThrottlingAfterMove(Node& root) {
 }  // namespace
 
 void Element::MovedFrom(ContainerNode& old_parent) {
-  Node::MovedFrom(old_parent);
+  ContainerNode::MovedFrom(old_parent);
 
   DCHECK(!GetDocument().StatePreservingAtomicMoveInProgress());
 
@@ -9214,7 +9214,7 @@ void Element::SetDragged(bool new_value) {
     return;
   }
 
-  Node::SetDragged(new_value);
+  ContainerNode::SetDragged(new_value);
 
   // If :-webkit-drag sets display: none we lose our dragging but still need
   // to recalc our style.

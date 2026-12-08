@@ -207,7 +207,7 @@ void HTMLScriptElement::setTextContent(const String& string) {
   // "On setting [.. textContent ..]: Set [[ScriptText]] internal slot value to
   // the stringified attribute value. Perform the usual attribute setter steps."
   script_text_internal_slot_ = ParkableString(string.Impl());
-  Node::setTextContent(string);
+  HTMLElement::setTextContent(string);
 }
 
 String HTMLScriptElement::scriptTextContentForBinding() {
@@ -385,7 +385,7 @@ Document& HTMLScriptElement::GetDocument() const {
 }
 
 ExecutionContext* HTMLScriptElement::GetExecutionContext() const {
-  return Node::GetExecutionContext();
+  return HTMLElement::GetExecutionContext();
 }
 
 V8HTMLOrSVGScriptElement* HTMLScriptElement::AsV8HTMLOrSVGScriptElement() {

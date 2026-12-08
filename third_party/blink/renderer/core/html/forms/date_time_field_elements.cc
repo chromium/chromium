@@ -217,7 +217,7 @@ void DateTimeHour11FieldElement::SetValueAsInteger(
   if (value > 12)
     DateTimeNumericFieldElement::HandleAmPmRollover(FieldRolloverType::kToPm);
   value = Range(0, 23).ClampValue(value) % 12;
-  DateTimeNumericFieldElement::SetValueAsInteger(value, event_behavior);
+  DateTimeHourFieldElementBase::SetValueAsInteger(value, event_behavior);
 }
 
 // ----------------------------
@@ -274,8 +274,8 @@ void DateTimeHour12FieldElement::SetValueAsInteger(
   if (value > 12)
     DateTimeNumericFieldElement::HandleAmPmRollover(FieldRolloverType::kToPm);
   value = Range(0, 24).ClampValue(value) % 12;
-  DateTimeNumericFieldElement::SetValueAsInteger(value ? value : 12,
-                                                 event_behavior);
+  DateTimeHourFieldElementBase::SetValueAsInteger(value ? value : 12,
+                                                  event_behavior);
 }
 void DateTimeHour12FieldElement::NotifyOwnerIfStepDownRollOver(bool has_value,
                                                                Step step,
@@ -336,7 +336,7 @@ void DateTimeHour23FieldElement::SetValueAsInteger(
     int value,
     EventBehavior event_behavior) {
   value = Range(0, 23).ClampValue(value);
-  DateTimeNumericFieldElement::SetValueAsInteger(value, event_behavior);
+  DateTimeHourFieldElementBase::SetValueAsInteger(value, event_behavior);
 }
 
 // ----------------------------
@@ -398,8 +398,8 @@ void DateTimeHour24FieldElement::SetValueAsInteger(
     int value,
     EventBehavior event_behavior) {
   value = Range(0, 24).ClampValue(value);
-  DateTimeNumericFieldElement::SetValueAsInteger(value ? value : 24,
-                                                 event_behavior);
+  DateTimeHourFieldElementBase::SetValueAsInteger(value ? value : 24,
+                                                  event_behavior);
 }
 
 // ----------------------------

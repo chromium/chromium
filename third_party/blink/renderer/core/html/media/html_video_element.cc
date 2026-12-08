@@ -1333,7 +1333,7 @@ void HTMLVideoElement::RecordVideoOcclusionState(
 
 void HTMLVideoElement::AttributeChanged(
     const AttributeModificationParams& params) {
-  HTMLElement::AttributeChanged(params);
+  HTMLMediaElement::AttributeChanged(params);
 
   if (params.name != html_names::kDisablepictureinpictureAttr) {
     return;

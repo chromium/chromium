@@ -1935,7 +1935,8 @@ void HTMLSelectElement::CloneNonAttributePropertiesFrom(const Element& source,
                                                         NodeCloningData& data) {
   const auto& source_element = static_cast<const HTMLSelectElement&>(source);
   interacted_state_ = source_element.interacted_state_;
-  HTMLFormControlElement::CloneNonAttributePropertiesFrom(source, data);
+  HTMLFormControlElementWithState::CloneNonAttributePropertiesFrom(source,
+                                                                   data);
 }
 
 void HTMLSelectElement::ChangeRendering() {
@@ -2005,7 +2006,8 @@ void HTMLSelectElement::showPicker(ExceptionState& exception_state) {
 
 bool HTMLSelectElement::IsValidBuiltinCommand(HTMLElement& invoker,
                                               CommandEventType command) {
-  bool parent_is_valid = HTMLElement::IsValidBuiltinCommand(invoker, command);
+  bool parent_is_valid =
+      HTMLFormControlElementWithState::IsValidBuiltinCommand(invoker, command);
   if (!RuntimeEnabledFeatures::HTMLCommandActionsV2Enabled()) {
     return parent_is_valid;
   }
@@ -2017,7 +2019,8 @@ bool HTMLSelectElement::HandleCommandInternal(HTMLElement& invoker,
                                               UIEvent* activate_event) {
   CHECK(IsValidBuiltinCommand(invoker, command));
 
-  if (HTMLElement::HandleCommandInternal(invoker, command, activate_event)) {
+  if (HTMLFormControlElementWithState::HandleCommandInternal(invoker, command,
+                                                             activate_event)) {
     return true;
   }
 

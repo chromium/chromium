@@ -138,7 +138,7 @@ void ColumnPseudoElement::Dispose() {
   if (NodeRareData* data = RareData()) {
     data->ClearPseudoElements();
   }
-  PseudoElement::Dispose();
+  IndexedPseudoElement::Dispose();
 }
 
 bool ColumnPseudoElement::LayoutObjectIsNeeded(const DisplayStyle&) const {
