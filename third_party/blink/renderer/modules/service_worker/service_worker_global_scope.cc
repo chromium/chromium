@@ -44,6 +44,7 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/time/default_tick_clock.h"
 #include "base/time/time.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/net_errors.h"
@@ -148,6 +149,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/loader/fetch/unique_identifier.h"
 #include "third_party/blink/renderer/platform/network/content_security_policy_response_headers.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
@@ -256,7 +258,8 @@ ServiceWorkerGlobalScope::ServiceWorkerGlobalScope(
       interface_registry_(interface_registry),
       installed_scripts_manager_(std::move(installed_scripts_manager)),
       cache_storage_remote_(std::move(cache_storage_remote)),
-      token_(service_worker_token) {
+      token_(service_worker_token),
+      popup_capability_tick_clock_(base::DefaultTickClock::GetInstance()) {
   // Create the event queue. At this point its timer is not started. It will be
   // started by DidEvaluateScript().
   //
@@ -1512,6 +1515,19 @@ void ServiceWorkerGlobalScope::AbortCallbackForFetchEvent(
   fetch_event_callbacks_.erase(event_callback_iter);
 }
 
+void ServiceWorkerGlobalScope::AbortCallbackForNotificationClickEvent(
+    int event_id,
+    mojom::blink::ServiceWorkerEventStatus status) {
+  auto iter = notification_click_event_callbacks_.find(event_id);
+  CHECK(iter != notification_click_event_callbacks_.end());
+  auto callback = std::move(iter->value);
+  notification_click_event_callbacks_.erase(iter);
+  std::move(callback).Run(status);
+  if (RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(this)) {
+    RevokePopupCapabilityDelegation(event_id);
+  }
+}
+
 void ServiceWorkerGlobalScope::StartFetchEvent(
     mojom::blink::DispatchFetchEventParamsPtr params,
     base::WeakPtr<CrossOriginResourcePolicyChecker> corp_checker,
@@ -2062,7 +2078,10 @@ void ServiceWorkerGlobalScope::DispatchNotificationClickEvent(
       BindOnce(&ServiceWorkerGlobalScope::StartNotificationClickEvent,
                WrapWeakPersistent(this), notification_id,
                std::move(notification_data), action_index, reply),
-      CreateAbortCallback(&notification_click_event_callbacks_), std::nullopt);
+      BindOnce(
+          &ServiceWorkerGlobalScope::AbortCallbackForNotificationClickEvent,
+          WrapWeakPersistent(this)),
+      std::nullopt);
 }
 
 void ServiceWorkerGlobalScope::StartNotificationClickEvent(
@@ -2939,16 +2958,45 @@ void ServiceWorkerGlobalScope::OnRaceNetworkRequestDisconnected(
   }
 }
 
-void ServiceWorkerGlobalScope::AllowPopupCapabilityDelegation() {
-  popup_capability_token_.Activate();
+void ServiceWorkerGlobalScope::AllowPopupCapabilityDelegation(int event_id) {
+  popup_capability_grants_.push_back(
+      PopupCapabilityGrant{event_id,
+                           popup_capability_tick_clock_->NowTicks() +
+                               kPopupCapabilityDelegationLifespan,
+                           /*consumed=*/false});
+}
+
+void ServiceWorkerGlobalScope::RevokePopupCapabilityDelegation(int event_id) {
+  EraseIf(popup_capability_grants_,
+          [event_id](const PopupCapabilityGrant& grant) {
+            return grant.event_id == event_id;
+          });
 }
 
 bool ServiceWorkerGlobalScope::ConsumePopupCapabilityDelegation() {
-  return popup_capability_token_.ConsumeIfActive();
+  const base::TimeTicks now = popup_capability_tick_clock_->NowTicks();
+  // Pooled FIFO consumption across overlapping `notificationclick` grants.
+  for (PopupCapabilityGrant& grant : popup_capability_grants_) {
+    if (!grant.consumed && now <= grant.expiry) {
+      grant.consumed = true;
+      return true;
+    }
+  }
+  return false;
 }
 
 bool ServiceWorkerGlobalScope::IsPopupCapabilityDelegationAllowed() const {
-  return popup_capability_token_.IsActive();
+  const base::TimeTicks now = popup_capability_tick_clock_->NowTicks();
+  return std::ranges::any_of(popup_capability_grants_,
+                             [now](const PopupCapabilityGrant& grant) {
+                               return !grant.consumed && now <= grant.expiry;
+                             });
+}
+
+void ServiceWorkerGlobalScope::SetPopupCapabilityTickClockForTesting(
+    const base::TickClock* tick_clock) {
+  CHECK(tick_clock);
+  popup_capability_tick_clock_ = tick_clock;
 }
 
 }  // namespace blink

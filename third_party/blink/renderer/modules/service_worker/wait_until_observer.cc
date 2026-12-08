@@ -95,11 +95,11 @@ void WaitUntilObserver::WillDispatchEvent() {
     GetExecutionContext()->AllowWindowInteraction();
   }
 
-  if (type_ == kNotificationClick &&
-      RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(
-          GetExecutionContext())) {
-    To<ServiceWorkerGlobalScope>(GetExecutionContext())
-        ->AllowPopupCapabilityDelegation();
+  if (auto* global_scope =
+          DynamicTo<ServiceWorkerGlobalScope>(GetExecutionContext());
+      type_ == kNotificationClick && global_scope &&
+      RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(global_scope)) {
+    global_scope->AllowPopupCapabilityDelegation(event_id_);
   }
 
   DCHECK_EQ(EventDispatchState::kInitial, event_dispatch_state_);
@@ -266,7 +266,7 @@ void WaitUntilObserver::MaybeCompleteEvent() {
       ConsumeWindowInteraction(nullptr);
       if (RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(
               service_worker_global_scope)) {
-        service_worker_global_scope->ConsumePopupCapabilityDelegation();
+        service_worker_global_scope->RevokePopupCapabilityDelegation(event_id_);
       }
       break;
     case kNotificationClose:

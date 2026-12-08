@@ -139,6 +139,31 @@ var TESTS = [
     runNextTestOrQuit();
   },
 
+  async function testConcurrentNotificationClickIsolation() {
+    let resolveA;
+    let resolveB;
+    const eA = await synthesizeNotificationClick('click-a');
+    eA.waitUntil(new Promise(resolve => {
+      resolveA = resolve;
+    }));
+    const eB = await synthesizeNotificationClick('click-b');
+    eB.waitUntil(new Promise(resolve => {
+      resolveB = resolve;
+    }));
+
+    resolveA();
+    await new Promise(r => setTimeout(r, 0));
+
+    let resultPromise = waitForPopupResult();
+    client.postMessage({type: 'delegate-popup'}, {delegate: 'popup'});
+    let result = await resultPromise;
+    self.postMessage('concurrent notificationclick result: ' + result);
+
+    resolveB();
+    await new Promise(r => setTimeout(r, 0));
+    runNextTestOrQuit();
+  },
+
   async function testTransferErrorDoesNotConsumeToken() {
     const e = await synthesizeNotificationClick();
     let resolveTest;

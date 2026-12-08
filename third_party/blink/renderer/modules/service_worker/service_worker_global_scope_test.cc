@@ -14,6 +14,9 @@
 #include "base/synchronization/waitable_event.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/simple_test_tick_clock.h"
+#include "base/time/default_tick_clock.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "net/base/net_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -760,5 +763,67 @@ TEST_F(ServiceWorkerGlobalScopeGCTest,
 
   EXPECT_EQ(1, response_callback.fallback_count());
   EXPECT_EQ(1, response_callback.request_body_count());
+}
+
+TEST_F(ServiceWorkerGlobalScopeTest,
+       PopupCapabilityDelegationLifespanAndRevocation) {
+  static_assert(ServiceWorkerGlobalScope::kPopupCapabilityDelegationLifespan ==
+                base::Seconds(5));
+
+  const KURL script_url("http://fake.url/");
+  worker_thread_->Start(GlobalScopeCreationParams::CreateForWorkerForTesting(
+                            security_origin_.get(), script_url),
+                        WorkerBackingThreadStartupData::CreateDefault(),
+                        std::make_unique<WorkerDevToolsParams>());
+
+  base::WaitableEvent completion_event;
+  PostCrossThreadTask(
+      *worker_thread_->GetWorkerBackingThread().BackingThread().GetTaskRunner(),
+      FROM_HERE,
+      CrossThreadBindOnce(&base::WaitableEvent::Signal,
+                          CrossThreadUnretained(&completion_event)));
+  completion_event.Wait();
+
+  base::RunLoop run_loop;
+  PostCrossThreadTask(
+      *worker_thread_->GetWorkerBackingThread().BackingThread().GetTaskRunner(),
+      FROM_HERE,
+      CrossThreadBindOnce(
+          [](WorkerThread* thread, base::RunLoop* run_loop_ptr) {
+            base::SimpleTestTickClock clock;
+            clock.SetNowTicks(base::TimeTicks::Now());
+            auto* global_scope =
+                To<ServiceWorkerGlobalScope>(thread->GlobalScope());
+            global_scope->SetPopupCapabilityTickClockForTesting(&clock);
+
+            // 1. Grant 1 stays active at +4s (past the old 1s lifespan).
+            global_scope->AllowPopupCapabilityDelegation(/*event_id=*/1);
+            clock.Advance(base::Seconds(4));
+            EXPECT_TRUE(global_scope->IsPopupCapabilityDelegationAllowed());
+
+            // 2. Past the 5s popup lifespan (+5s + 1ms), popup delegation
+            // is denied.
+            clock.Advance(base::Milliseconds(1001));
+            EXPECT_FALSE(global_scope->IsPopupCapabilityDelegationAllowed());
+            EXPECT_FALSE(global_scope->ConsumePopupCapabilityDelegation());
+            global_scope->RevokePopupCapabilityDelegation(/*event_id=*/1);
+
+            // 3. Revoking overlapping event 3 leaves event 4's grant active.
+            global_scope->AllowPopupCapabilityDelegation(/*event_id=*/3);
+            global_scope->AllowPopupCapabilityDelegation(/*event_id=*/4);
+            global_scope->RevokePopupCapabilityDelegation(/*event_id=*/3);
+            EXPECT_TRUE(global_scope->IsPopupCapabilityDelegationAllowed());
+            EXPECT_TRUE(global_scope->ConsumePopupCapabilityDelegation());
+            EXPECT_FALSE(global_scope->ConsumePopupCapabilityDelegation());
+            global_scope->RevokePopupCapabilityDelegation(/*event_id=*/4);
+
+            global_scope->SetPopupCapabilityTickClockForTesting(
+                base::DefaultTickClock::GetInstance());
+            run_loop_ptr->Quit();
+          },
+          CrossThreadUnretained(worker_thread_.get()),
+          CrossThreadUnretained(&run_loop)));
+
+  run_loop.Run();
 }
 }  // namespace blink

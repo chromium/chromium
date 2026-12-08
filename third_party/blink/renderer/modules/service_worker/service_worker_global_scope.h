@@ -36,6 +36,7 @@
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
+#include "base/time/tick_clock.h"
 #include "base/time/time.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -44,7 +45,6 @@
 #include "services/network/public/mojom/network_context.mojom-blink-forward.h"
 #include "services/network/public/mojom/url_loader_factory.mojom-blink.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
-#include "third_party/blink/public/common/frame/delegated_capability_request_token.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/associated_interfaces/associated_interfaces.mojom-blink.h"
 #include "third_party/blink/public/mojom/cache_storage/cache_storage.mojom-blink-forward.h"
@@ -69,6 +69,7 @@
 #include "third_party/blink/renderer/platform/storage/blink_storage_key.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
@@ -162,11 +163,18 @@ class MODULES_EXPORT ServiceWorkerGlobalScope final
 
   const blink::BlinkStorageKey& storage_key() const { return storage_key_; }
 
-  // Manages popup capability delegation from notification clicks.
-  // See crbug.com/542314185 for architectural details.
-  void AllowPopupCapabilityDelegation();
+  // Manages popup capability delegation from `notificationclick` events.
+  // `popup_capability_grants_` uses pooled FIFO consumption with per-`event_id`
+  // revocation on event completion or abort (so finishing one click does not
+  // revoke an overlapping click's grant). See crbug.com/542314185.
+  static constexpr base::TimeDelta kPopupCapabilityDelegationLifespan =
+      base::Seconds(5);
+
+  void AllowPopupCapabilityDelegation(int event_id);
+  void RevokePopupCapabilityDelegation(int event_id);
   bool ConsumePopupCapabilityDelegation();
   bool IsPopupCapabilityDelegationAllowed() const;
+  void SetPopupCapabilityTickClockForTesting(const base::TickClock* tick_clock);
 
   // Implements WorkerGlobalScope:
   void Initialize(
@@ -605,6 +613,9 @@ class MODULES_EXPORT ServiceWorkerGlobalScope final
   void AbortCallbackForFetchEvent(
       int event_id,
       mojom::blink::ServiceWorkerEventStatus status);
+  void AbortCallbackForNotificationClickEvent(
+      int event_id,
+      mojom::blink::ServiceWorkerEventStatus status);
 
   // Dispatches the event synchronously. Enqueued by Dispatch*Event methods to
   // the event queue, and executed immediately or sometimes later.
@@ -935,7 +946,18 @@ class MODULES_EXPORT ServiceWorkerGlobalScope final
       associated_interfaces_receiver_{this, this};
   AssociatedInterfaceRegistry associated_inteface_registy_;
 
-  DelegatedCapabilityRequestToken popup_capability_token_;
+  // Tracks active `notificationclick` popup delegation grants using pooled
+  // FIFO consumption with per-`event_id` revocation on event completion or
+  // abort, so finishing an overlapping event does not revoke another event's
+  // grant.
+  struct PopupCapabilityGrant {
+    int event_id;
+    base::TimeTicks expiry;
+    bool consumed = false;
+  };
+  Vector<PopupCapabilityGrant> popup_capability_grants_;
+  // `popup_capability_tick_clock_` outlives `this`.
+  raw_ptr<const base::TickClock> popup_capability_tick_clock_;
 };
 
 template <>

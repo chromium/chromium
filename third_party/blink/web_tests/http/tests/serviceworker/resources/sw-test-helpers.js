@@ -48,16 +48,20 @@ self.runNextTestOrQuit = function() {
   TESTS[currentTest]();
 };
 
-var pendingNotificationClickResolver = null;
+var pendingNotificationClickResolvers = new Map();
 
 // This method will use the |client| in order to synthesize a
 // notificationclick event. The client will then use the testRunner.
 // The returned promise will be resolved with the notificationclick
 // event object.
-self.synthesizeNotificationClick = function() {
+self.synthesizeNotificationClick = function(title = 'fake notification') {
   var promise = new Promise(function(resolve) {
-    pendingNotificationClickResolver = resolve;
-    var title = 'fake notification';
+    let resolvers = pendingNotificationClickResolvers.get(title);
+    if (!resolvers) {
+      resolvers = [];
+      pendingNotificationClickResolvers.set(title, resolvers);
+    }
+    resolvers.push(resolve);
     registration.showNotification(title).then(function() {
       client.postMessage({type: 'click', title: title});
     });
@@ -67,11 +71,15 @@ self.synthesizeNotificationClick = function() {
 };
 
 self.addEventListener('notificationclick', function(e) {
-  if (!pendingNotificationClickResolver) {
+  var title = e.notification.title;
+  var resolvers = pendingNotificationClickResolvers.get(title);
+  if (!resolvers || resolvers.length === 0) {
     return;
   }
-  var resolve = pendingNotificationClickResolver;
-  pendingNotificationClickResolver = null;
+  var resolve = resolvers.shift();
+  if (resolvers.length === 0) {
+    pendingNotificationClickResolvers.delete(title);
+  }
   resolve(e);
   // To allow waitUntil to be called inside execution of the microtask
   // enqueued by above resolve function.
