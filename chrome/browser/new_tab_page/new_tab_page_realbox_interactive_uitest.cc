@@ -25,6 +25,8 @@
 #include "chrome/browser/ui/webui/searchbox/searchbox_interactive_test_mixin.h"
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
 #include "chrome/browser/ui/webui/test_support/webui_interactive_test_mixin.h"
+#include "chrome/browser/user_education/user_education_service.h"
+#include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
@@ -39,7 +41,7 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
-#include "components/user_education/common/user_education_features.h"
+#include "components/user_education/common/ntp_promo/ntp_promo_registry.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/fake_speech_recognition_manager.h"
 #include "content/public/test/file_system_chooser_test_helpers.h"
@@ -373,7 +375,6 @@ class NtpRealboxUiScreenshotTest
     // TODO(crbug.com/452928336): Wait for a signal that the NTP's layout is
     // complete instead.
     std::vector<base::test::FeatureRef> disabled_features = {
-        user_education::features::kEnableNtpBrowserPromos,
         ntp_features::kNtpFooter,
         ntp_features::kNtpMiddleSlotPromo,
         ntp_features::kNtpLogo,
@@ -390,6 +391,15 @@ class NtpRealboxUiScreenshotTest
                                                 disabled_features);
 
     NtpRealboxUiTestBase::SetUp();
+  }
+
+  void SetUpOnMainThread() override {
+    NtpRealboxUiTestBase::SetUpOnMainThread();
+    // Clear registered NTP promos so they do not load asynchronously and
+    // cause layout shifts during screenshots.
+    UserEducationServiceFactory::GetForBrowserContext(browser()->GetProfile())
+        ->ntp_promo_registry()
+        ->ClearPromosForTesting();
   }
 
   void SetUpBrowserContextKeyedServices(
