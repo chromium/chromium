@@ -233,11 +233,11 @@ class PromotionalTabsEnabledPolicyWhatsNewInvalidTest
 
 IN_PROC_BROWSER_TEST_P(PromotionalTabsEnabledPolicyWhatsNewInvalidTest,
                        RunTest) {
-  // Delay to allow the network request simulation to finish.
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), TestTimeouts::action_timeout());
-  run_loop.Run();
+  // InProcessBrowserTest::SetUp() calls
+  // whats_new::DisableRemoteContentForTests(), so any simulated fetch is an
+  // immediate UI-thread task already flushed before RunTestOnMainThread(), and
+  // PreRunTestOnMainThread() already waits for the active tab to finish
+  // loading.
   TabStripModel* tab_strip = browser()->tab_strip_model();
   ASSERT_GE(tab_strip->count(), 1);
   const auto& url = tab_strip->GetWebContentsAt(0)->GetLastCommittedURL();
