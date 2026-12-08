@@ -12,7 +12,7 @@ namespace switches {
 
 #if BUILDFLAG(IS_IOS)
 BASE_FEATURE(kSearchEngineChoiceScreenSnackbar,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsSearchEngineChoiceScreenSnackbarEnabled() {
   return base::FeatureList::IsEnabled(kSearchEngineChoiceScreenSnackbar);

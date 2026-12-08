@@ -480,6 +480,10 @@ TEST_F(SearchEngineChoiceEligibilityTest,
     GTEST_SKIP();
   }
 
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kSearchEngineChoiceScreenSnackbar);
+
   base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
       switches::kSearchEngineChoiceCountry, "JP");
   static_cast<regional_capabilities::FakeRegionalCapabilitiesServiceClient&>(
@@ -947,6 +951,11 @@ TEST_F(SearchEngineChoiceEligibilityOverriddenProgramSettingsTest,
 
 TEST_F(SearchEngineChoiceEligibilityOverriddenProgramSettingsTest,
        CurrentEngineNotOfferedInChoiceScreen) {
+#if BUILDFLAG(IS_IOS)
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kSearchEngineChoiceScreenSnackbar);
+#endif
   SetProgram(kSettingsHighlightCurrentDefault);
 
   // Naver is a prepopulated engine, but it is not available in the default set.
