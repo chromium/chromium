@@ -952,6 +952,9 @@ public final class ProductionSupportedFlagList {
                         + AwSwitches.STARTUP_NON_BLOCKING_WEBVIEW_CONSTRUCTOR
                         + " is enabled."),
         Flag.baseFeature(
+                NetFeatures.POST_HANDSHAKE_IP_POOLING_ALL_ENDPOINTS,
+                "Enables post-handshake IP pooling against all resolved endpoints."),
+        Flag.baseFeature(
                 BaseFeatures.POST_POWER_MONITOR_BROADCAST_RECEIVER_INIT_TO_BACKGROUND,
                 "If enabled, it posts PowerMonitor broadcast receiver init to a background"
                         + " thread."),
@@ -1016,6 +1019,9 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 SafeBrowsingFeatures.PRIORITIZE_SAFE_BROWSING_NAVIGATION_CALLBACKS,
                 "Prioritizes Safe Browsing database lookup callbacks for navigation requests."),
+        Flag.baseFeature(
+                NetFeatures.PROACTIVE_IP_POOLING_FOR_IN_FLIGHT_JOBS,
+                "Enables proactive IP pooling for in-flight HTTP/2 and QUIC jobs."),
         Flag.baseFeature(
                 BlinkFeatures.PROCESS_HTML_DATA_IMMEDIATELY,
                 "Parses HTML data as soon as it arrives instead of posting a task. Has no"
