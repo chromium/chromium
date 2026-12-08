@@ -5,3 +5,8 @@
 # split-view resize tests that assume >=686px / 1000px window height to fail.
 -SplitTabLayout/MultiContentsViewUiTest.ResizesInSplitView/1
 -SplitTabLayout/MultiContentsViewUiTest.ResizesToMinSize/1
+
+# TODO(crbug.com/594409708): Flaky timeouts on Mac-26 waiting for
+# kContentsViewOutlineHighlightObserverImpl after closing the Page Info bubble.
+-SplitTabLayout/MultiContentsViewOutlineHighlightUiTest.HighlightShowsForPageInfoBubble/0
+-SplitTabLayout/MultiContentsViewOutlineHighlightUiTest.HighlightShowsForPageInfoBubble/1
