@@ -43,6 +43,7 @@
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_handle.h"
+#include "net/http/http_response_headers.h"
 #include "net/socket/server_socket.h"
 #include "net/socket/tcp_server_socket.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
@@ -507,16 +508,16 @@ class DevToolsHttpHandlerWithServerTest : public DevToolsHttpHandlerTest {
  public:
   DevToolsHttpHandlerWithServerTest() = default;
 
-  int StartServer(
-      DevToolsAgentHost::RemoteDebuggingServerMode mode =
-          DevToolsAgentHost::RemoteDebuggingServerMode::kDefault) {
+  int StartServer(DevToolsAgentHost::RemoteDebuggingServerMode mode =
+                      DevToolsAgentHost::RemoteDebuggingServerMode::kDefault,
+                  const base::FilePath& debug_frontend_dir = base::FilePath()) {
     std::unique_ptr<TCPServerSocketFactory> factory =
         std::make_unique<TCPServerSocketFactory>(run_loop_.QuitClosure(),
                                                  run_loop_2_.QuitClosure());
     TCPServerSocketFactory* factory_raw = factory.get();
 
     DevToolsAgentHost::StartRemoteDebuggingServer(
-        std::move(factory), base::FilePath(), base::FilePath(), mode);
+        std::move(factory), base::FilePath(), debug_frontend_dir, mode);
     // Our dummy socket factory will post a quit message once the server will
     // become ready.
     run_loop_.Run();
@@ -530,7 +531,8 @@ class DevToolsHttpHandlerWithServerTest : public DevToolsHttpHandlerTest {
 
   std::unique_ptr<net::URLRequest> RunRequestUntilCompletion(
       std::string url,
-      std::map<std::string, std::string> headers = {}) {
+      std::map<std::string, std::string> headers = {},
+      std::string* response_body = nullptr) {
     net::TestDelegate delegate;
     auto request = request_context_->CreateRequest(
         GURL(url), net::DEFAULT_PRIORITY, &delegate,
@@ -542,6 +544,9 @@ class DevToolsHttpHandlerWithServerTest : public DevToolsHttpHandlerTest {
     request->Start();
     delegate.RunUntilComplete();
     EXPECT_GE(delegate.request_status(), 0);
+    if (response_body) {
+      *response_body = delegate.data_received();
+    }
     return request;
   }
 
@@ -880,6 +885,100 @@ TEST_F(DevToolsWebSocketHandlerTest, WebSocketClientExposesTransportMetadata) {
                                                });
   EXPECT_EQ(request->GetResponseCode(), 500);
   EXPECT_TRUE(peer_address.has_value());
+
+  StopServer();
+}
+
+TEST_F(DevToolsWebSocketHandlerTest, SecurityResponseHeaders) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  ASSERT_TRUE(base::WriteFile(temp_dir.GetPath().AppendASCII("test.html"),
+                              "<html>devtools</html>"));
+
+  int port = StartServer(DevToolsAgentHost::RemoteDebuggingServerMode::kDefault,
+                         temp_dir.GetPath());
+
+  auto expect_security_headers = [](const net::HttpResponseHeaders* headers) {
+    ASSERT_NE(headers, nullptr);
+    EXPECT_EQ(headers->GetNormalizedHeader("Cross-Origin-Opener-Policy"),
+              "same-origin");
+    EXPECT_EQ(headers->GetNormalizedHeader("Cross-Origin-Embedder-Policy"),
+              "require-corp");
+    EXPECT_EQ(headers->GetNormalizedHeader("Cross-Origin-Resource-Policy"),
+              "same-origin");
+    EXPECT_EQ(headers->GetNormalizedHeader("X-Frame-Options"), "DENY");
+    EXPECT_EQ(headers->GetNormalizedHeader("Content-Security-Policy"),
+              "frame-ancestors 'none'");
+    EXPECT_FALSE(headers->HasHeader("Origin-Agent-Cluster"));
+  };
+
+  // Discovery page (SendResponse, 200).
+  auto request = RunRequestUntilCompletion(
+      base::StringPrintf("http://127.0.0.1:%d/", port));
+  EXPECT_EQ(200, request->response_info().headers->response_code());
+  expect_security_headers(request->response_info().headers.get());
+
+  // JSON endpoint (SendJson -> SendResponse, 200).
+  request = RunRequestUntilCompletion(
+      base::StringPrintf("http://127.0.0.1:%d/json/version", port));
+  EXPECT_EQ(200, request->response_info().headers->response_code());
+  expect_security_headers(request->response_info().headers.get());
+
+  // Frontend resource (Send200, 200).
+  {
+    net::TestDelegate delegate;
+    auto frontend_request = request_context_->CreateRequest(
+        GURL(
+            base::StringPrintf("http://127.0.0.1:%d/devtools/test.html", port)),
+        net::DEFAULT_PRIORITY, &delegate, TRAFFIC_ANNOTATION_FOR_TESTS,
+        net::handles::kInvalidNetworkHandle);
+    frontend_request->Start();
+    delegate.RunUntilComplete();
+    EXPECT_GE(delegate.request_status(), 0);
+    EXPECT_EQ(200, frontend_request->response_info().headers->response_code());
+    EXPECT_EQ("<html>devtools</html>", delegate.data_received());
+    expect_security_headers(frontend_request->response_info().headers.get());
+  }
+
+  // Missing resource (Send404, 404).
+  request = RunRequestUntilCompletion(
+      base::StringPrintf("http://127.0.0.1:%d/unknown", port));
+  EXPECT_EQ(404, request->response_info().headers->response_code());
+  expect_security_headers(request->response_info().headers.get());
+
+  // Rejected WebSocket origin (Send403 -> SendResponse, 403).
+  request = RunRequestUntilCompletion(
+      base::StringPrintf("http://127.0.0.1:%d/devtools/browser", port),
+      {{"connection", "upgrade"},
+       {"upgrade", "websocket"},
+       {"origin", "http://evil.example"}});
+  EXPECT_EQ(403, request->response_info().headers->response_code());
+  expect_security_headers(request->response_info().headers.get());
+
+  // Rejected Host header (Send500, 500).
+  request = RunRequestUntilCompletion(
+      base::StringPrintf("http://127.0.0.1:%d/json/version", port),
+      {{"host", "attacker.com"}});
+  EXPECT_EQ(500, request->response_info().headers->response_code());
+  expect_security_headers(request->response_info().headers.get());
+
+  // Malformed WebSocket upgrade (error reported directly by net::WebSocket,
+  // 500).
+  std::string body;
+  request = RunRequestUntilCompletion(
+      GetWebSocketDebuggingURL(port),
+      {{"connection", "upgrade"}, {"upgrade", "websocket"}}, &body);
+  EXPECT_EQ(500, request->response_info().headers->response_code());
+  EXPECT_EQ("Invalid request format. The version is not valid.", body);
+  expect_security_headers(request->response_info().headers.get());
+
+  // Oversized Content-Length (error reported directly by net::HttpServer, 500).
+  request = RunRequestUntilCompletion(
+      base::StringPrintf("http://127.0.0.1:%d/json/version", port),
+      {{"content-length", "1073741824"}}, &body);
+  EXPECT_EQ(500, request->response_info().headers->response_code());
+  EXPECT_EQ("request content-length too big or unknown.", body);
+  expect_security_headers(request->response_info().headers.get());
 
   StopServer();
 }

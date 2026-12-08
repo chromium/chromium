@@ -46,6 +46,7 @@
 #include "net/log/net_log_source.h"
 #include "net/log/net_log_with_source.h"
 #include "net/server/http_server_request_info.h"
+#include "net/server/http_server_response_info.h"
 #include "net/socket/tcp_client_socket.h"
 #include "net/socket/tcp_server_socket.h"
 #include "net/test/gtest_util.h"
@@ -1182,6 +1183,124 @@ TEST_F(CloseOnConnectHttpServerTest, ServerImmediatelyClosesConnection) {
   // OnHttpRequest() should never have been called, since the connection was
   // closed without reading from it.
   EXPECT_FALSE(HasRequest());
+}
+
+class DefaultResponseHeadersHttpServerTest : public HttpServerTest {
+ public:
+  void OnWebSocketRequest(int connection_id,
+                          const HttpServerRequestInfo& info) override {
+    HttpServerTest::OnHttpRequest(connection_id, info);
+    server_->AcceptWebSocket(connection_id, info, TRAFFIC_ANNOTATION_FOR_TESTS);
+  }
+
+  void PopulateDefaultResponseHeaders(
+      HttpServerResponseInfo& response) override {
+    response.AddHeader("X-Default", "1");
+    response.AddHeader("X-Frame-Options", "DENY");
+  }
+};
+
+TEST_F(DefaultResponseHeadersHttpServerTest, SendMethodsIncludeHeaders) {
+  TestHttpClient client;
+  CreateConnection(&client);
+
+  // Send200.
+  client.Send("GET /ok HTTP/1.1\r\n\r\n");
+  auto request = WaitForRequest();
+  server_->Send200(request.connection_id, "ok", "text/plain",
+                   TRAFFIC_ANNOTATION_FOR_TESTS);
+  std::string response;
+  ASSERT_TRUE(client.ReadResponse(&response));
+  EXPECT_EQ(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Length:2\r\n"
+      "Content-Type:text/plain\r\n"
+      "X-Default:1\r\n"
+      "X-Frame-Options:DENY\r\n\r\n"
+      "ok",
+      response);
+
+  // Send404.
+  client.Send("GET /missing HTTP/1.1\r\n\r\n");
+  request = WaitForRequest();
+  server_->Send404(request.connection_id, TRAFFIC_ANNOTATION_FOR_TESTS);
+  ASSERT_TRUE(client.ReadResponse(&response));
+  EXPECT_EQ(
+      "HTTP/1.1 404 Not Found\r\n"
+      "Content-Length:0\r\n"
+      "Content-Type:text/html\r\n"
+      "X-Default:1\r\n"
+      "X-Frame-Options:DENY\r\n\r\n",
+      response);
+
+  // Send500.
+  client.Send("GET /error HTTP/1.1\r\n\r\n");
+  request = WaitForRequest();
+  server_->Send500(request.connection_id, "boom", TRAFFIC_ANNOTATION_FOR_TESTS);
+  ASSERT_TRUE(client.ReadResponse(&response));
+  EXPECT_EQ(
+      "HTTP/1.1 500 Internal Server Error\r\n"
+      "Content-Length:4\r\n"
+      "Content-Type:text/html\r\n"
+      "X-Default:1\r\n"
+      "X-Frame-Options:DENY\r\n\r\n"
+      "boom",
+      response);
+
+  // SendResponse does not populate default headers automatically.
+  client.Send("GET /custom HTTP/1.1\r\n\r\n");
+  request = WaitForRequest();
+  HttpServerResponseInfo custom_response(HTTP_FORBIDDEN);
+  custom_response.SetBody("denied", "text/plain");
+  server_->SendResponse(request.connection_id, custom_response,
+                        TRAFFIC_ANNOTATION_FOR_TESTS);
+  ASSERT_TRUE(client.ReadResponse(&response));
+  EXPECT_EQ(
+      "HTTP/1.1 403 Forbidden\r\n"
+      "Content-Length:6\r\n"
+      "Content-Type:text/plain\r\n\r\n"
+      "denied",
+      response);
+}
+
+TEST_F(DefaultResponseHeadersHttpServerTest,
+       InternalContentLengthErrorIncludesHeaders) {
+  TestHttpClient client;
+  CreateConnection(&client);
+  client.Send(
+      "GET /test HTTP/1.1\r\n"
+      "Content-Length: 1073741824\r\n\r\n");
+  std::string response;
+  ASSERT_TRUE(client.ReadResponse(&response));
+  EXPECT_EQ(
+      "HTTP/1.1 500 Internal Server Error\r\n"
+      "Content-Length:42\r\n"
+      "Content-Type:text/html\r\n"
+      "X-Default:1\r\n"
+      "X-Frame-Options:DENY\r\n\r\n"
+      "request content-length too big or unknown.",
+      response);
+}
+
+TEST_F(DefaultResponseHeadersHttpServerTest,
+       InternalWebSocketErrorIncludesHeaders) {
+  TestHttpClient client;
+  CreateConnection(&client);
+  client.Send(
+      "GET /ws HTTP/1.1\r\n"
+      "Upgrade: WebSocket\r\n"
+      "Connection: Upgrade\r\n\r\n");
+  WaitForRequest();
+  std::string response;
+  ASSERT_TRUE(client.ReadResponse(&response));
+  EXPECT_EQ(
+      "HTTP/1.1 500 Internal Server Error\r\n"
+      "Content-Length:49\r\n"
+      "Content-Type:text/html\r\n"
+      "X-Default:1\r\n"
+      "X-Frame-Options:DENY\r\n\r\n"
+      "Invalid request format. The version is not valid.",
+      response);
 }
 
 }  // namespace

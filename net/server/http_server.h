@@ -44,6 +44,14 @@ class NET_EXPORT HttpServer {
                                     const HttpServerRequestInfo& info) = 0;
     virtual void OnWebSocketMessage(int connection_id, std::string data) = 0;
     virtual void OnClose(int connection_id) = 0;
+
+    // Allows the delegate to populate default headers on HTTP responses
+    // constructed by HttpServer (i.e. Send(), Send200(), Send404(), Send500(),
+    // and error responses generated internally by HttpServer). Not called for
+    // SendResponse(), where the caller constructs HttpServerResponseInfo
+    // explicitly.
+    virtual void PopulateDefaultResponseHeaders(
+        HttpServerResponseInfo& response) {}
   };
 
   // Instantiates a http server with |server_socket| which already started
