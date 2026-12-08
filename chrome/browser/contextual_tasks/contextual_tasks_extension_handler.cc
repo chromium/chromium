@@ -49,6 +49,7 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
@@ -70,14 +71,16 @@ void DeleteTabToken(
   }
 }
 
-bool IsTabSharable(content::RenderFrameHost& rfh,
-                   int32_t tab_id,
-                   bool allow_empty_url) {
+bool IsTabShareable(content::RenderFrameHost& rfh,
+                    int32_t tab_id,
+                    bool allow_empty_url) {
   Profile* profile = Profile::FromBrowserContext(rfh.GetBrowserContext());
-  tabs::TabInterface* tab = tabs::TabHandle(tab_id).Get();
+  if (!profile || !contextual_tasks::CanShareTabContext(profile)) {
+    return false;
+  }
+  tabs::TabInterface* tab = contextual_tasks::GetTabForProfile(tab_id, profile);
   content::WebContents* wc = tab ? tab->GetContents() : nullptr;
-  if (!profile || !contextual_tasks::CanShareTabContext(profile) || !wc ||
-      Profile::FromBrowserContext(wc->GetBrowserContext()) != profile) {
+  if (!wc) {
     return false;
   }
   const GURL& url = wc->GetLastCommittedURL();
@@ -444,9 +447,9 @@ void ContextualTasksExtensionHandler::QueryAutocomplete(
     bool is_on_focus,
     const std::string& keyword,
     searchbox::mojom::InputMethod input_method) {
-  DCHECK(!tab_id.has_value())
-      << "QueryAutocomplete with tab_id is only supported for the full WebUI "
-         "Omnibox.";
+  if (tab_id.has_value()) {
+    return;
+  }
   if (IsSmartTabSharingActive()) {
     PreflightSmartTabSharingEmbeddings();
   }
@@ -521,7 +524,7 @@ void ContextualTasksExtensionHandler::WaitForTabFaviconLoad(
     int32_t tab_id,
     WaitForTabFaviconLoadCallback callback) {
 #if !BUILDFLAG(IS_ANDROID)
-  if (!IsTabSharable(render_frame_host(), tab_id, /*allow_empty_url=*/true)) {
+  if (!IsTabShareable(render_frame_host(), tab_id, /*allow_empty_url=*/true)) {
     std::move(callback).Run(std::nullopt);
     return;
   }
@@ -535,8 +538,8 @@ void ContextualTasksExtensionHandler::WaitForTabFaviconLoad(
              const std::optional<GURL>& favicon_data_url) {
             std::move(callback).Run(
                 (self && favicon_data_url.has_value() &&
-                 IsTabSharable(self->render_frame_host(), tab_id,
-                               /*allow_empty_url=*/false))
+                 IsTabShareable(self->render_frame_host(), tab_id,
+                                /*allow_empty_url=*/false))
                     ? favicon_data_url
                     : std::nullopt);
           },
@@ -596,18 +599,18 @@ void ContextualTasksExtensionHandler::AddTabContext(
     return;
   }
 
-  tabs::TabInterface* const tab = tabs::TabHandle(tab_id).Get();
-  if (!tab || tab->GetProfile() != profile) {
+  tabs::TabInterface* const tab =
+      contextual_tasks::GetTabForProfile(tab_id, profile);
+  content::WebContents* const tab_contents = tab ? tab->GetContents() : nullptr;
+  if (!tab || !tab_contents ||
+      (!delay_upload && !lens::TabContextualizationController::From(tab))) {
     std::move(callback).Run(base::unexpected(
         contextual_search::ContextUploadErrorType::kBrowserProcessingError));
     return;
   }
-  content::WebContents* const tab_contents = tab->GetContents();
-  SessionID session_id =
-      tab_contents ? sessions::SessionTabHelper::IdForTab(tab_contents)
-                   : SessionID::InvalidValue();
+  SessionID session_id = sessions::SessionTabHelper::IdForTab(tab_contents);
   if (session_id.is_valid()) {
-    if (!delay_upload && tab_contents) {
+    if (!delay_upload) {
       user_data->OnManualTabContextAdded(tab_contents->GetLastCommittedURL(),
                                          session_id);
     }
@@ -643,7 +646,7 @@ void ContextualTasksExtensionHandler::AddTabContext(
     return;
   }
 
-  const bool should_attach_tab = tab_contents && session_id.is_valid();
+  const bool should_attach_tab = session_id.is_valid();
   auto result = contextual_tasks::CaptureAndUploadTabContext(
       tab_id, profile, session_handle,
       /*on_context_uploaded=*/

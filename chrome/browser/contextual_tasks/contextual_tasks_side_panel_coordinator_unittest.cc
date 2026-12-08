@@ -8,6 +8,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
@@ -22,6 +23,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_auto_suggestion_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_thread_observer.h"
@@ -30,6 +32,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_tab_restore_data.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_test_utils.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_interface.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
@@ -256,6 +259,7 @@ class CountingTabContextualizationController
   void set_return_ineligible_data(bool value) {
     return_ineligible_data_ = value;
   }
+  void set_return_eligible_data(bool value) { return_eligible_data_ = value; }
 
   // lens::TabContextualizationController:
   void GetPageContext(GetPageContextCallback callback) override {
@@ -266,6 +270,12 @@ class CountingTabContextualizationController
       std::move(callback).Run(std::move(data));
       return;
     }
+    if (return_eligible_data_) {
+      auto data = std::make_unique<lens::ContextualInputData>();
+      data->is_page_context_eligible = true;
+      std::move(callback).Run(std::move(data));
+      return;
+    }
     std::move(callback).Run(nullptr);
   }
   int get_page_context_calls() const { return get_page_context_calls_; }
@@ -273,6 +283,7 @@ class CountingTabContextualizationController
  private:
   int get_page_context_calls_ = 0;
   bool return_ineligible_data_ = false;
+  bool return_eligible_data_ = false;
 };
 #endif
 
@@ -3418,6 +3429,188 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   coordinator_->ShareTabsWithNewThread({invalid_tab->GetHandle()});
 }
 
+// Tab handles from other profiles must be dropped whether or not the side panel
+// rearchitecture is enabled, so these tests run in both configurations.
+class ContextualTasksSidePanelCoordinatorProfileGateTest
+    : public ContextualTasksSidePanelCoordinatorTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  bool IsRearchitectureEnabled() const { return GetParam(); }
+
+  void InitFeatures(base::test::ScopedFeatureList& feature_list) {
+    std::vector<base::test::FeatureRef> enabled = {
+        kContextualTasks, kContextualTasksForceEntryPointEligibility};
+    std::vector<base::test::FeatureRef> disabled;
+    (IsRearchitectureEnabled() ? enabled : disabled)
+        .push_back(kContextualTasksSidePanelRearchitecture);
+    feature_list.InitWithFeatures(enabled, disabled);
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ContextualTasksSidePanelCoordinatorProfileGateTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Rearchitecture" : "Legacy";
+                         });
+
+TEST_P(ContextualTasksSidePanelCoordinatorProfileGateTest,
+       ShareTabsWithNewThread_RejectsCrossProfileOtrAndNullProfileTabs) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  InitFeatures(scoped_feature_list);
+
+  TestingProfile other_profile;
+  Profile* otr_profile = profile_->GetPrimaryOTRProfile(true);
+
+  std::unique_ptr<content::WebContents> cross_wc =
+      content::WebContentsTester::CreateTestWebContents(&other_profile,
+                                                        nullptr);
+  sessions::SessionTabHelper::CreateForWebContents(cross_wc.get(),
+                                                   base::NullCallback());
+  content::WebContentsTester::For(cross_wc.get())
+      ->NavigateAndCommit(GURL("https://example.com/cross"));
+  ui::UnownedUserDataHost cross_tab_host;
+  tabs::MockTabInterface cross_tab;
+  ON_CALL(cross_tab, GetContents()).WillByDefault(Return(cross_wc.get()));
+  ON_CALL(cross_tab, GetProfile()).WillByDefault(Return(&other_profile));
+  ON_CALL(cross_tab, GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(cross_tab_host));
+  ON_CALL(Const(cross_tab), GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(cross_tab_host));
+  CountingTabContextualizationController cross_ctrl(&cross_tab);
+
+  std::unique_ptr<content::WebContents> otr_wc =
+      content::WebContentsTester::CreateTestWebContents(otr_profile, nullptr);
+  sessions::SessionTabHelper::CreateForWebContents(otr_wc.get(),
+                                                   base::NullCallback());
+  content::WebContentsTester::For(otr_wc.get())
+      ->NavigateAndCommit(GURL("https://example.com/otr"));
+  ui::UnownedUserDataHost otr_tab_host;
+  tabs::MockTabInterface otr_tab;
+  ON_CALL(otr_tab, GetContents()).WillByDefault(Return(otr_wc.get()));
+  ON_CALL(otr_tab, GetProfile()).WillByDefault(Return(otr_profile));
+  ON_CALL(otr_tab, GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(otr_tab_host));
+  ON_CALL(Const(otr_tab), GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(otr_tab_host));
+  CountingTabContextualizationController otr_ctrl(&otr_tab);
+
+  tabs::TabInterface* active_tab = CreateMockTab();
+  tabs::TabInterface* same_tab = CreateMockTab();
+  content::WebContentsTester::For(active_tab->GetContents())
+      ->NavigateAndCommit(GURL("chrome://newtab"));
+  content::WebContentsTester::For(same_tab->GetContents())
+      ->NavigateAndCommit(GURL("https://example.com/same"));
+  CountingTabContextualizationController same_ctrl(same_tab);
+  cross_ctrl.set_return_eligible_data(true);
+  otr_ctrl.set_return_eligible_data(true);
+  same_ctrl.set_return_eligible_data(true);
+  const SessionID same_session_id =
+      sessions::SessionTabHelper::IdForTab(same_tab->GetContents());
+  const SessionID cross_session_id =
+      sessions::SessionTabHelper::IdForTab(cross_wc.get());
+  const SessionID otr_session_id =
+      sessions::SessionTabHelper::IdForTab(otr_wc.get());
+
+  ON_CALL(*tab_list_, GetActiveTab()).WillByDefault(Return(active_tab));
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(false));
+
+  // Foreign-only handles and null browser profile do not create a task, open
+  // the panel, capture context, or add underlines.
+  EXPECT_CALL(*mock_controller_, CreateTask()).Times(0);
+  EXPECT_CALL(*mock_panel_host_, Show(_)).Times(0);
+  EXPECT_CALL(mock_active_task_context_provider_, AddLocalTabUnderline(_, _))
+      .Times(0);
+  coordinator_->ShareTabsWithNewThread(
+      {cross_tab.GetHandle(), otr_tab.GetHandle()});
+
+  ON_CALL(*browser_window_, GetProfile()).WillByDefault(Return(nullptr));
+  coordinator_->ShareTabsWithNewThread({same_tab->GetHandle()});
+  ON_CALL(*browser_window_, GetProfile()).WillByDefault(Return(profile_.get()));
+  EXPECT_EQ(cross_ctrl.get_page_context_calls(), 0);
+  EXPECT_EQ(otr_ctrl.get_page_context_calls(), 0);
+  EXPECT_EQ(same_ctrl.get_page_context_calls(), 0);
+  testing::Mock::VerifyAndClearExpectations(mock_controller_);
+  testing::Mock::VerifyAndClearExpectations(mock_panel_host_);
+  testing::Mock::VerifyAndClearExpectations(
+      &mock_active_task_context_provider_);
+
+  // Mixed `{cross_tab, otr_tab, same_tab}` with zero-state panel + session
+  // handle captures, associates, records, and attaches ONLY `same_tab`.
+  base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  ContextualTask task(task_id);
+  CreateCachedWebContentsWithUrlForTesting(task_id, /*is_open=*/true,
+                                           GURL(kAimZeroStateUrl));
+  content::WebContents* panel_wc = GetWebContentsForTaskForTesting(task_id);
+  mock_panel_host_->SetWebContents(panel_wc);
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  auto session_handle = std::make_unique<
+      NiceMock<contextual_search::MockContextualSearchSessionHandle>>();
+  session_handle->CheckSearchContentSharingSettings(profile_->GetPrefs());
+  auto* session_ptr = session_handle.get();
+  ON_CALL(*session_ptr, CreateContextToken()).WillByDefault([session_ptr]() {
+    return session_ptr->ContextualSearchSessionHandle::CreateContextToken();
+  });
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(panel_wc)
+      ->SetTaskSession(task_id, std::move(session_handle),
+                       /*input_state_model=*/nullptr);
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(panel_wc);
+  user_data->SetTaskId(task_id);
+
+  EXPECT_CALL(*session_ptr,
+              StartTabContextUploadFlow(testing::_, testing::_, testing::_))
+      .Times(1);
+  // Only the rearchitecture tracks shared tabs in the panel's user data, which
+  // associates them with the task and records their tab ID mapping.
+  EXPECT_CALL(*mock_controller_, AssociateTabWithTask(task_id, same_session_id))
+      .Times(IsRearchitectureEnabled() ? 1 : 0);
+  EXPECT_CALL(*mock_controller_,
+              AssociateTabWithTask(task_id, cross_session_id))
+      .Times(0);
+  EXPECT_CALL(*mock_controller_, AssociateTabWithTask(task_id, otr_session_id))
+      .Times(0);
+  EXPECT_CALL(mock_active_task_context_provider_,
+              AddLocalTabUnderline(cross_tab.GetHandle(), testing::_))
+      .Times(0);
+  EXPECT_CALL(mock_active_task_context_provider_,
+              AddLocalTabUnderline(otr_tab.GetHandle(), testing::_))
+      .Times(0);
+
+  coordinator_->ShareTabsWithNewThread(
+      {cross_tab.GetHandle(), otr_tab.GetHandle(), same_tab->GetHandle()});
+
+  EXPECT_EQ(same_ctrl.get_page_context_calls(), 1);
+  EXPECT_EQ(cross_ctrl.get_page_context_calls(), 0);
+  EXPECT_EQ(otr_ctrl.get_page_context_calls(), 0);
+  ASSERT_EQ(session_ptr->GetTabContextState().attached.size(), 1u);
+  EXPECT_EQ(session_ptr->GetTabContextState().attached[0].tab_id,
+            same_session_id.id());
+  if (IsRearchitectureEnabled()) {
+    EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(
+                  same_tab->GetHandle().raw_value()),
+              same_session_id.id());
+  }
+  EXPECT_EQ(
+      user_data->GetSessionTabIdForTabHandle(cross_tab.GetHandle().raw_value()),
+      std::nullopt);
+  EXPECT_EQ(
+      user_data->GetSessionTabIdForTabHandle(otr_tab.GetHandle().raw_value()),
+      std::nullopt);
+
+  // `UnshareTabs` also ignores live foreign-profile handles without touching
+  // local underlines or removing `same_tab`'s attached context.
+  EXPECT_CALL(mock_active_task_context_provider_, RemoveLocalTabUnderline(_, _))
+      .Times(0);
+  coordinator_->UnshareTabs({cross_tab.GetHandle(), otr_tab.GetHandle()});
+  EXPECT_EQ(session_ptr->GetTabContextState().attached.size(), 1u);
+}
+
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
        ShareTabsWithExistingThread_SwitchesToThreadAndAttachesValidTabs) {
   base::test::ScopedFeatureList scoped_feature_list;
@@ -3555,6 +3748,207 @@ TEST_F(
           DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
   EXPECT_EQ(coordinator_->GetActiveEntrySource(),
             ContextualTasksPanelController::EntrySource::kAskGoogle);
+}
+
+TEST_P(ContextualTasksSidePanelCoordinatorProfileGateTest,
+       ShareTabsWithExistingThread_RejectsCrossProfileAndOtrTabs) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  InitFeatures(scoped_feature_list);
+
+  TestingProfile other_profile;
+  Profile* otr_profile = profile_->GetPrimaryOTRProfile(true);
+
+  std::unique_ptr<content::WebContents> cross_wc =
+      content::WebContentsTester::CreateTestWebContents(&other_profile,
+                                                        nullptr);
+  sessions::SessionTabHelper::CreateForWebContents(cross_wc.get(),
+                                                   base::NullCallback());
+  content::WebContentsTester::For(cross_wc.get())
+      ->NavigateAndCommit(GURL("https://example.com/cross"));
+  ui::UnownedUserDataHost cross_tab_host;
+  tabs::MockTabInterface cross_tab;
+  ON_CALL(cross_tab, GetContents()).WillByDefault(Return(cross_wc.get()));
+  ON_CALL(cross_tab, GetProfile()).WillByDefault(Return(&other_profile));
+  ON_CALL(cross_tab, GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(cross_tab_host));
+  ON_CALL(Const(cross_tab), GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(cross_tab_host));
+  CountingTabContextualizationController cross_ctrl(&cross_tab);
+
+  std::unique_ptr<content::WebContents> otr_wc =
+      content::WebContentsTester::CreateTestWebContents(otr_profile, nullptr);
+  sessions::SessionTabHelper::CreateForWebContents(otr_wc.get(),
+                                                   base::NullCallback());
+  content::WebContentsTester::For(otr_wc.get())
+      ->NavigateAndCommit(GURL("https://example.com/otr"));
+  ui::UnownedUserDataHost otr_tab_host;
+  tabs::MockTabInterface otr_tab;
+  ON_CALL(otr_tab, GetContents()).WillByDefault(Return(otr_wc.get()));
+  ON_CALL(otr_tab, GetProfile()).WillByDefault(Return(otr_profile));
+  ON_CALL(otr_tab, GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(otr_tab_host));
+  ON_CALL(Const(otr_tab), GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(otr_tab_host));
+  CountingTabContextualizationController otr_ctrl(&otr_tab);
+
+  tabs::TabInterface* active_tab = CreateMockTab();
+  tabs::TabInterface* same_tab = CreateMockTab();
+  content::WebContentsTester::For(active_tab->GetContents())
+      ->NavigateAndCommit(GURL("chrome://newtab"));
+  content::WebContentsTester::For(same_tab->GetContents())
+      ->NavigateAndCommit(GURL("https://example.com/same"));
+  CountingTabContextualizationController same_ctrl(same_tab);
+  cross_ctrl.set_return_eligible_data(true);
+  otr_ctrl.set_return_eligible_data(true);
+  same_ctrl.set_return_eligible_data(true);
+  const SessionID same_session_id =
+      sessions::SessionTabHelper::IdForTab(same_tab->GetContents());
+
+  ON_CALL(*tab_list_, GetActiveTab()).WillByDefault(Return(active_tab));
+
+  base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  ContextualTask task(task_id);
+  CreateCachedWebContentsWithUrlForTesting(
+      task_id, /*is_open=*/true,
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=Existing+Thread"})));
+  content::WebContents* panel_wc = GetWebContentsForTaskForTesting(task_id);
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  auto session_handle = std::make_unique<
+      NiceMock<contextual_search::MockContextualSearchSessionHandle>>();
+  session_handle->CheckSearchContentSharingSettings(profile_->GetPrefs());
+  auto* session_ptr = session_handle.get();
+  ON_CALL(*session_ptr, CreateContextToken()).WillByDefault([session_ptr]() {
+    return session_ptr->ContextualSearchSessionHandle::CreateContextToken();
+  });
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(panel_wc)
+      ->SetTaskSession(task_id, std::move(session_handle),
+                       /*input_state_model=*/nullptr);
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(panel_wc);
+  user_data->SetTaskId(task_id);
+
+  // Foreign-only handles and null profile early-return without showing the
+  // panel or capturing context.
+  EXPECT_CALL(*mock_panel_host_, Show(_)).Times(0);
+  coordinator_->ShareTabsWithExistingThread(
+      task_id, {cross_tab.GetHandle(), otr_tab.GetHandle()},
+      omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
+  ON_CALL(*browser_window_, GetProfile()).WillByDefault(Return(nullptr));
+  coordinator_->ShareTabsWithExistingThread(
+      task_id, {same_tab->GetHandle()},
+      omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
+  ON_CALL(*browser_window_, GetProfile()).WillByDefault(Return(profile_.get()));
+  EXPECT_TRUE(session_ptr->GetTabContextState().attached.empty());
+  testing::Mock::VerifyAndClearExpectations(mock_panel_host_);
+
+  // Mixed `{cross_tab, otr_tab, same_tab}` captures and stages only `same_tab`.
+  EXPECT_CALL(*mock_panel_host_, Show(_)).Times(1);
+  EXPECT_CALL(*session_ptr,
+              StartTabContextUploadFlow(testing::_, testing::_, testing::_))
+      .Times(1);
+  // Only the rearchitecture tracks shared tabs in the panel's user data, which
+  // associates them with the task and records their tab ID mapping.
+  EXPECT_CALL(*mock_controller_, AssociateTabWithTask(task_id, same_session_id))
+      .Times(IsRearchitectureEnabled() ? 1 : 0);
+  EXPECT_CALL(mock_active_task_context_provider_,
+              AddLocalTabUnderline(cross_tab.GetHandle(), testing::_))
+      .Times(0);
+  EXPECT_CALL(mock_active_task_context_provider_,
+              AddLocalTabUnderline(otr_tab.GetHandle(), testing::_))
+      .Times(0);
+  coordinator_->ShareTabsWithExistingThread(
+      task_id,
+      {cross_tab.GetHandle(), otr_tab.GetHandle(), same_tab->GetHandle()},
+      omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
+  EXPECT_EQ(same_ctrl.get_page_context_calls(), 1);
+  EXPECT_EQ(cross_ctrl.get_page_context_calls(), 0);
+  EXPECT_EQ(otr_ctrl.get_page_context_calls(), 0);
+  ASSERT_EQ(session_ptr->GetTabContextState().attached.size(), 1u);
+  EXPECT_EQ(session_ptr->GetTabContextState().attached[0].tab_id,
+            same_session_id.id());
+  if (IsRearchitectureEnabled()) {
+    EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(
+                  same_tab->GetHandle().raw_value()),
+              same_session_id.id());
+  }
+  EXPECT_EQ(
+      user_data->GetSessionTabIdForTabHandle(cross_tab.GetHandle().raw_value()),
+      std::nullopt);
+  EXPECT_EQ(
+      user_data->GetSessionTabIdForTabHandle(otr_tab.GetHandle().raw_value()),
+      std::nullopt);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       GetAutoSuggestedTabHandle_IgnoresCrossProfileAndOtrSuggestions) {
+  // The auto suggestion manager is only consulted without the rearchitecture.
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kContextualTasks}, {kContextualTasksRearchitecture,
+                           kContextualTasksSidePanelRearchitecture});
+  content::ScopedWebUIConfigRegistration webui_registration(
+      std::make_unique<ContextualTasksUIConfig>());
+
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  CreateCachedWebContentsWithUrlForTesting(
+      task_id, /*is_open=*/true, GURL(chrome::kChromeUIContextualTasksURL));
+  content::WebContents* panel_wc = GetWebContentsForTaskForTesting(task_id);
+  ASSERT_NE(panel_wc, nullptr);
+  mock_panel_host_->SetWebContents(panel_wc);
+  ContextualTasksUIInterface* ui = GetWebUiInterface(panel_wc);
+  ASSERT_NE(ui, nullptr);
+  ContextualTasksAutoSuggestionManager* suggestion_manager =
+      ui->GetAutoSuggestionManager();
+  ASSERT_NE(suggestion_manager, nullptr);
+
+  tabs::TabInterface* active_tab = tab_list_->GetActiveTab();
+  tabs::TabInterface* same_profile_tab = CreateMockTab();
+  ASSERT_NE(same_profile_tab, active_tab);
+
+  TestingProfile other_profile;
+  tabs::MockTabInterface cross_profile_tab;
+  ON_CALL(cross_profile_tab, GetProfile())
+      .WillByDefault(Return(&other_profile));
+  tabs::MockTabInterface otr_tab;
+  ON_CALL(otr_tab, GetProfile())
+      .WillByDefault(
+          Return(profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true)));
+
+  auto suggest = [&](tabs::TabInterface* tab, std::string_view url) {
+    auto info = std::make_unique<SuggestedTabInfo>();
+    info->tab_id = tab->GetHandle().raw_value();
+    info->url = GURL(url);
+    suggestion_manager->SetCurrentSuggestion(std::move(info));
+  };
+
+  // Without a suggestion, there is no auto-suggested tab.
+  EXPECT_EQ(coordinator_->GetAutoSuggestedTabHandle(), std::nullopt);
+
+  // A suggested tab from the window's own profile is returned.
+  suggest(same_profile_tab, "https://example.com/same");
+  EXPECT_EQ(coordinator_->GetAutoSuggestedTabHandle(),
+            same_profile_tab->GetHandle());
+
+  // A suggested tab from another profile or from Incognito is never returned.
+  // The window's own active tab is used instead.
+  suggest(&cross_profile_tab, "https://example.com/cross");
+  EXPECT_EQ(coordinator_->GetAutoSuggestedTabHandle(), active_tab->GetHandle());
+  suggest(&otr_tab, "https://example.com/otr");
+  EXPECT_EQ(coordinator_->GetAutoSuggestedTabHandle(), active_tab->GetHandle());
+
+  // A null browser window profile fails closed instead of returning the active
+  // tab.
+  ON_CALL(*browser_window_, GetProfile()).WillByDefault(Return(nullptr));
+  suggest(same_profile_tab, "https://example.com/same");
+  EXPECT_EQ(coordinator_->GetAutoSuggestedTabHandle(), std::nullopt);
+  ON_CALL(*browser_window_, GetProfile()).WillByDefault(Return(profile_.get()));
+
+  // Without an active tab there is nothing to fall back to.
+  suggest(&otr_tab, "https://example.com/otr");
+  ON_CALL(*tab_list_, GetActiveTab()).WillByDefault(Return(nullptr));
+  EXPECT_EQ(coordinator_->GetAutoSuggestedTabHandle(), std::nullopt);
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,

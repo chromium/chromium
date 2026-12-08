@@ -324,10 +324,12 @@ void RecordCacheItemSessionEndMetrics(
 }
 
 std::vector<tabs::TabHandle> FilterValidTabHandlesForSharing(
-    const std::vector<tabs::TabHandle>& tab_handles) {
+    const std::vector<tabs::TabHandle>& tab_handles,
+    const Profile* expected_profile) {
   std::vector<tabs::TabHandle> valid_tab_handles;
   for (tabs::TabHandle tab_handle : tab_handles) {
-    tabs::TabInterface* tab = tab_handle.Get();
+    tabs::TabInterface* tab = contextual_tasks::GetTabForProfile(
+        tab_handle.raw_value(), expected_profile);
     if (!tab || !tab->GetContents()) {
       continue;
     }
@@ -1134,7 +1136,8 @@ void ContextualTasksSidePanelCoordinator::ShareTabsWithNewThread(
   }
 
   std::vector<tabs::TabHandle> valid_tab_handles =
-      FilterValidTabHandlesForSharing(tab_handles);
+      FilterValidTabHandlesForSharing(tab_handles,
+                                      browser_window_->GetProfile());
   if (valid_tab_handles.empty()) {
     return;
   }
@@ -1184,7 +1187,8 @@ void ContextualTasksSidePanelCoordinator::ShareTabsWithExistingThread(
   }
 
   std::vector<tabs::TabHandle> valid_tab_handles =
-      FilterValidTabHandlesForSharing(tab_handles);
+      FilterValidTabHandlesForSharing(tab_handles,
+                                      browser_window_->GetProfile());
   if (valid_tab_handles.empty()) {
     return;
   }
@@ -1349,8 +1353,15 @@ void ContextualTasksSidePanelCoordinator::UnshareTabs(
 
   // 3. For each unshared tab, remove its local underline and delete its tab
   // context from every collected thread WebContents.
+  const Profile* const profile =
+      browser_window_ ? browser_window_->GetProfile() : nullptr;
+  if (!profile) {
+    return;
+  }
   for (tabs::TabHandle tab_handle : tab_handles) {
-    if (tab_handle == tabs::TabHandle::Null()) {
+    tabs::TabInterface* const tab = tab_handle.Get();
+    if (tab_handle == tabs::TabHandle::Null() ||
+        (tab && tab->GetProfile() != profile)) {
       continue;
     }
     if (active_task_context_provider_) {
@@ -3092,8 +3103,9 @@ void ContextualTasksSidePanelCoordinator::AttachTabsToTask(
     session_handle = GetContextualSearchSessionHandleForPanel();
   }
 
+  const Profile* const profile = browser_window_->GetProfile();
   for (tabs::TabHandle tab_handle : tab_handles) {
-    tabs::TabInterface* tab = tab_handle.Get();
+    tabs::TabInterface* tab = GetTabForProfile(tab_handle.raw_value(), profile);
     if (!tab || !tab->GetContents()) {
       continue;
     }
@@ -3150,7 +3162,7 @@ void ContextualTasksSidePanelCoordinator::AttachTabsToTask(
           panel_contents ? panel_contents->GetWeakPtr() : nullptr);
 
       auto result = CaptureAndUploadTabContext(
-          tab_handle_id, browser_window_->GetProfile(), session_handle,
+          tab_handle_id, profile, session_handle,
           std::move(on_context_uploaded), browser_window_, user_data);
       base::UnguessableToken token =
           result.has_value() ? *result : session_handle->CreateContextToken();
@@ -3331,18 +3343,24 @@ ContextualTasksSidePanelCoordinator::GetAutoSuggestedTabHandle() {
     return std::nullopt;
   }
 
+  const Profile* const profile =
+      browser_window_ ? browser_window_->GetProfile() : nullptr;
+  if (!profile) {
+    return std::nullopt;
+  }
+
   if (auto* manager = web_ui_interface->GetAutoSuggestionManager()) {
     if (const auto* suggestion = manager->GetCurrentSuggestion()) {
-      tabs::TabHandle handle(suggestion->tab_id);
-      if (handle.Get()) {
-        return handle;
+      if (GetTabForProfile(suggestion->tab_id, profile)) {
+        return tabs::TabHandle(suggestion->tab_id);
       }
     }
   }
 
-  tabs::TabInterface* active_tab_interface =
-      TabListInterface::From(browser_window_)->GetActiveTab();
-  return active_tab_interface
+  TabListInterface* const tab_list = TabListInterface::From(browser_window_);
+  tabs::TabInterface* const active_tab_interface =
+      tab_list ? tab_list->GetActiveTab() : nullptr;
+  return (active_tab_interface && active_tab_interface->GetProfile() == profile)
              ? std::make_optional(active_tab_interface->GetHandle())
              : std::nullopt;
 }
