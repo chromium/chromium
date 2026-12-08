@@ -12,6 +12,8 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/numerics/safe_conversions.h"
+#include "chrome/browser/ui/autofill/email_verifier/email_verification_prompt_utils.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -87,9 +89,11 @@ void EmailVerificationBottomSheetBridge::RequestShowContent(
 
   std::u16string title =
       l10n_util::GetStringUTF16(IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_TITLE);
-  std::u16string description = l10n_util::GetStringFUTF16(
-      IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY, issuer, email);
-  ShowJavaBottomSheet(title, description, /*link_start=*/0, /*link_end=*/0);
+  EmailVerificationPromptBody body =
+      FormatEmailVerificationPromptBody(issuer, email);
+  ShowJavaBottomSheet(title, body.text,
+                      base::checked_cast<int>(body.link_range.start()),
+                      base::checked_cast<int>(body.link_range.end()));
 }
 
 void EmailVerificationBottomSheetBridge::ShowJavaBottomSheet(

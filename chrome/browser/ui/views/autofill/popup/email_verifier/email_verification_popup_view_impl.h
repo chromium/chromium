@@ -97,8 +97,10 @@ class EmailVerificationPopupViewImpl : public EmailVerificationPopupView,
   void Show();
   void OnConfirm(const ui::Event& event);
   void OnCancel(const ui::Event& event);
+  void OnSettingsLinkClicked(const ui::Event& event);
 
   base::OnceCallback<void(bool)> callback_;
+  base::RepeatingClosure on_settings_link_clicked_;
   views::InputEventActivationProtector input_protector_;
   raw_ptr<views::ImageView> icon_view_ = nullptr;
   raw_ptr<views::StyledLabel> description_label_ = nullptr;

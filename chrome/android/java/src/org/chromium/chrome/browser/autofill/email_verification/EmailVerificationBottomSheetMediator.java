@@ -62,7 +62,7 @@ import org.chromium.ui.text.ChromeClickableSpan;
         mUiController = uiController;
         mDelegate = delegate;
 
-        assert linkStart >= 0 && linkEnd >= linkStart && linkEnd <= description.length();
+        assert linkStart >= 0 && linkEnd > linkStart && linkEnd <= description.length();
         SpannableString formattedDescription = new SpannableString(description);
         if (linkStart >= 0 && linkEnd > linkStart && linkEnd <= description.length()) {
             formattedDescription.setSpan(

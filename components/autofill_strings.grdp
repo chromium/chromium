@@ -178,8 +178,11 @@
   <message name="IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_TITLE" desc="Title of the prompt asking user to verify their email.">
     Verify this email automatically?
   </message>
-  <message name="IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY" desc="Body of the prompt asking user to verify their email. $1 is the issuer domain (e.g., gmail.com) and $2 is the email address.">
-    While you're signed in, <ph name="DOMAIN">$1<ex>example.com</ex></ph> can confirm <ph name="EMAIL">$2<ex>foo@example.com</ex></ph> on supported sites so you don't have to check your inbox
+  <message name="IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY" desc="Body of the prompt asking user to verify their email. $1 is the issuer domain (e.g., gmail.com), $2 is the email address, and $3 is a link to learn more and manage email verification in settings.">
+    While you're signed in, <ph name="DOMAIN">$1<ex>example.com</ex></ph> can confirm <ph name="EMAIL">$2<ex>foo@example.com</ex></ph> on supported sites so you don't have to check your inbox. <ph name="SETTINGS_LINK">$3<ex>Learn more and manage in settings</ex></ph>
+  </message>
+  <message name="IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_SETTINGS_LINK" desc="Link text within the body of the email verification prompt that opens settings where the user can learn more about and manage automatic email verification.">
+    Learn more and manage in settings
   </message>
 
   <message name="IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_VERIFY" desc="Label for the allow button in the email verification prompt." formatter_data="android_java">

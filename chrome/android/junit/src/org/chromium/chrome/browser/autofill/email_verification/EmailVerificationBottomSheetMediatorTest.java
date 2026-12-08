@@ -291,29 +291,6 @@ public final class EmailVerificationBottomSheetMediatorTest {
     }
 
     @Test
-    public void testEmptyLinkRange_createsNoClickableSpan() {
-        EmailVerificationBottomSheetMediator mediator =
-                new EmailVerificationBottomSheetMediator(
-                        mActivity,
-                        TEST_TITLE,
-                        TEST_DESCRIPTION,
-                        /* linkStart= */ 0,
-                        /* linkEnd= */ 0,
-                        mContent,
-                        mUiController,
-                        mDelegate);
-
-        CharSequence description =
-                mediator.getModel().get(EmailVerificationBottomSheetProperties.DESCRIPTION);
-        assertEquals(TEST_DESCRIPTION, description.toString());
-        assertTrue(description instanceof Spanned);
-        Spanned spanned = (Spanned) description;
-        ChromeClickableSpan[] spans =
-                spanned.getSpans(0, spanned.length(), ChromeClickableSpan.class);
-        assertEquals(0, spans.length);
-    }
-
-    @Test
     public void testOnSettingsLinkClicked_afterDismissed_isIgnored() {
         mMediator.onDeclined();
         mMediator.onSettingsLinkClicked();

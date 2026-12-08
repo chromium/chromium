@@ -242,27 +242,6 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
     }
 
     @Test
-    public void testEmptyLinkRange_disablesMovementMethodAndLongClick() {
-        EmailVerificationBottomSheetCoordinator coordinator =
-                new EmailVerificationBottomSheetCoordinator(
-                        mActivity,
-                        TEST_TITLE,
-                        TEST_DESCRIPTION,
-                        /* linkStart= */ 0,
-                        /* linkEnd= */ 0,
-                        mBottomSheetController,
-                        mAnchoredDialogCoordinator,
-                        mDelegate);
-
-        EmailVerificationBottomSheetView view = coordinator.getViewForTesting();
-        TextView descView =
-                view.mContentView.findViewById(R.id.email_verification_description_text);
-        assertEquals(TEST_DESCRIPTION, descView.getText().toString());
-        assertNull(descView.getMovementMethod());
-        assertFalse(descView.isLongClickable());
-    }
-
-    @Test
     @Config(qualifiers = "sw600dp")
     @EnableFeatures({ChromeFeatureList.ANDROID_SAVE_CARD_NON_BLOCKING_DIALOG})
     public void testRequestShowContent_onTablet_usesAnchoredDialog() {

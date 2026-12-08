@@ -380,8 +380,9 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
           AutofillClient::EmailVerificationPermissionUiStatus::kAllowed));
 }
 
-// Tests that RequestShowContent formats the title and description and passes
-// an empty link range until the shared prompt body string adds the link.
+// Tests that RequestShowContent formats the title and description with the
+// settings link and passes the exact UTF-16 range of the link substring to
+// Java.
 TEST_F(EmailVerificationBottomSheetBridgeTest,
        ShowJavaBottomSheetFormatsDescriptionAndLinkRange) {
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
@@ -391,11 +392,20 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
   EXPECT_EQ(
       bridge_->last_title(),
       l10n_util::GetStringUTF16(IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_TITLE));
-  EXPECT_EQ(bridge_->last_description(),
-            l10n_util::GetStringFUTF16(IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY,
-                                       u"google.com", u"user@example.com"));
-  EXPECT_EQ(bridge_->last_link_start(), 0);
-  EXPECT_EQ(bridge_->last_link_end(), 0);
+  const std::u16string link_text = l10n_util::GetStringUTF16(
+      IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_SETTINGS_LINK);
+  const std::u16string expected_description =
+      l10n_util::GetStringFUTF16(IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY,
+                                 u"google.com", u"user@example.com", link_text);
+  EXPECT_EQ(bridge_->last_description(), expected_description);
+  ASSERT_GE(bridge_->last_link_start(), 0);
+  ASSERT_LT(bridge_->last_link_start(), bridge_->last_link_end());
+  ASSERT_LE(static_cast<size_t>(bridge_->last_link_end()),
+            bridge_->last_description().size());
+  EXPECT_EQ(bridge_->last_description().substr(
+                bridge_->last_link_start(),
+                bridge_->last_link_end() - bridge_->last_link_start()),
+            link_text);
 }
 
 // Tests that OnSettingsLinkClicked invokes the repeating callback while shown.

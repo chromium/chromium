@@ -12,7 +12,9 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
+#include "base/test/mock_callback.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_popup_controller.h"
 #include "chrome/browser/ui/views/autofill/popup/email_verifier/email_verification_popup_view_impl.h"
 #include "chrome/test/base/testing_profile.h"
@@ -27,6 +29,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
+#include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
@@ -40,9 +43,11 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/image_view.h"
+#include "ui/views/controls/link.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/controls/throbber.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/metrics.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
@@ -367,24 +372,49 @@ TEST_F(EmailVerificationPopupViewTest, IconSizedIssuerLogoIsNotUnscaled) {
       image_model.GetImage().AsImageSkia().GetRepresentation(2.0f).unscaled());
 }
 
-// Tests that the description renders the formatted prompt body in a
-// `StyledLabel`.
-TEST_F(EmailVerificationPopupViewTest, FormatsDescriptionWithStyledLabel) {
+// Tests that the description renders the formatted prompt body with a clickable
+// settings link that invokes the callback.
+TEST_F(EmailVerificationPopupViewTest,
+       FormatsDescriptionWithSettingsLinkAndInvokesCallback) {
   auto controller =
       std::make_unique<EmailVerificationPopupController>(web_contents());
+  base::MockCallback<base::RepeatingClosure> on_settings_link_clicked;
   base::WeakPtr<EmailVerificationPopupViewImpl> view =
       EmailVerificationPopupViewImpl::Show(
           controller->GetWeakPtr(), widget_.get(),
           url::Origin::Create(GURL("https://accounts.issuer.com")),
           gfx::Image(), u"user@example.com", base::DoNothing(),
-          base::DoNothing());
+          on_settings_link_clicked.Get());
   ASSERT_TRUE(view);
 
   views::StyledLabel* description_label = view->description_label_for_testing();
   ASSERT_NE(description_label, nullptr);
+  const std::u16string link_text = l10n_util::GetStringUTF16(
+      IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_SETTINGS_LINK);
   EXPECT_EQ(description_label->GetText(),
             l10n_util::GetStringFUTF16(IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY,
-                                       u"issuer.com", u"user@example.com"));
+                                       u"issuer.com", u"user@example.com",
+                                       link_text));
+  EXPECT_TRUE(description_label->GetViewAccessibility().GetIsIgnored());
+
+  views::Link* link_view = description_label->GetFirstLinkForTesting();
+  ASSERT_NE(link_view, nullptr);
+  EXPECT_FALSE(link_view->GetViewAccessibility().GetIsIgnored());
+  EXPECT_EQ(link_view->GetViewAccessibility().GetCachedName(), link_text);
+
+  // Events arriving within the input activation protection cooldown immediately
+  // after Show() are ignored.
+  EXPECT_CALL(on_settings_link_clicked, Run).Times(0);
+  link_view->OnKeyPressed(ui::KeyEvent(ui::EventType::kKeyPressed,
+                                       ui::VKEY_SPACE, ui::EF_NONE,
+                                       base::TimeTicks::Now()));
+  testing::Mock::VerifyAndClearExpectations(&on_settings_link_clicked);
+
+  // Events after the cooldown invoke the callback.
+  EXPECT_CALL(on_settings_link_clicked, Run);
+  link_view->OnKeyPressed(
+      ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_SPACE, ui::EF_NONE,
+                   base::TimeTicks::Now() + views::GetDoubleClickInterval()));
 
   view->GetWidget()->CloseNow();
 }

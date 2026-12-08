@@ -106,6 +106,7 @@ source_set("autofill") {
     "//chrome/browser/ui/android/tab_model",
     "//chrome/browser/ui/autofill",
     "//chrome/browser/ui/autofill:autofill_ai_ui_utils",
+    "//chrome/browser/ui/autofill/email_verifier:prompt_utils",
     "//components/autofill/android:payments_autofill_cc",
     "//components/autofill/android:payments_jni_headers",
     "//components/autofill/content/browser",

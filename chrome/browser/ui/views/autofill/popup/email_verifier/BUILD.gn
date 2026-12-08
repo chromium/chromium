@@ -18,6 +18,7 @@ source_set("email_verifier") {
 
   deps = [
     "//chrome/browser/ui/autofill",
+    "//chrome/browser/ui/autofill/email_verifier:prompt_utils",
     "//chrome/browser/ui/views:layout_provider",
     "//components/autofill/core/browser",
     "//components/strings:components_strings_grit",

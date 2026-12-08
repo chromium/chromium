@@ -7,9 +7,11 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_popup_controller.h"
+#include "chrome/browser/ui/autofill/email_verifier/email_verification_prompt_utils.h"
 #include "chrome/browser/ui/views/autofill/popup/popup_view_utils.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/grit/generated_resources.h"
@@ -97,7 +99,9 @@ EmailVerificationPopupViewImpl::EmailVerificationPopupViewImpl(
     : PopupBaseView(controller,
                     parent_widget,
                     views::Widget::InitParams::Activatable::kYes),
-      callback_(std::move(callback)) {
+      callback_(std::move(callback)),
+      on_settings_link_clicked_(std::move(on_settings_link_clicked)) {
+  CHECK(on_settings_link_clicked_);
   SetBackground(views::CreateSolidBackground(ui::kColorDropdownBackground));
   // The popup is activatable, so key presses go to its widget rather than to
   // the page. Handle Esc here so that it dismisses the popup on every
@@ -144,7 +148,7 @@ EmailVerificationPopupViewImpl::EmailVerificationPopupViewImpl(
           .SetAccessibleRole(ax::mojom::Role::kHeading)
           .Build());
 
-  // Body (explanatory text)
+  // Body (explanatory text with link to settings)
   auto* body = AddChildView(
       views::Builder<views::BoxLayoutView>()
           .SetOrientation(views::BoxLayout::Orientation::kVertical)
@@ -153,16 +157,28 @@ EmailVerificationPopupViewImpl::EmailVerificationPopupViewImpl(
               kVerticalPadding / 2, kHorizontalMargin, 0, kHorizontalMargin)))
           .Build());
 
-  const std::u16string description_text = l10n_util::GetStringFUTF16(
-      IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY, issuer_site_string, email);
+  const EmailVerificationPromptBody prompt_body =
+      FormatEmailVerificationPromptBody(issuer_site_string, email);
+
+  views::StyledLabel::RangeStyleInfo link_style =
+      views::StyledLabel::RangeStyleInfo::CreateForLink(base::BindRepeating(
+          &EmailVerificationPopupViewImpl::OnSettingsLinkClicked,
+          base::Unretained(this)));
+  link_style.text_style = views::style::STYLE_LINK_4;
 
   description_label_ = body->AddChildView(
       views::Builder<views::StyledLabel>()
-          .SetText(description_text)
+          .SetText(prompt_body.text)
           .SetDefaultTextStyle(views::style::TextStyle::STYLE_BODY_4)
           .SetDefaultEnabledColorId(ui::kColorLabelForegroundSecondary)
           .SetHorizontalAlignment(gfx::HorizontalAlignment::ALIGN_LEFT)
+          .AddStyleRange(prompt_body.link_range, link_style)
           .Build());
+  // Ignore the `StyledLabel` container itself so that its child `Label`s and
+  // `LinkFragment` are exposed directly under the popup, letting screen readers
+  // announce the link text rather than the full paragraph when focusing the
+  // link.
+  description_label_->GetViewAccessibility().SetIsIgnored(true);
 
   // Controls (buttons row)
   auto* controls = AddChildView(
@@ -292,6 +308,15 @@ void EmailVerificationPopupViewImpl::OnCancel(const ui::Event& event) {
   if (callback_) {
     std::move(callback_).Run(false);
   }
+}
+
+void EmailVerificationPopupViewImpl::OnSettingsLinkClicked(
+    const ui::Event& event) {
+  if (input_protector_.IsPossiblyUnintendedInteraction(
+          event, /*allow_key_events=*/false)) {
+    return;
+  }
+  on_settings_link_clicked_.Run();
 }
 
 BEGIN_METADATA(EmailVerificationPopupViewImpl)

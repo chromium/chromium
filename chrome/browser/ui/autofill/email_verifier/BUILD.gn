@@ -87,13 +87,27 @@ source_set("test_support") {
   }
 }
 
+source_set("prompt_utils") {
+  public = [ "email_verification_prompt_utils.h" ]
+  sources = [ "email_verification_prompt_utils.cc" ]
+
+  public_deps = [ "//ui/gfx/range" ]
+
+  deps = [
+    "//base",
+    "//components/strings:components_strings_grit",
+    "//ui/base",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
 
-  sources = []
+  sources = [ "email_verification_prompt_utils_unittest.cc" ]
   deps = [
     ":email_verifier",
     ":impl",
+    ":prompt_utils",
     ":test_support",
     "//base",
     "//base/test:test_support",
@@ -101,12 +115,14 @@ source_set("unit_tests") {
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//components/autofill/core/browser",
+    "//components/strings:components_strings_grit",
     "//net",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
     "//ui/gfx",
     "//ui/gfx/geometry",
+    "//ui/gfx/range",
     "//url",
   ]
 
