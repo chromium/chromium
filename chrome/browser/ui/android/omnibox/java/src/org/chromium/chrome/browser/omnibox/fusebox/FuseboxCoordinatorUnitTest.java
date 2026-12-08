@@ -405,6 +405,17 @@ public class FuseboxCoordinatorUnitTest {
 
     @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
+    public void testDestroyBeforeTemplateUrlServiceAvailable_doesNotAddObserver() {
+        mCoordinator.destroy();
+        mTemplateUrlServiceSupplier.set(mTemplateUrlService);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        verify(mTemplateUrlService, never()).addObserver(mCoordinator);
+        verify(mTemplateUrlService, never()).removeObserver(mCoordinator);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
     public void testNtpAiModeButtonPress() {
         mCoordinator.beginInput(mSession);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();

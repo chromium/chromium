@@ -20,6 +20,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.constraintlayout.widget.ConstraintLayout;
 
 import org.chromium.base.Callback;
+import org.chromium.base.CallbackController;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -70,17 +71,10 @@ import java.util.function.Supplier;
 @NullMarked
 public class FuseboxCoordinator implements TemplateUrlServiceObserver {
 
-    private @Nullable FuseboxViewHolder mViewHolder;
-    private @Nullable PropertyModel mModel;
     private final Activity mActivity;
     private final WindowAndroid mWindowAndroid;
     private final ConstraintLayout mParent;
     private final MonotonicObservableSupplier<TabModelSelector> mTabModelSelectorSupplier;
-    private @Nullable AutocompleteInput mInput;
-    private boolean mDefaultSearchEngineIsGoogle = true;
-    private boolean mDeferredInitialized;
-    private @Nullable FuseboxSessionState mPendingSession;
-    private TemplateUrlService mTemplateUrlService;
     private final SettableNonNullObservableSupplier<@FuseboxState Integer> mFuseboxStateSupplier =
             ObservableSuppliers.createNonNull(FuseboxState.DISABLED);
     private final SettableNonNullObservableSupplier<@FuseboxLayoutMode Integer>
@@ -91,16 +85,26 @@ public class FuseboxCoordinator implements TemplateUrlServiceObserver {
     private final SettableNonNullObservableSupplier<Boolean> mHasAttachmentsSupplier =
             ObservableSuppliers.createNonNull(/* initialValue= */ false);
     private final SnackbarManager mSnackbarManager;
+    private final Supplier<@Nullable View> mScrimAnchorViewSupplier;
+    private final Supplier<@Nullable View> mNtpSearchBoxViewSupplier;
+    private final ScrimManager mScrimManager;
+    private final BackPressManager mBackPressManager;
+    private final boolean mIsForcedPhoneStyleOmnibox;
+    private final OmniboxResourceProvider mResourceProvider;
+    private final CallbackController mCallbackController = new CallbackController();
+
+    private @Nullable FuseboxViewHolder mViewHolder;
+    private @Nullable PropertyModel mModel;
+    private @Nullable AutocompleteInput mInput;
+    private boolean mDefaultSearchEngineIsGoogle = true;
+    private boolean mDeferredInitialized;
+    private @Nullable FuseboxSessionState mPendingSession;
+    private TemplateUrlService mTemplateUrlService;
     private @Nullable ViewportRectProvider mViewportRectProvider;
     private @Nullable FuseboxMetrics mMetrics;
     private @Nullable FuseboxAttachmentModelList mModelList;
     private @Nullable ViewRectProvider mFloatingViewRectProvider;
     private @Nullable BottomSheetRectProvider mBottomSheetRectProvider;
-    private final Supplier<@Nullable View> mScrimAnchorViewSupplier;
-    private final Supplier<@Nullable View> mNtpSearchBoxViewSupplier;
-    private final ScrimManager mScrimManager;
-    private final BackPressManager mBackPressManager;
-
     // Mediator is scoped to a particular profile. Can reuse as long as the profile does not change.
     private @Nullable FuseboxMediator mMediator;
     private @Nullable NonNullObservableSupplier<Boolean> mUrlTextWrappingSupplier;
@@ -108,8 +112,6 @@ public class FuseboxCoordinator implements TemplateUrlServiceObserver {
     private @Nullable @BrandedColorScheme Integer mLastBrandedColorScheme;
     private boolean mDestroyed;
     private @Nullable Callback<Boolean> mOnInteractionCompletedCallback;
-    private final boolean mIsForcedPhoneStyleOmnibox;
-    private final OmniboxResourceProvider mResourceProvider;
 
     /**
      * Creates a new instance of {@link FuseboxCoordinator}.
@@ -159,7 +161,8 @@ public class FuseboxCoordinator implements TemplateUrlServiceObserver {
             return;
         }
 
-        templateUrlServiceSupplier.onAvailable(this::onTemplateUrlServiceAvailable);
+        templateUrlServiceSupplier.onAvailable(
+                mCallbackController.makeCancelable(this::onTemplateUrlServiceAvailable));
     }
 
     private void ensureDeferredInitialized() {
@@ -321,6 +324,9 @@ public class FuseboxCoordinator implements TemplateUrlServiceObserver {
     }
 
     public void destroy() {
+        if (!mDestroyed) {
+            mCallbackController.destroy();
+        }
         mDestroyed = true;
         endInput();
         if (mMediator != null) {
