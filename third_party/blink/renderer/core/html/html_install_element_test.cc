@@ -368,7 +368,8 @@ TEST_F(HTMLInstallElementTestBase, InstalledStateHiddenInCanvasSubtree) {
   // A queued appearance task may have captured the installed state before the
   // element entered the canvas subtree.
   element->UpdateAppearanceTask(true);
-  CheckInnerText(element, kInstallString);
+  EXPECT_EQ(kInstallString,
+            element->permission_text_span_for_testing()->innerText());
   EXPECT_FALSE(element->show_as_launch());
 }
 
@@ -379,8 +380,20 @@ TEST_F(HTMLInstallElementTestBase,
   HTMLInstallElement* element =
       MakeGarbageCollected<HTMLInstallElement>(GetDocument());
   WaitForElementRegistration(element);
+  ShadowRoot* shadow_root = element->UserAgentShadowRoot();
+  ASSERT_TRUE(shadow_root);
+  Element* permission_icon =
+      shadow_root->getElementById(shadow_element_names::kIdPermissionIcon);
+  ASSERT_TRUE(permission_icon);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return permission_icon->firstElementChild(); }));
+  Element* install_svg = permission_icon->firstElementChild();
+
   element->OnIsInstalledResult(true);
   CheckInnerText(element, kLaunchString);
+  Element* launch_svg = permission_icon->firstElementChild();
+  ASSERT_TRUE(launch_svg);
+  ASSERT_NE(install_svg, launch_svg);
   ASSERT_TRUE(element->show_as_launch());
 
   auto* canvas = GetDocument().CreateRawElement(html_names::kCanvasTag);
@@ -389,8 +402,17 @@ TEST_F(HTMLInstallElementTestBase,
   canvas->AppendChild(element);
 
   ASSERT_TRUE(element->IsInCanvasSubtree());
-  CheckInnerText(element, kInstallString);
+  // Clearing is deferred until pre-paint in the document lifecycle.
+  EXPECT_TRUE(element->show_as_launch());
+
+  // The installed state must be cleared synchronously during the lifecycle
+  // before paint, without waiting for a posted task.
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
   EXPECT_FALSE(element->show_as_launch());
+  EXPECT_EQ(kInstallString,
+            element->permission_text_span_for_testing()->innerText());
+  EXPECT_TRUE(permission_icon->firstElementChild());
+  EXPECT_NE(launch_svg, permission_icon->firstElementChild());
 }
 
 TEST_F(HTMLInstallElementTestBase, ActivationSuccess) {

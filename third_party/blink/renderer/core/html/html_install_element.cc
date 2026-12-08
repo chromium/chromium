@@ -79,11 +79,6 @@ void HTMLInstallElement::Trace(Visitor* visitor) const {
 }
 
 void HTMLInstallElement::UpdateAppearance() {
-  if (IsInCanvasSubtree()) {
-    OnIsInstalledResult(false);
-    return;
-  }
-
   // If no attributes were provided, check if the current document is already
   // installed.
   if (!FastHasAttribute(html_names::kManifestidAttr) &&
@@ -116,11 +111,18 @@ HTMLInstallElement::CreateEmbeddedPermissionRequestDescriptor() {
   return descriptor;
 }
 
+bool HTMLInstallElement::ClearSensitiveStateForCanvas() {
+  if (!show_as_launch_) {
+    return false;
+  }
+  ApplyAppearance(/*show_as_launch=*/false);
+  return true;
+}
+
 void HTMLInstallElement::OnIsInstalledResult(bool is_installed) {
   // If this element points to an app that is already installed in the browser
   // process, the element will present itself as a launch button.
-  show_as_launch_ = is_installed && !IsInCanvasSubtree();
-
+  //
   // This is posted as a task, as similar code in
   // `HTMLGeolocationElement::UpdateAppearance` would crash due to DCHECKs being
   // hit for calling setInnerText during layout.
@@ -129,19 +131,21 @@ void HTMLInstallElement::OnIsInstalledResult(bool is_installed) {
   // <geolocation> too.
   GetDocument()
       .GetTaskRunner(TaskType::kInternalDefault)
-      ->PostTask(FROM_HERE,
-                 BindOnce(&HTMLInstallElement::UpdateAppearanceTask,
-                          WrapWeakPersistent(this), show_as_launch_));
+      ->PostTask(FROM_HERE, BindOnce(&HTMLInstallElement::UpdateAppearanceTask,
+                                     WrapWeakPersistent(this), is_installed));
 }
 
 void HTMLInstallElement::UpdateAppearanceTask(bool is_installed) {
-  is_installed = is_installed && !IsInCanvasSubtree();
-  show_as_launch_ = is_installed;
+  ApplyAppearance(is_installed && !IsInCanvasSubtree());
+}
+
+void HTMLInstallElement::ApplyAppearance(bool show_as_launch) {
+  show_as_launch_ = show_as_launch;
 
   // TODO(crbug.com/467103133): Render site-specific information.
   uint16_t message_id =
-      GetTranslatedMessageID(is_installed ? IDS_PERMISSION_REQUEST_LAUNCH
-                                          : IDS_PERMISSION_REQUEST_INSTALL,
+      GetTranslatedMessageID(show_as_launch_ ? IDS_PERMISSION_REQUEST_LAUNCH
+                                             : IDS_PERMISSION_REQUEST_INSTALL,
                              ComputeInheritedLanguage().ToAsciiLower());
   String inner_text = GetLocale().QueryString(message_id);
   CHECK(message_id);
@@ -150,9 +154,9 @@ void HTMLInstallElement::UpdateAppearanceTask(bool is_installed) {
 }
 
 void HTMLInstallElement::UpdateIcon(mojom::blink::PermissionName permission) {
-  permission_internal_icon()->SetIcon(show_as_launch_
-                                          ? PermissionIconType::kLaunch
-                                          : PermissionIconType::kInstall);
+  permission_internal_icon()->SetIconImmediately(
+      show_as_launch_ ? PermissionIconType::kLaunch
+                      : PermissionIconType::kInstall);
 }
 
 bool HTMLInstallElement::IsURLAttribute(const Attribute& attr) const {
@@ -164,10 +168,20 @@ bool HTMLInstallElement::IsURLAttribute(const Attribute& attr) const {
 void HTMLInstallElement::DidChangeIsInCanvasSubtree(
     CanvasSubtreePropagation propagation_behavior) {
   // Reachable from slot assignment recalc; see "Recalc hooks" in
-  // slot_assignment.h.
-  // UpdateAppearance() posts the DOM update as a task.
+  // slot_assignment.h. Clearing mutates the user-agent shadow tree, so it is
+  // deferred to the document lifecycle before paint.
   HTMLCapabilityElementBase::DidChangeIsInCanvasSubtree(propagation_behavior);
-  UpdateAppearance();
+  if (IsInCanvasSubtree() && show_as_launch_) {
+    GetDocument().ScheduleClearSensitiveStateForCanvas(*this);
+  }
+}
+
+void HTMLInstallElement::DidMoveToNewDocument(Document& old_document) {
+  HTMLCapabilityElementBase::DidMoveToNewDocument(old_document);
+  old_document.UnscheduleClearSensitiveStateForCanvas(*this);
+  if (IsInCanvasSubtree() && show_as_launch_) {
+    GetDocument().ScheduleClearSensitiveStateForCanvas(*this);
+  }
 }
 
 void HTMLInstallElement::RunActivationBehavior(

@@ -32,8 +32,10 @@ class HTMLPermissionIconElement final : public HTMLSpanElement {
     return CascadeFilter(CSSProperty::kValidForPermissionIcon);
   }
   void SetIcon(PermissionIconType icon_type);
+  void SetIconImmediately(PermissionIconType icon_type);
 
  private:
+  void SetPendingIcon();
   void SetIconImpl(PermissionIconType icon_type);
   // blink::Element overrides.
   void AdjustStyle(ComputedStyleBuilder& builder) override;
@@ -56,6 +58,10 @@ class HTMLPermissionIconElement final : public HTMLSpanElement {
   // Guard used to prevent re-setting the icon on the permission element for
   // static icons.
   PermissionIconType current_icon_type_ = PermissionIconType::kNone;
+
+  // Most recently requested icon type, used to prevent stale posted tasks from
+  // overwriting a newer icon update.
+  PermissionIconType pending_icon_type_ = PermissionIconType::kNone;
 };
 }  // namespace blink
 

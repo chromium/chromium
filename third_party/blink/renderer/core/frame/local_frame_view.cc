@@ -2953,16 +2953,16 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
     if (needs_to_repeat_lifecycle)
       continue;
 
-    // Clear the suggested (autofill preview) values of form controls that
-    // entered a canvas subtree. That rebuilds their user-agent shadow trees,
-    // which can move focus and run script, so it can't be done where they
-    // enter the canvas subtree (e.g. during slot assignment recalc). It must
-    // happen before paint, so that the suggested values are never painted
-    // into a canvas. See
-    // HTMLFormControlElementWithState::ScheduleClearSuggestedValueForCanvas().
+    // Clear privacy-sensitive state (such as autofill previews on form controls
+    // and the installed state on <install> elements) of elements that entered a
+    // canvas subtree. That updates their user-agent shadow trees, which can
+    // mutate the DOM, move focus, and run script, so it can't be done where
+    // they enter the canvas subtree (e.g. during slot assignment recalc). It
+    // must happen before paint, so that sensitive state is never painted into
+    // a canvas. See Document::ScheduleClearSensitiveStateForCanvas().
     if (run_with_script_allowed([](LocalFrameView& frame_view) {
           return frame_view.frame_->GetDocument()
-              ->ClearScheduledSuggestedValuesForCanvas();
+              ->ClearScheduledSensitiveStateForCanvas();
         })) {
       if (RuntimeEnabledFeatures::RunSnapshotPostLayoutStateStepsEnabled()) {
         should_run_post_layout_snapshot_client_steps = true;

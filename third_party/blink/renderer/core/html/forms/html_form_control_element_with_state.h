@@ -69,10 +69,8 @@ class CORE_EXPORT HTMLFormControlElementWithState
   void DispatchChangeEvent();
   void DispatchCancelEvent();
 
-  // Calls ClearSuggestedValueForCanvas() if this control is still in a canvas
-  // subtree. Can run script. Returns true if that changed anything. Called
-  // from the document lifecycle; see ScheduleClearSuggestedValueForCanvas().
-  bool RunScheduledClearSuggestedValueForCanvas();
+  // Element:
+  bool ClearSensitiveStateForCanvas() override;
 
  protected:
   HTMLFormControlElementWithState(const QualifiedName& tag_name, Document&);
@@ -88,9 +86,8 @@ class CORE_EXPORT HTMLFormControlElementWithState
   // reachable from slot assignment recalc, where that is not allowed (rules
   // R1-R3 in slot_assignment.h), so it calls this instead. This queues the
   // control on its document, and LocalFrameView::
-  // UpdateLifecyclePhasesInternal() calls
-  // RunScheduledClearSuggestedValueForCanvas() before paint, so the
-  // suggested value is never painted into the canvas.
+  // UpdateLifecyclePhasesInternal() calls ClearSensitiveStateForCanvas()
+  // before paint, so the suggested value is never painted into the canvas.
   void ScheduleClearSuggestedValueForCanvas();
   // Clears the suggested value. Returns true if the suggested value or the
   // autofill state actually changed.

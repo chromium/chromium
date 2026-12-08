@@ -254,7 +254,6 @@
 #include "third_party/blink/renderer/core/html/forms/autofill_event.h"
 #include "third_party/blink/renderer/core/html/forms/email_input_type.h"
 #include "third_party/blink/renderer/core/html/forms/form_controller.h"
-#include "third_party/blink/renderer/core/html/forms/html_form_control_element_with_state.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
@@ -9792,7 +9791,7 @@ void Document::Trace(Visitor* visitor) const {
   visitor->Trace(property_registry_);
   visitor->Trace(policy_);
   visitor->Trace(slot_assignment_engine_);
-  visitor->Trace(form_controls_needing_suggested_value_clear_);
+  visitor->Trace(elements_needing_canvas_sensitive_state_clear_);
   visitor->Trace(viewport_data_);
   visitor->Trace(lazy_load_media_observer_);
   visitor->Trace(mime_handler_view_before_unload_event_listener_);
@@ -9836,38 +9835,39 @@ bool Document::IsSlotAssignmentDirty() const {
          slot_assignment_engine_->HasPendingSlotAssignmentRecalc();
 }
 
-void Document::ScheduleClearSuggestedValueForCanvas(
-    HTMLFormControlElementWithState& control) {
-  form_controls_needing_suggested_value_clear_.insert(&control);
+void Document::ScheduleClearSensitiveStateForCanvas(Element& element) {
+  elements_needing_canvas_sensitive_state_clear_.insert(&element);
   if (LocalFrameView* view = View()) {
     view->ScheduleAnimation();
   }
 }
 
-void Document::UnscheduleClearSuggestedValueForCanvas(
-    HTMLFormControlElementWithState& control) {
-  if (!form_controls_needing_suggested_value_clear_.empty()) {
-    form_controls_needing_suggested_value_clear_.erase(&control);
+void Document::UnscheduleClearSensitiveStateForCanvas(Element& element) {
+  if (!elements_needing_canvas_sensitive_state_clear_.empty()) {
+    elements_needing_canvas_sensitive_state_clear_.erase(&element);
   }
 }
 
-bool Document::ClearScheduledSuggestedValuesForCanvas() {
-  if (form_controls_needing_suggested_value_clear_.empty()) {
+bool Document::ClearScheduledSensitiveStateForCanvas() {
+  if (elements_needing_canvas_sensitive_state_clear_.empty()) {
     return false;
   }
-  // Clearing can run script, which can queue more controls.
-  HeapVector<Member<HTMLFormControlElementWithState>> controls;
-  for (HTMLFormControlElementWithState* control :
-       form_controls_needing_suggested_value_clear_) {
-    controls.push_back(control);
+  // Check IsInCanvasSubtree() before clearing any element, since clearing can
+  // dirty style, mutate the DOM, and run script (which can queue more
+  // elements).
+  HeapVector<Member<Element>> elements;
+  for (Element* element : elements_needing_canvas_sensitive_state_clear_) {
+    if (&element->GetDocument() == this && element->IsInCanvasSubtree()) {
+      elements.push_back(element);
+    }
   }
-  form_controls_needing_suggested_value_clear_.clear();
+  elements_needing_canvas_sensitive_state_clear_.clear();
   bool changed = false;
-  for (HTMLFormControlElementWithState* control : controls) {
-    if (&control->GetDocument() != this) {
+  for (Element* element : elements) {
+    if (&element->GetDocument() != this) {
       continue;
     }
-    if (control->RunScheduledClearSuggestedValueForCanvas()) {
+    if (element->ClearSensitiveStateForCanvas()) {
       changed = true;
     }
   }

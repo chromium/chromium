@@ -1215,6 +1215,12 @@ class CORE_EXPORT Element : public ContainerNode {
   // slot_assignment.h: no script, no DOM mutation, no focus change. Post a
   // task for anything else.
   virtual void DidChangeIsInCanvasSubtree(CanvasSubtreePropagation);
+  // Clears privacy-sensitive state (e.g., autofill previews on form controls or
+  // installed state on `<install>` elements). Can mutate the DOM and run
+  // script. Returns true if any state changed. Called from the document
+  // lifecycle before paint when the element is in a canvas subtree; see
+  // `Document::ScheduleClearSensitiveStateForCanvas()`.
+  virtual bool ClearSensitiveStateForCanvas() { return false; }
 #if DCHECK_IS_ON()
   void VerifySubtreeIsInCanvas(bool value);
 #endif

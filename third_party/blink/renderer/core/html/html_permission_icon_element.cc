@@ -67,12 +67,23 @@ HTMLPermissionIconElement::HTMLPermissionIconElement(Document& document)
 }
 
 void HTMLPermissionIconElement::SetIcon(PermissionIconType icon_type) {
+  pending_icon_type_ = icon_type;
   // We need `PostTask` here because creating a new element (the svg instead of
   // setInnerHtml) starts dispatching events and it hits a DCHECK.
   GetDocument()
       .GetTaskRunner(TaskType::kInternalDefault)
-      ->PostTask(FROM_HERE, BindOnce(&HTMLPermissionIconElement::SetIconImpl,
-                                     WrapWeakPersistent(this), icon_type));
+      ->PostTask(FROM_HERE, BindOnce(&HTMLPermissionIconElement::SetPendingIcon,
+                                     WrapWeakPersistent(this)));
+}
+
+void HTMLPermissionIconElement::SetIconImmediately(
+    PermissionIconType icon_type) {
+  pending_icon_type_ = icon_type;
+  SetIconImpl(icon_type);
+}
+
+void HTMLPermissionIconElement::SetPendingIcon() {
+  SetIconImpl(pending_icon_type_);
 }
 
 void HTMLPermissionIconElement::SetIconImpl(PermissionIconType icon_type) {

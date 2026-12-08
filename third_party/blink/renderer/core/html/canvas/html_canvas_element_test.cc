@@ -1857,7 +1857,7 @@ TEST_P(HTMLCanvasElementTest,
   GetDocument().body()->appendChild(canvas);
 
   // Moving the canvas out of `other_doc` unschedules the pending clears there.
-  EXPECT_FALSE(other_doc->ClearScheduledSuggestedValuesForCanvas());
+  EXPECT_FALSE(other_doc->ClearScheduledSensitiveStateForCanvas());
 
   UpdateAllLifecyclePhasesForTest();
 

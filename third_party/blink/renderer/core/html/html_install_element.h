@@ -39,6 +39,9 @@ class CORE_EXPORT HTMLInstallElement : public HTMLCapabilityElementBase {
     return ElementType::kHTMLInstallElement;
   }
 
+  // Element:
+  bool ClearSensitiveStateForCanvas() override;
+
   // HTMLElement:
   bool IsHTMLInstallElement() const final { return true; }
 
@@ -59,6 +62,7 @@ class CORE_EXPORT HTMLInstallElement : public HTMLCapabilityElementBase {
   // HTMLElement:
   bool IsURLAttribute(const Attribute&) const override;
   void DidChangeIsInCanvasSubtree(CanvasSubtreePropagation) override;
+  void DidMoveToNewDocument(Document& old_document) override;
 
   // HTMLCapabilityElementBase:
   void UpdateAppearance() override;
@@ -70,6 +74,7 @@ class CORE_EXPORT HTMLInstallElement : public HTMLCapabilityElementBase {
 
   void OnIsInstalledResult(bool is_installed);
   void UpdateAppearanceTask(bool is_installed);
+  void ApplyAppearance(bool show_as_launch);
 
   // Returned remote is not guaranteed to be bound.
   HeapMojoRemote<mojom::blink::WebInstallService>& WebInstallService();

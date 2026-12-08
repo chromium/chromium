@@ -181,19 +181,18 @@ HTMLFormControlElementWithState::~HTMLFormControlElementWithState() = default;
 void HTMLFormControlElementWithState::DidMoveToNewDocument(
     Document& old_document) {
   HTMLFormControlElement::DidMoveToNewDocument(old_document);
-  old_document.UnscheduleClearSuggestedValueForCanvas(*this);
+  old_document.UnscheduleClearSensitiveStateForCanvas(*this);
   if (IsInCanvasSubtree()) {
     ScheduleClearSuggestedValueForCanvas();
   }
 }
 
 void HTMLFormControlElementWithState::ScheduleClearSuggestedValueForCanvas() {
-  GetDocument().ScheduleClearSuggestedValueForCanvas(*this);
+  GetDocument().ScheduleClearSensitiveStateForCanvas(*this);
 }
 
-bool HTMLFormControlElementWithState::
-    RunScheduledClearSuggestedValueForCanvas() {
-  return IsInCanvasSubtree() && ClearSuggestedValueForCanvas();
+bool HTMLFormControlElementWithState::ClearSensitiveStateForCanvas() {
+  return ClearSuggestedValueForCanvas();
 }
 
 bool HTMLFormControlElementWithState::ShouldAutocomplete() const {
