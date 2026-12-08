@@ -12,14 +12,14 @@ for the Mac. Other platforms may have different flavors available.
 
 A channel of Chrome is a role seen by the user: Extended Stable vs Stable vs
 Beta vs Dev vs Canary. These channels exist on a continuum from “what is
-expected and reliable” to “what is new and excited but less thoroughly tested.”
+expected and reliable” to “what is new and exciting but less-thoroughly tested.”
 
 A flavor of Chrome is a specific combination of a build configuration and a
 repository branch.
 
-Channels and flavors are different. It is currently the case that one channel
-comprises two different flavors, that one flavor is deployed for use in two
-different channels, and that there is a flavor that isn’t used for a channel at
+Channels and flavors are different and are many-to-many. One flavor can be used
+in the deployment of one or more channels, one channel can be deployed through
+one or more flavors, and there is a flavor that isn’t used for any channel at
 all.
 
 ### Non–side-by-side vs side-by-side flavors
