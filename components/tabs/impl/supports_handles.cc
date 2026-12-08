@@ -55,7 +55,7 @@ HandleFactory::StoredPointerType HandleFactory::LookupObject(
     int32_t handle_value) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_);
   const auto it = lookup_table_.find(handle_value);
-  return it != lookup_table_.end() ? it->second : nullptr;
+  return it != lookup_table_.end() ? it->second.get() : nullptr;
 }
 
 }  // namespace tabs::internal

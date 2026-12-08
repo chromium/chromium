@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "base/feature_list.h"
+#include "base/memory/raw_ptr.h"
 #include "components/user_education/common/user_education_data.h"
 #include "components/user_education/common/user_education_storage_service.h"
 
@@ -49,10 +50,10 @@ class TestUserEducationStorageService : public UserEducationStorageService {
   void ResetNtpPromoData(const NtpPromoIdentifier& id) override;
 
  private:
-  std::map<const base::Feature*, FeaturePromoData> promo_data_;
+  std::map<raw_ptr<const base::Feature>, FeaturePromoData> promo_data_;
   UserEducationSessionData session_data_;
   FeaturePromoPolicyData policy_data_;
-  std::map<const base::Feature*, NewBadgeData> new_badge_data_;
+  std::map<raw_ptr<const base::Feature>, NewBadgeData> new_badge_data_;
   ProductMessagingData product_messaging_data_;
   KeyedNtpPromoDataMap ntp_promo_data_;
 };

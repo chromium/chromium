@@ -13,6 +13,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
@@ -431,7 +432,7 @@ class ContentSubresourceFilterThrottleManagerTest
 
   std::unique_ptr<VerifiedRulesetDealer::Handle> dealer_handle_;
 
-  std::map<content::RenderFrameHost*,
+  std::map<raw_ptr<content::RenderFrameHost>,
            std::unique_ptr<FakeSubresourceFilterAgent>>
       agent_map_;
 

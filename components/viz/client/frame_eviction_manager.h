@@ -131,7 +131,7 @@ class VIZ_CLIENT_EXPORT FrameEvictionManager
 
   bool is_paused_for_testing() const { return pause_count_ != 0; }
 
-  std::map<FrameEvictionManagerClient*, size_t> locked_frames_;
+  std::map<raw_ptr<FrameEvictionManagerClient>, size_t> locked_frames_;
   // {FrameEvictionManagerClient, Last Unlock() time}, ordered with the most
   // recent first.
   std::list<std::pair<FrameEvictionManagerClient*, base::TimeTicks>>

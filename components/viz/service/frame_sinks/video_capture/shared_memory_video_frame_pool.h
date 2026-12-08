@@ -77,7 +77,8 @@ class VIZ_SERVICE_EXPORT SharedMemoryVideoFramePool : public VideoFramePool {
 
   // A map of externally-owned VideoFrames and the tracking information about
   // the shared memory buffer backing them.
-  base::flat_map<const media::VideoFrame*, base::ReadOnlySharedMemoryRegion>
+  base::flat_map<raw_ptr<const media::VideoFrame>,
+                 base::ReadOnlySharedMemoryRegion>
       utilized_buffers_;
 
   // The time at which the last shared memory allocation or mapping failed.

@@ -77,6 +77,7 @@
 #include <ostream>
 
 #include "base/check.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/no_destructor.h"
 #include "base/sequence_checker.h"
@@ -153,7 +154,7 @@ class HandleFactory {
   virtual void OnHandleFreed(int32_t handle_value) {}
 
   int32_t last_handle_value_ GUARDED_BY_CONTEXT(sequence_) = 0;
-  std::map<int32_t, StoredPointerType> lookup_table_
+  std::map<int32_t, raw_ptr<SupportsHandlesBase>> lookup_table_
       GUARDED_BY_CONTEXT(sequence_);
 
   SEQUENCE_CHECKER(sequence_);

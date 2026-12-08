@@ -176,7 +176,7 @@ class VIZ_SERVICE_EXPORT SurfaceAllocationGroup {
 
   // A map from the surfaces that have an unresolved activation dependency in
   // this allocation group, to the said activation dependency.
-  base::flat_map<Surface*, SurfaceId> blocked_embedders_;
+  base::flat_map<raw_ptr<Surface>, SurfaceId> blocked_embedders_;
 
   // The set of surfaces that reference a surface in this allocation group by
   // their active frame.

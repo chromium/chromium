@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_URL_REWRITE_BROWSER_URL_REQUEST_REWRITE_RULES_MANAGER_H_
 #define COMPONENTS_URL_REWRITE_BROWSER_URL_REQUEST_REWRITE_RULES_MANAGER_H_
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
 #include "components/url_rewrite/common/url_request_rewrite_rules.h"
@@ -85,7 +86,9 @@ class UrlRequestRewriteRulesManager {
   scoped_refptr<UrlRequestRewriteRules> cached_rules_;
 
   // Map of WebContent to their URL request rewrite rules updater.
-  std::map<content::WebContents*, std::unique_ptr<Updater>> updaters_;
+  std::map<raw_ptr<content::WebContents, DanglingUntriaged>,
+           std::unique_ptr<Updater>>
+      updaters_;
   SEQUENCE_CHECKER(sequence_checker_);
 };
 

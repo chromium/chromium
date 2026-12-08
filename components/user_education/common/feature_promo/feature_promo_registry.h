@@ -9,6 +9,7 @@
 
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
+#include "base/memory/raw_ptr.h"
 #include "components/user_education/common/feature_promo/feature_promo_specification.h"
 #include "components/user_education/common/new_badge/new_badge_specification.h"
 
@@ -22,7 +23,7 @@ template <typename T>
 class FeatureRegistry {
  public:
   // Data structure used to store the actual registry.
-  using FeatureDataMap = std::map<const base::Feature*, T>;
+  using FeatureDataMap = std::map<raw_ptr<const base::Feature>, T>;
 
   FeatureRegistry() = default;
   FeatureRegistry(FeatureRegistry&& other) noexcept = default;

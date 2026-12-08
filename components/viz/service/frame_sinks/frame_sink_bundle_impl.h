@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "build/build_config.h"
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
@@ -109,7 +110,8 @@ class FrameSinkBundleImpl : public mojom::FrameSinkBundle {
 
   // Mapping from BeginFrameSource to the SinkGroup which manages batched
   // communication for all the sinks which share that source.
-  base::flat_map<BeginFrameSource*, std::unique_ptr<SinkGroup>> sink_groups_;
+  base::flat_map<raw_ptr<BeginFrameSource>, std::unique_ptr<SinkGroup>>
+      sink_groups_;
 };
 
 }  // namespace viz

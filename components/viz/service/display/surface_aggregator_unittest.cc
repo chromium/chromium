@@ -1292,7 +1292,7 @@ class TestVizClient {
   const gfx::Rect bounds_;
   ParentLocalSurfaceIdAllocator allocator_;
 
-  std::map<TestVizClient*, bool> embedded_clients_;
+  std::map<raw_ptr<TestVizClient>, bool> embedded_clients_;
 };
 
 TEST_F(SurfaceAggregatorValidSurfaceTest, UndrawnSurfaces) {

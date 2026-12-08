@@ -484,10 +484,9 @@ void AccountConsistencyService::SetWebStateHandler(
     ManageAccountsDelegate* delegate) {
   DCHECK(!is_shutdown_) << "SetWebStateHandler called after Shutdown";
   DCHECK(handlers_map_.find(web_state) == handlers_map_.end());
-  handlers_map_.insert(std::make_pair(
-      web_state,
-      std::make_unique<AccountConsistencyHandler>(
-          web_state, this, account_reconcilor_, identity_manager_, delegate)));
+  handlers_map_.emplace(web_state, std::make_unique<AccountConsistencyHandler>(
+                                       web_state, this, account_reconcilor_,
+                                       identity_manager_, delegate));
 }
 
 void AccountConsistencyService::RemoveWebStateHandler(

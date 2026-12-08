@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "base/substring_set_matcher/matcher_string_pattern.h"
 #include "base/substring_set_matcher/substring_set_matcher.h"
 #include "components/url_matcher/url_matcher_export.h"
@@ -51,7 +52,7 @@ class URL_MATCHER_EXPORT RegexSetMatcher {
  private:
   typedef int RE2ID;
   typedef std::map<base::MatcherStringPattern::ID,
-                   const base::MatcherStringPattern*>
+                   raw_ptr<const base::MatcherStringPattern, DanglingUntriaged>>
       RegexMap;
   typedef std::vector<base::MatcherStringPattern::ID> RE2IDMap;
 

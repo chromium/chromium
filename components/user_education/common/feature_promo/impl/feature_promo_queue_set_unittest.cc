@@ -10,6 +10,7 @@
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
@@ -100,7 +101,7 @@ class TestPriorityProvider : public FeaturePromoPriorityProvider {
   }
 
  private:
-  std::map<const base::Feature*, PromoPriorityInfo> infos_;
+  std::map<raw_ptr<const base::Feature>, PromoPriorityInfo> infos_;
 };
 
 }  // namespace

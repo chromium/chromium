@@ -9,6 +9,7 @@
 
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
+#include "base/memory/raw_ptr.h"
 #include "components/user_education/common/feature_promo/feature_promo_precondition.h"
 #include "components/user_education/common/feature_promo/feature_promo_result.h"
 #include "components/user_education/common/feature_promo/feature_promo_specification.h"
@@ -26,7 +27,7 @@ struct TestPreconditionListProvider::PreconditionData {
   FeaturePromoPrecondition::PreconditionIdentifier identifier;
   std::string description;
   FeaturePromoResult default_result = FeaturePromoResult::Success();
-  std::map<const base::Feature*, FeaturePromoResult> overrides;
+  std::map<raw_ptr<const base::Feature>, FeaturePromoResult> overrides;
 };
 
 class TestPreconditionListProvider::TestPrecondition

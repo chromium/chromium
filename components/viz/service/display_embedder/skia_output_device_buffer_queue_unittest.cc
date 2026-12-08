@@ -200,7 +200,8 @@ class TestImageBackingFactory : public gpu::SharedImageBackingFactory {
   }
 
  private:
-  std::map<gpu::Mailbox, gpu::TestImageBacking*> backings_;
+  std::map<gpu::Mailbox, raw_ptr<gpu::TestImageBacking, DanglingUntriaged>>
+      backings_;
 };
 
 class MockPresenter : public gl::Presenter {

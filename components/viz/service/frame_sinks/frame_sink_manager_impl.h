@@ -638,7 +638,7 @@ class VIZ_SERVICE_EXPORT FrameSinkManagerImpl
   // Set of BeginFrameSource along with associated FrameSinkIds. Any child
   // that is implicitly using this frame sink must be reachable by the
   // parent in the dag.
-  base::flat_map<BeginFrameSource*, FrameSinkId> registered_sources_;
+  base::flat_map<raw_ptr<BeginFrameSource>, FrameSinkId> registered_sources_;
 
   // Store the BeginFrameSource of root compositor frame sink.
   raw_ptr<BeginFrameSource> root_begin_frame_source_ = nullptr;

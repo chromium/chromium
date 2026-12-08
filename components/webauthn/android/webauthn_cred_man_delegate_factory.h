@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 
@@ -53,7 +54,7 @@ class WebAuthnCredManDelegateFactory
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;
 
-  base::flat_map<content::RenderFrameHost*,
+  base::flat_map<raw_ptr<content::RenderFrameHost>,
                  std::unique_ptr<WebAuthnCredManDelegate>>
       delegate_map_;
 

@@ -128,8 +128,8 @@ bool FakeExternalBeginFrameSource::AllFramesDidFinish() {
   bool found_pending_frames = false;
   for (auto const& entry : pending_frames_) {
     if (entry.second != 0) {
-      LOG(WARNING) << "Observer " << entry.first << " has " << entry.second
-                   << " pending frame(s)";
+      LOG(WARNING) << "Observer " << entry.first.get() << " has "
+                   << entry.second << " pending frame(s)";
       found_pending_frames = true;
     }
   }

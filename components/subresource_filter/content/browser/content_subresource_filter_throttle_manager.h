@@ -348,7 +348,7 @@ class ContentSubresourceFilterThrottleManager
   // For each RenderFrameHost where the last committed load (or the initial load
   // if no committed load has occurred) has subresource filtering activated,
   // owns the corresponding AsyncDocumentSubresourceFilter.
-  std::map<content::RenderFrameHost*,
+  std::map<raw_ptr<content::RenderFrameHost>,
            std::unique_ptr<AsyncDocumentSubresourceFilter>>
       frame_host_filter_map_;
 

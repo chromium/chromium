@@ -10,6 +10,7 @@
 #include <map>
 #include <optional>
 
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_observer.h"
@@ -135,7 +136,7 @@ class UkmConsentStateObserver
   // Note: UKM consent does not rely on sync but there must be exactly one
   // sync service per profile, so it is safe to key the profile states by the
   // sync service.
-  std::map<syncer::SyncService*, ProfileState> previous_states_;
+  std::map<raw_ptr<syncer::SyncService>, ProfileState> previous_states_;
 
   // The list of URL-keyed anonymized data collection consent helpers.
   //
@@ -144,7 +145,7 @@ class UkmConsentStateObserver
   // per profile, it is safe to key them by sync service instead of introducing
   // an additional map.
   std::map<
-      syncer::SyncService*,
+      raw_ptr<syncer::SyncService>,
       std::unique_ptr<unified_consent::UrlKeyedDataCollectionConsentHelper>>
       consent_helpers_;
 

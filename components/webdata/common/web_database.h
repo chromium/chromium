@@ -155,7 +155,7 @@ class WEBDATA_EXPORT WebDatabase {
 
   // Map of all the different tables that have been added to this
   // object. Non-owning.
-  std::map<WebDatabaseTable::TypeKey, raw_ptr<WebDatabaseTable>> tables_;
+  std::map<raw_ptr<const void>, raw_ptr<WebDatabaseTable>> tables_;
 };
 
 #endif  // COMPONENTS_WEBDATA_COMMON_WEB_DATABASE_H_

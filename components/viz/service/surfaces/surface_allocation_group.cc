@@ -206,7 +206,7 @@ void SurfaceAllocationGroup::OnFirstSurfaceActivation(Surface* surface) {
   base::flat_map<Surface*, SurfaceId> embedders_to_notify;
   for (const auto& entry : blocked_embedders_) {
     if (!entry.second.IsNewerThan(surface->surface_id()))
-      embedders_to_notify[entry.first] = entry.second;
+      embedders_to_notify[entry.first.get()] = entry.second;
   }
   for (const auto& entry : embedders_to_notify)
     blocked_embedders_.erase(entry.first);
@@ -215,7 +215,7 @@ void SurfaceAllocationGroup::OnFirstSurfaceActivation(Surface* surface) {
 }
 
 void SurfaceAllocationGroup::WillNotRegisterNewSurfaces() {
-  base::flat_map<Surface*, SurfaceId> embedders = std::move(blocked_embedders_);
+  auto embedders = std::move(blocked_embedders_);
   blocked_embedders_.clear();
   for (const auto& entry : embedders) {
     entry.first->OnActivationDependencyResolved(entry.second, this);

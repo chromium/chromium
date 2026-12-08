@@ -10,6 +10,7 @@
 #include <set>
 #include <utility>
 
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
 #include "components/safe_browsing/core/browser/db/util.h"
@@ -77,7 +78,7 @@ class TestSubresourceFilterObserver : public SubresourceFilterObserver,
 
   std::map<GURL, mojom::ActivationLevel> page_activations_;
   std::map<GURL, SafeBrowsingCheck> safe_browsing_checks_;
-  std::map<content::NavigationHandle*, mojom::ActivationLevel>
+  std::map<raw_ptr<content::NavigationHandle>, mojom::ActivationLevel>
       pending_activations_;
   std::optional<mojom::ActivationLevel> last_committed_activation_;
 

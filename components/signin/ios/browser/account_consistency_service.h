@@ -142,7 +142,7 @@ class AccountConsistencyService : public KeyedService,
 
   // Handlers reacting on GAIA responses with the X-Chrome-Manage-Accounts
   // header set.
-  std::map<web::WebState*, std::unique_ptr<AccountConsistencyHandler>>
+  std::map<raw_ptr<web::WebState>, std::unique_ptr<AccountConsistencyHandler>>
       handlers_map_;
 
   // Record whether Shutdown has been called.
