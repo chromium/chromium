@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "components/metrics/metrics_features.h"
 #include "components/metrics/metrics_reporting_choice_service.h"
 #include "components/ukm/scheme_constants.h"
 #include "components/ukm/test_ukm_recorder.h"
@@ -19,6 +20,7 @@
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_entry_builder.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
+#include "services/metrics/public/cpp/ukm_recorder_impl_utils.h"
 #include "services/metrics/public/cpp/ukm_source.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
@@ -1185,5 +1187,133 @@ TEST(UkmRecorderImplTest, SerializedCountFCPHistogram) {
 
   EXPECT_EQ(4, report.entries_size());
   histogram_tester.ExpectUniqueSample("UKM.Entries.SerializedCountFCP", 2, 1);
+}
+
+TEST(UkmRecorderImplTest, RecordNavigationDropsSourceWhenFinalUrlUnsupported) {
+  base::test::TaskEnvironment task_environment;
+  TestUkmRecorderImpl impl;
+  TestUkmObserver observer(&impl);
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB});
+
+  base::HistogramTester histogram_tester;
+  SourceId source_id = ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+  UkmSource::NavigationData data;
+  data.urls = {GURL("https://www.a.com/"), GURL("https://www.b.com/"),
+               GURL("file:///secret.html")};
+
+  impl.RecordNavigation(source_id, data);
+  observer.WaitUpdateSourceURLCallback(source_id, data.urls);
+
+  EXPECT_FALSE(impl.sources_for_testing().contains(source_id));
+  histogram_tester.ExpectUniqueSample(
+      "UKM.Sources.Dropped",
+      static_cast<int>(DroppedDataReason::UNSUPPORTED_URL_SCHEME), 1);
+}
+
+TEST(UkmRecorderImplTest,
+     RecordNavigationDropsSourceWhenFinalUrlIsDisallowedExtension) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      metrics::features::kRestructureMetricsConsentSettings);
+
+  TestUkmRecorderImpl impl;
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB});
+
+  UkmSource::NavigationData data;
+  data.urls = {GURL("https://www.a.com/"),
+               GURL("chrome-extension://abc/page.html")};
+
+  {
+    base::HistogramTester histogram_tester;
+    SourceId source_id = ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+    impl.RecordNavigation(source_id, data);
+
+    EXPECT_FALSE(impl.sources_for_testing().contains(source_id));
+    histogram_tester.ExpectUniqueSample(
+        "UKM.Sources.Dropped",
+        static_cast<int>(DroppedDataReason::EXTENSION_URLS_DISABLED), 1);
+  }
+
+  impl.UpdateRecording({MSBB, EXTENSIONS});
+  impl.SetIsWebstoreExtensionCallback(
+      base::BindRepeating([](std::string_view) { return false; }));
+
+  {
+    base::HistogramTester histogram_tester;
+    SourceId source_id = ConvertToSourceId(2, SourceIdType::NAVIGATION_ID);
+    impl.RecordNavigation(source_id, data);
+
+    EXPECT_FALSE(impl.sources_for_testing().contains(source_id));
+    histogram_tester.ExpectUniqueSample(
+        "UKM.Sources.Dropped",
+        static_cast<int>(DroppedDataReason::EXTENSION_NOT_SYNCED), 1);
+  }
+}
+
+TEST(UkmRecorderImplTest, RecordNavigationFiltersUnsupportedIntermediateUrls) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      metrics::features::kRestructureMetricsConsentSettings);
+
+  TestUkmRecorderImpl impl;
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB});
+
+  base::HistogramTester histogram_tester;
+  SourceId source_id = ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+  GURL allowed_hop("https://www.a.com/");
+  GURL final_url("https://www.b.com/");
+  UkmSource::NavigationData data;
+  // Unsupported scheme, disallowed extension URL (MSBB-only), and empty URL
+  // hops should be stripped without incrementing `UKM.Sources.Dropped`.
+  data.urls = {GURL("file:///local.html"),
+               GURL("chrome-extension://abc/redirect.html"), GURL(),
+               allowed_hop, final_url};
+
+  impl.RecordNavigation(source_id, data);
+
+  ASSERT_TRUE(impl.sources_for_testing().contains(source_id));
+  const UkmSource* source = impl.sources_for_testing().at(source_id).get();
+  EXPECT_THAT(source->urls(), testing::ElementsAre(allowed_hop, final_url));
+  EXPECT_EQ(final_url, source->url());
+  histogram_tester.ExpectTotalCount("UKM.Sources.Dropped", 0);
+}
+
+TEST(UkmRecorderImplTest, RecordNavigationEmptyUrls) {
+  base::test::TaskEnvironment task_environment;
+  TestUkmRecorderImpl impl;
+  TestUkmObserver observer(&impl);
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB});
+
+  base::HistogramTester histogram_tester;
+  SourceId source_id = ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+  UkmSource::NavigationData data;
+
+  impl.RecordNavigation(source_id, data);
+  observer.WaitUpdateSourceURLCallback(source_id, {});
+
+  EXPECT_FALSE(impl.sources_for_testing().contains(source_id));
+  histogram_tester.ExpectTotalCount("UKM.Sources.Dropped", 0);
+}
+
+TEST(UkmRecorderImplTest, RecordNavigationDisabledRecordsDroppedOnce) {
+  TestUkmRecorderImpl impl;
+  impl.DisableRecording();
+
+  base::HistogramTester histogram_tester;
+  SourceId source_id = ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+  UkmSource::NavigationData data;
+  data.urls = {GURL("https://www.a.com/"), GURL("https://www.b.com/"),
+               GURL("https://www.c.com/")};
+
+  impl.RecordNavigation(source_id, data);
+
+  EXPECT_FALSE(impl.sources_for_testing().contains(source_id));
+  histogram_tester.ExpectUniqueSample(
+      "UKM.Sources.Dropped",
+      static_cast<int>(DroppedDataReason::RECORDING_DISABLED), 1);
 }
 }  // namespace ukm

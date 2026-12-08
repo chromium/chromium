@@ -92,10 +92,11 @@ void RecordDroppedSource(DroppedDataReason reason) {
       static_cast<int>(DroppedDataReason::NUM_DROPPED_DATA_REASONS));
 }
 
-void RecordDroppedSource(bool already_recorded_another_reason,
-                         DroppedDataReason reason) {
-  if (!already_recorded_another_reason)
+void MaybeRecordDroppedSource(bool record_dropped_reason,
+                              DroppedDataReason reason) {
+  if (record_dropped_reason) {
     RecordDroppedSource(reason);
+  }
 }
 
 void StoreEntryProto(const mojom::UkmEntry& in, Entry* out) {
@@ -800,20 +801,13 @@ void UkmRecorderImpl::RecordNavigation(
     const UkmSource::NavigationData& unsanitized_navigation_data) {
   DCHECK(GetSourceIdType(source_id) == SourceIdType::NAVIGATION_ID);
   DCHECK(!recordings_.sources.contains(source_id));
-  // TODO(csharrison): Consider changing this behavior so the Source isn't even
-  // recorded at all if the final URL in |unsanitized_navigation_data| should
-  // not be recorded.
-  std::vector<GURL> urls;
+
   // Observers should be notified of the source URLs even if UKM logs do not
   // record the URL.
   std::vector<GURL> observation_urls;
   observation_urls.reserve(unsanitized_navigation_data.urls.size());
   for (const GURL& url : unsanitized_navigation_data.urls) {
-    GURL sanitized_url = SanitizeURL(url);
-    observation_urls.push_back(sanitized_url);
-    if (ShouldRecordUrl(source_id, sanitized_url)) {
-      urls.push_back(std::move(sanitized_url));
-    }
+    observation_urls.push_back(SanitizeURL(url));
   }
 
   // If UKM recording is disabled due to |recording_enabled|,
@@ -821,13 +815,29 @@ void UkmRecorderImpl::RecordNavigation(
   NotifyAllObservers(&UkmRecorderObserver::OnUpdateSourceURL, source_id,
                      observation_urls);
 
-  // None of the URLs passed the ShouldRecordUrl check, so do not create a new
-  // Source for them.
-  if (urls.empty())
+  if (observation_urls.empty()) {
     return;
+  }
+
+  // Do not record the Source if the final landing URL should not be recorded,
+  // so events for this navigation are not misattributed to an intermediate
+  // redirect hop.
+  if (!ShouldRecordUrl(source_id, observation_urls.back())) {
+    return;
+  }
+
+  std::vector<GURL> urls;
+  urls.reserve(observation_urls.size());
+  for (size_t index = 0; index + 1 < observation_urls.size(); ++index) {
+    if (ShouldRecordUrl(source_id, observation_urls[index],
+                        /*record_dropped_reason=*/false)) {
+      urls.push_back(std::move(observation_urls[index]));
+    }
+  }
+  urls.push_back(std::move(observation_urls.back()));
 
   UkmSource::NavigationData sanitized_navigation_data =
-      unsanitized_navigation_data.CopyWithSanitizedUrls(urls);
+      unsanitized_navigation_data.CopyWithSanitizedUrls(std::move(urls));
   RecordSource(
       std::make_unique<UkmSource>(source_id, sanitized_navigation_data));
 }
@@ -910,30 +920,30 @@ void UkmRecorderImpl::MaybeMarkForDeletion(SourceId source_id) {
 // Extension URLs need to be specifically enabled and the extension synced.
 bool UkmRecorderImpl::ShouldDropExtensionUrl(
     const GURL& sanitized_extension_url,
-    bool has_recorded_reason) const {
+    bool record_dropped_reason) const {
   DCHECK_EQ(sanitized_extension_url.GetWithEmptyPath(),
             sanitized_extension_url);
 
   // If the URL scheme is not extension scheme, drop the record with
   // `EXTENSION_URL_INVALID`.
   if (!sanitized_extension_url.SchemeIs(kExtensionScheme)) {
-    RecordDroppedSource(has_recorded_reason,
-                        DroppedDataReason::EXTENSION_URL_INVALID);
+    MaybeRecordDroppedSource(record_dropped_reason,
+                             DroppedDataReason::EXTENSION_URL_INVALID);
     return true;
   }
   // If the recording is not enabled for extensions, drop the record with
   // `EXTENSION_URLS_DISABLED`.
   if (!recording_enabled(ukm::EXTENSIONS)) {
-    RecordDroppedSource(has_recorded_reason,
-                        DroppedDataReason::EXTENSION_URLS_DISABLED);
+    MaybeRecordDroppedSource(record_dropped_reason,
+                             DroppedDataReason::EXTENSION_URLS_DISABLED);
     return true;
   }
   // If the extension is not a webstore extension, drop the record with
   // `EXTENSION_NOT_SYNCED`.
   if (!is_webstore_extension_callback_ ||
       !is_webstore_extension_callback_.Run(sanitized_extension_url.host())) {
-    RecordDroppedSource(has_recorded_reason,
-                        DroppedDataReason::EXTENSION_NOT_SYNCED);
+    MaybeRecordDroppedSource(record_dropped_reason,
+                             DroppedDataReason::EXTENSION_NOT_SYNCED);
     return true;
   }
 
@@ -941,10 +951,11 @@ bool UkmRecorderImpl::ShouldDropExtensionUrl(
 }
 
 bool UkmRecorderImpl::ShouldRecordUrl(SourceId source_id,
-                                      const GURL& sanitized_url) const {
-  bool has_recorded_reason = false;
+                                      const GURL& sanitized_url,
+                                      bool record_dropped_reason) const {
   if (!recording_enabled()) {
-    RecordDroppedSource(DroppedDataReason::RECORDING_DISABLED);
+    MaybeRecordDroppedSource(record_dropped_reason,
+                             DroppedDataReason::RECORDING_DISABLED);
     return false;
   }
 
@@ -952,29 +963,30 @@ bool UkmRecorderImpl::ShouldRecordUrl(SourceId source_id,
 
   if (!recording_enabled(required_consent)) {
     if (required_consent == UkmConsentType::MSBB) {
-      RecordDroppedSource(has_recorded_reason,
-                          DroppedDataReason::MSBB_CONSENT_DISABLED);
+      MaybeRecordDroppedSource(record_dropped_reason,
+                               DroppedDataReason::MSBB_CONSENT_DISABLED);
 
     } else {
-      RecordDroppedSource(has_recorded_reason,
-                          DroppedDataReason::APPS_CONSENT_DISABLED);
+      MaybeRecordDroppedSource(record_dropped_reason,
+                               DroppedDataReason::APPS_CONSENT_DISABLED);
     }
     return false;
   }
 
   if (recordings_.sources.size() >= max_sources_) {
-    RecordDroppedSource(has_recorded_reason, DroppedDataReason::MAX_HIT);
+    MaybeRecordDroppedSource(record_dropped_reason, DroppedDataReason::MAX_HIT);
     return false;
   }
 
   if (sanitized_url.is_empty()) {
-    RecordDroppedSource(has_recorded_reason, DroppedDataReason::EMPTY_URL);
+    MaybeRecordDroppedSource(record_dropped_reason,
+                             DroppedDataReason::EMPTY_URL);
     return false;
   }
 
   if (!HasSupportedScheme(sanitized_url)) {
-    RecordDroppedSource(has_recorded_reason,
-                        DroppedDataReason::UNSUPPORTED_URL_SCHEME);
+    MaybeRecordDroppedSource(record_dropped_reason,
+                             DroppedDataReason::UNSUPPORTED_URL_SCHEME);
     DVLOG(DebuggingLogLevel::Medium)
         << "Dropped Unsupported UKM URL:" << source_id << ":"
         << sanitized_url.spec();
@@ -982,7 +994,7 @@ bool UkmRecorderImpl::ShouldRecordUrl(SourceId source_id,
   }
 
   if (GetSourceIdType(source_id) == SourceIdType::EXTENSION_ID) {
-    if (ShouldDropExtensionUrl(sanitized_url, has_recorded_reason)) {
+    if (ShouldDropExtensionUrl(sanitized_url, record_dropped_reason)) {
       return false;
     }
   }
@@ -993,7 +1005,7 @@ bool UkmRecorderImpl::ShouldRecordUrl(SourceId source_id,
   // TODO(crbug.com/40248219): clean up all the UKM metrics with
   // extension URL to use the dedicated source ID type, and remove this check.
   if (sanitized_url.SchemeIs(kExtensionScheme)) {
-    if (ShouldDropExtensionUrl(sanitized_url, has_recorded_reason)) {
+    if (ShouldDropExtensionUrl(sanitized_url, record_dropped_reason)) {
       return false;
     }
   }

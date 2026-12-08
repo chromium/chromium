@@ -276,14 +276,20 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
   // Marks for deletion if the |source_id| is of a certain type.
   void MaybeMarkForDeletion(SourceId source_id);
 
-  // Checks if the given |sanitized_extension_url| should be dropped because of
+  // Checks if the given `sanitized_extension_url` should be dropped because of
   // invalid scheme, extension URL recording consent, or whether it's a webstore
-  // extension, and records the dropped reason if so.
+  // extension, and records the dropped reason if `record_dropped_reason` is
+  // true.
   bool ShouldDropExtensionUrl(const GURL& sanitized_extension_url,
-                              bool has_recorded_reason) const;
+                              bool record_dropped_reason) const;
 
-  // Returns the result whether |sanitized_url| should be recorded.
-  bool ShouldRecordUrl(SourceId source_id, const GURL& sanitized_url) const;
+  // Returns whether `sanitized_url` should be recorded. When
+  // `record_dropped_reason` is false, dropped-source UMA histograms are
+  // suppressed (used when filtering intermediate redirect URLs for an
+  // otherwise-recorded navigation source).
+  bool ShouldRecordUrl(SourceId source_id,
+                       const GURL& sanitized_url,
+                       bool record_dropped_reason = true) const;
 
   void RecordSource(std::unique_ptr<UkmSource> source);
 
