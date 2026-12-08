@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -152,7 +153,8 @@ class LiveCaptionSpeechRecognitionHostTest
     PrefService* prefs = profile()->GetPrefs();
     prefs->SetBoolean(prefs::kLiveCaptionEnabled, true);
     prefs->SetBoolean(prefs::kLiveTranslateEnabled, true);
-    prefs->SetString(prefs::kLiveTranslateTargetLanguageCode, "es");
+    prefs->SetLanguageTag(prefs::kLiveTranslateTargetLanguageCode,
+                          base::i18n::GetKnownLanguageTag("es"));
 
     mojo::PendingReceiver<media::mojom::SpeechRecognitionRecognizerClient>
         receiver;
@@ -406,8 +408,8 @@ TEST_F(LiveCaptionSpeechRecognitionHostTest,
 
   // Change target language to match source language ("en") while timer is
   // running.
-  profile()->GetPrefs()->SetString(prefs::kLiveTranslateTargetLanguageCode,
-                                   "en");
+  profile()->GetPrefs()->SetLanguageTag(prefs::kLiveTranslateTargetLanguageCode,
+                                        base::i18n::GetKnownLanguageTag("en"));
 
   // Advancing time past debounce duration should not dispatch any translation
   // requests.

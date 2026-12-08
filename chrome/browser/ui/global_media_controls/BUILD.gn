@@ -72,6 +72,7 @@ source_set("impl") {
   ]
   deps = [
     ":global_media_controls",
+    "//base/i18n:language_tag",
     "//chrome/browser:browser_process",
     "//chrome/browser/feature_engagement",
     "//chrome/browser/glic",

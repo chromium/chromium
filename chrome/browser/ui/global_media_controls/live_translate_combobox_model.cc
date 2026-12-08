@@ -6,6 +6,7 @@
 
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/i18n/legacy_language_tag_helpers.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/browser_process.h"
@@ -69,10 +70,11 @@ std::u16string LiveTranslateComboboxModel::GetItemAt(size_t index) const {
 }
 
 std::optional<size_t> LiveTranslateComboboxModel::GetDefaultIndex() const {
-  std::string target_language =
-      profile_->GetPrefs()->GetString(prefs::kLiveTranslateTargetLanguageCode);
+  const base::i18n::LanguageTag target_language =
+      profile_->GetPrefs()->GetLanguageTag(
+          prefs::kLiveTranslateTargetLanguageCode);
   for (size_t i = 0; i < languages_.size(); i++) {
-    if (target_language == languages_[i].code) {
+    if (target_language.tag_string() == languages_[i].code) {
       return i;
     }
   }

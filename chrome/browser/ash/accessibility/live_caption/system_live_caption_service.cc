@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/legacy_language_tag_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -93,14 +94,15 @@ void SystemLiveCaptionService::OnSpeechResult(
 
   bool exec_result = true;
   auto* prefs = profile_->GetPrefs();
-  std::string target_language =
-      prefs->GetString(prefs::kLiveTranslateTargetLanguageCode);
+  const base::i18n::LanguageTag target_language =
+      prefs->GetLanguageTag(prefs::kLiveTranslateTargetLanguageCode);
   if (media::IsLiveTranslateEnabled() &&
       prefs->GetBoolean(prefs::kLiveTranslateEnabled) &&
-      base::i18n::GetLanguageSubtagUsingLanguageTag(target_language) !=
+      target_language.language_subtag() !=
           base::i18n::GetLanguageSubtagUsingLanguageTag(source_language_)) {
     auto cache_result = translation_cache_.FindCachedTranslationOrRemaining(
-        result->transcription, source_language_, target_language);
+        result->transcription, source_language_,
+        std::string(target_language.tag_string()));
     std::string cached_translation = cache_result.second;
     std::string string_to_translate = cache_result.first;
 
@@ -108,11 +110,13 @@ void SystemLiveCaptionService::OnSpeechResult(
       characters_translated_ += string_to_translate.size();
       ::captions::LiveTranslateControllerFactory::GetForProfile(profile_)
           ->GetTranslation(
-              string_to_translate, source_language_, target_language,
+              string_to_translate, source_language_,
+              std::string(target_language.tag_string()),
               base::BindOnce(&SystemLiveCaptionService::OnTranslationCallback,
                              weak_ptr_factory_.GetWeakPtr(), cached_translation,
                              string_to_translate, source_language_,
-                             target_language, result->is_final));
+                             std::string(target_language.tag_string()),
+                             result->is_final));
     } else {
       exec_result = controller_->DispatchTranscription(
           /*web_contents=*/nullptr, &context_,

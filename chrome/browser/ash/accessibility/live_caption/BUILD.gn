@@ -14,6 +14,7 @@ static_library("live_caption") {
 
   deps = [
     "//ash/webui/settings/public/constants:mojom",
+    "//base/i18n:language_tag",
     "//chrome/browser/accessibility",
     "//chrome/browser/speech",
     "//chromeos/ash/components/browser_context_helper",
