@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -184,7 +185,9 @@ class DesktopMediaPickerViewsTestBase
           blink::mojom::PreferredDisplaySurface::NO_PREFERENCE,
       DesktopMediaPicker::Params::RequestSource request_source =
           DesktopMediaPicker::Params::RequestSource::kUnknown,
-      bool audio_selection_preferred = false) {
+      bool audio_selection_preferred = false,
+      bool suppress_local_audio_playback = false,
+      bool restrict_own_audio = false) {
     if (picker_views_ && GetPickerDialogView()) {
       GetPickerDialogView()->GetWidget()->CloseNow();
       if (widget_destroyed_waiter_) {
@@ -211,6 +214,8 @@ class DesktopMediaPickerViewsTestBase
     picker_params.window_audio_preference = window_audio_preference;
     picker_params.preferred_display_surface = preferred_display_surface;
     picker_params.audio_selection_preferred = audio_selection_preferred;
+    picker_params.suppress_local_audio_playback = suppress_local_audio_playback;
+    picker_params.restrict_own_audio = restrict_own_audio;
 
     std::vector<std::unique_ptr<DesktopMediaList>> source_lists;
     for (const DesktopMediaList::Type type : source_types_) {
@@ -436,6 +441,134 @@ TEST_P(DesktopMediaPickerDefaultAudioOnTest,
 INSTANTIATE_TEST_SUITE_P(All,
                          DesktopMediaPickerDefaultAudioOnTest,
                          /*system_audio_on_by_default=*/testing::Bool());
+
+namespace {
+
+struct SystemAudioLabelTestCase {
+  const char* name;
+  bool suppress_local_audio_playback;
+  bool restrict_own_audio;
+  int expected_legacy_label_id;
+  int expected_audio_selection_label_id;
+};
+
+class DesktopMediaPickerSystemAudioLabelTest
+    : public DesktopMediaPickerViewsTestBase,
+      public testing::WithParamInterface<SystemAudioLabelTestCase> {
+ public:
+  void TearDown() override {
+    DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting(
+        std::nullopt);
+    DesktopMediaPickerViewsTestBase::TearDown();
+  }
+
+  void MaybeCreatePickerViews() override {}
+
+ protected:
+  void VerifyLabel(bool audio_selection_enabled,
+                   DesktopMediaPicker::Params::RequestSource request_source,
+                   int expected_label_id) {
+    feature_list_.InitWithFeatureState(
+        blink::features::kGetDisplayMediaAudioSelection,
+        audio_selection_enabled);
+    DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting(
+        true);
+    const SystemAudioLabelTestCase& test_case = GetParam();
+    CreatePickerViews(
+        /*request_audio=*/true,
+        /*screen_exclude_system_audio=*/false,
+        blink::mojom::WindowAudioPreference::kSystem,
+        blink::mojom::PreferredDisplaySurface::NO_PREFERENCE, request_source,
+        /*audio_selection_preferred=*/false,
+        test_case.suppress_local_audio_playback, test_case.restrict_own_audio);
+
+    const std::u16string expected =
+        l10n_util::GetStringUTF16(expected_label_id);
+    test_api_.SelectTabForSourceType(DesktopMediaList::Type::kScreen);
+    EXPECT_EQ(test_api_.GetAudioLabelText(), expected);
+    test_api_.SelectTabForSourceType(DesktopMediaList::Type::kWindow);
+    EXPECT_EQ(test_api_.GetAudioLabelText(), expected);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_P(DesktopMediaPickerSystemAudioLabelTest, FeatureOff) {
+  VerifyLabel(/*audio_selection_enabled=*/false,
+              DesktopMediaPicker::Params::RequestSource::kGetDisplayMedia,
+              GetParam().expected_legacy_label_id);
+}
+
+TEST_P(DesktopMediaPickerSystemAudioLabelTest, FeatureOn) {
+  VerifyLabel(/*audio_selection_enabled=*/true,
+              DesktopMediaPicker::Params::RequestSource::kGetDisplayMedia,
+              GetParam().expected_audio_selection_label_id);
+}
+
+// Non-getDisplayMedia callers (e.g. `chrome.desktopCapture`, which also sets
+// `suppress_local_audio_playback`) keep legacy labels even when the feature is
+// enabled.
+TEST_P(DesktopMediaPickerSystemAudioLabelTest, ExtensionAlwaysUsesLegacyLabel) {
+  VerifyLabel(/*audio_selection_enabled=*/true,
+              DesktopMediaPicker::Params::RequestSource::kExtension,
+              GetParam().expected_legacy_label_id);
+}
+
+// `restrict_own_audio` shares all audio outputs only on Windows. It takes
+// precedence over `suppress_local_audio_playback`.
+#if BUILDFLAG(IS_WIN)
+constexpr int kLegacyRestrictOwnAudioLabelId =
+    IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT;
+#else
+constexpr int kLegacyRestrictOwnAudioLabelId =
+    IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
+#endif
+// TODO(crbug.com/592266455): On Windows, should be
+// `IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT`.
+constexpr int kAudioSelectionRestrictOwnAudioLabelId =
+    IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX;
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    DesktopMediaPickerSystemAudioLabelTest,
+    testing::Values(
+        SystemAudioLabelTestCase{
+            .name = "Default",
+            .suppress_local_audio_playback = false,
+            .restrict_own_audio = false,
+            .expected_legacy_label_id =
+                IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO,
+            .expected_audio_selection_label_id =
+                IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX},
+        SystemAudioLabelTestCase{
+            .name = "Restrict",
+            .suppress_local_audio_playback = false,
+            .restrict_own_audio = true,
+            .expected_legacy_label_id = kLegacyRestrictOwnAudioLabelId,
+            .expected_audio_selection_label_id =
+                kAudioSelectionRestrictOwnAudioLabelId},
+        SystemAudioLabelTestCase{
+            .name = "Suppress",
+            .suppress_local_audio_playback = true,
+            .restrict_own_audio = false,
+            .expected_legacy_label_id =
+                IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_SCREEN_WITH_MUTE_WARNING,
+            // TODO(crbug.com/592266455): Should include the mute warning.
+            .expected_audio_selection_label_id =
+                IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX},
+        SystemAudioLabelTestCase{
+            .name = "SuppressAndRestrict",
+            .suppress_local_audio_playback = true,
+            .restrict_own_audio = true,
+            .expected_legacy_label_id = kLegacyRestrictOwnAudioLabelId,
+            .expected_audio_selection_label_id =
+                kAudioSelectionRestrictOwnAudioLabelId}),
+    [](const testing::TestParamInfo<SystemAudioLabelTestCase>& info) {
+      return info.param.name;
+    });
+
+}  // namespace
 
 TEST_F(DesktopMediaPickerViewsTest, DoneCallbackCalledWhenWindowClosed) {
   GetPickerDialogView()->GetWidget()->Close();
