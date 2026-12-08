@@ -6,7 +6,7 @@ import type {PrintPreviewModelElement, PrintPreviewScalingSettingsElement} from 
 import {ScalingType} from 'chrome://print/print_preview.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {fakeDataBind} from 'chrome://webui-test/polymer_test_util.js';
+import {fakeDataBind} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 
 import {selectOption} from './print_preview_test_utils.js';

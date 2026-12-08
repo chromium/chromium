@@ -17,7 +17,7 @@ import type {TextAcceleratorPart} from 'chrome://shortcut-customization/js/short
 import {AcceleratorSource, LayoutStyle, TextAcceleratorPartType} from 'chrome://shortcut-customization/js/shortcut_types.js';
 import type {TextAcceleratorElement} from 'chrome://shortcut-customization/js/text_accelerator.js';
 import {assertEquals} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {isVisible} from 'chrome://webui-test/test_util.js';
 
 

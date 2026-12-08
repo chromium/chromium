@@ -20,7 +20,7 @@ import type {BatteryChargeStatus, BatteryHealth, BatteryInfo, CpuUsage, MemoryUs
 import {SystemPageElement} from 'chrome://diagnostics/system_page.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import * as dx_utils from './diagnostics_test_utils.js';
 import {TestDiagnosticsBrowserProxy} from './test_diagnostics_browser_proxy.js';

@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {FingerprintBrowserProxyImpl} from 'chrome://os-settings/lazy_load.js';
 import {LockScreenUnlockType, LockStateMixin, QuickUnlockBrowserProxyImpl} from 'chrome://os-settings/os_settings.js';
 import type {PrefsState, QuickUnlockBrowserProxy} from 'chrome://os-settings/os_settings.js';
-import {FingerprintBrowserProxyImpl} from 'chrome://os-settings/lazy_load.js';
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import {PolymerElement, html} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {html, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 
 import {TestFingerprintBrowserProxy} from './os_people_page/test_fingerprint_browser_proxy.js';

@@ -9,7 +9,7 @@ import {Router, routes} from 'chrome://os-settings/os_settings.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {waitAfterNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('<settings-lock-screen-subpage>', function() {
   let lockScreenPage: SettingsLockScreenElement|null = null;

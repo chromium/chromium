@@ -5,7 +5,7 @@
 import 'chrome://webui-test/chromeos/mojo_webui_test_support.js';
 import 'chrome://nearby/shared/nearby_page_template.js';
 
-import {waitAfterNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {assertEquals, assertFalse, assertTrue} from '../../chai_assert.js';
 import {isChildVisible} from '../../test_util.js';

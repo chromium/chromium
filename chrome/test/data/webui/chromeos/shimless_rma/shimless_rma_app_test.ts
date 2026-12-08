@@ -22,7 +22,7 @@ import type {StateResult} from 'chrome://shimless-rma/shimless_rma.mojom-webui.j
 import {RmadErrorCode, State} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {disableAllButtons, enableAllButtons} from 'chrome://shimless-rma/shimless_rma_util.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {eventToPromise, isVisible} from 'chrome://webui-test/test_util.js';
 
 suite('shimlessRMAAppTest', function() {

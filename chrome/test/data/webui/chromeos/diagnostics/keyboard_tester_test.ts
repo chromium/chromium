@@ -15,8 +15,8 @@ import {strictQuery} from 'chrome://resources/ash/common/typescript_utils/strict
 import {assert} from 'chrome://resources/js/assert.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {MockController} from 'chrome://webui-test/chromeos/mock_controller.m.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 import {eventToPromise, isVisible} from 'chrome://webui-test/test_util.js';
 
 suite('keyboardTesterTestSuite', function() {

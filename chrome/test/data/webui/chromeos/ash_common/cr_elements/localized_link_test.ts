@@ -6,7 +6,7 @@ import '//resources/ash/common/cr_elements/localized_link/localized_link.js';
 
 import type {LocalizedLinkElement} from '//resources/ash/common/cr_elements/localized_link/localized_link.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 import {getTrustedHtml} from 'chrome://webui-test/trusted_html.js';
 

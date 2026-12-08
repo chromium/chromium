@@ -5,7 +5,7 @@
 import type {PrintPreviewCopiesSettingsElement, PrintPreviewModelElement} from 'chrome://print/print_preview.js';
 import {DEFAULT_MAX_COPIES} from 'chrome://print/print_preview.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {fakeDataBind} from 'chrome://webui-test/polymer_test_util.js';
+import {fakeDataBind} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {triggerInputEvent} from './print_preview_test_utils.js';
 

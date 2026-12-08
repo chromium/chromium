@@ -7,7 +7,7 @@ import 'chrome://print/print_preview.js';
 import type {LabelledDpiCapability, PrintPreviewDpiSettingsElement, PrintPreviewModelElement} from 'chrome://print/print_preview.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {fakeDataBind} from 'chrome://webui-test/polymer_test_util.js';
+import {fakeDataBind} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {getCddTemplate} from './print_preview_test_utils.js';
 

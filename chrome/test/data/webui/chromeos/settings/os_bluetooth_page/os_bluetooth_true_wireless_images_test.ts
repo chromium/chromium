@@ -9,7 +9,7 @@ import {BatteryType} from 'chrome://resources/ash/common/bluetooth/bluetooth_typ
 import {DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {createDefaultBluetoothDevice} from 'chrome://webui-test/chromeos/bluetooth/fake_bluetooth_config.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {isVisible} from 'chrome://webui-test/test_util.js';
 
 suite('<os-settings-bluetooth-true-wireless-images>', () => {

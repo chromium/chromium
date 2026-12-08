@@ -10,7 +10,7 @@ import type {AppManagementUninstallButtonElement} from 'chrome://os-settings/laz
 import type {App} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {InstallReason} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import type {FakePageHandler} from '../../app_management/fake_page_handler.js';
 import {createApp, setupFakeHandler} from '../../app_management/test_util.js';

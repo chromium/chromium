@@ -12,7 +12,7 @@ import {ShimlessRma} from 'chrome://shimless-rma/shimless_rma.js';
 import type {StateResult} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {WrapupRestockPage} from 'chrome://shimless-rma/wrapup_restock_page.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('wrapupRestockPageTest', function() {
   // ShimlessRma is needed to handle the 'transition-state' event used when

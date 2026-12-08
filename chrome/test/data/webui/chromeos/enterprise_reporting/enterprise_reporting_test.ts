@@ -10,7 +10,7 @@ import type {ErpHistoryData, ErpHistoryEvent, ErpHistoryEventParameter, PageRemo
 import {browserProxyFactory, PageHandlerRemote} from 'chrome://enterprise-reporting/enterprise_reporting.mojom-webui.js';
 import {ReportingHistoryElement} from 'chrome://enterprise-reporting/reporting_history.js';
 import {assertEquals} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 
 suite('enterprise_reporting', function() {

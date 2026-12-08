@@ -8,7 +8,7 @@ import {PerDeviceSubsectionHeaderElement} from 'chrome://os-settings/lazy_load.j
 import type {BatteryInfo} from 'chrome://os-settings/os_settings.js';
 import {FakeInputDeviceSettingsProvider, fakeMice, setInputDeviceSettingsProviderForTesting} from 'chrome://os-settings/os_settings.js';
 import {assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {isVisible} from 'chrome://webui-test/test_util.js';
 
 import {clearBody} from '../utils.js';

@@ -8,7 +8,7 @@ import {SettingsAppParentalControlsSubpageElement} from 'chrome://os-settings/la
 import type {CrToggleElement} from 'chrome://os-settings/os_settings.js';
 import {Router, routes, setAppParentalControlsProviderForTesting} from 'chrome://os-settings/os_settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {isVisible} from 'chrome://webui-test/test_util.js';
 
 import {FakeAppParentalControlsHandler} from './fake_app_parental_controls_handler.js';

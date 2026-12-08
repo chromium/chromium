@@ -8,7 +8,7 @@ import type {AppSetupPinDialogElement, AppSetupPinKeyboardElement} from 'chrome:
 import {ParentalControlsPinDialogError} from 'chrome://os-settings/lazy_load.js';
 import {setAppParentalControlsProviderForTesting} from 'chrome://os-settings/os_settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {FakeMetricsPrivate} from '../../fake_metrics_private.js';
 import {hasStringProperty} from '../../utils.js';

@@ -6,8 +6,8 @@ import type {PrintPreviewAdvancedSettingsDialogElement, PrintPreviewModelElement
 import {Destination, DestinationOrigin} from 'chrome://print/print_preview.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {fakeDataBind} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {keyEventOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {fakeDataBind} from 'chrome://webui-test/polymer_test_util.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 
 import {getCddTemplateWithAdvancedSettings} from './print_preview_test_utils.js';

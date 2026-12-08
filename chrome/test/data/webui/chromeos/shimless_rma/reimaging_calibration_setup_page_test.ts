@@ -14,7 +14,7 @@ import {ReimagingCalibrationSetupPage} from 'chrome://shimless-rma/reimaging_cal
 import type {StateResult} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {CalibrationSetupInstruction} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {assertEquals, assertFalse} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('reimagingCalibrationSetupPageTest', function() {
   let component: ReimagingCalibrationSetupPage|null = null;

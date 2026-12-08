@@ -14,7 +14,7 @@ import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} fro
 import type {FakeEuicc} from 'chrome://webui-test/chromeos/cellular_setup/fake_esim_manager_remote.js';
 import {FakeESimManagerRemote} from 'chrome://webui-test/chromeos/cellular_setup/fake_esim_manager_remote.js';
 import {FakeNetworkConfig} from 'chrome://webui-test/chromeos/fake_network_config_mojom.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {FakeCanvasContext} from '../fake_canvas_context.js';
 

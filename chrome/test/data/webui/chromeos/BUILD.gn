@@ -83,6 +83,7 @@ build_webui_tests("build") {
     "mock_controller.js",
     "mock_controller.m.js",
     "mojo_webui_test_support.ts",
+    "polymer_test_util.ts",
     "test_browser_proxy.js",
     "test_util.js",
   ]

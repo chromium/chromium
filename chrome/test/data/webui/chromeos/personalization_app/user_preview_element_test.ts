@@ -7,7 +7,7 @@ import 'chrome://personalization/strings.m.js';
 import type {DefaultUserImage, UserImage} from 'chrome://personalization/js/personalization_app.js';
 import {Paths, UserPreviewElement} from 'chrome://personalization/js/personalization_app.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {waitAfterNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {baseSetup, initElement, teardownElement} from './personalization_app_test_utils.js';
 import type {TestPersonalizationStore} from './test_personalization_store.js';

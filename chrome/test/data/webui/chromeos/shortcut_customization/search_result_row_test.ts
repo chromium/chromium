@@ -13,7 +13,7 @@ import {getBoldedDescription} from 'chrome://shortcut-customization/js/search/se
 import type {SearchResultRowElement} from 'chrome://shortcut-customization/js/search/search_result_row.js';
 import {TextAcceleratorElement} from 'chrome://shortcut-customization/js/text_accelerator.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 function initSearchResultRowElement(): SearchResultRowElement {
   const element = document.createElement('search-result-row');

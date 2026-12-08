@@ -7,7 +7,7 @@ import {createPageAvailabilityForTesting, CrSettingsPrefs, Router, routes, setCo
 import {assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {FakeContactManager} from 'chrome://webui-test/chromeos/nearby_share/shared/fake_nearby_contact_manager.js';
 import {FakeNearbyShareSettings} from 'chrome://webui-test/chromeos/nearby_share/shared/fake_nearby_share_settings.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 let settingsPrefs: SettingsPrefsElement;
 let fakeContactManager: FakeContactManager;

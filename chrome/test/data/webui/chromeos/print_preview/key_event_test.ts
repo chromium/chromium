@@ -7,9 +7,9 @@ import {NativeLayerImpl, PluginProxyImpl} from 'chrome://print/print_preview.js'
 import {isChromeOS, isMac, isWindows} from 'chrome://resources/js/platform.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {keyEventOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import type {ModifiersParam} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 
 import {setNativeLayerCrosInstance} from './native_layer_cros_stub.js';

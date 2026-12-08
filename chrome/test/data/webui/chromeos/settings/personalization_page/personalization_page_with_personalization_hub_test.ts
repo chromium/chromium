@@ -7,7 +7,7 @@ import 'chrome://os-settings/os_settings.js';
 import type {SettingsPersonalizationPageElement} from 'chrome://os-settings/os_settings.js';
 import {PersonalizationHubBrowserProxyImpl} from 'chrome://os-settings/os_settings.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {TestPersonalizationHubBrowserProxy} from './test_personalization_hub_browser_proxy.js';
 

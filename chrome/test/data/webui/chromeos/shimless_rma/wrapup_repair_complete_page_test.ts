@@ -17,7 +17,7 @@ import type {StateResult} from 'chrome://shimless-rma/shimless_rma.mojom-webui.j
 import {ShutdownMethod} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {WrapupRepairCompletePage} from 'chrome://shimless-rma/wrapup_repair_complete_page.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 
 suite('wrapupRepairCompletePageTest', function() {

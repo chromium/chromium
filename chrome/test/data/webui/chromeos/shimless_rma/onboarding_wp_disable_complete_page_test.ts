@@ -14,7 +14,7 @@ import {OnboardingWpDisableCompletePage} from 'chrome://shimless-rma/onboarding_
 import type {StateResult} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {WriteProtectDisableCompleteAction} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {assertEquals} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('onboardingWpDisableCompletePageTest', function() {
   let component: OnboardingWpDisableCompletePage|null = null;

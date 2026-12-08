@@ -11,7 +11,7 @@ import {AppType, InstallReason, PermissionType, TriState} from 'chrome://resourc
 import type {PermissionTypeIndex} from 'chrome://resources/cr_components/app_management/permission_constants.js';
 import {createTriStatePermission} from 'chrome://resources/cr_components/app_management/permission_util.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {FakePageHandler} from './fake_page_handler.js';
 import {getPermissionToggleByType, replaceBody, replaceStore, setupFakeHandler} from './test_util.js';

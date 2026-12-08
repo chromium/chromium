@@ -13,7 +13,7 @@ import type {NetworkConfigInputElement} from 'chrome://resources/ash/common/netw
 import type {NetworkConfigSelectElement} from 'chrome://resources/ash/common/network/network_config_select.js';
 import type {NetworkPasswordInputElement} from 'chrome://resources/ash/common/network/network_password_input.js';
 import {assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('<hotspot-config-dialog>', () => {
   let hotspotConfigDialog: HotspotConfigDialogElement;

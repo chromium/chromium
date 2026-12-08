@@ -9,9 +9,14 @@ webui_ts_library("build_ts") {
   root_dir = "."
   out_dir = "$target_gen_dir/tsc"
   tsconfig_base = "tsconfig_base.json"
-  path_mappings = [ "chrome://webui-test/*|" +
-                    rebase_path("$root_gen_dir/chrome/test/data/webui/tsc/*",
-                                target_gen_dir) ]
+  path_mappings = [
+    "chrome://webui-test/chromeos/*|" +
+        rebase_path("$root_gen_dir/chrome/test/data/webui/chromeos/tsc/*",
+                    target_gen_dir),
+    "chrome://webui-test/*|" +
+        rebase_path("$root_gen_dir/chrome/test/data/webui/tsc/*",
+                    target_gen_dir),
+  ]
   in_files = [
     "cr_container_shadow_behavior_test.ts",
     "cr_policy_indicator_behavior_test.ts",
@@ -32,6 +37,7 @@ webui_ts_library("build_ts") {
     "typescript_utils/strict_query_test.ts",
   ]
   deps = [
+    "..:build_ts",
     "../..:build_ts",
     "//ash/webui/common/resources:build_ts",
     "//ash/webui/common/resources/cr_elements:build_ts",

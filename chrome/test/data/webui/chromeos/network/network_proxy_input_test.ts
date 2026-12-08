@@ -8,7 +8,7 @@ import 'chrome://resources/ash/common/network/network_proxy_input.js';
 import type {CrInputElement} from 'chrome://resources/ash/common/cr_elements/cr_input/cr_input.js';
 import type {NetworkProxyInputElement} from 'chrome://resources/ash/common/network/network_proxy_input.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('NetworkProxyInputTest', () => {
   let proxyInput: NetworkProxyInputElement;

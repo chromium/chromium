@@ -7,7 +7,7 @@ import 'chrome://os-settings/lazy_load.js';
 import type {SettingsUsersAddUserDialogElement} from 'chrome://os-settings/lazy_load.js';
 import type {CrInputElement} from 'chrome://os-settings/os_settings.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {waitAfterNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {FakeUsersPrivate} from '../fake_users_private.js';
 

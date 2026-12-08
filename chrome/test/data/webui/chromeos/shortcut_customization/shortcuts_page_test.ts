@@ -14,7 +14,7 @@ import {AcceleratorCategory, AcceleratorSource, AcceleratorSubcategory} from 'ch
 import {SHORTCUTS_APP_URL} from 'chrome://shortcut-customization/js/shortcut_utils.js';
 import type {ShortcutsPageElement} from 'chrome://shortcut-customization/js/shortcuts_page.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks, waitAfterNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks, waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 function initShortcutsPageElement(category: AcceleratorCategory):
     ShortcutsPageElement {

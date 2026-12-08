@@ -10,8 +10,8 @@ import {fakeTouchDevices} from 'chrome://diagnostics/fake_data.js';
 import {TouchpadTesterElement} from 'chrome://diagnostics/touchpad_tester.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {MockController} from 'chrome://webui-test/mock_controller.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 import {isChildVisible, isVisible} from 'chrome://webui-test/test_util.js';
 
 import {assertElementContainsText} from './diagnostics_test_utils.js';

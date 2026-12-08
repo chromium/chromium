@@ -11,7 +11,7 @@ import type {Network} from 'chrome://diagnostics/network_health_provider.mojom-w
 import type {NetworkInfoElement} from 'chrome://diagnostics/network_info.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {isVisible} from 'chrome://webui-test/test_util.js';
 
 import * as dx_utils from './diagnostics_test_utils.js';

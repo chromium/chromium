@@ -8,8 +8,8 @@ import 'chrome://resources/ash/common/bluetooth/bluetooth_pairing_confirm_code_p
 
 import type {SettingsBluetoothPairingConfirmCodePageElement} from 'chrome://resources/ash/common/bluetooth/bluetooth_pairing_confirm_code_page.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {eventToPromise} from 'chrome://webui-test/chromeos/test_util.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 
 suite('CrComponentsBluetoothPairingConfirmCodePageTest', function() {
   let deviceConfirmCodePage: SettingsBluetoothPairingConfirmCodePageElement;

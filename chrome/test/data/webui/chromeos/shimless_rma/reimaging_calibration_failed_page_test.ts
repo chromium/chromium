@@ -18,7 +18,7 @@ import {ReimagingCalibrationFailedPage} from 'chrome://shimless-rma/reimaging_ca
 import type {CalibrationComponentStatus, StateResult} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {CalibrationStatus, ComponentType} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {assertEquals, assertFalse, assertNotReached, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 
 // TODO(crbug.com/40214914): Add a non-flaky test for keyboard navigation.

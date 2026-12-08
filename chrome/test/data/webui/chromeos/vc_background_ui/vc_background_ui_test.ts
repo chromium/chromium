@@ -13,7 +13,7 @@ import {setTransitionsEnabled} from 'chrome://resources/ash/common/sea_pen/trans
 import type {VcBackgroundApp} from 'chrome://vc-background/js/vc_background_app.js';
 import type {VcBackgroundBreadcrumbElement} from 'chrome://vc-background/js/vc_background_breadcrumb_element.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {waitAfterNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('VcBackgroundUITest', () => {
   setup(() => {

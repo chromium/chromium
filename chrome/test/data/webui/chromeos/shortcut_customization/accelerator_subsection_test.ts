@@ -15,7 +15,7 @@ import {fakeAcceleratorConfig, fakeLayoutInfo} from 'chrome://shortcut-customiza
 import type {LayoutInfo} from 'chrome://shortcut-customization/js/shortcut_types.js';
 import {AcceleratorCategory, AcceleratorSource, AcceleratorSubcategory, LayoutStyle, Modifier} from 'chrome://shortcut-customization/js/shortcut_types.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {createUserAcceleratorInfo} from './shortcut_customization_test_util.js';
 

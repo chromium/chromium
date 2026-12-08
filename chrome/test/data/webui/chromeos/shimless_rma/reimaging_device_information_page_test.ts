@@ -18,7 +18,7 @@ import {BooleanOrDefaultOptions, ReimagingDeviceInformationPage} from 'chrome://
 import type {StateResult} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {FeatureLevel} from 'chrome://shimless-rma/shimless_rma.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks, waitAfterNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks, waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {eventToPromise, isVisible} from 'chrome://webui-test/test_util.js';
 
 interface SetDeviceInformationResult {

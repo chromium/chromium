@@ -12,7 +12,7 @@ import {fakeGraphicsTabletButtonActions, fakeGraphicsTablets, fakeMice, fakeMous
 import {assert} from 'chrome://resources/js/assert.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertDeepEquals, assertEquals, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('<customize-button-row>', () => {
   let customizeButtonRow: CustomizeButtonRowElement;

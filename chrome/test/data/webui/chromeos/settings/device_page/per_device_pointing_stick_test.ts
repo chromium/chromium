@@ -10,7 +10,7 @@ import {fakePointingSticks, fakePointingSticks2} from 'chrome://os-settings/os_s
 import {strictQuery} from 'chrome://resources/ash/common/typescript_utils/strict_query.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('<settings-per-device-pointing-stick>', function() {
   let perDevicePointingStickPage: SettingsPerDevicePointingStickElement;

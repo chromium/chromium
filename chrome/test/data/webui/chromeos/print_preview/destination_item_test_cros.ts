@@ -6,8 +6,8 @@ import type {PrintPreviewDestinationListItemElement} from 'chrome://print/print_
 import {Destination, DestinationOrigin, getTrustedHTML, NativeLayerCrosImpl, PrinterStatusReason, PrinterStatusSeverity} from 'chrome://print/print_preview.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {waitBeforeNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {MockController} from 'chrome://webui-test/mock_controller.js';
-import {waitBeforeNextRender} from 'chrome://webui-test/polymer_test_util.js';
 
 import {NativeLayerCrosStub} from './native_layer_cros_stub.js';
 import {FakeMediaQueryList} from './print_preview_test_utils.js';

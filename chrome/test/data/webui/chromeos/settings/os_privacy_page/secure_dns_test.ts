@@ -18,7 +18,7 @@ import {SecureDnsResolverType} from 'chrome://os-settings/lazy_load.js';
 import type { ResolverOption, LocalizedLinkElement, SettingsToggleButtonElement} from 'chrome://os-settings/os_settings.js';
 import {SecureDnsMode, SecureDnsUiManagementMode, SecurityPageBrowserProxyImpl} from 'chrome://os-settings/os_settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {isVisible} from 'chrome://webui-test/test_util.js';
 
 import {TestSecurityPageBrowserProxy} from './test_security_page_browser_proxy.js';

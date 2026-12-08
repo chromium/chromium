@@ -5,10 +5,9 @@
 import type {PrintPreviewModelElement, PrintPreviewSidebarElement} from 'chrome://print/print_preview.js';
 import {NativeLayerImpl} from 'chrome://print/print_preview.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {fakeDataBind} from 'chrome://webui-test/polymer_test_util.js';
+import {fakeDataBind} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {setNativeLayerCrosInstance} from './native_layer_cros_stub.js';
-
 import {NativeLayerStub} from './native_layer_stub.js';
 import {getCddTemplate, toggleMoreSettings} from './print_preview_test_utils.js';
 

@@ -7,7 +7,7 @@ import 'chrome://print/print_preview.js';
 import type {MediaSizeCapability, PrintPreviewMediaSizeSettingsElement, PrintPreviewModelElement} from 'chrome://print/print_preview.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {fakeDataBind} from 'chrome://webui-test/polymer_test_util.js';
+import {fakeDataBind} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {getCddTemplate} from './print_preview_test_utils.js';
 

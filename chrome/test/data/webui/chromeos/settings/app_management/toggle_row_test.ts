@@ -6,7 +6,7 @@ import 'chrome://os-settings/os_settings.js';
 
 import type {AppManagementToggleRowElement} from 'chrome://os-settings/os_settings.js';
 import {assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {replaceBody} from './test_util.js';
 

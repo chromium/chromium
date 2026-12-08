@@ -9,7 +9,7 @@ import type {ApnSelectionDialogListItem} from 'chrome://resources/ash/common/net
 import type {ApnProperties} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {ApnAuthenticationType, ApnIpType, ApnSource, ApnState} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks, waitAfterNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks, waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 // TODO(crbug.com/367734332): Move into cellular_utils.ts.
 const TEST_APN_PROPERTIES: ApnProperties = {

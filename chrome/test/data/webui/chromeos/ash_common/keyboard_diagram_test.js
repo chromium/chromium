@@ -6,7 +6,7 @@ import {MechanicalLayout, PhysicalLayout, TopRightKey, TopRowKey} from 'chrome:/
 import {KeyboardKeyState} from 'chrome://resources/ash/common/keyboard_key.js';
 import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
 import {assertEquals, assertNotEquals, assertThrows, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks, waitAfterNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks, waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 suite('keyboardDiagramTestSuite', () => {
   /** @type {?KeyboardDiagramElement} */

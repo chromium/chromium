@@ -8,7 +8,7 @@ import 'chrome://parent-access/strings.m.js';
 
 import {resetParentAccessHandlerForTest, setParentAccessUiHandlerForTest} from 'chrome://parent-access/parent_access_ui_handler.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 
 import {buildExtensionApprovalsParamsWithoutPermissions, buildExtensionApprovalsParamsWithPermissions, clearDocumentBody} from './parent_access_test_utils.js';
 import {TestParentAccessUiHandler} from './test_parent_access_ui_handler.js';

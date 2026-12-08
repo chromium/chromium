@@ -20,7 +20,7 @@ import {setNetworkConfigServiceForTesting, setShimlessRmaServiceForTesting} from
 import {OnboardingNetworkPage} from 'chrome://shimless-rma/onboarding_network_page.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {FakeNetworkConfig} from 'chrome://webui-test/chromeos/fake_network_config_mojom.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 
 suite('onboardingNetworkPageTest', function() {
