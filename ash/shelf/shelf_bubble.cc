@@ -19,8 +19,6 @@
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/widget/widget.h"
 
@@ -55,6 +53,10 @@ ShelfBubble::ShelfBubble(
   SetBackgroundColor(SK_ColorTRANSPARENT);
   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
   SetUseAnchorWindowBounds(false);
+  // Default to unrounded corners so transparent subclasses that paint their own
+  // rounded background (e.g., ShelfTooltipBubble) are not clipped to the
+  // default dialog radius.
+  set_corner_radius(0);
   set_frame_margins({.title = gfx::Insets()});
 
   if (for_tooltip_) {
@@ -100,15 +102,6 @@ views::BubbleBorder::Arrow ShelfBubble::GetArrowForMenuItem(
 bool ShelfBubble::IsPointOverBubble(const gfx::Point& screen_point) const {
   return GetWidget() &&
          GetWidget()->GetWindowBoundsInScreen().Contains(screen_point);
-}
-
-void ShelfBubble::CreateBubble() {
-  // Actually create the bubble.
-  views::BubbleDialogDelegateView::CreateBubble(this);
-
-  // Settings that should only be changed just after bubble creation.
-  GetBubbleFrameView()->SetRoundedCorners(gfx::RoundedCornersF(border_radius_));
-  GetBubbleFrameView()->SetBackgroundColor(background_color());
 }
 
 BEGIN_METADATA(ShelfBubble)

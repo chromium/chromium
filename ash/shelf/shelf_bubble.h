@@ -58,15 +58,7 @@ class ASH_EXPORT ShelfBubble : public views::BubbleDialogDelegateView {
   // coordinates.
   bool IsPointOverBubble(const gfx::Point& screen_point) const;
 
- protected:
-  void set_border_radius(int radius) { border_radius_ = radius; }
-
-  // Performs the actual bubble creation.
-  void CreateBubble();
-
  private:
-  int border_radius_ = 0;
-
   const bool for_tooltip_;
 };
 

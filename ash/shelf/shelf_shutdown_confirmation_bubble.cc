@@ -25,7 +25,6 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/color/color_id.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/paint_vector_icon.h"
@@ -150,22 +149,12 @@ ShelfShutdownConfirmationBubble::ShelfShutdownConfirmationBubble(
   confirm_button->SetEnabledTextColors(cros_tokens::kColorPrimary);
   confirm_ = button_container->AddChildView(std::move(confirm_button));
 
-  CreateBubble();
-
-  auto bubble_border =
-      std::make_unique<views::BubbleBorder>(arrow(), GetShadow());
-  bubble_border->set_insets(kShutdownConfirmationBubbleInsets);
-  const int corner_radius = views::LayoutProvider::Get()->GetCornerRadiusMetric(
-      views::Emphasis::kHigh);
-  bubble_border->set_rounded_corners(gfx::RoundedCornersF(corner_radius));
-  bubble_border->set_avoid_shadow_overlap(true);
-  GetBubbleFrameView()->SetBubbleBorder(std::move(bubble_border));
-  GetBubbleFrameView()->SetBackgroundColor(background_color());
-
-  // The bubble content size changes after border setting, therefore resize
-  // the widget to its content.
-  // TODO(crbug.com/41493925): widget should autoresize to its content.
-  SizeToContents();
+  set_shadow_config({.shadow_type = shadow_config().shadow_type,
+                     .avoid_overlap_shadow = true});
+  set_border_style({.insets = kShutdownConfirmationBubbleInsets});
+  set_corner_radius(
+      layout_provider->GetCornerRadiusMetric(views::Emphasis::kHigh));
+  views::BubbleDialogDelegateView::CreateBubble(this);
   GetWidget()->Show();
 
   base::UmaHistogramEnumeration(

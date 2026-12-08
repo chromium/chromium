@@ -12,11 +12,11 @@
 #include "ash/system/tray/tray_utils.h"
 #include "base/functional/callback_helpers.h"
 #include "components/strings/grit/components_strings.h"
+#include "ui/aura/window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/fill_layout.h"
@@ -71,23 +71,17 @@ KioskAppInstructionBubble::KioskAppInstructionBubble(views::View* anchor,
   title_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
   title_->SetEnabledColor(cros_tokens::kTextColorPrimary);
 
+  aura::Window* const root_window =
+      anchor_widget()->GetNativeWindow()->GetRootWindow();
+  set_border_style({.insets = GetBubbleInsets(root_window)});
+  set_corner_radius(views::LayoutProvider::Get()->GetCornerRadiusMetric(
+      views::Emphasis::kHigh));
+
   views::DialogDelegate::CreateDialogWidget(
       this, nullptr /* context */,
       Shell::GetContainer(
-          anchor_widget()->GetNativeWindow()->GetRootWindow(),
+          root_window,
           kShellWindowId_LockScreenRelatedContainersContainer) /* parent */);
-
-  auto bubble_border =
-      std::make_unique<views::BubbleBorder>(arrow(), GetShadow());
-  bubble_border->set_insets(
-      GetBubbleInsets(anchor_widget()->GetNativeWindow()->GetRootWindow()));
-
-  const int corner_radius = views::LayoutProvider::Get()->GetCornerRadiusMetric(
-      views::Emphasis::kHigh);
-  bubble_border->set_rounded_corners(gfx::RoundedCornersF(corner_radius));
-
-  GetBubbleFrameView()->SetBubbleBorder(std::move(bubble_border));
-  GetBubbleFrameView()->SetBackgroundColor(background_color());
 
   GetViewAccessibility().SetRole(ax::mojom::Role::kStaticText);
   GetViewAccessibility().SetName(

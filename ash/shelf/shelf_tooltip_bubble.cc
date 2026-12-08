@@ -37,7 +37,7 @@ ShelfTooltipBubble::ShelfTooltipBubble(
   auto* tooltip_view = AddChildView(StyleUtil::CreateAshStyleTooltipView());
   tooltip_view->SetText(text);
 
-  CreateBubble();
+  views::BubbleDialogDelegateView::CreateBubble(this);
 
   CollisionDetectionUtils::IgnoreWindowForCollisionDetection(
       GetWidget()->GetNativeWindow());

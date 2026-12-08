@@ -132,7 +132,7 @@ ShelfWindowPreviewBubble::ShelfWindowPreviewBubble(
   set_close_on_deactivate(false);
   SetCanActivate(false);
   set_accept_events(false);
-  set_border_radius(views::LayoutProvider::Get()->GetCornerRadiusMetric(
+  set_corner_radius(views::LayoutProvider::Get()->GetCornerRadiusMetric(
       views::Emphasis::kHigh));
   SetLayoutManager(std::make_unique<views::FillLayout>());
   set_margins(gfx::Insets(0));
@@ -154,7 +154,7 @@ ShelfWindowPreviewBubble::ShelfWindowPreviewBubble(
   window_observation_.Observe(window_);
   CreatePreviewView();
 
-  CreateBubble();
+  views::BubbleDialogDelegateView::CreateBubble(this);
 
   aura::Window* native_window = GetWidget()->GetNativeWindow();
   CollisionDetectionUtils::IgnoreWindowForCollisionDetection(native_window);
