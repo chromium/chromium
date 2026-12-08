@@ -1,0 +1,4 @@
+Tests that detaching an explicit session does not remove the auto-attached session or leave a dangling navigation throttle.
+Case 1: Auto-attached session detached cleanly on target close.
+Case 2: Auto-attached session detached when auto-attach disabled.
+
