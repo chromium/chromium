@@ -163,7 +163,9 @@ bool ValidateAndComputeTotalProbability(
         DVLOG(1) << study.name() << " with sticky activation has experiment ("
                  << experiment.name() << ") with an experiment ID.";
         return false;
-      } else if (study.activation_type() == Study::ACTIVATE_ON_QUERY) {
+      } else if (study.activation_type() == Study::ACTIVATE_ON_QUERY ||
+                 study.activation_type() ==
+                     Study::ACTIVATE_ON_QUERY_RUNTIME_INHERIT) {
         LogInvalidReason(
             InvalidStudyReason::kExperimentIdInActivateOnQueryStudy);
         DVLOG(1) << study.name() << " with query activation has experiment ("

@@ -303,6 +303,19 @@ TEST_F(ProcessedStudyTest, ActiveOnQueryStudyWithExperimentId) {
       InvalidStudyReason::kExperimentIdInActivateOnQueryStudy);
 }
 
+TEST_F(ProcessedStudyTest, ActivateOnQueryRuntimeInheritStudyWithExperimentId) {
+  Study study = CreateValidStudy();
+  study.set_consistency(Study::PERMANENT);
+  study.set_activation_type(Study::ACTIVATE_ON_QUERY_RUNTIME_INHERIT);
+  Study::Experiment* experiment = AddExperiment("Group", 100, &study);
+  experiment->set_google_web_experiment_id(123);
+
+  ProcessedStudy processed_study;
+  EXPECT_FALSE(processed_study.Init(&study));
+  ExpectInvalidStudyReason(
+      InvalidStudyReason::kExperimentIdInActivateOnQueryStudy);
+}
+
 TEST_F(ProcessedStudyTest, StickyStudyWithTriggerExperimentId) {
   Study study = CreateValidStudy();
   study.set_consistency(Study::PERMANENT);
