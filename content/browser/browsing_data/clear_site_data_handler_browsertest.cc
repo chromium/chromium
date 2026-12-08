@@ -458,6 +458,11 @@ class ClearSiteDataHandlerBrowserTest : public ContentBrowserTest {
       response->AddCustomHeader("Access-Control-Allow-Credentials", "true");
     }
 
+    if (net::GetValueForKeyInQuery(request.GetURL(),
+                                   "cross-origin-resource-policy", &value)) {
+      response->AddCustomHeader("Cross-Origin-Resource-Policy", value);
+    }
+
     browsing_data_browsertest_utils::SetResponseContent(request.GetURL(),
                                                         &value, response.get());
 
@@ -900,6 +905,269 @@ IN_PROC_BROWSER_TEST_F(ClearSiteDataHandlerBrowserTest,
   // console message sent to it would have been received by now.
   EXPECT_TRUE(ExecJs(shell(), "true"));
   EXPECT_TRUE(console_observer.messages().empty());
+}
+
+// Tests that Clear-Site-Data console messages for cross-origin subresource
+// requests and redirects are not delivered to a requesting document with a
+// different origin (crbug.com/593873627).
+IN_PROC_BROWSER_TEST_F(ClearSiteDataHandlerBrowserTest,
+                       ConsoleMessagesNotLoggedForCrossOriginSubresource) {
+  // 1. Cross-origin HTTPS subresources and redirects across kInfo, kError
+  // (credentials: 'omit'), kWarning (unrecognized type), and CORP: same-origin.
+  {
+    GURL main_url = https_server()->GetURL("origin1.com", "/");
+    ASSERT_TRUE(NavigateToURL(shell(), main_url));
+    RenderFrameHost* main_rfh = shell()->web_contents()->GetPrimaryMainFrame();
+
+    GURL secret_info = https_server()->GetURL("origin2.com", "/secret_info");
+    AddQuery(&secret_info, "token", "info_secret");
+    AddQuery(&secret_info, "cross-origin-resource-policy", "same-origin");
+    AddQuery(&secret_info, "header", "\"cache\"");
+    GURL redir_info = https_server()->GetURL("origin1.com", "/redir_info");
+    AddQuery(&redir_info, "redirect", secret_info.spec());
+
+    GURL secret_omit = https_server()->GetURL("origin2.com", "/secret_omit");
+    AddQuery(&secret_omit, "token", "omit_secret");
+    AddQuery(&secret_omit, "cross-origin-resource-policy", "same-origin");
+    AddQuery(&secret_omit, "header", "\"cache\"");
+    GURL redir_omit = https_server()->GetURL("origin1.com", "/redir_omit");
+    AddQuery(&redir_omit, "redirect", secret_omit.spec());
+
+    GURL cross_origin_warning =
+        https_server()->GetURL("origin2.com", "/invalid");
+    AddQuery(&cross_origin_warning, "token", "warn_secret");
+    AddQuery(&cross_origin_warning, "header", "\"unknown\"");
+
+    GURL chain_end = https_server()->GetURL("origin2.com", "/chain_end");
+    AddQuery(&chain_end, "token", "chain_secret");
+    AddQuery(&chain_end, "header", "\"cache\"");
+    GURL chain_start = https_server()->GetURL("origin1.com", "/chain_start");
+    AddQuery(&chain_start, "header", "\"cache\"");
+    AddQuery(&chain_start, "redirect", chain_end.spec());
+
+    GURL same_origin_url =
+        https_server()->GetURL("origin1.com", "/same_origin");
+    AddQuery(&same_origin_url, "header", "\"cache\"");
+
+    delegate()->ExpectClearSiteDataCall(
+        storage_partition_config(), url::Origin::Create(secret_info),
+        net::SchemefulSite(main_url), /*cookies=*/false, /*storage=*/false,
+        /*cache=*/true);
+    delegate()->ExpectClearSiteDataCall(
+        storage_partition_config(), url::Origin::Create(chain_start),
+        net::SchemefulSite(main_url), /*cookies=*/false, /*storage=*/false,
+        /*cache=*/true);
+    delegate()->ExpectClearSiteDataCall(
+        storage_partition_config(), url::Origin::Create(chain_end),
+        net::SchemefulSite(main_url), /*cookies=*/false, /*storage=*/false,
+        /*cache=*/true);
+    delegate()->ExpectClearSiteDataCall(
+        storage_partition_config(), url::Origin::Create(same_origin_url),
+        net::SchemefulSite(main_url), /*cookies=*/false, /*storage=*/false,
+        /*cache=*/true);
+
+    WebContentsConsoleObserver all_csd_observer(shell()->web_contents());
+    all_csd_observer.SetPattern("Clear-Site-Data header on *");
+    WebContentsConsoleObserver same_origin_observer(shell()->web_contents());
+    same_origin_observer.SetPattern("Clear-Site-Data header on '" +
+                                    same_origin_url.spec() + "'*");
+
+    ASSERT_TRUE(
+        ExecJs(main_rfh, JsReplace(
+                             R"(
+              (async () => {
+                const requests = [
+                  [$1, {mode: 'no-cors', credentials: 'include'}],
+                  [$2, {mode: 'no-cors', credentials: 'omit'}],
+                  [$3, {mode: 'no-cors', credentials: 'include'}],
+                  [$4, {mode: 'no-cors', credentials: 'include'}],
+                  [$5, {mode: 'no-cors', credentials: 'include'}],
+                ];
+                for (const [url, options] of requests) {
+                  try {
+                    await fetch(url, options);
+                  } catch (e) {}
+                }
+              })();
+            )",
+                             redir_info, redir_omit, cross_origin_warning,
+                             chain_start, same_origin_url)));
+
+    ASSERT_TRUE(same_origin_observer.Wait());
+    delegate()->VerifyAndClearExpectations();
+
+    ASSERT_EQ(2u, all_csd_observer.messages().size());
+    EXPECT_EQ(main_rfh, all_csd_observer.messages()[0].source_frame);
+    EXPECT_EQ(main_rfh, all_csd_observer.messages()[1].source_frame);
+    EXPECT_EQ("Clear-Site-Data header on '" + chain_start.spec() +
+                  "': Cleared data types: \"cache\".",
+              all_csd_observer.GetMessageAt(0));
+    EXPECT_EQ("Clear-Site-Data header on '" + same_origin_url.spec() +
+                  "': Cleared data types: \"cache\".",
+              all_csd_observer.GetMessageAt(1));
+  }
+
+  // 2. Same-site cross-origin HTTPS subresources (a.origin1.com ->
+  // b.origin1.com).
+  {
+    GURL main_url = https_server()->GetURL("a.origin1.com", "/");
+    ASSERT_TRUE(NavigateToURL(shell(), main_url));
+    RenderFrameHost* main_rfh = shell()->web_contents()->GetPrimaryMainFrame();
+
+    GURL cross_origin_same_site_url =
+        https_server()->GetURL("b.origin1.com", "/resource");
+    AddQuery(&cross_origin_same_site_url, "header", "\"cache\"");
+    GURL same_origin_url = https_server()->GetURL("a.origin1.com", "/resource");
+    AddQuery(&same_origin_url, "header", "\"cache\"");
+
+    delegate()->ExpectClearSiteDataCall(
+        storage_partition_config(),
+        url::Origin::Create(cross_origin_same_site_url),
+        net::SchemefulSite(main_url), /*cookies=*/false, /*storage=*/false,
+        /*cache=*/true);
+    delegate()->ExpectClearSiteDataCall(
+        storage_partition_config(), url::Origin::Create(same_origin_url),
+        net::SchemefulSite(main_url), /*cookies=*/false, /*storage=*/false,
+        /*cache=*/true);
+
+    WebContentsConsoleObserver all_csd_observer(shell()->web_contents());
+    all_csd_observer.SetPattern("Clear-Site-Data header on *");
+    WebContentsConsoleObserver same_origin_observer(shell()->web_contents());
+    same_origin_observer.SetPattern("Clear-Site-Data header on '" +
+                                    same_origin_url.spec() + "'*");
+
+    ASSERT_TRUE(
+        ExecJs(main_rfh, JsReplace(
+                             R"(
+              (async () => {
+                for (const [url, options] of [
+                  [$1, {mode: 'no-cors', credentials: 'include'}],
+                  [$2, {credentials: 'include'}],
+                ]) {
+                  try {
+                    await fetch(url, options);
+                  } catch (e) {}
+                }
+              })();
+            )",
+                             cross_origin_same_site_url, same_origin_url)));
+
+    ASSERT_TRUE(same_origin_observer.Wait());
+    delegate()->VerifyAndClearExpectations();
+
+    ASSERT_EQ(1u, all_csd_observer.messages().size());
+    EXPECT_EQ(main_rfh, all_csd_observer.messages()[0].source_frame);
+    EXPECT_EQ("Clear-Site-Data header on '" + same_origin_url.spec() +
+                  "': Cleared data types: \"cache\".",
+              all_csd_observer.GetMessageAt(0));
+  }
+
+  // 3. Cross-site HTTP loopback origins (localhost -> 127.0.0.1) and insecure
+  // cross-origin HTTP response (origin2.com, kError path).
+  {
+    GURL main_url = embedded_test_server()->GetURL("localhost", "/");
+    ASSERT_TRUE(NavigateToURL(shell(), main_url));
+    RenderFrameHost* main_rfh = shell()->web_contents()->GetPrimaryMainFrame();
+
+    GURL cross_site_dest =
+        embedded_test_server()->GetURL("127.0.0.1", "/destination");
+    AddQuery(&cross_site_dest, "token", "loopback_secret");
+    AddQuery(&cross_site_dest, "cross-origin-resource-policy", "same-origin");
+    AddQuery(&cross_site_dest, "header", "\"cache\"");
+    GURL cross_site_redirect =
+        embedded_test_server()->GetURL("127.0.0.1", "/redirect");
+    AddQuery(&cross_site_redirect, "redirect", cross_site_dest.spec());
+
+    GURL insecure_cross_origin_url =
+        embedded_test_server()->GetURL("origin2.com", "/insecure");
+    AddQuery(&insecure_cross_origin_url, "token", "insecure_secret");
+    AddQuery(&insecure_cross_origin_url, "header", "\"cache\"");
+
+    GURL same_origin_url =
+        embedded_test_server()->GetURL("localhost", "/same_origin");
+    AddQuery(&same_origin_url, "header", "\"cache\"");
+
+    delegate()->ExpectClearSiteDataCall(
+        storage_partition_config(), url::Origin::Create(cross_site_dest),
+        net::SchemefulSite(main_url), /*cookies=*/false, /*storage=*/false,
+        /*cache=*/true);
+    delegate()->ExpectClearSiteDataCall(
+        storage_partition_config(), url::Origin::Create(same_origin_url),
+        net::SchemefulSite(main_url), /*cookies=*/false, /*storage=*/false,
+        /*cache=*/true);
+
+    WebContentsConsoleObserver all_csd_observer(shell()->web_contents());
+    all_csd_observer.SetPattern("Clear-Site-Data header on *");
+    WebContentsConsoleObserver same_origin_observer(shell()->web_contents());
+    same_origin_observer.SetPattern("Clear-Site-Data header on '" +
+                                    same_origin_url.spec() + "'*");
+
+    ASSERT_TRUE(ExecJs(
+        main_rfh,
+        JsReplace(
+            R"(
+              (async () => {
+                for (const [url, options] of [
+                  [$1, {mode: 'no-cors', credentials: 'include'}],
+                  [$2, {mode: 'no-cors', credentials: 'include'}],
+                  [$3, {credentials: 'include'}],
+                ]) {
+                  try {
+                    await fetch(url, options);
+                  } catch (e) {}
+                }
+              })();
+            )",
+            cross_site_redirect, insecure_cross_origin_url, same_origin_url)));
+
+    ASSERT_TRUE(same_origin_observer.Wait());
+    delegate()->VerifyAndClearExpectations();
+
+    ASSERT_EQ(1u, all_csd_observer.messages().size());
+    EXPECT_EQ(main_rfh, all_csd_observer.messages()[0].source_frame);
+    EXPECT_EQ("Clear-Site-Data header on '" + same_origin_url.spec() +
+                  "': Cleared data types: \"cache\".",
+              all_csd_observer.GetMessageAt(0));
+  }
+
+  // 4. Sandboxed iframe with an opaque origin must not receive Clear-Site-Data
+  // console messages for a same-URL-origin subresource.
+  {
+    GURL sandboxed_url = https_server()->GetURL("origin1.com", "/sandboxed");
+    AddQuery(&sandboxed_url, "html", "<html><body></body></html>");
+    GURL main_url = https_server()->GetURL("origin1.com", "/");
+    AddQuery(&main_url, "html",
+             "<html><body><iframe sandbox=\"allow-scripts\" src=\"" +
+                 sandboxed_url.spec() + "\"></iframe></body></html>");
+    ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+    RenderFrameHost* main_rfh = shell()->web_contents()->GetPrimaryMainFrame();
+    RenderFrameHost* sandboxed_rfh = ChildFrameAt(main_rfh, 0);
+    ASSERT_TRUE(sandboxed_rfh);
+    ASSERT_TRUE(sandboxed_rfh->GetLastCommittedOrigin().opaque());
+
+    GURL secret_url = https_server()->GetURL("origin1.com", "/secret");
+    AddQuery(&secret_url, "token", "sandbox_secret");
+    AddQuery(&secret_url, "header", "\"cache\"");
+
+    WebContentsConsoleObserver all_csd_observer(shell()->web_contents());
+    all_csd_observer.SetPattern("Clear-Site-Data header on *");
+
+    ASSERT_TRUE(ExecJs(sandboxed_rfh, JsReplace(
+                                          R"(
+              (async () => {
+                try {
+                  await fetch($1, {mode: 'no-cors', credentials: 'omit'});
+                } catch (e) {}
+              })();
+            )",
+                                          secret_url)));
+
+    // Round-trip to the sandboxed frame's renderer to ensure any console
+    // message sent to it would have arrived by now.
+    EXPECT_TRUE(ExecJs(sandboxed_rfh, "true"));
+    EXPECT_TRUE(all_csd_observer.messages().empty());
+  }
 }
 
 // A ContentBrowserClient that records the documents that

@@ -57,7 +57,8 @@ class CONTENT_EXPORT ClearSiteDataHandler {
                             blink::mojom::ConsoleMessageLevel level);
 
     // Outputs stored messages to the console of the target navigation or
-    // document.
+    // document, restricting delivery to documents of the same origin as each
+    // message's URL (or isolated error pages for navigations).
     virtual void OutputMessages(
         NavigationOrDocumentHandle* navigation_or_document);
 

@@ -104,7 +104,12 @@ void OutputFormattedMessage(NavigationOrDocumentHandle* navigation_or_document,
     return;
   }
   if (RenderFrameHost* rfh = navigation_or_document->GetDocument()) {
-    rfh->AddMessageToConsole(level, formatted_text);
+    // The message contains the full `url`, which may be cross-origin to the
+    // document (e.g. a cross-origin subresource load or redirect), so restrict
+    // delivery to documents of the same origin as `url`.
+    if (rfh->GetLastCommittedOrigin().IsSameOriginWith(url)) {
+      rfh->AddMessageToConsole(level, formatted_text);
+    }
   }
 }
 
