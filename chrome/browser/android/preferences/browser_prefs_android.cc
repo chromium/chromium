@@ -44,6 +44,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(glic::prefs::kGlicPromoAccepted, false);
   registry->RegisterBooleanPref(prefs::kHistoryAppSpecificInfoSeen, false);
   registry->RegisterBooleanPref(prefs::kHistoryHomeShowInfo, true);
+  registry->RegisterBooleanPref(prefs::kIncognitoReauthPromoCardEnabled, true);
+  registry->RegisterIntegerPref(prefs::kIncognitoReauthPromoShowCount, 0);
   registry->RegisterInt64Pref(prefs::kReaderModeActionFirstShownTimestamp, -1);
   registry->RegisterIntegerPref(prefs::kReaderModeActionShowCount, 0);
   registry->RegisterIntegerPref(prefs::kReaderModeActionSuppressionCount, 0);
@@ -79,6 +81,12 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.History.AppSpecificInfoSeen", prefs::kHistoryAppSpecificInfoSeen,
        kBoolean},
+      // Added 12/2026.
+      {"Chrome.IncognitoReauth.PromoCardEnabled",
+       prefs::kIncognitoReauthPromoCardEnabled, kBoolean},
+      // Added 12/2026.
+      {"Chrome.IncognitoReauth.PromoShowCount",
+       prefs::kIncognitoReauthPromoShowCount, kInt},
       // Added 12/2026.
       {"Chrome.ReaderMode.ActionFirstShownTimestamp",
        prefs::kReaderModeActionFirstShownTimestamp, kLong},

@@ -4,9 +4,6 @@
 
 package org.chromium.chrome.browser.tasks.tab_management;
 
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.INCOGNITO_REAUTH_PROMO_CARD_ENABLED;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.INCOGNITO_REAUTH_PROMO_SHOW_COUNT;
-
 import android.content.Context;
 import android.os.Build;
 
@@ -16,7 +13,6 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
@@ -81,7 +77,6 @@ public class IncognitoReauthPromoMessageService
 
     private final Profile mProfile;
     private final Context mContext;
-    private final SharedPreferencesManager mSharedPreferencesManager;
     private final SnackbarManager mSnackBarManager;
     private final ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
 
@@ -115,8 +110,6 @@ public class IncognitoReauthPromoMessageService
     /**
      * @param profile {@link Profile} to use to check the re-auth status.
      * @param context The Android {@link Context}.
-     * @param sharedPreferencesManager The {@link SharedPreferencesManager} to query about re-auth
-     *     promo shared preference.
      * @param incognitoReauthManager The {@link IncognitoReauthManager} to trigger re-auth for the
      *     review action. This class takes ownership of the {@link IncognitoReauthManager} object
      *     and is responsible for its cleanup, see `destroy` method.
@@ -127,7 +120,6 @@ public class IncognitoReauthPromoMessageService
     IncognitoReauthPromoMessageService(
             Profile profile,
             Context context,
-            SharedPreferencesManager sharedPreferencesManager,
             IncognitoReauthManager incognitoReauthManager,
             SnackbarManager snackbarManager,
             ActivityLifecycleDispatcher activityLifecycleDispatcher) {
@@ -136,9 +128,8 @@ public class IncognitoReauthPromoMessageService
                 UiType.INCOGNITO_REAUTH_PROMO_MESSAGE,
                 R.layout.large_message_card_item,
                 LargeMessageCardViewBinder::bind);
-        mProfile = profile;
+        mProfile = profile.getOriginalProfile();
         mContext = context;
-        mSharedPreferencesManager = sharedPreferencesManager;
         mIncognitoReauthManager = incognitoReauthManager;
         mSnackBarManager = snackbarManager;
         mActivityLifecycleDispatcher = activityLifecycleDispatcher;
@@ -178,13 +169,12 @@ public class IncognitoReauthPromoMessageService
     }
 
     private void increasePromoImpressionCount() {
-        mSharedPreferencesManager.writeInt(
-                INCOGNITO_REAUTH_PROMO_SHOW_COUNT,
-                mSharedPreferencesManager.readInt(INCOGNITO_REAUTH_PROMO_SHOW_COUNT, 0) + 1);
+        UserPrefs.get(mProfile)
+                .setInteger(Pref.INCOGNITO_REAUTH_PROMO_SHOW_COUNT, getPromoShowCount() + 1);
     }
 
     int getPromoShowCount() {
-        return mSharedPreferencesManager.readInt(INCOGNITO_REAUTH_PROMO_SHOW_COUNT, 0);
+        return UserPrefs.get(mProfile).getInteger(Pref.INCOGNITO_REAUTH_PROMO_SHOW_COUNT);
     }
 
     /**
@@ -297,7 +287,8 @@ public class IncognitoReauthPromoMessageService
             return false;
         }
 
-        return mSharedPreferencesManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true);
+        return UserPrefs.get(profile.getOriginalProfile())
+                .getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED);
     }
 
     public static void setTriggerReviewActionWithoutReauthForTesting(boolean enabled) {
@@ -319,7 +310,7 @@ public class IncognitoReauthPromoMessageService
     }
 
     private void disableIncognitoReauthPromoMessage() {
-        mSharedPreferencesManager.writeBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, false);
+        UserPrefs.get(mProfile).setBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED, false);
     }
 
     /**

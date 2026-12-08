@@ -19,8 +19,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.INCOGNITO_REAUTH_PROMO_CARD_ENABLED;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.INCOGNITO_REAUTH_PROMO_SHOW_COUNT;
 import static org.chromium.chrome.browser.tasks.tab_management.TabSwitcherMessageManager.MessageType.INCOGNITO_REAUTH_PROMO_MESSAGE;
 
 import android.content.Context;
@@ -40,7 +38,6 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -54,7 +51,6 @@ import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthSettingUtils;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.LifecycleObserver;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tasks.tab_management.MessageCardView.ServiceDismissActionProvider;
@@ -63,7 +59,6 @@ import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 
 /** Robolectric tests for {@link IncognitoReauthPromoMessageService}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -76,8 +71,7 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
     @Mock private Resources mResources;
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
-    @Mock private UserPrefs.Natives mUserPrefsJni;
-    @Mock private PrefService mPrefService;
+    private final PrefService mPrefService = PrefService.createForTesting();
 
     @Mock private ServiceDismissActionProvider<@MessageType Integer> mServiceDismissActionProvider;
 
@@ -85,18 +79,18 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
     @Captor private ArgumentCaptor<LifecycleObserver> mLifecycleObserverArgumentCaptor;
     @Captor private ArgumentCaptor<Snackbar> mSnackbarArgumentCaptor;
 
-    private SharedPreferencesManager mSharedPreferenceManager;
     private IncognitoReauthPromoMessageService mIncognitoReauthPromoMessageService;
     private IncognitoReauthManager mIncognitoReauthManager;
     private PauseResumeWithNativeObserver mPauseResumeWithNativeObserver;
 
     @Before
     public void setUp() {
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
-        when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        // Registered default.
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true);
 
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(false);
-        mSharedPreferenceManager = ChromeSharedPreferences.getInstance();
 
         when(mContext.getResources()).thenReturn(mResources);
     }
@@ -107,7 +101,6 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
                 new IncognitoReauthPromoMessageService(
                         mProfile,
                         mContext,
-                        mSharedPreferenceManager,
                         mIncognitoReauthManager,
                         mSnackbarManager,
                         mActivityLifecycleDispatcher);
@@ -119,6 +112,7 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
     @After
     public void tearDown() {
         mIncognitoReauthPromoMessageService.destroy();
+        verify(mProfile, atLeastOnce()).getOriginalProfile();
         verifyNoMoreInteractions(mProfile, mContext, mSnackbarManager);
         verify(mActivityLifecycleDispatcher, atLeastOnce())
                 .unregister(mLifecycleObserverArgumentCaptor.getValue());
@@ -133,8 +127,7 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
         mIncognitoReauthPromoMessageService.dismiss();
 
         verify(mServiceDismissActionProvider).dismiss(INCOGNITO_REAUTH_PROMO_MESSAGE);
-        assertFalse(
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertFalse(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -156,36 +149,34 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
     @Test
     public void testPreparePromoMessage_Fails_WhenReauthIsAlreadyEnabled() {
         createIncognitoReauthPromoMessageService();
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID)).thenReturn(true);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, true);
         assertFalse(
                 "Promo message shouldn't be prepared when the re-auth setting is on.",
                 mIncognitoReauthPromoMessageService.preparePromoMessage());
-        assertFalse(
-                "Preference should also show disabled for the promo",
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, false));
+        assertTrue(
+                "The promo card pref should not be changed.",
+                mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
     public void testPreparePromoMessage_Fails_WhenReauthFeatureNotAvailable() {
         createIncognitoReauthPromoMessageService();
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false);
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ false);
 
         assertFalse(
                 "Promo message shouldn't be prepared when the re-auth feature is not available.",
                 mIncognitoReauthPromoMessageService.preparePromoMessage());
-        assertFalse(
-                "Preference should also show disabled for the promo",
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, false));
+        assertTrue(
+                "The promo card pref should not be changed.",
+                mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
     public void testPreparePromoMessage_Fails_ScreenLockNotEnabled() {
         createIncognitoReauthPromoMessageService();
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false);
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
         IncognitoReauthSettingUtils.setIsDeviceScreenLockEnabledForTesting(/* value= */ false);
@@ -193,16 +184,15 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
         assertFalse(
                 "Promo message shouldn't be prepared if screen lock is not set-up.",
                 mIncognitoReauthPromoMessageService.preparePromoMessage());
-        assertFalse(
-                "Preference should be disabled for the promo",
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, false));
+        assertTrue(
+                "The promo card pref should not be changed.",
+                mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
     public void testPreparePromoMessage_Succeeds() {
         createIncognitoReauthPromoMessageService();
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false);
 
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
@@ -219,8 +209,7 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
     @Test
     public void testInitialize_Succeeds_AndQueuesMessage() {
         createIncognitoReauthPromoMessageService();
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false);
 
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
@@ -246,14 +235,13 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
     @Test
     public void testIncreasePromoCount_DisablesCardIfCountExceeds() {
         createIncognitoReauthPromoMessageService();
-        mSharedPreferenceManager.writeInt(
-                INCOGNITO_REAUTH_PROMO_SHOW_COUNT,
+        mPrefService.setInteger(
+                Pref.INCOGNITO_REAUTH_PROMO_SHOW_COUNT,
                 mIncognitoReauthPromoMessageService.mMaxPromoMessageCount + 1);
         mIncognitoReauthPromoMessageService.initialize(mServiceDismissActionProvider);
 
         mIncognitoReauthPromoMessageService.increasePromoShowCountAndMayDisableIfCountExceeds();
-        assertFalse(
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertFalse(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -263,7 +251,7 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
         mIncognitoReauthPromoMessageService.increasePromoShowCountAndMayDisableIfCountExceeds();
         int newCount = mIncognitoReauthPromoMessageService.getPromoShowCount();
         assertEquals("The count should be increased by 1.", currentCount + 1, newCount);
-        assertTrue(mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertTrue(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -275,8 +263,7 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
                 .that(mIncognitoReauthPromoMessageService.mMaxPromoMessageCount)
                 .isEqualTo(10);
 
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false);
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
         IncognitoReauthSettingUtils.setIsDeviceScreenLockEnabledForTesting(/* value= */ true);
@@ -309,8 +296,8 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
     public void testPreparePromoMessage_DismissesCard_WhenShowCountExceeds() {
         createIncognitoReauthPromoMessageService();
         // Exceed the max count.
-        mSharedPreferenceManager.writeInt(
-                INCOGNITO_REAUTH_PROMO_SHOW_COUNT,
+        mPrefService.setInteger(
+                Pref.INCOGNITO_REAUTH_PROMO_SHOW_COUNT,
                 mIncognitoReauthPromoMessageService.mMaxPromoMessageCount + 1);
         // Ensure that promo can be shown.
         IncognitoReauthPromoMessageService.setIsPromoEnabledForTesting(true);
@@ -318,8 +305,7 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
         mIncognitoReauthPromoMessageService.initialize(mServiceDismissActionProvider);
 
         verify(mServiceDismissActionProvider).dismiss(INCOGNITO_REAUTH_PROMO_MESSAGE);
-        assertFalse(
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertFalse(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -356,15 +342,14 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
 
         verify(mReauthenticatorBridge).getBiometricAvailabilityStatus();
         verify(mReauthenticatorBridge).reauthenticate(notNull());
-        verify(mPrefService).setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, true);
+        assertTrue(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID));
         verify(mServiceDismissActionProvider).dismiss(INCOGNITO_REAUTH_PROMO_MESSAGE);
 
         verify(mContext).getString(R.string.incognito_reauth_snackbar_text);
         verify(mContext).getColor(R.color.floating_snackbar_background_incognito);
         verify(mSnackbarManager).showSnackbar(mSnackbarArgumentCaptor.getValue());
 
-        assertFalse(
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertFalse(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -401,15 +386,14 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
 
         verify(mReauthenticatorBridge, never()).getBiometricAvailabilityStatus();
         verify(mReauthenticatorBridge).reauthenticate(notNull());
-        verify(mPrefService).setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, true);
+        assertTrue(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID));
         verify(mServiceDismissActionProvider).dismiss(INCOGNITO_REAUTH_PROMO_MESSAGE);
 
         verify(mContext).getString(R.string.incognito_reauth_snackbar_text);
         verify(mContext).getColor(R.color.floating_snackbar_background_incognito);
         verify(mSnackbarManager).showSnackbar(mSnackbarArgumentCaptor.getValue());
 
-        assertFalse(
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertFalse(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -420,13 +404,12 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
         // Enable the Chrome Incognito lock setting.
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(true);
         IncognitoReauthSettingUtils.setIsDeviceScreenLockEnabledForTesting(true);
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID)).thenReturn(true);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, true);
         mIncognitoReauthPromoMessageService.review();
 
         // Dismiss should be called.
         verify(mServiceDismissActionProvider).dismiss(INCOGNITO_REAUTH_PROMO_MESSAGE);
-        assertFalse(
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertFalse(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -438,14 +421,13 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
         // Promo disabled.
         IncognitoReauthPromoMessageService.setIsPromoEnabledForTesting(false);
         // Ensure the reason is not because the Chrome lock setting was on.
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false);
         mIncognitoReauthPromoMessageService.review();
 
         // Dismiss should be called.
         verify(mServiceDismissActionProvider).dismiss(INCOGNITO_REAUTH_PROMO_MESSAGE);
         // The promo card should be still enabled in this case.
-        assertTrue(mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertTrue(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -458,15 +440,14 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
         // Turn on the Chrome lock setting is on.
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(true);
         IncognitoReauthSettingUtils.setIsDeviceScreenLockEnabledForTesting(true);
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID)).thenReturn(true);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, true);
 
         // Emulate `onResume`
         mPauseResumeWithNativeObserver.onResumeWithNative();
 
         // Dismiss should be called.
         verify(mServiceDismissActionProvider).dismiss(INCOGNITO_REAUTH_PROMO_MESSAGE);
-        assertFalse(
-                mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertFalse(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -477,15 +458,14 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
         // Disable promo
         IncognitoReauthPromoMessageService.setIsPromoEnabledForTesting(false);
         // Ensure the reason is not because the Chrome lock setting was on.
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false);
 
         // Emulate `onResume`
         mPauseResumeWithNativeObserver.onResumeWithNative();
 
         // Dismiss should be called.
         verify(mServiceDismissActionProvider).dismiss(INCOGNITO_REAUTH_PROMO_MESSAGE);
-        assertTrue(mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertTrue(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
     }
 
     @Test
@@ -497,19 +477,18 @@ public class IncognitoReauthPromoMessageServiceUnitTest {
         // Disable promo
         IncognitoReauthPromoMessageService.setIsPromoEnabledForTesting(false);
         // Ensure the reason is not because the Chrome lock setting was on.
-        when(mPrefService.getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false);
 
         mPauseResumeWithNativeObserver.onResumeWithNative();
         // Dismiss should be called.
         verify(mServiceDismissActionProvider).dismiss(INCOGNITO_REAUTH_PROMO_MESSAGE);
-        assertTrue(mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertTrue(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
 
         IncognitoReauthPromoMessageService.setIsPromoEnabledForTesting(true);
         mPauseResumeWithNativeObserver.onResumeWithNative();
 
         assertEquals(1, mIncognitoReauthPromoMessageService.getMessageItemsForTesting().size());
-        assertTrue(mSharedPreferenceManager.readBoolean(INCOGNITO_REAUTH_PROMO_CARD_ENABLED, true));
+        assertTrue(mPrefService.getBoolean(Pref.INCOGNITO_REAUTH_PROMO_CARD_ENABLED));
         verify(mContext, atLeastOnce()).getResources();
         verify(mContext, atLeastOnce()).getString(anyInt());
     }

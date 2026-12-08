@@ -51,6 +51,19 @@ inline constexpr char kHistoryAppSpecificInfoSeen[] =
 // Android SharedPreferences key "history_home_show_info".
 inline constexpr char kHistoryHomeShowInfo[] = "history.home_show_info";
 
+// Boolean that is true while the Incognito reauth promo card may be shown in
+// the Incognito tab switcher. Set to false once the promo is accepted,
+// dismissed or has been shown too many times. Migrated from the Android
+// SharedPreferences key "Chrome.IncognitoReauth.PromoCardEnabled".
+inline constexpr char kIncognitoReauthPromoCardEnabled[] =
+    "incognito.reauth_promo_card_enabled";
+
+// Integer number of times the Incognito reauth promo card has been shown in
+// the Incognito tab switcher. Migrated from the Android SharedPreferences key
+// "Chrome.IncognitoReauth.PromoShowCount".
+inline constexpr char kIncognitoReauthPromoShowCount[] =
+    "incognito.reauth_promo_show_count";
+
 // Int64 time in milliseconds since the Unix epoch when the reader mode
 // contextual page action was first shown in the current tracking window, or -1
 // if unset. Migrated from the Android SharedPreferences key

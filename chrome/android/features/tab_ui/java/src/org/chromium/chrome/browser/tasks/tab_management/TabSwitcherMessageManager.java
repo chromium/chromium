@@ -33,7 +33,6 @@ import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
@@ -361,7 +360,6 @@ public class TabSwitcherMessageManager {
                     new IncognitoReauthPromoMessageService(
                             profile,
                             mActivity,
-                            ChromeSharedPreferences.getInstance(),
                             incognitoReauthManager,
                             mSnackbarManager,
                             mLifecycleDispatcher);

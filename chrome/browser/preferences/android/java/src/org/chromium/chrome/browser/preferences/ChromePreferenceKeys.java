@@ -430,17 +430,6 @@ public final class ChromePreferenceKeys {
     // "incognito-" prefix. The string should NOT be changed without some sort of migration.
     public static final String DYNAMIC_SHORTCUTS_ADDED = "incognito-shortcut-added";
 
-    /** Indicates how many times the Incognito re-auth promo card was shown in the tab switcher. */
-    public static final String INCOGNITO_REAUTH_PROMO_SHOW_COUNT =
-            "Chrome.IncognitoReauth.PromoShowCount";
-
-    /**
-     * Indicates whether the re-auth promo card is enabled. This gets disabled if either the re-auth
-     * feature is disabled or the INCONGITO_REAUTH_PROMO_SHOW_COUNT exceeds the limit.
-     */
-    public static final String INCOGNITO_REAUTH_PROMO_CARD_ENABLED =
-            "Chrome.IncognitoReauth.PromoCardEnabled";
-
     /** Timestamp when the user last declined an in-app update download. */
     public static final String IN_APP_UPDATE_DISCOVERY_BACKOFF_TIMESTAMP =
             "Chrome.InAppUpdate.DiscoveryBackoffTimestamp";
@@ -1082,8 +1071,10 @@ public final class ChromePreferenceKeys {
                 HOMEPAGE_SELECTION_POLICY_STATE,
                 IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT,
                 IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN,
-                INCOGNITO_REAUTH_PROMO_CARD_ENABLED,
-                INCOGNITO_REAUTH_PROMO_SHOW_COUNT,
+                // Migrated 12/2026 to prefs::kIncognitoReauthPromoCardEnabled.
+                "Chrome.IncognitoReauth.PromoCardEnabled",
+                // Migrated 12/2026 to prefs::kIncognitoReauthPromoShowCount.
+                "Chrome.IncognitoReauth.PromoShowCount",
                 IN_APP_UPDATE_DISCOVERY_BACKOFF_TIMESTAMP,
                 IN_APP_UPDATE_DOWNLOADED,
                 IN_APP_UPDATE_FAILURE_BACKOFF_TIMESTAMP,
