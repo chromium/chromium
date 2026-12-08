@@ -21,7 +21,6 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/gfx/geometry/insets.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/style/typography.h"
@@ -142,15 +141,13 @@ ToolbarActionHoverCardBubbleView::ToolbarActionHoverCardBubbleView(
       gfx::Insets::VH(kVerticalMargin, kHorizontalMargin)));
 
   // Set up widget.
+  set_corner_radius(ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+      views::Emphasis::kHigh));
   views::BubbleDialogDelegateView::CreateBubble(this);
   set_adjust_if_offscreen(true);
 
   GetBubbleFrameView()->SetPreferredArrowAdjustment(
       views::BubbleFrameView::PreferredArrowAdjustment::kOffset);
-
-  const int corner_radius = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
-      views::Emphasis::kHigh);
-  GetBubbleFrameView()->SetRoundedCorners(gfx::RoundedCornersF(corner_radius));
 
   // Start in the fully "faded-in" position so that whatever text we initially
   // display is visible.

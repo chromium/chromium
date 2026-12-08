@@ -657,6 +657,7 @@ TabHoverCardBubbleView::TabHoverCardBubbleView(
   // We'll do all of our own layout inside the bubble, so no need to inset this
   // view inside the client view.
   set_margins(gfx::Insets());
+  set_corner_radius(corner_radius_);
 
   // Set so that when hovering over a tab in a inactive window that window will
   // not become active. Setting this to false creates the need to explicitly
@@ -802,8 +803,6 @@ void TabHoverCardBubbleView::AddedToWidget() {
   GetBubbleFrameView()->SetPreferredArrowAdjustment(
       views::BubbleFrameView::PreferredArrowAdjustment::kOffset);
   GetBubbleFrameView()->set_hit_test_transparent(true);
-
-  GetBubbleFrameView()->SetRoundedCorners(gfx::RoundedCornersF(corner_radius_));
 
   // Start in the fully "faded-in" position so that whatever text we initially
   // display is visible. For TBD reasons, this needs to be done after the
