@@ -95,10 +95,14 @@ source_set("browser_tests") {
   if (is_android) {
     sources += [ "tabstrip_ntb/tabstrip_ntb_browsertest.cc" ]
     deps += [
+      "//chrome/browser/android",
       "//chrome/browser/flags:flags_android",
+      "//chrome/browser/profiles:profile",
       "//chrome/browser/ui/webui/tabstrip_ntb",
       "//components/browser_apis/tab_strip:service",
       "//components/browser_apis/tab_strip/testing",
+      "//content/public/browser",
+      "//content/public/common",
     ]
   }
 
