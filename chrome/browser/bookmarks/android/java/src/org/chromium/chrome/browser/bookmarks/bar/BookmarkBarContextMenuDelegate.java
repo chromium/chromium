@@ -21,7 +21,7 @@ public interface BookmarkBarContextMenuDelegate {
     void openInNewTab(BookmarkId id);
 
     /**
-     * Opens a single bookmark in a new regular window.
+     * Opens a single bookmark in a new window.
      *
      * @param id The {@link BookmarkId} of the bookmark to open.
      */
@@ -42,7 +42,7 @@ public interface BookmarkBarContextMenuDelegate {
     void openBookmarksInNewTabs(List<BookmarkId> ids);
 
     /**
-     * Opens a list of bookmarks in a new regular window.
+     * Opens a list of bookmarks in a new window.
      *
      * @param ids The list of {@link BookmarkId}s to open.
      */
@@ -71,7 +71,7 @@ public interface BookmarkBarContextMenuDelegate {
     void openFolderInNewTabs(BookmarkId folderId);
 
     /**
-     * Opens all non-folder bookmarks within the specified folder in a new regular window.
+     * Opens all non-folder bookmarks within the specified folder in a new window.
      *
      * @param folderId The {@link BookmarkId} of the folder whose bookmarks should be opened.
      */

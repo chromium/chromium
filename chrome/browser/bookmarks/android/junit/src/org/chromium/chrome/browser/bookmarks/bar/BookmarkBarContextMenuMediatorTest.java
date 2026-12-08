@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.bookmarks.bar;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
@@ -34,6 +35,7 @@ import org.chromium.chrome.browser.bookmarks.FakeBookmarkModel;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarContextMenuMetrics.BookmarkBarContextMenuAction;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarContextMenuMetrics.BookmarkBarContextMenuEntrypoint;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.bookmarks.BookmarkId;
@@ -79,6 +81,7 @@ public class BookmarkBarContextMenuMediatorTest {
 
         mBookmarkModel = FakeBookmarkModel.createModel();
         doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
+        IncognitoUtils.setEnabledForTesting(/* enabled= */ true);
 
         mMediator =
                 new BookmarkBarContextMenuMediator(
@@ -192,6 +195,58 @@ public class BookmarkBarContextMenuMediatorTest {
                     R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
                     submenuItem.model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
         }
+    }
+
+    @Test
+    public void testIncognito_OmitsIncognitoWindowOptions() {
+        doReturn(/* toBeReturned= */ true).when(mProfile).isOffTheRecord();
+        BookmarkId folderId =
+                mBookmarkModel.addFolder(
+                        mBookmarkModel.getDesktopFolderId(), /* index= */ 0, "Folder");
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(
+                        mBookmarkModel.getDesktopFolderId(),
+                        /* index= */ 1,
+                        "Bookmark",
+                        JUnitTestGURLs.URL_1);
+        mBookmarkModel.addBookmark(folderId, /* index= */ 0, "Child", JUnitTestGURLs.URL_1);
+
+        assertOmitsIncognitoWindow(
+                mMediator.buildContextMenuModelList(
+                        mBookmarkModel.getBookmarkById(bookmarkId),
+                        mBookmarkModel,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM),
+                /* isBulk= */ false);
+        assertOmitsIncognitoWindow(
+                mMediator.buildContextMenuModelList(
+                        mBookmarkModel.getBookmarkById(folderId),
+                        mBookmarkModel,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_FOLDER),
+                /* isBulk= */ true);
+        assertOmitsIncognitoWindow(
+                mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(mBookmarkModel),
+                /* isBulk= */ true);
+    }
+
+    @Test
+    public void testIncognitoModeDisabled_OmitsIncognitoWindowOptions() {
+        IncognitoUtils.setEnabledForTesting(/* enabled= */ false);
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(
+                        mBookmarkModel.getDesktopFolderId(),
+                        /* index= */ 0,
+                        "Bookmark",
+                        JUnitTestGURLs.URL_1);
+
+        assertOmitsIncognitoWindow(
+                mMediator.buildContextMenuModelList(
+                        mBookmarkModel.getBookmarkById(bookmarkId),
+                        mBookmarkModel,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM),
+                /* isBulk= */ false);
+        assertOmitsIncognitoWindow(
+                mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(mBookmarkModel),
+                /* isBulk= */ true);
     }
 
     @Test
@@ -875,6 +930,24 @@ public class BookmarkBarContextMenuMediatorTest {
                         expected.isEnabled,
                         actual.model.get(ListMenuItemProperties.ENABLED));
             }
+        }
+    }
+
+    private void assertOmitsIncognitoWindow(ModelList list, boolean isBulk) {
+        if (isBulk) {
+            assertNotNull(
+                    getMenuItem(
+                            list,
+                            R.plurals.contextmenu_open_all_in_new_window_plural,
+                            /* quantity= */ 1));
+            assertNull(
+                    getMenuItem(
+                            list,
+                            R.plurals.contextmenu_open_all_in_incognito_window_plural,
+                            /* quantity= */ 1));
+        } else {
+            assertNotNull(getMenuItem(list, R.string.contextmenu_open_in_new_window));
+            assertNull(getMenuItem(list, R.string.contextmenu_open_in_incognito_window));
         }
     }
 

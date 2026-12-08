@@ -23,6 +23,7 @@ import org.chromium.chrome.browser.bookmarks.R;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarContextMenuMetrics.BookmarkBarContextMenuAction;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarContextMenuMetrics.BookmarkBarContextMenuEntrypoint;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
@@ -86,6 +87,8 @@ class BookmarkBarContextMenuMediator {
         if (profile == null) return new ModelList();
 
         final boolean isIncognito = profile.isOffTheRecord();
+        final boolean showIncognitoWindow =
+                !isIncognito && IncognitoUtils.isIncognitoModeEnabled(profile);
         final BookmarkId accountDesktopFolderId = bookmarkModel.getAccountDesktopFolderId();
         final boolean isBookmarksBarFolder =
                 item.getId().equals(bookmarkModel.getDesktopFolderId())
@@ -99,9 +102,15 @@ class BookmarkBarContextMenuMediator {
         BookmarkId parentId = item.isFolder() ? item.getId() : item.getParentId();
 
         if (item.isFolder()) {
-            addFolderOpenOptions(listItems, id, bookmarkModel, isIncognito, item.getTitle());
+            addFolderOpenOptions(
+                    listItems,
+                    id,
+                    bookmarkModel,
+                    isIncognito,
+                    showIncognitoWindow,
+                    item.getTitle());
         } else {
-            addBookmarkOpenOptions(listItems, item, isIncognito);
+            addBookmarkOpenOptions(listItems, item, isIncognito, showIncognitoWindow);
         }
 
         listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
@@ -117,6 +126,8 @@ class BookmarkBarContextMenuMediator {
         if (profile == null) return new ModelList();
 
         final boolean isIncognito = profile.isOffTheRecord();
+        final boolean showIncognitoWindow =
+                !isIncognito && IncognitoUtils.isIncognitoModeEnabled(profile);
         ModelList listItems = new ModelList();
 
         final BookmarkId accountDesktopFolderId = bookmarkModel.getAccountDesktopFolderId();
@@ -129,7 +140,13 @@ class BookmarkBarContextMenuMediator {
         BookmarkItem parentItem = bookmarkModel.getBookmarkById(parentId);
         String parentTitle = parentItem != null ? parentItem.getTitle() : null;
         List<BookmarkId> desktopIds = BookmarkUtils.getDesktopBookmarkIds(bookmarkModel);
-        addEmptySpaceOpenOptions(listItems, desktopIds, bookmarkModel, isIncognito, parentTitle);
+        addEmptySpaceOpenOptions(
+                listItems,
+                desktopIds,
+                bookmarkModel,
+                isIncognito,
+                showIncognitoWindow,
+                parentTitle);
         listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
         addCommonActions(
                 listItems, /* id= */ null, parentId, isIncognito, /* modifyEnabled= */ false);
@@ -144,6 +161,7 @@ class BookmarkBarContextMenuMediator {
             BookmarkId folderId,
             BookmarkModel model,
             boolean isIncognito,
+            boolean showIncognitoWindow,
             @Nullable String folderTitle) {
         int count = BookmarkUtils.getChildOpenableInNewTabBookmarkCountForFolder(model, folderId);
         boolean enabled = count > 0;
@@ -168,16 +186,18 @@ class BookmarkBarContextMenuMediator {
                         isIncognito,
                         enabled,
                         v -> openFolderInNewWindow(folderId)));
-        listItems.add(
-                buildContextMenuItem(
-                        getOpenBookmarkQuantityTitle(
-                                R.string.contextmenu_open_all_in_incognito_window,
-                                R.plurals.contextmenu_open_all_in_incognito_window_plural,
-                                count),
-                        /* iconResId= */ 0,
-                        isIncognito,
-                        enabled,
-                        v -> openFolderInIncognitoWindow(folderId)));
+        if (showIncognitoWindow) {
+            listItems.add(
+                    buildContextMenuItem(
+                            getOpenBookmarkQuantityTitle(
+                                    R.string.contextmenu_open_all_in_incognito_window,
+                                    R.plurals.contextmenu_open_all_in_incognito_window_plural,
+                                    count),
+                            /* iconResId= */ 0,
+                            isIncognito,
+                            enabled,
+                            v -> openFolderInIncognitoWindow(folderId)));
+        }
         listItems.add(
                 buildContextMenuItem(
                         getOpenBookmarkQuantityTitle(
@@ -196,6 +216,7 @@ class BookmarkBarContextMenuMediator {
             List<BookmarkId> ids,
             BookmarkModel model,
             boolean isIncognito,
+            boolean showIncognitoWindow,
             @Nullable String folderTitle) {
         int count = BookmarkUtils.getOpenableInNewTabBookmarkCount(model, ids);
         boolean enabled = count > 0;
@@ -220,16 +241,18 @@ class BookmarkBarContextMenuMediator {
                         isIncognito,
                         enabled,
                         v -> openBookmarksInNewWindow(ids)));
-        listItems.add(
-                buildContextMenuItem(
-                        getOpenBookmarkQuantityTitle(
-                                R.string.contextmenu_open_all_in_incognito_window,
-                                R.plurals.contextmenu_open_all_in_incognito_window_plural,
-                                count),
-                        /* iconResId= */ 0,
-                        isIncognito,
-                        enabled,
-                        v -> openBookmarksInIncognitoWindow(ids)));
+        if (showIncognitoWindow) {
+            listItems.add(
+                    buildContextMenuItem(
+                            getOpenBookmarkQuantityTitle(
+                                    R.string.contextmenu_open_all_in_incognito_window,
+                                    R.plurals.contextmenu_open_all_in_incognito_window_plural,
+                                    count),
+                            /* iconResId= */ 0,
+                            isIncognito,
+                            enabled,
+                            v -> openBookmarksInIncognitoWindow(ids)));
+        }
         listItems.add(
                 buildContextMenuItem(
                         getOpenBookmarkQuantityTitle(
@@ -252,7 +275,10 @@ class BookmarkBarContextMenuMediator {
 
     /** Adds options for opening a single bookmark item. */
     private void addBookmarkOpenOptions(
-            ModelList listItems, BookmarkItem item, boolean isIncognito) {
+            ModelList listItems,
+            BookmarkItem item,
+            boolean isIncognito,
+            boolean showIncognitoWindow) {
         BookmarkId id = item.getId();
         boolean enabled = BookmarkUtils.canOpenBookmarkInNewTab(item);
         listItems.add(
@@ -269,13 +295,15 @@ class BookmarkBarContextMenuMediator {
                         isIncognito,
                         enabled,
                         v -> openInNewWindow(id)));
-        listItems.add(
-                buildContextMenuItem(
-                        mContext.getString(R.string.contextmenu_open_in_incognito_window),
-                        /* iconResId= */ 0,
-                        isIncognito,
-                        enabled,
-                        v -> openInIncognitoWindow(id)));
+        if (showIncognitoWindow) {
+            listItems.add(
+                    buildContextMenuItem(
+                            mContext.getString(R.string.contextmenu_open_in_incognito_window),
+                            /* iconResId= */ 0,
+                            isIncognito,
+                            enabled,
+                            v -> openInIncognitoWindow(id)));
+        }
     }
 
     private void addModifyOptions(

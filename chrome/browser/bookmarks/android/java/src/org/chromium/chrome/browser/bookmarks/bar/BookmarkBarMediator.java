@@ -697,9 +697,9 @@ class BookmarkBarMediator
     @Override
     public void openInNewWindow(BookmarkId id) {
         runIfStillRelevantAfterFinishLoadingBookmarkModel(
-                (_, _) ->
+                (Profile profile, BookmarkModel _) ->
                         mBookmarkOpener.openBookmarksInNewWindow(
-                                List.of(id), /* incognito= */ false));
+                                List.of(id), profile.isOffTheRecord()));
     }
 
     @Override
@@ -723,7 +723,8 @@ class BookmarkBarMediator
     @Override
     public void openBookmarksInNewWindow(List<BookmarkId> ids) {
         runIfStillRelevantAfterFinishLoadingBookmarkModel(
-                (_, _) -> mBookmarkOpener.openBookmarksInNewWindow(ids, /* incognito= */ false));
+                (Profile profile, BookmarkModel _) ->
+                        mBookmarkOpener.openBookmarksInNewWindow(ids, profile.isOffTheRecord()));
     }
 
     @Override
@@ -754,10 +755,9 @@ class BookmarkBarMediator
     @Override
     public void openFolderInNewWindow(BookmarkId folderId) {
         runIfStillRelevantAfterFinishLoadingBookmarkModel(
-                (profile, model) -> {
-                    mBookmarkOpener.openFolderBookmarksInNewWindow(
-                            folderId, /* incognito= */ false);
-                });
+                (profile, model) ->
+                        mBookmarkOpener.openFolderBookmarksInNewWindow(
+                                folderId, profile.isOffTheRecord()));
     }
 
     @Override

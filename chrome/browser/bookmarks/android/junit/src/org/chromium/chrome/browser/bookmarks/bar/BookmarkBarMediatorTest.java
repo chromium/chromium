@@ -66,6 +66,7 @@ import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarItemsProvider.Observ
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils.BookmarkBarClickModifier;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils.BookmarkBarClickType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.page_image_service.ImageServiceBridgeJni;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -178,6 +179,7 @@ public class BookmarkBarMediatorTest {
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
+        IncognitoUtils.setEnabledForTesting(/* enabled= */ true);
 
         mMediator =
                 new BookmarkBarMediator(
@@ -1201,6 +1203,24 @@ public class BookmarkBarMediatorTest {
         mMediator.openInNewWindow(id);
 
         verify(mBookmarkOpener).openBookmarksInNewWindow(eq(List.of(id)), eq(false));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testContextMenu_OpenInNewWindow_Incognito() {
+        doReturn(/* toBeReturned= */ true).when(mProfile).isOffTheRecord();
+        BookmarkId id = new BookmarkId(/* id= */ 1, BookmarkType.NORMAL);
+        List<BookmarkId> ids = List.of(id, new BookmarkId(/* id= */ 2, BookmarkType.NORMAL));
+
+        mMediator.openInNewWindow(id);
+        verify(mBookmarkOpener)
+                .openBookmarksInNewWindow(eq(List.of(id)), /* incognito= */ eq(true));
+
+        mMediator.openBookmarksInNewWindow(ids);
+        verify(mBookmarkOpener).openBookmarksInNewWindow(eq(ids), /* incognito= */ eq(true));
+
+        mMediator.openFolderInNewWindow(id);
+        verify(mBookmarkOpener).openFolderBookmarksInNewWindow(eq(id), /* incognito= */ eq(true));
     }
 
     @Test
