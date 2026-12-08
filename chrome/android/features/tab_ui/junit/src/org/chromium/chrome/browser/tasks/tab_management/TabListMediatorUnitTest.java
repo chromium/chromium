@@ -8760,6 +8760,10 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, tab3, tab4), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID)));
+        // Only the provider knows the group's tabs, as when the group is in another TabModel.
+        when(mTabModel.getTabsInGroup(any())).thenReturn(List.of());
+        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(List.of(tab3, tab4));
 
         mDataObserver.onItemsInserted(
                 List.of(
@@ -9236,7 +9240,8 @@ public class TabListMediatorUnitTest {
         Tab tab3 = mTabModel.getTabById(TAB3_ID);
         Tab tab4 = mTabModel.getTabById(TAB4_ID);
         // Simulates tab4 closing (pending undo): it keeps its group id but leaves the group's tabs.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
+        // Only the provider sees it leave. The current TabModel still lists it.
+        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(tab3));
         clearInvocations(mTab1, tab3, tab4);
 
@@ -9246,6 +9251,85 @@ public class TabListMediatorUnitTest {
         verify(tab3, never()).removeObserver(any());
         verify(mTab1, never()).removeObserver(any());
         assertEquals(2, mModelList.size());
+    }
+
+    @Test
+    public void testDataProvider_GroupCardDescriptions_EmptyWhenProviderHasNoTabs() {
+        setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
+        // The current TabModel still has the group's tabs, but the provider has none.
+        when(mTabListDataProvider.getTabCountForGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(0);
+        PropertyModel groupModel = mModelList.get(1).model;
+
+        assertEquals(
+                "",
+                groupModel.get(TabProperties.CONTENT_DESCRIPTION_TEXT_RESOLVER).resolve(mContext));
+        assertEquals(
+                "",
+                groupModel
+                        .get(TabProperties.ACTION_BUTTON_DESCRIPTION_TEXT_RESOLVER)
+                        .resolve(mContext));
+    }
+
+    @EnableFeatures(ChromeFeatureList.GLIC)
+    @Test
+    public void testDataProvider_OnItemsInserted_TabGroupItem_ThumbnailUsesProviderGroupTabs() {
+        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
+        Tab tab4 = prepareTab(TAB4_ID, TAB4_TITLE, TAB4_URL);
+        createTabGroup(List.of(tab3, tab4), TAB_GROUP_ID);
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1, tab3, tab4), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID)));
+        setUpActorState(tab4, TabIndicatorStatus.DYNAMIC);
+        // Only the provider has the group, as when it's in another TabModel.
+        when(mTabModel.containsTabGroup(any())).thenReturn(false);
+        when(mTabModel.getTabsInGroup(any())).thenReturn(List.of());
+        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(List.of(tab3, tab4));
+
+        mDataObserver.onItemsInserted(
+                List.of(
+                        new TabGroupItem(
+                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)),
+                createTabItem(TAB1_ID));
+
+        ArgumentCaptor<MultiThumbnailMetadata> metadataCaptor =
+                ArgumentCaptor.forClass(MultiThumbnailMetadata.class);
+        mModelList
+                .get(1)
+                .model
+                .get(TabProperties.THUMBNAIL_FETCHER)
+                .fetch(new Size(100, 100), /* isSelected= */ false, d -> {});
+        verify(mThumbnailProvider, atLeastOnce())
+                .getTabThumbnailWithCallback(metadataCaptor.capture(), any(), anyBoolean(), any());
+        assertEquals(TAB_GROUP_ID, metadataCaptor.getValue().tabGroupId);
+        assertEquals(List.of(TAB4_ID), metadataCaptor.getValue().actingTabIds);
+    }
+
+    @Test
+    public void testDataProvider_QuickDeleteAnimation_UsesProviderGroupTabs() {
+        setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
+        Tab tab3 = mTabModel.getTabById(TAB3_ID);
+        Tab tab4 = mTabModel.getTabById(TAB4_ID);
+        Rect tab1Rect = new Rect();
+        tab1Rect.bottom = 1;
+        when(mTabListRecyclerView.getRectOfCurrentThumbnail(0)).thenReturn(tab1Rect);
+        Rect groupRect = new Rect();
+        groupRect.bottom = 2;
+        when(mTabListRecyclerView.getRectOfCurrentThumbnail(1)).thenReturn(groupRect);
+        // The current TabModel only knows tab3. The provider's group also has tab4.
+        when(mTabModel.getTabsInGroup(any())).thenReturn(List.of(tab3));
+        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(List.of(tab3, tab4));
+        TreeMap<Integer, List<PropertyModel>> resultMap = new TreeMap<>();
+
+        mMediator.getOrderOfTabsForQuickDeleteAnimation(
+                mTabListRecyclerView, List.of(mTab1, tab3), resultMap);
+
+        // Only part of the group is deleted, so only tab1's card animates.
+        assertThat(resultMap.keySet(), contains(1));
+        assertThat(resultMap.get(1), contains(mModelList.get(0).model));
     }
 
     @Test
@@ -9806,6 +9890,10 @@ public class TabListMediatorUnitTest {
                                         : null);
         when(mTabListDataProvider.getSelectedTab())
                 .thenAnswer(invocation -> TabModelUtils.getCurrentTab(mTabModel));
+        when(mTabListDataProvider.getTabsInGroup(any()))
+                .thenAnswer(invocation -> mTabModel.getTabsInGroup(invocation.getArgument(0)));
+        when(mTabListDataProvider.getTabCountForGroup(any()))
+                .thenAnswer(invocation -> mTabModel.getTabCountForGroup(invocation.getArgument(0)));
 
         verify(mTabListDataProvider).addObserver(mTabListDataObserverCaptor.capture());
         mDataObserver = mTabListDataObserverCaptor.getValue();

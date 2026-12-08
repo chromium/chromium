@@ -382,19 +382,14 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
     }
 
     /**
-     * Returns the active {@link TabModel} if {@code tabGroupId} still exists in it and is not being
-     * removed, or null otherwise. A removed group's card is removed next by didRemoveTabGroup, so
-     * callers skip updating it.
+     * Returns the {@link TabModel} that holds {@code tabGroupId} if the group is not being removed,
+     * or null otherwise. A removed group's card is removed next by didRemoveTabGroup, so callers
+     * skip updating it.
      *
      * @param tabGroupId The ID of the tab group to check.
      */
     private @Nullable TabModel getTabModelIfGroupExists(TabGroupId tabGroupId) {
-        TabModel model = getTabModelIfTabStateInitialized();
-        if (model == null
-                || !model.containsTabGroup(tabGroupId)
-                || mRemovingTabGroupIds.contains(tabGroupId)) {
-            return null;
-        }
-        return model;
+        if (mRemovingTabGroupIds.contains(tabGroupId)) return null;
+        return getTabModelForTabGroupId(tabGroupId);
     }
 }

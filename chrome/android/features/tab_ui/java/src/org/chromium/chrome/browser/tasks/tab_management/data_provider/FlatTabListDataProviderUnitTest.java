@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.tasks.tab_management.data_provider;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -1260,6 +1261,43 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         clearInvocations(mObserver);
         mTabModelObserver.restoreCompleted();
         verifyNoInteractions(mObserver);
+    }
+
+    // ============================================================================================
+    // Multiple Models: Group lookups
+    // ============================================================================================
+
+    @Test
+    public void testGetTabsInGroup_GroupInSecondModel_ReturnsItsTabs() {
+        TabGroupId groupId = TabGroupId.fromRawToken(TAB_GROUP_ID);
+        mTab3.setTabGroupId(groupId);
+        mTab4.setTabGroupId(groupId);
+        mModelTabs.add(mTab1);
+        mOtherModelTabs.addAll(List.of(mTab3, mTab4));
+        setUpSortedProvider(mTabModel, mOtherTabModel);
+
+        assertEquals(List.of(mTab3, mTab4), mProvider.getTabsInGroup(groupId));
+        assertEquals(2, mProvider.getTabCountForGroup(groupId));
+        assertSame(mOtherTabModel, mProvider.getTabModelForTabGroupId(groupId));
+    }
+
+    @Test
+    public void testGetTabsInGroup_GroupInLoadingModelOrUnknown_ReturnsEmpty() {
+        TabGroupId groupId = TabGroupId.fromRawToken(TAB_GROUP_ID);
+        TabGroupId groupId2 = TabGroupId.fromRawToken(TAB_GROUP_ID_2);
+        mTab3.setTabGroupId(groupId);
+        mModelTabs.add(mTab1);
+        mOtherModelTabs.add(mTab3);
+        when(mOtherTabModel.isTabStateInitialized()).thenReturn(false);
+        setUpSortedProvider(mTabModel, mOtherTabModel);
+
+        // The only model holding the group is still loading.
+        assertTrue(mProvider.getTabsInGroup(groupId).isEmpty());
+        assertEquals(0, mProvider.getTabCountForGroup(groupId));
+        assertNull(mProvider.getTabModelForTabGroupId(groupId));
+        // No model holds this group.
+        assertTrue(mProvider.getTabsInGroup(groupId2).isEmpty());
+        assertEquals(0, mProvider.getTabCountForGroup(groupId2));
     }
 
     // ============================================================================================
