@@ -24,6 +24,7 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/bubble/bubble_frame_view.h"
@@ -125,6 +126,7 @@ EmbeddedPermissionPromptBaseView::EmbeddedPermissionPromptBaseView(
 }
 
 EmbeddedPermissionPromptBaseView::~EmbeddedPermissionPromptBaseView() {
+  NotifyPermissionPromptHidden();
   permissions::PermissionUmaUtil::RecordBrowserAlwaysActiveWhilePrompting(
       request_type(), /*embedded_permission_element_initiated*/ true,
       record_host_always_active_value());
@@ -220,14 +222,87 @@ void EmbeddedPermissionPromptBaseView::AddedToWidget() {
   GetBubbleFrameView()->SetTitleView(std::move(title_container));
 
   // Observe size changes of embedded permission prompt widget.
-  widget_observation_.Observe(GetWidget());
+  widget_observer_.Observe(GetWidget());
 }
 
-void EmbeddedPermissionPromptBaseView::OnWidgetBoundsChanged(
-    views::Widget* widget,
-    const gfx::Rect& new_bounds) {
-  if (!delegate_ || !widget_observation_.IsObserving() ||
-      !widget_observation_.IsObservingSource(widget)) {
+EmbeddedPermissionPromptBaseView::PromptWidgetObserver::PromptWidgetObserver(
+    EmbeddedPermissionPromptBaseView& owner)
+    : owner_(owner) {}
+
+EmbeddedPermissionPromptBaseView::PromptWidgetObserver::
+    ~PromptWidgetObserver() = default;
+
+void EmbeddedPermissionPromptBaseView::PromptWidgetObserver::Observe(
+    views::Widget* widget) {
+  widget_observation_.Observe(widget);
+}
+
+void EmbeddedPermissionPromptBaseView::PromptWidgetObserver::Reset() {
+  widget_observation_.Reset();
+}
+
+void EmbeddedPermissionPromptBaseView::PromptWidgetObserver::
+    OnWidgetBoundsChanged(views::Widget* widget, const gfx::Rect& new_bounds) {
+  if (!widget_observation_.IsObservingSource(widget) || !widget->IsVisible() ||
+      widget->IsClosed()) {
+    return;
+  }
+
+  owner_->NotifyPermissionPromptShowing(new_bounds.size());
+}
+
+// For going out of focus of the PEPC permission prompt:
+void EmbeddedPermissionPromptBaseView::PromptWidgetObserver::
+    OnWidgetVisibilityChanged(views::Widget* widget, bool visible) {
+  if (!widget_observation_.IsObservingSource(widget)) {
+    return;
+  }
+
+  if (visible && !widget->IsClosed()) {
+    owner_->NotifyPermissionPromptShowing(
+        widget->GetWindowBoundsInScreen().size());
+  } else if (!visible) {
+    owner_->NotifyPermissionPromptHidden();
+  }
+}
+
+void EmbeddedPermissionPromptBaseView::PromptWidgetObserver::OnWidgetClosing(
+    views::Widget* widget) {
+  if (!widget_observation_.IsObservingSource(widget)) {
+    return;
+  }
+  owner_->NotifyPermissionPromptHidden();
+}
+
+void EmbeddedPermissionPromptBaseView::PromptWidgetObserver::OnWidgetDestroying(
+    views::Widget* widget) {
+  if (!widget_observation_.IsObservingSource(widget)) {
+    return;
+  }
+  widget_observation_.Reset();
+  owner_->NotifyPermissionPromptHidden();
+}
+
+// For clicking a button in the PEPC permission prompt:
+void EmbeddedPermissionPromptBaseView::ClosingPermission() {
+  ResetMediaPreview();
+  widget_observer_.Reset();
+  NotifyPermissionPromptHidden();
+  if (delegate()) {
+    delegate()->Dismiss();
+  }
+}
+
+void EmbeddedPermissionPromptBaseView::PrepareToClose() {
+  ResetMediaPreview();
+  widget_observer_.Reset();
+  NotifyPermissionPromptHidden();
+  DialogDelegate::SetCloseCallback(base::DoNothing());
+}
+
+void EmbeddedPermissionPromptBaseView::NotifyPermissionPromptShowing(
+    const gfx::Size& size) {
+  if (!delegate_ || !delegate_->GetPermissionPromptDelegate()) {
     return;
   }
 
@@ -238,57 +313,31 @@ void EmbeddedPermissionPromptBaseView::OnWidgetBoundsChanged(
   }
 
   web_contents_ = current_web_contents->GetWeakPtr();
-  auto* observer = permissions::PermissionPromptObserver::FromWebContents(
-      current_web_contents);
-  if (observer) {
-    observer->NotifyPermissionPromptChanged(
-        /*is_showing=*/true, new_bounds.size());
+  if (auto* observer = permissions::PermissionPromptObserver::FromWebContents(
+          current_web_contents)) {
+    notified_showing_ = true;
+    // `size` may be empty before initial layout completes; observers still need
+    // `is_showing=true` (e.g., to pause voice search and ignore blur) and skip
+    // resizing on empty sizes until `OnWidgetBoundsChanged()` reports bounds.
+    observer->NotifyPermissionPromptChanged(/*is_showing=*/true, size);
   }
 }
 
-// For going out of focus of the PEPC permission prompt:
-void EmbeddedPermissionPromptBaseView::OnWidgetVisibilityChanged(
-    views::Widget* widget,
-    bool visible) {
-  if (!widget_observation_.IsObserving() ||
-      !widget_observation_.IsObservingSource(widget)) {
+void EmbeddedPermissionPromptBaseView::NotifyPermissionPromptHidden() {
+  if (!notified_showing_) {
     return;
   }
+  notified_showing_ = false;
 
-  // `web_contents_` is a WeakPtr and could be null if the tab/WebContents was
-  // destroyed. Additionally, we check it defensively in case visibility changes
-  // before the first layout bounds change occurs.
-  if (!visible && web_contents_) {
-    auto* observer = permissions::PermissionPromptObserver::FromWebContents(
-        web_contents_.get());
-    if (observer) {
-      observer->NotifyPermissionPromptChanged(
-          /*is_showing=*/false, gfx::Size());
-    }
-  }
-}
-
-// For clicking a button in the PEPC permission prompt:
-void EmbeddedPermissionPromptBaseView::ClosingPermission() {
-  ResetMediaPreview();
-  if (delegate()) {
-    delegate()->Dismiss();
-  }
   // `web_contents_` is a WeakPtr and could be null if the tab/WebContents was
   // destroyed.
   if (web_contents_) {
-    auto* observer = permissions::PermissionPromptObserver::FromWebContents(
-        web_contents_.get());
-    if (observer) {
-      observer->NotifyPermissionPromptChanged(
-          /*is_showing=*/false, gfx::Size());
+    if (auto* observer = permissions::PermissionPromptObserver::FromWebContents(
+            web_contents_.get())) {
+      observer->NotifyPermissionPromptChanged(/*is_showing=*/false,
+                                              gfx::Size());
     }
   }
-}
-
-void EmbeddedPermissionPromptBaseView::PrepareToClose() {
-  ResetMediaPreview();
-  DialogDelegate::SetCloseCallback(base::DoNothing());
 }
 
 PermissionElementPromptPosition
