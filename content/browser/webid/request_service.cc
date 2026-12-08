@@ -2413,7 +2413,13 @@ void RequestService::SetDialogControllerForTests(
 
 void RequestService::OnClose() {
   CHECK(request_dialog_controller_);
+  // Closing the pop-up may synchronously destroy `this`, e.g. if it activates
+  // another tab.
+  base::WeakPtr<RequestService> weak_this = weak_ptr_factory_.GetWeakPtr();
   request_dialog_controller_->CloseModalDialog();
+  if (!weak_this) {
+    return;
+  }
 
   // If we have not gotten a signin status change, abort the flow.
   // The same goes if we did get a status change but the accounts fetch
@@ -2455,7 +2461,13 @@ bool RequestService::OnResolve(GURL idp_config_url,
     return false;
   }
 
+  // Closing the pop-up may synchronously destroy `this`, e.g. if it activates
+  // another tab.
+  base::WeakPtr<RequestService> weak_this = weak_ptr_factory_.GetWeakPtr();
   request_dialog_controller_->CloseModalDialog();
+  if (!weak_this) {
+    return false;
+  }
 
   MarkUserAsSignedIn(idp_config_url, account_id.value_or(account_id_));
 

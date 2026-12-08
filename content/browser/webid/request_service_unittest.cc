@@ -6516,6 +6516,65 @@ TEST_F(RequestServiceTest, SuccessfulAuthZRequestWithPopUpWindow) {
   EXPECT_FALSE(DidFetch(FetchedEndpoint::CLIENT_METADATA));
 }
 
+// Tests that `RequestService` isn't used after closing the popup destroys it,
+// e.g. if closing the popup activates another tab. Regression tests for
+// crbug.com/574762567.
+class RequestServiceDestroyedDuringCloseModalDialogTest
+    : public RequestServiceTest {
+ protected:
+  // Sets a dialog controller whose `CloseModalDialog()` synchronously destroys
+  // `federated_auth_request_impl_`. Returns the dialog controller so that tests
+  // can set more expectations on it.
+  base::WeakPtr<TestDialogController> SetDialogControllerThatDestroysService(
+      const MockConfiguration& config) {
+    auto dialog_controller = std::make_unique<TestDialogController>(config);
+    base::WeakPtr<TestDialogController> weak_dialog_controller =
+        dialog_controller->AsWeakPtr();
+    SetDialogController(std::move(dialog_controller));
+    EXPECT_CALL(*weak_dialog_controller, CloseModalDialog).WillOnce([this]() {
+      federated_auth_request_impl_->ResetAndDeleteThisForTesting();
+    });
+    return weak_dialog_controller;
+  }
+};
+
+// Tests the continuation popup calling `close()`.
+TEST_F(RequestServiceDestroyedDuringCloseModalDialogTest, OnClose) {
+  MockConfiguration config = kConfigurationValid;
+  config.continue_on = GURL(kProviderUrlFull).Resolve("/more-permissions.php");
+  base::WeakPtr<TestDialogController> dialog_controller =
+      SetDialogControllerThatDestroysService(config);
+  std::unique_ptr<WebContents> modal(CreateTestWebContents());
+  EXPECT_CALL(*dialog_controller, ShowModalDialog)
+      .WillOnce(Return(modal.get()));
+
+  RunAuthDontWaitForCallback(kDefaultRequestParameters, config);
+  federated_auth_request_impl_->OnClose();
+  // `OnClose()` returned early, before recording the pop-up result.
+  histogram_tester_.ExpectTotalCount("Blink.FedCm.ContinueOn.PopupWindowResult",
+                                     0);
+}
+
+// Tests the continuation popup calling `resolve()`.
+TEST_F(RequestServiceDestroyedDuringCloseModalDialogTest, OnResolve) {
+  MockConfiguration config = kConfigurationValid;
+  config.continue_on = GURL(kProviderUrlFull).Resolve("/more-permissions.php");
+  base::WeakPtr<TestDialogController> dialog_controller =
+      SetDialogControllerThatDestroysService(config);
+  std::unique_ptr<WebContents> modal(CreateTestWebContents());
+  EXPECT_CALL(*dialog_controller, ShowModalDialog)
+      .WillOnce(Return(modal.get()));
+
+  RunAuthDontWaitForCallback(kDefaultRequestParameters, config);
+  EXPECT_FALSE(federated_auth_request_impl_->OnResolve(
+      GURL(kProviderUrlFull), /*account_id=*/std::nullopt,
+      blink::mojom::ResolveTokenParams::NewToken(
+          base::Value("an-access-token"))));
+  // `OnResolve()` returned early, before recording the pop-up result.
+  histogram_tester_.ExpectTotalCount("Blink.FedCm.ContinueOn.PopupWindowResult",
+                                     0);
+}
+
 // Test the continuation popup calling close().
 TEST_F(RequestServiceTest, ContinuationPopupCallingClose) {
   RequestParameters parameters = kDefaultRequestParameters;
