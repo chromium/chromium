@@ -25,7 +25,6 @@ _EXCLUSIONS = [
     r'.*\.wpr',  # Web-page-relay files needed only on host.
     r'.*lib.java/.*',  # Never need java intermediates.
     # Test filter files:
-    r'.*/clank/build/bot/filters/.*',
     r'.*/internal/testing/filters/.*',
     r'.*/testing/buildbot/filters/.*',
     # Chrome external extensions config file.

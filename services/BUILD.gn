@@ -155,10 +155,7 @@ test("services_unittests") {
     ]
 
     if (enable_chrome_android_internal) {
-      data_deps += [
-        "//clank/build/bot/filters:services_unittests_filters",
-        "//internal/testing/filters:services_unittests_filters",
-      ]
+      data_deps += [ "//internal/testing/filters:services_unittests_filters" ]
     }
   }
 
