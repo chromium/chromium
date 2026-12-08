@@ -40,6 +40,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_bubble_view.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_page_action_controller.h"
+#include "chrome/browser/ui/views/bubble_anchor_util_views.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 #include "chrome/browser/ui/views/page_action/webui_page_action_control.h"
@@ -80,6 +81,7 @@
 #include "ui/color/color_provider_manager.h"
 #include "ui/color/color_recipe.h"
 #include "ui/gfx/color_utils.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/webui/tracked_element/tracked_element_web_ui.h"
 #include "url/gurl.h"
 
@@ -179,6 +181,8 @@ IN_PROC_BROWSER_TEST_F(WebUILocationBarBrowserTest, GetAnchor) {
   ui::TrackedElement* anchor = location_bar->GetAnchorOrNull();
   ASSERT_TRUE(anchor);
   ASSERT_TRUE(anchor->IsA<ui::TrackedElementWebUI>());
+  EXPECT_FALSE(
+      bubble_anchor_util::IsHighlightable(views::BubbleAnchor(anchor)));
   gfx::Rect location_bar_rect = anchor->GetScreenBounds();
   // Check that the anchor is the expected height, and closely to the right of
   // the reload button, with the expected margin.
@@ -188,6 +192,8 @@ IN_PROC_BROWSER_TEST_F(WebUILocationBarBrowserTest, GetAnchor) {
 
   ui::TrackedElement* reload =
       BrowserElements::From(browser())->GetElement(kReloadButtonElementId);
+  ASSERT_TRUE(reload);
+  EXPECT_TRUE(bubble_anchor_util::IsHighlightable(views::BubbleAnchor(reload)));
   gfx::Rect reload_rect = reload->GetScreenBounds();
   EXPECT_EQ(location_bar_rect.x() - reload_rect.right(),
             GetLayoutConstant(LayoutConstant::kLocationBarMargin))

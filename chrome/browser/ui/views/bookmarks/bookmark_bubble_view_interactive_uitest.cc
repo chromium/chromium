@@ -54,8 +54,6 @@
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/widget/widget.h"
-#include "ui/webui/tracked_element/tracked_element_handler.h"
-#include "ui/webui/tracked_element/tracked_element_web_ui.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 namespace {
@@ -377,16 +375,19 @@ IN_PROC_BROWSER_TEST_F(BookmarkBubbleViewCrossDeviceSigninInteractiveTest,
           [bookmark_action_item]() {
             return bookmark_action_item->GetIsShowingBubble();
           },
-          true),
-      // Ensure the WebUI renderer has processed the QR bubble's anchor
-      // highlight before sending the mouse click.
-      WithElement(kBookmarkStarViewElementId,
-                  [](ui::TrackedElement* element) {
-                    if (auto* webui_element =
-                            element->AsA<ui::TrackedElementWebUI>()) {
-                      webui_element->handler()->FlushManagerRemoteForTesting();
-                    }
-                  }),
+          true));
+
+  // The QR bubble highlights the bookmark star while shown. Waiting here with
+  // non-reentrant `RunUntil` (rather than `PollUntil`, whose repeating timer
+  // can re-enter `EvalJs`'s nested `RunLoop` on slow builds) also ensures the
+  // WebUI renderer has processed the highlight before the mouse click.
+  ASSERT_TRUE(base::test::RunUntil([this]() {
+    return page_actions::PageActionTestAccessor(browser(),
+                                                kActionBookmarkThisTab)
+        .HasIconHighlight();
+  }));
+
+  RunTestSequence(
       MoveMouseTo(kBookmarkStarViewElementId), ClickMouse(),
       InAnyContext(WaitForHide(kCrossDeviceSigninQrBubbleWebViewElementId)),
       EnsureNotPresent(kBookmarkBubbleFrameViewId));

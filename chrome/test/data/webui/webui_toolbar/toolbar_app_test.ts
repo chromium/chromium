@@ -917,6 +917,30 @@ suite('ToolbarAppTest', () => {
     assertEquals(3, handler.getCallCount('showAvatarMenu'));
   });
 
+  test('LocationBarTrackedWithoutHighlightCallback', async () => {
+    app = document.createElement('toolbar-app');
+    document.body.appendChild(app);
+    await microtasksFinished();
+
+    const locationBar =
+        app.shadowRoot.querySelector<HTMLElement>('#location-bar');
+    assertTrue(!!locationBar);
+    assertEquals('kLocationBarElementId', activeTracked.get(locationBar));
+    assertTrue(app.canShowHelpBubble('kLocationBarElementId'));
+
+    assertFalse(highlightCallbacks.has('kLocationBarElementId'));
+    assertTrue(highlightCallbacks.has('kReloadButtonElementId'));
+
+    const reloadButton = app.shadowRoot.querySelector<HTMLElement>('#reload');
+    assertTrue(!!reloadButton);
+    const setReloadHighlighted =
+        highlightCallbacks.get('kReloadButtonElementId')!;
+    setReloadHighlighted(true);
+    assertTrue(reloadButton.classList.contains('anchor-highlight'));
+    setReloadHighlighted(false);
+    assertFalse(reloadButton.classList.contains('anchor-highlight'));
+  });
+
   test('AvatarButtonDoesNotAnimateOnNewWindow', async () => {
     browserProxy.setInitialState({
       initialWebUISurfaceSyncEnabled: false,

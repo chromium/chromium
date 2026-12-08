@@ -326,7 +326,6 @@ if (!is_chromeos_device) {
       "//ui/gfx/geometry",
       "//ui/views",
       "//ui/views:test_support",
-      "//ui/webui/tracked_element",
     ]
 
     if (use_ozone) {

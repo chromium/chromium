@@ -40,6 +40,7 @@ import type {OverflowMenuItem} from '/shared/toolbar_ui_api.mojom-webui.js';
 import {AppMenuIconType, AppMenuSeverity, AvatarToolbarButtonState, FocusRequestTarget, SplitTabActiveLocation} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import type {ToolbarState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
+import type {HelpBubbleOptions} from 'chrome://resources/cr_components/help_bubble/help_bubble_controller.js';
 import {HelpBubbleMixinLit} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
 
 import {getCss} from './app.css.js';
@@ -102,25 +103,35 @@ const MARK_LOAD_TIME_DATA_READ = 'LoadTimeDataRead';
 const MARK_JS_COMPOSITION_COMPLETE = 'JsCompositionComplete';
 // LINT.ThenChange(//chrome/browser/page_load_metrics/observers/initial_webui_page_load_metrics_observer.cc:InitialWebUIRendererMilestones)
 
-const TRACKED_ELEMENTS: Array<{selector: string, id: string}> = [
-  {selector: '#back', id: 'kToolbarBackButtonElementId'},
-  {selector: '#forward', id: 'kToolbarForwardButtonElementId'},
-  {selector: '#reload', id: 'kReloadButtonElementId'},
-  {selector: '#split-tabs', id: 'kToolbarSplitTabsToolbarButtonElementId'},
-  {selector: '#location-bar', id: 'kLocationBarElementId'},
-  {selector: '#home', id: 'kToolbarHomeButtonElementId'},
-  {selector: '#overflow', id: 'kToolbarOverflowButtonElementId'},
-  {selector: '#battery-saver', id: 'kToolbarBatterySaverButtonElementId'},
-  {
-    selector: '#performance-intervention',
-    id: 'kToolbarPerformanceInterventionButtonElementId',
-  },
-  {selector: '#media', id: 'kToolbarMediaButtonElementId'},
-  {selector: '#glic-button', id: 'kGlicButtonElementId'},
-  {selector: '#glic-actor-task-icon', id: 'kGlicActorTaskIconElementId'},
-  {selector: '#avatar', id: 'kToolbarAvatarButtonElementId'},
-  {selector: '#app-menu', id: 'kToolbarAppMenuButtonElementId'},
-];
+const TRACKED_ELEMENTS:
+    Array<{selector: string, id: string, highlightable?: boolean}> = [
+      {selector: '#back', id: 'kToolbarBackButtonElementId'},
+      {selector: '#forward', id: 'kToolbarForwardButtonElementId'},
+      {selector: '#reload', id: 'kReloadButtonElementId'},
+      {selector: '#split-tabs', id: 'kToolbarSplitTabsToolbarButtonElementId'},
+      // `#location-bar` is a container rather than a button, matching native
+      // `LocationBarView` (which is not a `views::Button`). Omitting
+      // `onHighlightChanged` keeps `bubble_anchor_util::IsHighlightable()`
+      // false so bubbles anchored to the location bar highlight their page
+      // action icon.
+      {
+        selector: '#location-bar',
+        id: 'kLocationBarElementId',
+        highlightable: false,
+      },
+      {selector: '#home', id: 'kToolbarHomeButtonElementId'},
+      {selector: '#overflow', id: 'kToolbarOverflowButtonElementId'},
+      {selector: '#battery-saver', id: 'kToolbarBatterySaverButtonElementId'},
+      {
+        selector: '#performance-intervention',
+        id: 'kToolbarPerformanceInterventionButtonElementId',
+      },
+      {selector: '#media', id: 'kToolbarMediaButtonElementId'},
+      {selector: '#glic-button', id: 'kGlicButtonElementId'},
+      {selector: '#glic-actor-task-icon', id: 'kGlicActorTaskIconElementId'},
+      {selector: '#avatar', id: 'kToolbarAvatarButtonElementId'},
+      {selector: '#app-menu', id: 'kToolbarAppMenuButtonElementId'},
+    ];
 
 const AppElementBase = HelpBubbleMixinLit(CrLitElement);
 
@@ -650,7 +661,7 @@ export class ToolbarAppElement extends AppElementBase {
       return;
     }
 
-    for (const {selector, id} of TRACKED_ELEMENTS) {
+    for (const {selector, id, highlightable = true} of TRACKED_ELEMENTS) {
       const el =
           this.shadowRoot.querySelector<HTMLElement>(selector) ?? undefined;
       const registeredEl = this.registeredTrackedElements_.get(id);
@@ -664,17 +675,20 @@ export class ToolbarAppElement extends AppElementBase {
       }
       if (el) {
         this.registeredTrackedElements_.set(id, el);
-        const tracker = (el as {highlightTracker?: unknown}).highlightTracker;
-        this.registerHelpBubble(id, el, {
-          onHighlightChanged: (highlighted: boolean) => {
+        const options: HelpBubbleOptions = {
+          onHelpBubbleShown: () => setHasHelpBubble(el, true),
+          onHelpBubbleHidden: () => setHasHelpBubble(el, false),
+        };
+        if (highlightable) {
+          const tracker = (el as {highlightTracker?: unknown}).highlightTracker;
+          options.onHighlightChanged = (highlighted: boolean) => {
             el.classList.toggle('anchor-highlight', highlighted);
             if (tracker instanceof HighlightTracker) {
               tracker.onHighlightChanged(highlighted);
             }
-          },
-          onHelpBubbleShown: () => setHasHelpBubble(el, true),
-          onHelpBubbleHidden: () => setHasHelpBubble(el, false),
-        });
+          };
+        }
+        this.registerHelpBubble(id, el, options);
       }
     }
   }
