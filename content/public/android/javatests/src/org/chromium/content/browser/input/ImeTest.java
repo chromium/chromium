@@ -4,9 +4,6 @@
 
 package org.chromium.content.browser.input;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.SystemClock;
@@ -848,13 +845,7 @@ public class ImeTest {
     @SmallTest
     @Feature({"TextInput"})
     public void testImePaste() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ClipboardManager clipboardManager =
-                            (ClipboardManager)
-                                    mRule.getActivity().getSystemService(Context.CLIPBOARD_SERVICE);
-                    clipboardManager.setPrimaryClip(ClipData.newPlainText("blarg", "blarg"));
-                });
+        mRule.setClip("blarg");
 
         mRule.paste();
         // Paste is a two step process when there is a non-zero selection.

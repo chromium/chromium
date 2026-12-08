@@ -100,10 +100,29 @@ public class ClipboardImpl extends Clipboard
 
     private @Nullable ClipboardUriMetadata mPendingCopiedImageMetadata;
 
+    // Timestamp of the primary clip most recently observed by native (either already present when
+    // native attached or already forwarded via onPrimaryClipChanged), used to ignore delayed
+    // duplicate onPrimaryClipChanged broadcasts (e.g., Android 12+ TextClassifier updates).
+    private long mLastObservedClipTimestamp;
+
     public ClipboardImpl(ClipboardManager clipboardManager) {
         mContext = ContextUtils.getApplicationContext();
         mClipboardManager = clipboardManager;
         mClipboardManager.addPrimaryClipChangedListener(this);
+    }
+
+    @Override
+    void setNativePtr(long nativeClipboard) {
+        super.setNativePtr(nativeClipboard);
+        if (nativeClipboard != 0) {
+            ClipDescription clipDescription = getPrimaryClipDescriptionNoException();
+            mLastObservedClipTimestamp =
+                    clipDescription != null && clipDescription.getTimestamp() > 0
+                            ? clipDescription.getTimestamp()
+                            : 0;
+        } else {
+            mLastObservedClipTimestamp = 0;
+        }
     }
 
     @Override
@@ -874,18 +893,24 @@ public class ClipboardImpl extends Clipboard
     @Override
     public void onPrimaryClipChanged() {
         RecordUserAction.record("MobileClipboardChanged");
-        // Android delivers onPrimaryClipChanged for our own writes as well as
-        // for foreign clipboard changes. Native writes already bumped the native clipboard
-        // sequence number synchronously in CommitToAndroidClipboard and recorded last-modified
-        // time (updated in onNativeImageClipWritten for images). Bumping the sequence number
-        // again would signal a false divergence for any listeners that captured it synchronously
-        // relative to the write, so ignore native echoes. Newer non-native clips clear
-        // local-only formats and notify; empty clips notify without clearing local-only formats.
+        // Android delivers onPrimaryClipChanged for our own writes as well as for foreign
+        // clipboard changes, and may deliver delayed duplicate callbacks with the same clip
+        // timestamp (e.g., after Android 12+ text classification). Native writes already bumped
+        // the native clipboard sequence number synchronously in CommitToAndroidClipboard and
+        // recorded last-modified time (updated in onNativeImageClipWritten for images), and
+        // attaching native already observes any pre-existing clip. Bumping the sequence number
+        // again for the same clip would signal a false divergence for any listeners that captured
+        // it synchronously relative to the write or read, so ignore echoes of already-seen clips.
+        // Newer non-native clips clear local-only formats and notify; empty clips notify without
+        // clearing local-only formats.
         ClipDescription clipDescription = getPrimaryClipDescriptionNoException();
         if (clipDescription != null && clipDescription.getTimestamp() > 0) {
-            if (clipDescription.getTimestamp() <= getLastModifiedTimeMs()) {
+            long clipTimestamp = clipDescription.getTimestamp();
+            if (clipTimestamp <= mLastObservedClipTimestamp
+                    || clipTimestamp <= getLastModifiedTimeMs()) {
                 return;
             }
+            mLastObservedClipTimestamp = clipTimestamp;
             clearLocalOnlyFormats();
         }
         notifyPrimaryClipChanged();
@@ -960,6 +985,9 @@ public class ClipboardImpl extends Clipboard
         }
 
         long timestamp = clipDescription.getTimestamp();
+        if (timestamp > mLastObservedClipTimestamp) {
+            mLastObservedClipTimestamp = timestamp;
+        }
         if (timestamp > getLastModifiedTimeMs()) {
             clearLocalOnlyFormats();
         }
@@ -978,6 +1006,7 @@ public class ClipboardImpl extends Clipboard
     public ClipboardManager overrideClipboardManagerForTesting(ClipboardManager manager) {
         ClipboardManager oldManager = mClipboardManager;
         mClipboardManager = manager;
+        mLastObservedClipTimestamp = 0;
         return oldManager;
     }
 

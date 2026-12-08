@@ -14,6 +14,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
@@ -93,7 +94,9 @@ public class ClipboardTest {
 
     @Mock private Context mMockContext;
     @Mock private PackageManager mMockPm;
+    @Mock private ClipDescription mMockClipDescription;
     @Mock private ClipboardManager mMockClipboardManager;
+    @Mock private Clipboard.Natives mMockClipboardNatives;
     @Mock private ContentResolver mMockContentResolver;
     @Mock private AssetFileDescriptor mMockAssetFileDescriptor;
     @Captor private ArgumentCaptor<ClipData> mClipDataCaptor;
@@ -810,5 +813,49 @@ public class ClipboardTest {
         assertNull(mClipboard.getCoercedText());
         assertNull(mClipboard.getCustomClipData(CHROME_WEB_CUSTOM_DATA_MIME_TYPE));
         assertFalse(mClipboard.setClipboardText(Map.of(MIMETYPE_TEXT_HTML, HTML_TEXT)));
+    }
+
+    @Test
+    public void testOnPrimaryClipChangedIgnoresPreExistingAndDuplicateClipTimestamps() {
+        ClipboardJni.setInstanceForTesting(mMockClipboardNatives);
+        long nativeClipboard = 0x1234L;
+        long initialTimestamp = 1000L;
+        when(mMockClipboardManager.getPrimaryClipDescription()).thenReturn(mMockClipDescription);
+        when(mMockClipDescription.getTimestamp()).thenReturn(initialTimestamp);
+        when(mMockClipboardNatives.getLastModifiedTimeToJavaTime(nativeClipboard)).thenReturn(0L);
+
+        ClipboardImpl clipboard = new ClipboardImpl(mMockClipboardManager);
+        clipboard.setNativePtr(nativeClipboard);
+
+        // A delayed callback (e.g., Android 12+ TextClassifier update) for the clip that was
+        // already present when native attached must not spuriously bump the sequence number.
+        clipboard.onPrimaryClipChanged();
+        verify(mMockClipboardNatives, never()).getLastModifiedTimeToJavaTime(nativeClipboard);
+        verify(mMockClipboardNatives, never()).clearLocalOnlyFormats(nativeClipboard);
+        verify(mMockClipboardNatives, never()).onPrimaryClipChanged(nativeClipboard);
+
+        // Regaining window focus still invalidates native when native's last-modified time lags
+        // behind the clip timestamp.
+        clipboard.onWindowFocusChanged(true);
+        verify(mMockClipboardNatives).clearLocalOnlyFormats(nativeClipboard);
+        verify(mMockClipboardNatives)
+                .onPrimaryClipTimestampInvalidated(nativeClipboard, initialTimestamp);
+
+        clearInvocations(mMockClipboardNatives);
+
+        // A genuinely newer clip notifies native once; a duplicate callback with the same
+        // timestamp is ignored even if native's last-modified time has not advanced.
+        long newerTimestamp = 2000L;
+        when(mMockClipDescription.getTimestamp()).thenReturn(newerTimestamp);
+        clipboard.onPrimaryClipChanged();
+        verify(mMockClipboardNatives).clearLocalOnlyFormats(nativeClipboard);
+        verify(mMockClipboardNatives).onPrimaryClipChanged(nativeClipboard);
+
+        clearInvocations(mMockClipboardNatives);
+
+        clipboard.onPrimaryClipChanged();
+        verify(mMockClipboardNatives, never()).getLastModifiedTimeToJavaTime(nativeClipboard);
+        verify(mMockClipboardNatives, never()).clearLocalOnlyFormats(nativeClipboard);
+        verify(mMockClipboardNatives, never()).onPrimaryClipChanged(nativeClipboard);
     }
 }

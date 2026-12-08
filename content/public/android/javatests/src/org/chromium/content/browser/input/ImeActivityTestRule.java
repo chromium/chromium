@@ -21,6 +21,7 @@ import androidx.annotation.RequiresApi;
 import org.hamcrest.Matchers;
 import org.junit.Assert;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
@@ -38,6 +39,7 @@ import org.chromium.content_public.browser.test.util.TestInputMethodManagerWrapp
 import org.chromium.content_public.browser.test.util.TestInputMethodManagerWrapper.InputConnectionProvider;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
 import org.chromium.content_shell_apk.ContentShellActivityTestRule;
+import org.chromium.ui.base.Clipboard;
 import org.chromium.ui.base.ime.TextInputType;
 
 import java.util.ArrayList;
@@ -437,14 +439,32 @@ class ImeActivityTestRule extends ContentShellActivityTestRule {
                 });
     }
 
-    void setClip(final CharSequence text) {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    final ClipboardManager clipboardManager =
-                            (ClipboardManager)
-                                    getActivity().getSystemService(Context.CLIPBOARD_SERVICE);
-                    clipboardManager.setPrimaryClip(ClipData.newPlainText(null, text));
-                });
+    void setClip(final CharSequence text) throws TimeoutException {
+        // Initialize Chromium's Clipboard first so its listener is registered on the application
+        // ClipboardManager before ours, then wait for Android's asynchronous
+        // onPrimaryClipChanged dispatch to complete on the UI thread (the finally
+        // runOnUiThreadBlocking acts as a barrier after all listeners finish) so a delayed
+        // notification cannot bump the native sequence number mid-paste.
+        CallbackHelper clipChangedHelper = new CallbackHelper();
+        ClipboardManager.OnPrimaryClipChangedListener listener = clipChangedHelper::notifyCalled;
+        ClipboardManager clipboardManager =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Clipboard.getInstance();
+                            ClipboardManager manager =
+                                    (ClipboardManager)
+                                            ContextUtils.getApplicationContext()
+                                                    .getSystemService(Context.CLIPBOARD_SERVICE);
+                            manager.addPrimaryClipChangedListener(listener);
+                            manager.setPrimaryClip(ClipData.newPlainText(text, text));
+                            return manager;
+                        });
+        try {
+            clipChangedHelper.waitForNext();
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> clipboardManager.removePrimaryClipChangedListener(listener));
+        }
     }
 
     void paste() {
