@@ -55,22 +55,13 @@ using base::UserMetricsAction;
 }
 
 - (void)stop {
-  if (_promoWasFromRemindMeLater && _tracker) {
-    _tracker->Dismissed(
-        feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature);
-  }
-
-  if (_promoWasFromOffCycleTrigger && _tracker) {
-    _tracker->Dismissed(
-        feature_engagement::kIPHiOSDefaultBrowserOffCyclePromoFeature);
-  }
-
   [self.promosUIHandler promoWasDismissed];
   self.promosUIHandler = nil;
 
   [self.baseViewController dismissViewControllerAnimated:YES completion:nil];
   _viewController = nil;
   _mediator = nil;
+  _tracker = nullptr;
 
   [super stop];
 }
@@ -133,7 +124,8 @@ using base::UserMetricsAction;
 }
 
 - (void)didDismissButtonStackViewController {
-  [_handler hidePromo];
+  // Swipe-down dismissal is handled in `-presentationControllerDidDismiss:` so
+  // swipe-down metrics are recorded before the coordinator is stopped.
 }
 
 #pragma mark - UIAdaptivePresentationControllerDelegate

@@ -155,6 +155,7 @@ _ui_eg2tests_deps = [
   "//ios/chrome/browser/content_suggestions/set_up_list/test:eg2_tests",
   "//ios/chrome/browser/contextual_panel/ui:eg2_tests",
   "//ios/chrome/browser/credential_exchange/test:eg2_tests",
+  "//ios/chrome/browser/default_browser/promo/generic/test:eg2_tests",
   "//ios/chrome/browser/default_browser/promo/post_restore/test:eg2_tests",
   "//ios/chrome/browser/dialogs/ui_bundled:eg2_tests",
   "//ios/chrome/browser/download/ui:eg2_tests",

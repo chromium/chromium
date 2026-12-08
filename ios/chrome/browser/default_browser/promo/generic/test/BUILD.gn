@@ -18,17 +18,43 @@ source_set("unit_tests") {
     "//ios/chrome/browser/default_browser/model:features",
     "//ios/chrome/browser/default_browser/model:utils",
     "//ios/chrome/browser/default_browser/promo/generic/coordinator",
+    "//ios/chrome/browser/default_browser/promo/generic/public",
     "//ios/chrome/browser/default_browser/promo/ui",
     "//ios/chrome/browser/feature_engagement/model",
+    "//ios/chrome/browser/picture_in_picture/public",
+    "//ios/chrome/browser/promos_manager/coordinator:promos",
+    "//ios/chrome/browser/promos_manager/model:constants",
+    "//ios/chrome/browser/promos_manager/model:factory",
+    "//ios/chrome/browser/promos_manager/model:test_support",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/common/ui/button_stack",
     "//ios/chrome/common/ui/button_stack:constants",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/app:test_support",
     "//ios/web/public/test",
+    "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base",
   ]
+}
+
+source_set("eg2_tests") {
+  configs += [ "//build/config/ios:xctest_config" ]
+  testonly = true
+  sources = [ "default_browser_generic_promo_egtest.mm" ]
+  deps = [
+    "//components/feature_engagement/public:feature_constants",
+    "//ios/chrome/app/strings",
+    "//ios/chrome/browser/metrics/model:eg_test_support+eg2",
+    "//ios/chrome/browser/shared/model/prefs:pref_names",
+    "//ios/chrome/test/earl_grey:eg_test_support+eg2",
+    "//ios/testing/earl_grey:eg_test_support+eg2",
+    "//ios/testing/earl_grey:launch_configuration",
+    "//ui/base",
+  ]
+  frameworks = [ "UIKit.framework" ]
 }
