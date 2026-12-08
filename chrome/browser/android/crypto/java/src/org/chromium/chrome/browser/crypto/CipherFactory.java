@@ -22,11 +22,10 @@ import java.security.SecureRandom;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Generates {@link Cipher} instances for encrypting session data that is temporarily stored.
+ * Provides AES-256-GCM encryption for session data that is temporarily stored.
  *
  * <p>When an Activity is sent to the background, Android gives it the opportunity to save state to
  * restore a user's session when the Activity is restarted. In addition to saving state to disk,
@@ -53,9 +52,7 @@ import javax.crypto.spec.SecretKeySpec;
  * unreadable.
  *
  * <p>WARNING: This class should not be used for any other purpose. It is not a general-purpose
- * encryption class. Moreover, the legacy {@link #getCipher(int)} scheme is not cryptographically
- * sound and is being migrated to AES-256-GCM via {@link #encrypt(byte[])} / {@link
- * #decrypt(byte[])}. See https://crbug.com/40266284.
+ * encryption class.
  *
  * <p>NOTE: The new encryption key for tab state storage is cryptographically sound. However, it is
  * only used in C++ for the new tab state storage system and its presence here is entirely to
@@ -76,38 +73,14 @@ public class CipherFactory {
     static final String PERSISTENT_BUNDLE_KEY_GCM =
             "org.chromium.content.browser.crypto.CipherFactory.Persistent.KEY_GCM";
 
-    // Legacy constants for AES-128-CBC encryption.
-    static final int NUM_BYTES = 16;
-
-    static final String BUNDLE_IV = "org.chromium.content.browser.crypto.CipherFactory.IV";
-    static final String PERSISTENT_BUNDLE_IV =
-            "org.chromium.content.browser.crypto.CipherFactory.Persistent.IV";
-    static final String BUNDLE_KEY = "org.chromium.content.browser.crypto.CipherFactory.KEY";
-    static final String PERSISTENT_BUNDLE_KEY =
-            "org.chromium.content.browser.crypto.CipherFactory.Persistent.KEY";
-
     // Constants for C++ TabStateStorage encryption.
     static final String BUNDLE_TAB_STATE_STORAGE_KEY =
             "org.chromium.content.browser.crypto.CipherFactory.TAB_STATE_STORAGE_KEY";
     static final String PERSISTENT_BUNDLE_TAB_STATE_STORAGE_KEY =
             "org.chromium.content.browser.crypto.CipherFactory.Persistent.TAB_STATE_STORAGE_KEY";
 
-    /** Holds intermediate data for the computation. */
-    static class CipherData {
-        public final Key key;
-        public final byte[] iv;
-
-        public CipherData(Key key, byte[] iv) {
-            this.key = key;
-            this.iv = iv;
-        }
-    }
-
-    /** Protects mData and mGcmKey across threads. */
-    private final Object mDataLock = new Object();
-
-    /** Holds data for cipher generation. This is the key for the legacy TabPersistentStore. */
-    private @Nullable CipherData mData;
+    /** Protects mGcmKey across threads. */
+    private final Object mGcmKeyLock = new Object();
 
     /** Holds the AES-256-GCM key used by {@link #encrypt(byte[])} and {@link #decrypt(byte[])}. */
     private @Nullable Key mGcmKey;
@@ -221,7 +194,7 @@ public class CipherFactory {
      */
     @VisibleForTesting
     @Nullable Key getGcmKey(boolean generateIfNeeded) {
-        synchronized (mDataLock) {
+        synchronized (mGcmKeyLock) {
             if (mGcmKey == null && generateIfNeeded) {
                 try {
                     SecureRandom random = new SecureRandom();
@@ -238,70 +211,15 @@ public class CipherFactory {
     }
 
     /**
-     * Creates a secure Cipher for encrypting data.
-     *
-     * @param opmode One of Cipher.{ENCRYPT,DECRYPT}_MODE.
-     * @return A Cipher, or null if it is not possible to instantiate one.
-     */
-    public @Nullable Cipher getCipher(int opmode) {
-        CipherData data = getCipherData(true);
-
-        if (data != null) {
-            try {
-                Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-                cipher.init(opmode, data.key, new IvParameterSpec(data.iv));
-                return cipher;
-            } catch (GeneralSecurityException e) {
-                // Can't do anything here.
-            }
-        }
-
-        Log.e(TAG, "Error in creating cipher instance.");
-        return null;
-    }
-
-    /**
-     * Returns data required for generating the Cipher.
-     * @param generateIfNeeded Generates data if needed.
-     * @return Data to use for the Cipher, null if it couldn't be generated.
-     */
-    @Nullable CipherData getCipherData(boolean generateIfNeeded) {
-        synchronized (mDataLock) {
-            if (mData == null && generateIfNeeded) {
-                // Poll random data to generate initialization parameters for the Cipher.
-                try {
-                    SecureRandom random = new SecureRandom();
-
-                    byte[] iv = new byte[NUM_BYTES];
-                    random.nextBytes(iv);
-
-                    KeyGenerator generator = KeyGenerator.getInstance("AES");
-                    generator.init(128, random);
-                    mData = new CipherData(generator.generateKey(), iv);
-                } catch (GeneralSecurityException e) {
-                    Log.e(TAG, "Couldn't get generator instances.");
-                    return null;
-                }
-            }
-            return mData;
-        }
-    }
-
-    /**
      * Saves the encryption data in a bundle. Expected to be called when an Activity saves its state
      * before being sent to the background.
      *
-     * <p>The IV *could* go into the first block of the payload. However, since the staleness of the
-     * data is determined by whether or not it's able to be decrypted, the IV should not be read
-     * from it.
-     *
-     * <p>With AES-GCM, a fresh random nonce is prepended to each encrypted payload rather than
-     * stored in the bundle, and staleness is detected via the authentication tag.
+     * <p>A fresh random nonce is prepended to each encrypted payload rather than stored in the
+     * bundle, and staleness is detected via the authentication tag.
      *
      * @param outState The data bundle to store data into.
      */
     public void saveToBundle(Bundle outState) {
-        saveLegacyKey(outState);
         saveGcmKey(outState);
         saveTabStateStorageKey(outState);
     }
@@ -313,31 +231,17 @@ public class CipherFactory {
      *
      * @param savedInstanceState Bundle containing the Activity's previous state. Null if the user
      *     explicitly killed the Activity.
-     * @return True if at least one of the legacy or GCM keys was restored from the Bundle or
-     *     matched the keys already in use without conflict.
+     * @return True if the GCM key was restored from the Bundle or matched the key already in use.
      */
     public boolean restoreFromBundle(@Nullable Bundle savedInstanceState) {
         if (savedInstanceState == null) return false;
 
-        byte[] wrappedKey = savedInstanceState.getByteArray(BUNDLE_KEY);
-        byte[] iv = savedInstanceState.getByteArray(BUNDLE_IV);
         byte[] wrappedGcmKey = savedInstanceState.getByteArray(BUNDLE_KEY_GCM);
-        boolean success = updateKeys(wrappedKey, iv, wrappedGcmKey);
+        boolean success = updateGcmKey(wrappedGcmKey);
         // This may not be present in all bundles.
         restoreTabStateStorageKey(savedInstanceState);
 
         return success;
-    }
-
-    private void saveLegacyKey(Bundle outState) {
-        CipherData data = getCipherData(false);
-        if (data == null) return;
-
-        byte[] wrappedKey = data.key.getEncoded();
-        if (wrappedKey != null && data.iv != null) {
-            outState.putByteArray(BUNDLE_KEY, wrappedKey);
-            outState.putByteArray(BUNDLE_IV, data.iv);
-        }
     }
 
     private void saveGcmKey(Bundle outState) {
@@ -355,35 +259,20 @@ public class CipherFactory {
      * saves its state before being sent to the background, particularly during a device reboot or
      * app update.
      *
-     * <p>The IV *could* go into the first block of the payload. However, since the staleness of the
-     * data is determined by whether or not it's able to be decrypted, the IV should not be read
-     * from it.
-     *
-     * <p>With AES-GCM, a fresh random nonce is prepended to each encrypted payload rather than
-     * stored in the bundle, and staleness is detected via the authentication tag.
+     * <p>A fresh random nonce is prepended to each encrypted payload rather than stored in the
+     * bundle, and staleness is detected via the authentication tag.
      *
      * @param outPersistentState The data bundle to store data into.
      */
     public void saveToPersistableBundle(PersistableBundle outPersistentState) {
-        CipherData data = getCipherData(false);
-        if (data != null) {
-            byte[] wrappedKey = data.key.getEncoded();
-            if (wrappedKey != null && data.iv != null) {
-                outPersistentState.putIntArray(
-                        PERSISTENT_BUNDLE_KEY, convertByteToIntArray(wrappedKey));
-                outPersistentState.putIntArray(
-                        PERSISTENT_BUNDLE_IV, convertByteToIntArray(data.iv));
-            }
-        }
-
         Key gcmKey = getGcmKey(/* generateIfNeeded= */ false);
-        if (gcmKey != null) {
-            byte[] wrappedGcmKey = gcmKey.getEncoded();
-            if (wrappedGcmKey != null) {
-                outPersistentState.putIntArray(
-                        PERSISTENT_BUNDLE_KEY_GCM, convertByteToIntArray(wrappedGcmKey));
-            }
-        }
+        if (gcmKey == null) return;
+
+        byte[] wrappedGcmKey = gcmKey.getEncoded();
+        if (wrappedGcmKey == null) return;
+
+        outPersistentState.putIntArray(
+                PERSISTENT_BUNDLE_KEY_GCM, convertByteToIntArray(wrappedGcmKey));
     }
 
     /**
@@ -391,75 +280,42 @@ public class CipherFactory {
      * Activity is being restored after a device reboot or app update.
      *
      * @param persistentState PersistableBundle containing the Activity's previous state.
-     * @return True if at least one of the legacy or GCM keys was restored from the
-     *     PersistableBundle or matched the keys already in use without conflict.
+     * @return True if the GCM key was restored from the PersistableBundle or matched the key
+     *     already in use.
      */
     public boolean restoreFromPersistableBundle(PersistableBundle persistentState) {
         if (persistentState == null) return false;
 
-        int[] intKey = persistentState.getIntArray(PERSISTENT_BUNDLE_KEY);
-        int[] intIv = persistentState.getIntArray(PERSISTENT_BUNDLE_IV);
         int[] intGcmKey = persistentState.getIntArray(PERSISTENT_BUNDLE_KEY_GCM);
-
-        byte[] wrappedKey = intKey != null ? convertIntToByteArray(intKey) : null;
-        byte[] iv = intIv != null ? convertIntToByteArray(intIv) : null;
         byte[] wrappedGcmKey = intGcmKey != null ? convertIntToByteArray(intGcmKey) : null;
-
-        return updateKeys(wrappedKey, iv, wrappedGcmKey);
+        return updateGcmKey(wrappedGcmKey);
     }
 
     /** Clears state related to incognito from the PersistableBundle. */
     public void clearPersistentIncognitoState(PersistableBundle persistentState) {
-        persistentState.remove(PERSISTENT_BUNDLE_KEY);
-        persistentState.remove(PERSISTENT_BUNDLE_IV);
         persistentState.remove(PERSISTENT_BUNDLE_KEY_GCM);
     }
 
-    private boolean updateKeys(
-            byte @Nullable [] wrappedKey, byte @Nullable [] iv, byte @Nullable [] wrappedGcmKey) {
-        if ((wrappedKey == null) != (iv == null)) return false;
-        if (wrappedKey == null && wrappedGcmKey == null) return false;
+    private boolean updateGcmKey(byte @Nullable [] wrappedGcmKey) {
+        if (wrappedGcmKey == null) return false;
 
-        if (wrappedGcmKey != null && wrappedGcmKey.length != GCM_KEY_LENGTH) {
+        if (wrappedGcmKey.length != GCM_KEY_LENGTH) {
             Log.e(TAG, "Error in restoring GCM key: invalid key length.");
             return false;
         }
 
-        try {
-            Key bundledKey =
-                    wrappedKey != null && iv != null ? new SecretKeySpec(wrappedKey, "AES") : null;
-            Key bundledGcmKey =
-                    wrappedGcmKey != null ? new SecretKeySpec(wrappedGcmKey, "AES") : null;
-            synchronized (mDataLock) {
-                if (wrappedKey != null && iv != null && mData != null) {
-                    byte[] existingKey = mData.key.getEncoded();
-                    if (existingKey == null
-                            || !constantTimeCompare(existingKey, wrappedKey)
-                            || !constantTimeCompare(mData.iv, iv)) {
-                        Log.e(TAG, "Attempted to restore different cipher data.");
-                        return false;
-                    }
+        synchronized (mGcmKeyLock) {
+            if (mGcmKey != null) {
+                byte[] existingGcmKey = mGcmKey.getEncoded();
+                if (existingGcmKey == null || !constantTimeCompare(existingGcmKey, wrappedGcmKey)) {
+                    Log.e(TAG, "Attempted to restore different GCM key.");
+                    return false;
                 }
-                if (wrappedGcmKey != null && mGcmKey != null) {
-                    byte[] existingGcmKey = mGcmKey.getEncoded();
-                    if (existingGcmKey == null
-                            || !constantTimeCompare(existingGcmKey, wrappedGcmKey)) {
-                        Log.e(TAG, "Attempted to restore different GCM key.");
-                        return false;
-                    }
-                }
-                if (bundledKey != null && iv != null && mData == null) {
-                    mData = new CipherData(bundledKey, iv);
-                }
-                if (bundledGcmKey != null && mGcmKey == null) {
-                    mGcmKey = bundledGcmKey;
-                }
-                return true;
+            } else {
+                mGcmKey = new SecretKeySpec(wrappedGcmKey, "AES");
             }
-        } catch (IllegalArgumentException e) {
-            Log.e(TAG, "Error in restoring the key from the bundle.");
+            return true;
         }
-        return false;
     }
 
     private void saveTabStateStorageKey(Bundle outState) {
