@@ -1150,6 +1150,19 @@ TEST_P(GenericSensorServiceTest, InitialReadingOnAddConfigAndResumeTest) {
   client2->sensor()->Resume();
   EXPECT_DOUBLE_EQ(client2_resumed_reading.Get(), 200.0);
 
+  // Suspending and resuming client2 while the sensor is stationary still
+  // re-transmits the cached reading so clients that cleared local state on
+  // suspend receive the current value upon Resume().
+  client2->sensor()->Suspend();
+  client2->FlushSensorForTesting();
+  client2->FlushForTesting();
+
+  base::test::TestFuture<double> client2_unchanged_resumed_reading;
+  client2->SetOnReadingChangedCallback(
+      client2_unchanged_resumed_reading.GetCallback());
+  client2->sensor()->Resume();
+  EXPECT_DOUBLE_EQ(client2_unchanged_resumed_reading.Get(), 200.0);
+
   // 2. CONTINUOUS sensor (ACCELEROMETER) does not send an initial cached
   // reading upon AddConfiguration() or Resume().
   EXPECT_EQ(CreateVirtualSensorSync(SensorType::ACCELEROMETER,

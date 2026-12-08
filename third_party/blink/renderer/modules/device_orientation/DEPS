@@ -1,6 +1,7 @@
 include_rules = [
     "+base/run_loop.h",
     "+base/numerics/angle_conversions.h",
+    "+services/device/public/cpp/device_features.h",
     "+services/device/public/mojom/sensor.mojom-blink.h",
     "+services/device/public/mojom/sensor.mojom-blink-forward.h",
     "+services/device/public/mojom/sensor_provider.mojom-blink.h",
@@ -18,6 +19,9 @@ include_rules = [
 
 specific_include_rules = {
   ".+unittest\\.cc": [
+    "+base/test/run_until.h",
+    "+base/test/test_future.h",
+    "+base/test/with_feature_override.h",
     "+third_party/blink/renderer/modules/sensor/sensor_test_utils.h",
   ],
 }

@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_DEVICE_ORIENTATION_DEVICE_SENSOR_ENTRY_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_DEVICE_ORIENTATION_DEVICE_SENSOR_ENTRY_H_
 
+#include "services/device/public/cpp/generic_sensor/sensor_reading.h"
 #include "services/device/public/mojom/sensor.mojom-blink.h"
 #include "services/device/public/mojom/sensor_provider.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/sensor/web_sensor_provider.mojom-blink-forward.h"
@@ -15,7 +16,6 @@
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_wrapper_mode.h"
 
 namespace device {
-union SensorReading;
 class SensorReadingSharedBufferReader;
 }  // namespace device
 
@@ -85,6 +85,10 @@ class DeviceSensorEntry : public GarbageCollected<DeviceSensorEntry>,
 
   std::unique_ptr<device::SensorReadingSharedBufferReader>
       shared_buffer_reader_;
+
+  // Most recent reading received via SensorReadingChanged() when
+  // features::kSensorsOverMojo is enabled.
+  device::SensorReading cached_reading_;
 };
 
 }  // namespace blink

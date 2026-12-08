@@ -10,8 +10,12 @@
 
 #include "base/numerics/angle_conversions.h"
 #include "base/run_loop.h"
+#include "base/test/run_until.h"
+#include "base/test/test_future.h"
+#include "base/test/with_feature_override.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/test/fake_sensor_and_provider.h"
 #include "services/device/public/mojom/sensor_provider.mojom-blink.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -61,6 +65,9 @@ class MockDeviceMotionController final
   }
 
   bool did_change_device_motion() const { return did_change_device_motion_; }
+  void set_did_change_device_motion(bool value) {
+    did_change_device_motion_ = value;
+  }
 
   int number_of_events() const { return number_of_events_; }
 
@@ -82,9 +89,11 @@ class MockDeviceMotionController final
   Member<DeviceMotionEventPump> motion_pump_;
 };
 
-class DeviceMotionEventPumpTest : public testing::Test {
+class DeviceMotionEventPumpTest : public base::test::WithFeatureOverride,
+                                  public testing::Test {
  public:
-  DeviceMotionEventPumpTest() = default;
+  DeviceMotionEventPumpTest()
+      : base::test::WithFeatureOverride(features::kSensorsOverMojo) {}
 
   DeviceMotionEventPumpTest(const DeviceMotionEventPumpTest&) = delete;
   DeviceMotionEventPumpTest& operator=(const DeviceMotionEventPumpTest&) =
@@ -109,7 +118,14 @@ class DeviceMotionEventPumpTest : public testing::Test {
               controller_->motion_pump()->GetPumpStateForTesting());
   }
 
-  void FireEvent() { controller_->motion_pump()->FireEvent(nullptr); }
+  void FireEvent() {
+    base::test::TestFuture<void> flush_future;
+    page_holder_->GetFrame()
+        .GetTaskRunner(TaskType::kSensor)
+        ->PostTask(FROM_HERE, flush_future.GetCallback());
+    EXPECT_TRUE(flush_future.Wait());
+    controller_->motion_pump()->FireEvent(nullptr);
+  }
 
   void ExpectAccelerometerStateToBe(
       DeviceSensorEntry::State expected_sensor_state) {
@@ -150,7 +166,7 @@ class DeviceMotionEventPumpTest : public testing::Test {
   FakeWebSensorProvider fake_sensor_provider_;
 };
 
-TEST_F(DeviceMotionEventPumpTest, AllSensorsAreActive) {
+TEST_P(DeviceMotionEventPumpTest, AllSensorsAreActive) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
 
@@ -189,7 +205,7 @@ TEST_F(DeviceMotionEventPumpTest, AllSensorsAreActive) {
   ExpectAllThreeSensorsStateToBe(DeviceSensorEntry::State::kSuspended);
 }
 
-TEST_F(DeviceMotionEventPumpTest, TwoSensorsAreActive) {
+TEST_P(DeviceMotionEventPumpTest, TwoSensorsAreActive) {
   sensor_provider()->set_linear_acceleration_sensor_is_available(false);
 
   controller()->RegisterWithDispatcher();
@@ -234,7 +250,7 @@ TEST_F(DeviceMotionEventPumpTest, TwoSensorsAreActive) {
   ExpectGyroscopeStateToBe(DeviceSensorEntry::State::kSuspended);
 }
 
-TEST_F(DeviceMotionEventPumpTest, SomeSensorDataFieldsNotAvailable) {
+TEST_P(DeviceMotionEventPumpTest, SomeSensorDataFieldsNotAvailable) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
 
@@ -270,7 +286,7 @@ TEST_F(DeviceMotionEventPumpTest, SomeSensorDataFieldsNotAvailable) {
   ExpectAllThreeSensorsStateToBe(DeviceSensorEntry::State::kSuspended);
 }
 
-TEST_F(DeviceMotionEventPumpTest, FireAllNullEvent) {
+TEST_P(DeviceMotionEventPumpTest, FireAllNullEvent) {
   // No active sensors.
   sensor_provider()->set_accelerometer_is_available(false);
   sensor_provider()->set_linear_acceleration_sensor_is_available(false);
@@ -298,7 +314,7 @@ TEST_F(DeviceMotionEventPumpTest, FireAllNullEvent) {
   ExpectAllThreeSensorsStateToBe(DeviceSensorEntry::State::kNotInitialized);
 }
 
-TEST_F(DeviceMotionEventPumpTest,
+TEST_P(DeviceMotionEventPumpTest,
        NotFireEventWhenSensorReadingTimeStampIsZero) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
@@ -329,7 +345,7 @@ TEST_F(DeviceMotionEventPumpTest,
 // Confirm that the frequency of pumping events is not greater than 60Hz.
 // A rate above 60Hz would allow for the detection of keystrokes.
 // (crbug.com/421691)
-TEST_F(DeviceMotionEventPumpTest, PumpThrottlesEventRate) {
+TEST_P(DeviceMotionEventPumpTest, PumpThrottlesEventRate) {
   // Confirm that the delay for pumping events is 60 Hz.
   EXPECT_GE(60, base::Time::kMicrosecondsPerSecond /
                     DeviceMotionEventPump::kDefaultPumpDelayMicroseconds);
@@ -356,5 +372,48 @@ TEST_F(DeviceMotionEventPumpTest, PumpThrottlesEventRate) {
   EXPECT_TRUE(controller()->did_change_device_motion());
   EXPECT_GE(6, controller()->number_of_events());
 }
+
+TEST_P(DeviceMotionEventPumpTest, StopClearsCachedReadings) {
+  if (!IsParamFeatureEnabled()) {
+    GTEST_SKIP();
+  }
+
+  controller()->RegisterWithDispatcher();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return controller()->motion_pump()->GetPumpStateForTesting() ==
+           DeviceSensorEventPump::PumpState::kRunning;
+  }));
+
+  ExpectAllThreeSensorsStateToBe(DeviceSensorEntry::State::kActive);
+
+  sensor_provider()->UpdateAccelerometerData(/*x=*/1, /*y=*/2, /*z=*/3);
+  sensor_provider()->UpdateLinearAccelerationSensorData(
+      /*x=*/4, /*y=*/5, /*z=*/6);
+  sensor_provider()->UpdateGyroscopeData(/*x=*/7, /*y=*/8, /*z=*/9);
+
+  FireEvent();
+  EXPECT_TRUE(controller()->did_change_device_motion());
+
+  controller()->UnregisterWithDispatcher();
+  ExpectAllThreeSensorsStateToBe(DeviceSensorEntry::State::kSuspended);
+
+  controller()->set_did_change_device_motion(false);
+  controller()->RegisterWithDispatcher();
+  ExpectAllThreeSensorsStateToBe(DeviceSensorEntry::State::kActive);
+
+  // Stale pre-stop readings were cleared by Stop(), so FireEvent() should not
+  // dispatch an event until fresh readings arrive.
+  FireEvent();
+  EXPECT_FALSE(controller()->did_change_device_motion());
+
+  sensor_provider()->UpdateAccelerometerData(/*x=*/10, /*y=*/20, /*z=*/30);
+  sensor_provider()->UpdateLinearAccelerationSensorData(
+      /*x=*/40, /*y=*/50, /*z=*/60);
+  sensor_provider()->UpdateGyroscopeData(/*x=*/70, /*y=*/80, /*z=*/90);
+  FireEvent();
+  EXPECT_TRUE(controller()->did_change_device_motion());
+}
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(DeviceMotionEventPumpTest);
 
 }  // namespace blink

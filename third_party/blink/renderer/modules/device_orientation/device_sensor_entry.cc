@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/device_orientation/device_sensor_entry.h"
 
+#include "base/feature_list.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer_reader.h"
@@ -70,6 +72,7 @@ void DeviceSensorEntry::Stop() {
     // as State::SUSPENDED in the DeviceSensorEntry::OnSensorAddConfiguration().
     state_ = State::kShouldSuspend;
   }
+  cached_reading_ = device::SensorReading();
 }
 
 bool DeviceSensorEntry::IsConnected() const {
@@ -86,13 +89,19 @@ bool DeviceSensorEntry::GetReading(device::SensorReading* reading) {
   if (!sensor_remote_.is_bound())
     return false;
 
-  DCHECK(shared_buffer_reader_);
-
-  if (!shared_buffer_reader_->GetReading(reading)) {
-    HandleSensorError();
-    return false;
+  if (!base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    DCHECK(shared_buffer_reader_);
+    if (!shared_buffer_reader_->GetReading(reading)) {
+      HandleSensorError();
+      return false;
+    }
+    return true;
   }
 
+  if (state_ != State::kActive) {
+    return false;
+  }
+  *reading = cached_reading_;
   return true;
 }
 
@@ -108,11 +117,19 @@ void DeviceSensorEntry::RaiseError() {
 
 void DeviceSensorEntry::SensorReadingChanged(
     const device::SensorReading& reading) {
-  // Since DeviceSensorEventPump::FireEvent is called in a fixed
-  // frequency, the |shared_buffer| is read frequently, and
-  // Sensor::ConfigureReadingChangeNotifications() is set to false,
-  // so this method is not called and doesn't need to be implemented.
-  LOG(ERROR) << "SensorReadingChanged";
+  if (!base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    // Since DeviceSensorEventPump::FireEvent is called in a fixed
+    // frequency, the |shared_buffer| is read frequently, and
+    // Sensor::ConfigureReadingChangeNotifications() is set to false,
+    // so this method is not called and doesn't need to be implemented.
+    LOG(ERROR) << "SensorReadingChanged";
+    return;
+  }
+
+  if (state_ != State::kActive && state_ != State::kInitializing) {
+    return;
+  }
+  cached_reading_ = reading;
 }
 
 void DeviceSensorEntry::OnSensorCreated(
@@ -128,23 +145,25 @@ void DeviceSensorEntry::OnSensorCreated(
     return;
   }
   DCHECK_EQ(device::mojom::SensorCreationResult::SUCCESS, result);
-  CHECK(params->shared_buffer);
-
-  constexpr size_t kReadBufferSize = sizeof(device::SensorReadingSharedBuffer);
-
-  DCHECK_EQ(0u, params->shared_buffer->buffer_offset % kReadBufferSize);
-
   sensor_remote_.Bind(std::move(params->sensor), event_pump_->task_runner_);
   client_receiver_.Bind(std::move(params->client_receiver),
                         event_pump_->task_runner_);
 
-  shared_buffer_reader_ = device::SensorReadingSharedBufferReader::Create(
-      std::move(params->shared_buffer->memory),
-      params->shared_buffer->buffer_offset);
-  if (!shared_buffer_reader_) {
-    HandleSensorError();
-    event_pump_->DidStartIfPossible();
-    return;
+  if (!base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    CHECK(params->shared_buffer);
+    constexpr size_t kReadBufferSize =
+        sizeof(device::SensorReadingSharedBuffer);
+    DCHECK_EQ(0u, params->shared_buffer->buffer_offset % kReadBufferSize);
+
+    shared_buffer_reader_ = device::SensorReadingSharedBufferReader::Create(
+        std::move(params->shared_buffer->memory),
+        params->shared_buffer->buffer_offset);
+    if (!shared_buffer_reader_) {
+      HandleSensorError();
+      event_pump_->DidStartIfPossible();
+      return;
+    }
+    sensor_remote_->ConfigureReadingChangeNotifications(/*enabled=*/false);
   }
 
   device::mojom::blink::SensorConfigurationPtr config =
@@ -155,7 +174,6 @@ void DeviceSensorEntry::OnSensorCreated(
 
   sensor_remote_.set_disconnect_handler(BindOnce(
       &DeviceSensorEntry::HandleSensorError, WrapWeakPersistent(this)));
-  sensor_remote_->ConfigureReadingChangeNotifications(/*enabled=*/false);
   sensor_remote_->AddConfiguration(
       std::move(config), BindOnce(&DeviceSensorEntry::OnSensorAddConfiguration,
                                   WrapWeakPersistent(this)));
@@ -178,6 +196,7 @@ void DeviceSensorEntry::HandleSensorError() {
   sensor_remote_.reset();
   state_ = State::kNotInitialized;
   shared_buffer_reader_.reset();
+  cached_reading_ = device::SensorReading();
   client_receiver_.reset();
 }
 

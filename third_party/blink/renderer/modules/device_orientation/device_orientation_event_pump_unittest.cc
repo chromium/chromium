@@ -10,8 +10,12 @@
 
 #include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
+#include "base/test/test_future.h"
+#include "base/test/with_feature_override.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/test/fake_sensor_and_provider.h"
 #include "services/device/public/mojom/sensor_provider.mojom-blink.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -106,9 +110,11 @@ class MockDeviceOrientationController final
   Member<DeviceOrientationEventPump> orientation_pump_;
 };
 
-class DeviceOrientationEventPumpTest : public testing::Test {
+class DeviceOrientationEventPumpTest : public base::test::WithFeatureOverride,
+                                       public testing::Test {
  public:
-  DeviceOrientationEventPumpTest() = default;
+  DeviceOrientationEventPumpTest()
+      : base::test::WithFeatureOverride(features::kSensorsOverMojo) {}
 
   DeviceOrientationEventPumpTest(const DeviceOrientationEventPumpTest&) =
       delete;
@@ -135,7 +141,14 @@ class DeviceOrientationEventPumpTest : public testing::Test {
               controller_->orientation_pump()->GetPumpStateForTesting());
   }
 
-  void FireEvent() { controller_->orientation_pump()->FireEvent(nullptr); }
+  void FireEvent() {
+    base::test::TestFuture<void> flush_future;
+    page_holder_->GetFrame()
+        .GetTaskRunner(TaskType::kSensor)
+        ->PostTask(FROM_HERE, flush_future.GetCallback());
+    EXPECT_TRUE(flush_future.Wait());
+    controller_->orientation_pump()->FireEvent(nullptr);
+  }
 
   MockDeviceOrientationController* controller() { return controller_.Get(); }
 
@@ -150,7 +163,7 @@ class DeviceOrientationEventPumpTest : public testing::Test {
   FakeWebSensorProvider fake_sensor_provider_;
 };
 
-TEST_F(DeviceOrientationEventPumpTest, SensorIsActive) {
+TEST_P(DeviceOrientationEventPumpTest, SensorIsActive) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
 
@@ -179,7 +192,7 @@ TEST_F(DeviceOrientationEventPumpTest, SensorIsActive) {
   EXPECT_EQ(controller()->relative_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceOrientationEventPumpTest, SensorSuspendedDuringInitialization) {
+TEST_P(DeviceOrientationEventPumpTest, SensorSuspendedDuringInitialization) {
   controller()->RegisterWithDispatcher();
   EXPECT_EQ(controller()->relative_sensor_state(), State::kInitializing);
 
@@ -215,7 +228,7 @@ TEST_F(DeviceOrientationEventPumpTest, SensorSuspendedDuringInitialization) {
   EXPECT_EQ(controller()->relative_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceOrientationEventPumpTest, SensorIsActiveWithSensorFallback) {
+TEST_P(DeviceOrientationEventPumpTest, SensorIsActiveWithSensorFallback) {
   sensor_provider()->set_relative_orientation_sensor_is_available(false);
 
   controller()->RegisterWithDispatcher();
@@ -252,7 +265,7 @@ TEST_F(DeviceOrientationEventPumpTest, SensorIsActiveWithSensorFallback) {
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceOrientationEventPumpTest, SensorSuspendedDuringFallback) {
+TEST_P(DeviceOrientationEventPumpTest, SensorSuspendedDuringFallback) {
   // Make the relative orientation sensor unavailable and the first time it is
   // requested cause Stop() to be called before the error is processed.
   sensor_provider()->set_relative_orientation_sensor_is_available(false);
@@ -303,7 +316,7 @@ TEST_F(DeviceOrientationEventPumpTest, SensorSuspendedDuringFallback) {
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceOrientationEventPumpTest, SomeSensorDataFieldsNotAvailable) {
+TEST_P(DeviceOrientationEventPumpTest, SomeSensorDataFieldsNotAvailable) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
 
@@ -329,7 +342,7 @@ TEST_F(DeviceOrientationEventPumpTest, SomeSensorDataFieldsNotAvailable) {
   EXPECT_EQ(controller()->relative_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceOrientationEventPumpTest,
+TEST_P(DeviceOrientationEventPumpTest,
        SomeSensorDataFieldsNotAvailableWithSensorFallback) {
   sensor_provider()->set_relative_orientation_sensor_is_available(false);
 
@@ -365,7 +378,7 @@ TEST_F(DeviceOrientationEventPumpTest,
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceOrientationEventPumpTest, FireAllNullEvent) {
+TEST_P(DeviceOrientationEventPumpTest, FireAllNullEvent) {
   // No active sensors.
   sensor_provider()->set_relative_orientation_sensor_is_available(false);
   sensor_provider()->set_absolute_orientation_sensor_is_available(false);
@@ -392,7 +405,7 @@ TEST_F(DeviceOrientationEventPumpTest, FireAllNullEvent) {
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kNotInitialized);
 }
 
-TEST_F(DeviceOrientationEventPumpTest,
+TEST_P(DeviceOrientationEventPumpTest,
        NotFireEventWhenSensorReadingTimeStampIsZero) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
@@ -408,7 +421,7 @@ TEST_F(DeviceOrientationEventPumpTest,
   EXPECT_EQ(controller()->relative_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceOrientationEventPumpTest,
+TEST_P(DeviceOrientationEventPumpTest,
        NotFireEventWhenSensorReadingTimeStampIsZeroWithSensorFallback) {
   sensor_provider()->set_relative_orientation_sensor_is_available(false);
 
@@ -428,7 +441,7 @@ TEST_F(DeviceOrientationEventPumpTest,
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceOrientationEventPumpTest, UpdateRespectsOrientationThreshold) {
+TEST_P(DeviceOrientationEventPumpTest, UpdateRespectsOrientationThreshold) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
 
@@ -496,7 +509,7 @@ TEST_F(DeviceOrientationEventPumpTest, UpdateRespectsOrientationThreshold) {
   EXPECT_EQ(controller()->relative_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceOrientationEventPumpTest,
+TEST_P(DeviceOrientationEventPumpTest,
        UpdateRespectsOrientationThresholdWithSensorFallback) {
   sensor_provider()->set_relative_orientation_sensor_is_available(false);
 
@@ -576,9 +589,47 @@ TEST_F(DeviceOrientationEventPumpTest,
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
 }
 
-class DeviceAbsoluteOrientationEventPumpTest : public testing::Test {
+TEST_P(DeviceOrientationEventPumpTest, StopClearsCachedReading) {
+  if (!IsParamFeatureEnabled()) {
+    GTEST_SKIP();
+  }
+
+  controller()->RegisterWithDispatcher();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return controller()->orientation_pump()->GetPumpStateForTesting() ==
+           DeviceSensorEventPump::PumpState::kRunning;
+  }));
+  EXPECT_EQ(controller()->relative_sensor_state(), State::kActive);
+
+  sensor_provider()->UpdateRelativeOrientationSensorData(
+      /*alpha=*/1, /*beta=*/2, /*gamma=*/3);
+  FireEvent();
+  EXPECT_TRUE(controller()->did_change_device_orientation());
+
+  controller()->UnregisterWithDispatcher();
+  EXPECT_EQ(controller()->relative_sensor_state(), State::kSuspended);
+
+  controller()->set_did_change_device_orientation(false);
+  controller()->RegisterWithDispatcher();
+  EXPECT_EQ(controller()->relative_sensor_state(), State::kActive);
+
+  FireEvent();
+  EXPECT_FALSE(controller()->did_change_device_orientation());
+
+  sensor_provider()->UpdateRelativeOrientationSensorData(
+      /*alpha=*/10, /*beta=*/20, /*gamma=*/30);
+  FireEvent();
+  EXPECT_TRUE(controller()->did_change_device_orientation());
+}
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(DeviceOrientationEventPumpTest);
+
+class DeviceAbsoluteOrientationEventPumpTest
+    : public base::test::WithFeatureOverride,
+      public testing::Test {
  public:
-  DeviceAbsoluteOrientationEventPumpTest() = default;
+  DeviceAbsoluteOrientationEventPumpTest()
+      : base::test::WithFeatureOverride(features::kSensorsOverMojo) {}
 
   DeviceAbsoluteOrientationEventPumpTest(
       const DeviceAbsoluteOrientationEventPumpTest&) = delete;
@@ -606,7 +657,14 @@ class DeviceAbsoluteOrientationEventPumpTest : public testing::Test {
               controller_->orientation_pump()->GetPumpStateForTesting());
   }
 
-  void FireEvent() { controller_->orientation_pump()->FireEvent(nullptr); }
+  void FireEvent() {
+    base::test::TestFuture<void> flush_future;
+    page_holder_->GetFrame()
+        .GetTaskRunner(TaskType::kSensor)
+        ->PostTask(FROM_HERE, flush_future.GetCallback());
+    EXPECT_TRUE(flush_future.Wait());
+    controller_->orientation_pump()->FireEvent(nullptr);
+  }
 
   MockDeviceOrientationController* controller() { return controller_.Get(); }
 
@@ -621,7 +679,7 @@ class DeviceAbsoluteOrientationEventPumpTest : public testing::Test {
   FakeWebSensorProvider fake_sensor_provider_;
 };
 
-TEST_F(DeviceAbsoluteOrientationEventPumpTest, SensorIsActive) {
+TEST_P(DeviceAbsoluteOrientationEventPumpTest, SensorIsActive) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
 
@@ -648,7 +706,7 @@ TEST_F(DeviceAbsoluteOrientationEventPumpTest, SensorIsActive) {
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceAbsoluteOrientationEventPumpTest,
+TEST_P(DeviceAbsoluteOrientationEventPumpTest,
        SomeSensorDataFieldsNotAvailable) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
@@ -675,7 +733,7 @@ TEST_F(DeviceAbsoluteOrientationEventPumpTest,
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceAbsoluteOrientationEventPumpTest, FireAllNullEvent) {
+TEST_P(DeviceAbsoluteOrientationEventPumpTest, FireAllNullEvent) {
   // No active sensor.
   sensor_provider()->set_absolute_orientation_sensor_is_available(false);
 
@@ -699,7 +757,7 @@ TEST_F(DeviceAbsoluteOrientationEventPumpTest, FireAllNullEvent) {
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kNotInitialized);
 }
 
-TEST_F(DeviceAbsoluteOrientationEventPumpTest,
+TEST_P(DeviceAbsoluteOrientationEventPumpTest,
        NotFireEventWhenSensorReadingTimeStampIsZero) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
@@ -715,7 +773,7 @@ TEST_F(DeviceAbsoluteOrientationEventPumpTest,
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
 }
 
-TEST_F(DeviceAbsoluteOrientationEventPumpTest,
+TEST_P(DeviceAbsoluteOrientationEventPumpTest,
        UpdateRespectsOrientationThreshold) {
   controller()->RegisterWithDispatcher();
   base::RunLoop().RunUntilIdle();
@@ -785,5 +843,40 @@ TEST_F(DeviceAbsoluteOrientationEventPumpTest,
 
   EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
 }
+
+TEST_P(DeviceAbsoluteOrientationEventPumpTest, StopClearsCachedReading) {
+  if (!IsParamFeatureEnabled()) {
+    GTEST_SKIP();
+  }
+
+  controller()->RegisterWithDispatcher();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return controller()->orientation_pump()->GetPumpStateForTesting() ==
+           DeviceSensorEventPump::PumpState::kRunning;
+  }));
+  EXPECT_EQ(controller()->absolute_sensor_state(), State::kActive);
+
+  sensor_provider()->UpdateAbsoluteOrientationSensorData(
+      /*alpha=*/1, /*beta=*/2, /*gamma=*/3);
+  FireEvent();
+  EXPECT_TRUE(controller()->did_change_device_orientation());
+
+  controller()->UnregisterWithDispatcher();
+  EXPECT_EQ(controller()->absolute_sensor_state(), State::kSuspended);
+
+  controller()->set_did_change_device_orientation(false);
+  controller()->RegisterWithDispatcher();
+  EXPECT_EQ(controller()->absolute_sensor_state(), State::kActive);
+
+  FireEvent();
+  EXPECT_FALSE(controller()->did_change_device_orientation());
+
+  sensor_provider()->UpdateAbsoluteOrientationSensorData(
+      /*alpha=*/10, /*beta=*/20, /*gamma=*/30);
+  FireEvent();
+  EXPECT_TRUE(controller()->did_change_device_orientation());
+}
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(DeviceAbsoluteOrientationEventPumpTest);
 
 }  // namespace blink

@@ -115,6 +115,9 @@ void SensorImpl::Suspend() {
     return;
   }
   client_suspended_ = true;
+  if (sensor_->GetReportingMode() == mojom::ReportingMode::ON_CHANGE) {
+    last_sent_timestamp_.reset();
+  }
   sensor_->UpdateSensor();
 }
 
@@ -132,6 +135,9 @@ void SensorImpl::OnControllerSuspend() {
     return;
   }
   controller_suspended_ = true;
+  if (sensor_->GetReportingMode() == mojom::ReportingMode::ON_CHANGE) {
+    last_sent_timestamp_.reset();
+  }
   sensor_->UpdateSensor();
 }
 
