@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/performance_manager/observers/page_load_metrics_observer.h"
-
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -30,7 +28,6 @@ class PageLoadMetricsObserverBrowserTest : public InProcessBrowserTest {
 
   void PreRunTestOnMainThread() override {
     InProcessBrowserTest::PreRunTestOnMainThread();
-    histogram_tester_ = std::make_unique<base::HistogramTester>();
     test_ukm_recorder_ = std::make_unique<ukm::TestAutoSetUkmRecorder>();
   }
 
@@ -38,13 +35,11 @@ class PageLoadMetricsObserverBrowserTest : public InProcessBrowserTest {
     return browser()->tab_strip_model()->GetActiveWebContents();
   }
 
-  base::HistogramTester* histogram_tester() { return histogram_tester_.get(); }
   ukm::TestAutoSetUkmRecorder* test_ukm_recorder() {
     return test_ukm_recorder_.get();
   }
 
  private:
-  std::unique_ptr<base::HistogramTester> histogram_tester_;
   std::unique_ptr<ukm::TestAutoSetUkmRecorder> test_ukm_recorder_;
 };
 
@@ -83,9 +78,6 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsObserverPrerenderBrowserTest,
   auto entries = test_ukm_recorder()->GetEntriesByName(
       ukm::builders::LoadCountsPerTopLevelDocument::kEntryName);
   EXPECT_EQ(1u, entries.size());
-  histogram_tester()->ExpectBucketCount(
-      "Stability.Experimental.PageLoads",
-      performance_manager::LoadType::kVisibleTabBase, 1);
 
   // Load a page in the prerender.
   GURL prerender_url = embedded_test_server()->GetURL("/title1.html");
@@ -96,11 +88,8 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsObserverPrerenderBrowserTest,
   EXPECT_FALSE(host_observer.was_activated());
   entries = test_ukm_recorder()->GetEntriesByName(
       ukm::builders::LoadCountsPerTopLevelDocument::kEntryName);
-  // Prerendering should not increase the entry size and the bucket count.
+  // Prerendering should not increase the entry size.
   EXPECT_EQ(1u, entries.size());
-  histogram_tester()->ExpectBucketCount(
-      "Stability.Experimental.PageLoads",
-      performance_manager::LoadType::kVisibleTabBase, 1);
 
   // Activate the prerender page.
   prerender_test_helper().NavigatePrimaryPage(prerender_url);
@@ -108,7 +97,4 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsObserverPrerenderBrowserTest,
   entries = test_ukm_recorder()->GetEntriesByName(
       ukm::builders::LoadCountsPerTopLevelDocument::kEntryName);
   EXPECT_EQ(2u, entries.size());
-  histogram_tester()->ExpectBucketCount(
-      "Stability.Experimental.PageLoads",
-      performance_manager::LoadType::kVisibleTabBase, 2);
 }

@@ -679,19 +679,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Stability.Experimental.PageLoads" enum="StabilityPageLoadType"
-    expires_after="2025-08-31">
-  <owner>fdoray@chromium.org</owner>
-  <owner>catan-team@chromium.org</owner>
-  <summary>
-    Counts &quot;pageloads&quot; by type. This is recorded when a page stops
-    loading, i.e. from WebContentsObserver::DidStopLoading. The sum of all
-    buckets of this histogram should be equal to the &quot;Total pageloads&quot;
-    shown on Stability dashboards and can be used to diagnose changes to this
-    value.
-  </summary>
-</histogram>
-
 <histogram
     name="Stability.Internals.FileMetricsProvider.BrowserMetrics.UnsentFilesCount"
     units="counts" expires_after="M89">

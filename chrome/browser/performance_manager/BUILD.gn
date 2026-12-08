@@ -157,11 +157,9 @@ source_set("impl") {
 
   deps = [
     "//chrome/browser:browser_process",
-    "//chrome/browser/devtools",
     "//chrome/browser/glic",
     "//chrome/browser/history",
     "//chrome/browser/memory",
-    "//chrome/browser/preloading/prefetch/no_state_prefetch",
     "//chrome/browser/profiles",
     "//chrome/browser/profiles:profile_manager",
     "//chrome/browser/resource_coordinator",
@@ -175,7 +173,6 @@ source_set("impl") {
     "//components/favicon/content",
     "//components/guest_view/browser",
     "//components/guest_view/buildflags",
-    "//components/no_state_prefetch/browser",
     "//components/performance_manager",
     "//components/performance_manager/memory_ballast",
     "//components/permissions",
