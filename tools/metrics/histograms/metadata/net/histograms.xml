@@ -6991,6 +6991,21 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Net.QuicSession.CryptoConnect.FirstStepDuration"
+    units="microseconds" expires_after="2027-12-03">
+  <owner>chlily@chromium.org</owner>
+  <owner>src/net/quic/OWNERS</owner>
+  <summary>
+    The time it takes to execute QuicCryptoClientStream::CryptoConnect() inside
+    QuicChromiumClientSession::CryptoConnect(), which covers TLS session setup,
+    ClientHello and key share generation, and writing the initial QUIC CRYPTO
+    packets. Subsampled to 1/1000.
+
+    This histogram is not reported on Windows machines without high resolution
+    clocks.
+  </summary>
+</histogram>
+
 <histogram name="Net.QuicSession.CryptoRetransmitCount.HandshakeConfirmed"
     units="count" expires_after="2027-12-03">
   <owner>fayang@chromium.org</owner>
@@ -10269,6 +10284,21 @@ chromium-metrics-reviews@google.com.
     certificate and private key are configured to be sent. Records whether the
     private key's list of supported signature algorithms (snapshotted when the
     SSLPrivateKey handle was constructed) is empty.
+  </summary>
+</histogram>
+
+<histogram name="Net.SSLClientSocketImpl.Connect.FirstStepDuration"
+    units="microseconds" expires_after="2027-12-03">
+  <owner>chlily@chromium.org</owner>
+  <owner>src/net/ssl/OWNERS</owner>
+  <summary>
+    The time it takes to execute the initial synchronous DoHandshakeLoop() call
+    inside SSLClientSocketImpl::Connect(), which covers ClientHello and key
+    share generation as well as the initial non-blocking socket write.
+    Subsampled to 1/1000.
+
+    This histogram is not reported on Windows machines without high resolution
+    clocks.
   </summary>
 </histogram>
 

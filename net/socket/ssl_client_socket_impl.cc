@@ -31,6 +31,7 @@
 #include "base/strings/string_view_util.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/trace_event/trace_event.h"
 #include "base/values.h"
@@ -384,7 +385,16 @@ int SSLClientSocketImpl::Connect(CompletionOnceCallback callback) {
   SSL_set_connect_state(ssl_.get());
 
   next_handshake_state_ = STATE_HANDSHAKE;
+  std::optional<base::ElapsedTimer> timer;
+  if (base::TimeTicks::IsHighResolution() &&
+      base::ShouldRecordSubsampledMetric(0.001)) {
+    timer.emplace();
+  }
   rv = DoHandshakeLoop(OK);
+  if (timer) {
+    base::UmaHistogramMicrosecondsTimes(
+        "Net.SSLClientSocketImpl.Connect.FirstStepDuration", timer->Elapsed());
+  }
   if (rv == ERR_IO_PENDING) {
     user_connect_callback_ = std::move(callback);
   } else {

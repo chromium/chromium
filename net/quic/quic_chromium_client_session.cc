@@ -28,6 +28,7 @@
 #include "base/no_destructor.h"
 #include "base/numerics/checked_math.h"
 #include "base/observer_list.h"
+#include "base/rand_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_view_util.h"
@@ -36,6 +37,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/tick_clock.h"
 #include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "base/values.h"
 #include "net/base/connection_endpoint_metadata.h"
@@ -1775,7 +1777,17 @@ int QuicChromiumClientSession::CryptoConnect(CompletionOnceCallback callback) {
       break;
   }
 
-  if (!crypto_stream_->CryptoConnect()) {
+  std::optional<base::ElapsedTimer> timer;
+  if (base::TimeTicks::IsHighResolution() &&
+      base::ShouldRecordSubsampledMetric(0.001)) {
+    timer.emplace();
+  }
+  const bool connected = crypto_stream_->CryptoConnect();
+  if (timer) {
+    base::UmaHistogramMicrosecondsTimes(
+        "Net.QuicSession.CryptoConnect.FirstStepDuration", timer->Elapsed());
+  }
+  if (!connected) {
     return ERR_QUIC_HANDSHAKE_FAILED;
   }
 
