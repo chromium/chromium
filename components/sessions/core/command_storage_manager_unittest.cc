@@ -933,6 +933,19 @@ TEST_P(CommandStorageManagerTest, DeleteLastSessionBeforeEncryptorIsReady) {
   }
 }
 
+TEST_P(CommandStorageManagerTest, ConstructWithNullBackendTaskRunner) {
+  TestCommandStorageManagerDelegate delegate;
+  CommandStorageManager manager(GetParam().session_type, path_, &delegate,
+                                os_crypt_async_.get(),
+                                /*backend_task_runner=*/nullptr);
+  CommandStorageManagerTestHelper test_helper(&manager);
+  EXPECT_NE(nullptr, test_helper.GetBackendTaskRunner());
+  manager.AppendRebuildCommand(std::make_unique<SessionCommand>(101, 0));
+  manager.Save();
+  test_helper.RunMessageLoopUntilBackendDone();
+  EXPECT_EQ(0, delegate.error_count());
+}
+
 TEST_P(CommandStorageManagerTest, OnEncryptorReadyDurationRecorded) {
   base::HistogramTester histogram_tester;
   TestCommandStorageManagerDelegate delegate;

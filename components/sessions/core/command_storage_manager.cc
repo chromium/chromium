@@ -216,7 +216,7 @@ CommandStorageManager::CommandStorageManager(
     // If we don't update encrypted files, then we need to delete the stale
     // directory on the background thread. We need to be sure encryption is
     // fully disabled as we need to know the entire folder is extranious.
-    backend_task_runner->PostNonNestableTask(
+    backend_task_runner_->PostNonNestableTask(
         FROM_HERE,
         base::BindOnce(
             [](const base::FilePath encrypted_session_directory) {

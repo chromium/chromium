@@ -55,6 +55,7 @@ class SESSIONS_EXPORT CommandStorageManager {
   // must outlive this.
   //
   // `path` is the base directory into which session files are written.
+  // If `backend_task_runner` is null, CreateDefaultBackendTaskRunner() is used.
   CommandStorageManager(
       SessionType type,
       const base::FilePath& path,
