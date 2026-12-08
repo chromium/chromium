@@ -15,6 +15,7 @@ static_library("browser") {
     "content_settings_info.h",
     "content_settings_observable_provider.cc",
     "content_settings_observable_provider.h",
+    "content_settings_observer.cc",
     "content_settings_observer.h",
     "content_settings_origin_value_map.cc",
     "content_settings_origin_value_map.h",
@@ -114,6 +115,7 @@ source_set("cookie_settings") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "content_settings_observable_provider_unittest.cc",
     "content_settings_policy_provider_unittest.cc",
     "content_settings_pref_provider_unittest.cc",
     "content_settings_pref_unittest.cc",

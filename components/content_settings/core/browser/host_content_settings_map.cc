@@ -978,8 +978,6 @@ void HostContentSettingsMap::OnContentSettingChanged(
   for (content_settings::Observer& observer : observers_) {
     observer.OnContentSettingChanged(primary_pattern, secondary_pattern,
                                      content_type_set);
-    observer.OnContentSettingChanged(primary_pattern, secondary_pattern,
-                                     content_type_set.GetTypeOrDefault());
   }
 }
 
