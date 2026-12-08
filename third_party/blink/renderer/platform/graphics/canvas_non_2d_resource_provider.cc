@@ -427,9 +427,7 @@ void CanvasNon2DResourceProvider::NotifyGpuContextLostTask(
 
 void CanvasNon2DResourceProvider::OnFlushForImage(
     cc::PaintImage::ContentId content_id) {
-  if (cached_snapshot_ &&
-      cached_snapshot_->PaintImageForCurrentFrame().GetContentIdForFrame(0) ==
-          content_id) {
+  if (cached_snapshot_ && cached_content_id_ == content_id) {
     // This handles the case where the cached snapshot is referenced by an
     // ImageBitmap that is being transferred to a worker.
     cached_snapshot_.reset();
