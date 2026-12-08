@@ -214,9 +214,10 @@ class MlKitAiCoreSessionBackendImpl implements AiCoreSessionBackend {
                     promptBuilder.append(piece.getText());
                     break;
                 case InputPiece.Tag.Token:
-                    // TODO(crbug.com/477033510): Handle token markers for conversation structure.
-                    // MLKit Prompt API doesn't support structured Content with roles, so we need
-                    // to determine the best way to represent these tokens.
+                    // ML Kit genai-prompt 1.0.0-beta5 supports structured messages with USER
+                    // and MODEL roles. Keep the existing plain-text format until we map them.
+                    // TODO(crbug.com/477033510): Map Prompt API text and control tokens to
+                    // structured messages.
                     break;
                 case InputPiece.Tag.Bitmap:
                 case InputPiece.Tag.Audio:

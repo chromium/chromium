@@ -18,6 +18,7 @@
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notimplemented.h"
@@ -104,23 +105,37 @@ void BackendSessionImplAndroid::Append(
     mojo::PendingRemote<on_device_model::mojom::ContextClient> client,
     mojo::ReportBadMessageCallback bad_message_callback,
     base::OnceClosure on_complete) {
-  context_input_pieces_.insert(
-      context_input_pieces_.end(),
-      std::make_move_iterator(options->input->pieces.begin()),
-      std::make_move_iterator(options->input->pieces.end()));
-  if (client) {
-    // Bind the context client and signal completion to prevent the caller's
-    // mojo pipe disconnect handler which invokes OnError from firing.
-    // Temporarily pass 0 for tokens_processed which is used for UMA histograms
-    // and context window bookkeeping, neither of which affects model execution
-    // correctness on Android where each Generate call sends the full input
-    // independently.
-    // TODO(crbug.com/477033510): Report actual token count if Android supports
-    // stateful context window for prompt API in the future.
-    mojo::Remote<on_device_model::mojom::ContextClient> context_client(
-        std::move(client));
-    context_client->OnComplete(/*tokens_processed=*/0,
-                               /*execution_duration=*/std::nullopt);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!client) {
+    context_input_pieces_.insert(
+        context_input_pieces_.end(),
+        std::make_move_iterator(options->input->pieces.begin()),
+        std::make_move_iterator(options->input->pieces.end()));
+    std::move(on_complete).Run();
+    return;
+  }
+
+  auto input = std::move(options->input);
+  auto input_to_measure = input.Clone();
+  SizeInTokens(
+      std::move(input_to_measure), std::move(bad_message_callback),
+      base::BindOnce(&BackendSessionImplAndroid::OnAppendSizeInTokensResult,
+                     weak_ptr_, std::move(input),
+                     mojo::Remote<mojom::ContextClient>(std::move(client)),
+                     std::move(on_complete)));
+}
+
+void BackendSessionImplAndroid::OnAppendSizeInTokensResult(
+    on_device_model::mojom::InputPtr input,
+    mojo::Remote<on_device_model::mojom::ContextClient> client,
+    base::OnceClosure on_complete,
+    uint32_t tokens_processed) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (client.is_connected()) {
+    context_input_pieces_.insert(context_input_pieces_.end(),
+                                 std::make_move_iterator(input->pieces.begin()),
+                                 std::make_move_iterator(input->pieces.end()));
+    client->OnComplete(tokens_processed, /*execution_duration=*/std::nullopt);
   }
   std::move(on_complete).Run();
 }
@@ -132,7 +147,11 @@ void BackendSessionImplAndroid::Generate(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!responder_.is_bound()) << "Caller should not call Generate() again "
                                    "before OnComplete() is received.";
+  CHECK(generate_on_complete_.is_null());
   responder_.Bind(std::move(response));
+  response_text_.clear();
+  add_output_tokens_to_context_ = input->add_output_tokens_to_context;
+  generate_on_complete_ = std::move(on_complete);
 
   JNIEnv* env = base::android::AttachCurrentThread();
   // There isn't a generic mojo utility for converting c++ mojo struct to java,
@@ -148,7 +167,6 @@ void BackendSessionImplAndroid::Generate(
       env, java_session_, reinterpret_cast<intptr_t>(this),
       java_generate_options,
       base::android::ToJavaArrayOfObjects(env, java_inputs));
-  std::move(on_complete).Run();
 }
 
 void BackendSessionImplAndroid::SizeInTokens(
@@ -232,6 +250,10 @@ void BackendSessionImplAndroid::OnResponse(const std::string& response) {
 void BackendSessionImplAndroid::OnResponseOnSequence(
     const std::string& response) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!responder_.is_connected()) {
+    return;
+  }
+  response_text_ += response;
   auto chunk = on_device_model::mojom::ResponseChunk::New();
   chunk->text = response;
   responder_->OnResponse(std::move(chunk));
@@ -254,10 +276,41 @@ void BackendSessionImplAndroid::OnCompleteOnSequence(
                     optimization_guide::GetStringNameForModelExecutionFeature(
                         feature_)}),
       generate_result);
+  const bool succeeded = generate_result == GenerateResult::kSuccess;
+  if (succeeded && responder_.is_connected() && !response_text_.empty()) {
+    auto output = on_device_model::mojom::Input::New();
+    output->pieces.push_back(
+        on_device_model::mojom::InputPiece::NewText(response_text_));
+    SizeInTokens(std::move(output), /*bad_message_callback=*/base::DoNothing(),
+                 base::BindOnce(&BackendSessionImplAndroid::FinishGenerate,
+                                weak_ptr_, succeeded));
+    return;
+  }
+  FinishGenerate(succeeded, /*output_token_count=*/0);
+}
+
+void BackendSessionImplAndroid::FinishGenerate(bool succeeded,
+                                               uint32_t output_token_count) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (succeeded && responder_.is_connected() && add_output_tokens_to_context_ &&
+      !response_text_.empty()) {
+    context_input_pieces_.push_back(
+        on_device_model::mojom::InputPiece::NewText(response_text_));
+    context_input_pieces_.push_back(
+        on_device_model::mojom::InputPiece::NewToken(ml::Token::kEnd));
+  }
+
+  auto summary = on_device_model::mojom::ResponseSummary::New();
+  summary->output_token_count = output_token_count;
   // TODO(crbug.com/477033510): Populate `ResponseSummary::execution_duration`
   // once AiCore exposes inference timing on Android.
-  responder_->OnComplete(on_device_model::mojom::ResponseSummary::New());
+  if (responder_.is_connected()) {
+    responder_->OnComplete(std::move(summary));
+  }
   responder_.reset();
+  response_text_.clear();
+  add_output_tokens_to_context_ = false;
+  std::move(generate_on_complete_).Run();
 }
 
 void BackendSessionImplAndroid::OnSizeInTokensResult(uint32_t size) {

@@ -56,6 +56,18 @@ void OnDeviceModelBridgeNativeUnitTestHelper::ResumeOnCompleteCallback() {
       env, java_helper_);
 }
 
+bool OnDeviceModelBridgeNativeUnitTestHelper::HasPendingTokenCount() {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  return Java_OnDeviceModelBridgeNativeUnitTestHelper_hasPendingTokenCount(
+      env, java_helper_);
+}
+
+void OnDeviceModelBridgeNativeUnitTestHelper::ResumeTokenCount() {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  Java_OnDeviceModelBridgeNativeUnitTestHelper_resumeTokenCount(env,
+                                                                java_helper_);
+}
+
 void OnDeviceModelBridgeNativeUnitTestHelper::VerifyDownloaderParams(
     optimization_guide::proto::ModelExecutionFeature feature,
     bool require_persistent_mode) {
@@ -153,6 +165,14 @@ void OnDeviceModelBridgeNativeUnitTestSettings::SetCompleteAsync(
   CHECK(java_settings_);
   JNIEnv* env = base::android::AttachCurrentThread();
   Java_MockAiCoreSettings_setCompleteAsync(env, java_settings_, complete_async);
+}
+
+void OnDeviceModelBridgeNativeUnitTestSettings::SetDelayTokenCount(
+    bool delay_token_count) {
+  CHECK(java_settings_);
+  JNIEnv* env = base::android::AttachCurrentThread();
+  Java_MockAiCoreSettings_setDelayTokenCount(env, java_settings_,
+                                             delay_token_count);
 }
 
 void OnDeviceModelBridgeNativeUnitTestSettings::

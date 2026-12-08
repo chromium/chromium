@@ -24,6 +24,7 @@ class OnDeviceModelBridgeNativeUnitTestSettings {
   void Init(base::android::ScopedJavaGlobalRef<jobject>* java_helper);
   void SetGenerateResult(BackendSessionImplAndroid::GenerateResult result);
   void SetCompleteAsync(bool complete_async);
+  void SetDelayTokenCount(bool delay_token_count);
   void SetSessionCallbackOnDifferentThread(
       bool session_callback_on_different_thread);
   void SetDownloaderCallbackOnDifferentThread(
@@ -64,6 +65,8 @@ class OnDeviceModelBridgeNativeUnitTestHelper {
   OnDeviceModelBridgeNativeUnitTestSettings& settings() { return settings_; }
 
   void ResumeOnCompleteCallback();
+  bool HasPendingTokenCount();
+  void ResumeTokenCount();
 
   void VerifyDownloaderParams(
       optimization_guide::proto::ModelExecutionFeature feature,

@@ -33,6 +33,7 @@ public class OnDeviceModelBridgeNativeUnitTestHelper {
         private boolean mNativeDestroyed;
         // Below are the params received in the generate() call.
         private SessionResponder mResponder;
+        private Runnable mPendingTokenCount;
         private GenerateOptions mGenerateOptions;
         // Below are the params received in the constructor.
         private final ModelExecutionFeature mFeature;
@@ -123,7 +124,10 @@ public class OnDeviceModelBridgeNativeUnitTestHelper {
                     mSettings.mSizeInTokens != 0
                             ? mSettings.mSizeInTokens
                             : inputToString(inputPieces).length();
-            if (mSettings.mSessionCallbackOnDifferentThread) {
+            if (mSettings.mDelayTokenCount) {
+                assert mPendingTokenCount == null;
+                mPendingTokenCount = () -> responder.onSizeInTokensResult(finalTokenSize);
+            } else if (mSettings.mSessionCallbackOnDifferentThread) {
                 new Thread(() -> responder.onSizeInTokensResult(finalTokenSize)).start();
             } else {
                 responder.onSizeInTokensResult(finalTokenSize);
@@ -141,6 +145,17 @@ public class OnDeviceModelBridgeNativeUnitTestHelper {
                 return;
             }
             mResponder.onComplete(mSettings.mGenerateResult);
+        }
+
+        public boolean hasPendingTokenCount() {
+            return mPendingTokenCount != null;
+        }
+
+        public void resumeTokenCount() {
+            Runnable callback = mPendingTokenCount;
+            assert callback != null;
+            mPendingTokenCount = null;
+            callback.run();
         }
     }
 
@@ -335,6 +350,7 @@ public class OnDeviceModelBridgeNativeUnitTestHelper {
         // If true, the session responder's onComplete callback will be called asynchronously
         // through resumeOnCompleteCallback.
         public boolean mCompleteAsync;
+        public boolean mDelayTokenCount;
         // If true, the session responder's callbacks will be called asynchronously through a
         // different thread.
         public boolean mSessionCallbackOnDifferentThread;
@@ -365,6 +381,11 @@ public class OnDeviceModelBridgeNativeUnitTestHelper {
         @CalledByNative
         public void setCompleteAsync(boolean completeAsync) {
             mCompleteAsync = completeAsync;
+        }
+
+        @CalledByNative
+        public void setDelayTokenCount(boolean delayTokenCount) {
+            mDelayTokenCount = delayTokenCount;
         }
 
         @CalledByNative
@@ -469,6 +490,16 @@ public class OnDeviceModelBridgeNativeUnitTestHelper {
     @CalledByNative
     public void resumeOnCompleteCallback() {
         mMockAiCoreFactory.getLastSessionBackend().resumeOnCompleteCallback();
+    }
+
+    @CalledByNative
+    public boolean hasPendingTokenCount() {
+        return mMockAiCoreFactory.getLastSessionBackend().hasPendingTokenCount();
+    }
+
+    @CalledByNative
+    public void resumeTokenCount() {
+        mMockAiCoreFactory.getLastSessionBackend().resumeTokenCount();
     }
 
     @CalledByNative

@@ -36,6 +36,7 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.on_device_model.mojom.GenerateOptions;
 import org.chromium.on_device_model.mojom.InputPiece;
 import org.chromium.on_device_model.mojom.SessionParams;
+import org.chromium.on_device_model.mojom.Token;
 
 import java.util.concurrent.Executor;
 
@@ -73,6 +74,12 @@ public class MlKitAiCoreSessionBackendImplTest {
     private InputPiece createTextInputPiece(String text) {
         InputPiece piece = new InputPiece();
         piece.setText(text);
+        return piece;
+    }
+
+    private InputPiece createTokenInputPiece(int token) {
+        InputPiece piece = new InputPiece();
+        piece.setToken(token);
         return piece;
     }
 
@@ -115,6 +122,40 @@ public class MlKitAiCoreSessionBackendImplTest {
         capturedCallback.onNewText("World!");
 
         assertEquals("Should receive streamed responses", "Hello World!", responder.mResponse);
+    }
+
+    @Test
+    @Feature({"OnDeviceModel"})
+    public void testGenerateAndCountTokens_EndTokenDoesNotInsertNewline() {
+        MlKitAiCoreSessionBackendImpl backend = createBackend();
+        MockSessionResponder responder = new MockSessionResponder();
+        ArgumentCaptor<GenerateContentRequest> generateRequest =
+                ArgumentCaptor.forClass(GenerateContentRequest.class);
+        ArgumentCaptor<GenerateContentRequest> countRequest =
+                ArgumentCaptor.forClass(GenerateContentRequest.class);
+        ListenableFuture<GenerateContentResponse> pendingFuture =
+                com.google.common.util.concurrent.SettableFuture.create();
+        when(mMockGenerativeModelFutures.generateContent(
+                        generateRequest.capture(), any(StreamingCallback.class)))
+                .thenReturn(pendingFuture);
+        when(mMockGenerativeModelFutures.countTokens(countRequest.capture()))
+                .thenReturn(Futures.immediateFuture(null));
+
+        InputPiece[] inputPieces =
+                new InputPiece[] {
+                    createTextInputPiece("First\nresponse"),
+                    createTokenInputPiece(Token.END),
+                    createTokenInputPiece(Token.USER),
+                    createTextInputPiece("Second prompt")
+                };
+        backend.generate(createGenerateOptions(), inputPieces, responder);
+        backend.getSizeInTokens(inputPieces, responder);
+
+        assertEquals(
+                "First\nresponseSecond prompt",
+                generateRequest.getValue().getText().getTextString());
+        assertEquals(
+                "First\nresponseSecond prompt", countRequest.getValue().getText().getTextString());
     }
 
     // ==================== generate() error tests ====================
