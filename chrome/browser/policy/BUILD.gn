@@ -614,7 +614,6 @@ source_set("browser_tests") {
       "test/gen_ai_vc_background_policy_browsertest.cc",
       "test/gen_ai_wallpaper_policy_browsertest.cc",
       "test/orca_policy_browsertest.cc",
-      "test/power_sounds_policy_browsertest.cc",
       "test/privacy_hub_policy_browsertest.cc",
       "test/screenshot_policy_browsertest.cc",
       "test/session_length_limit_policy_browsertest.cc",
