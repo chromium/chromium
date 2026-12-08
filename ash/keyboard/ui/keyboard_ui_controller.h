@@ -42,6 +42,9 @@ class Window;
 namespace ash {
 class KeyboardControllerObserver;
 }
+namespace base {
+class Clock;
+}
 namespace ui {
 class TextInputClient;
 }  // namespace ui
@@ -263,6 +266,7 @@ class KEYBOARD_EXPORT KeyboardUIController
   KeyboardUIState GetStateForTest() const { return model_.state(); }
   ui::InputMethod* GetInputMethodForTest();
   void EnsureCaretInWorkAreaForTest(const gfx::Rect& occluded_bounds_in_screen);
+  void SetClockForTesting(const base::Clock* clock);
 
  private:
   // For access to Observer methods for simulation.
@@ -460,6 +464,7 @@ class KEYBOARD_EXPORT KeyboardUIController
 
   NotificationManager notification_manager_;
 
+  raw_ptr<const base::Clock> clock_;
   base::Time time_of_last_blur_ = base::Time::UnixEpoch();
   bool should_show_on_transient_blur_ = true;
 

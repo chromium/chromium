@@ -81,8 +81,10 @@ source_set("browser_tests") {
   deps = [
     ":keyboard",
     "//ash",
+    "//ash/keyboard/ui",
     "//ash/public/cpp",
     "//base",
+    "//base/test:test_support",
     "//chrome/browser/apps/platform_apps",
     "//chrome/browser/apps/platform_apps:browser_test_support",
     "//chrome/browser/ash/input_method:test_support",

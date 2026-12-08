@@ -25,6 +25,8 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/time/clock.h"
+#include "base/time/default_clock.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "ui/aura/client/aura_constants.h"
@@ -149,7 +151,8 @@ class CallbackAnimationObserver : public ui::ImplicitAnimationObserver {
 
 KeyboardUIController::KeyboardUIController()
     : virtual_keyboard_controller_(
-          std::make_unique<VirtualKeyboardController>(this)) {
+          std::make_unique<VirtualKeyboardController>(this)),
+      clock_(base::DefaultClock::GetInstance()) {
   DCHECK_EQ(g_keyboard_controller, nullptr);
   g_keyboard_controller = this;
 }
@@ -526,7 +529,7 @@ void KeyboardUIController::HideKeyboard(HideReason reason) {
   // the keyboard to come back.
   switch (reason) {
     case HIDE_REASON_SYSTEM_IMPLICIT:
-      time_of_last_blur_ = base::Time::Now();
+      time_of_last_blur_ = clock_->Now();
       break;
 
     case HIDE_REASON_SYSTEM_TEMPORARY:
@@ -818,13 +821,17 @@ void KeyboardUIController::OnTextInputStateChanged(
 
 void KeyboardUIController::ShowKeyboardIfWithinTransientBlurThreshold() {
   if (should_show_on_transient_blur_ &&
-      base::Time::Now() - time_of_last_blur_ < kTransientBlurThreshold) {
+      clock_->Now() - time_of_last_blur_ < kTransientBlurThreshold) {
     ShowKeyboard(false);
   }
 }
 
 void KeyboardUIController::SetShouldShowOnTransientBlur(bool should_show) {
   should_show_on_transient_blur_ = should_show;
+}
+
+void KeyboardUIController::SetClockForTesting(const base::Clock* clock) {
+  clock_ = clock ? clock : base::DefaultClock::GetInstance();
 }
 
 void KeyboardUIController::OnVirtualKeyboardVisibilityChangedIfEnabled(

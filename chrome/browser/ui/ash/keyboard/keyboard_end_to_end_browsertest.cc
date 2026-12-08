@@ -2,12 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "ash/keyboard/ui/keyboard_ui_controller.h"
 #include "ash/keyboard/ui/resources/keyboard_resource_util.h"
 #include "ash/public/cpp/keyboard/keyboard_switches.h"
 #include "base/command_line.h"
 #include "base/files/file.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/simple_test_clock.h"
 #include "chrome/browser/ash/input_method/textinput_test_helper.h"
 #include "chrome/browser/ui/ash/keyboard/chrome_keyboard_controller_client.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -314,16 +318,22 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     KeyboardEndToEndFocusTest,
     TriggerAsyncInputFocusFromUserGestureAfterBlurTimeoutDoesNotShowKeyboard) {
+  base::SimpleTestClock clock;
+  clock.SetNow(base::Time::Now());
+  auto* controller = keyboard::KeyboardUIController::Get();
+  controller->SetClockForTesting(&clock);
+  base::ScopedClosureRunner reset_clock(
+      base::BindOnce(&keyboard::KeyboardUIController::SetClockForTesting,
+                     base::Unretained(controller), nullptr));
+
   ClickElementWithId(web_contents_, "text");
   ASSERT_TRUE(WaitUntilShown());
 
   ClickElementWithId(web_contents_, "blur");
   ASSERT_TRUE(WaitUntilHidden());
 
-  // Wait until the transient blur threshold (3500ms) passes.
-  // TODO(crbug.com/41392988): Find a way to accelerate the clock without
-  // actually waiting in real time.
-  base::PlatformThread::Sleep(base::Milliseconds(3501));
+  // Advance past the transient blur threshold (3500ms).
+  clock.Advance(base::Milliseconds(3501));
 
   ClickElementWithId(web_contents_, "async");
   base::RunLoop().RunUntilIdle();  // Allow async operations to complete.
