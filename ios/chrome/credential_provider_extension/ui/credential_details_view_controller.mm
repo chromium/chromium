@@ -259,7 +259,10 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
   NSDictionary* item = @{UTTypePlainText.identifier : self.clearPassword};
   NSDate* expirationDate =
       [NSDate dateWithTimeIntervalSinceNow:kSecurePasteboardExpiration];
-  NSDictionary* options = @{UIPasteboardOptionExpirationDate : expirationDate};
+  NSDictionary* options = @{
+    UIPasteboardOptionExpirationDate : expirationDate,
+    UIPasteboardOptionLocalOnly : @YES,
+  };
   [[UIPasteboard generalPasteboard] setItems:@[ item ] options:options];
 }
 
