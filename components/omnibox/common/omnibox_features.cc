@@ -706,6 +706,9 @@ BASE_FEATURE(kOmniboxSessionlessVoiceSearch, ENABLED);
 // Kill switch for suppressing status icon during HTTP/HTTPS navigation.
 BASE_FEATURE(kSuppressStatusIconDuringHttpNavigation, ENABLED);
 
+// Kill switch for displaying security-oriented URLs in Omnibox suggestions.
+BASE_FEATURE(kOmniboxSuggestSecureUrls, ENABLED);
+
 // Kill switch for computing and probing alternative navigation matches for
 // intranet redirects on Android.
 BASE_FEATURE(kOmniboxAndroidIntranetRedirect, ENABLED);
@@ -766,6 +769,7 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kOmniboxAimOpenInNewTab,
       &kOmniboxSessionlessVoiceSearch,
       &kSuppressStatusIconDuringHttpNavigation,
+      &kOmniboxSuggestSecureUrls,
       &kZeroSuggestPrefetchOnPageLoadAndTabSwitch,
       &kAndroidTabSearchCloseTabButton,
       &kOmniboxVoicePlateIntent,
