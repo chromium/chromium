@@ -82,11 +82,11 @@ bool IsResourceBundleLocale(const LanguageTag& locale) {
 std::u16string GetDisplayNameForLocaleInternal(
     const base::i18n::LanguageTag& locale,
     const base::i18n::LanguageTag& display_locale) {
-  if (locale.tag_string() == "zh-TW") {
+  if (locale == GetKnownLanguageTag("zh-TW")) {
     return GetDisplayNameForLocaleInternal(GetKnownLanguageTag("zh-Hant"),
                                            display_locale);
   }
-  if (locale.tag_string() == "zh-CN") {
+  if (locale == GetKnownLanguageTag("zh-CN")) {
     return GetDisplayNameForLocaleInternal(GetKnownLanguageTag("zh-Hans"),
                                            display_locale);
   }
