@@ -10,11 +10,17 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/process/process.h"
+#include "base/task/bind_post_task.h"
 #include "base/trace_event/trace_event.h"
 #include "content/browser/bad_message.h"
 #include "content/browser/browser_main_loop.h"
+#include "content/browser/permissions/permission_util.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/permission_controller.h"
+#include "content/public/browser/permission_descriptor_util.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "media/midi/message_util.h"
 #include "media/midi/midi_message_queue.h"
@@ -45,6 +51,95 @@ using midi::kSysExByte;
 using midi::mojom::PortState;
 using midi::mojom::Result;
 
+// Follows the permissions of the document that requested the session on the
+// UI thread, and reports the ones it loses to the MidiHost.
+class MidiHost::PermissionObserver {
+ public:
+  using RevokedCallback = base::RepeatingCallback<void(bool midi, bool sysex)>;
+
+  // `observe_midi` and `observe_sysex` select the permissions granted when the
+  // session was requested.
+  PermissionObserver(WeakDocumentPtr document,
+                     bool observe_midi,
+                     bool observe_sysex,
+                     RevokedCallback revoked_callback)
+      : document_(std::move(document)),
+        observe_midi_(observe_midi),
+        observe_sysex_(observe_sysex),
+        revoked_callback_(std::move(revoked_callback)) {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+    // Check before subscribing so an already-revoked session does not register
+    // subscriptions.
+    if (CheckPermissions()) {
+      return;
+    }
+    RenderFrameHost* render_frame_host = document_.AsRenderFrameHostIfValid();
+    if (PermissionController* controller = GetController(render_frame_host)) {
+      // The MIDI status can follow the SysEx setting without a MIDI
+      // notification, so any change re-checks both permissions.
+      for (auto type :
+           {blink::PermissionType::MIDI, blink::PermissionType::MIDI_SYSEX}) {
+        subscriptions_.push_back(controller->SubscribeToPermissionResultChange(
+            PermissionDescriptorUtil::
+                CreatePermissionDescriptorForPermissionType(type),
+            /*render_process_host=*/nullptr, render_frame_host,
+            PermissionUtil::GetLastCommittedOriginAsURL(render_frame_host),
+            /*should_include_device_status=*/false,
+            base::IgnoreArgs<PermissionResult>(base::BindRepeating(
+                base::IgnoreResult(&PermissionObserver::CheckPermissions),
+                weak_factory_.GetWeakPtr()))));
+      }
+    }
+  }
+
+ private:
+  static PermissionController* GetController(
+      RenderFrameHost* render_frame_host) {
+    return render_frame_host ? render_frame_host->GetBrowserContext()
+                                   ->GetPermissionController()
+                             : nullptr;
+  }
+
+  // A document that is gone no longer holds any permission.
+  static bool IsGranted(RenderFrameHost* render_frame_host,
+                        blink::PermissionType type) {
+    PermissionController* controller = GetController(render_frame_host);
+    return controller &&
+           controller->GetPermissionStatusForCurrentDocument(
+               PermissionDescriptorUtil::
+                   CreatePermissionDescriptorForPermissionType(type),
+               render_frame_host) == blink::mojom::PermissionStatus::GRANTED;
+  }
+
+  // Returns true if the MIDI permission is revoked.
+  bool CheckPermissions() {
+    RenderFrameHost* render_frame_host = document_.AsRenderFrameHostIfValid();
+    const bool midi_granted =
+        IsGranted(render_frame_host, blink::PermissionType::MIDI);
+    const bool sysex_granted =
+        IsGranted(render_frame_host, blink::PermissionType::MIDI_SYSEX);
+    // MIDI access that only came with SysEx ends once neither is granted.
+    const bool revoke_midi = !midi_granted && (observe_midi_ || !sysex_granted);
+    const bool revoke_sysex = observe_sysex_ && !sysex_granted;
+    if (revoke_midi) {
+      subscriptions_.clear();
+    }
+    // The host ignores repeated reports.
+    if (revoke_midi || revoke_sysex) {
+      revoked_callback_.Run(revoke_midi, revoke_sysex);
+    }
+    return revoke_midi;
+  }
+
+  const WeakDocumentPtr document_;
+  const bool observe_midi_;
+  const bool observe_sysex_;
+  const RevokedCallback revoked_callback_;
+  std::vector<std::unique_ptr<PermissionController::PermissionSubscription>>
+      subscriptions_;
+  base::WeakPtrFactory<PermissionObserver> weak_factory_{this};
+};
+
 MidiHost::MidiHost(ChildProcessId renderer_process_id,
                    midi::MidiService* midi_service)
     : renderer_process_id_(renderer_process_id),
@@ -67,12 +162,76 @@ MidiHost::~MidiHost() {
 // static
 void MidiHost::BindReceiver(
     ChildProcessId render_process_id,
+    WeakDocumentPtr document,
+    blink::mojom::PermissionStatus midi_status,
+    blink::mojom::PermissionStatus midi_sysex_status,
     midi::MidiService* midi_service,
     mojo::PendingReceiver<midi::mojom::MidiSessionProvider> receiver) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M160);
-  mojo::MakeSelfOwnedReceiver(
-      base::WrapUnique(new MidiHost(render_process_id, midi_service)),
-      std::move(receiver));
+  auto host = base::WrapUnique(new MidiHost(render_process_id, midi_service));
+  host->ObservePermissions(std::move(document), midi_status, midi_sysex_status);
+  mojo::MakeSelfOwnedReceiver(std::move(host), std::move(receiver));
+}
+
+void MidiHost::ObservePermissions(
+    WeakDocumentPtr document,
+    blink::mojom::PermissionStatus midi_status,
+    blink::mojom::PermissionStatus midi_sysex_status) {
+  CHECK_CURRENTLY_ON(BrowserThread::IO);
+  using blink::mojom::PermissionStatus;
+  const bool observe_midi = midi_status == PermissionStatus::GRANTED;
+  const bool observe_sysex = midi_sysex_status == PermissionStatus::GRANTED;
+  // Without kBlockMidiByDefault, an embedder (such as Android WebView) may
+  // grant access on request while still reporting ASK, so only DENIED blocks
+  // the session at bind time and only GRANTED statuses are observed for later
+  // changes.
+  const bool block_unless_granted =
+      base::FeatureList::IsEnabled(blink::features::kBlockMidiByDefault);
+  // The SysEx permission implies the MIDI permission.
+  midi_permission_revoked_ =
+      !observe_midi && !observe_sysex &&
+      (block_unless_granted || midi_status == PermissionStatus::DENIED);
+  midi_sysex_permission_revoked_ =
+      !observe_sysex &&
+      (block_unless_granted || midi_sysex_status == PermissionStatus::DENIED);
+  if (observe_midi || observe_sysex) {
+    permission_observer_.emplace(
+        GetUIThreadTaskRunner({}), std::move(document), observe_midi,
+        observe_sysex,
+        base::BindPostTask(
+            GetIOThreadTaskRunner({}),
+            base::BindRepeating(&MidiHost::OnPermissionRevoked,
+                                weak_ptr_factory_.GetWeakPtr())));
+  }
+}
+
+void MidiHost::OnPermissionRevoked(bool midi, bool sysex) {
+  CHECK_CURRENTLY_ON(BrowserThread::IO);
+  if (sysex) {
+    midi_sysex_permission_revoked_ = true;
+  }
+  if (!midi) {
+    return;
+  }
+  midi_permission_revoked_ = true;
+  permission_observer_.Reset();
+  if (!midi_client_) {
+    // No session was started, or the page already ended it.
+    return;
+  }
+  if (pending_session_receiver_) {
+    // Without a started session, closing both pipes rejects the request.
+    pending_session_receiver_.reset();
+    EndSession();
+    return;
+  }
+  // The page expects the client pipe to stay open once the session started,
+  // so only leave the MIDI service, as after Detach(), and close the session.
+  if (midi_service_) {
+    midi_service_->EndSession(this);
+    midi_service_ = nullptr;
+  }
+  midi_session_.reset();
 }
 
 void MidiHost::CompleteStartSession(Result result) {
@@ -112,6 +271,11 @@ void MidiHost::ReceiveMidiData(uint32_t port,
                                base::TimeTicks timestamp) {
   TRACE_EVENT0("midi", "MidiHost::ReceiveMidiData");
 
+  // Drop all input once the document has lost the MIDI permission.
+  if (midi_permission_revoked_) {
+    return;
+  }
+
   base::AutoLock auto_lock(messages_queues_lock_);
   if (received_messages_queues_.size() <= port) {
     return;
@@ -150,6 +314,9 @@ void MidiHost::ReceiveMidiData(uint32_t port,
     // doesn't have a permission to receive it. Don't kill the renderer as
     // SendData() does.
     if (message[0] == kSysExByte) {
+      if (midi_sysex_permission_revoked_) {
+        continue;
+      }
       if (!has_midi_sysex_permission_) {
         // TODO(crbug.com/40637524): This should check permission with the Frame
         // and not the Process.
@@ -204,6 +371,12 @@ void MidiHost::StartSession(
                                     bad_message::MH_MULTIPLE_MIDI_SESSIONS);
     return;
   }
+
+  // Dropping the pipes lets the page reject the request.
+  if (midi_permission_revoked_) {
+    return;
+  }
+
   pending_session_receiver_ = std::move(session_receiver);
   midi_client_.Bind(std::move(client));
   midi_client_.set_disconnect_handler(
@@ -260,6 +433,12 @@ void MidiHost::SendData(uint32_t port,
     }
   }
 
+  // The page is not told about permission changes, so drop such data quietly.
+  if (midi_permission_revoked_ || (midi_sysex_permission_revoked_ &&
+                                   std::ranges::contains(data, kSysExByte))) {
+    return;
+  }
+
   if (!IsValidWebMIDIData(data)) {
     return;
   }
@@ -288,10 +467,15 @@ void MidiHost::CallClient(Method method, Params... params) {
                                   std::move(params)...));
     return;
   }
+  // The session may have ended, or lost the MIDI permission, in the meantime.
+  if (!midi_client_ || midi_permission_revoked_) {
+    return;
+  }
   (midi_client_.get()->*method)(std::move(params)...);
 }
 
 void MidiHost::EndSession() {
+  permission_observer_.Reset();
   if (midi_service_) {
     midi_service_->EndSession(this);
   }

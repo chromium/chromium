@@ -1037,9 +1037,10 @@ void BindMidiSessionProvider(
   auto midi_descriptor =
       PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
           blink::PermissionType::MIDI);
-  if (permission_controller->GetPermissionStatusForCurrentDocument(
-          midi_descriptor, host) ==
-      blink::mojom::PermissionStatus::GRANTED) {
+  const blink::mojom::PermissionStatus midi_status =
+      permission_controller->GetPermissionStatusForCurrentDocument(
+          midi_descriptor, host);
+  if (midi_status == blink::mojom::PermissionStatus::GRANTED) {
     ChildProcessSecurityPolicyImpl::GetInstance()->GrantSendMidiMessage(
         host->GetProcess()->GetID().GetUnsafeValue());
   }
@@ -1047,9 +1048,10 @@ void BindMidiSessionProvider(
   auto midi_sysex_descriptor =
       PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
           blink::PermissionType::MIDI_SYSEX);
-  if (permission_controller->GetPermissionStatusForCurrentDocument(
-          midi_sysex_descriptor, host) ==
-      blink::mojom::PermissionStatus::GRANTED) {
+  const blink::mojom::PermissionStatus midi_sysex_status =
+      permission_controller->GetPermissionStatusForCurrentDocument(
+          midi_sysex_descriptor, host);
+  if (midi_sysex_status == blink::mojom::PermissionStatus::GRANTED) {
     ChildProcessSecurityPolicyImpl::GetInstance()->GrantSendMidiSysExMessage(
         host->GetProcess()->GetID().GetUnsafeValue());
   }
@@ -1058,6 +1060,8 @@ void BindMidiSessionProvider(
     GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,
         base::BindOnce(&MidiHost::BindReceiver, host->GetProcess()->GetID(),
+                       host->GetWeakDocumentPtr(), midi_status,
+                       midi_sysex_status,
                        BrowserMainLoop::GetInstance()->midi_service(),
                        std::move(receiver)));
   }

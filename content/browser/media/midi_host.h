@@ -8,16 +8,19 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <atomic>
 #include <memory>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
+#include "base/threading/sequence_bound.h"
 #include "base/tuple.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/common/child_process_id.h"
 #include "media/midi/midi_manager.h"
 #include "media/midi/midi_service.mojom.h"
@@ -25,6 +28,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 
 namespace midi {
 class MidiService;
@@ -44,8 +48,13 @@ class CONTENT_EXPORT MidiHost : public midi::MidiManagerClient,
 
   // Creates an instance of MidiHost and binds |receiver| to the instance using
   // a self owned receiver. Should be called on the IO thread.
+  // `midi_status` and `midi_sysex_status` are the statuses of `document` at
+  // bind time. The session follows their later changes.
   static void BindReceiver(
       ChildProcessId render_process_id,
+      WeakDocumentPtr document,
+      blink::mojom::PermissionStatus midi_status,
+      blink::mojom::PermissionStatus midi_sysex_status,
       midi::MidiService* midi_service,
       mojo::PendingReceiver<midi::mojom::MidiSessionProvider> receiver);
 
@@ -80,7 +89,19 @@ class CONTENT_EXPORT MidiHost : public midi::MidiManagerClient,
     has_midi_permission_ = value;
   }
 
+  // Applies the permission statuses of `document` to this session and starts
+  // following their changes on the UI thread. Called on the IO thread.
+  void ObservePermissions(WeakDocumentPtr document,
+                          blink::mojom::PermissionStatus midi_status,
+                          blink::mojom::PermissionStatus midi_sysex_status);
+
  private:
+  class PermissionObserver;
+
+  // Called on the IO thread when the document loses a permission. The session
+  // stays restricted, so the page has to request access again.
+  void OnPermissionRevoked(bool midi, bool sysex);
+
   // Use this to call methods on |midi_client_|. It makes sure that midi_client_
   // is only accessed on the IO thread.
   template <typename Method, typename... Params>
@@ -96,6 +117,11 @@ class CONTENT_EXPORT MidiHost : public midi::MidiManagerClient,
   // Represents if the renderer has a permission to send/receive MIDI SysEX
   // messages.
   bool has_midi_sysex_permission_;
+
+  // Set on the IO thread when the document does not hold, or no longer holds,
+  // the MIDI or the MIDI SysEx permission. Read on any thread.
+  std::atomic<bool> midi_permission_revoked_{false};
+  std::atomic<bool> midi_sysex_permission_revoked_{false};
 
   // |midi_service_| manages a MidiManager instance that talks to
   // platform-specific MIDI APIs.  It can be nullptr after detached.
@@ -135,6 +161,9 @@ class CONTENT_EXPORT MidiHost : public midi::MidiManagerClient,
   // Bound on the IO thread and should only be called there. Use CallClient to
   // call midi::mojom::MidiSessionClient methods.
   mojo::Remote<midi::mojom::MidiSessionClient> midi_client_;
+
+  // Follows the permissions of the document on the UI thread.
+  base::SequenceBound<PermissionObserver> permission_observer_;
 
   // WeakPtr factory for CallClient callbacks.
   base::WeakPtrFactory<MidiHost> weak_ptr_factory_{this};
