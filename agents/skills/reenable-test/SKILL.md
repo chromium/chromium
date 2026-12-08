@@ -38,11 +38,11 @@ disabled and where it failed:
      failure mode (LSan leak, TSan race, timeout, crash, or assertion failure)
      and affected platforms/configurations (Windows, macOS, Linux, ChromeOS
      ASan/LSan, Android).
-   - Check recent CI test history using the `luci-test-results` skill
-     ([SKILL.md](../../../third_party/depot_tools/agents/skills/luci-test-results/SKILL.md)):
+   - Check recent CI test history using the `luci` skill
+     ([SKILL.md](../../../third_party/depot_tools/agents/skills/luci/SKILL.md)):
      ```sh
-     vpython3 third_party/depot_tools/agents/skills/luci-test-results/scripts/test_history.py \
-       --test-substring '<TestSuite#TestName>' --bucket ci
+     luci analysis test-history -project=chromium -subrealm=ci \
+       -test-substring='<TestSuite#TestName>'
      ```
 
 ## Step 2: Red-Green TDD Reproduction & Root-Cause Fix
@@ -201,11 +201,11 @@ Execute this step only after confirming the CL has landed on `main` and CI
 builders have cycled:
 
 1. **Query Post-Submit CI History**:
-   - Run `test_history.py` from `luci-test-results` scoped to `ci` (which also
-     prints the canonical `<FULL_RESULTDB_TEST_ID>`):
+   - Run `luci analysis test-history` scoped to `ci` using the `luci` skill
+     (which also prints the canonical `<FULL_RESULTDB_TEST_ID>`):
      ```sh
-     vpython3 third_party/depot_tools/agents/skills/luci-test-results/scripts/test_history.py \
-       --test-substring '<TestSuite#TestName>' --bucket ci
+     luci analysis test-history -project=chromium -subrealm=ci \
+       -test-substring='<TestSuite#TestName>'
      ```
    - For aggregate post-submit pass/flake counts since the landing date
      (`<YYYY-MM-DD>`), query `luci.analysis.v1.TestHistory.QueryStats`:
