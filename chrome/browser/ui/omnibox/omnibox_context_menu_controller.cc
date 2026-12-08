@@ -207,29 +207,53 @@ bool IsThinkingModel(omnibox::ModelKey model) {
          model == omnibox::ModelMode::MODEL_MODE_GEMINI_PRO_NO_GEN_UI;
 }
 
-ui::ImageModel GetPtmToolImageModel() {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+struct ThemedPngIcon {
+  int light_id;
+  int dark_id;
+};
+
+constexpr std::optional<ThemedPngIcon> GetThemedPngIcon(
+    omnibox::IconResourceIds icon_id) {
+  switch (icon_id) {
+    case omnibox::IconResourceIds::PTM_TOOL:
+      return ThemedPngIcon{
+          .light_id = IDR_SEARCHBOX_ICONS_PTM_TOOL_LIGHT_32_PNG,
+          .dark_id = IDR_SEARCHBOX_ICONS_PTM_TOOL_DARK_32_PNG,
+      };
+    default:
+      return std::nullopt;
+  }
+}
+
+// Builds a 16-DIP menu icon for `IconResourceIds` backed by full-color 32px
+// (2x) light/dark PNG pairs, selecting the variant from `kColorMenuBackground`.
+ui::ImageModel GetThemedPngMenuIcon(omnibox::IconResourceIds icon_id) {
+  const std::optional<ThemedPngIcon> icon = GetThemedPngIcon(icon_id);
+  CHECK(icon);
   return ui::ImageModel::FromImageGenerator(
-      base::BindRepeating([](const ui::ColorProvider* color_provider) {
-        CHECK(color_provider);
-        const bool is_dark = color_utils::IsDark(
-            color_provider->GetColor(ui::kColorMenuBackground));
-        const int resource_id = is_dark
-                                    ? IDR_SEARCHBOX_ICONS_PTM_TOOL_DARK_32_PNG
-                                    : IDR_SEARCHBOX_ICONS_PTM_TOOL_LIGHT_32_PNG;
-        // Tag the 32px asset as 2x so Views treats it as 16 DIP.
-        return gfx::ImageSkia(
-            gfx::ImageSkiaRep(ui::ResourceBundle::GetSharedInstance()
-                                  .GetImageNamed(resource_id)
-                                  .AsBitmap(),
-                              2.0f));
-      }),
+      base::BindRepeating(
+          [](ThemedPngIcon icon, const ui::ColorProvider* color_provider) {
+            CHECK(color_provider);
+            const bool is_dark = color_utils::IsDark(
+                color_provider->GetColor(ui::kColorMenuBackground));
+            const int resource_id = is_dark ? icon.dark_id : icon.light_id;
+            // Tag the 32px asset as 2x so Views treats it as 16 DIP.
+            return gfx::ImageSkia(
+                gfx::ImageSkiaRep(ui::ResourceBundle::GetSharedInstance()
+                                      .GetImageNamed(resource_id)
+                                      .AsBitmap(),
+                                  2.0f));
+          },
+          *icon),
       gfx::Size(ui::SimpleMenuModel::kDefaultIconSize,
                 ui::SimpleMenuModel::kDefaultIconSize));
-#else
-  return ui::ImageModel();
-#endif
 }
+#else
+ui::ImageModel GetThemedPngMenuIcon(omnibox::IconResourceIds icon_id) {
+  return ui::ImageModel();
+}
+#endif
 
 // Helper to resolve an IconResourceIds to its corresponding ImageModel.
 // LINT.IfChange(SearchboxConfigIcons)
@@ -291,7 +315,7 @@ std::optional<ui::ImageModel> GetImageModelForIconResourceId(
           kImageCreateIcon, ui::kColorMenuIcon,
           ui::SimpleMenuModel::kDefaultIconSize);
     case omnibox::IconResourceIds::PTM_TOOL:
-      return GetPtmToolImageModel();
+      return GetThemedPngMenuIcon(icon_id);
     default:
       return std::nullopt;
   }
