@@ -104,7 +104,7 @@ scoped_refptr<V4L2Queue> V4L2Device::GetQueue(enum v4l2_buf_type type) {
   // and allocate them accordingly. This will do for now though.
   auto it = queues_.find(type);
   if (it != queues_.end())
-    return scoped_refptr<V4L2Queue>(it->second);
+    return scoped_refptr<V4L2Queue>(it->second.get());
 
   scoped_refptr<V4L2Queue> queue = V4L2QueueFactory::CreateQueue(
       this, type, base::BindOnce(&V4L2Device::OnQueueDestroyed, this, type));

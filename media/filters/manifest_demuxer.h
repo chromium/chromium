@@ -347,7 +347,7 @@ class MEDIA_EXPORT ManifestDemuxer : public Demuxer, ManifestDemuxerEngineHost {
   // can be used to set the current media time. ChunkDemuxer's streams live
   // forever due to the use of raw pointers in the pipeline, so these must
   // also live for the duration of `this` lifetime.
-  base::flat_map<DemuxerStream*, std::unique_ptr<ManifestDemuxerStream>>
+  base::flat_map<raw_ptr<DemuxerStream>, std::unique_ptr<ManifestDemuxerStream>>
       streams_;
 
   // Flags for the two part asynchronous initialization process.

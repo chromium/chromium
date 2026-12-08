@@ -41,9 +41,10 @@ void AecdumpRecordingManager::EnableDebugRecording(
   create_file_callback_ = std::move(create_file_callback);
 
   for (const auto& [source, id] : aecdump_recording_sources_) {
-    create_file_callback_.Run(
-        id, /*reply_callback=*/base::BindOnce(
-            &StartRecordingIfValidPointer, weak_factory_.GetWeakPtr(), source));
+    create_file_callback_.Run(id,
+                              /*reply_callback=*/base::BindOnce(
+                                  &StartRecordingIfValidPointer,
+                                  weak_factory_.GetWeakPtr(), source.get()));
   }
 }
 

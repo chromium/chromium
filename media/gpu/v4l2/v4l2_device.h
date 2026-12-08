@@ -277,7 +277,7 @@ class MEDIA_GPU_EXPORT V4L2Device
   base::ScopedFD device_poll_interrupt_fd_;
 
   // Associates a v4l2_buf_type to its queue.
-  base::flat_map<enum v4l2_buf_type, V4L2Queue*> queues_;
+  base::flat_map<enum v4l2_buf_type, raw_ptr<V4L2Queue>> queues_;
 
   // Callback to use for allocating secure buffers.
   AllocateSecureBufferAsCallback secure_allocate_cb_;

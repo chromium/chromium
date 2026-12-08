@@ -90,12 +90,13 @@ class MEDIA_EXPORT AudioOutputDispatcherImpl
   base::DelayTimer close_timer_;
 
   using AudioStreamMap =
-      base::flat_map<AudioOutputProxy*,
+      base::flat_map<raw_ptr<AudioOutputProxy>,
                      raw_ptr<AudioOutputStream, DanglingUntriaged>>;
   AudioStreamMap proxy_to_physical_map_;
 
   using AudioLogMap =
-      base::flat_map<AudioOutputStream*, std::unique_ptr<media::AudioLog>>;
+      base::flat_map<raw_ptr<AudioOutputStream, DanglingUntriaged>,
+                     std::unique_ptr<media::AudioLog>>;
   AudioLogMap audio_logs_;
   int audio_stream_id_;
 

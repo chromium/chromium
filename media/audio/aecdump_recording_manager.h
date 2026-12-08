@@ -9,6 +9,7 @@
 
 #include "base/files/file.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "media/base/media_export.h"
 
@@ -84,7 +85,8 @@ class MEDIA_EXPORT AecdumpRecordingManager {
   scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
 
   // Recorders, one per source. Maps pointer to source id.
-  std::map<AecdumpRecordingSource*, uint32_t> aecdump_recording_sources_;
+  std::map<raw_ptr<AecdumpRecordingSource>, uint32_t>
+      aecdump_recording_sources_;
 
   // Callback for creating aecdump files. When this is not null, debug
   // recording is enabled.

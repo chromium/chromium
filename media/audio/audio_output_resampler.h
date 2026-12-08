@@ -6,6 +6,7 @@
 #define MEDIA_AUDIO_AUDIO_OUTPUT_RESAMPLER_H_
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "media/audio/audio_debug_recording_helper.h"
@@ -61,8 +62,8 @@ class MEDIA_EXPORT AudioOutputResampler : public AudioOutputDispatcher {
   void CloseAllIdleStreams() override;
 
  private:
-  using CallbackMap =
-      base::flat_map<AudioOutputProxy*, std::unique_ptr<OnMoreDataConverter>>;
+  using CallbackMap = base::flat_map<raw_ptr<AudioOutputProxy>,
+                                     std::unique_ptr<OnMoreDataConverter>>;
 
   // Used to reinitialize |dispatcher_| upon timeout if there are no open
   // streams.
