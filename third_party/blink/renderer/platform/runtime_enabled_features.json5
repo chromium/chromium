@@ -2160,7 +2160,7 @@
     },
     {
       name: "CSSPropertyDescriptorsOptional",
-      status: "test",
+      status: "experimental",
     },
     {
       // Allows @property to register a custom property without a descriptor block.
