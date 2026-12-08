@@ -133,7 +133,8 @@ ScriptContext::ScriptContext(const v8::Local<v8::Context>& v8_context,
                              std::optional<int> blink_isolated_world_id,
                              mojom::ContextType context_type,
                              const Extension* effective_extension,
-                             mojom::ContextType effective_context_type)
+                             mojom::ContextType effective_context_type,
+                             bool is_main_world)
     : is_valid_(true),
       v8_context_(v8::Isolate::GetCurrent(), v8_context),
       web_frame_(web_frame),
@@ -146,7 +147,8 @@ ScriptContext::ScriptContext(const v8::Local<v8::Context>& v8_context,
       context_id_(base::UnguessableToken::Create()),
       isolate_(v8::Isolate::GetCurrent()),
       safe_builtins_(this),
-      service_worker_version_id_(blink::mojom::kInvalidServiceWorkerVersionId) {
+      service_worker_version_id_(blink::mojom::kInvalidServiceWorkerVersionId),
+      is_main_world_(is_main_world) {
   VLOG(1) << "Created context:\n" << GetDebugString();
   v8_context_.AnnotateStrongRetainer("extensions::ScriptContext::v8_context_");
   if (web_frame_)
@@ -185,6 +187,27 @@ void ScriptContext::SetModuleSystem(
     std::unique_ptr<ModuleSystem> module_system) {
   module_system_ = std::move(module_system);
   module_system_->Initialize();
+}
+
+void ScriptContext::UpdateForReusedWindow(
+    const mojom::HostID& host_id,
+    mojom::ContextType context_type,
+    mojom::ContextType effective_context_type) {
+  DCHECK(thread_checker_.CalledOnValidThread());
+  CHECK(is_valid_);
+  CHECK(is_main_world_);
+  CHECK(web_frame_);
+  // Only invoked for Controlled Frame-capable `blink::IsIsolatedContext()`
+  // frames, whose main world never hosts an extension or hosted app.
+  CHECK(!extension_);
+  CHECK(!effective_extension_);
+  CHECK(url_.is_empty() || url_.IsAboutBlank());
+
+  host_id_ = host_id;
+  context_type_ = context_type;
+  effective_context_type_ = effective_context_type;
+  content_capabilities_.clear();
+  url_ = GetAccessCheckedFrameURL(web_frame_);
 }
 
 void ScriptContext::Invalidate() {

@@ -107,7 +107,8 @@ class DefaultExceptionHandler : public ModuleSystem::ExceptionHandler {
     v8::HandleScope handle_scope(context_->isolate());
     std::string stack_trace = "<stack trace unavailable>";
     v8::Local<v8::Value> v8_stack_trace;
-    if (try_catch.StackTrace(context_->v8_context()).ToLocal(&v8_stack_trace)) {
+    if (context_->is_valid() &&
+        try_catch.StackTrace(context_->v8_context()).ToLocal(&v8_stack_trace)) {
       v8::String::Utf8Value stack_value(context_->isolate(), v8_stack_trace);
       if (*stack_value)
         stack_trace.assign(*stack_value, stack_value.length());
@@ -179,7 +180,8 @@ std::string ModuleSystem::ExceptionHandler::CreateExceptionString(
   }
 
   int line_number = 0;
-  if (context_) {  // |context_| can be null in unittests.
+  if (context_ &&
+      context_->is_valid()) {  // |context_| can be null in unittests.
     auto maybe = message->GetLineNumber(context_->v8_context());
     line_number = maybe.IsJust() ? maybe.FromJust() : 0;
   }

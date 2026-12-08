@@ -10,8 +10,10 @@
 #include "base/auto_reset.h"
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/strings/string_util.h"
 #include "base/timer/elapsed_timer.h"
+#include "base/unguessable_token.h"
 #include "content/public/renderer/render_frame.h"
 #include "extensions/common/api/messaging/message.h"
 #include "extensions/common/api/messaging/port_id.h"
@@ -24,6 +26,7 @@
 #include "extensions/renderer/dispatcher.h"
 #include "extensions/renderer/ipc_message_sender.h"
 #include "extensions/renderer/native_extension_bindings_system.h"
+#include "extensions/renderer/renderer_frame_context_data.h"
 #include "extensions/renderer/script_context.h"
 #include "extensions/renderer/script_context_set.h"
 #include "extensions/renderer/script_injection_manager.h"
@@ -394,6 +397,56 @@ void ExtensionFrameHelper::ReadyToCommitNavigation(
   has_started_first_navigation_ = true;
 
   if (!delayed_main_world_script_initialization_) {
+    // If the main-world ScriptContext was created on the initial empty
+    // `about:blank` document while `IsRequestingNavigation()` was false (so
+    // initialization was not delayed), and Blink reused that LocalDOMWindow and
+    // v8::Context for a Controlled Frame-capable document commit without firing
+    // WillReleaseScriptContext(), reclassify the existing ScriptContext now and
+    // defer GuestView module initialization to RunScriptsAtDocumentStart() so
+    // author accessors on the reused window cannot detach the frame during
+    // commit.
+    if (web_frame->GetDocument().IsNull()) {
+      return;
+    }
+    const GURL url(web_frame->GetDocument().Url());
+    if (url.is_empty() || url.IsAboutBlank() || url.IsAboutSrcdoc() ||
+        !RendererFrameContextData(web_frame).HasControlledFrameCapability()) {
+      return;
+    }
+    ScriptContext* reused_context =
+        extension_dispatcher_->script_context_set()
+            .GetExistingMainWorldContextForFrame(web_frame);
+    if (!reused_context || (!reused_context->url().is_empty() &&
+                            !reused_context->url().IsAboutBlank())) {
+      return;
+    }
+
+    base::WeakPtr<ExtensionFrameHelper> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
+    {
+      ScriptContext::ScopedFrameDocumentLoader scoped_document_loader(
+          web_frame, document_loader);
+      extension_dispatcher_->UpdateScriptContextForReusedWindow(reused_context);
+    }
+    // Updating classification is pure C++ and must never execute script or
+    // invalidate the frame.
+    CHECK(weak_this);
+    // ScheduleAtDocumentStart() unconditionally queues into
+    // `document_element_created_callbacks_` (never runs synchronously, even
+    // though `did_create_current_document_element_` is still true until
+    // DidCreateNewDocument() runs immediately after ReadyToCommitNavigation()),
+    // so this always waits for the committed document's
+    // RunScriptsAtDocumentStart().
+    ScheduleAtDocumentStart(base::BindOnce(
+        [](base::WeakPtr<ExtensionFrameHelper> helper,
+           base::UnguessableToken context_id) {
+          if (!helper) {
+            return;
+          }
+          helper->extension_dispatcher_->RunDeferredModulesForReusedWindow(
+              helper->render_frame()->GetWebFrame(), context_id);
+        },
+        weak_this, reused_context->context_id()));
     return;
   }
 

@@ -63,6 +63,11 @@ class ScriptContextSet : public ScriptContextSetIterable {
                           int32_t world_id,
                           bool is_webview);
 
+  // Re-classifies an existing initial empty `about:blank` ScriptContext when
+  // Blink reuses its LocalDOMWindow and v8::Context for a Controlled
+  // Frame-capable `isolated-app://` document commit.
+  void UpdateForReusedWindow(ScriptContext* context, bool is_webview);
+
   // If the specified context is contained in this set, remove it, then delete
   // it asynchronously. After this call returns the context object will still
   // be valid, but its frame() pointer will be cleared.
@@ -94,6 +99,12 @@ class ScriptContextSet : public ScriptContextSetIterable {
   static ScriptContext* GetMainWorldContextForFrame(
       content::RenderFrame* render_frame);
 
+  // Returns an already-registered main-world ScriptContext for `frame` without
+  // forcing V8 context creation (unlike `GetMainWorldContextForFrame()`, which
+  // calls `MainWorldScriptContext()`). Returns nullptr if none exists.
+  ScriptContext* GetExistingMainWorldContextForFrame(
+      blink::WebLocalFrame* frame) const;
+
   // ScriptContextSetIterable:
   void ForEach(
       const mojom::HostID& host_id,
@@ -113,23 +124,6 @@ class ScriptContextSet : public ScriptContextSetIterable {
   void AddForTesting(std::unique_ptr<ScriptContext> context);
 
  private:
-  // Finds the extension for the JavaScript context associated with the
-  // specified `frame` and isolated world. If `world_id` is zero, finds the
-  // extension ID associated with the main world's JavaScript context. If the
-  // JavaScript context isn't from an extension, returns empty string.
-  const Extension* GetExtensionFromFrameAndWorld(blink::WebLocalFrame* frame,
-                                                 int32_t world_id,
-                                                 bool use_effective_url);
-
-  // Returns the mojom::ContextType type of context for a JavaScript context.
-  mojom::ContextType ClassifyJavaScriptContext(
-      const Extension* extension,
-      int32_t world_id,
-      const GURL& url,
-      const blink::WebSecurityOrigin& origin,
-      mojom::ViewType view_type,
-      bool is_webview);
-
   // Weak reference to all installed Extensions that are also active in this
   // process.
   raw_ptr<ExtensionIdSet> active_extension_ids_;

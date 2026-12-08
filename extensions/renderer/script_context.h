@@ -63,7 +63,8 @@ class ScriptContext {
                 std::optional<int> blink_isolated_world_id,
                 mojom::ContextType context_type,
                 const Extension* effective_extension,
-                mojom::ContextType effective_context_type);
+                mojom::ContextType effective_context_type,
+                bool is_main_world = false);
 
   ScriptContext(const ScriptContext&) = delete;
   ScriptContext& operator=(const ScriptContext&) = delete;
@@ -259,6 +260,16 @@ class ScriptContext {
     content_capabilities_ = std::move(capabilities);
   }
 
+  // Updates non-extension context classification and URL when Blink reuses an
+  // initial empty `about:blank` LocalDOMWindow and its main-world v8::Context
+  // for a Controlled Frame-capable `isolated-app://` commit. Preserves
+  // SafeBuiltins captured before author script could run.
+  void UpdateForReusedWindow(const mojom::HostID& host_id,
+                             mojom::ContextType context_type,
+                             mojom::ContextType effective_context_type);
+
+  bool is_main_world() const { return is_main_world_; }
+
   // Indicates if this context has an effective API permission either by being
   // a context for an extension which has that permission, or by being a web
   // context which has been granted the corresponding capability by an
@@ -306,7 +317,7 @@ class ScriptContext {
   // The HostID associated with this context. For extensions, the HostID
   // HostType should match kExtensions and the ID should match
   // |extension()->id()|.
-  const mojom::HostID host_id_;
+  mojom::HostID host_id_;
 
   // The extension associated with this context, or NULL if there is none. This
   // might be a hosted app in the case that this context is hosting a web URL.
@@ -357,6 +368,12 @@ class ScriptContext {
 
   // A counter to generate unique IDs. IDs must start at 1.
   int32_t id_counter = 1;
+
+  // Whether this context belongs to the frame's main DOM world. Cannot be
+  // inferred from `!blink_isolated_world_id_.has_value()`, since non-extension
+  // isolated worlds (e.g. DevTools, Translate, DOM Distiller) also leave
+  // `blink_isolated_world_id_` unset.
+  const bool is_main_world_;
 
   base::ThreadChecker thread_checker_;
 };

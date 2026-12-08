@@ -496,6 +496,36 @@ void Dispatcher::DidCreateScriptContext(
   frame_helper->NotifyDidCreateScriptContext(world_id);
 }
 
+void Dispatcher::UpdateScriptContextForReusedWindow(ScriptContext* context) {
+  CHECK(context);
+  CHECK(context->is_valid());
+  CHECK(context->url().is_empty() || context->url().IsAboutBlank());
+
+  script_context_set_->UpdateForReusedWindow(
+      context, /*is_webview=*/webview_partition_id_.has_value());
+}
+
+void Dispatcher::RunDeferredModulesForReusedWindow(
+    blink::WebLocalFrame* frame,
+    const base::UnguessableToken& expected_context_id) {
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+  ScriptContext* context =
+      script_context_set_->GetExistingMainWorldContextForFrame(frame);
+  if (!context || context->context_id() != expected_context_id) {
+    return;
+  }
+  v8::HandleScope handle_scope(context->isolate());
+  v8::Context::Scope context_scope(context->v8_context());
+  ModuleSystem::NativesEnabledScope natives_enabled_scope(
+      context->module_system());
+  // TODO(crbug.com/593589076): GuestView's safe_methods.js runs here after
+  // same-origin parent/opener script could already have modified DOM
+  // prototypes (e.g. Element.prototype.attachShadow) on the reused initial
+  // about:blank window, capturing the modified methods as originals.
+  RequireGuestViewModules(context);
+#endif
+}
+
 void Dispatcher::DidInitializeServiceWorkerContextOnWorkerThread(
     blink::WebServiceWorkerContextProxy* context_proxy,
     const GURL& service_worker_scope,
@@ -1568,21 +1598,23 @@ void Dispatcher::RequireGuestViewModules(ScriptContext* context) {
     requires_guest_view_module = true;
 
     for (const auto& api_provider : api_providers_) {
+      if (!context->is_valid()) {
+        return;
+      }
       api_provider->RequireWebViewModules(context);
     }
   } else if (web_view_permission_exists) {
     module_system->Require("webViewDeny");
   }
 
-  if (requires_guest_view_module) {
+  if (requires_guest_view_module && context->is_valid()) {
     // If a frame has guest view custom elements defined, we need to make sure
     // the custom elements are also defined in subframes. The subframes will
     // need a scripting context which we will need to forcefully create if
     // the subframe doesn't otherwise have any scripts.
-    context->web_frame()
-        ->View()
-        ->GetSettings()
-        ->SetForceMainWorldInitialization(true);
+    if (blink::WebView* view = context->web_frame()->View()) {
+      view->GetSettings()->SetForceMainWorldInitialization(true);
+    }
   }
 }
 #endif  // BUILDFLAG(ENABLE_GUEST_VIEW)

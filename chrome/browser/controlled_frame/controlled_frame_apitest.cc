@@ -4,9 +4,12 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/path_service.h"
 #include "base/task/current_thread.h"
@@ -15,6 +18,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/values.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/controlled_frame/controlled_frame_test_base.h"
 #include "chrome/browser/extensions/browsertest_util.h"
@@ -41,6 +45,7 @@
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_devtools_protocol_client.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_transport_simple_test_server.h"
@@ -1843,6 +1848,277 @@ IN_PROC_BROWSER_TEST_F(ControlledFrameApiTest, WebRequestSecurityInfo) {
 
 IN_PROC_BROWSER_TEST_F(ControlledFrameApiTest, WebRequestSecurityInfoRawDer) {
   RunWebRequestSecurityInfoTest(/*raw_der=*/true);
+}
+
+namespace {
+
+constexpr char kRegisterServiceWorkerJs[] = R"(
+  (async () => {
+    const policy = trustedTypes.createPolicy('sw', {
+      createScriptURL: (s) => s,
+    });
+    await navigator.serviceWorker.register(policy.createScriptURL('/sw.js'));
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((resolve) => {
+        navigator.serviceWorker.addEventListener(
+            'controllerchange', resolve, {once: true});
+      });
+    }
+    return 'ready';
+  })();
+)";
+
+std::unique_ptr<web_app::ScopedBundledIsolatedWebApp>
+BuildControlledFramePopupIwa() {
+  return web_app::IsolatedWebAppBuilder(
+             web_app::ManifestBuilder().AddPermissionsPolicyWildcard(
+                 network::mojom::PermissionsPolicyFeature::kControlledFrame))
+      .AddHtml("/", "<html><body>Main</body></html>")
+      .AddHtml("/popup.html", "<html><body>Popup</body></html>")
+      .AddHtml("/subframe.html", "<html><body>Subframe</body></html>")
+      .AddJs("/sw.js", R"(
+        self.addEventListener('install', (e) => self.skipWaiting());
+        self.addEventListener('activate', (e) => {
+          e.waitUntil(self.clients.claim());
+        });
+        self.addEventListener('fetch', (e) => {
+          const url = new URL(e.request.url);
+          if (url.pathname === '/no_content') {
+            e.respondWith(new Response(null, {status: 204}));
+          }
+        });
+      )")
+      .BuildBundle();
+}
+
+// Opens a popup via `window.open(popup_path, ...)` while DevTools is attached
+// to the browser target with `waitForDebuggerOnStart`, sends `Runtime.enable`
+// while paused on initial empty `about:blank` to force main-world
+// ScriptContext creation before `Navigate()`, then resumes and waits for
+// `expected_url` to commit.
+content::WebContents* OpenPopupWithDevToolsAutoAttach(
+    content::RenderFrameHost* main_frame,
+    std::string_view popup_path,
+    std::string_view marker_value,
+    const GURL& expected_url) {
+  content::TestDevToolsProtocolClient devtools_client;
+  devtools_client.AttachToBrowserTarget();
+  base::ScopedClosureRunner detach_devtools(
+      base::BindOnce(&content::TestDevToolsProtocolClient::DetachProtocolClient,
+                     base::Unretained(&devtools_client)));
+
+  if (!devtools_client.SendCommandSync("Target.setAutoAttach",
+                                       base::DictValue()
+                                           .Set("autoAttach", true)
+                                           .Set("waitForDebuggerOnStart", true)
+                                           .Set("flatten", true))) {
+    ADD_FAILURE() << "Target.setAutoAttach failed";
+    return nullptr;
+  }
+  devtools_client.ClearNotifications();
+
+  content::WebContentsAddedObserver popup_observer;
+  content::TestNavigationObserver nav_observer(expected_url);
+  nav_observer.StartWatchingNewWebContents();
+  // ExecuteScriptAsync is required because waitForDebuggerOnStart pauses
+  // inside CreateNewWindow() before window.open() returns.
+  content::ExecuteScriptAsync(
+      main_frame,
+      content::JsReplace(
+          "(() => {"
+          "  const w = window.open($1, '_blank', 'width=800,height=600');"
+          "  w.__fromOpener = $2;"
+          "})();",
+          popup_path, marker_value));
+
+  base::DictValue attached = devtools_client.WaitForMatchingNotification(
+      "Target.attachedToTarget",
+      base::BindRepeating([](const base::DictValue& params) {
+        return params.FindBool("waitingForDebugger").value_or(false);
+      }));
+  const base::Value* session_id_value = attached.Find("sessionId");
+  if (!session_id_value || !session_id_value->is_string()) {
+    ADD_FAILURE() << "Target.attachedToTarget missing sessionId";
+    return nullptr;
+  }
+  const std::string& session_id = session_id_value->GetString();
+
+  content::WebContents* popup_contents = popup_observer.GetWebContents();
+  // Sending Runtime.enable while paused at the initial empty about:blank
+  // document creates the main-world ScriptContext before Navigate() runs.
+  if (!devtools_client.SendSessionCommand("Runtime.enable", base::DictValue(),
+                                          session_id, /*wait=*/true) ||
+      !devtools_client.SendSessionCommand("Runtime.runIfWaitingForDebugger",
+                                          base::DictValue(), session_id,
+                                          /*wait=*/true)) {
+    ADD_FAILURE() << "Failed to enable/resume DevTools target session";
+    return nullptr;
+  }
+
+  nav_observer.Wait();
+  return popup_contents;
+}
+
+// Appends a same-origin iframe navigated to `/no_content` (HTTP 204) and waits
+// for the dropped navigation to finish, leaving `IsInitialEmptyDocument()`
+// true while resetting `IsRequestingNavigation()` to false.
+void CreateDroppedNavigationIframe(content::RenderFrameHost* main_frame,
+                                   const GURL& no_content_url,
+                                   std::string_view window_prop_name) {
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(main_frame);
+  content::TestNavigationManager dropped_nav(web_contents, no_content_url);
+  ASSERT_TRUE(content::ExecJs(
+      main_frame,
+      content::JsReplace(
+          "const iframe = document.createElement('iframe');"
+          "iframe.allow = 'controlled-frame; cross-origin-isolated';"
+          "iframe.src = '/no_content';"
+          "document.body.appendChild(iframe);"
+          "window[$1] = iframe;",
+          window_prop_name)));
+  ASSERT_TRUE(dropped_nav.WaitForNavigationFinished());
+  ASSERT_FALSE(dropped_nav.was_committed());
+}
+
+}  // namespace
+
+// Regression test for reusing an initial empty about:blank LocalDOMWindow whose
+// main-world ScriptContext was created before navigation started (e.g. when
+// DevTools auto-attaches to a window.open() popup with waitForDebuggerOnStart
+// and sends Runtime.enable before LocalDOMWindow::open() calls Navigate()).
+IN_PROC_BROWSER_TEST_F(ControlledFrameApiTest,
+                       AvailableInWindowOpenPopupWithDevToolsAutoAttach) {
+  std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> app =
+      BuildControlledFramePopupIwa();
+  ASSERT_OK_AND_ASSIGN(web_app::IsolatedWebAppUrlInfo url_info,
+                       app->Install(profile()));
+  content::RenderFrameHost* main_frame = OpenApp(url_info.app_id());
+  const GURL guest_url = embedded_https_test_server().GetURL("/index.html");
+
+  const GURL popup_url = url_info.origin().GetURL().Resolve("/popup.html");
+  content::WebContents* popup_contents = OpenPopupWithDevToolsAutoAttach(
+      main_frame, "/popup.html", "preserved", popup_url);
+  ASSERT_NE(popup_contents, nullptr);
+
+  content::RenderFrameHost* popup_frame = popup_contents->GetPrimaryMainFrame();
+  ASSERT_EQ(popup_url, popup_frame->GetLastCommittedURL());
+  // Verify the initial empty LocalDOMWindow was indeed reused (HTML spec).
+  EXPECT_EQ("preserved", content::EvalJs(popup_frame, "window.__fromOpener"));
+  EXPECT_EQ("function",
+            content::EvalJs(popup_frame, "typeof HTMLControlledFrameElement"));
+  EXPECT_TRUE(CreateControlledFrame(popup_frame, guest_url));
+
+  // Negative check: when CONTROLLED_FRAME content setting is blocked, reusing
+  // the initial about:blank window via DevTools auto-attach must still NOT
+  // expose ControlledFrame.
+  HostContentSettingsMapFactory::GetForProfile(profile())
+      ->SetContentSettingDefaultScope(
+          url_info.origin().GetURL(), url_info.origin().GetURL(),
+          ContentSettingsType::CONTROLLED_FRAME, CONTENT_SETTING_BLOCK);
+
+  const GURL blocked_url =
+      url_info.origin().GetURL().Resolve("/popup.html?blocked=1");
+  content::WebContents* blocked_popup_contents =
+      OpenPopupWithDevToolsAutoAttach(main_frame, "/popup.html?blocked=1",
+                                      "preserved_blocked", blocked_url);
+  ASSERT_NE(blocked_popup_contents, nullptr);
+
+  content::RenderFrameHost* blocked_popup_frame =
+      blocked_popup_contents->GetPrimaryMainFrame();
+  ASSERT_EQ(blocked_url, blocked_popup_frame->GetLastCommittedURL());
+  // Confirm LocalDOMWindow was reused yet ControlledFrame remains blocked.
+  EXPECT_EQ("preserved_blocked",
+            content::EvalJs(blocked_popup_frame, "window.__fromOpener"));
+  EXPECT_EQ("undefined", content::EvalJs(blocked_popup_frame,
+                                         "typeof HTMLControlledFrameElement"));
+}
+
+// Regression test (without DevTools) for reusing an initial empty about:blank
+// LocalDOMWindow in a same-origin IWA iframe whose initial navigation was
+// dropped (HTTP 204 No Content), leaving IsRequestingNavigation() false while
+// IsInitialEmptyDocument() remains true. Verifies SafeBuiltins stay intact
+// across builtin mutation on the reused window and ControlledFrame is exposed
+// only after the real document commits.
+IN_PROC_BROWSER_TEST_F(ControlledFrameApiTest,
+                       AvailableInSameOriginIframeAfterDroppedNavigation) {
+  std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> app =
+      BuildControlledFramePopupIwa();
+  ASSERT_OK_AND_ASSIGN(web_app::IsolatedWebAppUrlInfo url_info,
+                       app->Install(profile()));
+  content::RenderFrameHost* main_frame = OpenApp(url_info.app_id());
+  const GURL guest_url = embedded_https_test_server().GetURL("/index.html");
+  const GURL no_content_url = url_info.origin().GetURL().Resolve("/no_content");
+  const GURL subframe_url =
+      url_info.origin().GetURL().Resolve("/subframe.html");
+
+  ASSERT_EQ("ready", content::EvalJs(main_frame, kRegisterServiceWorkerJs));
+
+  CreateDroppedNavigationIframe(main_frame, no_content_url, "__droppedIframe");
+  ASSERT_EQ("about_blank_ok", content::EvalJs(main_frame, R"(
+    (() => {
+      const w = window.__droppedIframe.contentWindow;
+      w.__marker = 'reused';
+      w.JSON = null;
+      return typeof w.HTMLControlledFrameElement === 'undefined'
+          ? 'about_blank_ok'
+          : 'unexpected_cf_on_about_blank';
+    })();
+  )"));
+  ASSERT_EQ("loaded", content::EvalJs(main_frame, R"(
+    new Promise((resolve) => {
+      window.__droppedIframe.addEventListener(
+          'load', () => resolve('loaded'), {once: true});
+      window.__droppedIframe.src = '/subframe.html';
+    });
+  )"));
+
+  content::RenderFrameHost* subframe = content::ChildFrameAt(main_frame, 0);
+  ASSERT_NE(subframe, nullptr);
+  ASSERT_EQ(subframe_url, subframe->GetLastCommittedURL());
+  EXPECT_EQ("reused", content::EvalJs(subframe, "window.__marker"));
+  EXPECT_EQ("function",
+            content::EvalJs(subframe, "typeof HTMLControlledFrameElement"));
+  EXPECT_TRUE(CreateControlledFrame(subframe, guest_url));
+}
+
+// Regression test ensuring that an author getter on a reused initial
+// `about:blank` window which synchronously detaches the frame during deferred
+// GuestView module loading does not crash the renderer.
+IN_PROC_BROWSER_TEST_F(ControlledFrameApiTest,
+                       ReusedWindowDetachingGetterDoesNotCrash) {
+  std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> app =
+      BuildControlledFramePopupIwa();
+  ASSERT_OK_AND_ASSIGN(web_app::IsolatedWebAppUrlInfo url_info,
+                       app->Install(profile()));
+  content::RenderFrameHost* main_frame = OpenApp(url_info.app_id());
+  const GURL no_content_url = url_info.origin().GetURL().Resolve("/no_content");
+
+  ASSERT_EQ("ready", content::EvalJs(main_frame, kRegisterServiceWorkerJs));
+
+  CreateDroppedNavigationIframe(main_frame, no_content_url, "__droppedIframe");
+
+  ASSERT_EQ("detached", content::EvalJs(main_frame, R"(
+    new Promise((resolve, reject) => {
+      const iframe = window.__droppedIframe;
+      Object.defineProperty(iframe.contentWindow, 'HTMLElement', {
+        get() {
+          iframe.remove();
+          resolve('detached');
+          return HTMLElement;
+        },
+      });
+      iframe.addEventListener(
+          'load', () => reject('iframe loaded without triggering getter'),
+          {once: true});
+      iframe.src = '/subframe.html';
+    });
+  )"));
+
+  EXPECT_EQ(nullptr, content::ChildFrameAt(main_frame, 0));
+  EXPECT_TRUE(main_frame->IsRenderFrameLive());
+  EXPECT_EQ("alive", content::EvalJs(main_frame, "'alive'"));
 }
 
 }  // namespace controlled_frame

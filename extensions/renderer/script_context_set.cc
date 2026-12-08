@@ -25,6 +25,7 @@
 #include "extensions/renderer/script_context.h"
 #include "pdf/buildflags.h"
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
+#include "third_party/blink/public/platform/web_isolated_world_info.h"
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "url/origin.h"
@@ -48,11 +49,34 @@ ScriptContextSet::~ScriptContextSet() {
   g_context_set = nullptr;
 }
 
-ScriptContext* ScriptContextSet::Register(
-    blink::WebLocalFrame* frame,
-    const v8::Local<v8::Context>& v8_context,
+namespace {
+
+const Extension* GetExtensionFromFrameAndWorld(blink::WebLocalFrame* frame,
+                                               int32_t world_id,
+                                               bool use_effective_url);
+
+mojom::ContextType ClassifyJavaScriptContext(
+    const Extension* extension,
     int32_t world_id,
-    bool is_webview) {
+    const GURL& url,
+    const blink::WebSecurityOrigin& origin,
+    mojom::ViewType view_type,
+    bool is_webview,
+    const ExtensionIdSet& active_extension_ids);
+
+struct ContextClassification {
+  raw_ptr<const Extension> extension = nullptr;
+  raw_ptr<const Extension> effective_extension = nullptr;
+  mojom::ContextType context_type = mojom::ContextType::kUnspecified;
+  mojom::ContextType effective_context_type = mojom::ContextType::kUnspecified;
+  mojom::HostID host_id;
+};
+
+ContextClassification ClassifyContext(
+    blink::WebLocalFrame* frame,
+    int32_t world_id,
+    bool is_webview,
+    const ExtensionIdSet& active_extension_ids) {
   const Extension* extension =
       GetExtensionFromFrameAndWorld(frame, world_id, false);
   const Extension* effective_extension =
@@ -72,11 +96,12 @@ ScriptContext* ScriptContextSet::Register(
   GURL frame_url = ScriptContext::GetDocumentLoaderURLForFrame(frame);
   mojom::ContextType context_type = ClassifyJavaScriptContext(
       extension, world_id, frame_url, frame->GetDocument().GetSecurityOrigin(),
-      view_type, is_webview);
+      view_type, is_webview, active_extension_ids);
   mojom::ContextType effective_context_type = ClassifyJavaScriptContext(
       effective_extension, world_id,
       ScriptContext::GetEffectiveDocumentURLForContext(frame, frame_url, true),
-      frame->GetDocument().GetSecurityOrigin(), view_type, is_webview);
+      frame->GetDocument().GetSecurityOrigin(), view_type, is_webview,
+      active_extension_ids);
 
   mojom::HostID host_id;
   RendererFrameContextData context_data = RendererFrameContextData(frame);
@@ -93,16 +118,51 @@ ScriptContext* ScriptContextSet::Register(
     host_id.id = url::Origin::Create(frame_url).Serialize();
   }
 
+  return {
+      .extension = extension,
+      .effective_extension = effective_extension,
+      .context_type = context_type,
+      .effective_context_type = effective_context_type,
+      .host_id = std::move(host_id),
+  };
+}
+
+}  // namespace
+
+ScriptContext* ScriptContextSet::Register(
+    blink::WebLocalFrame* frame,
+    const v8::Local<v8::Context>& v8_context,
+    int32_t world_id,
+    bool is_webview) {
+  ContextClassification classification =
+      ClassifyContext(frame, world_id, is_webview, *active_extension_ids_);
+
   std::optional<int> blink_isolated_world_id;
   if (IsolatedWorldManager::IsExtensionIsolatedWorld(world_id)) {
     blink_isolated_world_id = world_id;
   }
 
   ScriptContext* context = new ScriptContext(
-      v8_context, frame, host_id, extension, std::move(blink_isolated_world_id),
-      context_type, effective_extension, effective_context_type);
+      v8_context, frame, classification.host_id, classification.extension,
+      std::move(blink_isolated_world_id), classification.context_type,
+      classification.effective_extension, classification.effective_context_type,
+      /*is_main_world=*/world_id == blink::kMainDOMWorldId);
   contexts_.insert(context);  // takes ownership
   return context;
+}
+
+void ScriptContextSet::UpdateForReusedWindow(ScriptContext* context,
+                                             bool is_webview) {
+  CHECK(contexts_.contains(context));
+  CHECK(context->web_frame());
+  ContextClassification classification =
+      ClassifyContext(context->web_frame(), blink::kMainDOMWorldId, is_webview,
+                      *active_extension_ids_);
+  CHECK(!classification.extension);
+  CHECK(!classification.effective_extension);
+  context->UpdateForReusedWindow(classification.host_id,
+                                 classification.context_type,
+                                 classification.effective_context_type);
 }
 
 void ScriptContextSet::Remove(ScriptContext* context) {
@@ -150,6 +210,18 @@ ScriptContext* ScriptContextSet::GetMainWorldContextForFrame(
   blink::WebLocalFrame* web_frame = render_frame->GetWebFrame();
   v8::HandleScope handle_scope(web_frame->GetAgentGroupScheduler()->Isolate());
   return GetContextByV8Context(web_frame->MainWorldScriptContext());
+}
+
+ScriptContext* ScriptContextSet::GetExistingMainWorldContextForFrame(
+    blink::WebLocalFrame* frame) const {
+  CHECK(frame);
+  for (ScriptContext* script_context : contexts_) {
+    if (script_context->is_valid() && script_context->web_frame() == frame &&
+        script_context->is_main_world()) {
+      return script_context;
+    }
+  }
+  return nullptr;
 }
 
 void ScriptContextSet::ForEach(
@@ -213,10 +285,15 @@ void ScriptContextSet::AddForTesting(std::unique_ptr<ScriptContext> context) {
   contexts_.insert(context.release());  // Takes ownership
 }
 
-const Extension* ScriptContextSet::GetExtensionFromFrameAndWorld(
-    blink::WebLocalFrame* frame,
-    int32_t world_id,
-    bool use_effective_url) {
+namespace {
+
+// Finds the extension for the JavaScript context associated with the specified
+// `frame` and isolated world. If `world_id` is zero, finds the extension
+// associated with the main world's JavaScript context. If the JavaScript
+// context isn't from an extension, returns nullptr.
+const Extension* GetExtensionFromFrameAndWorld(blink::WebLocalFrame* frame,
+                                               int32_t world_id,
+                                               bool use_effective_url) {
   ExtensionId extension_id;
   if (world_id != 0) {
     // Isolated worlds (content script).
@@ -248,13 +325,15 @@ const Extension* ScriptContextSet::GetExtensionFromFrameAndWorld(
   return extension;
 }
 
-mojom::ContextType ScriptContextSet::ClassifyJavaScriptContext(
+// Returns the mojom::ContextType type of context for a JavaScript context.
+mojom::ContextType ClassifyJavaScriptContext(
     const Extension* extension,
     int32_t world_id,
     const GURL& url,
     const blink::WebSecurityOrigin& origin,
     mojom::ViewType view_type,
-    bool is_webview) {
+    bool is_webview,
+    const ExtensionIdSet& active_extension_ids) {
   // WARNING: This logic must match `ProcessMap::GetMostLikelyContextType()`
   // as much as possible.
 
@@ -298,7 +377,7 @@ mojom::ContextType ScriptContextSet::ClassifyJavaScriptContext(
     return mojom::ContextType::kWebPage;
   }
 
-  if (extension && active_extension_ids_->contains(extension->id())) {
+  if (extension && active_extension_ids.contains(extension->id())) {
     // |extension| is active in this process, but it could be either a true
     // extension process or within the extent of a hosted app. In the latter
     // case this would usually be considered a (privileged) web page context,
@@ -357,5 +436,7 @@ mojom::ContextType ScriptContextSet::ClassifyJavaScriptContext(
 
   return mojom::ContextType::kWebPage;
 }
+
+}  // namespace
 
 }  // namespace extensions

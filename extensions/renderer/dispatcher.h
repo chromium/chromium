@@ -18,6 +18,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/timer/timer.h"
+#include "base/unguessable_token.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "components/version_info/channel.h"
 #include "content/public/renderer/render_thread_observer.h"
@@ -122,6 +123,22 @@ class Dispatcher : public content::RenderThreadObserver,
   void DidCreateScriptContext(blink::WebLocalFrame* frame,
                               const v8::Local<v8::Context>& context,
                               int32_t world_id);
+
+  // Updates an existing main-world ScriptContext originally created for the
+  // initial empty `about:blank` document when Blink reuses its LocalDOMWindow
+  // and v8::Context for a Controlled Frame-capable `isolated-app://` commit.
+  // Only performs non-reentrant C++ classification updates so it is safe during
+  // navigation commit; GuestView JS module initialization is deferred to
+  // `RunDeferredModulesForReusedWindow()` at document_start.
+  void UpdateScriptContextForReusedWindow(ScriptContext* context);
+
+  // Runs deferred GuestView JS module initialization for a reused initial
+  // `about:blank` window once navigation commit has finished (at
+  // RunScriptsAtDocumentStart), where script execution and synchronous frame
+  // detachment are safe.
+  void RunDeferredModulesForReusedWindow(
+      blink::WebLocalFrame* frame,
+      const base::UnguessableToken& expected_context_id);
 
   // This is called when a service worker is ready to evaluate the toplevel
   // script. This method suspends the service worker if:
