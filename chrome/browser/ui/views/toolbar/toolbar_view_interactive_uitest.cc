@@ -442,8 +442,8 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewTest, BackButtonDistanceFromEdge) {
   const int default_margin =
       GetLayoutConstant(LayoutConstant::kToolbarIconDefaultMargin);
   if (features::IsWebUIBackForwardButtonEnabled()) {
-    // For WebUI: Verify that the internal #buttonWrapper element starts at
-    // one of valid boundary offsets depending on platform and rollout state:
+    // For WebUI: Verify that the back button host starts at one of valid
+    // boundary offsets depending on platform and rollout state:
     // - `expected_margin` (6px): Default unmaximized non-touch margin.
     // - `default_margin` (2px): Standard icon gap during intermediate rollout
     //   phases when adjacent container boundaries override edge spacing.
@@ -459,8 +459,7 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewTest, BackButtonDistanceFromEdge) {
             [expected_margin, default_margin]() {
               return base::StringPrintf(
                   "el => { const left = Math.round("
-                  "el.shadowRoot.querySelector('#buttonWrapper')"
-                  ".getBoundingClientRect().left); return left === %d || "
+                  "el.getBoundingClientRect().left); return left === %d || "
                   "left === %d || left === 0; }",
                   expected_margin, default_margin);
             }(),

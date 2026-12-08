@@ -9,25 +9,18 @@
  * #include=toolbar-button
  * #css_wrapper_metadata_end */
 
-#buttonWrapper {
-  align-items: center;
-  display: flex;
-  height: 100%;
-}
-
 /* Keep the button height from toolbar_button.css instead of stretching to the
  * WebUI toolbar's full height, which also covers the toolbar's vertical
  * interior margins, so the click target matches the native button's. */
 :host(#back) {
   justify-content: flex-start;
+  /* Like native TOOLBAR_INTERIOR_MARGIN, this space is outside the button, so
+   * it gets no hover, events or tooltip. */
+  margin-inline-start: var(--toolbar-interior-margin-start, 6px);
   width: auto;
 }
 
-:host(#back) #buttonWrapper {
-  margin-inline-start: var(--toolbar-interior-margin-start, 6px);
-}
-
-:host(#back[window-is-maximized-or-fullscreen]) #buttonWrapper {
+:host(#back[window-is-maximized-or-fullscreen]) {
   margin-inline-start: 0;
 }
 
@@ -35,8 +28,8 @@
  * button's leading margin (host padding, which is clickable but not painted)
  * instead of margin. This stretches the click target to the screen edge
  * (Fitts' law) while keeping the visible button at its exact position, and
- * hovering or pressing anywhere in it shows the button's highlights. We use the
- * name 'leading margin' conceptually to align with the window layout. */
+ * hovering or pressing anywhere in it shows the button's highlights and
+ * tooltip, like native ToolbarButton::SetLeadingMargin(). */
 :host(#back[window-is-maximized-or-fullscreen]) #button {
   --toolbar-chip-leading-margin: var(--toolbar-interior-margin-start, 6px);
 }

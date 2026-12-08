@@ -2877,8 +2877,7 @@ class WebUIToolbarFocusInteractiveUiTestBase
               return curr.getAttribute('data-native-id');
             }
             if (curr.id && curr.id !== 'container' &&
-                curr.id !== 'buttonWrapper' && curr.id !== 'textInput' &&
-                curr.id !== 'button') {
+                curr.id !== 'textInput' && curr.id !== 'button') {
               return curr.id;
             }
             let parent = curr.parentElement || curr.parentNode;

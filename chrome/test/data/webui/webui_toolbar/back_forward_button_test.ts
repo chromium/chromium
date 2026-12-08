@@ -5,7 +5,7 @@
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AnimationTracker, BrowserProxyImpl} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -89,14 +89,20 @@ suite('BackForwardButtonTest', function() {
     // defaults to 0px on ChromeOS Ash).
     backForwardButton.style.setProperty(
         '--toolbar-interior-margin-start', '6px');
-    const buttonWrapper = backForwardButton.$.buttonWrapper;
     const button = backForwardButton.$.button;
 
-    // Default: not maximized/fullscreen, attribute not present.
+    // Default: not maximized/fullscreen, attribute not present. The margin is
+    // outside the button, like native TOOLBAR_INTERIOR_MARGIN.
     assertFalse(
         backForwardButton.hasAttribute('window-is-maximized-or-fullscreen'));
-    assertEquals('6px', window.getComputedStyle(buttonWrapper).marginLeft);
+    assertEquals('6px', window.getComputedStyle(backForwardButton).marginLeft);
     assertEquals('0px', window.getComputedStyle(button).paddingLeft);
+    // The space before the visible button isn't part of the back button.
+    const visibleRect = button.$.button.getBoundingClientRect();
+    assertNotEquals(
+        backForwardButton,
+        document.elementFromPoint(
+            visibleRect.left - 3, visibleRect.top + visibleRect.height / 2));
 
     // Set to maximized/fullscreen
     backForwardButton.windowIsMaximizedOrFullscreen = true;
@@ -104,7 +110,7 @@ suite('BackForwardButtonTest', function() {
 
     assertTrue(
         backForwardButton.hasAttribute('window-is-maximized-or-fullscreen'));
-    assertEquals('0px', window.getComputedStyle(buttonWrapper).marginLeft);
+    assertEquals('0px', window.getComputedStyle(backForwardButton).marginLeft);
     // The leading margin is part of the button, so that hovering or pressing
     // it shows the button's highlights.
     assertEquals('6px', window.getComputedStyle(button).paddingLeft);
@@ -121,7 +127,7 @@ suite('BackForwardButtonTest', function() {
     backForwardButton.windowIsMaximizedOrFullscreen = true;
     await microtasksFinished();
 
-    const buttonWrapper = backForwardButton.$.buttonWrapper;
+    const button = backForwardButton.$.button;
     const rect = backForwardButton.getBoundingClientRect();
     // Click in the leading margin (left 4px of the expanded width)
     const clientX = rect.left + 4;
@@ -130,10 +136,10 @@ suite('BackForwardButtonTest', function() {
     // The leading margin hits the button, so it gets the button's hover and
     // pressed highlights.
     assertEquals(
-        backForwardButton.$.button,
+        button,
         backForwardButton.shadowRoot.elementFromPoint(clientX, clientY));
 
-    buttonWrapper.dispatchEvent(new PointerEvent('pointerdown', {
+    button.dispatchEvent(new PointerEvent('pointerdown', {
       button: 0,
       pointerType: 'mouse',
       detail: 1,
@@ -142,7 +148,7 @@ suite('BackForwardButtonTest', function() {
       bubbles: true,
       composed: true,
     }));
-    buttonWrapper.dispatchEvent(new PointerEvent('pointerup', {
+    button.dispatchEvent(new PointerEvent('pointerup', {
       button: 0,
       pointerType: 'mouse',
       detail: 1,
@@ -174,8 +180,8 @@ suite('BackForwardButtonTest', function() {
     assertEquals(1, browserControlsHandler.getCallCount('back'));
   });
 
-  // Verify that non-back buttons (like Forward) render a standard flex
-  // wrapper without Fitts' law edge margins or padding.
+  // Verify that non-back buttons (like Forward) have no Fitts' law edge
+  // margins or padding.
   test('Forward Button Has No Leading Margin', async function() {
     const forwardButton = document.createElement('back-forward-button');
     forwardButton.id = 'forward';
@@ -185,9 +191,7 @@ suite('BackForwardButtonTest', function() {
     document.body.appendChild(forwardButton);
     await microtasksFinished();
 
-    const buttonWrapper = forwardButton.$.buttonWrapper;
     const button = forwardButton.$.button;
-    assertEquals('flex', window.getComputedStyle(buttonWrapper).display);
 
     // The window-edge margin (or, when maximized, the leading margin) only
     // applies to the back button.
@@ -197,28 +201,46 @@ suite('BackForwardButtonTest', function() {
       assertEquals(
           maximized,
           forwardButton.hasAttribute('window-is-maximized-or-fullscreen'));
-      assertEquals('0px', window.getComputedStyle(buttonWrapper).marginLeft);
+      assertEquals('0px', window.getComputedStyle(forwardButton).marginLeft);
       assertEquals('0px', window.getComputedStyle(button).paddingLeft);
     }
   });
 
-  test(
-      'Disabled Button Does Not Trigger Action On Wrapper Click',
-      async function() {
-        backForwardButton.state = {
-          enabled: false,
-          shouldBeShown: true,
-          isContextMenuVisible: false,
-        };
-        backForwardButton.direction = 'back';
-        await microtasksFinished();
+  test('Disabled Button Does Not Trigger Action On Click', async function() {
+    backForwardButton.state = {
+      enabled: false,
+      shouldBeShown: true,
+      isContextMenuVisible: false,
+    };
+    backForwardButton.direction = 'back';
+    await microtasksFinished();
 
-        const buttonWrapper = backForwardButton.$.buttonWrapper;
-        simulatePointerPress(
-            buttonWrapper, {detail: 1, clientX: 5, clientY: 5});
+    simulatePointerPress(
+        backForwardButton.$.button, {detail: 1, clientX: 5, clientY: 5});
 
-        assertEquals(0, browserControlsHandler.getCallCount('back'));
-      });
+    assertEquals(0, browserControlsHandler.getCallCount('back'));
+  });
+
+  // The inner button has the chip's title, but the host also needs the
+  // tooltip as its title, for the leading margin and the disabled button.
+  test('Host Title Matches Tooltip', async function() {
+    for (const direction of ['back', 'forward'] as const) {
+      backForwardButton.direction = direction;
+      backForwardButton.hasHelpBubble = false;
+      await microtasksFinished();
+      const tooltip = backForwardButton.$.button.tooltip;
+      assertTrue(tooltip.length > 0);
+      assertEquals(tooltip, backForwardButton.title);
+
+      // During an IPH, the tooltip is hidden, and the empty title keeps
+      // browsers from showing an ancestor's title instead.
+      backForwardButton.hasHelpBubble = true;
+      await microtasksFinished();
+      assertEquals('', backForwardButton.$.button.tooltip);
+      assertTrue(backForwardButton.hasAttribute('title'));
+      assertEquals('', backForwardButton.title);
+    }
+  });
 
   test(
       'Disabled Button Uses Inactive Icon Color Without Extra Opacity',
