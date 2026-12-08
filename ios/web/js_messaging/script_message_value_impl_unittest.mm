@@ -2,6 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <optional>
+#import <string>
+#import <string_view>
+
 #import "base/values.h"
 #import "ios/web/public/js_messaging/script_message_value.h"
 #import "testing/platform_test.h"
@@ -67,6 +71,46 @@ TEST_F(ScriptMessageValueTest, GetIfDict) {
   NSArray* ns_array = @[ @"key", @"value" ];
   ScriptMessageValue list_value(ns_array);
   EXPECT_EQ(nullptr, list_value.GetIfDict());
+}
+
+// Tests that `GetIfStr()` returns a view of the stored string for all string
+// constructors, including empty and non-ASCII UTF-16 strings.
+TEST_F(ScriptMessageValueTest, GetIfStrReturnsViewForStringValues) {
+  const ScriptMessageValue string_value(std::string("string_value"));
+  EXPECT_EQ("string_value", string_value.GetIfStr());
+
+  const ScriptMessageValue empty_string_value(std::string(""));
+  EXPECT_EQ("", empty_string_value.GetIfStr());
+
+  const ScriptMessageValue string_view_value(
+      std::string_view("string_view_value"));
+  EXPECT_EQ("string_view_value", string_view_value.GetIfStr());
+
+  const ScriptMessageValue u16_string_view_value(
+      std::u16string_view(u"utf16_h\u00e9llo"));
+  EXPECT_EQ("utf16_h\xC3\xA9llo", u16_string_view_value.GetIfStr());
+}
+
+// Tests that `GetIfStr()` returns `std::nullopt` for all non-string value
+// types.
+TEST_F(ScriptMessageValueTest, GetIfStrReturnsNulloptForNonStringValues) {
+  const ScriptMessageValue none_value;
+  EXPECT_EQ(std::nullopt, none_value.GetIfStr());
+
+  const ScriptMessageValue bool_value(true);
+  EXPECT_EQ(std::nullopt, bool_value.GetIfStr());
+
+  const ScriptMessageValue int_value(42);
+  EXPECT_EQ(std::nullopt, int_value.GetIfStr());
+
+  const ScriptMessageValue double_value(3.14);
+  EXPECT_EQ(std::nullopt, double_value.GetIfStr());
+
+  const ScriptMessageValue dict_value(@{@"key" : @"value"});
+  EXPECT_EQ(std::nullopt, dict_value.GetIfStr());
+
+  const ScriptMessageValue list_value(@[ @"key", @"value" ]);
+  EXPECT_EQ(std::nullopt, list_value.GetIfStr());
 }
 
 // Tests initialization with a NSArray
