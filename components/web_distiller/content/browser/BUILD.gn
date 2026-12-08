@@ -57,7 +57,9 @@ static_library("browser") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "distillability_driver_unittest.cc",
     "distillable_page_utils_unittest.cc",
+    "distiller_javascript_service_impl_unittest.cc",
     "distiller_referrer_throttle_unittest.cc",
     "uma_helper_unittest.cc",
     "web_distiller_viewer_source_unittest.cc",
@@ -70,6 +72,7 @@ source_set("unit_tests") {
     "//content/test:test_support",
     "//mojo/public/cpp/bindings",
     "//mojo/public/cpp/test_support:test_utils",
+    "//testing/gmock",
     "//testing/gtest",
     "//url",
   ]

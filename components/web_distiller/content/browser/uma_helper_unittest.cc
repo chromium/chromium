@@ -4,10 +4,15 @@
 
 #include "components/web_distiller/content/browser/uma_helper.h"
 
+#include <memory>
 #include <string>
 
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "components/web_distiller/content/browser/distillability_driver.h"
+#include "content/public/browser/visibility.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/test_renderer_host.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace web_distiller {
@@ -86,6 +91,79 @@ TEST_F(UMAHelperTest, TestTimerForDistilledPage) {
   ASSERT_EQ(timer.GetElapsedTime().InMilliseconds(), 100);
   timer.Start(true);
   ASSERT_EQ(timer.GetElapsedTime().InMilliseconds(), 100);
+}
+
+class UMAHelperWebContentsTest : public content::RenderViewHostTestHarness {
+ public:
+  UMAHelperWebContentsTest()
+      : content::RenderViewHostTestHarness(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+ protected:
+  UMAHelper::DistillabilityDriverTimer& GetTimer(
+      content::WebContents* contents) {
+    DistillabilityDriver::CreateForWebContents(contents);
+    return DistillabilityDriver::FromWebContents(contents)->GetTimer();
+  }
+};
+
+TEST_F(UMAHelperWebContentsTest, UpdateTimersPausesStartedOldContentsTimer) {
+  std::unique_ptr<content::WebContents> old_contents = CreateTestWebContents();
+  auto& old_timer = GetTimer(old_contents.get());
+  old_timer.Start(/*is_distilled_page=*/false);
+  task_environment()->FastForwardBy(base::Milliseconds(100));
+
+  UMAHelper::UpdateTimersOnContentsChange(web_contents(), old_contents.get());
+  task_environment()->FastForwardBy(base::Milliseconds(200));
+
+  EXPECT_EQ(base::Milliseconds(100), old_timer.GetElapsedTime());
+}
+
+TEST_F(UMAHelperWebContentsTest, UpdateTimersHandlesNullOldContents) {
+  UMAHelper::UpdateTimersOnContentsChange(web_contents(), nullptr);
+  EXPECT_FALSE(GetTimer(web_contents()).HasStarted());
+}
+
+TEST_F(UMAHelperWebContentsTest,
+       UpdateTimersLeavesUnstartedNewContentsUnstarted) {
+  web_contents()->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+
+  UMAHelper::UpdateTimersOnContentsChange(web_contents(), nullptr);
+  task_environment()->FastForwardBy(base::Milliseconds(100));
+
+  auto& timer = GetTimer(web_contents());
+  EXPECT_FALSE(timer.HasStarted());
+  EXPECT_EQ(base::TimeDelta(), timer.GetElapsedTime());
+}
+
+TEST_F(UMAHelperWebContentsTest,
+       UpdateTimersPausesStartedNewContentsWhenNotVisible) {
+  web_contents()->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  auto& timer = GetTimer(web_contents());
+  timer.Start(/*is_distilled_page=*/false);
+  task_environment()->FastForwardBy(base::Milliseconds(100));
+
+  web_contents()->WasHidden();
+  UMAHelper::UpdateTimersOnContentsChange(web_contents(), nullptr);
+  task_environment()->FastForwardBy(base::Milliseconds(200));
+
+  EXPECT_EQ(base::Milliseconds(100), timer.GetElapsedTime());
+}
+
+TEST_F(UMAHelperWebContentsTest,
+       UpdateTimersResumesPausedNewContentsWhenVisible) {
+  auto& timer = GetTimer(web_contents());
+  timer.Start(/*is_distilled_page=*/false);
+  task_environment()->FastForwardBy(base::Milliseconds(100));
+  timer.Pause();
+  task_environment()->FastForwardBy(base::Milliseconds(500));
+  ASSERT_EQ(base::Milliseconds(100), timer.GetElapsedTime());
+
+  web_contents()->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  UMAHelper::UpdateTimersOnContentsChange(web_contents(), nullptr);
+  task_environment()->FastForwardBy(base::Milliseconds(250));
+
+  EXPECT_EQ(base::Milliseconds(350), timer.GetElapsedTime());
 }
 
 }  // namespace web_distiller
