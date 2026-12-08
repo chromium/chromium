@@ -537,6 +537,9 @@ class CORE_EXPORT ContainerNode : public Node {
   void WillRemoveChild(Node& child);
   void RemoveDetachedChildrenInContainer(ContainerNode&);
   void AddChildNodesToDeletionQueue(Node*&, Node*&, ContainerNode&);
+  bool RemoveChildInternal(Node& old_child,
+                           ChildrenChangeSource,
+                           ExceptionState*);
 
   void NotifyNodeInserted(Node&,
                           ChildrenChangeSource = ChildrenChangeSource::kAPI);
