@@ -229,17 +229,4 @@ TEST(ContextualCueLogEventHelpersTest, PopulateCueDetails_NoGeminiSurface) {
   EXPECT_TRUE(cue_details.prompt().empty());
 }
 
-// Test that a contextual search cue uses its query as the `prompt`.
-TEST(ContextualCueLogEventHelpersTest, PopulateCueDetails_ContextualSearch) {
-  optimization_guide::proto::ContextualCue cue;
-  cue.mutable_anchored_message_cue()->set_anchored_message_text("Message");
-  cue.mutable_contextual_search_surface()->set_query("search query");
-
-  events::ContextualCueLogEvent::CueDetails cue_details;
-  PopulateCueDetails(cue, "LEARNING", "ContextualSearch", &cue_details);
-
-  EXPECT_EQ("search query", cue_details.prompt());
-  EXPECT_EQ("ContextualSearch", cue_details.promoted_feature());
-}
-
 }  // namespace private_insights

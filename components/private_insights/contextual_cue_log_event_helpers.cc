@@ -44,8 +44,6 @@ void PopulateCueDetails(
   cue_details->set_button_text(cue.anchored_message_cue().action_text());
   if (cue.has_gemini_in_chrome_surface()) {
     cue_details->set_prompt(cue.gemini_in_chrome_surface().prompt());
-  } else if (cue.has_contextual_search_surface()) {
-    cue_details->set_prompt(cue.contextual_search_surface().query());
   }
 }
 

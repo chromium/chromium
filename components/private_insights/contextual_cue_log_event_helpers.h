@@ -74,8 +74,7 @@ void PopulateActivePage(const GURL& url,
 
 // Fills `cue_details` from the server `cue`: `suggestion_text` is the anchored
 // message text, `button_text` the action text and `prompt` the Gemini surface
-// prompt, or else the contextual search query, when present. `cuj` and
-// `promoted_feature` are copied verbatim.
+// prompt when present. `cuj` and `promoted_feature` are copied verbatim.
 void PopulateCueDetails(const optimization_guide::proto::ContextualCue& cue,
                         std::string_view cuj,
                         std::string_view promoted_feature,
