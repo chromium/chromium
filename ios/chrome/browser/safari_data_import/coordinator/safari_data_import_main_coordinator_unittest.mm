@@ -21,6 +21,8 @@
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 // Helper acting as the coordinator's delegate and UI handler, mirroring
 // `SceneCoordinator`'s ownership of `_safariDataImportCoordinator`.
@@ -43,6 +45,10 @@
 
 // Stops and clears the owned `SafariDataImportMainCoordinator`.
 - (void)stopSafariDataImportCoordinator;
+
+// Stops and clears the owned `SafariDataImportMainCoordinator`, optionally
+// animating dismissal.
+- (void)stopSafariDataImportCoordinatorAnimated:(BOOL)animated;
 
 @end
 
@@ -77,6 +83,11 @@
 
 - (void)stopSafariDataImportCoordinator {
   [_safariDataImportCoordinator stop];
+  _safariDataImportCoordinator = nil;
+}
+
+- (void)stopSafariDataImportCoordinatorAnimated:(BOOL)animated {
+  [_safariDataImportCoordinator stopAnimated:animated];
   _safariDataImportCoordinator = nil;
 }
 
@@ -187,4 +198,65 @@ TEST_F(SafariDataImportMainCoordinatorTest,
         return base_view_controller_.presentedViewController == nil &&
                owner.dismissCallCount == 1u;
       }));
+}
+
+// Tests that `SafariDataImportMainCoordinator` does not crash when opening an
+// external link tears down Settings and aborts Safari Import's dismissal
+// animation.
+TEST_F(SafariDataImportMainCoordinatorTest,
+       ExternalLinkOverSettingsAbortsDismissalAnimationDoesNotCrash) {
+  if (!@available(iOS 18.2, *)) {
+    GTEST_SKIP() << "Safari data import requires iOS 18.2+.";
+  }
+
+  FakeSafariDataImportCoordinatorOwner* owner =
+      [[FakeSafariDataImportCoordinatorOwner alloc] init];
+  @autoreleasepool {
+    UIWindow* window = [[UIWindow alloc]
+        initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
+    window.rootViewController = base_view_controller_;
+    [window makeKeyAndVisible];
+
+    UIViewController* settings_view_controller =
+        [[UIViewController alloc] init];
+    [base_view_controller_ presentViewController:settings_view_controller
+                                        animated:NO
+                                      completion:nil];
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^bool {
+          return base_view_controller_.presentedViewController ==
+                     settings_view_controller &&
+                 !settings_view_controller.beingPresented;
+        }));
+
+    [owner startWithBaseViewController:settings_view_controller
+                               browser:browser_.get()
+                            entryPoint:SafariDataImportEntryPoint::kSetting];
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^bool {
+          UIViewController* presented =
+              settings_view_controller.presentedViewController;
+          return presented != nil && !presented.beingPresented;
+        }));
+    ASSERT_EQ([profile_state_ currentUIBlocker], scene_state_);
+
+    // Simulate Settings teardown aborting Safari Import's animated dismissal
+    // without running its completion block.
+    id partial_settings_view_controller =
+        OCMPartialMock(settings_view_controller);
+    OCMExpect([partial_settings_view_controller
+        dismissViewControllerAnimated:YES
+                           completion:[OCMArg any]]);
+
+    [owner stopSafariDataImportCoordinatorAnimated:YES];
+    EXPECT_OCMOCK_VERIFY(partial_settings_view_controller);
+    [partial_settings_view_controller stopMocking];
+    [base_view_controller_ dismissViewControllerAnimated:NO completion:nil];
+
+    window.rootViewController = nil;
+    window.hidden = YES;
+  }
+
+  EXPECT_EQ([profile_state_ currentUIBlocker], nil);
+  EXPECT_EQ(owner.dismissCallCount, 1u);
 }

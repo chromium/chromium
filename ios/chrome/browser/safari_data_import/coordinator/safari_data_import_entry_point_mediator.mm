@@ -68,8 +68,9 @@
 
 - (void)disconnect {
   _promosManager = nullptr;
+  _tracker = nullptr;
   _UIBlocker.reset();
-  _prefService = nil;
+  _prefService = nullptr;
   _disconnected = YES;
 }
 

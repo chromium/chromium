@@ -402,7 +402,7 @@ void DisplaySafariDataImportAfterClosingViews(
   _signinModalHost = nil;
   [self stopAccountMenu];
   [self stopUndoSignoutCoordinator];
-  [self stopSafariDataImportCoordinator];
+  [self stopSafariDataImportCoordinatorAnimated:NO];
   [self stopPasswordCheckupCoordinator];
   [self stopPasswordSettingsCoordinator];
   [self stopHistoryCoordinator];
@@ -1852,7 +1852,7 @@ void DisplaySafariDataImportAfterClosingViews(
 - (void)safariImportWorkflowDidEndForCoordinator:
     (SafariDataImportMainCoordinator*)coordinator {
   CHECK_EQ(coordinator, _safariDataImportCoordinator);
-  [self stopSafariDataImportCoordinator];
+  [self stopSafariDataImportCoordinatorAnimated:YES];
 }
 
 #pragma mark - IncognitoInterstitialCoordinatorDelegate
@@ -2153,14 +2153,14 @@ void DisplaySafariDataImportAfterClosingViews(
 }
 
 // Stops the Safari Data Import coordinator.
-- (void)stopSafariDataImportCoordinator {
+- (void)stopSafariDataImportCoordinatorAnimated:(BOOL)animated {
   // Clear `delegate` and `_safariDataImportCoordinator` before stopping because
-  // `-stop` can synchronously invoke `[UIHandler safariDataImportDidDismiss]`
-  // and re-enter `SceneCoordinator`.
+  // `-stopAnimated:` can synchronously invoke `[UIHandler
+  // safariDataImportDidDismiss]` and re-enter `SceneCoordinator`.
   SafariDataImportMainCoordinator* coordinator = _safariDataImportCoordinator;
   coordinator.delegate = nil;
   _safariDataImportCoordinator = nil;
-  [coordinator stop];
+  [coordinator stopAnimated:animated];
 }
 
 // Stops all child coordinators then calls `completion`. `completion` is called
@@ -2587,8 +2587,12 @@ void DisplaySafariDataImportAfterClosingViews(
   // If AIM Assistant is active, stop it.
   [self stopAssistantAIMCoordinator];
 
-  // If the Safari data import workflow is active, stop it.
-  [self stopSafariDataImportCoordinator];
+  // Stop Safari Data Import if active. Skip animation when
+  // `_settingsNavigationController` is active, since dismissing Settings right
+  // below can abort the dismissal animation and cause UIKit to drop its
+  // completion block.
+  [self stopSafariDataImportCoordinatorAnimated:animated &&
+                                                !_settingsNavigationController];
 
   // Stop the password settings.
   [self stopPasswordSettingsCoordinator];

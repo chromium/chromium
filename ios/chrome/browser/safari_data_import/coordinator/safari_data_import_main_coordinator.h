@@ -5,7 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_SAFARI_DATA_IMPORT_COORDINATOR_SAFARI_DATA_IMPORT_MAIN_COORDINATOR_H_
 #define IOS_CHROME_BROWSER_SAFARI_DATA_IMPORT_COORDINATOR_SAFARI_DATA_IMPORT_MAIN_COORDINATOR_H_
 
-#import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
+#import "ios/chrome/browser/shared/coordinator/chrome_coordinator/animated_coordinator.h"
 
 @class SafariDataImportMainCoordinator;
 @protocol SafariDataImportUIHandler;
@@ -23,7 +23,7 @@ enum class SafariDataImportEntryPoint;
 /// The coordinator starting the workflow that imports Safari data to Chrome.
 /// Also the first in a chain of coordinators that respectively handles each
 /// stage of the workflow.
-@interface SafariDataImportMainCoordinator : ChromeCoordinator
+@interface SafariDataImportMainCoordinator : AnimatedCoordinator
 
 /// Delegate object that handles Safari import events.
 @property(nonatomic, weak) id<SafariDataImportMainCoordinatorDelegate> delegate;

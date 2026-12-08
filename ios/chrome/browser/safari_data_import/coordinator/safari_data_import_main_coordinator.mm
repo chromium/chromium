@@ -8,7 +8,8 @@
 
 #import "base/check.h"
 #import "base/feature_list.h"
-#import "base/ios/block_types.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
@@ -57,6 +58,8 @@
   return self;
 }
 
+#pragma mark - ChromeCoordinator
+
 - (void)start {
   if (!self.profile) {
     return;
@@ -83,28 +86,42 @@
                                       completion:nil];
 }
 
-- (void)stop {
+#pragma mark - AnimatedCoordinator
+
+- (void)stopAnimated:(BOOL)animated {
+  [super stopAnimated:animated];
   self.delegate = nil;
   [_exportCoordinator stop];
   _exportCoordinator = nil;
-  id<SafariDataImportUIHandler> UIHandler = self.UIHandler;
-  self.UIHandler = nil;
   SafariDataImportEntryPointMediator* mediator = _mediator;
   _mediator = nil;
-  ProceduralBlock dismissCompletionHandler = ^{
-    [mediator disconnect];
-    [UIHandler safariDataImportDidDismiss];
-  };
+  __weak id<SafariDataImportUIHandler> UIHandler = self.UIHandler;
+  self.UIHandler = nil;
   UINavigationController* navigationController = _navigationController;
   _navigationController = nil;
   _viewController = nil;
   if (navigationController.presentingViewController) {
+    // Wrap `UIHandler` cleanup in a `ScopedClosureRunner` so it runs once
+    // whether UIKit invokes the completion block or drops it during teardown.
+    __block base::ScopedClosureRunner dismissRunner(base::BindOnce(
+        [](id<SafariDataImportUIHandler> strongUIHandler) {
+          [strongUIHandler safariDataImportDidDismiss];
+        },
+        UIHandler));
     [navigationController.presentingViewController
-        dismissViewControllerAnimated:YES
-                           completion:dismissCompletionHandler];
+        dismissViewControllerAnimated:animated
+                           completion:^{
+                             dismissRunner.RunAndReset();
+                           }];
+    // Disconnect `mediator` synchronously so it still runs if UIKit drops the
+    // dismissal completion block. Starting dismissal first ensures the view is
+    // already dismissing before the UI blocker is released, so observers
+    // waiting on the unblock don't try to present over it and get dropped.
+    [mediator disconnect];
   } else {
+    [mediator disconnect];
     // This call can destroy `self`, so nothing should be added after it.
-    dismissCompletionHandler();
+    [UIHandler safariDataImportDidDismiss];
   }
 }
 

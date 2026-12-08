@@ -14,6 +14,7 @@
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
+#import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
@@ -1569,6 +1570,58 @@ TEST_F(SceneCoordinatorTest, DismissModalDialogsCancelsEntryFlow) {
   EXPECT_TRUE(completed);
   EXPECT_EQ(1, completion_count);
   EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result);
+}
+
+// Tests that stopping `SceneCoordinator` (e.g., on iPad window close or
+// profile switch) does not crash when window teardown aborts
+// `SafariDataImportMainCoordinator`'s dismissal animation.
+TEST_F(SceneCoordinatorTest,
+       WindowTeardownAbortsSafariDataImportDismissalDoesNotCrash) {
+  if (!@available(iOS 18.2, *)) {
+    GTEST_SKIP() << "Safari data import requires iOS 18.2+.";
+  }
+
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  [profile_state_ sceneStateConnected:scene_state_];
+  UIViewController* root_view_controller = [[UIViewController alloc] init];
+  scoped_key_window_.emplace();
+  scoped_key_window_->Get().rootViewController = root_view_controller;
+  [scoped_key_window_->Get() makeKeyAndVisible];
+
+  partial_scene_coordinator_ = OCMPartialMock(coordinator_);
+  OCMStub([partial_scene_coordinator_ activeViewController])
+      .andReturn(root_view_controller);
+
+  FakeSafariDataImportUIHandler* ui_handler =
+      [[FakeSafariDataImportUIHandler alloc] init];
+  @autoreleasepool {
+    DisplaySafariDataImport(SafariDataImportEntryPoint::kReminder, ui_handler);
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^bool {
+          UIViewController* presented =
+              root_view_controller.presentedViewController;
+          return presented != nil && !presented.beingPresented;
+        }));
+    ASSERT_EQ([profile_state_ currentUIBlocker], scene_state_);
+
+    // Simulate window teardown aborting Safari Import's dismissal without
+    // running its completion block, and verify `-stop` dismisses without
+    // animation.
+    id partial_root_view_controller = OCMPartialMock(root_view_controller);
+    OCMExpect([partial_root_view_controller
+        dismissViewControllerAnimated:NO
+                           completion:[OCMArg any]]);
+
+    [coordinator_ stop];
+    EXPECT_OCMOCK_VERIFY(partial_root_view_controller);
+    [partial_root_view_controller stopMocking];
+
+    scoped_key_window_->Get().rootViewController = nil;
+    scoped_key_window_->Get().hidden = YES;
+  }
+
+  EXPECT_EQ([profile_state_ currentUIBlocker], nil);
+  EXPECT_EQ(ui_handler.dismissCallCount, 1u);
 }
 
 }  // namespace
