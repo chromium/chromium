@@ -56,6 +56,11 @@ namespace net {
 // ImportantFileWriter commit interval is used.
 NET_EXPORT BASE_DECLARE_FEATURE(kTransportSecurityFileWriterSchedule);
 
+// Moves Base64 encoding and JSON serialization of transport security entries
+// off the foreground sequence onto the background runner.
+NET_EXPORT BASE_DECLARE_FEATURE(
+    kTransportSecurityPersisterBackgroundSerialization);
+
 // Reads and updates on-disk TransportSecurity state. Clients of this class
 // should create, destroy, and call into it from one thread.
 //
@@ -63,7 +68,8 @@ NET_EXPORT BASE_DECLARE_FEATURE(kTransportSecurityFileWriterSchedule);
 // perform file IO, and can optionally be associated with a different thread.
 class NET_EXPORT TransportSecurityPersister
     : public TransportSecurityState::Delegate,
-      public base::ImportantFileWriter::DataSerializer {
+      public base::ImportantFileWriter::DataSerializer,
+      public base::ImportantFileWriter::BackgroundDataSerializer {
  public:
   // Create a TransportSecurityPersister with state |state| on background runner
   // |background_runner|. |data_path| points to the file to hold the transport
@@ -112,6 +118,10 @@ class NET_EXPORT TransportSecurityPersister
   // trivially reveal a user's browsing history to an attacker reading the
   // serialized state on disk.
   std::optional<std::string> SerializeData() override;
+
+  // ImportantFileWriter::BackgroundDataSerializer:
+  base::ImportantFileWriter::BackgroundDataProducerCallback
+  GetSerializedDataProducerForBackgroundSequence() override;
 
   // Clears any existing non-static entries, and then re-populates
   // |transport_security_state_|.

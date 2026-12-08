@@ -6,6 +6,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,7 @@
 #include "base/task/current_thread.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "net/base/features.h"
@@ -373,6 +375,127 @@ TEST_P(TransportSecurityPersisterCommitTest, WriteAtCommitInterval) {
   EXPECT_TRUE(state_->GetDynamicSTSState("www.example.com", &dummy_state));
   EXPECT_TRUE(state_->GetDynamicSTSState("www.example.net", &dummy_state));
   EXPECT_TRUE(state_->GetDynamicSTSState("www.example.org", &dummy_state));
+}
+
+class TransportSecurityPersisterBackgroundSerializationTest
+    : public TransportSecurityPersisterTest {
+ public:
+  TransportSecurityPersisterBackgroundSerializationTest() {
+    AddScopedFeatureList().InitAndEnableFeature(
+        kTransportSecurityPersisterBackgroundSerialization);
+  }
+};
+
+TEST_F(TransportSecurityPersisterBackgroundSerializationTest,
+       BackgroundSerializationMatchesSyncOutput) {
+  const base::Time expiry = base::Time::Now() + base::Days(10);
+  ASSERT_TRUE(base::WriteFile(transport_security_file_path_, ""));
+
+  state_->AddHSTS("www.example.com", expiry, /*include_subdomains=*/false);
+  state_->AddHSTS("www.example.net", expiry, /*include_subdomains=*/true);
+
+  std::optional<std::string> expected = persister_->SerializeData();
+  ASSERT_TRUE(expected.has_value());
+
+  FastForwardBy(TransportSecurityPersister::GetCommitInterval());
+
+  std::string persisted;
+  ASSERT_TRUE(
+      base::ReadFileToString(transport_security_file_path_, &persisted));
+  EXPECT_EQ(persisted, *expected);
+
+  persister_->LoadEntries("");
+  TransportSecurityState::STSState sts_state;
+  ASSERT_FALSE(state_->GetDynamicSTSState("www.example.com", &sts_state));
+  ASSERT_FALSE(state_->GetDynamicSTSState("www.example.net", &sts_state));
+
+  persister_->LoadEntries(persisted);
+  EXPECT_TRUE(state_->GetDynamicSTSState("www.example.com", &sts_state));
+  EXPECT_FALSE(sts_state.include_subdomains);
+  EXPECT_TRUE(state_->GetDynamicSTSState("www.example.net", &sts_state));
+  EXPECT_TRUE(sts_state.include_subdomains);
+}
+
+TEST_F(TransportSecurityPersisterBackgroundSerializationTest,
+       BackgroundSerializationPersistsPendingWriteOnDestruction) {
+  const base::Time expiry = base::Time::Now() + base::Days(10);
+  ASSERT_TRUE(base::WriteFile(transport_security_file_path_, ""));
+
+  state_->AddHSTS("www.example.com", expiry, /*include_subdomains=*/false);
+
+  // Destroy persister and state before the commit interval elapses.
+  persister_.reset();
+  state_.reset();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  std::string persisted;
+  ASSERT_TRUE(
+      base::ReadFileToString(transport_security_file_path_, &persisted));
+  EXPECT_FALSE(persisted.empty());
+
+  auto reloaded_state = std::make_unique<TransportSecurityState>();
+  scoped_refptr<base::SequencedTaskRunner> background_runner =
+      base::ThreadPool::CreateSequencedTaskRunner(
+          {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+           base::TaskShutdownBehavior::BLOCK_SHUTDOWN});
+  auto reloaded_persister = std::make_unique<TransportSecurityPersister>(
+      reloaded_state.get(), std::move(background_runner),
+      transport_security_file_path_);
+  reloaded_persister->LoadEntries(persisted);
+
+  TransportSecurityState::STSState sts_state;
+  EXPECT_TRUE(
+      reloaded_state->GetDynamicSTSState("www.example.com", &sts_state));
+}
+
+TEST_F(TransportSecurityPersisterBackgroundSerializationTest,
+       BackgroundSerializationWriteNow) {
+  const base::Time expiry = base::Time::Now() + base::Days(10);
+  ASSERT_TRUE(base::WriteFile(transport_security_file_path_, ""));
+
+  state_->AddHSTS("www.example.org", expiry, /*include_subdomains=*/true);
+
+  base::RunLoop run_loop;
+  persister_->WriteNow(state_.get(), run_loop.QuitClosure());
+  run_loop.Run();
+
+  std::string persisted;
+  ASSERT_TRUE(
+      base::ReadFileToString(transport_security_file_path_, &persisted));
+  EXPECT_FALSE(persisted.empty());
+
+  persister_->LoadEntries("");
+  TransportSecurityState::STSState sts_state;
+  ASSERT_FALSE(state_->GetDynamicSTSState("www.example.org", &sts_state));
+
+  persister_->LoadEntries(persisted);
+  EXPECT_TRUE(state_->GetDynamicSTSState("www.example.org", &sts_state));
+  EXPECT_TRUE(sts_state.include_subdomains);
+}
+
+TEST_F(TransportSecurityPersisterBackgroundSerializationTest,
+       BackgroundSerializationWriteNowCancelsScheduledWrite) {
+  const base::Time start = base::Time::Now();
+  const base::Time expiry = start + base::Days(10);
+  ASSERT_TRUE(base::WriteFile(transport_security_file_path_, ""));
+
+  state_->AddHSTS("www.example.com", expiry, /*include_subdomains=*/false);
+
+  // Clear dynamic state and flush immediately via WriteNow() before the commit
+  // interval fires, cancelling the pending scheduled write.
+  base::RunLoop run_loop;
+  state_->DeleteAllDynamicDataBetween(start, expiry, run_loop.QuitClosure());
+  run_loop.Run();
+
+  FastForwardBy(TransportSecurityPersister::GetCommitInterval());
+
+  std::string persisted;
+  ASSERT_TRUE(
+      base::ReadFileToString(transport_security_file_path_, &persisted));
+  persister_->LoadEntries(persisted);
+
+  TransportSecurityState::STSState sts_state;
+  EXPECT_FALSE(state_->GetDynamicSTSState("www.example.com", &sts_state));
 }
 
 }  // namespace

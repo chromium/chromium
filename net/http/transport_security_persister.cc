@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,6 +16,7 @@
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/important_file_writer.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/json/json_reader.h"
@@ -34,6 +36,9 @@ namespace net {
 
 BASE_FEATURE(kTransportSecurityFileWriterSchedule,
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kTransportSecurityPersisterBackgroundSerialization,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 namespace {
 
@@ -116,24 +121,49 @@ std::string LoadState(const base::FilePath& path) {
   return result;
 }
 
-// Serializes STS data from |state| to a Value.
-base::ListValue SerializeSTSData(const TransportSecurityState* state) {
-  base::ListValue sts_list;
+struct STSEntryForPersistence {
+  TransportSecurityState::HashedHost hostname;
+  bool include_subdomains;
+  base::Time last_observed;
+  base::Time expiry;
+  TransportSecurityState::STSState::UpgradeMode upgrade_mode;
+};
 
-  TransportSecurityState::STSStateIterator sts_iterator(*state);
-  for (; sts_iterator.HasNext(); sts_iterator.Advance()) {
+// Copies only the persisted fields from `state` so serialization can run on
+// the background runner without referencing TransportSecurityState.
+std::vector<STSEntryForPersistence> SnapshotSTSEntries(
+    const TransportSecurityState& state) {
+  std::vector<STSEntryForPersistence> entries;
+  entries.reserve(state.num_sts_entries());
+  for (TransportSecurityState::STSStateIterator sts_iterator(state);
+       sts_iterator.HasNext(); sts_iterator.Advance()) {
     const TransportSecurityState::STSState& sts_state =
         sts_iterator.domain_state();
+    entries.push_back({
+        .hostname = sts_iterator.hostname(),
+        .include_subdomains = sts_state.include_subdomains,
+        .last_observed = sts_state.last_observed,
+        .expiry = sts_state.expiry,
+        .upgrade_mode = sts_state.upgrade_mode,
+    });
+  }
+  return entries;
+}
 
+std::optional<std::string> SerializeSTSEntries(
+    std::vector<STSEntryForPersistence> entries) {
+  base::ListValue sts_list;
+  sts_list.reserve(entries.size());
+
+  for (const STSEntryForPersistence& entry : entries) {
     base::DictValue serialized;
-    serialized.Set(kHostname,
-                   HashedDomainToExternalString(sts_iterator.hostname()));
-    serialized.Set(kStsIncludeSubdomains, sts_state.include_subdomains);
+    serialized.Set(kHostname, HashedDomainToExternalString(entry.hostname));
+    serialized.Set(kStsIncludeSubdomains, entry.include_subdomains);
     serialized.Set(kStsObserved,
-                   sts_state.last_observed.InSecondsFSinceUnixEpoch());
-    serialized.Set(kExpiry, sts_state.expiry.InSecondsFSinceUnixEpoch());
+                   entry.last_observed.InSecondsFSinceUnixEpoch());
+    serialized.Set(kExpiry, entry.expiry.InSecondsFSinceUnixEpoch());
 
-    switch (sts_state.upgrade_mode) {
+    switch (entry.upgrade_mode) {
       case TransportSecurityState::STSState::MODE_FORCE_HTTPS:
         serialized.Set(kMode, kForceHTTPS);
         break;
@@ -144,7 +174,16 @@ base::ListValue SerializeSTSData(const TransportSecurityState* state) {
 
     sts_list.Append(std::move(serialized));
   }
-  return sts_list;
+
+  base::DictValue toplevel;
+  toplevel.Set(kVersionKey, kCurrentVersionValue);
+  toplevel.Set(kSTSKey, std::move(sts_list));
+
+  std::string output;
+  if (!base::JSONWriter::Write(toplevel, &output)) {
+    return std::nullopt;
+  }
+  return output;
 }
 
 // Deserializes STS data from a Value created by the above method.
@@ -239,7 +278,12 @@ void TransportSecurityPersister::StateIsDirty(TransportSecurityState* state) {
   DCHECK(foreground_runner_->RunsTasksInCurrentSequence());
   DCHECK_EQ(transport_security_state_, state);
 
-  writer_.ScheduleWrite(this);
+  if (base::FeatureList::IsEnabled(
+          kTransportSecurityPersisterBackgroundSerialization)) {
+    writer_.ScheduleWriteWithBackgroundDataSerializer(this);
+  } else {
+    writer_.ScheduleWrite(this);
+  }
 }
 
 void TransportSecurityPersister::WriteNow(TransportSecurityState* state,
@@ -269,15 +313,15 @@ void TransportSecurityPersister::OnWriteFinished(base::OnceClosure callback) {
 std::optional<std::string> TransportSecurityPersister::SerializeData() {
   CHECK(foreground_runner_->RunsTasksInCurrentSequence());
 
-  base::DictValue toplevel;
-  toplevel.Set(kVersionKey, kCurrentVersionValue);
-  toplevel.Set(kSTSKey, SerializeSTSData(transport_security_state_));
+  return SerializeSTSEntries(SnapshotSTSEntries(*transport_security_state_));
+}
 
-  std::string output;
-  if (!base::JSONWriter::Write(toplevel, &output)) {
-    return std::nullopt;
-  }
-  return output;
+base::ImportantFileWriter::BackgroundDataProducerCallback
+TransportSecurityPersister::GetSerializedDataProducerForBackgroundSequence() {
+  CHECK(foreground_runner_->RunsTasksInCurrentSequence());
+
+  return base::BindOnce(&SerializeSTSEntries,
+                        SnapshotSTSEntries(*transport_security_state_));
 }
 
 void TransportSecurityPersister::LoadEntries(const std::string& serialized) {
