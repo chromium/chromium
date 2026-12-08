@@ -90,8 +90,8 @@ TabGroupStyleViews::GetEmptyTitleChipBackground(const SkColor color) const {
                  TabStripOrientation::kHorizontal, /*focus_progress=*/0.0f));
 }
 
-gfx::RoundedCornersF TabGroupStyleViews::GetHighlightPathGeneratorCornerRadii(
-    const views::View* const title) const {
+gfx::RoundedCornersF TabGroupStyleViews::GetHighlightPathGeneratorCornerRadii()
+    const {
   return TabGroupStyle::GetHeaderCornerRadii(
       TabStripOrientation::kHorizontal,
       tab_group_views_->IsFocusModeActive() ? 1.0f : 0.0f);

@@ -154,9 +154,8 @@ int GetTitleVisualCenteringOffset(std::u16string_view title) {
 
 class TabGroupHighlightPathGenerator : public views::HighlightPathGenerator {
  public:
-  TabGroupHighlightPathGenerator(const views::View* title,
-                                 const TabGroupStyleViews& style)
-      : title_(title), style_(style) {}
+  explicit TabGroupHighlightPathGenerator(const TabGroupStyleViews& style)
+      : style_(style) {}
   TabGroupHighlightPathGenerator(const TabGroupHighlightPathGenerator&) =
       delete;
   TabGroupHighlightPathGenerator& operator=(
@@ -164,12 +163,10 @@ class TabGroupHighlightPathGenerator : public views::HighlightPathGenerator {
 
   // views::HighlightPathGenerator:
   std::optional<gfx::RRectF> GetRoundRect(const gfx::RectF& rect) override {
-    return gfx::RRectF(rect,
-                       style_->GetHighlightPathGeneratorCornerRadii(title_));
+    return gfx::RRectF(rect, style_->GetHighlightPathGeneratorCornerRadii());
   }
 
  private:
-  const raw_ptr<const views::View, AcrossTasksDanglingUntriaged> title_;
   const raw_ref<const TabGroupStyleViews> style_;
 };
 
@@ -249,7 +246,7 @@ void TabGroupHeader::Init(const tab_groups::TabGroupId& group) {
   views::FocusRing::Install(title_chip_);
   views::HighlightPathGenerator::Install(
       title_chip_,
-      std::make_unique<TabGroupHighlightPathGenerator>(title_, *group_style_));
+      std::make_unique<TabGroupHighlightPathGenerator>(*group_style_));
   // The tab group gets painted with a solid color that may not contrast well
   // with the focus indicator, so draw an outline around the focus ring for it
   // to contrast with the solid color.

@@ -47,8 +47,7 @@ class TabGroupStyleViews {
 
   // Returns the corner radii for the tab group header's highlight path. This is
   // used when the header is focused.
-  virtual gfx::RoundedCornersF GetHighlightPathGeneratorCornerRadii(
-      const views::View* title) const;
+  virtual gfx::RoundedCornersF GetHighlightPathGeneratorCornerRadii() const;
 
   // While calculating desired width of a tab group an adjustment value is added
   // for the distance between the tab group header and the right tab.

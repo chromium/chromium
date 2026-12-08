@@ -12,6 +12,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/user_metrics.h"
@@ -157,8 +158,7 @@ bool IsLockedForOnTask(BrowserWindowInterface* browser_window_interface) {
 
 class TabStyleHighlightPathGenerator : public views::HighlightPathGenerator {
  public:
-  explicit TabStyleHighlightPathGenerator(TabStyleViews* tab_style_views)
-      : tab_style_views_(tab_style_views) {}
+  TabStyleHighlightPathGenerator() = default;
   TabStyleHighlightPathGenerator(const TabStyleHighlightPathGenerator&) =
       delete;
   TabStyleHighlightPathGenerator& operator=(
@@ -166,11 +166,11 @@ class TabStyleHighlightPathGenerator : public views::HighlightPathGenerator {
 
   // views::HighlightPathGenerator:
   SkPath GetHighlightPath(const views::View* view) override {
-    return tab_style_views_->GetPath(TabStyle::PathType::kHighlight, 1.0, {});
+    const Tab* const tab = views::AsViewClass<Tab>(view);
+    CHECK(tab);
+    return tab->tab_style_views()->GetPath(TabStyle::PathType::kHighlight, 1.0,
+                                           {});
   }
-
- private:
-  const raw_ptr<TabStyleViews, AcrossTasksDanglingUntriaged> tab_style_views_;
 };
 
 class TabStyleViewDelegateImpl : public TabStyleViewDelegate {
@@ -422,8 +422,7 @@ Tab::Tab(tabs::TabHandle handle, TabSlotController* controller)
   SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
   views::FocusRing::Install(this);
   views::HighlightPathGenerator::Install(
-      this,
-      std::make_unique<TabStyleHighlightPathGenerator>(tab_style_views()));
+      this, std::make_unique<TabStyleHighlightPathGenerator>());
 
   SetProperty(views::kElementIdentifierKey, kTabElementId);
 

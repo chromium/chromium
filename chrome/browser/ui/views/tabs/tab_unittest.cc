@@ -493,7 +493,7 @@ TEST_F(TabTest, LayoutAndVisibilityOfElements) {
             << (alert_state ? static_cast<int>(alert_state.value()) : -1));
 
         data.pinned = is_pinned_tab;
-        controller->set_active_tab(is_active_tab ? tab : nullptr);
+        controller->SetActiveTab(is_active_tab ? tab : nullptr);
         data.alert_state = alert_state;
         tab->SetDataForTesting(data);
         StopFadeAnimationIfNecessary(*tab);
@@ -716,7 +716,7 @@ TEST_F(TabTest, FaviconDoesntMoveWhenShowingAlertIndicator) {
   for (bool is_active_tab : {false, true}) {
     Tab* tab = widget->SetContentsView(
         std::make_unique<Tab>(tabs::TabHandle(1), controller.get()));
-    controller->set_active_tab(is_active_tab ? tab : nullptr);
+    controller->SetActiveTab(is_active_tab ? tab : nullptr);
     tab->SizeToPreferredSize();
 
     views::View* icon = GetTabIcon(tab);
@@ -829,7 +829,7 @@ TEST_F(TabTest, CloseButtonVisibilityInDeclutteredState) {
   EXPECT_FALSE(close->GetVisible());
 
   // Active tab should show close button at decluttered width.
-  controller->set_active_tab(tab);
+  controller->SetActiveTab(tab);
   tab->InvalidateLayout();
   LayoutTab(tab);
   EXPECT_TRUE(close->GetVisible());
@@ -845,7 +845,7 @@ TEST_F(TabTest, ActiveTabFaviconSwapWithCloseOnHover) {
       CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
   Tab* tab = widget->SetContentsView(
       std::make_unique<Tab>(tabs::TabHandle(1), controller.get()));
-  controller->set_active_tab(tab);
+  controller->SetActiveTab(tab);
 
   tabs::TabData data;
   data.should_display_favicon = true;
@@ -903,7 +903,7 @@ TEST_F(TabTest, ActiveTabCloseHideDisabledByParam) {
       CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
   Tab* tab = widget->SetContentsView(
       std::make_unique<Tab>(tabs::TabHandle(1), controller.get()));
-  controller->set_active_tab(tab);
+  controller->SetActiveTab(tab);
 
   tabs::TabData data;
   data.should_display_favicon = true;
@@ -1007,7 +1007,7 @@ TEST_F(TabTest, CloseButtonOnlyIconShowingOnHoverAndCentered) {
       CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
   Tab* tab = widget->SetContentsView(
       std::make_unique<Tab>(tabs::TabHandle(1), controller.get()));
-  controller->set_active_tab(tab);
+  controller->SetActiveTab(tab);
 
   tabs::TabData data;
   data.should_display_favicon = true;
@@ -1068,7 +1068,7 @@ TEST_F(TabTest, ExtraAlertPaddingNotShownOnSmallActiveTab) {
       CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
   Tab* tab = widget->SetContentsView(
       std::make_unique<Tab>(tabs::TabHandle(1), controller.get()));
-  controller->set_active_tab(tab);
+  controller->SetActiveTab(tab);
   tabs::TabData data;
   data.alert_state = {tabs::TabAlert::kAudioPlaying};
   tab->SetDataForTesting(data);
@@ -1169,7 +1169,7 @@ TEST_F(TabTest, TitleTextHasSufficientContrast) {
     tab->GetColorProvider()->SetColorForTesting(
         kColorTabForegroundInactiveFrameInactive, colors.fg_inactive);
     for (TabActive active : {TabActive::kInactive, TabActive::kActive}) {
-      controller->set_active_tab(active == TabActive::kActive ? tab : nullptr);
+      controller->SetActiveTab(active == TabActive::kActive ? tab : nullptr);
       tab->UpdateForegroundColors();
       const SkColor fg_color = tab->title_->GetEnabledColor();
       const SkColor bg_color = TabStyle::Get()->GetTabBackgroundColor(
@@ -1194,7 +1194,7 @@ TEST_F(TabTest, PaintActiveTabWithThemeImageWithoutBrowserView) {
   widget->SetThemeProvider(std::make_unique<ToolbarImageThemeProvider>());
   Tab* tab = widget->SetContentsView(
       std::make_unique<Tab>(tabs::TabHandle(1), &controller));
-  controller.set_active_tab(tab);
+  controller.SetActiveTab(tab);
   tab->SetBounds(0, 0, 100, GetLayoutConstant(LayoutConstant::kTabHeight));
 
   gfx::Canvas canvas(tab->size(), 1.0f, false);
@@ -1510,7 +1510,7 @@ TEST_F(TabTest, SingleElementCentering) {
     tab->SetDataForTesting(data);
     StopFadeAnimationIfNecessary(*tab);
     // Inactive tab doesn't show close button by default if small.
-    controller->set_active_tab(nullptr);
+    controller->SetActiveTab(nullptr);
     // Small width to hide title, but large enough for favicon.
     tab->SetBounds(0, 0, 40, 50);
     LayoutTab(tab);
@@ -1545,7 +1545,7 @@ TEST_F(TabTest, SingleElementCentering) {
     tab->SetDataForTesting(data);
     StopFadeAnimationIfNecessary(*tab);
     // Active tab always shows close button.
-    controller->set_active_tab(tab);
+    controller->SetActiveTab(tab);
     tab->ActiveStateChanged();
     // Width small enough that favicon/alert wouldn't fit, and title is hidden.
     tab->SetBounds(0, 0, 40, 50);
@@ -1568,7 +1568,7 @@ TEST_F(TabTest, SingleElementCentering) {
     data.alert_state = std::nullopt;
     tab->SetDataForTesting(data);
     StopFadeAnimationIfNecessary(*tab);
-    controller->set_active_tab(nullptr);
+    controller->SetActiveTab(nullptr);
     tab->ActiveStateChanged();
     tab->OnMouseExited(ui::MouseEvent(ui::EventType::kMouseMoved, gfx::Point(),
                                       gfx::Point(), base::TimeTicks(), 0, 0));

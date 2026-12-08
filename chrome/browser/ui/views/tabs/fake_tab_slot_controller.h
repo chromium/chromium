@@ -11,6 +11,7 @@
 #include "ui/base/models/list_selection_model.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/gfx/color_palette.h"
+#include "ui/views/view_tracker.h"
 
 class BrowserWindowInterface;
 class TabContainer;
@@ -27,7 +28,7 @@ class FakeTabSlotController : public TabSlotController {
   void set_tab_container(TabContainer* tab_container) {
     tab_container_ = tab_container;
   }
-  void set_active_tab(Tab* tab) { active_tab_ = tab; }
+  void SetActiveTab(Tab* tab);
   void set_tab_count(int tab_count) { tab_count_ = tab_count; }
   void set_paint_throbber_to_layer(bool value) {
     paint_throbber_to_layer_ = value;
@@ -106,7 +107,7 @@ class FakeTabSlotController : public TabSlotController {
   raw_ptr<TabStripController> tab_strip_controller_;
   raw_ptr<TabContainer> tab_container_;
   ui::ListSelectionModel selection_model_;
-  raw_ptr<Tab, DanglingUntriaged> active_tab_ = nullptr;
+  views::ViewTracker active_tab_tracker_;
   std::optional<int> tab_count_;
   bool paint_throbber_to_layer_ = true;
   bool is_glass_ = false;

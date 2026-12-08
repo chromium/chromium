@@ -14,6 +14,10 @@ FakeTabSlotController::FakeTabSlotController(
     TabStripController* tab_strip_controller)
     : tab_strip_controller_(tab_strip_controller) {}
 
+void FakeTabSlotController::SetActiveTab(Tab* tab) {
+  active_tab_tracker_.SetView(tab);
+}
+
 ui::ListSelectionModel FakeTabSlotController::GetSelectionModel() const {
   return selection_model_;
 }
@@ -34,7 +38,8 @@ int FakeTabSlotController::GetTabCount() const {
 }
 
 bool FakeTabSlotController::IsActiveTab(const TabSlotView* tab) const {
-  return active_tab_ == views::AsViewClass<Tab>(tab);
+  const Tab* const target_tab = views::AsViewClass<Tab>(tab);
+  return target_tab && active_tab_tracker_.view() == target_tab;
 }
 
 bool FakeTabSlotController::IsTabSelected(const TabSlotView* tab) const {
