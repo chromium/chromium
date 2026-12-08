@@ -49,6 +49,8 @@
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
@@ -5456,6 +5458,64 @@ IN_PROC_BROWSER_TEST_F(
           read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New()));
   EXPECT_EQ("AI Playback feedback has no reasons",
             bad_message_observer.WaitForBadMessage());
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
+                       OnAiPlaybackFeedback_ShowsToastOnlyWhenAccepted) {
+  MockReadAloudService* service = SetUpService();
+  content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
+  ToastController* toast_controller = ToastController::From(browser());
+  ASSERT_TRUE(toast_controller);
+
+  // Rejected feedback should not show a confirmation toast.
+  EXPECT_CALL(*service, SendAiPlaybackFeedback)
+      .WillOnce(testing::Return(false));
+  GrantUserActivation(rfh);
+  SendPositiveFeedback();
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+  testing::Mock::VerifyAndClearExpectations(service);
+
+  // Accepted positive feedback shows the confirmation toast.
+  EXPECT_CALL(*service, SendAiPlaybackFeedback).WillOnce(testing::Return(true));
+  GrantUserActivation(rfh);
+  SendPositiveFeedback();
+  EXPECT_TRUE(toast_controller->IsShowingToast());
+  EXPECT_EQ(toast_controller->GetCurrentToastId(),
+            ToastId::kReadAnythingAiPlaybackFeedback);
+  testing::Mock::VerifyAndClearExpectations(service);
+
+  // Accepted negative feedback also shows the confirmation toast.
+  toast_controller->ClearTabScopedToastsForTesting(/*is_navigation=*/false);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !toast_controller->IsShowingToast(); }));
+  EXPECT_CALL(*service, SendAiPlaybackFeedback).WillOnce(testing::Return(true));
+  GrantUserActivation(rfh);
+  read_anything::mojom::AiPlaybackNegativeFeedbackReasonsPtr reasons =
+      read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New();
+  reasons->not_factually_correct = true;
+  SendNegativeFeedback(std::move(reasons));
+  EXPECT_TRUE(toast_controller->IsShowingToast());
+  EXPECT_EQ(toast_controller->GetCurrentToastId(),
+            ToastId::kReadAnythingAiPlaybackFeedback);
+  testing::Mock::VerifyAndClearExpectations(service);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
+                       OnAiPlaybackFeedback_DoesNotShowToastWhenTabInactive) {
+  MockReadAloudService* service = SetUpService();
+  content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
+  ToastController* toast_controller = ToastController::From(browser());
+  ASSERT_TRUE(toast_controller);
+  tabs::TabInterface* original_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(original_tab);
+
+  AddBlankTabAndShow(browser());
+  ASSERT_FALSE(original_tab->IsActivated());
+  EXPECT_CALL(*service, SendAiPlaybackFeedback).WillOnce(testing::Return(true));
+  GrantUserActivation(rfh);
+  SendPositiveFeedback();
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+  testing::Mock::VerifyAndClearExpectations(service);
 }
 
 }  // namespace

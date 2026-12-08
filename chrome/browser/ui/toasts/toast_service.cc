@@ -594,6 +594,13 @@ void ToastService::RegisterToasts() {
           IDS_REPORT_UNSAFE_SITE_CONFIRMATION_TOAST)
           .Build());
 
+  toast_registry_->RegisterToast(
+      ToastId::kReadAnythingAiPlaybackFeedback,
+      ToastSpecification::Builder(
+          features::IsRoundedIconsEnabled() ? kCheckSmallIcon : kCheckOldIcon,
+          IDS_READING_MODE_AI_PLAYBACK_FEEDBACK_TOAST)
+          .Build());
+
 #if !BUILDFLAG(IS_CHROMEOS)
   // Global-scoped: on the visual guide path this is triggered as the guide tab
   // navigates to the New Tab Page, and a tab-scoped toast would be dismissed

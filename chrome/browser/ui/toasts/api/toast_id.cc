@@ -152,6 +152,8 @@ std::string_view GetToastName(ToastId toast_id) {
       return "EnterpriseNetworkRequestMonitoringDisclaimer";
     case ToastId::kTtcPageRestricted:
       return "TtcPageRestricted";
+    case ToastId::kReadAnythingAiPlaybackFeedback:
+      return "ReadAnythingAiPlaybackFeedback";
   }
 
   NOTREACHED();

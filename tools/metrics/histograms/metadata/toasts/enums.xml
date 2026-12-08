@@ -137,6 +137,7 @@ chromium-metrics-reviews@google.com.
   <int value="74"
       label="Enterprise network request monitored disclaimer toast"/>
   <int value="75" label="TTC page restricted"/>
+  <int value="76" label="Reading Mode AI Playback feedback submitted"/>
 </enum>
 
 <!-- LINT.ThenChange(/chrome/browser/ui/toasts/api/toast_id.h:ToastId) -->

@@ -38,6 +38,8 @@
 #include "chrome/browser/ui/read_anything/read_anything_enums.h"
 #include "chrome/browser/ui/read_anything/read_anything_prefs.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/webui/side_panel/read_anything/read_anything_iph_controller.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
@@ -55,6 +57,7 @@
 #include "components/pdf/common/constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/translate/core/browser/translate_manager.h"
 #include "components/translate/core/common/translate_features.h"
 #include "components/web_distiller/content/browser/distiller_javascript_utils.h"
@@ -1325,9 +1328,24 @@ void ReadAnythingUntrustedPageHandler::OnAiPlaybackFeedback(
   if (!ConsumeTransientUserActivation()) {
     return;
   }
-  service->SendAiPlaybackFeedback(
-      contents, Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-      feedback_type, service_reasons);
+  if (!service->SendAiPlaybackFeedback(
+          contents, Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+          feedback_type, service_reasons)) {
+    return;
+  }
+  // Resolve via `read_anything_controller_` (cleared on tab destruction) and
+  // require an active tab so background panels cannot preempt the browser
+  // window's active toast.
+  tabs::TabInterface* tab =
+      read_anything_controller_ ? read_anything_controller_->tab() : nullptr;
+  if (!tab || !tab->IsActivated()) {
+    return;
+  }
+  if (ToastController* toast_controller =
+          ToastController::MaybeGetForTabInterface(tab)) {
+    toast_controller->MaybeShowToast(
+        ToastParams(ToastId::kReadAnythingAiPlaybackFeedback));
+  }
 }
 
 void ReadAnythingUntrustedPageHandler::UpdateForListenToThisPage(
