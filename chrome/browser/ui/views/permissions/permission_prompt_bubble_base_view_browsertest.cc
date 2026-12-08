@@ -9,6 +9,7 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "build/build_config.h"
@@ -34,6 +35,7 @@
 #include "components/custom_handlers/register_protocol_handler_permission_request.h"
 #include "components/permissions/constants.h"
 #include "components/permissions/permission_request.h"
+#include "components/permissions/permission_request_data.h"
 #include "components/permissions/permission_util.h"
 #include "components/permissions/prediction_service/permission_ui_selector.h"
 #include "components/permissions/request_type.h"
@@ -54,10 +56,12 @@
 #include "net/dns/mock_host_resolver.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
+#include "ui/base/window_open_disposition.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/test/ax_event_counter.h"
+#include "ui/views/widget/any_widget_observer.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -826,4 +830,76 @@ IN_PROC_BROWSER_TEST_F(LongOriginPermissionPromptBubbleBaseViewBrowserTest,
 IN_PROC_BROWSER_TEST_F(LongOriginPermissionPromptBubbleBaseViewBrowserTest,
                        InvokeUi_multiple) {
   ShowAndVerifyUi();
+}
+
+// Cross-platform regression test for crbug.com/589392169: if showing a delayed
+// PermissionPromptBubble synchronously triggers a tab switch that destroys the
+// PermissionPromptBubble while ShowBubble() is on the stack, ShowBubble() must
+// not use-after-free `this`.
+IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
+                       ShowBubbleDoesNotUafWhenTabSwitchesDuringShow) {
+  TabStripModel* const tab_strip_model = browser()->GetTabStripModel();
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), embedded_test_server()->GetURL("b.com", "/empty.html"),
+      WindowOpenDisposition::NEW_FOREGROUND_TAB,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  ASSERT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(1, tab_strip_model->active_index());
+
+  // Deny a first permission request on Tab 1 so the confirmation chip delays
+  // the next PermissionPromptBubble::ShowBubble() call via a timer.
+  test::PermissionRequestManagerTestApi active_tab_api(browser());
+  active_tab_api.manager()->set_permission_ui_selector_for_testing(
+      std::make_unique<MockPermissionUiSelector>(
+          Decision::UseNormalUiAndShowNoWarning()));
+  auto add_request = [&](permissions::RequestType type) {
+    active_tab_api.manager()->AddRequest(
+        GetActiveMainFrame(),
+        std::make_unique<permissions::PermissionRequest>(
+            std::make_unique<permissions::PermissionRequestData>(
+                type, /*user_gesture=*/false, GURL("https://example.com")),
+            base::DoNothing()));
+  };
+  add_request(permissions::RequestType::kNotifications);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return active_tab_api.GetPromptWindow() != nullptr; }));
+  active_tab_api.manager()->Deny(/*prompt_options=*/std::monostate());
+  ChipController* const chip_controller = GetChipController();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return chip_controller->is_confirmation_showing(); }));
+
+  add_request(permissions::RequestType::kMicStream);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return active_tab_api.manager()->IsRequestInProgress(); }));
+  ASSERT_EQ(permissions::PermissionPromptDisposition::ANCHORED_BUBBLE,
+            active_tab_api.manager()
+                ->current_request_prompt_disposition_for_testing());
+  ASSERT_EQ(nullptr, active_tab_api.GetPromptWindow());
+
+  // When the delayed PermissionPromptBubble widget is shown, synchronously
+  // switch tabs to Tab 0 so PermissionRequestManager::OnTabActiveChanged()
+  // deletes PermissionPromptBubble underneath ShowBubble().
+  bool switched_tab_during_show = false;
+  views::AnyWidgetObserver any_widget_observer(
+      views::test::AnyWidgetTestPasskey{});
+  any_widget_observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (!switched_tab_during_show &&
+            widget == active_tab_api.GetPromptWindow()) {
+          switched_tab_during_show = true;
+          tab_strip_model->ActivateTabAt(0);
+          EXPECT_EQ(nullptr, active_tab_api.manager()->GetCurrentPrompt());
+        }
+      }));
+
+  if (chip_controller->is_collapse_timer_running_for_testing()) {
+    chip_controller->fire_collapse_timer_for_testing();
+  }
+  if (chip_controller->is_delay_prompt_timer_running_for_testing()) {
+    chip_controller->fire_delay_prompt_timer_for_testing();
+  }
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return switched_tab_during_show; }));
+  EXPECT_EQ(0, tab_strip_model->active_index());
 }
