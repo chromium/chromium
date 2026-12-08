@@ -530,6 +530,7 @@ FontDataServiceImpl::CreateMatchFamilyNameResult(
     return nullptr;
   }
 
+  result->typeface_id = typeface->uniqueID();
   result->synthetic_bold = typeface->isSyntheticBold();
   result->synthetic_oblique = typeface->isSyntheticOblique();
 

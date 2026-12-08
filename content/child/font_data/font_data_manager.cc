@@ -4,6 +4,7 @@
 
 #include "content/child/font_data/font_data_manager.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -20,6 +21,7 @@
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/synchronization/lock.h"
 #include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
 #include "content/common/features.h"
@@ -89,6 +91,7 @@ UNSAFE_BUFFER_USAGE std::vector<std::string> bcp47ArrayToVector(
 
 FontDataManager::FontDataManager()
     : typeface_cache_(kTypefaceCacheSize),
+      resolved_typeface_cache_(kTypefaceCacheSize),
       unmatched_families_(kUnmatchedFamilyCacheSize),
 #if !BUILDFLAG(IS_WIN) && BUILDFLAG(ENABLE_FREETYPE)
       custom_fnt_mgr_(SkFontMgr_New_Custom_Empty()),
@@ -500,6 +503,19 @@ sk_sp<SkTypeface> FontDataManager::CreateTypefaceFromMatchResult(
   // service.
   sk_sp<SkTypeface> typeface;
   if (match_result && match_result->typeface_data) {
+    const uint32_t typeface_id =
+        base::FeatureList::IsEnabled(
+            features::kFontDataManagerCacheResolvedTypefaces)
+            ? match_result->typeface_id
+            : 0;
+    if (typeface_id != 0) {
+      base::AutoLock locked(typeface_cache_lock_);
+      auto iter = resolved_typeface_cache_.Get(typeface_id);
+      if (iter != resolved_typeface_cache_.end()) {
+        return iter->second;
+      }
+    }
+
     // Attempt to create the SkFontArguments args.
     base::HeapArray<SkFontArguments::VariationPosition::Coordinate>
         typeface_axis;
@@ -591,6 +607,15 @@ sk_sp<SkTypeface> FontDataManager::CreateTypefaceFromMatchResult(
         typeface = onMakeFromStreamArgs(
             SkMemoryStream::MakeDirect(mapped_memory, mapped_size), args);
       }
+    }
+
+    if (typeface_id != 0 && typeface) {
+      base::AutoLock locked(typeface_cache_lock_);
+      auto iter = resolved_typeface_cache_.Get(typeface_id);
+      if (iter != resolved_typeface_cache_.end()) {
+        return iter->second;
+      }
+      resolved_typeface_cache_.Put(typeface_id, typeface);
     }
   }
 

@@ -352,6 +352,11 @@ BASE_FEATURE_ENUM_PARAM(FontDataServiceTypefaceType,
 #endif  // BUILDFLAG(IS_LINUX)
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 
+// Caches resolved SkTypeface instances in FontDataManager by browser typeface
+// ID so repeated lookups resolving to the same font reuse the same SkTypeface.
+BASE_FEATURE(kFontDataManagerCacheResolvedTypefaces,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables speculative font family prewarming through FontDataManager.
 BASE_FEATURE(kFontDataManagerPrewarming, base::FEATURE_DISABLED_BY_DEFAULT);
 

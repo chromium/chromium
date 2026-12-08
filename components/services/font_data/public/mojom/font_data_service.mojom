@@ -59,6 +59,10 @@ struct MatchFamilyNameResult {
   // Flags to indicate that bold/oblique are being internally simulated.
   bool synthetic_bold;
   bool synthetic_oblique;
+
+  // Browser-side SkTypefaceID uniquely identifying the matched typeface, or 0
+  // if unset (e.g. for local font matches).
+  uint32 typeface_id;
 };
 
 // Why MatchFamilyName() produced no typeface. The renderer caches both

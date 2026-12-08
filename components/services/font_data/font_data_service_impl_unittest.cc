@@ -252,6 +252,7 @@ TEST_F(FontDataServiceImplUnitTest, MatchFamilyName) {
   font_service_->MatchFamilyName(
       family_name, CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman),
       &response);
+  EXPECT_NE(response->get_result()->typeface_id, 0u);
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   EXPECT_EQ(impl_.GetCacheSizeForTesting(), 0u);
   EXPECT_TRUE(response->get_result()->typeface_data->is_font_file());

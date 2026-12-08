@@ -98,6 +98,7 @@ class TestFontServiceApp : public font_data_service::mojom::FontDataService {
     std::unique_ptr<SkStreamAsset> asset = typeface->openStream(&ttc_index);
     auto result = font_data_service::mojom::MatchFamilyNameResult::New();
     result->ttc_index = ttc_index;
+    result->typeface_id = typeface->uniqueID();
     const int axis_count = typeface->getVariationDesignPosition({});
     if (axis_count > 0) {
       std::vector<SkFontArguments::VariationPosition::Coordinate>
@@ -663,6 +664,32 @@ TEST_P(FontDataManagerUnitTest, MatchFamilyStyleCharacter) {
   EXPECT_EQ(
       test_font_data_service_app_.last_match_family_character_call_bcp47s(),
       kExpectedBcp47s);
+}
+
+TEST_P(FontDataManagerUnitTest, MatchFamilyStyleCharacterCachesTypeface) {
+  const SkFontStyle style(400, 5, SkFontStyle::kUpright_Slant);
+  const SkFontStyle bold_style(700, 5, SkFontStyle::kUpright_Slant);
+  const char* kBcp47Array[] = {"en"};
+#if BUILDFLAG(IS_WIN)
+  base::cstring_view family_name = "Segoe UI";
+#else
+  base::cstring_view family_name = "Arimo";
+#endif
+
+  // Repeated matches resolving to the same browser typeface_id return the exact
+  // same SkTypeface instance.
+  sk_sp<SkTypeface> first = skia_font_manager_->matchFamilyStyleCharacter(
+      family_name.data(), style, kBcp47Array, 1, 'A');
+  sk_sp<SkTypeface> second = skia_font_manager_->matchFamilyStyleCharacter(
+      family_name.data(), style, kBcp47Array, 1, 'B');
+  ASSERT_TRUE(first);
+  EXPECT_EQ(first.get(), second.get());
+
+  // A different resolved typeface_id produces a distinct SkTypeface.
+  sk_sp<SkTypeface> bold = skia_font_manager_->matchFamilyStyleCharacter(
+      family_name.data(), bold_style, kBcp47Array, 1, 'A');
+  ASSERT_TRUE(bold);
+  EXPECT_NE(first.get(), bold.get());
 }
 
 TEST_P(FontDataManagerUnitTest, CountFamilies) {

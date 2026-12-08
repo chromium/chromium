@@ -6,6 +6,7 @@
 #define CONTENT_CHILD_FONT_DATA_FONT_DATA_MANAGER_H_
 
 #include <atomic>
+#include <cstdint>
 #include <list>
 #include <memory>
 #include <string>
@@ -185,6 +186,14 @@ class CONTENT_EXPORT FontDataManager : public SkFontMgr,
                                 MatchFamilyRequestHash,
                                 MatchFamilyRequestEqual>
       typeface_cache_ GUARDED_BY(typeface_cache_lock_);
+
+  // Post-IPC cache keyed by `MatchFamilyNameResult::typeface_id` (the
+  // browser-side `SkTypefaceID`). Unlike `typeface_cache_` (which keys by
+  // requested family/style before IPC to skip Mojo calls), this deduplicates
+  // `SkTypeface` instances when different requests (such as character fallback
+  // or aliased family names) resolve to the same font.
+  mutable base::HashingLRUCache<uint32_t, sk_sp<SkTypeface>>
+      resolved_typeface_cache_ GUARDED_BY(typeface_cache_lock_);
 
   // Family names the font service has no font for, see
   // IsKnownUnmatchedFamily().
