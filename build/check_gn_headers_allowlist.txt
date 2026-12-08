@@ -183,7 +183,7 @@ third_party/wayland/include/src/wayland-version.h
 third_party/woff2/src/src/port.h
 third_party/yasm/source/config/linux/config.h
 third_party/yasm/source/config/linux/libyasm-stdint.h
-third_party/zlib/contrib/minizip/crypt.h
+third_party/minizip/src/crypt.h
 ui/base/clipboard/clipboard_test_template.h
 ui/events/keycodes/keyboard_codes_posix.h
 ui/gfx/overlay_transform.h

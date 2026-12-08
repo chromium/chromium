@@ -377,58 +377,20 @@ component("zlib") {
   ]
 }
 
-config("minizip_warnings") {
-  visibility = [ ":*" ]
-
-  if (is_clang) {
-    cflags = [
-      # zlib uses `if ((a == b))` for some reason.
-      "-Wno-parentheses-equality",
-    ]
-  }
-}
-
-static_library("minizip") {
-  include_dirs = [
-    ".",
-    "//third_party/zlib",
-  ]
-
-  sources = [
-    "contrib/minizip/ioapi.c",
-    "contrib/minizip/ioapi.h",
-    "contrib/minizip/iowin32.c",
-    "contrib/minizip/iowin32.h",
-    "contrib/minizip/unzip.c",
-    "contrib/minizip/unzip.h",
-    "contrib/minizip/zip.c",
-    "contrib/minizip/zip.h",
-  ]
-
-  if (!is_win) {
-    sources -= [
-      "contrib/minizip/iowin32.c",
+if (build_with_chromium) {
+  # Forwarding target for //third_party/minizip. Standalone projects that use
+  # the chromium/src/third_party/zlib mirror don't check out minizip.
+  # TODO(crbug.com/538009030): Remove once mediapipe and tflite_support include
+  # third_party/minizip/src/ and depend on //third_party/minizip.
+  source_set("minizip") {
+    sources = [
+      "contrib/minizip/ioapi.h",
       "contrib/minizip/iowin32.h",
+      "contrib/minizip/unzip.h",
+      "contrib/minizip/zip.h",
     ]
+    public_deps = [ "//third_party/minizip" ]
   }
-
-  if (is_apple || is_android) {
-    # Mac, Android and the BSDs don't have fopen64, ftello64, or fseeko64. We
-    # use fopen, ftell, and fseek instead on these systems.
-    defines = [ "USE_FILE32API" ]
-  }
-
-  deps = [ ":zlib" ]
-
-  configs -= [ "//build/config/compiler:chromium_code" ]
-  configs += [ "//build/config/compiler:no_chromium_code" ]
-
-  public_configs = [ ":zlib_config" ]
-
-  configs += [
-    # Must be after no_chromium_code for warning flags to be ordered correctly.
-    ":minizip_warnings",
-  ]
 }
 
 executable("zlib_bench") {
@@ -474,48 +436,6 @@ executable("zpipe") {
 
   configs -= [ "//build/config/compiler:chromium_code" ]
   configs += [ "//build/config/compiler:no_chromium_code" ]
-}
-
-if (!is_win || target_os != "winuwp") {
-  executable("minizip_bin") {
-    include_dirs = [ "." ]
-
-    sources = [ "contrib/minizip/minizip.c" ]
-
-    if (is_clang) {
-      cflags = [ "-Wno-incompatible-pointer-types-discards-qualifiers" ]
-    }
-
-    if (!is_debug) {
-      configs -= [ "//build/config/compiler:default_optimization" ]
-      configs += [ "//build/config/compiler:optimize_speed" ]
-    }
-
-    deps = [ ":minizip" ]
-
-    configs -= [ "//build/config/compiler:chromium_code" ]
-    configs += [ "//build/config/compiler:no_chromium_code" ]
-  }
-
-  executable("miniunz_bin") {
-    include_dirs = [ "." ]
-
-    sources = [ "contrib/minizip/miniunz.c" ]
-
-    if (is_clang) {
-      cflags = [ "-Wno-incompatible-pointer-types-discards-qualifiers" ]
-    }
-
-    if (!is_debug) {
-      configs -= [ "//build/config/compiler:default_optimization" ]
-      configs += [ "//build/config/compiler:optimize_speed" ]
-    }
-
-    deps = [ ":minizip" ]
-
-    configs -= [ "//build/config/compiler:chromium_code" ]
-    configs += [ "//build/config/compiler:no_chromium_code" ]
-  }
 }
 
 if (build_with_chromium) {

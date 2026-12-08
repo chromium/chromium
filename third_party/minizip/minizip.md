@@ -1,4 +1,4 @@
-Minizip is a library provided by //third_party/zlib [1]. Its zip and unzip
+Minizip is a library in //third_party/minizip [1]. Its zip and unzip
 tools can be built in a developer checkout for testing purposes with:
 
 ```shell
