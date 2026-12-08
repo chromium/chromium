@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,6 +26,8 @@
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
+#include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -3415,6 +3418,46 @@ class TestSearchboxOmniboxClient : public SearchboxOmniboxClient {
     return metrics::OmniboxEventProto::NTP_REALBOX;
   }
 };
+
+// Runs `on_open_url` on the single expected `OpenURLFromTab()` call and
+// verifies no legacy `navigation_handle_callback` is attached.
+class OpenURLFromTabCallbackDelegate : public content::WebContentsDelegate {
+ public:
+  explicit OpenURLFromTabCallbackDelegate(
+      base::OnceCallback<void(const content::OpenURLParams&)> on_open_url)
+      : on_open_url_(std::move(on_open_url)) {}
+
+  ~OpenURLFromTabCallbackDelegate() override {
+    // Fails if `OpenURLFromTab()` was never called.
+    EXPECT_TRUE(on_open_url_.is_null());
+  }
+
+  bool was_called() const { return on_open_url_.is_null(); }
+
+  content::WebContents* OpenURLFromTab(
+      content::WebContents* source,
+      const content::OpenURLParams& params,
+      base::OnceCallback<void(content::NavigationHandle&)>
+          navigation_handle_callback) override {
+    EXPECT_TRUE(navigation_handle_callback.is_null());
+    std::move(on_open_url_).Run(params);
+    return nullptr;
+  }
+
+ private:
+  base::OnceCallback<void(const content::OpenURLParams&)> on_open_url_;
+};
+
+class TaggedSearchboxOmniboxClient : public TestSearchboxOmniboxClient {
+ public:
+  using TestSearchboxOmniboxClient::TestSearchboxOmniboxClient;
+
+ protected:
+  std::optional<page_load_metrics::NavigationInitiator> GetNavigationInitiator()
+      const override {
+    return chrome_navigation_initiator::kNewTabPageRealbox;
+  }
+};
 }  // namespace
 
 // Tests the navigation logic within SearchboxOmniboxClient. Navigating the tab
@@ -3473,6 +3516,82 @@ TEST_F(SearchboxOmniboxClientNavigationTest,
   EXPECT_TRUE(client_);
 
   EXPECT_TRUE(base::test::RunUntil([&]() { return !client_; }));
+}
+
+// Verifies `OnAutocompleteAccept()` leaves `navigation_ui_data` null when the
+// client returns no `NavigationInitiator`.
+TEST_F(SearchboxOmniboxClientNavigationTest,
+       OnAutocompleteAcceptWithoutInitiatorLeavesNavigationUIDataNull) {
+  OpenURLFromTabCallbackDelegate delegate(
+      base::BindLambdaForTesting([](const content::OpenURLParams& params) {
+        EXPECT_FALSE(params.navigation_ui_data);
+      }));
+  web_contents_->SetDelegate(&delegate);
+
+  AutocompleteMatch match;
+  match.type = omnibox::AutocompleteMatchType::kSearchWhatYouTyped;
+  match.destination_url = GURL("https://www.google.com/search?q=test");
+
+  TestSearchboxOmniboxClient client(profile(), web_contents_.get());
+  client.OnAutocompleteAccept(
+      match.destination_url, /*post_content=*/nullptr,
+      ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui::PAGE_TRANSITION_GENERATED, match.type, base::TimeTicks::Now(),
+      /*destination_url_entered_without_scheme=*/false,
+      /*destination_url_entered_with_http_scheme=*/false,
+      /*text=*/u"test", match, /*alternative_nav_match=*/AutocompleteMatch());
+  EXPECT_TRUE(base::test::RunUntil([&]() { return delegate.was_called(); }));
+  web_contents_->SetDelegate(nullptr);
+}
+
+// Verifies `OnAutocompleteAccept()` attaches the client's
+// `NavigationInitiator` upfront.
+TEST_F(SearchboxOmniboxClientNavigationTest,
+       OnAutocompleteAcceptAttachesNavigationUIDataWithInitiator) {
+  OpenURLFromTabCallbackDelegate delegate(
+      base::BindLambdaForTesting([](const content::OpenURLParams& params) {
+        const auto* chrome_ui_data = static_cast<const ChromeNavigationUIData*>(
+            params.navigation_ui_data.get());
+        ASSERT_TRUE(chrome_ui_data);
+        EXPECT_EQ(chrome_navigation_initiator::kNewTabPageRealbox,
+                  chrome_ui_data->navigation_initiator());
+      }));
+  web_contents_->SetDelegate(&delegate);
+
+  AutocompleteMatch match;
+  match.type = omnibox::AutocompleteMatchType::kSearchWhatYouTyped;
+  match.destination_url = GURL("https://www.google.com/search?q=test");
+
+  TaggedSearchboxOmniboxClient client(profile(), web_contents_.get());
+  client.OnAutocompleteAccept(
+      match.destination_url, /*post_content=*/nullptr,
+      ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui::PAGE_TRANSITION_GENERATED, match.type, base::TimeTicks::Now(),
+      /*destination_url_entered_without_scheme=*/false,
+      /*destination_url_entered_with_http_scheme=*/false,
+      /*text=*/u"test", match, /*alternative_nav_match=*/AutocompleteMatch());
+  EXPECT_TRUE(base::test::RunUntil([&]() { return delegate.was_called(); }));
+  web_contents_->SetDelegate(nullptr);
+}
+
+// Verifies `OpenUrl()` attaches the client's `NavigationInitiator` upfront.
+TEST_F(SearchboxOmniboxClientNavigationTest,
+       OpenUrlAttachesNavigationUIDataWithInitiator) {
+  OpenURLFromTabCallbackDelegate delegate(
+      base::BindLambdaForTesting([](const content::OpenURLParams& params) {
+        const auto* chrome_ui_data = static_cast<const ChromeNavigationUIData*>(
+            params.navigation_ui_data.get());
+        ASSERT_TRUE(chrome_ui_data);
+        EXPECT_EQ(chrome_navigation_initiator::kNewTabPageRealbox,
+                  chrome_ui_data->navigation_initiator());
+      }));
+  web_contents_->SetDelegate(&delegate);
+
+  TaggedSearchboxOmniboxClient client(profile(), web_contents_.get());
+  client.OpenUrl(GURL("https://www.google.com/search?q=test"),
+                 ui::mojom::WindowOpenDisposition::kCurrentTab);
+  EXPECT_TRUE(base::test::RunUntil([&]() { return delegate.was_called(); }));
+  web_contents_->SetDelegate(nullptr);
 }
 
 // OmniboxComposeboxHandler is dedicated to the desktop Omnibox Popup and out of

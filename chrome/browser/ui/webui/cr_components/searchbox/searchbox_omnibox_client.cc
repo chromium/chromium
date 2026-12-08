@@ -4,10 +4,9 @@
 
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_omnibox_client.h"
 
+#include <memory>
 #include <optional>
-#include <utility>
 
-#include "base/functional/callback.h"
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
@@ -16,6 +15,7 @@
 #include "chrome/browser/predictors/autocomplete_action_predictor.h"
 #include "chrome/browser/predictors/autocomplete_action_predictor_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
@@ -165,43 +165,37 @@ void SearchboxOmniboxClient::OnAutocompleteAccept(
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
-  base::OnceCallback<void(content::NavigationHandle&)>
-      navigation_handle_callback;
+  content::OpenURLParams open_url_params =
+      content::OpenURLParams::CreateBrowserInitiated(destination_url,
+                                                     disposition, transition);
   if (std::optional<page_load_metrics::NavigationInitiator> initiator =
           GetNavigationInitiator()) {
-    // TODO(crbug.com/589820050): Rewrite using ChromeNavigationUIData.
-    navigation_handle_callback =
-        page_load_metrics::NavigationInitiatorHolder::AttacherCallback(
-            *initiator);
+    open_url_params.navigation_ui_data =
+        std::make_unique<ChromeNavigationUIData>(*initiator);
   }
 
   // `web_contents_` hosts the WebUI that owns `this`, so the navigation must
   // not run on this stack; see `OpenUrlAsync()`.
-  OpenUrlAsync(web_contents_,
-               content::OpenURLParams::CreateBrowserInitiated(
-                   destination_url, disposition, transition),
-               std::move(navigation_handle_callback));
+  OpenUrlAsync(web_contents_, open_url_params,
+               /*navigation_handle_callback=*/{});
 }
 
 void SearchboxOmniboxClient::OpenUrl(
     GURL gurl,
     ui::mojom::WindowOpenDisposition disposition) {
-  base::OnceCallback<void(content::NavigationHandle&)>
-      navigation_handle_callback;
+  content::OpenURLParams open_url_params =
+      content::OpenURLParams::CreateBrowserInitiated(
+          gurl, disposition, ui::PAGE_TRANSITION_GENERATED);
   if (std::optional<page_load_metrics::NavigationInitiator> initiator =
           GetNavigationInitiator()) {
-    // TODO(crbug.com/589820050): Rewrite using ChromeNavigationUIData.
-    navigation_handle_callback =
-        page_load_metrics::NavigationInitiatorHolder::AttacherCallback(
-            *initiator);
+    open_url_params.navigation_ui_data =
+        std::make_unique<ChromeNavigationUIData>(*initiator);
   }
 
   // `web_contents_` hosts the WebUI that owns `this`, so the navigation must
   // not run on this stack; see `OpenUrlAsync()`.
-  OpenUrlAsync(web_contents_,
-               content::OpenURLParams::CreateBrowserInitiated(
-                   gurl, disposition, ui::PAGE_TRANSITION_GENERATED),
-               std::move(navigation_handle_callback));
+  OpenUrlAsync(web_contents_, open_url_params,
+               /*navigation_handle_callback=*/{});
 }
 
 base::WeakPtr<OmniboxClient> SearchboxOmniboxClient::AsWeakPtr() {

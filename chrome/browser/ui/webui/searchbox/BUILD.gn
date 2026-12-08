@@ -292,6 +292,8 @@ source_set("unit_tests") {
       ":searchbox",
       "//chrome/browser/bookmarks",
       "//chrome/browser/contextual_tasks:ui",
+      "//chrome/browser/page_load_metrics",
+      "//chrome/browser/renderer_host",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/omnibox",
       "//chrome/browser/ui/omnibox:test_support",
