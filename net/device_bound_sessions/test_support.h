@@ -5,6 +5,7 @@
 #ifndef NET_DEVICE_BOUND_SESSIONS_TEST_SUPPORT_H_
 #define NET_DEVICE_BOUND_SESSIONS_TEST_SUPPORT_H_
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -34,6 +35,11 @@ EmbeddedTestServer::HandleRequestCallback GetTestRequestHandler(
 
 // Verify the signature of a JWT using the ES256 JWK stored in it.
 bool VerifyEs256Jwt(std::string_view jwt);
+
+// Returns the string claim `claim_name` from the payload of `jwt`, or
+// `std::nullopt` if `jwt` can't be parsed or has no such claim.
+std::optional<std::string> GetJwtClaim(std::string_view jwt,
+                                       std::string_view claim_name);
 
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
 // While this class is alive, session registration will always return a

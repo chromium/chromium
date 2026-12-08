@@ -100,6 +100,10 @@ AppendSignatureToHeaderAndPayload(std::string_view header_and_payload,
                                   base::span<const uint8_t> pubkey_spki,
                                   base::span<const uint8_t> signature);
 
+// Returns the URL used as the `aud` claim of a JWT sent to `destination_url`:
+// `destination_url` without its query and fragment.
+GURL NET_EXPORT GetAudienceUrl(const GURL& destination_url);
+
 // Returns true if `url`'s scheme is cryptographic or if it's localhost. This
 // uses the same definition of secure connections that cookies use.
 bool NET_EXPORT IsSecure(const GURL& url);

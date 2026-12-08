@@ -2504,16 +2504,121 @@ TEST_F(SessionServiceImplTest, LatestSignedRefreshChallenges) {
   SessionService::SignedRefreshChallenge signed_refresh_challenge = {
       .signed_challenge = "signed_challenge",
       .challenge = "challenge",
-      .key_id = unexportable_keys::UnexportableSigningKeyId()};
+      .key_id = unexportable_keys::UnexportableSigningKeyId(),
+      .audience_url = GURL(kRefreshUrlString)};
   service().SetLatestSignedRefreshChallenge(session_key1,
                                             signed_refresh_challenge);
   const SessionService::SignedRefreshChallenge* retrieved_challenge =
       service().GetLatestSignedRefreshChallenge(session_key1);
+  ASSERT_NE(retrieved_challenge, nullptr);
   EXPECT_EQ(retrieved_challenge->signed_challenge,
             signed_refresh_challenge.signed_challenge);
   EXPECT_EQ(retrieved_challenge->challenge, signed_refresh_challenge.challenge);
   EXPECT_EQ(retrieved_challenge->key_id, signed_refresh_challenge.key_id);
+  EXPECT_EQ(retrieved_challenge->audience_url,
+            signed_refresh_challenge.audience_url);
   EXPECT_EQ(service().GetLatestSignedRefreshChallenge(session_key2), nullptr);
+}
+
+// The scenario from crbug.com/564372580, with the real fetcher: a refresh at
+// endpoint A moves the session to endpoint B, but keeps its ID, key and
+// challenge. The next refresh, at B, must get a JWT signed for B rather than
+// the one signed for A.
+TEST_F(SessionServiceImplNoRefreshQuotaTest,
+       RefreshUrlChangeDoesNotReuseSignedRefreshChallenge) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      features::kDeviceBoundSessionsIncludeAudienceClaim);
+  const GURL kRefreshUrlA("https://a.example.com/refresh");
+  const GURL kRefreshUrlB("https://b.example.com/refresh");
+  // Both endpoints hand out the same challenge again.
+  const std::string kRefreshResponseHeaders =
+      absl::StrFormat("HTTP/1.1 200 OK\n%s: \"%s\";id=\"%s\"\n\n",
+                      kSessionChallengeHeaderName, kChallenge, kSessionId);
+  const std::string kSessionConfigWithRefreshUrlB =
+      absl::StrFormat(R"({
+        "session_identifier": "%s",
+        "refresh_url": "%s",
+        "scope": {"include_site": true, "origin": "%s"},
+        "credentials": [{
+          "type": "cookie",
+          "name": "test_cookie",
+          "attributes": "Domain=example.com; Path=/; Secure"
+        }]
+      })",
+                      kSessionId, kRefreshUrlB.spec(), kOrigin);
+
+  base::test::TestFuture<unexportable_keys::ServiceErrorOr<
+      unexportable_keys::UnexportableSigningKeyId>>
+      key_future;
+  key_service()->GenerateSigningKeySlowlyAsync(
+      {crypto::sign::ECDSA_SHA256},
+      unexportable_keys::BackgroundTaskPriority::kBestEffort,
+      key_future.GetCallback());
+  ASSERT_OK_AND_ASSIGN(const unexportable_keys::UnexportableSigningKeyId key,
+                       key_future.Take());
+
+  AddSessionsForTesting({{kSessionId, kRefreshUrlA.spec(), kOrigin}});
+  const SessionKey session_key{SchemefulSite(kTestUrl),
+                               Session::Id(kSessionId)};
+  Session* session = service().GetSession(session_key);
+  ASSERT_TRUE(session);
+  // The session needs a real key for the refreshes to sign JWTs with.
+  session->set_unexportable_key_id(key);
+  // As if an earlier response had sent a `Secure-Session-Challenge` header.
+  session->set_cached_challenge(kChallenge);
+
+  // Responds to refresh requests to `url` with `body`, and records the JWT
+  // each one sends in `jwts`.
+  auto serve_refreshes = [&](const GURL& url, const std::string& body,
+                             std::vector<std::optional<std::string>>& jwts) {
+    AddHttpResponseHandler(
+        url, base::BindLambdaForTesting([&, body](const URLRequest& request) {
+          jwts.push_back(request.extra_request_headers().GetHeader(
+              "Secure-Session-Response"));
+          return TestHttpResponse{.body = body,
+                                  .headers = kRefreshResponseHeaders};
+        }));
+  };
+  std::vector<std::optional<std::string>> jwts_sent_to_a;
+  serve_refreshes(kRefreshUrlA, kSessionConfigWithRefreshUrlB, jwts_sent_to_a);
+  std::vector<std::optional<std::string>> jwts_sent_to_b;
+  // An empty body keeps the session config unchanged.
+  serve_refreshes(kRefreshUrlB, /*body=*/"", jwts_sent_to_b);
+
+  std::unique_ptr<URLRequest> request =
+      CreateAllowedRequest(context(), kTestUrl);
+  DbscRequest dbsc_request(request.get());
+  auto refresh = [&] {
+    base::test::TestFuture<RefreshResult> future;
+    service().DeferRequestForRefresh(
+        dbsc_request, SessionService::DeferralParams(Session::Id(kSessionId)),
+        future.GetCallback());
+    return future.Take();
+  };
+
+  // The refresh at A moves the session to B.
+  EXPECT_EQ(refresh(), RefreshResult::kRefreshed);
+  ASSERT_EQ(jwts_sent_to_a.size(), 1u);
+  ASSERT_TRUE(jwts_sent_to_a[0].has_value());
+  EXPECT_EQ(GetJwtClaim(*jwts_sent_to_a[0], "aud"), kRefreshUrlA.spec());
+  EXPECT_EQ(GetJwtClaim(*jwts_sent_to_a[0], "jti"), kChallenge);
+  session = service().GetSession(session_key);
+  ASSERT_TRUE(session);
+  EXPECT_EQ(session->refresh_url(), kRefreshUrlB);
+  EXPECT_EQ(session->cached_challenge(), kChallenge);
+
+  // The refresh at B gets a new JWT, signed for B.
+  EXPECT_EQ(refresh(), RefreshResult::kRefreshed);
+  ASSERT_EQ(jwts_sent_to_b.size(), 1u);
+  ASSERT_TRUE(jwts_sent_to_b[0].has_value());
+  EXPECT_NE(*jwts_sent_to_b[0], *jwts_sent_to_a[0]);
+  EXPECT_EQ(GetJwtClaim(*jwts_sent_to_b[0], "aud"), kRefreshUrlB.spec());
+  EXPECT_EQ(GetJwtClaim(*jwts_sent_to_b[0], "jti"), kChallenge);
+
+  // Another refresh at B with the same challenge reuses the JWT signed for B.
+  EXPECT_EQ(refresh(), RefreshResult::kRefreshed);
+  ASSERT_EQ(jwts_sent_to_b.size(), 2u);
+  EXPECT_EQ(jwts_sent_to_b[1], jwts_sent_to_b[0]);
 }
 
 TEST_F(SessionServiceImplNoRefreshQuotaTest, SessionRefreshQuotaDisabled) {

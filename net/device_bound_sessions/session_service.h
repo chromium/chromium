@@ -26,6 +26,7 @@
 #include "net/device_bound_sessions/session_event.h"
 #include "net/device_bound_sessions/session_key.h"
 #include "net/log/net_log_with_source.h"
+#include "url/gurl.h"
 
 namespace net {
 class IsolationInfo;
@@ -155,6 +156,11 @@ class NET_EXPORT SessionService {
     std::string challenge;
     // The key_id used to generate `signed_challenge`.
     unexportable_keys::UnexportableSigningKeyId key_id;
+    // The audience URL (see `GetAudienceUrl()`) of the refresh endpoint
+    // `signed_challenge` was sent to. It's the value of the JWT's `aud` claim
+    // when that claim is included, so `signed_challenge` may only be reused
+    // for an endpoint with the same audience URL.
+    GURL audience_url;
   };
 
   // Returns nullptr if unexportable key provider is not supported by the

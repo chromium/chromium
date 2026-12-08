@@ -630,6 +630,14 @@ TEST(SessionBindingUtilsTest, CreateWellKnownUrl) {
   EXPECT_TRUE(CreateWellKnownUrl(url::Origin()).is_empty());
 }
 
+TEST(SessionBindingUtilsTest, GetAudienceUrl) {
+  // The query and fragment are removed, and everything else is kept.
+  EXPECT_EQ(GetAudienceUrl(GURL("https://example.com:8443/a/refresh?q=1#f")),
+            GURL("https://example.com:8443/a/refresh"));
+  EXPECT_EQ(GetAudienceUrl(GURL("https://example.com/refresh")),
+            GURL("https://example.com/refresh"));
+}
+
 TEST(SessionBindingUtilsTest, ToAndFromJoseAlgorithm) {
   EXPECT_EQ(ToJoseAlgorithm(ECDSA_SHA256), "ES256");
   EXPECT_EQ(ToJoseAlgorithm(RSA_PKCS1_SHA256), "RS256");

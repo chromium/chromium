@@ -886,13 +886,16 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
       SessionKey session_key{site, Session::Id(*session_identifier_)};
       const SessionService::SignedRefreshChallenge* signed_refresh_challenge =
           session_service_->GetLatestSignedRefreshChallenge(session_key);
-      // If we already have a matching signed refresh challenge, we
-      // can skip past the signing. We know we have a
-      // `current_challenge_` here because this block is behind
-      // `IsForRefreshRequest()`.
+      // If we already have a signed refresh challenge for the same challenge,
+      // key and endpoint, we can skip past the signing. The endpoint is
+      // compared by its audience URL, which may be signed into the JWT's `aud`
+      // claim. We know we have a `current_challenge_` here because this block
+      // is behind `IsForRefreshRequest()`.
       if (signed_refresh_challenge &&
           signed_refresh_challenge->challenge == *current_challenge_ &&
-          signed_refresh_challenge->key_id == *key_id_) {
+          signed_refresh_challenge->key_id == *key_id_ &&
+          signed_refresh_challenge->audience_url ==
+              GetAudienceUrl(fetcher_endpoint_)) {
         std::move(callback).Run(signed_refresh_challenge->signed_challenge);
         // `this` may be deleted.
         return;
@@ -946,6 +949,7 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
           .signed_challenge = last_registration_token_.value(),
           .challenge = std::move(*challenge),
           .key_id = key_id,
+          .audience_url = GetAudienceUrl(fetcher_endpoint_),
       };
       session_service_->SetLatestSignedRefreshChallenge(
           std::move(session_key), std::move(signed_refresh_challenge));

@@ -66,13 +66,6 @@ std::optional<std::string> CombineHeaderAndPayload(
                        Base64UrlEncode(*payload_serialized)});
 }
 
-GURL RemoveQueryAndFragment(const GURL& original) {
-  GURL::Replacements replacements;
-  replacements.ClearRef();
-  replacements.ClearQuery();
-  return original.ReplaceComponents(replacements);
-}
-
 // Helper function for the shared functionality of refresh and
 // registration JWTs.
 std::optional<std::string> CreateHeaderAndPayload(
@@ -91,7 +84,7 @@ std::optional<std::string> CreateHeaderAndPayload(
   if (destination_url.is_valid() &&
       base::FeatureList::IsEnabled(
           features::kDeviceBoundSessionsIncludeAudienceClaim)) {
-    payload.Set("aud", RemoveQueryAndFragment(destination_url).spec());
+    payload.Set("aud", GetAudienceUrl(destination_url).spec());
   }
   if (challenge.has_value()) {
     payload.Set("jti", *challenge);
@@ -218,7 +211,7 @@ std::optional<std::string> CreateOuterRegistrationHeaderAndPayload(
                     .Set("jwk", std::move(jwk));
 
   auto payload = base::DictValue()
-                     .Set("aud", RemoveQueryAndFragment(destination_url).spec())
+                     .Set("aud", GetAudienceUrl(destination_url).spec())
                      .Set("jti", inner_jws)
                      .Set("att", CreateRegistrationStatement(attestation_stmt));
 
@@ -269,6 +262,13 @@ std::optional<std::string> AppendSignatureToHeaderAndPayload(
   }
 
   return base::StrCat({header_and_payload, ".", Base64UrlEncode(signature)});
+}
+
+GURL GetAudienceUrl(const GURL& destination_url) {
+  GURL::Replacements replacements;
+  replacements.ClearRef();
+  replacements.ClearQuery();
+  return destination_url.ReplaceComponents(replacements);
 }
 
 const char kSecFetchSiteHeaderName[] = "Sec-Fetch-Site";

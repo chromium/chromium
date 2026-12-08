@@ -106,6 +106,7 @@ using ::testing::Pair;
 using ::testing::Pointee;
 using ::testing::Property;
 using ::testing::Return;
+using ::testing::SaveArg;
 using ::testing::WithArg;
 using ::unexportable_keys::UnexportableSigningKeyId;
 
@@ -611,35 +612,14 @@ MATCHER(IsErrorRegistrationResult, "") {
       }});
 }
 
-std::optional<std::string> GetJwtClaim(const test_server::HttpRequest& request,
-                                       std::string_view claim_name) {
+std::optional<std::string> GetJwtClaimFromRequest(
+    const test_server::HttpRequest& request,
+    std::string_view claim_name) {
   auto resp_iter = request.headers.find(kSessionResponseHeaderName);
   if (resp_iter == request.headers.end()) {
     return std::nullopt;
   }
-  const std::string& jwt = resp_iter->second;
-  std::vector<std::string> jwt_sections =
-      base::SplitString(jwt, ".", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
-  if (jwt_sections.size() != 3) {
-    return std::nullopt;
-  }
-  std::string payload;
-  if (!base::Base64UrlDecode(jwt_sections[1],
-                             base::Base64UrlDecodePolicy::DISALLOW_PADDING,
-                             &payload)) {
-    return std::nullopt;
-  }
-  const std::optional<base::DictValue> payload_json =
-      base::JSONReader::ReadDict(payload, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-  if (!payload_json.has_value()) {
-    return std::nullopt;
-  }
-  const std::string* claim = payload_json->FindString(claim_name);
-  if (!claim) {
-    return std::nullopt;
-  }
-
-  return *claim;
+  return GetJwtClaim(resp_iter->second, claim_name);
 }
 
 std::optional<base::DictValue> Base64UrlEncodedJsonToDict(
@@ -662,7 +642,7 @@ TEST_F(RegistrationTest, BasicSuccess) {
         if (resp_iter != request.headers.end()) {
           EXPECT_TRUE(VerifyEs256Jwt(resp_iter->second));
         }
-        EXPECT_FALSE(GetJwtClaim(request, "aud").has_value());
+        EXPECT_FALSE(GetJwtClaimFromRequest(request, "aud").has_value());
         return ReturnResponse(HTTP_OK, kSiteScopedValidJson, request);
       }));
   ASSERT_TRUE(server_.Start());
@@ -711,7 +691,7 @@ TEST_F(RegistrationTest, BasicSuccess_AudienceClaimEnabled) {
         if (resp_iter != request.headers.end()) {
           EXPECT_TRUE(VerifyEs256Jwt(resp_iter->second));
         }
-        EXPECT_EQ(GetJwtClaim(request, "aud"), GetBaseURL().spec());
+        EXPECT_EQ(GetJwtClaimFromRequest(request, "aud"), GetBaseURL().spec());
         return ReturnResponse(HTTP_OK, kSiteScopedValidJson, request);
       }));
   ASSERT_TRUE(server_.Start());
@@ -2360,7 +2340,7 @@ TEST_F(RegistrationTest, BasicSuccessForExistingKey) {
           -> std::unique_ptr<test_server::HttpResponse> {
         EXPECT_TRUE(request.headers.find(kSessionResponseHeaderName) !=
                     request.headers.end());
-        EXPECT_FALSE(GetJwtClaim(request, "aud").has_value());
+        EXPECT_FALSE(GetJwtClaimFromRequest(request, "aud").has_value());
         return ReturnResponse(HTTP_OK, kSiteScopedValidJson, request);
       }));
   ASSERT_TRUE(server_.Start());
@@ -2410,7 +2390,7 @@ TEST_F(RegistrationTest, BasicSuccessForExistingKey_AudienceClaimEnabled) {
           -> std::unique_ptr<test_server::HttpResponse> {
         EXPECT_TRUE(request.headers.find(kSessionResponseHeaderName) !=
                     request.headers.end());
-        EXPECT_EQ(GetJwtClaim(request, "aud"), GetBaseURL().spec());
+        EXPECT_EQ(GetJwtClaimFromRequest(request, "aud"), GetBaseURL().spec());
         return ReturnResponse(HTTP_OK, kSiteScopedValidJson, request);
       }));
   ASSERT_TRUE(server_.Start());
@@ -2674,7 +2654,7 @@ TEST_F(RegistrationTest,
           -> std::unique_ptr<test_server::HttpResponse> {
         auto response = std::make_unique<test_server::BasicHttpResponse>();
         const std::optional<std::string> challenge =
-            GetJwtClaim(request, "jti");
+            GetJwtClaimFromRequest(request, "jti");
         if (!challenge.has_value()) {
           response->set_code(HTTP_FORBIDDEN);
           session->set_cached_challenge("updated_challenge");
@@ -2726,7 +2706,7 @@ TEST_F(RegistrationTest,
           -> std::unique_ptr<test_server::HttpResponse> {
         auto response = std::make_unique<test_server::BasicHttpResponse>();
         const std::optional<std::string> challenge =
-            GetJwtClaim(request, "jti");
+            GetJwtClaimFromRequest(request, "jti");
         if (*challenge == kChallenge) {
           response->set_code(HTTP_FORBIDDEN);
           session->set_cached_challenge("updated_challenge");
@@ -2808,7 +2788,7 @@ class PendingKeyRefreshTest : public RegistrationTest {
     server_.RegisterRequestHandler(
         base::BindRepeating([](const test_server::HttpRequest& request)
                                 -> std::unique_ptr<test_server::HttpResponse> {
-          if (GetJwtClaim(request, "jti") == "new_challenge") {
+          if (GetJwtClaimFromRequest(request, "jti") == "new_challenge") {
             return ReturnResponse(HTTP_OK, kSiteScopedValidJson, request);
           }
           return ReturnResponse(HTTP_FORBIDDEN, "", request);
@@ -3158,6 +3138,7 @@ TEST_F(RegistrationTest, RefreshCachedSignedChallengeUsed) {
   SessionService::SignedRefreshChallenge cached_challenge;
   cached_challenge.challenge = kChallenge;
   cached_challenge.signed_challenge = "mock_signed_challenge";
+  cached_challenge.audience_url = GetBaseURL();
 
   EXPECT_CALL(session_service(), GetLatestSignedRefreshChallenge(_))
       .WillOnce(Return(&cached_challenge));
@@ -3196,6 +3177,7 @@ TEST_F(RegistrationTest, RefreshCachedSignedChallengeDoesNotMatch) {
   SessionService::SignedRefreshChallenge cached_challenge;
   cached_challenge.challenge = "different_challenge";
   cached_challenge.signed_challenge = "mock_signed_challenge";
+  cached_challenge.audience_url = GetBaseURL();
   EXPECT_CALL(session_service(), GetLatestSignedRefreshChallenge(_))
       .WillOnce(Return(&cached_challenge));
   EXPECT_CALL(session_service(),
@@ -3224,6 +3206,89 @@ TEST_F(RegistrationTest, RefreshCachedSignedChallengeDoesNotMatch) {
   callback.WaitForCall();
 
   callback.outcome().SessionForTesting();
+}
+
+TEST_F(RegistrationTest,
+       RefreshCachedSignedChallengeNotUsedOnAudienceUrlMismatch) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      features::kDeviceBoundSessionsIncludeAudienceClaim);
+  server_.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const test_server::HttpRequest& request)
+          -> std::unique_ptr<test_server::HttpResponse> {
+        // The refresh is sent a JWT freshly signed for this endpoint.
+        EXPECT_EQ(GetJwtClaimFromRequest(request, "aud"), GetBaseURL().spec());
+        EXPECT_EQ(GetJwtClaimFromRequest(request, "jti"), kChallenge);
+        return ReturnResponse(HTTP_OK, kSiteScopedValidJson, request);
+      }));
+  ASSERT_TRUE(server_.Start());
+
+  UnexportableSigningKeyId key = CreateSigningKey();
+
+  // The cached challenge matches the challenge and the key, but was signed for
+  // another refresh URL on the same origin.
+  const SessionService::SignedRefreshChallenge cached_challenge = {
+      .signed_challenge = "mock_signed_challenge",
+      .challenge = kChallenge,
+      .key_id = key,
+      .audience_url = GetBaseURL().Resolve("/old-refresh"),
+  };
+  EXPECT_CALL(session_service(), GetLatestSignedRefreshChallenge)
+      .WillOnce(Return(&cached_challenge));
+  EXPECT_CALL(session_service(),
+              TryConsumeSigningQuota(SchemefulSite(GetBaseURL()),
+                                     SigningQuotaOperation::kRefresh))
+      .WillOnce(Return(true));
+  SessionService::SignedRefreshChallenge newly_cached_challenge;
+  EXPECT_CALL(session_service(), SetLatestSignedRefreshChallenge)
+      .WillOnce(SaveArg<1>(&newly_cached_challenge));
+
+  RegistrationResult result =
+      FetchWithExistingKey(RegistrationRequestParam::CreateForTesting(
+                               GetBaseURL(), kSessionIdentifier, kChallenge,
+                               /*authorization=*/std::nullopt),
+                           key);
+
+  EXPECT_THAT(result, Not(IsErrorRegistrationResult()));
+  EXPECT_EQ(newly_cached_challenge.audience_url, GetBaseURL());
+  EXPECT_NE(newly_cached_challenge.signed_challenge,
+            cached_challenge.signed_challenge);
+}
+
+// The `aud` claim leaves out the query and fragment, so a JWT signed for an
+// endpoint is reused when the endpoint changes only in those.
+TEST_F(RegistrationTest,
+       RefreshCachedSignedChallengeUsedWhenOnlyQueryOrFragmentDiffers) {
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&ReturnResponse, HTTP_OK, kSiteScopedValidJson));
+  ASSERT_TRUE(server_.Start());
+
+  // No calls to actual signing.
+  unexportable_keys::MockUnexportableKeyService mock_key_service;
+  EXPECT_CALL(mock_key_service, GetAlgorithm).Times(0);
+  EXPECT_CALL(mock_key_service, GetSubjectPublicKeyInfo).Times(0);
+  EXPECT_CALL(mock_key_service, SignSlowlyAsync).Times(0);
+
+  const SessionService::SignedRefreshChallenge cached_challenge = {
+      .signed_challenge = "mock_signed_challenge",
+      .challenge = kChallenge,
+      .audience_url = GetBaseURL(),
+  };
+  EXPECT_CALL(session_service(), GetLatestSignedRefreshChallenge)
+      .WillOnce(Return(&cached_challenge));
+  EXPECT_CALL(session_service(), TryConsumeSigningQuota).Times(0);
+  SessionService::SignedRefreshChallenge newly_cached_challenge;
+  EXPECT_CALL(session_service(), SetLatestSignedRefreshChallenge)
+      .WillOnce(SaveArg<1>(&newly_cached_challenge));
+
+  RegistrationResult result = FetchWithExistingKey(
+      RegistrationRequestParam::CreateForTesting(
+          GetBaseURL().Resolve("/?v=2#fragment"), kSessionIdentifier,
+          kChallenge, /*authorization=*/std::nullopt),
+      cached_challenge.key_id, &mock_key_service);
+
+  EXPECT_THAT(result, Not(IsErrorRegistrationResult()));
+  // The cache stores the endpoint's audience URL, without query and fragment.
+  EXPECT_EQ(newly_cached_challenge.audience_url, GetBaseURL());
 }
 
 class RegistrationInitialCachedChallengeRetryTest
@@ -3310,6 +3375,7 @@ TEST_F(RegistrationTest, TerminateSessionOnRepeatedCachedSignedChallenge) {
   SessionService::SignedRefreshChallenge cached_challenge;
   cached_challenge.challenge = kChallenge;
   cached_challenge.signed_challenge = "mock_signed_challenge";
+  cached_challenge.audience_url = session->refresh_url();
   EXPECT_CALL(session_service(), GetLatestSignedRefreshChallenge(_))
       .WillRepeatedly(Return(&cached_challenge));
   EXPECT_CALL(session_service(), TryConsumeSigningQuota).Times(0);

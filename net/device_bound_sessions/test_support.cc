@@ -450,6 +450,30 @@ bool VerifyEs256Jwt(std::string_view jwt) {
       base::as_byte_span(base::StrCat({header64, ".", payload64})), *der_sig);
 }
 
+std::optional<std::string> GetJwtClaim(std::string_view jwt,
+                                       std::string_view claim_name) {
+  std::vector<std::string_view> jwt_sections = base::SplitStringPiece(
+      jwt, ".", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
+  if (jwt_sections.size() != 3u) {
+    return std::nullopt;
+  }
+
+  std::string payload;
+  if (!base::Base64UrlDecode(jwt_sections[1],
+                             base::Base64UrlDecodePolicy::DISALLOW_PADDING,
+                             &payload)) {
+    return std::nullopt;
+  }
+  std::optional<base::DictValue> payload_json =
+      base::JSONReader::ReadDict(payload, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  if (!payload_json) {
+    return std::nullopt;
+  }
+
+  return payload_json->FindStr(claim_name)
+      .transform([](std::string_view claim) { return std::string(claim); });
+}
+
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
 // static
 ScopedTestRegistrationFetcher ScopedTestRegistrationFetcher::CreateWithSuccess(
