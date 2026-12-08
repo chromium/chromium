@@ -53,7 +53,6 @@ class MediaDialogView : public views::BubbleDialogDelegateView,
                         public speech::SodaInstaller::Observer {
   METADATA_HEADER(MediaDialogView, views::BubbleDialogDelegateView)
  public:
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kMediaItemUIUpdatedViewElementId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kSaveVideoFrameButtonElementId);
 
   MediaDialogView(const MediaDialogView&) = delete;

@@ -9,19 +9,30 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/strings/string_util.h"
 #include "base/test/metrics/action_variants_reader.h"
 #include "base/test/metrics/histogram_variants_reader.h"
+#include "base/test/run_until.h"
+#include "base/test/task_environment.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/views/global_media_controls/media_dialog_view.h"
+#include "chrome/browser/user_education/tutorial_identifiers.h"
 #include "components/feature_engagement/public/configuration.h"
 #include "components/feature_engagement/public/feature_configurations.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/user_education/common/feature_promo/feature_promo_registry.h"
+#include "components/user_education/common/help_bubble/help_bubble_factory_registry.h"
 #include "components/user_education/common/tutorial/tutorial_registry.h"
+#include "components/user_education/common/tutorial/tutorial_service.h"
 #include "components/user_education/common/user_education_data.h"
 #include "components/user_education/common/user_education_metadata.h"
+#include "components/user_education/test/test_help_bubble.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_test_util.h"
+#include "ui/base/interaction/element_tracker.h"
 
 namespace {
 
@@ -46,6 +57,17 @@ bool Contains(const char* const (&values)[N], const std::string& value) {
   return std::find(std::begin(values), std::end(values), value) !=
          std::end(values);
 }
+
+class TestTutorialService : public user_education::TutorialService {
+ public:
+  using TutorialService::TutorialService;
+  ~TestTutorialService() override = default;
+
+ protected:
+  std::u16string GetBodyIconAltText(bool is_last_step) const override {
+    return std::u16string();
+  }
+};
 
 }  // namespace
 
@@ -319,4 +341,80 @@ TEST(BrowserUserEducationServiceTest, CheckNewBadgeMetadata) {
     }
   }
   EXPECT_FALSE(failed) << "\"New\" Badges missing metadata:" << oss.str();
+}
+
+TEST(BrowserUserEducationServiceTest,
+     SaveVideoFrameTutorialSurvivesDialogCloseBeforeDownloadEnds) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  bool completed = false;
+  bool aborted = false;
+
+  user_education::TutorialRegistry tutorial_registry;
+  MaybeRegisterChromeTutorials(tutorial_registry);
+
+  user_education::HelpBubbleFactoryRegistry bubble_factory_registry;
+  bubble_factory_registry
+      .MaybeRegister<user_education::test::TestHelpBubbleFactory>();
+  TestTutorialService tutorial_service(&tutorial_registry,
+                                       &bubble_factory_registry);
+
+  const ui::ElementContext context =
+      ui::ElementContext::CreateFakeContextForTesting(1);
+  ui::test::TestElement toolbar_button(kToolbarMediaButtonElementId, context);
+  ui::test::TestElement save_button(
+      MediaDialogView::kSaveVideoFrameButtonElementId, context);
+  toolbar_button.Show();
+
+  auto get_bubble = [&tutorial_service]() {
+    return static_cast<user_education::test::TestHelpBubble*>(
+        tutorial_service.currently_displayed_bubble_for_testing());
+  };
+
+  tutorial_service.StartTutorial(
+      kSaveVideoFrameTutorialId, context,
+      base::BindOnce([](bool* flag) { *flag = true; }, &completed),
+      base::BindOnce([](bool* flag) { *flag = true; }, &aborted));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto* bubble = get_bubble();
+    return bubble && bubble->anchor_element() == &toolbar_button;
+  }));
+
+  // Showing the Save Video Frame button advances the tutorial to the save
+  // button bubble.
+  save_button.Show();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto* bubble = get_bubble();
+    return bubble && bubble->anchor_element() == &save_button;
+  }));
+
+  // Closing the GMC dialog before kDownloadEndedCustomEventId fires must not
+  // abort the tutorial.
+  save_button.Hide();
+  EXPECT_EQ(nullptr, get_bubble());
+  EXPECT_TRUE(tutorial_service.IsRunningTutorial(kSaveVideoFrameTutorialId));
+  EXPECT_FALSE(aborted);
+
+  // Completing the download advances to the final celebration bubble.
+  toolbar_button.SendCustomEvent(kDownloadEndedCustomEventId);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto* bubble = get_bubble();
+    return bubble && bubble->anchor_element() == &toolbar_button;
+  }));
+  EXPECT_FALSE(aborted);
+
+  get_bubble()->SimulateDismiss();
+  EXPECT_TRUE(completed);
+  EXPECT_FALSE(aborted);
+}
+
+TEST(BrowserUserEducationServiceTest,
+     SaveVideoFramePromoDoesNotStealFocusOnShow) {
+  user_education::FeaturePromoRegistry registry;
+  MaybeRegisterChromeFeaturePromos(registry);
+
+  const user_education::FeaturePromoSpecification* spec =
+      registry.GetParamsForFeature(
+          feature_engagement::kIPHGMCSaveVideoFrameFeature);
+  ASSERT_NE(nullptr, spec);
+  EXPECT_EQ(false, spec->focus_on_show_override());
 }

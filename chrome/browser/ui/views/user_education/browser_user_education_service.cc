@@ -1121,6 +1121,12 @@ void MaybeRegisterChromeFeaturePromos(
           kSaveVideoFrameTutorialId)
           .SetBubbleIcon(kLightbulbOutlineIcon)
           .SetBubbleArrow(HelpBubbleArrow::kTopRight)
+          // This promo triggers when pausing video, while keyboard focus is in
+          // the player and Spacebar resumes playback. Auto-focusing the bubble
+          // causes Spacebar to accidentally activate "Show me how" on Windows
+          // (where PlatformStyle::kIsOkButtonLeading places it first) or
+          // "Remind me later" on Linux. See b/538596050.
+          .OverrideFocusOnShow(false)
           .SetMetadata(153, "vpasupathy@chromium.org",
                        "Triggered when Save Video Frame IPH timer fires.")));
 
@@ -2865,31 +2871,26 @@ void MaybeRegisterChromeTutorials(
   {  // Save Video Frame tutorial
     auto save_video_frame_tutorial =
         TutorialDescription::Create<kSaveVideoFrameTutorialMetricPrefix>(
-            // Step 1 (IPH-2): BubbleStep pointing to GMC toolbar icon.
+            // BubbleStep pointing to GMC toolbar icon.
             BubbleStep(kToolbarMediaButtonElementId)
                 .SetBubbleBodyText(IDS_GMC_SAVE_VIDEO_FRAME_TUTORIAL_STEP_1)
                 .SetBubbleArrow(HelpBubbleArrow::kTopRight),
 
-            // Step 2: HiddenStep observing
-            // MediaDialogView::kMediaItemUIUpdatedViewElementId becoming
-            // visible.
-            HiddenStep::WaitForShown(
-                MediaDialogView::kMediaItemUIUpdatedViewElementId)
-                .InAnyContext(),
-
-            // Step 3 (IPH-3): BubbleStep pointing to Save Video Frame button
-            // in GMC panel.
+            // BubbleStep pointing to Save Video Frame button in GMC panel.
+            // Keep the tutorial alive if the dialog closes before the download
+            // completes.
             BubbleStep(MediaDialogView::kSaveVideoFrameButtonElementId)
                 .SetBubbleBodyText(IDS_GMC_SAVE_VIDEO_FRAME_TUTORIAL_STEP_2)
                 .SetBubbleArrow(HelpBubbleArrow::kTopLeft)
-                .InAnyContext(),
+                .InAnyContext()
+                .AbortIfVisibilityLost(false),
 
-            // Step 4: EventStep waiting for the video frame image file to
-            // finish downloading/saving.
+            // EventStep waiting for the video frame image file to finish
+            // downloading/saving.
             EventStep(kDownloadEndedCustomEventId).InAnyContext(),
 
-            // Step 5 (IPH-4): Final step with celebration icon explaining
-            // right-click shortcut (unanchored, without caret).
+            // Final step with celebration icon explaining right-click shortcut
+            // (unanchored, without caret).
             BubbleStep(kToolbarMediaButtonElementId)
                 .SetBubbleTitleText(IDS_TUTORIAL_GENERIC_SUCCESS_TITLE)
                 .SetBubbleBodyText(IDS_GMC_SAVE_VIDEO_FRAME_TUTORIAL_SUCCESS)
