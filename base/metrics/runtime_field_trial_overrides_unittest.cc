@@ -12,6 +12,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
+#include "base/test/gtest_util.h"
 #include "base/types/pass_key.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -74,6 +75,8 @@ class RuntimeFieldTrialOverridesTest : public ::testing::Test {
     RuntimeFieldTrialOverrides::GetInstance()->ResetForTesting();
   }
 };
+
+using RuntimeFieldTrialOverridesDeathTest = RuntimeFieldTrialOverridesTest;
 
 TEST_F(RuntimeFieldTrialOverridesTest, ApplyAndGetOverrides) {
   auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
@@ -291,6 +294,184 @@ TEST_F(RuntimeFieldTrialOverridesTest, ApplyFailsWhenTrialNameAlreadyExists) {
   overrides->RemoveObserver(&observer);
 }
 
+// Verifies that a failed call does not remove the previous override. The new
+// override's name collides with an existing override that is not the one being
+// replaced, so the call must fail and leave both existing overrides in place.
+TEST_F(RuntimeFieldTrialOverridesTest,
+       ApplyFailsOnNameCollisionWithoutRemovingPreviousOverride) {
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
+
+  EXPECT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "KillswitchA", "DisabledA", base::FieldTrialParams(), nullptr),
+      ""));
+  EXPECT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "KillswitchB", "DisabledB", base::FieldTrialParams(), nullptr),
+      ""));
+  RuntimeFieldTrialInfo* override_a =
+      overrides->GetRuntimeOverride("KillswitchA");
+  const RuntimeFieldTrialInfo* override_b =
+      overrides->GetRuntimeOverride("KillswitchB");
+  ASSERT_NE(override_a, nullptr);
+  ASSERT_NE(override_b, nullptr);
+
+  MockObserver observer;
+  overrides->AddObserver(&observer);
+
+  // Attempt to replace "KillswitchA" with an override named "KillswitchB",
+  // which already exists.
+  EXPECT_FALSE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "KillswitchB", "DisabledB2", base::FieldTrialParams(), nullptr),
+      "KillswitchA"));
+
+  // Both existing overrides should remain, as the same objects.
+  EXPECT_EQ(overrides->GetRuntimeOverrides().size(), 2u);
+  ASSERT_EQ(overrides->GetRuntimeOverride("KillswitchA"), override_a);
+  ASSERT_EQ(overrides->GetRuntimeOverride("KillswitchB"), override_b);
+  EXPECT_EQ(override_a->group_name(), "DisabledA");
+  EXPECT_EQ(override_b->group_name(), "DisabledB");
+  EXPECT_EQ(observer.call_count, 0);
+
+  // The previous override should also remain registered for activation.
+  override_a->Activate();
+  EXPECT_EQ(observer.activated_call_count, 1);
+  EXPECT_EQ(observer.last_activated_trial_name, "KillswitchA");
+
+  overrides->RemoveObserver(&observer);
+}
+
+// Verifies that observers receive the previous override's name even when the
+// caller passes a view of the name stored in the previous override, which is
+// destroyed while the new override is applied. Relies on sanitizers (e.g. ASan)
+// to catch a use-after-free if the view is not copied before erasure.
+TEST_F(RuntimeFieldTrialOverridesTest,
+       PreviousOverrideNameMayPointIntoPreviousOverride) {
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
+
+  EXPECT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "Killswitch50Pct", "Disabled50", base::FieldTrialParams(), nullptr),
+      ""));
+  const RuntimeFieldTrialInfo* previous_override =
+      overrides->GetRuntimeOverride("Killswitch50Pct");
+  ASSERT_NE(previous_override, nullptr);
+
+  MockObserver observer;
+  overrides->AddObserver(&observer);
+
+  EXPECT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "Killswitch100Pct", "Disabled100", base::FieldTrialParams(), nullptr),
+      previous_override->trial_name()));
+
+  EXPECT_EQ(observer.call_count, 1);
+  EXPECT_EQ(observer.last_previous_override_trial_name, "Killswitch50Pct");
+
+  overrides->RemoveObserver(&observer);
+}
+
+// Verifies that an observer applying an override from within
+// `OnRuntimeFieldTrialOverride()` is caught by a CHECK.
+TEST_F(RuntimeFieldTrialOverridesDeathTest,
+       ApplyFromOverrideCallbackIsNotAllowed) {
+  class ApplyingObserver : public RuntimeFieldTrialOverrides::Observer {
+   public:
+    void OnRuntimeFieldTrialOverride(
+        const RuntimeFieldTrialInfo& override_info,
+        std::string_view previous_override_trial_name) override {
+      RuntimeFieldTrialOverrides::GetInstance()->ApplyRuntimeOverride(
+          variations::VariationsService::CreatePassKeyForTesting(),
+          std::make_unique<base::RuntimeFieldTrialInfo>(
+              "NestedTrial", "NestedGroup", base::FieldTrialParams(), nullptr),
+          "");
+    }
+  };
+
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
+
+  ApplyingObserver observer;
+  overrides->AddObserver(&observer);
+
+  EXPECT_CHECK_DEATH_WITH(
+      overrides->ApplyRuntimeOverride(
+          pass_key,
+          std::make_unique<base::RuntimeFieldTrialInfo>(
+              "Trial", "Group", base::FieldTrialParams(), nullptr),
+          ""),
+      "!is_notifying_observers_");
+
+  overrides->RemoveObserver(&observer);
+}
+
+// Verifies that applying an override from
+// `OnRuntimeFieldTrialOverrideActivated()` is caught by a CHECK, including
+// after a nested notification has completed within that callback.
+TEST_F(RuntimeFieldTrialOverridesDeathTest,
+       ApplyAfterNestedNotificationIsNotAllowed) {
+  class NestedActivatingObserver : public RuntimeFieldTrialOverrides::Observer {
+   public:
+    void OnRuntimeFieldTrialOverride(
+        const RuntimeFieldTrialInfo& override_info,
+        std::string_view previous_override_trial_name) override {}
+
+    void OnRuntimeFieldTrialOverrideActivated(
+        const RuntimeFieldTrialInfo& override_info) override {
+      if (override_info.trial_name() != "OuterTrial") {
+        return;
+      }
+      auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+      // Activating another override notifies observers again, nested inside
+      // this callback. That nested notification has completed by the time
+      // `Activate()` returns.
+      RuntimeFieldTrialInfo* inner_info =
+          overrides->GetRuntimeOverride("InnerTrial");
+      ASSERT_NE(inner_info, nullptr);
+      inner_info->Activate();
+
+      // Observers are still being notified about "OuterTrial".
+      overrides->ApplyRuntimeOverride(
+          variations::VariationsService::CreatePassKeyForTesting(),
+          std::make_unique<base::RuntimeFieldTrialInfo>(
+              "NewTrial", "NewGroup", base::FieldTrialParams(), nullptr),
+          "");
+    }
+  };
+
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
+
+  EXPECT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "OuterTrial", "OuterGroup", base::FieldTrialParams(), nullptr),
+      ""));
+  EXPECT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "InnerTrial", "InnerGroup", base::FieldTrialParams(), nullptr),
+      ""));
+  RuntimeFieldTrialInfo* outer_info =
+      overrides->GetRuntimeOverride("OuterTrial");
+  ASSERT_NE(outer_info, nullptr);
+
+  NestedActivatingObserver observer;
+  overrides->AddObserver(&observer);
+
+  EXPECT_CHECK_DEATH_WITH(outer_info->Activate(), "!is_notifying_observers_");
+
+  overrides->RemoveObserver(&observer);
+}
+
 TEST_F(RuntimeFieldTrialOverridesTest, GetRuntimeOverride) {
   auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
   auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
@@ -385,6 +566,16 @@ TEST_F(RuntimeFieldTrialOverridesTest, Activation) {
   // Activating again is a no-op and doesn't re-notify observers.
   override_info->Activate();
   EXPECT_EQ(observer.activated_call_count, 1);
+
+  // Applying another override after activation notification completes should
+  // succeed.
+  EXPECT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "OverrideTrial2", "OverrideGroup2", base::FieldTrialParams(),
+          nullptr),
+      /*previous_override_trial_name=*/""));
+  EXPECT_NE(overrides->GetRuntimeOverride("OverrideTrial2"), nullptr);
 
   overrides->RemoveObserver(&observer);
 }
