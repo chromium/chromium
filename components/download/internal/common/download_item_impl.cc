@@ -1759,8 +1759,7 @@ void DownloadItemImpl::Start(
   }
 
   if (state_ == INITIAL_INTERNAL) {
-    RecordNewDownloadStarted(net::NetworkChangeNotifier::GetConnectionType(),
-                             download_source_);
+    RecordNewDownloadStarted(download_source_);
     if (job_->IsParallelizable()) {
       RecordParallelizableDownloadCount(NEW_DOWNLOAD_COUNT,
                                         IsParallelDownloadEnabled());

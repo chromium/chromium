@@ -14,17 +14,11 @@ namespace download {
 
 TEST(DownloadStatsTest, RecordNewDownloadStarted) {
   base::HistogramTester histogram_tester;
-  RecordNewDownloadStarted(ConnectionType::CONNECTION_WIFI,
-                           DownloadSource::NAVIGATION);
+  RecordNewDownloadStarted(DownloadSource::NAVIGATION);
   histogram_tester.ExpectBucketCount("Download.Counts",
                                      DownloadCountTypes::NEW_DOWNLOAD_COUNT, 1);
   histogram_tester.ExpectBucketCount("Download.Counts.Navigation",
                                      DownloadCountTypes::NEW_DOWNLOAD_COUNT, 1);
-  histogram_tester.ExpectBucketCount("Download.NetworkConnectionType.StartNew",
-                                     ConnectionType::CONNECTION_WIFI, 1);
-  histogram_tester.ExpectBucketCount(
-      "Download.NetworkConnectionType.StartNew.Navigation",
-      ConnectionType::CONNECTION_WIFI, 1);
 }
 
 TEST(DownloadStatsTest, RecordDownloadCompleted) {

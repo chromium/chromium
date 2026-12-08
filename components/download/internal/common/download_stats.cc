@@ -120,18 +120,6 @@ std::string CreateHistogramNameWithSuffix(const std::string& name,
   return name + "." + suffix;
 }
 
-void RecordConnectionType(
-    const std::string& name,
-    net::NetworkChangeNotifier::ConnectionType connection_type,
-    DownloadSource download_source) {
-  using ConnectionType = net::NetworkChangeNotifier::ConnectionType;
-  base::UmaHistogramExactLinear(name, connection_type,
-                                ConnectionType::CONNECTION_LAST + 1);
-  base::UmaHistogramExactLinear(
-      CreateHistogramNameWithSuffix(name, download_source), connection_type,
-      ConnectionType::CONNECTION_LAST + 1);
-}
-
 }  // namespace
 
 void RecordDownloadCount(DownloadCountTypes type) {
@@ -148,12 +136,8 @@ void RecordDownloadCountWithSource(DownloadCountTypes type,
   base::UmaHistogramEnumeration(name, type, DOWNLOAD_COUNT_TYPES_LAST_ENTRY);
 }
 
-void RecordNewDownloadStarted(
-    net::NetworkChangeNotifier::ConnectionType connection_type,
-    DownloadSource download_source) {
+void RecordNewDownloadStarted(DownloadSource download_source) {
   RecordDownloadCountWithSource(NEW_DOWNLOAD_COUNT, download_source);
-  RecordConnectionType("Download.NetworkConnectionType.StartNew",
-                       connection_type, download_source);
 }
 
 void RecordDownloadCompleted(

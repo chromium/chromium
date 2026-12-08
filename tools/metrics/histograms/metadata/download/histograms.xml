@@ -778,14 +778,6 @@ chromium-metrics-reviews@google.com.
   <token key="Location" variants="DownloadUrlChainLengthLocation"/>
 </histogram>
 
-<histogram name="Download.NetworkConnectionType.StartNew{DownloadSource}"
-    enum="NetworkConnectionType" expires_after="2023-06-04">
-  <owner>dtrainor@chromium.org</owner>
-  <summary>
-    Network connection type when starting a new download. {DownloadSource}
-  </summary>
-</histogram>
-
 <histogram name="Download.NonDangerousDialog.Events"
     enum="DangerousDownloadDialogEvent" expires_after="2027-04-11">
   <owner>yawfrempong@google.com</owner>

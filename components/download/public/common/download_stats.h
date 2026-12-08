@@ -163,7 +163,6 @@ COMPONENTS_DOWNLOAD_EXPORT void RecordDownloadCountWithSource(
 
 // Record metrics when a new download is started.
 COMPONENTS_DOWNLOAD_EXPORT void RecordNewDownloadStarted(
-    net::NetworkChangeNotifier::ConnectionType connection_type,
     DownloadSource download_source);
 
 // Record COMPLETED_COUNT and how long the download took.
