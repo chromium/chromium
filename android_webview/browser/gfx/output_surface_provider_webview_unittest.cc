@@ -87,5 +87,52 @@ TEST_F(OutputSurfaceProviderWebViewTest,
   provider1.reset();
 }
 
+TEST_F(OutputSurfaceProviderWebViewTest,
+       SharedContextSurvivesProviderDestruction) {
+  ScopedAppGLStateRestore state_restore(ScopedAppGLStateRestore::MODE_DRAW);
+
+  auto provider1 = std::make_unique<OutputSurfaceProviderWebView>(
+      /*vulkan_context_provider=*/nullptr);
+  ASSERT_TRUE(provider1->shared_context_state());
+  EXPECT_FALSE(provider1->shared_context_state()->context_lost());
+
+  auto provider2 = std::make_unique<OutputSurfaceProviderWebView>(
+      /*vulkan_context_provider=*/nullptr);
+  ASSERT_TRUE(provider2->shared_context_state());
+  EXPECT_FALSE(provider2->shared_context_state()->context_lost());
+  EXPECT_EQ(provider1->shared_context_state().get(),
+            provider2->shared_context_state().get());
+
+  // Destroying a non-first provider while its own `gl_surface()` is current
+  // frees that surface immediately. ~OutputSurfaceProviderWebView() must detach
+  // `last_current_surface_` so a subsequent MakeCurrent(nullptr) on a surviving
+  // provider does not dereference the freed surface.
+  ASSERT_TRUE(provider2->shared_context_state()->MakeCurrent(
+      provider2->gl_surface().get()));
+  provider2.reset();
+  EXPECT_TRUE(provider1->shared_context_state()->MakeCurrent(nullptr));
+
+  auto provider3 = std::make_unique<OutputSurfaceProviderWebView>(
+      /*vulkan_context_provider=*/nullptr);
+  ASSERT_TRUE(provider3->shared_context_state());
+  EXPECT_EQ(provider1->shared_context_state().get(),
+            provider3->shared_context_state().get());
+
+  // Destroying the first provider while another provider still shares the
+  // context must leave `gr_context_options_provider_` and
+  // `last_current_surface_` valid.
+  ASSERT_TRUE(provider1->shared_context_state()->MakeCurrent(
+      provider1->gl_surface().get()));
+  provider1.reset();
+  EXPECT_TRUE(provider3->shared_context_state()->MakeCurrent(nullptr));
+
+  // Leaving `provider3`'s own `gl_surface()` current on final teardown also
+  // verifies ~OutputSurfaceProviderWebView() switches to the context's default
+  // surface before destroying `gl_surface_` and `~SharedContextState()`.
+  EXPECT_TRUE(provider3->shared_context_state()->MakeCurrent(
+      provider3->gl_surface().get()));
+  provider3.reset();
+}
+
 }  // namespace
 }  // namespace android_webview

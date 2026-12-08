@@ -14,6 +14,7 @@
 #include "android_webview/browser/gfx/task_queue_webview.h"
 #include "android_webview/common/aw_features.h"
 #include "android_webview/common/crash_reporter/crash_keys.h"
+#include "android_webview/common/gfx/aw_gr_context_options_provider.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
@@ -44,6 +45,14 @@ namespace {
 
 using GLSurfaceContextPair =
     std::pair<scoped_refptr<gl::GLSurface>, scoped_refptr<gl::GLContext>>;
+
+const AwGrContextOptionsProvider* GetGrContextOptionsProvider() {
+  // AwGrContextOptionsProvider is stateless, and SharedContextState stores a
+  // raw pointer to it. Keep a process-lifetime instance so the pointer cannot
+  // dangle when a shared SharedContextState outlives the first WebView.
+  static base::NoDestructor<AwGrContextOptionsProvider> provider;
+  return provider.get();
+}
 
 GLSurfaceContextPair GetRealContextForVulkan() {
   static base::NoDestructor<base::WeakPtr<gl::GLSurface>> cached_surface;
@@ -242,9 +251,7 @@ scoped_refptr<gpu::SharedContextState> GetOrCreateSharedContextState(
 
 OutputSurfaceProviderWebView::OutputSurfaceProviderWebView(
     AwVulkanContextProvider* vulkan_context_provider)
-    : vulkan_context_provider_(vulkan_context_provider),
-      aw_gr_context_options_provider_(
-          std::make_unique<AwGrContextOptionsProvider>()) {
+    : vulkan_context_provider_(vulkan_context_provider) {
   // Should be kept in sync with compositor_impl_android.cc.
   renderer_settings_.allow_antialiasing = false;
   renderer_settings_.highp_threshold_min = 2048;
@@ -273,16 +280,32 @@ OutputSurfaceProviderWebView::~OutputSurfaceProviderWebView() {
     // instance, which creates a placeholder context). NOTE:
     // |shared_context_state_| holds a ref to surface, but it explicitly drops
     // it before releasing the context.
-    if (gl_surface_->is_angle()) {
-      shared_context_state_->MakeCurrent(nullptr);
+    if (shared_context_state_) {
+      gl::GLSurface* const default_surface =
+          shared_context_state_->context() ? shared_context_state_->surface()
+                                           : nullptr;
+      if (!shared_context_state_->context_lost()) {
+        // Make `default_surface` current (rather than `gl_surface_`) so
+        // `last_current_surface_` cannot dangle once `gl_surface_` is
+        // destroyed, while keeping the context current for
+        // `~SharedContextState()` if this was the last reference.
+        shared_context_state_->MakeCurrent(default_surface);
+      }
+      // Given this surface is held by gl::GLContext as a default surface,
+      // releasing it here doesn't result in destruction of the GL objects
+      // (namely the stencil buffer) when it's released. As a result, when the
+      // surface is finally destroyed (happens when the context that also holds
+      // that is destroyed), the stencil buffer is destroyed on a wrong context
+      // resulting in a no context crash. Thus, explicitly ask to destroy the fb
+      // here.
+      gl_surface_->DestroyExternalStencilFramebuffer();
+      if (shared_context_state_->context_lost() ||
+          default_surface != gl_surface_.get()) {
+        shared_context_state_->ReleaseCurrent(gl_surface_.get());
+      }
+    } else {
+      gl_surface_->DestroyExternalStencilFramebuffer();
     }
-    // Given this surface is held by gl::GLContext as a default surface,
-    // releasing it here doesn't result in destruction of the GL objects (namely
-    // the stencil buffer) when it's released. As a result, when the surface is
-    // finally destroyed (happens when the context that also holds that is
-    // destroyed), the stencil buffer is destroyed on a wrong context resulting
-    // in a no context crash. Thus, explicitly ask to destroy the fb here.
-    gl_surface_->DestroyExternalStencilFramebuffer();
     gl_surface_.reset();
   }
 }
@@ -314,17 +337,19 @@ void OutputSurfaceProviderWebView::InitializeContext() {
     DCHECK(result);
   }
 
+  const AwGrContextOptionsProvider* gr_context_options_provider =
+      GetGrContextOptionsProvider();
   if (base::FeatureList::IsEnabled(
           features::kWebViewSingleSharedContextState)) {
     shared_context_state_ = GetOrCreateSharedContextState(
-        vulkan_context_provider_, aw_gr_context_options_provider_.get(),
-        enable_vulkan_, gl_surface_.get(), std::move(real_context));
+        vulkan_context_provider_, gr_context_options_provider, enable_vulkan_,
+        gl_surface_.get(), std::move(real_context));
     return;
   }
 
   shared_context_state_ = CreateSharedContextStateHelper(
-      vulkan_context_provider_, aw_gr_context_options_provider_.get(),
-      enable_vulkan_, gl_surface_.get(), std::move(real_context));
+      vulkan_context_provider_, gr_context_options_provider, enable_vulkan_,
+      gl_surface_.get(), std::move(real_context));
 }
 
 std::unique_ptr<viz::DisplayCompositorMemoryAndTaskController>
