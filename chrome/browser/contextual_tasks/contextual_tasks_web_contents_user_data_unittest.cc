@@ -4,6 +4,9 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 
+#include <array>
+
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
@@ -283,6 +286,16 @@ TEST_F(
   auto model_initial = user_data->GetOrCreateInputStateModel(*mock_handle);
   ASSERT_TRUE(model_initial);
   EXPECT_FALSE(model_initial->has_valid_config());
+  std::array<contextual_search::MockContextualSearchSessionHandle, 4>
+      other_handles;
+  int notify_count = 0;
+  auto subscription = model_initial->subscribe(
+      base::BindLambdaForTesting([&](const omnibox::InputState&) {
+        ++notify_count;
+        for (auto& other_handle : other_handles) {
+          EXPECT_TRUE(user_data->GetOrCreateInputStateModel(other_handle));
+        }
+      }));
   // A non-empty searchbox configuration becomes available.
   current_config = &valid_config;
 
@@ -290,6 +303,7 @@ TEST_F(
   // cached model in-place rather than invalidating it, preserving
   // subscriptions.
   auto model_updated = user_data->GetOrCreateInputStateModel(*mock_handle);
+  EXPECT_EQ(1, notify_count);
   ASSERT_TRUE(model_updated);
   EXPECT_TRUE(model_updated->has_valid_config());
   // The existing instance is updated in-place without destroying weak pointers.
@@ -354,6 +368,24 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   EXPECT_FALSE(model_updated->is_signed_in_for_testing());
   EXPECT_FALSE(
       model_updated->browser_identity_matches_aim_identity_for_testing());
+
+  std::array<contextual_search::MockContextualSearchSessionHandle, 4>
+      other_handles;
+  int notify_count = 0;
+  auto subscription = model_initial->subscribe(
+      base::BindLambdaForTesting([&](const omnibox::InputState&) {
+        ++notify_count;
+        for (auto& other_handle : other_handles) {
+          EXPECT_TRUE(user_data->GetOrCreateInputStateModel(other_handle));
+        }
+      }));
+  is_signed_in = true;
+  is_url_for_primary = true;
+  auto model_reentered = user_data->GetOrCreateInputStateModel(*mock_handle);
+  EXPECT_EQ(1, notify_count);
+  ASSERT_TRUE(model_reentered);
+  EXPECT_EQ(model_initial.get(), model_reentered.get());
+  EXPECT_TRUE(model_reentered->is_signed_in_for_testing());
 
   ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
       profile_.get(), base::NullCallback());

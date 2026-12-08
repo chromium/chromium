@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/containers/map_util.h"
 #include "base/metrics/field_trial_params.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
@@ -112,15 +113,18 @@ ContextualTasksWebContentsUserData::GetOrCreateInputStateModel(
 
   IdentityState identity_state = GetIdentityState(web_contents);
 
-  auto it = input_state_models_.find(session_handle.session_id());
-  if (it != input_state_models_.end()) {
-    it->second->SetIdentityState(
+  if (auto* cached_model = base::FindPtrOrNull(input_state_models_,
+                                               session_handle.session_id())) {
+    // `SetIdentityState()` and `UpdateConfig()` notify subscribers, which can
+    // re-enter this function and mutate `input_state_models_`.
+    auto model_weak = cached_model->AsWeakPtr();
+    model_weak->SetIdentityState(
         identity_state.is_signed_in,
         identity_state.browser_identity_matches_aim_identity);
     if (config) {
-      it->second->UpdateConfig(*config);
+      model_weak->UpdateConfig(*config);
     }
-    last_active_model_ = it->second->AsWeakPtr();
+    last_active_model_ = model_weak;
     return last_active_model_;
   }
 
