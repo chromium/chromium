@@ -53,7 +53,6 @@
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/skia/include/core/SkSurface.h"
-#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect_f.h"
 
@@ -249,17 +248,17 @@ std::unique_ptr<DragImage> DragImage::Create(const KURL& url,
   }
 
   TextRun text_run(label, BidiParagraph::BaseDirectionForStringOrLtr(label));
-  gfx::Point text_pos(
+  gfx::PointF text_pos(
       kDragLabelBorderX,
       kDragLabelBorderY + label_font->GetFontDescription().ComputedPixelSize());
   if (text_run.Direction() == TextDirection::kRtl) {
+    // Right-align the label, with the same padding as a left-aligned one.
     float text_width = text_painter.ComputeInlineSize(text_run, *label_font);
-    int available_width = image_size.width() - kDragLabelBorderX * 2;
-    text_pos.set_x(available_width - ceilf(text_width));
+    text_pos.set_x(image_size.width() - kDragLabelBorderX - text_width);
   }
   text_painter.DrawWithBidiReorder(text_run, 0, text_run.length(), *label_font,
                                    Font::kDoNotPaintIfFontNotReady, canvas,
-                                   gfx::PointF(text_pos), text_paint);
+                                   text_pos, text_paint);
 
   scoped_refptr<Image> image =
       UnacceleratedStaticBitmapImage::Create(surface->makeImageSnapshot());

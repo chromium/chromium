@@ -30,7 +30,9 @@
 
 #include "third_party/blink/renderer/core/page/drag_image.h"
 
+#include <algorithm>
 #include <memory>
+#include <utility>
 
 #include "base/memory/scoped_refptr.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -41,6 +43,7 @@
 #include "third_party/blink/renderer/platform/graphics/skia/skia_utils.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkSurface.h"
 #include "ui/gfx/geometry/size.h"
@@ -172,6 +175,56 @@ TEST(DragImageTest, CreateWithClipping) {
       DragImage::Create(expected_url, expected_label, device_scale_factor);
 
   EXPECT_EQ(test_image->Size().width(), expected_image->Size().width());
+}
+
+// crbug.com/588512370
+TEST(DragImageTest, RightToLeftLabelPadding) {
+  test::TaskEnvironment task_environment;
+  // Returns the leftmost and rightmost columns of the label in a link drag
+  // image: the black text in the upper half of the image. The URL is in the
+  // lower half.
+  auto label_columns = [](const SkBitmap& bitmap) {
+    int left = bitmap.width();
+    int right = -1;
+    for (int y = 0; y < bitmap.height() / 2; ++y) {
+      for (int x = 0; x < bitmap.width(); ++x) {
+        SkColor color = bitmap.getColor(x, y);
+        // Opaque (not in a rounded corner) and clearly darker than the gray
+        // (0x8C) background.
+        if (SkColorGetA(color) == 0xFF && SkColorGetR(color) < 0x70) {
+          left = std::min(left, x);
+          right = std::max(right, x);
+        }
+      }
+    }
+    return std::make_pair(left, right);
+  };
+
+  // A Hebrew label that is wider than the URL, so it sets the width of the
+  // image. U+200E LEFT-TO-RIGHT MARK draws nothing and has no width, but makes
+  // the same text a left-to-right paragraph: the same glyphs in the same order,
+  // starting at the left padding.
+  KURL url("https://a.io/");
+  String rtl_label =
+      u"\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD, "
+      u"\u05D6\u05D4 \u05E7\u05D9\u05E9\u05D5\u05E8";
+  String ltr_label = String(u"\u200E") + rtl_label;
+  std::unique_ptr<DragImage> rtl_image =
+      DragImage::Create(url, rtl_label, /*device_scale_factor=*/1);
+  std::unique_ptr<DragImage> ltr_image =
+      DragImage::Create(url, ltr_label, /*device_scale_factor=*/1);
+  ASSERT_TRUE(rtl_image);
+  ASSERT_TRUE(ltr_image);
+  ASSERT_EQ(rtl_image->Size(), ltr_image->Size());
+
+  // The left-to-right label starts at the left padding, the right-to-left one
+  // ends at the right padding. Both have the same width, so they cover the
+  // same columns, give or take a pixel for rounding.
+  auto [rtl_left, rtl_right] = label_columns(rtl_image->Bitmap());
+  auto [ltr_left, ltr_right] = label_columns(ltr_image->Bitmap());
+  ASSERT_LE(ltr_left, ltr_right);
+  EXPECT_NEAR(rtl_left, ltr_left, 1);
+  EXPECT_NEAR(rtl_right, ltr_right, 1);
 }
 
 TEST(DragImageTest, InterpolationNone) {
