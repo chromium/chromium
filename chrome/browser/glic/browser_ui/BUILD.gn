@@ -330,6 +330,7 @@ source_set("unit_tests") {
       "//components/contextual_tasks/public:feature_list",
       "//components/tabs:test_support",
       "//ui/base",
+      "//ui/compositor",
       "//ui/views:test_support",
     ]
   }

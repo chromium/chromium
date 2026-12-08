@@ -26,7 +26,6 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_variant.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/gfx/animation/animation.h"
@@ -285,8 +284,7 @@ class GlicSelectionContentsView : public views::View {
     if (widget_delegate_) {
       // During a theme change, the OS-level native window background is
       // automatically reset to opaque defaults without updating.
-      widget_delegate_->SetBackgroundColor(
-          ui::ColorVariant(SK_ColorTRANSPARENT));
+      widget_delegate_->SetBackgroundColor(SK_ColorTRANSPARENT);
     }
   }
 
@@ -354,7 +352,7 @@ GlicSelectionWidgetDelegate::GlicSelectionWidgetDelegate(
   // Remove default dialog margins so the custom button fills the entire bubble.
   set_margins(gfx::Insets(0));
   set_corner_radius(kCornerRadius);
-  SetBackgroundColor(ui::ColorVariant(SK_ColorTRANSPARENT));
+  SetBackgroundColor(SK_ColorTRANSPARENT);
   set_shadow_config({.shadow_type = views::BubbleBorder::NO_SHADOW});
   set_adjust_if_offscreen(false);
 
@@ -436,16 +434,6 @@ void GlicSelectionWidgetDelegate::UpdatePosition() {
     adjusted_anchor.Offset(right_inset + (visible_width / 2), 0);
   }
   SetAnchorRect(adjusted_anchor);
-}
-
-views::ClientView* GlicSelectionWidgetDelegate::CreateClientView(
-    views::Widget* widget) {
-  views::ClientView* client_view =
-      views::BubbleDialogDelegate::CreateClientView(widget);
-  if (client_view->layer()) {
-    client_view->layer()->SetFillsBoundsOpaquely(false);
-  }
-  return client_view;
 }
 
 gfx::Rect GlicSelectionWidgetDelegate::GetBubbleBounds() {

@@ -55,8 +55,6 @@ class GlicSelectionWidgetDelegate : public views::BubbleDialogDelegate {
 
   void UpdatePosition();
 
-  views::ClientView* CreateClientView(views::Widget* widget) override;
-
   gfx::Rect GetBubbleBounds() override;
 
   void OnBeforeBubbleWidgetInit(views::Widget::InitParams* params,

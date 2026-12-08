@@ -16,6 +16,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
+#include "ui/compositor/layer.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -26,6 +27,7 @@
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget_observer.h"
+#include "ui/views/window/client_view.h"
 
 namespace glic {
 
@@ -197,6 +199,8 @@ TEST_F(GlicSelectionWidgetTest, ShowAndCloseWidget) {
   widget_delegate->ShowWidget();
   views::Widget* widget = widget_delegate->GetWidget();
   ASSERT_TRUE(widget);
+  ASSERT_TRUE(widget->client_view()->layer());
+  EXPECT_FALSE(widget->client_view()->layer()->fills_bounds_opaquely());
   widget->Show();
   EXPECT_TRUE(widget->IsVisible());
 
