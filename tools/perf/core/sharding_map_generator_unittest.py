@@ -45,6 +45,38 @@ class FakeBenchmarkConfig(bot_platforms.TelemetryConfig):
     return self._stories
 
 
+def _test_sharding_map(sharding_map, benchmarks_to_shard, test_timing_data):
+  story_timing_dict = dict(
+    sharding_map_generator._gather_timing_data(
+      benchmarks_to_shard, test_timing_data
+    )
+  )
+  # Single-build test timing data already sums across repeats.
+  for run in test_timing_data:
+    if run['duration']:
+      story_timing_dict[run['name']] = float(run['duration'])
+
+  results = collections.OrderedDict()
+  all_stories = {config.name: config.stories for config in benchmarks_to_shard}
+
+  for shard, shard_config in sharding_map.items():
+    if shard == 'extra_infos':
+      continue
+    results[shard] = collections.OrderedDict()
+    shard_total_time = 0
+    for benchmark_name, benchmark in shard_config['benchmarks'].items():
+      begin = benchmark.get('begin', 0)
+      end = benchmark.get('end', len(all_stories[benchmark_name]))
+      benchmark_timing = 0
+      for story in all_stories[benchmark_name][begin:end]:
+        story_timing = story_timing_dict[benchmark_name + '/' + story]
+        results[shard][benchmark_name + '/' + story] = str(story_timing)
+        benchmark_timing += story_timing
+      shard_total_time += benchmark_timing
+    results[shard]['full_time'] = shard_total_time
+  return results
+
+
 class TestShardingMapGenerator(unittest.TestCase):
   def _generate_test_data(self, times):
     timing_data = []
@@ -73,7 +105,7 @@ class TestShardingMapGenerator(unittest.TestCase):
     sharding_map = sharding_map_generator.generate_sharding_map(
       benchmarks_data, timing_data, 3, None
     )
-    results = sharding_map_generator.test_sharding_map(
+    results = _test_sharding_map(
       sharding_map, benchmarks_data, timing_data_for_testing
     )
     self.assertEqual(results['0']['full_time'], 116)
@@ -81,13 +113,10 @@ class TestShardingMapGenerator(unittest.TestCase):
     self.assertEqual(results['2']['full_time'], 140)
 
   def testGenerateShardingMapsWithoutStoryTimingData(self):
-    # 3 benchmarks are to be sharded between 3 machines. The first one
-    # has 4 stories, each repeat 2 times. The second one has 4 stories
-    # without repeat. Without any assumption about timing, the best sharding
-    # is to put each benchmark on its own device. Repeats do not necessarily
-    # imply that a story will take longer than another story that is not
-    # repeated. This is because short stories tend to be repeated, whereas long
-    # stories tend to not be repeated.
+    # 3 benchmarks are to be sharded between 3 machines. The first one has 4
+    # stories repeated 2 times (80s total fallback), and the other two have 4
+    # stories with repeat=1 (40s each). Scaling fallback durations by repeat
+    # spreads the repeated benchmark across shards to balance shard times.
     timing_data = []
     benchmarks_data = [
       FakeBenchmarkConfig(
@@ -110,6 +139,7 @@ class TestShardingMapGenerator(unittest.TestCase):
           (
             'a_benchmark',
             {
+              'end': 3,
               'abridged': False,
               'pageset_repeat': 2,
             },
@@ -119,11 +149,45 @@ class TestShardingMapGenerator(unittest.TestCase):
     )
     self.assertEqual(
       sharding_map['1']['benchmarks'],
-      collections.OrderedDict([('b_benchmark', {'abridged': False})]),
+      collections.OrderedDict(
+        [
+          (
+            'a_benchmark',
+            {
+              'begin': 3,
+              'abridged': False,
+              'pageset_repeat': 2,
+            },
+          ),
+          (
+            'b_benchmark',
+            {
+              'end': 3,
+              'abridged': False,
+            },
+          ),
+        ]
+      ),
     )
     self.assertEqual(
       sharding_map['2']['benchmarks'],
-      collections.OrderedDict([('c_benchmark', {'abridged': False})]),
+      collections.OrderedDict(
+        [
+          (
+            'b_benchmark',
+            {
+              'begin': 3,
+              'abridged': False,
+            },
+          ),
+          (
+            'c_benchmark',
+            {
+              'abridged': False,
+            },
+          ),
+        ]
+      ),
     )
 
   def testGenerateShardingMapsWithPagesetRepeatOverride(self):
@@ -181,7 +245,7 @@ class TestShardingMapGenerator(unittest.TestCase):
       benchmarks_to_shard, timing_data, num_shards=5, debug=False
     )
 
-    results = sharding_map_generator.test_sharding_map(
+    results = _test_sharding_map(
       sharding_map, benchmarks_to_shard, timing_data_single_build
     )
 
@@ -336,7 +400,7 @@ class TestShardingMapGenerator(unittest.TestCase):
       },
     ]
     timing_list = sharding_map_generator._gather_timing_data(
-      [telemetry, crossbench, executable], timing_data, True
+      [telemetry, crossbench, executable], timing_data
     )
     self.assertEqual(
       dict(timing_list),
@@ -351,10 +415,63 @@ class TestShardingMapGenerator(unittest.TestCase):
     crossbench = bot_platforms.CrossbenchConfig(
       'cb_benchmark', 'cb_benchmark_name', estimated_runtime=60, repeat=10
     )
-    timing_list = sharding_map_generator._gather_timing_data(
-      [crossbench], [], True
-    )
+    timing_list = sharding_map_generator._gather_timing_data([crossbench], [])
     self.assertEqual(dict(timing_list), {'cb_benchmark/default': 60})
+
+  def testExecutableWithoutTimingDataFallsBackToEstimate(self):
+    executable = bot_platforms.ExecutableConfig(
+      'gtest_benchmark', estimated_runtime=60, repeat=3
+    )
+    timing_list = sharding_map_generator._gather_timing_data([executable], [])
+    self.assertEqual(
+      dict(timing_list),
+      {'gtest_benchmark/' + bot_platforms.GTEST_STORY_NAME: 60},
+    )
+
+  def testTelemetryWithoutTimingDataScalesFallbackByRepeat(self):
+    telemetry = FakeBenchmarkConfig(
+      'telemetry', stories=['s_1', 's_2', 's_3'], repeat=3
+    )
+    timing_data = [
+      {'name': 'telemetry/s_1', 'duration': '5'},
+      {'name': 'telemetry/s_3', 'duration': ''},
+    ]
+    fallback = sharding_map_generator.DEFAULT_STORY_DURATION * 3
+    self.assertEqual(
+      dict(
+        sharding_map_generator._gather_timing_data([telemetry], timing_data)
+      ),
+      {
+        'telemetry/s_1': 15,
+        'telemetry/s_2': fallback,
+        'telemetry/s_3': fallback,
+      },
+    )
+
+  def testPartialTimingDataSplitsRepeatedTelemetryBenchmark(self):
+    # Mirrors a repeated benchmark (e.g. system_health.memory_mobile, repeat=3)
+    # where only a few skipped stories have short measured durations and the
+    # remaining stories fall back to DEFAULT_STORY_DURATION * repeat.
+    mem_stories = [f'story_{i}' for i in range(12)]
+    other_stories = [f'other_{i}' for i in range(10)]
+    benchmarks_data = [
+      FakeBenchmarkConfig('a_mem', stories=mem_stories, repeat=3),
+      FakeBenchmarkConfig('b_other', stories=other_stories, repeat=1),
+    ]
+    timing_data = [
+      {'name': 'a_mem/story_0', 'duration': '2.0'},
+      {'name': 'a_mem/story_1', 'duration': '2.0'},
+      *[{'name': f'b_other/{s}', 'duration': '20.0'} for s in other_stories],
+    ]
+    sharding_map = sharding_map_generator.generate_sharding_map(
+      benchmarks_data, timing_data, 3, None
+    )
+    mem_shards = [
+      k
+      for k, v in sharding_map.items()
+      if k != 'extra_infos' and 'a_mem' in v.get('benchmarks', {})
+    ]
+    self.assertGreater(len(mem_shards), 1)
 
 
 if __name__ == '__main__':

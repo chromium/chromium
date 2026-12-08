@@ -86,13 +86,13 @@ def generate_sharding_map(
     b for b in benchmarks_to_shard if b.name not in benchmarks_to_repeat
   ]
   one_time_story_timing_list = _gather_timing_data(
-    benchmarks_to_run_once, timing_data, True
+    benchmarks_to_run_once, timing_data
   )
 
   repeated_benchmark_to_timing_list = {}
   for b in benchmarks_to_repeat:
     timing_list = _gather_timing_data(
-      [benchmark_name_to_config[b]], timing_data, True
+      [benchmark_name_to_config[b]], timing_data
     )
     repeated_benchmark_to_timing_list[b] = timing_list
 
@@ -349,7 +349,7 @@ def _add_benchmarks_to_shard(
     sharding_map[str(shard_index)]['crossbench'] = crossbench_in_shard
 
 
-def _gather_timing_data(benchmarks_to_shard, timing_data, repeat):
+def _gather_timing_data(benchmarks_to_shard, timing_data):
   """Generates a list of story and duration in order.
   Return:
     A list of tuples of (story_name, story_duration), sorted by the order of
@@ -360,51 +360,17 @@ def _gather_timing_data(benchmarks_to_shard, timing_data, repeat):
     if run['duration']:
       timing_data_dict[run['name']] = float(run['duration'])
   timing_data_list = []
-  for b in benchmarks_to_shard:
-    # Measured Telemetry story durations are scaled by the story repeat count.
+  for config in benchmarks_to_shard:
+    # Telemetry story durations are scaled by the story repeat count.
     # Executables and Crossbench benchmarks report one result per run that
     # already covers all repeats (e.g. Crossbench's --repeat=N), so their
-    # measured durations are used as is.
-    is_telemetry = isinstance(b, core.bot_platforms.TelemetryConfig)
-    run_count = b.repeat if repeat and is_telemetry else 1
-    for s in b.stories:
-      test_name = '%s/%s' % (b.name, s)
-      test_duration = getattr(b, 'estimated_runtime', DEFAULT_STORY_DURATION)
-      if test_name in timing_data_dict:
-        test_duration = timing_data_dict[test_name] * run_count
-      timing_data_list.append((test_name, test_duration))
+    # durations are used as is.
+    is_telemetry = isinstance(config, core.bot_platforms.TelemetryConfig)
+    run_count = config.repeat if is_telemetry else 1
+    for s in config.stories:
+      test_name = '%s/%s' % (config.name, s)
+      base_duration = timing_data_dict.get(
+        test_name, getattr(config, 'estimated_runtime', DEFAULT_STORY_DURATION)
+      )
+      timing_data_list.append((test_name, base_duration * run_count))
   return timing_data_list
-
-
-def test_sharding_map(sharding_map, benchmarks_to_shard, test_timing_data):
-  story_timing_list = _gather_timing_data(
-    benchmarks_to_shard, test_timing_data, False
-  )
-
-  story_timing_dict = dict(story_timing_list)
-
-  results = collections.OrderedDict()
-  all_stories = {}
-  for b in benchmarks_to_shard:
-    all_stories[b.name] = b.stories
-
-  sharding_map.pop('extra_infos', None)
-  for shard in sharding_map:
-    results[shard] = collections.OrderedDict()
-    shard_total_time = 0
-    for benchmark_name in sharding_map[shard]['benchmarks']:
-      benchmark = sharding_map[shard]['benchmarks'][benchmark_name]
-      begin = 0
-      end = len(all_stories[benchmark_name])
-      if 'begin' in benchmark:
-        begin = benchmark['begin']
-      if 'end' in benchmark:
-        end = benchmark['end']
-      benchmark_timing = 0
-      for story in all_stories[benchmark_name][begin:end]:
-        story_timing = story_timing_dict[benchmark_name + '/' + story]
-        results[shard][benchmark_name + '/' + story] = str(story_timing)
-        benchmark_timing += story_timing
-      shard_total_time += benchmark_timing
-    results[shard]['full_time'] = shard_total_time
-  return results
