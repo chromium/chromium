@@ -42,6 +42,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
 #include "ui/gfx/text_constants.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
@@ -281,9 +282,13 @@ void AIPageActionController::ShowBubble(actions::ActionItem* action_item) {
                 views::LayoutProvider::Get()->GetDistanceMetric(
                     views::DISTANCE_RELATED_LABEL_HORIZONTAL))
             .AddChildren(
-                views::Builder<views::ImageView>().SetImage(
-                    ui::ImageModel::FromVectorIcon(vector_icons::kPenSparkIcon,
-                                                   ui::kColorIcon)),
+                views::Builder<views::ImageView>()
+                    .SetImage(ui::ImageModel::FromVectorIcon(
+                        vector_icons::kPenSparkIcon, ui::kColorIcon))
+                    .CustomConfigure(base::BindOnce([](views::ImageView* icon) {
+                      // The icon is decorative; the label names the feature.
+                      icon->GetViewAccessibility().SetIsIgnored(true);
+                    })),
                 views::Builder<views::Label>()
                     .SetText(l10n_util::GetStringUTF16(
                         IDS_ON_DEVICE_AI_FEATURE_GENERAL_PURPOSE_WRITING))

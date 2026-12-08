@@ -32,9 +32,12 @@
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/controls/image_view.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
 #include "url/gurl.h"
@@ -165,6 +168,11 @@ IN_PROC_BROWSER_TEST_F(AIPageActionControllerBrowserTest, AddedChipAndBubble) {
   EXPECT_TRUE(chip().IsChipShowing());
   EXPECT_EQ(ready_title, dialog->GetWindowTitle());
   EXPECT_EQ(2u, dialog->GetContentsView()->children().size());
+  // The feature row icon is decorative.
+  const views::View* const icon =
+      dialog->GetContentsView()->children()[1]->children()[0];
+  ASSERT_TRUE(views::IsViewClass<views::ImageView>(icon));
+  EXPECT_TRUE(icon->GetViewAccessibility().GetIsIgnored());
 
   CloseBubble();
   EXPECT_TRUE(WaitForChipCollapse());
