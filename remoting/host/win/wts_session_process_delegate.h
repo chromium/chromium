@@ -14,10 +14,10 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/message_loop/message_pump_for_io.h"
 #include "base/process/process_handle.h"
 #include "base/sequence_checker.h"
 #include "base/win/scoped_handle.h"
+#include "base/win/windows_types.h"
 #include "remoting/host/win/windows_process_delegate.h"
 
 namespace base {
@@ -30,8 +30,6 @@ class PlatformChannelServerEndpoint;
 }  // namespace mojo
 
 namespace remoting {
-
-class IoCompletionPortDrainer;
 
 // Implements logic for launching and monitoring a worker process in a different
 // session.
@@ -103,18 +101,9 @@ class WtsSessionProcessDelegate : public WindowsProcessDelegate {
     void SetFatalErrorCallback(base::OnceClosure callback);
     void SetProcessLaunchedCallback(base::OnceClosure callback);
 
-    // Overrides the `IoCompletionPortDrainer` used by `Initialize()`. Must be
-    // called before `Initialize()`.
-    void SetCompletionPortDrainer(
-        std::unique_ptr<IoCompletionPortDrainer> drainer);
-
-    // Overrides the active process count queried during job teardown so tests
-    // can deterministically exercise the fallback poll timer.
-    void SetActiveProcessCountOverride(
-        base::RepeatingCallback<DWORD()> callback);
-
-    // Returns the `IOHandler` registered to receive job object notifications.
-    base::MessagePumpForIO::IOHandler* GetJobIoHandler();
+    // Forces `InitializeJob()` to fail job registration during `Initialize()`.
+    // Must be called before `Initialize()`.
+    void SetFailJobRegistration(bool fail);
 
     // Returns true if the process watcher or watched handle is still active.
     bool IsWatchingProcess() const;

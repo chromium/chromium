@@ -23,6 +23,7 @@
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/message_loop/message_pump_for_io.h"
 #include "base/notreached.h"
@@ -32,8 +33,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
-#include "base/time/time.h"
-#include "base/timer/timer.h"
 #include "base/win/scoped_handle.h"
 #include "ipc/ipc_channel.h"
 #include "ipc/ipc_channel_proxy.h"
@@ -49,7 +48,6 @@
 #include "remoting/host/base/switches.h"
 #include "remoting/host/ipc_constants.h"
 #include "remoting/host/mojom/desktop_session.mojom.h"
-#include "remoting/host/win/io_completion_port_drainer.h"
 #include "remoting/host/win/launch_process_with_token.h"
 #include "remoting/host/win/security_descriptor.h"
 #include "remoting/host/win/wts_terminal_monitor.h"
@@ -58,19 +56,6 @@
 
 // Name of the default session desktop.
 const char kDefaultDesktopName[] = "winsta0\\default";
-
-// Fallback poll interval while waiting for terminated job processes to finish
-// kernel rundown in case `JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO` is dropped under
-// kernel resource pressure.
-constexpr base::TimeDelta kJobDrainPollInterval = base::Milliseconds(50);
-
-// Slower fallback poll interval used once `kJobDrainPollLogThreshold` has been
-// reached so stuck job processes do not keep polling at 20 Hz indefinitely.
-constexpr base::TimeDelta kJobDrainSlowPollInterval = base::Seconds(5);
-
-// Number of fallback poll ticks before logging a warning once and backing off
-// if processes still remain active after `TerminateJobObject()`.
-constexpr uint32_t kJobDrainPollLogThreshold = 100;
 
 namespace remoting {
 
@@ -86,7 +71,7 @@ using base::win::ScopedHandle;
 // (e.g., process creation and exit events). The class coordinates between
 // these two threads.
 class WtsSessionProcessDelegate::Core
-    : public base::RefCountedThreadSafe<Core>,
+    : public base::RefCountedDeleteOnSequence<Core>,
       public IPC::Listener {
  public:
   Core(base::WeakPtr<WtsSessionProcessDelegate> delegate,
@@ -125,25 +110,22 @@ class WtsSessionProcessDelegate::Core
   bool HasElevatedServerEndpointForTesting() const;
   void SetFatalErrorCallbackForTesting(base::OnceClosure callback);
   void SetProcessLaunchedCallbackForTesting(base::OnceClosure callback);
-  void SetCompletionPortDrainerForTesting(
-      std::unique_ptr<IoCompletionPortDrainer> drainer);
-  void SetActiveProcessCountOverrideForTesting(
-      base::RepeatingCallback<DWORD()> callback);
 
  private:
-  friend class base::RefCountedThreadSafe<Core>;
+  friend class base::RefCountedDeleteOnSequence<Core>;
+  friend class base::DeleteHelper<Core>;
   friend class WtsSessionProcessDelegate::TestApi;
 
   // I/O-thread helper that owns the `IOHandler` interface and its
-  // `IOHandlerRegistration`. Kept separate from `Core` so if `Core` is
-  // destroyed off the I/O thread while a registration is still active (e.g., if
-  // `caller_task_runner_` drops `InitializeJobCompleted` during shutdown),
-  // `~Core()` can detach `this` and destroy `JobHandler` on `io_task_runner_`
-  // via `DeleteSoon()` without leaving a dangling `Core*` in the pump.
+  // `IOHandlerRegistration`. Holds a reference to `Core` while registered so
+  // `owner_` stays valid until `UnregisterJob()` destroys the helper on
+  // `io_task_runner_` (or intentionally leaks both if `io_task_runner_` has
+  // already stopped accepting tasks).
   class JobHandler final : public base::MessagePumpForIO::IOHandler {
    public:
-    explicit JobHandler(Core* owner)
-        : base::MessagePumpForIO::IOHandler(FROM_HERE), owner_(owner) {}
+    explicit JobHandler(scoped_refptr<Core> owner)
+        : base::MessagePumpForIO::IOHandler(FROM_HERE),
+          owner_(std::move(owner)) {}
 
     JobHandler(const JobHandler&) = delete;
     JobHandler& operator=(const JobHandler&) = delete;
@@ -155,35 +137,17 @@ class WtsSessionProcessDelegate::Core
       return static_cast<bool>(job_registration_);
     }
 
-    void DetachOwner() { owner_ = nullptr; }
-
     // base::MessagePumpForIO::IOHandler:
     void OnIOCompleted(base::MessagePumpForIO::IOContext* context,
                        DWORD bytes_transferred,
                        DWORD error) override {
-      if (owner_) {
-        owner_->OnJobIOCompleted(context, bytes_transferred, error);
-      }
+      owner_->OnJobIOCompleted(context, bytes_transferred, error);
     }
 
    private:
-    raw_ptr<Core> owner_;
+    scoped_refptr<Core> owner_;
+    // Declared last so unregistration runs before releasing `owner_`.
     base::MessagePumpForIO::IOHandlerRegistration job_registration_;
-  };
-
-  enum class JobDrainState {
-    // Either `!launch_elevated_` or `InitializeJobCompleted()` has not yet run.
-    kNotInitialized,
-    // `InitializeJob()` failed to register the drainer or job object.
-    kInitializationFailed,
-    // `job_` is registered with the I/O completion port and open.
-    kActive,
-    // `Stop()` has terminated `job_`, waiting for `ActiveProcesses` to reach 0.
-    kWaitingForProcessesToExit,
-    // `job_` is closed and `completion_port_drainer_` is draining the port.
-    kDrainingCompletionPort,
-    // The sentinel packet has completed; no job packets remain in flight.
-    kDrained,
   };
 
   ~Core() override;
@@ -203,43 +167,19 @@ class WtsSessionProcessDelegate::Core
   // The actual implementation of LaunchProcess()
   void DoLaunchProcess();
 
-  // Queries the active process count for `job_` (or runs the test override).
-  DWORD QueryActiveProcessCount() const;
+  // Registers `job` with the I/O completion port on `io_task_runner_`.
+  void InitializeJob(ScopedHandle job);
 
-  // Fallback timer callback invoked while waiting for `ActiveProcesses` to
-  // reach zero.
-  void OnActiveProcessPollTimer();
-
-  // Closes `job_` once all processes in the job have exited in the kernel and
-  // initiates completion-port draining.
-  void MaybeDrainJobNotifications(bool from_poll_timer = false);
-
-  // Enqueues a sentinel packet via `completion_port_drainer_` on
-  // `io_task_runner_` so `Core` stays alive until all prior packets have been
-  // dequeued.
-  void StartCompletionPortDrain();
-
-  // Invoked on `io_task_runner_` once the drain sentinel completes; destroys
-  // `job_handler_` on the I/O thread before notifying `caller_task_runner_`.
-  void OnCompletionPortDrainedOnIoThread();
-
-  // Invoked on `caller_task_runner_` once the completion port has been drained.
-  void OnJobNotificationsDrained();
-
-  // Registers `job` and `drainer` with the I/O completion port.
-  void InitializeJob(ScopedHandle job,
-                     std::unique_ptr<IoCompletionPortDrainer> drainer);
+  // Destroys `job_handler_` on `io_task_runner_`, unregistering the job's
+  // completion key so any queued or late job notifications are ignored.
+  void UnregisterJob();
 
   // Notified that the job object initialization is complete.
-  void InitializeJobCompleted(ScopedHandle job,
-                              std::unique_ptr<IoCompletionPortDrainer> drainer);
+  void InitializeJobCompleted(ScopedHandle job);
 
   // Notified on `caller_task_runner_` when `InitializeJob()` fails on the I/O
   // thread.
   void OnInitializeJobFailed();
-
-  // Called when the number of processes running in the job reaches zero.
-  void OnActiveProcessZero();
 
   // Called when a process is launched in |job_|.
   void OnProcessLaunchDetected(base::ProcessId pid);
@@ -269,9 +209,8 @@ class WtsSessionProcessDelegate::Core
   base::win::ScopedHandle job_;
 
   // Handles `job_` notifications on `io_task_runner_` and owns its
-  // `IOHandlerRegistration`. Normally destroyed on `io_task_runner_` in
-  // `OnCompletionPortDrainedOnIoThread()`; if `Core` is torn down off-thread
-  // before then, `~Core()` detaches and deletes it via `DeleteSoon()`.
+  // `IOHandlerRegistration`. Only created in `InitializeJob()` and destroyed in
+  // `UnregisterJob()`, both on `io_task_runner_`.
   std::unique_ptr<JobHandler> job_handler_;
 
   // True if the worker process should be launched elevated.
@@ -304,25 +243,17 @@ class WtsSessionProcessDelegate::Core
 
   mojo::AssociatedRemote<mojom::WorkerProcessControl> worker_process_control_;
 
-  // Keeps this object alive while `job_` is open and registered with the
-  // completion port. Transferred into the drain callback once `job_` is closed.
-  scoped_refptr<Core> self_;
-
   // True if `Stop()` has been called.
   bool stopped_ = false;
 
-  // Tracks job teardown and completion-port draining on `caller_task_runner_`.
-  JobDrainState job_drain_state_ = JobDrainState::kNotInitialized;
+  // True if `InitializeJob()` was posted to `io_task_runner_` and neither
+  // `OnInitializeJobFailed()` nor `Stop()` has cleared it yet.
+  bool job_init_posted_ = false;
 
-  // Polls `job_` accounting as a fallback if `ACTIVE_PROCESS_ZERO` is dropped.
-  base::OneShotTimer active_process_poll_timer_;
-  uint32_t active_process_poll_count_ = 0;
-  bool logged_active_process_poll_stall_ = false;
+  // True if `InitializeJob()` failed to post or register the job object.
+  bool job_init_failed_ = false;
 
-  // Drains `io_task_runner_`'s completion port after `job_` is closed.
-  std::unique_ptr<IoCompletionPortDrainer> completion_port_drainer_;
-  std::unique_ptr<IoCompletionPortDrainer> completion_port_drainer_for_testing_;
-  base::RepeatingCallback<DWORD()> active_process_count_override_for_testing_;
+  bool fail_job_registration_for_testing_ = false;
 
   base::OnceClosure deleted_callback_for_testing_;
   base::OnceClosure fatal_error_callback_for_testing_;
@@ -335,16 +266,14 @@ WtsSessionProcessDelegate::Core::Core(
     std::unique_ptr<base::CommandLine> target_command,
     bool launch_elevated,
     const std::string& channel_security)
-    : delegate_(delegate),
+    : base::RefCountedDeleteOnSequence<Core>(
+          base::SingleThreadTaskRunner::GetCurrentDefault()),
+      delegate_(delegate),
       caller_task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()),
       io_task_runner_(std::move(io_task_runner)),
       channel_security_(channel_security),
       launch_elevated_(launch_elevated),
-      target_command_(std::move(target_command)) {
-  if (launch_elevated_) {
-    job_handler_ = std::make_unique<JobHandler>(this);
-  }
-}
+      target_command_(std::move(target_command)) {}
 
 bool WtsSessionProcessDelegate::Core::Initialize(uint32_t session_id) {
   DCHECK(caller_task_runner_->BelongsToCurrentThread());
@@ -376,21 +305,18 @@ bool WtsSessionProcessDelegate::Core::Initialize(uint32_t session_id) {
       return false;
     }
 
-    std::unique_ptr<IoCompletionPortDrainer> drainer =
-        completion_port_drainer_for_testing_
-            ? std::move(completion_port_drainer_for_testing_)
-            : IoCompletionPortDrainer::Create();
-    if (!drainer) {
-      return false;
-    }
-
     // To receive job object notifications the job object is registered with
     // the completion port represented by `io_task_runner_`. The registration
     // has to be done on the I/O thread because
     // `CurrentIOThread::RegisterJobObject()` can only be called on that thread.
-    io_task_runner_->PostTask(
-        FROM_HERE, base::BindOnce(&Core::InitializeJob, this, std::move(job),
-                                  std::move(drainer)));
+    DCHECK(!job_init_posted_);
+    if (io_task_runner_->PostTask(
+            FROM_HERE,
+            base::BindOnce(&Core::InitializeJob, this, std::move(job)))) {
+      job_init_posted_ = true;
+    } else {
+      job_init_failed_ = true;
+    }
   }
 
   // Create a session token for the launched process.
@@ -406,10 +332,13 @@ void WtsSessionProcessDelegate::Core::Stop() {
   stopped_ = true;
 
   KillProcess();
+  job_.Close();
 
-  // Drain the completion queue to make sure all job object notifications have
-  // been received.
-  MaybeDrainJobNotifications();
+  if (job_init_posted_) {
+    job_init_posted_ = false;
+    io_task_runner_->PostTask(FROM_HERE,
+                              base::BindOnce(&Core::UnregisterJob, this));
+  }
 }
 
 void WtsSessionProcessDelegate::Core::LaunchProcess(
@@ -547,36 +476,13 @@ void WtsSessionProcessDelegate::Core::SetProcessLaunchedCallbackForTesting(
   process_launched_callback_for_testing_ = std::move(callback);
 }
 
-void WtsSessionProcessDelegate::Core::SetCompletionPortDrainerForTesting(
-    std::unique_ptr<IoCompletionPortDrainer> drainer) {
-  DCHECK(caller_task_runner_->BelongsToCurrentThread());
-  DCHECK_EQ(job_drain_state_, JobDrainState::kNotInitialized);
-  completion_port_drainer_for_testing_ = std::move(drainer);
-}
-
-void WtsSessionProcessDelegate::Core::SetActiveProcessCountOverrideForTesting(
-    base::RepeatingCallback<DWORD()> callback) {
-  DCHECK(caller_task_runner_->BelongsToCurrentThread());
-  active_process_count_override_for_testing_ = std::move(callback);
-}
-
 WtsSessionProcessDelegate::Core::~Core() {
+  DCHECK(caller_task_runner_->BelongsToCurrentThread());
   DCHECK(!channel_);
   DCHECK(!event_handler_);
   DCHECK(!worker_process_.is_valid());
   DCHECK(!job_.is_valid());
-  DCHECK(!self_);
-  if (job_handler_ && !io_task_runner_->BelongsToCurrentThread()) {
-    // Destroyed off the I/O thread before the normal drain cleared
-    // `job_handler_` (e.g., `caller_task_runner_` tore down and dropped
-    // `InitializeJobCompleted`). Detach `this` and delete `job_handler_` on
-    // `io_task_runner_` so any active `IOHandlerRegistration` unregisters on
-    // the I/O thread. If `io_task_runner_` has already stopped accepting tasks,
-    // intentionally leaking `job_handler_` is safer than destroying an active
-    // registration off-thread while the I/O pump may still be tearing down.
-    job_handler_->DetachOwner();
-    io_task_runner_->DeleteSoon(FROM_HERE, std::move(job_handler_));
-  }
+  DCHECK(!job_handler_);
   if (deleted_callback_for_testing_) {
     std::move(deleted_callback_for_testing_).Run();
   }
@@ -593,11 +499,6 @@ void WtsSessionProcessDelegate::Core::OnJobIOCompleted(
   base::ProcessId process_id =
       static_cast<base::ProcessId>(reinterpret_cast<uintptr_t>(context));
   switch (bytes_transferred) {
-    case JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO: {
-      caller_task_runner_->PostTask(
-          FROM_HERE, base::BindOnce(&Core::OnActiveProcessZero, this));
-      break;
-    }
     case JOB_OBJECT_MSG_NEW_PROCESS: {
       if (elevated_launcher_pid_.load() == base::kNullProcessId) {
         // Ignore process launch events when we don't have a valid launcher pid.
@@ -673,7 +574,7 @@ void WtsSessionProcessDelegate::Core::DoLaunchProcess() {
 
   base::CommandLine command_line(target_command_->argv());
   if (launch_elevated_) {
-    if (job_drain_state_ == JobDrainState::kInitializationFailed) {
+    if (job_init_failed_) {
       LOG(ERROR) << "Cannot launch elevated worker: job initialization failed.";
       ReportFatalError();
       return;
@@ -772,165 +673,42 @@ void WtsSessionProcessDelegate::Core::DoLaunchProcess() {
   }
 }
 
-DWORD WtsSessionProcessDelegate::Core::QueryActiveProcessCount() const {
-  DCHECK(caller_task_runner_->BelongsToCurrentThread());
-  DCHECK(job_.is_valid());
-
-  if (active_process_count_override_for_testing_) {
-    return active_process_count_override_for_testing_.Run();
-  }
-
-  JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info = {};
-  PCHECK(::QueryInformationJobObject(job_.Get(),
-                                     JobObjectBasicAccountingInformation, &info,
-                                     sizeof(info), nullptr));
-  return info.ActiveProcesses;
-}
-
-void WtsSessionProcessDelegate::Core::OnActiveProcessPollTimer() {
-  DCHECK(caller_task_runner_->BelongsToCurrentThread());
-  DCHECK(stopped_);
-  MaybeDrainJobNotifications(/*from_poll_timer=*/true);
-}
-
-void WtsSessionProcessDelegate::Core::MaybeDrainJobNotifications(
-    bool from_poll_timer) {
-  DCHECK(caller_task_runner_->BelongsToCurrentThread());
-  DCHECK(stopped_);
-
-  if (job_drain_state_ != JobDrainState::kActive &&
-      job_drain_state_ != JobDrainState::kWaitingForProcessesToExit) {
-    return;
-  }
-
-  if (QueryActiveProcessCount() > 0) {
-    // Closing the last handle to the job destroys the kernel job object only
-    // once every process in the job has terminated. `TerminateJobObject()` does
-    // not wait for processes to finish kernel rundown, so keep `job_` open
-    // until `ActiveProcesses` reaches zero.
-    job_drain_state_ = JobDrainState::kWaitingForProcessesToExit;
-    if (from_poll_timer) {
-      ::TerminateJobObject(job_.Get(), CONTROL_C_EXIT);
-      if (!logged_active_process_poll_stall_ &&
-          ++active_process_poll_count_ >= kJobDrainPollLogThreshold) {
-        logged_active_process_poll_stall_ = true;
-        LOG(WARNING) << "Job object still has active processes after "
-                     << (kJobDrainPollInterval * active_process_poll_count_)
-                     << "; continuing to retry TerminateJobObject().";
-      }
-    }
-    if (!active_process_poll_timer_.IsRunning()) {
-      const base::TimeDelta poll_interval = logged_active_process_poll_stall_
-                                                ? kJobDrainSlowPollInterval
-                                                : kJobDrainPollInterval;
-      active_process_poll_timer_.Start(
-          FROM_HERE, poll_interval,
-          base::BindOnce(&Core::OnActiveProcessPollTimer,
-                         base::Unretained(this)));
-    }
-    return;
-  }
-
-  active_process_poll_timer_.Stop();
-  job_drain_state_ = JobDrainState::kDrainingCompletionPort;
-
-  // Assume that once `QueryInformationJobObject()` reports `ActiveProcesses` as
-  // zero, Windows has already queued the final job notifications for those
-  // processes to the completion port (this relies on NT kernel behavior rather
-  // than a documented API guarantee; a violation would leave a packet behind
-  // the sentinel and result in a use-after-free). Closing `job_` destroys the
-  // kernel job object so no further job notifications can be generated.
-  job_.Close();
-
-  // Enqueue a real completion packet onto the I/O completion port via
-  // `completion_port_drainer_` rather than relying on a regular posted task:
-  // `MessagePumpForIO` interleaves application tasks with individual completion
-  // packets, so a posted task can overtake job packets still queued behind
-  // other handlers' packets.
-  DCHECK(self_);
-  io_task_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&Core::StartCompletionPortDrain, std::move(self_)));
-}
-
-void WtsSessionProcessDelegate::Core::StartCompletionPortDrain() {
+void WtsSessionProcessDelegate::Core::InitializeJob(ScopedHandle job) {
   DCHECK(io_task_runner_->BelongsToCurrentThread());
-  CHECK(completion_port_drainer_);
-
-  completion_port_drainer_->Drain(
-      base::BindOnce(&Core::OnCompletionPortDrainedOnIoThread, this));
-}
-
-void WtsSessionProcessDelegate::Core::OnCompletionPortDrainedOnIoThread() {
-  DCHECK(io_task_runner_->BelongsToCurrentThread());
-
-  job_handler_.reset();
-  caller_task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(&Core::OnJobNotificationsDrained, this));
-}
-
-void WtsSessionProcessDelegate::Core::OnJobNotificationsDrained() {
-  DCHECK(caller_task_runner_->BelongsToCurrentThread());
-  DCHECK_EQ(job_drain_state_, JobDrainState::kDrainingCompletionPort);
-
-  job_drain_state_ = JobDrainState::kDrained;
-  completion_port_drainer_.reset();
-}
-
-void WtsSessionProcessDelegate::Core::InitializeJob(
-    ScopedHandle job,
-    std::unique_ptr<IoCompletionPortDrainer> drainer) {
-  DCHECK(io_task_runner_->BelongsToCurrentThread());
-  CHECK(job_handler_);
-
-  if (!drainer->RegisterOnIoThread()) {
-    job_handler_.reset();
-    caller_task_runner_->PostTask(
-        FROM_HERE, base::BindOnce(&Core::OnInitializeJobFailed, this));
-    return;
-  }
+  DCHECK(!job_handler_);
 
   // Register to receive job notifications via the I/O thread's completion port.
-  if (!job_handler_->Register(job.Get())) {
+  auto handler = std::make_unique<JobHandler>(this);
+  if (fail_job_registration_for_testing_ || !handler->Register(job.Get())) {
     PLOG(ERROR) << "Failed to associate the job object with a completion port";
-    job_handler_.reset();
     caller_task_runner_->PostTask(
         FROM_HERE, base::BindOnce(&Core::OnInitializeJobFailed, this));
     return;
   }
 
   // Let the main thread know that initialization is complete.
+  job_handler_ = std::move(handler);
   if (!caller_task_runner_->PostTask(
           FROM_HERE, base::BindOnce(&Core::InitializeJobCompleted, this,
-                                    std::move(job), std::move(drainer)))) {
+                                    std::move(job)))) {
     job_handler_.reset();
   }
 }
 
-void WtsSessionProcessDelegate::Core::InitializeJobCompleted(
-    ScopedHandle job,
-    std::unique_ptr<IoCompletionPortDrainer> drainer) {
+void WtsSessionProcessDelegate::Core::UnregisterJob() {
+  DCHECK(io_task_runner_->BelongsToCurrentThread());
+  job_handler_.reset();
+}
+
+void WtsSessionProcessDelegate::Core::InitializeJobCompleted(ScopedHandle job) {
   DCHECK(caller_task_runner_->BelongsToCurrentThread());
   DCHECK(!job_.is_valid());
-  DCHECK_EQ(job_drain_state_, JobDrainState::kNotInitialized);
-
-  job_ = std::move(job);
-  completion_port_drainer_ = std::move(drainer);
-
-  // Keep this object alive until the job object notifications have been
-  // drained. This ensures that `OnIOCompleted()` is not called with a dangling
-  // pointer.
-  self_ = this;
-  job_drain_state_ = JobDrainState::kActive;
 
   if (stopped_) {
-    // If `Stop()` was called before the job was initialized, we must still
-    // ensure the completion port is drained because `InitializeJob()` has
-    // already called `RegisterJobObject()`.
-    MaybeDrainJobNotifications();
     return;
   }
 
+  job_ = std::move(job);
   if (launch_pending_job_init_) {
     launch_pending_job_init_ = false;
     DoLaunchProcess();
@@ -940,27 +718,15 @@ void WtsSessionProcessDelegate::Core::InitializeJobCompleted(
 void WtsSessionProcessDelegate::Core::OnInitializeJobFailed() {
   DCHECK(caller_task_runner_->BelongsToCurrentThread());
   DCHECK(!job_.is_valid());
-  DCHECK_EQ(job_drain_state_, JobDrainState::kNotInitialized);
 
-  job_drain_state_ = JobDrainState::kInitializationFailed;
+  job_init_posted_ = false;
+  job_init_failed_ = true;
   if (stopped_) {
     return;
   }
   if (launch_pending_job_init_) {
     launch_pending_job_init_ = false;
     ReportFatalError();
-  }
-}
-
-void WtsSessionProcessDelegate::Core::OnActiveProcessZero() {
-  DCHECK(caller_task_runner_->BelongsToCurrentThread());
-
-  // Only drain job notifications during shutdown. If an elevated launch exits
-  // without spawning the worker process, `WorkerProcessLauncher`'s launch
-  // timeout (`launch_result_timer_`) stops the failed attempt and schedules a
-  // relaunch.
-  if (stopped_) {
-    MaybeDrainJobNotifications();
   }
 }
 
@@ -1152,21 +918,10 @@ void WtsSessionProcessDelegate::TestApi::SetProcessLaunchedCallback(
   delegate_->core_->SetProcessLaunchedCallbackForTesting(std::move(callback));
 }
 
-void WtsSessionProcessDelegate::TestApi::SetCompletionPortDrainer(
-    std::unique_ptr<IoCompletionPortDrainer> drainer) {
-  delegate_->core_->SetCompletionPortDrainerForTesting(  // IN-TEST
-      std::move(drainer));
-}
-
-void WtsSessionProcessDelegate::TestApi::SetActiveProcessCountOverride(
-    base::RepeatingCallback<DWORD()> callback) {
-  delegate_->core_->SetActiveProcessCountOverrideForTesting(  // IN-TEST
-      std::move(callback));
-}
-
-base::MessagePumpForIO::IOHandler*
-WtsSessionProcessDelegate::TestApi::GetJobIoHandler() {
-  return delegate_->core_->job_handler_.get();
+void WtsSessionProcessDelegate::TestApi::SetFailJobRegistration(bool fail) {
+  DCHECK(delegate_->core_->caller_task_runner_->BelongsToCurrentThread());
+  DCHECK(!delegate_->core_->job_init_posted_);
+  delegate_->core_->fail_job_registration_for_testing_ = fail;
 }
 
 bool WtsSessionProcessDelegate::TestApi::IsWatchingProcess() const {
