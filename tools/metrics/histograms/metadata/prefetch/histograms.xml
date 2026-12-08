@@ -1078,19 +1078,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="PrefetchProxy.Proxy.Fallback.NetError" enum="NetErrorCodes"
-    expires_after="2025-03-01">
-  <owner>kouhei@chromium.org</owner>
-  <owner>chrome-loading@chromium.org</owner>
-  <summary>
-    Records the Net Error encountered when Chrome did a fallback from the
-    prefetch proxy. Recorded only on fallbacks.
-
-    Warning: this histogram was expired from 2024-04-25 to 2024-10-11; data may
-    be missing.
-  </summary>
-</histogram>
-
 <histogram name="PrefetchProxy.Proxy.RespCode" enum="HttpResponseCode"
     expires_after="2027-05-23">
   <owner>kouhei@chromium.org</owner>

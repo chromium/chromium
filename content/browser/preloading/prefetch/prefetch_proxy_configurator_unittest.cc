@@ -106,8 +106,6 @@ class PrefetchProxyConfiguratorTest : public testing::Test {
 };
 
 TEST_F(PrefetchProxyConfiguratorTest, Fallback_DoesRandomBackoff_ErrFailed) {
-  base::HistogramTester histogram_tester;
-
   net::ProxyChain proxy_chain(
       net::GetSchemeFromUriScheme(prefetch_proxy_url().GetScheme()),
       net::HostPortPair::FromURL(prefetch_proxy_url()));
@@ -116,8 +114,6 @@ TEST_F(PrefetchProxyConfiguratorTest, Fallback_DoesRandomBackoff_ErrFailed) {
 
   configurator()->OnFallback(proxy_chain, net::ERR_FAILED);
   EXPECT_FALSE(configurator()->IsPrefetchProxyAvailable());
-  histogram_tester.ExpectUniqueSample("PrefetchProxy.Proxy.Fallback.NetError",
-                                      std::abs(net::ERR_FAILED), 1);
 
   FastForwardBy(base::Seconds(5 * 60 + 1));
 
@@ -125,8 +121,6 @@ TEST_F(PrefetchProxyConfiguratorTest, Fallback_DoesRandomBackoff_ErrFailed) {
 }
 
 TEST_F(PrefetchProxyConfiguratorTest, FallbackDoesRandomBackoff_ErrOK) {
-  base::HistogramTester histogram_tester;
-
   net::ProxyChain proxy_chain(
       net::GetSchemeFromUriScheme(prefetch_proxy_url().GetScheme()),
       net::HostPortPair::FromURL(prefetch_proxy_url()));
@@ -135,8 +129,6 @@ TEST_F(PrefetchProxyConfiguratorTest, FallbackDoesRandomBackoff_ErrOK) {
 
   configurator()->OnFallback(proxy_chain, net::OK);
   EXPECT_FALSE(configurator()->IsPrefetchProxyAvailable());
-  histogram_tester.ExpectUniqueSample("PrefetchProxy.Proxy.Fallback.NetError",
-                                      net::OK, 1);
 
   FastForwardBy(base::Seconds(5 * 60 + 1));
 
@@ -144,8 +136,6 @@ TEST_F(PrefetchProxyConfiguratorTest, FallbackDoesRandomBackoff_ErrOK) {
 }
 
 TEST_F(PrefetchProxyConfiguratorTest, Fallback_DifferentProxy) {
-  base::HistogramTester histogram_tester;
-
   net::ProxyChain proxy_chain(
       net::GetSchemeFromUriScheme(prefetch_proxy_url().GetScheme()),
       net::HostPortPair::FromURL(GURL("http://foo.com")));
@@ -154,7 +144,6 @@ TEST_F(PrefetchProxyConfiguratorTest, Fallback_DifferentProxy) {
 
   configurator()->OnFallback(proxy_chain, net::OK);
   EXPECT_TRUE(configurator()->IsPrefetchProxyAvailable());
-  histogram_tester.ExpectTotalCount("PrefetchProxy.Proxy.Fallback.NetError", 0);
 }
 
 TEST_F(PrefetchProxyConfiguratorTest, TunnelHeaders_200OK) {

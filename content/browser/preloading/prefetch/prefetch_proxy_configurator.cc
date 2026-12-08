@@ -110,13 +110,10 @@ PrefetchProxyConfigurator::NewProxyConnectionObserverRemote() {
 }
 
 void PrefetchProxyConfigurator::OnFallback(const net::ProxyChain& bad_chain,
-                                           int net_error) {
+                                           int /*net_error*/) {
   if (bad_chain != prefetch_proxy_chain_) {
     return;
   }
-
-  base::UmaHistogramSparse("PrefetchProxy.Proxy.Fallback.NetError",
-                           std::abs(net_error));
 
   OnTunnelProxyConnectionError(std::nullopt);
 }
