@@ -16,6 +16,7 @@
 #include "components/download/public/common/mock_download_item.h"
 #include "components/download/public/common/url_loader_factory_provider.h"
 #include "net/http/http_connection_info.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -94,6 +95,44 @@ TEST_F(DownloadJobFactoryTest, DisablesParallelJobWhenObfuscationRequested) {
   info->needs_obfuscation = true;
   auto job = CreateJob(*info);
   EXPECT_FALSE(job->IsParallelizable());
+}
+
+TEST_F(DownloadJobFactoryTest, DisablesParallelJobForNonNavigationRequestMode) {
+  for (const auto mode :
+       {::network::mojom::RequestMode::kSameOrigin,
+        ::network::mojom::RequestMode::kNoCors,
+        ::network::mojom::RequestMode::kCors,
+        ::network::mojom::RequestMode::kCorsWithForcedPreflight}) {
+    auto info = CreateParallelizableInfo();
+    info->fetch_request_mode = mode;
+    auto job = CreateJob(*info);
+    EXPECT_FALSE(job->IsParallelizable());
+  }
+}
+
+TEST_F(DownloadJobFactoryTest,
+       DisablesParallelJobForRestrictedCredentialsMode) {
+  for (const auto credentials_mode :
+       {::network::mojom::CredentialsMode::kOmit,
+        ::network::mojom::CredentialsMode::kSameOrigin}) {
+    auto info = CreateParallelizableInfo();
+    info->credentials_mode = credentials_mode;
+    auto job = CreateJob(*info);
+    EXPECT_FALSE(job->IsParallelizable());
+  }
+}
+
+TEST_F(DownloadJobFactoryTest,
+       KillSwitchRestoresParallelJobForNonNavigationRequestMode) {
+  base::test::ScopedFeatureList kill_switch;
+  kill_switch.InitAndDisableFeature(
+      features::kPreserveParallelDownloadRequestInfo);
+
+  auto info = CreateParallelizableInfo();
+  info->fetch_request_mode = ::network::mojom::RequestMode::kCors;
+  info->credentials_mode = ::network::mojom::CredentialsMode::kOmit;
+  auto job = CreateJob(*info);
+  EXPECT_TRUE(job->IsParallelizable());
 }
 
 }  // namespace

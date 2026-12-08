@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/time/time.h"
@@ -14,8 +15,10 @@
 #include "components/download/public/common/download_stats.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/isolation_info.h"
+#include "net/cookies/site_for_cookies.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/url_request/referrer_policy.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 
 namespace download {
 namespace {
@@ -36,7 +39,8 @@ ParallelDownloadJob::ParallelDownloadJob(
       requests_sent_(false),
       is_canceled_(false),
       url_loader_factory_provider_(std::move(url_loader_factory_provider)),
-      wake_lock_provider_binder_(std::move(wake_lock_provider_binder)) {}
+      wake_lock_provider_binder_(std::move(wake_lock_provider_binder)),
+      isolation_info_(create_info.isolation_info) {}
 
 ParallelDownloadJob::~ParallelDownloadJob() = default;
 
@@ -234,10 +238,9 @@ void ParallelDownloadJob::ForkSubRequests(
   }
 }
 
-void ParallelDownloadJob::CreateRequest(int64_t offset) {
+std::unique_ptr<DownloadUrlParameters>
+ParallelDownloadJob::BuildDownloadUrlParameters(int64_t offset) const {
   DCHECK(download_item_);
-
-  auto worker = std::make_unique<DownloadWorker>(this, offset);
 
   net::NetworkTrafficAnnotationTag traffic_annotation =
       net::DefineNetworkTrafficAnnotation("parallel_download_job", R"(
@@ -262,8 +265,8 @@ void ParallelDownloadJob::CreateRequest(int64_t offset) {
           }
         })");
   // The parallel requests only use GET method.
-  std::unique_ptr<DownloadUrlParameters> download_params(
-      new DownloadUrlParameters(download_item_->GetURL(), traffic_annotation));
+  auto download_params = std::make_unique<DownloadUrlParameters>(
+      download_item_->GetURL(), traffic_annotation);
   download_params->set_file_path(download_item_->GetFullPath());
   download_params->set_last_modified(download_item_->GetLastModifiedTime());
   download_params->set_etag(download_item_->GetETag());
@@ -272,10 +275,16 @@ void ParallelDownloadJob::CreateRequest(int64_t offset) {
       download_item_->GetFetchRequestMode());
   download_params->set_credentials_mode(download_item_->GetCredentialsMode());
   download_params->set_initiator(download_item_->GetRequestInitiator());
-  if (const std::optional<net::IsolationInfo>& isolation_info =
-          download_item_->GetIsolationInfo();
-      isolation_info.has_value()) {
+  const std::optional<net::IsolationInfo>& isolation_info =
+      (isolation_info_.has_value() && !isolation_info_->IsEmpty())
+          ? isolation_info_
+          : download_item_->GetIsolationInfo();
+  if (isolation_info.has_value() && !isolation_info->IsEmpty()) {
     download_params->set_isolation_info(*isolation_info);
+    download_params->set_update_first_party_url_on_redirect(
+        isolation_info->request_type() ==
+            net::IsolationInfo::RequestType::kMainFrame &&
+        !isolation_info->site_for_cookies().IsNull());
   }
 
   // Subsequent range requests don't need the "If-Range" header.
@@ -291,6 +300,16 @@ void ParallelDownloadJob::CreateRequest(int64_t offset) {
   // the same origin.
   download_params->set_cross_origin_redirects(
       network::mojom::RedirectMode::kError);
+
+  return download_params;
+}
+
+void ParallelDownloadJob::CreateRequest(int64_t offset) {
+  DCHECK(download_item_);
+
+  std::unique_ptr<DownloadUrlParameters> download_params =
+      BuildDownloadUrlParameters(offset);
+  auto worker = std::make_unique<DownloadWorker>(this, offset);
 
   // Send the request.
   mojo::PendingRemote<device::mojom::WakeLockProvider> wake_lock_provider;

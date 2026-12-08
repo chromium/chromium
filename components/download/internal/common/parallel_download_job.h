@@ -6,6 +6,7 @@
 #define COMPONENTS_DOWNLOAD_INTERNAL_COMMON_PARALLEL_DOWNLOAD_JOB_H_
 
 #include <memory>
+#include <optional>
 #include <unordered_map>
 
 #include "base/timer/timer.h"
@@ -14,8 +15,10 @@
 #include "components/download/public/common/download_create_info.h"
 #include "components/download/public/common/download_export.h"
 #include "components/download/public/common/download_job_factory.h"
+#include "components/download/public/common/download_url_parameters.h"
 #include "components/download/public/common/parallel_download_configs.h"
 #include "components/download/public/common/url_loader_factory_provider.h"
+#include "net/base/isolation_info.h"
 
 namespace download {
 
@@ -84,6 +87,12 @@ class COMPONENTS_DOWNLOAD_EXPORT ParallelDownloadJob
   // The first slice represents the original request.
   void ForkSubRequests(const DownloadItem::ReceivedSlices& slices_to_download);
 
+  // Constructs DownloadUrlParameters for a parallel range slice starting at
+  // `offset`, propagating the request security context from `download_item_`
+  // and the redirect-updated `isolation_info_` when present.
+  std::unique_ptr<DownloadUrlParameters> BuildDownloadUrlParameters(
+      int64_t offset) const;
+
   // Create one range request, virtual for testing. Range request will start
   // from |offset| and will be half open.
   virtual void CreateRequest(int64_t offset);
@@ -119,6 +128,10 @@ class COMPONENTS_DOWNLOAD_EXPORT ParallelDownloadJob
   // Callbac used for binding WakeLockProvider receivers as needed by each
   // subrequest.
   const DownloadJobFactory::WakeLockProviderBinder wake_lock_provider_binder_;
+
+  // Redirect-updated IsolationInfo snapshotted from the initial download
+  // response, used when present over `download_item_->GetIsolationInfo()`.
+  const std::optional<net::IsolationInfo> isolation_info_;
 };
 
 }  //  namespace download

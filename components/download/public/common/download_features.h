@@ -129,6 +129,12 @@ COMPONENTS_DOWNLOAD_EXPORT BASE_DECLARE_FEATURE(kPreserveDownloadLastModified);
 // Disable downloads of unsafe file types over insecure transports if initiated
 // from a secure page. As of M89, mixed downloads are blocked on all platforms.
 COMPONENTS_DOWNLOAD_EXPORT BASE_DECLARE_FEATURE(kTreatUnsafeDownloadsAsActive);
+
+// Whether parallel download eligibility is restricted to navigation requests
+// with unrestricted credentials and redirect-updated IsolationInfo is tracked
+// for downloads.
+COMPONENTS_DOWNLOAD_EXPORT BASE_DECLARE_FEATURE(
+    kPreserveParallelDownloadRequestInfo);
 }  // namespace features
 
 }  // namespace download

@@ -118,6 +118,9 @@ BASE_FEATURE(kPreserveDownloadLastModified,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kTreatUnsafeDownloadsAsActive, base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kPreserveParallelDownloadRequestInfo,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 }  // namespace features
 
 }  // namespace download

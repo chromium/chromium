@@ -9,18 +9,23 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/download/internal/common/parallel_download_utils.h"
 #include "components/download/public/common/download_create_info.h"
 #include "components/download/public/common/download_destination_observer.h"
+#include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_file_impl.h"
 #include "components/download/public/common/download_task_runner.h"
+#include "components/download/public/common/download_url_parameters.h"
+#include "components/download/public/common/download_utils.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "components/download/public/common/mock_input_stream.h"
 #include "components/download/public/common/url_loader_factory_provider.h"
@@ -28,6 +33,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/isolation_info.h"
 #include "net/cookies/site_for_cookies.h"
+#include "net/http/http_request_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -216,6 +222,41 @@ class ParallelDownloadJobTest : public testing::Test {
 
   void OnFileInitialized(DownloadInterruptReason result, int64_t bytes_wasted) {
     file_initialized_ = true;
+  }
+
+  std::unique_ptr<DownloadUrlParameters> BuildSliceParameters(
+      const DownloadCreateInfo& create_info,
+      int64_t offset,
+      const std::optional<net::IsolationInfo>& item_isolation_info =
+          std::nullopt) {
+    const GURL resource_url("https://final.other.test/file.bin");
+    const GURL referrer_url("https://initial.example.com/");
+    const base::FilePath file_path;
+    const std::string etag("\"etag-123\"");
+    const std::string last_modified("Tue, 15 Nov 1994 12:45:26 GMT");
+
+    NiceMock<MockDownloadItem> item;
+    ON_CALL(item, GetReceivedSlices())
+        .WillByDefault(ReturnRef(received_slices_));
+    ON_CALL(item, GetURL()).WillByDefault(ReturnRef(resource_url));
+    ON_CALL(item, GetFullPath()).WillByDefault(ReturnRef(file_path));
+    ON_CALL(item, GetETag()).WillByDefault(ReturnRef(etag));
+    ON_CALL(item, GetLastModifiedTime())
+        .WillByDefault(ReturnRef(last_modified));
+    ON_CALL(item, GetReferrerUrl()).WillByDefault(ReturnRef(referrer_url));
+    ON_CALL(item, GetFetchRequestMode())
+        .WillByDefault(Return(create_info.fetch_request_mode));
+    ON_CALL(item, GetCredentialsMode())
+        .WillByDefault(Return(create_info.credentials_mode));
+    ON_CALL(item, GetRequestInitiator())
+        .WillByDefault(ReturnRef(create_info.request_initiator));
+    ON_CALL(item, GetIsolationInfo())
+        .WillByDefault(ReturnRef(item_isolation_info));
+
+    ParallelDownloadJob job(&item, base::DoNothing(), create_info,
+                            URLLoaderFactoryProvider::GetNullPtr(),
+                            base::NullCallback());
+    return job.BuildDownloadUrlParameters(offset);
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -600,6 +641,136 @@ TEST_F(ParallelDownloadJobTest, CreateRequestPreservesRequestSecurityContext) {
       *kIsolationInfo));
   EXPECT_TRUE(request.site_for_cookies.IsEquivalent(
       kIsolationInfo->site_for_cookies()));
+}
+
+TEST_F(ParallelDownloadJobTest,
+       BuildDownloadUrlParametersPreservesRequestContext) {
+  const url::Origin initiator_origin =
+      url::Origin::Create(GURL("https://initial.example.com"));
+  const url::Origin final_origin =
+      url::Origin::Create(GURL("https://final.other.test"));
+
+  // Main-frame redirect-updated IsolationInfo with first-party SiteForCookies
+  // is preferred over DownloadItem's pre-redirect IsolationInfo.
+  {
+    const net::IsolationInfo initial_isolation_info =
+        net::IsolationInfo::Create(
+            net::IsolationInfo::RequestType::kMainFrame, initiator_origin,
+            initiator_origin,
+            net::SiteForCookies::FromOrigin(initiator_origin));
+    const net::IsolationInfo isolation_info = net::IsolationInfo::Create(
+        net::IsolationInfo::RequestType::kMainFrame, final_origin, final_origin,
+        net::SiteForCookies::FromOrigin(final_origin));
+    DownloadCreateInfo create_info;
+    create_info.total_bytes = 1000;
+    create_info.request_initiator = initiator_origin;
+    create_info.isolation_info = isolation_info;
+
+    auto params =
+        BuildSliceParameters(create_info, 500, initial_isolation_info);
+    ASSERT_TRUE(params);
+    auto request = CreateResourceRequest(params.get());
+    EXPECT_EQ(::network::mojom::RequestMode::kNavigate, request->mode);
+    EXPECT_EQ(::network::mojom::CredentialsMode::kInclude,
+              request->credentials_mode);
+    EXPECT_EQ(initiator_origin, request->request_initiator);
+    ASSERT_TRUE(request->trusted_params.has_value());
+    EXPECT_TRUE(isolation_info.IsEqualForTesting(
+        request->trusted_params->isolation_info));
+    EXPECT_TRUE(request->site_for_cookies.IsFirstParty(params->url()));
+    EXPECT_TRUE(request->update_first_party_url_on_redirect);
+    EXPECT_EQ("bytes=500-",
+              request->headers.GetHeader(net::HttpRequestHeaders::kRange));
+  }
+
+  // Main-frame IsolationInfo with null SiteForCookies must not re-mint a
+  // first-party SiteForCookies.
+  {
+    const net::IsolationInfo isolation_info = net::IsolationInfo::Create(
+        net::IsolationInfo::RequestType::kMainFrame, final_origin, final_origin,
+        net::SiteForCookies());
+    DownloadCreateInfo create_info;
+    create_info.total_bytes = 1000;
+    create_info.isolation_info = isolation_info;
+
+    auto params = BuildSliceParameters(create_info, 500);
+    ASSERT_TRUE(params);
+    auto request = CreateResourceRequest(params.get());
+    ASSERT_TRUE(request->trusted_params.has_value());
+    EXPECT_TRUE(isolation_info.IsEqualForTesting(
+        request->trusted_params->isolation_info));
+    EXPECT_TRUE(request->site_for_cookies.IsNull());
+    EXPECT_FALSE(request->update_first_party_url_on_redirect);
+  }
+
+  // Subresource / non-main-frame IsolationInfo is preserved with
+  // update_first_party_url_on_redirect disabled.
+  {
+    const net::IsolationInfo isolation_info =
+        net::IsolationInfo::CreateForInternalRequest(initiator_origin);
+    DownloadCreateInfo create_info;
+    create_info.total_bytes = 1000;
+    create_info.request_initiator = initiator_origin;
+    create_info.isolation_info = isolation_info;
+
+    auto params = BuildSliceParameters(create_info, 500);
+    ASSERT_TRUE(params);
+    auto request = CreateResourceRequest(params.get());
+    ASSERT_TRUE(request->trusted_params.has_value());
+    EXPECT_TRUE(isolation_info.IsEqualForTesting(
+        request->trusted_params->isolation_info));
+    EXPECT_FALSE(request->site_for_cookies.IsFirstParty(params->url()));
+    EXPECT_FALSE(request->update_first_party_url_on_redirect);
+  }
+
+  // When create_info.isolation_info is empty, fall back to
+  // DownloadItem::GetIsolationInfo() while still disabling
+  // update_first_party_url_on_redirect for non-main-frame IsolationInfo.
+  {
+    const net::IsolationInfo item_isolation_info =
+        net::IsolationInfo::CreateForInternalRequest(initiator_origin);
+    DownloadCreateInfo create_info;
+    create_info.total_bytes = 1000;
+    create_info.request_initiator = initiator_origin;
+
+    auto params = BuildSliceParameters(create_info, 500, item_isolation_info);
+    ASSERT_TRUE(params);
+    auto request = CreateResourceRequest(params.get());
+    ASSERT_TRUE(request->trusted_params.has_value());
+    EXPECT_TRUE(item_isolation_info.IsEqualForTesting(
+        request->trusted_params->isolation_info));
+    EXPECT_FALSE(request->site_for_cookies.IsFirstParty(params->url()));
+    EXPECT_FALSE(request->update_first_party_url_on_redirect);
+  }
+}
+
+TEST_F(ParallelDownloadJobTest, BuildDownloadUrlParametersKillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kPreserveParallelDownloadRequestInfo);
+
+  const url::Origin initiator_origin =
+      url::Origin::Create(GURL("https://initiator.example.com"));
+  const net::IsolationInfo isolation_info =
+      net::IsolationInfo::CreateForInternalRequest(initiator_origin);
+  DownloadCreateInfo create_info;
+  create_info.total_bytes = 1000;
+  create_info.fetch_request_mode = ::network::mojom::RequestMode::kCors;
+  create_info.credentials_mode = ::network::mojom::CredentialsMode::kOmit;
+  create_info.request_initiator = initiator_origin;
+  create_info.isolation_info = isolation_info;
+
+  auto params = BuildSliceParameters(create_info, 500);
+  ASSERT_TRUE(params);
+  auto request = CreateResourceRequest(params.get());
+  EXPECT_EQ(::network::mojom::RequestMode::kCors, request->mode);
+  EXPECT_EQ(::network::mojom::CredentialsMode::kOmit,
+            request->credentials_mode);
+  EXPECT_EQ(initiator_origin, request->request_initiator);
+  ASSERT_TRUE(request->trusted_params.has_value());
+  EXPECT_TRUE(isolation_info.IsEqualForTesting(
+      request->trusted_params->isolation_info));
+  EXPECT_FALSE(request->update_first_party_url_on_redirect);
 }
 
 }  // namespace download

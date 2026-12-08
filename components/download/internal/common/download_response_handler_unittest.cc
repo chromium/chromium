@@ -7,16 +7,22 @@
 #include <memory>
 #include <utility>
 
+#include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "components/download/public/common/download_create_info.h"
+#include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_interrupt_reasons.h"
 #include "components/download/public/common/download_save_info.h"
 #include "components/download/public/common/download_url_parameters.h"
+#include "net/base/isolation_info.h"
+#include "net/cookies/site_for_cookies.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace download {
 namespace {
@@ -74,6 +80,7 @@ class DownloadResponseHandlerTest : public testing::Test {
     return redirect_info;
   }
 
+  base::test::SingleThreadTaskEnvironment task_environment_;
   network::ResourceRequest resource_request_;
   FakeDelegate delegate_;
 };
@@ -162,6 +169,91 @@ TEST_F(DownloadResponseHandlerTest, FileRequestRejectsRedirect) {
             delegate_.create_info()->result);
   ASSERT_EQ(1u, delegate_.create_info()->url_chain.size());
   EXPECT_EQ(kFileUrl, delegate_.create_info()->url_chain.back());
+}
+
+TEST_F(DownloadResponseHandlerTest, RedirectUpdatesMainFrameIsolationInfo) {
+  const GURL kRequestUrl("https://a.example.com/file");
+  const GURL kRedirectUrl("https://b.example.com/file");
+  const url::Origin kInitialOrigin = url::Origin::Create(kRequestUrl);
+  const url::Origin kRedirectOrigin = url::Origin::Create(kRedirectUrl);
+
+  resource_request_.update_first_party_url_on_redirect = true;
+  resource_request_.trusted_params.emplace();
+  resource_request_.trusted_params->isolation_info = net::IsolationInfo::Create(
+      net::IsolationInfo::RequestType::kMainFrame, kInitialOrigin,
+      kInitialOrigin, net::SiteForCookies::FromOrigin(kInitialOrigin));
+
+  auto handler =
+      CreateHandler(kRequestUrl, network::mojom::RedirectMode::kFollow);
+  handler->OnReceiveRedirect(MakeRedirectInfo(kRedirectUrl),
+                             network::mojom::URLResponseHead::New());
+  handler->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                             mojo::ScopedDataPipeConsumerHandle(),
+                             std::nullopt);
+
+  ASSERT_TRUE(delegate_.create_info());
+  ASSERT_TRUE(delegate_.create_info()->isolation_info.has_value());
+  const net::IsolationInfo expected_isolation_info = net::IsolationInfo::Create(
+      net::IsolationInfo::RequestType::kMainFrame, kRedirectOrigin,
+      kRedirectOrigin, net::SiteForCookies::FromOrigin(kRedirectOrigin));
+  EXPECT_TRUE(expected_isolation_info.IsEqualForTesting(
+      *delegate_.create_info()->isolation_info));
+}
+
+TEST_F(DownloadResponseHandlerTest, RedirectPreservesSubresourceIsolationInfo) {
+  const GURL kRequestUrl("https://a.example.com/file");
+  const GURL kRedirectUrl("https://b.example.com/file");
+  const url::Origin kInitiatorOrigin =
+      url::Origin::Create(GURL("https://initiator.example.com"));
+  const net::IsolationInfo initial_isolation_info =
+      net::IsolationInfo::CreateForInternalRequest(kInitiatorOrigin);
+
+  resource_request_.trusted_params.emplace();
+  resource_request_.trusted_params->isolation_info = initial_isolation_info;
+
+  auto handler =
+      CreateHandler(kRequestUrl, network::mojom::RedirectMode::kFollow);
+  handler->OnReceiveRedirect(MakeRedirectInfo(kRedirectUrl),
+                             network::mojom::URLResponseHead::New());
+  handler->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                             mojo::ScopedDataPipeConsumerHandle(),
+                             std::nullopt);
+
+  ASSERT_TRUE(delegate_.create_info());
+  ASSERT_TRUE(delegate_.create_info()->isolation_info.has_value());
+  EXPECT_TRUE(initial_isolation_info.IsEqualForTesting(
+      *delegate_.create_info()->isolation_info));
+}
+
+TEST_F(DownloadResponseHandlerTest,
+       RedirectDoesNotUpdateIsolationInfoWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kPreserveParallelDownloadRequestInfo);
+
+  const GURL kRequestUrl("https://a.example.com/file");
+  const GURL kRedirectUrl("https://b.example.com/file");
+  const url::Origin kInitialOrigin = url::Origin::Create(kRequestUrl);
+  const net::IsolationInfo initial_isolation_info = net::IsolationInfo::Create(
+      net::IsolationInfo::RequestType::kMainFrame, kInitialOrigin,
+      kInitialOrigin, net::SiteForCookies::FromOrigin(kInitialOrigin));
+
+  resource_request_.update_first_party_url_on_redirect = true;
+  resource_request_.trusted_params.emplace();
+  resource_request_.trusted_params->isolation_info = initial_isolation_info;
+
+  auto handler =
+      CreateHandler(kRequestUrl, network::mojom::RedirectMode::kFollow);
+  handler->OnReceiveRedirect(MakeRedirectInfo(kRedirectUrl),
+                             network::mojom::URLResponseHead::New());
+  handler->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                             mojo::ScopedDataPipeConsumerHandle(),
+                             std::nullopt);
+
+  ASSERT_TRUE(delegate_.create_info());
+  ASSERT_TRUE(delegate_.create_info()->isolation_info.has_value());
+  EXPECT_TRUE(initial_isolation_info.IsEqualForTesting(
+      *delegate_.create_info()->isolation_info));
 }
 
 }  // namespace
