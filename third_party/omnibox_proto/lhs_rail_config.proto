@@ -16,8 +16,28 @@ package omnibox;
 // Configuration for the native folded LHS rail in Chrome NTP.
 // Next ID: 2
 message LhsRailConfig {
-  // Next ID: 4
+  // Next ID: 5
   message LhsItem {
+    // Where in the folded LHS rail this item should be rendered.
+    // Unrecognized future enum values (preserved as raw integers in binary
+    // proto3/open enums) should fall back to `PLACEMENT_RAIL`, matching older
+    // clients that do not know about `placement`.
+    // Next ID: 3
+    enum Placement {
+      // Default when `placement` is omitted or zero: render in the main
+      // vertical list below the brandmark. Older clients that do not recognize
+      // `placement` also behave this way.
+      PLACEMENT_UNSPECIFIED = 0;
+      // Render in the main vertical list of rail buttons below the brandmark.
+      PLACEMENT_RAIL = 1;
+      // Render in the brandmark slot behind the Super G (or Doodle Super G),
+      // revealed on hover or focus. At most one item in `lhs_items` should use
+      // this placement; if multiple items specify it, clients should use the
+      // first matching item and fall back to `PLACEMENT_RAIL` for any
+      // subsequent ones.
+      PLACEMENT_BRANDMARK_HOVER = 2;
+    }
+
     // Monochrome vector icon rendered directly by Chrome WebUI. Always a
     // complete, raw `<svg>...</svg>` element, never bare path data such as a
     // standalone `<path d="...">`. Clients must treat this markup as untrusted
@@ -32,6 +52,9 @@ message LhsRailConfig {
 
     // Action to perform when the user clicks this item in the folded rail.
     ClickAction click_action = 3;
+
+    // Target slot for this item in the folded LHS rail.
+    Placement placement = 4;
   }
 
   // Next ID: 3

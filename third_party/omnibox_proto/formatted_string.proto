@@ -39,6 +39,7 @@ message FormattedString {
 
     reserved 5 to 9;
   }
+// LINT.IfChange(ColorType)
   enum ColorType {
     COLOR_UNKNOWN = 0;
     COLOR_CANVAS = 1;
@@ -61,4 +62,5 @@ message FormattedString {
     // A high-emphasis action or update in a suggestion.
     COLOR_SUGGEST_ACTION_HIGH = 16;
   }
+// LINT.ThenChange(//components/omnibox/browser/suggest_template_info.mojom:ColorType)
 }

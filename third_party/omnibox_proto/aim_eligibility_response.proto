@@ -119,18 +119,27 @@ message AimEligibilityResponse {
   enum SrpInputMode {
     // Nothing attached goes to the SRP.
     SRP_INPUT_MODE_NONE = 0;
+
     // A single image.
     SRP_INPUT_MODE_SINGLE_IMAGE = 1;
+
     // One or more images.
     SRP_INPUT_MODE_MULTI_IMAGE = 2;
+
     // Any combination of images and files.
     SRP_INPUT_MODE_ANY_COMBINATION_IMAGES_FILES = 3;
+
     // Any combination of images, files and tabs.
     SRP_INPUT_MODE_ANY_COMBINATION_IMAGES_FILES_TABS = 4;
+
     // Any combination of images, files and Drive files.
     SRP_INPUT_MODE_ANY_COMBINATION_IMAGES_FILES_DRIVE = 5;
+
     // Any combination of images, files, tabs and Drive files.
     SRP_INPUT_MODE_ANY_COMBINATION_ALL_TYPES = 6;
+    // LINT.ThenChange(
+    //     //depot/google3/java/com/google/gws/plugins/aim/features/aim_plugin.gcl
+    // )
   }
 
   // Chrome only. The SRP input mode for the composebox. Unset means the client

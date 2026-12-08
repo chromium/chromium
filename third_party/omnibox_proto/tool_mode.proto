@@ -21,7 +21,7 @@ enum ToolMode {
   TOOL_MODE_UNSPECIFIED = 0;
 
   // When enabled, these tools are visible and selectable in the tools UI.
-  TOOL_MODE_DEEP_SEARCH = 1;
+  TOOL_MODE_DEEP_SEARCH = 1 [deprecated = true];
   TOOL_MODE_CANVAS = 2;
   TOOL_MODE_IMAGE_GEN = 4;
   TOOL_MODE_DEEP_BROWSE = 5;

@@ -15,6 +15,7 @@ package omnibox;
 
 // Input source
 // Next ID: 9
+// LINT.IfChange(InputSource)
 enum InputSource {
   // Unspecified input source.
   INPUT_SOURCE_UNSPECIFIED = 0;
@@ -33,3 +34,4 @@ enum InputSource {
   // Search Live input.
   INPUT_SOURCE_SEARCH_LIVE = 7;
 }
+// LINT.ThenChange(//components/omnibox/browser/fusebox_action.mojom:InputSource)
