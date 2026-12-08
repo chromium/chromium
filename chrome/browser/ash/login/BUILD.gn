@@ -602,6 +602,7 @@ source_set("unit_tests") {
     "//chrome/browser",
     "//chrome/browser:browser_process",
     "//chrome/browser:browser_process_platform_part",
+    "//chrome/browser:global_features",
     "//chrome/browser/ash/app_mode",
     "//chrome/browser/ash/browser_delegate:impl",
     "//chrome/browser/ash/customization",
@@ -668,6 +669,7 @@ source_set("unit_tests") {
     "//mojo/public/cpp/bindings",
     "//net",
     "//services/cert_verifier/public/mojom",
+    "//services/device/public/cpp/hid",
     "//services/network:network_service",
     "//services/network:test_support",
     "//services/network/public/cpp",
@@ -700,7 +702,5 @@ source_set("unit_tests") {
     "test:unit_tests",
     "users:unit_tests",
     "version_updater:unit_tests",
-    "//chrome/browser:global_features",
-    "//services/device/public/cpp/hid",
   ]
 }
