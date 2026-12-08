@@ -17555,6 +17555,7 @@
                 {
                     "name": "Enabled",
                     "enable_features": [
+                        "OptimizationGuideBypassReadAloudAuth",
                         "ReadAloudNative"
                     ]
                 }
