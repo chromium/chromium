@@ -66,11 +66,7 @@ RECEIVER_TYPE_FUCHSIA = 'fuchsia'
 
 # The bucket for signed Android builds.
 GCS_BUCKET = "gs://chrome-signed/android-B0urB0N"
-# Trichrome requires BOTH the Chrome APK and the Library APK.
-COMPONENTS = [
-    "TrichromeChromeGoogle6432SystemStable.apk",
-    "TrichromeLibraryGoogle6432SystemStable.apk",
-]
+CHROME_APK = "ChromeSystemStable.apk"
 
 monitors = None
 version = None
@@ -192,25 +188,22 @@ def install_chrome_on_android(version):
             gsutil_path = loc
             break
 
-    local_apks = []
     try:
-        for comp in COMPONENTS:
-            remote_path = f"{GCS_BUCKET}/{version}/arm_64/{comp}"
-            local_path = f"/tmp/{comp}"
-            logging.info("Downloading %s using %s...", comp, gsutil_path)
-            subprocess.run(
-                [gsutil_path, "cp", remote_path, local_path],
-                check=True,
-                timeout=120,
-            )
-            local_apks.append(local_path)
+        remote_path = f"{GCS_BUCKET}/{version}/arm_64/{CHROME_APK}"
+        local_path = f"/tmp/{CHROME_APK}"
+        logging.info("Downloading %s using %s...", CHROME_APK, gsutil_path)
+        subprocess.run(
+            [gsutil_path, "cp", remote_path, local_path],
+            check=True,
+            timeout=120,
+        )
 
-        # Install components sequentially (Library first).
-        for apk in reversed(local_apks):
-            logging.info("Installing %s to device...", os.path.basename(apk))
-            subprocess.run(
-                [ADB_PATH, "install", "-r", "-d", apk], check=True, timeout=120
-            )
+        logging.info("Installing %s to device...", CHROME_APK)
+        subprocess.run(
+            [ADB_PATH, "install", "-r", "-d", local_path],
+            check=True,
+            timeout=120,
+        )
 
         # Official Developer Bypass Sequence.
         logging.info("Applying official Chrome Android bypass sequence...")
