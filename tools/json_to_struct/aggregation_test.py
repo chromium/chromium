@@ -316,6 +316,108 @@ const base::fixed_flat_map<std::string, raw_ptr<const ValueTypeName>, 3> kTestMa
 ''',
     )
 
+  def testGetAggregationDetailsRejectsInvalidInputs(self):
+    bad_descriptions = [
+      None,
+      [],
+      {'aggregation': None, 'elements': {}},
+      {'aggregation': [], 'elements': {}},
+      {'elements': None},
+      {'elements': []},
+      *[
+        {'elements': {}, 'aggregation': {'type': 'array', 'name': n}}
+        for n in ('kArr; evil()', '::kArr')
+      ],
+      *[
+        {
+          'elements': {},
+          'aggregation': {
+            'type': 'map',
+            'name': 'kMap',
+            'map_key_type': k,
+          },
+        }
+        for k in ('int>; evil(); //', '::', ':::foo', '::123')
+      ],
+      *[
+        {'elements': {e: {}}, 'aggregation': {'type': 'array', 'name': 'kArr'}}
+        for e in ('elem; evil()', '::elem')
+      ],
+      *[
+        {
+          'elements': {},
+          'aggregation': {
+            'type': 'array',
+            'name': 'kArr',
+            'export_items': exp,
+          },
+        }
+        for exp in ('false', 1)
+      ],
+      *[
+        {
+          'elements': {'a': {}},
+          'aggregation': {
+            'type': 'map',
+            'name': 'kMap',
+            'map_aliases': aliases,
+          },
+        }
+        for aliases in (None, [], {'b': ['unhashable']}, {123: 'a'})
+      ],
+    ]
+    for bad_desc in bad_descriptions:
+      with self.subTest(bad_desc=bad_desc):
+        with self.assertRaises(ValueError):
+          GetAggregationDetails(bad_desc)
+
+  def testGenerateMapWithGlobalQualifiedKeyType(self):
+    for key_type in ('::country_codes::CountryId', '::GlobalKey'):
+      agg = GetAggregationDetails(
+        {
+          'elements': {'US': {}},
+          'aggregation': {
+            'type': 'map',
+            'name': 'kTestMap',
+            'map_key_type': key_type,
+          },
+        }
+      )
+      self.assertEqual(key_type, agg.map_key_type)
+      self.assertEqual(
+        GenerateHHAggregation('ValueTypeName', agg).strip(),
+        f'extern const base::fixed_flat_map<{key_type}, '
+        'raw_ptr<const ValueTypeName>, 1> kTestMap;',
+      )
+      expected_cc = (
+        f'\nconst base::fixed_flat_map<{key_type}, '
+        'raw_ptr<const ValueTypeName>, 1> kTestMap =\n'
+        f'    base::MakeFixedFlatMap<{key_type}, '
+        'raw_ptr<const ValueTypeName>>({\n'
+        f'  {{{key_type}("US"), &US}},\n'
+        '});\n'
+      )
+      self.assertEqual(GenerateCCAggregation('ValueTypeName', agg), expected_cc)
+
+  def testCCMapEscapesAliasKeys(self):
+    agg = AggregationDetails(
+      kind=AggregationKind.MAP,
+      name='kTestMap',
+      elements={'a"b\\c\n': 'tgt', '\U0001f600a': 'emoji'},
+      export_items=True,
+      map_key_type='std::string_view',
+    )
+    expected_cc = (
+      '\nconst base::fixed_flat_map<std::string_view, '
+      'raw_ptr<const ValueTypeName>, 2> kTestMap =\n'
+      '    base::MakeFixedFlatMap<std::string_view, '
+      'raw_ptr<const ValueTypeName>>({\n'
+      '  {std::string_view("a\\"b\\\\c\\n"), &tgt},\n'
+      '  {std::string_view("\\xf0\\x9f\\x98\\x80" "a"), &emoji},\n'
+      '});\n'
+    )
+    self.assertEqual(GenerateCCAggregation('ValueTypeName', agg), expected_cc)
+
 
 if __name__ == '__main__':
   unittest.main()

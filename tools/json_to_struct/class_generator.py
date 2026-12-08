@@ -60,6 +60,8 @@ def GenerateField(field_info):
     return 'String %s' % field
   elif field_type == 'enum' or field_type == 'class':
     return '%s %s' % (field_info['javatype'], field)
+  elif field_type == 'optional_bool':
+    return 'Boolean %s' % field
   elif field_type == 'array':
     return _GenerateArrayField(field_info)
   elif field_type == 'struct':

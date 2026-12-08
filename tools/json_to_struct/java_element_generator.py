@@ -3,9 +3,23 @@
 # found in the LICENSE file.
 
 import json
+import re
 import class_generator
+import element_generator
 
 _INDENT = '    '
+_JAVA_QUALIFIED_IDENTIFIER_RE = re.compile(
+  r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*'
+)
+
+
+def _ValidateJavaClassValue(value):
+  if not isinstance(value, str) or not _JAVA_QUALIFIED_IDENTIFIER_RE.fullmatch(
+    value
+  ):
+    raise ValueError(
+      f'Expected bool or Java identifier for class field, got {value!r}'
+    )
 
 
 def _GenerateString(content, indent='  '):
@@ -14,9 +28,11 @@ def _GenerateString(content, indent='  '):
   """
   if content is None:
     return indent + 'null,'
-  else:
-    # json.dumps quotes the string and escape characters as required.
-    return indent + '%s,' % json.dumps(content)
+  if not isinstance(content, str):
+    raise ValueError(f'Expected str for string field, got {content!r}')
+  # json.dumps(ensure_ascii=True) quotes the string and escapes characters so
+  # generated Java string literals cannot break out under JLS §3.3/§3.10.6.
+  return indent + '%s,' % json.dumps(content, ensure_ascii=True)
 
 
 def _GenerateArrayVariableName(element_name, field_name, field_name_count):
@@ -36,10 +52,14 @@ def _GenerateArray(element_name, field_info, content, indent, field_name_count):
   """
   if content is None:
     return indent + 'null,'
+  if not isinstance(content, list):
+    raise ValueError(f'Expected list for array field, got {content!r}')
 
   lines = []
 
-  array_field = class_generator.GenerateField(field_info['contents'])
+  array_field = class_generator.GenerateField(
+    {**field_info['contents'], 'field': ''}
+  )
   array_type = array_field[: array_field.find(' ')]
   lines.append(indent + 'new %s[]{' % array_type)
   for subcontent in content:
@@ -61,7 +81,9 @@ def _GenerateClass(element_name, field_info, content, indent, field_name_count):
   specified, use null.
   """
   if content is None:
-    return indent + 'null'
+    return indent + 'null,'
+  if not isinstance(content, dict):
+    raise ValueError(f'Expected dict for struct field, got {content!r}')
 
   lines = []
 
@@ -93,13 +115,29 @@ def _GenerateFieldContent(
     content = field_info.get('java_default', None)
 
   java_type = field_info['type']
-  if java_type in ('int', 'class'):
+  if java_type == 'optional_bool':
+    if content is None:
+      return indent + 'null,'
+    elif isinstance(content, bool):
+      return '%s%s,' % (indent, str(content).lower())
+    else:
+      raise ValueError(
+        f'Expected bool or None for optional_bool field, got {content!r}'
+      )
+  elif java_type == 'int':
+    element_generator.ValidateInt(content)
+    return '%s%d,' % (indent, content)
+  elif java_type == 'class':
+    if isinstance(content, bool):
+      return '%s%s,' % (indent, str(content).lower())
+    _ValidateJavaClassValue(content)
     return '%s%s,' % (indent, content)
   elif java_type == 'enum':
     # TODO(peilinwang) temporarily treat enums as strings. Maybe use a
     # different schema? Right now these scripts are only used for generating
     # fieldtrial testing configs.
-    return '%s"%s",' % (indent, content)
+    element_generator.ValidateQualifiedIdentifier(content, 'enum field')
+    return '%s%s,' % (indent, json.dumps(content, ensure_ascii=True))
   elif java_type == 'string':
     return _GenerateString(content, indent)
   elif java_type == 'string16':
@@ -120,6 +158,11 @@ def _GenerateElement(
   type_name, schema, element_name, element, field_name_count
 ):
   """Generate the constructor call for one element."""
+  element_generator.ValidateIdentifier(element_name, 'element name')
+  if not isinstance(element, dict):
+    raise ValueError(
+      f'Expected dict for element {element_name!r}, got {element!r}'
+    )
   lines = []
   lines.append(
     _INDENT + 'public static final %s %s = ' % (type_name, element_name)
@@ -144,18 +187,23 @@ def _GenerateElement(
   return '\n'.join(lines)
 
 
-def GenerateElements(type_name, schema, description, field_name_count={}):
+def GenerateElements(type_name, schema, description, field_name_count=None):
   """Generate the static initializers for all the elements in the
   description['elements'] dictionary, as well as for any variables in
   description['int_variables']. All elements in description['elements']
   will be generated as a public static final int/class.
   """
+  if field_name_count is None:
+    field_name_count = {}
+  int_variables = element_generator.ValidateIntVariables(description)
+  elements = element_generator.ValidateDictField(description, 'elements')
+
   result = []
-  for var_name, value in description.get('int_variables', {}).items():
-    result.append('public static final int %s = %s;' % (var_name, value))
+  for var_name, value in int_variables.items():
+    result.append('public static final int %s = %d;' % (var_name, value))
   result.append('')
 
-  for element_name, element in description.get('elements', {}).items():
+  for element_name, element in elements.items():
     result.append(
       _GenerateElement(
         type_name, schema, element_name, element, field_name_count

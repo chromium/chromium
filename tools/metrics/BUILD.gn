@@ -192,6 +192,7 @@ group("metrics_python_tests") {
     "//components/variations/field_trial_config/field_trial_testing_config_schema.json",
     "//tools/json_to_struct/aggregation_test.py",
     "//tools/json_to_struct/element_generator_test.py",
+    "//tools/json_to_struct/java_element_generator_test.py",
     "//tools/json_to_struct/struct_generator_test.py",
     "//tools/metrics/PRESUBMIT.py",
     "//tools/metrics/PRESUBMIT_test.py",

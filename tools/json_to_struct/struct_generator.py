@@ -20,6 +20,8 @@ def GenerateField(field_info):
     return f'const int {field}'.strip()
   elif type == 'bool':
     return f'const bool {field}'.strip()
+  elif type == 'optional_bool':
+    return f'const std::optional<bool> {field}'.strip()
   elif type == 'string':
     return f'const char* const {field}'.strip()
   elif type == 'string16':

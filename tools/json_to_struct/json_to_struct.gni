@@ -28,7 +28,9 @@ JSON_TO_STRUCT_FILES = [
 ]
 
 JSON_TO_STRUCT_TEST_FILES = [
+  "//tools/json_to_struct/aggregation_test.py",
   "//tools/json_to_struct/element_generator_test.py",
+  "//tools/json_to_struct/java_element_generator_test.py",
   "//tools/json_to_struct/struct_generator_test.py",
 ]
 

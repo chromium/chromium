@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+import element_generator
+
 
 class AggregationKind(Enum):
   """Allowed aggregation types for data that uses "aggregate" declaration."""
@@ -70,24 +72,37 @@ def GetAggregationDetails(description) -> AggregationDetails:
       AggregationDetails populated with relevant fields. This is always
       returned, even if the data object does not include aggregation descriptor.
   """
-  aggregation = description.get('aggregation', {})
+  if not isinstance(description, dict):
+    raise ValueError(f'Expected dict for description, got {description!r}')
+  aggregation = element_generator.ValidateDictField(description, 'aggregation')
   kind = AggregationKind(aggregation.get('type', 'none'))
   name = aggregation.get('name', None)
   export_items = aggregation.get('export_items', True)
-  map_aliases = aggregation.get('map_aliases', {})
+  map_aliases = element_generator.ValidateDictField(aggregation, 'map_aliases')
   map_key_type = None
 
   if kind != AggregationKind.NONE and not name:
     raise Exception("Aggregation container needs a `name`.")
+  if kind != AggregationKind.NONE:
+    element_generator.ValidateIdentifier(name, 'aggregation name')
+  if not isinstance(export_items, bool):
+    raise ValueError(f'Expected bool for export_items, got {export_items!r}')
 
+  raw_elements = element_generator.ValidateDictField(description, 'elements')
   elements = {}
-  for element in description.get('elements', {}).keys():
+  for element in raw_elements.keys():
+    element_generator.ValidateIdentifier(element, 'element name')
     elements.update({element: element})
 
   confirmed_aliases = {}
   if kind == AggregationKind.MAP:
     map_key_type = aggregation.get('map_key_type', 'std::string_view')
+    element_generator.ValidateQualifiedIdentifier(map_key_type, 'map_key_type')
     for alias, element in map_aliases.items():
+      if not isinstance(alias, str):
+        raise ValueError(f'Expected str for map alias key, got {alias!r}')
+      if not isinstance(element, str):
+        raise ValueError(f'Expected str for map alias target, got {element!r}')
       # Confirmation check for duplicate entries.
       # Note: we do not need to verify duplicate aliases, because `map_aliases`
       # is already a dict - all keys should be unique.
@@ -171,7 +186,8 @@ def _GenerateCCMap(type_name: str, aggregation: AggregationDetails) -> str:
 
   res += '({\n'
   for alias_name, element_name in aggregation.GetSortedMapElements():
-    res += f'  {{{key_type}("{alias_name}"), &{element_name}}},\n'
+    encoded_alias = element_generator.EncodeCString(alias_name)
+    res += f'  {{{key_type}({encoded_alias}), &{element_name}}},\n'
   res += '});\n'
   return res
 

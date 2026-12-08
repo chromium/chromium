@@ -94,6 +94,121 @@ class ElementGeneratorTest(unittest.TestCase):
     lines = []
     GenerateFieldContent('', {'type': 'class'}, 'false', lines, '  ', {})
     self.assertEqual(['  false,'], lines)
+    lines = []
+    GenerateFieldContent('', {'type': 'class'}, '&google', lines, '  ', {})
+    self.assertEqual(['  &google,'], lines)
+    lines = []
+    GenerateFieldContent('', {'type': 'class'}, True, lines, '  ', {})
+    self.assertEqual(['  true,'], lines)
+
+  def testGenerateBoolFieldContent(self):
+    lines = []
+    GenerateFieldContent('', {'type': 'bool'}, True, lines, '  ', {})
+    self.assertEqual(['  true,'], lines)
+    lines = []
+    GenerateFieldContent(
+      '', {'type': 'bool', 'default': False}, None, lines, '  ', {}
+    )
+    self.assertEqual(['  false,'], lines)
+    for bad_value in ('true', 1, None):
+      with self.assertRaises(ValueError):
+        GenerateFieldContent('', {'type': 'bool'}, bad_value, [], '  ', {})
+
+  def testGenerateOptionalBoolFieldContent(self):
+    lines = []
+    GenerateFieldContent('', {'type': 'optional_bool'}, None, lines, '  ', {})
+    self.assertEqual(['  std::nullopt,'], lines)
+    lines = []
+    GenerateFieldContent('', {'type': 'optional_bool'}, True, lines, '  ', {})
+    self.assertEqual(['  true,'], lines)
+    lines = []
+    GenerateFieldContent('', {'type': 'optional_bool'}, False, lines, '  ', {})
+    self.assertEqual(['  false,'], lines)
+    for bad_value in ('true', '[]() { return false; }()', 1):
+      with self.assertRaises(ValueError):
+        GenerateFieldContent(
+          '', {'type': 'optional_bool'}, bad_value, [], '  ', {}
+        )
+
+  def testRejectsInjectedAndInvalidFieldContents(self):
+    for bad_int in ('12', '1; /* inj */', True, False, None):
+      with self.assertRaises(ValueError):
+        GenerateFieldContent('', {'type': 'int'}, bad_int, [], '  ', {})
+
+    for bad_str in (123, True, ['a'], '\ud800'):
+      with self.assertRaises(ValueError):
+        GenerateFieldContent('', {'type': 'string'}, bad_str, [], '  ', {})
+      with self.assertRaises(ValueError):
+        GenerateFieldContent('', {'type': 'string16'}, bad_str, [], '  ', {})
+
+    lines = []
+    GenerateFieldContent(
+      '', {'type': 'enum'}, 'RegulatoryExtensionType::kDefault', lines, '  ', {}
+    )
+    self.assertEqual(['  RegulatoryExtensionType::kDefault,'], lines)
+    lines = []
+    GenerateFieldContent(
+      '', {'type': 'enum'}, '::ns::MyEnum::kVal', lines, '  ', {}
+    )
+    self.assertEqual(['  ::ns::MyEnum::kVal,'], lines)
+    for bad_enum in (
+      'RED; /* inj */',
+      'RED\n',
+      '123BAD',
+      '::',
+      ':::bad',
+      '::123',
+      True,
+      None,
+    ):
+      with self.assertRaises(ValueError):
+        GenerateFieldContent('', {'type': 'enum'}, bad_enum, [], '  ', {})
+
+    lines = []
+    GenerateFieldContent(
+      '', {'type': 'class'}, '::std::nullopt', lines, '  ', {}
+    )
+    self.assertEqual(['  ::std::nullopt,'], lines)
+    lines = []
+    GenerateFieldContent(
+      '', {'type': 'class'}, '&::ns::kEngine', lines, '  ', {}
+    )
+    self.assertEqual(['  &::ns::kEngine,'], lines)
+    for bad_class in (
+      '[]() { return false; }()',
+      'true\n',
+      '/* inj */ true',
+      '::',
+      ':::bad',
+      '::123',
+      '&::',
+      '&:::bad',
+      123,
+    ):
+      with self.assertRaises(ValueError):
+        GenerateFieldContent('', {'type': 'class'}, bad_class, [], '  ', {})
+
+    for bad_array in ('not_a_list', {}, 123):
+      with self.assertRaises(ValueError):
+        GenerateFieldContent(
+          'test',
+          {'field': 'arr', 'type': 'array', 'contents': {'type': 'int'}},
+          bad_array,
+          [],
+          '  ',
+          {},
+        )
+
+    for bad_struct in ('not_a_dict', [], 123):
+      with self.assertRaises(ValueError):
+        GenerateFieldContent(
+          'test',
+          {'field': 'st', 'type': 'struct', 'fields': []},
+          bad_struct,
+          [],
+          '  ',
+          {},
+        )
 
   def testGenerateArrayFieldContent(self):
     lines = ['STRUCT BEGINS']
@@ -279,6 +394,67 @@ class ElementGeneratorTest(unittest.TestCase):
     self.assertRaises(
       RuntimeError, lambda: GenerateElements('MyType', schema, description)
     )
+
+  def testGenerateStringUnicodeAndControlChars(self):
+    cases = [
+      ('\U0001f600', ['  "\\xf0\\x9f\\x98\\x80",']),
+      ('\U0001f600a', ['  "\\xf0\\x9f\\x98\\x80" "a",']),
+      ('\U0001f600z', ['  "\\xf0\\x9f\\x98\\x80z",']),
+      ('\x00', ['  "\\x00",']),
+      ('\x001', ['  "\\x00" "1",']),
+      ('\x00z', ['  "\\x00z",']),
+      ('\x7f', ['  "\\x7f",']),
+      ('百度', ['  "\\xe7\\x99\\xbe\\xe5\\xba\\xa6",']),
+      ('"quoted\\"\t\r\n', ['  "\\"quoted\\\\\\"\\t\\r\\n",']),
+    ]
+    for value, expected in cases:
+      lines = []
+      GenerateFieldContent('', {'type': 'string'}, value, lines, '  ', {})
+      self.assertEqual(expected, lines)
+
+  def testGenerateString16InjectionAndUnicode(self):
+    cases = [
+      (
+        '\n123\\uabc\\ /* injected */',
+        ['  u"\\n123\\\\uabc\\\\ /* injected */",'],
+      ),
+      ('\\\\u1234', ['  u"\\\\\\\\u1234",']),
+      (r'\u1234', ['  u"\\\\u1234",']),
+      ('"quoted\\"', ['  u"\\"quoted\\\\\\"",']),
+      ('\x00', ['  u"\\x0000" u"",']),
+      ('\U0001f600', ['  u"\\xd83d" u"\\xde00" u"",']),
+    ]
+    for value, expected in cases:
+      lines = []
+      GenerateFieldContent('', {'type': 'string16'}, value, lines, '  ', {})
+      self.assertEqual(expected, lines)
+
+  def testGenerateElementsRejectsInvalidIdentifiersAndTypes(self):
+    schema = [{'field': 'f0', 'type': 'int'}]
+    bad_descriptions = [
+      None,
+      [],
+      'bad',
+      {'elements': None},
+      {'elements': []},
+      *[{'int_variables': v, 'elements': {}} for v in (None, [], 'bad')],
+      *[
+        {'int_variables': {k: 1}, 'elements': {}}
+        for k in ('kBad; int x;', 'kBad\n', '1kBad')
+      ],
+      *[
+        {'int_variables': {'kOk': v}, 'elements': {}}
+        for v in ('1; evil()', True, False, 1.5)
+      ],
+      *[
+        {'elements': {k: {'f0': 1}}} for k in ('bad = {}; //', 'bad\n', '1bad')
+      ],
+      *[{'elements': {'elem0': body}} for body in ('not_a_dict', [1])],
+    ]
+    for bad_desc in bad_descriptions:
+      with self.subTest(bad_desc=bad_desc):
+        with self.assertRaises(ValueError):
+          GenerateElements('MyType', schema, bad_desc)
 
 
 if __name__ == '__main__':
